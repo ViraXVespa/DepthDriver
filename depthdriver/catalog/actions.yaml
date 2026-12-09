@@ -914,6 +914,12 @@ actions:
     - name: text
       kind: text
       label: What it sounds like
+    - name: seconds
+      kind: number
+      label: Length in seconds
+      ask: How long the sound lasts
+      default: 2.0
+      advanced: true
   preview:
     label: Preview in the game
     about: Shows what you changed, before and after.

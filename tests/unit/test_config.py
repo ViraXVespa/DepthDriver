@@ -279,23 +279,46 @@ class Catalogs(unittest.TestCase):
         self.assertEqual(validate({"schema": "dd.actions/1", "actions": catalog.actions()}, "actions"), [])
         self.assertEqual(validate({"schema": "dd.workflows/1", "workflows": catalog.workflows()}, "workflows"), [])
 
-    def test_spec_validates(self):
-        from depthdriver.core import buildlist
+    def test_roadmap_source_is_sound(self):
+        # spec.yaml's replacement (issue #588): the roadmap's source of
+        # truth is design/roadmap.yaml, read through core.roadmap. The
+        # reader itself refuses a broken source, so a sound read is the
+        # validation: milestones exist, every item carries an id and a
+        # title, every status is in the vocabulary, and the open list
+        # is exactly the not-done items, derived from the source here
+        # rather than pinned (the derive-don't-pin rule, issue #350).
+        from depthdriver.core import roadmap
 
-        self.assertEqual(validate(buildlist.spec(), "spec"), [])
-        self.assertEqual(buildlist.spec_problems(), [])
+        self.assertTrue(roadmap.milestones())
+        items = roadmap.items()
+        self.assertTrue(items)
+        for i in items:
+            self.assertTrue(i["id"])
+            self.assertTrue(i["title"])
+            self.assertIn(i["status"], roadmap.STATUSES, i["id"])
+        self.assertEqual([i["id"] for i in roadmap.open_items()],
+                         [i["id"] for i in items if i["status"] != "done"])
+        # The holding pen is exactly the items with no milestone.
+        self.assertEqual([i["id"] for i in items if i.get("milestone") is None],
+                         [i["id"] for i in roadmap.source()["items"] if i.get("milestone") is None])
 
-    def test_spec_problems_catch_bad_states(self):
-        from unittest import mock
+    def test_roadmap_reader_refuses_a_broken_source(self):
+        # The checks spec_problems and the spec schema used to run, in
+        # the reader's own shape: an unknown status, an item on an
+        # unknown milestone, and a duplicate id each fail loudly.
+        from depthdriver.core import roadmap
 
-        from depthdriver.core import buildlist
-
-        bad = {"schema": "dd.spec/1", "milestones": {"M1": "x"}, "milestone_states": {"M9": "done", "M1": "halfway"},
-               "items": [{"id": "x", "title": "X", "want": "w", "milestone": "M9", "status": "halfway"}]}
-        self.assertTrue(any("halfway" in p for p in validate(bad, "spec")))
-        with mock.patch.object(buildlist, "spec", return_value=bad):
-            problems = buildlist.spec_problems()
-        self.assertTrue(any("M9" in p for p in problems), problems)
+        base = {"milestones": {"M1": "x"},
+                "items": [{"id": "a", "title": "A", "milestone": "M1"}]}
+        self.assertEqual(roadmap.items(base)[0]["status"], "planned")  # absent means planned
+        for bad in ({"milestones": {"M1": "x"},
+                     "items": [{"id": "a", "title": "A", "milestone": "M9"}]},
+                    {"milestones": {"M1": "x"},
+                     "items": [{"id": "a", "title": "A", "milestone": "M1", "status": "halfway"}]},
+                    {"milestones": {"M1": "x"},
+                     "items": [{"id": "a", "title": "A"}, {"id": "a", "title": "A again"}]}):
+            with self.assertRaises(ValueError, msg=str(bad)):
+                roadmap.items(bad)
 
     def test_every_catalog_entry_carries_a_hardware_need(self):
         from depthdriver.core import buildlist
@@ -316,20 +339,17 @@ class Catalogs(unittest.TestCase):
                                 if buildlist.needs_of(s, "action", a) == "none"),
                          ["export", "frame", "ingest", "keyframes", "lone-cleanup", "majority-vote", "material-maps", "mesh", "normal-map", "outline",
                           "palette-snap", "pixel", "proportion", "rig", "shade-steps", "sheet", "unfake"])
-        # Every spec item carries needs; a missing value fails the schema, so new items cannot
-        # sneak in unlabelled.
-        items = {i["id"]: i for i in buildlist.spec()["items"]}
-        for i in items.values():
-            self.assertEqual(buildlist.needs_of(i, "spec item", i["id"]), i["needs"], i["id"])
-        # Spot pins on live items (the 0.2.0 pins — starter-model, studio-drivers,
-        # mcp-server and the rest — were cleaned out with that line, issue #513).
-        self.assertEqual([items[k]["needs"] for k in
-                          ("second-clear-readiness", "generation-support", "animate-piece-refinement")],
-                         ["gpu"] * 3)
-        self.assertEqual([items[k]["needs"] for k in
-                          ("pin-move-support", "real-store-export", "studio-rebuild-completion", "readme-currency")],
-                         ["none"] * 4)
-        self.assertEqual(validate(buildlist.spec(), "spec"), [])
+        # Roadmap items (design/roadmap.yaml, the spec's replacement —
+        # issue #588): `needs` is optional in the new model, and in
+        # DepthDriver's modelling it is the hardware marker — an item
+        # carries it only to say the work needs a GPU, so the only
+        # value the field may carry here is "gpu" (no marker says the
+        # work needs no hardware, the way the spec's "none" did).
+        from depthdriver.core import roadmap
+
+        for i in roadmap.items():
+            if i.get("needs") is not None:
+                self.assertEqual(i["needs"], "gpu", i["id"])
         self.assertEqual(validate({"schema": "dd.workflows/1", "workflows": catalog.workflows()},
                                   "workflows"), [])
         self.assertEqual(validate({"schema": "dd.actions/1", "actions": catalog.actions()},
@@ -337,203 +357,79 @@ class Catalogs(unittest.TestCase):
         with self.assertRaises(ValueError):
             buildlist.needs_of({"id": "x"}, "workflow", "x")
 
-    def test_unscheduled_spec_items_carry_area_and_priority(self):
-        from depthdriver.core import buildlist
+    def test_holding_pen_replaces_unscheduled_items(self):
+        # The spec's unscheduled items (milestone: None, ordered by the
+        # area/priority fields the schema required on them) became the
+        # holding pen in the new model (issue #587): an item with no
+        # milestone waits there, and area / priority / roadmap_only
+        # have no home in design/roadmap.yaml by the field-fate decision
+        # recorded there — pinned here so the retired fields cannot
+        # creep back onto an item.
+        from depthdriver.core import roadmap
 
-        items = {i["id"]: i for i in buildlist.spec()["items"]}
-        nulls = [i for i in items.values() if i.get("milestone") is None]
-        for i in nulls:
-            self.assertIn(i["area"], ("foundations", "studio", "agents", "art", "hardware"), i["id"])
-            self.assertIn(i["priority"], ("high", "medium", "low"), i["id"])
-        # The pinned assignments that stood here (game-data, mcp-server and the rest)
-        # retired with the 0.2.0 line: those items are done and were cleaned out of
-        # the spec with it (issue #513); docs/ROADMAP-0.2.0.md carries their record,
-        # area and priority included. No unscheduled items are open today, so the
-        # loop above is the standing rule for any that reopen.
-        # The 8/12/24 GB profile measurements left the roadmap on 2026-12-07 (they need
-        # hardware the baseline 16 GB machine does not have); they live in
-        # docs/FUTURE-WORK.md, not in the spec.
+        for i in roadmap.source()["items"]:
+            for field in ("area", "priority", "roadmap_only"):
+                self.assertNotIn(field, i, i["id"])
+        # The 8/12/24 GB profile measurements are not roadmap items in
+        # either model (they need hardware the baseline machine does
+        # not have); they live in docs/FUTURE-WORK.md.
+        ids = {i["id"] for i in roadmap.items()}
         for gone in ("profile-8gb", "profile-12gb", "profile-24gb"):
-            self.assertNotIn(gone, items)
-        # The schema refuses a missing value, so a new unscheduled item cannot sneak
-        # in unlabelled — probed with synthetic items, since no live unscheduled
-        # item is left to mutate.
-        from depthdriver.config.schema import validate
+            self.assertNotIn(gone, ids)
 
-        import copy
+    def test_rendered_roadmap_matches_the_source(self):
+        # The rendering is GameRight's now (issue #587): the root
+        # ROADMAP.md is generated from design/roadmap.yaml and the
+        # roadmap gate (tools/roadmap_check.py) fails when it is stale.
+        # This test is the in-suite read of the same agreement: the
+        # progress the render claims is the progress the source holds,
+        # recomputed here from the source (derive, don't pin — #350),
+        # and every item the source carries appears in the render.
+        from depthdriver.core import roadmap
 
-        bad = copy.deepcopy(buildlist.spec())
-        bad["items"].append({"id": "unscheduled-probe", "title": "Probe", "want": "Probe.",
-                             "milestone": None, "needs": "none", "area": "foundations"})
-        self.assertTrue(any("missing priority" in p for p in validate(bad, "spec")), validate(bad, "spec"))
-        bad = copy.deepcopy(buildlist.spec())
-        bad["items"].append({"id": "unscheduled-probe", "title": "Probe", "want": "Probe.",
-                             "milestone": None, "needs": "none", "area": "misc", "priority": "high"})
-        self.assertTrue(any("misc" in p for p in validate(bad, "spec")), validate(bad, "spec"))
-
-    def test_roadmap_remaining_is_one_ordered_list(self):
-        import re
-
-        from depthdriver.core import buildlist
-
-        road = buildlist.roadmap_markdown()
-        rest = road.split("## What remains")[1].split("## What's done")[0]
-        rows = [ln for ln in rest.splitlines() if re.match(r"\d+\. \*\*", ln)]
-        # The remaining work is one numbered list: spec items not done, workflows
-        # not saved, actions not wired. Counts and groups are emergent from the
-        # catalogs, not decisions: derive them from the same entries the roadmap
-        # lists, so a new catalog entry must not break this test.
-        entries = ([(i.get("milestone"), buildlist.needs_of(i, "spec item", i["id"]), i["id"])
-                    for i in buildlist.open_items(roadmap=True)]
-                   + [(w.get("port"), buildlist.needs_of(w, "workflow", w["id"]), w["id"])
-                      for w in catalog.workflows() if catalog.workflow_file_state(w) == "missing"]
-                   + [(s.get("port"), buildlist.needs_of(s, "action", a), a)
-                      for a, s in sorted(catalog.actions().items()) if not s.get("wired")])
-        self.assertEqual(len(rows), len(entries))
-        self.assertEqual([int(ln.split(".", 1)[0]) for ln in rows], list(range(1, len(rows) + 1)))
-        counts = {}
-        for milestone, needs, entry_id in entries:
-            counts[milestone or "Not scheduled"] = counts.get(milestone or "Not scheduled", 0) + 1
-            row = next(ln for ln in rows if f"(`{entry_id}`" in ln or f"(`{entry_id}," in ln)
-            self.assertIn("needs a GPU / ComfyUI" if needs == "gpu" else "no hardware needed", row, entry_id)
-        for milestone, count in counts.items():
-            self.assertIn(f"### {milestone} ({count})", rest, milestone)
-        # Groups run in plan order (milestones as listed in the spec, Not scheduled last).
-        heads = [ln[4:].rsplit(" (", 1)[0] for ln in rest.splitlines() if ln.startswith("### ")]
-        plan = [m for m in buildlist.spec()["milestones"] if m in heads]
-        self.assertEqual(heads, plan + (["Not scheduled"] if "Not scheduled" in heads else []))
-        # The mirror rules, derived from the same catalogs (issue #350 —
-        # the literal list of done items and finished milestones this
-        # replaced staled every time another item flipped): a milestone
-        # with no remaining entries gets no group, and finished work
-        # leaves the list — spec items done, workflows saved, actions
-        # wired name no row.
-        for m in buildlist.spec()["milestones"]:
-            if m not in counts:
-                # The heading carries its count ("### M11 (1)"), so the
-                # absence check must match that form: the bare "### M1"
-                # is a prefix of "### M11" and would false-fire on it.
-                self.assertNotIn(f"### {m} (", rest, m)
-        finished = ([i["id"] for i in buildlist.spec()["items"] if i.get("status", "open") == "done"]
-                    + [w["id"] for w in catalog.workflows() if catalog.workflow_file_state(w) != "missing"]
-                    + [a for a, s in catalog.actions().items() if s.get("wired")])
-        for entry_id in finished:
-            self.assertFalse(any(f"(`{entry_id}`" in ln or f"(`{entry_id}," in ln for ln in rows), entry_id)
-
-    # The unscheduled-ordering test that stood here retired with the last
-    # unscheduled item: it derived its expectations from the live remaining
-    # list, which is now empty, so there is no order left to pin. If
-    # unscheduled items reopen, the ordering rule (no-hardware before GPU,
-    # high priority first) is buildlist's to re-pin then.
-
-    def test_roadmap_progress_and_done_match_the_catalogs(self):
-        from depthdriver.core import buildlist
-
-        road = buildlist.roadmap_markdown()
-        items = buildlist.spec()["items"]
-        # The roadmap's universe is the current line: the spec items (they live in
-        # the spec) plus the workflows and actions whose port milestone the spec
-        # still declares. A cleaned-out line's pieces keep their ports as history
-        # but no longer count or list here — the line's archive carries them
-        # (the 0.2.0 line's is docs/ROADMAP-0.2.0.md; issue #513).
-        miles = buildlist.spec()["milestones"]
-        workflows = [w for w in catalog.workflows() if w.get("port") in miles]
-        actions = {a: s for a, s in catalog.actions().items() if s.get("port") in miles}
-        spec_done = sum(1 for i in items if i.get("status", "open") == "done")
-        wf_saved = sum(1 for w in workflows if catalog.workflow_file_state(w) != "missing")
-        act_wired = sum(1 for s in actions.values() if s.get("wired"))
-        done = spec_done + wf_saved + act_wired
-        total = len(items) + len(workflows) + len(actions)
-        self.assertIn(f"**{done} of {total} pieces of work are done", road)
-        self.assertIn(f"- Spec items: {spec_done} of {len(items)} done", road)
-        if workflows:
-            self.assertIn(f"- Workflows: {wf_saved} of {len(workflows)} saved.", road)
-        if actions:
-            self.assertIn(f"- Actions: {act_wired} of {len(actions)} wired.", road)
-        done_sec = road.split("## What's done")[1]
-        self.assertTrue(done_sec.startswith(f" ({done})"), done_sec[:30])
-        checked = [ln for ln in done_sec.splitlines() if ln.startswith("- [x]")]
-        self.assertEqual(len(checked), done)
+        road = (REPO / "ROADMAP.md").read_text(encoding="utf-8")
+        items = roadmap.items()
+        milestoned = [i for i in items if i.get("milestone") is not None]
+        pen = [i for i in items if i.get("milestone") is None]
+        done = sum(1 for i in milestoned if i["status"] == "done")
+        pct = int(done * 100 / len(milestoned) + 0.5) if milestoned else 0
+        self.assertIn(f"**{done} of {len(milestoned)} pieces done ({pct}%), "
+                      f"and {len(pen)} in the holding pen.**", road)
+        open_counts = {s: sum(1 for i in milestoned if i["status"] == s)
+                       for s in ("in-progress", "pending-verification", "planned")}
+        self.assertIn(f"- Still open: {sum(open_counts.values())} "
+                      f"({open_counts['in-progress']} in progress, "
+                      f"{open_counts['pending-verification']} pending verification, "
+                      f"{open_counts['planned']} planned).", road)
         for i in items:
-            if i.get("status", "open") == "done":
-                self.assertIn(f"(`{i['id']}`", done_sec, i["id"])
-            else:
-                self.assertNotIn(f"**{i['title']}**", done_sec, i["id"])
+            self.assertIn(f"(`{i['id']}`", road, i["id"])
 
-    def test_milestone_states_follow_the_mechanical_rule(self):
-        from depthdriver.core import buildlist
+    def test_milestone_states_follow_the_derived_rule(self):
+        # A milestone's state is DERIVED from its items, never written
+        # in the source (the rule design/roadmap.yaml's header states):
+        # planned = no items yet, audited = items exist and none has
+        # started, in-progress = some pieces done or started but not
+        # all done, done = every piece done; pending-verification does
+        # not count as done. Recomputed from the source and checked
+        # against the rendered table, the way the retired test checked
+        # the spec's declared states against its mechanical rule.
+        from depthdriver.core import roadmap
 
-        # Milestone states are mechanical (see spec.yaml): planned =
-        # nothing done, in-progress = some done and not all, done = every
-        # piece done; a piece counts by the catalog rules (spec items by
-        # status, workflows saved, actions wired). The spec's declared
-        # states are checked against that rule, recomputed here from the
-        # catalogs, instead of against a second literal copy of them —
-        # the literal lists this replaced were the same fact in two
-        # files, and every legitimate flip taxed a merge to sync them
-        # (issue #350). A milestone part-way may also sit at pending
-        # verification: that word is a declared overlay the counts alone
-        # do not decide, so either part-way word is accepted there. A
-        # milestone with no pieces at all is the other case the counts
-        # cannot decide: M9 is planned (its work never started) and M2
-        # is done (its work finished without countable pieces), so a
-        # zero-piece milestone may read either way.
-        spec = buildlist.spec()
-        declared = spec.get("milestone_states") or {}
-        words = {}
-        for m in spec["milestones"]:
-            # The reading renders the spec's declared state through the
-            # word map — checked against the declaration itself, so a
-            # broken milestone_state cannot hide behind its own output.
-            words[m] = buildlist.MILESTONE_STATES[declared.get(m, "planned")]
-            self.assertEqual(buildlist.milestone_state(m), words[m], m)
-            done = total = 0
-            for i in spec["items"]:
-                if i.get("milestone") == m:
-                    total += 1
-                    done += i.get("status", "open") == "done"
-            for w in catalog.workflows():
-                if w.get("port") == m:
-                    total += 1
-                    done += catalog.workflow_file_state(w) != "missing"
-            for s in catalog.actions().values():
-                if s.get("port") == m:
-                    total += 1
-                    done += bool(s.get("wired"))
-            if total == 0:
-                expected = ("", "Done")  # no pieces: the counts cannot decide
-            elif done == 0:
-                expected = ("",)  # planned renders blank
-            elif done == total:
-                expected = ("Done",)
+        road = (REPO / "ROADMAP.md").read_text(encoding="utf-8")
+        items = roadmap.items()
+        for m, title in roadmap.milestones().items():
+            mine = [i for i in items if i.get("milestone") == m]
+            done = sum(1 for i in mine if i["status"] == "done")
+            if not mine:
+                state = "Planned"
+            elif done == len(mine):
+                state = "Done"
+            elif any(i["status"] != "planned" for i in mine):
+                state = "In Progress"
             else:
-                expected = ("In Progress", "Pending Verification")
-            self.assertIn(words[m], expected, f"{m}: {done} of {total} done")
-        self.assertEqual(buildlist.MILESTONE_STATES["pending-verification"], "Pending Verification")
-        # The open list is exactly the spec's not-done items, statuses
-        # carried through — done items leave it, derived rather than
-        # named one by one.
-        states = {i["id"]: i.get("status", "open") for i in buildlist.open_items(roadmap=True)}
-        self.assertEqual(states, {i["id"]: i.get("status", "open") for i in spec["items"]
-                                  if i.get("status", "open") != "done"})
-        road = buildlist.roadmap_markdown()
-        # Every milestone's table row carries its spec title and the
-        # state word the rule gives it (a blank state renders Planned).
-        for m, title in spec["milestones"].items():
-            self.assertIn(f"| {m} | {title} | {words[m] or 'Planned'} |", road, m)
-        # The closing section rides the spec's closing note: it is
-        # present exactly when the spec carries one.
-        self.assertEqual("## Initial Work Completed" in road, bool(spec.get("closing_note")))
-        # Done spec items render as checked rows in the done section, derived
-        # from the spec rather than named one by one: the literal row this
-        # replaces (studio-drivers) was cleaned out with the 0.2.0 line
-        # (issue #513) and its row lives in docs/ROADMAP-0.2.0.md now. The
-        # current line has no done items yet, so today this also pins the
-        # section present-but-empty.
-        done_rows = {ln for ln in road.splitlines() if ln.startswith("- [x]")}
-        self.assertEqual(done_rows,
-                         {f"- [x] **{i['title']}** (`{i['id']}`" + (", roadmap only)" if i.get("roadmap_only") else ")")
-                          for i in spec["items"] if i.get("status", "open") == "done"})
+                state = "Audited"
+            self.assertIn(f"| {m} | {title} | {state} |", road, m)
+            self.assertIn(f"{done} of {len(mine)} done", road, m)
 
     def test_wired_actions_are_the_ported_ones(self):
         # Every action flipped to wired has a real driver behind it; flip this list

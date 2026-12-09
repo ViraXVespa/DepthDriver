@@ -13,7 +13,7 @@ from __future__ import annotations
 
 from depthdriver import NAME
 from depthdriver.config.schema import validate
-from depthdriver.core import buildlist, catalog, chain
+from depthdriver.core import catalog, chain
 from depthdriver.core.notproven import CHECK_NOT_PROVEN, not_proven
 from depthdriver.core.status import Status
 from depthdriver.core.store import Layout, Store
@@ -100,12 +100,9 @@ def run_check(game, how: str = "") -> dict:
     for p in scenarios_mod.check_problems(game):
         problem(p)
     for name, doc in (("actions", {"schema": "dd.actions/1", "actions": catalog.actions()}),
-                      ("workflows", {"schema": "dd.workflows/1", "workflows": catalog.workflows()}),
-                      ("spec", buildlist.spec())):
+                      ("workflows", {"schema": "dd.workflows/1", "workflows": catalog.workflows()})):
         for p in validate(doc, name, f"{NAME} {name} catalog"):
             problem(p)
-    for p in buildlist.spec_problems():
-        problem(p)
     from depthdriver.comfy.variants import workflow_variant_problems
 
     for p in workflow_variant_problems():

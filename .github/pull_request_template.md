@@ -12,7 +12,7 @@
 
 - [ ] `python -m unittest discover -s tests/unit -t .`
 - [ ] `python tools/release_check.py`
-- [ ] `python dd.py build-list --roadmap --check` and `python dd.py build-list --game tests/fixtures/minigame --check`
+- [ ] `python tools/roadmap_check.py` (the GameRight roadmap gate) and `python dd.py build-list --game tests/fixtures/minigame --check`
       (regenerated and committed if they changed)
 - [ ] `python dd.py profiles --check` (if profiles or the workflow catalog changed)
 - [ ] `python tests/e2e/e2e.py` (if the studio changed), and on a fresh `dd init` game for type changes

@@ -128,8 +128,8 @@ def main(argv: list[str] | None = None) -> int:
     else:
         print("check_pr: no unit tests touch this change; skipping the unit step")
     steps.append(("release check", [VENV, "tools/release_check.py"], None))
-    steps.append(("generated lists are current",
-                  [VENV, "dd.py", "build-list", "--roadmap", "--check"], None))
+    steps.append(("roadmap is current (GameRight check on design/roadmap.yaml)",
+                  [VENV, "tools/roadmap_check.py"], None))
     steps.append(("generated game list is current",
                   [VENV, "dd.py", "build-list", "--game", "tests/fixtures/minigame", "--check"], None))
     steps.append(("hardware profiles are valid", [VENV, "dd.py", "profiles", "--check"], None))
@@ -137,6 +137,7 @@ def main(argv: list[str] | None = None) -> int:
     steps.append(("docs copies agree with their sources", [VENV, "tools/docs_check.py"], None))
     steps.append(("CLI reference matches the parser", [VENV, "tools/cli_doc.py"], None))
     steps.append(("MCP doc inventory matches the registry", [VENV, "tools/mcp_doc.py"], None))
+    steps.append(("showcase page is current", [VENV, "tools/build_showcase.py"], None))
     steps.append(("dd check on the fake game", [VENV, "dd.py", "check", "--game", "tests/fixtures/minigame"], None))
     with tempfile.TemporaryDirectory(prefix="dd-check-pr-") as tmp:
         tmp_path = Path(tmp)

@@ -166,6 +166,11 @@ class Plan(Base):
         secs = [n["inputs"].get("seconds") or n["inputs"].get("seconds_total") for n in p.api.values()
                 if "seconds" in n["inputs"] or "seconds_total" in n["inputs"]]
         self.assertEqual(secs, [1.5, 1.5])
+        # The length that reached the workflow is recorded in `used`, so a
+        # run's recorded request carries its duration (#610: an audio run
+        # with no recorded seconds was how a cue stretched to the graph's
+        # saved default went unseen).
+        self.assertEqual(p.used.get("seconds"), 1.5)
 
     def test_audio_ask_travels_alone(self):
         # A sound's description is the whole ask: the style lock and the subject's
@@ -302,6 +307,130 @@ class Plan(Base):
         self.assertEqual(len(W.by_class(p.api, "SetLatentNoiseMask")), 1)
         prompt = W.by_title(p.api, "DD:prompt")[1]["inputs"]["prompt"]
         self.assertIn("stone", prompt)
+
+    def test_wang_mask_holds_in_the_filled_graph(self):
+        """#608: the noise mask must sit on a latent that holds the placed
+        materials — the Qwen encoder's own latent is empty, so a mask on it
+        held nothing and the sampler redrew the whole tile. The filled graph
+        VAE-encodes the two materials composited through the mask, samples
+        that at the saved 0.8, and composites the decode back over the first
+        material through the same mask before saving."""
+        p = R.plan(self.game, "wang-tile", type_id="coin", step="art", workflow="wang-masked-edit",
+                   images=[Path("grass.png"), Path("stone.png")], mask=Path("mask-03.png"), seed=7)
+        api = p.api
+        noise_mask = W.by_class(api, "SetLatentNoiseMask")[0][1]
+        encode_id = noise_mask["inputs"]["samples"][0]
+        encode = api[encode_id]
+        self.assertEqual(encode["class_type"], "VAEEncode")
+        placed_id = encode["inputs"]["pixels"][0]
+        placed = api[placed_id]
+        self.assertEqual(placed["class_type"], "ImageCompositeMasked")
+        by_image = {n["inputs"]["image"]: nid for nid, n in W.by_class(api, "LoadImage")}
+        self.assertEqual(placed["inputs"]["destination"], [by_image["grass.png"], 0])
+        self.assertEqual(placed["inputs"]["source"], [by_image["stone.png"], 0])
+        mask_id = W.by_class(api, "LoadImageMask")[0][0]
+        self.assertEqual(placed["inputs"]["mask"], [mask_id, 0])
+        self.assertEqual(noise_mask["inputs"]["mask"], [mask_id, 0])
+        sampler = W.by_class(api, "KSampler")[0][1]
+        self.assertEqual(sampler["inputs"]["denoise"], 0.8)
+        save = W.by_class(api, "SaveImage")[0][1]
+        final = api[save["inputs"]["images"][0]]
+        self.assertEqual(final["class_type"], "ImageCompositeMasked")
+        self.assertEqual(final["inputs"]["destination"], [by_image["grass.png"], 0])
+        decode_id = W.by_class(api, "VAEDecode")[0][0]
+        self.assertEqual(final["inputs"]["source"], [decode_id, 0])
+        self.assertEqual(final["inputs"]["mask"], [mask_id, 0])
+
+    def test_proportion_fix_mask_holds_in_the_filled_graph(self):
+        """#608, the inpaint sibling: the noise mask sits on the VAE encoding
+        of the source picture (not the Qwen encoder's empty latent), and the
+        save reads the decode composited back over the source through the
+        mask, so unmasked pixels reach the saved picture unchanged.
+
+        Round 2: the encoding is NOT of the raw source. Live proof showed
+        this Qwen path preserves whatever latent it is fed in the masked
+        region even at denoise 1.0, so the covered content survived the
+        fill (~2% changed). The graph therefore erases the covered region
+        to flat neutral grey BEFORE the encode — a solid EmptyImage at the
+        source's own size composited in through the same mask — so the
+        sampler latent carries no covered content to preserve (the
+        coordinator's flat-fill probe replaced 92% of the covered content,
+        against ~1% for the untouched-source latent).
+
+        Round 3: the pre-fill alone was not enough either — live proof of
+        round 2 replaced only 9.1% of the covered content. The covered
+        content is anchored twice: once in the fed latent, and again in
+        the positive encode's reference image, and with that reference
+        present the model reconstructs the covered region instead of
+        changing it. The positive encode therefore takes NO reference
+        image: the picture still reaches the sampler through its
+        pre-filled latent, so the encode's second, semantic copy is the
+        one that goes away (probe D — pre-fill plus reference dropped —
+        replaced 91.7%, over the 90% bar)."""
+        p = R.plan(self.game, "inpaint", type_id="coin", step="art", workflow="proportion-fix",
+                   images=[Path("card.png")], mask=Path("mask.png"), seed=7,
+                   prompt="Fill the masked centre with the plain green background.")
+        api = p.api
+        noise_mask = W.by_class(api, "SetLatentNoiseMask")[0][1]
+        encode = api[noise_mask["inputs"]["samples"][0]]
+        self.assertEqual(encode["class_type"], "VAEEncode")
+        image_id = W.by_title(api, "DD:image")[0]
+        mask_id = W.by_class(api, "LoadImageMask")[0][0]
+        # The encode is fed by the pre-fill composite, never the raw source.
+        prefill_id, prefill = W.by_title(api, "Erase the covered content before encoding")
+        self.assertEqual(encode["inputs"]["pixels"], [prefill_id, 0])
+        self.assertEqual(prefill["class_type"], "ImageCompositeMasked")
+        self.assertEqual(prefill["inputs"]["destination"], [image_id, 0])
+        self.assertEqual(prefill["inputs"]["mask"], [mask_id, 0])
+        # The fill it composites in is a flat neutral grey at the source's
+        # own size: an EmptyImage (0x808080) sized by GetImageSize(DD:image).
+        fill = api[prefill["inputs"]["source"][0]]
+        self.assertEqual(fill["class_type"], "EmptyImage")
+        self.assertEqual(fill["inputs"]["color"], 0x808080)
+        self.assertEqual(fill["inputs"]["batch_size"], 1)
+        size_id = fill["inputs"]["width"][0]
+        self.assertEqual(api[size_id]["class_type"], "GetImageSize")
+        self.assertEqual(api[size_id]["inputs"]["image"], [image_id, 0])
+        self.assertEqual(fill["inputs"]["width"], [size_id, 0])
+        self.assertEqual(fill["inputs"]["height"], [size_id, 1])
+        self.assertEqual(noise_mask["inputs"]["mask"], [mask_id, 0])
+        # Round 3: the positive encode (DD:prompt, the sampler's positive)
+        # carries no image input at all — in particular no images.image_1
+        # linked from the DD:image loader. The latent path above still
+        # starts from that same image (through the pre-fill composite), so
+        # the picture reaches the sampler only through its latent.
+        sampler = W.by_class(api, "KSampler")[0][1]
+        positive_id, positive = W.by_title(api, "DD:prompt")
+        self.assertEqual(sampler["inputs"]["positive"], [positive_id, 0])
+        self.assertEqual(positive["class_type"], "TextEncodeQwenImage21")
+        self.assertFalse([k for k in positive["inputs"] if k.startswith("images.")],
+                         f"positive encode still takes a reference image: {positive['inputs']}")
+        self.assertNotIn([image_id, 0], list(positive["inputs"].values()))
+        # Denoise stays at the saved 1.0 — the anchoring was the latent's
+        # content, not the strength.
+        self.assertEqual(sampler["inputs"]["denoise"], 1.0)
+        # Exactly two composites: the pre-fill and the decode-side one.
+        self.assertEqual(len(W.by_class(api, "ImageCompositeMasked")), 2)
+        save = W.by_class(api, "SaveImage")[0][1]
+        final = api[save["inputs"]["images"][0]]
+        self.assertEqual(final["class_type"], "ImageCompositeMasked")
+        self.assertEqual(final["inputs"]["destination"], [image_id, 0])
+        decode_id = W.by_class(api, "VAEDecode")[0][0]
+        self.assertEqual(final["inputs"]["source"], [decode_id, 0])
+        self.assertEqual(final["inputs"]["mask"], [mask_id, 0])
+
+    def test_unmasked_qwen_edit_keeps_the_encoder_latent(self):
+        """The masked-edit fix stays in its family: the unmasked Qwen edit
+        graph still samples the encoder's latent directly, with no VAE
+        encode, no noise mask and no composite."""
+        p = R.plan(self.game, "edit", type_id="coin", step="art", workflow="qwen-int8-edit",
+                   images=[Path("card.png")], seed=7)
+        self.assertFalse(W.by_class(p.api, "SetLatentNoiseMask"))
+        self.assertFalse(W.by_class(p.api, "VAEEncode"))
+        self.assertFalse(W.by_class(p.api, "ImageCompositeMasked"))
+        sampler = W.by_class(p.api, "KSampler")[0][1]
+        latent_from = p.api[sampler["inputs"]["latent_image"][0]]
+        self.assertEqual(latent_from["class_type"], "TextEncodeQwenImage21")
 
     def test_unknown_setting_is_plain_words(self):
         with self.assertRaisesRegex(R.RunError, "unknown setting cfg"):
@@ -468,6 +597,46 @@ class SizeWarning(Base):
         json.loads(out.getvalue())  # stdout is still the filled prompt alone
         self.assertIn("1024x1024", err.getvalue())
         self.assertIn("512x512", err.getvalue())
+
+
+class DefaultSize(Base):
+    """Issue #616: no size asked for must mean the model's native pool, not
+    the workflow file's saved placeholder latent. The generate action asks
+    for no size; on Klein (saved latent 256x256, pool 1024) that drew a
+    blank biome material, twice, while Klein's sized workflow case painted."""
+
+    def test_klein_with_no_size_asked_runs_at_its_native_pool(self):
+        p = R.plan(self.game, "still", type_id="coin", step="art", workflow="klein-base-4b", seed=1)
+        self.assertEqual((p.used["width"], p.used["height"]), (1024, 1024))
+        latent = W.by_class(p.api, "EmptyFlux2LatentImage")[0][1]["inputs"]
+        self.assertEqual((latent["width"], latent["height"]), (1024, 1024))
+        self.assertEqual(p.warnings, [])
+
+    def test_klein_edit_with_no_size_asked_runs_at_its_native_pool(self):
+        p = R.plan(self.game, "edit", type_id="coin", step="art", workflow="klein-base-4b-edit",
+                   images=[Path("a.png")], seed=1)
+        self.assertEqual((p.used["width"], p.used["height"]), (1024, 1024))
+
+    def test_an_asked_for_small_size_still_runs_small_and_now_warns_on_klein(self):
+        # Warn-don't-block stands for an explicit ask; recording Klein's pool
+        # is what makes the warning able to fire for it at all.
+        p = R.plan(self.game, "still", type_id="coin", step="art", workflow="klein-base-4b",
+                   size=(256, 256), seed=1)
+        self.assertEqual((p.used["width"], p.used["height"]), (256, 256))
+        self.assertEqual(len(p.warnings), 1)
+        self.assertIn("1024x1024", p.warnings[0])
+
+    def test_a_model_with_no_recorded_pool_keeps_its_saved_size(self):
+        p = R.plan(self.game, "still", type_id="coin", step="art", workflow="zimage-turbo", seed=1)
+        self.assertNotIn("width", p.used)
+        self.assertNotIn("height", p.used)
+        self.assertEqual(p.warnings, [])
+
+    def test_a_one_sided_settings_size_is_not_completed_by_the_default(self):
+        p = R.plan(self.game, "still", type_id="coin", step="art", workflow="klein-base-4b",
+                   settings={"width": 512}, seed=1)
+        self.assertEqual(p.used["width"], 512)
+        self.assertNotIn("height", p.used)
 
 
 class Cancel(Base):
