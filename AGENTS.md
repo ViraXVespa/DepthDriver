@@ -1,7 +1,9 @@
 # For agents and bots working on DepthDriver
 
 Welcome! The short version, for any agent (and the humans who steer them). Details are in
-[CONTRIBUTING.md](CONTRIBUTING.md); the plan is in [docs/ROADMAP.md](docs/ROADMAP.md). The
+[CONTRIBUTING.md](CONTRIBUTING.md); the plan's source of truth is
+[design/roadmap.yaml](design/roadmap.yaml) (rendered at [ROADMAP.md](ROADMAP.md);
+edit it through the GameRight tooling, docs/GAMERIGHT.md). The
 operational lessons the project has already paid for — model traps, honest measuring, how
 verification and merging work here — are in [docs/field-notes/](docs/field-notes/README.md);
 read the note that matches your work before repeating an expensive mistake.

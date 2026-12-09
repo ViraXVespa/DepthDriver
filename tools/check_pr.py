@@ -128,8 +128,8 @@ def main(argv: list[str] | None = None) -> int:
     else:
         print("check_pr: no unit tests touch this change; skipping the unit step")
     steps.append(("release check", [VENV, "tools/release_check.py"], None))
-    steps.append(("generated lists are current",
-                  [VENV, "dd.py", "build-list", "--roadmap", "--check"], None))
+    steps.append(("roadmap is current (GameRight check on design/roadmap.yaml)",
+                  [VENV, "tools/roadmap_check.py"], None))
     steps.append(("generated game list is current",
                   [VENV, "dd.py", "build-list", "--game", "tests/fixtures/minigame", "--check"], None))
     steps.append(("hardware profiles are valid", [VENV, "dd.py", "profiles", "--check"], None))

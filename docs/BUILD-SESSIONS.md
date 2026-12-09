@@ -24,7 +24,7 @@ palette, packing, restack paste, Godot TileSet writing and OpenCV checks. See [W
    python dd.py check --game <game>
    python -m unittest discover -s tests/unit -t .
    python tools/release_check.py
-   python dd.py build-list --roadmap --check
+   python tools/roadmap_check.py
    python dd.py build-list --game tests/fixtures/minigame --check
    python tests/e2e/e2e.py --game <game>
    ```

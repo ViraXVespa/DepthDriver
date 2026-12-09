@@ -1,8 +1,8 @@
 # GameRight tooling
 
 DepthDriver uses [GameRight](https://github.com/ViraXVespa/GameRight) as
-**installed tooling** for its roadmap, code map, and design documentation
-(the adoption is issue #585). GameRight is never a DepthDriver runtime
+**installed tooling** for its roadmap, code map, design documentation,
+and changelog (the adoption is issue #585). GameRight is never a DepthDriver runtime
 dependency: nothing in the shipped `dd` package imports it, it is not in
 `requirements.txt` or `pyproject.toml`, and the repo carries no copy of it.
 
@@ -29,6 +29,49 @@ Install into its **own** environment — never the repo venv:
 python3 -m venv ~/.venvs/gameright
 ~/.venvs/gameright/bin/pip install -r tools/requirements-gameright.txt
 ```
+
+## Where the roadmap lives in the tooling split
+
+- **Editing and rendering** the roadmap is the tooling's job:
+  `gameright doc roadmap` (add / set / render / check) over
+  `design/roadmap.yaml`, the single source of truth (issue #587).
+- **The gate** is `tools/roadmap_check.py` (run by `tools/check_pr.py`):
+  it locates the pinned install and runs `gameright doc roadmap check`,
+  which validates the source and fails when the renders (root
+  `ROADMAP.md`, the README progress block, `roadmap-badge.json`) are
+  stale. It replaced the retired `dd build-list --roadmap --check`
+  gate in issue #588.
+- **Reading inside `dd`** is `depthdriver/core/roadmap.py`: the MCP
+  `roadmap` / `roadmap_item` tools and the studio's Verify plan list
+  read `design/roadmap.yaml` directly with PyYAML. Nothing in the
+  shipped package imports GameRight.
+
+## The changelog surface (2026-12-09, issue #592)
+
+The changelog discipline runs from the 0.3.0 line: a root
+`CHANGELOG.md` (the release record; its newest heading, 0.2.0, is
+the derivation base — this repo has no `v*` tags for the fallback
+to read) plus one entry file per change in `changelog/unreleased/`,
+each declaring `bump:` and `ship:`. The working summary is
+[`changelog/README.md`](../changelog/README.md). The version is
+derived, never stamped between releases:
+
+```
+$ gameright doc changelog next --root .
+base: 0.2.0 (from CHANGELOG.md)
+pending entries: 6
+next version: 0.3.0
+ships: yes
+RESULT INFO action=next base=0.2.0 base_from=changelog version=0.3.0 ships=yes
+```
+
+The six pending entries seed the surface from the 0.3.0 work that
+had already landed when the discipline was adopted (the studio
+rebuild, `dd setup`, the `bench_result` telemetry event, the smoke
+review flow, the studio name prompt, and the adoption itself);
+from here on, every change carries its own entry in its own PR.
+Wiring `doc changelog check` into CI is the adoption's CI step
+(issue #593).
 
 ## First checks on this tree (2026-12-09, issue #586)
 

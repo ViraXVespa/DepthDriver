@@ -21,7 +21,7 @@ from depthdriver import shared
 from depthdriver.comfy import workflows as comfy_workflows
 from depthdriver.config.host import host_path, load_host, update_host, who
 from depthdriver.config.load import Game
-from depthdriver.core import buildlist, catalog, chain, flow, profiles
+from depthdriver.core import buildlist, catalog, chain, flow, profiles, roadmap
 from depthdriver.core.notproven import REVIEW_NOT_PROVEN, VERIFY_NOT_PROVEN, not_proven
 from depthdriver.core.jobs import Cancelled, Job
 from depthdriver.core.backends import db_path_for
@@ -34,6 +34,31 @@ from depthdriver.data import upload_lore as data_upload_lore
 from depthdriver.style import packs as packs_mod
 
 UI_KEY = "studio"
+
+
+def _as_sentence(text: str) -> str:
+    """One prompt part as a whole sentence: the words exactly as written, with a
+    full stop added only when they carry no terminal punctuation of their own —
+    never a second mark spliced after theirs (\"sparks.\" + \", drawn as\" gave
+    \"sparks., drawn as\", issue #609)."""
+    text = " ".join(str(text or "").split())
+    return text if not text or text[-1] in ".!?" else text + "."
+
+
+def _flatanim_body(description: str, count: int, loop: bool) -> str:
+    """The flatanim ask as whole sentences, in order: the subject's look, once and
+    with its punctuation intact, then the strip boilerplate, then the loop
+    sentence when the clip loops. With no look the boilerplate stands alone."""
+    parts = [_as_sentence(description)] if str(description or "").strip() else []
+    parts.append(_as_sentence(
+        f"Drawn as one horizontal strip of {count} animation frames of the same subject, "
+        "side by side in order, evenly spaced, the subject the same size and in the same "
+        "position in every frame, plain background"))
+    if loop:
+        parts.append("The last frame is identical to the first frame, so the strip loops.")
+    return " ".join(parts)
+
+
 # The guide-redraw action's words for each facing it can be asked for: the
 # viewpoint named the way a prompt needs it (docs/design/guide-redraw.md).
 _GUIDE_FACING_VIEWS = {
@@ -489,7 +514,7 @@ class Backend:
         "Step kinds" for kinds) so the screen can fold the long list into sections.
         `checked` counts the ones already marked, so the screen can say "X of Y marked".
         `plan` holds the repo plan items waiting for someone with the hardware to confirm (status
-        pending-verification in spec.yaml): the studio cannot mark those, they are confirmed by updating
+        pending-verification in design/roadmap.yaml): the studio cannot mark those, they are confirmed by updating
         the plan, so they carry no mark buttons — only the words. Today that list is empty.
         `groups` carries each group's own marked/total for the screen's group summaries, counted
         here over the same sets the rows come from, and each pending row carries a `note`: the one
@@ -577,7 +602,7 @@ class Backend:
                             "how": f"Run a step that uses {spec['label']} once, look at what it makes, then say if it worked."})
         plan = [{"key": i["id"], "title": i["title"], "about": i["want"],
                  "how": "Needs the real hardware to run or confirm. Confirm it by updating the plan in the repo."}
-                for i in buildlist.open_items(roadmap=True) if i.get("status") == "pending-verification"]
+                for i in roadmap.open_items() if i["status"] == "pending-verification"]
         return {"checked": checked, "pending": pending, "total": checked + len(pending), "plan": plan,
                 "groups": group_counts,
                 "notProven": not_proven(VERIFY_NOT_PROVEN),
@@ -4707,17 +4732,16 @@ class Backend:
             shrunk = max(64, (4096 // count // 8) * 8)
             fh = max(64, (round(fh * shrunk / fw) // 8) * 8)
             fw = shrunk
-        strip_words = (f"one horizontal strip of {count} animation frames of the same subject, side by side "
-                       "in order, evenly spaced, the subject the same size and in the same position in every "
-                       "frame, plain background")
-        if fields.get("loop"):
-            strip_words += "; the last frame is identical to the first frame, so the strip loops"
         # The prompt body names the subject first, in the step's own long/text words,
-        # then asks for the strip. Two plainer shapes were tried live and failed: the
-        # step's recipe body (one still, "at its brightest frame") filled the strip
-        # with pictograms, and the strip words alone let the model invent a character
-        # as the subject. A prompt the user wrote wins outright, with the strip words
-        # appended as adjust so the strip shape is still asked for.
+        # then asks for the strip, each part a whole sentence (issue #609: the old
+        # splice joined the look to the strip words with ", drawn as" — garbling a
+        # look that ended in its own full stop into "sparks.," — and compose then
+        # appended the subject's raw fields a second time, blend choice and all).
+        # Two plainer shapes were tried live and failed: the step's recipe body (one
+        # still, "at its brightest frame") filled the strip with pictograms, and the
+        # strip words alone let the model invent a character as the subject. A prompt
+        # the user wrote wins outright, with the strip sentences appended as adjust
+        # so the strip shape is still asked for.
         try:
             spec_fields = self.game.step_spec(doc["type"], step).get("fields") or []
         except (KeyError, TypeError):
@@ -4725,7 +4749,9 @@ class Backend:
         description = " ".join(str(fields.get(f["key"]) or "").strip() for f in spec_fields
                                if f.get("kind") in ("long", "text")
                                and isinstance(fields.get(f.get("key")), str)).strip()
-        body = f"{description}, drawn as {strip_words}" if description else strip_words
+        loop = bool(fields.get("loop"))
+        body = _flatanim_body(description, count, loop)
+        strip_words = _flatanim_body("", count, loop)
         user_prompt, run_negative, _own = self.run_words(subject_id, step, args)
         folder = self.wip() / "gen" / f"{subject_id}-{step}"
         job.emit("stage", f"Drawing {count} frames from the key picture", 20)
@@ -4733,7 +4759,11 @@ class Backend:
         try:
             plan = runner.run(self.game, "frames", workflow="frames-2d", client=self.comfy_client,
                               dest=folder, type_id=doc["type"], step=step, subject=subject_id,
-                              fields=fields, images=[key_path],
+                              # field_keys=[]: the body above already carries the
+                              # subject's words, so compose must not append the
+                              # step's fields (every string field, choices included)
+                              # behind it a second time.
+                              fields=fields, field_keys=[], images=[key_path],
                               adjust=strip_words if user_prompt else "",
                               prompt=user_prompt or body,
                               negative=run_negative,

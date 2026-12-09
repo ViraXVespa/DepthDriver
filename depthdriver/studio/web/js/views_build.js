@@ -329,7 +329,6 @@ async function buildList(onChange) {
   add("missing", "Missing workflows", sec("missing").rows, (rows) => buildGroups({ ...sec("missing"), rows }, onChange));
   add("seams", "Game seams", sec("seams").rows, (rows) => buildGroups({ ...sec("seams"), rows }, onChange));
   add("decide", "Still to decide", sec("decide").rows, (rows) => buildGroups({ ...sec("decide"), rows }, onChange));
-  add("spec", "Open spec items", sec("spec").rows, (rows) => buildGroups({ ...sec("spec"), rows }, onChange));
   add("notes", "Notes", sec("notes").rows, (rows) => buildGroups({ ...sec("notes"), rows }, onChange));
   return h("div", { class: "build-page" },
     readinessLine(b, recipes.length),

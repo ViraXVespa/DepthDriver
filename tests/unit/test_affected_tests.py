@@ -23,11 +23,23 @@ class Selector(unittest.TestCase):
         self.assertEqual(at.select_tests(["tests/unit/test_data.py"]), {"tests.unit.test_data"})
 
     def test_a_catalog_change_runs_the_catalog_tests(self):
-        got = at.select_tests(["depthdriver/catalog/spec.yaml"])
+        got = at.select_tests(["depthdriver/catalog/actions.yaml"])
         self.assertIn("tests.unit.test_config", got)
         self.assertIn("tests.unit.test_comfy", got)
         self.assertIn("tests.unit.test_studio", got)  # the studio loads the catalog
-        self.assertIn("tests.unit.test_mcp", got)  # test_mcp reads the spec through buildlist (since the derive-pins landing, PR #378)
+        # test_mcp stood here while it read the spec through buildlist;
+        # since issue #588 it reads the roadmap through core.roadmap
+        # instead (the roadmap mapping below), and it is in ALWAYS_RUN,
+        # so the PR path runs it on every change regardless.
+
+    def test_a_roadmap_change_runs_the_roadmap_tests(self):
+        # design/roadmap.yaml is the roadmap's source of truth since
+        # issue #587; the tests that read it through core.roadmap run
+        # when it changes (issue #588 wired this mapping).
+        got = at.select_tests(["design/roadmap.yaml"])
+        self.assertIn("tests.unit.test_config", got)
+        self.assertIn("tests.unit.test_mcp", got)
+        self.assertIn("tests.unit.test_vocabularies", got)
 
     def test_a_workflow_file_change_runs_the_workflow_tests(self):
         got = at.select_tests(["workflows/catalog.yaml"])
@@ -36,6 +48,14 @@ class Selector(unittest.TestCase):
     def test_a_docs_only_change_runs_nothing(self):
         self.assertEqual(at.select_tests(["README.md"]), set())
         self.assertEqual(at.select_tests(["docs/design/part-b.md"]), {"tests.unit.test_bricks"})
+
+    def test_a_design_doc_change_runs_the_tests_that_read_it(self):
+        # The settled designs live in design/ since the promotion (issue #589);
+        # the grep test reads them there, and the MCP doc carries the generated
+        # inventory the mcp_doc guard holds against the registry.
+        self.assertEqual(at.select_tests(["design/bricks.md"]), {"tests.unit.test_bricks"})
+        self.assertEqual(at.select_tests(["design/mcp-server.md"]),
+                         {"tests.unit.test_bricks", "tests.unit.test_mcp_doc"})
 
     def test_a_cross_cutting_change_runs_everything(self):
         # The guards still run either way; the unit step runs the full suite.
@@ -86,7 +106,7 @@ class Selector(unittest.TestCase):
         self.assertTrue(at.e2e_needed(["depthdriver/studio/server.py"]))
         self.assertTrue(at.e2e_needed(["tests/e2e/e2e.py"]))
         self.assertTrue(at.e2e_needed(["dd.py"]))
-        self.assertFalse(at.e2e_needed(["depthdriver/catalog/spec.yaml"]))
+        self.assertFalse(at.e2e_needed(["design/roadmap.yaml"]))
         self.assertFalse(at.e2e_needed(["README.md"]))
 
     def test_changed_files_from_a_real_diff(self):
