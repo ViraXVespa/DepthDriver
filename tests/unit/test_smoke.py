@@ -1358,6 +1358,32 @@ class VerdictTests(unittest.TestCase):
         self.assertEqual(review["failed"], ["magenta"])
         self.assertEqual(review["role"], "isolated")
 
+    def test_card_rectangle_is_unmistakably_oblong(self):
+        """The card's purple shape measures ~2:1 at every drawn size
+        (issue #618): at 91x86 it was nearly square and the review
+        case's model reasonably named it a square, failing a case whose
+        fixture was at fault. The aspect is measured off the rendered
+        card, not the draw call, so any redraw that drifts back toward
+        square fails here; the card judge's sample point for the
+        rectangle must also still land on the purple."""
+        import numpy as np
+
+        made = fixtures.build(self.dir / "fx")
+        purple = np.array([150, 40, 200])
+        for name in ("card", "card512", "card1024"):
+            with Image.open(made[name]) as im:
+                arr = np.asarray(im.convert("RGB"))
+            ys, xs = np.nonzero((arr == purple).all(axis=2))
+            self.assertGreater(len(xs), 0, name)
+            width = int(xs.max()) - int(xs.min()) + 1
+            height = int(ys.max()) - int(ys.min()) + 1
+            ratio = width / height
+            self.assertGreaterEqual(ratio, 1.8, f"{name}: rectangle is {width}x{height}")
+            self.assertLessEqual(ratio, 2.2, f"{name}: rectangle is {width}x{height}")
+            fx, fy = fixtures.CARD_REGIONS["rectangle"][0]
+            cx, cy = round(fx * (arr.shape[1] - 1)), round(fy * (arr.shape[0] - 1))
+            self.assertEqual(tuple(arr[cy, cx]), tuple(purple), name)
+
     def test_denoise_verdicts(self):
         """Noise halved passes; the noised card judged against itself
         fails — a denoise that changed nothing is a finding."""
