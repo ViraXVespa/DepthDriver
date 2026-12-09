@@ -243,7 +243,9 @@ def _request_from_result(spec: dict, result: dict, setups: list | None = None) -
 
 def _fixture_role(kind: str, name: str) -> str:
     """What one fixture was to a workflow run, in plain words."""
-    if name == "card":
+    if name.startswith("card"):
+        # The card at any drawn size (card, card512, card1024) is the
+        # test card — the same words review.py's fallback uses.
         return "The test card"
     if name == "guide":
         return "The guide it had to follow"

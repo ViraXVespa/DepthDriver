@@ -2435,41 +2435,55 @@ def real_mode_scenario(p, browser, game: Path, shots: Path, tag: str) -> Run:
             # shorter than the made frame's 300px in this item view.
             # With same-sizing off, each frame follows its own
             # picture's shape again.
-            given_img = item.locator("details.smoke-fold", has_text="What it was given") \
-                .locator(".smoke-img").first
-            made_img = item.locator("details.smoke-fold", has_text="What it made") \
-                .locator(".smoke-img").first
+            given_fold = item.locator("details.smoke-fold", has_text="What it was given")
+            made_fold = item.locator("details.smoke-fold", has_text="What it made")
+            for fold in (given_fold, made_fold):
+                if fold.evaluate("d => d.open") is False:
+                    fold.locator(":scope > summary").click()
+            given_img = given_fold.locator(".smoke-img").first
+            made_img = made_fold.locator(".smoke-img").first
 
             def pair_boxes():
-                gb, mb = given_img.bounding_box(), made_img.bounding_box()
-                return gb, mb
+                # The rects are read directly: bounding_box() waits
+                # for visibility and stability, which a fold's redraw
+                # can outwait; the rect is the fact being measured.
+                def rect(img):
+                    return img.evaluate(
+                        "el => { const r = el.getBoundingClientRect(); "
+                        "return { width: r.width, height: r.height }; }")
+                return rect(given_img), rect(made_img)
 
-            boxes = (None, None)
+            boxes = ({"width": 0}, {"width": 0})
             for _ in range(8):
                 boxes = pair_boxes()
-                if boxes[0] and boxes[1]:
+                if boxes[0]["width"] and boxes[1]["width"]:
                     break
                 pg.wait_for_timeout(250)
             gb, mb = boxes
-            assert gb and mb, "the pair's pictures have no boxes to measure"
+            assert gb["width"] and mb["width"], "the pair's pictures have no boxes to measure"
             assert abs(gb["width"] - mb["width"]) <= 1 and abs(gb["height"] - mb["height"]) <= 1, \
                 f"same size is on but the pair's frames differ: given {gb}, made {mb}"
-            chip("Same size").click()
-            for _ in range(8):
+            try:
+                chip("Same size").click()
+                for _ in range(8):
+                    if "eq" not in (pair.get_attribute("class") or "").split():
+                        break
+                    pg.wait_for_timeout(250)
+                gb, mb = pair_boxes()
+                assert abs(mb["width"] / mb["height"] - 3.0) < 0.3, \
+                    f"same size off: the wide made picture does not stand at its own shape: {mb}"
+                assert abs(gb["width"] / gb["height"] - 1.0) < 0.3, \
+                    f"same size off: the square given picture does not stand at its own shape: {gb}"
+            finally:
+                # Whatever the measurements found, the setting goes
+                # back on: the steps after this one meet the pair as
+                # they left it.
                 if "eq" not in (pair.get_attribute("class") or "").split():
-                    break
-                pg.wait_for_timeout(250)
-            gb, mb = pair_boxes()
-            assert gb and mb, "the pair's pictures have no boxes to measure"
-            assert abs(mb["width"] / mb["height"] - 3.0) < 0.3, \
-                f"same size off: the wide made picture does not stand at its own shape: {mb}"
-            assert abs(gb["width"] / gb["height"] - 1.0) < 0.3, \
-                f"same size off: the square given picture does not stand at its own shape: {gb}"
-            chip("Same size").click()
-            for _ in range(8):
-                if "eq" in (pair.get_attribute("class") or "").split():
-                    break
-                pg.wait_for_timeout(250)
+                    chip("Same size").click()
+                    for _ in range(8):
+                        if "eq" in (pair.get_attribute("class") or "").split():
+                            break
+                        pg.wait_for_timeout(250)
             assert "eq" in (pair.get_attribute("class") or "").split(), \
                 "same size did not come back on"
 
