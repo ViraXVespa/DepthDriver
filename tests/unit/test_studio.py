@@ -2416,6 +2416,52 @@ class Sound(unittest.TestCase):
         self.assertEqual(code, 400, out)
         self.assertIn("does not hold sounds", out["error"])
 
+    def _queued_seconds(self, fake):
+        """The lengths inside the graph the fake was actually queued."""
+        return [n["inputs"].get("seconds") or n["inputs"].get("seconds_total")
+                for graph in fake.queued for n in graph.values()
+                if "seconds" in (n.get("inputs") or {}) or "seconds_total" in (n.get("inputs") or {})]
+
+    def test_a_cue_sound_carries_the_declared_default_length(self):
+        """#610: the handler set no length at all, so the workflow graph's
+        saved default decided and a short cue came back as an ~8-second,
+        mostly silent file. The run now carries the sound action's
+        declared default (2 seconds, the workflow case's proved length)
+        into the graph, and the job's record of what was used carries it
+        too — that record is what a smoke request is built from."""
+        api = make_api(self.game, False)
+        fake = AudioFakeComfy()
+        api.b.comfy_client = fake
+        w = Walk(api, "real")
+        self._stats_open(api, w)
+        job = w.run("gold", "sound", "stats", {"cue": "pickup", "text": "A bright coin chime."})
+        self.assertEqual(job["status"], "done", job)
+        self.assertTrue(self._queued_seconds(fake))
+        self.assertEqual(set(self._queued_seconds(fake)), {2.0})
+        self.assertEqual(job["result"]["used"][0]["settings"].get("seconds"), 2.0)
+
+    def test_a_cue_sound_honours_an_asked_for_length(self):
+        api = make_api(self.game, False)
+        fake = AudioFakeComfy()
+        api.b.comfy_client = fake
+        w = Walk(api, "real")
+        self._stats_open(api, w)
+        job = w.run("gold", "sound", "stats",
+                    {"cue": "pickup", "text": "A bright coin chime.", "seconds": 3.5})
+        self.assertEqual(job["status"], "done", job)
+        self.assertEqual(set(self._queued_seconds(fake)), {3.5})
+        self.assertEqual(job["result"]["used"][0]["settings"].get("seconds"), 3.5)
+
+    def test_a_cue_sound_refuses_a_nonsense_length(self):
+        api = make_api(self.game, False)
+        api.b.comfy_client = AudioFakeComfy()
+        w = Walk(api, "real")
+        self._stats_open(api, w)
+        job = w.run("gold", "sound", "stats",
+                    {"cue": "pickup", "text": "A bright coin chime.", "seconds": 0})
+        self.assertEqual(job["status"], "error", job)
+        self.assertIn("more than zero seconds", job["error"])
+
     def test_sound_without_sheet_words_uses_the_cues_table_description(self):
         api = make_api(self.game, False)
         fake = AudioFakeComfy()
