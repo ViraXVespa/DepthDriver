@@ -1,0 +1,232 @@
+"""``dd setup``: hardware poll, the ±2 GB profile rule, download plans, gated
+files, and the host-file writer. Everything is faked — no GPU, no network,
+no real downloads (the fake fetch writes sparse files of the recorded size).
+"""
+import io
+import tempfile
+import unittest
+from contextlib import redirect_stdout
+from pathlib import Path
+from unittest import mock
+
+from depthdriver.cli.main import main
+from depthdriver.config.host import load_host, update_host
+from depthdriver.core import catalog
+from depthdriver.setup import core
+
+
+def _runner(stdout):
+    class R:
+        pass
+    r = R()
+    r.stdout = stdout
+    return lambda *a, **k: r
+
+
+class PollGpu(unittest.TestCase):
+    def test_parses_nvidia_smi(self):
+        with mock.patch.object(core.shutil, "which", return_value="/usr/bin/nvidia-smi"):
+            gpu = core.poll_gpu(runner=_runner("NVIDIA GeForce RTX 3080 Laptop GPU, 16384 MiB\n"))
+        self.assertEqual(gpu["name"], "NVIDIA GeForce RTX 3080 Laptop GPU")
+        self.assertEqual(gpu["vram_mib"], 16384)
+        self.assertEqual(gpu["vram_gb"], 16.0)
+
+    def test_no_smi_no_gpu(self):
+        with mock.patch.object(core.shutil, "which", return_value=None):
+            self.assertIsNone(core.poll_gpu())
+
+
+class Assess(unittest.TestCase):
+    def test_reference_card_takes_the_tested_profile(self):
+        v = core.assess(16.0)
+        self.assertEqual(v["auto"]["id"], "16gb")
+        self.assertFalse(v["below_all"])
+
+    def test_within_2gb_of_tested_still_auto(self):
+        self.assertEqual(core.assess(15.0)["auto"]["id"], "16gb")
+        self.assertEqual(core.assess(14.0)["auto"]["id"], "16gb")
+
+    def test_12gb_card_gets_untested_offers_not_a_silent_pick(self):
+        v = core.assess(12.0)
+        self.assertIsNone(v["auto"])
+        self.assertEqual([p["id"] for p in v["near_untested"]], ["12gb"])
+        self.assertEqual(v["highest"]["id"], "24gb")
+        self.assertFalse(v["below_all"])
+
+    def test_big_card_with_nothing_near_gets_the_highest_tier(self):
+        v = core.assess(20.0)
+        self.assertIsNone(v["auto"])
+        self.assertEqual(v["near_untested"], [])
+        self.assertEqual(v["highest"]["id"], "24gb")
+
+    def test_tiny_card_is_below_everything(self):
+        v = core.assess(4.0)
+        self.assertTrue(v["below_all"])
+        self.assertIsNone(v["auto"])
+
+
+class PlanFiles(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.models = Path(self.tmp.name) / "models"
+        self.models.mkdir()
+
+    def tearDown(self):
+        self.tmp.cleanup()
+
+    def test_klein_files_missing_then_ready(self):
+        rows = core.plan_files(["klein-base-4b"], self.models)
+        self.assertEqual({r["state"] for r in rows}, {"missing"})
+        for r in rows:
+            dest = self.models / "wherever" / r["file"]
+            dest.parent.mkdir(exist_ok=True)
+            with open(dest, "wb") as fh:
+                fh.truncate(int(r["source"]["size"]))
+        rows = core.plan_files(["klein-base-4b"], self.models)
+        self.assertEqual({r["state"] for r in rows}, {"ready"})
+
+    def test_wrong_size_is_named_not_overwritten(self):
+        (self.models / "flux2-vae.safetensors").write_bytes(b"tiny")
+        rows = {r["file"]: r for r in core.plan_files(["klein-base-4b"], self.models)}
+        self.assertEqual(rows["flux2-vae.safetensors"]["state"], "wrong-size")
+
+    def test_unrecorded_source_is_none_not_guessed(self):
+        rows = {r["file"]: r for r in core.plan_files(["hi3d-int8"], self.models)}
+        self.assertIsNone(rows["hi3d_v1_int8.safetensors"]["source"])
+        self.assertIsNotNone(rows["birefnet.safetensors"]["source"])
+
+    def test_gated_flags_ride_the_catalog(self):
+        rows = core.plan_files(["krea2-turbo"], self.models)
+        self.assertTrue(all(r["source"]["gated"] for r in rows))
+        self.assertTrue(all("krea" in r["source"]["page"] for r in rows))
+
+
+class Fetch(unittest.TestCase):
+    def test_fetch_writes_and_checks_size(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            dest = Path(tmp) / "diffusion_models" / "x.safetensors"
+            source = {"repo": "a/b", "path": "x.safetensors", "size": 5}
+            opener = lambda req, timeout=None: io.BytesIO(b"12345")
+            core.fetch(source, dest, opener=opener)
+            self.assertEqual(dest.read_bytes(), b"12345")
+            self.assertFalse(Path(str(dest) + ".part").exists())
+
+    def test_fetch_rejects_a_short_download(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            dest = Path(tmp) / "x.safetensors"
+            source = {"repo": "a/b", "path": "x.safetensors", "size": 9}
+            opener = lambda req, timeout=None: io.BytesIO(b"123")
+            with self.assertRaises(Exception):
+                core.fetch(source, dest, opener=opener)
+            self.assertFalse(dest.exists())
+
+
+class UpdateHost(unittest.TestCase):
+    def test_sets_values_and_keeps_the_rest(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "host.toml"
+            update_host(path, {("gpu", "profile"): "12gb"})
+            host = load_host({"DD_HOST_FILE": str(path)})
+            self.assertEqual(host["gpu"]["profile"], "12gb")
+            text = path.read_text(encoding="utf-8")
+            self.assertIn("# DepthDriver host file", text)  # template comments survive
+            update_host(path, {("telemetry", "enabled"): True, ("gpu", "vram_gb"): 12})
+            host = load_host({"DD_HOST_FILE": str(path)})
+            self.assertTrue(host["telemetry"]["enabled"])
+            self.assertEqual(host["gpu"]["vram_gb"], 12)
+            self.assertEqual(host["gpu"]["profile"], "12gb")
+
+
+def _fake_fetch(source, dest, token=None):
+    dest.parent.mkdir(parents=True, exist_ok=True)
+    with open(dest, "wb") as fh:
+        fh.truncate(int(source["size"]))
+    return dest
+
+
+class SetupCli(unittest.TestCase):
+    def run_setup(self, argv, gpu_gb, answers=(), comfy_root=True, preplace=()):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        root = Path(tmp.name)
+        models = root / "models"
+        models.mkdir()
+        for name in preplace:
+            p = models / name
+            with open(p, "wb") as fh:
+                fh.truncate(1)
+        host = root / "host.toml"
+        host.write_text(f'[comfy]\nroot = "{root}"\n' if comfy_root else "", encoding="utf-8")
+        out = io.StringIO()
+        fetches = []
+        def fetch(source, dest, token=None):
+            fetches.append(dest.name)
+            return _fake_fetch(source, dest, token)
+        with mock.patch.dict("os.environ", {"DD_HOST_FILE": str(host)}), \
+             mock.patch.object(core, "poll_gpu", return_value={"name": "Fake", "vram_mib": int(gpu_gb * 1024), "vram_gb": float(gpu_gb)}), \
+             mock.patch.object(core, "fetch", side_effect=fetch), \
+             mock.patch.object(core, "comfy_up", return_value=True), \
+             mock.patch("builtins.input", side_effect=list(answers)) as ask:
+            with redirect_stdout(out):
+                code = main(["setup", *argv])
+        return code, out.getvalue(), host, fetches
+
+    def test_16gb_auto_flow_downloads_and_reports_the_unrecorded(self):
+        code, out, host, fetches = self.run_setup([], 16)
+        self.assertIn("A tested profile covers your card", out)
+        self.assertIn("flux-2-klein-base-4b-fp8.safetensors", fetches)
+        self.assertIn("no download source is recorded", out)  # hi3d + stable-audio gaps, named
+        self.assertEqual(code, 1)
+        self.assertEqual(load_host({"DD_HOST_FILE": str(host)})["gpu"]["profile"], "16gb")
+
+    def test_16gb_with_everything_present_is_zero(self):
+        names = set()
+        for wid in core.profile_workflows(core.profiles.all_profiles()["16gb"]):
+            w = catalog.workflow(wid)
+            names.update((w.get("models") or {}).get("files") or [])
+        # preplace only the unrecorded ones; the rest arrive through the fake fetch
+        unrecorded = [n for n in names
+                      if not any((catalog.workflow(w).get("models") or {}).get("download", {}).get(n)
+                                 for w in core.profile_workflows(core.profiles.all_profiles()["16gb"]))]
+        code, out, host, fetches = self.run_setup([], 16, preplace=unrecorded)
+        self.assertEqual(code, 0, out)
+
+    def test_12gb_flow_offers_and_telemetry_only_on_yes(self):
+        code, out, host, fetches = self.run_setup([], 12, answers=["1", "y"])
+        self.assertIn("No tested profile covers a card within 2 GB of yours", out)
+        self.assertIn("untested 12 GB GPU", out)
+        host_doc = load_host({"DD_HOST_FILE": str(host)})
+        self.assertEqual(host_doc["gpu"]["profile"], "12gb")
+        self.assertTrue(host_doc["telemetry"]["enabled"])
+
+    def test_12gb_telemetry_no_leaves_it_off(self):
+        code, out, host, fetches = self.run_setup([], 12, answers=["1", "n"])
+        self.assertIn("Telemetry stays off", out)
+        self.assertFalse(load_host({"DD_HOST_FILE": str(host)})["telemetry"]["enabled"])
+
+    def test_tiny_card_is_sent_to_the_studio_route(self):
+        code, out, host, fetches = self.run_setup([], 4)
+        self.assertEqual(code, 1)
+        self.assertIn("Studio", out)
+        self.assertEqual(fetches, [])
+
+    def test_missing_comfyui_is_plain_and_installs_nothing(self):
+        code, out, host, fetches = self.run_setup([], 16, comfy_root=False)
+        self.assertEqual(code, 1)
+        self.assertIn("install it first", out)
+        self.assertEqual(fetches, [])
+
+    def test_interactive_gated_files_wait_for_the_users_own_yes(self):
+        ids = [w["id"] for w in catalog.workflows() if (w.get("models") or {}).get("files")]
+        krea = str(ids.index("krea2-turbo") + 1)
+        code, out, host, fetches = self.run_setup(["--interactive"], 16, answers=["3", krea, "n"])
+        self.assertIn("License: Krea 2 Community License", out)
+        self.assertIn("never accepts a license for you", out)
+        self.assertEqual(fetches, [])
+        code, out, host, fetches = self.run_setup(["--interactive"], 16, answers=["3", krea, "y"])
+        self.assertEqual(set(fetches), {"krea2_turbo_fp8_scaled.safetensors", "qwen3vl_4b_fp8_scaled.safetensors", "qwen_image_vae.safetensors"})
+        self.assertEqual(code, 0, out)
+
+
+if __name__ == "__main__":
+    unittest.main()

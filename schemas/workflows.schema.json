@@ -121,6 +121,43 @@
                 "items": {
                   "type": "string"
                 }
+              },
+              "download": {
+                "type": "object",
+                "description": "Machine-readable download source per model file, keyed by the file name in files: where `dd setup` fetches it from (a Hugging Face repo + path), which ComfyUI models subfolder it belongs in, its exact size in bytes (a present file is only skipped when its size matches), the license name and the page where the user checks or accepts that license, and gated: true when the license must be accepted by the user before any download is attempted. A file with no entry has no recorded source; `dd setup` names it as a manual download instead of guessing.",
+                "additionalProperties": {
+                  "type": "object",
+                  "required": [
+                    "repo",
+                    "path",
+                    "folder"
+                  ],
+                  "additionalProperties": false,
+                  "properties": {
+                    "repo": {
+                      "type": "string"
+                    },
+                    "path": {
+                      "type": "string"
+                    },
+                    "folder": {
+                      "type": "string"
+                    },
+                    "size": {
+                      "type": "integer",
+                      "minimum": 1
+                    },
+                    "license": {
+                      "type": "string"
+                    },
+                    "page": {
+                      "type": "string"
+                    },
+                    "gated": {
+                      "type": "boolean"
+                    }
+                  }
+                }
               }
             }
           },

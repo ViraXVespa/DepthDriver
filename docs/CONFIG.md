@@ -157,7 +157,9 @@ only, not on a game's Build list.
 ## Host file (this machine only)
 
 `DD_HOST_FILE`, else `%APPDATA%\DepthDriver\host.toml` on Windows, else `~/.config/depthdriver/host.toml`.
-Never commit it. `dd init` writes a template.
+Never commit it. `dd init` writes a template. `dd setup` edits it in place — and only the values it names:
+the `[gpu]` profile and card size it picked, and `[telemetry] enabled` when (and only when) you answer yes
+to its telemetry question. Its comments and every other line survive the edit.
 
 ```toml
 [comfy]
