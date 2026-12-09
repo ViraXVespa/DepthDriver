@@ -1,8 +1,12 @@
 // Smoke: this PC's live generation checks — real workflows and studio actions run against
 // ComfyUI one at a time and judged by the studio's own checkers. The runs happen on the PC
 // (dd smoke, or the background watcher when the card is idle); this page is where the results
-// live: coverage at a glance, every case's last run, and the kept outputs each verdict was
-// based on, so anything can be eyeballed from here instead of trusting the numbers.
+// live. Rebuilt per the studio design (§7.11): the header is a verdict line, one combined
+// bar and the filter chips — every number on the page counted from the same one set of
+// cases — over a body that lands on the review queue (what needs eyes, first) with the
+// catalogue one tap away on the Everything chip. Inside the catalogue, cases asked the
+// same thing sit in one comparison group: the shared ask shown once, one cell per model,
+// and a case's full record — notes included — behind its own fold, opened on demand.
 import { get, post } from "./api.js";
 import * as live from "./live.js";
 import { app } from "./state.js";
@@ -343,14 +347,129 @@ function notesBlock(row, refresh) {
   return holder;
 }
 
-// ---- one case -------------------------------------------------------------------------
+// ---- the one population: buckets, counts, the header ---------------------------------
+// Every number on this page — the verdict line, the bar's segments, the
+// chips, the queue's bands — is counted from this one set of rows (every
+// case the payload carries: workflows, actions, territory) through this
+// one bucketing, so the numbers reconcile by construction (design
+// §7.11, §13 rule 3). A row lands in exactly one bucket, in this order:
+// a failure is a failure even when it is also flagged; a flag (a
+// person's outstanding flagged note, or the VL review's on the current
+// run) or a run the checkers could not judge needs a look before it can
+// count as passed; then passed; then out of date; the declared states
+// (skipped, can't run) stand as themselves; everything left has not
+// run yet in any way that counts.
 
-// A case row's heading: its name and its badges. Built on its own so a
-// note save can rewrite just the heading (and the notes block) of the row
-// it touched, instead of redrawing the page (see smoke() below).
-// The VL review's badge on a row's heading: the outcome of the review
+const allRows = (d) => [...d.workflows, ...d.actions, ...(d.territory || [])];
+
+// The states a case is owed a run in — the smoke CLI's own default
+// selection (OWED in depthdriver/smoke/cli.py), which is the set the
+// watcher works through: never run, stale, failed, interrupted, or a
+// run that recorded no prompt. A skipped case is in none of them: it
+// was set aside on purpose, with its reason on its row, and is not in
+// line for anything.
+const OWED_STATES = ["never", "stale", "fail", "interrupted", "no-prompt"];
+
+function reviewNeedsLook(row) {
+  const e = row.entry;
+  return !!(row.entry_current && e && e.review
+    && (e.review.outcome === "fail" || e.review.outcome === "unparseable"));
+}
+
+function bucketOf(row) {
+  if (row.state === "fail") return "failed";
+  if ((row.flagged || 0) > 0 || reviewNeedsLook(row) || row.state === "unjudged") return "look";
+  if (row.state === "pass" || row.state === "workflow-only") return "passed";
+  if (row.state === "stale") return "stale";
+  if (row.state === "skipped") return "skipped";
+  if (row.state === "missing" || row.state === "not-wired") return "cantrun";
+  return "notrun";
+}
+
+const BUCKET_TONES = { passed: "ok", failed: "fail", look: "warn", stale: "warn",
+  notrun: "unknown", skipped: "unknown", cantrun: "unknown" };
+const bucketTone = (row) => BUCKET_TONES[bucketOf(row)];
+
+function smokeCounts(rows) {
+  const c = { total: rows.length, passed: 0, failed: 0, look: 0, stale: 0,
+    notrun: 0, skipped: 0, cantrun: 0, completed: 0, queued: 0 };
+  for (const r of rows) {
+    c[bucketOf(r)] += 1;
+    if (r.entry_current && r.entry) c.completed += 1;
+    if (OWED_STATES.includes(r.state)) c.queued += 1;
+  }
+  return c;
+}
+
+// The verdict line: the page's one-sentence answer, in the design's
+// words (§7.11). Practice is one clause here and nowhere else on the
+// page. "Still to run" is the remainder of the one population — what
+// is neither passing nor needing eyes — so the three numbers always
+// add back to the total the first clause names.
+function verdictText(d, c) {
+  const practice = d.simulated ? " Practice — nothing here ran on a PC." : "";
+  const eyes = c.failed + c.look;
+  if (!eyes && !c.stale && !c.notrun && !c.cantrun)
+    return `All clear — ${c.passed} of ${c.total} cases passing.${practice}`;
+  const still = c.total - c.passed - eyes;
+  return `Not proven yet — ${c.passed} of ${c.total} passing · ${eyes} need your eyes · ${still} still to run.${practice}`;
+}
+
+// The combined bar (§3's aggregate pattern): one track, one
+// denominator. Filled = cases with a current result, split passed /
+// needs a look or out of date / failed; the unfilled remainder is not
+// completed. The bar carries no numbers — the chips beside it are its
+// legend and the page's only other accounting.
+function aggBar(c) {
+  if (!c.total) return null;
+  const seg = (n, cls) => (n > 0
+    ? h("div", { class: cls, style: { width: `${(100 * n) / c.total}%` } }) : null);
+  return h("div", { class: "aggbar" },
+    seg(c.passed, "seg-ok"), seg(c.look + c.stale, "seg-warn"), seg(c.failed, "seg-fail"));
+}
+
+// The watcher heartbeat (real mode only): when a case last ran, and
+// how many the watcher still owes. A watcher that owes work and has
+// not run in a long while wears the warning colour — a dead watcher is
+// visible on the page whose numbers depend on it.
+function heartbeat(d, rows, c) {
+  if (d.simulated) return null;
+  let last = null;
+  for (const r of rows)
+    if (r.entry && r.entry.at && (last === null || Date.parse(r.entry.at) > Date.parse(last)))
+      last = r.entry.at;
+  const longAgo = !last || (Date.now() - Date.parse(last)) > 6 * 3600 * 1000;
+  const text = last
+    ? `Watcher: last case ran ${when(last)} · ${c.queued} queued.`
+    : `Watcher: no case has run yet · ${c.queued} queued.`;
+  return h("p", { class: "small smoke-heartbeat" + (c.queued > 0 && longAgo ? " warn" : " muted") }, text);
+}
+
+// Model files are not on this page — at most one line here, when
+// changed files have staled their cases, pointing at where the files
+// are managed.
+function modelsLine(d) {
+  const n = (d.models || []).filter((m) => m.state === "stale").length;
+  if (!n) return null;
+  return h("p", { class: "small muted smoke-models-line" },
+    `${n} model file${n === 1 ? "" : "s"} changed — their cases read Out of date. `,
+    h("a", { href: "#/build?show=setups" }, "Model setups"));
+}
+
+// ---- a case's face and its record ------------------------------------------------------
+// A case shows its face — verdict colour, name, state word, when it
+// last ran — and its record sits behind its own fold, opened on demand:
+// the same shape on a plain row, in the review queue, and in a
+// comparison cell, so there is one representation of a case anywhere
+// on the page. The record is everything the old page laid out inline:
+// the run's meta, what it was given, what it made, what was asked, the
+// VL review, the failing run's kept record, and the notes — a note is
+// left from inside the expanded record, without leaving the page or
+// the group the case sits in (issue #226).
+
+// The VL review's badge on a case's face: the outcome of the review
 // follow-up on the entry's run, at a glance. Absent until the entry
-// carries a review; the answers and explanation live in the fold below.
+// carries a review; the answers and explanation live in the record.
 function vlBadge(e) {
   const r = e && e.review;
   if (!r) return null;
@@ -359,35 +478,63 @@ function vlBadge(e) {
   return badge("passed", "VL review: passed");
 }
 
-function rowHead(row) {
-  return h("div", { class: "row between" }, h("b", {}, row.label),
+// The face: the case's name and its badges, and — on a row, not in a
+// grid cell (the cell's facts line carries its own copy) — a second
+// line with when it last ran and, where a run exists and the case is
+// not already flagged, the flag action. Flagging starts here, on the
+// row: one tap opens the record with the note editor focused and the
+// flag ticked, words addable in the same act (the design's one-tap
+// flag — words written for it, none required to start it — waits on
+// the notes store allowing a wordless flag; see issue #491).
+function rowHead(row, ui, opts = {}) {
+  const e = row.entry;
+  const kids = [h("div", { class: "row between" }, h("b", {}, row.label),
     h("span", { class: "row" },
       row.flagged ? badge("needs_look", "Flagged for a look") : null,
-      vlBadge(row.entry),
-      badge(row.state)));
+      vlBadge(e),
+      badge(row.state)))];
+  if (opts.meta) {
+    const flagBtn = e && !row.flagged && row.case
+      ? h("button", { class: "btn ghost small-btn", onclick: () => ui.onFlag(row.case) }, "Flag for a look")
+      : null;
+    kids.push(h("div", { class: "row smoke-face-meta" },
+      e ? h("span", { class: "small muted" }, `Last run ${when(e.at)}`) : null,
+      h("span", { class: "grow" }),
+      flagBtn));
+  }
+  return h("div", { class: "smoke-head" }, kids);
 }
 
-function caseRow(row, skipReasons, onNotes, inGroup = false, groupShared = false) {
-  const e = row.entry;
-  const kids = [rowHead(row)];
+// What stands on the face itself, under the head: a skipped case's
+// reason, and a can't-run case's plain account of itself (with where
+// the fix lives implied by the words — a workflow is saved from a
+// subject's step pages). Every other state's note is bookkeeping and
+// belongs inside the record (§4), not on the face.
+function faceNote(row, skipReasons) {
   if (row.state === "skipped" && row.case && skipReasons[row.case])
-    kids.push(h("p", { class: "small muted" }, skipReasons[row.case]));
-  else if (STATE_NOTES[row.state])
-    kids.push(h("p", { class: "small muted" }, STATE_NOTES[row.state]));
-  // Everything past the head is the row's detail. A row standing on its
-  // own shows it all, as it always has. A member of a comparison group
-  // keeps only its head and its state note on show: the record sits
-  // behind the member's own fold, opened on demand, with the notes
-  // inside it — the group's grid above is the comparison surface, and
-  // the page stays a list of heads until a member is opened.
+    return h("p", { class: "small muted" }, skipReasons[row.case]);
+  if (row.state === "missing" || row.state === "not-wired")
+    return h("p", { class: "small muted" }, STATE_NOTES[row.state]);
+  return null;
+}
+
+// States whose note is part of the record rather than the face: what
+// changed, what was interrupted, what the run did not record, and the
+// two derived states that explain themselves.
+const RECORD_NOTE_STATES = ["stale", "interrupted", "no-prompt", "workflow-only", "uncovered"];
+
+function recordKids(row, skipReasons, ui, inGroup = false, groupShared = false) {
+  const e = row.entry;
   const detail = [];
+  if (RECORD_NOTE_STATES.includes(row.state))
+    detail.push(h("p", { class: "small muted" }, STATE_NOTES[row.state]));
   if (e) {
     if (inGroup) {
       // The member's grid cell carries this run's last-run time, its
       // machine, how long it took and its peak card memory — each of
       // those facts lives there and nowhere else. Who ran it is the
       // one meta fact the cell does not carry, so that is all the
-      // row's own meta line keeps.
+      // record's own meta line keeps.
       if (e.by) detail.push(h("p", { class: "small muted" }, `Run by ${e.by}`));
     } else {
       const meta = [`Last run ${when(e.at)}`];
@@ -409,16 +556,16 @@ function caseRow(row, skipReasons, onNotes, inGroup = false, groupShared = false
     // What it was given sits beside what it made, so the output can be
     // judged against its inputs. In a comparison group whose members'
     // records agree on the inputs, they are shared and show once, at
-    // the group — the row does not repeat them. When the group's
+    // the group — the record does not repeat them. When the group's
     // records do not agree (a run can be fed more than its ask
     // declares — a setup may auto-attach a reference the ask never
     // names), the media belongs to the member that was fed it and shows
-    // here, on its own row, as that one's. A case that is fed media
+    // here, in its own record, as that one's. A case that is fed media
     // whose run predates input recording says so in plain words. A run
     // recorded under a different shape of the case (its fingerprint is
     // not the case's current one) was fed whatever that shape asked
     // for, which may be media this test is not fed at all: its kept
-    // inputs are not shown as this test's, and the row says why
+    // inputs are not shown as this test's, and the record says why
     // instead (in a group, the group words that case instead).
     if (!inGroup || !groupShared) {
       const given = row.entry_current
@@ -432,8 +579,8 @@ function caseRow(row, skipReasons, onNotes, inGroup = false, groupShared = false
           "The reference media wasn't recorded for this run — only runs since inputs started being kept carry it."));
     }
     // In a comparison group the latest outputs are already side by side
-    // in the grid above; the row keeps the rest of the record (and the
-    // failing run's kept outputs, which the grid does not show).
+    // in the grid above; the record keeps the rest (and the failing
+    // run's kept outputs, which the grid does not show).
     if (inGroup && (e.artifacts || []).length)
       detail.push(h("p", { class: "small muted" }, "What it made is in the comparison grid above."));
     else detail.push(artifactBlock("What it made", e.artifacts));
@@ -443,11 +590,11 @@ function caseRow(row, skipReasons, onNotes, inGroup = false, groupShared = false
       "The prompt wasn't recorded for this run — only runs since prompts started being kept carry one."));
     const revBlock = reviewBlock(e);
     if (revBlock) detail.push(revBlock);
-    // The failing run's inputs stay with its row even in a group — like
-    // its kept outputs, they are that run's own record, not the group's.
-    // The same currency rule as the latest run's inputs applies: a
-    // record from a different shape of the case is not shown as this
-    // test's.
+    // The failing run's inputs stay with its record even in a group —
+    // like its kept outputs, they are that run's own record, not the
+    // group's. The same currency rule as the latest run's inputs
+    // applies: a record from a different shape of the case is not shown
+    // as this test's.
     const failGiven = row.entry_current
       ? inputsBlock("What it was given (the failing run)", e.fail_inputs) : null;
     if (e.fail_at && e.fail_at !== e.at && ((e.fail_artifacts || []).length || failGiven)) {
@@ -463,25 +610,42 @@ function caseRow(row, skipReasons, onNotes, inGroup = false, groupShared = false
       detail.push(h("details", { class: "details" }, h("summary", {}, "What this run does not prove"),
         h("ul", { class: "small" }, e.notProven.map((t) => h("li", {}, t)))));
   }
-  if (row.case) detail.push(notesBlock(row, () => onNotes(row.case)));
-  if (!inGroup)
-    return h("div", { class: "card smoke-row", "data-case": row.case || "" }, [...kids, ...detail]);
-  // A group member: the head and the state note are the row; the rest
-  // of the record — and the notes, so a note is left from inside the
-  // expanded view without leaving the group — sits behind the fold.
-  if (detail.length)
-    kids.push(h("details", { class: "details smoke-member" },
-      h("summary", {}, "Full record and notes"), detail));
-  return h("div", { class: "card smoke-row", "data-case": row.case || "" }, kids);
+  // The notes ride at the end of the record — listed whenever the case
+  // carries any (history stays reachable in every state), with the
+  // new-note form wherever a run is on record.
+  if (row.case && ((row.notes || []).length || e))
+    detail.push(notesBlock(row, () => ui.onNotes(row.case)));
+  return detail;
+}
+
+// The record fold: one fold per case, carrying the record and the
+// notes. (The class is the fold's established name — the e2e and the
+// live machinery know it — on a plain row and in a grid cell alike.)
+function recordFold(row, skipReasons, ui, inGroup = false, groupShared = false) {
+  const detail = recordKids(row, skipReasons, ui, inGroup, groupShared);
+  if (!detail.length) return null;
+  return h("details", { class: "details smoke-member" },
+    h("summary", {}, "Full record and notes"), detail);
+}
+
+// One case standing on its own — in the review queue or in the
+// catalogue: its face, its face note, and its record behind the fold.
+function caseRow(row, skipReasons, ui) {
+  const kids = [rowHead(row, ui, { meta: true })];
+  const note = faceNote(row, skipReasons);
+  if (note) kids.push(note);
+  const fold = recordFold(row, skipReasons, ui);
+  if (fold) kids.push(fold);
+  return h("div", { class: `card smoke-row edge-${bucketTone(row)}`, "data-case": row.case || "" }, kids);
 }
 
 // ---- categories: the cases grouped by what they test ---------------------------
 // Workflow cases group under the kind of work their setup does (the words
 // the studio already uses for setup kinds), the hand-declared action cases
-// under Studio actions, and the model files under their own heading. The
-// grouping derives from the registry the page already has — no second
-// taxonomy. Each heading carries its own counts; the coverage summary at
-// the top stays global.
+// under Studio actions, and the territory cases under their own heading.
+// The grouping derives from the registry the page already has — no second
+// taxonomy. Each heading carries its own counts; the header's accounting
+// stays global, over the one population.
 
 const KIND_WORDS = { still: "Pictures", edit: "Changing pictures", "multi-ref-still": "Pictures from several references",
   review: "Checking pictures", mesh: "3D models", refine: "Refining 3D", inpaint: "Masked fixes",
@@ -498,12 +662,13 @@ function kindOf(row) {
 // Inside a category, cases whose definitions ask the same thing the same
 // way — the `ask` coverage attaches from each case definition: same
 // prompt, same input pictures, same mask/mesh fixtures — differ only in
-// which model runs them. Those form a comparison group: the shared ask
-// shown once, the members' kept outputs side by side in a grid with the
-// facts comparison needs, and each case's own row below for the record.
-// A case whose ask no sibling in its category shares keeps its plain
-// row, unchanged; a case with no ask on record (an action case, a
-// workflow with no case) never groups.
+// which model runs them. Those form a comparison group: one card for
+// the shared ask (shown once, and hidden by closing the card), one cell
+// per model in the grid, and each member's full record inside its own
+// cell, behind its fold — there is no second representation of a member
+// anywhere (design §6, issue #226). A case whose ask no sibling in its
+// category shares keeps its plain row, unchanged; a case with no ask on
+// record (an action case, a workflow with no case) never groups.
 
 function askKey(row) {
   const a = row.ask;
@@ -535,15 +700,16 @@ function methodLine(ask) {
   return bits.join(", ") + ".";
 }
 
-// One member of the comparison grid: its name, its verdict, the facts
-// comparison needs, and what its last run kept — at a size where the
-// outputs can actually be told apart.
-function compareCell(row) {
+// One member of the comparison grid: the member itself — its face, the
+// facts comparison needs, and what its last run kept, at a size where
+// the outputs can actually be told apart — with its full record behind
+// its fold inside the cell, so tapping the cell open is the only way
+// into the record and the grid stays the comparison surface.
+function compareCell(row, skipReasons, ui, groupShared = false) {
   const e = row.entry;
-  const kids = [h("div", { class: "row between" }, h("b", {}, row.label),
-    h("span", { class: "row" },
-      row.flagged ? badge("needs_look", "Flagged for a look") : null,
-      badge(row.state)))];
+  const kids = [rowHead(row, ui)];
+  const note = faceNote(row, skipReasons);
+  if (note) kids.push(note);
   if (e) {
     const facts = [];
     if (e.seconds !== null && e.seconds !== undefined) facts.push(`took ${duration(e.seconds)}`);
@@ -552,51 +718,14 @@ function compareCell(row) {
     kids.push(h("p", { class: "small muted" }, facts.join(" · ")));
     if ((e.artifacts || []).length) kids.push(...e.artifacts.map((r) => artifactView(r)));
     else kids.push(h("p", { class: "small muted" }, "The last run kept no output."));
-  } else if (row.state === "skipped")
-    kids.push(h("p", { class: "small muted" }, "Skipped — its row below says why."));
-  else kids.push(h("p", { class: "small muted" }, "Not run yet on this PC."));
-  return h("div", { class: "compare-cell" }, kids);
+  } else if (row.state !== "skipped" && !note)
+    kids.push(h("p", { class: "small muted" }, "Not run yet on this PC."));
+  const fold = recordFold(row, skipReasons, ui, true, groupShared);
+  if (fold) kids.push(fold);
+  return h("div", { class: `compare-cell smoke-row edge-${bucketTone(row)}`, "data-case": row.case || "" }, kids);
 }
 
-// ---- state filters -------------------------------------------------------------
-// The header's filter row narrows the whole page to one kind of case —
-// just the failures for a review session, just the passes, everything
-// still short of a pass, or the flagged ones — so a state can be
-// reviewed as its own organised set of groups instead of one mixed
-// scroll. Two more cuts serve the ends of a big run: Completed is
-// everything with a current run on record, passes and failures
-// together (the after-a-run review), and Queued is everything still
-// owed one. The filter lives here, not in the page data, so it rides
-// through the live beat's redraws like the reader's place does. Its
-// counts are counted from the same rows the header's case counts are,
-// so what a filter offers is what it shows.
-// The states a case is owed a run in — the smoke CLI's own default
-// selection (OWED in depthdriver/smoke/cli.py), which is the set the
-// watcher works through: never run, stale, failed, interrupted, or a
-// run that recorded no prompt. A skipped case is in none of them: it
-// was set aside on purpose, with its reason on its row, and is not in
-// line for anything.
-const OWED_STATES = ["never", "stale", "fail", "interrupted", "no-prompt"];
-const SMOKE_FILTERS = [
-  ["all", "Everything", () => true],
-  ["fail", "Failed", (r) => r.state === "fail"],
-  ["pass", "Passed", (r) => r.state === "pass"],
-  ["notpass", "Not passed yet", (r) => r.state !== "pass"],
-  ["flagged", "Flagged for a look", (r) => !!r.flagged],
-  ["done", "Completed", (r) => !!(r.entry_current && r.entry)],
-  ["queued", "Queued", (r) => OWED_STATES.includes(r.state)],
-];
-let smokeFilter = "all";
-let smokeRedraw = null;
-const filterDef = () => SMOKE_FILTERS.find(([k]) => k === smokeFilter) || SMOKE_FILTERS[0];
-
-function pickFilter(key) {
-  if (key === smokeFilter) return;
-  smokeFilter = key;
-  if (smokeRedraw) smokeRedraw();
-}
-
-function compareGroup(key, ask, rows, skipReasons, open, onNotes, total = null) {
+function compareGroup(key, ask, rows, skipReasons, open, ui, total = null) {
   const passed = rows.filter((r) => r.state === "pass").length;
   const failed = rows.filter((r) => r.state === "fail").length;
   const bits = [`Same ask · ${total && total !== rows.length ? `${rows.length} of ${total} models` : `${rows.length} models`}`];
@@ -618,7 +747,7 @@ function compareGroup(key, ask, rows, skipReasons, open, onNotes, total = null) 
   // copies standing for all. When the records disagree — some members
   // fed media the others were not, or different media — nothing shows
   // here as the group's: the group words the disagreement, and each
-  // fed member's own row shows what that one was given. The records
+  // fed member's own record shows what that one was given. The records
   // that count are runs of the tests as they now stand: an entry
   // recorded under a different shape of its case (its fingerprint is
   // not the case's current one — the definition changed after that
@@ -636,7 +765,7 @@ function compareGroup(key, ask, rows, skipReasons, open, onNotes, total = null) 
   if (shared) askKids.push(inputsBlock("What they were all given", fed[0].entry.inputs));
   else if (fed.length)
     askKids.push(h("p", { class: "small muted" },
-      "These runs were not all fed the same media — what a run was given is on its own row below."));
+      "These runs were not all fed the same media — what a run was given is on its own record below."));
   else if (rows.some((r) => !r.entry_current && r.entry && (r.entry.inputs || []).length))
     askKids.push(h("p", { class: "small muted" },
       "The only inputs on record for this group were kept by a run made under a different shape of its test — " +
@@ -647,8 +776,7 @@ function compareGroup(key, ask, rows, skipReasons, open, onNotes, total = null) 
   return h("details", { class: "smoke-group", "data-group": key, open: open || undefined },
     h("summary", {}, bits.join(" · ")),
     h("div", { class: "smoke-ask" }, askKids),
-    h("div", { class: "compare-grid" }, rows.map((r) => compareCell(r))),
-    h("div", { class: "list" }, rows.map((r) => caseRow(r, skipReasons, onNotes, true, shared))));
+    h("div", { class: "compare-grid" }, rows.map((r) => compareCell(r, skipReasons, ui, shared))));
 }
 
 // A category's contents: comparison groups and single rows, in the order
@@ -660,7 +788,7 @@ function compareGroup(key, ask, rows, skipReasons, open, onNotes, total = null) 
 // for a review of one state, that is the row wanted anyway. The group's
 // own heading keeps the whole group's size, so a filtered group says
 // how much of it is being shown.
-function categoryKids(key, rows, totals, skipReasons, openCategory, onNotes) {
+function categoryKids(key, rows, totals, skipReasons, openCategory, ui) {
   const byKey = new Map();
   for (const r of rows) {
     const k = askKey(r);
@@ -681,13 +809,13 @@ function categoryKids(key, rows, totals, skipReasons, openCategory, onNotes) {
       const open = openCategory && !openedGroup;
       openedGroup = true;
       kids.push(compareGroup(`${key}/compare:${groups}`, byKey.get(k)[0].ask,
-        byKey.get(k), skipReasons, open, onNotes, totals.get(k)));
-    } else kids.push(caseRow(r, skipReasons, onNotes));
+        byKey.get(k), skipReasons, open, ui, totals.get(k)));
+    } else kids.push(caseRow(r, skipReasons, ui));
   }
   return kids;
 }
 
-function category(key, label, rows, skipReasons, open, onNotes) {
+function category(key, label, rows, skipReasons, open, ui) {
   const [, , matches] = filterDef();
   const shown = rows.filter(matches);
   if (!shown.length) return null;
@@ -703,25 +831,71 @@ function category(key, label, rows, skipReasons, open, onNotes) {
   }
   return h("details", { class: "card verify-group", "data-group": key, open: open || undefined },
     h("summary", {}, bits.join(" · ")),
-    h("div", { class: "list" }, categoryKids(key, shown, totals, skipReasons, open, onNotes)));
+    h("div", { class: "list" }, categoryKids(key, shown, totals, skipReasons, open, ui)));
 }
 
-function smokePage(d, onNotes) {
-  const chipFor = (state, word) => (d.counts[state]
-    ? h("span", { class: "chip" }, `${d.counts[state]} ${word}`) : null);
-  // The case counts: every workflow and action case on the page, by
-  // state. The covered line above counts what is exercised; these
-  // count the cases themselves, so a case added to something already
-  // exercised still moves a number here. The counts are stated as
-  // numbers, here and in the filter row below, counted from this same
-  // set so they always agree — there are no progress bars: two fills
-  // encoding two different proportions (share of the catalogue
-  // exercised, share of cases failed) read as one scale and mapped to
-  // no decision, which is why Vira called them nonsensical and they
-  // came out (2026-12-08; the failed bar from #245 goes with them —
-  // her current word overrides that older ask).
-  const caseRows = [...d.workflows, ...d.actions, ...(d.territory || [])];
-  const casesFailed = caseRows.filter((r) => r.state === "fail").length;
+// ---- state filters -------------------------------------------------------------
+// The header's filter chips narrow the catalogue to one kind of case —
+// just the failures for a review session, just what needs a look, the
+// after-a-run review (Completed: everything with a current run on
+// record), or what the watcher still owes (Queued) — counted from the
+// same rows the header counts from, so what a chip offers is what it
+// shows. The filter lives here, not in the page data, so it rides
+// through the live beat's redraws like the reader's place does. The
+// landing state is not a chip: it is the review queue (see queueBody),
+// and tapping the lit chip again returns to it.
+const SMOKE_FILTERS = [
+  ["pass", "Passed", (r) => bucketOf(r) === "passed"],
+  ["fail", "Failed", (r) => bucketOf(r) === "failed"],
+  ["look", "Needs a look", (r) => bucketOf(r) === "look"],
+  ["done", "Completed", (r) => !!(r.entry_current && r.entry)],
+  ["queued", "Queued", (r) => OWED_STATES.includes(r.state)],
+  ["all", "Everything", () => true],
+];
+const CHIP_TONES = { pass: "tone-ok", fail: "tone-fail", look: "tone-warn", queued: "tone-run" };
+let smokeFilter = "queue";
+let smokeRedraw = null;
+const filterDef = () => SMOKE_FILTERS.find(([k]) => k === smokeFilter) || SMOKE_FILTERS[SMOKE_FILTERS.length - 1];
+
+function pickFilter(key) {
+  smokeFilter = smokeFilter === key ? "queue" : key;
+  if (smokeRedraw) smokeRedraw();
+}
+
+function filterChips(c) {
+  const counts = { pass: c.passed, fail: c.failed, look: c.look,
+    done: c.completed, queued: c.queued, all: c.total };
+  return SMOKE_FILTERS.map(([k, word]) => h("button",
+    { class: "chip" + (smokeFilter === k ? " on" : ""), onclick: () => pickFilter(k) },
+    CHIP_TONES[k] ? h("span", { class: `fdot ${CHIP_TONES[k]}` }) : null,
+    `${word} · ${counts[k]}`));
+}
+
+// ---- the review queue: the landing body -----------------------------------------
+// Cases needing eyes first as one list — failed and needs-a-look
+// together — then out of date, then the rest, each band a fold whose
+// summary carries its count. The bands that ask for the reader open;
+// the rest waits folded, so a fresh page (nothing run, nothing owed a
+// look) is the header and one closed fold, not ninety rows announcing
+// their own emptiness (§7.11's fresh state).
+function queueBand(key, label, rows, skipReasons, ui, open) {
+  if (!rows.length) return null;
+  return h("details", { class: "card smoke-band", "data-group": `queue:${key}`, open: open || undefined },
+    h("summary", {}, `${label} · ${rows.length} case${rows.length === 1 ? "" : "s"}`),
+    h("div", { class: "list" }, rows.map((r) => caseRow(r, skipReasons, ui))));
+}
+
+function queueBody(rows, skipReasons, ui) {
+  const inBand = (r, bs) => bs.includes(bucketOf(r));
+  return [
+    queueBand("eyes", "Needs your eyes", rows.filter((r) => inBand(r, ["failed", "look"])), skipReasons, ui, true),
+    queueBand("stale", "Out of date", rows.filter((r) => inBand(r, ["stale"])), skipReasons, ui, true),
+    queueBand("rest", "Everything else", rows.filter((r) => !inBand(r, ["failed", "look", "stale"])), skipReasons, ui, false),
+  ];
+}
+
+// ---- the catalogue: the Everything arrangement -----------------------------------
+function catalogueBody(d, ui) {
   const byKind = new Map();
   for (const row of d.workflows) {
     const k = kindOf(row);
@@ -734,83 +908,73 @@ function smokePage(d, onNotes) {
   let opened = false;
   for (const k of kinds) {
     const cat = category(`kind:${k || "other"}`, KIND_WORDS[k] || "Other workflows",
-      byKind.get(k), d.skip_reasons || {}, !opened, onNotes);
+      byKind.get(k), d.skip_reasons || {}, !opened, ui);
     if (cat) { cats.push(cat); opened = true; }
   }
   if (d.actions.length) {
-    const cat = category("actions", "Studio actions", d.actions, d.skip_reasons || {}, !opened, onNotes);
+    const cat = category("actions", "Studio actions", d.actions, d.skip_reasons || {}, !opened, ui);
     if (cat) { cats.push(cat); opened = true; }
   }
   if ((d.territory || []).length) {
-    const cat = category("territory", "Territory cases", d.territory, d.skip_reasons || {}, !opened, onNotes);
+    const cat = category("territory", "Territory cases", d.territory, d.skip_reasons || {}, !opened, ui);
     if (cat) { cats.push(cat); opened = true; }
   }
   if (!cats.length)
     cats.push(h("div", { class: "card" },
       h("p", { class: "small muted" }, "No cases match this filter.")));
+  return cats;
+}
+
+function smokePage(d, ui) {
+  const rows = allRows(d);
+  const c = smokeCounts(rows);
   return h("div", {},
-    h("div", { class: "card" },
-      h("div", { class: "row between" }, h("b", {}, `${d.covered} of ${d.total} covered by a passing run`),
-        d.simulated ? h("span", { class: "chip sim" }, "Practice") : null),
-      h("div", { class: "row between", style: { marginTop: "10px" } },
-        h("b", {}, `${casesFailed} of ${caseRows.length} cases failed`)),
-      h("p", { class: "small muted" }, d.simulated
-        ? "Practice results — made up by the studio, so nothing here ran on a PC."
-        : "Smoke runs are real generations on this PC, judged by the studio's own checkers."),
-      h("details", { class: "details" },
-        h("summary", {}, "How Smoke works"),
-        h("p", { class: "small muted" },
-          (d.simulated
-            ? "In the real studio, smoke runs are real generations on the PC, one workflow or action at a time, judged by the studio's own checkers. "
-            : "One workflow or action at a time. ") +
-          "They run from the PC with dd smoke, or in the background when the card is idle. " +
-          "Each run keeps what it was given and what it made, below, so a verdict can be checked by eye " +
-          "against both — and, folded beside it, " +
-          "what was asked, so the result can be judged against its prompt. Cases that were asked the same " +
-          "thing sit together in a comparison group, so the models can be judged against each other. Inside a group, " +
-          "a case's full record — and its notes — sit behind its own fold, opened on demand. Picture results also get a " +
-          "second opinion from the review model — its fold on a row — and when it answers No it flags " +
-          "the result itself. If your eye disagrees " +
-          "with a verdict, leave a note on the result, or flag it for a look.")),
-      h("div", { class: "count-pills" },
-        (d.flagged - (d.vl_flagged || 0)) ? h("span", { class: "chip" }, `${d.flagged - (d.vl_flagged || 0)} flagged for a look`) : null,
-        d.vl_flagged ? h("span", { class: "chip" }, `${d.vl_flagged} flagged by VL review`) : null,
-        chipFor("fail", "failed"), chipFor("stale", "stale"), chipFor("never", "never run"),
-        chipFor("no-prompt", "prompt not recorded, redo queued"),
-        chipFor("unjudged", "ran, unjudged"), chipFor("interrupted", "interrupted"),
-        chipFor("skipped", "skipped"), chipFor("missing", "no workflow saved")),
-      h("div", { class: "chips-pick smoke-filters" },
-        SMOKE_FILTERS.map(([k, word, fn]) => h("button",
-          { class: "chip" + (smokeFilter === k ? " on" : ""), onclick: () => pickFilter(k) },
-          `${word} · ${caseRows.filter(fn).length}`)))),
-    cats,
-    h("details", { class: "card verify-group", "data-group": "models" },
-      h("summary", {}, `Model files · ${d.models.length}`),
-      h("div", { class: "list" }, d.models.map((m) => h("div", { class: "card smoke-row" },
-        h("div", { class: "row between" }, h("b", {}, m.file),
-          badge(m.state)),
-        h("p", { class: "small muted" }, `Loaded by ${m.workflows.map(workflowLabel).join(", ")}`))))));
+    h("div", { class: "card smoke-top" },
+      h("p", { class: "t-display smoke-verdict" }, verdictText(d, c)),
+      aggBar(c),
+      h("div", { class: "chips-pick smoke-filters" }, filterChips(c)),
+      modelsLine(d),
+      heartbeat(d, rows, c)),
+    ...(smokeFilter === "queue"
+      ? queueBody(rows, d.skip_reasons || {}, ui)
+      : catalogueBody(d, ui)));
 }
 
 export async function smoke() {
   const holder = h("div");
-  // A note save (or edit, or removal) rewrites only its own row — the
+  // Flagging from the row's face: open the case's record where it sits
+  // (its ancestors are open by construction — the button was tapped),
+  // tick the note form's flag, and put the caret in the note box, so
+  // the flag is one tap to start and its words are written in the same
+  // act, aimed at the run they judge.
+  const openFlagEditor = (caseId) => {
+    const rowEl = holder.querySelector(`[data-case="${caseId}"]`);
+    if (!rowEl) return;
+    const det = rowEl.querySelector("details.smoke-member");
+    if (det) det.open = true;
+    const flag = rowEl.querySelector('[data-field="note-new-flag"]');
+    if (flag && !flag.checked) flag.checked = true;
+    const box = rowEl.querySelector('[data-field="note-new"]');
+    if (box) box.focus();
+  };
+  // A note save (or edit, or removal) rewrites only its own case — the
   // heading and the notes block — from a fresh read. It used to redraw
   // the whole page: the rebuild destroyed the control that had focus
   // (focus fell to the page body) and, together with the toast's
-  // room-making, the page leapt. Now nothing outside the row is touched,
-  // the scroll never moves, and focus lands back in the row's new note
-  // box — the same place it was. The header counts catch up on the next
-  // live beat, like everything else.
+  // room-making, the page leapt. Now nothing outside the case is
+  // touched, the scroll never moves, and focus lands back in the
+  // case's new note box — the same place it was. The header counts
+  // catch up on the next live beat, like everything else.
   const updateCase = async (caseId) => {
     const res = await get("/smoke");
     if (!res.ok) return;
-    const fresh = [...res.data.workflows, ...res.data.actions, ...(res.data.territory || [])]
-      .find((r) => r.case === caseId);
+    const fresh = allRows(res.data).find((r) => r.case === caseId);
     const rowEl = holder.querySelector(`[data-case="${caseId}"]`);
     if (!fresh || !rowEl) return;
     const hadFocus = rowEl.contains(document.activeElement);
-    if (rowEl.firstElementChild) rowEl.firstElementChild.replaceWith(rowHead(fresh));
+    const head = rowEl.querySelector(":scope > .smoke-head");
+    if (head) head.replaceWith(rowHead(fresh, ui,
+      rowEl.classList.contains("compare-cell") ? {} : { meta: true }));
     const notesEl = rowEl.querySelector(".smoke-notes");
     if (notesEl) notesEl.replaceWith(notesBlock(fresh, () => updateCase(caseId)));
     if (hadFocus) {
@@ -818,6 +982,7 @@ export async function smoke() {
       if (box) box.focus({ preventScroll: true });
     }
   };
+  const ui = { onNotes: updateCase, onFlag: openFlagEditor };
   // The live beat: the watcher writes results from another process, so the
   // page re-reads them while it sits open. A failed read keeps the page as
   // it is (the next beat tries again), and the redraw carries the reader's
@@ -828,11 +993,11 @@ export async function smoke() {
   const liveRefresh = async () => {
     const res = await get("/smoke");
     if (!res.ok) return;
-    await live.preserve(holder, async () => holder.replaceChildren(smokePage(res.data, updateCase)));
+    await live.preserve(holder, async () => holder.replaceChildren(smokePage(res.data, ui)));
   };
   smokeRedraw = liveRefresh;
   const res = await get("/smoke");
   if (!res.ok) return { title: "Smoke", node: errorBox(res.data), tab: "smoke", back: "#/" };
-  holder.append(smokePage(res.data, updateCase));
+  holder.append(smokePage(res.data, ui));
   return { title: "Smoke", node: holder, tab: "smoke", back: "#/", refresh: liveRefresh, refreshSeconds: 4 };
 }
