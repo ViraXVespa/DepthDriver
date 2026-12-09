@@ -1967,7 +1967,7 @@ class TerritoryCaseTests(unittest.TestCase):
         'action:tile': '7aabcf1aafaa7457',
         'action:wang': 'd1102014447b2f79',
         'action:body': 'eea25b6f0094893a',
-        'action:sound': '29124637dfab98ec',
+        'action:sound': '0e41154a25c07776',
         'action:preview': 'e9bf99d7ea18bf7c',
         'action:smooth': '9728f68bfe60baf8',
         'action:flatanim': '7c8435777259ec7f',
@@ -2014,6 +2014,16 @@ class TerritoryCaseTests(unittest.TestCase):
     # docstring).
     PRE_487_ACTION_FINGERPRINTS = {
         'action:generate@customization/piece': '867e0729f01f9ed7',
+    }
+
+    # The fingerprint action:sound carried until the #610 fix gave the
+    # sound action a declared cue length (a `seconds` field, default
+    # 2.0) and the handler started carrying it into the audio run: an
+    # entry the laptop recorded under it (the ~8-second mostly-silent
+    # fail) reads stale under the new derivation and is owed the re-run
+    # that proves the fix.
+    PRE_610_ACTION_FINGERPRINTS = {
+        'action:sound': '29124637dfab98ec',
     }
 
     def setUp(self):
@@ -2194,6 +2204,20 @@ class TerritoryCaseTests(unittest.TestCase):
         self.assertEqual(ledger_mod.validate_doc(doc), [])
         cov = coverage_mod.coverage(doc)
         self.assertEqual(cov["cases"][self.PIECE_ID], "stale")
+
+    def test_the_sound_entry_recorded_before_the_610_fix_reads_stale(self):
+        """The same designed read for the sound case's move: the laptop's
+        action:sound entry — the ~8-second mostly-silent fail the graph's
+        saved default produced — was recorded under the pre-#610
+        fingerprint, so under the new derivation it reads stale and the
+        case is owed the re-run that proves the fix, rather than the old
+        fail standing as its state."""
+        old = self.PRE_610_ACTION_FINGERPRINTS
+        doc = {"schema": ledger_mod.SCHEMA, "cases": {
+            "action:sound": self._entry(old["action:sound"], "fail")}}
+        self.assertEqual(ledger_mod.validate_doc(doc), [])
+        cov = coverage_mod.coverage(doc)
+        self.assertEqual(cov["cases"]["action:sound"], "stale")
 
     def test_the_piece_case_declares_its_spread(self):
         """The #487 shape, pinned at derivation: four variants in one
@@ -3642,6 +3666,10 @@ class RunnerFakeTests(unittest.TestCase):
         self.assertIn("wooden door creak", req["prompt"])
         self.assertIn(req["prompt"], json.dumps(self.fake.queued))
         self.assertEqual(req["workflow"], "stable-audio-3")
+        # #610: the recorded request carries the cue's length — the sound
+        # action's declared default (2 seconds, the workflow case's length),
+        # not the graph's saved default that stretched this cue to ~8 s.
+        self.assertEqual(req["settings"].get("seconds"), 2.0)
 
     def test_preview_action_case_passes(self):
         """The preview action's own case: the walk to the export step makes
