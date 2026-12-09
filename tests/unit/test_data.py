@@ -9,7 +9,8 @@ from depthdriver.config.load import load_game
 from depthdriver.core.store import Layout, Store
 from depthdriver.data import (add_link, create_subject, data_export_path, export_data, export_problems,
                               find, find_mirrored_links, get, graph, load_relations,
-                              migrate_mirrored_links, set_field, set_many, tag_pool, upload_lore,
+                              migrate_mirrored_links, set_field, set_many, set_section_field, tag_pool,
+                              upload_lore,
                               write_data_export)
 from depthdriver.studio.server import make_api
 from tests.helpers import cleanup, fresh_game
@@ -91,6 +92,44 @@ class DataLayer(unittest.TestCase):
         lines = [{"key": "greet", "text": "Hello.", "once": True, "when": ""}]
         doc = set_field(self.store, "hero", "hero", "dialog.lines", lines)
         self.assertEqual(doc["facets"]["dialog"]["lines"], lines)
+
+    def test_set_section_field_lands_and_reads_back(self):
+        doc = set_field(self.store, "hero", "hero", "sections.animation.clips", ["idle", "jump"])
+        self.assertEqual(doc["sections"]["animation"]["data"]["clips"], ["idle", "jump"])
+        doc = set_section_field(self.store, "hero", "hero", "details", "summary", "A keeper of the gate.")
+        self.assertEqual(doc["sections"]["details"]["data"]["summary"], "A keeper of the gate.")
+        back = get(self.store, "hero", "hero")
+        self.assertEqual(back["sections"]["animation"]["data"]["clips"], ["idle", "jump"])
+        self.assertEqual(back["sections"]["details"]["data"]["summary"], "A keeper of the gate.")
+        self.assertEqual(back["sections"]["body"]["data"], {}, "another step's section is untouched")
+        self.assertEqual(back["facets"]["lore"], {}, "the facets are untouched")
+
+    def test_set_section_refusals_write_nothing(self):
+        set_field(self.store, "hero", "hero", "sections.details.summary", "Kept.")
+        before = self.store.load("hero")["sections"]
+        with self.assertRaisesRegex(ValueError, "has no step 'nope'"):
+            set_field(self.store, "hero", "hero", "sections.nope.summary", "x")
+        with self.assertRaisesRegex(ValueError, "step animation has no field 'nope'"):
+            set_field(self.store, "hero", "hero", "sections.animation.nope", "x")
+        with self.assertRaisesRegex(ValueError, "want a list of words"):
+            set_field(self.store, "hero", "hero", "sections.animation.clips", "idle")
+        with self.assertRaisesRegex(ValueError, "is not in idle, walk, jump"):
+            set_field(self.store, "hero", "hero", "sections.animation.clips", ["idle", "fly"])
+        with self.assertRaisesRegex(ValueError, "want words, got int"):
+            set_field(self.store, "hero", "hero", "sections.details.summary", 40)
+        with self.assertRaisesRegex(ValueError, "does not name a section field"):
+            set_field(self.store, "hero", "hero", "sections.animation", ["idle"])
+        with self.assertRaisesRegex(ValueError, "does not name a section field"):
+            set_field(self.store, "hero", "hero", "sections.animation.clips.extra", ["idle"])
+        self.assertEqual(self.store.load("hero")["sections"], before, "a refused set writes nothing")
+
+    def test_set_section_keeps_facet_and_chain_paths(self):
+        doc = set_field(self.store, "hero", "hero", "lore.description", "A brave keeper.")
+        self.assertEqual(doc["facets"]["lore"]["description"], "A brave keeper.")
+        doc = set_field(self.store, "hero", "hero", "sections.body.shape", "Tall and lean.")
+        self.assertEqual(doc["sections"]["body"]["data"]["shape"], "Tall and lean.")
+        with self.assertRaisesRegex(ValueError, "chain edits must be a list"):
+            set_field(self.store, "hero", "hero", "chain.edits", "not a list")
 
     def test_set_many_applies_to_matches(self):
         out = set_many(self.store, path="tags", value="brave")
@@ -293,6 +332,22 @@ class DataCli(unittest.TestCase):
         self.assertIn("dropped_by <- slime/green-slime", out)
         code, out = run("data", "get", "--game", str(self.root), "hero/hero", "--json")
         self.assertEqual(json.loads(out)["facets"]["lore"]["description"], "A brave keeper.")
+
+    def test_cli_set_section_field(self):
+        code, out = run("data", "set", "--game", str(self.root), "hero/hero",
+                        "sections.animation.clips", '["idle", "jump"]')
+        self.assertEqual(code, 0, out)
+        code, out = run("data", "get", "--game", str(self.root), "hero/hero", "--json")
+        self.assertEqual(code, 0, out)
+        self.assertEqual(json.loads(out)["sections"]["animation"]["data"]["clips"], ["idle", "jump"])
+        code, out = run("data", "set", "--game", str(self.root), "hero/hero",
+                        "sections.animation.clips", '["fly"]')
+        self.assertEqual(code, 1)
+        self.assertIn("is not in idle, walk, jump", out)
+        code, out = run("data", "set", "--game", str(self.root), "hero/hero",
+                        "sections.nope.clips", "[]")
+        self.assertEqual(code, 1)
+        self.assertIn("has no step 'nope'", out)
 
     def test_cli_refusals_are_plain_words(self):
         code, out = run("data", "set", "--game", str(self.root), "hero/hero", "lore.hp", "5")
