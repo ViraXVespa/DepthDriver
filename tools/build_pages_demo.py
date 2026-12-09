@@ -41,6 +41,17 @@ FIXTURE = REPO / "tests" / "fixtures" / "minigame"
 
 FIXED_TIME = "2026-12-06T00:00"
 TIME_KEYS = {"at", "created", "finished", "exported_at", "done_at", "reopened_at", "seen_at", "updated"}
+# Keys that carry the builder's identity — the host file's [me] name, written
+# onto whatever it touches: marks, notes and reports say `by`, a report marked
+# seen says `seen_by`, the info payload says `me`, and data docs say
+# `updated_by`. A nameless host writes None for the first three and omits
+# `updated_by` entirely (data's _sign skips it), so the scrub mirrors that
+# exactly: None where a nameless build writes None, dropped where it omits.
+# Anything less leaks the builder's name into the committed demo on a local
+# rebuild; a null `updated_by` would still differ from a nameless build byte
+# for byte.
+IDENTITY_NONE_KEYS = {"by", "seen_by", "me"}
+IDENTITY_DROP_KEYS = {"updated_by"}
 IMAGE_EXTS = (".png", ".jpg", ".jpeg", ".webp", ".glb", ".wav")
 
 # The fileUrl line in depthdriver/studio/web/js/api.js, and what the demo's
@@ -57,11 +68,13 @@ def scrub(value):
     if isinstance(value, dict):
         out = {}
         for key, val in value.items():
+            if key in IDENTITY_DROP_KEYS:
+                continue
             if key in TIME_KEYS:
                 out[key] = FIXED_TIME if isinstance(val, str) else 0
             elif key == "mtime":
                 out[key] = 0
-            elif key == "by":
+            elif key in IDENTITY_NONE_KEYS:
                 out[key] = None
             else:
                 out[key] = scrub(val)
@@ -133,7 +146,8 @@ def build(out: Path, game_dir: Path) -> dict:
         data_set(backend.store, "coin", "sim-coin", "tags", ["coin", "shiny"])
 
         info = call("GET", "/info")
-        info["me"] = None  # never leak the builder's name into the demo
+        # info carries the builder's name as `me`; scrub drops it (with every
+        # other identity key) when the snapshot is written — no hand-guard here.
         subjects = call("GET", "/subjects")["subjects"]
         data = {
             "info": info,
