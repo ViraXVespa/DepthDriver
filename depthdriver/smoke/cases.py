@@ -201,6 +201,18 @@ SD_REFERENCE_PROMPT = ("Flat coloured shapes on a plain green background — a r
                        "a blue circle, a yellow triangle and a purple rectangle — in the "
                        "flat, bold style of the reference picture, flat colours, simple "
                        "shapes, clean edges, no text.")
+# The workflows whose still case is the reference-steered one above.
+SD_REFERENCE_STILLS = ("sdxl", "sd15", "sdxl-turbo")
+# The SD reference stills' own negative: the still's avoid list minus
+# the three entries that negate the ask itself. The ask names four
+# separate shapes as the picture's content, so "extra subject" and
+# "crowd" forbid what it asks for and "collage" forbids the shapes
+# sitting together as one arrangement (issue #626, the smoke prompt
+# audit — the #572 family). The rest of the list fights nothing the
+# ask wants — a plain ground, no text, no border — so it stays, the
+# way the canonical still keeps its own. (SDXL Turbo's graph takes no
+# negative at all; for it this list is simply never sent.)
+SD_REFERENCE_NEGATIVE = ("scenery, text, letters, watermark, border, frame, blurry")
 # The frames-2d case asks the way the flatanim handler asks: the subject
 # named first, then the strip words — one horizontal strip of frames of
 # the same subject. The count here, the run's `frames` and the declared
@@ -771,6 +783,8 @@ def _workflow_case(w: dict, decl: dict, material: _FixtureMaterial | None = None
         prompt = _WORKFLOW_ASK[w["id"]]
     if w["id"] in REPAINT_EDITS:
         negative = REPAINT_NEGATIVE
+    if w["id"] in SD_REFERENCE_STILLS:
+        negative = SD_REFERENCE_NEGATIVE
     if kind == "review":
         prompt = REVIEW_ASK
     run = {"driver_kind": kind, "workflow": w["id"], "size": _run_size(w, decl),
@@ -795,7 +809,7 @@ def _workflow_case(w: dict, decl: dict, material: _FixtureMaterial | None = None
         # pose and placement the Fun ControlNet holds the generation
         # to — so the case feeds it even though the kind is still.
         run["pictures"] = ["silhouette"]
-    if w["id"] in ("sdxl", "sd15", "sdxl-turbo"):
+    if w["id"] in SD_REFERENCE_STILLS:
         # A reference-steered still: its reference is the test card —
         # the flat shapes and colours the IPAdapter chain steers the
         # generation toward — so the case feeds it even though the
@@ -885,6 +899,24 @@ def _workflow_case(w: dict, decl: dict, material: _FixtureMaterial | None = None
         # which stays the still kind's alone — no longer rides along.
         # Declared here, in the definition, so the changed composition
         # stales the two multi-ref cases once and they re-run under it.
+        run["solo"] = True
+    if w["id"] in SD_REFERENCE_STILLS:
+        # A reference-steered still's ask names its picture's whole
+        # content — four separate shapes on a green ground, taken from
+        # the reference — so the still-life lock contradicts it the
+        # same way it contradicted the edit and texture asks above:
+        # "one clear subject … One object, centered, plain background"
+        # in front of "a red square, a blue circle, a yellow triangle
+        # and a purple rectangle" tells the model to centre one object
+        # where the ask puts four shapes on a ground that is not the
+        # lock's plain one (issue #626, the smoke prompt audit — the
+        # #572 family). The ask travels alone, the way the edit asks
+        # do; the negative it carries is its own (SD_REFERENCE_NEGATIVE,
+        # above), the still's list with the entries that negate a
+        # four-shape arrangement removed. The canonical still cases
+        # keep the lock — one clear subject is their point. Declared
+        # here, in the definition, so the changed composition stales
+        # the three cases once and they re-run under it.
         run["solo"] = True
     # The skip is not part of the fingerprint: it is scheduling state (whether
     # the case runs, and why not), not part of what the case tests — the rest
