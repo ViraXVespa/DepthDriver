@@ -46,7 +46,7 @@ workflows:
   label: Picture from a description (Qwen Image)
   file: still/qwen-int8.json
   port: M3
-  models: {plain: "Qwen Image 2.1 int8, text encoder kept on the CPU", files: [qwen_image_2.1_int8_convrot.safetensors, qwen3vl_8b_int8_convrot.safetensors, qwen_image_2.1_vae_bf16.safetensors]}
+  models: {plain: "Qwen Image 2.1 int8, text encoder kept on the CPU", files: [qwen_image_2.1_int8_convrot.safetensors, qwen3vl_8b_int8_convrot.safetensors, qwen_image_2.1_vae_bf16.safetensors], download: {"qwen_image_2.1_int8_convrot.safetensors": {repo: Comfy-Org/Qwen-Image-2.1, path: diffusion_models/qwen_image_2.1_int8_convrot.safetensors, folder: diffusion_models, size: 7256783064, license: "Qwen Research License (non-commercial)", page: "https://huggingface.co/Comfy-Org/Qwen-Image-2.1", gated: false}, "qwen3vl_8b_int8_convrot.safetensors": {repo: Comfy-Org/Qwen-Image-2.1, path: text_encoders/qwen3vl_8b_int8_convrot.safetensors, folder: text_encoders, size: 9350798360, license: "Apache-2.0", page: "https://huggingface.co/Comfy-Org/Qwen-Image-2.1", gated: false}, "qwen_image_2.1_vae_bf16.safetensors": {repo: Comfy-Org/Qwen-Image-2.1, path: vae/qwen_image_2.1_vae_bf16.safetensors, folder: vae, size: 675509688, license: "Qwen Research License (non-commercial)", page: "https://huggingface.co/Comfy-Org/Qwen-Image-2.1", gated: false}}}
   family: qwen
   vram_mib: 8024
   inputs: [DD:image, DD:image2, DD:image3, DD:image4, DD:negative, DD:prompt, DD:save, DD:seed, DD:steps]
@@ -56,7 +56,7 @@ workflows:
   label: Change a picture (Qwen Image)
   file: edit/qwen-int8-edit.json
   port: M3
-  models: {plain: Qwen Image 2.1 int8 edit, files: [qwen_image_2.1_int8_convrot.safetensors, qwen3vl_8b_int8_convrot.safetensors, qwen_image_2.1_vae_bf16.safetensors]}
+  models: {plain: Qwen Image 2.1 int8 edit, files: [qwen_image_2.1_int8_convrot.safetensors, qwen3vl_8b_int8_convrot.safetensors, qwen_image_2.1_vae_bf16.safetensors], download: {"qwen_image_2.1_int8_convrot.safetensors": {repo: Comfy-Org/Qwen-Image-2.1, path: diffusion_models/qwen_image_2.1_int8_convrot.safetensors, folder: diffusion_models, size: 7256783064, license: "Qwen Research License (non-commercial)", page: "https://huggingface.co/Comfy-Org/Qwen-Image-2.1", gated: false}, "qwen3vl_8b_int8_convrot.safetensors": {repo: Comfy-Org/Qwen-Image-2.1, path: text_encoders/qwen3vl_8b_int8_convrot.safetensors, folder: text_encoders, size: 9350798360, license: "Apache-2.0", page: "https://huggingface.co/Comfy-Org/Qwen-Image-2.1", gated: false}, "qwen_image_2.1_vae_bf16.safetensors": {repo: Comfy-Org/Qwen-Image-2.1, path: vae/qwen_image_2.1_vae_bf16.safetensors, folder: vae, size: 675509688, license: "Qwen Research License (non-commercial)", page: "https://huggingface.co/Comfy-Org/Qwen-Image-2.1", gated: false}}}
   family: qwen
   vram_mib: 8024
   inputs: [DD:image, DD:image2, DD:image3, DD:image4, DD:negative, DD:prompt, DD:save, DD:seed, DD:steps, DD:strength]
@@ -66,7 +66,7 @@ workflows:
   label: Picture from a description (Qwen Image, full size)
   file: still/qwen-bf16.json
   port: M3
-  models: {plain: Qwen Image 2.1 bf16, files: [qwen_image_2.1_bf16.safetensors, qwen3vl_8b_int8_convrot.safetensors, qwen_image_2.1_vae_bf16.safetensors]}
+  models: {plain: Qwen Image 2.1 bf16, files: [qwen_image_2.1_bf16.safetensors, qwen3vl_8b_int8_convrot.safetensors, qwen_image_2.1_vae_bf16.safetensors], download: {"qwen_image_2.1_bf16.safetensors": {repo: Comfy-Org/Qwen-Image-2.1, path: diffusion_models/qwen_image_2.1_bf16.safetensors, folder: diffusion_models, size: 14230280616, license: "Qwen Research License (non-commercial)", page: "https://huggingface.co/Comfy-Org/Qwen-Image-2.1", gated: false}, "qwen3vl_8b_int8_convrot.safetensors": {repo: Comfy-Org/Qwen-Image-2.1, path: text_encoders/qwen3vl_8b_int8_convrot.safetensors, folder: text_encoders, size: 9350798360, license: "Apache-2.0", page: "https://huggingface.co/Comfy-Org/Qwen-Image-2.1", gated: false}, "qwen_image_2.1_vae_bf16.safetensors": {repo: Comfy-Org/Qwen-Image-2.1, path: vae/qwen_image_2.1_vae_bf16.safetensors, folder: vae, size: 675509688, license: "Qwen Research License (non-commercial)", page: "https://huggingface.co/Comfy-Org/Qwen-Image-2.1", gated: false}}}
   family: qwen-bf16
   vram_mib: 15485
   inputs: [DD:negative, DD:prompt, DD:save, DD:seed, DD:steps]
@@ -77,7 +77,7 @@ workflows:
   label: Change a picture (Qwen Image, full size)
   file: edit/qwen-bf16-edit.json
   port: M3
-  models: {plain: Qwen Image 2.1 bf16 edit, files: [qwen_image_2.1_bf16.safetensors, qwen3vl_8b_int8_convrot.safetensors, qwen_image_2.1_vae_bf16.safetensors]}
+  models: {plain: Qwen Image 2.1 bf16 edit, files: [qwen_image_2.1_bf16.safetensors, qwen3vl_8b_int8_convrot.safetensors, qwen_image_2.1_vae_bf16.safetensors], download: {"qwen_image_2.1_bf16.safetensors": {repo: Comfy-Org/Qwen-Image-2.1, path: diffusion_models/qwen_image_2.1_bf16.safetensors, folder: diffusion_models, size: 14230280616, license: "Qwen Research License (non-commercial)", page: "https://huggingface.co/Comfy-Org/Qwen-Image-2.1", gated: false}, "qwen3vl_8b_int8_convrot.safetensors": {repo: Comfy-Org/Qwen-Image-2.1, path: text_encoders/qwen3vl_8b_int8_convrot.safetensors, folder: text_encoders, size: 9350798360, license: "Apache-2.0", page: "https://huggingface.co/Comfy-Org/Qwen-Image-2.1", gated: false}, "qwen_image_2.1_vae_bf16.safetensors": {repo: Comfy-Org/Qwen-Image-2.1, path: vae/qwen_image_2.1_vae_bf16.safetensors, folder: vae, size: 675509688, license: "Qwen Research License (non-commercial)", page: "https://huggingface.co/Comfy-Org/Qwen-Image-2.1", gated: false}}}
   family: qwen-bf16
   vram_mib: 15790
   inputs: [DD:image, DD:image2, DD:image3, DD:negative, DD:prompt, DD:save, DD:seed, DD:steps, DD:strength]
@@ -88,7 +88,7 @@ workflows:
   label: Picture from a description (Flux 2 Klein)
   file: still/klein-base-4b.json
   port: M3
-  models: {plain: Flux 2 Klein base 4B fp8, files: [flux-2-klein-base-4b-fp8.safetensors, qwen_3_4b_fp4_flux2.safetensors, flux2-vae.safetensors]}
+  models: {plain: Flux 2 Klein base 4B fp8, files: [flux-2-klein-base-4b-fp8.safetensors, qwen_3_4b_fp4_flux2.safetensors, flux2-vae.safetensors], download: {"flux-2-klein-base-4b-fp8.safetensors": {repo: black-forest-labs/FLUX.2-klein-base-4b-fp8, path: flux-2-klein-base-4b-fp8.safetensors, folder: diffusion_models, size: 4089498488, license: "Apache-2.0", page: "https://huggingface.co/black-forest-labs/FLUX.2-klein-base-4b-fp8", gated: false}, "qwen_3_4b_fp4_flux2.safetensors": {repo: Comfy-Org/Flux-2-Klein-4B, path: split_files/text_encoders/qwen_3_4b_fp4_flux2.safetensors, folder: text_encoders, size: 3848213998, license: "Apache-2.0", page: "https://huggingface.co/Comfy-Org/Flux-2-Klein-4B", gated: false}, "flux2-vae.safetensors": {repo: Comfy-Org/Flux-2-Klein-4B, path: split_files/vae/flux2-vae.safetensors, folder: vae, size: 336211292, license: "Apache-2.0", page: "https://huggingface.co/Comfy-Org/Flux-2-Klein-4B", gated: false}}}
   family: klein
   vram_mib: 8940   # measured 2026-12-07 on the 16 GB card at 512x512 (8.73 GB in the starter-model comparison)
   vram_est_mib: null
@@ -100,7 +100,7 @@ workflows:
   label: Change a picture (Flux 2 Klein)
   file: edit/klein-base-4b-edit.json
   port: M3
-  models: {plain: Flux 2 Klein base 4B fp8, files: [flux-2-klein-base-4b-fp8.safetensors, qwen_3_4b_fp4_flux2.safetensors, flux2-vae.safetensors]}
+  models: {plain: Flux 2 Klein base 4B fp8, files: [flux-2-klein-base-4b-fp8.safetensors, qwen_3_4b_fp4_flux2.safetensors, flux2-vae.safetensors], download: {"flux-2-klein-base-4b-fp8.safetensors": {repo: black-forest-labs/FLUX.2-klein-base-4b-fp8, path: flux-2-klein-base-4b-fp8.safetensors, folder: diffusion_models, size: 4089498488, license: "Apache-2.0", page: "https://huggingface.co/black-forest-labs/FLUX.2-klein-base-4b-fp8", gated: false}, "qwen_3_4b_fp4_flux2.safetensors": {repo: Comfy-Org/Flux-2-Klein-4B, path: split_files/text_encoders/qwen_3_4b_fp4_flux2.safetensors, folder: text_encoders, size: 3848213998, license: "Apache-2.0", page: "https://huggingface.co/Comfy-Org/Flux-2-Klein-4B", gated: false}, "flux2-vae.safetensors": {repo: Comfy-Org/Flux-2-Klein-4B, path: split_files/vae/flux2-vae.safetensors, folder: vae, size: 336211292, license: "Apache-2.0", page: "https://huggingface.co/Comfy-Org/Flux-2-Klein-4B", gated: false}}}
   family: klein
   vram_mib: 8940   # measured 2026-12-07 on the 16 GB card at 512x512 (the still run; the edit variant shares the model and settings)
   vram_est_mib: null
@@ -111,7 +111,7 @@ workflows:
   label: Picture from a description (Flux 3 Klein)
   file: still/flux3-klein.json
   port: M3
-  models: {plain: "Flux 3 Image Klein 5.6B int8 (distilled), with the Qwen3.5 prompt upsampler", files: [flux3-image-klein-int8-convrot.safetensors, qwen3vl_4b_int8_convrot.safetensors, qwen3.5_9b_flux3_prompt_upsampler_int8_convrot.safetensors, flux2-vae.safetensors]}
+  models: {plain: "Flux 3 Image Klein 5.6B int8 (distilled), with the Qwen3.5 prompt upsampler", files: [flux3-image-klein-int8-convrot.safetensors, qwen3vl_4b_int8_convrot.safetensors, qwen3.5_9b_flux3_prompt_upsampler_int8_convrot.safetensors, flux2-vae.safetensors], download: {"flux3-image-klein-int8-convrot.safetensors": {repo: black-forest-labs/flux-3-image-klein-comfy, path: diffusion_models/flux3-image-klein-int8-convrot.safetensors, folder: diffusion_models, size: 5827874779, license: "FLUX Kommunity License", page: "https://huggingface.co/black-forest-labs/flux-3-image-klein-comfy", gated: true}, "qwen3vl_4b_int8_convrot.safetensors": {repo: black-forest-labs/flux-3-image-klein-comfy, path: text_encoders/qwen3vl_4b_int8_convrot.safetensors, folder: text_encoders, size: 4858559240, license: "FLUX Kommunity License", page: "https://huggingface.co/black-forest-labs/flux-3-image-klein-comfy", gated: true}, "qwen3.5_9b_flux3_prompt_upsampler_int8_convrot.safetensors": {repo: black-forest-labs/flux-3-image-klein-comfy, path: text_encoders/qwen3.5_9b_flux3_prompt_upsampler_int8_convrot.safetensors, folder: text_encoders, size: 9748113996, license: "FLUX Kommunity License", page: "https://huggingface.co/black-forest-labs/flux-3-image-klein-comfy", gated: true}, "flux2-vae.safetensors": {repo: black-forest-labs/flux-3-image-klein-comfy, path: vae/flux2-vae.safetensors, folder: vae, size: 336211292, license: "FLUX Kommunity License", page: "https://huggingface.co/black-forest-labs/flux-3-image-klein-comfy", gated: true}}}
   family: flux3-klein
   vram_mib: 16064
   native_px: 1024
@@ -123,7 +123,7 @@ workflows:
   label: Change a picture (Flux 3 Klein)
   file: edit/flux3-klein-edit.json
   port: M3
-  models: {plain: "Flux 3 Image Klein 5.6B int8 (distilled) edit, with the Qwen3.5 prompt upsampler", files: [flux3-image-klein-int8-convrot.safetensors, qwen3vl_4b_int8_convrot.safetensors, qwen3.5_9b_flux3_prompt_upsampler_int8_convrot.safetensors, flux2-vae.safetensors]}
+  models: {plain: "Flux 3 Image Klein 5.6B int8 (distilled) edit, with the Qwen3.5 prompt upsampler", files: [flux3-image-klein-int8-convrot.safetensors, qwen3vl_4b_int8_convrot.safetensors, qwen3.5_9b_flux3_prompt_upsampler_int8_convrot.safetensors, flux2-vae.safetensors], download: {"flux3-image-klein-int8-convrot.safetensors": {repo: black-forest-labs/flux-3-image-klein-comfy, path: diffusion_models/flux3-image-klein-int8-convrot.safetensors, folder: diffusion_models, size: 5827874779, license: "FLUX Kommunity License", page: "https://huggingface.co/black-forest-labs/flux-3-image-klein-comfy", gated: true}, "qwen3vl_4b_int8_convrot.safetensors": {repo: black-forest-labs/flux-3-image-klein-comfy, path: text_encoders/qwen3vl_4b_int8_convrot.safetensors, folder: text_encoders, size: 4858559240, license: "FLUX Kommunity License", page: "https://huggingface.co/black-forest-labs/flux-3-image-klein-comfy", gated: true}, "qwen3.5_9b_flux3_prompt_upsampler_int8_convrot.safetensors": {repo: black-forest-labs/flux-3-image-klein-comfy, path: text_encoders/qwen3.5_9b_flux3_prompt_upsampler_int8_convrot.safetensors, folder: text_encoders, size: 9748113996, license: "FLUX Kommunity License", page: "https://huggingface.co/black-forest-labs/flux-3-image-klein-comfy", gated: true}, "flux2-vae.safetensors": {repo: black-forest-labs/flux-3-image-klein-comfy, path: vae/flux2-vae.safetensors, folder: vae, size: 336211292, license: "FLUX Kommunity License", page: "https://huggingface.co/black-forest-labs/flux-3-image-klein-comfy", gated: true}}}
   family: flux3-klein
   vram_mib: 16059
   native_px: 1024
@@ -158,7 +158,7 @@ workflows:
   label: Picture from a description (Krea 2 Turbo)
   file: still/krea2-turbo.json
   port: M3
-  models: {plain: "Krea 2 Turbo fp8, text encoder on the CPU", files: [krea2_turbo_fp8_scaled.safetensors, qwen3vl_4b_fp8_scaled.safetensors, qwen_image_vae.safetensors]}
+  models: {plain: "Krea 2 Turbo fp8, text encoder on the CPU", files: [krea2_turbo_fp8_scaled.safetensors, qwen3vl_4b_fp8_scaled.safetensors, qwen_image_vae.safetensors], download: {"krea2_turbo_fp8_scaled.safetensors": {repo: Comfy-Org/Krea-2, path: diffusion_models/krea2_turbo_fp8_scaled.safetensors, folder: diffusion_models, size: 13141730784, license: "Krea 2 Community License", page: "https://huggingface.co/krea/Krea-2-Turbo", gated: true}, "qwen3vl_4b_fp8_scaled.safetensors": {repo: Comfy-Org/Krea-2, path: text_encoders/qwen3vl_4b_fp8_scaled.safetensors, folder: text_encoders, size: 5242467968, license: "Krea 2 Community License", page: "https://huggingface.co/krea/Krea-2-Turbo", gated: true}, "qwen_image_vae.safetensors": {repo: Comfy-Org/Krea-2, path: vae/qwen_image_vae.safetensors, folder: vae, size: 253806246, license: "Krea 2 Community License", page: "https://huggingface.co/krea/Krea-2-Turbo", gated: true}}}
   family: krea
   vram_mib: 14449
   inputs: [DD:height, DD:image, DD:image2, DD:image3, DD:negative, DD:prompt, DD:save, DD:seed, DD:steps, DD:width]
@@ -169,7 +169,7 @@ workflows:
   label: Change a picture (Krea 2 Turbo)
   file: edit/krea2-turbo-edit.json
   port: M3
-  models: {plain: Krea 2 Turbo fp8, files: [krea2_turbo_fp8_scaled.safetensors, qwen3vl_4b_fp8_scaled.safetensors, qwen_image_vae.safetensors, krea2_style_reference.safetensors]}
+  models: {plain: Krea 2 Turbo fp8, files: [krea2_turbo_fp8_scaled.safetensors, qwen3vl_4b_fp8_scaled.safetensors, qwen_image_vae.safetensors, krea2_style_reference.safetensors], download: {"krea2_turbo_fp8_scaled.safetensors": {repo: Comfy-Org/Krea-2, path: diffusion_models/krea2_turbo_fp8_scaled.safetensors, folder: diffusion_models, size: 13141730784, license: "Krea 2 Community License", page: "https://huggingface.co/krea/Krea-2-Turbo", gated: true}, "qwen3vl_4b_fp8_scaled.safetensors": {repo: Comfy-Org/Krea-2, path: text_encoders/qwen3vl_4b_fp8_scaled.safetensors, folder: text_encoders, size: 5242467968, license: "Krea 2 Community License", page: "https://huggingface.co/krea/Krea-2-Turbo", gated: true}, "qwen_image_vae.safetensors": {repo: Comfy-Org/Krea-2, path: vae/qwen_image_vae.safetensors, folder: vae, size: 253806246, license: "Krea 2 Community License", page: "https://huggingface.co/krea/Krea-2-Turbo", gated: true}, "krea2_style_reference.safetensors": {repo: Comfy-Org/Krea-2, path: loras/krea2_style_reference.safetensors, folder: loras, size: 457111760, license: "Krea 2 Community License", page: "https://huggingface.co/krea/Krea-2-Turbo", gated: true}}}
   family: krea
   vram_mib: 14449
   inputs: [DD:height, DD:image, DD:image2, DD:image3, DD:lora, DD:lora_strength, DD:negative, DD:prompt, DD:save, DD:seed, DD:steps, DD:strength, DD:width]
@@ -245,7 +245,7 @@ workflows:
   label: Picture from a description (Stable Diffusion 3.5)
   file: still/sd3.json
   port: M3
-  models: {plain: "Stable Diffusion 3.5 Medium, split build: the checkpoint carries the diffusion model and the VAE; the text encoders are three separate files (CLIP-L, CLIP-G and T5-XXL fp8) in the text_encoders folder", files: [sd3.5_medium.safetensors, clip_l.safetensors, clip_g.safetensors, t5xxl_fp8_e4m3fn.safetensors]}
+  models: {plain: "Stable Diffusion 3.5 Medium, split build: the checkpoint carries the diffusion model and the VAE; the text encoders are three separate files (CLIP-L, CLIP-G and T5-XXL fp8) in the text_encoders folder", files: [sd3.5_medium.safetensors, clip_l.safetensors, clip_g.safetensors, t5xxl_fp8_e4m3fn.safetensors], download: {"sd3.5_medium.safetensors": {repo: stabilityai/stable-diffusion-3.5-medium, path: sd3.5_medium.safetensors, folder: diffusion_models, size: 5107104286, license: "Stability AI Community License", page: "https://huggingface.co/stabilityai/stable-diffusion-3.5-medium", gated: true}, "clip_l.safetensors": {repo: Comfy-Org/stable-diffusion-3.5, path: text_encoders/clip_l.safetensors, folder: text_encoders, size: 246144152, license: "Stability AI Community License", page: "https://huggingface.co/Comfy-Org/stable-diffusion-3.5", gated: false}, "clip_g.safetensors": {repo: Comfy-Org/stable-diffusion-3.5, path: text_encoders/clip_g.safetensors, folder: text_encoders, size: 1389382176, license: "Stability AI Community License", page: "https://huggingface.co/Comfy-Org/stable-diffusion-3.5", gated: false}, "t5xxl_fp8_e4m3fn.safetensors": {repo: Comfy-Org/stable-diffusion-3.5, path: text_encoders/t5xxl_fp8_e4m3fn.safetensors, folder: text_encoders, size: 4893934904, license: "Stability AI Community License", page: "https://huggingface.co/Comfy-Org/stable-diffusion-3.5", gated: false}}}
   family: sd3
   vram_mib: 12354   # measured 2026-12-07 on the 16 GB card at 1024x1024 (the split-build confirmation run)
   vram_est_mib: null
@@ -258,7 +258,7 @@ workflows:
   label: Change a picture (Stable Diffusion 3.5)
   file: edit/sd3-edit.json
   port: M3
-  models: {plain: "Stable Diffusion 3.5 Medium, split build: the checkpoint carries the diffusion model and the VAE; the text encoders are three separate files (CLIP-L, CLIP-G and T5-XXL fp8) in the text_encoders folder", files: [sd3.5_medium.safetensors, clip_l.safetensors, clip_g.safetensors, t5xxl_fp8_e4m3fn.safetensors]}
+  models: {plain: "Stable Diffusion 3.5 Medium, split build: the checkpoint carries the diffusion model and the VAE; the text encoders are three separate files (CLIP-L, CLIP-G and T5-XXL fp8) in the text_encoders folder", files: [sd3.5_medium.safetensors, clip_l.safetensors, clip_g.safetensors, t5xxl_fp8_e4m3fn.safetensors], download: {"sd3.5_medium.safetensors": {repo: stabilityai/stable-diffusion-3.5-medium, path: sd3.5_medium.safetensors, folder: diffusion_models, size: 5107104286, license: "Stability AI Community License", page: "https://huggingface.co/stabilityai/stable-diffusion-3.5-medium", gated: true}, "clip_l.safetensors": {repo: Comfy-Org/stable-diffusion-3.5, path: text_encoders/clip_l.safetensors, folder: text_encoders, size: 246144152, license: "Stability AI Community License", page: "https://huggingface.co/Comfy-Org/stable-diffusion-3.5", gated: false}, "clip_g.safetensors": {repo: Comfy-Org/stable-diffusion-3.5, path: text_encoders/clip_g.safetensors, folder: text_encoders, size: 1389382176, license: "Stability AI Community License", page: "https://huggingface.co/Comfy-Org/stable-diffusion-3.5", gated: false}, "t5xxl_fp8_e4m3fn.safetensors": {repo: Comfy-Org/stable-diffusion-3.5, path: text_encoders/t5xxl_fp8_e4m3fn.safetensors, folder: text_encoders, size: 4893934904, license: "Stability AI Community License", page: "https://huggingface.co/Comfy-Org/stable-diffusion-3.5", gated: false}}}
   family: sd3
   vram_mib: 12354   # measured 2026-12-07 on the 16 GB card at 1024x1024 (the still confirmation run; the edit variant shares the checkpoint, encoders and settings)
   vram_est_mib: null
@@ -271,7 +271,7 @@ workflows:
   label: Fix proportions with a masked change
   file: inpaint/proportion-fix.json
   port: M5
-  models: {plain: Qwen Image 2.1 int8 inpaint, files: [qwen_image_2.1_int8_convrot.safetensors, qwen3vl_8b_int8_convrot.safetensors, qwen_image_2.1_vae_bf16.safetensors]}
+  models: {plain: Qwen Image 2.1 int8 inpaint, files: [qwen_image_2.1_int8_convrot.safetensors, qwen3vl_8b_int8_convrot.safetensors, qwen_image_2.1_vae_bf16.safetensors], download: {"qwen_image_2.1_int8_convrot.safetensors": {repo: Comfy-Org/Qwen-Image-2.1, path: diffusion_models/qwen_image_2.1_int8_convrot.safetensors, folder: diffusion_models, size: 7256783064, license: "Qwen Research License (non-commercial)", page: "https://huggingface.co/Comfy-Org/Qwen-Image-2.1", gated: false}, "qwen3vl_8b_int8_convrot.safetensors": {repo: Comfy-Org/Qwen-Image-2.1, path: text_encoders/qwen3vl_8b_int8_convrot.safetensors, folder: text_encoders, size: 9350798360, license: "Apache-2.0", page: "https://huggingface.co/Comfy-Org/Qwen-Image-2.1", gated: false}, "qwen_image_2.1_vae_bf16.safetensors": {repo: Comfy-Org/Qwen-Image-2.1, path: vae/qwen_image_2.1_vae_bf16.safetensors, folder: vae, size: 675509688, license: "Qwen Research License (non-commercial)", page: "https://huggingface.co/Comfy-Org/Qwen-Image-2.1", gated: false}}}
   family: qwen
   vram_mib: null
   inputs: [DD:image, DD:mask, DD:negative, DD:prompt, DD:save, DD:seed, DD:steps, DD:strength]
@@ -283,7 +283,7 @@ workflows:
   label: Check a picture (Qwen3-VL)
   file: review/qwen3-vl-int8.json
   port: M4
-  models: {plain: Qwen3-VL 8B int8, files: [qwen3vl_8b_int8_convrot.safetensors]}
+  models: {plain: Qwen3-VL 8B int8, files: [qwen3vl_8b_int8_convrot.safetensors], download: {"qwen3vl_8b_int8_convrot.safetensors": {repo: Comfy-Org/Qwen3-VL, path: text_encoders/qwen3vl_8b_int8_convrot.safetensors, folder: text_encoders, size: 9350798360, license: "Apache-2.0", page: "https://huggingface.co/Comfy-Org/Qwen3-VL", gated: false}}}
   family: vision
   vram_mib: 12502
   inputs: [DD:image, DD:max_length, DD:prompt, DD:save]
@@ -295,7 +295,7 @@ workflows:
   label: 3D model from a front picture (Hunyuan3D 2.1)
   file: mesh/hunyuan-2.1.json
   port: M5
-  models: {plain: Hunyuan3D 2.1, files: [hunyuan_3d_v2.1.safetensors]}
+  models: {plain: Hunyuan3D 2.1, files: [hunyuan_3d_v2.1.safetensors], download: {"hunyuan_3d_v2.1.safetensors": {repo: Comfy-Org/Hunyuan-3D-2.1, path: hunyuan_3d_v2.1.safetensors, folder: checkpoints, size: 7365943290, license: "Tencent Hunyuan Community License", page: "https://huggingface.co/Comfy-Org/Hunyuan-3D-2.1", gated: false}}}
   family: hunyuan
   vram_mib: 7494
   inputs: [DD:image, DD:save, DD:seed, DD:steps]
@@ -327,7 +327,7 @@ workflows:
   label: 3D model from four pictures (Pixal3D)
   file: mesh/pixal3d-mv.json
   port: M5
-  models: {plain: Pixal3D multiview int8, files: [pixal3d_multiview_int8_convrot.safetensors, dino_v3_L_naf_fp32.safetensors, trellis_2_shape_vae_bf16.safetensors]}
+  models: {plain: Pixal3D multiview int8, files: [pixal3d_multiview_int8_convrot.safetensors, dino_v3_L_naf_fp32.safetensors, trellis_2_shape_vae_bf16.safetensors], download: {"pixal3d_multiview_int8_convrot.safetensors": {repo: Comfy-Org/Pixal3D, path: diffusion_models/pixal3d_multiview_int8_convrot.safetensors, folder: diffusion_models, size: 5584555824, license: "MIT", page: "https://huggingface.co/Comfy-Org/Pixal3D", gated: false}, "dino_v3_L_naf_fp32.safetensors": {repo: Comfy-Org/Pixal3D, path: clip_vision/dino_v3_L_naf_fp32.safetensors, folder: clip_vision, size: 1215214176, license: "MIT", page: "https://huggingface.co/Comfy-Org/Pixal3D", gated: false}, "trellis_2_shape_vae_bf16.safetensors": {repo: Comfy-Org/Pixal3D, path: vae/trellis_2_shape_vae_bf16.safetensors, folder: vae, size: 1095844024, license: "MIT", page: "https://huggingface.co/Comfy-Org/Pixal3D", gated: false}}}
   family: pixal
   vram_mib: 4580
   inputs: [DD:image, DD:image2, DD:image3, DD:image4, DD:save, DD:seed, DD:steps]
@@ -337,7 +337,7 @@ workflows:
   label: Refine a 3D model from a picture (Hi3D)
   file: refine/hi3d-int8.json
   port: M5
-  models: {plain: Hi3D v1.0 int8, files: [hi3d_v1_int8.safetensors, dinov2-large.safetensors, clip-vit-large-patch14.safetensors, birefnet.safetensors]}
+  models: {plain: Hi3D v1.0 int8, files: [hi3d_v1_int8.safetensors, dinov2-large.safetensors, clip-vit-large-patch14.safetensors, birefnet.safetensors], download: {"birefnet.safetensors": {repo: Comfy-Org/BiRefNet, path: background_removal/birefnet.safetensors, folder: background_removal, size: 444473596, license: "MIT", page: "https://huggingface.co/Comfy-Org/BiRefNet", gated: false}}}
   family: hi3d
   vram_mib: 11267
   inputs: [DD:image, DD:mesh, DD:save, DD:seed, DD:steps]
@@ -421,7 +421,7 @@ workflows:
   label: Short video from a picture (Wan 2.2 5B)
   file: video/wan2.2-ti2v-5b.json
   port: M7
-  models: {plain: Wan 2.2 TI2V 5B, files: [wan2.2_ti2v_5B_fp16.safetensors, wan2.2_vae.safetensors, umt5_xxl_fp8_e4m3fn_scaled.safetensors]}
+  models: {plain: Wan 2.2 TI2V 5B, files: [wan2.2_ti2v_5B_fp16.safetensors, wan2.2_vae.safetensors, umt5_xxl_fp8_e4m3fn_scaled.safetensors], download: {"wan2.2_ti2v_5B_fp16.safetensors": {repo: Comfy-Org/Wan-2.2, path: split_files/diffusion_models/wan2.2_ti2v_5B_fp16.safetensors, folder: diffusion_models, size: 9999658848, license: "Apache-2.0", page: "https://huggingface.co/Comfy-Org/Wan-2.2", gated: false}, "wan2.2_vae.safetensors": {repo: Comfy-Org/Wan-2.2, path: split_files/vae/wan2.2_vae.safetensors, folder: vae, size: 1409400960, license: "Apache-2.0", page: "https://huggingface.co/Comfy-Org/Wan-2.2", gated: false}, "umt5_xxl_fp8_e4m3fn_scaled.safetensors": {repo: Comfy-Org/Wan-2.2, path: split_files/text_encoders/umt5_xxl_fp8_e4m3fn_scaled.safetensors, folder: text_encoders, size: 6735906897, license: "Apache-2.0", page: "https://huggingface.co/Comfy-Org/Wan-2.2", gated: false}}}
   family: wan
   vram_mib: 13809
   inputs: [DD:height, DD:image, DD:negative, DD:prompt, DD:save, DD:seed, DD:steps, DD:width]
@@ -433,7 +433,7 @@ workflows:
   label: Sound effect (Stable Audio)
   file: audio/stable-audio-3.json
   port: M8
-  models: {plain: Stable Audio 3, files: [stable_audio_3.safetensors, t5gemma_b_b_ul2.safetensors]}
+  models: {plain: Stable Audio 3, files: [stable_audio_3.safetensors, t5gemma_b_b_ul2.safetensors], download: {"t5gemma_b_b_ul2.safetensors": {repo: Comfy-Org/stable-audio-3, path: text_encoders/t5gemma_b_b_ul2.safetensors, folder: text_encoders, size: 1187264003, license: "Stability AI Community License", page: "https://huggingface.co/Comfy-Org/stable-audio-3", gated: false}}}
   family: audio
   vram_mib: 2492
   inputs: [DD:negative, DD:prompt, DD:save, DD:seconds, DD:seed, DD:steps]
