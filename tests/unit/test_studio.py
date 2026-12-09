@@ -3623,6 +3623,31 @@ class Verify(unittest.TestCase):
         self.assertEqual(code, 200, build)
         self.assertEqual(build["counts"]["working"], 1)
 
+    def test_payload_carries_group_progress_and_row_notes(self):
+        # The Verify screen's summaries and row prose ride the payload (#509):
+        # each group's marked/total, counted over the same sets the rows come
+        # from, and each row's one special thing as its note.
+        v = self._verify()
+        groups = v["groups"]
+        self.assertEqual(sum(g["marked"] for g in groups.values()), v["checked"])
+        self.assertEqual(sum(g["total"] for g in groups.values()), v["total"])
+        for r in v["pending"]:
+            self.assertIn("note", r)
+            g = groups[r["group"]]
+            self.assertEqual(g["total"] - g["marked"],
+                             sum(1 for x in v["pending"] if x["group"] == r["group"]), r)
+            if r["scope"] == "workflows":
+                self.assertEqual("takes a LoRA" in r["note"], "takes a LoRA" in r["how"], r)
+            if r["scope"] == "actions":
+                self.assertEqual(r["how"].startswith("Not set up yet"), bool(r["note"]), r)
+                self.assertNotIn("run it from the step", r["note"])
+        row = v["pending"][0]
+        code, out = self.w.call("POST", "/status", {"scope": row["scope"], "key": row["key"], "state": "working"})
+        self.assertEqual(code, 200, out)
+        again = self._verify()
+        self.assertEqual(again["groups"][row["group"]]["marked"], groups[row["group"]]["marked"] + 1)
+        self.assertEqual(again["groups"][row["group"]]["total"], groups[row["group"]]["total"])
+
     def test_a_broken_mark_leaves_the_list_too(self):
         from depthdriver.core import catalog
 

@@ -474,24 +474,40 @@ class Backend:
         `checked` counts the ones already marked, so the screen can say "X of Y marked".
         `plan` holds the repo plan items waiting for someone with the hardware to confirm (status
         pending-verification in spec.yaml): the studio cannot mark those, they are confirmed by updating
-        the plan, so they carry no mark buttons — only the words. Today that list is empty."""
+        the plan, so they carry no mark buttons — only the words. Today that list is empty.
+        `groups` carries each group's own marked/total for the screen's group summaries, counted
+        here over the same sets the rows come from, and each pending row carries a `note`: the one
+        special thing about it (a setup's LoRA note, an action's not-set-up note), or empty."""
         marks = self.marks()
         wf_marks, act_marks = marks.get("workflows", {}), marks.get("actions", {})
         pending, checked = [], 0
+        group_counts: dict = {}
+
+        def count(group: str, marked: bool) -> None:
+            g = group_counts.setdefault(group, {"marked": 0, "total": 0})
+            g["total"] += 1
+            if marked:
+                g["marked"] += 1
+
         for w in catalog.workflows():
+            group = KIND_WORDS.get(w["kind"], w["kind"])
             state = (wf_marks.get(w["id"]) or {}).get("state")
             if state in ("working", "broken"):
                 checked += 1
+                count(group, True)
                 continue
             if catalog.workflow_file_state(w) == "missing":
                 continue
+            note = ("It takes a LoRA from the style lock, so run it with a LoRA the lock names "
+                    "and check the look carries." if "DD:lora" in (w.get("inputs") or []) else "")
+            count(group, False)
             pending.append({"scope": "workflows", "key": w["id"], "kind": "workflow", "title": w["label"],
-                            "group": KIND_WORDS.get(w["kind"], w["kind"]),
+                            "group": group,
                             "about": "",
                             "specs": (w.get("models") or {}).get("plain") or "",
+                            "note": note,
                             "how": f"Run a step that uses {w['label']} once, look at what it makes, then say if it worked."
-                            + (" It takes a LoRA from the style lock, so run it with a LoRA the lock names and check the look carries."
-                               if "DD:lora" in (w.get("inputs") or []) else "")})
+                            + (f" {note}" if note else "")})
         acts = catalog.actions()
         for t in self.game.type_ids():
             for st in flow.plan(self.game, t):
@@ -501,18 +517,24 @@ class Backend:
                     state = (act_marks.get(key) or {}).get("state")
                     if state in ("working", "broken"):
                         checked += 1
+                        count(where, True)
                         continue
                     spec = acts.get(a) or {}
                     if not spec.get("wired"):
-                        how = ("Not set up yet in real mode, so it cannot be confirmed there. In practice mode it runs "
-                               "with made-up results: run it from the step and check the result looks right.")
+                        base = ("Not set up yet in real mode, so it cannot be confirmed there. "
+                                "In practice mode it runs with made-up results")
+                        note = base + "."
+                        how = base + ": run it from the step and check the result looks right."
                     elif spec.get("inputs"):
+                        note = ""
                         how = f"Run it from the step ({spec['inputs']}) and check the result looks right."
                     else:
+                        note = ""
                         how = "Run it from the step and check the result looks right."
+                    count(where, False)
                     pending.append({"scope": "actions", "key": key, "kind": "action", "group": where,
                                     "title": f"{spec.get('label', a)} on {where}",
-                                    "about": spec.get("about", ""), "how": how})
+                                    "about": spec.get("about", ""), "note": note, "how": how})
         kind_marks = marks.get("kinds", {})
         all_kinds = chain.kinds()
         used, places = {}, {}
@@ -528,17 +550,20 @@ class Backend:
             state = (kind_marks.get(kind) or {}).get("state")
             if state in ("working", "broken"):
                 checked += 1
+                count("Step kinds", True)
                 continue
             named = places.get(kind, [])
             about = "Used on " + ", ".join(named[:3]) + (f" and {len(named) - 3} more" if len(named) > 3 else "")
+            count("Step kinds", False)
             pending.append({"scope": "kinds", "key": kind, "kind": "kind", "group": "Step kinds",
                             "title": spec["label"],
-                            "about": about,
+                            "about": about, "note": "",
                             "how": f"Run a step that uses {spec['label']} once, look at what it makes, then say if it worked."})
         plan = [{"key": i["id"], "title": i["title"], "about": i["want"],
                  "how": "Needs the real hardware to run or confirm. Confirm it by updating the plan in the repo."}
                 for i in buildlist.open_items(roadmap=True) if i.get("status") == "pending-verification"]
         return {"checked": checked, "pending": pending, "total": checked + len(pending), "plan": plan,
+                "groups": group_counts,
                 "notProven": not_proven(VERIFY_NOT_PROVEN),
                 "new_reports": self.feedback_new_count()}
 
