@@ -48,7 +48,11 @@ class Api:
             ("POST", rf"/data/(?P<type>[a-z0-9_-]+)/(?P<sid>[a-z0-9_-]+)/links", lambda q, body, type, sid: {"subject": data_link(self.b.store, type, sid, str(body.get("rel") or ""), str(body.get("target") or ""), props=body.get("props") or {}, by=body.get("by") or who())}),
             ("POST", rf"/data/(?P<type>[a-z0-9_-]+)/(?P<sid>[a-z0-9_-]+)", lambda q, body, type, sid: self.data_set(type, sid, body)),
             ("GET", rf"/subjects/{sid}", lambda q, body, sid: self.show(sid)),
-            ("GET", rf"/subjects/{sid}/run-plan", lambda q, body, sid: self.b.run_plan(sid, q.get("step") or "", q.get("cmd") or "")),
+            ("GET", rf"/subjects/{sid}/run-plan", lambda q, body, sid: self.b.run_plan(
+                sid, q.get("step") or "", q.get("cmd") or "",
+                pick=[p for raw in (q.get("pick") or []) for p in raw.split(",") if p.strip()],
+                drop=[p for raw in (q.get("drop") or []) for p in raw.split(",") if p.strip()],
+                working=int((q.get("working") or ["0"])[0] or 0))),
             ("POST", rf"/subjects/{sid}/steps/(?P<step>[a-z0-9_.-]+)", lambda q, body, sid, step: self.b.set_step(sid, step, body)),
             ("POST", rf"/subjects/{sid}/compile", lambda q, body, sid: self.b.compile_chain(sid)),
             ("POST", rf"/subjects/{sid}/chain", lambda q, body, sid: self.b.set_chain(sid, body)),
