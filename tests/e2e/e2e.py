@@ -2253,21 +2253,24 @@ def real_mode_scenario(p, browser, game: Path, shots: Path, tag: str) -> Run:
                 pg.wait_for_timeout(250)
             assert item.get_attribute("data-case") == "workflow:qwen-int8-edit"
 
-            # The given / made sections are folds, expanded by
-            # default, standing open on the item's surface: on B both
-            # stand open, and the made fold closes at its summary.
-            folds = {}
+            # The given / made areas are standing sections, not
+            # folds (issue #698): on B both stand on the item's
+            # surface under their headings, no fold stands on
+            # either, and the made pictures are on show with
+            # nothing to open — the results are never hidden.
+            assert item.locator("details.smoke-fold").count() == 0, \
+                "a given/made area is still a fold"
+            heads = []
             for _ in range(4):
-                folds = {s.inner_text(): s.evaluate("s => s.parentElement.open")
-                         for s in item.locator("details.smoke-fold > summary").all()}
-                if folds.get("What it was given") is True and folds.get("What it made") is True:
+                heads = item.locator(
+                    ".smoke-media > .smoke-media-head").all_inner_texts()
+                if "What it was given" in heads and "What it made" in heads:
                     break
                 pg.wait_for_timeout(300)
-            assert folds.get("What it was given") is True, folds
-            assert folds.get("What it made") is True, folds
-            item.locator("details.smoke-fold > summary", has_text="What it made").click()
-            made = item.locator("details.smoke-fold", has_text="What it made")
-            assert made.evaluate("d => d.open") is False, "the made fold did not close"
+            assert "What it was given" in heads and "What it made" in heads, heads
+            made = item.locator(".smoke-media", has_text="What it made")
+            assert made.locator("img.smoke-img").first.is_visible(), \
+                "the made pictures are not on show"
 
             # The item view (issue #583): the run's bookkeeping —
             # timing, machine and measures — is not on show by
@@ -2310,35 +2313,65 @@ def real_mode_scenario(p, browser, game: Path, shots: Path, tag: str) -> Run:
             assert details_fold.get_by_text("Saturation", exact=False).is_visible()
 
             # Given and made stand as one pair — side by side and
-            # sized the same by default — under the item view's own
-            # controls.
+            # sized the same by default. The item view's controls
+            # stand on the Reviewing banner (issue #698), not in
+            # the case's area: the item itself carries none, and
+            # the banner's toggles govern it from there.
             pair = item.locator(".smoke-pair")
             assert pair.count() == 1, "given and made do not stand as a pair"
             pair_class = pair.get_attribute("class") or ""
             assert "side" in pair_class and "eq" in pair_class, pair_class
-            controls = item.locator(".smoke-item-controls")
-            assert controls.count() == 1, "the item view's controls are missing"
+            assert item.locator(".smoke-item-controls").count() == 0, \
+                "the item view's controls still stand in the case's area"
+            controls = pg.locator(".smoke-review-head .smoke-item-controls")
+            assert controls.count() == 1, "the item view's controls are not on the banner"
 
             def chip(word):
                 return controls.locator("button", has_text=word)
 
-            # The reference pictures switch off: the given fold
-            # leaves the record, the made fold stays. And back on.
+            # The node is one node in one order (issue #698): the
+            # banner, then the case being worked, then Browse the
+            # queue — in document order, inside the one node.
+            in_order = pg.evaluate("""() => {
+              const q = (s) => document.querySelector(s);
+              const before = (a, b) => !!(a && b &&
+                (a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING));
+              return before(q('.smoke-review-head'), q('.smoke-review-item'))
+                && before(q('.smoke-review-item'), q('.smoke-review-browser'));
+            }""")
+            assert in_order, "the node's pieces are out of order"
+
+            # The reference pictures switch off: the given section
+            # leaves the surface — and the media headings go with
+            # the references (issue #698): no "What it was given",
+            # no "What it made", no "The test card"; the made
+            # section stands alone, unlabelled, its pictures still
+            # on show. The standing ask is not a media heading: it
+            # stays. And back on: the given returns, headings and
+            # all.
             chip("Reference images").click()
             for _ in range(8):
-                if item.locator("details.smoke-fold", has_text="What it was given").count() == 0:
+                if item.locator(".smoke-media", has_text="What it was given").count() == 0:
                     break
                 pg.wait_for_timeout(250)
-            assert item.locator("details.smoke-fold", has_text="What it was given").count() == 0, \
-                "the given fold stands with the references switched off"
-            assert item.locator("details.smoke-fold", has_text="What it made").count() == 1
+            assert item.locator(".smoke-input").count() == 0, \
+                "the given pictures stand with the references switched off"
+            assert item.locator(".smoke-media-head").count() == 0, \
+                "a media heading stands with the references switched off"
+            media_text = " ".join(
+                item.locator(".smoke-media").all_inner_texts())
+            assert "The test card" not in media_text, media_text
+            assert item.locator(".smoke-media .smoke-img").first.is_visible(), \
+                "the results are not on show with the references switched off"
+            assert item.locator(".smoke-ask-stand").count() == 1, \
+                "the standing ask left with the reference pictures"
             chip("Reference images").click()
             for _ in range(8):
-                if item.locator("details.smoke-fold", has_text="What it was given").count() == 1:
+                if item.locator(".smoke-media", has_text="What it was given").count() == 1:
                     break
                 pg.wait_for_timeout(250)
-            assert item.locator("details.smoke-fold", has_text="What it was given").count() == 1, \
-                "the given fold did not come back with the references"
+            assert item.locator(".smoke-media", has_text="What it was given").count() == 1, \
+                "the given section did not come back with the references"
 
             # Same size off: the pair loses its equal sizing. And on.
             chip("Same size").click()
@@ -2373,8 +2406,9 @@ def real_mode_scenario(p, browser, game: Path, shots: Path, tag: str) -> Run:
                     break
                 pg.wait_for_timeout(250)
             assert item.get_attribute("data-case") == first
-            pressed = item.locator(
-                '.smoke-item-controls button[aria-pressed="true"]').all_inner_texts()
+            pressed = pg.locator(
+                '.smoke-review-head .smoke-item-controls '
+                'button[aria-pressed="true"]').all_inner_texts()
             assert any("Top and bottom" in t for t in pressed), pressed
             b_index = next(i for i, t in enumerate(jump_texts) if b_label in t)
             pg.locator(".smoke-review-jump").nth(b_index).click()
@@ -2402,7 +2436,7 @@ def real_mode_scenario(p, browser, game: Path, shots: Path, tag: str) -> Run:
             pg.wait_for_selector(".smoke-review-item")
             item = pg.locator(".smoke-review-item")
             assert item.get_attribute("data-case") == "workflow:qwen-int8-edit"
-            controls = item.locator(".smoke-item-controls")
+            controls = pg.locator(".smoke-review-head .smoke-item-controls")
 
             def chip(word):
                 return controls.locator("button", has_text=word)
@@ -2413,7 +2447,7 @@ def real_mode_scenario(p, browser, game: Path, shots: Path, tag: str) -> Run:
                 "the reference toggle did not survive the reload"
             assert chip("Same size").get_attribute("aria-pressed") == "false", \
                 "the same-size toggle did not survive the reload"
-            assert item.locator("details.smoke-fold",
+            assert item.locator(".smoke-media",
                                 has_text="What it was given").count() == 0, \
                 "the given stands with the references switched off after the reload"
             chip("Reference images").click()
@@ -2559,7 +2593,7 @@ def real_mode_scenario(p, browser, game: Path, shots: Path, tag: str) -> Run:
             else:
                 os.environ["DD_SMOKE_FILE"] = prev_smoke_file
             shutil.rmtree(td, ignore_errors=True)
-    r.step("smoke review queue: reviewed pool, skip-to-bottom, collapsible given/made, proven failures bypass", smoke_review_queue)
+    r.step("smoke review queue: reviewed pool, skip-to-bottom, standing given/made sections, proven failures bypass", smoke_review_queue)
 
     def smoke_review_groups():
         # The review mode's grouped arrangement (issue #582), in real
@@ -2674,6 +2708,47 @@ def real_mode_scenario(p, browser, game: Path, shots: Path, tag: str) -> Run:
                 "the edit group does not show both members in its grid"
             assert edit_card.locator(".smoke-review-shot img.smoke-img").count() == 2, \
                 "the members' made pictures are not in the group's grid"
+
+            # The banner's toggles govern the grouped arrangement
+            # too (issue #698): with the reference pictures off, a
+            # member's record keeps its made picture but loses the
+            # heading that labels it, and the group's grid of made
+            # pictures stands untouched. Back on, the heading
+            # returns.
+            edit = open_group("2 cases")
+            member_fold = edit.locator(".smoke-row details.smoke-member").first
+            if member_fold.evaluate("d => d.open") is False:
+                member_fold.locator(":scope > summary").click()
+            for _ in range(8):
+                if member_fold.locator(".smoke-media-head",
+                                       has_text="What it made").count() == 1:
+                    break
+                pg.wait_for_timeout(250)
+            assert member_fold.locator(".smoke-media-head",
+                                       has_text="What it made").count() == 1
+            refs_chip = pg.locator(
+                ".smoke-review-head .smoke-item-controls button",
+                has_text="Reference images")
+            refs_chip.click()
+            for _ in range(8):
+                if member_fold.locator(".smoke-media-head").count() == 0:
+                    break
+                pg.wait_for_timeout(250)
+            assert member_fold.locator(".smoke-media-head").count() == 0, \
+                "a media heading stands in a member's record with the references off"
+            assert member_fold.locator(".smoke-media .smoke-img").count() >= 1, \
+                "the member's made picture left with the references"
+            assert edit_card.locator(".smoke-review-shot img.smoke-img").count() == 2, \
+                "the group's grid lost a made picture with the references off"
+            refs_chip.click()
+            for _ in range(8):
+                if member_fold.locator(".smoke-media-head",
+                                       has_text="What it made").count() == 1:
+                    break
+                pg.wait_for_timeout(250)
+            assert member_fold.locator(".smoke-media-head",
+                                       has_text="What it made").count() == 1, \
+                "the heading did not return with the references"
 
             # The ask stands in the grouped arrangement too (issue
             # #691), from the held payload: the two edits were asked
