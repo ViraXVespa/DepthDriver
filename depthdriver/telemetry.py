@@ -24,6 +24,8 @@ from __future__ import annotations
 import contextlib
 import hashlib
 import json
+import os
+import tempfile
 import threading
 import time
 import urllib.request
@@ -63,6 +65,24 @@ def enabled(host: dict | None = None) -> bool:
 def spool_path(host: dict | None = None) -> Path:
     host = load_host() if host is None else host
     return Path(host["_path"]).parent / "telemetry-spool.jsonl"
+
+
+def _write_spool(path: Path, text: str) -> None:
+    """Replace the spool's whole content atomically: write a temp file
+    beside it and rename over. A reader — this process or another, e.g.
+    `dd telemetry preview` while a run spools — always opens a complete
+    old or new file, never a half-rewritten one. (The in-place rewrite
+    this replaces could be read mid-truncate as an empty spool: the
+    #599 flake, where a flush's write-back raced the reader.)"""
+    fd, tmp = tempfile.mkstemp(dir=path.parent, prefix=path.name + ".", suffix=".tmp")
+    try:
+        with os.fdopen(fd, "w", encoding="utf-8") as fh:
+            fh.write(text)
+        os.replace(tmp, path)
+    except BaseException:
+        with contextlib.suppress(OSError):
+            os.unlink(tmp)
+        raise
 
 
 # ---- the hardware hash ----------------------------------------------------
@@ -124,7 +144,7 @@ def report(event: str, props: dict | None = None, *, host: dict | None = None, k
             lines.append(json.dumps(body))
             lines = lines[-_MAX_SPOOL_LINES:]
             path.parent.mkdir(parents=True, exist_ok=True)
-            path.write_text("\n".join(lines) + "\n", encoding="utf-8")
+            _write_spool(path, "\n".join(lines) + "\n")
     except Exception:
         return False
     if kick:
@@ -134,7 +154,14 @@ def report(event: str, props: dict | None = None, *, host: dict | None = None, k
 
 def pending(host: dict | None = None) -> list[dict]:
     """The spooled reports, verbatim — what `dd telemetry preview` shows
-    and what a flush would post, in order."""
+    and what a flush would post, in order. Takes the spool lock, like
+    every other access: a read must never interleave with a rewrite
+    (#599). Callers already holding the lock use `_pending`."""
+    with _lock:
+        return _pending(host)
+
+
+def _pending(host: dict | None = None) -> list[dict]:
     path = spool_path(host)
     if not path.is_file():
         return []
@@ -155,7 +182,7 @@ def pending(host: dict | None = None) -> list[dict]:
 def clear(host: dict | None = None) -> int:
     """Drop every pending report unsent. Returns how many were dropped."""
     with _lock:
-        count = len(pending(host))
+        count = len(_pending(host))
         path = spool_path(host)
         if path.is_file():
             path.unlink()
@@ -193,12 +220,12 @@ def flush(host: dict | None = None, *, opener=None) -> tuple[int, int]:
     anything that flush cannot send stays spooled for the next one."""
     if not _flush_guard.acquire(blocking=False):
         with _lock:
-            return (0, len(pending(host)))
+            return (0, len(_pending(host)))
     try:
         opener = opener or urllib.request.urlopen
         cfg = settings(host)
         with _lock:
-            bodies = pending(host)
+            bodies = _pending(host)
         if not cfg["enabled"]:
             return (0, len(bodies))
         if not bodies:
@@ -213,14 +240,14 @@ def flush(host: dict | None = None, *, opener=None) -> tuple[int, int]:
             # may have been spooled meanwhile: drop exactly one spool
             # entry per posted body and keep everything else, new
             # arrivals included.
-            kept = pending(host)
+            kept = _pending(host)
             for body in bodies[:sent]:
                 with contextlib.suppress(ValueError):
                     kept.remove(body)
             path = spool_path(host)
             try:
                 if kept:
-                    path.write_text("".join(json.dumps(b) + "\n" for b in kept), encoding="utf-8")
+                    _write_spool(path, "".join(json.dumps(b) + "\n" for b in kept))
                 elif path.is_file():
                     path.unlink()
             except Exception:
