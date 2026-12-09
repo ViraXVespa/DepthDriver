@@ -3821,12 +3821,15 @@ class Verify(unittest.TestCase):
     def test_pending_verification_plan_items_join_the_list(self):
         from unittest import mock
 
-        from depthdriver.core import buildlist
+        from depthdriver.core import roadmap
 
-        fake = {"milestones": {"M3": "x"}, "milestone_states": {},
+        # The plan list reads design/roadmap.yaml through core.roadmap
+        # since issue #588 (it read spec.yaml through buildlist before);
+        # the fake source rides the reader's source() seam.
+        fake = {"milestones": {"M3": "x"},
                 "items": [{"id": "try-this", "title": "Try this", "needs": "gpu", "status": "pending-verification",
                            "want": "Run it on a real card and see.", "milestone": "M3"}]}
-        with mock.patch.object(buildlist, "spec", lambda: fake):
+        with mock.patch.object(roadmap, "source", lambda: fake):
             v = self._verify()
         self.assertEqual(len(v["plan"]), 1)
         self.assertEqual(v["plan"][0]["title"], "Try this")
