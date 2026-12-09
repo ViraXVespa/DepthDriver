@@ -2409,6 +2409,19 @@ def real_mode_scenario(p, browser, game: Path, shots: Path, tag: str) -> Run:
                     break
                 pg.wait_for_timeout(250)
             assert "side" in pair_class and "eq" in pair_class.split(), pair_class
+            # The reload shut the queue browser, which the steps
+            # above had standing open: open it again for what
+            # follows (its jump buttons are the way back to the
+            # queue's head below).
+            browser_fold = pg.locator("details.smoke-review-browser")
+            if browser_fold.evaluate("d => d.open") is False:
+                browser_fold.locator(":scope > summary").click()
+            for _ in range(8):
+                if pg.locator(".smoke-review-jump").first.is_visible():
+                    break
+                pg.wait_for_timeout(250)
+            assert pg.locator(".smoke-review-jump").first.is_visible(), \
+                "the queue browser did not reopen after the reload"
 
             # The flag/comment box, worked from the surface (issue
             # #650): words and a flag, left without opening anything,
@@ -2982,8 +2995,8 @@ def real_mode_scenario(p, browser, game: Path, shots: Path, tag: str) -> Run:
             pg.wait_for_selector(".smoke-verdict")
             verdict = pg.locator(".smoke-verdict").inner_text()
             assert "need your eyes" not in verdict, verdict
-            assert pg.locator(".smoke-review-entry").count() == 0, \
-                "the review entry card stands for cases that are only stale"
+            assert pg.locator(".smoke-review-node").count() == 0, \
+                "the review node stands for cases that are only stale"
 
             def band_cases(key):
                 return pg.eval_on_selector_all(
@@ -3017,12 +3030,10 @@ def real_mode_scenario(p, browser, game: Path, shots: Path, tag: str) -> Run:
                 "answers": {"performed": True, "looks_correct": False, "clear": True},
                 "explanation": "The compass is square, not round."})
             pg.goto(base + "/#/smoke")
-            pg.wait_for_selector(".smoke-review-entry")
-            entry = pg.locator(".smoke-review-entry")
-            assert "Needs your eyes · 1 case" in entry.inner_text(), entry.inner_text()
+            pg.wait_for_selector(".smoke-review-item")
+            assert "Reviewing · 1 to go" in pg.locator(".smoke-review-head").inner_text()
             verdict = pg.locator(".smoke-verdict").inner_text()
             assert "1 need your eyes" in verdict, verdict
-            entry.get_by_role("button", name="Start reviewing").click()
             item = pg.locator(".smoke-review-item")
             item.wait_for()
             assert item.get_attribute("data-case") == "workflow:qwen-int8-edit"
