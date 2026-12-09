@@ -306,7 +306,7 @@ def main() -> int:
                                  + counts["look"] + counts["stale"],
                                  "Everything": total}, chips
                 segs = [(s.get_attribute("class"), float((s.get_attribute("style") or "width: 0%")
-                                                         .split(":")[1].strip().rstrip("%")))
+                                                         .split(":")[1].strip().rstrip("%;")))
                         for s in pg.locator(".aggbar > div").all()]
                 want = [(cls, 100.0 * n / total) for cls, n in
                         (("seg-ok", counts["passed"]), ("seg-fail", counts["failed"]),

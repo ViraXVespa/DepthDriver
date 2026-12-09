@@ -1168,7 +1168,7 @@ def scenario(p, browser, base: str, shots: Path, tag: str, game_root: Path, seed
         segs = pg.locator(".aggbar > div").all()
         assert [s.get_attribute("class") for s in segs] == [cls for cls, _ in seg_want], \
             "the bar's segments are not the partition in order"
-        widths = [float((s.get_attribute("style") or "width: 0%").split(":")[1].strip().rstrip("%"))
+        widths = [float((s.get_attribute("style") or "width: 0%").split(":")[1].strip().rstrip("%;"))
                   for s in segs]
         assert all(abs(w - 100.0 * n / total) < 0.6 for w, (_, n) in zip(widths, seg_want)), widths
         assert abs(sum(widths) - 100.0) < 0.6, f"the bar does not account for every case: {widths}"
@@ -2272,7 +2272,7 @@ def real_mode_scenario(p, browser, game: Path, shots: Path, tag: str) -> Run:
             assert "blocked" in pg.locator(".smoke-status-word").inner_text().lower()
             notice = pg.locator(".smoke-blocked").inner_text()
             assert "dd smoke --watch" in notice, notice
-            shot("58-smoke-status-blocked", full=True)
+            pg.screenshot(path=str(shots / "58-smoke-status-blocked.png"), full_page=True)
 
             write_lock({"kind": "running", "case": one.id, "label": one.label, "since": now})
             pg.reload()
@@ -2290,7 +2290,7 @@ def real_mode_scenario(p, browser, game: Path, shots: Path, tag: str) -> Run:
             pg.reload()
             pg.wait_for_selector('.smoke-status[data-status="complete"]')
             assert "complete" in pg.locator(".smoke-status-word").inner_text().lower()
-            shot("58b-smoke-status-complete", full=True)
+            pg.screenshot(path=str(shots / "58b-smoke-status-complete.png"), full_page=True)
 
             # The ticker's popout: closed until tapped, carrying the
             # detail behind its words, closed by a second tap.
@@ -2302,7 +2302,7 @@ def real_mode_scenario(p, browser, game: Path, shots: Path, tag: str) -> Run:
             assert pop.is_visible(), "tapping the ticker did not open its popout"
             assert "Not connected" in pop.inner_text(), pop.inner_text()
             assert ticker.get_attribute("aria-expanded") == "true"
-            shot("58c-ticker-popout")
+            pg.screenshot(path=str(shots / "58c-ticker-popout.png"))
             ticker.click()
             assert pg.locator("#comfy-popout").is_hidden(), "a second tap did not close the popout"
             pg.goto(base + "/")
@@ -2501,7 +2501,7 @@ def real_mode_scenario(p, browser, game: Path, shots: Path, tag: str) -> Run:
             wpg.on("pageerror", lambda e: r.errs.append("pageerror (wide): " + str(e)))
             wpg.goto(base + "/#/smoke")
             wpg.wait_for_selector(".smoke-verdict")
-            wsmoke_browse_all(pg)
+            smoke_browse_all(wpg)
             wpg.wait_for_selector('details.smoke-group[data-group="kind:still/compare:1"]')
             wpg.wait_for_function(
                 "[...document.querySelectorAll('.compare-grid img')].every(i => i.complete && i.naturalWidth > 0)")
