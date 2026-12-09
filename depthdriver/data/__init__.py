@@ -122,6 +122,22 @@ def find(store: Store, type_id: str | None = None, tag: str | None = None,
     return out
 
 
+# ---- creating ----------------------------------------------------------------
+
+def create_subject(store: Store, type_id: str, name: str, subject_id: str | None = None,
+                   template: str | None = None) -> dict:
+    """A new subject of a type: blank, or copied from a template subject.
+
+    The one creation path every surface shares (the CLI, the MCP server,
+    lore uploads, the studio and scenarios all end at `Store.create`), so
+    the validation is the store's own: an unknown type, a name with nothing
+    in it, a reserved or taken id, an id that does not fit the id shape, or
+    a template of another type are each refused in plain words, and a
+    refusal writes nothing. With no id given, the id is the name's slug.
+    """
+    return store.create(type_id, name, subject_id, template)
+
+
 # ---- values ------------------------------------------------------------------
 
 def _bad(kind: str, value: object) -> str | None:
