@@ -91,9 +91,42 @@ class PlanFiles(unittest.TestCase):
         self.assertEqual(rows["flux2-vae.safetensors"]["state"], "wrong-size")
 
     def test_unrecorded_source_is_none_not_guessed(self):
+        rows = {r["file"]: r for r in core.plan_files(["sdxl"], self.models)}
+        self.assertIsNone(rows["sd_xl_base_1.0.safetensors"]["source"])
+
+    def test_hi3d_sources_are_recorded(self):
+        # #542: the three Hi3D files live in the node pack author's repo,
+        # verified file-by-file against the Hugging Face API (size + SHA256;
+        # the two encoders' hashes also match t8star/Hi3d-Comfy's copies).
         rows = {r["file"]: r for r in core.plan_files(["hi3d-int8"], self.models)}
-        self.assertIsNone(rows["hi3d_v1_int8.safetensors"]["source"])
-        self.assertIsNotNone(rows["birefnet.safetensors"]["source"])
+        self.assertTrue(all(r["source"] for r in rows.values()))
+        src = rows["hi3d_v1_int8.safetensors"]["source"]
+        self.assertEqual(src["repo"], "Aero-Ex/ComfyUI-Hi3D")
+        self.assertEqual(src["path"], "checkpoints/hi3d_v1_int8.safetensors")
+        self.assertEqual(src["folder"], "checkpoints")
+        self.assertEqual(src["size"], 4320712680)
+        self.assertFalse(src["gated"])
+        dino = rows["dinov2-large.safetensors"]["source"]
+        self.assertEqual(dino["path"], "clip_vision/dinov2-large.safetensors")
+        self.assertEqual(dino["folder"], "clip_vision")
+        self.assertEqual(dino["size"], 1217522888)
+        clip = rows["clip-vit-large-patch14.safetensors"]["source"]
+        self.assertEqual(clip["path"], "clip_vision/clip-vit-large-patch14.safetensors")
+        self.assertEqual(clip["folder"], "clip_vision")
+        self.assertEqual(clip["size"], 1710540580)
+
+    def test_stable_audio_source_is_the_recorded_rename(self):
+        # #542: the catalog name is the small-sfx checkpoint saved short;
+        # the download entry names the published file it comes from.
+        rows = {r["file"]: r for r in core.plan_files(["stable-audio-3"], self.models)}
+        src = rows["stable_audio_3.safetensors"]["source"]
+        self.assertEqual(src["repo"], "Comfy-Org/stable-audio-3")
+        self.assertEqual(src["path"], "checkpoints/stable_audio_3_small_sfx.safetensors")
+        self.assertEqual(src["folder"], "checkpoints")
+        self.assertEqual(src["size"], 2270384940)
+        self.assertFalse(src["gated"])
+        self.assertEqual(rows["stable_audio_3.safetensors"]["dest"],
+                         self.models / "checkpoints" / "stable_audio_3.safetensors")
 
     def test_gated_flags_ride_the_catalog(self):
         rows = core.plan_files(["krea2-turbo"], self.models)
@@ -171,12 +204,17 @@ class SetupCli(unittest.TestCase):
                 code = main(["setup", *argv])
         return code, out.getvalue(), host, fetches
 
-    def test_16gb_auto_flow_downloads_and_reports_the_unrecorded(self):
+    def test_16gb_auto_flow_downloads_everything(self):
         code, out, host, fetches = self.run_setup([], 16)
         self.assertIn("A tested profile covers your card", out)
         self.assertIn("flux-2-klein-base-4b-fp8.safetensors", fetches)
-        self.assertIn("no download source is recorded", out)  # hi3d + stable-audio gaps, named
-        self.assertEqual(code, 1)
+        # #542 closed the last gaps in this profile (hi3d + stable-audio):
+        # every file has a recorded source, so nothing is left manual.
+        for name in ("hi3d_v1_int8.safetensors", "dinov2-large.safetensors",
+                     "clip-vit-large-patch14.safetensors", "stable_audio_3.safetensors"):
+            self.assertIn(name, fetches)
+        self.assertNotIn("no download source is recorded", out)
+        self.assertEqual(code, 0, out)
         self.assertEqual(load_host({"DD_HOST_FILE": str(host)})["gpu"]["profile"], "16gb")
 
     def test_16gb_with_everything_present_is_zero(self):
