@@ -259,7 +259,7 @@ MULTI_REF_PROMPT = ("The standing figure from the first reference picture, with 
 # give: review asks REVIEW_ASK; mesh, refine and denoise take no text
 # prompt at all (their saved workflows have no prompt input).
 _KIND_ASK = {"still": (STILL_PROMPT, STILL_NEGATIVE),
-             "multi-ref-still": (MULTI_REF_PROMPT, STILL_NEGATIVE),
+             "multi-ref-still": (MULTI_REF_PROMPT, None),
              "edit": (EDIT_PROMPT, None),
              "inpaint": (INPAINT_PROMPT, None),
              "wang-tile": (WANG_PROMPT, None),
@@ -340,6 +340,36 @@ GENERIC_SCENARIO = ("A content generation test: the setup was given the prompt b
                     "does the work the prompt asks for, looks correct for that work, "
                     "and shows no generation errors.")
 
+# What the clay views of one body do and do not show, said once for
+# every mesh-judged scenario (the mesh and refine kinds below, the
+# body, smooth and edit actions further down). The live mesh reviews
+# (issue #709) misread the sheets in three set ways the scenarios
+# never preempted: the four panels taken for four separate results;
+# one view judged as a whole picture (the view from above faulted
+# for showing no face, a side view for an arm lying along the body);
+# and the clay faulted for detail it never carries (faces,
+# features). The note answers all three in the scenario's own place,
+# beside the words that name the views.
+_CLAY_VIEWS_NOTE = (
+    "The result panels are drawings of ONE single body — the first shows it "
+    "from the front three-quarter, and the rest show the same body from the "
+    "front, the left, the back and above — not separate "
+    "results, so judge the one body across the panels together. Each view "
+    "shows only what its side shows: from above you see the top of the head as a "
+    "round shape with the shoulders and the body's edges around it, never a "
+    "face; from the side, a limb lying along the body merges into its outline; "
+    "and a part that appears in several views is one part seen more than once, "
+    "not a duplicate and not an inconsistency. How long a part looks changes "
+    "with the view: from above, an arm held out to the side shows its full "
+    "length while an arm hanging down shows only its top end, and in the front "
+    "and back views a hanging arm lies against the torso and reads narrower "
+    "than an arm held out. Judge the body against the reference's pose, "
+    "differences included: if the reference figure holds one arm out and the "
+    "other down, the body is meant to do the same, and that difference is the "
+    "pose done right, not a misalignment. The clay is shape only — it has no "
+    "face, no features, no colour and no surface detail, and none of those are "
+    "missing: they are not part of what is being judged.")
+
 _KIND_SCENARIO = {
     "still": ("A text-to-picture generation test: the setup was given only the prompt "
               "below and had to produce the picture it describes. A successful result "
@@ -383,18 +413,22 @@ _KIND_SCENARIO = {
     "mesh": ("A 3D mesh generation test: the setup was given the attached reference "
              "media and asked to build a three-dimensional body of the subject it "
              "shows. The attached results are that body drawn in plain grey clay "
-             "from four sides — front, left, back and above — with no colour or "
-             "texture, because what is being judged is the body's shape. A "
-             "successful result is one coherent solid body whose shape matches the "
+             "from the front three-quarter and from four sides — front, left, back and above — with no colour or "
+             "texture, because what is being judged is the body's shape. "
+             + _CLAY_VIEWS_NOTE +
+             " A successful result is one coherent solid body whose shape matches the "
              "subject in the reference — the same overall form and proportions — "
              "complete, with no missing parts, no extra bodies, and no collapsed, "
              "melted or paper-thin geometry."),
     "refine": ("A 3D mesh refinement test: the setup was given the attached reference "
                "media and an existing three-dimensional body of its subject, and "
                "asked to refine that body. The attached results are the refined "
-               "body drawn in plain grey clay from four sides — front, left, back "
+               "body drawn in plain grey clay from the front three-quarter and "
+               "from four sides — front, left, back "
                "and above — with no colour or texture, because what is being "
-               "judged is the body's shape. A successful result is one coherent "
+               "judged is the body's shape. "
+               + _CLAY_VIEWS_NOTE +
+               " A successful result is one coherent "
                "solid body, cleaner and closer to the subject in the reference — "
                "the same overall form and proportions, complete, with no missing "
                "parts, no extra bodies, and no collapsed, melted or paper-thin "
@@ -545,17 +579,23 @@ _ACTION_SCENARIO = {
                 "complete, with nothing else in the picture."),
     "body": ("A studio body-building test: the body action built a three-dimensional "
              "body for a subject from its approved picture, the attached reference. "
-             "The attached results are that body drawn in plain grey clay from four "
+             "The attached results are that body drawn in plain grey clay from the "
+             "front three-quarter and from four "
              "sides — front, left, back and above — with no colour or texture, "
-             "because what is being judged is the body's shape. A successful result "
+             "because what is being judged is the body's shape. "
+             + _CLAY_VIEWS_NOTE +
+             " A successful result "
              "is one coherent solid body matching the reference subject's form and "
              "proportions, complete, with no missing parts, no extra bodies, and no "
              "collapsed or melted geometry."),
     "smooth": ("A studio mesh-smoothing test: the smooth action took a subject's "
                "existing three-dimensional body and smoothed it. The attached "
-               "results are the smoothed body drawn in plain grey clay from four "
+               "results are the smoothed body drawn in plain grey clay from the "
+               "front three-quarter and from four "
                "sides — front, left, back and above — with no colour or texture, "
-               "because what is being judged is the body's shape. A successful "
+               "because what is being judged is the body's shape. "
+               + _CLAY_VIEWS_NOTE +
+               " A successful "
                "result is the same body with a cleaner, more even shape — its form "
                "and proportions kept, nothing melted away, pinched or collapsed."),
     "sound": ("A studio sound test: the sound action was asked, through a subject's "
@@ -611,9 +651,12 @@ _ACTION_SCENARIO = {
     "edit": ("A studio mesh-edit test: the edit action drew the change the prompt "
              "below names on a subject's whole-body picture, then refined a copy "
              "of its three-dimensional body to match. The attached results are "
-             "that refined body drawn in plain grey clay from four sides — "
+             "that refined body drawn in plain grey clay from the front "
+             "three-quarter and from four sides — "
              "front, left, back and above — with no colour or texture, because "
-             "what is being judged is the body's shape. A successful result is "
+             "what is being judged is the body's shape. "
+             + _CLAY_VIEWS_NOTE +
+             " A successful result is "
              "one coherent solid body, the same figure the picture showed, "
              "complete, with no missing parts, no extra bodies, and no "
              "collapsed or melted geometry."),
@@ -899,6 +942,25 @@ def _workflow_case(w: dict, decl: dict, material: _FixtureMaterial | None = None
         # the frames-2d case once and it re-runs under it. Production
         # frames runs keep the lock: solo is the smoke case's
         # declaration, not the kind's.
+        run["solo"] = True
+    if kind == "multi-ref-still":
+        # A multi-reference case's ask is an arrangement, not an item
+        # ask: the standing figure from the first reference with the
+        # second reference's four named shapes arranged around it —
+        # five subjects by design. The still-life lock the still cases
+        # keep ("one clear subject … One object, centered, plain
+        # background") contradicts it word for word — its "plain
+        # background" even stands in front of the ask's own specified
+        # magenta ground — and the still negative the kind used to
+        # carry negates "extra subject" and "collage" against the very
+        # arrangement the positive asks for (issue #625, the smoke
+        # prompt audit — the #572 family #596 fixed for edits, #623
+        # for the texture kinds). So this ask travels alone too: the
+        # prompt stands as written, and the kind carries no negative
+        # of its own (see _KIND_ASK above), so the still negative —
+        # which stays the still kind's alone — no longer rides along.
+        # Declared here, in the definition, so the changed composition
+        # stales the two multi-ref cases once and they re-run under it.
         run["solo"] = True
     if w["id"] in SD_REFERENCE_STILLS:
         # A reference-steered still's ask names its picture's whole

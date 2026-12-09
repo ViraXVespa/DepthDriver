@@ -40,6 +40,29 @@ class Compose(Base):
         self.assertNotIn("One coin, centered.", c["prompt"])
         self.assertIn(self.game.style_for("coin")["prompt"], c["prompt"])
 
+    def test_recipe_lock_false_stands_the_ask_without_the_style_layer(self):
+        # A recipe may declare `lock: false`: its ask is the whole
+        # composition — a frame-filling material ask the lock's subject
+        # demand contradicts word for word (issue #628). The style layer
+        # stands down: no lock prompt in front, no lock negative ahead of
+        # the recipe's own, no lock reference pictures. The palette and
+        # LoRAs are the game's look machinery, not subject words, and
+        # still apply — the split the run driver's solo makes.
+        self.game.config["style"]["refs"] = ["look.png"]
+        self.game.config["style"]["apply_refs_to"] = ["still"]
+        locked = compose(self.game, "coin", "art", fields={"look": "Gold, worn edge."},
+                         adjust="Brighter.")
+        self.assertTrue(locked["prompt"].startswith(self.game.style_for("coin")["prompt"]))
+        self.assertTrue(locked["refs"])
+        self.game.recipes["coin/art"] = dict(self.game.recipes["coin/art"], lock=False)
+        c = compose(self.game, "coin", "art", fields={"look": "Gold, worn edge."},
+                    adjust="Brighter.")
+        self.assertEqual(c["prompt"], "One coin, centered. Gold, worn edge. Brighter.")
+        self.assertEqual(c["negative"], "extra coins")
+        self.assertEqual(c["refs"], [])
+        self.assertEqual([lora["name"] for lora in c["loras"]],
+                         ["tiny-test-style.safetensors"])
+
     POOL = [{"tag": "shiny", "from": "coin/gold", "name": "Gold", "rel": None},
             {"tag": "brave", "from": "hero/hero", "name": "Hero", "rel": "carried_by"},
             {"tag": "green", "from": "slime/green-slime", "name": "Green Slime", "rel": "carried_by"}]

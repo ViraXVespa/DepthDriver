@@ -736,6 +736,28 @@ item is one tap away. Which arrangement is the default is Vira's
 open choice, held open on the issue until she has seen both; the
 node opens one at a time meanwhile.
 
+The node's own shape (Vira's direction of 2026-12-09, issue #698):
+the node is **one singular node in one order** — the Reviewing
+banner, then the working area (the standing case, or the groups),
+then the Browse the queue row — and it is hidden whole when
+nothing needs review; the working area stands *between* the
+banner and the browser, never below a card that holds both. The
+item view's settings (issue #583: the pair's arrangement, the
+reference images, the same sizing) are **global toggles on the
+Reviewing banner**, not controls inside each case's area; they
+apply in both arrangements, and their choices remain the reader's
+own, surviving a reload (issue #659). The **reference-images
+toggle governs the media headings too**: off, it hides the given
+media and every header that labels media ("What it was given",
+"What it made", "The test card", and the group views'
+equivalents), and the results stand alone, unlabelled. The given
+and made areas are **not collapsible**: the given area's
+visibility is the reference toggle alone, and the results are
+never hideable — reviewing them is the entire point of the menu.
+The standing ask (issue #691) is not a media heading: it stays in
+the working area with the reference images off, since it labels
+no media.
+
 **Known issues** (Vira's direction of 2026-12-09, issue #622): a
 queue case whose problem is already understood and filed does not
 keep asking for eyes. From its record — in the node, one at a time

@@ -1,0 +1,408 @@
+"""Studio server, the FastAPI shell (serving migration slice 1, #713).
+
+The same studio through a new front door. Vira ruled (issue #710, Option A)
+that the hand-rolled stdlib server gives way to FastAPI + uvicorn, migrated
+gradually behind the existing API contract; this slice is the first step:
+
+- The static web files and the file/media routes (/api/studio/file,
+  /api/studio/smoke-file, and /api/studio/smoke-preview when the backend
+  grows it — #708) are served here, byte-for-byte what server.py's stdlib
+  handler answers for them: same bodies, same content types (including the
+  .glb registration server.py makes), same Cache-Control, the same PIN gate
+  (static open, /api/studio/* behind the cookie).
+- The JSON API does NOT move in this slice: every other /api/studio/* route
+  delegates to the existing Api.handle, so the shell is provable as a pure
+  serving-layer substitution. tests/unit/test_studio.py's ShellParity runs
+  one matrix of requests against both shells and compares the answers.
+- Byte-compatibility is deliberate, not aspirational: files are read whole
+  and sent as one response, exactly like the stdlib handler — no range or
+  streaming yet. Those are later slices' unlocks, landed on purpose, not
+  smuggled into a substitution that promises identical answers. The one
+  named divergence: a path that is nothing on disk answers with the SPA
+  entry page instead of the 404 page (the SPA fallback, #714) — client-side
+  routing needs it, and the shell is its permanent home.
+
+Run story: `dd studio` starts this shell by default (uvicorn, ONE worker —
+the jobs registry lives in this process, exactly as it did under the stdlib
+server; several workers would split it in two). The StudioServer task on
+the laptop launches the same `dd studio` command it always has; only what
+the command starts changed. `--server stdlib` remains as the rollback: it
+starts server.py's handler, unchanged, with no redeploy needed. Route
+functions that touch the Backend are plain blocking calls, so they run in
+Starlette's thread pool (via run_in_threadpool) and never stall uvicorn's
+event loop.
+"""
+from __future__ import annotations
+
+import email.utils
+import hashlib
+import hmac
+import html
+import json
+import mimetypes
+import os
+import posixpath
+import secrets
+import sys
+import threading
+import time
+from datetime import datetime, timezone
+from http.server import BaseHTTPRequestHandler
+from pathlib import Path
+from urllib.parse import parse_qs, quote, unquote, urlparse
+
+import uvicorn
+from fastapi import FastAPI, Request
+from fastapi.responses import Response
+from starlette.concurrency import run_in_threadpool
+from starlette.datastructures import MutableHeaders
+
+from depthdriver.config.load import Game
+
+from .api import Api
+from .backend import ApiError
+from .server import COOKIE, MAX_BODY, WEB_DIR, make_api
+
+
+# ---- replies, in server.py's exact shapes ---------------------------------------
+
+def _raw(status: int, ctype: str, data: bytes) -> Response:
+    # An explicit Content-Type header (never media_type=): Starlette appends
+    # "; charset=..." to text/* media types, and the stdlib handler sends the
+    # bare guessed type. Byte-parity starts at the headers we control.
+    return Response(content=data, status_code=status, headers={"Content-Type": ctype})
+
+
+def _json(status: int, payload: dict) -> Response:
+    # json.dumps with the defaults, exactly like server.py's _json (Starlette's
+    # JSONResponse would compact the separators and stop escaping non-ASCII).
+    return _raw(status, "application/json", json.dumps(payload).encode("utf-8"))
+
+
+def _error_page(code: int, message: str | None = None) -> Response:
+    """BaseHTTPRequestHandler.send_error's page, byte for byte — built from
+    http.server's own format and phrases, so it tracks the running
+    interpreter's stdlib exactly instead of freezing one version's text."""
+    short, explain = BaseHTTPRequestHandler.responses.get(code, ("???", "???"))
+    body = BaseHTTPRequestHandler.error_message_format % {
+        "code": code,
+        "message": html.escape(message if message is not None else short, quote=False),
+        "explain": html.escape(explain, quote=False),
+    }
+    return _raw(code, BaseHTTPRequestHandler.error_content_type, body.encode("utf-8"))
+
+
+# ---- the static files, with SimpleHTTPRequestHandler's semantics -----------------
+
+def _translate_path(raw_path: str) -> Path:
+    """http.server's translate_path: strip query/fragment, unquote, normalise,
+    and drop every part that could climb out of the web directory."""
+    path = raw_path.split("?", 1)[0].split("#", 1)[0]
+    try:
+        path = unquote(path, errors="surrogateescape")
+    except UnicodeDecodeError:
+        path = unquote(path)
+    trailing_slash = path.rstrip().endswith("/")
+    words = [w for w in posixpath.normpath(path).split("/")
+             if w and not os.path.dirname(w) and w not in (os.curdir, os.pardir)]
+    out = WEB_DIR.joinpath(*words) if words else WEB_DIR
+    return Path(str(out) + "/") if trailing_slash and words else out
+
+
+def _guess_type(path: Path) -> str:
+    if str(path).endswith("/"):
+        return "text/html"
+    return mimetypes.guess_type(path.name)[0] or "application/octet-stream"
+
+
+def _serve_file(request: Request, path: Path) -> Response:
+    """SimpleHTTPRequestHandler.send_head's file branch: the whole file, its
+    guessed type, Last-Modified, and the If-Modified-Since shortcut."""
+    try:
+        mtime = path.stat().st_mtime
+    except OSError:
+        return _error_page(404, "File not found")
+    ims = request.headers.get("If-Modified-Since")
+    if ims and "If-None-Match" not in request.headers:
+        try:
+            when = email.utils.parsedate_to_datetime(ims)
+        except (TypeError, IndexError, OverflowError, ValueError):
+            when = None  # ill-formed values are ignored, like http.server
+        if when is not None:
+            if when.tzinfo is None:
+                when = when.replace(tzinfo=timezone.utc)
+            if datetime.fromtimestamp(mtime, timezone.utc) <= when:
+                return Response(status_code=304)
+    try:
+        data = path.read_bytes()
+    except OSError:
+        return _error_page(404, "File not found")
+    headers = {"Content-Type": _guess_type(path),
+               "Last-Modified": email.utils.formatdate(mtime, usegmt=True)}
+    if request.method == "HEAD":
+        headers["Content-Length"] = str(len(data))
+        return Response(content=b"", status_code=200, headers=headers)
+    return Response(content=data, status_code=200, headers=headers)
+
+
+def _list_directory(request: Request, path: Path) -> Response:
+    """http.server's directory listing page, byte for byte (its exact row
+    shapes, including the newlines inside the joined rows)."""
+    try:
+        names = os.listdir(path)
+    except OSError:
+        return _error_page(404, "No permission to list directory")
+    names.sort(key=lambda a: a.lower())
+    try:
+        display = unquote(request.url.path, errors="surrogatepass")
+    except UnicodeDecodeError:
+        display = unquote(request.url.path)
+    display = html.escape(display, quote=False)
+    enc = sys.getfilesystemencoding()
+    title = f"Directory listing for {display}"
+    rows = ["<!DOCTYPE HTML>", '<html lang="en">', "<head>", f'<meta charset="{enc}">',
+            f"<title>{title}</title>\n</head>", f"<body>\n<h1>{title}</h1>", "<hr>\n<ul>"]
+    for name in names:
+        fullname = path / name
+        shown = label = name
+        if fullname.is_dir():
+            shown = label = name + "/"
+        if fullname.is_symlink():
+            shown = name + "@"
+        rows.append('<li><a href="%s">%s</a></li>'
+                    % (quote(label, errors="surrogatepass"), html.escape(shown, quote=False)))
+    rows.append("</ul>\n<hr>\n</body>\n</html>\n")
+    body = "\n".join(rows).encode(enc, "surrogateescape")
+    return _raw(200, f"text/html; charset={enc}", body)
+
+
+def _static(request: Request) -> Response:
+    raw = request.scope["path"]
+    path = _translate_path(raw)
+    if path.is_dir():
+        if not raw.endswith(("/", "%2f", "%2F")):
+            parts = urlparse(raw)
+            location = parts.path + "/"
+            if parts.query:
+                location += "?" + parts.query
+            return Response(status_code=301, headers={"Location": location})
+        for index in ("index.html", "index.htm"):
+            candidate = path / index
+            if candidate.exists():
+                return _serve_file(request, candidate)
+        return _list_directory(request, path)
+    if not path.exists():
+        # The SPA fallback (umbrella #714): a path that is nothing on disk is
+        # a page the client-side router owns, so answer with the entry page
+        # instead of the 404 page. Only here — every existing file, directory,
+        # redirect and /api answer is untouched, and the stdlib shell keeps
+        # answering its 404 (the parity tests name this one divergence).
+        index = WEB_DIR / "index.html"
+        if index.exists():
+            return _serve_file(request, index)
+        return _error_page(404, "File not found")
+    return _serve_file(request, path)
+
+
+# ---- the app ----------------------------------------------------------------------
+
+class _NoCache:
+    """Every stdlib response carries Cache-Control: no-cache (its end_headers
+    adds it unconditionally); so does every response here."""
+
+    def __init__(self, app):
+        self.app = app
+
+    async def __call__(self, scope, receive, send):
+        if scope["type"] != "http":
+            await self.app(scope, receive, send)
+            return
+
+        async def send_with_header(message):
+            if message["type"] == "http.response.start":
+                MutableHeaders(scope=message)["Cache-Control"] = "no-cache"
+            await send(message)
+
+        await self.app(scope, receive, send_with_header)
+
+
+def make_fastapi_app(game: Game, *, simulate: bool, pin: str = "") -> FastAPI:
+    pin = str(pin or "")
+    token = hashlib.sha256((pin + secrets.token_hex(16)).encode()).hexdigest() if pin else ""
+    api: Api = make_api(game, simulate)
+
+    # No docs/openapi routes: /docs is a static path here, and the stdlib
+    # server 404s it. The shell must not invent pages the old one never had.
+    app = FastAPI(docs_url=None, redoc_url=None, openapi_url=None)
+
+    def authed(request: Request) -> bool:
+        if not pin:
+            return True
+        for part in (request.headers.get("Cookie") or "").split(";"):
+            name, _, value = part.strip().partition("=")
+            if name == COOKIE and hmac.compare_digest(value, token):
+                return True
+        return False
+
+    async def body_of(request: Request) -> dict | Response:
+        """server.py's _body: the same size cap and the same two 400s, in the
+        same order (a malformed body is answered before the PIN is checked)."""
+        length = int(request.headers.get("Content-Length", 0) or 0)
+        if length > MAX_BODY:
+            return _json(413, {"error": "request too large"})
+        raw = await request.body() if length else b""
+        try:
+            body = json.loads(raw.decode("utf-8") or "{}")
+        except (UnicodeDecodeError, json.JSONDecodeError):
+            return _json(400, {"error": "body is not JSON"})
+        if not isinstance(body, dict):
+            return _json(400, {"error": "body must be an object"})
+        return body
+
+    def raw_path(request: Request) -> str:
+        raw = request.scope["path"]
+        query = request.scope.get("query_string") or b""
+        return raw + ("?" + query.decode("ascii", "replace") if query else "")
+
+    def serve_resolved(resolve, *args) -> Response:
+        try:
+            path = resolve(*args)
+        except ApiError as exc:
+            return _json(exc.status, {"error": exc.message})
+        return _raw(200, mimetypes.guess_type(path.name)[0] or "application/octet-stream",
+                    path.read_bytes())
+
+    # -- the PIN endpoints --------------------------------------------------
+    async def pin_state(request: Request) -> Response:
+        return _json(200, {"pin_required": bool(pin), "ok": authed(request)})
+
+    async def login(request: Request) -> Response:
+        body = await body_of(request)
+        if isinstance(body, Response):
+            return body
+        if not pin:
+            return _json(200, {"ok": True, "pin_required": False})
+        if not hmac.compare_digest(str(body.get("pin") or ""), pin):
+            return _json(401, {"error": "That PIN is not right.", "pin_required": True})
+        response = _json(200, {"ok": True})
+        response.headers["Set-Cookie"] = (
+            f"{COOKIE}={token}; Path=/; HttpOnly; SameSite=Strict; Max-Age=2592000")
+        return response
+
+    # -- the file/media routes ------------------------------------------------
+    async def file_route(request: Request) -> Response:
+        if not authed(request):
+            return _json(401, {"error": "Enter the studio PIN.", "pin_required": True})
+        rel = (parse_qs(urlparse(raw_path(request)).query).get("path") or [""])[-1]
+        return await run_in_threadpool(serve_resolved, api.b.resolve_file, rel)
+
+    async def smoke_file_route(request: Request) -> Response:
+        if not authed(request):
+            return _json(401, {"error": "Enter the studio PIN.", "pin_required": True})
+        q = parse_qs(urlparse(raw_path(request)).query)
+        return await run_in_threadpool(
+            serve_resolved, api.b.resolve_smoke_file,
+            (q.get("case") or [""])[-1], (q.get("slot") or [""])[-1], (q.get("name") or [""])[-1])
+
+    async def smoke_preview_route(request: Request) -> Response:
+        if not authed(request):
+            return _json(401, {"error": "Enter the studio PIN.", "pin_required": True})
+        q = parse_qs(urlparse(raw_path(request)).query)
+        return await run_in_threadpool(
+            serve_resolved, api.b.resolve_smoke_preview,
+            (q.get("case") or [""])[-1], (q.get("slot") or [""])[-1], (q.get("name") or [""])[-1])
+
+    # -- the JSON API, delegated whole -----------------------------------------
+    async def delegate(request: Request) -> Response:
+        if request.method == "POST":
+            body = await body_of(request)
+            if isinstance(body, Response):
+                return body
+        else:
+            body = {}
+        if not authed(request):
+            return _json(401, {"error": "Enter the studio PIN.", "pin_required": True})
+        status, payload = await run_in_threadpool(
+            api.handle, request.method, raw_path(request), body)
+        return _json(status, payload)
+
+    # -- everything else is the static site --------------------------------------
+    async def static_route(request: Request) -> Response:
+        if request.method == "GET":
+            return await run_in_threadpool(_static, request)
+        if request.method == "HEAD":
+            # do_HEAD: send_head's headers, never a body — reuse the GET
+            # answer and keep its headers (Content-Length included) whole.
+            got = await run_in_threadpool(_static, request)
+            return Response(content=b"", status_code=got.status_code,
+                            headers=dict(got.headers))
+        if request.method == "POST":
+            # The stdlib handler's do_POST answers every non-API POST itself.
+            return _error_page(404)
+        return _error_page(501, f"Unsupported method ({request.method!r})")
+
+    app.add_api_route("/api/studio/pin", pin_state, methods=["GET"])
+    app.add_api_route("/api/studio/login", login, methods=["POST"])
+    app.add_api_route("/api/studio/file", file_route, methods=["GET"])
+    app.add_api_route("/api/studio/smoke-file", smoke_file_route, methods=["GET"])
+    if hasattr(api.b, "resolve_smoke_preview"):
+        # #708's preview copies are a file/media route of exactly this shape.
+        # The route stands ready the moment the backend grows the resolver;
+        # until then the path delegates and 404s as the stdlib server does.
+        app.add_api_route("/api/studio/smoke-preview", smoke_preview_route, methods=["GET"])
+    app.add_api_route("/api/studio/{rest:path}", delegate, methods=["GET", "POST"])
+    app.add_api_route("/{path:path}", static_route,
+                      methods=["GET", "HEAD", "POST", "PUT", "DELETE", "PATCH", "OPTIONS"])
+    app.add_middleware(_NoCache)
+    return app
+
+
+# ---- the server handle --------------------------------------------------------------
+
+class FastAPIServer:
+    """uvicorn behind the stdlib server's handle — serve_forever / shutdown /
+    server_close / server_address — so `dd studio` and the test suite drive
+    either shell the same way. One worker, always: the jobs registry lives in
+    this process (see the module docstring)."""
+
+    def __init__(self, app: FastAPI, *, host: str, port: int):
+        verbose = bool(os.environ.get("DD_STUDIO_VERBOSE"))
+        config = uvicorn.Config(
+            app, host=host, port=port, workers=1,
+            access_log=verbose, log_level="info" if verbose else "warning",
+            proxy_headers=False, server_header=False, date_header=False)
+        self._uvicorn = uvicorn.Server(config)
+
+    def serve_forever(self) -> None:
+        self._uvicorn.run()
+
+    def shutdown(self) -> None:
+        self._uvicorn.should_exit = True
+
+    def server_close(self) -> None:
+        pass  # uvicorn closes its sockets as run() exits
+
+    @property
+    def server_address(self) -> tuple:
+        # The socket exists once uvicorn has started; tests read the address
+        # right after starting the thread, so wait for the bind like they
+        # implicitly could when the stdlib server bound in its constructor.
+        deadline = time.time() + 15
+        while not self._uvicorn.started:
+            if time.time() > deadline:
+                raise RuntimeError("the FastAPI studio server did not start")
+            time.sleep(0.01)
+        return self._uvicorn.servers[0].sockets[0].getsockname()[:2]
+
+
+def make_fastapi_server(game: Game, *, host: str, port: int, simulate: bool,
+                        pin: str = "") -> FastAPIServer:
+    """make_server's twin for the FastAPI shell: same arguments, same handle."""
+    return FastAPIServer(make_fastapi_app(game, simulate=simulate, pin=pin),
+                         host=host, port=port)
+
+
+def start_background(server: FastAPIServer) -> threading.Thread:
+    t = threading.Thread(target=server.serve_forever, daemon=True)
+    t.start()
+    return t
