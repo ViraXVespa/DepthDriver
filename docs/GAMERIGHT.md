@@ -12,7 +12,7 @@ DepthDriver is a non-Godot project, so the pin follows GameRight's
 non-Godot (generic) path: only the six generic toolsets, no Godot
 toolsets, no metapackage. The pin lives in
 [`tools/requirements-gameright.txt`](../tools/requirements-gameright.txt)
-at **0.1.4**, all six dists at the matched version:
+at **0.1.5**, all six dists at the matched version:
 
 - `gameright-core` (arrives with any toolset; listed for completeness)
 - `gameright-look`, `gameright-prove`, `gameright-doc`,
@@ -20,7 +20,8 @@ at **0.1.4**, all six dists at the matched version:
 
 The six are pinned by direct wheel URL + sha256 (from PyPI's JSON API)
 because pip's simple index intermittently served a stale edge that did
-not know 0.1.4 existed; direct URLs bypass the index for these packages.
+not know the pinned release existed; direct URLs bypass the index for
+these packages.
 Their own dependencies still resolve from the index.
 
 Install into its **own** environment — never the repo venv:

@@ -12,14 +12,14 @@
 #
 # The six dists are pinned by direct wheel URL + sha256 (taken from PyPI's
 # JSON API) because pip's simple index intermittently served a stale edge
-# that did not know 0.1.4 existed (recorded on DD issue #586); direct URLs
-# bypass the index for these packages entirely. Their own dependencies
-# (e.g. gameright-img's numpy/OpenCV/Pillow) still resolve from the index —
-# those are long-published and unaffected. Matched versions are GameRight's
-# supported configuration; bump all six together.
-gameright-core @ https://files.pythonhosted.org/packages/b1/24/93b7a29bda2e78d0617ff9187f2e5f54f9c598d171f9ea1933cb094217b7/gameright_core-0.1.4-py3-none-any.whl#sha256=156ce635b02ad22ccdc9699ee5c6f70cc74a94a2195124fe398204ec7e8fa37c
-gameright-look @ https://files.pythonhosted.org/packages/b0/01/cbdf833dc18b8795e3673f01d166745342a3c234117fd39a12d9bb3e35ef/gameright_look-0.1.4-py3-none-any.whl#sha256=b5ae7bdac74cad30f38d7d3be53083eeb657762dee67f415106931a07a0c41d8
-gameright-prove @ https://files.pythonhosted.org/packages/0e/0e/723362833706b7fa76444d383633b769260d93c4af177a8174ab37718fdd/gameright_prove-0.1.4-py3-none-any.whl#sha256=8cd1b43781495e62c87b9d4ceb2377129161b7b2318fb1e893fbd92a2c00177d
-gameright-doc @ https://files.pythonhosted.org/packages/a7/39/5ff1c02e8898e814957196da676967433acd7e57e133ce0e418bad82c057/gameright_doc-0.1.4-py3-none-any.whl#sha256=0e5117bf1495789fc313ea0f938a55bfb452baf66cff0413e94892547f759928
-gameright-media @ https://files.pythonhosted.org/packages/dd/a9/e8e5e1dacc56fc7dbdb89fdd385b2e5fe47c295e81522cd9349afb9336f6/gameright_media-0.1.4-py3-none-any.whl#sha256=761deb82d684149d264bbca6ba4e407f46a7f06f78b8df3eb5e9f0cb5912526b
-gameright-img @ https://files.pythonhosted.org/packages/0c/b6/80a971ba9f57f04dd282209e9bbd5b045828ee4156ee60209f4b584b1200/gameright_img-0.1.4-py3-none-any.whl#sha256=c07a2324a10b45b850db9870b96edeb9604cb8454161f897819cefed44973440
+# that did not know the pinned release existed (recorded on DD issue #586);
+# direct URLs bypass the index for these packages entirely. Their own
+# dependencies (e.g. gameright-img's numpy/OpenCV/Pillow) still resolve from
+# the index — those are long-published and unaffected. Matched versions are
+# GameRight's supported configuration; bump all six together.
+gameright-core @ https://files.pythonhosted.org/packages/12/03/af9fd6b49a5de54f75cb99fccb84f8f12b5a3e6052c6b9b58e2253afa0e4/gameright_core-0.1.5-py3-none-any.whl#sha256=4434fce9e7836a413c1ecd0a4d8f5536369afb25a129e5dfba9b084da6c338a8
+gameright-look @ https://files.pythonhosted.org/packages/77/32/2ddb979526ef9bbd0a0320f996de78a3ff07e5c834e2ca29160ba0bdba38/gameright_look-0.1.5-py3-none-any.whl#sha256=5a88902c9f6f1aa8e657b2991a83cd45ad2b9293e378cd5dcd592cd33309d957
+gameright-prove @ https://files.pythonhosted.org/packages/98/c9/e2a9dd98c0e8a6a4572bd2e7d903f7336195f3b4122f9244d4a0a84f8003/gameright_prove-0.1.5-py3-none-any.whl#sha256=ebb9978f7b09e6731f5890635fdc9532581643994a204dd49701eb81d9fa85ec
+gameright-doc @ https://files.pythonhosted.org/packages/84/78/b2824faf6f722ebc698f63f32e87768f7c3be1ae275b472e28a69c129195/gameright_doc-0.1.5-py3-none-any.whl#sha256=49eb79a50aba9f10b3dd3369f80708fd99b71202ae88c9344c89307c6ea74bcb
+gameright-media @ https://files.pythonhosted.org/packages/6a/14/951d4ea60120e38367d205edd28a463f436fe3c94da3d6ff7d7a2ec580df/gameright_media-0.1.5-py3-none-any.whl#sha256=1751c7549db83c632008d95dca1f9c3b2be9cef30dd2d47917c2e0e9b1238a7c
+gameright-img @ https://files.pythonhosted.org/packages/d4/f0/6f6a7e4fe674d3ac30050d52b01fc41d2599405ae01d177209a94e718104/gameright_img-0.1.5-py3-none-any.whl#sha256=cb4f0121680d3e901a589b761eae009bd6d9513a24e93f1064fdbe2e9a42b595
