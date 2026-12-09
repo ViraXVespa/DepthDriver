@@ -53,17 +53,22 @@ button, input, select, textarea { font: inherit; color: inherit; }
 .title-block { flex: 1 1 auto; min-width: 40%; display: flex; flex-direction: column; justify-content: center; gap: 1px; overflow: hidden; }
 .eyebrow { font-size: 11.5px; font-weight: 600; text-transform: uppercase; letter-spacing: .05em; color: var(--ink-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .top h1 { margin: 0; font-size: 17px; font-weight: 700; line-height: 1.15; letter-spacing: -.01em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.activity { display: flex; align-items: center; gap: 8px; flex: 0 1 auto; min-width: 0; }
+.activity { display: flex; align-items: center; gap: 8px; flex: 0 1 auto; }
 /* The collapse order (design §5.2), tested at 360px and 412px with
    every element present: as space runs out the ticker words give
-   ground first — they truncate, and the cluster itself shrinks —
-   then the jobs percent gives its slot to the count, then the
-   eyebrow; the words themselves are the last resort, shed only at
-   the 360px floor, and only when the jobs indicator is also present
-   competing for the same width. A bare dot on an otherwise open
-   header is D6 (status lying by silence): the words are the ticker.
-   The menu button, the bug button and the title's 40% floor never
-   shed. */
+   ground first — they truncate, and the cluster shrinks around
+   them — then the jobs percent gives its slot to the count, then
+   the eyebrow; the words themselves are the last resort, shed only
+   at the 360px floor, and only when the jobs indicator is also
+   present competing for the same width. A bare dot on an otherwise
+   open header is D6 (status lying by silence): the words are the
+   ticker. The menu button, the bug button and the title's 40%
+   floor never shed. The cluster's own floor is its fixed content
+   (the pill, the bug button, the ticker's dot): it may shrink only
+   by what the ticker's words give back, never below that floor —
+   a cluster shrunk past its content pushes the bug button off the
+   header's right edge (the e2e's sideways-overflow check caught
+   exactly that), so the cluster keeps its automatic minimum. */
 .jobs-ind .pill-count { display: none; }
 @media (max-width: 480px) {
   .top { gap: 6px; padding: 0 8px; }
@@ -84,7 +89,7 @@ button, input, select, textarea { font: inherit; color: inherit; }
 /* The header's ComfyUI ticker: a dot and a few words saying what the
    generation server is up to. It never grows the header — the title
    truncates first, then the ticker's own words. */
-.comfy-ticker { display: inline-flex; align-items: center; gap: 6px; font-size: 12.5px; color: var(--muted); white-space: nowrap; flex: 0 1 auto; min-width: 0; }
+.comfy-ticker { display: inline-grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: 6px; font-size: 12.5px; color: var(--muted); white-space: nowrap; flex: 0 1 auto; min-width: 0; }
 .comfy-ticker .comfy-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--unknown); flex: none; }
 .comfy-ticker[data-state="idle"] .comfy-dot { background: var(--ok); }
 .comfy-ticker[data-state="working"] .comfy-dot { background: var(--run); animation: comfy-pulse 1.6s ease-in-out infinite; }
