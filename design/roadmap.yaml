@@ -12,10 +12,13 @@
 #   start: / deadline: — the roadmap's period. list / show and
 #     ROADMAP.md read a pace estimate against them: expected
 #     progress by now against actual, and an estimated completion
-#     date from the current burn rate. The period here is the
-#     48-hour deadline window: it opened 2026-12-08, and the
-#     deadline is 2026-12-10 (14:50 CST) — the game shipped on
-#     itch.io and completely migrated by then.
+#     date from the current burn rate. The period opened 2026-12-08
+#     as a 48-hour window to a Dec-10 ship; Vira retargeted it on
+#     2026-12-09: the immediate goal is the isekai contest
+#     (submissions due 2026-12-11 17:59 CST, paced by the focused
+#     test set, M22), and the game release is timed to the Dec-19
+#     livestream review — so the deadline here is 2026-12-19, the
+#     release the final milestone's work stands in.
 #   stretch: true on an item marks work beyond the plan: while any
 #     non-stretch item is open, stretch work is excluded from every
 #     total and shown separately; when the last non-stretch item
@@ -64,16 +67,32 @@
 # piece was roadmap_only, so the new source — roadmap items only,
 # by construction — preserves what they said.
 
+# The re-cut (issue #753, 2026-12-09): this roadmap was re-cut to
+# the program DD is actually running after Vira's retarget. The
+# readiness chain (M11) and the pin family (M12) are carried as
+# they stand; the Dec-10-paced generation program was RE-SCOPED
+# in place — M12's items now run test-set-first — not silently
+# deleted; the current program stands as M16-M22 (serving
+# migration, SPA rebuild, contest findings, refs, stream
+# exclusion, relation model, focused test set).
+
 mode: milestones
 start: 2026-12-08
-deadline: 2026-12-10
+deadline: 2026-12-19
 
 milestones:
   M11: "The second clear: the enlarged smoke set run clean end to end on current code, and the readiness declaration"
-  M12: "The tool in production: a real game's whole content checklist generated with it, against the 48-hour deadline"
+  M12: "Generation in production, re-scoped: the focused test set first, then the game's content program on the new serving layer"
   M13: "The studio rebuilt: the from-scratch interface finished and deployed (slices 3-8)"
   M14: "The front door kept current: the README's proved-capabilities account, updated as proof lands"
   M15: "GameRight adopted: the roadmap, protocol, code map, design documentation and changelog on GameRight's machinery"
+  M16: "The serving layer moved: the studio on FastAPI + uvicorn, migrated slice by slice"
+  M17: "The studio front-end rebuilt: a full SPA, landed surface by surface"
+  M18: "The contest findings: the agent-surface and data-model gaps the Stankyverse stress test surfaced, closed"
+  M19: "The refs system: planned ref trees and pools, scenario rules, generated gap fills"
+  M20: "Stream exclusion: named datastreams a consumer can switch off at the store"
+  M21: "The relation model completed: vocabulary, prop grammar, and queryable links"
+  M22: "The focused test set: Stankyverse characters in the WDB art style, generated through DD and standing in the game"
 
 items:
   - id: closing-step-1-burn-down
@@ -105,13 +124,16 @@ items:
     needs: gpu
     group: second-clear-readiness
     want: >-
-      Issue #431. The enlarged set — 99 derived cases (workflows, actions and
-      the op cases) — run end to end on current code by the laptop watcher,
-      every case passing or carrying its explanation, ending at zero flagged
-      notes; then the readiness declaration against the five-point bar
-      (roadmap closed, smoke flags fixed, non-hardware issues closed,
-      coverage audited, smokes cleared again). In progress 2026-12-08: the
-      watcher is running the clear on current main.
+      Issue #431. The enlarged set run end to end on current code, every case
+      passing or carrying its explanation, ending at zero flagged notes; then
+      the readiness declaration against the five-point bar (roadmap closed,
+      smoke flags fixed, non-hardware issues closed, coverage audited, smokes
+      cleared again). State 2026-12-09: the re-run wave's tail is judged and
+      dispositioned to its final read; the declaration now waits on Vira's own
+      review pass over the smoke results (her amendment of 2026-12-09 08:27),
+      which is a readiness condition on top of the clean clear. Under the
+      retarget the declaration no longer gates a Dec-10 ship, but it still
+      gates the pin move (M12) and Phase 5.
   - id: gap-brick-layout-connect
     title: "Smoke gap: brick layout-connect has no smoke case"
     milestone: M11
@@ -391,10 +413,12 @@ items:
     issue: 546
     group: real-store-export
     want: >-
-      Issue #546, audit child of #503. Run the export end to end on the
-      consuming game's actual store at the first generation flow — real
-      subjects, real marks, the full index — and file every discrepancy
-      here. Depends on the pin move having landed.
+      Issue #546, audit child of #503. RE-SCOPED by the 2026-12-09 retarget:
+      the first generation flow is now the focused test set (M22), not the
+      Dec-10 Queue E program. Run the export end to end on the consuming
+      game's actual store at that flow — real subjects, real marks, the full
+      index — and file every discrepancy here. Depends on the pin move having
+      landed.
   - id: real-store-export-findings
     title: "Real-store export: resolve or record the first run's findings"
     milestone: M12
@@ -710,7 +734,7 @@ items:
     title: "Adoption step 6: protocol alignment — audit the design/ + protocol/ split"
     milestone: M15
     issue: 591
-    status: in-progress
+    status: done
     group: gameright-adoption
     want: >-
       Issue #591, step 6 of the adoption umbrella (#585). The audit
@@ -734,6 +758,7 @@ items:
     title: "Adoption step 8: CI wiring — gameright setup ci generates DD's workflow"
     milestone: M15
     issue: 593
+    status: done
     group: gameright-adoption
     want: >-
       Issue #593, step 8 of the adoption umbrella (#585).
@@ -743,7 +768,7 @@ items:
   - id: feature-inventory-audit
     title: "Feature inventory audit: every feature, verified, with proof status"
     issue: 530
-    status: in-progress
+    status: done
     want: >-
       Issue #530, owned by Marketing (front doors). Every feature
       DepthDriver provides, verified against code, tests or smoke evidence,
@@ -763,7 +788,7 @@ items:
   - id: usage-docs-quickstart-walk
     title: "Usage docs + quick start: validate end-to-end, fix drift, file friction findings"
     issue: 533
-    status: in-progress
+    status: done
     want: >-
       Issue #533, run by Marketing (front doors). The usage docs and quick
       start walked end to end as a new user would meet them, doc drift
@@ -801,8 +826,462 @@ items:
   - id: social-preview-banner
     title: "Repo social preview image"
     issue: 567
+    status: done
     stretch: true
     want: >-
       Issue #567, owned by Marketing (front doors). The repo's
       social preview image. Post-sprint stretch, per the same
       ruling as #565.
+  - id: vl-review-recorded-all-yes-with-a-prompt-fragment-explanatio
+    title: VL review recorded all-Yes with a prompt-fragment explanation on a machine-failed blank result (generate@biome/art)
+    milestone: M11
+    issue: 684
+    status: planned
+    group: second-clear-readiness
+  - id: code-map-two-roadmap-era-files-never-listed-roadmap-py-roadm
+    title: "Code map: two roadmap-era files never listed (roadmap.py, roadmap_check.py)"
+    milestone: M15
+    issue: 703
+    status: planned
+    group: gameright-adoption
+  - id: smoke-fingerprints-ignore-judge-code-a-measure-fix-leaves-ol
+    title: "Smoke fingerprints ignore judge code: a measure fix leaves old verdicts standing as 'covered'"
+    milestone: M11
+    issue: 717
+    status: planned
+    group: second-clear-readiness
+  - id: design-index-lifecycle-format-adopt-gameright-s-prescribed-s
+    title: "Design index lifecycle format: adopt GameRight's prescribed status-key shape (tree currently degrades to not-judged)"
+    milestone: M15
+    issue: 719
+    status: planned
+    group: gameright-adoption
+  - id: action-wang-fails-flat-material-setups-generate-desaturated
+    title: "action:wang fails flat: material setups generate desaturated, indistinguishable materials under the current tile ask"
+    milestone: M11
+    issue: 752
+    status: planned
+    group: second-clear-readiness
+  - id: fastapi-slice-1-shell
+    title: "Serving migration slice 1: FastAPI shell for static + file/media routes"
+    milestone: M16
+    issue: 713
+    status: done
+    group: serving-migration
+    want: >-
+      Issue #713, landed (PR #715, deployed 2026-12-09). The FastAPI shell
+      stands in front of the existing Backend, byte-compatible; the JSON API
+      still delegates to the old handlers.
+  - id: fastapi-slice-2-api
+    title: "Serving migration slice 2: the JSON API surfaces move to FastAPI"
+    milestone: M16
+    issue: 754
+    status: planned
+    group: serving-migration
+    want: >-
+      Issue #754, slice 2 of the #712 umbrella. The /api/studio/* surfaces
+      move onto FastAPI proper, surface by surface behind the existing
+      contract.
+  - id: fastapi-slice-3-push
+    title: "Serving migration slice 3: live push (websockets) replaces polling"
+    milestone: M16
+    issue: 755
+    status: planned
+    group: serving-migration
+    want: >-
+      Issue #755, slice 3 of the #712 umbrella. Jobs and watcher state push
+      over websockets; polling remains only as a fallback. Gates the SPA's
+      Jobs surface (M17).
+  - id: fastapi-slice-4-cutover
+    title: "Serving migration slice 4: cutover — the stdlib server retires"
+    milestone: M16
+    issue: 756
+    status: planned
+    group: serving-migration
+    want: >-
+      Issue #756, final slice of the #712 umbrella. StudioServer runs uvicorn
+      alone; the stdlib serving path is removed once the new stack has carried
+      the checklist phase.
+  - id: spa-shell
+    title: "SPA rebuild step 0: the application shell (React 19 + Vite + TypeScript)"
+    milestone: M17
+    issue: 757
+    status: planned
+    group: spa-rebuild
+    want: >-
+      Issue #757, step 0 of the #714 rebuild per the SPA design: shell,
+      routing, the Ember Forge tokens as the Tailwind v4 theme; dist/
+      committed under the CI freshness guard.
+  - id: spa-home
+    title: "SPA rebuild step 1: Home surface"
+    milestone: M17
+    issue: 758
+    status: planned
+    group: spa-rebuild
+    want: >-
+      Issue #758. Home rebuilt in the SPA, deployed and usability-walked
+      before the next surface begins.
+  - id: spa-jobs
+    title: "SPA rebuild step 2: Jobs surface, with live push"
+    milestone: M17
+    issue: 759
+    status: planned
+    group: spa-rebuild
+    want: >-
+      Issue #759. Jobs rebuilt in the SPA on the websocket push channel (needs
+      fastapi-slice-3-push).
+  - id: spa-build
+    title: "SPA rebuild step 3: Build surface"
+    milestone: M17
+    issue: 760
+    status: planned
+    group: spa-rebuild
+    want: >-
+      Issue #760. Build rebuilt in the SPA, deployed and usability-walked.
+  - id: spa-making-loop
+    title: "SPA rebuild step 4: the making loop (Subject, workbench, run form, Adjust)"
+    milestone: M17
+    issue: 761
+    status: planned
+    group: spa-rebuild
+    want: >-
+      Issue #761. The making loop rebuilt in the SPA, deployed and
+      usability-walked.
+  - id: spa-judging-loop
+    title: "SPA rebuild step 5: the judging loop (Picture, Verify)"
+    milestone: M17
+    issue: 762
+    status: planned
+    group: spa-rebuild
+    want: >-
+      Issue #762. The judging loop rebuilt in the SPA, deployed and
+      usability-walked.
+  - id: spa-utility-band
+    title: "SPA rebuild step 6: the utility band (Coverage, Benchmarks, Hardware, Model setups, Feedback)"
+    milestone: M17
+    issue: 763
+    status: planned
+    group: spa-rebuild
+    want: >-
+      Issue #763. The utility band rebuilt in the SPA, deployed and
+      usability-walked.
+  - id: spa-smoke
+    title: "SPA rebuild step 7: Smoke surface (last)"
+    milestone: M17
+    issue: 764
+    status: planned
+    group: spa-rebuild
+    want: >-
+      Issue #764. Smoke rebuilt in the SPA, deliberately last; #708's shared
+      mesh renderer ports in as the MeshStage module.
+  - id: spa-retire-old-web
+    title: "SPA rebuild step 8: retire the old web/ tree"
+    milestone: M17
+    issue: 765
+    status: planned
+    group: spa-rebuild
+    want: >-
+      Issue #765. With every surface landed and walked, the old hand-rolled
+      web/ tree is deleted; the shell serves the SPA alone.
+  - id: agent-subject-creation
+    title: Agent-facing subject creation (MCP + dd data)
+    milestone: M18
+    issue: 720
+    status: done
+    group: contest-findings
+    want: >-
+      Issue #720, landed. Agents can create subjects through the surfaces they
+      actually use; the Stankyverse setup no longer needs the Python data
+      layer to begin.
+  - id: starter-types-facets
+    title: Starter types ship with their facet blocks
+    milestone: M18
+    issue: 721
+    status: done
+    group: contest-findings
+    want: >-
+      Issue #721, landed. A fresh game's characters can hold
+      description/lore/dialog/tags out of the box.
+  - id: section-write-path
+    title: Step section data has an agent write path
+    milestone: M18
+    issue: 722
+    status: done
+    group: contest-findings
+    want: >-
+      Issue #722, landed. The audits' single biggest agent-usability gap: MCP
+      set / dd data set now write section fields through the Store's
+      validation.
+  - id: symmetric-relations-store
+    title: Symmetric relations stored once, read both ways
+    milestone: M18
+    issue: 723
+    status: done
+    group: contest-findings
+    want: >-
+      Issue #723, landed (PR #749). No more mirrored duplicates owing a dd
+      migrate cleanup.
+  - id: starter-person-rpg-assumptions
+    title: Starter assumptions are person/RPG-shaped
+    milestone: M18
+    issue: 724
+    status: planned
+    group: contest-findings
+    want: >-
+      Issue #724. Portrait crop, must:[walk] clips and town-RPG roles misfit
+      non-person subjects (a truck is not a bust). Starter defaults go
+      shape-neutral or per-type.
+  - id: narrative-stats-optional
+    title: Boss/enemy/equipment types force numeric stats on narrative subjects
+    milestone: M18
+    issue: 725
+    status: planned
+    group: contest-findings
+    want: >-
+      Issue #725. Stats become optional or nominal-by-declaration where a
+      subject's role is narrative.
+  - id: mcp-malformed-args-hang
+    title: MCP get hangs on malformed arguments instead of failing fast
+    milestone: M18
+    issue: 732
+    status: done
+    group: contest-findings
+    want: >-
+      Issue #732, landed (PR #734). Malformed tool calls across the MCP
+      surface now error immediately in plain words.
+  - id: flag-linked-propagation
+    title: "Observation: flag_linked soft-flags propagate across concurrent editors"
+    milestone: M18
+    issue: 733
+    status: planned
+    group: contest-findings
+    want: >-
+      Issue #733. Working as designed but noisy in multi-agent editing; a
+      design consideration for the agent-surface work, not a defect claim.
+  - id: npc-dialog-facet-asymmetry
+    title: "Starter facet asymmetry: npc's dialog STEP had no dialog FACET"
+    milestone: M18
+    issue: 735
+    status: done
+    group: contest-findings
+    want: >-
+      Issue #735, landed with #721. Facet coverage is uniform across cast
+      types.
+  - id: cli-mcp-read-parity
+    title: "CLI/MCP read-surface divergence: dd data get prints facets only"
+    milestone: M18
+    issue: 736
+    status: in-progress
+    group: contest-findings
+    want: >-
+      Issue #736, claimed and in flight. The two agent read surfaces present
+      the same record; compounds #722's family.
+  - id: ref-pool-drift-invisible
+    title: Reference-pool drift is invisible to the store
+    milestone: M18
+    issue: 737
+    status: planned
+    group: contest-findings
+    want: >-
+      Issue #737. Pools change under the records and nothing notices; the
+      store learns to see and count them — its sweep rides refs slice 1 (M19).
+  - id: refs-vision-design
+    title: "The refs system: Vira's vision and the v2 design (pools, planned trees, rules)"
+    milestone: M19
+    issue: 726
+    status: in-progress
+    group: refs-system
+    want: >-
+      Issue #726. The gap (no per-subject reference field, no image field
+      kind) plus Vira's ruled shape (2026-12-09): a pool the user sets up, a
+      planned ref tree per subject (expression/reaction/action families), DD
+      generating the gaps from a sample source, scenario rules selecting refs
+      automatically, custom refs associating with workflows and bricks. Design
+      v2 landed; slices 1-6 are the build.
+  - id: refs-slice-1-pool-by-hand
+    title: "Refs slice 1: the pool worked by hand (record refs, data verbs, studio Refs page)"
+    milestone: M19
+    issue: 746
+    status: in-progress
+    group: refs-system
+    want: >-
+      Issue #746, claimed and in flight. The record's refs, the data-layer
+      verbs, the studio Refs page with the base plan as slots; #737's pool
+      sweep rides along. Gates slices 2-6.
+  - id: refs-slice-2-selection
+    title: "Refs slice 2: selection that does something (plan() assembles; per-request pick)"
+    milestone: M19
+    issue: 766
+    status: planned
+    group: refs-system
+    want: >-
+      Issue #766. plan() assembles refs from the pool — game default plus the
+      per-request pick — and the run record names what was fed and who chose
+      it.
+  - id: refs-slice-3-rules
+    title: "Refs slice 3: selection rules as data, with the studio rule editor"
+    milestone: M19
+    issue: 767
+    status: planned
+    group: refs-system
+    want: >-
+      Issue #767. Subject and type scenario rules as data; the editor previews
+      them in plain words; the common cases run hands-off.
+  - id: refs-slice-4-gap-generation
+    title: "Refs slice 4: gap generation — DD fills the ref tree from a sample source"
+    milestone: M19
+    issue: 768
+    status: planned
+    group: refs-system
+    want: >-
+      Issue #768. Fill runs land as proposed fills through the ref-fill checks
+      and review-queue approval into the pool; manual assignment always
+      remains available.
+  - id: refs-slice-5-workflow-brick
+    title: "Refs slice 5: workflow/brick ref associations (autoconfigure)"
+    milestone: M19
+    issue: 769
+    status: planned
+    group: refs-system
+    want: >-
+      Issue #769. The refs: declaration on workflow and brick entries;
+      autoconfigure display in the run form; named shared ref sets.
+  - id: refs-slice-6-extensibility
+    title: "Refs slice 6: extensibility completed (custom families, image field kind, facet lift)"
+    milestone: M19
+    issue: 770
+    status: planned
+    group: refs-system
+    want: >-
+      Issue #770. Project-specific families declared by the user, the image
+      field kind, and the Stankyverse facet lift helper.
+  - id: refs-assets-removal
+    title: "Refs companion: remove the orphaned assets dict"
+    milestone: M19
+    issue: 771
+    status: planned
+    group: refs-system
+    want: >-
+      Issue #771. blank() writes assets, nothing reads it, the schema never
+      published it; out it goes, as its own tiny PR.
+  - id: stream-exclusion-design
+    title: "Stream exclusion: the design (streams.yaml, read-time projection)"
+    milestone: M20
+    issue: 738
+    status: in-progress
+    group: stream-exclusion
+    want: >-
+      Issue #738. The Stankyverse ablation program's mechanism: named streams
+      declared per type in depthdriver/streams.yaml, exclusion as a per-call
+      read projection — the stored record never alters. Design landed; slices
+      are the build.
+  - id: stream-exclusion-slice-1
+    title: "Stream exclusion slice 1: loader + exclude projection on the shared read"
+    milestone: M20
+    issue: 742
+    status: done
+    group: stream-exclusion
+    want: >-
+      Issue #742, landed. streams.yaml loads and checks; data.get projects;
+      MCP get/get_many take the exclude argument — the contest's on/off tests
+      run on it.
+  - id: stream-exclusion-pipeline
+    title: "Stream exclusion, pipeline slice: generation pulls honour exclusion"
+    milestone: M20
+    issue: 744
+    status: in-progress
+    group: stream-exclusion
+    want: >-
+      Issue #744, claimed and in flight (Vira ruled DD's own generation gets
+      the switch, 2026-12-09): generation records streams_excluded beside the
+      prompt.
+  - id: starter-streams-example
+    title: Starter ships an example streams.yaml
+    milestone: M20
+    issue: 745
+    status: planned
+    group: stream-exclusion
+    want: >-
+      Issue #745 (Vira ruled the starter ships one, 2026-12-09): an example
+      streams.yaml in the template game, teaching the mechanism at first run.
+  - id: relation-slice-1-vocabulary
+    title: "Relation slice 1: the starter vocabulary (employs, describes repair, cast/world family)"
+    milestone: M21
+    issue: 772
+    status: planned
+    group: relation-model
+    want: >-
+      Issue #772. Template-only: carries #731 (employs), the #727 repair and
+      the widened related; acceptance is the design's audit table accepted
+      with no declaration edits.
+  - id: relation-slice-2-prop-grammar
+    title: "Relation slice 2: the prop grammar — stance becomes validated data"
+    milestone: M21
+    issue: 773
+    status: planned
+    group: relation-model
+    want: >-
+      Issue #773. Carries #729 (dual valence) and the grammar half of #730:
+      choice/many/required prop declarations, validated at write.
+  - id: relation-slice-3-link-sweep
+    title: "Relation slice 3: the dd check stored-link sweep"
+    milestone: M21
+    issue: 774
+    status: planned
+    group: relation-model
+    want: >-
+      Issue #774. Stored links that their declarations refuse are named by dd
+      check, per link.
+  - id: relation-slice-4-link-query
+    title: "Relation slice 4: querying links and props (find_links)"
+    milestone: M21
+    issue: 775
+    status: planned
+    group: relation-model
+    want: >-
+      Issue #775. Carries the queryable half of #730: find_links in the data
+      layer, the MCP read tool, dd data links.
+  - id: relation-slice-5-studio-chips
+    title: "Relation slice 5 (optional polish): link props as readable chips in the studio"
+    milestone: M21
+    issue: 776
+    status: planned
+    group: relation-model
+    stretch: true
+    want: >-
+      Issue #776. Optional and last: stance/register as chips on the subject
+      page. Lands only if the earlier slices leave it wanted.
+  - id: test-set-generation
+    title: "Focused test set: Stankyverse characters in the WDB art style, generated through DD"
+    milestone: M22
+    issue: 777
+    status: planned
+    group: focused-test-set
+    want: >-
+      Issue #777. The retarget's proof set: the established Stankyverse
+      characters locked to the WDB art style through DD end to end — subjects,
+      refs, generation, judging. The contest deadline (2026-12-11 17:59 CST)
+      paces its first fruits.
+  - id: test-set-engine-implementation
+    title: "Focused test set: the generated characters standing in the game engine"
+    milestone: M22
+    issue: 778
+    status: planned
+    group: focused-test-set
+    want: >-
+      Issue #778. DD's half of the engine implementation with the WDB hub:
+      exports, integration support, DD faults fixed here first. Done when the
+      characters stand in the build for the Dec-19 livestream release.
+  - id: vl-mesh-model-evaluation
+    title: "VL reviewer for meshes: a larger/different model, proven on the pinned case"
+    milestone: M22
+    issue: 718
+    status: in-progress
+    group: focused-test-set
+    want: >-
+      Issue #718, claimed and in flight (Vira ruled: try a larger/different VL
+      model for the mesh family, 2026-12-09). The grid now also covers her
+      sprite-sheet input direction and ComfyUI-native 3D renders; adoption is
+      proven against the pinned hunyuan case, never asserted. Interim rule
+      stands meanwhile: mesh VL flags are advisory, machine gates + Vira's
+      review carry mesh cases.

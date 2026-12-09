@@ -246,15 +246,22 @@ kept in [docs/FUTURE-WORK.md](docs/FUTURE-WORK.md) until someone with that hardw
 ![roadmap](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/ViraXVespa/DepthDriver/main/roadmap-badge.json)
 
 <!-- roadmap:begin -->
-**52 of 65 pieces done (80%), and 7 in the holding pen.**
+**62 of 113 pieces done (55%), and 7 in the holding pen, and 1 stretch item beyond the plan.**
 
-████████░░ 80%
+█████░░░░░ 55%
 
-- M11 — The second clear: the enlarged smoke set run clean end to end on current code, and the readiness declaration: 30 of 31 done (In Progress)
-- M12 — The tool in production: a real game's whole content checklist generated with it, against the 48-hour deadline: 0 of 10 done (Audited)
+- M11 — The second clear: the enlarged smoke set run clean end to end on current code, and the readiness declaration: 30 of 34 done (In Progress)
+- M12 — Generation in production, re-scoped: the focused test set first, then the game's content program on the new serving layer: 0 of 10 done (Audited)
 - M13 — The studio rebuilt: the from-scratch interface finished and deployed (slices 3-8): 15 of 15 done (Done)
 - M14 — The front door kept current: the README's proved-capabilities account, updated as proof lands: 1 of 1 done (Done)
-- M15 — GameRight adopted: the roadmap, protocol, code map, design documentation and changelog on GameRight's machinery: 6 of 8 done (In Progress)
+- M15 — GameRight adopted: the roadmap, protocol, code map, design documentation and changelog on GameRight's machinery: 8 of 10 done (In Progress)
+- M16 — The serving layer moved: the studio on FastAPI + uvicorn, migrated slice by slice: 1 of 4 done (In Progress)
+- M17 — The studio front-end rebuilt: a full SPA, landed surface by surface: 0 of 9 done (Audited)
+- M18 — The contest findings: the agent-surface and data-model gaps the Stankyverse stress test surfaced, closed: 6 of 11 done (In Progress)
+- M19 — The refs system: planned ref trees and pools, scenario rules, generated gap fills: 0 of 8 done (In Progress)
+- M20 — Stream exclusion: named datastreams a consumer can switch off at the store: 1 of 4 done (In Progress)
+- M21 — The relation model completed: vocabulary, prop grammar, and queryable links: 0 of 4 done (Audited)
+- M22 — The focused test set: Stankyverse characters in the WDB art style, generated through DD and standing in the game: 0 of 3 done (In Progress)
 - Holding pen — 7 not yet assigned to a milestone
 
 Full roadmap: [ROADMAP.md](ROADMAP.md)
