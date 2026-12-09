@@ -563,7 +563,7 @@ def _build_tools() -> list[_Tool]:
                      **_paging({})),
               _h_roadmap),
         _Tool("roadmap_item", "One spec item, whole, as written in spec.yaml. Not for listing open spec items, use roadmap.",
-              _args("id", id=_str("the spec item, for example mcp-server")),
+              _args("id", id=_str("the spec item, for example pin-move-support")),
               _h_roadmap_item),
     ]
 

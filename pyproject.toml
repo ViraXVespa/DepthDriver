@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "depthdriver"
-version = "0.2.0"
+version = "0.3.0"
 description = "A phone studio and pipeline for game art made with local AI models in ComfyUI."
 readme = "README.md"
 license = "Apache-2.0"

@@ -109,7 +109,7 @@ def main() -> int:
         def shot(name: str) -> None:
             pg.screenshot(path=str(raw / f"{name}.png"))
 
-        go("/", "h2:has-text('Needs your OK')")
+        go("/", ".attn-head")
         shot("home")
         go(f"/s/{golem}", ".step-row")
         shot("steps")
@@ -130,9 +130,7 @@ def main() -> int:
         pg.wait_for_timeout(3500)  # let the toast go
         go("/coverage?show=build", ".build-sec")
         shot("build-list")
-        pg.evaluate("document.querySelector('.profile-card').scrollIntoView({block: 'start'}); window.scrollBy(0, -70)")
-        pg.click("summary:has-text('Mark any of the')")
-        pg.wait_for_timeout(3500)
+        go("/build?show=setups", ".profile-card")
         pg.evaluate("document.querySelector('.profile-card').scrollIntoView({block: 'start'}); window.scrollBy(0, -70)")
         pg.wait_for_timeout(400)
         shot("this-pc")
