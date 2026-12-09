@@ -2017,7 +2017,7 @@ def real_mode_scenario(p, browser, game: Path, shots: Path, tag: str) -> Run:
             pg.wait_for_selector(".smoke-verdict")
             # The row this step reads stands in the browse view,
             # behind a category selection (on the landing it is the
-            # review mode's to work — one representation at a time).
+            # review node's to work — one representation at a time).
             smoke_browse_all(pg)
             # Attached, not visible: the row stands inside its
             # browse folds, which the lines below open — and since
@@ -2158,14 +2158,18 @@ def real_mode_scenario(p, browser, game: Path, shots: Path, tag: str) -> Run:
                 if band.evaluate("d => d.open") is False:
                     band.locator(":scope > summary").click()
 
-            # The landing (issue #582): what needs eyes is the review
-            # mode's entry card, not a list on the page — and the
-            # proven failure stands in the Reviewed pool without ever
-            # queueing for eyes.
+            # The landing (issues #582, #650): what needs eyes is
+            # the review node standing in the page — not a band, and
+            # not an entry card into a separate mode — and the
+            # proven failure stands in the Reviewed pool without
+            # ever queueing for eyes.
             assert pg.locator('details.smoke-band[data-group="queue:eyes"]').count() == 0, \
                 "the needs-eyes list is still a band on the landing"
-            entry = pg.locator(".smoke-review-entry")
-            assert "Needs your eyes · 2 cases" in entry.inner_text(), entry.inner_text()
+            assert pg.locator(".smoke-review-entry").count() == 0, \
+                "the review surface is still an entry card"
+            assert pg.locator(".smoke-review-node").count() == 1, \
+                "the review node does not stand on the landing"
+            assert "Reviewing · 2 to go" in pg.locator(".smoke-review-head").inner_text()
             assert band_cases("reviewed") == ["workflow:guide-redraw"], band_cases("reviewed")
             reviewed_band = pg.locator('details.smoke-band[data-group="queue:reviewed"]')
             assert reviewed_band.evaluate("d => d.open") is False, "the Reviewed pool starts open"
@@ -2179,14 +2183,30 @@ def real_mode_scenario(p, browser, game: Path, shots: Path, tag: str) -> Run:
                 pg.wait_for_timeout(250)
             assert "proven by the checks" in crow_text.lower(), crow_text
 
-            # Enter the review mode: one at a time, the head of the
-            # queue standing with its record open in front of you.
-            entry.get_by_role("button", name="Start reviewing").click()
+            # The node stands in the page: one at a time, the head
+            # of the queue standing on the judging surface — there
+            # is nothing to enter.
             item = pg.locator(".smoke-review-item")
             item.wait_for()
             first = item.get_attribute("data-case")
             assert first in ("workflow:klein-base-4b", "workflow:qwen-int8-edit"), first
             assert "Case 1 of 2" in pg.locator(".smoke-review-progress").inner_text()
+
+            # The judging surface (issue #650): the standing case
+            # leads with its pictures and its working controls — the
+            # flag/comment box stands open on the surface — while
+            # the full record stands folded away: its fold starts
+            # shut, and the record's contents (the recorded prompt,
+            # the VL review's words) are not rendered on the surface.
+            assert item.locator("textarea[data-field='note-new']").is_visible(), \
+                "the flag/comment box does not stand on the judging surface"
+            record_fold = item.locator("details.smoke-review-record")
+            assert record_fold.count() == 1, "the full record's fold is missing"
+            assert record_fold.evaluate("d => d.open") is False, \
+                "the full record starts open in review mode"
+            surface_text = item.inner_text()
+            assert "a brass compass" not in surface_text, surface_text
+            assert "The compass is square" not in surface_text, surface_text
             other = "workflow:qwen-int8-edit" if first == "workflow:klein-base-4b" \
                 else "workflow:klein-base-4b"
 
@@ -2199,6 +2219,8 @@ def real_mode_scenario(p, browser, game: Path, shots: Path, tag: str) -> Run:
             jump_texts = pg.eval_on_selector_all(".smoke-review-jump",
                                                  "els => els.map(e => e.textContent)")
             assert len(jump_texts) == 2, jump_texts
+            assert pg.locator(".smoke-review-browser-group").count() == 0, \
+                "the browser groups in the one-at-a-time arrangement"
             b_label = rows["workflow:qwen-int8-edit"]["label"]
             b_index = next(i for i, t in enumerate(jump_texts) if b_label in t)
             pg.locator(".smoke-review-jump").nth(b_index).click()
@@ -2209,7 +2231,7 @@ def real_mode_scenario(p, browser, game: Path, shots: Path, tag: str) -> Run:
             assert item.get_attribute("data-case") == "workflow:qwen-int8-edit"
 
             # The given / made sections are folds, expanded by
-            # default, standing open in the item's record: on B both
+            # default, standing open on the item's surface: on B both
             # stand open, and the made fold closes at its summary.
             folds = {}
             for _ in range(4):
@@ -2229,7 +2251,27 @@ def real_mode_scenario(p, browser, game: Path, shots: Path, tag: str) -> Run:
             # default. It stands behind its own fold, shut, and the
             # fold opens to the same facts the record used to lead
             # with (B ran 9.0s on the e2e machine, 8,000 MB peak,
-            # saturation measured).
+            # saturation measured). Since the rework (issue #650)
+            # the bookkeeping fold stands inside the full record's
+            # fold: open that first, and the recorded prompt is in
+            # the opened record.
+            record_fold.locator(":scope > summary").click()
+            for _ in range(8):
+                if record_fold.evaluate("d => d.open"):
+                    break
+                pg.wait_for_timeout(250)
+            assert record_fold.evaluate("d => d.open"), "the full record did not open"
+            # The request stands behind its own fold inside the
+            # record (it always did): open it to read the prompt.
+            req_fold = record_fold.locator("details.details", has_text="What was asked").first
+            if req_fold.evaluate("d => d.open") is False:
+                req_fold.locator(":scope > summary").click()
+            for _ in range(8):
+                if "a brass compass" in item.inner_text():
+                    break
+                pg.wait_for_timeout(250)
+            assert "a brass compass" in item.inner_text(), \
+                "the recorded prompt is not in the opened record"
             details_fold = item.locator("details.smoke-run-details")
             assert details_fold.count() == 1, "the run-details fold is missing"
             assert details_fold.evaluate("d => d.open") is False, \
@@ -2326,6 +2368,79 @@ def real_mode_scenario(p, browser, game: Path, shots: Path, tag: str) -> Run:
                 pg.wait_for_timeout(250)
             assert "side" in (pair.get_attribute("class") or "")
 
+            # The three choices survive a full reload (issue #659):
+            # set them all away from their defaults, reload the page
+            # outright, and the item view opens as they were left —
+            # then put them back, so what follows finds the defaults.
+            chip("Top and bottom").click()
+            chip("Same size").click()
+            chip("Reference images").click()
+            pg.reload()
+            pg.wait_for_selector(".smoke-review-item")
+            item = pg.locator(".smoke-review-item")
+            assert item.get_attribute("data-case") == "workflow:qwen-int8-edit"
+            controls = item.locator(".smoke-item-controls")
+
+            def chip(word):
+                return controls.locator("button", has_text=word)
+
+            assert chip("Top and bottom").get_attribute("aria-pressed") == "true", \
+                "the arrangement did not survive the reload"
+            assert chip("Reference images").get_attribute("aria-pressed") == "false", \
+                "the reference toggle did not survive the reload"
+            assert chip("Same size").get_attribute("aria-pressed") == "false", \
+                "the same-size toggle did not survive the reload"
+            assert item.locator("details.smoke-fold",
+                                has_text="What it was given").count() == 0, \
+                "the given stands with the references switched off after the reload"
+            chip("Reference images").click()
+            for _ in range(8):
+                if item.locator(".smoke-pair").count() == 1:
+                    break
+                pg.wait_for_timeout(250)
+            pair = item.locator(".smoke-pair")
+            pair_class = pair.get_attribute("class") or ""
+            assert "stack" in pair_class and "eq" not in pair_class.split(), pair_class
+            chip("Side by side").click()
+            chip("Same size").click()
+            for _ in range(8):
+                pair_class = pair.get_attribute("class") or ""
+                if "side" in pair_class and "eq" in pair_class.split():
+                    break
+                pg.wait_for_timeout(250)
+            assert "side" in pair_class and "eq" in pair_class.split(), pair_class
+            # The reload shut the queue browser, which the steps
+            # above had standing open: open it again for what
+            # follows (its jump buttons are the way back to the
+            # queue's head below).
+            browser_fold = pg.locator("details.smoke-review-browser")
+            if browser_fold.evaluate("d => d.open") is False:
+                browser_fold.locator(":scope > summary").click()
+            for _ in range(8):
+                if pg.locator(".smoke-review-jump").first.is_visible():
+                    break
+                pg.wait_for_timeout(250)
+            assert pg.locator(".smoke-review-jump").first.is_visible(), \
+                "the queue browser did not reopen after the reload"
+
+            # The flag/comment box, worked from the surface (issue
+            # #650): words and a flag, left without opening anything,
+            # land on the standing case as its own flagged note.
+            item.locator("textarea[data-field='note-new']").fill(
+                "The highlight is blown out.")
+            item.locator("input[data-field='note-new-flag']").check()
+            item.locator("button", has_text="Save the note").click()
+            notes_b = []
+            for _ in range(24):
+                rows = {row["case"]: row for row in r.api("/smoke")[1]["workflows"]}
+                notes_b = rows["workflow:qwen-int8-edit"]["notes"]
+                if any(n["text"] == "The highlight is blown out." and n["flagged"]
+                       for n in notes_b):
+                    break
+                pg.wait_for_timeout(250)
+            assert any(n["text"] == "The highlight is blown out." and n["flagged"]
+                       for n in notes_b), notes_b
+
             # Back to the head of the queue, and Skip it: the mode
             # advances to the other case, the skipped one goes to the
             # back of the queue (last in the browser), unjudged.
@@ -2364,11 +2479,9 @@ def real_mode_scenario(p, browser, game: Path, shots: Path, tag: str) -> Run:
             verdict = pg.locator(".smoke-verdict").inner_text()
             assert "1 need your eyes" in verdict and "2 reviewed" in verdict, verdict
 
-            # Out of the mode: the reviewed case stands in the pool,
-            # and the entry card now counts the one case left.
-            pg.locator(".smoke-review-head button", has_text="Done for now").click()
-            pg.locator(".smoke-review-entry").wait_for()
-            assert "Needs your eyes · 1 case" in pg.locator(".smoke-review-entry").inner_text()
+            # The reviewed case stands in the pool, and the node's
+            # head now counts the one case left.
+            assert "Reviewing · 1 to go" in pg.locator(".smoke-review-head").inner_text()
             assert set(band_cases("reviewed")) == {"workflow:guide-redraw", other}, \
                 band_cases("reviewed")
             orow_text = ""
@@ -2458,9 +2571,7 @@ def real_mode_scenario(p, browser, game: Path, shots: Path, tag: str) -> Run:
         try:
             pg.goto(base + "/#/smoke")
             pg.wait_for_selector(".smoke-verdict")
-            entry = pg.locator(".smoke-review-entry")
-            assert "Needs your eyes · 3 cases" in entry.inner_text(), entry.inner_text()
-            entry.get_by_role("button", name="Start reviewing").click()
+            assert "Reviewing · 3 to go" in pg.locator(".smoke-review-head").inner_text()
             pg.locator(".smoke-review-item").wait_for()
 
             def group_with(text):
@@ -2481,6 +2592,28 @@ def real_mode_scenario(p, browser, game: Path, shots: Path, tag: str) -> Run:
                     break
                 pg.wait_for_timeout(250)
             assert pg.locator("details.smoke-review-group").count() == 2
+
+            # The browser presents the groups in the grouped
+            # arrangement (issue #649): each group under its own
+            # heading with its member count, members under it.
+            browser = pg.locator("details.smoke-review-browser")
+            if browser.evaluate("d => d.open") is False:
+                browser.locator(":scope > summary").click()
+            headings = pg.eval_on_selector_all(
+                ".smoke-review-browser-group", "els => els.map(e => e.textContent)")
+            assert len(headings) == 2, headings
+            assert any("2 cases" in t for t in headings), headings
+            assert any("1 case" in t for t in headings), headings
+            assert pg.eval_on_selector_all(
+                ".smoke-review-jump", "els => els.length") == 3
+
+            # The edit group's pictures stand at a glance (issue
+            # #650): one cell per member, its made picture in it.
+            edit_card = group_with("2 cases")
+            assert edit_card.locator(".smoke-review-shot").count() == 2, \
+                "the edit group does not show both members in its grid"
+            assert edit_card.locator(".smoke-review-shot img.smoke-img").count() == 2, \
+                "the members' made pictures are not in the group's grid"
 
             # The same words on the whole edit group: each member's
             # own record gains a note carrying the words and naming
@@ -2553,24 +2686,24 @@ def real_mode_scenario(p, browser, game: Path, shots: Path, tag: str) -> Run:
                 assert rows[cid]["review"] is not None, rows[cid]
 
             # One case left — the skipped still. Work it one at a
-            # time: the mode stands on it, and reviewing it empties
-            # the queue; the mode says so in plain words.
+            # time: the node stands on it, and reviewing it empties
+            # the queue.
             pg.locator(".smoke-review-head button", has_text="One at a time").click()
             item = pg.locator(".smoke-review-item")
             item.wait_for()
             assert item.get_attribute("data-case") == "workflow:klein-base-4b"
             assert "skipped earlier" in pg.locator(".smoke-review-progress").inner_text()
             item.locator("button", has_text="Mark reviewed").click()
-            pg.locator(".smoke-review-done").wait_for()
-            assert "Everything that needed eyes has had them." in \
-                pg.locator(".smoke-review-done").inner_text()
 
-            # Back on the landing, the review section is gone
+            # The queue is empty, so the node is gone from the page
             # entirely: nothing needs review, so nothing of it shows.
-            pg.locator(".smoke-review-done button", has_text="Back to the page").click()
+            for _ in range(24):
+                if pg.locator(".smoke-review-node").count() == 0:
+                    break
+                pg.wait_for_timeout(250)
+            assert pg.locator(".smoke-review-node").count() == 0, \
+                "the review node stands with nothing to review"
             pg.locator(".smoke-verdict").wait_for()
-            assert pg.locator(".smoke-review-entry").count() == 0, \
-                "the review entry stands with nothing to review"
             verdict = pg.locator(".smoke-verdict").inner_text()
             assert "3 reviewed" in verdict, verdict
             pg.screenshot(path=str(shots / "58-smoke-review-groups.png"), full_page=True)
@@ -2654,9 +2787,7 @@ def real_mode_scenario(p, browser, game: Path, shots: Path, tag: str) -> Run:
 
             pg.goto(base + "/#/smoke")
             pg.wait_for_selector(".smoke-verdict")
-            entry = pg.locator(".smoke-review-entry")
-            assert "Needs your eyes · 3 cases" in entry.inner_text(), entry.inner_text()
-            entry.get_by_role("button", name="Start reviewing").click()
+            assert "Reviewing · 3 to go" in pg.locator(".smoke-review-head").inner_text()
             item = pg.locator(".smoke-review-item")
             item.wait_for()
             first = item.get_attribute("data-case")
@@ -2697,12 +2828,10 @@ def real_mode_scenario(p, browser, game: Path, shots: Path, tag: str) -> Run:
             row = rows_by_case()[first]
             assert row["known"]["parked"] is not None, row
 
-            # Out of the mode: the verdict line names the parked case
-            # as a known issue, the entry card counts the two left,
-            # and the Known issues pool holds the parked one.
-            pg.locator(".smoke-review-head button", has_text="Done for now").click()
-            pg.locator(".smoke-review-entry").wait_for()
-            assert "Needs your eyes · 2 cases" in pg.locator(".smoke-review-entry").inner_text()
+            # The verdict line names the parked case as a known
+            # issue, the node's head counts the two left, and the
+            # Known issues pool holds the parked one.
+            assert "Reviewing · 2 to go" in pg.locator(".smoke-review-head").inner_text()
             verdict = pg.locator(".smoke-verdict").inner_text()
             assert "2 need your eyes" in verdict and "1 known issue" in verdict, verdict
 
@@ -2730,19 +2859,17 @@ def real_mode_scenario(p, browser, game: Path, shots: Path, tag: str) -> Run:
                 pg.wait_for_timeout(250)
             assert rows_by_case()[first]["known"]["parked"] is None
             for _ in range(24):
-                if "Needs your eyes · 3 cases" in pg.locator(".smoke-review-entry").inner_text() \
+                if "Reviewing · 3 to go" in pg.locator(".smoke-review-head").inner_text() \
                         and pg.locator('details.smoke-band[data-group="queue:known"]').count() == 0:
                     break
                 pg.wait_for_timeout(250)
-            assert "Needs your eyes · 3 cases" in pg.locator(".smoke-review-entry").inner_text()
+            assert "Reviewing · 3 to go" in pg.locator(".smoke-review-head").inner_text()
             assert pg.locator('details.smoke-band[data-group="queue:known"]').count() == 0, \
                 "the Known issues pool stands with nothing parked"
 
             # Grouped by method: attach one issue to the whole edit
             # group, then park the group — every member carries its
             # own record, and the group leaves the queue whole.
-            pg.locator(".smoke-review-entry").get_by_role(
-                "button", name="Start reviewing").click()
             pg.locator(".smoke-review-item").wait_for()
             pg.locator(".smoke-review-head button", has_text="In groups").click()
             pg.locator("details.smoke-review-group").first.wait_for()
@@ -2785,8 +2912,6 @@ def real_mode_scenario(p, browser, game: Path, shots: Path, tag: str) -> Run:
                 pg.wait_for_timeout(250)
             assert pg.locator("details.smoke-review-group").count() == 1, \
                 "the parked group is still in the queue"
-            pg.locator(".smoke-review-head button", has_text="Done for now").click()
-            pg.locator(".smoke-review-entry").wait_for()
             verdict = pg.locator(".smoke-verdict").inner_text()
             assert "1 need your eyes" in verdict and "2 known issues" in verdict, verdict
             assert set(band_cases("known")) == set(members), band_cases("known")
@@ -2870,8 +2995,8 @@ def real_mode_scenario(p, browser, game: Path, shots: Path, tag: str) -> Run:
             pg.wait_for_selector(".smoke-verdict")
             verdict = pg.locator(".smoke-verdict").inner_text()
             assert "need your eyes" not in verdict, verdict
-            assert pg.locator(".smoke-review-entry").count() == 0, \
-                "the review entry card stands for cases that are only stale"
+            assert pg.locator(".smoke-review-node").count() == 0, \
+                "the review node stands for cases that are only stale"
 
             def band_cases(key):
                 return pg.eval_on_selector_all(
@@ -2905,12 +3030,10 @@ def real_mode_scenario(p, browser, game: Path, shots: Path, tag: str) -> Run:
                 "answers": {"performed": True, "looks_correct": False, "clear": True},
                 "explanation": "The compass is square, not round."})
             pg.goto(base + "/#/smoke")
-            pg.wait_for_selector(".smoke-review-entry")
-            entry = pg.locator(".smoke-review-entry")
-            assert "Needs your eyes · 1 case" in entry.inner_text(), entry.inner_text()
+            pg.wait_for_selector(".smoke-review-item")
+            assert "Reviewing · 1 to go" in pg.locator(".smoke-review-head").inner_text()
             verdict = pg.locator(".smoke-verdict").inner_text()
             assert "1 need your eyes" in verdict, verdict
-            entry.get_by_role("button", name="Start reviewing").click()
             item = pg.locator(".smoke-review-item")
             item.wait_for()
             assert item.get_attribute("data-case") == "workflow:qwen-int8-edit"

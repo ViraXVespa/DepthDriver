@@ -250,7 +250,12 @@ const editingNotes = new Map();
 // and live.js carries the half-written account into it the same way.
 const resolvingNotes = new Map();
 
-function notesBlock(row, refresh) {
+// On the review mode's judging surface (issue #650) the block is
+// split (opts.judge): the new-note form — the flag/comment box —
+// stands open as a working control, and the notes history folds
+// away behind its own fold, opened on demand. Everywhere else the
+// block is whole, as it has always stood in the record.
+function notesBlock(row, refresh, opts = {}) {
   const e = row.entry;
   let notes = row.notes || [];
   const holder = h("div", { class: "smoke-notes" });
@@ -276,13 +281,14 @@ function notesBlock(row, refresh) {
   };
 
   const draw = () => {
-    const kids = [];
+    const history = [];
+    const form = [];
     if (editingNotes.has(row.case) && !notes.some((n) => n.id === editingNotes.get(row.case)))
       editingNotes.delete(row.case);
     if (resolvingNotes.has(row.case) && !notes.some((n) => n.id === resolvingNotes.get(row.case)))
       resolvingNotes.delete(row.case);
     if (notes.length) {
-      kids.push(h("ul", { class: "notes" }, notes.map((n) => {
+      history.push(h("ul", { class: "notes" }, notes.map((n) => {
         if (editingNotes.get(row.case) === n.id) return h("li", {}, noteEditor(n));
         if (resolvingNotes.get(row.case) === n.id) return h("li", {}, noteResolver(n));
         const done = n.resolution || null;
@@ -318,7 +324,7 @@ function notesBlock(row, refresh) {
       const box = h("textarea", { class: "note-input", rows: "3", "data-field": "note-new",
         placeholder: "What do you see that the checks did not?" });
       const flag = h("input", { type: "checkbox", "data-field": "note-new-flag" });
-      kids.push(
+      form.push(
         h("label", { class: "field" }, h("span", {}, "Leave a note on this result"), box),
         h("label", { class: "check" }, flag, h("span", {}, h("b", {}, "Flag it for a look"),
           h("small", { class: "help" }, " The checks passed this, but it is wrong — flag it so it gets looked at."))),
@@ -333,7 +339,12 @@ function notesBlock(row, refresh) {
           refresh(res.data.notes);
         } }, "Save the note"));
     }
-    holder.replaceChildren(...kids);
+    if (opts.judge && history.length)
+      holder.replaceChildren(
+        h("details", { class: "details smoke-notes-history" },
+          h("summary", {}, `Notes so far · ${notes.length}`), ...history),
+        ...form);
+    else holder.replaceChildren(...history, ...form);
   };
 
   const noteResolver = (n) => {
@@ -697,10 +708,15 @@ function knownBlock(row, ui) {
 // it made is the reader's standing choice, not each record's: the
 // pair stands side by side or top and bottom, the reference pictures
 // can be switched off, and the pictures are sized the same unless
-// that is switched off. The three choices are page state, like the
-// review mode's arrangement (issue #582): they ride through the live
-// beat's redraws and hold for every item view — the review mode's
-// standing case and a browse row's record alike — until changed.
+// that is switched off. The three choices hold for every item view —
+// the review node's standing case and a browse row's record alike —
+// until changed, and they survive a full page reload (issue #659):
+// they are the reader's own presentation choices, so they live in
+// the browser's local storage on her PC (the jobs list's pattern,
+// jobs.js), not in any game's data — leaving a game and coming back
+// to another finds the same setup standing. Storage that refuses
+// (private mode) leaves the choices standing for the session, as
+// they did before #659.
 // The arrangement and the controls belong to the standalone record;
 // a comparison cell's record keeps the grid's own presentation (its
 // outputs already stand sized alike in the grid). The reference
@@ -710,13 +726,29 @@ let itemLayout = "side";
 let itemRefs = true;
 let itemEqualSize = true;
 
+const ITEM_VIEW_KEY = "dd.studio.smoke.itemView";
+try {
+  const saved = JSON.parse(localStorage.getItem(ITEM_VIEW_KEY) || "null");
+  if (saved) {
+    if (saved.layout === "side" || saved.layout === "stack") itemLayout = saved.layout;
+    if (typeof saved.refs === "boolean") itemRefs = saved.refs;
+    if (typeof saved.equalSize === "boolean") itemEqualSize = saved.equalSize;
+  }
+} catch (e) { /* private mode: the defaults stand */ }
+function saveItemView() {
+  try {
+    localStorage.setItem(ITEM_VIEW_KEY, JSON.stringify(
+      { layout: itemLayout, refs: itemRefs, equalSize: itemEqualSize }));
+  } catch (e) { /* private mode: the session's choices stand */ }
+}
+
 // The item view's controls, standing where the pair stands: the
 // arrangement as two chips, the reference pictures and the
-// same-sizing as toggle chips — the review mode's chip pattern.
+// same-sizing as toggle chips — the review node's chip pattern.
 function itemControls() {
   const pick = (on, word, set) => h("button",
     { class: "chip" + (on ? " on" : ""), "aria-pressed": on ? "true" : "false",
-      onclick: () => { set(); redraw(); } }, word);
+      onclick: () => { set(); saveItemView(); redraw(); } }, word);
   return h("div", { class: "chips-pick smoke-item-controls" },
     h("span", { class: "small muted" }, "Item view:"),
     pick(itemLayout === "side", "Side by side", () => { itemLayout = "side"; }),
@@ -765,7 +797,51 @@ function runDetailsFold(row, e, inGroup) {
     h("summary", {}, "Timing, machine and measures"), kids);
 }
 
-function recordKids(row, skipReasons, ui, inGroup = false, groupShared = false) {
+// The given side of a run's pair, resolved once for every surface
+// that shows it: the kept inputs under their fold, or — standalone
+// only — the plain-words account of why they are not shown (a run
+// made under a different shape of the case, or a run from before
+// inputs were recorded). In a comparison group whose records agree,
+// the given is the group's, shared — this returns nothing and the
+// group shows it once, at the group.
+function givenNodeFor(row, e, inGroup = false, groupShared = false) {
+  if (inGroup && groupShared) return null;
+  const node = row.entry_current
+    ? inputsBlock(inGroup ? "What this one was given" : "What it was given", e.inputs) : null;
+  if (node) return node;
+  if (!inGroup && !row.entry_current && (e.inputs || []).length)
+    return h("p", { class: "small muted" },
+      "That run was made under a different shape of this test, so the inputs it kept are not shown as this test's — the test has changed since the run.");
+  if (!inGroup && row.expects_inputs && e.inputs === undefined)
+    return h("p", { class: "small muted" },
+      "The reference media wasn't recorded for this run — only runs since inputs started being kept carry it.");
+  return null;
+}
+
+// The pictures of a standalone record (issue #583): the item view's
+// controls, standing where the pair stands, and the given/made pair
+// itself in the standing arrangement. The controls are decided by
+// the kept media in the record's data — not by what is currently
+// shown — so switching the reference pictures off never strands the
+// switch that brings them back. The review mode's judging surface
+// (issue #650) leads with exactly this section.
+function pairKids(row, e, givenNode) {
+  const kids = [];
+  const keptMedia = (e.inputs || []).length || (e.artifacts || []).length
+    || (e.fail_inputs || []).length || (e.fail_artifacts || []).length;
+  if (keptMedia || row.expects_inputs) kids.push(itemControls());
+  const pair = givenMadePair(itemRefs ? givenNode : null,
+    artifactBlock("What it made", e.artifacts));
+  if (pair) kids.push(pair);
+  return kids;
+}
+
+// The case's full record. With opts.surface (the review mode's
+// judging surface, issue #650) the record is what stands behind
+// that surface's fold: the pictures, the flag/comment box and the
+// known-issue block stand on the surface itself, so they are not
+// repeated here — everything else is, unchanged.
+function recordKids(row, skipReasons, ui, inGroup = false, groupShared = false, opts = {}) {
   const e = row.entry;
   const detail = [];
   if (RECORD_NOTE_STATES.includes(row.state))
@@ -782,9 +858,12 @@ function recordKids(row, skipReasons, ui, inGroup = false, groupShared = false) 
       `Reviewed ${when(row.review.at)}${row.review.by ? ` by ${row.review.by}` : ""} — this run has had a person's eyes.`));
   // The known-issue block (issue #622): the attached issues and the
   // park, in the record wherever the case stands — in the queue, in
-  // the Known issues pool, in the catalogue.
-  const known = knownBlock(row, ui);
-  if (known) detail.push(known);
+  // the Known issues pool, in the catalogue. On the judging surface
+  // it stands on the surface itself, beside the other controls.
+  if (!opts.surface) {
+    const known = knownBlock(row, ui);
+    if (known) detail.push(known);
+  }
   if (e) {
     // The run's timing, machine and measures are not here any more:
     // they stand behind the run-details fold towards the record's
@@ -795,50 +874,21 @@ function recordKids(row, skipReasons, ui, inGroup = false, groupShared = false) 
       detail.push(h("p", { class: "small" }, `That run ${e.verdict === "pass" ? "passed" : e.verdict === "fail" ? "failed" : "ran unjudged"}.`));
     if ((e.problems || []).length)
       detail.push(h("ul", { class: "small" }, e.problems.map((p) => h("li", {}, p))));
-    // What it was given sits beside what it made, so the output can be
-    // judged against its inputs. In a comparison group whose members'
-    // records agree on the inputs, they are shared and show once, at
-    // the group — the record does not repeat them. When the group's
-    // records do not agree (a run can be fed more than its ask
-    // declares — a setup may auto-attach a reference the ask never
-    // names), the media belongs to the member that was fed it and shows
-    // here, in its own record, as that one's. A case that is fed media
-    // whose run predates input recording says so in plain words. A run
-    // recorded under a different shape of the case (its fingerprint is
-    // not the case's current one) was fed whatever that shape asked
-    // for, which may be media this test is not fed at all: its kept
-    // inputs are not shown as this test's, and the record says why
-    // instead (in a group, the group words that case instead).
-    let givenNode = null;
-    if (!inGroup || !groupShared) {
-      givenNode = row.entry_current
-        ? inputsBlock(inGroup ? "What this one was given" : "What it was given", e.inputs) : null;
-      if (!givenNode && !inGroup && !row.entry_current && (e.inputs || []).length)
-        givenNode = h("p", { class: "small muted" },
-          "That run was made under a different shape of this test, so the inputs it kept are not shown as this test's — the test has changed since the run.");
-      else if (!givenNode && !inGroup && row.expects_inputs && e.inputs === undefined)
-        givenNode = h("p", { class: "small muted" },
-          "The reference media wasn't recorded for this run — only runs since inputs started being kept carry it.");
-    }
-    // In the browse view the grid above shows only the first kept
-    // output per member (the glance — issue #584), so the record
-    // carries the whole of what the run made, first output included:
-    // the record is the full record, wherever it is opened from.
+    // What it was given sits beside what it made, so the output can
+    // be judged against its inputs (givenNodeFor resolves the given
+    // side, including the shared case in a comparison group, whose
+    // given shows once at the group instead). In the browse view the
+    // grid above shows only the first kept output per member (the
+    // glance — issue #584), so the record carries the whole of what
+    // the run made, first output included: the record is the full
+    // record, wherever it is opened from. On the judging surface
+    // (opts.surface) the pair stands on the surface, not here.
+    const givenNode = givenNodeFor(row, e, inGroup, groupShared);
     if (inGroup) {
       if (itemRefs && givenNode) detail.push(givenNode);
       detail.push(artifactBlock("What it made", e.artifacts));
-    } else {
-      // The item view: the controls stand with the pair they arrange,
-      // whenever the run kept any media at all. The kept media in the
-      // record's data decides — not what is currently shown — so
-      // switching the reference pictures off never strands the switch
-      // that brings them back.
-      const keptMedia = (e.inputs || []).length || (e.artifacts || []).length
-        || (e.fail_inputs || []).length || (e.fail_artifacts || []).length;
-      if (keptMedia || row.expects_inputs) detail.push(itemControls());
-      const pair = givenMadePair(itemRefs ? givenNode : null,
-        artifactBlock("What it made", e.artifacts));
-      if (pair) detail.push(pair);
+    } else if (!opts.surface) {
+      detail.push(...pairKids(row, e, givenNode));
     }
     const reqBlock = requestBlock("What was asked", e.request);
     if (reqBlock) detail.push(reqBlock);
@@ -880,8 +930,10 @@ function recordKids(row, skipReasons, ui, inGroup = false, groupShared = false) 
   }
   // The notes ride at the end of the record — listed whenever the case
   // carries any (history stays reachable in every state), with the
-  // new-note form wherever a run is on record.
-  if (row.case && ((row.notes || []).length || e))
+  // new-note form wherever a run is on record. On the judging surface
+  // the notes block stands on the surface, split (form open, history
+  // folded), so it is not repeated here.
+  if (!opts.surface && row.case && ((row.notes || []).length || e))
     detail.push(notesBlock(row, (freshNotes) => ui.onNotes(row.case, freshNotes)));
   return detail;
 }
@@ -1005,6 +1057,22 @@ function compareCell(row, skipReasons, ui, groupShared = false) {
   return h("div", { class: `compare-cell smoke-row edge-${bucketTone(row)}`, "data-case": row.case || "" }, kids);
 }
 
+// The inputs a set of rows shares, when they share any: every
+// member that has run as its test now stands must have been fed,
+// and all of them the same media (same roles, same kept files) —
+// one member's copies then stand for all. Returns the shared refs
+// (or null) and how many of the current runs were fed at all, so
+// callers can word the disagreement cases themselves.
+function sharedInputsOf(rows) {
+  const ran = rows.filter((r) => r.entry_current && r.entry);
+  const fed = ran.filter((r) => (r.entry.inputs || []).length);
+  const sameInputs = (a, b) => a.length === b.length
+    && a.every((ref, i) => ref.role === b[i].role && ref.name === b[i].name);
+  const shared = fed.length > 0 && fed.length === ran.length
+    && fed.every((r) => sameInputs(r.entry.inputs, fed[0].entry.inputs));
+  return { inputs: shared ? fed[0].entry.inputs : null, fedCount: fed.length };
+}
+
 function compareGroup(key, ask, rows, skipReasons, open, ui, total = null) {
   const passed = rows.filter((r) => r.state === "pass").length;
   const failed = rows.filter((r) => r.state === "fail").length;
@@ -1036,14 +1104,9 @@ function compareGroup(key, ask, rows, skipReasons, open, ui, total = null) {
   // never supplies the group's inputs; when it is the only input
   // record the group has, the group says so in plain words instead.
   // A group whose members all predate input recording says so too.
-  const ran = rows.filter((r) => r.entry_current && r.entry);
-  const fed = ran.filter((r) => (r.entry.inputs || []).length);
-  const sameInputs = (a, b) => a.length === b.length
-    && a.every((ref, i) => ref.role === b[i].role && ref.name === b[i].name);
-  const shared = fed.length > 0 && fed.length === ran.length
-    && fed.every((r) => sameInputs(r.entry.inputs, fed[0].entry.inputs));
-  if (shared) askKids.push(inputsBlock("What they were all given", fed[0].entry.inputs));
-  else if (fed.length)
+  const { inputs: sharedInputs, fedCount } = sharedInputsOf(rows);
+  if (sharedInputs) askKids.push(inputsBlock("What they were all given", sharedInputs));
+  else if (fedCount)
     askKids.push(h("p", { class: "small muted" },
       "These runs were not all fed the same media — what a run was given is on its own record below."));
   else if (rows.some((r) => !r.entry_current && r.entry && (r.entry.inputs || []).length))
@@ -1056,7 +1119,7 @@ function compareGroup(key, ask, rows, skipReasons, open, ui, total = null) {
   return h("details", { class: "smoke-group", "data-group": key, open: open || undefined },
     h("summary", {}, bits.join(" · ")),
     h("div", { class: "smoke-ask" }, askKids),
-    h("div", { class: "compare-grid" }, rows.map((r) => compareCell(r, skipReasons, ui, shared))));
+    h("div", { class: "compare-grid" }, rows.map((r) => compareCell(r, skipReasons, ui, !!sharedInputs))));
 }
 
 // A category's contents: comparison groups and single rows, in the order
@@ -1207,20 +1270,19 @@ function fieldsBlock(d, rows, c) {
 }
 
 // ---- the review queue: the landing body -----------------------------------------
-// The landing carries the Reviewed pool — what has had eyes, and
-// what never needed them because the checks proved the failure —
-// and then out of date, each band a fold whose summary carries its
-// count. The bands that ask for the reader open; the rest waits
-// folded, so a fresh page (nothing run, nothing owed a look) is the
-// header alone, not ninety rows announcing their own emptiness
-// (§7.11's fresh state). What needs eyes is NOT a band on the
-// landing any more: it is the review mode's entry card (reviewEntry
-// below), standing only while cases need review — the review
-// section is hidden by default and appears when things need review
-// (issue #582). And everything else is NOT a band here either: it
-// is the browse view (browseBody below), a separate view driven by
-// the category selection (issue #584) — the landing is the review
-// view, and only the review view.
+// The landing carries the review node first (reviewNode below) —
+// the working surface for what needs eyes, standing in the page
+// while the queue is non-empty and absent when it empties (issues
+// #582, #650) — then the Reviewed pool (what has had eyes, and
+// what never needed them because the checks proved the failure),
+// the Known issues pool, and out of date, each band a fold whose
+// summary carries its count. The bands that ask for the reader
+// open; the rest waits folded, so a fresh page (nothing run,
+// nothing owed a look) is the header alone, not ninety rows
+// announcing their own emptiness (§7.11's fresh state). And
+// everything else is NOT a band here either: it is the browse
+// view (browseBody below), a separate view driven by the category
+// selection (issue #584).
 function queueBand(key, label, rows, skipReasons, ui, open) {
   if (!rows.length) return null;
   return h("details", { class: "card smoke-band", "data-group": `queue:${key}`, open: open || undefined },
@@ -1231,56 +1293,71 @@ function queueBand(key, label, rows, skipReasons, ui, open) {
 function queueBody(rows, skipReasons, ui) {
   const inBand = (r, bs) => bs.includes(categoryOf(r));
   return [
-    reviewEntry(rows),
+    reviewNode(rows, skipReasons, ui),
     queueBand("reviewed", "Reviewed", rows.filter(inReviewed), skipReasons, ui, false),
     queueBand("known", "Known issues", rows.filter(inKnown), skipReasons, ui, false),
     queueBand("stale", "Out of date", rows.filter((r) => inBand(r, ["stale"])), skipReasons, ui, true),
   ];
 }
 
-// ---- the review mode (issue #582) ------------------------------------------------
-// A streamlined working mode for getting through everything that
-// needs review — not a list to scroll, but one queue (reviewQueue,
-// the one order) worked two ways: one case at a time, its record
-// open in front of you, a verdict or a skip moving you to the next;
-// or in groups — cases gathered by the method that generated them
-// or by the model they are related to — where a skip, a review, or
-// the same flag/comment can land on the whole group at once. An
-// expandable browser lists the whole queue inside the mode, so any
-// item is one tap away without leaving it. The mode is page state,
-// like the selection: it rides through the live beat's redraws, and
-// the last-used arrangement (one / grouped, and the grouping) is
-// remembered for the next visit to the mode. Which arrangement is
-// the permanent default is Vira's call, left open on the issue
-// until she has seen both; the mode opens one at a time, because
-// the queue order is the working order and verdicts are per-run
-// judgements asked for in that order.
+// ---- the review node (issues #582, #650) ------------------------------------------
+// The review surface is a node in this page's composition, not a
+// separate page or a mode the page swaps into (Vira's correction,
+// issue #650): it stands in the landing, above the pools, while
+// the queue is non-empty, and when the queue empties it is simply
+// not there — no entering it, no leaving it. Inside it, the one
+// queue (reviewQueue, the one order) is worked two ways,
+// switchable, with the last-used arrangement remembered: one case
+// at a time, on the streamlined judging surface (reviewOne), a
+// verdict or a skip moving the stand to the next case; or in
+// groups — cases gathered by the method that generated them or by
+// the model they are related to — where a skip, a review, or the
+// same flag/comment can land on the whole group at once. An
+// expandable browser lists the whole queue inside the node, so
+// any item is one tap away. The arrangement is page state, like
+// the selection: it rides through the live beat's redraws. Which
+// arrangement is the permanent default is Vira's call, left open
+// on the issue until she has seen both; the node opens one at a
+// time, because the queue order is the working order and verdicts
+// are per-run judgements asked for in that order.
 
-let reviewOpen = false;
 let reviewKind = "one";
 let reviewGroupBy = "method";
 let reviewCurrent = null;
 let reviewGroupOpen = null;
 let queueOrderIds = [];
 
-// The entry: the whole of the review section on the landing. It
-// stands only while cases need eyes — when none do, nothing of the
-// review section is on the page at all.
-function reviewEntry(rows) {
+// The node itself: its head (the count still to go, the
+// arrangement chips, the queue browser) and the working
+// arrangement under it. It returns nothing when the queue is
+// empty — the node is absent from the page, and the landing is
+// the header and the pools alone.
+function reviewNode(rows, skipReasons, ui) {
   const queue = reviewQueue(rows);
+  queueOrderIds = queue.map((r) => r.case);
   if (!queue.length) return null;
-  return h("div", { class: "card smoke-review-entry" },
+  if (!reviewCurrent || !queue.some((r) => r.case === reviewCurrent))
+    reviewCurrent = queue[0].case;
+  const modeBtn = (kind, word) => h("button",
+    { class: "chip" + (reviewKind === kind ? " on" : ""),
+      "aria-pressed": reviewKind === kind ? "true" : "false",
+      onclick: () => { reviewKind = kind; redraw(); } }, word);
+  const byBtn = (by, word) => h("button",
+    { class: "chip" + (reviewGroupBy === by ? " on" : ""),
+      "aria-pressed": reviewGroupBy === by ? "true" : "false",
+      onclick: () => { reviewGroupBy = by; reviewGroupOpen = null; redraw(); } }, word);
+  const head = h("div", { class: "card smoke-review-head" },
     h("div", { class: "row between" },
-      h("b", {}, `Needs your eyes · ${queue.length} case${queue.length === 1 ? "" : "s"}`),
-      h("button", { class: "btn small-btn", onclick: () => {
-        reviewOpen = true;
-        if (!reviewCurrent || !queue.some((r) => r.case === reviewCurrent))
-          reviewCurrent = queue[0].case;
-        redraw();
-      } }, "Start reviewing")),
-    h("p", { class: "small muted" },
-      "Work through them one at a time, or grouped by method or model — " +
-      "a group can be skipped, reviewed, or given the same flag and words all at once."));
+      h("b", {}, `Reviewing · ${queue.length} to go`)),
+    h("div", { class: "chips-pick smoke-review-modes" },
+      modeBtn("one", "One at a time"), modeBtn("group", "In groups"),
+      reviewKind === "group" ? byBtn("method", "By method") : null,
+      reviewKind === "group" ? byBtn("model", "By model") : null),
+    reviewBrowser(queue));
+  return h("div", { class: "smoke-review-node" },
+    head, ...(reviewKind === "one"
+      ? [reviewOne(queue, skipReasons, ui)]
+      : [reviewGroups(queue, skipReasons, ui)]));
 }
 
 // What a queue case is grouped by, under each grouping: its method
@@ -1318,9 +1395,14 @@ function groupQueue(queue, by) {
   return [...groups.values()];
 }
 
-// The browser: the whole queue behind one fold, each item a tap. In
-// the one-at-a-time arrangement a tap stands the mode on that item;
-// in the grouped arrangement it opens the item's group.
+// The browser: the whole queue behind one fold, for finding
+// things — names, state, and the queue's structure. In the
+// one-at-a-time arrangement it is a flat jump list, and a tap
+// stands the mode on that item. In the grouped arrangement it
+// presents the groups themselves (issue #649): each group stands
+// under its own heading with its member count, its members listed
+// under it, and a tap on a member — or on the heading — opens
+// that group.
 function reviewBrowser(queue) {
   const groups = reviewKind === "group" ? groupQueue(queue, reviewGroupBy) : null;
   const jump = (r) => () => {
@@ -1331,33 +1413,73 @@ function reviewBrowser(queue) {
     }
     redraw();
   };
+  const jumpBtn = (r) => h("button", { class: "smoke-review-jump" +
+        (reviewKind === "one" && r.case === reviewCurrent ? " on" : ""),
+        onclick: jump(r) },
+      h("span", { class: "grow" }, r.label),
+      r.skip ? h("span", { class: "small muted" }, "skipped") : null,
+      knownResurfaced(r) ? h("span", { class: "small muted" }, "issue closed") : null,
+      badge(r.state));
+  let kids;
+  if (groups) {
+    kids = [];
+    for (const g of groups) {
+      kids.push(h("button", { class: "smoke-review-browser-group",
+          onclick: () => { reviewGroupOpen = g.key; redraw(); } },
+        h("span", { class: "grow" }, g.label),
+        h("span", { class: "small muted" },
+          `${g.rows.length} case${g.rows.length === 1 ? "" : "s"}`)));
+      kids.push(...g.rows.map(jumpBtn));
+    }
+  } else kids = queue.map(jumpBtn);
   return h("details", { class: "details smoke-review-browser" },
     h("summary", {}, `Browse the queue · ${queue.length} case${queue.length === 1 ? "" : "s"}`),
-    h("div", { class: "smoke-review-jumps" }, queue.map((r) =>
-      h("button", { class: "smoke-review-jump" +
-          (reviewKind === "one" && r.case === reviewCurrent ? " on" : ""),
-          onclick: jump(r) },
-        h("span", { class: "grow" }, r.label),
-        r.skip ? h("span", { class: "small muted" }, "skipped") : null,
-        knownResurfaced(r) ? h("span", { class: "small muted" }, "issue closed") : null,
-        badge(r.state)))));
+    h("div", { class: "smoke-review-jumps" }, kids));
 }
 
-// One case at a time: the case standing on its own, record open —
-// the given, the made, the request, the review and the notes in
-// front of the reader, not behind the record fold — with its acts
-// on its face (flag, skip, mark reviewed, the row's own buttons).
-// A verdict or a skip moves the mode to the next case (the handlers
-// in smoke() advance reviewCurrent); the position line says where
-// in the queue this one stands.
+// One case at a time: the streamlined judging surface (Vira's
+// spec, issue #650). The standing case leads with its pictures,
+// large — the given/made pair in the item view's standing
+// arrangement — under one line carrying its name and verdict state,
+// with the working controls immediately to hand: skip, mark
+// reviewed, the wordless flag, and the flag/comment box standing
+// open (the notes form, its history folded away). The known-issue
+// block stands beside the controls, as it does in the record. The
+// full record — the request, the VL review, the failing runs, the
+// timing and settings, what the run does not prove — is present
+// but folded away behind one fold, opened on demand; nothing
+// beyond the judgement stands open. A verdict or a skip moves the
+// mode to the next case (the handlers in smoke() advance
+// reviewCurrent); the position line says where in the queue this
+// one stands.
 function reviewOne(queue, skipReasons, ui) {
   const row = queue.find((r) => r.case === reviewCurrent) || queue[0];
   reviewCurrent = row.case;
   const pos = queue.indexOf(row);
-  const kids = [rowHead(row, ui, { meta: true })];
+  const e = row.entry;
+  const kids = [rowHead(row, ui)];
   const note = faceNote(row, skipReasons);
   if (note) kids.push(note);
-  kids.push(...recordKids(row, skipReasons, ui));
+  if (e) kids.push(...pairKids(row, e, givenNodeFor(row, e)));
+  const acts = [];
+  if (needsEyes(row) && row.case) {
+    acts.push(h("button", { class: "btn ghost small-btn",
+      onclick: () => ui.onSkip(row.case) }, "Skip for now"));
+    acts.push(h("button", { class: "btn ghost small-btn",
+      onclick: () => ui.onReview(row.case) }, "Mark reviewed"));
+  }
+  if (e && !row.flagged && row.case)
+    acts.push(h("button", { class: "btn ghost small-btn",
+      onclick: () => ui.onFlag(row.case) }, "Flag for a look"));
+  if (acts.length) kids.push(h("div", { class: "row smoke-review-acts" }, acts));
+  if (row.case && ((row.notes || []).length || e))
+    kids.push(notesBlock(row, (freshNotes) => ui.onNotes(row.case, freshNotes), { judge: true }));
+  const known = knownBlock(row, ui);
+  if (known) kids.push(known);
+  const rest = recordKids(row, skipReasons, ui, false, false, { surface: true });
+  if (rest.length)
+    kids.push(h("details", { class: "details smoke-review-record" },
+      h("summary", {}, "The full record"), rest));
   return h("div", {},
     h("p", { class: "small muted smoke-review-progress" },
       `Case ${pos + 1} of ${queue.length}` +
@@ -1366,14 +1488,42 @@ function reviewOne(queue, skipReasons, ui) {
       "data-case": row.case || "" }, kids));
 }
 
-// One group in the grouped arrangement: its members as plain rows
-// (each with its own record behind its fold), under the group's own
-// acts — the same words left on every member at once (each member
-// gets its own note in the store, naming this group, so the
-// member's own record shows where the words came from), the whole
-// group skipped to the back of the queue, or the whole group
-// reviewed. The group stands open when it is the one being worked;
-// the toggle keeps that memory in step with the reader.
+// The group's pictures, at a glance (issue #650): the given shown
+// once where the members share it (the same agreement the
+// comparison groups read — sharedInputsOf; where they do not
+// share it, each member's own record carries its given, as it
+// does there), and a grid of what the members made — one cell per
+// member, its first kept picture, its name and its state — so the
+// group's behaviour can be judged from the pictures before any
+// record is opened. A member whose run kept no picture says so in
+// its cell.
+function reviewGroupPictures(g) {
+  const kids = [];
+  const { inputs } = sharedInputsOf(g.rows);
+  if (inputs && itemRefs) kids.push(inputsBlock("What they were all given", inputs));
+  const cells = g.rows.map((r) => {
+    const e = r.entry;
+    const arts = (e && e.artifacts) || [];
+    const art = arts.find((a) => a.kind === "image") || arts[0] || null;
+    return h("div", { class: "smoke-review-shot" },
+      art ? artifactView(art)
+        : h("p", { class: "small muted" }, "Nothing kept from its last run"),
+      h("p", { class: "small smoke-review-shot-name" }, r.label),
+      badge(r.state));
+  });
+  if (cells.length) kids.push(h("div", { class: "smoke-review-grid" }, cells));
+  return kids;
+}
+
+// One group in the grouped arrangement: its acts first — the same
+// words left on every member at once (each member gets its own
+// note in the store, naming this group, so the member's own record
+// shows where the words came from), the whole group skipped to the
+// back of the queue, or the whole group reviewed — then the
+// group's pictures at a glance, then its members as plain rows
+// (each with its own record behind its fold). The group stands
+// open when it is the one being worked; the toggle keeps that
+// memory in step with the reader.
 function reviewGroupCard(g, skipReasons, ui) {
   const n = g.rows.length;
   const box = h("textarea", { class: "note-input", rows: "3",
@@ -1390,6 +1540,10 @@ function reviewGroupCard(g, skipReasons, ui) {
   const det = h("details", { class: "card smoke-review-group",
       "data-group": `review:${g.key}`, open: g.key === reviewGroupOpen || undefined },
     h("summary", {}, `${g.label} · ${n} case${n === 1 ? "" : "s"}`),
+    // The pictures lead (issue #650, audit #664): what the group
+    // made is what is being judged, so the grid stands above the
+    // group's acts, not below its comment form.
+    ...reviewGroupPictures(g),
     h("div", { class: "smoke-review-group-actions" },
       h("label", { class: "field" }, h("span", {}, "Leave the same words on all of them"), box),
       h("label", { class: "check" }, flag, h("span", {}, h("b", {}, "Flag them all for a look"),
@@ -1424,40 +1578,6 @@ function reviewGroups(queue, skipReasons, ui) {
     reviewGroupOpen = groups[0].key;
   return h("div", { class: "list" },
     groups.map((g) => reviewGroupCard(g, skipReasons, ui)));
-}
-
-function reviewBody(rows, skipReasons, ui) {
-  const queue = reviewQueue(rows);
-  queueOrderIds = queue.map((r) => r.case);
-  if (!queue.length)
-    return [h("div", { class: "card smoke-review-done" },
-      h("b", {}, "Everything that needed eyes has had them."),
-      h("p", { class: "small muted" },
-        "Nothing is waiting for review. When a new result needs a look, " +
-        "the review section comes back on its own."),
-      h("button", { class: "btn small-btn", onclick: () => { reviewOpen = false; redraw(); } },
-        "Back to the page"))];
-  const modeBtn = (kind, word) => h("button",
-    { class: "chip" + (reviewKind === kind ? " on" : ""),
-      "aria-pressed": reviewKind === kind ? "true" : "false",
-      onclick: () => { reviewKind = kind; redraw(); } }, word);
-  const byBtn = (by, word) => h("button",
-    { class: "chip" + (reviewGroupBy === by ? " on" : ""),
-      "aria-pressed": reviewGroupBy === by ? "true" : "false",
-      onclick: () => { reviewGroupBy = by; reviewGroupOpen = null; redraw(); } }, word);
-  const head = h("div", { class: "card smoke-review-head" },
-    h("div", { class: "row between" },
-      h("b", {}, `Reviewing · ${queue.length} to go`),
-      h("button", { class: "btn ghost small-btn",
-        onclick: () => { reviewOpen = false; redraw(); } }, "Done for now")),
-    h("div", { class: "chips-pick smoke-review-modes" },
-      modeBtn("one", "One at a time"), modeBtn("group", "In groups"),
-      reviewKind === "group" ? byBtn("method", "By method") : null,
-      reviewKind === "group" ? byBtn("model", "By model") : null),
-    reviewBrowser(queue));
-  return [head, ...(reviewKind === "one"
-    ? [reviewOne(queue, skipReasons, ui)]
-    : [reviewGroups(queue, skipReasons, ui)])];
 }
 
 // ---- the browse view: everything else, as its own view (issue #584) ----------------
@@ -1534,9 +1654,7 @@ function smokePage(d, ui) {
       fieldsBlock(d, rows, c)),
     blockedNotice(d, rows, c),
     ...(getSelection() === null
-      ? (reviewOpen
-        ? reviewBody(rows, d.skip_reasons || {}, ui)
-        : queueBody(rows, d.skip_reasons || {}, ui))
+      ? queueBody(rows, d.skip_reasons || {}, ui)
       : browseBody(d, ui)));
 }
 
@@ -1660,7 +1778,7 @@ export async function smoke() {
     if (!res.ok) return showError(res);
     applySkip(caseId, res.data.skip);
     toast("Skipped — moved to the back of the queue");
-    if (reviewOpen && reviewKind === "one") advanceLocal(caseId);
+    if (reviewKind === "one") advanceLocal(caseId);
     else renderLocal();
   };
   const reviewCase = async (caseId) => {
@@ -1668,7 +1786,7 @@ export async function smoke() {
     if (!res.ok) return showError(res);
     applyReview(caseId, res.data.review);
     toast("Marked reviewed");
-    if (reviewOpen && reviewKind === "one") advanceLocal(caseId);
+    if (reviewKind === "one") advanceLocal(caseId);
     else renderLocal();
   };
   // The review mode's group acts (issue #582): the one per-case
@@ -1749,7 +1867,7 @@ export async function smoke() {
     if (!res.ok) return showError(res);
     applyKnown(caseId, res.data.known);
     toast("Parked as a known issue — out of the queue");
-    if (reviewOpen && reviewKind === "one") advanceLocal(caseId);
+    if (reviewKind === "one") advanceLocal(caseId);
     else renderLocal();
   };
   const knownUnpark = async (caseId) => {

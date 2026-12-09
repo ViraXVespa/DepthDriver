@@ -690,27 +690,45 @@ selection away — a category toggle, or the Completed / Everything
 actions in the fields — and is not the landing state: everything else
 is its own view, not a band on this one (amended by issue #584, below).
 
-**The review mode** (amended by Vira's notes of 2026-12-08, issue
+**The review node** (amended by Vira's notes of 2026-12-08, issue
 #582 — the queue above is the landing; this is where the queue is
-worked): what needs eyes stands on the landing only as an entry —
-a count and a way in — and only while cases need review; when none
-do, no part of the review section is on the page. Inside, the mode
-works the one queue order (unskipped first, skipped at the back)
-two ways, switchable, with the last-used arrangement remembered:
-**one at a time** — the case's record open in front of the reader,
-a verdict (mark reviewed, or a flag and words) or a skip advancing
-to the next case — or **in groups**, cases gathered by method or by
-model, where the whole group can be skipped, reviewed, or given the
-same flag and words at once (each member gets its own note in the
-store, naming the group — no group-only state). An expandable
-browser inside the mode lists the whole queue, so any item is one
-tap away. Which arrangement is the default is Vira's open choice,
-held open on the issue until she has seen both; the mode opens one
-at a time meanwhile.
+worked; the shape corrected by her direction of 2026-12-09, issue
+#650): review is not a separate page, and not a mode the page
+swaps into — it is a **node in this page's composition**, standing
+above the pools while the queue is non-empty, and absent when the
+queue empties: its visibility is determined by whether anything
+needs review, and there is no entering it or leaving it. Inside
+the node, the one queue order (unskipped first, skipped at the
+back) is worked two ways, switchable, with the last-used
+arrangement remembered. The node is a **streamlined judging
+surface**, not the record standing open: **one at a time** — the
+standing case leads with its pictures, large (the given/made pair
+in the item view's standing arrangement, §7.11's item view below),
+its name and verdict state in one line, and the working controls
+immediately to hand — the flag/comment box standing open, mark
+reviewed, skip (to the bottom of the queue) — a verdict or a skip
+advancing to the next case. The full record (the request, the VL
+review, the notes history, the timing and settings, the failing
+runs, what the run does not prove) is present but folded away
+behind its fold, opened on demand; nothing beyond the judgement
+stands open. **In groups**, cases gathered by method or by model:
+the group's pictures stand in a glanceable grid (the members'
+made pictures; the given shown once where the members share it),
+one flag/comment applies to every member at once (each member
+gets its own note in the store, naming the group — no group-only
+state), and the whole group can be skipped or marked reviewed at
+once; each member's own record stays behind its fold below. An
+expandable browser inside the node lists the whole queue for
+finding things — names, state, and, in the grouped arrangement,
+the group structure itself: groups stand under their headings
+with their member counts, members under their group — so any
+item is one tap away. Which arrangement is the default is Vira's
+open choice, held open on the issue until she has seen both; the
+node opens one at a time meanwhile.
 
 **Known issues** (Vira's direction of 2026-12-09, issue #622): a
 queue case whose problem is already understood and filed does not
-keep asking for eyes. From its record — in the mode, one at a time
+keep asking for eyes. From its record — in the node, one at a time
 or inside its group — one or more GitHub issues attach to the case
 (by number; the record carries who attached each, and when), and
 with at least one attached the case can be **parked as a known
