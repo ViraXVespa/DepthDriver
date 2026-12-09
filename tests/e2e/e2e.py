@@ -833,8 +833,17 @@ def scenario(p, browser, base: str, shots: Path, tag: str, game_root: Path, seed
         lora_fold.locator("button:has-text('Add')").click()
         pg.wait_for_selector("text=e2e-added.safetensors")
         assert any(l["name"] == "e2e-added.safetensors" for l in r.api("/info")[1]["registry"]["loras"])
-        lora_fold.locator("button:has-text('Remove')").last.click()
-        pg.wait_for_timeout(600)
+        # Remove the added LoRA by its own row's button: reaching for the
+        # row waits out the redraw the add causes (the toast names the
+        # LoRA before the list rebuilds, and the pre-add list's last
+        # Remove belongs to another LoRA), and the fold's own text is the
+        # wait's target, not a fixed pause.
+        added_row = lora_fold.locator(".item", has_text="e2e-added.safetensors")
+        added_row.locator("button:has-text('Remove')").click()
+        pg.wait_for_function("""() => {
+          const fold = document.querySelector('details.kind-row[data-kind="loras"]');
+          return fold && !fold.textContent.includes('e2e-added.safetensors');
+        }""")
         assert "e2e-added.safetensors" not in lora_fold.inner_text()
         shot("50-lora-card", full=True)
         pack_fold = pg.locator("details.kind-row[data-kind='style-pack']")
@@ -852,7 +861,9 @@ def scenario(p, browser, base: str, shots: Path, tag: str, game_root: Path, seed
         shot("51-pack-card", full=True)
         open_fold(pack_fold)
         pack_fold.locator("label.cand:has-text('No pack') input[type=radio]").click()
-        pg.wait_for_selector("text=The style lock stands on its own")
+        # The fold's summary names the pick, so it is the wait's target:
+        # it reads "No pack" only once the clear has landed and redrawn.
+        pg.wait_for_selector("details.kind-row[data-kind='style-pack'] summary:has-text('No pack')")
         assert r.api("/info")[1]["registry"]["pack"] is None
         assert "preview-crisp" not in pg.evaluate("document.body.className")
         go("/build?show=setups")  # same page: reloads, so the pick must survive a fresh /info
