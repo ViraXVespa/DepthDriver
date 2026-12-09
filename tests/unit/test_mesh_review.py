@@ -1,0 +1,288 @@
+"""Mesh corroboration in the review path (#799): slice 2 of the #791 build.
+
+The review phase runs against a fake asker, over ledger entries whose
+kept mesh is the welded-box figure slice 1's tests built (imported
+from there — one connected body in an asymmetric pose, its own front
+silhouette as the reference). The recorded pinned-case replies from
+the #709 proofs replay through the new path: every manufactured claim
+must end recorded as an unverified suspicion with the true
+measurements, and no flag may be written. The headless construction
+must flag with the reviewer silent — the structural source speaking —
+and a machine-failed case must record corroboration's agreement
+without gaining a second flag.
+"""
+import tempfile
+import unittest
+from pathlib import Path
+
+from PIL import Image
+
+from depthdriver.drivers import proportion
+from depthdriver.mesh import corroborate as cor
+from depthdriver.mesh import glb
+from depthdriver.smoke import artifacts as artifacts_mod
+from depthdriver.smoke import cases as cases_mod
+from depthdriver.smoke import ledger as ledger_mod
+from depthdriver.smoke import notes as notes_mod
+from depthdriver.smoke import review as review_mod
+from tests.unit.test_mesh_corroborate import figure, fragmented, headless
+
+ALL_YES = "1. Yes\n2. Yes\n3. Yes"
+
+# The recorded pinned-case charges (#709 proofs 1–4 and the #718 fresh
+# reading), carried in replies of the #716 contract's shape so each
+# parses on the first ask. Every one was measured false on the mesh it
+# condemned.
+PINNED_REPLIES = [
+    "Final Answer: Yes, No, Yes\nThe arms are not symmetrically attached.",
+    "Final Answer: Yes, No, Yes\nThe top-view arm does not match the reference. "
+    "The left view shows collapsed geometry.",
+    "Final Answer: No, No, No\nThe back view shows both arms extended. "
+    "The left view is paper-thin and the top view is flat and collapsed.",
+    "Final Answer: Yes, No, Yes\nThe hanging arm is a separate, detached piece.",
+]
+
+
+class MeshReview(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.dir = tempfile.TemporaryDirectory()
+        d = Path(cls.dir.name)
+        pts, faces = figure()
+        cls.whole = glb.write_glb(d / "whole.glb", pts, faces)
+        hp, hf = headless(pts, faces)
+        cls.headless = glb.write_glb(d / "headless.glb", hp, hf)
+        fp, ff = fragmented(pts, faces)
+        cls.fragmented = glb.write_glb(d / "fragmented.glb", fp, ff)
+        # The reference picture: the figure's own front silhouette, the
+        # way the pinned case's reference matches its mesh.
+        mask = proportion._raster([tuple(p) for p in pts.tolist()],
+                                  [tuple(f) for f in faces.tolist()], 0, 180)
+        img = Image.new("L", (180, 180), 255)
+        px = img.load()
+        for y in range(180):
+            for x in range(180):
+                if mask[y * 180 + x]:
+                    px[x, y] = 0
+        cls.reference = d / "reference.png"
+        img.resize((360, 360), Image.NEAREST).save(cls.reference)
+
+    @classmethod
+    def tearDownClass(cls):
+        cls.dir.cleanup()
+
+    def setUp(self):
+        self.td = tempfile.TemporaryDirectory()
+        self.base = Path(self.td.name)
+        self.ledger_file = self.base / "smoke.json"
+        self.notes_file = self.base / "smoke-notes.json"
+        self.cases = {c.id: c for c in cases_mod.derive_cases()}
+
+    def tearDown(self):
+        self.td.cleanup()
+
+    def _record(self, case_id: str, glb_path: Path, *, verdict: str = "pass") -> dict:
+        case = self.cases[case_id]
+        key = artifacts_mod.case_key(case_id)
+        kept = self.base / "smoke-artifacts" / key / "latest"
+        kept.mkdir(parents=True, exist_ok=True)
+        (kept / "out.glb").write_bytes(Path(glb_path).read_bytes())
+        inputs = self.base / "smoke-artifacts" / key / "inputs"
+        inputs.mkdir(parents=True, exist_ok=True)
+        (inputs / "ref.png").write_bytes(self.reference.read_bytes())
+        entry = {"at": "2026-12-09T10:00:00+00:00", "machine": "testbox", "by": None,
+                 "verdict": verdict, "fingerprint": case.fingerprint,
+                 "problems": [], "measurements": {}, "notProven": [],
+                 "profile": "profile-16gb", "vram_mib": None, "seconds": 1.0,
+                 "request": {"prompt": "a standing figure", "negative": None,
+                             "seed": cases_mod.SEED, "size": [512, 512],
+                             "workflow": "fake", "settings": {}, "models": []},
+                 "artifacts": [{"name": "out.glb", "kind": "mesh", "slot": "latest",
+                                "path": f"smoke-artifacts/{key}/latest/out.glb"}],
+                 "inputs": [{"name": "ref.png", "kind": "image", "slot": "inputs",
+                             "path": f"smoke-artifacts/{key}/inputs/ref.png",
+                             "role": "The picture it built from"}],
+                 "fail_artifacts": [], "fail_at": None, "fail_request": None}
+        ledger_mod.record(case_id, entry, self.ledger_file)
+        return entry
+
+    def _reviews(self, case_id, ask):
+        return review_mod.run_reviews([self.cases[case_id]], client=object(),
+                                      ledger_file=self.ledger_file,
+                                      notes_file=self.notes_file, progress=lambda s: None,
+                                      scratch_base=self.base / "run", ask=ask)
+
+    def _entry(self, case_id):
+        return ledger_mod.load(self.ledger_file)["cases"][case_id]
+
+    def _notes(self, case_id):
+        return notes_mod.for_case(notes_mod.load(self.notes_file), case_id)
+
+    # -- the declared structure a case carries
+
+    def test_declared_structure_comes_from_the_cases_own_data(self):
+        gates, declared = review_mod._mesh_expectations(self.cases["action:body"])
+        self.assertIsNotNone(gates)
+        self.assertEqual(declared, ["head", "leg", "calf"])
+        gates, declared = review_mod._mesh_expectations(self.cases["workflow:hunyuan-2.0-mv"])
+        self.assertIsNone(gates)
+        self.assertEqual(declared, [])
+
+    # -- the pinned-case replay: zero flags, refutations on the record
+
+    def test_the_pinned_replies_replay_to_zero_flags(self):
+        case_id = "workflow:hunyuan-2.0-mv"
+        for reply in PINNED_REPLIES:
+            with self.subTest(reply=reply):
+                self._record(case_id, self.whole)
+                outcome = self._reviews(case_id, ask=lambda p, t, r=reply: r)
+                row = outcome["results"][0]
+                self.assertEqual(row["outcome"], "fail")
+                self.assertFalse(row["flagged"])
+                self.assertEqual(row["corroboration"], "unverified")
+                self.assertEqual(self._notes(case_id), [])
+                block = self._entry(case_id)["review"]["corroboration"]
+                self.assertEqual(block["state"], "unverified")
+                self.assertFalse(block["flag_written"])
+                self.assertTrue(block["suspicions"])
+                for suspicion in block["suspicions"]:
+                    self.assertEqual(suspicion["source"], "vl")
+                    self.assertIn(suspicion["outcome"], (cor.REFUTED, cor.INDETERMINATE),
+                                  suspicion)
+                # A fresh notes file per replay: one run's notes must
+                # not leak into the next replay's count.
+                self.notes_file.unlink(missing_ok=True)
+
+    def test_the_replay_refutations_carry_the_true_measurements(self):
+        case_id = "workflow:hunyuan-2.0-mv"
+        self._record(case_id, self.whole)
+        self._reviews(case_id, ask=lambda p, t: PINNED_REPLIES[3])
+        block = self._entry(case_id)["review"]["corroboration"]
+        mine = [s for s in block["suspicions"] if s["class"] == "detachment"]
+        self.assertEqual(len(mine), 1)
+        self.assertEqual(mine[0]["outcome"], cor.REFUTED)
+        self.assertEqual(mine[0]["measurements"]["pieces"], 1)
+
+    def test_a_missing_head_charge_on_a_headed_body_is_refuted_with_its_step(self):
+        # The #709 diagnosis charge (body@boss), on the case whose data
+        # declares the head: the suspicion record carries the head step
+        # the mesh actually measures.
+        case_id = "action:body"
+        self._record(case_id, self.whole)
+        reply = ("Final Answer: No, No, Yes\n"
+                 "The model is missing a head and facial features in all views.")
+        outcome = self._reviews(case_id, ask=lambda p, t: reply)
+        self.assertFalse(outcome["results"][0]["flagged"])
+        self.assertEqual(self._notes(case_id), [])
+        block = self._entry(case_id)["review"]["corroboration"]
+        mine = [s for s in block["suspicions"] if s["class"] == "missing_part"]
+        self.assertEqual(len(mine), 1)
+        self.assertEqual(mine[0]["outcome"], cor.REFUTED)
+        self.assertLessEqual(mine[0]["measurements"]["mesh_head_step"], 0.85)
+        detail = [s for s in block["suspicions"] if s["class"] == "demanded_detail"]
+        self.assertEqual(detail[0]["outcome"], cor.REFUTED)
+
+    # -- the structural source: a flag with the reviewer silent
+
+    def test_the_headless_mesh_flags_with_the_reviewer_silent(self):
+        case_id = "action:body"
+        self._record(case_id, self.headless)
+        outcome = self._reviews(case_id, ask=lambda p, t: ALL_YES)
+        row = outcome["results"][0]
+        self.assertEqual(row["outcome"], "pass")
+        self.assertTrue(row["flagged"])
+        self.assertEqual(row["corroboration"], "flagged")
+        block = self._entry(case_id)["review"]["corroboration"]
+        self.assertTrue(block["flag_written"])
+        structural = [s for s in block["suspicions"] if s["source"] == "structural"]
+        self.assertTrue(any(s["class"] == "missing_part" and s["part"] == "head"
+                            and s["outcome"] == cor.CORROBORATED for s in structural),
+                        block["suspicions"])
+        notes = self._notes(case_id)
+        self.assertEqual(len(notes), 1)
+        self.assertEqual(notes[0]["by"], review_mod.CORROBORATION_AUTHOR)
+        self.assertTrue(notes[0]["flagged"])
+        self.assertIn("Structural check", notes[0]["text"])
+        self.assertIn("mesh_head_step", notes[0]["text"])
+
+    def test_a_whole_body_passes_clean_and_raises_nothing(self):
+        case_id = "action:body"
+        self._record(case_id, self.whole)
+        outcome = self._reviews(case_id, ask=lambda p, t: ALL_YES)
+        row = outcome["results"][0]
+        self.assertEqual(row["outcome"], "pass")
+        self.assertFalse(row["flagged"])
+        block = self._entry(case_id)["review"]["corroboration"]
+        self.assertEqual(block["state"], "clean")
+        self.assertEqual(block["suspicions"], [])
+        self.assertEqual(self._notes(case_id), [])
+
+    # -- a corroborated VL claim flags, exactly once
+
+    def test_a_corroborated_claim_flags_once_with_its_measurement(self):
+        case_id = "workflow:hunyuan-2.0-mv"
+        entry = self._record(case_id, self.fragmented)
+        reply = ("Final Answer: No, No, Yes\n"
+                 "The mesh is fragmented into separate pieces.")
+        outcome = self._reviews(case_id, ask=lambda p, t: reply)
+        row = outcome["results"][0]
+        self.assertEqual(row["outcome"], "fail")
+        self.assertTrue(row["flagged"])
+        notes = self._notes(case_id)
+        self.assertEqual(len(notes), 1)
+        self.assertEqual(notes[0]["by"], review_mod.CORROBORATION_AUTHOR)
+        self.assertIn("pieces", notes[0]["text"])
+        review = self._entry(case_id)["review"]
+        self.assertEqual(review["corroboration"]["state"], "flagged")
+        # The same review flagged again adds no second note.
+        self.assertIsNone(review_mod.flag_corroborated(
+            self.cases[case_id], entry, review, notes_file=self.notes_file))
+        self.assertEqual(len(self._notes(case_id)), 1)
+
+    # -- the boundary rules
+
+    def test_a_machine_failed_case_records_agreement_without_a_second_flag(self):
+        case_id = "workflow:hunyuan-2.0-mv"
+        self._record(case_id, self.fragmented, verdict="fail")
+        reply = ("Final Answer: No, No, Yes\n"
+                 "The mesh is fragmented into separate pieces.")
+        outcome = self._reviews(case_id, ask=lambda p, t: reply)
+        row = outcome["results"][0]
+        self.assertEqual(row["outcome"], "fail")
+        self.assertFalse(row["flagged"])
+        self.assertEqual(self._notes(case_id), [])
+        block = self._entry(case_id)["review"]["corroboration"]
+        self.assertEqual(block["state"], "flagged")
+        self.assertFalse(block["flag_written"])
+        mine = [s for s in block["suspicions"] if s["class"] == "detachment"]
+        self.assertEqual(mine[0]["outcome"], cor.CORROBORATED)
+
+    def test_a_claim_free_no_is_an_unverified_suspicion_and_no_flag(self):
+        case_id = "workflow:hunyuan-2.0-mv"
+        self._record(case_id, self.whole)
+        outcome = self._reviews(case_id, ask=lambda p, t: "No.\n\nThe body is wrong in every view.")
+        row = outcome["results"][0]
+        self.assertEqual(row["outcome"], "fail")
+        self.assertFalse(row["flagged"])
+        self.assertEqual(self._notes(case_id), [])
+        block = self._entry(case_id)["review"]["corroboration"]
+        self.assertEqual(block["state"], "unverified")
+        self.assertEqual(len(block["suspicions"]), 1)
+        self.assertIsNone(block["suspicions"][0]["class"])
+        self.assertEqual(block["suspicions"][0]["outcome"], cor.INDETERMINATE)
+
+    def test_an_unparseable_mesh_review_records_no_suspicions_and_no_flag(self):
+        case_id = "workflow:hunyuan-2.0-mv"
+        self._record(case_id, self.whole)
+        outcome = self._reviews(case_id, ask=lambda p, t: "The image is interesting.")
+        row = outcome["results"][0]
+        self.assertEqual(row["outcome"], "unparseable")
+        self.assertFalse(row["flagged"])
+        block = self._entry(case_id)["review"]["corroboration"]
+        self.assertEqual(block["state"], "no_suspicions")
+        self.assertEqual(block["suspicions"], [])
+        self.assertEqual(self._notes(case_id), [])
+
+
+if __name__ == "__main__":
+    unittest.main()
