@@ -1,5 +1,7 @@
 # The game data store
 
+Status: current plan
+
 Split from `docs/design/part-b.md` on 2026-12-06. Wording is unchanged except cross-references, which now name the doc they point to.
 
 ## 3.1 Goal

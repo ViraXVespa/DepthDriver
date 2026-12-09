@@ -1,5 +1,7 @@
 # Custom-art story scenes
 
+Status: current plan
+
 The design for scenes whose art is purpose-made for the scene itself:
 a short sequence of authored panels, each drawn for that moment, in a
 visual treatment that reads as deliberately different from the game's

@@ -1,5 +1,7 @@
 # Code map
 
+Status: record
+
 One row per system, naming its live files. This is the checked inventory
 of DepthDriver's own code: `gameright doc code-map check` diffs this table
 against the live code files (`.py` and `.gd`) under the code roots
