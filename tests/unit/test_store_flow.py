@@ -55,6 +55,12 @@ class StoreTests(unittest.TestCase):
         self.assertEqual(out["audio"][0]["section"], "stats")
         self.assertTrue((self.root / "export/coin/gold.json").is_file())
         self.assertEqual(self.store.coverage()["open"], 1)  # silver is still open
+        # "all" carries every slot, the filled one included, so a surface
+        # can render each slot's state (the studio's Coverage page, §7.9).
+        all_slots = {s["id"]: s for s in self.store.coverage()["all"]}
+        self.assertEqual(set(all_slots), {"gold", "silver"})
+        self.assertTrue(all_slots["gold"]["exported"])
+        self.assertFalse(all_slots["silver"]["exported"])
 
     def test_sim_layout_is_separate(self):
         sim = Store(self.game, Layout.sim(self.game))

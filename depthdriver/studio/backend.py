@@ -835,10 +835,21 @@ class Backend:
                 setups_payload[setup_id] = tasks_payload
             payload_batch["setups"] = setups_payload
         state = self._bench_state()
+        # The Run sheet's smart default (§7.10) is computed from the same
+        # sources the Build page reads: the pick for each kind (the game's
+        # own pick, else this machine's profile) and the setups' marks.
+        picks = {}
+        for kind in profiles.KINDS:
+            wid, _by = profiles.pick(kind, self.model_picks(), self.profile)
+            if wid:
+                picks[kind] = wid
+        marks = self.marks()
         return {"batch": payload_batch,
                 "rows": bench_report.rows(batch) if batch else [],
                 "setups": [{"id": s.id, "label": s.label, "kind": s.kind,
-                            "tasks": list(s.tasks), "excluded": s.excluded}
+                            "tasks": list(s.tasks), "excluded": s.excluded,
+                            "pick": picks.get(s.kind) == s.id,
+                            "mark": self.status.state("workflows", s.id, marks)}
                            for s in bench_suite.derive_setups()],
                 "run": {"running": state["running"], "lines": state["lines"][-30:],
                         "error": state["error"], "batch": state["batch"]},
@@ -1887,9 +1898,15 @@ class Backend:
         if acted and Path(str(acted)).suffix.lower() in STILL_EXT and str(acted) not in paths:
             paths.append(str(acted))
         by_image: dict[str, dict] = {}
+        states: dict[str, str] = {}
         if job.subject:
             try:
-                by_image = {r.get("image"): r for r in self.reviews(self._load(job.subject))}
+                doc = self._load(job.subject)
+                by_image = {r.get("image"): r for r in self.reviews(doc)}
+                # Each picture's judgement state rides along (§7.13): the
+                # job screen counts what is left to judge from this, and
+                # asks its question only when the count reaches none.
+                states = {r.get("path"): r.get("state") for r in self.stills(doc)}
             except ApiError:
                 by_image = {}
         out = []
@@ -1899,7 +1916,7 @@ class Backend:
                 mtime = (self.root / path).stat().st_mtime
             except OSError:
                 mtime = 0
-            out.append({"path": path, "mtime": mtime,
+            out.append({"path": path, "mtime": mtime, "state": states.get(path) or "pending",
                         "checks": review.get("checks") or [],
                         "notProven": review.get("notProven") or [],
                         "clauses": review.get("clauses") or {}})
@@ -2004,8 +2021,17 @@ class Backend:
     def coverage(self) -> dict:
         doc = self.store.coverage()
         subjects = {r["id"] for r in self.store.list_subjects()}
+
+        def view(s: dict) -> dict:
+            # The state the Coverage page renders (§7.9): Sent once one
+            # made here has gone to the game; In progress while a subject
+            # stands in the slot; Empty until then.
+            state = "sent" if s["exported"] else "in_progress" if s["id"] in subjects else "empty"
+            return {**s, "subject": s["id"] in subjects, "state": state}
+
         return {"slots": doc["slots"], "open": doc["open"], "simulated": self.simulated,
-                "missing": [{**s, "subject": s["id"] in subjects} for s in doc["missing"]]}
+                "missing": [view(s) for s in doc["missing"]],
+                "all": [view(s) for s in doc["all"]]}
 
     # ---- jobs --------------------------------------------------------------------
     def precheck(self, cmd: str, subject_id: str | None, args: dict) -> None:
