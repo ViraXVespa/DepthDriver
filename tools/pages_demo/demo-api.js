@@ -1262,7 +1262,13 @@
     if (acted && /\.(png|jpg|jpeg|webp)$/i.test(String(acted)) && paths.indexOf(String(acted)) === -1) paths.push(String(acted));
     return paths.map(function (p) {
       var review = job.subject ? reviewForImage(job.subject, p) : null;
-      return { path: p, mtime: 0, checks: (review && review.checks) || [], clauses: (review && review.clauses) || {} };
+      var show = job.subject ? showOf(job.subject) : null;
+      var still = show && (show.stills || []).filter(function (s) { return s.path === p; })[0];
+      // The picture's judgement state rides along, as the real backend's
+      // job_pictures carries it (#518): the job screen counts what is
+      // left to judge from this.
+      return { path: p, mtime: 0, state: (still && still.state) || "pending",
+               checks: (review && review.checks) || [], clauses: (review && review.clauses) || {} };
     });
   }
 

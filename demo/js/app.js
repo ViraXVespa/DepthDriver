@@ -5,7 +5,8 @@ import * as notify from "./notify.js";
 import { get, post } from "./api.js";
 import { app, loadInfo } from "./state.js";
 import { closeSheet, errorBox, h } from "./ui.js";
-import { attentionCount, catalogue, coverage, home, newSubject, scenarioDoor, typeList } from "./views_home.js";
+import { attentionCount, catalogue, home, newSubject, scenarioDoor, typeList } from "./views_home.js";
+import { coverage } from "./views_coverage.js";
 import { buildPage } from "./views_build.js";
 import { verify } from "./views_verify.js";
 import { smoke } from "./views_smoke.js";
@@ -13,9 +14,8 @@ import { bench } from "./views_bench.js";
 import { feedback, feedbackSheet } from "./views_feedback.js";
 import { step, subject } from "./views_subject.js";
 import { action, picture } from "./views_picture.js";
-import { jobView, jobsView } from "./views_media.js";
+import { jobView, jobsView } from "./views_jobs.js";
 import { actionLabel } from "./subject_ui.js";
-import { askSheet } from "./marks.js";
 
 const toSubject = ({ params }) => { location.replace(`#/s/${params[0]}`); return { title: "" }; };
 const toHome = () => { location.replace("#/"); return { title: "" }; };
@@ -195,17 +195,6 @@ async function comfyTick() {
   comfyEl.hidden = false;
 }
 
-// After a run this phone started: "Did that work?" (the job page shows the same question in place).
-const asked = new Set();
-async function maybeAsk(job) {
-  if (!job.ask || asked.has(job.id) || !jobs.mine(job.id) || location.hash === `#/job/${job.id}`) return;
-  if (!document.getElementById("sheet").hidden) return;
-  asked.add(job.id);
-  const where = job.step ? (((app.info.steps[(app.subjects || []).find((s) => s.id === job.subject)?.type] || []).find((x) => x.id === job.step) || {}).label || "") : "";
-  const answered = await askSheet(job, `${actionLabel(job.cmd)}${where ? " on " + where : ""} finished.`);
-  if (answered && location.hash.startsWith("#/s/")) render();
-}
-
 // Jobs that finished and have not been looked at yet. The indicator
 // stays, wearing the warn dot, until she looks (design §5.2) — it
 // replaces both the old vanishing pill and the red Home-tab count.
@@ -284,7 +273,6 @@ async function boot() {
     badges();
     if (!finished || !job) return;
     if (job.subject && location.hash.startsWith(`#/s/${job.subject}`) && !location.hash.includes("/do/") && !location.hash.includes("/adjust")) await render();
-    maybeAsk(job);
   });
   window.addEventListener("hashchange", render);
   await render();

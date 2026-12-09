@@ -285,14 +285,22 @@ def main() -> int:
 
             def bench() -> None:
                 # The Benchmarks page must render its designed states in
-                # the demo, never a raw router error (design §9, C6), and
-                # a run must land on scores.
+                # the demo, never a raw router error (design §9, C6).
+                # Run is a sheet (§7.10) whose selection starts from the
+                # smart default; a run lands on the comparison table.
                 go("/#/bench")
-                pg.get_by_text("Run a batch", exact=False).first.wait_for()
+                pg.get_by_role("button", name="Run a batch").first.wait_for()
                 text = pg.locator("#view").inner_text()
                 assert "no route" not in text and "Something went wrong" not in text, text[:200]
+                assert "Practice" in text, text[:200]
+                pg.get_by_role("button", name="Run a batch").click()
+                pg.get_by_role("button", name="Picks only").first.wait_for()
+                sheet = pg.locator("#sheet").inner_text()
+                assert re.search(r"\d+ of \d+ setups chosen", sheet), sheet[:200]
                 pg.get_by_role("button", name="Run the batch").click()
-                pg.get_by_text("accuracy", exact=False).first.wait_for()
+                pg.get_by_text("Peak memory", exact=False).first.wait_for()
+                text = pg.locator("#view").inner_text()
+                assert "Accuracy" in text, text[:200]
                 r.check(pg, "bench")
                 # Later steps assume the browser is on Home (the suite's
                 # standing convention), so leave it there.
@@ -342,13 +350,30 @@ def main() -> int:
                 # The pre-flight card's button completes its sentence (§7.4).
                 pg.get_by_role("button", name=re.compile(r"Make \d+ pictures\.")).first.wait_for()
                 pg.get_by_role("button", name=re.compile(r"Make \d+ pictures\.")).first.click()
-                # The job page: wait until the run finishes.
+                # The job page: wait until the run finishes. §7.13: the
+                # pictures hand over to the judging queue first — the
+                # question is asked only once the last one is judged.
                 pg.get_by_text("Finished", exact=False).first.wait_for(timeout=30000)
-                assert "Did that work?" in pg.locator("#view").inner_text()
+                text = pg.locator("#view").inner_text()
+                assert "waiting for your verdict" in text, text[:300]
+                assert "Did that work?" not in text, "asked before the pictures were judged"
+                job_path = "/#" + pg.url.split("#", 1)[1]
+                for _ in range(8):
+                    if "waiting for your verdict" not in pg.locator("#view").inner_text():
+                        break
+                    pg.locator(".thumbs .thumb").first.click()
+                    pg.get_by_role("button", name="Approve").first.wait_for()
+                    pg.get_by_role("button", name="Approve").first.click()
+                    pg.wait_for_timeout(300)
+                    go(job_path)
+                    pg.get_by_text("Finished", exact=False).first.wait_for()
+                text = pg.locator("#view").inner_text()
+                assert "every picture from this run has your verdict" in text, text[:300]
+                assert "Did that work?" in text, "not asked after the last picture was judged"
                 r.check(pg, "job")
                 shot("job-done")
 
-            r.step("generate job runs to completion and asks Did that work", generate)
+            r.step("generate job runs to completion, its pictures are judged, then it asks Did that work", generate)
 
             def answer() -> None:
                 pg.get_by_role("button", name="It worked").first.click()
@@ -359,7 +384,17 @@ def main() -> int:
 
             def coverage() -> None:
                 go("/#/coverage")
-                pg.get_by_text("game slots done", exact=False).first.wait_for()
+                # §7.9: the first line is the filled count in words, and
+                # there is no bar — a lone fill echoing its number is
+                # prohibited (§11 resolution 1). Every slot is a row
+                # with its state and its one action.
+                pg.get_by_text("slots filled.", exact=False).first.wait_for()
+                view = pg.locator("#view")
+                text = view.inner_text()
+                assert "0 of 2 slots filled." in text, text[:200]
+                assert "Start Gold" in text, text[:300]
+                assert view.locator(".bar").count() == 0, "coverage still wears a bar"
+                assert view.locator(".slot-row").count() == 2
                 go("/#/build")
                 pg.get_by_text("setups marked working", exact=False).first.wait_for()
                 view = pg.locator("#view")
