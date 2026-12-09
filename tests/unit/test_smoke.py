@@ -2897,6 +2897,29 @@ class NotesTests(unittest.TestCase):
             notes_mod.remove(doc, self.case.id, "no-such-id")
         self.assertEqual(notes_mod.for_case(doc, self.case.id)[0]["id"], note["id"])
 
+    def test_a_flag_needs_no_words_but_a_comment_still_does(self):
+        from depthdriver.smoke import notes as notes_mod
+
+        doc = notes_mod.load(self.file)
+        # One tap, no words: the flag itself is the message (#491).
+        note = notes_mod.add(doc, self.case.id, "", flagged=True)
+        self.assertEqual(note["text"], "")
+        self.assertTrue(note["flagged"])
+        self.assertEqual(notes_mod.flagged_count(doc), 1)
+        # Words are addable after, through the edit flow.
+        edited = notes_mod.edit(doc, self.case.id, note["id"], text="The sword is bent.")
+        self.assertEqual(edited["text"], "The sword is bent.")
+        # An edit may also leave the words empty while the flag stands.
+        edited = notes_mod.edit(doc, self.case.id, note["id"], text="")
+        self.assertEqual(edited["text"], "")
+        self.assertTrue(edited["flagged"])
+        # But words and flag cleared together leave a note that says
+        # nothing: still refused, like a wordless comment.
+        with self.assertRaises(ValueError):
+            notes_mod.edit(doc, self.case.id, note["id"], text="", flagged=False)
+        with self.assertRaises(ValueError):
+            notes_mod.add(doc, self.case.id, "", flagged=False)
+
     def test_damaged_notes_file_is_a_plain_error(self):
         from depthdriver.smoke import notes as notes_mod
 
