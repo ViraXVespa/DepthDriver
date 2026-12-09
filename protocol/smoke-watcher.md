@@ -21,10 +21,10 @@ current on Vira's laptop in the background.
 ## The watcher self-heals — a missing watcher is not a standing state
 
 The scheduled task `Muse\SmokeWatchdog` (script
-`C:\Users\Vira\Muse\smoke-watchdog.ps1`, sources in the agent
-workspace) checks every 10 minutes that a `dd.py smoke --watch`
+`smoke-watchdog.ps1` in the laptop's `Muse\` folder, sources in the
+agent workspace) checks every 10 minutes that a `dd.py smoke --watch`
 process is alive and restarts `Muse\SmokeWatch` if not, recording
-revivals in `C:\Users\Vira\Muse\smoke-watchdog.log`.
+revivals in `smoke-watchdog.log` beside it.
 
 Never diagnose "watcher down" as a standing condition: a missing
 watcher is revived within the watchdog's cycle. What the watchdog
