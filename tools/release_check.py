@@ -13,8 +13,11 @@ Checks every file git would publish (tracked plus untracked-but-not-ignored):
                   each under 400 KB; README pictures together under 4 MB (demo pictures do not count toward that total)
                   (pictures are not text, so nothing can scan them for game words: shoot them on a made-up game)
   scratch         nothing from a wip/ folder or the practice store (_sim) is published
-  generated       docs/ROADMAP.md and the fixture game's BUILD.md match `dd build-list`,
+  generated       the fixture game's BUILD.md matches `dd build-list`,
                   and demo/ matches a fresh `tools/build_pages_demo.py` build
+                  (the roadmap's generated surfaces are guarded by the GameRight
+                  roadmap check, tools/roadmap_check.py — the tooling renders them,
+                  so no in-repo generator exists for this check to compare against)
 
 A line that must keep a hit (for example a temporary alias) carries `release-check: allow` and is listed in the output.
 """
@@ -135,9 +138,6 @@ def stale_generated() -> list[str]:
     from depthdriver.core.store import Layout, Store
 
     out = []
-    roadmap = REPO / "docs" / buildlist.ROADMAP_NAME
-    if not roadmap.is_file() or roadmap.read_text(encoding="utf-8") != buildlist.roadmap_markdown():
-        out.append("docs/ROADMAP.md is stale: run `python dd.py build-list --roadmap`")
     game = load_game(REPO / "tests" / "fixtures" / "minigame")
     lay = Layout.real(game)
     if not lay.build.is_file() or lay.build.read_text(encoding="utf-8") != buildlist.game_markdown(game, Status(game, Store(game, lay)).load()):

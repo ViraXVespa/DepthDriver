@@ -109,7 +109,7 @@ The full list, for when you want one piece instead of the entry point:
 ```
 python -m unittest discover -s tests/unit -t .             # unit tests
 python tools/release_check.py                              # secrets, machine paths, game words, weights, sizes
-python dd.py build-list --roadmap --check                  # docs/ROADMAP.md is current
+python tools/roadmap_check.py                              # the roadmap (design/roadmap.yaml) and its renders are current
 python dd.py build-list --game tests/fixtures/minigame --check
 python dd.py profiles --check                              # every hardware profile is valid
 python tests/e2e/e2e.py                                    # phone-size run of the studio (Pixel 7), fake game
@@ -124,8 +124,8 @@ words in your own text that trip the list, with line and columns.
 
 **What CI runs when.** A PR runs the affected unit tests, the always-run
 cross-cutting set (`ALWAYS_RUN` in `tools/affected_tests.py`: the tests
-whose verdict depends on the tree as a whole — the spec/roadmap rendering,
-the vocabularies, the golden archive, the demo snapshot, the selector's own
+whose verdict depends on the tree as a whole — the roadmap source and its
+surfaces, the vocabularies, the golden archive, the demo snapshot, the selector's own
 expectations — which the import-based selection cannot be trusted to pick),
 plus the guards above, and the e2e runs only when the studio or the e2e run
 itself changed. The full unit suite (both Pythons) and both e2e runs happen
@@ -136,9 +136,10 @@ PR plus a red nightly means the breakage came from a cross-cutting change
 outside even the always-run set — the guards and the nightly exist for
 exactly that case.
 
-- **Generated files.** `docs/ROADMAP.md` and `tests/fixtures/minigame/depthdriver/BUILD.md` are generated. If a
-  check says one is stale, run `python dd.py build-list --roadmap` or
-  `python dd.py build-list --game tests/fixtures/minigame` and commit the result. Never edit them by hand.
+- **Generated files.** The root `ROADMAP.md` (from `design/roadmap.yaml`, by the GameRight tooling:
+  `gameright doc roadmap render`) and `tests/fixtures/minigame/depthdriver/BUILD.md` are generated. If a
+  check says one is stale, re-render it with its generator or run
+  `python dd.py build-list --game tests/fixtures/minigame`, and commit the result. Never edit them by hand.
   `python tools/resolve_generated.py --list` prints every generated path and its generator.
 - **Merge conflicts in generated files** resolve by regeneration, never by hand-merging generated text: a
   generated file's correct merged content is whatever its generator produces from the merged sources. When a
@@ -320,8 +321,8 @@ Every workflow and every action on a step is **Working**, **Broken** or **Untest
 - Work from the top of a game's `BUILD.md`: Broken first, then Untested, then what is missing.
 - An item is done when its saved workflow opens in ComfyUI, carries the `DD:*` titles, has run once, and is
   marked with a note.
-- DepthDriver's own `docs/ROADMAP.md` lists every workflow and action still to come and the open spec items
-  (`depthdriver/catalog/spec.yaml`). Good first issues come from that list.
+- DepthDriver's own roadmap (the rendered `ROADMAP.md` at the repo root; its source is
+  `design/roadmap.yaml`) lists the work still to come. Good first issues come from that list.
 - Practice mode keeps its own marks in `depthdriver/wip/_sim/`; they never reach the real list.
 
 ## Studio code

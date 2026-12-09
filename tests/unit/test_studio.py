@@ -2112,13 +2112,17 @@ class Guards(unittest.TestCase):
         self.assertEqual((seed, steps), (42, 9))
         # The seed and the settings that reached the workflow are on the job and on the
         # result — and so is what was asked: the composed prompt and negative, verbatim,
-        # with the workflow that ran (the smoke runner records exactly this).
+        # with the workflow that ran (the smoke runner records exactly this). The
+        # settings carry width/height too: no size was asked for, so the run went
+        # at Klein's native pool (#616) and the record says so.
         self.assertEqual(job["result"]["used"],
-                         [{"path": job["result"]["outs"][0], "seed": 42, "settings": {"steps": 9},
+                         [{"path": job["result"]["outs"][0], "seed": 42,
+                           "settings": {"steps": 9, "width": 1024, "height": 1024},
                            "prompt": "One shiny coin. One coin, centered. Look sample",
                            "negative": "text extra coins", "workflow": "klein-base-4b"}])
         stills = [s for s in w.subject("gold")["stills"] if s.get("step") == "art"]
-        self.assertEqual([(s["seed"], s["settings"]) for s in stills], [(42, {"steps": 9})])
+        self.assertEqual([(s["seed"], s["settings"]) for s in stills],
+                         [(42, {"steps": 9, "width": 1024, "height": 1024})])
 
     def test_generate_records_a_rolled_seed(self):
         api, fake = self._fake_api()
@@ -2415,6 +2419,52 @@ class Sound(unittest.TestCase):
         code, out = w.call("POST", "/subjects/gold/stills", {"path": loose["wav"]["path"], "state": "pending", "step": "export"})
         self.assertEqual(code, 400, out)
         self.assertIn("does not hold sounds", out["error"])
+
+    def _queued_seconds(self, fake):
+        """The lengths inside the graph the fake was actually queued."""
+        return [n["inputs"].get("seconds") or n["inputs"].get("seconds_total")
+                for graph in fake.queued for n in graph.values()
+                if "seconds" in (n.get("inputs") or {}) or "seconds_total" in (n.get("inputs") or {})]
+
+    def test_a_cue_sound_carries_the_declared_default_length(self):
+        """#610: the handler set no length at all, so the workflow graph's
+        saved default decided and a short cue came back as an ~8-second,
+        mostly silent file. The run now carries the sound action's
+        declared default (2 seconds, the workflow case's proved length)
+        into the graph, and the job's record of what was used carries it
+        too — that record is what a smoke request is built from."""
+        api = make_api(self.game, False)
+        fake = AudioFakeComfy()
+        api.b.comfy_client = fake
+        w = Walk(api, "real")
+        self._stats_open(api, w)
+        job = w.run("gold", "sound", "stats", {"cue": "pickup", "text": "A bright coin chime."})
+        self.assertEqual(job["status"], "done", job)
+        self.assertTrue(self._queued_seconds(fake))
+        self.assertEqual(set(self._queued_seconds(fake)), {2.0})
+        self.assertEqual(job["result"]["used"][0]["settings"].get("seconds"), 2.0)
+
+    def test_a_cue_sound_honours_an_asked_for_length(self):
+        api = make_api(self.game, False)
+        fake = AudioFakeComfy()
+        api.b.comfy_client = fake
+        w = Walk(api, "real")
+        self._stats_open(api, w)
+        job = w.run("gold", "sound", "stats",
+                    {"cue": "pickup", "text": "A bright coin chime.", "seconds": 3.5})
+        self.assertEqual(job["status"], "done", job)
+        self.assertEqual(set(self._queued_seconds(fake)), {3.5})
+        self.assertEqual(job["result"]["used"][0]["settings"].get("seconds"), 3.5)
+
+    def test_a_cue_sound_refuses_a_nonsense_length(self):
+        api = make_api(self.game, False)
+        api.b.comfy_client = AudioFakeComfy()
+        w = Walk(api, "real")
+        self._stats_open(api, w)
+        job = w.run("gold", "sound", "stats",
+                    {"cue": "pickup", "text": "A bright coin chime.", "seconds": 0})
+        self.assertEqual(job["status"], "error", job)
+        self.assertIn("more than zero seconds", job["error"])
 
     def test_sound_without_sheet_words_uses_the_cues_table_description(self):
         api = make_api(self.game, False)
@@ -3888,12 +3938,15 @@ class Verify(unittest.TestCase):
     def test_pending_verification_plan_items_join_the_list(self):
         from unittest import mock
 
-        from depthdriver.core import buildlist
+        from depthdriver.core import roadmap
 
-        fake = {"milestones": {"M3": "x"}, "milestone_states": {},
+        # The plan list reads design/roadmap.yaml through core.roadmap
+        # since issue #588 (it read spec.yaml through buildlist before);
+        # the fake source rides the reader's source() seam.
+        fake = {"milestones": {"M3": "x"},
                 "items": [{"id": "try-this", "title": "Try this", "needs": "gpu", "status": "pending-verification",
                            "want": "Run it on a real card and see.", "milestone": "M3"}]}
-        with mock.patch.object(buildlist, "spec", lambda: fake):
+        with mock.patch.object(roadmap, "source", lambda: fake):
             v = self._verify()
         self.assertEqual(len(v["plan"]), 1)
         self.assertEqual(v["plan"][0]["title"], "Try this")
@@ -4768,6 +4821,83 @@ class SmokePage(unittest.TestCase):
         _, data = self.api.handle("GET", "/api/studio/smoke", {})
         self.assertTrue(self._row(data)["proof_failed"])
 
+    def test_known_issue_attach_park_unpark_detach_ride_the_payload(self):
+        """The known-issue acts (issue #622): attach by number, park,
+        un-park, detach — each landing as the case's record in the
+        notes store and riding on the row the page reads. With no
+        [github] repo configured, an attached issue's state reads
+        unknown (None) and nothing claims otherwise."""
+        self.api.b.host = {**self.api.b.host, "github": {"repo": ""}}
+        # Parking takes an attached issue first.
+        status, out = self.api.handle("POST", "/api/studio/smoke/known/park",
+                                      {"case": self.CASE})
+        self.assertEqual(status, 400)
+        self.assertIn("attach an issue first", out["error"])
+        # A bad number is refused in plain words.
+        status, out = self.api.handle("POST", "/api/studio/smoke/known/attach",
+                                      {"case": self.CASE, "number": "abc"})
+        self.assertEqual(status, 400)
+        self.assertIn("give the issue's number", out["error"])
+        status, out = self.api.handle("POST", "/api/studio/smoke/known/attach",
+                                      {"case": self.CASE, "number": 607,
+                                       "title": "Proportion measurer degenerates"})
+        self.assertEqual(status, 200, out)
+        _, data = self.api.handle("GET", "/api/studio/smoke", {})
+        known = self._row(data)["known"]
+        self.assertEqual([i["number"] for i in known["issues"]], [607])
+        self.assertIsNone(known["issues"][0]["state"])  # no repo configured: unknown
+        self.assertIsNone(known["parked"])
+        self.assertFalse(known["resurfaced"])
+        status, out = self.api.handle("POST", "/api/studio/smoke/known/park",
+                                      {"case": self.CASE})
+        self.assertEqual(status, 200, out)
+        _, data = self.api.handle("GET", "/api/studio/smoke", {})
+        self.assertIsNotNone(self._row(data)["known"]["parked"])
+        # Un-park returns it; detaching the last issue removes the record.
+        status, _ = self.api.handle("POST", "/api/studio/smoke/known/unpark",
+                                    {"case": self.CASE})
+        self.assertEqual(status, 200)
+        status, out = self.api.handle("POST", "/api/studio/smoke/known/detach",
+                                      {"case": self.CASE, "number": 607})
+        self.assertEqual(status, 200, out)
+        self.assertIsNone(out["known"])
+        _, data = self.api.handle("GET", "/api/studio/smoke", {})
+        self.assertIsNone(self._row(data)["known"])
+        # A case that is not there is a plain 404.
+        status, _ = self.api.handle("POST", "/api/studio/smoke/known/attach",
+                                    {"case": "workflow:no-such", "number": 607})
+        self.assertEqual(status, 404)
+
+    def test_a_parked_case_resurfaces_when_its_issue_reads_closed(self):
+        """The payload reads each attached issue's state where the page
+        data is built: open keeps the park; closed resurfaces the case.
+        The stored record itself is untouched by the read — the park
+        lifts only when a person un-parks or detaches."""
+        self.api.b.host = {**self.api.b.host, "github": {"repo": "some-owner/some-repo"}}
+        states = {607: {"state": "open", "title": "The issue's own title"}}
+        self.api.b._fetch_issue = lambda repo, number: states.get(number)
+        status, out = self.api.handle("POST", "/api/studio/smoke/known/attach",
+                                      {"case": self.CASE, "number": 607})
+        self.assertEqual(status, 200, out)
+        # No title was given: the read supplied the issue's own title.
+        self.assertEqual(out["known"]["issues"][0]["title"], "The issue's own title")
+        self.api.handle("POST", "/api/studio/smoke/known/park", {"case": self.CASE})
+        _, data = self.api.handle("GET", "/api/studio/smoke", {})
+        known = self._row(data)["known"]
+        self.assertEqual(known["issues"][0]["state"], "open")
+        self.assertFalse(known["resurfaced"])
+        # The issue closes: the next payload build resurfaces the case.
+        states[607] = {"state": "closed", "title": "The issue's own title"}
+        self.api.b._issue_cache.clear()
+        _, data = self.api.handle("GET", "/api/studio/smoke", {})
+        known = self._row(data)["known"]
+        self.assertEqual(known["issues"][0]["state"], "closed")
+        self.assertTrue(known["resurfaced"])
+        from depthdriver.smoke import notes as notes_mod
+
+        doc = notes_mod.load()
+        self.assertIsNotNone(doc["known"][self.CASE]["parked"])
+
     def _setup_smoke(self, api):
         _, info = api.handle("GET", "/api/studio/info", {})
         return info["registry"]["setups"]
@@ -4814,6 +4944,82 @@ class SmokePage(unittest.TestCase):
             setups = self._setup_smoke(sim)
         self.assertEqual(setups["klein-base-4b"]["smoke"]["state"], "never")
         self.assertEqual(setups["frames-2d"]["smoke"]["state"], "missing")
+
+
+class SmokeDerivationCache(unittest.TestCase):
+    """The Smoke payload's case definitions are derived once per backend
+    and re-derived only when the files that define them change (issue
+    #647: derivation re-read the declarations, re-rendered the fixtures
+    and re-hashed every workflow file on every read — three times per
+    payload — which made the payload seconds-slow and every tap on the
+    page pay for it). The ledger is never part of the cache: a run
+    recorded between two reads shows on the second."""
+
+    def setUp(self):
+        self.root = fresh_game()
+        self.td = tempfile.mkdtemp(prefix="dd-smoke-cache-")
+        self.ledger_file = Path(self.td) / "smoke.json"
+        self.env = mock.patch.dict(os.environ, {"DD_SMOKE_FILE": str(self.ledger_file)})
+        self.env.start()
+        self.api = make_api(load_game(self.root), False)
+
+    def tearDown(self):
+        self.env.stop()
+        shutil.rmtree(self.td, ignore_errors=True)
+        cleanup(self.root)
+
+    def _counting_derive(self):
+        from depthdriver.smoke import cases as cases_mod
+
+        real = cases_mod.derive_cases
+        calls = []
+
+        def counting():
+            calls.append(1)
+            return real()
+
+        return mock.patch.object(cases_mod, "derive_cases", counting), calls
+
+    def test_payloads_derive_once_until_a_defining_file_changes(self):
+        from depthdriver.smoke import cases as cases_mod
+
+        patcher, calls = self._counting_derive()
+        with patcher:
+            self.assertEqual(self.api.handle("GET", "/api/studio/smoke", {})[0], 200)
+            self.assertEqual(len(calls), 1)
+            self.assertEqual(self.api.handle("GET", "/api/studio/smoke", {})[0], 200)
+            self.assertEqual(len(calls), 1, "the second payload re-derived unchanged cases")
+            # A defining file changes — here the declarations file moves
+            # and then appears — and the next read derives again.
+            decl = Path(self.td) / "smoke.yaml"
+            with mock.patch.object(cases_mod, "DECL_FILE", decl):
+                self.assertEqual(self.api.handle("GET", "/api/studio/smoke", {})[0], 200)
+                self.assertEqual(len(calls), 2)
+                decl.write_text("workflows: {}\n", encoding="utf-8")
+                self.assertEqual(self.api.handle("GET", "/api/studio/smoke", {})[0], 200)
+                self.assertEqual(len(calls), 3)
+                self.assertEqual(self.api.handle("GET", "/api/studio/smoke", {})[0], 200)
+                self.assertEqual(len(calls), 3)
+
+    def test_the_ledger_is_reread_while_the_derivation_is_cached(self):
+        from depthdriver.smoke import ledger as ledger_mod
+
+        case = next(c for c in self.api.b._smoke_cases()
+                    if c.id == "workflow:klein-base-4b")
+        self.assertEqual(self.api.handle("GET", "/api/studio/smoke", {})[0], 200)
+        entry = {"at": "2026-12-09T03:00:00-06:00", "by": None, "machine": "testbox",
+                 "profile": "16gb", "verdict": "pass", "seconds": 12.0,
+                 "vram_mib": 8000, "fingerprint": case.fingerprint,
+                 "measurements": {}, "problems": [], "notProven": [],
+                 "request": {"prompt": "a brass compass", "negative": None,
+                             "seed": 4242, "size": [512, 512],
+                             "workflow": "klein-base-4b", "models": [], "settings": {}}}
+        ledger_mod.record(case.id, entry, self.ledger_file)
+        status, data = self.api.handle("GET", "/api/studio/smoke", {})
+        self.assertEqual(status, 200)
+        row = next(r for r in data["workflows"] if r["id"] == "klein-base-4b")
+        self.assertEqual(row["state"], "pass",
+                         "a run recorded between reads did not show — the ledger was cached")
 
 
 class SmokeWatcherState(unittest.TestCase):

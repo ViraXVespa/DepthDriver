@@ -671,21 +671,150 @@ accounting below is unchanged in spirit and stricter in fact):
    the ones with a current result; Everything selects all), and their
    counts are their sets' sizes. (The older Completed/Queued chips
    overlapped the buckets — a failed case counted in both — and are
-   gone; the watcher's owed set is the watcher's own count, carried by
-   the status and the heartbeat.) Practice, in practice mode, is one
+   gone as chips; Queued returns as a figure in the row, per the
+   amendment below, and the watcher's owed set is the watcher's own
+   count, carried by the status and the heartbeat, worded as owed a
+   run.) Practice, in practice mode, is one
    clause in the verdict line ("Practice — nothing here ran on a PC")
    and nowhere else on the page. The **watcher heartbeat** (Small,
    muted, real mode only) stands in the fields: "Watcher: last case
-   ran 12 min ago · 84 queued." If the watcher owes work and has not
+   ran 12 min ago · 84 owed a run." If the watcher owes work and has not
    run in a long while, this line wears `--warn`. A dead watcher is
    visible on the page whose numbers depend on it — as Blocked, at the
    top.
 
 **Body:** the default view is the **review queue** — cases needing eyes
 (failed, needs a look, couldn't judge) first as one list, then out of
-date, then the rest. The catalogue arrangement (categories, comparison
-groups) is one selection away — a category toggle, or the Completed /
-Everything actions in the fields — and is not the landing state.
+date. The browse arrangement (method groups, comparison groups) is one
+selection away — a category toggle, or the Completed / Everything
+actions in the fields — and is not the landing state: everything else
+is its own view, not a band on this one (amended by issue #584, below).
+
+**The review node** (amended by Vira's notes of 2026-12-08, issue
+#582 — the queue above is the landing; this is where the queue is
+worked; the shape corrected by her direction of 2026-12-09, issue
+#650): review is not a separate page, and not a mode the page
+swaps into — it is a **node in this page's composition**, standing
+above the pools while the queue is non-empty, and absent when the
+queue empties: its visibility is determined by whether anything
+needs review, and there is no entering it or leaving it. Inside
+the node, the one queue order (unskipped first, skipped at the
+back) is worked two ways, switchable, with the last-used
+arrangement remembered. The node is a **streamlined judging
+surface**, not the record standing open: **one at a time** — the
+standing case leads with its pictures, large (the given/made pair
+in the item view's standing arrangement, §7.11's item view below),
+its name and verdict state in one line, and the working controls
+immediately to hand — the flag/comment box standing open, mark
+reviewed, skip (to the bottom of the queue) — a verdict or a skip
+advancing to the next case. The full record (the request, the VL
+review, the notes history, the timing and settings, the failing
+runs, what the run does not prove) is present but folded away
+behind its fold, opened on demand; nothing beyond the judgement
+stands open. **In groups**, cases gathered by method or by model:
+the group's pictures stand in a glanceable grid (the members'
+made pictures; the given shown once where the members share it),
+one flag/comment applies to every member at once (each member
+gets its own note in the store, naming the group — no group-only
+state), and the whole group can be skipped or marked reviewed at
+once; each member's own record stays behind its fold below. An
+expandable browser inside the node lists the whole queue for
+finding things — names, state, and, in the grouped arrangement,
+the group structure itself: groups stand under their headings
+with their member counts, members under their group — so any
+item is one tap away. Which arrangement is the default is Vira's
+open choice, held open on the issue until she has seen both; the
+node opens one at a time meanwhile.
+
+**Known issues** (Vira's direction of 2026-12-09, issue #622): a
+queue case whose problem is already understood and filed does not
+keep asking for eyes. From its record — in the node, one at a time
+or inside its group — one or more GitHub issues attach to the case
+(by number; the record carries who attached each, and when), and
+with at least one attached the case can be **parked as a known
+issue**: out of the active queue, into a Known issues pool on the
+landing, and named in the verdict line ("· 2 known issues") — the
+queue's split of the failed/needs-a-look categories is then eyes +
+reviewed + known, still reconciling with the one partition, the
+parked case still counting in its category. A group attach/park
+lands as per-case records, like the other group acts. The park is
+reversible two ways: un-parking returns the case to the queue with
+its issues still attached, and detaching the last issue removes
+the record whole. And it is not forever: the payload reads each
+attached issue's state where the page data is built (from the host
+file's `[github] repo`, when one is set), and a parked case with an
+attached issue read as closed **resurfaces** into the queue — the
+fix it was waiting on needs a fresh look. With no repo set, states
+read unknown and nothing resurfaces on its own; the park then lifts
+only by hand.
+
+**Queued** (Vira's ruling of 2026-12-09, issue #604): the fields
+carry a Queued figure again — "there should still be a Queued; it
+should just actually show things that are waiting to be run."
+Queued is the partition's still-to-run subset — Not run yet + Out
+of date — counted from the one bucketing: not an eighth category
+(the partition still sums to the total without it), not a toggle,
+and never the watcher's whole owed set, whose re-runs of failed
+cases are what made the old chip read the same number as Failed.
+It stands in the fields' row at every count, zero included —
+"Queued · 0" when nothing waits. The watcher's wider owed count
+keeps its own wording ("owed a run") in the status and the
+heartbeat, so no two numbers on the page share the name.
+
+**Out of date waits for its run, not a review** (Vira's catch of
+2026-12-09, issue #646 — her first review session opened on a
+queue of nothing but out-of-date cases): a stale case does not
+stand in the review queue, however its last run ended. Its
+evidence is superseded — the watcher already owes it a fresh run —
+so a verdict now would land on a run that no longer stands, and
+the fresh run would need reviewing again anyway. In the one
+bucketing, staleness is decided before any flag is read: a stale
+case counts as Out of date (and in Queued, the still-to-run
+figure), never as Needs a look, and it stands in none of the
+queue's pools — the split of the failed/needs-a-look categories
+stays eyes + reviewed + known. Nothing about the case is lost:
+its flags and notes are keyed to the case and ride forward, its
+review/skip/park records stay visible in its record as the
+superseded run's history, and when the fresh run lands and still
+needs eyes — a flag still outstanding, a review still failing —
+the case enters the queue then, on evidence that is current.
+
+**The item view** (amended by Vira's notes of 2026-12-08, issue
+#583 — the record one case opens into, in the review mode and in a
+row's fold alike): the run's bookkeeping — when it ran, who and
+what machine ran it, how long it took, its peak card memory, and
+the checkers' measures — stands behind one fold at the record's
+end ("Timing, machine and measures"), never at the top and never
+open by default; the verdict's own evidence (the problems, the
+review) stays in the open. What the run was given and what it made
+stand as a pair, in one of two arrangements — **side by side** or
+**top and bottom** — switchable where the pair stands; the choice
+is the item view's own, remembered across every item view until
+changed. The reference pictures (what it was given) can be
+switched off and back on from the same controls; while they are
+off, no given section stands in the record. When two or more
+pictures show, they are sized the same by default — one height,
+each picture contained whole — with a switch to let each picture
+take its natural size instead.
+
+**The browse view** (amended by Vira's notes of 2026-12-08, issue
+#584 — everything that is not the review queue, as its own view):
+Everything Else is not a band on the landing. While a category
+selection stands in the fields, the body is the browse view: a
+browser for whatever the selection selects, under a head that names
+the view and the selection it is browsing. It is **grouped by method
+type** — the workflow kinds in the studio's one kind order, then
+Studio actions, Territory cases and Op cases — the same method
+grouping the review mode's By method arrangement reads; grouping by
+method is a requirement in both views, not an optional extra. The
+view is **glance-first**: a method group is one fold carrying its
+counts; a case inside it is its face (name, verdict badges, when it
+last ran) and, in a comparison grid, the first of what its last run
+kept — the rest of a multi-output run is counted in small print, not
+stacked in the grid. Everything beyond the glance — the whole of
+what a run made, what it was given, the request, the review, the
+notes — is the case's full record, behind its fold, opened on
+demand; expanded detail is never the standing presentation.
 
 - **Comparison groups are §6's grid:** one card per ask, the shared
   prompt/feed line once at the top, one cell per model — output at a size

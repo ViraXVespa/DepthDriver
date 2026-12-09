@@ -2,7 +2,7 @@
  "id": "wang-masked-edit",
  "revision": 0,
  "last_node_id": 9000,
- "last_link_id": 16,
+ "last_link_id": 26,
  "nodes": [
   {
    "id": 1,
@@ -149,7 +149,11 @@
      "name": "VAE",
      "type": "VAE",
      "slot_index": 0,
-     "links": []
+     "links": [
+      2,
+      12,
+      21
+     ]
     }
    ],
    "properties": {
@@ -250,9 +254,7 @@
      "name": "LATENT",
      "type": "LATENT",
      "slot_index": 2,
-     "links": [
-      10
-     ]
+     "links": []
     }
    ],
    "properties": {
@@ -390,7 +392,7 @@
     1.5,
     "euler",
     "simple",
-    1.0
+    0.8
    ],
    "title": "DD:seed"
   },
@@ -425,7 +427,9 @@
      "name": "IMAGE",
      "type": "IMAGE",
      "slot_index": 0,
-     "links": []
+     "links": [
+      24
+     ]
     }
    ],
    "properties": {
@@ -453,7 +457,7 @@
     {
      "name": "images",
      "type": "IMAGE",
-     "link": 13
+     "link": 26
     },
     {
      "name": "filename_prefix",
@@ -509,7 +513,9 @@
      "type": "IMAGE",
      "slot_index": 0,
      "links": [
-      3
+      3,
+      17,
+      23
      ]
     }
    ],
@@ -539,7 +545,7 @@
     160
    ],
    "flags": {},
-   "order": 11,
+   "order": 8,
    "mode": 0,
    "inputs": [
     {
@@ -615,7 +621,7 @@
     160
    ],
    "flags": {},
-   "order": 8,
+   "order": 9,
    "mode": 0,
    "inputs": [
     {
@@ -633,7 +639,8 @@
      "type": "IMAGE",
      "slot_index": 0,
      "links": [
-      4
+      4,
+      18
      ]
     }
    ],
@@ -663,7 +670,7 @@
     160
    ],
    "flags": {},
-   "order": 11,
+   "order": 10,
    "mode": 0,
    "inputs": [
     {
@@ -689,7 +696,9 @@
      "type": "MASK",
      "slot_index": 0,
      "links": [
-      16
+      16,
+      19,
+      25
      ]
     }
    ],
@@ -721,13 +730,13 @@
     160
    ],
    "flags": {},
-   "order": 12,
+   "order": 11,
    "mode": 0,
    "inputs": [
     {
      "name": "samples",
      "type": "LATENT",
-     "link": 10
+     "link": 22
     },
     {
      "name": "mask",
@@ -763,7 +772,7 @@
     180
    ],
    "flags": {},
-   "order": 12,
+   "order": 15,
    "mode": 0,
    "inputs": [],
    "outputs": [],
@@ -771,9 +780,212 @@
     "Node name for S&R": "MarkdownNote"
    },
    "widgets_values": [
-    "One Wang tile from two seamless materials and a mask. DD:image is the first material and DD:image2 the second; DD:mask paints where the second material shows (the mask's red channel; white repaints). The prompt says how the two meet. Python builds the mask for every tile of the set, then packs the sheet and the Godot TileSet \u2014 the model only paints one tile at a time."
+    "One Wang tile from two seamless materials and a mask. DD:image is the first material and DD:image2 the second; DD:mask paints where the second material shows (the mask's red channel; white repaints). The prompt says how the two meet. Python builds the mask for every tile of the set, then packs the sheet and the Godot TileSet \u2014 the model only paints one tile at a time. The mask holds two ways: the two materials are composited through the mask first and that composite is VAE-encoded as the sampler's latent with the noise mask on it (the Qwen encoder's own latent is empty, so a noise mask on it has no placed materials to hold), at denoise 0.8 so the placement survives the harmonising pass; and the decoded result is composited back over the first material through the same mask before it is saved."
    ],
    "title": "How this workflow runs"
+  },
+  {
+   "id": 15,
+   "type": "ImageCompositeMasked",
+   "pos": [
+    380,
+    500
+   ],
+   "size": [
+    320,
+    160
+   ],
+   "flags": {},
+   "order": 12,
+   "mode": 0,
+   "inputs": [
+    {
+     "name": "destination",
+     "type": "IMAGE",
+     "link": 17
+    },
+    {
+     "name": "source",
+     "type": "IMAGE",
+     "link": 18
+    },
+    {
+     "name": "x",
+     "type": "INT",
+     "link": null,
+     "widget": {
+      "name": "x"
+     }
+    },
+    {
+     "name": "y",
+     "type": "INT",
+     "link": null,
+     "widget": {
+      "name": "y"
+     }
+    },
+    {
+     "name": "resize_source",
+     "type": "BOOLEAN",
+     "link": null,
+     "widget": {
+      "name": "resize_source"
+     }
+    },
+    {
+     "name": "mask",
+     "type": "MASK",
+     "link": 19
+    }
+   ],
+   "outputs": [
+    {
+     "name": "IMAGE",
+     "type": "IMAGE",
+     "slot_index": 0,
+     "links": [
+      20
+     ]
+    }
+   ],
+   "properties": {
+    "Node name for S&R": "ImageCompositeMasked",
+    "dd_widgets": [
+     "x",
+     "y",
+     "resize_source"
+    ]
+   },
+   "widgets_values": [
+    0,
+    0,
+    false
+   ],
+   "title": "Place the second material inside the mask"
+  },
+  {
+   "id": 16,
+   "type": "VAEEncode",
+   "pos": [
+    720,
+    500
+   ],
+   "size": [
+    320,
+    160
+   ],
+   "flags": {},
+   "order": 13,
+   "mode": 0,
+   "inputs": [
+    {
+     "name": "pixels",
+     "type": "IMAGE",
+     "link": 20
+    },
+    {
+     "name": "vae",
+     "type": "VAE",
+     "link": 21
+    }
+   ],
+   "outputs": [
+    {
+     "name": "LATENT",
+     "type": "LATENT",
+     "slot_index": 0,
+     "links": [
+      22
+     ]
+    }
+   ],
+   "properties": {
+    "Node name for S&R": "VAEEncode",
+    "dd_widgets": []
+   },
+   "widgets_values": [],
+   "title": "Encode the source"
+  },
+  {
+   "id": 17,
+   "type": "ImageCompositeMasked",
+   "pos": [
+    1060,
+    800
+   ],
+   "size": [
+    320,
+    160
+   ],
+   "flags": {},
+   "order": 14,
+   "mode": 0,
+   "inputs": [
+    {
+     "name": "destination",
+     "type": "IMAGE",
+     "link": 23
+    },
+    {
+     "name": "source",
+     "type": "IMAGE",
+     "link": 24
+    },
+    {
+     "name": "x",
+     "type": "INT",
+     "link": null,
+     "widget": {
+      "name": "x"
+     }
+    },
+    {
+     "name": "y",
+     "type": "INT",
+     "link": null,
+     "widget": {
+      "name": "y"
+     }
+    },
+    {
+     "name": "resize_source",
+     "type": "BOOLEAN",
+     "link": null,
+     "widget": {
+      "name": "resize_source"
+     }
+    },
+    {
+     "name": "mask",
+     "type": "MASK",
+     "link": 25
+    }
+   ],
+   "outputs": [
+    {
+     "name": "IMAGE",
+     "type": "IMAGE",
+     "slot_index": 0,
+     "links": [
+      26
+     ]
+    }
+   ],
+   "properties": {
+    "Node name for S&R": "ImageCompositeMasked",
+    "dd_widgets": [
+     "x",
+     "y",
+     "resize_source"
+    ]
+   },
+   "widgets_values": [
+    0,
+    0,
+    false
+   ],
+   "title": "Keep the first material outside the mask"
   }
  ],
  "links": [
@@ -834,14 +1046,6 @@
    "CONDITIONING"
   ],
   [
-   10,
-   4,
-   2,
-   14,
-   0,
-   "LATENT"
-  ],
-  [
    11,
    5,
    0,
@@ -856,14 +1060,6 @@
    6,
    1,
    "VAE"
-  ],
-  [
-   13,
-   6,
-   0,
-   7,
-   0,
-   "IMAGE"
   ],
   [
    14,
@@ -888,6 +1084,86 @@
    14,
    1,
    "MASK"
+  ],
+  [
+   17,
+   8,
+   0,
+   15,
+   0,
+   "IMAGE"
+  ],
+  [
+   18,
+   10,
+   0,
+   15,
+   1,
+   "IMAGE"
+  ],
+  [
+   19,
+   13,
+   0,
+   15,
+   5,
+   "MASK"
+  ],
+  [
+   20,
+   15,
+   0,
+   16,
+   0,
+   "IMAGE"
+  ],
+  [
+   21,
+   3,
+   0,
+   16,
+   1,
+   "VAE"
+  ],
+  [
+   22,
+   16,
+   0,
+   14,
+   0,
+   "LATENT"
+  ],
+  [
+   23,
+   8,
+   0,
+   17,
+   0,
+   "IMAGE"
+  ],
+  [
+   24,
+   6,
+   0,
+   17,
+   1,
+   "IMAGE"
+  ],
+  [
+   25,
+   13,
+   0,
+   17,
+   5,
+   "MASK"
+  ],
+  [
+   26,
+   17,
+   0,
+   7,
+   0,
+   "IMAGE"
   ]
  ],
  "groups": [],

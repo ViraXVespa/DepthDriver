@@ -5,9 +5,9 @@ DepthDriver's baseline is one 16 GB card (an RTX 3080 Laptop), and everything on
 each one needs a card of a different size, and there is no way to do them until someone
 with that hardware runs them. They left the roadmap on 2026-12-07, by Vira's decision,
 so they do not hold up the roadmap's completion count. They are real work, kept here in
-full, and each one goes back on the roadmap (a spec item in
-`depthdriver/catalog/spec.yaml`, then `dd build-list --roadmap`) when the hardware
-exists to do it.
+full, and each one goes back on the roadmap (an item in
+`design/roadmap.yaml`, added through `gameright doc roadmap add` and rendered with
+`gameright doc roadmap render`) when the hardware exists to do it.
 
 The GitHub issues stay open as the pickup point for anyone with the hardware:
 [#3](https://github.com/ViraXVespa/DepthDriver/issues/3) (8 GB),
