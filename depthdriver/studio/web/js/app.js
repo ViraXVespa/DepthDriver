@@ -367,6 +367,7 @@ async function boot() {
   window.addEventListener("hashchange", render);
   await render();
   await jobs.refresh();
+  jobs.connectPush();
   badges();
   setInterval(badges, 3000);
   comfyTick();
