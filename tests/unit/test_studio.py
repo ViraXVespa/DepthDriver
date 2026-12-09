@@ -476,6 +476,48 @@ class PracticeWalk(unittest.TestCase):
         finally:
             cleanup(tmpl)
 
+    def test_template_narrative_boss_walks_without_stats(self):
+        # #725: a boss who is story, not a fight, walks the whole studio
+        # in practice mode — generating its pictures, smoothing its
+        # mesh, animating its clips — and finishes its stats step on
+        # the strength of its writing alone: the stats section stays
+        # empty from creation to export, and no placeholder number is
+        # ever invented for it. Before the fix the stats finish was
+        # refused ("Fill in: Health, Damage") and the animation and
+        # export steps stayed blocked behind it.
+        tmpl = fresh_game(REPO / "depthdriver" / "templates" / "game")
+        try:
+            cfg = tmpl / "depthdriver.toml"
+            cfg.write_text(cfg.read_text().replace("{name}", "T"))
+            w = Walk(make_api(load_game(tmpl), True), "template")
+            code, out = w.call("POST", "/subjects",
+                               {"type": "boss", "name": "Officer Jenkins", "id": "jenkins"})
+            self.assertEqual(code, 200, out)
+            lines = [{"key": "meet", "text": "Stop right there.", "once": True, "when": ""}]
+            for path, value in (("lore.description", "An unkillable officer."),
+                                ("lore.lore", "The story needs him alive."),
+                                ("dialog.lines", lines)):
+                code, out = w.call("POST", "/data/boss/jenkins", {"path": path, "value": value})
+                self.assertEqual(code, 200, out)
+            for sid in ("start", "details", "description", "model", "phases"):
+                row = w.row("jenkins", sid)
+                data = w.fill("jenkins", row) if row["fields"] else {}
+                w.make("jenkins", w.row("jenkins", sid), data)
+            w.finish("jenkins", "stats")
+            self.assertEqual(w.row("jenkins", "stats")["status"], "done")
+            row = w.row("jenkins", "animation")
+            data = w.fill("jenkins", row)
+            w.make("jenkins", w.row("jenkins", "animation"), data)
+            w.run("jenkins", "export", "export", {})
+            self.assertEqual(w.row("jenkins", "export")["status"], "done")
+            self.assertEqual(w.bad, [])
+            code, got = w.call("GET", "/data/boss/jenkins")
+            self.assertEqual(code, 200, got)
+            self.assertEqual(got["subject"]["sections"]["stats"]["data"], {})
+            self.assertEqual(got["subject"]["facets"]["lore"]["lore"], "The story needs him alive.")
+        finally:
+            cleanup(tmpl)
+
     @unittest.skipUnless(os.environ.get("DD_EXTRA_GAME"), "set DD_EXTRA_GAME to also walk a real game's config")
     def test_extra_game_walks(self):
         src = Path(os.environ["DD_EXTRA_GAME"])

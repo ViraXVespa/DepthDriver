@@ -339,6 +339,181 @@ class StarterShapes(unittest.TestCase):
             cleanup(game)
 
 
+class StarterOptionalStats(unittest.TestCase):
+    # #725: the boss/enemy/sub-boss stats steps and the equipment stats
+    # step declared their numbers required, so a narrative subject — a
+    # boss who is story, not a fight — could never finish the step, and
+    # every later step (and the export) stayed blocked behind it until
+    # placeholder stats were invented. The item type's stats step
+    # already declared its numbers optional; these types now follow
+    # the same pattern. The requirement lived only in the declarations:
+    # Store.validate, dd check and the data layer never check a step
+    # field's requiredness, and the export already guards an empty
+    # stats section. What consumed the declaration is
+    # flow.missing_fields: a required field left blank blocks the
+    # step's finish. A step left entirely empty still reads as
+    # unfinished — the standing rule every optional step lives under
+    # (the equipment hooks step included) — with the subject's chain
+    # bypass as the route when a step does not apply at all.
+
+    def template_game(self):
+        game = fresh_game(TEMPLATE)
+        cfg = game / "depthdriver.toml"
+        cfg.write_text(cfg.read_text().replace("{name}", "T"))
+        return game
+
+    def test_stats_steps_declare_their_numbers_optional(self):
+        game = self.template_game()
+        try:
+            g = load_game(game)
+            self.assertEqual(g.problems, [])
+            for t, keys in (("boss", ["hp", "damage"]),
+                            ("enemy", ["hp", "damage", "speed"]),
+                            ("sub-boss", ["hp", "damage", "speed"])):
+                fields = g.step_spec(t, "stats")["fields"]
+                self.assertEqual([f["key"] for f in fields], keys, t)
+                self.assertTrue(all(f["kind"] == "number" for f in fields), t)
+                self.assertEqual([f for f in fields if f.get("required")], [], t)
+            fields = g.step_spec("equipment", "stats")["fields"]
+            self.assertEqual([f["key"] for f in fields], ["primary", "bonus_pool"])
+            self.assertEqual([f for f in fields if f.get("required")], [])
+            # The numbers themselves are untouched: same mins, same steps.
+            hp = g.step_spec("boss", "stats")["fields"][0]
+            self.assertEqual((hp["min"], hp["step"]), (1, 1))
+            speed = g.step_spec("enemy", "stats")["fields"][2]
+            self.assertEqual((speed["min"], speed["step"]), (0, 0.05))
+            # And the rest of these types keeps its requirements: only
+            # the stat block changed.
+            look = next(f for f in g.step_spec("boss", "description")["fields"] if f["key"] == "look")
+            self.assertTrue(look["required"])
+            family = next(f for f in g.step_spec("enemy", "details")["fields"] if f["key"] == "family")
+            self.assertTrue(family["required"])
+            slot = next(f for f in g.step_spec("equipment", "details")["fields"] if f["key"] == "slot")
+            self.assertTrue(slot["required"])
+        finally:
+            cleanup(game)
+
+    def narrative_boss(self, store):
+        from depthdriver.data import set_field
+        store.create("boss", "Officer Jenkins", "jenkins")
+        set_field(store, "boss", "jenkins", "lore.description", "An unkillable officer.")
+        set_field(store, "boss", "jenkins", "lore.lore", "The story needs him alive.")
+        set_field(store, "boss", "jenkins", "dialog.lines",
+                  [{"key": "meet", "text": "Stop right there.", "once": True, "when": ""}])
+        doc = store.load("jenkins")
+        doc["sections"]["details"]["data"] = {"summary": "The officer.", "draw_scale": "4"}
+        doc["sections"]["description"]["data"] = {"look": "Tall, grey coat, tired eyes."}
+        doc["sections"]["phases"]["data"] = {"phases": [{"name": "calm", "at_health": 1, "changes": "nothing"}]}
+        store.save(doc)
+        return store.load("jenkins")
+
+    def test_narrative_boss_finishes_and_exports_with_no_stats(self):
+        from depthdriver.core import flow
+        from depthdriver.core.store import Layout, Store
+        game = self.template_game()
+        try:
+            g = load_game(game)
+            store = Store(g, Layout.real(g))
+            doc = self.narrative_boss(store)
+            # Validates and reads back clean with the stats section empty.
+            self.assertEqual(doc["sections"]["stats"]["data"], {})
+            st = {r["id"]: r for r in flow.states(g, doc, [])}
+            self.assertIsNone(st["stats"]["finish_blocker"])
+            self.assertEqual(st["stats"]["finish_missing"], [])
+            # With the steps before it finished, the stats step itself
+            # can finish — the walk opens end to end, and the export is
+            # reachable with no stat ever written.
+            for sid in ("start", "details", "description", "model", "phases"):
+                doc.setdefault("studio", {}).setdefault("steps", {})[sid] = {"done_at": "2026-01-01T00:00:00"}
+            st = {r["id"]: r for r in flow.states(g, doc, [])}
+            self.assertTrue(st["stats"]["can_finish"])
+            doc["studio"]["steps"]["stats"] = {"done_at": "2026-01-01T00:00:00"}
+            st = {r["id"]: r for r in flow.states(g, doc, [])}
+            self.assertTrue(st["animation"]["available"])
+            doc["studio"]["steps"]["animation"] = {"done_at": "2026-01-01T00:00:00"}
+            st = {r["id"]: r for r in flow.states(g, doc, [])}
+            self.assertTrue(st["export"]["available"])
+            out = store.export("jenkins")
+            self.assertEqual(out["stats"], {})
+            self.assertEqual(out["sections"]["stats"]["data"], {})
+        finally:
+            cleanup(game)
+
+    def test_statted_boss_is_unchanged(self):
+        from depthdriver.core import flow
+        from depthdriver.core.store import Layout, Store
+        from depthdriver.data import set_section_field
+        game = self.template_game()
+        try:
+            g = load_game(game)
+            store = Store(g, Layout.real(g))
+            store.create("boss", "The Brute", "brute")
+            set_section_field(store, "boss", "brute", "stats", "hp", 40)
+            set_section_field(store, "boss", "brute", "stats", "damage", 6)
+            doc = store.load("brute")
+            self.assertEqual(doc["sections"]["stats"]["data"], {"hp": 40, "damage": 6})
+            st = {r["id"]: r for r in flow.states(g, doc, [])}
+            self.assertIsNone(st["stats"]["finish_blocker"])
+            for sid in ("start", "details", "description", "model", "phases"):
+                doc.setdefault("studio", {}).setdefault("steps", {})[sid] = {"done_at": "2026-01-01T00:00:00"}
+            st = {r["id"]: r for r in flow.states(g, doc, [])}
+            self.assertTrue(st["stats"]["can_finish"])
+            out = store.export("brute")
+            self.assertEqual(out["stats"], {"hp": 40, "damage": 6})
+        finally:
+            cleanup(game)
+
+    def test_narrative_equipment_needs_no_main_stat(self):
+        from depthdriver.core import flow
+        from depthdriver.core.store import Layout, Store
+        game = self.template_game()
+        try:
+            g = load_game(game)
+            store = Store(g, Layout.real(g))
+            store.create("equipment", "Plasma Handgun", "handgun")
+            doc = store.load("handgun")
+            doc["sections"]["details"]["data"] = {
+                "summary": "A story gun.", "slot": "hand",
+                "place": {"mesh": "", "parent": "grip", "facing": "", "scale": 1}}
+            doc["sections"]["skin"]["data"] = {"look": "Scuffed chrome, taped grip.", "carry": True}
+            doc["sections"]["offsets"]["data"] = {
+                "offsets": [{"body": "slim", "facing": "down", "x": 0, "y": 0, "layer": 1, "scale": 1}]}
+            store.save(doc)
+            doc = store.load("handgun")
+            st = {r["id"]: r for r in flow.states(g, doc, [])}
+            # No stat is named as missing any more: the empty stats step
+            # stands exactly where the all-optional hooks step stands.
+            self.assertEqual(st["stats"]["finish_missing"], [])
+            self.assertEqual(st["stats"]["finish_blocker"], st["hooks"]["finish_blocker"])
+            self.assertEqual(st["stats"]["finish_blocker"], "empty")
+            # The bypass route (a step that does not apply) opens the way.
+            doc["chain"] = {"edits": [{"op": "bypass", "step": "stats"}]}
+            store.save(doc)
+            doc = store.load("handgun")
+            for sid in ("start", "details", "skin", "offsets"):
+                doc.setdefault("studio", {}).setdefault("steps", {})[sid] = {"done_at": "2026-01-01T00:00:00"}
+            st = {r["id"]: r for r in flow.states(g, doc, [])}
+            self.assertTrue(st["hooks"]["available"])
+            out = store.export("handgun")
+            self.assertEqual(out["stats"], {})
+            # A piece with a main stat behaves exactly as before.
+            store.create("equipment", "War Axe", "axe")
+            doc = store.load("axe")
+            doc["sections"]["stats"]["data"] = {"primary": "damage"}
+            store.save(doc)
+            doc = store.load("axe")
+            st = {r["id"]: r for r in flow.states(g, doc, [])}
+            self.assertIsNone(st["stats"]["finish_blocker"])
+            for sid in ("start", "details", "skin", "offsets"):
+                doc.setdefault("studio", {}).setdefault("steps", {})[sid] = {"done_at": "2026-01-01T00:00:00"}
+            st = {r["id"]: r for r in flow.states(g, doc, [])}
+            self.assertTrue(st["stats"]["can_finish"])
+            out = store.export("axe")
+            self.assertEqual(out["stats"], {"primary": "damage"})
+        finally:
+            cleanup(game)
+
+
 class StyleLoras(unittest.TestCase):
     def test_fixture_lock_names_a_lora(self):
         g = load_game(MINIGAME)
