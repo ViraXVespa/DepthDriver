@@ -419,9 +419,27 @@ def scenario(p, browser, base: str, shots: Path, tag: str, game_root: Path, seed
     broken_note = "Hands come out melted."
 
     def did_that_work():
-        last = r.api("/jobs")[1]["jobs"][0]
+        # Its own subject: this step judges the run's pictures by API,
+        # and the main subject's pictures must stay pending for the
+        # browser review step below.
+        asid = "ask-first-hero"
+        st, out = r.api("/subjects", {"type": deep, "name": "Ask First Hero", "id": asid})
+        assert st == 200, out
+        r.walk_to(asid, pic_step["id"])
+        if pic_step["fields"]:
+            r.fill(asid, pic_step["id"])
+        last = r.job(asid, "generate", pic_step["id"], {"count": 1})
         assert last["ask"], last
         go(f"/job/{last['id']}")
+        # §7.13: the question waits until the run's pictures are judged —
+        # the handover names what is still waiting, and no card is there.
+        pg.wait_for_selector("text=waiting for your verdict")
+        assert not pg.locator(".ask-card").count(), "asked before the pictures were judged"
+        for s in r.subj(asid)["stills"]:
+            if s.get("step") == pic_step["id"] and s["state"] == "pending":
+                r.api(f"/subjects/{asid}/stills", {"path": s["path"], "state": "approved"})
+        go(f"/job/{last['id']}")
+        pg.wait_for_selector("text=every picture from this run has your verdict")
         pg.wait_for_selector(".ask-card:has-text('Did that work?')")
         pg.fill(".ask-card textarea", broken_note)
         shot("26-did-that-work", full=True)
@@ -441,8 +459,19 @@ def scenario(p, browser, base: str, shots: Path, tag: str, game_root: Path, seed
     r.step("after a run the job page asks \"Did that work?\"; Broken with a note goes to the Build list", did_that_work)
 
     def did_that_work_model_off():
-        job = r.job(sid, "generate", pic_step["id"], {"count": 1})
+        # Its own subject too, for the same reason as did_that_work.
+        asid = "ask-model-off-hero"
+        st, out = r.api("/subjects", {"type": deep, "name": "Ask Model Off Hero", "id": asid})
+        assert st == 200, out
+        r.walk_to(asid, pic_step["id"])
+        if pic_step["fields"]:
+            r.fill(asid, pic_step["id"])
+        job = r.job(asid, "generate", pic_step["id"], {"count": 1})
         assert job["ask"], job
+        # Judge the run's picture first (§7.13): only then is it asked.
+        for s in r.subj(asid)["stills"]:
+            if s.get("step") == pic_step["id"] and s["state"] == "pending":
+                r.api(f"/subjects/{asid}/stills", {"path": s["path"], "state": "approved"})
         go(f"/job/{job['id']}")
         pg.wait_for_selector(".ask-card:has-text('Did that work?')")
         pg.wait_for_selector(".ask-card label.check:has-text('Mark the model too')")
@@ -698,15 +727,36 @@ def scenario(p, browser, base: str, shots: Path, tag: str, game_root: Path, seed
         pg.wait_for_selector(".standing-line")
         pg.evaluate("""async ([sid, step]) => { const jobs = await import('/js/jobs.js');
             await jobs.start('generate', sid, { count: 1 }, { step, ackSoft: true }); }""", [asid, ask_step["id"]])
-        pg.wait_for_selector("#sheet:has-text('Did that work?')", timeout=30000)
+        # §7.13: the question is asked once, on the job's own screen —
+        # no sheet pops up over the step page when the run finishes.
+        job = None
+        end = time.time() + 30
+        while time.time() < end:
+            job = next((j for j in r.api("/jobs")[1]["jobs"] if j.get("subject") == asid and j["cmd"] == "generate"), None)
+            if job and job["status"] not in ("queued", "running"):
+                break
+            time.sleep(0.2)
+        assert job and job["status"] == "done", job
+        pg.wait_for_timeout(600)
+        assert pg.locator("#sheet:has-text('Did that work?')").count() == 0, "a sheet asked over the step page"
         shot("28-ask-sheet")
-        pg.click("#sheet button.good:has-text('It worked')")
-        pg.wait_for_timeout(500)
+        # On the job page, after its picture is judged, the question is there.
+        for s in r.subj(asid)["stills"]:
+            if s.get("step") == ask_step["id"] and s["state"] == "pending":
+                r.api(f"/subjects/{asid}/stills", {"path": s["path"], "state": "approved"})
+        go(f"/job/{job['id']}")
+        pg.wait_for_selector(".ask-card:has-text('Did that work?')")
+        # Answer for the action only: the workflow's Broken mark from
+        # the did-that-work step is the Build page's fixture later, and
+        # this step's claim is about the action's mark.
+        pg.locator(".ask-card label.check input[type=checkbox]").uncheck()
+        pg.click(".ask-card button.good:has-text('It worked')")
+        pg.wait_for_selector("text=You said")
         key = f"{ask_type}/{ask_step['id']}/generate"
         assert r.api("/status")[1]["marks"]["actions"][key]["state"] == "working"
         state["working"] = (asid, ask_step)
     if ask_type:
-        r.step("a run started from this phone asks in a sheet when it finishes elsewhere", ask_sheet)
+        r.step("a run started from this phone asks on its job page, never in a sheet elsewhere", ask_sheet)
 
     step_note = "The hood should match the boots."
 
@@ -784,9 +834,10 @@ def scenario(p, browser, base: str, shots: Path, tag: str, game_root: Path, seed
 
     def coverage():
         go("/coverage")
-        # The header reads "N of M game slots done", or "No game slots yet"
-        # on a game that has named none (the starter game is one).
-        pg.wait_for_selector("text=game slots")
+        # The first line reads "N of M slots filled." (§7.9), or the
+        # zero-slot explanation on a game that has named none (the
+        # starter game is one) — either way the page talks about slots.
+        pg.wait_for_function("() => document.getElementById('view').innerText.includes('slots')")
         shot("23-coverage-slots", full=True)
         go("/build")
         pg.wait_for_selector("text=setups marked working")
@@ -1259,21 +1310,25 @@ def scenario(p, browser, base: str, shots: Path, tag: str, game_root: Path, seed
 
     def bench_page():
         # The Benchmarks page in practice mode shows the canned practice
-        # batch (labelled as made up) with its scores, and the run form
-        # offers the benchmarkable setups — running one is refused in plain
-        # words, since practice mode has no real ComfyUI behind it.
+        # batch as the comparison table (§7.10) — its provenance line
+        # says the batch is made up — and the Run sheet offers the
+        # benchmarkable setups; running one is refused in plain words,
+        # since practice mode has no real ComfyUI behind it. Fit
+        # verdicts are not on this page: fit lives on Model setups.
         go("/bench")
-        pg.wait_for_selector("text=made-up practice batch")
+        pg.wait_for_selector(".bench-table")
         text = pg.inner_text("#view")
-        assert "accuracy 100%" in text, "the practice batch's scores never showed"
-        assert "fits the 12 GB GPU (community) profile" in text, "the hardware-profile fit never showed"
-        assert "Mark candidate: Working" in text, "the mark candidate never showed"
-        assert "Run the batch" in text, "the run form never showed"
+        assert "made up to show the page" in text, "the practice provenance never showed"
+        assert "100%" in text, "the practice batch's accuracy never showed"
+        assert "named a Working candidate" in text, "the mark candidate never showed"
+        assert "fits the" not in text, "a fit verdict leaked onto Benchmarks"
+        pg.get_by_role("button", name="Run a batch").click()
+        pg.wait_for_selector("#sheet:has-text('Run a batch')")
         pg.get_by_role("button", name="Run the batch").click()
         pg.wait_for_selector("text=Practice mode can't run a benchmark")
         shot("56-bench", full=True)
 
-    r.step("benchmarks: the practice batch shows its scores, a run is refused plainly", bench_page)
+    r.step("benchmarks: the practice batch shows as a table, a run is refused plainly", bench_page)
 
     def wired_actions():
         # The deep type (first with a mesh need) has the body step with mesh/proportion and the
@@ -1405,8 +1460,10 @@ def scenario(p, browser, base: str, shots: Path, tag: str, game_root: Path, seed
     r.step("checker miss: the picture offers the miss button, the trait files, counts show, no mark changes", checker_miss)
 
     def ask_miss():
-        # The "Did that work?" sheet for a review job shows the picture and its
-        # checklist traits, and offers "The checker missed this" from the sheet.
+        # §7.13: a review job's picture and its checklist traits live on
+        # the picture screen (§7.5) — that is where "The checker missed
+        # this" is offered — and the job page asks its question only
+        # once the picture has been judged.
         asid = "ask-miss-hero"
         before = r.api("/status")[1]["marks"]
         st, out = r.api("/subjects", {"type": deep, "name": "Ask Miss Hero", "id": asid})
@@ -1414,25 +1471,30 @@ def scenario(p, browser, base: str, shots: Path, tag: str, game_root: Path, seed
         r.walk_to(asid, pic_step["id"])
         if pic_step["fields"]:
             r.fill(asid, pic_step["id"])
-        # A picture first, made from the API so no sheet pops up yet.
+        # A picture first, made from the API.
         job = r.job(asid, "generate", pic_step["id"], {"count": 1})
         assert job["status"] == "done", job
         pics = [s for s in r.subj(asid)["stills"] if s.get("step") == pic_step["id"] and s["state"] == "pending"]
         assert pics, "no pending picture on the step"
         pic = pics[0]["path"]
-        go(f"/s/{asid}/step/{pic_step['id']}")
-        pg.wait_for_selector(".standing-line")
-        pg.evaluate("""async ([sid, step, pic]) => { const jobs = await import('/js/jobs.js');
-            await jobs.start('review', sid, { image: pic, role: 'isolated' }, { step, ackSoft: true }); }""",
-            [asid, pic_step["id"], pic])
-        pg.wait_for_selector("#sheet:has-text('Did that work?')", timeout=30000)
-        assert pg.locator("#sheet img").count(), "the sheet did not show the job's picture"
-        assert "Exactly one subject" in pg.inner_text("#sheet"), "the sheet did not show the checklist traits in plain words"
-        assert "one_thing" not in pg.inner_text("#sheet"), "the sheet still shows a raw checklist id"
-        assert pg.locator("#sheet button:has-text('The checker missed this')").count(), "the sheet offered no miss button"
+        job = r.job(asid, "review", pic_step["id"], {"image": pic, "role": "isolated"})
+        # A failing verdict still writes the review — that is the
+        # interesting case here (the checker_miss step's rule).
+        assert job["result"].get("review"), job
+        # The job page hands the picture over unjudged, and does not ask yet.
+        go(f"/job/{job['id']}")
+        pg.wait_for_selector("text=waiting for your verdict")
+        assert not pg.locator(".ask-card").count(), "asked before the picture was judged"
+        # The picture screen offers the miss; the sheet it opens lists
+        # the checklist traits in plain words (the screen's own check
+        # card names only the traits that failed, by design).
+        go(f"/s/{asid}/step/{pic_step['id']}/pic?path={urllib.parse.quote(pic, safe='')}")
+        pg.wait_for_selector("button:has-text('The checker missed this')")
         shot("46-ask-miss-sheet", full=True)
-        pg.click("#sheet button:has-text('The checker missed this')")
+        pg.click("button:has-text('The checker missed this')")
         pg.wait_for_selector("#sheet:has-text('The checker missed this')")
+        assert "Exactly one subject" in pg.inner_text("#sheet"), "the miss sheet did not offer the checklist traits in plain words"
+        assert "one_thing" not in pg.inner_text("#sheet"), "the miss sheet still shows a raw checklist id"
         pg.click("#sheet button:has-text('Exactly one subject')")
         pg.fill("#sheet textarea", "the arms are bent, not straight out")
         pg.click("#sheet button:has-text('Flag the miss')")
@@ -1444,11 +1506,15 @@ def scenario(p, browser, base: str, shots: Path, tag: str, game_root: Path, seed
         assert "Exactly one subject — missed 2 times" in view, view
         assert "the arms are bent, not straight out" in view
         shot("47-ask-miss-list", full=True)
-        # A miss filed from the sheet never changes a mark by itself.
-        assert r.api("/status")[1]["marks"] == before, "filing a miss from the sheet changed a mark"
+        # A miss filed from the picture screen never changes a mark by itself.
+        assert r.api("/status")[1]["marks"] == before, "filing a miss changed a mark"
         out = r.api("/feedback")[1]
         assert out["checker_misses"] == [{"trait": "one_thing", "label": "Exactly one subject", "count": 2}], out["checker_misses"]
-    r.step("did that work: the sheet shows the job's pictures and traits; the miss button files without changing a mark", ask_miss)
+        # Judge the picture, and the job page asks its question at last.
+        r.api(f"/subjects/{asid}/stills", {"path": pic, "state": "approved"})
+        go(f"/job/{job['id']}")
+        pg.wait_for_selector(".ask-card:has-text('Did that work?')")
+    r.step("did that work: the review job's picture and traits live on the picture screen; the job asks after it is judged", ask_miss)
 
     def steps_editor():
         # The "Change the steps" editor on a subject of its own: previews switch
