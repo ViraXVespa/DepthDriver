@@ -595,6 +595,16 @@ ul.notes li.resolved { opacity: 0.62; }
   .bench-table .rank2 { display: table-cell; }
 }
 
+/* Jobs (rebuild slice 7, design §7.13). A job's bar wears the running
+   colour while it runs and the done colour when it lands (§6 Bar) —
+   never the brand gradient, which is the maker's mark. Cancel is
+   danger-quiet: failure-coloured text with no fill, arming to a filled
+   confirm on the first tap. */
+.bar.job-bar > div { background: var(--run); }
+.bar.job-bar.done > div { background: var(--ok); }
+.btn.danger-quiet { background: transparent; border-color: transparent; color: var(--fail); }
+.btn.danger-quiet[data-armed] { background: var(--fail); border-color: transparent; color: #2a0503; font-weight: 700; }
+
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: .01s !important; transition-duration: .01s !important; }
 }
