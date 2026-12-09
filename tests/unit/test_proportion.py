@@ -1,4 +1,5 @@
-"""Silhouette and mesh measures (drivers/proportion.py). Synthetic T-pose masks and box meshes only."""
+"""Silhouette and mesh measures (drivers/proportion.py). Synthetic T-pose masks, box meshes,
+and synthetic lit-clay plates (graded backdrop, raking-light shading, grain)."""
 from __future__ import annotations
 
 import json
@@ -6,7 +7,8 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from PIL import Image
+import numpy as np
+from PIL import Image, ImageFilter
 
 from depthdriver.drivers import proportion as P
 from depthdriver.mesh import glb
@@ -226,6 +228,94 @@ class Masks(unittest.TestCase):
             drifted = dict(slim, head_ratio=round(slim["head_ratio"] + 0.2, 3))
             second = P.with_reference(Path(tmp), "hero", drifted, self.gates["deltas"], gates=self.gates)
             self.assertIn("proportion_mismatch", second["failed"])
+
+
+def clay_plate(side, grain=3.5, seed=607):
+    """A normally-proportioned figure as a realistic lit-clay render: the same
+    geometry as figure() at x2, but on a graded studio backdrop (brighter low,
+    darker top, vignette corners) with raking-light clay shading, antialiased
+    edges and per-pixel grain. `grain` is the backdrop's noise level; real
+    diffusion renders are grainy, flat synthetic plates are not."""
+    w, h = 440, 640
+    rng = np.random.default_rng(seed)
+    mask = np.zeros((h, w), dtype=np.float64)
+    cx = w // 2
+
+    def stamp(x0, x1, y0, y1):
+        mask[y0:y1, x0:x1] = 1.0
+
+    # x2 of the clean figures the tests compare against: front
+    # figure(head=40, chest=36, thigh=14, calf=10), side figure(head=40,
+    # chest=32, thigh=24, calf=18).
+    head, chest, thigh, calf, gap = (80, 64, 48, 36, 20) if side else (80, 72, 28, 20, 20)
+    stamp(cx - head // 2, cx + head // 2, 32, 148)
+    stamp(cx - 16, cx + 16, 132, 192)
+    stamp(16, w - 16, 168, 200)
+    stamp(cx - chest // 2, cx + chest // 2, 184, 316)
+    if side:
+        stamp(cx - max(chest, thigh) // 2, cx + max(chest, thigh) // 2, 300, 352)
+        stamp(cx - thigh // 2, cx + thigh // 2, 336, 472)
+        stamp(cx - calf // 2, cx + calf // 2, 456, 572)
+        stamp(cx - 24, cx + 24, 556, 600)
+    else:
+        stamp(cx - gap - thigh, cx + gap + thigh, 300, 352)
+        stamp(cx - gap - thigh, cx - gap, 336, 472)
+        stamp(cx + gap, cx + gap + thigh, 336, 472)
+        stamp(cx - gap - calf, cx - gap, 456, 572)
+        stamp(cx + gap, cx + gap + calf, 456, 572)
+        stamp(cx - gap - 24, cx - gap, 556, 600)
+        stamp(cx + gap, cx + gap + 24, 556, 600)
+    yy, xx = np.mgrid[0:h, 0:w].astype(np.float64)
+    v = 148.0 - 62.0 * (yy / h)
+    v -= 34.0 * (((xx - w / 2) / (w / 2)) ** 2 + ((yy - h / 2) / (h / 2)) ** 2) / 2.0
+    bg = np.stack([v - 7.0, v, v + 9.0], axis=-1)
+    bg += rng.normal(0.0, grain, bg.shape)
+    shade = 232.0 - 78.0 * (xx / w) - 18.0 * (yy / h)
+    clay = np.stack([shade, shade - 8.0, shade - 20.0], axis=-1)
+    clay += rng.normal(0.0, 3.0, clay.shape)
+    alpha = np.asarray(
+        Image.fromarray((mask * 255).astype(np.uint8)).filter(ImageFilter.GaussianBlur(1.6)),
+        dtype=np.float64) / 255.0
+    out = bg * (1.0 - alpha[..., None]) + clay * alpha[..., None]
+    return Image.fromarray(np.clip(out, 0, 255).astype(np.uint8), "RGB")
+
+
+class ClayPlates(unittest.TestCase):
+    """Regression for #607: on a graded, grainy lit-clay plate the old mask
+    fallbacks returned the whole plate (1.00/1.00/1.00) or a few background
+    pockets (chest of a few px, wild ratios). The figure's geometry is the
+    passing synthetic figure's, so it must measure the same, sanely."""
+
+    def setUp(self):
+        self.gates = P.gates_for(spec())
+        self.clean = {
+            "front": P.measure_mask(figure(220, 320, head=40, chest=36, thigh=14, calf=10, side=False),
+                                    220, 320, self.gates, view="front"),
+            "side": P.measure_mask(figure(220, 320, head=40, chest=32, thigh=24, calf=18, side=True),
+                                   220, 320, self.gates, view="side"),
+        }
+
+    def _check(self, side, view, grain):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "clay.png"
+            clay_plate(side, grain=grain).save(path)
+            got = P.measure_image(path, self.gates, view=view)
+        self.assertTrue(got["ok"], got["reason"])
+        for field in ("head_ratio", "thigh_ratio", "calf_ratio"):
+            self.assertAlmostEqual(got[field], self.clean[view][field], delta=0.15,
+                                   msg=f"{view} {field}: clay {got[field]} vs clean {self.clean[view][field]}")
+
+    def test_front_on_a_graded_clay_plate(self):
+        self._check(False, "front", grain=3.5)
+
+    def test_side_on_a_graded_clay_plate(self):
+        self._check(True, "side", grain=3.5)
+
+    def test_front_on_a_grainy_clay_plate(self):
+        self._check(False, "front", grain=28.0)
+
+    def test_side_on_a_grainy_clay_plate(self):
+        self._check(True, "side", grain=28.0)
 
 
 class Mesh(unittest.TestCase):
