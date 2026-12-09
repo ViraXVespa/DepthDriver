@@ -1185,13 +1185,16 @@ def scenario(p, browser, base: str, shots: Path, tag: str, game_root: Path, seed
         assert f"Everything · {total}" in chips, "the Everything action does not count the whole set"
         assert "Queued ·" not in chips, "a Queued chip survived the partition"
         shot("52c-smoke-filters", full=True)
-        # The toggles drive what is listed: Failed alone shows none of
-        # practice's cases and says so; adding Not run yet brings the
-        # groups back; the Completed action selects the result
-        # categories (empty here); Everything selects all; and the
-        # Review queue button returns to the landing. (Left browsing
-        # everything at the end: the selection is a page state, and
-        # the steps after this one read the full page.)
+        # The toggles drive what is listed: back on the landing first
+        # (a tap there selects the one category), Failed alone shows
+        # none of practice's cases and says so; adding Not run yet
+        # brings the groups back; the Completed action selects the
+        # result categories (empty here); Everything selects all; and
+        # the Review queue button returns to the landing. (Left
+        # browsing everything at the end: the selection is a page
+        # state, and the steps after this one read the full page.)
+        pg.locator(".smoke-filters button", has_text="Review queue").click()
+        pg.wait_for_selector('details.smoke-band[data-group="queue:rest"]')
         pg.locator(".smoke-filters button", has_text="Failed").click()
         pg.wait_for_selector("text=No cases match this filter.")
         assert pg.locator("details.verify-group[data-group^='kind:']").count() == 0, \
@@ -2250,7 +2253,8 @@ def real_mode_scenario(p, browser, game: Path, shots: Path, tag: str) -> Run:
                     "fingerprint": case.fingerprint,
                     "measurements": {"saturation": 0.8}, "problems": [], "notProven": [],
                     "request": {"prompt": "a brass compass", "negative": None, "seed": 4242,
-                                "size": [512, 512], "workflow": case.workflows[0],
+                                "size": [512, 512],
+                                "workflow": case.workflows[0] if case.workflows else None,
                                 "models": [], "settings": {}},
                     "artifacts": []}
 
