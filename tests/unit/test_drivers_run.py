@@ -107,6 +107,22 @@ class Plan(Base):
         self.assertNotEqual(p2.composed["prompt"], ask)
         self.assertTrue(p2.composed["prompt"].endswith(ask))
 
+    def test_inpaint_without_solo_keeps_the_lock(self):
+        # Solo is the caller's declaration, not the kind's: a production
+        # inpaint run whose ask is composed (not a complete instruction
+        # standing on its own) does not pass it, so its ask rides inside
+        # the composition as usual — the style lock in front of it. Only
+        # the smoke case declares solo, in its definition (issue #624).
+        ask = ("Fill the masked centre with the plain green background, matching "
+               "the rest of the picture. Keep the red square exactly as it is, "
+               "and add nothing new.")
+        p = R.plan(self.game, "inpaint", type_id="coin", step="art",
+                   workflow="proportion-fix", images=[Path("a.png")], mask=Path("m.png"),
+                   prompt=ask, seed=1)
+        self.assertNotEqual(p.composed["prompt"], ask)
+        self.assertTrue(p.composed["prompt"].endswith(ask))
+        self.assertTrue(p.composed["prompt"].startswith(self.game.style_for("coin")["prompt"]))
+
     def test_solo_keeps_a_negative_the_caller_named(self):
         # A caller's own avoid list is part of its ask (the smoke repaint
         # edits carry theirs, written out beside their prompt), so solo
