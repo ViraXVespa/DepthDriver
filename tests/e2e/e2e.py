@@ -846,7 +846,7 @@ def scenario(p, browser, base: str, shots: Path, tag: str, game_root: Path, seed
         before = r.api("/verify")[1]
         assert before["pending"], "nothing pending to verify"
         go("/verify")
-        pg.wait_for_selector("text=still to mark")
+        pg.wait_for_selector(f"text={before['checked']} of {before['total']} marked")
         assert pg.locator(".verify-row").count() == len(before["pending"]) + len(before["plan"])
         assert pg.locator(".verify-row button.good").count() == len(before["pending"])
         assert f"{before['checked']} of {before['total']} marked" in pg.inner_text("#view")
