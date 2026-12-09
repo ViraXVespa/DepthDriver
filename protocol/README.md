@@ -14,11 +14,20 @@ machines rather than in this repo (the laptop job queue, the smoke
 watcher). The repo doc is the operating contract; each doc names the
 machine-side sources it governs.
 
+Status key: **settled** = decided and in force; **in build** =
+decided, being built; **open** = questions still Vira's to answer.
+The same three words as the design index — the vocabulary is closed,
+and it is declared in the two folder indexes and nowhere else. In
+the table below, a doc's status is its lifecycle word; a short note
+after a dash may add where it stands ("settled — in force") without
+changing the word. Each protocol doc also repeats its status in its
+own Status line.
+
 ## Protocol docs
 
 | Doc | Covers | Status |
 |---|---|---|
-| (root) `AGENTS.md` | The settled working rules: claim discipline, one topic per PR, workflow-first, generic-only, verification. | seed — in place |
+| (root) `AGENTS.md` | The settled working rules in seed form: claim discipline, one topic per PR, workflow-first, generic-only, verification. | settled — in force |
 | `laptop-queue.md` | All live work on Vira's laptop is serialized through one job queue: how jobs are submitted, what they may declare, and the checkout discipline that keeps jobs from fighting over the GPU or the tree. | settled — in force |
 | `smoke-watcher.md` | Operating the background smoke watcher on the laptop: it is filler that yields to queue jobs, it self-heals when missing, and it must be restarted after significant landings because it never reloads its code. | settled — in force |
 | `ci-diagnosis.md` | When a PR shows no CI runs at all, check mergeability first — a conflicting PR gets no runs. The symptom, the reliable check, the fix, and the traps. | settled — in force |
