@@ -31,3 +31,10 @@ the size caps recorded there. When a UI the screenshots show is
 rebuilt, the screenshots are retaken on the rebuilt UI in the same
 flow — a front door showing the old UI is a stale claim like any
 other.
+
+## Decided
+
+- 2026-12-08 (Vira): the README is a living front door, not a
+  polish-phase artifact — a capability proved live is written up in
+  the same flow that proves it, and every claim in it is backed by
+  proof that exists.

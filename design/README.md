@@ -10,7 +10,11 @@ and the repo's issue record — this index names only documents that
 exist.
 
 Status key: **settled** = decided and in force; **in build** = decided,
-being built; **open** = questions still Vira's to answer.
+being built; **open** = questions still Vira's to answer. The vocabulary
+is closed, and it is declared in the two folder indexes and nowhere
+else. In the tables below, a doc's status is its lifecycle word; a
+short note after a dash may add where it stands ("settled — built",
+"settled — in build") without changing the word.
 
 Rules that apply to every doc here:
 
@@ -35,10 +39,10 @@ Rules that apply to every doc here:
   is the exception — it lives here now, under the GameRight adoption
   (issue #585): its source is [`roadmap.yaml`](roadmap.yaml) (the
   migration is issue #587), rendered to the root `ROADMAP.md` and the
-  README's roadmap block. The old machinery retires with the adoption —
-  the generated `docs/ROADMAP.md` becomes a pointer to it with the
-  migration, and `spec.yaml`'s roadmap role with the consumer
-  carry-over (#588).
+  README's roadmap block. The old machinery has retired with the
+  adoption — the generated `docs/ROADMAP.md` is a pointer to it, and
+  `spec.yaml`'s roadmap role ended with the consumer carry-over
+  (#588), which deleted the file.
 - **The per-change decision log** stays in `docs/decisions.md` —
   short, dated, final entries. A full design that a decision grows
   into is written here and linked from the log.
@@ -77,6 +81,7 @@ Rules that apply to every doc here:
 |---|---|---|
 | `benchmarks.md` | The benchmark system: testing and scoring model setups on the same work, batches run from the studio, results feeding hardware profiles and Working / Broken marks. | settled — built |
 | `bricks.md` | Bricks: the reusable step pieces combined and rearranged to add or remove steps in a subject's final workflow. | settled — built |
+| `code-map.md` | The code map: one row per system, naming its live files, checked against the tree by the GameRight tooling (`gameright doc code-map check`). | settled — built |
 | `cutout-rig.md` | 2D cutout rigs: turning one finished character picture into named full-canvas layers plus the parts data an engine needs to pose them. | settled — built in the M7 pass |
 | `dialogue-choices.md` | Authored dialogue decisions: the points where a conversation offers options, and the identity a picked option carries so conditions can test it. | settled — in build |
 | `game-data.md` | The game data store: a game's things, descriptions, lore, dialogue, tags, typed relationships and assets in one place. | settled — built |
