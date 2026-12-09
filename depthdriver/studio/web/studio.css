@@ -453,11 +453,11 @@ ul.notes li.resolved { opacity: 0.62; }
 .edge-unknown { box-shadow: inset 3px 0 0 var(--line); }
 .smoke-band > summary { font-weight: 600; color: var(--text); }
 .smoke-band > .list { margin-top: 10px; }
-/* The review mode (issue #582): the entry card on the landing, the
-   mode's head with its arrangement chips and queue browser, the
-   one-at-a-time item, and the grouped arrangement's group cards. */
-.smoke-review-entry .row { align-items: center; }
-.smoke-review-entry p { margin: 6px 0 0; }
+/* The review node (issues #582, #650): a node in the Smoke page's
+   composition — its head with the arrangement chips and queue
+   browser, the one-at-a-time item, and the grouped arrangement's
+   group cards — standing while the queue is non-empty, absent
+   when it empties. */
 /* The browse view (issue #584): its head card names the view and the
    selection it is browsing; the method groups below it are the
    page's standing group folds. */
@@ -486,6 +486,27 @@ ul.notes li.resolved { opacity: 0.62; }
 .smoke-known-form input { flex: 1 1 130px; width: auto; }
 .smoke-known-issue { align-items: flex-start; margin-top: 6px; }
 .smoke-review-group-known { margin-top: 10px; border-top: 1px solid var(--line); padding-top: 10px; }
+/* The judging surface (issue #650): on the one-at-a-time item the
+   pair's pictures stand larger than in a record, the working
+   controls sit in their own row under them, the full record folds
+   away behind its fold, and the notes history folds away inside
+   the notes block. In a group, the members' made pictures stand
+   in a glanceable grid; in the browser, a grouped queue's groups
+   stand under their own headings. */
+.smoke-review-item .smoke-pair.eq .smoke-img { height: 300px; }
+.smoke-review-item .smoke-img { max-height: 400px; }
+.smoke-review-acts { margin-top: 10px; gap: 8px; flex-wrap: wrap; }
+.smoke-review-record { margin-top: 12px; }
+.smoke-review-record > summary { font-weight: 600; color: var(--text); }
+.smoke-notes-history { margin-bottom: 8px; }
+.smoke-review-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; margin-top: 10px; }
+.smoke-review-shot { min-width: 0; }
+.smoke-review-shot .smoke-img { width: 100%; height: 130px; object-fit: contain; }
+.smoke-review-shot-name { margin: 4px 0 2px; }
+.smoke-review-browser-group { display: flex; align-items: center; gap: 8px; text-align: left;
+  background: none; border: 0; padding: 6px 2px 0; color: var(--text);
+  font-weight: 600; cursor: pointer; }
+.smoke-review-browser-group .grow { flex: 1; min-width: 0; }
 .smoke-measures { display: flex; flex-wrap: wrap; gap: 6px 18px; margin-top: 6px; }
 .smoke-measure { display: flex; gap: 6px; font-size: 13px; }
 .smoke-artifacts { margin-top: 8px; }
