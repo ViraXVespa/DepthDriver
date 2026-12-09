@@ -316,7 +316,7 @@ def main() -> int:
                 assert [c for c, _ in segs] == [c for c, _ in want], segs
                 assert all(abs(w - ew) < 0.6 for (_, w), (_, ew) in zip(segs, want)), segs
                 # The landing is the review queue: only the bands with
-                # cases in them stand, and the resting band starts shut.
+                # cases in them stand (Reviewed, Out of date).
                 bands = {b.locator(":scope > summary").inner_text(): b
                          for b in pg.locator("details.smoke-band").all()}
                 if eyes:
@@ -334,9 +334,11 @@ def main() -> int:
                     assert any(t.startswith("Reviewed") for t in bands), bands.keys()
                 if counts["stale"]:
                     assert any(t.startswith("Out of date") for t in bands), bands.keys()
-                rest = [b for t, b in bands.items() if t.startswith("Everything else")]
-                assert len(rest) == 1, bands.keys()
-                assert rest[0].get_attribute("open") is None, "the resting band starts open"
+                # Everything else is not a band on the landing any
+                # more (issue #584): it is the browse view, behind a
+                # category selection — no band carries its name here.
+                assert not any(t.startswith("Everything else") for t in bands), \
+                    bands.keys()
                 r.check(pg, "smoke")
 
             r.step("smoke: verdict, chips, bar and bands reconcile to the payload", smoke_reconcile)
