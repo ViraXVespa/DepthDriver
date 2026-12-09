@@ -17,6 +17,9 @@ no nodes, no terminals, no file names on screen. If you can review photos on you
 <p align="center"><b>Try it now: <a href="https://viraxvespa.github.io/DepthDriver/demo/">live studio demo</a></b> —
 practice mode in your browser, made-up data, nothing to install.</p>
 
+<p align="center"><b>Browse the showroom: <a href="https://viraxvespa.github.io/DepthDriver/showcase/">the feature showcase</a></b> —
+what DepthDriver does, organised by the problem it solves, every feature with its proof status in plain words.</p>
+
 <p align="center">
   <a href="https://github.com/ViraXVespa/DepthDriver/actions/workflows/ci.yml"><img alt="CI" src="https://github.com/ViraXVespa/DepthDriver/actions/workflows/ci.yml/badge.svg?branch=main"></a>
   <a href="LICENSE"><img alt="License: Apache-2.0" src="https://img.shields.io/badge/license-Apache--2.0-blue.svg"></a>
