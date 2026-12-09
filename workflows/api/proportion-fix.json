@@ -22,9 +22,42 @@
     0
    ],
    "samples": [
-    "4",
-    2
+    "15",
+    0
    ]
+  }
+ },
+ "15": {
+  "class_type": "VAEEncode",
+  "inputs": {
+   "pixels": [
+    "8",
+    0
+   ],
+   "vae": [
+    "3",
+    0
+   ]
+  }
+ },
+ "16": {
+  "class_type": "ImageCompositeMasked",
+  "inputs": {
+   "destination": [
+    "8",
+    0
+   ],
+   "mask": [
+    "13",
+    0
+   ],
+   "resize_source": false,
+   "source": [
+    "6",
+    0
+   ],
+   "x": 0,
+   "y": 0
   }
  },
  "2": {
@@ -105,7 +138,7 @@
   "inputs": {
    "filename_prefix": "dd/proportion-fix",
    "images": [
-    "6",
+    "16",
     0
    ]
   }
