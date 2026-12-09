@@ -16,7 +16,9 @@ cross-cutting guards that are never skipped: release check, generated lists,
 hardware profiles, the VRAM-figure guard, the docs guards (workflow notes,
 model license rows, starter-type counts, the workflow title table, the
 telemetry event list), the generated CLI table and the
-generated MCP tool inventory, dd check on the fake game and a fresh dd
+generated MCP tool inventory, the studio app bundle's freshness when the
+change touches the app (tools/build_app.py --check), dd check on the
+fake game and a fresh dd
 init, and the wheel build + install smoke. Stops at the first failing step.
 
 The e2e suites are opt-in locally: they run here only with --e2e, as the
@@ -138,6 +140,12 @@ def main(argv: list[str] | None = None) -> int:
     steps.append(("CLI reference matches the parser", [VENV, "tools/cli_doc.py"], None))
     steps.append(("MCP doc inventory matches the registry", [VENV, "tools/mcp_doc.py"], None))
     steps.append(("showcase page is current", [VENV, "tools/build_showcase.py"], None))
+    if any(f.startswith("depthdriver/studio/app/") or f == "tools/build_app.py" for f in files):
+        # The SPA freshness guard (SPA design §3.2): the committed bundle
+        # must be what the committed source builds. Only for changes that
+        # touch the app — Node is a VM-side build tool, and unrelated PRs
+        # never pay for it.
+        steps.append(("studio app bundle is current", [VENV, "tools/build_app.py", "--check"], None))
     steps.append(("dd check on the fake game", [VENV, "dd.py", "check", "--game", "tests/fixtures/minigame"], None))
     with tempfile.TemporaryDirectory(prefix="dd-check-pr-") as tmp:
         tmp_path = Path(tmp)

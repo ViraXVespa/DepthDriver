@@ -13,7 +13,7 @@ from depthdriver.config.load import load_game
 from depthdriver.studio import fakes
 from depthdriver.studio.backend import Backend
 from depthdriver.studio.fastapi_server import make_fastapi_server
-from depthdriver.studio.server import WEB_DIR, make_api, make_server, simulate_on
+from depthdriver.studio.server import APP_DIST_DIR, WEB_DIR, make_api, make_server, simulate_on
 from tests.helpers import REPO, cleanup, fresh_game
 from tests.walk import Walk
 
@@ -4841,6 +4841,85 @@ class ShellParity(unittest.TestCase):
                 server.shutdown()
                 server.server_close()
             cleanup(root)
+
+
+class SpaShell(unittest.TestCase):
+    """SPA step 0 (#757): the FastAPI shell serves the new app's committed
+    bundle under /app/ — the entry page, its hashed assets, and the
+    fallback inside the app for addresses the client router owns. The
+    stdlib shell predates the app and keeps its 404 there: the second
+    named divergence, pinned beside the first (ShellParity's fallback).
+    The bundle's freshness against its source is guarded separately, by
+    tools/build_app.py --check in the PR path; here it is enough that
+    the committed dist/ exists and the entry page names assets on disk."""
+
+    def setUp(self):
+        self.root = fresh_game()
+        self.servers = []
+        for factory in (make_server, make_fastapi_server):
+            server = factory(load_game(self.root), host="127.0.0.1", port=0, simulate=True, pin="2468")
+            threading.Thread(target=server.serve_forever, daemon=True).start()
+            self.servers.append(server)
+
+    def tearDown(self):
+        for server in self.servers:
+            server.shutdown()
+            server.server_close()
+        cleanup(self.root)
+
+    def req(self, which, method, path):
+        c = HTTPConnection("127.0.0.1", self.servers[which].server_address[1], timeout=10)
+        c.request(method, path)
+        r = c.getresponse()
+        data = r.read()
+        return r.status, {k.lower(): v for k, v in r.getheaders()}, data
+
+    def asset_paths(self):
+        index = (APP_DIST_DIR / "index.html").read_text(encoding="utf-8")
+        return [p for p in (part.split('"')[0] for part in index.split("/app/")[1:])
+                if p.startswith("assets/")]
+
+    def test_bundle_is_committed(self):
+        self.assertTrue((APP_DIST_DIR / "index.html").is_file())
+        assets = self.asset_paths()
+        self.assertTrue(assets, "the entry page names no hashed assets")
+        for rel in assets:
+            self.assertTrue((APP_DIST_DIR / rel).is_file(), rel)
+
+    def test_app_tree_served_by_fastapi(self):
+        index = (APP_DIST_DIR / "index.html").read_bytes()
+        status, headers, _ = self.req(1, "GET", "/app")
+        self.assertEqual((status, headers.get("location")), (301, "/app/"))
+        status, headers, data = self.req(1, "GET", "/app/")
+        self.assertEqual((status, data), (200, index))
+        self.assertEqual(headers.get("cache-control"), "no-cache")  # the entry page is never immutable
+        for rel in self.asset_paths():
+            status, headers, data = self.req(1, "GET", f"/app/{rel}")
+            self.assertEqual((status, data), (200, (APP_DIST_DIR / rel).read_bytes()), rel)
+            self.assertEqual(headers.get("cache-control"),
+                             "public, max-age=31536000, immutable", rel)
+        status, _, data = self.req(1, "GET", "/app/icon.svg")
+        self.assertEqual((status, data), (200, (APP_DIST_DIR / "icon.svg").read_bytes()))
+        # An address the client router owns: the app's entry page answers.
+        status, _, data = self.req(1, "GET", "/app/some/future/route")
+        self.assertEqual((status, data), (200, index))
+        # The app tree cannot be climbed out of: .. is normalised away and
+        # the old tree's files are not reachable through it.
+        status, _, data = self.req(1, "GET", "/app/../studio.css")
+        self.assertEqual((status, data), (200, index))
+
+    def test_app_tree_is_the_fastapi_shells_own(self):
+        for path in ("/app/", "/app/icon.svg", "/app/some/future/route"):
+            status, _, _ = self.req(0, "GET", path)
+            self.assertEqual(status, 404, path)  # the stdlib shell predates the app
+
+    def test_app_statics_stay_open_behind_the_pin(self):
+        # Like every static file: the page itself is open, and the gate is
+        # the app's own boot behaviour against the (gated) API.
+        status, _, _ = self.req(1, "GET", "/app/")
+        self.assertEqual(status, 200)
+        status, _, _ = self.req(1, "GET", "/api/studio/info")
+        self.assertEqual(status, 401)
 
 
 class ShellParityWrites(unittest.TestCase):
