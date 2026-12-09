@@ -69,10 +69,25 @@ actions:
   # concrete thing, not the walk's field filler. (The walk fills the
   # details step the way it fills every earlier step; the piece step is
   # the one under test.)
+  #
+  # The case runs the piece the way pieces are made (Vira's disposition,
+  # issue #487): a spread of variants in one pass, with the best picked —
+  # not one lone picture. The single ask at the workflow's saved 256x256
+  # provably comes back as the empty magenta field (issue #467: three of
+  # three runs blank, the wiring proven sound), so the piece recipe now
+  # declares the size the ask draws at (1024x1024, in the starter
+  # template), and this case asks generate for four variants at once —
+  # the action's own count, the candidates a person would be shown —
+  # with `pick: best`: the runner judges every variant, picks the best
+  # (a pass first, then the most actually drawn), approves the pick on
+  # the subject the way a person's pick does, and records the whole
+  # spread in the verdict's measurements. If every variant comes back
+  # blank, the case fails on the best of them, honestly.
   - action: generate
     type: customization
     step: piece
-    args: {count: 1}
+    args: {count: 4}
+    pick: best
     data:
       notes: A straight nose, medium bridge, drawn to sit on the face's front view.
   # The variant action's own case: the test card at the SDXL edit
