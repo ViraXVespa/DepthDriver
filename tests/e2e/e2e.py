@@ -2088,9 +2088,9 @@ def real_mode_scenario(p, browser, game: Path, shots: Path, tag: str) -> Run:
         src = td / "made.png"
         Image.new("RGB", (32, 32), (200, 40, 40)).save(src)
 
-        def seed(case_id, verdict, review=None, problems=(), with_inputs=False):
+        def seed(case_id, verdict, review=None, problems=(), with_inputs=False, made_src=None):
             case = cases[case_id]
-            fields = smoke_artifacts.keep(case_id, [src], verdict, None,
+            fields = smoke_artifacts.keep(case_id, [made_src or src], verdict, None,
                                           at="2026-12-07T05:00:00-06:00", ledger_file=ledger_file)
             if with_inputs:
                 fields.update(smoke_artifacts.keep_inputs(
@@ -2116,7 +2116,13 @@ def real_mode_scenario(p, browser, game: Path, shots: Path, tag: str) -> Run:
             "answers": {"performed": True, "looks_correct": False, "clear": True},
             "explanation": "The compass is square, not round."})
         # B: a pass a person flagged — needs eyes; it was given the card.
-        entry_b = seed("workflow:qwen-int8-edit", "pass", with_inputs=True)
+        # Its made picture is wide where the card it was given is square:
+        # the pair's same-size frames must come out equal anyway (issue
+        # #694 — the made file's aspect differing from its given's is
+        # exactly the case the setting exists for).
+        wide = td / "made-wide.png"
+        Image.new("RGB", (96, 32), (40, 200, 40)).save(wide)
+        entry_b = seed("workflow:qwen-int8-edit", "pass", with_inputs=True, made_src=wide)
         # C: a judged failure — the checks prove it; no eyes needed.
         seed("workflow:guide-redraw", "fail",
              problems=["the picture is blank (its brightness barely varies)"])
@@ -2420,6 +2426,53 @@ def real_mode_scenario(p, browser, game: Path, shots: Path, tag: str) -> Run:
                     break
                 pg.wait_for_timeout(250)
             assert "side" in pair_class and "eq" in pair_class.split(), pair_class
+
+            # Same size means the frames are the same size (issue
+            # #694): B's made picture is wide (96x32) and its given
+            # card square (32x32), and with same-sizing on the two
+            # pictures' frames must still measure equal — the given
+            # picture's own 240px cap once left its frame 60px
+            # shorter than the made frame's 300px in this item view.
+            # With same-sizing off, each frame follows its own
+            # picture's shape again.
+            given_img = item.locator("details.smoke-fold", has_text="What it was given") \
+                .locator(".smoke-img").first
+            made_img = item.locator("details.smoke-fold", has_text="What it made") \
+                .locator(".smoke-img").first
+
+            def pair_boxes():
+                gb, mb = given_img.bounding_box(), made_img.bounding_box()
+                return gb, mb
+
+            boxes = (None, None)
+            for _ in range(8):
+                boxes = pair_boxes()
+                if boxes[0] and boxes[1]:
+                    break
+                pg.wait_for_timeout(250)
+            gb, mb = boxes
+            assert gb and mb, "the pair's pictures have no boxes to measure"
+            assert abs(gb["width"] - mb["width"]) <= 1 and abs(gb["height"] - mb["height"]) <= 1, \
+                f"same size is on but the pair's frames differ: given {gb}, made {mb}"
+            chip("Same size").click()
+            for _ in range(8):
+                if "eq" not in (pair.get_attribute("class") or "").split():
+                    break
+                pg.wait_for_timeout(250)
+            gb, mb = pair_boxes()
+            assert gb and mb, "the pair's pictures have no boxes to measure"
+            assert abs(mb["width"] / mb["height"] - 3.0) < 0.3, \
+                f"same size off: the wide made picture does not stand at its own shape: {mb}"
+            assert abs(gb["width"] / gb["height"] - 1.0) < 0.3, \
+                f"same size off: the square given picture does not stand at its own shape: {gb}"
+            chip("Same size").click()
+            for _ in range(8):
+                if "eq" in (pair.get_attribute("class") or "").split():
+                    break
+                pg.wait_for_timeout(250)
+            assert "eq" in (pair.get_attribute("class") or "").split(), \
+                "same size did not come back on"
+
             # The reload shut the queue browser, which the steps
             # above had standing open: open it again for what
             # follows (its jump buttons are the way back to the

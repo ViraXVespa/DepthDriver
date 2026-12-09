@@ -376,11 +376,20 @@ class DerivationTests(unittest.TestCase):
         self.assertEqual(krea.judge, "picture")
         self.assertNotIn("negative", krea.run)
         for cid in ("workflow:qwen-int8-edit", "workflow:klein-base-4b-edit",
-                    "workflow:zimage-turbo-edit"):
+                    "workflow:flux3-klein-edit", "workflow:zimage-turbo-edit"):
             case = self.by_id[cid]
             self.assertEqual(case.run["prompt"], cases_mod.EDIT_PROMPT, cid)
             self.assertEqual(case.judge, "picture", cid)
-            self.assertEqual(case.run["pictures"], ["card"], cid)
+        # The editors that redraw from a run-sized latent (the Klein
+        # pair, Z-Image) feed the card at the run's own size, so the
+        # result can come back the size it was fed (issue #694); the
+        # Qwen editors' encoder matches the reference's own size by
+        # design, so their case keeps the plain card.
+        for cid in ("workflow:klein-base-4b-edit", "workflow:flux3-klein-edit",
+                    "workflow:zimage-turbo-edit"):
+            self.assertEqual(self.by_id[cid].run["pictures"], ["card1024"], cid)
+        self.assertEqual(self.by_id["workflow:qwen-int8-edit"].run["pictures"], ["card"])
+        self.assertEqual(self.by_id["workflow:qwen-bf16-edit"].run["pictures"], ["card"])
 
     def test_review_case_carries_its_expectation(self):
         """The review judge's expected words ride in the case definition,

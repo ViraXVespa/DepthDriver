@@ -706,6 +706,58 @@ class DefaultSize(Base):
         self.assertNotIn("height", p.used)
 
 
+class EditPictureSize(Base):
+    """Issue #694: an edit run with no size asked for takes its size from
+    the picture it was given — the run redraws that picture, so the pool
+    default resampled the result away from what was edited (a 256x256
+    card came back at 512x512). A size asked for still wins, and the
+    picture's size draws no pool warning: it was not asked for, it was
+    given."""
+
+    def _picture(self, size: tuple[int, int]) -> Path:
+        path = self.root / f"given-{size[0]}x{size[1]}.png"
+        Image.new("RGB", size, (24, 120, 60)).save(path)
+        return path
+
+    def test_zimage_edit_with_no_size_asked_takes_its_pictures_size(self):
+        given = self._picture((512, 256))
+        p = R.plan(self.game, "edit", type_id="coin", step="art", workflow="zimage-turbo-edit",
+                   images=[given], seed=1)
+        self.assertEqual((p.used["width"], p.used["height"]), (512, 256))
+        latent = W.by_class(p.api, "EmptySD3LatentImage")[0][1]["inputs"]
+        self.assertEqual((latent["width"], latent["height"]), (512, 256))
+        self.assertEqual(p.warnings, [])
+
+    def test_klein_edit_with_no_size_asked_takes_its_pictures_size(self):
+        given = self._picture((640, 640))
+        p = R.plan(self.game, "edit", type_id="coin", step="art", workflow="klein-base-4b-edit",
+                   images=[given], seed=1)
+        self.assertEqual((p.used["width"], p.used["height"]), (640, 640))
+        self.assertEqual(p.warnings, [])
+
+    def test_an_asked_for_size_still_wins_over_the_picture(self):
+        given = self._picture((512, 256))
+        p = R.plan(self.game, "edit", type_id="coin", step="art", workflow="zimage-turbo-edit",
+                   images=[given], size=(384, 384), seed=1)
+        self.assertEqual((p.used["width"], p.used["height"]), (384, 384))
+        # The ask was someone's choice, so the pool warning still speaks.
+        self.assertEqual(len(p.warnings), 1)
+
+    def test_a_picture_off_the_latent_grain_floors_to_it(self):
+        given = self._picture((510, 250))
+        p = R.plan(self.game, "edit", type_id="coin", step="art", workflow="zimage-turbo-edit",
+                   images=[given], seed=1)
+        self.assertEqual((p.used["width"], p.used["height"]), (504, 248))
+
+    def test_a_still_with_a_reference_picture_keeps_the_pool_default(self):
+        # A still's picture is a reference, not the thing being redrawn:
+        # the picture-size rule is the edit kind's alone.
+        given = self._picture((512, 256))
+        p = R.plan(self.game, "still", type_id="coin", step="art", workflow="klein-base-4b",
+                   images=[given], seed=1)
+        self.assertEqual((p.used["width"], p.used["height"]), (1024, 1024))
+
+
 class Cancel(Base):
     def test_cancelled_reaches_the_wait_and_saves_nothing(self):
         from depthdriver.comfy.client import ComfyCancelled
