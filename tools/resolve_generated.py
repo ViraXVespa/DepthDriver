@@ -18,7 +18,7 @@ The rules, per generated file:
 - If one side of the merge deleted the file, it is refused: whether the
   file should exist is a person's decision, not the generator's.
 - Two files are generated only in part — the command table in docs/CLI.md
-  and the tool inventory in docs/design/mcp-server.md; the rest of each is
+  and the tool inventory in design/mcp-server.md; the rest of each is
   hand-written prose. Those resolve only when every conflict hunk sits
   inside the generated table; the table is then spliced fresh from its
   source and the already-merged prose around it is kept. A hunk in the
@@ -94,8 +94,8 @@ GENERATED = [
         "kind": "table",
     },
     {
-        "name": "the tool inventory in docs/design/mcp-server.md",
-        "patterns": ["docs/design/mcp-server.md"],
+        "name": "the tool inventory in design/mcp-server.md",
+        "patterns": ["design/mcp-server.md"],
         "tool": "mcp_doc",
         "sources": ["depthdriver/mcp/", "depthdriver/imaging/cli.py"],
         "kind": "table",

@@ -7,6 +7,10 @@
 A local-first art pipeline for game developers: saved ComfyUI workflows, a phone studio for approvals,
 and a Build list that knows which models actually work.</p>
 
+<p align="center"><b>And it tells you what's broken.</b> Every model and workflow is marked Working, Broken or
+Untested, and after each run the studio asks "Did that work?" — when something fails, DepthDriver says so,
+in plain words, instead of failing quietly.</p>
+
 <p align="center"><b>📱 Built for non-technical people first.</b> The studio is phone-first and speaks plain words:
 no nodes, no terminals, no file names on screen. If you can review photos on your phone, you can run it.</p>
 
@@ -317,6 +321,18 @@ One rule above all: **workflow-first.** Anything that makes pixels, meshes, audi
 workflow; Python only fills its `DD:*` inputs and does the non-generative work around it. Start with
 [CONTRIBUTING.md](CONTRIBUTING.md). Please follow the [Code of Conduct](CODE_OF_CONDUCT.md); report security
 problems as described in [SECURITY.md](SECURITY.md).
+
+## The family
+
+DepthDriver is one of three projects developed in tandem:
+
+- **[WhatDwellsBelow](https://github.com/ViraXVespa/WhatDwellsBelow)** — the game DepthDriver builds <!-- release-check: allow -->
+  content for; play it on [itch.io](https://viraxvespa.itch.io/wdb). <!-- release-check: allow -->
+- **[GameRight](https://github.com/ViraXVespa/GameRight)** — the portable agent coding harness both
+  projects are built with.
+
+All three are being built with AI agents, in the open — that story is a thread running through them,
+and the other repos are where to watch it happen.
 
 ## License
 

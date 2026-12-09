@@ -1,6 +1,6 @@
 """The MCP doc inventory guard (tools/mcp_doc.py).
 
-The inventory table in docs/design/mcp-server.md is generated from the MCP
+The inventory table in design/mcp-server.md is generated from the MCP
 registry; these tests hold the guard to that: the committed doc matches the
 registry, the registry list the guard composes is the list a live server
 actually serves, and a drifted doc fails the check.
