@@ -27,8 +27,7 @@ depthdriver/drivers/             the pipeline steps that make or finish an asset
 depthdriver/blender/             scripts that run inside Blender (capture, pose, stand-in); never imported
 depthdriver/export/godot/        tileset.py (blob-47 and Wang TileSet .tres for a packed sheet)
 depthdriver/cli/runner.py        shared tool plumbing: text or --json output, exit codes 0/1/2/3
-depthdriver/catalog/             actions.yaml (every studio action, plain words, milestone), fields.yaml (presets),
-                                 spec.yaml (milestones and open spec items for the Build list and the roadmap)
+depthdriver/catalog/             actions.yaml (every studio action, plain words, milestone), fields.yaml (presets)
 depthdriver/studio/              server.py (HTTP, PIN), api.py (routes), backend.py (real mode),
                                  sim.py + fakes.py (practice mode), web/ (the phone page, no build step)
 depthdriver/templates/game/      what dd init copies
@@ -61,8 +60,10 @@ finishes, the page that started it asks "Did that work?" and the answer marks bo
 picker, a "Mark the model too" checkbox (on by default) lets one answer mark the action alone or the action
 and the workflow it used. Marks record `by` from the
 host file `[me] name` when it is set. Every change rewrites
-`BUILD.md` from the catalog, the marks, `[[seams]]` and `catalog/spec.yaml`; the output has no clock in it, so
-`dd build-list --check` is exact. `docs/ROADMAP.md` comes from the same catalogs with no game marks.
+`BUILD.md` from the catalog, the marks and `[[seams]]`; the output has no clock in it, so
+`dd build-list --check` is exact. DepthDriver's own roadmap is separate machinery: its source
+is `design/roadmap.yaml`, rendered by the GameRight tooling (docs/GAMERIGHT.md) and read
+in-tool by `depthdriver/core/roadmap.py`.
 
 **Store.** Records, the index and approved files are committed (`depthdriver/subjects/`); approving a picture
 copies it to `subjects/<type>/<id>/`, and un-approving removes that copy. Scratch (`depthdriver/wip/`) is not

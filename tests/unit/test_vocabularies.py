@@ -10,7 +10,7 @@ from pathlib import Path
 
 from depthdriver import PKG_DIR
 from depthdriver.config.schema import schema as load_schema
-from depthdriver.core import buildlist, jobs, status
+from depthdriver.core import jobs, status
 from depthdriver.smoke import coverage, verdicts
 
 WEB_JS = PKG_DIR / "studio" / "web" / "js"
@@ -59,20 +59,27 @@ class Marks(unittest.TestCase):
             self.assertEqual(tools[name].schema["properties"]["scope"]["enum"], list(status.SCOPES), name)
 
 
-class SpecItems(unittest.TestCase):
-    def test_spec_schema_enums_are_the_buildlist_vocabularies(self):
-        sch = load_schema("spec")
-        item_enum = sch["properties"]["items"]["items"]["properties"]["status"]["enum"]
-        self.assertEqual(item_enum, list(buildlist.ITEM_STATES))
-        milestone_enum = sch["properties"]["milestone_states"]["additionalProperties"]["enum"]
-        self.assertEqual(milestone_enum, list(buildlist.MILESTONE_STATES))
-
+class RoadmapItems(unittest.TestCase):
+    # The spec schema and its buildlist vocabularies retired with
+    # spec.yaml (issue #588). The vocabulary now lives in
+    # core.roadmap, and the surfaces that speak it must agree with it:
+    # the MCP roadmap tool's status list is its open half, and every
+    # status the source itself uses is in it.
     def test_mcp_roadmap_status_list_is_the_open_vocabulary(self):
+        from depthdriver.core import roadmap
         from depthdriver.mcp import server as mcp
 
         tools = {t.name: t for t in mcp._build_tools()}
         enum = tools["roadmap"].schema["properties"]["status"]["enum"]
-        self.assertEqual(enum, [s for s in buildlist.ITEM_STATES if s != "done"])
+        self.assertEqual(enum, list(roadmap.OPEN_STATUSES))
+        self.assertEqual(roadmap.OPEN_STATUSES,
+                         tuple(s for s in roadmap.STATUSES if s != "done"))
+
+    def test_the_source_uses_only_the_vocabulary(self):
+        from depthdriver.core import roadmap
+
+        for i in roadmap.items():
+            self.assertIn(i["status"], roadmap.STATUSES, i["id"])
 
 
 class Smoke(unittest.TestCase):

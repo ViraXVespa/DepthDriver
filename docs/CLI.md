@@ -15,7 +15,7 @@ command's own `--help`; the bigger ones have feature docs too
 | `dd migrate` | move pre-unification marks into the store, move old marks to their new homes and remove mirrored link copies |
 | `dd profiles` | list the hardware profiles and what each one runs |
 | `dd studio` | start the phone studio |
-| `dd build-list` | write the game's depthdriver/BUILD.md (or DepthDriver's docs/ROADMAP.md) |
+| `dd build-list` | write the game's depthdriver/BUILD.md |
 | `dd status` | list the game's Working / Broken marks and notes (read only) |
 | `dd run` | run one saved ComfyUI workflow for a subject step (needs ComfyUI; --dry-run does not) |
 | `dd img` | image tools: crop, stack, compare, key, palette, ... (dd img --help) |

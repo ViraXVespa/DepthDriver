@@ -154,8 +154,8 @@ where the byline goes. `dd check` notes rows whose step or
 action no longer exists; `dd status` lists every row. Edit it from the studio; the studio rewrites `BUILD.md`
 after every change. By hand, run `dd build-list` afterwards.
 
-Spec items tagged `roadmap_only` in `depthdriver/catalog/spec.yaml` appear on DepthDriver's `docs/ROADMAP.md`
-only, not on a game's Build list.
+DepthDriver's own roadmap items (`design/roadmap.yaml`) never appear on a game's Build list:
+the list is the game's own work — its catalog rows, marks, seams and open questions.
 
 ## Host file (this machine only)
 
