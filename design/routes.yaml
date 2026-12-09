@@ -27,6 +27,9 @@ doors:
   bricks:
     file: design/bricks.md
     read_when: "bricks: the reusable step pieces a subject's workflow is assembled from"
+  code-map:
+    file: design/code-map.md
+    read_when: "which system owns which files: the checked inventory of the depthdriver package and the repo tools"
   cutout-rig:
     file: design/cutout-rig.md
     read_when: "turning one finished character picture into a 2D cutout rig"
