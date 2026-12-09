@@ -1418,6 +1418,7 @@ let reviewGroupBy = "method";
 let reviewCurrent = null;
 let reviewGroupOpen = null;
 let queueOrderIds = [];
+let groupOrderKeys = [];
 
 // The node itself: its head (the count still to go, the
 // arrangement chips, the queue browser) and the working
@@ -1666,6 +1667,7 @@ function reviewGroupCard(g, skipReasons, ui) {
 
 function reviewGroups(queue, skipReasons, ui) {
   const groups = groupQueue(queue, reviewGroupBy);
+  groupOrderKeys = groups.map((g) => g.key);
   if (!groups.some((g) => g.key === reviewGroupOpen))
     reviewGroupOpen = groups[0].key;
   return h("div", { class: "list" },
@@ -1887,6 +1889,41 @@ export async function smoke() {
     reviewCurrent = next || (queue[0] || {}).case || null;
     renderLocal();
   };
+  // The grouped arrangement's advance (issue #687), the counterpart
+  // of advanceLocal: a group act completes the group being worked —
+  // the same words left on all of it, the whole group skipped,
+  // reviewed or parked — so the stand moves to the next group: the
+  // one that followed the acted group in the group order as it
+  // stood, or the queue's new head when it was the last. The
+  // re-render alone cannot present that group: the live machinery
+  // carries the reader's place across the rebuild — every fold back
+  // to the state it stood in before the act (the next group shut)
+  // and the scroll back to where it was — so a card the render
+  // opened is shut again and wherever it stands is wherever the
+  // page happened to be. After the render, then, the acted group's
+  // card is shut and the next group's card is opened and brought
+  // into view, by name: the next group presents itself, ready to
+  // work, whichever of the acts was taken.
+  const advanceGroupLocal = async (actedKey) => {
+    if (!smokeData) return;
+    const groups = groupQueue(reviewQueue(allRows(smokeData)), reviewGroupBy);
+    const old = groupOrderKeys;
+    const next = old.slice(old.indexOf(actedKey) + 1)
+      .find((key) => groups.some((g) => g.key === key));
+    reviewGroupOpen = next || (groups[0] || {}).key || null;
+    await renderLocal();
+    if (!reviewGroupOpen) return;
+    if (actedKey && actedKey !== reviewGroupOpen) {
+      const acted = holder.querySelector(
+        `details.smoke-review-group[data-group="review:${actedKey}"]`);
+      if (acted) acted.open = false;
+    }
+    const el = holder.querySelector(
+      `details.smoke-review-group[data-group="review:${reviewGroupOpen}"]`);
+    if (!el) return;
+    el.open = true;
+    el.scrollIntoView({ block: "start" });
+  };
   const skipCase = async (caseId) => {
     const res = await post("/smoke/skip", { case: caseId });
     if (!res.ok) return showError(res);
@@ -1923,7 +1960,7 @@ export async function smoke() {
     }
     box.value = "";
     toast(`Left on all ${g.rows.length} cases`);
-    renderLocal();
+    await advanceGroupLocal(g.key);
   };
   const groupSkip = async (g) => {
     for (const r of g.rows) {
@@ -1932,7 +1969,7 @@ export async function smoke() {
       applySkip(r.case, res.data.skip);
     }
     toast("Skipped the group — moved to the back of the queue");
-    renderLocal();
+    await advanceGroupLocal(g.key);
   };
   const groupReview = async (g) => {
     for (const r of g.rows) {
@@ -1941,7 +1978,7 @@ export async function smoke() {
       applyReview(r.case, res.data.review);
     }
     toast("Marked the group reviewed");
-    renderLocal();
+    await advanceGroupLocal(g.key);
   };
   // The known-issue acts (issue #622): attach and park, per case and
   // per group — the group forms land as per-case records through the
@@ -2012,7 +2049,7 @@ export async function smoke() {
       applyKnown(r.case, res.data.known);
     }
     toast("Parked the group as known issues — out of the queue");
-    renderLocal();
+    await advanceGroupLocal(g.key);
   };
   const ui = { onNotes: updateCase, onFlag: flagCase, onSkip: skipCase, onReview: reviewCase,
     onGroupApply: groupApply, onGroupSkip: groupSkip, onGroupReview: groupReview,
