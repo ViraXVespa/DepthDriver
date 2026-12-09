@@ -6514,6 +6514,123 @@ class ReviewTests(unittest.TestCase):
         # an unparseable review still answers the owed-ness: no re-ask loop
         self.assertFalse(review_mod.review_owed(case, ledger_mod.load(self.ledger_file)))
 
+    # The recorded hollow pass (issue #684), verbatim from the ledger:
+    # the biome/art run of 2026-12-09 06:51, machine-failed as blank,
+    # whose review answered all three questions Yes and explained
+    # itself with the tail of the review prompt's own reply contract.
+    HOLLOW_PASS = ("Final Answer: Yes, Yes, Yes — your three answers, "
+                   "in the order the questions were asked.")
+    BIOME_PROMPT = ("One seamless texture: a grassy meadow floor of dense green "
+                    "grass blades and soft clover, top-down, filling the whole frame.")
+
+    def test_the_recorded_hollow_pass_records_unparseable(self):
+        """The recorded case itself: the run is the machine-failed
+        blank, the reply is the recorded one, and the review must no
+        longer stand as a pass — it records as failed to judge, its
+        answers unread, the hollow text kept as the evidence, and it
+        is not re-asked (a parsed verdict never is)."""
+        case = self.cases["action:generate@biome/art"]
+        self._record(case.id, verdict="fail",
+                     request={"prompt": self.BIOME_PROMPT, "negative": None,
+                              "seed": cases_mod.SEED, "size": [512, 512],
+                              "workflow": "fake", "settings": {}, "models": []})
+        seen = []
+
+        def ask(picture, prompt):
+            seen.append(prompt)
+            return self.HOLLOW_PASS
+
+        outcome = self._reviews(case.id, ask=ask)
+        self.assertEqual(outcome["results"][0]["outcome"], "unparseable")
+        self.assertEqual(len(seen), 1)  # a parsed pass is never re-asked
+        entry = ledger_mod.load(self.ledger_file)["cases"][case.id]
+        review = entry["review"]
+        self.assertEqual(review["outcome"], "unparseable")
+        self.assertIsNone(review["answers"])
+        self.assertEqual(review["explanation"],
+                         "your three answers, in the order the questions were asked.")
+        self.assertIn("repeats the review prompt's own words", review["hollow"])
+        self.assertEqual(entry["verdict"], "fail")  # the checkers' word stands
+        self.assertEqual(notes_mod.for_case(notes_mod.load(self.notes_file), case.id), [])
+        # the failed judgement still answers the owed-ness: no loop
+        self.assertFalse(review_mod.review_owed(case, ledger_mod.load(self.ledger_file)))
+
+    def test_a_content_bearing_pass_stands_clean(self):
+        """A pass whose explanation accounts for the picture — it
+        names what the run was asked to show and where it sits —
+        stands as a pass, exactly as the silent contract pass does."""
+        case = self.cases["workflow:qwen-int8"]
+        self._record(case.id)
+        reply = ("Final Answer: Yes, Yes, Yes\n"
+                 "The potion bottle stands centred on the plain background, "
+                 "the cork seated and the glass unbroken, with no smearing "
+                 "at the edges.")
+        outcome = self._reviews(case.id, ask=lambda p, t: reply)
+        self.assertEqual(outcome["results"][0]["outcome"], "pass")
+        entry = ledger_mod.load(self.ledger_file)["cases"][case.id]
+        self.assertEqual(entry["review"]["outcome"], "pass")
+        self.assertEqual(entry["review"]["answers"],
+                         {"performed": True, "looks_correct": True, "clear": True})
+        self.assertNotIn("hollow", entry["review"])
+        self.assertEqual(notes_mod.for_case(notes_mod.load(self.notes_file), case.id), [])
+
+    def test_a_pass_explanation_that_engages_nothing_is_hollow(self):
+        """A pass explained only in the review's own meta-words —
+        nothing the picture was asked to show, no place in the frame —
+        is the same failure in other words: recorded as failed to
+        judge, never as a clean pass."""
+        case = self.cases["workflow:qwen-int8"]
+        self._record(case.id)
+        reply = "Final Answer: Yes, Yes, Yes\nEverything looks correct and clear."
+        outcome = self._reviews(case.id, ask=lambda p, t: reply)
+        self.assertEqual(outcome["results"][0]["outcome"], "unparseable")
+        entry = ledger_mod.load(self.ledger_file)["cases"][case.id]
+        self.assertIn("names nothing the picture was asked to show",
+                      entry["review"]["hollow"])
+        self.assertIsNone(entry["review"]["answers"])
+
+    def test_the_mesh_path_is_not_validated(self):
+        """The boundary: the same hollow reply on a mesh case records
+        exactly as it did before this change — the mesh review path
+        is being rebuilt under #791, and this fix does not touch it."""
+        case = self.cases["workflow:hunyuan-2.0-mv"]
+        self._record(case.id, artifacts="mesh")
+        outcome = self._reviews(case.id, ask=lambda p, t: self.HOLLOW_PASS)
+        self.assertEqual(outcome["results"][0]["outcome"], "pass")
+        entry = ledger_mod.load(self.ledger_file)["cases"][case.id]
+        self.assertEqual(entry["review"]["outcome"], "pass")
+        self.assertNotIn("hollow", entry["review"])
+
+    def test_a_fail_is_not_validated(self):
+        """The validation guards passes only: a No stands on its
+        answer and flags, whatever its explanation does — un-flagging
+        a bad result over a badly explained No would invert the
+        failure this fix exists for."""
+        case = self.cases["workflow:qwen-int8-edit"]
+        self._record(case.id)
+        reply = ("Final Answer: Yes, No, Yes\n"
+                 "your three answers, in the order the questions were asked.")
+        outcome = self._reviews(case.id, ask=lambda p, t: reply)
+        self.assertEqual(outcome["results"][0]["outcome"], "fail")
+        self.assertTrue(outcome["results"][0]["flagged"])
+        entry = ledger_mod.load(self.ledger_file)["cases"][case.id]
+        self.assertNotIn("hollow", entry["review"])
+
+    def test_hollow_pass_reason_edges(self):
+        """The validator's own edges, directly: silence is the
+        contract's pass shape and is never hollow; with no content
+        words to test against (a run that sent no prompt), engagement
+        goes untested rather than failed — but the prompt's own words
+        are hollow at any vocabulary."""
+        vocab = review_mod._content_words({"request": {"prompt": self.BIOME_PROMPT}}, [])
+        self.assertIsNone(review_mod.hollow_pass_reason("", vocab))
+        self.assertIsNone(review_mod.hollow_pass_reason(
+            "Everything looks correct and clear.", set()))
+        self.assertIsNotNone(review_mod.hollow_pass_reason(
+            "your three answers, in the order the questions were asked.", set()))
+        self.assertIsNone(review_mod.hollow_pass_reason(
+            "Panel 2 matches the card: the grass runs to every edge.", vocab))
+
     def test_force_re_reviews_a_reviewed_run(self):
         """A run carrying its review is not owed — until forced: re-asking
         after the review step itself changed is what --force is for, and
