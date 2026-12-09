@@ -46,6 +46,15 @@ action asked for no size, so a biome material came back a flat near-white field 
 on Klein while Klein's own workflow case, sized by the same native rule, painted fine
 (issue #616). A workflow with no recorded pool is resolution-flexible and keeps its
 saved size.
+
+An edit run is the exception: it redraws the picture it was given, so with no size
+asked for, its size is that picture's own (floored to the latent's 8-pixel grain,
+the grain a decode comes back at whatever is asked) — the pool would resample the
+result away from what was edited (issue #694: a 256x256 card came back at 512x512,
+and under the pool rule would come back at 1024). A size asked for still wins over
+the picture, and the picture's size draws no pool warning: it was not asked for,
+it was given. An unreadable picture (a dry plan naming files that are not there)
+falls through to the pool rule.
 """
 from __future__ import annotations
 
@@ -98,6 +107,21 @@ def size_warning(w: dict, values: dict) -> str | None:
         return None
     return (f"{w['label']} is made for {native}x{native} pictures. {width}x{height} is far below that, "
             f"so faces and fine detail may come out muddled. The run goes ahead at {width}x{height} anyway.")
+
+
+def _picture_size(path: Path) -> tuple[int, int] | None:
+    """The size of the picture an edit run was given, floored to the latent's
+    8-pixel grain (a decode comes back at that grain whatever is asked), or
+    None when the file cannot be read — a dry plan may name pictures that are
+    not on disk, and those keep the caller's other defaults (issue #694)."""
+    try:
+        from PIL import Image
+
+        with Image.open(path) as im:
+            w, h = im.size
+    except OSError:
+        return None
+    return (max(8, w // 8 * 8), max(8, h // 8 * 8))
 
 
 def recipe_size(recipe: dict | None) -> tuple[int, int] | None:
@@ -259,6 +283,17 @@ def plan(game, kind: str, *, type_id: str, step: str, subject: str | None = None
         width = clean["width"]
     if "height" in clean:
         height = clean["height"]
+    picture_sized = False
+    if width is None and height is None and w["kind"] == "edit" and pictures:
+        # An edit's size is its picture's (see the module note, issue #694):
+        # the picture to change is the run's first picture, and a size it
+        # never had — the model's pool, a fallback square — resamples the
+        # result away from what was edited. Only a complete absence of an
+        # asked size defaults this way, the same rule as the pool below.
+        pic_size = _picture_size(pictures[0])
+        if pic_size is not None:
+            width, height = pic_size
+            picture_sized = True
     if width is None and height is None and w.get("native_px"):
         # No size asked for: the model's native pool decides (see the module
         # note) — the workflow file's saved latent size is a placeholder,
@@ -302,7 +337,9 @@ def plan(game, kind: str, *, type_id: str, step: str, subject: str | None = None
                        "DD:prompt input, so the words the run composed would never reach the model")
     values = {k: v for k, v in values.items() if k in have}
     used = {k: v for k, v in values.items() if k in SETTING_KEYS or k in ("lora", "lora_strength", "seconds")}
-    warning = size_warning(w, values)
+    # A picture-derived size is not an asked size: it draws no pool warning
+    # (issue #694) — the warning exists for sizes someone chose.
+    warning = None if picture_sized else size_warning(w, values)
     api = W.to_api(ui, values, set_widgets=set_widgets)
     problems = W.fill_problems(ui, api, values, set_widgets=set_widgets)
     if problems:
