@@ -662,6 +662,12 @@ def scenario(p, browser, base: str, shots: Path, tag: str, game_root: Path, seed
         pg.wait_for_selector("text=Approve this step")
         pg.click("button.primary:has-text('Approve this step')")
         pg.wait_for_timeout(600)
+        # The lore subject is linked to the hero, so the save flags it:
+        # the first tap turns the button into the warning (§7.3's confirm
+        # rule) and the deliberate second tap finishes.
+        if pg.locator("button.primary:has-text('approve anyway')").count():
+            pg.click("button.primary:has-text('approve anyway')")
+            pg.wait_for_timeout(600)
         rows = {s["id"]: s for s in r.subj("the-fall")["steps"]}
         assert rows["text"]["status"] == "done", rows["text"]
         if prompt_step:
@@ -1301,7 +1307,7 @@ def scenario(p, browser, base: str, shots: Path, tag: str, game_root: Path, seed
         # The generation's result shows the seed it was made with, so it can be reused by hand.
         seed = pics[0]["seed"]
         assert isinstance(seed, int), pics[0]
-        pg.click("summary:has-text('Details')")
+        pg.click("details.prov > summary")
         view = pg.inner_text("#view")
         assert "Variation number" in view and str(seed) in view, view
         pg.click("button:has-text('The checker missed this')")
