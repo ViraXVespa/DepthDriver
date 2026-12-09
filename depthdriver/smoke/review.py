@@ -592,8 +592,13 @@ def review_entry(case, entry: dict, *, ask, sheet_dir: Path,
     else:
         captions = (result_captions
                     + [f"REFERENCE — {desc.rstrip('.')}" for _path, desc in references])
+        # A mesh sheet keeps its clay drawings at the size they are
+        # drawn (768): fitted into the standard 512 cell, the thin
+        # structures of a side view reached the reviewer a few pixels
+        # wide and read as paper-thin or merged (issue #709).
         picture = build_sheet(panels, sheet_dir / f"{artifacts_mod.case_key(case.id)}-sheet.png",
-                              captions=captions)
+                              captions=captions,
+                              cell=768 if case.judge == "mesh" else 512)
     prompt = assemble_prompt(case, entry, references, result_count=len(images))
     reply = ask(picture, prompt)
     answers, explanation = parse_reply(reply)
