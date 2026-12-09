@@ -19,9 +19,10 @@
     </div>
     <div class="activity">
       <button id="jobs-pill" class="jobs-ind" hidden></button>
-      <span id="comfy-ticker" class="comfy-ticker" role="status" hidden><span class="comfy-dot"></span><span id="comfy-text" class="ticker-words"></span></span>
+      <button id="comfy-ticker" class="comfy-ticker" type="button" hidden aria-haspopup="true" aria-expanded="false" aria-controls="comfy-popout"><span class="comfy-dot"></span><span id="comfy-text" class="ticker-words"></span></button>
       <button id="feedback-btn" class="btn small-btn bug-btn" aria-label="Tell us what's wrong" title="Tell us what's wrong">&#128027;</button>
     </div>
+    <div id="comfy-popout" class="comfy-popout" hidden></div>
   </header>
   <div id="menu-back" class="menu-back" hidden></div>
   <nav id="menu" class="menu" aria-label="All sections" hidden>

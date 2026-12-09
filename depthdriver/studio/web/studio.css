@@ -89,7 +89,12 @@ button, input, select, textarea { font: inherit; color: inherit; }
 /* The header's ComfyUI ticker: a dot and a few words saying what the
    generation server is up to. It never grows the header — the title
    truncates first, then the ticker's own words. */
-.comfy-ticker { display: inline-grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: 6px; font-size: 12.5px; color: var(--muted); white-space: nowrap; flex: 0 1 auto; min-width: 0; }
+.comfy-ticker { display: inline-grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: 6px; font-size: 12.5px; color: var(--muted); white-space: nowrap; flex: 0 1 auto; min-width: 0; background: none; border: 0; padding: 4px 2px; margin: 0; font-family: inherit; cursor: pointer; text-align: left; }
+/* The ticker's popout (issue #581): the detail behind its words,
+   hanging from the header's right edge, over the page. */
+.comfy-popout { position: absolute; top: calc(var(--header-h) + 6px); right: 10px; z-index: 30; width: min(320px, calc(100vw - 20px)); background: var(--panel); border: 1px solid var(--line); border-radius: var(--r); box-shadow: var(--sh2); padding: 12px 14px; }
+.comfy-popout .comfy-row { display: flex; justify-content: space-between; gap: 14px; font-size: 13.5px; padding: 3px 0; }
+.comfy-popout p { margin: 6px 0 0; }
 .comfy-ticker .comfy-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--unknown); flex: none; }
 .comfy-ticker[data-state="idle"] .comfy-dot { background: var(--ok); }
 .comfy-ticker[data-state="working"] .comfy-dot { background: var(--run); animation: comfy-pulse 1.6s ease-in-out infinite; }
@@ -396,14 +401,35 @@ ul.notes li.resolved { opacity: 0.62; }
 .verify-group > summary { font-weight: 600; color: var(--text); }
 .verify-group .list { margin-top: 8px; }
 /* The combined bar (design §3's aggregate pattern): one track, one
-   denominator — passed / needs a look or out of date / failed filled
-   in, the unfilled remainder not completed. It carries no numbers;
-   the verdict line and the chips are its legend. */
+   denominator — the whole partition, one segment per category, so the
+   bar accounts for every case, the not-run-yet share included. It
+   carries no numbers; the verdict line and the category toggles in
+   the fields are its legend. */
 .aggbar { display: flex; height: 10px; background: #141118; border: 1px solid var(--line); border-radius: 999px; overflow: hidden; margin-top: 10px; }
 .aggbar > div { height: 100%; transition: width var(--dur-3) var(--ease-out); }
 .aggbar .seg-ok { background: var(--ok); }
 .aggbar .seg-warn { background: var(--warn); }
 .aggbar .seg-fail { background: var(--fail); }
+.aggbar .seg-stale { background: var(--warn); opacity: .45; }
+.aggbar .seg-run { background: var(--run); }
+.aggbar .seg-skip { background: var(--unknown); opacity: .55; }
+.aggbar .seg-cant { background: var(--unknown); opacity: .3; }
+/* The one-glance status (issue #581): the run's state as a word in its
+   meaning's colour, with its one supporting sentence beside it. */
+.smoke-status { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; margin-bottom: 6px; }
+.smoke-status-word { font-weight: 700; font-size: 15px; }
+.smoke-status[data-status="running"] .smoke-status-word { color: var(--run); }
+.smoke-status[data-status="waiting"] .smoke-status-word { color: var(--unknown); }
+.smoke-status[data-status="complete"] .smoke-status-word { color: var(--ok); }
+.smoke-status[data-status="blocked"] .smoke-status-word { color: var(--fail); }
+.smoke-status-line { color: var(--muted); font-size: 13.5px; }
+/* The bar is the fields' tap target (issue #581): a full-width quiet
+   button wearing the bar and its chevron. */
+.smoke-bar { display: flex; align-items: center; gap: 8px; width: 100%; min-height: var(--tap); background: none; border: none; padding: 2px 0; margin: 0; cursor: pointer; font: inherit; color: inherit; }
+.smoke-bar .aggbar { flex: 1; margin-top: 0; }
+.smoke-bar-chev { color: var(--muted); font-size: 12px; flex: none; }
+.smoke-blocked { margin-bottom: 10px; }
+.smoke-blocked p { margin: 0; }
 /* The filter chips' colour dots: a chip names its bucket's tone. */
 .fdot { --tone: var(--unknown); display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: var(--tone); margin-right: 6px; }
 .fdot.tone-ok { --tone: var(--ok); }
