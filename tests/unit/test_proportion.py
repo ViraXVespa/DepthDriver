@@ -318,6 +318,17 @@ class ClayPlates(unittest.TestCase):
         self._check(True, "side", grain=28.0)
 
 
+def plaque(path):
+    """A passing mannequin with its background baked in behind it: one thin
+    full-frame box at its back — the #641 specimen's shape (the front
+    projection is a solid rectangle, the side a clean profile)."""
+    mannequin(path, 0.20)
+    pts, tris = glb.load(path)
+    v, f = box(len(pts), -1.0, 1.0, 0.0, 2.0, -0.30, -0.26)
+    glb.write_glb(path, [tuple(p) for p in pts.tolist()] + v,
+                  [tuple(t) for t in tris.tolist()] + f)
+
+
 class Mesh(unittest.TestCase):
     def test_box_mannequin(self):
         gates = P.gates_for(spec())
@@ -328,6 +339,32 @@ class Mesh(unittest.TestCase):
             mannequin(path, 0.42)
             huge = P.check_glb(path, gates)
             self.assertTrue(any("head_wide" in f for f in huge["failed"]), huge["reason"])
+
+    def test_panel_mesh_fails_as_a_panel_not_as_proportions(self):
+        gates = P.gates_for(spec())
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "plaque.glb"
+            mannequin(path, 0.20)
+            clean = P.check_glb(path, gates)
+            self.assertTrue(clean["ok"], clean["reason"])
+            self.assertFalse(any("background_panel" in f for f in clean["failed"]))
+            plaque(path)
+            got = P.check_glb(path, gates)
+            self.assertFalse(got["ok"])
+            self.assertIn("front background_panel", got["failed"])
+            self.assertFalse(any("head_wide" in f or "thigh_thick" in f for f in got["failed"]),
+                             got["failed"])
+            self.assertIn("solid panel", got["front"]["reason"])
+            verdict = P.panel_verdict(path)
+            self.assertIsNotNone(verdict)
+            self.assertGreaterEqual(verdict["fill"], 0.9)
+            self.assertIn("panel", verdict["reason"])
+
+    def test_a_plain_body_has_no_panel_verdict(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "body.glb"
+            mannequin(path, 0.20)
+            self.assertIsNone(P.panel_verdict(path))
 
 
 if __name__ == "__main__":
