@@ -155,11 +155,36 @@ export function schemaEditor(fields, initial, { readOnly = false, onChange = () 
   const box = h("div");
   let parts = [];
   const known = new Set(fields.map((f) => f.key));
+  const missNotes = new Map();
+  const clearMiss = (key) => {
+    const note = missNotes.get(key);
+    if (note) { note.remove(); missNotes.delete(key); }
+    const part = parts.find(([k]) => k === key);
+    if (part) part[1].el.classList.remove("missing");
+  };
   const draw = () => {
-    parts = fields.map((f) => [f.key, typed(f, data[f.key], readOnly, onChange, { longRows })]);
+    parts = fields.map((f) => [f.key, typed(f, data[f.key], readOnly, () => { clearMiss(f.key); onChange(); }, { longRows })]);
     box.replaceChildren(...parts.map(([, p]) => p.el));
   };
   draw();
+  // A finish refusal names the fields it needs: mark each one where it
+  // sits (§7.3) and bring the first into view. Returns the first marked
+  // element, or null when no key matched a field.
+  const markMissing = (keys) => {
+    let first = null;
+    for (const [k, p] of parts) {
+      if (!keys.includes(k)) { clearMiss(k); continue; }
+      p.el.classList.add("missing");
+      if (!missNotes.has(k)) {
+        const note = h("div", { class: "field-miss" }, "Fill this in first.");
+        p.el.append(note);
+        missNotes.set(k, note);
+      }
+      if (!first) first = p.el;
+    }
+    if (first) first.scrollIntoView({ block: "center", behavior: "smooth" });
+    return first;
+  };
   const read = () => ({ ...Object.fromEntries(Object.entries(data).filter(([k]) => !known.has(k))), ...Object.fromEntries(parts.map(([k, p]) => [k, p.read()])) });
   const raw = h("textarea", { class: "mono", rows: 8, disabled: readOnly });
   const err = h("div", { class: "small" });
@@ -170,5 +195,5 @@ export function schemaEditor(fields, initial, { readOnly = false, onChange = () 
     } }, "Use this text"));
   const syncRaw = () => { raw.value = JSON.stringify(read(), null, 2); };
   syncRaw();
-  return { node: box, read, details, syncRaw };
+  return { node: box, read, details, syncRaw, markMissing };
 }
