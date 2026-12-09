@@ -6,12 +6,16 @@
 // #582/#584) — is counted from the same rows through the one
 // bucketing defined here, so the numbers reconcile by construction
 // (design §7.11, §13 rule 3). A row lands in exactly one category, in
-// this order: a failure is a failure even when it is also flagged; a
-// flag (a person's outstanding flagged note, or the VL review's on
-// the current run) or a run the checkers could not judge needs a
-// look before it can count as passed; then passed; then out of date;
-// the declared states (skipped, can't run) stand as themselves;
-// everything left has not run yet in any way that counts.
+// this order: a failure is a failure even when it is also flagged;
+// then out of date — staleness is decided before any flag is read,
+// because a stale case's evidence is superseded: whatever its last
+// run did, it is owed a run, not a review, and its flags ride
+// forward on its records to the fresh run (issue #646); then a flag
+// (a person's outstanding flagged note, or the VL review's on the
+// current run) or a run the checkers could not judge needs a look
+// before it can count as passed; then passed; the declared states
+// (skipped, can't run) stand as themselves; everything left has not
+// run yet in any way that counts.
 //
 // The categories ARE the page's accounting (issue #581): their counts
 // partition the case set — they sum to the total, with no overlaps
@@ -44,12 +48,22 @@ export function reviewNeedsLook(row) {
     && (e.review.outcome === "fail" || e.review.outcome === "unparseable"));
 }
 
-// The one bucketing. Its keys are the category keys below.
+// The one bucketing. Its keys are the category keys below. The
+// stale test stands above the flag test on purpose (issue #646): a
+// stale row's entry was recorded under a shape of the case that no
+// longer stands, so nothing about that run — not its failure, not
+// its flags — is a judgement still owed. (A fresh failure is never
+// misread as stale: the coverage layer only calls a run stale when
+// its fingerprint is not the case's current one, and a `fail` state
+// is by construction a current run's verdict.) The flags themselves
+// are not lost: they live on the case's notes, keyed to the case,
+// and when the fresh run lands they count again — against evidence
+// that is actually current.
 export function categoryOf(row) {
   if (row.state === "fail") return "failed";
+  if (row.state === "stale") return "stale";
   if ((row.flagged || 0) > 0 || reviewNeedsLook(row) || row.state === "unjudged") return "look";
   if (row.state === "pass" || row.state === "workflow-only") return "passed";
-  if (row.state === "stale") return "stale";
   if (row.state === "skipped") return "skipped";
   if (row.state === "missing" || row.state === "not-wired") return "cantrun";
   return "notrun";
@@ -87,7 +101,15 @@ export const COMPLETED_CATEGORIES = ["passed", "failed", "look", "stale"];
 // filed — it stands in the Known issues pool while the attached
 // issue tracks the fix). The counts and the verdict line read these
 // same predicates, so the header's numbers and the bands' contents
-// can never disagree.
+// can never disagree. A stale case stands in none of the pools,
+// whatever its records say (issue #646): the bucketing puts it in
+// Out of date before any flag or record is read, so it is in neither
+// the failed nor the needs-a-look category the pools split — the
+// eyes + reviewed + known reconciliation is untouched, and the case
+// waits in the Out of date band for the run it is owed. Its review,
+// skip and park records are snapshots of the superseded run and
+// stop speaking when the fresh run lands (the notes layer's rule);
+// its outstanding flags, keyed to the case, count again then.
 
 const EYES_CATEGORIES = ["failed", "look"];
 export const needsEyes = (row) => EYES_CATEGORIES.includes(categoryOf(row)) && !row.review && !row.proof_failed && !isParked(row);
