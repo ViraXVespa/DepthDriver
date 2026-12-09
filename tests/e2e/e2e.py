@@ -2106,6 +2106,11 @@ def real_mode_scenario(p, browser, game: Path, shots: Path, tag: str) -> Run:
               };
             """)
             pg.goto(base + "/#/smoke")
+            # A hash-only hop from the home page would keep the old
+            # document, and the init script above would never run in
+            # it; a reload guarantees a fresh document carrying the
+            # counter, wherever the scenario left the browser.
+            pg.reload()
             pg.wait_for_selector(".smoke-verdict")
             smoke_browse_all(pg)
 
