@@ -74,6 +74,18 @@ mostly prose in `design/`.
   both carry props are two links, not a copy), and `dd check` names any game still holding one.
   Existing `{rel, id}` links read as untyped until a relation is declared.
 
+  A prop declaration is the bare kind word (`props: {chance: number}`), or an object when a prop
+  needs more shape: `{kind: choice, values: [...], many: true, required: true}` (shipped, #773).
+  The kinds are `text`, `number`, `bool` and `choice` — a choice value must be one of the declared
+  `values`, and the refusal names the list. `many: true` stores a list of the kind (one given value
+  stores as a one-item list; each item is validated; a repeat is refused), and `required: true`
+  makes a link without the prop a refusal. The starter's cast dynamics relations declare `stance`
+  in this shape — a list-valued choice prop carrying a link's opposed shades as data, the
+  dual-valence case (#729) that a free-text note used to carry alone: a guardian protects her ward
+  with stance `[dutiful, lethal]`, "it's my job" and "shoot you" both as data, the note keeping the
+  quotes. The line the design draws through tone: what a reader reads stays a text prop (the
+  `register` on `dispatches`); what a system must reason about becomes choice values.
+
   A **symmetric** relation (its inverse is itself — `related`, lore to lore) is the one link from both
   sides (shipped, #723): adding it from the other side is the same link, so the data layer stores no
   second copy for `dd check` to flag — with different values than the stored link carries it is refused,
