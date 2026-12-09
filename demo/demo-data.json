@@ -13903,7 +13903,7 @@
           "mesh": null,
           "negative": null,
           "pictures": [
-            "card"
+            "card1024"
           ],
           "prompt": "Change the blue circle to a yellow circle. Keep the red square, the yellow triangle, the purple rectangle and the green background exactly as they are, and change nothing else."
         },
@@ -13951,7 +13951,7 @@
           "mesh": null,
           "negative": null,
           "pictures": [
-            "card"
+            "card1024"
           ],
           "prompt": "Change the blue circle to a yellow circle. Keep the red square, the yellow triangle, the purple rectangle and the green background exactly as they are, and change nothing else."
         },
@@ -14001,7 +14001,7 @@
           "mesh": null,
           "negative": null,
           "pictures": [
-            "card"
+            "card1024"
           ],
           "prompt": "Change the blue circle to a yellow circle. Keep the red square, the yellow triangle, the purple rectangle and the green background exactly as they are, and change nothing else."
         },
