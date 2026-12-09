@@ -1,0 +1,283 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>DepthDriver showroom — what it does, by the problem it solves</title>
+<style>
+:root { color-scheme: dark; --bg:#171219; --panel:#241a2e; --panel2:#2d2138;
+  --ink:#f3e9dc; --dim:#c9b8a6; --line:#4a3858; --accent:#ffb347; --good:#7fd08c;
+  --warn:#ffc46b; --plan:#b8a6e8; }
+* { box-sizing: border-box; }
+body { margin:0; background:var(--bg); color:var(--ink);
+  font:16px/1.55 system-ui, -apple-system, "Segoe UI", sans-serif; }
+header, main, footer { max-width:1080px; margin:0 auto; padding:0 20px; }
+header { padding-top:44px; }
+h1 { font-size:2.3rem; margin:0 0 6px; }
+.lede { color:var(--dim); font-size:1.1rem; max-width:44em; }
+nav.problems { display:flex; flex-wrap:wrap; gap:8px; margin:22px 0 4px; }
+nav.problems a { color:var(--ink); background:var(--panel); border:1px solid var(--line);
+  border-radius:999px; padding:6px 14px; text-decoration:none; font-size:.92rem; }
+nav.problems a:hover { border-color:var(--accent); }
+section.problem { margin-top:44px; }
+section.problem > h2 { font-size:1.5rem; margin:0 0 4px; }
+.answer { margin:0 0 2px; }
+.status { color:var(--warn); margin:0 0 16px; }
+.cards { display:grid; grid-template-columns:repeat(auto-fill,minmax(300px,1fr)); gap:16px; }
+.card { background:var(--panel); border:1px solid var(--line); border-radius:14px;
+  padding:18px; display:flex; flex-direction:column; gap:10px; }
+.card.spotlight { background:var(--panel2); border-color:var(--accent); }
+.card h3 { margin:0; font-size:1.05rem; line-height:1.35; }
+.card p { margin:0; }
+.proof { align-self:flex-start; font-size:.8rem; font-weight:700; letter-spacing:.04em;
+  text-transform:uppercase; padding:3px 10px; border-radius:999px; border:1px solid var(--line); }
+.proof.proved { color:var(--good); border-color:var(--good); }
+.proof.planned { color:var(--plan); border-color:var(--plan); }
+.detail, .fact { color:var(--dim); font-size:.94rem; }
+figure { margin:0; }
+figure img { width:100%; border-radius:10px; border:1px solid var(--line); }
+figcaption { color:var(--dim); font-size:.85rem; margin-top:6px; }
+.awaiting, .demo-example { border:1px dashed var(--line); border-radius:10px;
+  padding:12px 14px; color:var(--dim); font-size:.94rem; }
+.try { margin-top:auto; }
+.try a, .demo-example a { color:var(--accent); }
+.toolkit { margin-top:52px; background:var(--panel); border:1px solid var(--line);
+  border-radius:14px; padding:20px; }
+footer { color:var(--dim); font-size:.88rem; padding-top:36px; padding-bottom:44px; }
+a { color:var(--accent); }
+</style>
+</head>
+<body>
+<header>
+<h1>The DepthDriver showroom</h1>
+<p class="lede">What DepthDriver does, organised by the problem you bring to it — not by its insides. Every card states its proof status in plain words, and where a real example does not exist yet, the card says so instead of dressing up. The only proved hardware baseline is a 16 GB graphics card; the proved engine is Godot.</p>
+<nav class="problems">
+<a href="#problem-1">My AI characters won&#x27;t stay the same character.</a>
+<a href="#problem-2">Iteration volume eats my budget in paid generation quotas.</a>
+<a href="#problem-3">What my characters are keeps getting lost between sessions and tools.</a>
+<a href="#problem-4">I never know which models and workflows actually work until one wastes my evening.</a>
+<a href="#problem-5">Reviewing generations means nodes, terminals, and filenames.</a>
+<a href="#problem-6">I get pictures, not game-ready content.</a>
+</nav>
+</header>
+<main>
+<section class="problem" id="problem-1">
+<h2>“My AI characters won&#x27;t stay the same character.”</h2>
+<p class="answer">Subjects with depth: one record per character carrying features, style lock, and linked assets; consistency is structural.</p>
+<p class="status">The mechanism is proved. A public demonstration is still owed, so some cards below are waiting for their example.</p>
+<div class="cards">
+<article class="card">
+<h3><span class="emoji" aria-hidden="true">🧩</span> Your own subject types</h3>
+<p class="what">steps, fields, lists, gates, per-step recipes</p>
+<p class="proof proved">Proved</p>
+<div class="awaiting"><p>Example still to come. Real output from the generation phase will stand here when it exists — until then this card claims the mechanism, not a demonstration.</p></div>
+<p class="try"><a href="https://viraxvespa.github.io/DepthDriver/demo/">See subjects in the live demo →</a></p>
+</article>
+<article class="card">
+<h3><span class="emoji" aria-hidden="true">🎨</span> Style lock composed into every run, model picker</h3>
+<p class="proof proved">Proved</p>
+<div class="awaiting"><p>Example still to come. Real output from the generation phase will stand here when it exists — until then this card claims the mechanism, not a demonstration.</p></div>
+<p class="try"><a href="https://viraxvespa.github.io/DepthDriver/demo/">See subjects in the live demo →</a></p>
+</article>
+<article class="card">
+<h3><span class="emoji" aria-hidden="true">🎨</span> Art style packs</h3>
+<p class="what">pixel art, painted, low-poly... as contributable presets</p>
+<p class="proof proved">Proved</p>
+<div class="awaiting"><p>Example still to come. Real output from the generation phase will stand here when it exists — until then this card claims the mechanism, not a demonstration.</p></div>
+<p class="fact">Shipping today, read from the packs themselves: Flat finish (<code>flat-finish</code>), Pixel art (<code>pixel-art</code>). Other styles are contributable presets, not shipped packs.</p>
+<p class="try"><a href="https://viraxvespa.github.io/DepthDriver/demo/">See subjects in the live demo →</a></p>
+</article>
+</div>
+</section>
+<section class="problem" id="problem-2">
+<h2>“Iteration volume eats my budget in paid generation quotas.”</h2>
+<p class="answer">Whole pipeline on your own GPU through saved local workflows; no paid APIs, no cloud.</p>
+<p class="status">Proved on a 16 GB graphics card — the only proved baseline.</p>
+<div class="cards">
+<article class="card">
+<h3><span class="emoji" aria-hidden="true">🧱</span> Ops</h3>
+<p class="what">the tools as named pipeline steps; recipes can run an <code>ops</code> chain and prepare filtered views for a vision-language review; third-party ops are off by default</p>
+<p class="proof proved">Proved</p>
+<div class="awaiting"><p>Example still to come. Real output from the generation phase will stand here when it exists — until then this card claims the mechanism, not a demonstration.</p></div>
+<p class="try"><a href="https://github.com/ViraXVespa/DepthDriver/blob/main/docs/SETUP.md">Set up your own machine →</a></p>
+</article>
+<article class="card">
+<h3><span class="emoji" aria-hidden="true">🖥️</span> Hardware profiles</h3>
+<p class="what">16 GB official baseline, 8 / 12 / 24 GB community recommendations; build your own in the studio&#x27;s Hardware page, with license-gated models flagged before any download</p>
+<p class="proof proved">Proved, with limits</p>
+<p class="detail">Proved — 16 GB measured; others untested.</p>
+<figure><img src="../docs/media/this-pc.png" alt="This PC: the hardware profile and how each model setup fits. The studio in practice mode, on a made-up game — placeholder pictures, the real surface." loading="lazy"><figcaption>This PC: the hardware profile and how each model setup fits. The studio in practice mode, on a made-up game — placeholder pictures, the real surface.</figcaption></figure>
+<p class="try"><a href="https://github.com/ViraXVespa/DepthDriver/blob/main/docs/SETUP.md">Set up your own machine →</a></p>
+</article>
+<article class="card">
+<h3><span class="emoji" aria-hidden="true">🧭</span> Scenario routing</h3>
+<p class="what">combine contributed types, bricks and workflows for what you ask for</p>
+<p class="proof proved">Proved</p>
+<div class="awaiting"><p>Example still to come. Real output from the generation phase will stand here when it exists — until then this card claims the mechanism, not a demonstration.</p></div>
+<p class="try"><a href="https://github.com/ViraXVespa/DepthDriver/blob/main/docs/SETUP.md">Set up your own machine →</a></p>
+</article>
+</div>
+</section>
+<section class="problem" id="problem-3">
+<h2>“What my characters are keeps getting lost between sessions and tools.”</h2>
+<p class="answer">One source of truth per subject: design, art, and lore in a single record that travels with the game repo.</p>
+<p class="status">Proved.</p>
+<div class="cards">
+<article class="card">
+<h3><span class="emoji" aria-hidden="true">🗂️</span> Subject store in your repo</h3>
+<p class="what">approved pictures travel with it</p>
+<p class="proof proved">Proved</p>
+<div class="awaiting"><p>Example still to come. Real output from the generation phase will stand here when it exists — until then this card claims the mechanism, not a demonstration.</p></div>
+<p class="try"><a href="https://viraxvespa.github.io/DepthDriver/demo/">See the store in the live demo →</a></p>
+</article>
+<article class="card">
+<h3><span class="emoji" aria-hidden="true">🛡️</span> Protect list</h3>
+<p class="what">actions the studio refuses on a subject you never want regenerated</p>
+<p class="proof proved">Proved</p>
+<div class="awaiting"><p>Example still to come. Real output from the generation phase will stand here when it exists — until then this card claims the mechanism, not a demonstration.</p></div>
+<p class="try"><a href="https://viraxvespa.github.io/DepthDriver/demo/">See the store in the live demo →</a></p>
+</article>
+<article class="card">
+<h3><span class="emoji" aria-hidden="true">🗃️</span> One source of truth</h3>
+<p class="what">lore, dialog, typed links between things, export into the game</p>
+<p class="proof proved">Proved</p>
+<div class="awaiting"><p>Example still to come. Real output from the generation phase will stand here when it exists — until then this card claims the mechanism, not a demonstration.</p></div>
+<p class="try"><a href="https://viraxvespa.github.io/DepthDriver/demo/">See the store in the live demo →</a></p>
+</article>
+</div>
+</section>
+<section class="problem" id="problem-4">
+<h2>“I never know which models and workflows actually work until one wastes my evening.”</h2>
+<p class="answer">Working / Broken / Untested marks, the studio asks &quot;Did that work?&quot; after each run, the Build list keeps the answer.</p>
+<p class="status">Proved.</p>
+<div class="cards">
+<article class="card">
+<h3><span class="emoji" aria-hidden="true">🏷️</span> Working / Broken marks, notes, &quot;Did that work?&quot;</h3>
+<p class="proof proved">Proved</p>
+<figure><img src="../docs/media/did-that-work.png" alt="After a run the studio asks: Did that work? The studio in practice mode, on a made-up game — placeholder pictures, the real surface." loading="lazy"><figcaption>After a run the studio asks: Did that work? The studio in practice mode, on a made-up game — placeholder pictures, the real surface.</figcaption></figure>
+<p class="try"><a href="https://viraxvespa.github.io/DepthDriver/demo/">See the Build list in the live demo →</a></p>
+</article>
+<article class="card spotlight">
+<h3>It tells you what's broken</h3>
+<p class="proof proved">Proved</p>
+<p>Every model and workflow is marked Working, Broken or</p>
+<p class="try"><a href="https://viraxvespa.github.io/DepthDriver/demo/">See the marks in the live demo →</a></p>
+</article>
+<article class="card">
+<h3><span class="emoji" aria-hidden="true">📋</span> Build list in the game repo, with a CI staleness check</h3>
+<p class="proof proved">Proved</p>
+<figure><img src="../docs/media/build-list.png" alt="The Build list: Broken first, with the note left on the phone. The studio in practice mode, on a made-up game — placeholder pictures, the real surface." loading="lazy"><figcaption>The Build list: Broken first, with the note left on the phone. The studio in practice mode, on a made-up game — placeholder pictures, the real surface.</figcaption></figure>
+<p class="try"><a href="https://viraxvespa.github.io/DepthDriver/demo/">See the Build list in the live demo →</a></p>
+</article>
+<article class="card">
+<h3><span class="emoji" aria-hidden="true">🔍</span> Picture checks and auto-tune (Qwen3-VL)</h3>
+<p class="proof proved">Proved</p>
+<div class="awaiting"><p>Example still to come. Real output from the generation phase will stand here when it exists — until then this card claims the mechanism, not a demonstration.</p></div>
+<p class="try"><a href="https://viraxvespa.github.io/DepthDriver/demo/">See the Build list in the live demo →</a></p>
+</article>
+<article class="card">
+<h3><span class="emoji" aria-hidden="true">📊</span> Benchmarks</h3>
+<p class="what">scored model setups, side-by-side gallery, batch runs from the studio</p>
+<p class="proof proved">Proved</p>
+<div class="awaiting"><p>Example still to come. Real output from the generation phase will stand here when it exists — until then this card claims the mechanism, not a demonstration.</p></div>
+<p class="try"><a href="https://github.com/ViraXVespa/DepthDriver/blob/main/docs/BENCHMARKS.md">How benchmarks work →</a></p>
+</article>
+</div>
+</section>
+<section class="problem" id="problem-5">
+<h2>“Reviewing generations means nodes, terminals, and filenames.”</h2>
+<p class="answer">A phone studio in plain words: describe it, approve it from your phone, ship it to your game.</p>
+<p class="status">Proved — and the live demo is public, below.</p>
+<div class="cards">
+<article class="card">
+<h3><span class="emoji" aria-hidden="true">🌐</span> Live demo on GitHub Pages</h3>
+<p class="what">the studio in practice mode, in your browser</p>
+<p class="proof proved">Proved</p>
+<div class="demo-example"><p>This one is live: <a href="https://viraxvespa.github.io/DepthDriver/demo/">open the studio demo</a> and look around — practice mode, made-up data, nothing to install.</p></div>
+<p class="try"><a href="https://viraxvespa.github.io/DepthDriver/demo/">Open the live demo →</a></p>
+</article>
+<article class="card">
+<h3><span class="emoji" aria-hidden="true">📱</span> Phone-first studio on your network, optional PIN</h3>
+<p class="proof proved">Proved</p>
+<figure><img src="../docs/media/home.png" alt="The studio home on a phone: what needs your OK, and every subject type. The studio in practice mode, on a made-up game — placeholder pictures, the real surface." loading="lazy"><figcaption>The studio home on a phone: what needs your OK, and every subject type. The studio in practice mode, on a made-up game — placeholder pictures, the real surface.</figcaption></figure>
+<p class="try"><a href="https://viraxvespa.github.io/DepthDriver/demo/">Open the live demo →</a></p>
+</article>
+<article class="card">
+<h3><span class="emoji" aria-hidden="true">🧪</span> Practice mode</h3>
+<p class="what">the whole studio with placeholder results, separate store</p>
+<p class="proof proved">Proved</p>
+<figure><img src="../docs/media/pictures.png" alt="A step with four pictures waiting for your OK — practice mode&#x27;s placeholder figures. The studio in practice mode, on a made-up game — placeholder pictures, the real surface." loading="lazy"><figcaption>A step with four pictures waiting for your OK — practice mode&#x27;s placeholder figures. The studio in practice mode, on a made-up game — placeholder pictures, the real surface.</figcaption></figure>
+<p class="try"><a href="https://viraxvespa.github.io/DepthDriver/demo/">Open the live demo →</a></p>
+</article>
+<article class="card">
+<h3><span class="emoji" aria-hidden="true">✅</span> Approvals with gates</h3>
+<p class="what">a step opens only when the one before is approved</p>
+<p class="proof proved">Proved</p>
+<figure><img src="../docs/media/steps.png" alt="A subject&#x27;s steps: done, needs your OK, locked. The studio in practice mode, on a made-up game — placeholder pictures, the real surface." loading="lazy"><figcaption>A subject&#x27;s steps: done, needs your OK, locked. The studio in practice mode, on a made-up game — placeholder pictures, the real surface.</figcaption></figure>
+<p class="try"><a href="https://viraxvespa.github.io/DepthDriver/demo/">Open the live demo →</a></p>
+</article>
+</div>
+</section>
+<section class="problem" id="problem-6">
+<h2>“I get pictures, not game-ready content.”</h2>
+<p class="answer">Steps carry a subject from concept through pictures, models, clips, and sound to export into the game.</p>
+<p class="status">Proved for Godot — the proved engine. Other engines import the exported files.</p>
+<div class="cards">
+<article class="card">
+<h3><span class="emoji" aria-hidden="true">🛠️</span> Built-in image tools (<code>dd img</code>)</h3>
+<p class="what">crop, trim, stack, sheets, diff and heat maps (pictures or whole folders), source/target overlay and overlap, chroma key for any colour, palette snap, seamless tiles, Wang tile masks, edge and outline filters for model reviews, OCR readability check; JSON output for agents (<a href="https://github.com/ViraXVespa/DepthDriver/blob/main/docs/TOOLS.md">TOOLS.md</a>)</p>
+<p class="proof proved">Proved</p>
+<div class="awaiting"><p>Example still to come. Real output from the generation phase will stand here when it exists — until then this card claims the mechanism, not a demonstration.</p></div>
+<p class="try"><a href="https://github.com/ViraXVespa/DepthDriver/blob/main/docs/TOOLS.md">The image tools, in full →</a></p>
+</article>
+<article class="card">
+<h3><span class="emoji" aria-hidden="true">🎞️</span> Clip tools (<code>dd clip</code>, optional ffmpeg)</h3>
+<p class="what">trim, join, captions, before/after wipe, X-sized export; 3D model one-body check (<code>dd mesh</code>)</p>
+<p class="proof proved">Proved</p>
+<div class="awaiting"><p>Example still to come. Real output from the generation phase will stand here when it exists — until then this card claims the mechanism, not a demonstration.</p></div>
+<p class="try"><a href="https://github.com/ViraXVespa/DepthDriver/blob/main/docs/TRIAL.md">Try DepthDriver in your own Godot project →</a></p>
+</article>
+<article class="card">
+<h3><span class="emoji" aria-hidden="true">🧊</span> 3D from pictures, refine, proportion checks, viewer</h3>
+<p class="proof proved">Proved</p>
+<div class="awaiting"><p>Example still to come. Real output from the generation phase will stand here when it exists — until then this card claims the mechanism, not a demonstration.</p></div>
+<p class="try"><a href="https://github.com/ViraXVespa/DepthDriver/blob/main/docs/TRIAL.md">Try DepthDriver in your own Godot project →</a></p>
+</article>
+<article class="card">
+<h3><span class="emoji" aria-hidden="true">🧱</span> Seamless tiles and Wang tilesets</h3>
+<p class="proof proved">Proved</p>
+<div class="awaiting"><p>Example still to come. Real output from the generation phase will stand here when it exists — until then this card claims the mechanism, not a demonstration.</p></div>
+<p class="try"><a href="https://github.com/ViraXVespa/DepthDriver/blob/main/docs/TRIAL.md">Try DepthDriver in your own Godot project →</a></p>
+</article>
+<article class="card">
+<h3><span class="emoji" aria-hidden="true">🏃</span> Rigging, animation, 2D frames, image-to-video</h3>
+<p class="proof proved">Proved</p>
+<div class="awaiting"><p>Example still to come. Real output from the generation phase will stand here when it exists — until then this card claims the mechanism, not a demonstration.</p></div>
+<p class="try"><a href="https://github.com/ViraXVespa/DepthDriver/blob/main/docs/TRIAL.md">Try DepthDriver in your own Godot project →</a></p>
+</article>
+<article class="card">
+<h3><span class="emoji" aria-hidden="true">📥</span> Bring in art you already have</h3>
+<p class="what">slice a sprite sheet into frames (or one picture), provenance recorded, reviewed and approved like made art (<code>dd ingest</code> or the studio)</p>
+<p class="proof proved">Proved</p>
+<div class="awaiting"><p>Example still to come. Real output from the generation phase will stand here when it exists — until then this card claims the mechanism, not a demonstration.</p></div>
+<p class="try"><a href="https://github.com/ViraXVespa/DepthDriver/blob/main/docs/TRIAL.md">Try DepthDriver in your own Godot project →</a></p>
+</article>
+<article class="card">
+<h3><span class="emoji" aria-hidden="true">🔊</span> Sound, Godot export, Preview</h3>
+<p class="proof proved">Proved</p>
+<p class="detail">Preview shows before/after, and a preview run packs the change into a copy of the game, runs it, and films it</p>
+<div class="awaiting"><p>Example still to come. Real output from the generation phase will stand here when it exists — until then this card claims the mechanism, not a demonstration.</p></div>
+<p class="try"><a href="https://github.com/ViraXVespa/DepthDriver/blob/main/docs/TRIAL.md">Try DepthDriver in your own Godot project →</a></p>
+</article>
+</div>
+</section>
+<section class="toolkit">
+<h2>Under the hood, for agents and scripts</h2>
+<p>The same pipeline is a command line and an agent surface: <strong>26 <code>dd</code> commands</strong> (<a href="https://github.com/ViraXVespa/DepthDriver/blob/main/docs/CLI.md">the CLI reference</a>) and <strong>103 MCP tools</strong> (<a href="https://github.com/ViraXVespa/DepthDriver/blob/main/design/mcp-server.md">the MCP inventory</a>) — both counts generated from the parser and the registry, like the rest of this page.</p>
+</section>
+</main>
+<footer>
+<p>Generated by <code>tools/build_showcase.py</code> from docs/FEATURES.md, the CLI parser, the MCP registry, README.md and styles/ — never edited by hand. Screenshots are the studio in practice mode on a made-up game; no model made those pictures. <a href="https://github.com/ViraXVespa/DepthDriver">DepthDriver on GitHub</a> · <a href="https://viraxvespa.github.io/DepthDriver/demo/">live studio demo</a></p>
+</footer>
+</body>
+</html>
