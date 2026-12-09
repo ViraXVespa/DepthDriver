@@ -199,12 +199,15 @@ def _request_from_plan(case, plan) -> dict:
     # composed but no model ever saw (issue #629). A prompt a run did
     # send stands exactly as sent, an empty one as the empty string it
     # was: None and "" are different facts and the record keeps them so.
-    return {"prompt": sent.get("prompt"),
-            "negative": sent.get("negative"),
-            "seed": used.get("seed"), "size": size,
-            "workflow": plan.workflow.get("id"),
-            "models": list((plan.workflow.get("models") or {}).get("files") or []),
-            "settings": {k: v for k, v in used.items() if k not in ("seed", "width", "height")}}
+    req = {"prompt": sent.get("prompt"),
+           "negative": sent.get("negative"),
+           "seed": used.get("seed"), "size": size,
+           "workflow": plan.workflow.get("id"),
+           "models": list((plan.workflow.get("models") or {}).get("files") or []),
+           "settings": {k: v for k, v in used.items() if k not in ("seed", "width", "height")}}
+    if getattr(plan, "streams_excluded", None):
+        req["streams_excluded"] = list(plan.streams_excluded)
+    return req
 
 
 def _request_from_result(spec: dict, result: dict, setups: list | None = None) -> dict:
@@ -230,6 +233,11 @@ def _request_from_result(spec: dict, result: dict, setups: list | None = None) -
         # How the output was made, in the run's own words — the variant's
         # exact colour change records here that no model ran.
         req["note"] = first["note"]
+    if first.get("streams_excluded"):
+        # The run left streams out of its subject (issue #744): the ledger
+        # request names them beside the prompt, so an ablated case result
+        # is attributable and never reads as a whole-subject one.
+        req["streams_excluded"] = list(first["streams_excluded"])
     if setups:
         req["setups"] = setups
     return req

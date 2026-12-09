@@ -786,13 +786,20 @@ def upload_lore(store: Store, filename: str, text: str, name: str | None = None,
     return store.load(doc["id"])
 
 
-def tag_pool(store: Store, type_id: str, subject_id: str) -> dict:
+def tag_pool(store: Store, type_id: str, subject_id: str, exclude=None) -> dict:
     """The tags a prompt can reference for one subject: its own tags, then the tags of
     everything it links to (in either direction), each named once with the subject it came
     from and the relation it came through (`rel`, None for the subject's own tags — the
     name a recipe's `{tags: <relation>}` form matches, as `graph` names the link).
-    Hand-written tags only; how tags are picked is decided (question 42)."""
-    doc = get(store, type_id, subject_id)
+    Hand-written tags only; how tags are picked is decided (question 42).
+
+    With `exclude` — stream names, as in `get` — the pool is built from the
+    projected record: the subject's own tags are whatever survives the
+    projection, and when a left-out stream's homes for this type hold the
+    links, no neighbour tags arrive at all — the entries that came through
+    links are that stream's contribution, so leaving the stream out takes
+    them with it. The subject's own tags stay unless a stream homes them."""
+    doc = get(store, type_id, subject_id, exclude=exclude)
     out: list[dict] = []
     seen: set[str] = set()
 
@@ -803,7 +810,16 @@ def tag_pool(store: Store, type_id: str, subject_id: str) -> dict:
 
     for tag in (doc.get("facets") or {}).get("tags") or []:
         add(tag, f"{type_id}/{subject_id}", doc["name"], None)
-    for n in graph(store, type_id, subject_id)["neighbours"]:
+    links_out = False
+    if exclude:
+        streams = load_streams(store.game)
+        for name in exclude:
+            homes = (stream_for(streams, name) or {}).get("homes") or {}
+            paths = homes[doc["type"]] if doc["type"] in homes else homes.get("all") or []
+            if "links" in paths:
+                links_out = True
+    neighbours = [] if links_out else graph(store, type_id, subject_id)["neighbours"]
+    for n in neighbours:
         other = store.load(n["id"])
         for tag in (other.get("facets") or {}).get("tags") or []:
             add(tag, f"{n['type']}/{n['id']}", n.get("name") or n["id"], n["rel"])
