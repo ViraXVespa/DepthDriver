@@ -483,7 +483,13 @@ ul.notes li.resolved { opacity: 0.62; }
 .smoke-pools { min-width: 0; }
 .smoke-review-node { min-width: 0; }
 .smoke-review-head .smoke-review-modes { margin-top: 10px; }
-.smoke-review-browser { margin-top: 10px; }
+/* The queue browser closes the review node (issue #698): it stands
+   below the working area, as the node's own last piece, wearing
+   the card surface the banner wears — it sat inside the banner's
+   card once, above the case being worked. */
+.smoke-review-browser { background: linear-gradient(180deg, var(--panel-top), var(--panel));
+  border: 1px solid var(--line); border-radius: var(--r); padding: 10px 12px;
+  margin-bottom: 12px; box-shadow: var(--sh1); }
 .smoke-review-browser > summary { font-weight: 600; color: var(--text); }
 .smoke-review-jumps { display: flex; flex-direction: column; gap: 6px; margin-top: 10px; }
 .smoke-review-jump { display: flex; align-items: center; gap: 8px; text-align: left;
@@ -542,13 +548,19 @@ ul.notes li.resolved { opacity: 0.62; }
 .smoke-input p { margin: 0 0 4px; }
 .smoke-input .smoke-img { max-height: 240px; }
 /* The item view (issue #583): given and made as one pair — side by
-   side or top and bottom — with its controls standing above it, and
-   the pictures sized the same while same-sizing is on: one height,
-   each picture contained whole on the image ground. */
+   side or top and bottom — and the pictures sized the same while
+   same-sizing is on: one height, each picture contained whole on
+   the image ground. Its controls stand on the review node's
+   banner (issue #698), above; the pair stands wherever a record
+   shows it. The media sections are standing sections, not folds
+   (issue #698): a heading in the ask heading's voice, present
+   only while the reference pictures stand. */
 .smoke-item-controls { margin-top: 10px; align-items: center; }
+.smoke-media { margin-top: 10px; }
+.smoke-media-head { margin: 0; font-weight: 600; color: var(--text); }
 .smoke-pair { display: grid; gap: 6px 14px; margin-top: 8px; }
 .smoke-pair.side { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-.smoke-pair > .smoke-fold { margin-top: 0; }
+.smoke-pair > .smoke-media { margin-top: 0; }
 .smoke-pair.eq .smoke-img { width: 100%; height: 230px; object-fit: contain; }
 .smoke-pair.eq .smoke-input { max-width: none; flex: 1 1 0; }
 .smoke-run-details { margin-top: 8px; }
