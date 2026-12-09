@@ -380,16 +380,17 @@ class DerivationTests(unittest.TestCase):
             case = self.by_id[cid]
             self.assertEqual(case.run["prompt"], cases_mod.EDIT_PROMPT, cid)
             self.assertEqual(case.judge, "picture", cid)
-        # The editors that redraw from a run-sized latent (the Klein
-        # pair, Z-Image) feed the card at the run's own size, so the
-        # result can come back the size it was fed (issue #694); the
-        # Qwen editors' encoder matches the reference's own size by
-        # design, so their case keeps the plain card.
+        # The instruction editors all feed the card at the family's
+        # working size (1024), so a result can come back the size it
+        # was fed (issue #694) — the latent-sized editors (the Klein
+        # pair, Z-Image) because they redraw at the run's size, the
+        # Qwen editors because their output follows the reference and
+        # their encoder works at ~1MP. One working size keeps the
+        # family's shared ask shared.
         for cid in ("workflow:klein-base-4b-edit", "workflow:flux3-klein-edit",
-                    "workflow:zimage-turbo-edit"):
+                    "workflow:zimage-turbo-edit", "workflow:qwen-int8-edit",
+                    "workflow:qwen-bf16-edit"):
             self.assertEqual(self.by_id[cid].run["pictures"], ["card1024"], cid)
-        self.assertEqual(self.by_id["workflow:qwen-int8-edit"].run["pictures"], ["card"])
-        self.assertEqual(self.by_id["workflow:qwen-bf16-edit"].run["pictures"], ["card"])
 
     def test_review_case_carries_its_expectation(self):
         """The review judge's expected words ride in the case definition,
@@ -1886,7 +1887,10 @@ class LedgerCoverageTests(unittest.TestCase):
         # ask itself, so each mechanism's rows group together.
         instruction = rows["qwen-int8-edit"]["ask"]
         self.assertEqual(instruction["prompt"], cases_mod.EDIT_PROMPT)
-        self.assertEqual(instruction["pictures"], ["card"])
+        # The card at the family's working size (issue #694): the
+        # instruction editors all feed the same 1024 card, so their
+        # shared ask stays one ask.
+        self.assertEqual(instruction["pictures"], ["card1024"])
         self.assertEqual(rows["klein-base-4b-edit"]["ask"], instruction)
         self.assertEqual(rows["zimage-turbo-edit"]["ask"], instruction)
         repaint = rows["sdxl-edit"]["ask"]
