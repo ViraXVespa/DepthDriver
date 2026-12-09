@@ -5,18 +5,39 @@
 # progress block and ROADMAP.md with `gameright doc roadmap render`,
 # and let `gameright doc roadmap check` catch a stale render.
 #
-# pillars: (optional) maps each pillar id to what the pillar is —
-# the top layer above milestones. A milestone joins a pillar with a
-# nested entry:
-#   M1:
-#     title: What the milestone brings
-#     pillar: P1
+# The roadmap is model v3 (GameRight 0.1.5, issue #606):
+#   mode: milestones — the groups are worked primarily in sequence,
+#     toward the final milestone by the deadline. A roadmap is one
+#     shape or the other (milestones or pillars), never layered.
+#   start: / deadline: — the roadmap's period. list / show and
+#     ROADMAP.md read a pace estimate against them: expected
+#     progress by now against actual, and an estimated completion
+#     date from the current burn rate. The period here is the
+#     48-hour deadline window: it opened 2026-12-08, and the
+#     deadline is 2026-12-10 (14:50 CST) — the game shipped on
+#     itch.io and completely migrated by then.
+#   stretch: true on an item marks work beyond the plan: while any
+#     non-stretch item is open, stretch work is excluded from every
+#     total and shown separately; when the last non-stretch item
+#     completes, the roadmap enters its stretch phase and stretch
+#     work joins the counts.
+#
 # milestones: maps each milestone id to what the milestone brings.
-# items: the pieces of work — id (lowercase kebab), title, milestone,
-# status, and an optional needs, group and want. An item with no
-# milestone sits in the holding pen until it is assigned. Statuses:
-# planned, in-progress, done, pending-verification (an absent status
-# means planned).
+# items: the pieces of work — id (lowercase kebab), title,
+# milestone, issue, and an optional status, needs, group, stretch
+# and want. An item with no milestone sits in the holding pen until
+# it is assigned. Statuses: planned, in-progress, done,
+# pending-verification (an absent status means planned).
+#
+# The GitHub tie (issue #606): an item's `issue:` field names the
+# GitHub issue it tracks, and each milestone's issues carry the
+# label `milestone:<id>` on GitHub (labels are applied by hand —
+# the tooling never writes to GitHub). `gameright doc roadmap
+# issues` reconciles the two sides read-only; `sync` pulls GitHub
+# state into this source (a closed linked issue pulls its item to
+# done; a labelled issue no item claims is imported into the
+# holding pen). The drift read is kept clean: tag on GitHub, sync,
+# render.
 #
 # A milestone's state is DERIVED from its items, never written here:
 # planned = no items yet, audited = items exist and none has
@@ -27,30 +48,38 @@
 # DepthDriver modelling (issue #587, Vira's ruling 2026-12-09):
 # this roadmap is modelled at CHUNK level — the items are the
 # milestone-audit breakdown chunks, not the seven spec pieces they
-# break down. Each item's want names its GitHub issue, and each
-# item's group is the spec piece it belongs to (the piece ids of
-# the old spec.yaml line: second-clear-readiness, pin-move-support,
-# real-store-export, generation-support, animate-piece-refinement,
-# studio-rebuild-completion, readme-currency), so the pieces remain
-# visible as the grouping inside each milestone. Item status follows
-# the issue's own record: a closed issue is done, an open issue with
-# work under way on record is in-progress, an open issue not yet
-# started is planned. The old spec fields area / priority /
-# roadmap_only have no home here by decision recorded on #587:
-# nothing on this line carried area or priority (every piece was
-# milestoned), and every piece was roadmap_only, so the new source —
-# roadmap items only, by construction — preserves what they said.
+# break down. Each item's group is the spec piece it belongs to
+# (the piece ids of the old spec.yaml line: second-clear-readiness,
+# pin-move-support, real-store-export, generation-support,
+# animate-piece-refinement, studio-rebuild-completion,
+# readme-currency), so the pieces remain visible as the grouping
+# inside each milestone; the adoption chunks (M15) group as
+# gameright-adoption and the post-rebuild Smoke surfaces (M13) as
+# smoke-review-surfaces. Item status follows the issue's own
+# record: a closed issue is done, an open issue with work under
+# way on record is in-progress, an open issue not yet started is
+# planned. The old spec fields area / priority / roadmap_only have
+# no home here by decision recorded on #587: nothing on this line
+# carried area or priority (every piece was milestoned), and every
+# piece was roadmap_only, so the new source — roadmap items only,
+# by construction — preserves what they said.
+
+mode: milestones
+start: 2026-12-08
+deadline: 2026-12-10
 
 milestones:
   M11: "The second clear: the enlarged smoke set run clean end to end on current code, and the readiness declaration"
   M12: "The tool in production: a real game's whole content checklist generated with it, against the 48-hour deadline"
   M13: "The studio rebuilt: the from-scratch interface finished and deployed (slices 3-8)"
   M14: "The front door kept current: the README's proved-capabilities account, updated as proof lands"
+  M15: "GameRight adopted: the roadmap, protocol, code map, design documentation and changelog on GameRight's machinery"
 
 items:
   - id: closing-step-1-burn-down
     title: "Closing sequence step 1: burn-down round 2 verdicts on the full backlog run"
     milestone: M11
+    issue: 429
     status: done
     needs: gpu
     group: second-clear-readiness
@@ -61,6 +90,7 @@ items:
   - id: closing-step-2-gap-audit
     title: "Closing sequence step 2: fresh smoke gap audit — all bricks, all generation scenarios"
     milestone: M11
+    issue: 430
     status: done
     group: second-clear-readiness
     want: >-
@@ -70,6 +100,7 @@ items:
   - id: closing-step-3-second-clear
     title: "Closing sequence step 3: second full smoke clear, then readiness declaration"
     milestone: M11
+    issue: 431
     status: in-progress
     needs: gpu
     group: second-clear-readiness
@@ -84,6 +115,7 @@ items:
   - id: gap-brick-layout-connect
     title: "Smoke gap: brick layout-connect has no smoke case"
     milestone: M11
+    issue: 444
     status: done
     group: second-clear-readiness
     want: >-
@@ -92,6 +124,7 @@ items:
   - id: gap-brick-layout-grow
     title: "Smoke gap: brick layout-grow has no smoke case"
     milestone: M11
+    issue: 445
     status: done
     group: second-clear-readiness
     want: >-
@@ -100,6 +133,7 @@ items:
   - id: gap-brick-layout-retract
     title: "Smoke gap: brick layout-retract has no smoke case"
     milestone: M11
+    issue: 446
     status: done
     group: second-clear-readiness
     want: >-
@@ -108,6 +142,7 @@ items:
   - id: gap-brick-layout-smooth
     title: "Smoke gap: brick layout-smooth has no smoke case"
     milestone: M11
+    issue: 447
     status: done
     group: second-clear-readiness
     want: >-
@@ -116,6 +151,7 @@ items:
   - id: gap-brick-layout-sprinkle
     title: "Smoke gap: brick layout-sprinkle has no smoke case"
     milestone: M11
+    issue: 448
     status: done
     group: second-clear-readiness
     want: >-
@@ -124,6 +160,7 @@ items:
   - id: gap-marching-squares-step
     title: "Smoke gap: marching-squares map step has no smoke case"
     milestone: M11
+    issue: 449
     status: done
     group: second-clear-readiness
     want: >-
@@ -132,6 +169,7 @@ items:
   - id: gap-biome-type
     title: "Smoke gap: no smoke case touches the biome type (generation territory)"
     milestone: M11
+    issue: 450
     status: done
     group: second-clear-readiness
     want: >-
@@ -140,6 +178,7 @@ items:
   - id: gap-decoration-type
     title: "Smoke gap: no smoke case touches the decoration type (generation territory)"
     milestone: M11
+    issue: 451
     status: done
     group: second-clear-readiness
     want: >-
@@ -148,6 +187,7 @@ items:
   - id: gap-projectile-type
     title: "Smoke gap: no smoke case touches the projectile type (generation territory)"
     milestone: M11
+    issue: 452
     status: done
     group: second-clear-readiness
     want: >-
@@ -156,6 +196,7 @@ items:
   - id: gap-resource-type
     title: "Smoke gap: no smoke case touches the resource type (generation territory)"
     milestone: M11
+    issue: 453
     status: done
     group: second-clear-readiness
     want: >-
@@ -164,6 +205,7 @@ items:
   - id: gap-ui-type
     title: "Smoke gap: no smoke case touches the ui type (generation territory)"
     milestone: M11
+    issue: 454
     status: done
     group: second-clear-readiness
     want: >-
@@ -172,6 +214,7 @@ items:
   - id: weak-body-multiview-mesh
     title: "Smoke weak coverage: body action's multi-view mesh choices never exercised"
     milestone: M11
+    issue: 455
     status: done
     group: second-clear-readiness
     want: >-
@@ -180,6 +223,7 @@ items:
   - id: weak-edit-refiner-choice
     title: "Smoke weak coverage: edit action's refiner choice (direct3d) never exercised"
     milestone: M11
+    issue: 456
     status: done
     group: second-clear-readiness
     want: >-
@@ -188,6 +232,7 @@ items:
   - id: weak-character-model-step
     title: "Smoke weak coverage: character/model step never walked by any case"
     milestone: M11
+    issue: 457
     status: done
     group: second-clear-readiness
     want: >-
@@ -196,6 +241,7 @@ items:
   - id: weak-proportion-fix-mask-judging
     title: "Smoke weak coverage: workflow:proportion-fix does not judge mask adherence (inpaint)"
     milestone: M11
+    issue: 458
     status: done
     group: second-clear-readiness
     want: >-
@@ -204,6 +250,7 @@ items:
   - id: weak-wang-masked-edit-judging
     title: "Smoke weak coverage: workflow:wang-masked-edit does not judge mask/material placement"
     milestone: M11
+    issue: 459
     status: done
     group: second-clear-readiness
     want: >-
@@ -212,6 +259,7 @@ items:
   - id: weak-flatanim-strip-judging
     title: "Smoke weak coverage: action:flatanim judged as a still picture, not as a strip"
     milestone: M11
+    issue: 460
     status: done
     group: second-clear-readiness
     want: >-
@@ -220,6 +268,7 @@ items:
   - id: fault-material-maps-judge
     title: "Smoke judge: material-maps case fails a complete map set (its problem message prints identical expected/actual lists)"
     milestone: M11
+    issue: 461
     status: done
     group: second-clear-readiness
     want: >-
@@ -228,6 +277,7 @@ items:
   - id: fault-smooth-jobs-no-reason
     title: "Smoke: body/smooth jobs end 'failed' with no reason recorded anywhere (11 case failures, 2026-12-08)"
     milestone: M11
+    issue: 462
     status: done
     group: second-clear-readiness
     want: >-
@@ -236,6 +286,7 @@ items:
   - id: fault-guide-redraw-colour-floor
     title: "Smoke judge: guide-redraw fails its own correct output on the generic colour floor"
     milestone: M11
+    issue: 463
     status: done
     group: second-clear-readiness
     want: >-
@@ -244,6 +295,7 @@ items:
   - id: fault-i2v-sequencing
     title: "Smoke: action:i2v case fails on its own sequencing — 'POST /jobs gave 409: Body is approved. Reopen it to change it.'"
     milestone: M11
+    issue: 464
     status: done
     group: second-clear-readiness
     want: >-
@@ -252,6 +304,7 @@ items:
   - id: fault-keyframes-identical-pick
     title: "Smoke: keyframes case's third 'most different frame' pick is byte-identical to the whole source sheet"
     milestone: M11
+    issue: 465
     status: done
     group: second-clear-readiness
     want: >-
@@ -260,6 +313,7 @@ items:
   - id: fault-av-review-laptop
     title: "Smoke: audio/video VL review fails on the laptop (ffmpeg write errors) and the failure is invisible in the case state — 4 cases sit unjudged"
     milestone: M11
+    issue: 466
     status: done
     group: second-clear-readiness
     want: >-
@@ -268,6 +322,7 @@ items:
   - id: fault-piece-magenta-field
     title: "Smoke: generate@customization/piece returned a solid magenta field — no subject drawn at all"
     milestone: M11
+    issue: 467
     status: done
     group: second-clear-readiness
     want: >-
@@ -276,6 +331,7 @@ items:
   - id: fault-sheet-irregular-strip
     title: "Smoke: sheet case's packed output is an irregular single strip, not the uniform grid the case asks for"
     milestone: M11
+    issue: 468
     status: done
     group: second-clear-readiness
     want: >-
@@ -284,6 +340,7 @@ items:
   - id: fault-runner-subject-collision
     title: "Smoke runner: same-action cases collide on the subject name in one run_cases call"
     milestone: M11
+    issue: 469
     status: done
     group: second-clear-readiness
     want: >-
@@ -292,6 +349,7 @@ items:
   - id: fault-cutout-self-conflicting-setup
     title: "Smoke: action:cutout case carries the same self-conflicting setup as i2v (#464)"
     milestone: M11
+    issue: 472
     status: done
     group: second-clear-readiness
     want: >-
@@ -300,6 +358,7 @@ items:
   - id: fault-animate-walk-near-static
     title: "Smoke: animate walk output is near-static, so keyframes picks 1-2 have nothing to differ over"
     milestone: M11
+    issue: 478
     status: done
     group: second-clear-readiness
     want: >-
@@ -308,6 +367,7 @@ items:
   - id: pin-move-fixture-regeneration
     title: "Pin move support: fixture regeneration against current main"
     milestone: M12
+    issue: 544
     group: pin-move-support
     want: >-
       Issue #544, audit child of #502. This repo's half of the fixture half
@@ -318,6 +378,7 @@ items:
   - id: pin-move-string-ingest-rerun
     title: "Pin move support: string-ingest re-run against current main"
     milestone: M12
+    issue: 545
     group: pin-move-support
     want: >-
       Issue #545, audit child of #502. This repo's half of the string half
@@ -327,6 +388,7 @@ items:
   - id: real-store-export-first-run
     title: "Real-store export: first end-to-end run on the game's actual store"
     milestone: M12
+    issue: 546
     group: real-store-export
     want: >-
       Issue #546, audit child of #503. Run the export end to end on the
@@ -336,6 +398,7 @@ items:
   - id: real-store-export-findings
     title: "Real-store export: resolve or record the first run's findings"
     milestone: M12
+    issue: 547
     group: real-store-export
     want: >-
       Issue #547, audit child of #503. Resolve or record whatever the first
@@ -345,6 +408,7 @@ items:
   - id: setup-guide-first-half
     title: "Game setup guide: skeleton and worked example, written from the first generation flows"
     milestone: M12
+    issue: 548
     group: generation-support
     want: >-
       Issue #548, audit child of #504. The setup guide's first half, written
@@ -354,6 +418,7 @@ items:
   - id: setup-guide-completion
     title: "Game setup guide: complete the guide as the generation phase's record"
     milestone: M12
+    issue: 549
     group: generation-support
     want: >-
       Issue #549, audit child of #504. Finish the guide when checklist
@@ -364,6 +429,7 @@ items:
   - id: per-engine-guide-seeds
     title: "Seed the per-engine setup guides from the game setup guide"
     milestone: M12
+    issue: 550
     group: generation-support
     want: >-
       Issue #550, audit child of #504. Extract the engine-specific material
@@ -373,6 +439,7 @@ items:
   - id: animate-lit-clay-legibility
     title: "Animate in practice: lit-clay legibility on production characters"
     milestone: M12
+    issue: 551
     needs: gpu
     group: animate-piece-refinement
     want: >-
@@ -384,6 +451,7 @@ items:
   - id: piece-variant-spreads-in-practice
     title: "Pieces in practice: variant spreads with a pick on production content"
     milestone: M12
+    issue: 552
     needs: gpu
     group: animate-piece-refinement
     want: >-
@@ -395,6 +463,7 @@ items:
   - id: locked-palette-shading-gain
     title: "Locked palette vs lit-render shading gain, measured on production content"
     milestone: M12
+    issue: 553
     needs: gpu
     group: animate-piece-refinement
     want: >-
@@ -406,6 +475,7 @@ items:
   - id: studio-slice-1-tokens-chrome
     title: "Studio rebuild slice 1: tokens + chrome shell (Forge design §12.1)"
     milestone: M13
+    issue: 427
     status: done
     group: studio-rebuild-completion
     want: >-
@@ -415,6 +485,7 @@ items:
   - id: studio-slice-2
     title: "Studio rebuild slice 2 (Forge design §12.2)"
     milestone: M13
+    issue: 433
     status: done
     group: studio-rebuild-completion
     want: >-
@@ -423,6 +494,7 @@ items:
   - id: studio-slice-3
     title: "Studio rebuild slice 3 (Forge design §12.3)"
     milestone: M13
+    issue: 434
     status: done
     group: studio-rebuild-completion
     want: >-
@@ -432,6 +504,7 @@ items:
   - id: studio-slice-4
     title: "Studio rebuild slice 4 (Forge design §12.4)"
     milestone: M13
+    issue: 435
     status: done
     group: studio-rebuild-completion
     want: >-
@@ -440,6 +513,7 @@ items:
   - id: studio-slice-5
     title: "Studio rebuild slice 5 (Forge design §12.5)"
     milestone: M13
+    issue: 436
     status: done
     group: studio-rebuild-completion
     want: >-
@@ -449,6 +523,7 @@ items:
   - id: studio-slice-6
     title: "Studio rebuild slice 6 (Forge design §12.6)"
     milestone: M13
+    issue: 437
     status: done
     group: studio-rebuild-completion
     want: >-
@@ -458,6 +533,7 @@ items:
   - id: studio-slice-7
     title: "Studio rebuild slice 7 (Forge design §12.7)"
     milestone: M13
+    issue: 438
     status: done
     group: studio-rebuild-completion
     want: >-
@@ -467,6 +543,7 @@ items:
   - id: studio-slice-8-acceptance
     title: "Studio rebuild slice 8 (Forge design §12.8)"
     milestone: M13
+    issue: 439
     status: done
     group: studio-rebuild-completion
     want: >-
@@ -476,15 +553,89 @@ items:
   - id: studio-cutover-deploy
     title: "Studio cutover deploy: the single deploy-studio after the cutover merge, verified live"
     milestone: M13
+    issue: 554
     status: done
     group: studio-rebuild-completion
     want: >-
       Issue #554, the gap the M13 milestone audit filed (the deploy had no
       tracking surface). Done 2026-12-08: PR #538 merged and the single
       deploy-studio ran the same night — the rebuilt studio is live.
+  - id: smoke-header-status
+    title: "Smoke page header: one-glance status, real progress bar (queued included)"
+    milestone: M13
+    issue: 581
+    status: done
+    group: smoke-review-surfaces
+    want: >-
+      Issue #581, from Vira's Smoke page pass on the rebuilt studio.
+      The header as one partition of seven categories summing to the
+      total, a one-glance status word, and the top-bar indicator as a
+      tap popout. Merged (PR #595) and deployed.
+  - id: smoke-review-view
+    title: "Smoke review view: focused one-at-a-time / grouped review mode with issue browser"
+    milestone: M13
+    issue: 582
+    status: done
+    group: smoke-review-surfaces
+    want: >-
+      Issue #582, from Vira's Smoke page pass. The 'Needs your eyes'
+      queue as a focused review mode over the #569 records:
+      one-at-a-time or grouped by method/model, expandable issue
+      browser, skip to the back, group flag/comment writing per-case
+      records. Merged (PR #602) ahead of the one-deploy landing.
+  - id: smoke-item-view
+    title: "Smoke item view: demote timing/settings from the default view, given/made view modes"
+    milestone: M13
+    issue: 583
+    status: done
+    group: smoke-review-surfaces
+    want: >-
+      Issue #583, from Vira's Smoke page pass. Time/benchmark and
+      settings info hidden by default and not at the top; given/made
+      side-by-side or top-and-bottom, the choice persisting per item
+      type; reference images toggleable; multiple images sized the
+      same by default with an auto-resize off toggle. Merged ahead
+      of the one-deploy landing.
+  - id: smoke-browse-view
+    title: "Everything Else becomes a separate browse view: category-driven, grouped by method"
+    milestone: M13
+    issue: 584
+    status: done
+    group: smoke-review-surfaces
+    want: >-
+      Issue #584, from Vira's Smoke page pass. The category-driven
+      browse view, separate from the review queue, grouped by method
+      type, glance-first with minimal default info — the grouping
+      the rebuild had lost, restored in both views. Merged ahead of
+      the one-deploy landing.
+  - id: smoke-queued-figure
+    title: "Smoke header: keep an explicit Queued figure — cases actually waiting to be run"
+    milestone: M13
+    issue: 604
+    status: done
+    group: smoke-review-surfaces
+    want: >-
+      Issue #604, Vira's ruling (2026-12-09 01:21 CST): the header
+      keeps a Queued figure defined truthfully as the cases actually
+      waiting to be run (stale + never-run, the owed set), shown
+      distinctly from Failed. Merged (PR #638) ahead of the
+      one-deploy landing.
+  - id: review-known-issue-state
+    title: "Review items: attach GitHub issues + a 'known issue' parked state"
+    milestone: M13
+    issue: 622
+    status: done
+    group: smoke-review-surfaces
+    want: >-
+      Issue #622, Vira's direction (2026-12-09 01:54 CST): a review
+      item can carry attached GitHub issues and sit in a 'known
+      issue' state, parked out of the active review queue so planned
+      fixes are not re-reviewed; it resurfaces when the attached
+      issue closes. Merged ahead of the one-deploy landing.
   - id: readme-refresh
     title: "README refresh: the front door brought current"
     milestone: M14
+    issue: 499
     status: done
     group: readme-currency
     want: >-
@@ -495,8 +646,103 @@ items:
       in the export — brought onto the front door. Landed 2026-12-08; the
       update-as-we-go practice it started is the standing habit the next
       version inherits.
+  - id: gameright-tooling-pin
+    title: "Adoption step 1: pin and install GameRight as DD tooling (generic toolsets)"
+    milestone: M15
+    issue: 586
+    status: done
+    group: gameright-adoption
+    want: >-
+      Issue #586, step 1 of the adoption umbrella (#585).
+      tools/requirements-gameright.txt pins the six generic toolsets
+      by wheel URL + sha256; docs/GAMERIGHT.md records the config.
+      GameRight is tooling, never a runtime dependency. Merged
+      (PR #594).
+  - id: roadmap-migration-to-gameright
+    title: "Adoption step 2: roadmap migration — the spec line onto design/roadmap.yaml"
+    milestone: M15
+    issue: 587
+    status: done
+    group: gameright-adoption
+    want: >-
+      Issue #587, step 2 of the adoption umbrella (#585). The
+      roadmap migrated from spec.yaml to design/roadmap.yaml at
+      chunk level (Vira's ruling), rendered to the README block,
+      root ROADMAP.md and the badge by the pinned tooling. Merged
+      (PR #597).
+  - id: spec-consumer-carryover
+    title: "Adoption step 3: carry over or retire every spec.yaml consumer"
+    milestone: M15
+    issue: 588
+    status: done
+    group: gameright-adoption
+    want: >-
+      Issue #588, step 3 of the adoption umbrella (#585). The build
+      list's spec section retired, the MCP roadmap tools and the
+      studio Verify plan list repointed to depthdriver/core/
+      roadmap.py, and check_pr's gate replaced by
+      tools/roadmap_check.py guarding the new source. Merged
+      (PR #600).
+  - id: design-doc-surfaces
+    title: "Adoption step 4: design-doc surfaces — routes.yaml, promoted design docs"
+    milestone: M15
+    issue: 589
+    status: done
+    group: gameright-adoption
+    want: >-
+      Issue #589, step 4 of the adoption umbrella (#585).
+      design/routes.yaml stood up and the settled docs/design/
+      notes promoted into design/ as canonical, with the recorded
+      stays (tasks/ and tunables/ not adopted, reasons on the
+      issue). Merged (PR #601).
+  - id: code-map
+    title: "Adoption step 5: code map — design/code-map.md over the package + tools"
+    milestone: M15
+    issue: 590
+    status: done
+    group: gameright-adoption
+    want: >-
+      Issue #590, step 5 of the adoption umbrella (#585).
+      design/code-map.md over depthdriver/ and tools/, built and
+      checked with the prescribed tooling, passing non-vacuously.
+      Merged (PR #605).
+  - id: protocol-alignment
+    title: "Adoption step 6: protocol alignment — audit the design/ + protocol/ split"
+    milestone: M15
+    issue: 591
+    status: in-progress
+    group: gameright-adoption
+    want: >-
+      Issue #591, step 6 of the adoption umbrella (#585). The audit
+      pass over DD's design/ + protocol/ split against GameRight's
+      prescribed shape; completion is gated on GameRight #95 (the
+      published prescribed docs do not cover protocol/ yet). Under
+      way: the issue is claimed.
+  - id: changelog-surface
+    title: "Adoption step 7: changelog discipline — CHANGELOG.md + changelog/unreleased/"
+    milestone: M15
+    issue: 592
+    status: done
+    group: gameright-adoption
+    want: >-
+      Issue #592, step 7 of the adoption umbrella (#585), included
+      by Vira's ruling (2026-12-09 00:07 CST). The changelog surface
+      in GameRight's prescribed shape, beginning at 0.3.0: a root
+      CHANGELOG.md and one entry per change in
+      changelog/unreleased/. Merged (PR #621).
+  - id: gameright-ci-wiring
+    title: "Adoption step 8: CI wiring — gameright setup ci generates DD's workflow"
+    milestone: M15
+    issue: 593
+    group: gameright-adoption
+    want: >-
+      Issue #593, step 8 of the adoption umbrella (#585).
+      `gameright setup ci` generates DD's gameright.yml now the
+      surfaces exist; check_pr's superseded roadmap gate retires in
+      step with #588's replacement. Not yet started.
   - id: feature-inventory-audit
     title: "Feature inventory audit: every feature, verified, with proof status"
+    issue: 530
     status: in-progress
     want: >-
       Issue #530, owned by Marketing (front doors). Every feature
@@ -507,6 +753,7 @@ items:
       is #531.
   - id: features-md-style-pack-correction
     title: "FEATURES.md correction: art style packs overstate what ships"
+    issue: 531
     want: >-
       Issue #531, found by the feature inventory audit (#530):
       docs/FEATURES.md's art style packs row implies packs like painted and
@@ -515,6 +762,7 @@ items:
       Correct the row to what ships — or ship the named packs.
   - id: usage-docs-quickstart-walk
     title: "Usage docs + quick start: validate end-to-end, fix drift, file friction findings"
+    issue: 533
     status: in-progress
     want: >-
       Issue #533, run by Marketing (front doors). The usage docs and quick
@@ -523,6 +771,7 @@ items:
       structure gap (#534) came out of this walk.
   - id: usage-doc-structure-decision
     title: "Usage docs: no USAGE.md exists, and QUICKSTART.md is the contributor guide — new users have no single usage doc"
+    issue: 534
     want: >-
       Issue #534, found by the usage-docs walk (#533). The quick start
       exists and is accurate, but a new user looking for the usage doc by
@@ -530,3 +779,30 @@ items:
       decision: write docs/USAGE.md as the real usage walk-through and
       rename the contributor guide, or rename QUICKSTART.md to its purpose
       and let the README and wiki carry usage.
+  - id: phone-approval-proof-clip
+    title: "Phone approval flow: a ~20s proof clip for the headline pitch"
+    issue: 565
+    stretch: true
+    want: >-
+      Issue #565, owned by Marketing (front doors). A short proof
+      clip of the phone-approval flow for the headline pitch.
+      Post-sprint work: incorporated as a stretch item under the v3
+      model (Vira's ruling, 2026-12-09 00:48 CST) — it counts only
+      once every non-stretch item is done.
+  - id: mcp-directory-listings
+    title: "Directory listings: MCP registries and relevant awesome-lists"
+    issue: 566
+    stretch: true
+    want: >-
+      Issue #566, owned by Marketing (front doors). Directory
+      listings for the MCP server: the registries and awesome-lists
+      where it belongs. Post-sprint stretch, per the same ruling as
+      #565.
+  - id: social-preview-banner
+    title: "Repo social preview image"
+    issue: 567
+    stretch: true
+    want: >-
+      Issue #567, owned by Marketing (front doors). The repo's
+      social preview image. Post-sprint stretch, per the same
+      ruling as #565.

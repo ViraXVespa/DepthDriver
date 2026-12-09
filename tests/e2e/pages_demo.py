@@ -295,16 +295,22 @@ def main() -> int:
                 assert pg.locator(".smoke-fields").is_visible(), "tapping the bar did not open the fields"
                 # The chips are the partition's toggles plus the two
                 # select actions, Completed and Everything, whose counts
-                # are their sets' sizes — sums of the same partition.
+                # are their sets' sizes — sums of the same partition —
+                # and the Queued figure (issue #604): not a toggle, the
+                # still-to-run subset (not run yet + out of date)
+                # counted from the same buckets, standing in the row at
+                # every count, zero included.
                 chips = {c.inner_text().rsplit(" · ", 1)[0]: int(c.inner_text().rsplit(" · ", 1)[1])
                          for c in pg.locator(".smoke-filters .chip").all()}
                 assert chips == {"Passed": counts["passed"], "Failed": counts["failed"],
                                  "Needs a look": counts["look"], "Out of date": counts["stale"],
                                  "Not run yet": counts["notrun"], "Skipped": counts["skipped"],
-                                 "Can't run": counts["cantrun"],
+                                 "Can't run": counts["cantrun"], "Queued": still,
                                  "Completed": counts["passed"] + counts["failed"]
                                  + counts["look"] + counts["stale"],
                                  "Everything": total}, chips
+                assert pg.locator(".smoke-filters button", has_text="Queued").count() == 0, \
+                    "Queued is a toggle in the demo — it is a figure, not a category"
                 segs = [(s.get_attribute("class"), float((s.get_attribute("style") or "width: 0%")
                                                          .split(":")[1].strip().rstrip("%;")))
                         for s in pg.locator(".aggbar > div").all()]
@@ -316,18 +322,29 @@ def main() -> int:
                 assert [c for c, _ in segs] == [c for c, _ in want], segs
                 assert all(abs(w - ew) < 0.6 for (_, w), (_, ew) in zip(segs, want)), segs
                 # The landing is the review queue: only the bands with
-                # cases in them stand, and the resting band starts shut.
+                # cases in them stand (Reviewed, Out of date).
                 bands = {b.locator(":scope > summary").inner_text(): b
                          for b in pg.locator("details.smoke-band").all()}
                 if eyes:
-                    assert any(t.startswith("Needs your eyes") for t in bands), bands.keys()
+                    # What needs eyes is not a band any more (issue
+                    # #582): it is the review mode's entry card, whose
+                    # heading carries the same count the verdict names.
+                    entry = pg.locator(".smoke-review-entry")
+                    assert entry.count() == 1, "the review entry is missing"
+                    assert f"Needs your eyes · {eyes} case" in entry.inner_text(), \
+                        entry.inner_text()
+                else:
+                    assert pg.locator(".smoke-review-entry").count() == 0, \
+                        "the review entry stands with nothing to review"
                 if reviewed:
                     assert any(t.startswith("Reviewed") for t in bands), bands.keys()
                 if counts["stale"]:
                     assert any(t.startswith("Out of date") for t in bands), bands.keys()
-                rest = [b for t, b in bands.items() if t.startswith("Everything else")]
-                assert len(rest) == 1, bands.keys()
-                assert rest[0].get_attribute("open") is None, "the resting band starts open"
+                # Everything else is not a band on the landing any
+                # more (issue #584): it is the browse view, behind a
+                # category selection — no band carries its name here.
+                assert not any(t.startswith("Everything else") for t in bands), \
+                    bands.keys()
                 r.check(pg, "smoke")
 
             r.step("smoke: verdict, chips, bar and bands reconcile to the payload", smoke_reconcile)

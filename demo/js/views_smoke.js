@@ -5,11 +5,14 @@
 // (running / waiting / complete / blocked), a verdict line and one combined bar — every
 // number on the page counted from the same one set of cases, through the one bucketing
 // in smoke_categories.js — with the accounting fields (the category toggles, the watcher
-// heartbeat) behind a tap on the bar, over a body that lands on the review queue (what
-// needs eyes, first) with the catalogue one selection away. Inside the catalogue, cases
-// asked the same thing sit in one comparison group: the shared ask shown once, one cell
-// per model, and a case's full record — notes included — behind its own fold, opened on
-// demand.
+// heartbeat) behind a tap on the bar, over a body that lands on the review queue — what
+// needs eyes is the review mode's entry, and the mode itself (issue #582) is where the
+// queue is worked. Everything else is a separate view (issue #584): the browse view,
+// one selection away, driven by the category selection in the fields, grouped by
+// method, glance-first — minimal info per case by default, the full record on demand.
+// Inside it, cases asked the same thing sit in one comparison group: the shared ask
+// shown once, one cell per model, and a case's full record — notes included — behind
+// its own fold, opened on demand.
 import { get, post } from "./api.js";
 import * as live from "./live.js";
 import { ensureName } from "./me.js";
@@ -17,8 +20,8 @@ import { app } from "./state.js";
 import { errorBox, h, showError, toast, when } from "./ui.js";
 import { badge, stateWord } from "./states.js";
 import { CATEGORIES, COMPLETED_CATEGORIES, categoryOf, clearSelection,
-  getSelection, inReviewed, needsEyes, selectCategories, selectionMatches,
-  smokeCounts, toggleCategory } from "./smoke_categories.js";
+  getSelection, inKnown, inReviewed, knownResurfaced, needsEyes, reviewQueue, selectCategories,
+  selectionMatches, smokeCounts, toggleCategory } from "./smoke_categories.js";
 import { viewer } from "./glb.js";
 import { KIND_WORD } from "./views_build.js";
 
@@ -267,7 +270,7 @@ function notesBlock(row, refresh) {
           if (!res.ok) return showError(res);
           editingNotes.delete(row.case);
           toast("Note saved");
-          refresh();
+          refresh(res.data.notes);
         } }, "Save"),
         h("button", { class: "btn ghost small-btn", onclick: () => { editingNotes.delete(row.case); draw(); } }, "Cancel")));
   };
@@ -298,7 +301,7 @@ function notesBlock(row, refresh) {
             const res = await post(`/smoke/notes/${n.id}/delete`, { case: row.case });
             if (!res.ok) return showError(res);
             toast("Note removed");
-            refresh();
+            refresh(res.data.notes);
           } }, "Remove"));
         return li;
       })));
@@ -327,7 +330,7 @@ function notesBlock(row, refresh) {
           toast(flag.checked
             ? (box.value.trim() ? "Saved, and flagged for a look" : "Flagged for a look")
             : "Note saved");
-          refresh();
+          refresh(res.data.notes);
         } }, "Save the note"));
     }
     holder.replaceChildren(...kids);
@@ -346,7 +349,7 @@ function notesBlock(row, refresh) {
           if (!res.ok) return showError(res);
           resolvingNotes.delete(row.case);
           toast("Marked done");
-          refresh();
+          refresh(res.data.notes);
         } }, "Mark it done"),
         h("button", { class: "btn ghost small-btn", onclick: () => { resolvingNotes.delete(row.case); draw(); } }, "Cancel")));
   };
@@ -452,9 +455,9 @@ function blockedNotice(d, rows, c) {
 // page. Every clause is a count from the one partition, so the
 // numbers add back to the total the first clause names: passing, the
 // queue's split of the failed/needs-a-look categories (need your eyes
-// + reviewed), still to run (not run yet + out of date — no current
-// verdict either way), and the declared resting states, each named
-// only when it stands.
+// + reviewed + known issues), still to run (not run yet + out of date
+// — no current verdict either way), and the declared resting states,
+// each named only when it stands.
 function verdictText(d, c) {
   const practice = d.simulated ? " Practice — nothing here ran on a PC." : "";
   const still = c.notrun + c.stale;
@@ -465,6 +468,7 @@ function verdictText(d, c) {
   const parts = [`${c.passed} of ${c.total} passing`];
   if (c.eyes) parts.push(`${c.eyes} need your eyes`);
   if (c.reviewed) parts.push(`${c.reviewed} reviewed`);
+  if (c.known) parts.push(`${c.known} known issue${c.known === 1 ? "" : "s"}`);
   if (still) parts.push(`${still} still to run`);
   if (c.skipped) parts.push(`${c.skipped} skipped`);
   if (c.cantrun) parts.push(`${c.cantrun} can't run`);
@@ -491,7 +495,10 @@ function aggBar(c) {
 // it is between cases; and, when no live watch is reporting (none
 // running, or one from before activity recording), the freshest true
 // state the ledger holds, worded as it stands. How many cases it
-// still owes rides on every form. A watcher that owes work and has
+// still owes rides on every form, worded as owed a run — the
+// watcher's list is wider than the header's Queued figure (it
+// re-runs failed cases too, issue #604), and the two counts never
+// share a name. A watcher that owes work and has
 // not run in a long while wears the warning colour — a dead or stuck
 // watcher is visible on the page whose numbers depend on it.
 function heartbeat(d, rows, c) {
@@ -512,18 +519,18 @@ function heartbeat(d, rows, c) {
     // takes the warning colour, so the age is never hidden.
     const stuck = act.since && (Date.now() - Date.parse(act.since)) > 6 * 3600 * 1000;
     text = stuck
-      ? `Watcher: ${verb.toLowerCase()} ${name} — started ${when(act.since)} · ${c.owed} queued.`
-      : `Watcher: ${verb.toLowerCase()} ${name} now · ${c.owed} queued.`;
+      ? `Watcher: ${verb.toLowerCase()} ${name} — started ${when(act.since)} · ${c.owed} owed a run.`
+      : `Watcher: ${verb.toLowerCase()} ${name} now · ${c.owed} owed a run.`;
     warn = stuck && c.owed > 0;
   } else if (act && act.kind === "waiting") {
     text = last
-      ? `Watcher: waiting for a quiet moment · last case ran ${when(last)} · ${c.owed} queued.`
-      : `Watcher: waiting for a quiet moment · no case has run yet · ${c.owed} queued.`;
+      ? `Watcher: waiting for a quiet moment · last case ran ${when(last)} · ${c.owed} owed a run.`
+      : `Watcher: waiting for a quiet moment · no case has run yet · ${c.owed} owed a run.`;
     warn = c.owed > 0 && longAgo;
   } else {
     text = last
-      ? `Watcher: last case ran ${when(last)} · ${c.owed} queued.`
-      : `Watcher: no case has run yet · ${c.owed} queued.`;
+      ? `Watcher: last case ran ${when(last)} · ${c.owed} owed a run.`
+      : `Watcher: no case has run yet · ${c.owed} owed a run.`;
     warn = c.owed > 0 && longAgo;
   }
   return h("p", { class: "small smoke-heartbeat" + (warn ? " warn" : " muted") }, text);
@@ -546,8 +553,9 @@ function modelsLine(d) {
 // the same shape on a plain row, in the review queue, and in a
 // comparison cell, so there is one representation of a case anywhere
 // on the page. The record is everything the old page laid out inline:
-// the run's meta, what it was given, what it made, what was asked, the
-// VL review, the failing run's kept record, and the notes — a note is
+// what it was given, what it made, what was asked, the VL review,
+// the failing run's kept record, the run's bookkeeping (behind its
+// own fold, towards the end — issue #583), and the notes — a note is
 // left from inside the expanded record, without leaving the page or
 // the group the case sits in (issue #226).
 
@@ -576,6 +584,8 @@ function rowHead(row, ui, opts = {}) {
       row.flagged ? badge("needs_look", "Flagged for a look") : null,
       vlBadge(e),
       row.review ? badge("reviewed") : null,
+      inKnown(row) ? badge("known_issue") : null,
+      knownResurfaced(row) ? badge("needs_look", "Issue closed — back for a look") : null,
       row.proof_failed ? badge("failed", "Proven by the checks") : null,
       badge(row.state)))];
   if (opts.meta) {
@@ -614,6 +624,12 @@ function faceNote(row, skipReasons) {
   // the back of the review queue, and its face says so where it sits.
   if (row.skip && needsEyes(row))
     return h("p", { class: "small muted" }, "Skipped for now — this one sits at the back of the queue.");
+  // A parked case (issue #622): out of the queue on the record of the
+  // issue that tracks its fix — its face says so where it sits, in the
+  // Known issues pool, so the park is never a silent disappearance.
+  if (inKnown(row))
+    return h("p", { class: "small muted" },
+      "Parked as a known issue — the fix is tracked on the attached issue, in its record below.");
   return null;
 }
 
@@ -621,6 +637,133 @@ function faceNote(row, skipReasons) {
 // changed, what was interrupted, what the run did not record, and the
 // two derived states that explain themselves.
 const RECORD_NOTE_STATES = ["stale", "interrupted", "no-prompt", "workflow-only", "uncovered"];
+
+// ---- known issues: the attached GitHub issues and the park (issue #622) --------
+// A queue case's problem is sometimes already understood and filed:
+// its record carries the attach — one or more GitHub issues, by
+// number — and the park that takes the case out of the active queue
+// while an attached issue tracks the fix. The block stands in the
+// record wherever the case stands (the queue, the Known issues pool,
+// the catalogue): one representation, like the notes. An attached
+// issue's state rides on the row from the payload, read where the
+// page's data is built; a parked case with an attached issue read as
+// closed is back in the queue, and the block says why.
+
+function knownBlock(row, ui) {
+  const k = row.known || null;
+  if (!row.case || (!k && !needsEyes(row))) return null;
+  const kids = [];
+  const issues = (k && k.issues) || [];
+  for (const issue of issues) {
+    kids.push(h("div", { class: "row smoke-known-issue" },
+      h("span", { class: "grow" },
+        h("b", {}, `Issue #${issue.number}`),
+        issue.title ? ` — ${issue.title}` : "",
+        issue.state ? h("span", { class: "small muted" }, ` · ${issue.state}`) : null,
+        h("small", { class: "muted" },
+          ` attached ${when(issue.at)}${issue.by ? ` by ${issue.by}` : ""}`)),
+      h("button", { class: "btn ghost small-btn",
+        onclick: () => ui.onKnownDetach(row.case, issue.number) }, "Detach")));
+  }
+  if (k && k.parked && !k.resurfaced)
+    kids.push(h("p", { class: "small" },
+      `Parked as a known issue ${when(k.parked.at)}${k.parked.by ? ` by ${k.parked.by}` : ""} — ` +
+      "out of the review queue while the attached issue tracks the fix."));
+  if (knownResurfaced(row))
+    kids.push(h("p", { class: "small" },
+      "An attached issue has closed, so this case is back in the queue — " +
+      "the fix it was waiting on needs a fresh look."));
+  const numBox = h("input", { type: "text", inputmode: "numeric", "data-field": "known-number",
+    placeholder: "Issue number", "aria-label": "Issue number" });
+  const titleBox = h("input", { type: "text", "data-field": "known-title",
+    placeholder: "Its title (optional)", "aria-label": "Issue title" });
+  kids.push(h("div", { class: "smoke-known-form" }, numBox, titleBox,
+    h("button", { class: "btn small-btn", onclick: () =>
+      ui.onKnownAttach(row.case, numBox.value, titleBox.value, numBox) }, "Attach issue")));
+  if (k && k.parked && !k.resurfaced)
+    kids.push(h("div", { class: "btn-row" },
+      h("button", { class: "btn ghost small-btn", onclick: () => ui.onKnownUnpark(row.case) },
+        "Un-park — back in the queue")));
+  else if (issues.length && (needsEyes(row) || inKnown(row)))
+    kids.push(h("div", { class: "btn-row" },
+      h("button", { class: "btn ghost small-btn", onclick: () => ui.onKnownPark(row.case) },
+        "Park as a known issue")));
+  return h("div", { class: "smoke-known" },
+    h("p", { class: "small" }, h("b", {}, "Known issue")), ...kids);
+}
+
+// ---- the item view's own arrangement (issue #583) ------------------------------
+// How one case's record presents what the run was given against what
+// it made is the reader's standing choice, not each record's: the
+// pair stands side by side or top and bottom, the reference pictures
+// can be switched off, and the pictures are sized the same unless
+// that is switched off. The three choices are page state, like the
+// review mode's arrangement (issue #582): they ride through the live
+// beat's redraws and hold for every item view — the review mode's
+// standing case and a browse row's record alike — until changed.
+// The arrangement and the controls belong to the standalone record;
+// a comparison cell's record keeps the grid's own presentation (its
+// outputs already stand sized alike in the grid). The reference
+// switch is the one choice that reaches into a cell's record too:
+// it governs the given sections wherever a record shows them.
+let itemLayout = "side";
+let itemRefs = true;
+let itemEqualSize = true;
+
+// The item view's controls, standing where the pair stands: the
+// arrangement as two chips, the reference pictures and the
+// same-sizing as toggle chips — the review mode's chip pattern.
+function itemControls() {
+  const pick = (on, word, set) => h("button",
+    { class: "chip" + (on ? " on" : ""), "aria-pressed": on ? "true" : "false",
+      onclick: () => { set(); redraw(); } }, word);
+  return h("div", { class: "chips-pick smoke-item-controls" },
+    h("span", { class: "small muted" }, "Item view:"),
+    pick(itemLayout === "side", "Side by side", () => { itemLayout = "side"; }),
+    pick(itemLayout === "stack", "Top and bottom", () => { itemLayout = "stack"; }),
+    pick(itemRefs, "Reference images", () => { itemRefs = !itemRefs; }),
+    pick(itemEqualSize, "Same size", () => { itemEqualSize = !itemEqualSize; }));
+}
+
+// Given and made as one pair, in the standing arrangement: the two
+// folds in a two-column grid, or one under the other, their pictures
+// sized the same while same-sizing is on. With only one side
+// standing there is no pair to arrange — the side stands as it
+// always did.
+function givenMadePair(given, made) {
+  if (!given || !made) return given || made;
+  return h("div", { class: "smoke-pair " + itemLayout + (itemEqualSize ? " eq" : "") },
+    given, made);
+}
+
+// The run's bookkeeping — when it ran, who and what machine ran it,
+// how long it took, its peak card memory, and the checkers'
+// measures — demoted out of the record's default view (issue #583):
+// it stands behind this fold, towards the record's end, never at
+// its top. In a comparison cell the face already carries the timing
+// facts; the fold there keeps who ran it and the measures.
+function runDetailsFold(row, e, inGroup) {
+  const kids = [];
+  if (inGroup) {
+    if (e.by) kids.push(h("p", { class: "small muted" }, `Run by ${e.by}`));
+  } else {
+    const meta = [`Last run ${when(e.at)}`];
+    if (e.by) meta.push(`by ${e.by}`);
+    if (e.machine) meta.push(`on ${e.machine}`);
+    if (e.seconds !== null && e.seconds !== undefined) meta.push(`took ${duration(e.seconds)}`);
+    if (e.vram_mib) meta.push(`peak card memory ${Number(e.vram_mib).toLocaleString()} MB`);
+    kids.push(h("p", { class: "small muted" }, meta.join(" · ")));
+  }
+  const measures = Object.entries(e.measurements || {})
+    .filter(([, v]) => v !== null && typeof v !== "object");
+  if (measures.length)
+    kids.push(h("div", { class: "smoke-measures" },
+      measures.map(([k, v]) => h("div", { class: "smoke-measure" },
+        h("span", { class: "muted" }, measureWord(k)), h("b", {}, measureValue(v))))));
+  if (!kids.length) return null;
+  return h("details", { class: "details smoke-run-details" },
+    h("summary", {}, "Timing, machine and measures"), kids);
+}
 
 function recordKids(row, skipReasons, ui, inGroup = false, groupShared = false) {
   const e = row.entry;
@@ -637,31 +780,21 @@ function recordKids(row, skipReasons, ui, inGroup = false, groupShared = false) 
   if (row.review)
     detail.push(h("p", { class: "small muted" },
       `Reviewed ${when(row.review.at)}${row.review.by ? ` by ${row.review.by}` : ""} — this run has had a person's eyes.`));
+  // The known-issue block (issue #622): the attached issues and the
+  // park, in the record wherever the case stands — in the queue, in
+  // the Known issues pool, in the catalogue.
+  const known = knownBlock(row, ui);
+  if (known) detail.push(known);
   if (e) {
-    if (inGroup) {
-      // The member's grid cell carries this run's last-run time, its
-      // machine, how long it took and its peak card memory — each of
-      // those facts lives there and nowhere else. Who ran it is the
-      // one meta fact the cell does not carry, so that is all the
-      // record's own meta line keeps.
-      if (e.by) detail.push(h("p", { class: "small muted" }, `Run by ${e.by}`));
-    } else {
-      const meta = [`Last run ${when(e.at)}`];
-      if (e.by) meta.push(`by ${e.by}`);
-      if (e.machine) meta.push(`on ${e.machine}`);
-      if (e.seconds !== null && e.seconds !== undefined) meta.push(`took ${duration(e.seconds)}`);
-      if (e.vram_mib) meta.push(`peak card memory ${Number(e.vram_mib).toLocaleString()} MB`);
-      detail.push(h("p", { class: "small muted" }, meta.join(" · ")));
-    }
+    // The run's timing, machine and measures are not here any more:
+    // they stand behind the run-details fold towards the record's
+    // end (runDetailsFold, issue #583). What opens the record is the
+    // verdict's own evidence — the stale run's outcome and the
+    // problems the checks found.
     if (row.state === "stale" && e.verdict)
       detail.push(h("p", { class: "small" }, `That run ${e.verdict === "pass" ? "passed" : e.verdict === "fail" ? "failed" : "ran unjudged"}.`));
     if ((e.problems || []).length)
       detail.push(h("ul", { class: "small" }, e.problems.map((p) => h("li", {}, p))));
-    const measures = Object.entries(e.measurements || {}).filter(([, v]) => v !== null && typeof v !== "object");
-    if (measures.length)
-      detail.push(h("div", { class: "smoke-measures" },
-        measures.map(([k, v]) => h("div", { class: "smoke-measure" },
-          h("span", { class: "muted" }, measureWord(k)), h("b", {}, measureValue(v))))));
     // What it was given sits beside what it made, so the output can be
     // judged against its inputs. In a comparison group whose members'
     // records agree on the inputs, they are shared and show once, at
@@ -676,23 +809,37 @@ function recordKids(row, skipReasons, ui, inGroup = false, groupShared = false) 
     // for, which may be media this test is not fed at all: its kept
     // inputs are not shown as this test's, and the record says why
     // instead (in a group, the group words that case instead).
+    let givenNode = null;
     if (!inGroup || !groupShared) {
-      const given = row.entry_current
+      givenNode = row.entry_current
         ? inputsBlock(inGroup ? "What this one was given" : "What it was given", e.inputs) : null;
-      if (given) detail.push(given);
-      else if (!inGroup && !row.entry_current && (e.inputs || []).length)
-        detail.push(h("p", { class: "small muted" },
-          "That run was made under a different shape of this test, so the inputs it kept are not shown as this test's — the test has changed since the run."));
-      else if (!inGroup && row.expects_inputs && e.inputs === undefined)
-        detail.push(h("p", { class: "small muted" },
-          "The reference media wasn't recorded for this run — only runs since inputs started being kept carry it."));
+      if (!givenNode && !inGroup && !row.entry_current && (e.inputs || []).length)
+        givenNode = h("p", { class: "small muted" },
+          "That run was made under a different shape of this test, so the inputs it kept are not shown as this test's — the test has changed since the run.");
+      else if (!givenNode && !inGroup && row.expects_inputs && e.inputs === undefined)
+        givenNode = h("p", { class: "small muted" },
+          "The reference media wasn't recorded for this run — only runs since inputs started being kept carry it.");
     }
-    // In a comparison group the latest outputs are already side by side
-    // in the grid above; the record keeps the rest (and the failing
-    // run's kept outputs, which the grid does not show).
-    if (inGroup && (e.artifacts || []).length)
-      detail.push(h("p", { class: "small muted" }, "What it made is in the comparison grid above."));
-    else detail.push(artifactBlock("What it made", e.artifacts));
+    // In the browse view the grid above shows only the first kept
+    // output per member (the glance — issue #584), so the record
+    // carries the whole of what the run made, first output included:
+    // the record is the full record, wherever it is opened from.
+    if (inGroup) {
+      if (itemRefs && givenNode) detail.push(givenNode);
+      detail.push(artifactBlock("What it made", e.artifacts));
+    } else {
+      // The item view: the controls stand with the pair they arrange,
+      // whenever the run kept any media at all. The kept media in the
+      // record's data decides — not what is currently shown — so
+      // switching the reference pictures off never strands the switch
+      // that brings them back.
+      const keptMedia = (e.inputs || []).length || (e.artifacts || []).length
+        || (e.fail_inputs || []).length || (e.fail_artifacts || []).length;
+      if (keptMedia || row.expects_inputs) detail.push(itemControls());
+      const pair = givenMadePair(itemRefs ? givenNode : null,
+        artifactBlock("What it made", e.artifacts));
+      if (pair) detail.push(pair);
+    }
     const reqBlock = requestBlock("What was asked", e.request);
     if (reqBlock) detail.push(reqBlock);
     else detail.push(h("p", { class: "small muted" },
@@ -704,17 +851,29 @@ function recordKids(row, skipReasons, ui, inGroup = false, groupShared = false) 
     // group's. The same currency rule as the latest run's inputs
     // applies: a record from a different shape of the case is not shown
     // as this test's.
-    const failGiven = row.entry_current
+    const failGiven = itemRefs && row.entry_current
       ? inputsBlock("What it was given (the failing run)", e.fail_inputs) : null;
     if (e.fail_at && e.fail_at !== e.at && ((e.fail_artifacts || []).length || failGiven)) {
-      if (failGiven) detail.push(failGiven);
-      if ((e.fail_artifacts || []).length)
-        detail.push(artifactBlock(`Kept from the failing run (${when(e.fail_at)})`, e.fail_artifacts));
+      const failMade = (e.fail_artifacts || []).length
+        ? artifactBlock(`Kept from the failing run (${when(e.fail_at)})`, e.fail_artifacts) : null;
+      if (inGroup) {
+        if (failGiven) detail.push(failGiven);
+        if (failMade) detail.push(failMade);
+      } else {
+        // The failing run's given and made are a pair too, under the
+        // same standing arrangement as the latest run's.
+        const failPair = givenMadePair(failGiven, failMade);
+        if (failPair) detail.push(failPair);
+      }
       const failReqBlock = requestBlock("What was asked (the failing run)", e.fail_request);
       if (failReqBlock) detail.push(failReqBlock);
       else if ((e.fail_artifacts || []).length)
         detail.push(h("p", { class: "small muted" }, "The prompt wasn't recorded for the failing run either."));
     }
+    // The bookkeeping fold stands here, towards the record's end —
+    // after the evidence, before what the run does not prove.
+    const runDetails = runDetailsFold(row, e, inGroup);
+    if (runDetails) detail.push(runDetails);
     if ((e.notProven || []).length)
       detail.push(h("details", { class: "details" }, h("summary", {}, "What this run does not prove"),
         h("ul", { class: "small" }, e.notProven.map((t) => h("li", {}, t)))));
@@ -723,7 +882,7 @@ function recordKids(row, skipReasons, ui, inGroup = false, groupShared = false) 
   // carries any (history stays reachable in every state), with the
   // new-note form wherever a run is on record.
   if (row.case && ((row.notes || []).length || e))
-    detail.push(notesBlock(row, () => ui.onNotes(row.case)));
+    detail.push(notesBlock(row, (freshNotes) => ui.onNotes(row.case, freshNotes)));
   return detail;
 }
 
@@ -738,7 +897,7 @@ function recordFold(row, skipReasons, ui, inGroup = false, groupShared = false) 
 }
 
 // One case standing on its own — in the review queue or in the
-// catalogue: its face, its face note, and its record behind the fold.
+// browse view: its face, its face note, and its record behind the fold.
 function caseRow(row, skipReasons, ui) {
   const kids = [rowHead(row, ui, { meta: true })];
   const note = faceNote(row, skipReasons);
@@ -812,10 +971,14 @@ function methodLine(ask) {
 }
 
 // One member of the comparison grid: the member itself — its face, the
-// facts comparison needs, and what its last run kept, at a size where
-// the outputs can actually be told apart — with its full record behind
-// its fold inside the cell, so tapping the cell open is the only way
-// into the record and the grid stays the comparison surface.
+// facts comparison needs, and the first of what its last run kept, at a
+// size where the outputs can actually be told apart — with its full
+// record behind its fold inside the cell, so tapping the cell open is
+// the only way into the record and the grid stays the comparison
+// surface. The browse view is glance-first (issue #584): a member
+// whose run kept several outputs shows the first one here and counts
+// the rest in small print — the whole set stands in its record, one
+// tap away, not stacked in the grid by default.
 function compareCell(row, skipReasons, ui, groupShared = false) {
   const e = row.entry;
   const kids = [rowHead(row, ui)];
@@ -827,7 +990,13 @@ function compareCell(row, skipReasons, ui, groupShared = false) {
     if (e.vram_mib) facts.push(`peak card memory ${Number(e.vram_mib).toLocaleString()} MB`);
     facts.push(`last run ${when(e.at)}${e.machine ? ` on ${e.machine}` : ""}`);
     kids.push(h("p", { class: "small muted" }, facts.join(" · ")));
-    if ((e.artifacts || []).length) kids.push(...e.artifacts.map((r) => artifactView(r)));
+    const kept = e.artifacts || [];
+    if (kept.length) {
+      kids.push(artifactView(kept[0]));
+      if (kept.length > 1)
+        kids.push(h("p", { class: "small muted" },
+          `And ${kept.length - 1} more in its record.`));
+    }
     else kids.push(h("p", { class: "small muted" }, "The last run kept no output."));
   } else if (row.state !== "skipped" && !note)
     kids.push(h("p", { class: "small muted" }, "Not run yet on this PC."));
@@ -954,18 +1123,30 @@ function category(key, label, rows, skipReasons, open, ui) {
 //
 // The colour buttons are toggleable visibility categories: each wears
 // its category's dot and count, and tapping toggles that category in
-// or out of the selection (smoke_categories.js) that the catalogue
-// lists by. Completed and Everything are not categories — they are
+// or out of the selection (smoke_categories.js) that the browse
+// view lists by. Completed and Everything are not categories — they are
 // select/deselect actions over the categories: Completed selects the
 // categories with a current result, Everything selects them all, and
 // tapping one while its set stands deselects back to the landing.
 // Their counts are their sets' sizes — sums of the one partition, so
-// they reconcile with the category counts beside them. The landing is
-// not a chip: it is the review queue (see queueBody), and while a
-// selection stands, a Review queue button returns to it.
+// they reconcile with the category counts beside them. Queued is not
+// a category either (issue #604): it is a figure in the row — the
+// partition's still-to-run subset, Not run yet + Out of date — with
+// no tap on it, so the row's only accounting stays the partition's.
+// The landing is not a chip: it is the review queue (see queueBody),
+// and while a selection stands, a Review queue button returns to it.
 
 let smokeRedraw = null;
 let smokeFieldsOpen = false;
+
+// The payload the page last rendered from (issue #647): the live beat
+// replaces it with a fresh read every few seconds, and between beats
+// the page's own acts work from what it holds — a tap that only
+// rearranges what is already on screen re-renders from this, never
+// from a refetch, and an act that posts a record applies the record
+// the post returns to these rows. It is module state like the
+// selection and the review mode's arrangement: one page, one holder.
+let smokeData = null;
 
 function redraw() {
   if (smokeRedraw) smokeRedraw();
@@ -994,6 +1175,17 @@ function categoryChips(c) {
         onclick: () => { toggleCategory(cat.key); redraw(); } },
       h("span", { class: `fdot tone-${cat.tone}` }),
       `${cat.word} · ${c[cat.key]}`));
+  // Queued (issue #604): not a toggle and not an eighth category — a
+  // figure standing in the row, the still-to-run subset of the
+  // partition beside it (Not run yet + Out of date), drawn from the
+  // same counts so it reconciles by construction and never absorbs
+  // Failed the way the old chip did. It always stands, at zero
+  // included: "Queued · 0" is the truthful read when nothing waits.
+  kids.push(h("span",
+    { class: "chip smoke-queued",
+      title: "Cases waiting to be run — Out of date + Not run yet. Already counted in those categories; Queued is their still-to-run total, not a category of its own." },
+    h("span", { class: "fdot tone-run" }),
+    `Queued · ${c.queued}`));
   const completedN = COMPLETED_CATEGORIES.reduce((n, k) => n + c[k], 0);
   kids.push(h("button",
     { class: "chip smoke-select" + (sel && sel.size === COMPLETED_CATEGORIES.length
@@ -1015,15 +1207,20 @@ function fieldsBlock(d, rows, c) {
 }
 
 // ---- the review queue: the landing body -----------------------------------------
-// Cases needing eyes first as one list, then the Reviewed pool —
-// what has had eyes, and what never needed them because the checks
-// proved the failure — then out of date, then the rest, each band a
-// fold whose summary carries its count. The bands that ask for the
-// reader open; the rest waits folded, so a fresh page (nothing run,
-// nothing owed a look) is the header and one closed fold, not ninety
-// rows announcing their own emptiness (§7.11's fresh state). Inside
-// the eyes band, skipped cases sit at the bottom, in the order they
-// were skipped — the last skipped sits last (issue #561).
+// The landing carries the Reviewed pool — what has had eyes, and
+// what never needed them because the checks proved the failure —
+// and then out of date, each band a fold whose summary carries its
+// count. The bands that ask for the reader open; the rest waits
+// folded, so a fresh page (nothing run, nothing owed a look) is the
+// header alone, not ninety rows announcing their own emptiness
+// (§7.11's fresh state). What needs eyes is NOT a band on the
+// landing any more: it is the review mode's entry card (reviewEntry
+// below), standing only while cases need review — the review
+// section is hidden by default and appears when things need review
+// (issue #582). And everything else is NOT a band here either: it
+// is the browse view (browseBody below), a separate view driven by
+// the category selection (issue #584) — the landing is the review
+// view, and only the review view.
 function queueBand(key, label, rows, skipReasons, ui, open) {
   if (!rows.length) return null;
   return h("details", { class: "card smoke-band", "data-group": `queue:${key}`, open: open || undefined },
@@ -1033,20 +1230,266 @@ function queueBand(key, label, rows, skipReasons, ui, open) {
 
 function queueBody(rows, skipReasons, ui) {
   const inBand = (r, bs) => bs.includes(categoryOf(r));
-  const eyes = rows.filter(needsEyes);
-  const eyesOrdered = [...eyes.filter((r) => !r.skip),
-    ...eyes.filter((r) => r.skip)
-      .sort((a, b) => String(a.skip.at).localeCompare(String(b.skip.at)))];
   return [
-    queueBand("eyes", "Needs your eyes", eyesOrdered, skipReasons, ui, true),
+    reviewEntry(rows),
     queueBand("reviewed", "Reviewed", rows.filter(inReviewed), skipReasons, ui, false),
+    queueBand("known", "Known issues", rows.filter(inKnown), skipReasons, ui, false),
     queueBand("stale", "Out of date", rows.filter((r) => inBand(r, ["stale"])), skipReasons, ui, true),
-    queueBand("rest", "Everything else", rows.filter((r) => !inBand(r, ["failed", "look", "stale"])), skipReasons, ui, false),
   ];
 }
 
-// ---- the catalogue: the Everything arrangement -----------------------------------
-function catalogueBody(d, ui) {
+// ---- the review mode (issue #582) ------------------------------------------------
+// A streamlined working mode for getting through everything that
+// needs review — not a list to scroll, but one queue (reviewQueue,
+// the one order) worked two ways: one case at a time, its record
+// open in front of you, a verdict or a skip moving you to the next;
+// or in groups — cases gathered by the method that generated them
+// or by the model they are related to — where a skip, a review, or
+// the same flag/comment can land on the whole group at once. An
+// expandable browser lists the whole queue inside the mode, so any
+// item is one tap away without leaving it. The mode is page state,
+// like the selection: it rides through the live beat's redraws, and
+// the last-used arrangement (one / grouped, and the grouping) is
+// remembered for the next visit to the mode. Which arrangement is
+// the permanent default is Vira's call, left open on the issue
+// until she has seen both; the mode opens one at a time, because
+// the queue order is the working order and verdicts are per-run
+// judgements asked for in that order.
+
+let reviewOpen = false;
+let reviewKind = "one";
+let reviewGroupBy = "method";
+let reviewCurrent = null;
+let reviewGroupOpen = null;
+let queueOrderIds = [];
+
+// The entry: the whole of the review section on the landing. It
+// stands only while cases need eyes — when none do, nothing of the
+// review section is on the page at all.
+function reviewEntry(rows) {
+  const queue = reviewQueue(rows);
+  if (!queue.length) return null;
+  return h("div", { class: "card smoke-review-entry" },
+    h("div", { class: "row between" },
+      h("b", {}, `Needs your eyes · ${queue.length} case${queue.length === 1 ? "" : "s"}`),
+      h("button", { class: "btn small-btn", onclick: () => {
+        reviewOpen = true;
+        if (!reviewCurrent || !queue.some((r) => r.case === reviewCurrent))
+          reviewCurrent = queue[0].case;
+        redraw();
+      } }, "Start reviewing")),
+    h("p", { class: "small muted" },
+      "Work through them one at a time, or grouped by method or model — " +
+      "a group can be skipped, reviewed, or given the same flag and words all at once."));
+}
+
+// What a queue case is grouped by, under each grouping: its method
+// is the kind of work its setup does (the studio's one kind table,
+// as the browse view reads it), with the non-workflow cases under
+// their own headings; its model is the setup that ran it, named as
+// the studio names setups everywhere.
+function methodOf(row) {
+  const id = String(row.case || "");
+  if (id.startsWith("workflow:")) return KIND_WORDS[kindOf(row)] || "Other workflows";
+  if (id.startsWith("action:")) return "Studio actions";
+  if (id.startsWith("territory:")) return "Territory cases";
+  if (id.startsWith("op:")) return "Op cases";
+  return "Other cases";
+}
+
+function modelOf(row) {
+  const id = String(row.case || "");
+  if (id.startsWith("workflow:")) return workflowLabel(id.slice("workflow:".length));
+  return "Not a model run";
+}
+
+// Groups formed over the queue, in queue order: a group stands where
+// its first member stands, and its members keep the queue's order —
+// so a skipped case sits at the back of its group as it does of the
+// queue, and a group of skipped cases sinks as a whole.
+function groupQueue(queue, by) {
+  const groups = new Map();
+  for (const r of queue) {
+    const label = by === "model" ? modelOf(r) : methodOf(r);
+    const key = `${by}:${label}`;
+    if (!groups.has(key)) groups.set(key, { key, label, rows: [] });
+    groups.get(key).rows.push(r);
+  }
+  return [...groups.values()];
+}
+
+// The browser: the whole queue behind one fold, each item a tap. In
+// the one-at-a-time arrangement a tap stands the mode on that item;
+// in the grouped arrangement it opens the item's group.
+function reviewBrowser(queue) {
+  const groups = reviewKind === "group" ? groupQueue(queue, reviewGroupBy) : null;
+  const jump = (r) => () => {
+    if (reviewKind === "one") reviewCurrent = r.case;
+    else {
+      const g = groups.find((gr) => gr.rows.some((x) => x.case === r.case));
+      if (g) reviewGroupOpen = g.key;
+    }
+    redraw();
+  };
+  return h("details", { class: "details smoke-review-browser" },
+    h("summary", {}, `Browse the queue · ${queue.length} case${queue.length === 1 ? "" : "s"}`),
+    h("div", { class: "smoke-review-jumps" }, queue.map((r) =>
+      h("button", { class: "smoke-review-jump" +
+          (reviewKind === "one" && r.case === reviewCurrent ? " on" : ""),
+          onclick: jump(r) },
+        h("span", { class: "grow" }, r.label),
+        r.skip ? h("span", { class: "small muted" }, "skipped") : null,
+        knownResurfaced(r) ? h("span", { class: "small muted" }, "issue closed") : null,
+        badge(r.state)))));
+}
+
+// One case at a time: the case standing on its own, record open —
+// the given, the made, the request, the review and the notes in
+// front of the reader, not behind the record fold — with its acts
+// on its face (flag, skip, mark reviewed, the row's own buttons).
+// A verdict or a skip moves the mode to the next case (the handlers
+// in smoke() advance reviewCurrent); the position line says where
+// in the queue this one stands.
+function reviewOne(queue, skipReasons, ui) {
+  const row = queue.find((r) => r.case === reviewCurrent) || queue[0];
+  reviewCurrent = row.case;
+  const pos = queue.indexOf(row);
+  const kids = [rowHead(row, ui, { meta: true })];
+  const note = faceNote(row, skipReasons);
+  if (note) kids.push(note);
+  kids.push(...recordKids(row, skipReasons, ui));
+  return h("div", {},
+    h("p", { class: "small muted smoke-review-progress" },
+      `Case ${pos + 1} of ${queue.length}` +
+      (row.skip ? " · skipped earlier — it sits at the back of the queue" : "")),
+    h("div", { class: `card smoke-row smoke-review-item edge-${bucketTone(row)}`,
+      "data-case": row.case || "" }, kids));
+}
+
+// One group in the grouped arrangement: its members as plain rows
+// (each with its own record behind its fold), under the group's own
+// acts — the same words left on every member at once (each member
+// gets its own note in the store, naming this group, so the
+// member's own record shows where the words came from), the whole
+// group skipped to the back of the queue, or the whole group
+// reviewed. The group stands open when it is the one being worked;
+// the toggle keeps that memory in step with the reader.
+function reviewGroupCard(g, skipReasons, ui) {
+  const n = g.rows.length;
+  const box = h("textarea", { class: "note-input", rows: "3",
+    "data-field": `group-note-${g.key}`,
+    placeholder: "What do these all show?" });
+  const flag = h("input", { type: "checkbox", "data-field": `group-flag-${g.key}` });
+  flag.checked = true;
+  const issueBox = h("input", { type: "text", inputmode: "numeric",
+    "data-field": `group-issue-${g.key}`, placeholder: "Issue number",
+    "aria-label": "Issue number" });
+  const issueTitle = h("input", { type: "text",
+    "data-field": `group-issue-title-${g.key}`, placeholder: "Its title (optional)",
+    "aria-label": "Issue title" });
+  const det = h("details", { class: "card smoke-review-group",
+      "data-group": `review:${g.key}`, open: g.key === reviewGroupOpen || undefined },
+    h("summary", {}, `${g.label} · ${n} case${n === 1 ? "" : "s"}`),
+    h("div", { class: "smoke-review-group-actions" },
+      h("label", { class: "field" }, h("span", {}, "Leave the same words on all of them"), box),
+      h("label", { class: "check" }, flag, h("span", {}, h("b", {}, "Flag them all for a look"),
+        h("small", { class: "help" },
+          " Each case gets its own note in its record, naming this group."))),
+      h("div", { class: "btn-row" },
+        h("button", { class: "btn small-btn", onclick: () =>
+          ui.onGroupApply(g, box.value.trim(), flag.checked, box) },
+          `Leave it on all ${n}`),
+        h("button", { class: "btn ghost small-btn", onclick: () => ui.onGroupSkip(g) },
+          "Skip the group"),
+        h("button", { class: "btn ghost small-btn", onclick: () => ui.onGroupReview(g) },
+          "Mark the group reviewed")),
+      h("div", { class: "smoke-review-group-known" },
+        h("span", { class: "small" }, h("b", {}, "Known issue"),
+          " — the group's problem is already filed: attach its issue to every member, then park them all."),
+        h("div", { class: "smoke-known-form" }, issueBox, issueTitle,
+          h("button", { class: "btn small-btn", onclick: () =>
+            ui.onGroupKnownAttach(g, issueBox.value, issueTitle.value, issueBox) },
+            `Attach to all ${n}`)),
+        h("div", { class: "btn-row" },
+          h("button", { class: "btn ghost small-btn", onclick: () => ui.onGroupKnownPark(g) },
+            "Park the group as known issues")))),
+    h("div", { class: "list" }, g.rows.map((r) => caseRow(r, skipReasons, ui))));
+  det.addEventListener("toggle", () => { if (det.open) reviewGroupOpen = g.key; });
+  return det;
+}
+
+function reviewGroups(queue, skipReasons, ui) {
+  const groups = groupQueue(queue, reviewGroupBy);
+  if (!groups.some((g) => g.key === reviewGroupOpen))
+    reviewGroupOpen = groups[0].key;
+  return h("div", { class: "list" },
+    groups.map((g) => reviewGroupCard(g, skipReasons, ui)));
+}
+
+function reviewBody(rows, skipReasons, ui) {
+  const queue = reviewQueue(rows);
+  queueOrderIds = queue.map((r) => r.case);
+  if (!queue.length)
+    return [h("div", { class: "card smoke-review-done" },
+      h("b", {}, "Everything that needed eyes has had them."),
+      h("p", { class: "small muted" },
+        "Nothing is waiting for review. When a new result needs a look, " +
+        "the review section comes back on its own."),
+      h("button", { class: "btn small-btn", onclick: () => { reviewOpen = false; redraw(); } },
+        "Back to the page"))];
+  const modeBtn = (kind, word) => h("button",
+    { class: "chip" + (reviewKind === kind ? " on" : ""),
+      "aria-pressed": reviewKind === kind ? "true" : "false",
+      onclick: () => { reviewKind = kind; redraw(); } }, word);
+  const byBtn = (by, word) => h("button",
+    { class: "chip" + (reviewGroupBy === by ? " on" : ""),
+      "aria-pressed": reviewGroupBy === by ? "true" : "false",
+      onclick: () => { reviewGroupBy = by; reviewGroupOpen = null; redraw(); } }, word);
+  const head = h("div", { class: "card smoke-review-head" },
+    h("div", { class: "row between" },
+      h("b", {}, `Reviewing · ${queue.length} to go`),
+      h("button", { class: "btn ghost small-btn",
+        onclick: () => { reviewOpen = false; redraw(); } }, "Done for now")),
+    h("div", { class: "chips-pick smoke-review-modes" },
+      modeBtn("one", "One at a time"), modeBtn("group", "In groups"),
+      reviewKind === "group" ? byBtn("method", "By method") : null,
+      reviewKind === "group" ? byBtn("model", "By model") : null),
+    reviewBrowser(queue));
+  return [head, ...(reviewKind === "one"
+    ? [reviewOne(queue, skipReasons, ui)]
+    : [reviewGroups(queue, skipReasons, ui)])];
+}
+
+// ---- the browse view: everything else, as its own view (issue #584) ----------------
+// The landing is the review view; this is the other body, and it
+// stands only while a category selection stands in the header's
+// fields. It works as a browser for whatever that selection selects
+// — the same rows, through the same predicates (selectionMatches) —
+// grouped by method type: the workflow kinds in the studio's one
+// kind order, then Studio actions, Territory cases and Op cases,
+// the same method grouping the review mode's By method arrangement
+// reads (methodOf). Glance-first: a method group is one fold whose
+// summary carries its counts; inside it, a case is its face (name,
+// verdict badges, last run) with its first kept output where a
+// comparison grid stands — everything beyond the glance is the
+// case's full record, behind its fold, on demand. The view names
+// itself and its selection in its head, so arriving here reads as
+// arriving somewhere, not as the landing changing shape.
+function browseHead(rows) {
+  const sel = getSelection();
+  const words = CATEGORIES.filter((cat) => sel && sel.has(cat.key)).map((cat) => cat.word);
+  const shown = rows.filter(selectionMatches).length;
+  return h("div", { class: "card smoke-browse-head" },
+    h("div", { class: "row between" },
+      h("b", {}, "Browse"),
+      h("button", { class: "btn ghost small-btn",
+        onclick: () => { clearSelection(); redraw(); } }, "Review queue")),
+    h("p", { class: "small muted" },
+      `${words.join(" · ")} — ${shown} of ${rows.length} case${rows.length === 1 ? "" : "s"}, ` +
+      "grouped by method. Open a case's record for the whole of its run."));
+}
+
+function browseBody(d, ui) {
   const byKind = new Map();
   for (const row of d.workflows) {
     const k = kindOf(row);
@@ -1055,7 +1498,7 @@ function catalogueBody(d, ui) {
   }
   const kinds = [...KIND_ORDER.filter((k) => byKind.has(k)),
     ...[...byKind.keys()].filter((k) => !KIND_ORDER.includes(k)).sort()];
-  const cats = [];
+  const cats = [browseHead(allRows(d))];
   let opened = false;
   for (const k of kinds) {
     const cat = category(`kind:${k || "other"}`, KIND_WORDS[k] || "Other workflows",
@@ -1074,7 +1517,7 @@ function catalogueBody(d, ui) {
     const cat = category("ops", "Op cases", d.ops, d.skip_reasons || {}, !opened, ui);
     if (cat) { cats.push(cat); opened = true; }
   }
-  if (!cats.length)
+  if (cats.length === 1)
     cats.push(h("div", { class: "card" },
       h("p", { class: "small muted" }, "No cases match this filter.")));
   return cats;
@@ -1091,12 +1534,72 @@ function smokePage(d, ui) {
       fieldsBlock(d, rows, c)),
     blockedNotice(d, rows, c),
     ...(getSelection() === null
-      ? queueBody(rows, d.skip_reasons || {}, ui)
-      : catalogueBody(d, ui)));
+      ? (reviewOpen
+        ? reviewBody(rows, d.skip_reasons || {}, ui)
+        : queueBody(rows, d.skip_reasons || {}, ui))
+      : browseBody(d, ui)));
 }
 
 export async function smoke() {
   const holder = h("div");
+  // The page works from the payload it holds (smokeData, above): a
+  // re-render from the held rows, with the reader's place carried
+  // across it by the live machinery, exactly like a beat's redraw —
+  // but with no read standing between the tap and the response
+  // (issue #647: every tap used to refetch the whole payload and
+  // rebuild the whole page, seconds a tap on a phone).
+  const renderLocal = async () => {
+    if (!smokeData) return;
+    await live.preserve(holder, async () => holder.replaceChildren(smokePage(smokeData, ui)));
+  };
+  const heldRow = (caseId) => (smokeData
+    ? allRows(smokeData).find((r) => r.case === caseId) : null);
+  // The acts below post a record and apply the record the post
+  // returns to the held rows — the post's answer is the store's own
+  // words for what now stands, so the re-render shows exactly what a
+  // refetch would, without the refetch. Anything another process
+  // changes (the watcher running a case) still lands on the live
+  // beat, which replaces the held payload whole.
+  //
+  // A note write returns the case's notes as they now stand; the
+  // held row takes them, and its flagged count is recounted the
+  // coverage layer's way — flagged and not yet addressed.
+  const applyNotes = (caseId, notes) => {
+    const row = heldRow(caseId);
+    if (!row || !notes) return;
+    row.notes = notes;
+    row.flagged = notes.filter((n) => n.flagged && !n.resolution).length;
+  };
+  // A review settles the case's queue position: the store clears
+  // any skip it was carrying (notes.record_review), so the held row
+  // drops its skip with the review applied.
+  const applyReview = (caseId, record) => {
+    const row = heldRow(caseId);
+    if (!row) return;
+    row.review = record;
+    row.skip = null;
+  };
+  const applySkip = (caseId, record) => {
+    const row = heldRow(caseId);
+    if (row) row.skip = record;
+  };
+  // A known-issue write returns the stored record; the page's shape
+  // of it also carries each attached issue's state, read in where
+  // the payload is built. The held row keeps the states it already
+  // read for the issues that stay attached, reads a newly attached
+  // issue's state as unknown until the next beat reads it in, and
+  // recomputes the resurfaced flag the payload's way: parked, with
+  // an attached issue read as closed.
+  const applyKnown = (caseId, record) => {
+    const row = heldRow(caseId);
+    if (!row) return;
+    if (!record) { row.known = null; return; }
+    const before = new Map(((row.known || {}).issues || []).map((i) => [i.number, i.state]));
+    const issues = (record.issues || []).map((i) => ({ ...i,
+      state: before.has(i.number) ? before.get(i.number) : null }));
+    row.known = { ...record, issues,
+      resurfaced: !!record.parked && issues.some((i) => i.state === "closed") };
+  };
   // Flagging from the row's face is the one tap itself (§7.11): it
   // posts a wordless flagged note about the run that is showing, and
   // the case's head and notes redraw with the flag standing on them.
@@ -1106,20 +1609,21 @@ export async function smoke() {
     const res = await post("/smoke/notes", { case: caseId, text: "", flagged: true });
     if (!res.ok) return showError(res);
     toast("Flagged for a look");
+    applyNotes(caseId, res.data.notes);
     updateCase(caseId);
   };
   // A note save (or edit, or removal) rewrites only its own case — the
-  // heading and the notes block — from a fresh read. It used to redraw
-  // the whole page: the rebuild destroyed the control that had focus
-  // (focus fell to the page body) and, together with the toast's
-  // room-making, the page leapt. Now nothing outside the case is
-  // touched, the scroll never moves, and focus lands back in the
-  // case's new note box — the same place it was. The header counts
-  // catch up on the next live beat, like everything else.
-  const updateCase = async (caseId) => {
-    const res = await get("/smoke");
-    if (!res.ok) return;
-    const fresh = allRows(res.data).find((r) => r.case === caseId);
+  // heading and the notes block — from the notes the write returned,
+  // applied to the held row. It used to redraw the whole page: the
+  // rebuild destroyed the control that had focus (focus fell to the
+  // page body) and, together with the toast's room-making, the page
+  // leapt. Now nothing outside the case is touched, the scroll never
+  // moves, and focus lands back in the case's new note box — the
+  // same place it was. The header counts catch up on the next live
+  // beat, like everything else.
+  const updateCase = (caseId, freshNotes) => {
+    if (freshNotes) applyNotes(caseId, freshNotes);
+    const fresh = heldRow(caseId);
     const rowEl = holder.querySelector(`[data-case="${caseId}"]`);
     if (!fresh || !rowEl) return;
     const hadFocus = rowEl.contains(document.activeElement);
@@ -1127,7 +1631,7 @@ export async function smoke() {
     if (head) head.replaceWith(rowHead(fresh, ui,
       rowEl.classList.contains("compare-cell") ? {} : { meta: true }));
     const notesEl = rowEl.querySelector(".smoke-notes");
-    if (notesEl) notesEl.replaceWith(notesBlock(fresh, () => updateCase(caseId)));
+    if (notesEl) notesEl.replaceWith(notesBlock(fresh, (notes) => updateCase(caseId, notes)));
     if (hadFocus) {
       const box = rowEl.querySelector(".smoke-notes textarea");
       if (box) box.focus({ preventScroll: true });
@@ -1135,36 +1639,173 @@ export async function smoke() {
   };
   // The queue's acts move a case between bands (Skip reorders it,
   // Mark reviewed moves it to the Reviewed pool), so they redraw the
-  // whole page through the live beat's path — the reader's place is
-  // carried across it like any other update.
+  // whole page from the held rows — the reader's place is carried
+  // across it like any other update. Inside the review mode
+  // (issue #582), the same acts advance the one-at-a-time stand to
+  // the next case in the queue order as it stood — the case that
+  // followed the one just worked, or the queue's new head when that
+  // case was the last unworked one. The queue is recomputed from the
+  // held rows with the acted case's returned record already applied.
+  const advanceLocal = (actedCase) => {
+    if (!smokeData) return;
+    const queue = reviewQueue(allRows(smokeData));
+    const old = queueOrderIds;
+    const next = old.slice(old.indexOf(actedCase) + 1)
+      .find((id) => queue.some((r) => r.case === id));
+    reviewCurrent = next || (queue[0] || {}).case || null;
+    renderLocal();
+  };
   const skipCase = async (caseId) => {
     const res = await post("/smoke/skip", { case: caseId });
     if (!res.ok) return showError(res);
+    applySkip(caseId, res.data.skip);
     toast("Skipped — moved to the back of the queue");
-    liveRefresh();
+    if (reviewOpen && reviewKind === "one") advanceLocal(caseId);
+    else renderLocal();
   };
   const reviewCase = async (caseId) => {
     const res = await post("/smoke/review", { case: caseId });
     if (!res.ok) return showError(res);
+    applyReview(caseId, res.data.review);
     toast("Marked reviewed");
-    liveRefresh();
+    if (reviewOpen && reviewKind === "one") advanceLocal(caseId);
+    else renderLocal();
   };
-  const ui = { onNotes: updateCase, onFlag: flagCase, onSkip: skipCase, onReview: reviewCase };
+  // The review mode's group acts (issue #582): the one per-case
+  // endpoints, landed on every member in turn — no group state of
+  // their own. A group flag/comment writes one note per case, its
+  // words naming the group, so each member's own record carries the
+  // note and where it came from; a group skip stamps each member's
+  // skip in turn (the queue order does the rest); a group review
+  // records each member's review.
+  const groupApply = async (g, text, flagged, box) => {
+    if (!text && !flagged) { box.focus(); return toast("Write the words, or tick the flag."); }
+    await ensureName();
+    const noteText = text
+      ? `${text} (Left for the whole group: ${g.label}.)`
+      : `Flagged with the whole group: ${g.label}.`;
+    for (const r of g.rows) {
+      const res = await post("/smoke/notes", { case: r.case, text: noteText, flagged });
+      if (!res.ok) return showError(res);
+      applyNotes(r.case, res.data.notes);
+    }
+    box.value = "";
+    toast(`Left on all ${g.rows.length} cases`);
+    renderLocal();
+  };
+  const groupSkip = async (g) => {
+    for (const r of g.rows) {
+      const res = await post("/smoke/skip", { case: r.case });
+      if (!res.ok) return showError(res);
+      applySkip(r.case, res.data.skip);
+    }
+    toast("Skipped the group — moved to the back of the queue");
+    renderLocal();
+  };
+  const groupReview = async (g) => {
+    for (const r of g.rows) {
+      const res = await post("/smoke/review", { case: r.case });
+      if (!res.ok) return showError(res);
+      applyReview(r.case, res.data.review);
+    }
+    toast("Marked the group reviewed");
+    renderLocal();
+  };
+  // The known-issue acts (issue #622): attach and park, per case and
+  // per group — the group forms land as per-case records through the
+  // same endpoints, like the other group acts. Parking the case
+  // standing in the one-at-a-time arrangement advances the mode, as
+  // a verdict does: the parked case has left the queue.
+  const issueNumber = (text, box) => {
+    const digits = String(text || "").trim().replace(/^#/, "");
+    if (!/^\d+$/.test(digits) || parseInt(digits, 10) <= 0) {
+      box.focus();
+      toast("Give the issue's number.");
+      return null;
+    }
+    return parseInt(digits, 10);
+  };
+  const knownAttach = async (caseId, numberText, titleText, box) => {
+    const number = issueNumber(numberText, box);
+    if (number === null) return;
+    await ensureName();
+    const res = await post("/smoke/known/attach",
+      { case: caseId, number, title: (titleText || "").trim() || undefined });
+    if (!res.ok) return showError(res);
+    applyKnown(caseId, res.data.known);
+    toast(`Issue #${number} attached`);
+    renderLocal();
+  };
+  const knownDetach = async (caseId, number) => {
+    const res = await post("/smoke/known/detach", { case: caseId, number });
+    if (!res.ok) return showError(res);
+    applyKnown(caseId, res.data.known);
+    toast(`Issue #${number} detached`);
+    renderLocal();
+  };
+  const knownPark = async (caseId) => {
+    await ensureName();
+    const res = await post("/smoke/known/park", { case: caseId });
+    if (!res.ok) return showError(res);
+    applyKnown(caseId, res.data.known);
+    toast("Parked as a known issue — out of the queue");
+    if (reviewOpen && reviewKind === "one") advanceLocal(caseId);
+    else renderLocal();
+  };
+  const knownUnpark = async (caseId) => {
+    const res = await post("/smoke/known/unpark", { case: caseId });
+    if (!res.ok) return showError(res);
+    applyKnown(caseId, res.data.known);
+    toast("Back in the review queue");
+    renderLocal();
+  };
+  const groupKnownAttach = async (g, numberText, titleText, box) => {
+    const number = issueNumber(numberText, box);
+    if (number === null) return;
+    await ensureName();
+    for (const r of g.rows) {
+      const res = await post("/smoke/known/attach",
+        { case: r.case, number, title: (titleText || "").trim() || undefined });
+      if (!res.ok) return showError(res);
+      applyKnown(r.case, res.data.known);
+    }
+    toast(`Issue #${number} attached to all ${g.rows.length} cases`);
+    renderLocal();
+  };
+  const groupKnownPark = async (g) => {
+    await ensureName();
+    for (const r of g.rows) {
+      const res = await post("/smoke/known/park", { case: r.case });
+      if (!res.ok) return showError(res);
+      applyKnown(r.case, res.data.known);
+    }
+    toast("Parked the group as known issues — out of the queue");
+    renderLocal();
+  };
+  const ui = { onNotes: updateCase, onFlag: flagCase, onSkip: skipCase, onReview: reviewCase,
+    onGroupApply: groupApply, onGroupSkip: groupSkip, onGroupReview: groupReview,
+    onKnownAttach: knownAttach, onKnownDetach: knownDetach, onKnownPark: knownPark,
+    onKnownUnpark: knownUnpark, onGroupKnownAttach: groupKnownAttach,
+    onGroupKnownPark: groupKnownPark };
   // The live beat: the watcher writes results from another process, so the
-  // page re-reads them while it sits open. A failed read keeps the page as
-  // it is (the next beat tries again), and the redraw carries the reader's
-  // place — open folds, focus, the scroll and any half-typed note stay
-  // put (live.js); a draft never holds the beat back. The state filter's
-  // buttons redraw through this same path, so a filter change keeps the
-  // reader's place too.
+  // page re-reads them while it sits open — this is the one path that
+  // fetches, and it replaces the held payload whole. A failed read keeps
+  // the page as it is (the next beat tries again), and the redraw carries
+  // the reader's place — open folds, focus, the scroll and any half-typed
+  // note stay put (live.js); a draft never holds the beat back. The
+  // page's own taps never travel this path: they render from the held
+  // payload (renderLocal above), so a tap's response is the re-render
+  // and nothing else (issue #647).
   const liveRefresh = async () => {
     const res = await get("/smoke");
     if (!res.ok) return;
-    await live.preserve(holder, async () => holder.replaceChildren(smokePage(res.data, ui)));
+    smokeData = res.data;
+    await live.preserve(holder, async () => holder.replaceChildren(smokePage(smokeData, ui)));
   };
-  smokeRedraw = liveRefresh;
+  smokeRedraw = renderLocal;
   const res = await get("/smoke");
   if (!res.ok) return { title: "Smoke", node: errorBox(res.data), tab: "smoke", back: "#/" };
-  holder.append(smokePage(res.data, ui));
+  smokeData = res.data;
+  holder.append(smokePage(smokeData, ui));
   return { title: "Smoke", node: holder, tab: "smoke", back: "#/", refresh: liveRefresh, refreshSeconds: 4 };
 }

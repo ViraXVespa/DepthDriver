@@ -6,22 +6,33 @@
 // #582/#584) — is counted from the same rows through the one
 // bucketing defined here, so the numbers reconcile by construction
 // (design §7.11, §13 rule 3). A row lands in exactly one category, in
-// this order: a failure is a failure even when it is also flagged; a
-// flag (a person's outstanding flagged note, or the VL review's on
-// the current run) or a run the checkers could not judge needs a
-// look before it can count as passed; then passed; then out of date;
-// the declared states (skipped, can't run) stand as themselves;
-// everything left has not run yet in any way that counts.
+// this order: a failure is a failure even when it is also flagged;
+// then out of date — staleness is decided before any flag is read,
+// because a stale case's evidence is superseded: whatever its last
+// run did, it is owed a run, not a review, and its flags ride
+// forward on its records to the fresh run (issue #646); then a flag
+// (a person's outstanding flagged note, or the VL review's on the
+// current run) or a run the checkers could not judge needs a look
+// before it can count as passed; then passed; the declared states
+// (skipped, can't run) stand as themselves; everything left has not
+// run yet in any way that counts.
 //
 // The categories ARE the page's accounting (issue #581): their counts
 // partition the case set — they sum to the total, with no overlaps
 // and no remainder hiding in a second definition. The older Completed
-// (has a current run) and Queued (the watcher's owed set) chips
-// overlapped the buckets — a failed case counted in both — so they
-// are no longer categories: Completed and Everything survive only as
-// select/deselect actions over these categories (see below), and the
-// owed set survives as the watcher's own count, in the heartbeat and
-// the one-glance status, where it belongs.
+// (has a current run) and Queued chips overlapped the buckets — a
+// failed case counted in both — so they are not categories:
+// Completed and Everything survive only as select/deselect actions
+// over these categories (see below). Queued survives differently
+// (issue #604 — Vira's ruling: "there should still be a Queued… It
+// should just actually show things that are waiting to be run"): as
+// a cross-cutting figure counted FROM the partition — the cases in
+// Not run yet + Out of date, the still-to-run subset — never as an
+// eighth bucket, so it adds nothing to the total and absorbs nothing
+// from Failed. It is not the watcher's owed set either: the watcher
+// also re-runs failed, interrupted and no-prompt cases (OWED_STATES
+// below), and that wider work list stays the watcher's own count, in
+// the heartbeat and the one-glance status, worded as what is owed.
 
 // The states a case is owed a run in — the smoke CLI's own default
 // selection (OWED in depthdriver/smoke/cli.py), which is the set the
@@ -37,12 +48,22 @@ export function reviewNeedsLook(row) {
     && (e.review.outcome === "fail" || e.review.outcome === "unparseable"));
 }
 
-// The one bucketing. Its keys are the category keys below.
+// The one bucketing. Its keys are the category keys below. The
+// stale test stands above the flag test on purpose (issue #646): a
+// stale row's entry was recorded under a shape of the case that no
+// longer stands, so nothing about that run — not its failure, not
+// its flags — is a judgement still owed. (A fresh failure is never
+// misread as stale: the coverage layer only calls a run stale when
+// its fingerprint is not the case's current one, and a `fail` state
+// is by construction a current run's verdict.) The flags themselves
+// are not lost: they live on the case's notes, keyed to the case,
+// and when the fresh run lands they count again — against evidence
+// that is actually current.
 export function categoryOf(row) {
   if (row.state === "fail") return "failed";
+  if (row.state === "stale") return "stale";
   if ((row.flagged || 0) > 0 || reviewNeedsLook(row) || row.state === "unjudged") return "look";
   if (row.state === "pass" || row.state === "workflow-only") return "passed";
-  if (row.state === "stale") return "stale";
   if (row.state === "skipped") return "skipped";
   if (row.state === "missing" || row.state === "not-wired") return "cantrun";
   return "notrun";
@@ -71,29 +92,76 @@ export const COMPLETED_CATEGORIES = ["passed", "failed", "look", "stale"];
 // ---- the review queue's two questions (issue #561) ---------------------------
 // A category says what a case IS; the queue asks what it still needs.
 // A case in the failed or needs-a-look categories still needs eyes
-// unless one of two records says otherwise, both carried on the row
+// unless one of three records says otherwise, all carried on the row
 // from the payload: a person's review of the current run (it has had
-// eyes — it belongs to the Reviewed pool), or the coverage layer's
+// eyes — it belongs to the Reviewed pool), the coverage layer's
 // proof boundary (row.proof_failed: the failure is machine-proven and
-// never needed eyes — it stands in the Reviewed pool on that proof).
-// The counts and the verdict line read these same predicates, so the
-// header's numbers and the bands' contents can never disagree.
+// never needed eyes — it stands in the Reviewed pool on that proof),
+// or a known-issue park (issue #622: its problem is understood and
+// filed — it stands in the Known issues pool while the attached
+// issue tracks the fix). The counts and the verdict line read these
+// same predicates, so the header's numbers and the bands' contents
+// can never disagree. A stale case stands in none of the pools,
+// whatever its records say (issue #646): the bucketing puts it in
+// Out of date before any flag or record is read, so it is in neither
+// the failed nor the needs-a-look category the pools split — the
+// eyes + reviewed + known reconciliation is untouched, and the case
+// waits in the Out of date band for the run it is owed. Its review,
+// skip and park records are snapshots of the superseded run and
+// stop speaking when the fresh run lands (the notes layer's rule);
+// its outstanding flags, keyed to the case, count again then.
 
 const EYES_CATEGORIES = ["failed", "look"];
-export const needsEyes = (row) => EYES_CATEGORIES.includes(categoryOf(row)) && !row.review && !row.proof_failed;
+export const needsEyes = (row) => EYES_CATEGORIES.includes(categoryOf(row)) && !row.review && !row.proof_failed && !isParked(row);
 export const inReviewed = (row) => EYES_CATEGORIES.includes(categoryOf(row)) && (!!row.review || !!row.proof_failed);
+
+// ---- known issues (issue #622) ------------------------------------------------
+// A case's known-issue record rides on the row (row.known): the
+// GitHub issues attached to its current run, and the park — the stamp
+// that takes it out of the active queue while an attached issue
+// tracks its fix. The payload also reads each attached issue's state
+// where the page data is built, and a parked case with an attached
+// issue read as closed is RESURFACED: the park no longer holds, and
+// the case is back in the queue for a fresh look at the fix. Parking
+// is a queue state, not a category — the partition above is untouched
+// (a parked case still counts in its category, Failed included); the
+// queue's split of the failed/look categories gains its third pool:
+// eyes + reviewed + known = failed + look.
+export const knownResurfaced = (row) => !!(row.known && row.known.parked && row.known.resurfaced);
+export const isParked = (row) => !!(row.known && row.known.parked) && !knownResurfaced(row);
+export const inKnown = (row) => EYES_CATEGORIES.includes(categoryOf(row)) && isParked(row) && !row.review && !row.proof_failed;
+
+// The review queue's working order (issues #561, #582): the cases
+// that need eyes, unskipped first in the order the payload carries
+// them, then the skipped ones in the order they were skipped — a
+// skip sends a case to the back of the queue, and the last skipped
+// sits last. The review mode works this order, the browser lists it,
+// and the groupings are formed over it, so there is one queue order
+// anywhere on the page.
+export function reviewQueue(rows) {
+  const eyes = rows.filter(needsEyes);
+  return [...eyes.filter((r) => !r.skip),
+    ...eyes.filter((r) => r.skip)
+      .sort((a, b) => String(a.skip.at).localeCompare(String(b.skip.at)))];
+}
 
 // The header's counts, from the one bucketing: one count per category
 // (they sum to `total`), the queue's split of the failed/look
-// categories (eyes + reviewed = failed + look), and the watcher's
-// owed count.
+// categories (eyes + reviewed + known = failed + look), the watcher's
+// owed count, and the Queued figure (issue #604): the still-to-run
+// subset of the partition — Not run yet + Out of date — counted from
+// the same bucketing, so it can never disagree with the category
+// counts it is drawn from, and a failed case is never in it.
 export function smokeCounts(rows) {
-  const c = { total: rows.length, eyes: 0, reviewed: 0, owed: 0 };
+  const c = { total: rows.length, eyes: 0, reviewed: 0, known: 0, owed: 0, queued: 0 };
   for (const cat of CATEGORIES) c[cat.key] = 0;
   for (const r of rows) {
-    c[categoryOf(r)] += 1;
+    const cat = categoryOf(r);
+    c[cat] += 1;
+    if (cat === "notrun" || cat === "stale") c.queued += 1;
     if (needsEyes(r)) c.eyes += 1;
     if (inReviewed(r)) c.reviewed += 1;
+    if (inKnown(r)) c.known += 1;
     if (OWED_STATES.includes(r.state)) c.owed += 1;
   }
   return c;

@@ -51,8 +51,8 @@ def all_test_modules() -> set[str]:
 
 
 # Tests whose verdict depends on the tree as a whole, not on the modules
-# their own file imports: the spec and the roadmap rendered from it
-# (test_config, test_mcp, test_marks), the vocabularies every surface must
+# their own file imports: the roadmap source and the surfaces that read
+# it (test_config, test_mcp, test_marks), the vocabularies every surface must
 # agree on (test_vocabularies), the golden archive the practice story is
 # replayed against (test_golden), the demo snapshot built from the whole
 # studio (test_pages_demo), and this selector's expectations about the test
@@ -129,10 +129,13 @@ def select_tests(files: list[str]) -> set[str]:
             pkg = "depthdriver" + ("." + ".".join(rel.parts[:-1]) if len(rel.parts) > 1 else "")
             selected |= _importers(pkg)
         elif (f.startswith("depthdriver/catalog/") or f.startswith("workflows/")
-              or f.startswith("schemas/") or f == "docs/ROADMAP.md"):
-            # Catalog data: every test that loads the catalog or renders the roadmap.
+              or f.startswith("schemas/")):
+            # Catalog data: every test that loads the catalog or the Build list.
             selected |= _importers("depthdriver.core.catalog")
             selected |= _importers("depthdriver.core.buildlist")
+        elif f == "design/roadmap.yaml":
+            # The roadmap source: every test that reads it through the reader.
+            selected |= _importers("depthdriver.core.roadmap")
         elif f.startswith("profiles/"):
             selected |= _importers("depthdriver.core.catalog")
             selected.add("tests.unit.test_profiles")
