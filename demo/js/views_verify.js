@@ -41,73 +41,24 @@ const SEARCH_MIN = 8;
 const kindOfAction = (a) => (a === "pixel" ? "pixelate" : a);
 
 // ---- group progress -------------------------------------------------------
-// The /verify payload counts marks once, globally ("checked"); §7.12 asks
-// every group summary to carry its own share ("Pictures · 3 of 8 marked").
-// The split is derived here from the marks themselves, over exactly the
-// sets the backend counts: setups in the catalog (a marked setup counts
-// even when its file is missing; a mark for a setup the catalog no longer
-// has does not), action keys the game's plan names, and the step kinds the
-// plan uses. A workflow group's word is learned from the pending rows
-// themselves — a pending row carries its kind's group word — so no word
-// list is copied here to drift. The derivation is trusted only when its
-// total reconciles with the payload's checked count; otherwise the caller
-// falls back to pending-only summaries and no number on the page can be
-// wrong.
+// §7.12 asks every group summary to carry its own share ("Pictures · 3 of
+// 8 marked"). The payload counts each group's marks itself (#509), over
+// the same sets the rows come from: data.groups maps a group word to its
+// {marked, total}. A group the payload does not name falls back to a
+// pending-only summary — no number on the page can be wrong.
 function groupProgress(data) {
-  const info = app.info, marks = app.marks;
-  if (!info || !marks || !info.registry || !info.steps) return null;
-  const setups = info.registry.setups || {};
-  const markedKeys = (scope) => Object.entries(marks[scope] || {})
-    .filter(([, m]) => m && (m.state === "working" || m.state === "broken")).map(([k]) => k);
-  const counts = new Map();
-  const add = (word) => counts.set(word, (counts.get(word) || 0) + 1);
-  let total = 0;
-  const wordByKind = {};
-  for (const row of data.pending) {
-    if (row.scope !== "workflows") continue;
-    const kind = (setups[row.key] || {}).kind;
-    if (kind) wordByKind[kind] = row.group;
-  }
-  for (const key of markedKeys("workflows")) {
-    const setup = setups[key];
-    if (!setup) continue;
-    total += 1;
-    if (wordByKind[setup.kind]) add(wordByKind[setup.kind]);
-  }
-  const typeLabel = (t) => ((info.type_meta || {})[t] || {}).label || t;
-  const actionGroup = new Map();
-  const usedKinds = new Set();
-  for (const [t, steps] of Object.entries(info.steps)) {
-    for (const st of steps || []) {
-      for (const a of st.actions || []) {
-        actionGroup.set(`${t}/${st.id}/${a}`, `${typeLabel(t)} > ${st.label}`);
-        usedKinds.add(kindOfAction(a));
-      }
-    }
-  }
-  for (const key of markedKeys("actions")) if (actionGroup.has(key)) { total += 1; add(actionGroup.get(key)); }
-  for (const key of markedKeys("kinds")) if (usedKinds.has(key)) { total += 1; add("Step kinds"); }
-  return total === data.checked ? counts : null;
+  const groups = data.groups || {};
+  return (name) => groups[name] || null;
 }
 
 // ---- the row's one special thing, and its run link ------------------------
 
 // The one thing special about this item, if anything (§7.12) — the row's
-// only prose. Everything else about the item lives in its More fold.
+// only prose. The payload carries it as the row's note (#509): a workflow
+// setup's LoRA note, an action's not-set-up note. Everything else about
+// the item lives in its More fold.
 function specialOf(row) {
-  const reg = (app.info && app.info.registry) || {};
-  if (row.scope === "workflows") {
-    return (reg.setups || {})[row.key] && (reg.setups[row.key] || {}).lora
-      ? "It takes a LoRA from the style lock, so run it with a LoRA the lock names and check the look carries."
-      : null;
-  }
-  if (row.scope === "actions") {
-    const spec = (reg.actions || {})[row.key.split("/")[2]] || {};
-    return spec.wired === false
-      ? "Not set up yet in real mode, so it cannot be confirmed there. In practice mode it runs with made-up results."
-      : null;
-  }
-  return null;
+  return row.note || null;
 }
 
 function firstSubjectOfType(t) {
@@ -197,22 +148,16 @@ function verifyList(data, onChange, progress) {
     const g = groups.find((x) => x.name === name);
     if (g) g.rows.push(row); else groups.push({ name, rows: [row] });
   }
-  // A group's progress counts its whole population — marked plus every
-  // pending row in it, filtered or not; the filter's own accounting is the
-  // search control's count, not the summaries'.
-  const pendingByGroup = {};
-  for (const row of data.pending) {
-    const name = groupOf(row);
-    pendingByGroup[name] = (pendingByGroup[name] || 0) + 1;
-  }
+  // A group's progress counts its whole population — the payload's marked
+  // and total for the group, filtered or not; the filter's own accounting
+  // is the search control's count, not the summaries'.
   const groupCard = (g, i) => {
-    const markedHere = progress ? progress.get(g.name) || 0 : 0;
-    const groupTotal = markedHere + (pendingByGroup[g.name] || 0);
-    const summary = progress
-      ? h("span", { class: "g-name" }, `${g.name} · ${markedHere} of ${groupTotal} marked`)
+    const prog = progress(g.name);
+    const summary = prog
+      ? h("span", { class: "g-name" }, `${g.name} · ${prog.marked} of ${prog.total} marked`)
       : h("span", { class: "g-name" }, `${g.name} · ${g.rows.length} to mark`);
-    const fill = progress
-      ? h("span", { class: "bar marked mini" }, h("span", { style: { width: `${groupTotal ? Math.round((100 * markedHere) / groupTotal) : 0}%` } }))
+    const fill = prog
+      ? h("span", { class: "bar marked mini" }, h("span", { style: { width: `${prog.total ? Math.round((100 * prog.marked) / prog.total) : 0}%` } }))
       : null;
     return h("details", { class: "card verify-group",
         open: touchedGroups.has(g.name) ? openGroups.has(g.name) : i === 0,

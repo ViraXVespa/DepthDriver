@@ -1078,7 +1078,19 @@
       return markState(row.scope, row.key) !== "working" && markState(row.scope, row.key) !== "broken";
     });
     var checked = snap.total - pending.length;
+    // Group progress rides the same recomputation: a group's total is the
+    // snapshot's, and its marked count is what is no longer pending in it.
+    var groups = {};
+    Object.keys(snap.groups || {}).forEach(function (name) {
+      groups[name] = { marked: snap.groups[name].marked, total: snap.groups[name].total };
+    });
+    var pendingByGroup = {};
+    pending.forEach(function (row) { pendingByGroup[row.group] = (pendingByGroup[row.group] || 0) + 1; });
+    Object.keys(groups).forEach(function (name) {
+      groups[name].marked = groups[name].total - (pendingByGroup[name] || 0);
+    });
     return { checked: checked, pending: pending, total: snap.total, plan: snap.plan || [],
+      groups: groups,
       notProven: snap.notProven || [],
       new_reports: (S.feedback.reports || []).filter(function (r) { return r.state === "new"; }).length };
   }
