@@ -275,7 +275,7 @@ function notesBlock(row, refresh, opts = {}) {
           if (!res.ok) return showError(res);
           editingNotes.delete(row.case);
           toast("Note saved");
-          refresh();
+          refresh(res.data.notes);
         } }, "Save"),
         h("button", { class: "btn ghost small-btn", onclick: () => { editingNotes.delete(row.case); draw(); } }, "Cancel")));
   };
@@ -307,7 +307,7 @@ function notesBlock(row, refresh, opts = {}) {
             const res = await post(`/smoke/notes/${n.id}/delete`, { case: row.case });
             if (!res.ok) return showError(res);
             toast("Note removed");
-            refresh();
+            refresh(res.data.notes);
           } }, "Remove"));
         return li;
       })));
@@ -336,7 +336,7 @@ function notesBlock(row, refresh, opts = {}) {
           toast(flag.checked
             ? (box.value.trim() ? "Saved, and flagged for a look" : "Flagged for a look")
             : "Note saved");
-          refresh();
+          refresh(res.data.notes);
         } }, "Save the note"));
     }
     if (opts.judge && history.length)
@@ -360,7 +360,7 @@ function notesBlock(row, refresh, opts = {}) {
           if (!res.ok) return showError(res);
           resolvingNotes.delete(row.case);
           toast("Marked done");
-          refresh();
+          refresh(res.data.notes);
         } }, "Mark it done"),
         h("button", { class: "btn ghost small-btn", onclick: () => { resolvingNotes.delete(row.case); draw(); } }, "Cancel")));
   };
@@ -934,7 +934,7 @@ function recordKids(row, skipReasons, ui, inGroup = false, groupShared = false, 
   // the notes block stands on the surface, split (form open, history
   // folded), so it is not repeated here.
   if (!opts.surface && row.case && ((row.notes || []).length || e))
-    detail.push(notesBlock(row, () => ui.onNotes(row.case)));
+    detail.push(notesBlock(row, (freshNotes) => ui.onNotes(row.case, freshNotes)));
   return detail;
 }
 
@@ -1202,6 +1202,15 @@ function category(key, label, rows, skipReasons, open, ui) {
 let smokeRedraw = null;
 let smokeFieldsOpen = false;
 
+// The payload the page last rendered from (issue #647): the live beat
+// replaces it with a fresh read every few seconds, and between beats
+// the page's own acts work from what it holds — a tap that only
+// rearranges what is already on screen re-renders from this, never
+// from a refetch, and an act that posts a record applies the record
+// the post returns to these rows. It is module state like the
+// selection and the review mode's arrangement: one page, one holder.
+let smokeData = null;
+
 function redraw() {
   if (smokeRedraw) smokeRedraw();
 }
@@ -1464,7 +1473,7 @@ function reviewOne(queue, skipReasons, ui) {
       onclick: () => ui.onFlag(row.case) }, "Flag for a look"));
   if (acts.length) kids.push(h("div", { class: "row smoke-review-acts" }, acts));
   if (row.case && ((row.notes || []).length || e))
-    kids.push(notesBlock(row, () => ui.onNotes(row.case), { judge: true }));
+    kids.push(notesBlock(row, (freshNotes) => ui.onNotes(row.case, freshNotes), { judge: true }));
   const known = knownBlock(row, ui);
   if (known) kids.push(known);
   const rest = recordKids(row, skipReasons, ui, false, false, { surface: true });
@@ -1531,6 +1540,10 @@ function reviewGroupCard(g, skipReasons, ui) {
   const det = h("details", { class: "card smoke-review-group",
       "data-group": `review:${g.key}`, open: g.key === reviewGroupOpen || undefined },
     h("summary", {}, `${g.label} · ${n} case${n === 1 ? "" : "s"}`),
+    // The pictures lead (issue #650, audit #664): what the group
+    // made is what is being judged, so the grid stands above the
+    // group's acts, not below its comment form.
+    ...reviewGroupPictures(g),
     h("div", { class: "smoke-review-group-actions" },
       h("label", { class: "field" }, h("span", {}, "Leave the same words on all of them"), box),
       h("label", { class: "check" }, flag, h("span", {}, h("b", {}, "Flag them all for a look"),
@@ -1554,7 +1567,6 @@ function reviewGroupCard(g, skipReasons, ui) {
         h("div", { class: "btn-row" },
           h("button", { class: "btn ghost small-btn", onclick: () => ui.onGroupKnownPark(g) },
             "Park the group as known issues")))),
-    ...reviewGroupPictures(g),
     h("div", { class: "list" }, g.rows.map((r) => caseRow(r, skipReasons, ui))));
   det.addEventListener("toggle", () => { if (det.open) reviewGroupOpen = g.key; });
   return det;
@@ -1648,6 +1660,64 @@ function smokePage(d, ui) {
 
 export async function smoke() {
   const holder = h("div");
+  // The page works from the payload it holds (smokeData, above): a
+  // re-render from the held rows, with the reader's place carried
+  // across it by the live machinery, exactly like a beat's redraw —
+  // but with no read standing between the tap and the response
+  // (issue #647: every tap used to refetch the whole payload and
+  // rebuild the whole page, seconds a tap on a phone).
+  const renderLocal = async () => {
+    if (!smokeData) return;
+    await live.preserve(holder, async () => holder.replaceChildren(smokePage(smokeData, ui)));
+  };
+  const heldRow = (caseId) => (smokeData
+    ? allRows(smokeData).find((r) => r.case === caseId) : null);
+  // The acts below post a record and apply the record the post
+  // returns to the held rows — the post's answer is the store's own
+  // words for what now stands, so the re-render shows exactly what a
+  // refetch would, without the refetch. Anything another process
+  // changes (the watcher running a case) still lands on the live
+  // beat, which replaces the held payload whole.
+  //
+  // A note write returns the case's notes as they now stand; the
+  // held row takes them, and its flagged count is recounted the
+  // coverage layer's way — flagged and not yet addressed.
+  const applyNotes = (caseId, notes) => {
+    const row = heldRow(caseId);
+    if (!row || !notes) return;
+    row.notes = notes;
+    row.flagged = notes.filter((n) => n.flagged && !n.resolution).length;
+  };
+  // A review settles the case's queue position: the store clears
+  // any skip it was carrying (notes.record_review), so the held row
+  // drops its skip with the review applied.
+  const applyReview = (caseId, record) => {
+    const row = heldRow(caseId);
+    if (!row) return;
+    row.review = record;
+    row.skip = null;
+  };
+  const applySkip = (caseId, record) => {
+    const row = heldRow(caseId);
+    if (row) row.skip = record;
+  };
+  // A known-issue write returns the stored record; the page's shape
+  // of it also carries each attached issue's state, read in where
+  // the payload is built. The held row keeps the states it already
+  // read for the issues that stay attached, reads a newly attached
+  // issue's state as unknown until the next beat reads it in, and
+  // recomputes the resurfaced flag the payload's way: parked, with
+  // an attached issue read as closed.
+  const applyKnown = (caseId, record) => {
+    const row = heldRow(caseId);
+    if (!row) return;
+    if (!record) { row.known = null; return; }
+    const before = new Map(((row.known || {}).issues || []).map((i) => [i.number, i.state]));
+    const issues = (record.issues || []).map((i) => ({ ...i,
+      state: before.has(i.number) ? before.get(i.number) : null }));
+    row.known = { ...record, issues,
+      resurfaced: !!record.parked && issues.some((i) => i.state === "closed") };
+  };
   // Flagging from the row's face is the one tap itself (§7.11): it
   // posts a wordless flagged note about the run that is showing, and
   // the case's head and notes redraw with the flag standing on them.
@@ -1657,20 +1727,21 @@ export async function smoke() {
     const res = await post("/smoke/notes", { case: caseId, text: "", flagged: true });
     if (!res.ok) return showError(res);
     toast("Flagged for a look");
+    applyNotes(caseId, res.data.notes);
     updateCase(caseId);
   };
   // A note save (or edit, or removal) rewrites only its own case — the
-  // heading and the notes block — from a fresh read. It used to redraw
-  // the whole page: the rebuild destroyed the control that had focus
-  // (focus fell to the page body) and, together with the toast's
-  // room-making, the page leapt. Now nothing outside the case is
-  // touched, the scroll never moves, and focus lands back in the
-  // case's new note box — the same place it was. The header counts
-  // catch up on the next live beat, like everything else.
-  const updateCase = async (caseId) => {
-    const res = await get("/smoke");
-    if (!res.ok) return;
-    const fresh = allRows(res.data).find((r) => r.case === caseId);
+  // heading and the notes block — from the notes the write returned,
+  // applied to the held row. It used to redraw the whole page: the
+  // rebuild destroyed the control that had focus (focus fell to the
+  // page body) and, together with the toast's room-making, the page
+  // leapt. Now nothing outside the case is touched, the scroll never
+  // moves, and focus lands back in the case's new note box — the
+  // same place it was. The header counts catch up on the next live
+  // beat, like everything else.
+  const updateCase = (caseId, freshNotes) => {
+    if (freshNotes) applyNotes(caseId, freshNotes);
+    const fresh = heldRow(caseId);
     const rowEl = holder.querySelector(`[data-case="${caseId}"]`);
     if (!fresh || !rowEl) return;
     const hadFocus = rowEl.contains(document.activeElement);
@@ -1678,7 +1749,7 @@ export async function smoke() {
     if (head) head.replaceWith(rowHead(fresh, ui,
       rowEl.classList.contains("compare-cell") ? {} : { meta: true }));
     const notesEl = rowEl.querySelector(".smoke-notes");
-    if (notesEl) notesEl.replaceWith(notesBlock(fresh, () => updateCase(caseId)));
+    if (notesEl) notesEl.replaceWith(notesBlock(fresh, (notes) => updateCase(caseId, notes)));
     if (hadFocus) {
       const box = rowEl.querySelector(".smoke-notes textarea");
       if (box) box.focus({ preventScroll: true });
@@ -1686,35 +1757,37 @@ export async function smoke() {
   };
   // The queue's acts move a case between bands (Skip reorders it,
   // Mark reviewed moves it to the Reviewed pool), so they redraw the
-  // whole page through the live beat's path — the reader's place is
-  // carried across it like any other update. Inside the review mode
+  // whole page from the held rows — the reader's place is carried
+  // across it like any other update. Inside the review mode
   // (issue #582), the same acts advance the one-at-a-time stand to
   // the next case in the queue order as it stood — the case that
   // followed the one just worked, or the queue's new head when that
-  // case was the last unworked one.
-  const advanceFrom = async (actedCase) => {
-    const res = await get("/smoke");
-    if (!res.ok) return;
-    const queue = reviewQueue(allRows(res.data));
+  // case was the last unworked one. The queue is recomputed from the
+  // held rows with the acted case's returned record already applied.
+  const advanceLocal = (actedCase) => {
+    if (!smokeData) return;
+    const queue = reviewQueue(allRows(smokeData));
     const old = queueOrderIds;
     const next = old.slice(old.indexOf(actedCase) + 1)
       .find((id) => queue.some((r) => r.case === id));
     reviewCurrent = next || (queue[0] || {}).case || null;
-    await live.preserve(holder, async () => holder.replaceChildren(smokePage(res.data, ui)));
+    renderLocal();
   };
   const skipCase = async (caseId) => {
     const res = await post("/smoke/skip", { case: caseId });
     if (!res.ok) return showError(res);
+    applySkip(caseId, res.data.skip);
     toast("Skipped — moved to the back of the queue");
-    if (reviewKind === "one") advanceFrom(caseId);
-    else liveRefresh();
+    if (reviewKind === "one") advanceLocal(caseId);
+    else renderLocal();
   };
   const reviewCase = async (caseId) => {
     const res = await post("/smoke/review", { case: caseId });
     if (!res.ok) return showError(res);
+    applyReview(caseId, res.data.review);
     toast("Marked reviewed");
-    if (reviewKind === "one") advanceFrom(caseId);
-    else liveRefresh();
+    if (reviewKind === "one") advanceLocal(caseId);
+    else renderLocal();
   };
   // The review mode's group acts (issue #582): the one per-case
   // endpoints, landed on every member in turn — no group state of
@@ -1732,26 +1805,29 @@ export async function smoke() {
     for (const r of g.rows) {
       const res = await post("/smoke/notes", { case: r.case, text: noteText, flagged });
       if (!res.ok) return showError(res);
+      applyNotes(r.case, res.data.notes);
     }
     box.value = "";
     toast(`Left on all ${g.rows.length} cases`);
-    liveRefresh();
+    renderLocal();
   };
   const groupSkip = async (g) => {
     for (const r of g.rows) {
       const res = await post("/smoke/skip", { case: r.case });
       if (!res.ok) return showError(res);
+      applySkip(r.case, res.data.skip);
     }
     toast("Skipped the group — moved to the back of the queue");
-    liveRefresh();
+    renderLocal();
   };
   const groupReview = async (g) => {
     for (const r of g.rows) {
       const res = await post("/smoke/review", { case: r.case });
       if (!res.ok) return showError(res);
+      applyReview(r.case, res.data.review);
     }
     toast("Marked the group reviewed");
-    liveRefresh();
+    renderLocal();
   };
   // The known-issue acts (issue #622): attach and park, per case and
   // per group — the group forms land as per-case records through the
@@ -1774,28 +1850,32 @@ export async function smoke() {
     const res = await post("/smoke/known/attach",
       { case: caseId, number, title: (titleText || "").trim() || undefined });
     if (!res.ok) return showError(res);
+    applyKnown(caseId, res.data.known);
     toast(`Issue #${number} attached`);
-    liveRefresh();
+    renderLocal();
   };
   const knownDetach = async (caseId, number) => {
     const res = await post("/smoke/known/detach", { case: caseId, number });
     if (!res.ok) return showError(res);
+    applyKnown(caseId, res.data.known);
     toast(`Issue #${number} detached`);
-    liveRefresh();
+    renderLocal();
   };
   const knownPark = async (caseId) => {
     await ensureName();
     const res = await post("/smoke/known/park", { case: caseId });
     if (!res.ok) return showError(res);
+    applyKnown(caseId, res.data.known);
     toast("Parked as a known issue — out of the queue");
-    if (reviewKind === "one") advanceFrom(caseId);
-    else liveRefresh();
+    if (reviewKind === "one") advanceLocal(caseId);
+    else renderLocal();
   };
   const knownUnpark = async (caseId) => {
     const res = await post("/smoke/known/unpark", { case: caseId });
     if (!res.ok) return showError(res);
+    applyKnown(caseId, res.data.known);
     toast("Back in the review queue");
-    liveRefresh();
+    renderLocal();
   };
   const groupKnownAttach = async (g, numberText, titleText, box) => {
     const number = issueNumber(numberText, box);
@@ -1805,18 +1885,20 @@ export async function smoke() {
       const res = await post("/smoke/known/attach",
         { case: r.case, number, title: (titleText || "").trim() || undefined });
       if (!res.ok) return showError(res);
+      applyKnown(r.case, res.data.known);
     }
     toast(`Issue #${number} attached to all ${g.rows.length} cases`);
-    liveRefresh();
+    renderLocal();
   };
   const groupKnownPark = async (g) => {
     await ensureName();
     for (const r of g.rows) {
       const res = await post("/smoke/known/park", { case: r.case });
       if (!res.ok) return showError(res);
+      applyKnown(r.case, res.data.known);
     }
     toast("Parked the group as known issues — out of the queue");
-    liveRefresh();
+    renderLocal();
   };
   const ui = { onNotes: updateCase, onFlag: flagCase, onSkip: skipCase, onReview: reviewCase,
     onGroupApply: groupApply, onGroupSkip: groupSkip, onGroupReview: groupReview,
@@ -1824,20 +1906,24 @@ export async function smoke() {
     onKnownUnpark: knownUnpark, onGroupKnownAttach: groupKnownAttach,
     onGroupKnownPark: groupKnownPark };
   // The live beat: the watcher writes results from another process, so the
-  // page re-reads them while it sits open. A failed read keeps the page as
-  // it is (the next beat tries again), and the redraw carries the reader's
-  // place — open folds, focus, the scroll and any half-typed note stay
-  // put (live.js); a draft never holds the beat back. The state filter's
-  // buttons redraw through this same path, so a filter change keeps the
-  // reader's place too.
+  // page re-reads them while it sits open — this is the one path that
+  // fetches, and it replaces the held payload whole. A failed read keeps
+  // the page as it is (the next beat tries again), and the redraw carries
+  // the reader's place — open folds, focus, the scroll and any half-typed
+  // note stay put (live.js); a draft never holds the beat back. The
+  // page's own taps never travel this path: they render from the held
+  // payload (renderLocal above), so a tap's response is the re-render
+  // and nothing else (issue #647).
   const liveRefresh = async () => {
     const res = await get("/smoke");
     if (!res.ok) return;
-    await live.preserve(holder, async () => holder.replaceChildren(smokePage(res.data, ui)));
+    smokeData = res.data;
+    await live.preserve(holder, async () => holder.replaceChildren(smokePage(smokeData, ui)));
   };
-  smokeRedraw = liveRefresh;
+  smokeRedraw = renderLocal;
   const res = await get("/smoke");
   if (!res.ok) return { title: "Smoke", node: errorBox(res.data), tab: "smoke", back: "#/" };
-  holder.append(smokePage(res.data, ui));
+  smokeData = res.data;
+  holder.append(smokePage(smokeData, ui));
   return { title: "Smoke", node: holder, tab: "smoke", back: "#/", refresh: liveRefresh, refreshSeconds: 4 };
 }
