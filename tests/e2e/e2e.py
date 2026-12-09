@@ -586,7 +586,9 @@ def scenario(p, browser, base: str, shots: Path, tag: str, game_root: Path, seed
         pg.fill("#sheet label.field:has-text('Describe what to make') textarea", "Longer legs, green hood.")
         pg.fill("#sheet label.field:has-text('What to avoid') textarea", "No cape.")
         pg.fill("#sheet label.field:has-text('Variation number') input", "42")
-        assert "Style lock" in pg.inner_text("#sheet")
+        # The lock's heading is a micro heading (uppercase by style), so
+        # rendered text reads "STYLE LOCK": compare case-insensitively.
+        assert "style lock" in pg.inner_text("#sheet").lower()
         for lora in r.api("/info")[1]["registry"]["loras"]:
             assert lora["name"] in pg.inner_text("#sheet"), "adjust panel lacks the lock's LoRA"
         shot("19-adjust", full=True)
