@@ -74,6 +74,58 @@ from here on, every change carries its own entry in its own PR.
 Wiring `doc changelog check` into CI is the adoption's CI step
 (issue #593).
 
+## The 0.1.5 bump: roadmap v3 and the issue tagging integration (2026-12-09, issue #606)
+
+The pin moved to **0.1.5** and the roadmap went onto the v3
+machinery the release carries:
+
+- **Period and pace.** `design/roadmap.yaml` declares
+  `mode: milestones` and carries the roadmap's period natively —
+  `start: 2026-12-08`, `deadline: 2026-12-10` (the 48-hour deadline
+  window; the deadline moment is 2026-12-10 14:50 CST). `list` /
+  `show` and ROADMAP.md's Pace section read expected-vs-actual
+  progress against it. As rendered by this change: *"As of
+  2026-12-09: 52 of 65 pieces done; the schedule expects ~32 by
+  now — ahead by ~20 piece(s). At the current rate the remaining
+  work lands around 2026-12-10."*
+- **The GitHub tie.** Every item names the issue it tracks in an
+  `issue:` field, and the issues of each milestone carry the
+  `milestone:<id>` label on GitHub (labels are a human act — the
+  tooling never writes to GitHub; this change created
+  `milestone:M11`–`milestone:M15` and applied them to exactly the
+  65 issues the milestoned items claim). The holding pen's items
+  carry `issue:` fields but no label — the pen has no group.
+  `gameright doc roadmap issues` is the read-only drift read;
+  `sync` is the one bridge back (tag on GitHub, sync, render).
+- **Stretch.** The post-sprint items (#565, #566, #567) sit in the
+  holding pen with `stretch: true` (Vira's 2026-12-09 ruling):
+  beyond the plan, counted only once every non-stretch item is
+  done.
+- **New items.** The roadmap also caught up with the board: the
+  Smoke review surfaces (#581–#584, #604, #622) are items under
+  M13, and the adoption steps (#586–#593) are the new milestone
+  M15. The in-`dd` reader (`depthdriver/core/roadmap.py`) is
+  unchanged — it reads items and milestone ids only, and the sync
+  machinery supersedes no piece of it.
+
+The RESULT lines as they came back from the pinned 0.1.5 install:
+
+```
+$ gameright doc roadmap check --root .
+RESULT PASS action=check milestones=5 items=65 done=52 pen=7 problems=0
+
+$ gameright doc roadmap issues --root .
+RESULT PASS action=issues repo=ViraXVespa/DepthDriver issues=72 drift=0
+
+$ gameright doc roadmap sync --root .
+RESULT PASS action=sync repo=ViraXVespa/DepthDriver issues=72 changed=0 pulled=0 imported=0 conflicts=0 dry_run=False
+```
+
+The gate (`tools/roadmap_check.py`) reads the pinned version from
+the pin file's wheel names, so the bump flows through it: with the
+0.1.5 install it judges and passes; with an older install it says
+so in plain words and does not judge.
+
 ## First checks on this tree (2026-12-09, issue #586)
 
 Run from the pinned install above, against this repo. Every GameRight
