@@ -5362,6 +5362,17 @@ class SmokePage(unittest.TestCase):
             self.assertIn("state", row)
             self.assertFalse(row["expects_inputs"])
 
+    def test_payload_carries_the_cases_purpose(self):
+        """Issue #869: the case's purpose — what it proves, in plain
+        words — rides the payload on its row, so the Smoke page can
+        state the intent the result is judged against on the case's
+        face. The payload carries the coverage row's own field; the
+        page invents nothing."""
+        status, data = self.api.handle("GET", "/api/studio/smoke", {})
+        self.assertEqual(status, 200)
+        self.assertEqual(self._row(data)["purpose"], self.case.purpose)
+        self.assertTrue(self.case.purpose)
+
     def test_review_standings_ride_the_payload(self):
         """Issue #811: the payload carries each row's review standing in
         the accounting vocabulary, plus the report-level review counts —

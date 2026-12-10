@@ -148,6 +148,9 @@ export interface SmokeRow {
   state: string;
   case: string | null;
   ask: SmokeAsk | null;
+  /** What the case proves, in plain words, where the case declares
+   * one (#869) — the intent its result is judged against. */
+  purpose?: string | null;
   entry: SmokeEntry | null;
   entry_current: boolean;
   expects_inputs: boolean;

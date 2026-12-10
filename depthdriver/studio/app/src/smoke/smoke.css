@@ -107,6 +107,7 @@
 
 /* A case's face and record. */
 .smoke-surface .smoke-face-meta { margin-top: 2px; }
+.smoke-surface .smoke-purpose { margin-top: 4px; }
 .smoke-surface .smoke-face-qual { color: var(--warn); font-weight: 600; white-space: nowrap; font-size: 13px; }
 .smoke-surface .smoke-measures { display: flex; flex-wrap: wrap; gap: 6px 18px; margin-top: 6px; }
 .smoke-surface .smoke-measure { display: flex; gap: 6px; font-size: 13px; }
