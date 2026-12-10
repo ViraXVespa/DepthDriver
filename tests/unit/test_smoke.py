@@ -6263,6 +6263,48 @@ class WatchTests(unittest.TestCase):
         self.assertIn("since", records[1])
         self.assertNotIn("case", records[0])
 
+    def test_activity_reason_updates_keep_the_waiting_since(self):
+        """Issue #1039: a waiting record carries its blocker as
+        `reason`. A changed reason is a transition and is written —
+        but the waiting's `since`, the moment the wait began (which
+        the studio ages the stall from), is preserved across reason
+        updates; the same reason re-announced writes nothing, and a
+        cleared reason is written as a record without one."""
+        records: list[dict] = []
+        watcher = self._make_watcher(activity=records.append)
+        watcher._set_activity("waiting", reason="ComfyUI is busy (2 in the queue)")
+        watcher._set_activity("waiting", reason="ComfyUI is busy (2 in the queue)")
+        watcher._set_activity("waiting", reason="Other work just ran on ComfyUI")
+        watcher._set_activity("waiting")
+        self.assertEqual([r.get("reason") for r in records],
+                         ["ComfyUI is busy (2 in the queue)",
+                          "Other work just ran on ComfyUI", None])
+        self.assertEqual(len({r["since"] for r in records}), 1)
+        self.assertNotIn("reason", records[-1])
+
+    def test_the_gate_records_its_blocker_as_the_waiting_reason(self):
+        """End to end through the idle gate: while the server's queue
+        stays busy, the waiting record names the blocker in the
+        watch's own plain words — the fact the studio's watcher line
+        speaks (issue #1039)."""
+        records: list[dict] = []
+        watcher = self._make_watcher(activity=records.append, idle_seconds=30)
+
+        class BusyGuard:
+            def _queue_ids(self):
+                return ([], ["foreign-1", "foreign-2"])
+
+            def _history_ids(self):
+                return set()
+
+        watcher.guard = BusyGuard()
+        self.clock.at(3, watcher.stop)
+        self.assertFalse(watcher._wait_for_idle_window("2 owed a run"))
+        waiting = [r for r in records if r["kind"] == "waiting"]
+        self.assertTrue(waiting)
+        self.assertEqual(waiting[-1].get("reason"),
+                         "ComfyUI is busy (2 in the queue)")
+
     def test_activity_names_the_case_while_it_runs(self):
         """End to end: the gate's wait is recorded first, then the case
         itself, named, while it runs — the record the studio's Smoke

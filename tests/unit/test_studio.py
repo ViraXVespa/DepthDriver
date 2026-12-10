@@ -6221,6 +6221,20 @@ class SmokeWatcherState(unittest.TestCase):
         self.assertEqual(data["watcher"]["activity"]["case"], "workflow:klein-base-4b")
         self.assertEqual(data["watcher"]["activity"]["since"], "2026-12-08T10:00:00-06:00")
 
+    def test_payload_carries_the_waiting_reason(self):
+        """Issue #1039: a waiting record's blocker — the watch's own
+        plain words for why no quiet moment has come — rides from
+        the lock onto the payload untouched, so the Smoke page's
+        watcher line can say it."""
+        self._lock({"pid": os.getpid(), "started": "2026-12-08T09:00:00-06:00",
+                    "activity": {"kind": "waiting",
+                                 "since": "2026-12-08T10:00:00-06:00",
+                                 "reason": "ComfyUI is busy (2 in the queue)"}})
+        status, data = self.api.handle("GET", "/api/studio/smoke", {})
+        self.assertEqual(status, 200)
+        self.assertEqual(data["watcher"]["activity"]["reason"],
+                         "ComfyUI is busy (2 in the queue)")
+
     def test_payload_names_the_watchers_code(self):
         """Issue #833: the watch's code stamp rides from its lock onto
         the payload, so the page can name the watch's code beside the

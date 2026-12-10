@@ -575,9 +575,15 @@ export function Smoke() {
         : `Watcher: ${verb} ${actName} now · ${counts.owed} owed a run.`;
       warn = stuck && counts.owed > 0;
     } else if (activity && activity.kind === "waiting") {
+      // The wait names its cause when the record carries one (issue
+      // #1039): the watch's own plain words for its blocker, so a
+      // wait of hours says what kept resetting the gate instead of
+      // only naming the posture. A record without a reason (an older
+      // watch, or the gate counting down) reads exactly as before.
+      const cause = activity.reason ? ` · ${activity.reason}` : "";
       text = lastRunAt
-        ? `Watcher: waiting for a quiet moment · last case ran ${when(lastRunAt)} · ${counts.owed} owed a run.`
-        : `Watcher: waiting for a quiet moment · no case has run yet · ${counts.owed} owed a run.`;
+        ? `Watcher: waiting for a quiet moment${cause} · last case ran ${when(lastRunAt)} · ${counts.owed} owed a run.`
+        : `Watcher: waiting for a quiet moment${cause} · no case has run yet · ${counts.owed} owed a run.`;
       warn = counts.owed > 0 && longAgo;
     } else {
       text = lastRunAt
