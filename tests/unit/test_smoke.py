@@ -3503,6 +3503,7 @@ class CaselessWaveTests(unittest.TestCase):
 
     WAVE_IDS = (
         "action:animate", "action:keyframes", "action:sheet", "action:rig",
+        "action:rig@character/animation",
         "action:overlay", "action:mesh", "action:edit", "action:guide-redraw",
         "action:tune", "action:review", "action:reference", "action:ingest",
         "action:export", "action:preview-run",
@@ -3612,6 +3613,16 @@ class CaselessWaveTests(unittest.TestCase):
         self.assertEqual(case.run["args"]["panel"], "threshold")
         self.assertEqual(case.run["setup"][0]["args"]["panel"], "arrival")
 
+    def test_rig_pipeline_case_sits_on_the_animation_step(self):
+        """The rig step joins the pipeline as a territory case: the
+        character's animation step, judged on the action's report — the
+        same judge as the action's own case on the item's art step."""
+        case = self.by_id["action:rig@character/animation"]
+        self.assertEqual(case.judge, "report")
+        self.assertEqual(case.run["type"], "character")
+        self.assertEqual(case.run["step"], "animation")
+        self.assertEqual(self.by_id["action:rig"].run["type"], "item")
+
     def test_report_judges(self):
         """The new verdicts, at the unit level: each reads its handler's
         report the way judge_check reads the proportion result."""
@@ -3622,6 +3633,24 @@ class CaselessWaveTests(unittest.TestCase):
                                      "bones": False, "reason": "not set in the host file"})
         self.assertEqual(got["verdict"], "pass")
         self.assertEqual(got["measurements"]["status"], "blocked")
+        # The rig report's build leg rides along: a run that built records the
+        # build's own measurements — the weights method it used, the vertices
+        # left uncovered, the motion proof — and a run with nothing to rig
+        # records the state it reported instead.
+        got = verdicts.judge_report({
+            "status": "blocked", "mia": False, "skin": False, "bones": False,
+            "build": {"status": "pass", "weights": "proximity",
+                      "coverage": {"verts": 90, "unweighted": 0},
+                      "motion": {"max": 0.3, "mean": 0.1, "moved_fraction": 1.0}}})
+        self.assertEqual(got["verdict"], "pass")
+        self.assertEqual(got["measurements"]["build"], "pass")
+        self.assertEqual(got["measurements"]["weights"], "proximity")
+        self.assertEqual(got["measurements"]["unweighted"], 0)
+        self.assertEqual(got["measurements"]["motion_max"], 0.3)
+        got = verdicts.judge_report({"status": "ready", "mia": True, "skin": True,
+                                     "bones": True, "build": {"status": "no body"}})
+        self.assertEqual(got["measurements"]["build"], "no body")
+        self.assertNotIn("weights", got["measurements"])
         got = verdicts.judge_tune({"status": "pass", "turns": 0})
         self.assertEqual(got["verdict"], "pass")
         self.assertEqual(got["measurements"]["turns"], 0)
@@ -5485,11 +5514,31 @@ class RunnerFakeTests(unittest.TestCase):
 
     def test_rig_case_passes_on_its_report(self):
         """The probe runs for real and reports; whatever it reports
-        about this machine, a completed report is the case passing."""
+        about this machine, a completed report is the case passing.
+        The case's subject has no kept body, so the build leg reports
+        that state and the verdict records it."""
         outcome = self._run("action:rig")
         row = outcome["results"][0]
         self.assertEqual(row["verdict"], "pass", row)
         self.assertIn(row["measurements"]["status"], ("ready", "blocked"))
+        self.assertEqual(row["measurements"]["build"], "no body")
+
+    def test_rig_pipeline_case_walks_to_the_body_build(self):
+        """The pipeline rig case sits on the character's animation step,
+        and the walk there crosses the body step — which finishes on a
+        built mesh. Against the fake that build is refused, the same
+        known limit the animation family's walk records, so the case
+        stops at the walk's build, downstream of its declaration, the
+        step walk and every refusal on the way in. Its judged run is
+        the live sweep's to make, where the walk's body is real and
+        the rig builds from it."""
+        outcome = self._run("action:rig@character/animation")
+        row = outcome["results"][0]
+        self.assertEqual(row["verdict"], "fail", row)
+        text = " ".join(row.get("problems") or [])
+        self.assertIn("the body job ended failed", text, row)
+        self.assertNotIn("no step called", text, row)
+        self.assertNotIn("is not an action on", text, row)
 
     def test_animation_family_walks_to_the_body_build(self):
         """Animate, keyframes and sheet sit on the character's animation

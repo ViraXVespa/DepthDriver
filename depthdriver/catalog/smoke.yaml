@@ -377,17 +377,32 @@ actions:
     args: {}
     setup:
       - {run: animate, args: {clip: walk}, approve: true}
-  # Rig only probes: it reports whether an auto-rigger can run on this
-  # machine and never rigs anything — a blocked rigger is a report, not
-  # an error — so its case is judged on the report coming back, not on
-  # any file. The probe is of the host and ignores the subject entirely,
-  # so the case lends it to the item's art step (`offer`): what is under
-  # test is the probe's own path, not the long walk to an animation step
-  # the probe never looks at.
+  # Rig reports: whether an external auto-rigger can run on this
+  # machine, and — when the subject has a kept body — the built-in
+  # build's measurements; a blocked rigger is a report, not an error,
+  # so its own case is judged on the report coming back, not on any
+  # file. The probe is of the host and ignores the subject entirely,
+  # so the case lends the action to the item's art step (`offer`): what
+  # is under test is the report path itself, on the simplest subject —
+  # the build in its pipeline home is the case below.
   - action: rig
     type: item
     step: art
     offer: true
+    args: {}
+  # Rig in its pipeline home: the character's animation step, where
+  # the walk there has built the body the way a person does — generate,
+  # approve the front, build the body, approve the mesh — so the judged
+  # run rigs a real kept body into the posed blend animate renders
+  # from, and the report judge records the build's measurements (the
+  # weights method, the coverage, the motion) beside the probe's. In
+  # the suite's practice runs the case stops at the walk's body build,
+  # like the animation family above; its judged run is the live
+  # sweep's, where the chain runs smooth, body, rig, animate in
+  # sequence.
+  - action: rig
+    type: character
+    step: animation
     args: {}
   # Overlay's plain path: a subject with an approved picture gets the
   # picture fitted to the canvas and placed for the four facings. The
