@@ -65,11 +65,11 @@ it is ever built.
   generative/model steps, so under the workflow-first rule they would
   be saved ComfyUI workflows when built, with the layer/parts-data
   assembly as non-generative Python around them.
-- **Not the 3D auto-rigger.** The existing `rig` action is a probe for
-  the 3D route ("says what the auto-rigger still needs; it does not rig
-  yet"). A cutout rig is the 2D counterpart: flat layers posed by a 2D
-  skeleton, serving the same animation milestone (M7) as `flatanim`,
-  not the mesh route.
+- **Not the 3D auto-rigger.** The existing `rig` action is the 3D
+  route: it rigs the kept body into the posed blend (and reports on
+  the external auto-riggers). A cutout rig is the 2D counterpart:
+  flat layers posed by a 2D skeleton, serving the same animation
+  milestone (M7) as `flatanim`, not the mesh route.
 - **Relationship to the paper-doll work.** The paper-doll brick
   (docs/design/bricks.md) layers *worn and held pictures* over a base
   character — the `overlay` action's diff-only layer extraction, where
