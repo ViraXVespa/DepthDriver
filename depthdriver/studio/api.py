@@ -28,6 +28,26 @@ PREFIX = "/api/studio"
 SOFT_CMDS = {"review", "correct", "tune", "frame", "smooth", "body", "edit"}
 
 
+def _ticker_watcher(watch: dict) -> dict:
+    """The smoke watcher's present work, in the header ticker's terms
+    (issue #888): the watch's activity record — running or reviewing a
+    named case, or waiting between cases — carried beside the server's
+    queue read, so the ticker's words can name the watcher's work as
+    work. A live watch whose record names no activity (a watch from
+    before activity recording) reads "live": a watch is running, and
+    the ticker may not call the studio idle over it, but it does not
+    guess at work the record does not name."""
+    activity = watch.get("activity") or {}
+    kind = activity.get("kind")
+    if kind in ("running", "reviewing"):
+        return {"kind": kind,
+                "label": activity.get("label") or activity.get("case"),
+                "since": activity.get("since")}
+    if kind == "waiting":
+        return {"kind": "waiting"}
+    return {"kind": "live"}
+
+
 class Api:
     def __init__(self, backend: Backend, registry: Registry) -> None:
         self.b = backend
@@ -171,7 +191,10 @@ class Api:
     def comfy(self, q: dict, body: dict) -> dict:
         """The header ticker's read: the backend's word on the server's queue,
         plus what this studio's own running GPU job is doing, when there is
-        one — the queue alone cannot name it."""
+        one — the queue alone cannot name it — plus the smoke watcher's
+        present work, when a watch is running: the watcher reviews through
+        the VL reviewer, not the generation server, so a queue-only read
+        called the studio idle through every watcher pass (issue #888)."""
         status = dict(self.b.comfy_status())
         busy = self.jobs.busy_gpu()
         if busy is not None:
@@ -180,6 +203,9 @@ class Api:
             # say how long it has been running — a fact, not a label
             # (issue #654).
             status["doing_since"] = busy.created
+        watch = self.b._watcher_state()
+        if watch is not None:
+            status["watcher"] = _ticker_watcher(watch)
         return {"comfy": status}
 
     def job(self, q: dict, body: dict, jid: str) -> dict:
