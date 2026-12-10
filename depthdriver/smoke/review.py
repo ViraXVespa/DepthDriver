@@ -90,9 +90,20 @@ when nothing is owed there; a manual `dd smoke` reviews what it just
 generated, and `dd smoke --review` runs only this step.
 
 The shipped review workflow takes one picture per ask, so the step
-composes a run's results and references into one numbered contact
-sheet — the model sees everything at once, and the prompt's
-attachment numbers are the sheet's panel numbers, results first.
+composes a run's results and references into one numbered sheet —
+the model sees everything at once, and the prompt's attachment
+numbers are the sheet's panel numbers, results first. The one
+exception is the animation family (issue #877): the animate case's
+per-facing strips and the sheet case's packed sheet are wide, short
+pictures, and the grid composition fitted each strip into a square
+cell at a quarter of its width, captioned only "RESULT" — the
+reviewer was shown frames too small to judge and never told which
+strip was which facing. Those panels are stacked at their native
+width instead, each under a caption naming what it is, with the
+frames numbered beneath a strip whose frames are square cells; and
+their prompt slot says what actually produced the result (a Blender
+render, a packing — no prompt was sent and no model ran), where the
+no-prompt stand-in spoke of a workflow fed reference media.
 
 Results that are not pictures reach the model as pictures made of
 them (the smoke media module): a mesh as clay renders from four sides, a
@@ -116,7 +127,7 @@ from pathlib import Path
 from PIL import Image, ImageDraw, ImageFont
 
 from depthdriver.core import catalog
-from depthdriver.drivers import proportion
+from depthdriver.drivers import proportion, turnaround
 from depthdriver.mesh import corroborate as corroborate_mod
 
 from . import artifacts as artifacts_mod
@@ -154,7 +165,11 @@ OUTCOMES = ("pass", "fail", "unparseable")
 # and a new contract does not un-judge them. Records written before
 # the version existed carry no "contract" and read as version 0 —
 # older than any current contract, which is the truth.
-CONTRACT_VERSION = 1
+# Version 2 (issue #877): the animation cases' asks changed (native-
+# width labelled strips, an honest prompt slot) and the flag text's
+# shape changed (evidence first, the answers compact) — a review
+# that failed to judge under version 1 is owed a fresh ask.
+CONTRACT_VERSION = 2
 
 # The review prompt, in the words it is always asked in. The scenario
 # and the verbatim prompt are filled per case; the reference section
@@ -321,17 +336,175 @@ def build_sheet(panels: list[Path], out: Path, *, cell: int = 512,
     return out
 
 
+# ---- the animation family's sheet: wide strips, stacked whole ---------------------------
+
+def _strip_facing(path: Path) -> str | None:
+    """The facing a kept per-facing strip shows, from its file name
+    (<facing>-sheet.png, the animate driver's naming), in display
+    words ("down-left"); None when the file is not one."""
+    stem = path.stem
+    if not stem.endswith("-sheet"):
+        return None
+    token = stem[: -len("-sheet")]
+    if token not in turnaround.FACINGS:
+        return None
+    return token.replace("_", "-")
+
+
+def _panel_words(path: Path, *, result: bool, desc: str = "") -> str:
+    """What one animation-family panel IS, in plain words — the words
+    its caption carries and the prompt's panel list speaks. A facing
+    strip names its facing; the sheet action's packed sheet
+    (<subject>-sheet-<clip>.png) names its clip; anything else falls
+    back to the recorded reference description, or to "the result"."""
+    facing = _strip_facing(path)
+    if facing is not None:
+        words = f"the {facing} facing's strip of frames, in order left to right"
+        return words if result else f"{words}, from the setup animate run"
+    if "-sheet-" in path.stem:
+        clip = path.stem.rsplit("-sheet-", 1)[1]
+        return f"the packed sheet of the '{clip}' clip's frames, in order left to right"
+    if result:
+        return "the result"
+    return desc.rstrip(".") or "a reference"
+
+
+def _result_caption(path: Path) -> str:
+    """A picture result's caption on its review sheet: the plain
+    RESULT for most, and for the animation family's strips and packed
+    sheet the words that say which one it is — an unlabelled strip
+    cannot be judged per facing, and a defect in it cannot be named."""
+    if _strip_facing(path) is not None or "-sheet-" in path.stem:
+        return f"RESULT — {_panel_words(path, result=True)}"
+    return "RESULT"
+
+
+# The widest a strip panel is shown at: the strips and sheets the
+# animation family makes are a game canvas per frame (1024 wide at
+# the starter canvas), so the cap binds only a much larger canvas,
+# and even then a frame stays wide enough to read.
+_STRIP_CAP = 1600
+
+
+def build_strip_sheet(panels: list[Path], out: Path, *, captions: list[str] | None = None) -> Path:
+    """Compose wide, short panels — the animate case's per-facing
+    strips, the sheet case's packed sheet and the strips it was
+    packed from — into one sheet by stacking them at their native
+    width, one above another (issue #877). The grid composition
+    (build_sheet) fits every panel into a square cell: a 1024×128
+    strip landed at 512×64, its frames at a quarter of the size the
+    run produced, too small to judge a walk. Here each panel keeps
+    its size (past the cap, it shrinks to the cap), carries the same
+    number badge and caption band the grid sheet gives, and — when
+    the panel is a single row of square frames, as a strip or a
+    packed sheet is — its frames are numbered beneath it, so a
+    defect can be named by facing and frame, not just felt."""
+    flats: list[Image.Image] = []
+    for panel in panels:
+        with Image.open(panel) as im:
+            rgba = im.convert("RGBA")
+        flat = Image.alpha_composite(Image.new("RGBA", rgba.size, (255, 255, 255, 255)), rgba).convert("RGB")
+        if flat.width > _STRIP_CAP:
+            flat.thumbnail((_STRIP_CAP, flat.height))
+        flats.append(flat)
+    width = max(f.width for f in flats)
+    band = 40 if captions else 0
+    numrow = 30
+    blocks: list[tuple[Image.Image, int]] = []
+    height = 0
+    for flat in flats:
+        frames = flat.width // flat.height if flat.height else 0
+        numbered = flat.height >= 40 and flat.width % flat.height == 0 and 2 <= frames <= 24
+        block = flat.height + (numrow if numbered else 0) + band
+        blocks.append((flat, frames if numbered else 0))
+        height += block
+    sheet = Image.new("RGB", (width, height), (255, 255, 255))
+    draw = ImageDraw.Draw(sheet)
+    font = _badge_font(26)
+    caption_font = _badge_font(22)
+    number_font = _badge_font(20)
+    y = 0
+    for i, (flat, frames) in enumerate(blocks):
+        x0 = (width - flat.width) // 2
+        sheet.paste(flat, (x0, y))
+        label = str(i + 1)
+        badge_w = 30 + 14 * len(label)
+        draw.rounded_rectangle([x0 + 10, y + 10, x0 + badge_w, y + 52], radius=8, fill=(20, 20, 20))
+        draw.text((x0 + 10 + badge_w / 2, y + 31), label, fill=(255, 255, 255), font=font, anchor="mm")
+        y += flat.height
+        if frames:
+            cell = flat.width // frames
+            for n in range(frames):
+                draw.text((x0 + cell * n + cell / 2, y + numrow / 2), str(n + 1),
+                          fill=(90, 90, 90), font=number_font, anchor="mm")
+            y += numrow
+        if captions:
+            draw.text((width / 2, y + band / 2), f"{label} · {captions[i]}",
+                      fill=(20, 20, 20), font=caption_font, anchor="mm")
+            y += band
+    out.parent.mkdir(parents=True, exist_ok=True)
+    sheet.save(out)
+    return out
+
+
 # ---- the prompt -------------------------------------------------------------------------
 
+def _promptless_words(case, entry: dict, panel_words: list[str]) -> str | None:
+    """What fills the prompt slot for the animation cases (issue
+    #877): no text prompt was sent and no generation model ran, so
+    the slot says what DID produce the result — the recorded action
+    and its clip, and which panel is which — instead of the
+    no-prompt stand-in, which speaks of a workflow taking no prompt
+    and of reference media these runs never had (the animate run is
+    fed nothing at all). Returns None for every other case, which
+    keeps the stand-in."""
+    if case.kind != "action":
+        return None
+    request = entry.get("request") or {}
+    action = request.get("action") or (case.run or {}).get("action")
+    if action not in ("animate", "sheet"):
+        return None
+    if action == "animate":
+        clip = (request.get("args") or {}).get("clip") or "the clip"
+        head = (f"No text prompt was sent for this run — the animate action takes no prompt, "
+                f"and no model was fed reference media. Blender rendered the '{clip}' clip "
+                f"of the block mannequin: one strip of frames per facing, finished to the "
+                f"game canvas, each strip's frames in order left to right and numbered "
+                f"beneath the strip in the attached picture.")
+    else:
+        clip = None
+        for setup in request.get("setups") or []:
+            if setup.get("action") == "animate":
+                clip = (setup.get("args") or {}).get("clip")
+        if not clip:
+            for setup in case.run.get("setup") or []:
+                if setup.get("run") == "animate":
+                    clip = (setup.get("args") or {}).get("clip")
+        clip = clip or "the approved clip"
+        head = (f"No text prompt was sent for this run — the sheet action takes no prompt, "
+                f"and no model ran. It packed the frames of the approved '{clip}' clip — "
+                f"the down facing's frames, rendered by the setup animate run — into one "
+                f"sheet for the game, in order; the packed sheet's frames are numbered "
+                f"beneath it in the attached picture.")
+    panels = " ".join(f"Panel {i + 1} is {words}." for i, words in enumerate(panel_words))
+    return f"{head} {panels}".strip()
+
+
 def assemble_prompt(case, entry: dict, references: list[tuple[Path, str]],
-                    *, result_count: int) -> str:
+                    *, result_count: int, panel_words: list[str] | None = None) -> str:
     """Vira's template, filled for one run: the case's scenario, the
     run's recorded prompt verbatim, and — only when the run was given
     reference media — the section naming each reference attachment."""
     scenario = case.scenario or cases_mod.GENERIC_SCENARIO
-    prompt = (entry.get("request") or {}).get("prompt") or NO_PROMPT
+    prompt = ((entry.get("request") or {}).get("prompt")
+              or _promptless_words(case, entry, panel_words or [])
+              or NO_PROMPT)
     section = ""
-    if references:
+    if references and not panel_words:
+        # A case whose prompt already names every panel (the
+        # animation family, above) gets no second naming here: the
+        # section would repeat the panel list in vaguer words — for
+        # the sheet case, the same recorded role eight times over.
         lines = [f"Attachment {result_count + i + 1}: {desc} (a reference, not a result)"
                  for i, (_path, desc) in enumerate(references)]
         section = ("\nThe additional attached media is what was sent to the model for reference:\n"
@@ -737,7 +910,7 @@ def result_panels(case, entry: dict, *, sheet_dir: Path,
     images = result_images(entry, ledger_file)
     if not images:
         return None
-    return images, ["RESULT"] * len(images)
+    return images, [_result_caption(p) for p in images]
 
 
 # The note a second ask carries (see review_entry): the first reply
@@ -771,7 +944,21 @@ def review_entry(case, entry: dict, *, ask, sheet_dir: Path,
     references = reference_images(case, entry, ledger_file=ledger_file,
                                   fixture_paths=fixture_paths)
     panels = images + [path for path, _desc in references]
-    if len(panels) == 1:
+    # The animation family (issue #877): its panels are wide strips
+    # and packed sheets, stacked whole under naming captions by
+    # build_strip_sheet — never fitted into the grid's square cells —
+    # and the prompt's panel words name each one.
+    strip_family = (case.kind == "action"
+                    and (case.run or {}).get("action") in ("animate", "sheet"))
+    panel_words: list[str] = []
+    if strip_family:
+        panel_words = ([_panel_words(p, result=True) for p in images]
+                       + [_panel_words(p, result=False, desc=desc) for p, desc in references])
+        captions = ([f"RESULT — {words}" for words in panel_words[:len(images)]]
+                    + [f"REFERENCE — {words}" for words in panel_words[len(images):]])
+        picture = build_strip_sheet(panels, sheet_dir / f"{artifacts_mod.case_key(case.id)}-sheet.png",
+                                    captions=captions)
+    elif len(panels) == 1:
         picture = panels[0]
     else:
         captions = (result_captions
@@ -783,7 +970,8 @@ def review_entry(case, entry: dict, *, ask, sheet_dir: Path,
         picture = build_sheet(panels, sheet_dir / f"{artifacts_mod.case_key(case.id)}-sheet.png",
                               captions=captions,
                               cell=768 if case.judge == "mesh" else 512)
-    prompt = assemble_prompt(case, entry, references, result_count=len(images))
+    prompt = assemble_prompt(case, entry, references, result_count=len(images),
+                             panel_words=panel_words)
     reply = ask(picture, prompt)
     answers, explanation = parse_reply(reply)
     asks = 1
@@ -877,22 +1065,43 @@ def record_review_error(case_id: str, fingerprint: str | None, problems: list[st
     return ledger_mod.record(case_id, entry, ledger_file)
 
 
+# The three answers' short names in a flag note: the split is worth
+# keeping — it says WHICH question failed — but under its short name,
+# not the question recited in full (issue #877: the recitation was
+# the input restated, standing between the reader and the evidence).
+_ANSWER_LABELS = ("Performed", "Looks correct", "Clear of errors")
+
+
 def _flag_text(review: dict) -> str:
+    """A failed review's flag text: the verdict first, then the
+    reviewer's evidence — the explanation is the useful data, so it
+    leads, and it is what the note protects when the text must be
+    truncated to the notes store's limit — and the three answers
+    last, compactly, under their short names. The shape this
+    replaces led with the verdict, then re-listed all three
+    questions verbatim with their answers, and only then the Why:
+    the input restated ahead of the evidence, and the truncation
+    cut the evidence's tail while the recitation survived whole
+    (issue #877)."""
     answers = review.get("answers")
     if answers:
         lines = ["VL review flagged this result — the reviewing model answered No."]
-        for i, question in enumerate(QUESTIONS):
-            lines.append(f"{i + 1}. {question} {'Yes' if answers.get(ANSWER_KEYS[i]) else 'No'}")
     else:
         lines = ["VL review flagged this result — the reviewing model answered No overall; "
                  "its reply did not split the answer question by question."]
     explanation = (review.get("explanation") or "").strip()
+    why_at = None
     if explanation:
+        why_at = len(lines)
         lines.append(f"Why: {explanation}")
+    if answers:
+        split = " · ".join(f"{label} {'Yes' if answers.get(key) else 'No'}"
+                            for key, label in zip(ANSWER_KEYS, _ANSWER_LABELS))
+        lines.append(f"Answers: {split}")
     text = "\n".join(lines)
-    if len(text) > notes_mod.MAX_TEXT:
+    if len(text) > notes_mod.MAX_TEXT and why_at is not None:
         keep = notes_mod.MAX_TEXT - (len(text) - len(explanation)) - 1
-        lines[-1] = f"Why: {explanation[:max(keep, 0)].rstrip()}…"
+        lines[why_at] = f"Why: {explanation[:max(keep, 0)].rstrip()}…"
         text = "\n".join(lines)
     return text
 
