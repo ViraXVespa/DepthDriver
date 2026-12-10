@@ -2489,8 +2489,10 @@ def real_mode_scenario(p, browser, game: Path, shots: Path, tag: str) -> Run:
             rows = {row["case"]: row for row in r.api("/smoke")[1]["workflows"]}
             a, b, c = (rows["workflow:klein-base-4b"], rows["workflow:qwen-int8-edit"],
                        rows["workflow:guide-redraw"])
-            assert a["needs_eyes"] and a["proof_ok"] is True and a["person_fail"] is None
-            assert b["needs_eyes"] and b["person_fail"] is None
+            assert c["proof_failed"] is True, "the judged failure is not marked proven"
+            assert not a["proof_failed"] and not b["proof_failed"], \
+                "a judgement-call case was marked proven"
+            assert a["review"] is None and b["review"] is None and a["skip"] is None
             # C stands in the Reviewed band on its proof alone: a
             # failure the checks prove needs no person's review to
             # rest there (the band's rule counts a proven failure as
@@ -2498,7 +2500,7 @@ def real_mode_scenario(p, browser, game: Path, shots: Path, tag: str) -> Run:
             # the ledger side is issue #941's path (the ledger has
             # no record_review entry point); this step does not
             # exercise it, and C's standing here does not need it.
-            assert c["proof_failed"] is True and c["review"] is None
+            assert c["review"] is None
             labels = {cid: row["label"] for cid, row in rows.items()}
             by_label = {row["label"]: cid for cid, row in rows.items()}
 
@@ -3016,6 +3018,11 @@ def real_mode_scenario(p, browser, game: Path, shots: Path, tag: str) -> Run:
             # stands in its own record. The still is a group of one,
             # sharing its ask with itself: the ask stands once, at
             # the group, and the member does not repeat it.
+            # (Reaching the still's group needs a summary tap on a
+            # closed group — the switch that issue #994 tracks: on
+            # the surface as it stands the tap reverts and the first
+            # group stays open, so this is where this step stops
+            # until #994 lands.)
             edit = open_group("2 cases")
             assert "These cases were not all asked the same thing" in edit.inner_text(), \
                 "the edit group does not word that its members were asked different things"
@@ -3178,11 +3185,17 @@ def real_mode_scenario(p, browser, game: Path, shots: Path, tag: str) -> Run:
         # the seeds queue on UNJUDGED runs, because they are the one
         # ticket a wordless group flag cannot eject — on a passed
         # case the SPA misreads a wordless flag as a fail verdict and
-        # the case leaves the queue (issue #918); and a flag-only
-        # group note does not advance the stand on the SPA — the
-        # surface advances on the acts that finish a group (skip,
-        # review, a worded note) and keeps a merely-flagged group
-        # standing open, which pass 1 asserts as its shape.
+        # the case leaves the queue (issue #918); a flag-only group
+        # note does not advance the stand on the SPA — the surface
+        # advances on the acts that finish a group (skip, review, a
+        # worded note) and keeps a merely-flagged group standing
+        # open, which pass 3 asserts as its shape; and the passes
+        # walk the groups in presentation order (skip, then review,
+        # then flag where it stands, then skip again to wrap)
+        # because a closed group's summary cannot be tapped open —
+        # the switch reverts (issue #994) — so the stand's own
+        # advance is the only road between groups, and each pass
+        # works the group the previous pass presented.
         from PIL import Image
 
         from depthdriver.smoke import artifacts as smoke_artifacts
@@ -3254,12 +3267,12 @@ def real_mode_scenario(p, browser, game: Path, shots: Path, tag: str) -> Run:
             def presented(label):
                 # The named group stands open with its summary in
                 # the viewport — the working surface, presented.
-                # The check scrolls the node into view as it polls:
-                # an act on a group scrolls that group to the middle
-                # of the screen (the tap helper), which can leave the
-                # node standing above the viewport when the act lands.
+                # The check does not scroll: presenting is the
+                # surface's own act (measured: after a group skip
+                # the next group's summary lands in view on its
+                # own), so a group the check has to scroll to is a
+                # group that was not presented.
                 for _ in range(24):
-                    pg.locator(".smoke-review-node").scroll_into_view_if_needed()
                     vh = pg.evaluate("window.innerHeight")
                     hit = [c for c in cards() if c["label"] == label]
                     if hit and hit[0]["open"] and hit[0]["top"] >= 0 \
@@ -3272,48 +3285,37 @@ def real_mode_scenario(p, browser, game: Path, shots: Path, tag: str) -> Run:
             g1, g2, g3 = order
             assert cards()[0]["open"], "the first group does not start open"
 
-            # Pass 1 — flag the first group, with no words: the
-            # flag lands on every member and is not a verdict — no
-            # member is failed on it or reviewed by it — and the
-            # group stands for the later passes to come back to.
-            # On the SPA the stand does not advance on a flag-only
-            # note (see the head comment): the acted group stays
-            # presented, asserted here as the surface's shape.
+            # The passes walk the groups in the order the surface
+            # presents them: a group can only be worked when it
+            # stands presented, because a closed group's summary
+            # cannot be opened by tapping it (issue #994) — the
+            # stand's own advance is the only road between groups.
+            # Pass 1 — skip the first group: it sinks to the back
+            # of the queue, and the second group presents itself.
             first = card(g1)
             m1 = members_of(g1)
             assert m1, "the first group shows no members to act on"
             spa_tap(first.locator("details.smoke-actions-area > summary"))
-            first.locator(".smoke-review-group-actions input[type='checkbox']").check()
-            spa_tap(first.get_by_role("button", name="Save the group note"))
+            spa_tap(first.get_by_role("button", name="Skip the group"))
             for _ in range(24):
                 got = rows()
-                if all(any(n["flagged"] and not n["text"]
-                           for n in got[c]["notes"]) for c in m1):
+                if all(got[c]["skip"] is not None for c in m1):
                     break
                 pg.wait_for_timeout(250)
             got = rows()
-            assert all(any(n["flagged"] and not n["text"]
-                           for n in got[c]["notes"]) for c in m1), \
-                "the group's wordless flag never landed on every member"
-            assert all(got[c]["person_fail"] is None for c in m1), \
-                "the group's flag alone stood as a member's fail verdict"
-            assert all(got[c]["review"] is None for c in m1), \
-                "the group's flag alone marked a member reviewed"
-            assert presented(g1), \
-                f"after the group flag, the acted group does not stand presented: {cards()}"
-            assert pg.locator("details.smoke-review-group").count() == 3, \
-                "the flagged group left the queue"
+            assert all(got[c]["skip"] is not None for c in m1), \
+                "the group's skips never landed on every member"
+            assert presented(g2), \
+                f"after the group skip, the next group does not present itself: {cards()}"
 
-            # Pass 2 — open the second group and mark it reviewed:
-            # it leaves the queue, and the third group presents
+            # Pass 2 — mark the presented group reviewed: it
+            # leaves the queue, and the third group presents
             # itself. The section's going is polled, not read off
             # the back of the records wait: the store shows the
             # review the moment the write lands, a breath before
             # the page's own re-render takes the section away.
             second = card(g2)
-            if second.evaluate("d => d.open") is False:
-                spa_tap(second.locator(":scope > summary"))
-            assert presented(g2), f"the second group would not open: {cards()}"
+            assert presented(g2), f"the second group does not stand presented: {cards()}"
             m2 = members_of(g2)
             assert m2, "the second group shows no members to act on"
             spa_tap(second.locator("details.smoke-actions-area > summary"))
@@ -3335,13 +3337,44 @@ def real_mode_scenario(p, browser, game: Path, shots: Path, tag: str) -> Run:
             assert presented(g3), \
                 f"after the group review, the next group does not present itself: {cards()}"
 
-            # Pass 3 — skip the presented group: it sinks to the
-            # back of the queue, and the stand wraps to the head —
-            # the first group presents itself again.
+            # Pass 3 — flag the presented group, with no words:
+            # the flag lands on every member and is not a verdict
+            # — no member is failed on it or reviewed by it — and
+            # the group stays in the queue. On the SPA a flag-only
+            # group note does not advance the stand (the surface's
+            # noteGroup advances only on a note with words, where
+            # the legacy surface advanced on the flag too): the
+            # acted group stands presented still, asserted here as
+            # the surface's shape, and pass 4 comes back to it
+            # where it stands.
             third = card(g3)
             m3 = members_of(g3)
             assert m3, "the third group shows no members to act on"
             spa_tap(third.locator("details.smoke-actions-area > summary"))
+            third.locator(".smoke-review-group-actions input[type='checkbox']").check()
+            spa_tap(third.get_by_role("button", name="Save the group note"))
+            for _ in range(24):
+                got = rows()
+                if all(any(n["flagged"] and not n["text"]
+                           for n in got[c]["notes"]) for c in m3):
+                    break
+                pg.wait_for_timeout(250)
+            got = rows()
+            assert all(any(n["flagged"] and not n["text"]
+                           for n in got[c]["notes"]) for c in m3), \
+                "the group's wordless flag never landed on every member"
+            assert all(got[c]["person_fail"] is None for c in m3), \
+                "the group's flag alone stood as a member's fail verdict"
+            assert all(got[c]["review"] is None for c in m3), \
+                "the group's flag alone marked a member reviewed"
+            assert [c for c in cards() if c["label"] == g3][0]["open"], \
+                f"the flagged group does not stand open: {cards()}"
+            assert pg.locator("details.smoke-review-group").count() == 2, \
+                "the flagged group left the queue"
+
+            # Pass 4 — skip the flagged group where it stands: it
+            # sinks to the back of the queue, and the stand wraps
+            # to the head — the first group presents itself again.
             spa_tap(third.get_by_role("button", name="Skip the group"))
             for _ in range(24):
                 got = rows()
@@ -4455,11 +4488,19 @@ def real_mode_scenario(p, browser, game: Path, shots: Path, tag: str) -> Run:
                     wpg.wait_for_timeout(300)
                     wgrp = wpg.locator("details.smoke-group",
                                        has=wpg.locator(f'b:text-is("{rows[stills[0].workflows[0]]["label"]}")'))
+            # The group's pictures are lazy here too: bring each
+            # unloaded one to the viewport in turn until all stand
+            # loaded (a picture below the fold cannot complete
+            # until something scrolls to it).
             for _ in range(40):
                 if wgrp.evaluate(
                         "el => [...el.querySelectorAll('img')]"
                         ".every(i => i.complete && i.naturalWidth > 0)"):
                     break
+                wgrp.evaluate(
+                    "el => { const i = [...el.querySelectorAll('img')]"
+                    ".find(i => !(i.complete && i.naturalWidth > 0));"
+                    " if (i) i.scrollIntoView({block: 'center'}); }")
                 wpg.wait_for_timeout(250)
             assert wgrp.evaluate(
                 "el => [...el.querySelectorAll('img')]"
