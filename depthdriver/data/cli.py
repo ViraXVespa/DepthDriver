@@ -144,6 +144,8 @@ def _show(doc: dict) -> None:
             extra = (" " + " ".join(parts)) if parts else ""
             print(f"  {record.get('claim')} — {record.get('with')}{extra}")
     shown = set(_SHOWN_KEYS)
+    if not pair_records:
+        shown.discard("pair_records")  # an empty list is named on the closing line, like chain
     edits = (doc.get("chain") or {}).get("edits") or []
     if edits:
         print(f"  chain edits: {len(edits)} (see them with --json, or set them with dd data set chain.edits)")
