@@ -419,15 +419,15 @@ class DerivationTests(unittest.TestCase):
         self.assertEqual(inpaint.judge, "inpaint")
         self.assertEqual(inpaint.run["pictures"], ["card"])
         self.assertEqual(inpaint.run["mask"], "mask")
-        self.assertEqual(inpaint.parts["judge"], "inpaint")
+        self.assertEqual(inpaint.parts["judge"]["kind"], "inpaint")
         wang = self.by_id["workflow:wang-masked-edit"]
         self.assertEqual(wang.judge, "wangmask")
         self.assertEqual(wang.run["pictures"], ["grass", "stone"])
         self.assertEqual(wang.run["mask"], "mask")
-        self.assertEqual(wang.parts["judge"], "wangmask")
+        self.assertEqual(wang.parts["judge"]["kind"], "wangmask")
         flat = self.by_id["action:flatanim"]
         self.assertEqual(flat.judge, "downsheet")
-        self.assertEqual(flat.parts["judge"], "downsheet")
+        self.assertEqual(flat.parts["judge"]["kind"], "downsheet")
         self.assertEqual(flat.run["args"]["frames"], cases_mod.FRAMES_COUNT)
 
     def test_denoise_case_feeds_the_noised_card(self):
@@ -2301,7 +2301,7 @@ class TerritoryCaseTests(unittest.TestCase):
     moves an action case's fingerprint, these tests fail, which is the
     moment to stop and think about the ledger, not to update the pins.
 
-    The pins have moved exactly thirteen times since, deliberately, and
+    The pins have moved exactly fourteen times since, deliberately, and
     each move is recorded here rather than smoothed over. The first was the
     currency fix (issues #346/#347/#386, PR #389), which grew what an
     action case's fingerprint covers — the fixture material it feeds,
@@ -2494,6 +2494,21 @@ class TerritoryCaseTests(unittest.TestCase):
     holds under the old fingerprints read stale and are owed one
     re-run under the new template. The old values are kept below
     as PRE_724_ACTION_FINGERPRINTS so that read is pinned too.
+
+    The fourteenth move is every case's, workflow cases included
+    (issue #717): the judge part of the fingerprint became the
+    judge's identity — the code behind its verdict, and for reviewed
+    cases the review's model and contract — where the fifth move
+    had carried only its name. The gap it closes is the fifth move's
+    own limit, found by the post-#688 re-run wave: #688 fixed the
+    chest yardstick in the proportion measure, and the body cases'
+    standing passes, given under the broken ruler, read covered
+    forever, because nothing the fingerprint covers had changed.
+    Every fingerprint moved, including the cases whose judge's code
+    did not: the part's shape changed, so its arrival re-proves
+    every case once, the currency fix's trade made a third time.
+    The old values are kept below as PRE_717_ACTION_FINGERPRINTS so
+    that read is pinned too.
     """
 
     PIECE_ID = "action:generate@customization/piece"
@@ -2597,9 +2612,44 @@ class TerritoryCaseTests(unittest.TestCase):
     # re-recorded again for the #721 starter facets, which landed on
     # the character type file those cases run through; the five were
     # re-recorded once more for the #724 shape-neutral starter, which
-    # landed on the same character type file): an entry the
+    # landed on the same character type file; and every case was
+    # re-recorded once more for the #717 judge identity, which grew
+    # the judge part of every fingerprint from the judge's name to
+    # the judge itself): an entry the
     # laptop records under one of these reads fresh.
     BASELINE_ACTION_FINGERPRINTS = {
+        'action:generate': 'b9926e84515c9642',
+        'action:icon': 'a23f46b408d76b3b',
+        'action:variant': '7df65e703e8b40aa',
+        'action:tile': '8948fa53237fd0a8',
+        'action:wang': 'c0f409ed81d81944',
+        'action:body': '5a108055b758d9ae',
+        'action:sound': '0afb4d088978673c',
+        'action:preview': '7b531cdd423e26ce',
+        'action:smooth': '80b728a7c51fadb0',
+        'action:flatanim': '247494b243ea962e',
+        'action:cutout': 'bce53f5e6cf507f4',
+        'action:i2v': 'de06e784fa44aef5',
+        'action:pixel': 'e0b0984a13a4c01b',
+        'action:frame': '12cb5c6030b2f01c',
+        'action:majority-vote': '2cd2d78a05d875b8',
+        'action:palette-snap': '8332f969eff42c82',
+        'action:unfake': '148bfb397d2a10fa',
+        'action:lone-cleanup': '02895863473d284a',
+        'action:outline': '738c43e87c73fc46',
+        'action:shade-steps': '2c96506724701a64',
+        'action:normal-map': '310b32157c406ca9',
+        'action:material-maps': '35c0d2a0203b7b23',
+        'action:correct': '67b846034bb073d2',
+        'action:proportion': 'a3419053f24faf55',
+    }
+
+    # The fingerprints every action case carried until the judge part
+    # became the judge's identity (issue #717): entries the laptop
+    # recorded under one of these read stale under the new derivation
+    # and are owed one re-run under the judge as it now stands (see
+    # the class docstring).
+    PRE_717_ACTION_FINGERPRINTS = {
         'action:generate': 'f834c46633e08204',
         'action:icon': '256c6a165c39c8be',
         'action:variant': 'fef51af37c72a56c',
@@ -2889,6 +2939,26 @@ class TerritoryCaseTests(unittest.TestCase):
         self.assertEqual(cov["cases"]["action:generate"], "stale")
         self.assertEqual(cov["cases"]["action:tile"], "stale")
         self.assertEqual(cov["cases"]["action:flatanim"], "stale")
+
+    def test_entries_recorded_before_the_judge_identity_move_read_stale(self):
+        """The same designed read for the fourteenth move: entries
+        recorded under pre-identity fingerprints read stale under the
+        new derivation — every action case, including the ones whose
+        judge's code never changed, because the judge part's shape
+        changed under all of them. What the move buys is the read
+        this issue exists for: a verdict the old judge gave — the
+        body cases' passes under the pre-#688 ruler are the standing
+        example — can no longer read covered after its judge is
+        fixed; it reads stale and is owed a re-run under the judge
+        as it now stands."""
+        old = self.PRE_717_ACTION_FINGERPRINTS
+        doc = {"schema": ledger_mod.SCHEMA, "cases": {
+            case_id: self._entry(fingerprint, "pass")
+            for case_id, fingerprint in old.items()}}
+        self.assertEqual(ledger_mod.validate_doc(doc), [])
+        cov = coverage_mod.coverage(doc)
+        for case_id in old:
+            self.assertEqual(cov["cases"][case_id], "stale", case_id)
 
     def test_the_i2v_entry_recorded_before_the_464_fix_reads_stale(self):
         """The same designed read for the one-case move: the laptop's
@@ -3308,7 +3378,11 @@ class FingerprintPrincipleTests(unittest.TestCase):
     in PR #389. A third missing component — the judge itself — was found
     by gap audit 2 (issues #458/#459/#460): a case judged by a different
     judge is a different test, and the fingerprint had never carried it.
-    The missing components' pins are the last tests in this class."""
+    A fourth — the judge's identity, not only its name — was found by
+    the post-#688 re-run wave (issue #717): the fingerprint carried
+    which judge, never which version of it, so a measure fix left the
+    old judge's verdicts standing. The missing components' pins are the
+    last tests in this class."""
 
     def setUp(self):
         from depthdriver.core import catalog
@@ -3730,7 +3804,39 @@ class FingerprintPrincipleTests(unittest.TestCase):
         # fingerprint is made of, for every action case (and the
         # TerritoryCaseTests pins record what its arrival cost).
         for case in cases_mod.derive_cases():
-            self.assertEqual(case.parts["judge"], case.judge, case.id)
+            self.assertEqual(case.parts["judge"]["kind"], case.judge, case.id)
+
+    def test_the_judges_identity_is_fingerprinted(self):
+        """The judge part is an identity, not only a name (issue #717):
+        which judge, a hash of the code behind its verdict, and — for
+        the cases the VL review reads — the review's identity. A judge
+        whose code changed is a different judge, so its cases re-prove;
+        before the identity arrived, the part was the bare name and a
+        measure fix (issue #688's chest yardstick) left verdicts the
+        broken ruler gave standing as covered passes.
+
+        The entries below are recorded the pre-identity way — the same
+        payload with the bare name in the judge part's place, hashed
+        the way the old derivation hashed it — and they read stale
+        under the new derivation, on the workflow path and on the
+        action path alike. That one-time wave is the mechanism working:
+        every standing verdict is re-proved once under the judge as it
+        now stands, and from then on a judge change stales exactly the
+        cases that judge reads."""
+        from depthdriver.smoke import judgeid
+
+        part = self.base.parts["judge"]
+        self.assertEqual(part["kind"], self.base.judge)
+        self.assertEqual(part["code"], judgeid.machine_identity(self.base.judge))
+        self.assertEqual(part["review"], judgeid.review_identity())
+        body = cases_mod._action_case(copy.deepcopy(self._action_decl("body")))
+        self.assertEqual(body.parts["judge"]["code"], judgeid.machine_identity("mesh"))
+        for case in (self.base, body):
+            old_parts = {**case.parts, "judge": case.judge}
+            entry = {**self._entry(case),
+                     "fingerprint": cases_mod._hash(old_parts), "parts": old_parts}
+            doc = {"cases": {case.id: entry}}
+            self.assertEqual(coverage_mod.case_state(case, doc), "stale", case.id)
 
 
 class NotesTests(unittest.TestCase):
@@ -5536,6 +5642,97 @@ class WatchTests(unittest.TestCase):
         tile = next(c for c in cases_mod.derive_cases() if c.id == "action:tile")
         self.assertEqual(coverage_mod.case_state(tile, doc), "fail")
 
+    def _record_reviewable(self, case) -> None:
+        """A kept, judged run on the ledger, in the runner's own shape —
+        the entry a case carries when the watch owes it a review."""
+        kept = self.base / "smoke-artifacts" / artifacts_mod.case_key(case.id) / "latest"
+        kept.mkdir(parents=True, exist_ok=True)
+        _checker(kept / "out.png", size=(128, 128))
+        ledger_mod.record(case.id, {
+            "at": "2026-12-07T10:00:00+00:00", "machine": "testbox", "by": None,
+            "verdict": "pass", "fingerprint": case.fingerprint,
+            "problems": [], "measurements": {}, "notProven": [],
+            "profile": "profile-16gb", "vram_mib": None, "seconds": 1.0,
+            "request": {"prompt": cases_mod.STILL_PROMPT, "negative": None,
+                        "seed": cases_mod.SEED, "size": [512, 512],
+                        "workflow": "fake", "settings": {}, "models": []},
+            "artifacts": [{"name": "out.png", "kind": "image", "slot": "latest",
+                           "path": f"smoke-artifacts/{artifacts_mod.case_key(case.id)}/latest/out.png"}],
+            "fail_artifacts": [], "fail_at": None, "fail_request": None,
+        }, self.ledger_file)
+
+    def test_a_code_change_returns_a_blocked_review_but_not_a_failed_verdict(self):
+        """Issue #812: a review that could not run is set aside under the
+        code that blocked it. While the code stands, the return check
+        clears nothing; when the checkout moves under the watch, the
+        set-aside returns the case to the review queue, named in the
+        log with its reason. A generation case's recorded fail — a
+        verdict, not a blockage — earns no such return."""
+        current = ["a" * 40]
+        watcher = self._make_watcher(
+            stamp=lambda: current[0],
+            review_ask=lambda p, t: (_ for _ in ()).throw(RuntimeError("no review workflow")))
+        case = next(c for c in cases_mod.derive_cases() if c.id == "workflow:qwen-int8")
+        self._record_reviewable(case)
+        # the review cannot run: set aside, and out of the review queue
+        self.assertFalse(watcher._run_one_review(case))
+        self.assertIn(case.id, watcher.session_review_failed)
+        self.assertNotIn(case.id, [c.id for c in watcher.review_owed_cases()])
+        # the code has not changed: nothing returns
+        watcher._return_review_set_asides()
+        self.assertIn(case.id, watcher.session_review_failed)
+        self.assertFalse(any("returned to the queue" in line for line in self.lines),
+                         self.lines)
+        # a generation verdict set-aside rides beside it
+        tile = next(c for c in cases_mod.derive_cases() if c.id == "action:tile")
+        watcher.session_failed.add(tile.id)
+        # the code changes under the watch: the blocked review returns,
+        # named; the verdict set-aside does not move
+        current[0] = "b" * 40
+        watcher._return_review_set_asides()
+        self.assertNotIn(case.id, watcher.session_review_failed)
+        self.assertIn(case.id, [c.id for c in watcher.review_owed_cases()])
+        returned = [line for line in self.lines if "returned to the queue" in line]
+        self.assertEqual(len(returned), 1, self.lines)
+        self.assertIn(case.id, returned[0])
+        self.assertIn("the review code changed under the watcher", returned[0])
+        self.assertIn(tile.id, watcher.session_failed)
+
+    def test_a_contract_move_returns_a_failed_to_judge_case_to_the_watch(self):
+        """Issue #812, end to end: a case whose review failed to judge
+        before the review contract existed is owed again under the
+        current contract. The watch names the return in its log and
+        reviews the case — no restart, no human — and the new review
+        carries the current contract."""
+        case = next(c for c in cases_mod.derive_cases() if c.id == "workflow:qwen-int8")
+        self._record_reviewable(case)
+        doc = ledger_mod.load(self.ledger_file)
+        entry = doc["cases"][case.id]
+        entry["review"] = {"at": "2026-12-07T10:05:00+00:00",
+                           "fingerprint": entry["fingerprint"],
+                           "workflow": "qwen3-vl-int8", "model": "m.gguf",
+                           "outcome": "unparseable", "answers": None,
+                           "explanation": ""}
+        ledger_mod.record(case.id, entry, self.ledger_file)
+        watcher = self._make_watcher(review_ask=lambda p, t: "1. Yes\n2. Yes\n3. Yes")
+        watcher.owed_cases = lambda: []  # generation is caught up; reviews are the work
+
+        def progress(line):
+            self._progress(line)
+            if "VL PASS" in line:
+                watcher.stop()
+
+        watcher.progress = progress
+        watcher.run()
+        returned = [line for line in self.lines if "returned to the queue" in line]
+        self.assertEqual(len(returned), 1, self.lines)
+        self.assertIn(case.id, returned[0])
+        self.assertIn("failed-to-judge", returned[0])
+        self.assertIn("the review code changed under the watcher", returned[0])
+        entry = ledger_mod.load(self.ledger_file)["cases"][case.id]
+        self.assertEqual(entry["review"]["outcome"], "pass")
+        self.assertEqual(entry["review"]["contract"], review_mod.CONTRACT_VERSION)
+
     def test_clean_stop_during_the_gate_runs_nothing(self):
         watcher = self._make_watcher(idle_seconds=30)
         self._only(watcher, "workflow:qwen-int8")
@@ -6724,6 +6921,97 @@ class ReviewTests(unittest.TestCase):
         entry = ledger_mod.load(self.ledger_file)["cases"][case.id]
         self.assertEqual(entry["review"]["outcome"], "pass")
         self.assertNotIn("review_error", entry, entry)
+
+    def test_a_failed_to_judge_review_carries_the_contract(self):
+        """Issue #812: a review that failed to judge records the review
+        contract that failed it — the version is the record's own word
+        for which review path produced it — and, under that same
+        contract, the case is settled: no loop."""
+        case = self.cases["workflow:qwen-int8"]
+        self._record(case.id)
+        outcome = self._reviews(case.id, ask=lambda p, t: "I cannot determine this from the image.")
+        self.assertEqual(outcome["results"][0]["outcome"], "unparseable")
+        entry = ledger_mod.load(self.ledger_file)["cases"][case.id]
+        self.assertEqual(entry["review"]["outcome"], "unparseable")
+        self.assertEqual(entry["review"]["contract"], review_mod.CONTRACT_VERSION)
+        doc = ledger_mod.load(self.ledger_file)
+        self.assertFalse(review_mod.review_owed(case, doc))
+        self.assertFalse(review_mod.contract_returned(case, doc))
+
+    def test_a_moved_contract_reopens_a_failed_to_judge_review_only(self):
+        """Issue #812: when the review path's version moves — a fix to
+        the prompt, the parse, the validations — a case whose review
+        failed to judge under the old contract is owed a review the
+        new path can judge. Genuine verdicts are not un-judged by the
+        move: a pass still stands, and a fail still stands (a failed
+        verdict is not a blockage and must not loop)."""
+        from unittest import mock
+
+        unjudged = self.cases["workflow:qwen-int8"]
+        self._record(unjudged.id)
+        self._reviews(unjudged.id, ask=lambda p, t: "I cannot determine this from the image.")
+        passed = self.cases["workflow:qwen-int8-edit"]
+        self._record(passed.id)
+        self._reviews(passed.id, ask=lambda p, t: self.ALL_YES)
+        failed = self.cases["workflow:sdxl"]
+        self._record(failed.id)
+        self._reviews(failed.id, ask=lambda p, t: self.ONE_NO)
+        doc = ledger_mod.load(self.ledger_file)
+        for case in (unjudged, passed, failed):
+            self.assertFalse(review_mod.review_owed(case, doc), case.id)
+        with mock.patch.object(review_mod, "CONTRACT_VERSION",
+                               review_mod.CONTRACT_VERSION + 1):
+            doc = ledger_mod.load(self.ledger_file)
+            self.assertTrue(review_mod.review_owed(unjudged, doc))
+            self.assertTrue(review_mod.contract_returned(unjudged, doc))
+            self.assertFalse(review_mod.review_owed(passed, doc))
+            self.assertFalse(review_mod.contract_returned(passed, doc))
+            self.assertFalse(review_mod.review_owed(failed, doc))
+            self.assertFalse(review_mod.contract_returned(failed, doc))
+
+    def test_a_pre_version_failed_to_judge_review_reopens(self):
+        """Issue #812: ledgers written before the contract version
+        existed carry reviews with no version at all. A failed-to-judge
+        one reads as older than any current contract — which is the
+        truth — so the case is owed again under the current code; a
+        pre-version verdict still stands."""
+        case = self.cases["workflow:qwen-int8"]
+        entry = self._record(case.id)
+        review = {"at": "2026-12-07T10:05:00+00:00", "fingerprint": entry["fingerprint"],
+                  "workflow": "qwen3-vl-int8", "model": "m.gguf",
+                  "outcome": "unparseable", "answers": None, "explanation": ""}
+        review_mod.record_review(case.id, review, self.ledger_file)
+        doc = ledger_mod.load(self.ledger_file)
+        self.assertTrue(review_mod.review_owed(case, doc))
+        self.assertTrue(review_mod.contract_returned(case, doc))
+        verdict = self.cases["workflow:qwen-int8-edit"]
+        entry = self._record(verdict.id)
+        review = {"at": "2026-12-07T10:05:00+00:00", "fingerprint": entry["fingerprint"],
+                  "workflow": "qwen3-vl-int8", "model": "m.gguf",
+                  "outcome": "fail",
+                  "answers": {"performed": False, "looks_correct": True, "clear": True},
+                  "explanation": "Nothing was drawn."}
+        review_mod.record_review(verdict.id, review, self.ledger_file)
+        doc = ledger_mod.load(self.ledger_file)
+        self.assertFalse(review_mod.review_owed(verdict, doc))
+        self.assertFalse(review_mod.contract_returned(verdict, doc))
+
+    def test_a_review_error_carries_the_contract(self):
+        """Issue #812: the review-that-could-not-run record names the
+        contract too, so the failure's trace says which review path
+        failed, not just that one did."""
+        from unittest import mock
+
+        from depthdriver.clip import ClipError
+
+        case = self.cases["workflow:stable-audio-3"]
+        self._record(case.id, artifacts="sound")
+        planted = ClipError("ffmpeg failed: Error opening output files")
+        with mock.patch.object(media_mod, "audio_picture", side_effect=planted):
+            outcome = self._reviews(case.id, ask=lambda p, t: self.ALL_YES)
+        self.assertEqual(outcome["results"][0]["outcome"], "error")
+        entry = ledger_mod.load(self.ledger_file)["cases"][case.id]
+        self.assertEqual(entry["review_error"]["contract"], review_mod.CONTRACT_VERSION)
 
     def test_one_flag_per_failed_review(self):
         case = self.cases["workflow:qwen-int8"]

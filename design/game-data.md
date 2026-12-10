@@ -96,6 +96,17 @@ mostly prose in `design/`.
   the copy itself remains `dd migrate`'s to tidy. The data layer's `remove_link` takes a pair's link
   down whole — the stored copy and, unless both copies carry values (two links, not a copy), the
   mirrored copy too — from whichever side it is named.
+
+  Stored links are validated when written; reads never re-check them, so narrowing a declaration —
+  a type removed from a list, a prop dropped, a choice list tightened, a relation renamed — would
+  leave stored links that no longer fit, flagged by nothing. `dd check` sweeps them (shipped, #774):
+  for a stored link whose relation is declared, an end of the wrong type, a prop the relation does
+  not declare, a value of the wrong kind or shape (a choice value outside the declared list, a
+  list-valued prop stored as one bare value), a missing required prop, or more links of the relation
+  than its `max` is a problem naming subject, relation and target. A stored link whose relation is
+  not declared, in a game that declares others, is a note, not a problem — it reads as untyped, the
+  designed fallback — but a rename is what an undeclared name usually means after an edit, so the
+  sweep makes it visible instead of silent. A game that declares no relations sweeps clean.
 - **Assets** stay what they are: approved files next to the record and export outputs. A facet can reference an
   asset (`icon: {subject: ui/ash-bell-icon}`) through a relation, not a path.
 
