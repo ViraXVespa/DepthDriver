@@ -2818,7 +2818,12 @@ def real_mode_scenario(p, browser, game: Path, shots: Path, tag: str) -> Run:
         if browser.evaluate("d => d.open") is False:
             spa_tap(browser.locator(":scope > summary"))
         group_btn = browser.locator(".smoke-review-browser-group").first
-        if group_btn.get_attribute("aria-expanded") != "true":
+        # The category button carries no aria-expanded; its
+        # members render only while it stands open, so the
+        # members are the state read. (The aria read returned
+        # None, which read as "closed" — and the tap then shut
+        # a category the pair step had left open.)
+        if group_btn.locator("..").locator(".smoke-review-jump").count() == 0:
             spa_tap(group_btn)
         jumps = browser.locator(".smoke-review-jump")
         other = ("workflow:qwen-int8-edit" if first == "workflow:klein-base-4b"
@@ -2940,7 +2945,12 @@ def real_mode_scenario(p, browser, game: Path, shots: Path, tag: str) -> Run:
         if browser.evaluate("d => d.open") is False:
             spa_tap(browser.locator(":scope > summary"))
         group_btn = browser.locator(".smoke-review-browser-group").first
-        if group_btn.get_attribute("aria-expanded") != "true":
+        # The category button carries no aria-expanded; its
+        # members render only while it stands open, so the
+        # members are the state read. (The aria read returned
+        # None, which read as "closed" — and the tap then shut
+        # a category the pair step had left open.)
+        if group_btn.locator("..").locator(".smoke-review-jump").count() == 0:
             spa_tap(group_btn)
         spa_tap(browser.locator(".smoke-review-jump").filter(has_text=labels[other]).first)
         for _ in range(24):
@@ -2987,7 +2997,12 @@ def real_mode_scenario(p, browser, game: Path, shots: Path, tag: str) -> Run:
         if browser.evaluate("d => d.open") is False:
             spa_tap(browser.locator(":scope > summary"))
         group_btn = browser.locator(".smoke-review-browser-group").first
-        if group_btn.get_attribute("aria-expanded") != "true":
+        # The category button carries no aria-expanded; its
+        # members render only while it stands open, so the
+        # members are the state read. (The aria read returned
+        # None, which read as "closed" — and the tap then shut
+        # a category the pair step had left open.)
+        if group_btn.locator("..").locator(".smoke-review-jump").count() == 0:
             spa_tap(group_btn)
         spa_tap(browser.locator(".smoke-review-jump").filter(
             has_text=labels["workflow:qwen-int8-edit"]).first)
