@@ -77,44 +77,29 @@ export function Smoke() {
   // Issue #1027: the scrolled state is the collapsed state — one
   // state with two doors into it. Scrolling into the results
   // collapses the top area to the bar (watcher line, verdict line,
-  // the one combined bar); the Collapse button collapses it by
-  // hand. A collapse the scroll made is undone by returning to the
-  // top of the page; a collapse made by hand stands until the
-  // Expand control is pressed; and an area opened by hand while
-  // scrolled stays open until the page next returns to the top —
-  // the scroll never fights a deliberate tap.
-  const topCollapseCause = useRef<"scroll" | "hand" | null>(null);
-  const topOpenedWhileScrolled = useRef(false);
+  // the one combined bar), and returning to the top of the page
+  // stands it back up. The button is the same state worked by
+  // hand, and a hand-set state LATCHES: once the person has opened
+  // or closed the area themselves, scrolling never moves it again
+  // — the scroll-collapse serves the untouched page, and it must
+  // never fight a deliberate tap (a hand-opened area that a stray
+  // scroll shut again would take the view controls away mid-work).
+  const topLatched = useRef<"open" | "shut" | null>(null);
   useEffect(() => {
     const SHRINK_AT = 120; // scrolled into the results
     const TOP_AT = 8; // back at the top of the page
     const onScroll = () => {
+      if (topLatched.current !== null) return;
       const y = window.scrollY;
-      if (y <= TOP_AT) {
-        topOpenedWhileScrolled.current = false;
-        if (topCollapseCause.current === "scroll") {
-          topCollapseCause.current = null;
-          setTopOpen(true);
-        }
-      } else if (y > SHRINK_AT && !topOpenedWhileScrolled.current
-        && topCollapseCause.current !== "hand") {
-        topCollapseCause.current = "scroll";
-        setTopOpen(false);
-      }
+      if (y <= TOP_AT) setTopOpen(true);
+      else if (y > SHRINK_AT) setTopOpen(false);
     };
     window.addEventListener("scroll", onScroll, { passive: true });
     return () => window.removeEventListener("scroll", onScroll);
   }, []);
   const toggleTop = () => {
-    if (topOpen) {
-      topCollapseCause.current = "hand";
-      topOpenedWhileScrolled.current = false;
-      setTopOpen(false);
-    } else {
-      topCollapseCause.current = null;
-      topOpenedWhileScrolled.current = window.scrollY > 8;
-      setTopOpen(true);
-    }
+    topLatched.current = topOpen ? "shut" : "open";
+    setTopOpen(!topOpen);
   };
   const [currentId, setCurrentId] = useState<string | null>(null);
   const [groupOpen, setGroupOpen] = useState<string | null>(null);
