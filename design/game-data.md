@@ -349,8 +349,8 @@ mostly prose in `design/`.
   neighbour row in the link's stored frame, beside its direction, and the export carries
   links whole as always. In the studio, a kind-level endpoint renders as the kind in words
   (the neighbour named "Lurker's kind", with a `kind` chip on the endpoint; this subject's
-  own kind-level end marked "as its kind") and a partial claim carries an "in part" chip
-  beside the verb, on both endpoints' pages — the phrasing is generated from the qualifiers,
+  own kind-level end named as the kind ahead of its row) and a partial claim carries an
+  "in part" chip beside the verb, on both endpoints' pages — the phrasing is generated from the qualifiers,
   so the overstatement cannot reappear as a rendering shortcut; rendering a kind-level or
   partial link as a plain individual link is a defect. The typed link form gains the three
   optional fields.
