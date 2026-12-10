@@ -84,8 +84,8 @@ TECH_IDS = re.compile(r"\b(" + "|".join(re.escape(w) for w in _ID_WORDS) + r")\b
 
 def start(game: Path, pin: str = "", simulate: bool = True):
     # The browser walks run against the production shell (FastAPI + uvicorn,
-    # #712 slice 4): make_fastapi_server is make_server's drop-in twin — same
-    # arguments, same serve_forever/shutdown/server_address handle.
+    # #712 slice 4): make_fastapi_server presents the studio server handle —
+    # same arguments, same serve_forever/shutdown/server_address shape.
     server = make_fastapi_server(load_game(game), host="127.0.0.1", port=0, simulate=simulate, pin=pin)
     threading.Thread(target=server.serve_forever, daemon=True).start()
     return server, f"http://127.0.0.1:{server.server_address[1]}"

@@ -335,18 +335,12 @@ def cmd_studio(args) -> int:
     bind = args.host or host["studio"]["host"]
     port = int(args.port or host["studio"]["port"])
     pin = args.pin if args.pin is not None else str(host["studio"].get("pin") or "")
-    # The serving migration (#713): the FastAPI + uvicorn shell is the front
-    # door now; the StudioServer task launches this same command, so only
-    # what it starts changed. --server stdlib is the rollback — the old
-    # handler, unchanged, with no redeploy needed.
-    if getattr(args, "server", "fastapi") == "stdlib":
-        from depthdriver.studio.server import make_server
+    # The serving migration (#712) completed at the #756 cutover: the
+    # FastAPI + uvicorn shell is the studio's only serving path, and the
+    # StudioServer task launches this same command.
+    from depthdriver.studio.fastapi_server import make_fastapi_server
 
-        server = make_server(game, host=bind, port=port, simulate=simulate, pin=pin)
-    else:
-        from depthdriver.studio.fastapi_server import make_fastapi_server
-
-        server = make_fastapi_server(game, host=bind, port=port, simulate=simulate, pin=pin)
+    server = make_fastapi_server(game, host=bind, port=port, simulate=simulate, pin=pin)
     mode = "practice mode (nothing real runs)" if simulate else "real mode"
     print(f"{NAME} studio for {game.name}, {mode}: http://{'<this-pc>' if bind == '0.0.0.0' else bind}:{port}/", flush=True)
     if bind == "0.0.0.0":
@@ -582,9 +576,6 @@ def build_parser() -> argparse.ArgumentParser:
     s.add_argument("--host")
     s.add_argument("--port", type=int)
     s.add_argument("--pin")
-    s.add_argument("--server", choices=("fastapi", "stdlib"), default="fastapi",
-                   help="serving shell: fastapi (uvicorn; the migration's front door) "
-                        "or stdlib (the pre-migration handler, kept as the rollback)")
     s.set_defaults(fn=cmd_studio)
     s = sub.add_parser("build-list", help="write the game's depthdriver/BUILD.md")
     s.add_argument("--game")
