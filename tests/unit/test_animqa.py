@@ -49,6 +49,36 @@ def _clip(**kw):
     return [_figure(arm_dy=dy, **kw) for dy in (0, 6, 12, 6)]
 
 
+def _scene(size=128, arm_dy=0, foot_dx=0, grown=False):
+    """A composited scene: the figure among set pieces — an anvil block, a
+    bench block and a lamp, each a silhouette component in its own right.
+    `grown` plants an intended transformation: a green growth swallows the
+    scarf (the accent) and the legs, wearing colours the first frame never
+    used, without moving the silhouette."""
+    im = _figure(size=size, arm_dy=arm_dy, foot_dx=foot_dx)
+    d = ImageDraw.Draw(im)
+    s = size / 128
+
+    def box(x0, y0, x1, y1):
+        return [round(x0 * s), round(y0 * s), round(x1 * s), round(y1 * s)]
+
+    d.rectangle(box(6, 84, 34, 106), fill=DARK)    # anvil block
+    d.rectangle(box(6, 56, 30, 68), fill=DARK)     # bench block
+    d.rectangle(box(8, 6, 20, 18), fill=DARK)      # lamp
+    if grown:
+        d.rectangle(box(48, 26, 80, 50), fill=GREEN)   # the growth covers the scarf
+        d.rectangle(box(50, 70, 60, 106), fill=GREEN)  # and recolours the legs
+        d.rectangle(box(68, 70, 78, 106), fill=GREEN)
+    return im
+
+
+def _scene_clip(**kw):
+    """The scene across 4 frames: the arm swings, then the growth moment
+    lands and stays — an intended transformation, not a defect."""
+    return [_scene(arm_dy=0, **kw), _scene(arm_dy=6, **kw),
+            _scene(arm_dy=12, grown=True, **kw), _scene(arm_dy=6, grown=True, **kw)]
+
+
 class FootSlide(unittest.TestCase):
     def test_planted_feet_pass(self):
         res = animqa.check_foot_slide(_clip())
@@ -221,6 +251,77 @@ class WholeCheck(unittest.TestCase):
             animqa.check_animation([_figure(), _figure(size=64)])
 
 
+class SceneMode(unittest.TestCase):
+    """The #864 field finding: on composited scene crops the island check
+    counts set pieces as strays and the drift check flags intended
+    transformations, so the gate could never go green on a scene. Scene
+    configuration keeps every measurement and stops gating exactly those
+    two premises; the lone-figure defaults are untouched."""
+
+    def test_scene_cannot_pass_under_lone_figure_defaults(self):
+        res = animqa.check_animation(_scene_clip())
+        self.assertTrue(res["fail"])
+        self.assertTrue(any("stray piece" in p for p in res["checks"]["islands"]["problems"]),
+                        res["checks"]["islands"]["problems"])
+        self.assertTrue(any("accent colour" in p for p in res["checks"]["drift"]["problems"]),
+                        res["checks"]["drift"]["problems"])
+        self.assertTrue(any("never used" in p for p in res["checks"]["drift"]["problems"]),
+                        res["checks"]["drift"]["problems"])
+
+    def test_scene_passes_with_scene_configuration_and_measurements_kept(self):
+        res = animqa.check_animation(_scene_clip(), scene=True)
+        self.assertTrue(res["ok"], res["message"])
+        self.assertIn("measured, not gated", res["message"])
+        islands = res["checks"]["islands"]["measurements"]
+        self.assertFalse(islands["gated"])
+        self.assertGreater(islands["max_island_share"], animqa.ISLAND_MAX_SHARE)
+        drift = res["checks"]["drift"]["measurements"]
+        self.assertFalse(drift["accent_gated"])
+        self.assertFalse(drift["off_palette_gated"])
+        self.assertLess(drift["accent_retention"], animqa.ACCENT_MIN_RETENTION)
+        self.assertGreater(max(drift["off_palette_shares"]), animqa.OFF_PALETTE_MAX)
+
+    def test_scene_configuration_keeps_the_other_gates_armed(self):
+        frames = _scene_clip()
+        frames[2] = _scene(arm_dy=12, grown=True, foot_dx=14)
+        frames[3] = _scene(arm_dy=6, grown=True, foot_dx=14)
+        res = animqa.check_animation(frames, scene=True)
+        self.assertTrue(res["fail"])
+        self.assertTrue(any("ground contact jumps" in p
+                            for p in res["checks"]["foot_slide"]["problems"]),
+                        res["checks"]["foot_slide"]["problems"])
+
+    def test_clean_clip_still_passes_in_scene_mode(self):
+        self.assertTrue(animqa.check_animation(_clip(), scene=True)["ok"])
+
+    def test_per_check_gates_are_independent(self):
+        frames = _scene_clip()
+        drift = animqa.check_drift(frames, gate_accent=False)
+        self.assertFalse(any("accent colour" in p for p in drift["problems"]))
+        self.assertTrue(any("never used" in p for p in drift["problems"]),
+                        drift["problems"])
+        self.assertLess(drift["measurements"]["accent_retention"],
+                        animqa.ACCENT_MIN_RETENTION)
+        self.assertIn("measured, not gated", drift["note"])
+        islands = animqa.check_islands(frames, gate=False)
+        self.assertTrue(islands["ok"])
+        self.assertGreater(islands["measurements"]["max_island_share"],
+                           animqa.ISLAND_MAX_SHARE)
+        self.assertTrue(animqa.check_islands(frames, max_share=0.5)["ok"])
+        self.assertFalse(animqa.check_islands(frames, max_share=0.1)["ok"])
+
+    def test_lone_figure_stray_still_fails_under_defaults(self):
+        frames = _clip()
+        d = ImageDraw.Draw(frames[1])
+        for x, y in ((6, 6), (110, 20), (14, 100)):
+            d.rectangle([x, y, x + 7, y + 7], fill=DARK)
+        res = animqa.check_animation(frames)
+        self.assertTrue(res["fail"])
+        self.assertTrue(any("stray piece" in p for p in res["checks"]["islands"]["problems"]))
+        self.assertTrue(res["checks"]["islands"]["measurements"]["gated"])
+        self.assertTrue(res["checks"]["drift"]["measurements"]["accent_gated"])
+
+
 class OpSurface(unittest.TestCase):
     """The checker is reachable where checkers live: the anim-qa op
     (makes=data) over a strip picture, failing as a check on a defective
@@ -246,6 +347,17 @@ class OpSurface(unittest.TestCase):
         self.assertIn("ground contact jumps", bad.data["message"])
         with self.assertRaises(core.OpError):
             chains.run_op(op, [self._strip(_clip())], core.Context(), {"frames": 3})
+
+    def test_op_scene_mode_measures_a_scene_strip(self):
+        from depthdriver.ops import chains, core
+
+        op = core.builtin_ops()["anim-qa"]
+        strip = self._strip(_scene_clip())
+        gated = chains.run_op(op, [strip], core.Context(), {"frames": 4})
+        self.assertFalse(gated.ok)
+        scene = chains.run_op(op, [strip], core.Context(), {"frames": 4, "scene": True})
+        self.assertTrue(scene.ok, scene.data.get("message"))
+        self.assertIn("measured, not gated", scene.data["message"])
 
 
 class SplitStrip(unittest.TestCase):
