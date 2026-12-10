@@ -656,7 +656,15 @@ export function Smoke() {
             {verdictRest}
           </p>
           <div className="aggbar" role="img" aria-label="How the cases stand, in one bar">
-            {CATEGORIES.map((cat) => (
+            {/* The aggregate bar pattern (design §3): coloured
+                segments for the states with a result — passed,
+                failed, needs a look, out of date — and the
+                uncompleted remainder as the empty track. Not run
+                yet is that remainder (issue #1039): it renders no
+                segment, so the track itself is its share. Skipped
+                and can't-run keep their segments; they were not
+                in the charge. */}
+            {CATEGORIES.filter((cat) => cat.key !== "notrun").map((cat) => (
               <div
                 key={cat.key}
                 className={cat.seg}

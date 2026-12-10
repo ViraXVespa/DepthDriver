@@ -112,10 +112,12 @@ export function categoryOf(row: SmokeRow): CategoryKey {
 
 // The categories, in the order the header shows them: the word is
 // the reader state (the studio's one state table), the tone is its
-// meaning (the chip's dot and the bar's segment wear it), and `seg`
-// is the bar segment's class. "Not run yet" wears the run tone — it
-// is the queued share of the bar, the cases still waiting for the
-// watcher.
+// meaning (the chip's dot wears it, and the bar's segment where the
+// category has one), and `seg` is the bar segment's class. "Not run
+// yet" wears the run tone on its chip, but in the bar it has no
+// segment: it is the uncompleted remainder, the empty track (design
+// §3, issue #1039) — its `seg` names the class it would wear and is
+// not rendered.
 export const CATEGORIES: { key: CategoryKey; word: string; tone: string; seg: string }[] = [
   { key: "passed", word: "Passed", tone: "ok", seg: "seg-ok" },
   { key: "failed", word: "Failed", tone: "fail", seg: "seg-fail" },

@@ -314,10 +314,12 @@ def main() -> int:
                 segs = [(s.get_attribute("class"), float((s.get_attribute("style") or "width: 0%")
                                                          .split(":")[1].strip().rstrip("%;")))
                         for s in pg.locator(".aggbar > div").all()]
+                # The bar's coloured segments (design §3, issue #1039):
+                # the not-run-yet share is the empty track, no segment.
                 want = [(cls, 100.0 * n / total) for cls, n in
                         (("seg-ok", counts["passed"]), ("seg-fail", counts["failed"]),
                          ("seg-warn", counts["look"]), ("seg-stale", counts["stale"]),
-                         ("seg-run", counts["notrun"]), ("seg-skip", counts["skipped"]),
+                         ("seg-skip", counts["skipped"]),
                          ("seg-cant", counts["cantrun"])) if n > 0]
                 assert [c for c, _ in segs] == [c for c, _ in want], segs
                 assert all(abs(w - ew) < 0.6 for (_, w), (_, ew) in zip(segs, want)), segs
