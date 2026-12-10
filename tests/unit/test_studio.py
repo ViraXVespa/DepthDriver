@@ -5120,6 +5120,21 @@ class StudioSubstrate(unittest.TestCase):
         line = Substrate(stamp=lambda: None, interpreter="/venv/python").startup_line()
         self.assertIn("checkout unreadable", line)
 
+    def test_pinned_version_rides_the_view(self):
+        # The demo build's pin: the version is a seam like the
+        # interpreter, because __version__ reads the installed
+        # package's metadata — a build machine's install state, which
+        # a committed snapshot must not carry.
+        from depthdriver.studio.substrate import Substrate
+
+        sub = Substrate(stamp=_MovingStamp(self.A), interpreter=None,
+                        version=None)
+        view = sub.view()
+        self.assertIsNone(view["version"])
+        self.assertIsNone(view["interpreter"])
+        sub = Substrate(stamp=_MovingStamp(self.A), version="9.9.9")
+        self.assertEqual(sub.view()["version"], "9.9.9")
+
     def test_view_on_the_starting_checkout(self):
         view = self.stamp().view()
         self.assertEqual(view["checkout"], self.A)
