@@ -9023,6 +9023,7 @@
       },
       "links": [
         {
+          "about": null,
           "id": "sim-hero",
           "missing": false,
           "name": "Sim Hero",
@@ -9752,7 +9753,8 @@
         "template_of": null,
         "type": "coin",
         "updated": "2026-12-06T00:00"
-      }
+      },
+      "subject_of": []
     },
     "sim-hero": {
       "chain_info": {
@@ -10376,6 +10378,7 @@
       },
       "links": [
         {
+          "about": null,
           "id": "sim-coin",
           "missing": false,
           "name": "Sim Coin",
@@ -10383,6 +10386,7 @@
           "type": "coin"
         },
         {
+          "about": null,
           "id": "sim-slime",
           "missing": false,
           "name": "Sim Slime",
@@ -11214,7 +11218,8 @@
         "template_of": null,
         "type": "hero",
         "updated": "2026-12-06T00:00"
-      }
+      },
+      "subject_of": []
     },
     "sim-lore": {
       "chain_info": {
@@ -12279,7 +12284,8 @@
         "template_of": null,
         "type": "lore",
         "updated": "2026-12-06T00:00"
-      }
+      },
+      "subject_of": []
     },
     "sim-slime": {
       "chain_info": {
@@ -12868,6 +12874,7 @@
       },
       "links": [
         {
+          "about": null,
           "id": "sim-hero",
           "missing": false,
           "name": "Sim Hero",
@@ -13634,7 +13641,8 @@
         "template_of": null,
         "type": "slime",
         "updated": "2026-12-06T00:00"
-      }
+      },
+      "subject_of": []
     }
   },
   "smoke": {

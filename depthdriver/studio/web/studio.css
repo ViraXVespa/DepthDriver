@@ -163,6 +163,7 @@ h4.stage { font-size: 13px; margin: 14px 0 6px; color: var(--muted); text-transf
 .pair-row a { color: var(--text); }
 .pair-fold { margin-top: 4px; }
 .link-row { display: inline-flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.chip.about { background: transparent; border-style: dotted; color: var(--muted); }
 .chip.prop { background: transparent; border-style: dashed; color: var(--muted); cursor: default; }
 .chip.prop:active { transform: none; }
 .badge { --tone: var(--unknown); display: inline-block; font-size: 11.5px; font-weight: 600; padding: 2px 7px; border-radius: var(--r-badge); background: color-mix(in srgb, var(--tone) 16%, transparent); color: var(--tone); text-transform: uppercase; letter-spacing: .05em; white-space: nowrap; }
