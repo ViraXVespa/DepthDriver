@@ -9033,11 +9033,14 @@
         {
           "about": null,
           "direction": "in",
+          "from_kind": false,
           "id": "sim-hero",
           "missing": false,
           "name": "Sim Hero",
+          "participation": null,
           "phase": null,
           "rel": "used_by",
+          "to_kind": false,
           "type": "hero"
         }
       ],
@@ -10696,21 +10699,27 @@
         {
           "about": null,
           "direction": "out",
+          "from_kind": false,
           "id": "sim-coin",
           "missing": false,
           "name": "Sim Coin",
+          "participation": null,
           "phase": null,
           "rel": "uses",
+          "to_kind": false,
           "type": "coin"
         },
         {
           "about": null,
           "direction": "out",
+          "from_kind": false,
           "id": "sim-slime",
           "missing": false,
           "name": "Sim Slime",
+          "participation": null,
           "phase": null,
           "rel": "uses",
+          "to_kind": false,
           "type": "slime"
         }
       ],
@@ -13808,11 +13817,14 @@
         {
           "about": null,
           "direction": "in",
+          "from_kind": false,
           "id": "sim-hero",
           "missing": false,
           "name": "Sim Hero",
+          "participation": null,
           "phase": null,
           "rel": "used_by",
+          "to_kind": false,
           "type": "hero"
         }
       ],

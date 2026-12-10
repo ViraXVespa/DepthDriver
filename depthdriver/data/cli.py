@@ -269,13 +269,31 @@ def _phase_words(phase: dict | None) -> str:
     return f" (phase {phase.get('seq')}{scope})"
 
 
+def _kind_words(from_kind: bool, to_kind: bool, participation: str | None,
+                from_name: str, to_name: str) -> str:
+    """A link's kind-level ends and partial share as words on a printed
+    line — (from Lurker's kind; in part) — or nothing for a plain
+    individual link stated whole. The qualifier is part of the claim,
+    so a printed link states it the way it states its phase: no surface
+    drops it for brevity."""
+    parts = []
+    if from_kind:
+        parts.append(f"from {from_name}'s kind")
+    if to_kind:
+        parts.append(f"to {to_name}'s kind")
+    if participation:
+        parts.append("in part")
+    return f" ({'; '.join(parts)})" if parts else ""
+
+
 def cmd_link(args) -> int:
     try:
         type_id, subject_id = _split(args.subject)
         phase = _phase_arg(args)
         doc = add_link(_store(args), type_id, subject_id, args.rel, args.target,
                        props=_props(args.prop), by=args.by, about=args.about,
-                       phase=phase)
+                       phase=phase, from_kind=args.from_kind, to_kind=args.to_kind,
+                       participation=args.participation)
     except ValueError as exc:
         print(f"{NAME}: {exc}")
         return 1
@@ -283,8 +301,10 @@ def cmd_link(args) -> int:
         print(json.dumps(doc, indent=1))
     else:
         about = f" about {args.about}" if args.about else ""
+        _, target_id = _split(args.target)
         print(f"linked {args.subject} {args.rel} -> {args.target}{about}"
-              f"{_phase_words(phase)}")
+              f"{_phase_words(phase)}"
+              f"{_kind_words(args.from_kind, args.to_kind, args.participation, subject_id, target_id)}")
     return 0
 
 
@@ -319,8 +339,14 @@ def cmd_graph(args) -> int:
         arrow = "->" if n["direction"] == "out" else "<-"
         name = f": {n['name']}" if n.get("name") else ""
         about = f" (about {n['about']['type']}/{n['about']['id']})" if n.get("about") else ""
+        own_name = result["subject"]["name"] or result["subject"]["id"]
+        other_name = n["name"] or n["id"]
+        from_name, to_name = ((own_name, other_name) if n["direction"] == "out"
+                              else (other_name, own_name))
+        kind = _kind_words(n["from_kind"], n["to_kind"], n["participation"],
+                           from_name, to_name)
         print(f"  {n['rel']} {arrow} {n['type']}/{n['id']}{name}{about}"
-              f"{_phase_words(n.get('phase'))}")
+              f"{_phase_words(n.get('phase'))}{kind}")
     if not result["neighbours"]:
         print("  (no links)")
     for r in result["subject_of"]:
@@ -350,7 +376,9 @@ def cmd_links(args) -> int:
         rows = find_links(_store(args), rel=args.rel, prop=prop, value=value,
                           from_ref=args.from_ref, to_ref=args.to_ref,
                           from_type=args.from_type, to_type=args.to_type,
-                          about_ref=args.about_ref, phase=phase)
+                          about_ref=args.about_ref, phase=phase,
+                          endpoint_kind=args.endpoint_kind,
+                          participation=args.participation)
     except ValueError as exc:
         print(f"{NAME}: {exc}")
         return 1
@@ -360,7 +388,10 @@ def cmd_links(args) -> int:
     for r in rows:
         extra = (" " + " ".join(f"{k}={_prop_text(v)}" for k, v in r["props"].items())) if r["props"] else ""
         about = f" about {r['about']['type']}/{r['about']['id']}" if r["about"] else ""
-        print(f"{r['from']['type']}/{r['from']['id']} {r['rel']} -> {r['to']['type']}/{r['to']['id']}{about}{_phase_words(r.get('phase'))}{extra}")
+        kind = _kind_words(r["from_kind"], r["to_kind"], r["participation"],
+                           r["from"]["name"] or r["from"]["id"],
+                           r["to"]["name"] or r["to"]["id"])
+        print(f"{r['from']['type']}/{r['from']['id']} {r['rel']} -> {r['to']['type']}/{r['to']['id']}{about}{_phase_words(r.get('phase'))}{kind}{extra}")
     if not rows:
         print("No links match.")
     return 0
@@ -1173,6 +1204,9 @@ def add_parser(sub) -> None:
     l.add_argument("--about", help="what the link is about, as type/id: a third subject the link concerns — the link is not to them, and nothing follows it to them")
     l.add_argument("--phase", type=int, help="make the link a phase of the pair's sequence: its place in the pair's story order (a positive whole number); a pair holds one phase per place, under any relation")
     l.add_argument("--phase-scope", help="what span the phase covers, in words (a work, a chapter range, an encounter); only with --phase")
+    l.add_argument("--from-kind", action="store_true", help="the subject end names a kind, not the individual: the claim is of members of the subject's kind")
+    l.add_argument("--to-kind", action="store_true", help="the target end names a kind, not the individual: the claim is of members of the target's kind")
+    l.add_argument("--participation", help="the share this link carries in its claim: 'partial' — the rest is elsewhere and unstated, never a percentage")
     l.add_argument("--game", default=argparse.SUPPRESS)
     l.add_argument("--by", help="who wrote it (default: [me] name in the host file)")
     l.add_argument("--json", action="store_true", help="print the whole record")
@@ -1202,6 +1236,8 @@ def add_parser(sub) -> None:
     k.add_argument("--prop", help="only links carrying this prop; as name=value, only links whose prop equals it (or holds it, for a list prop like stance)")
     k.add_argument("--about", dest="about_ref", help="only links about this subject, as type/id: a mention query — the links whose subject matter it is, not the links pointing at it")
     k.add_argument("--phase", help="only links at a place in a pair's sequence: 'phased' (any phase), a phase number, or 'current' (each pair's latest phase, with standing links always included); unstated, every link answers")
+    k.add_argument("--endpoint-kind", dest="endpoint_kind", help="only links with a kind-level end: 'from' (the starting end names a kind), 'to' (the target end does) or 'any'")
+    k.add_argument("--participation", help="only links carrying this share in their claim: 'partial' — the one value participation takes")
     k.add_argument("--game", default=argparse.SUPPRESS)
     k.add_argument("--json", action="store_true")
     k.set_defaults(fn=cmd_links)

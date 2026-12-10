@@ -175,6 +175,15 @@ function typedLinkForm(doc, rels) {
   // field, not a prop. Both empty is an ordinary standing link.
   const phaseSeq = h("input", { type: "number", min: "1", step: "1" });
   const phaseScope = h("input", { type: "text" });
+  // The kind and participation fields (#841): either end of the link
+  // may name a kind rather than the individual — the claim is then of
+  // members of that end's kind — and the claim may be only part of
+  // its whole, the rest elsewhere and unstated. Available on every
+  // relation, like About and Phase: link fields, not props. All
+  // unticked is an ordinary individual link stated whole.
+  const fromKindBox = h("input", { type: "checkbox" });
+  const toKindBox = h("input", { type: "checkbox" });
+  const partBox = h("input", { type: "checkbox" });
   relSel.addEventListener("change", draw);
   toSel.addEventListener("change", drawAbout);
   draw();
@@ -195,6 +204,9 @@ function typedLinkForm(doc, rels) {
       if (scope) phase.scope = scope;
       body.phase = phase;
     }
+    if (fromKindBox.checked) body.from_kind = true;
+    if (toKindBox.checked) body.to_kind = true;
+    if (partBox.checked) body.participation = "partial";
     const r = await post(`/data/${doc.type}/${doc.id}/links`, sign(body));
     if (!r.ok) return err.replaceChildren(errorBox(r.data));
     toast("Connected"); refresh();
@@ -206,6 +218,9 @@ function typedLinkForm(doc, rels) {
     propsBox,
     h("label", { class: "field" }, h("span", {}, "Phase (optional)"), phaseSeq),
     h("label", { class: "field" }, h("span", {}, "Phase span (optional)"), phaseScope),
+    h("label", { class: "field" }, h("span", {}, "This subject's end names a kind (optional)"), fromKindBox),
+    h("label", { class: "field" }, h("span", {}, "The other end names a kind (optional)"), toKindBox),
+    h("label", { class: "field" }, h("span", {}, "The claim is only part of the whole (optional)"), partBox),
     err, h("button", { class: "btn full", onclick: add }, "Connect"));
 }
 
@@ -272,13 +287,26 @@ function propChips(link, rels) {
   return chips;
 }
 
-function linkChip(link, rels) {
-  const chip = h("button", { class: "chip link" + (link.missing ? " hard" : "") }, `${human(link.rel)}: ${link.name || human(link.id)}`);
+function linkChip(link, rels, ownName) {
+  // Kind-level ends (#841): which end of the stored link names a kind
+  // depends on the row's direction — out, the neighbour is the link's
+  // target end; in, the neighbour is its starting end. The qualifier
+  // is part of the claim, so the row phrases it: a kind-level end is
+  // named as the kind ("Lurker's kind"), never as the individual the
+  // record warns against mistaking it for.
+  const neighbourKind = link.direction === "out" ? link.to_kind : link.from_kind;
+  const ownKind = link.direction === "out" ? link.from_kind : link.to_kind;
+  const name = link.name || human(link.id);
+  const chip = h("button", { class: "chip link" + (link.missing ? " hard" : "") },
+    `${human(link.rel)}: ${neighbourKind ? `${name}'s kind` : name}`);
   const held = holdable(chip, async () => {
     const target = await firstOpenStep(link.id);
     openSheet(
       h("h2", {}, link.name || human(link.id)),
-      h("p", { class: "muted" }, `${human(link.rel)} - ${link.type ? typeWord(link.type) : "missing"}`),
+      h("p", { class: "muted" }, `${human(link.rel)} - ${link.type ? typeWord(link.type) : "missing"}`
+        + (neighbourKind ? " · the claim is of its kind, not of it alone" : "")
+        + (ownKind ? " · this subject stands as its kind in it" : "")
+        + (link.participation ? " · in part" : "")),
       h("div", { class: "list" },
         h("button", { class: "btn primary full", disabled: link.missing, onclick: () => { closeSheet(); go(target.href); } }, "Edit"),
         h("button", { class: "btn full", disabled: link.missing, onclick: () => { closeSheet(); go(`#/s/${link.id}`); } }, "Open it"),
@@ -286,6 +314,15 @@ function linkChip(link, rels) {
     );
   }, () => { if (!link.missing) go(`#/s/${link.id}`); });
   const extras = propChips(link, rels);
+  // The kind and partial chips (#841): a kind chip stands on the
+  // endpoint that names a kind — beside the neighbour's name for its
+  // end, and this subject's own kind-level end is named as the kind
+  // ahead of the row ("Lurker's kind") — and a partial claim carries
+  // its "in part" chip beside the verb, on both endpoints' pages.
+  // Rendering any of it as a plain individual link would restate the
+  // claim wrong.
+  if (link.participation) extras.unshift(h("span", { class: "chip part" }, "in part"));
+  if (neighbourKind) extras.unshift(h("span", { class: "chip kind" }, "kind"));
   // The about chip (#839): the link's subject matter, followable to that
   // subject's page. It is a chip beside the link, never a link itself —
   // being what a link is about is not being linked.
@@ -293,7 +330,10 @@ function linkChip(link, rels) {
     extras.push(h("button", { class: "chip about", onclick: () => go(`#/s/${link.about.id}`) },
       `about: ${link.about.name || human(link.about.id)}`));
   }
-  return extras.length ? h("span", { class: "link-row" }, held, ...extras) : held;
+  const kids = ownKind
+    ? [h("span", { class: "small muted" }, `${ownName || "This subject"}'s kind`), held, ...extras]
+    : [held, ...extras];
+  return extras.length || ownKind ? h("span", { class: "link-row" }, ...kids) : held;
 }
 
 // Phased pairs (#840): a pair whose relation changed over time holds
@@ -304,29 +344,29 @@ function linkChip(link, rels) {
 // verb, stance, scope and note, the superseded ones muted. Then, not
 // both — a superseded phase never merges into the present row's
 // stance list, and the pair counts once in the door's count.
-function phaseFoldRow(link, rels, isNow) {
-  const kids = [h("span", { class: "chip phase-seq" }, `phase ${link.phase.seq}`), linkChip(link, rels)];
+function phaseFoldRow(link, rels, isNow, ownName) {
+  const kids = [h("span", { class: "chip phase-seq" }, `phase ${link.phase.seq}`), linkChip(link, rels, ownName)];
   if (link.phase.scope) kids.push(h("span", { class: "small muted" }, link.phase.scope));
   if (link.note) kids.push(h("div", { class: "small" }, link.note));
   return h("div", { class: "phase-row" + (isNow ? "" : " superseded") }, ...kids);
 }
 
-function phaseGroup(group, rels) {
+function phaseGroup(group, rels, ownName) {
   const sorted = [...group].sort((a, b) => a.phase.seq - b.phase.seq);
   const now = sorted[sorted.length - 1];
-  const kids = [linkChip(now, rels),
+  const kids = [linkChip(now, rels, ownName),
     h("span", { class: "small muted" }, `now${now.phase.scope ? ` · ${now.phase.scope}` : ""}`)];
   if (sorted.length > 1) {
     kids.push(h("details", { class: "pair-fold" },
       h("summary", { class: "small muted" }, `${sorted.length} phases`),
-      h("div", { class: "phase-list" }, sorted.map((l) => phaseFoldRow(l, rels, l === now)))));
+      h("div", { class: "phase-list" }, sorted.map((l) => phaseFoldRow(l, rels, l === now, ownName)))));
   }
   return h("span", { class: "link-row phase-group" }, ...kids);
 }
 
 // The Links door's rows: standing links as their own chips, and each
 // phased pair as one grouped row at its first phase's place.
-function linkRows(links, rels) {
+function linkRows(links, rels, ownName) {
   const groups = new Map();
   for (const l of links) {
     if (l.phase) {
@@ -337,10 +377,10 @@ function linkRows(links, rels) {
   const rows = [];
   const grouped = new Set();
   for (const l of links) {
-    if (!l.phase) { rows.push(linkChip(l, rels)); continue; }
+    if (!l.phase) { rows.push(linkChip(l, rels, ownName)); continue; }
     if (grouped.has(l.id)) continue;
     grouped.add(l.id);
-    rows.push(phaseGroup(groups.get(l.id), rels));
+    rows.push(phaseGroup(groups.get(l.id), rels, ownName));
   }
   return { rows, connected: rows.length };
 }
@@ -1194,8 +1234,8 @@ export async function subject({ params }) {
       aboutFacets.map((spec) => facetBlock(doc, spec, source_file))) : null,
     lineFacets.length ? door(sid, "lines", `Lines — ${lineFacets.map((f) => f.label).join(", ")}`,
       lineFacets.map((spec) => facetBlock(doc, spec, source_file))) : null,
-    door(sid, "links", links.length ? `Links — ${linkRows(links, relations).connected} connected` : "Links — nothing connected yet",
-      links.length ? h("div", { class: "row" }, linkRows(links, relations).rows) : h("p", { class: "muted" }, "Nothing yet."),
+    door(sid, "links", links.length ? `Links — ${linkRows(links, relations, doc.name).connected} connected` : "Links — nothing connected yet",
+      links.length ? h("div", { class: "row" }, linkRows(links, relations, doc.name).rows) : h("p", { class: "muted" }, "Nothing yet."),
       linkForm),
     pair_records && pair_records.length ? door(sid, "pairs", "Checked pairs — no link",
       h("div", { class: "pair-list" }, pair_records.map(pairRow))) : null,
