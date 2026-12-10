@@ -81,7 +81,10 @@ def _cmd_watch(a) -> int:
     yield does, and the lock beside the ledger keeps it single-instance.
     When the watcher finds its own code stale (the checkout moved under
     it), it stops between cases and this entry point re-execs the same
-    command so the watch continues on current code."""
+    command so the watch continues on current code. A watch that STARTS
+    on a checkout behind current main refuses instead (issue #833): the
+    remote probe is wired here, and so is the lock's code record, so
+    the Smoke page can name the code this watch is running."""
     import signal
 
     from depthdriver.comfy.client import Client
@@ -97,7 +100,9 @@ def _cmd_watch(a) -> int:
     host = load_host()
     client = Client.from_host(host, None)
     watcher = watch_mod.Watcher(client, idle_seconds=a.idle_seconds,
-                                activity=lock.note_activity)
+                                activity=lock.note_activity,
+                                remote_stamp=watch_mod.checkout_remote_head,
+                                code_note=lock.note_code)
     if client.queue_depth() is None:
         print("smoke watch: ComfyUI is not answering yet — the watch waits for it "
               "(the URL comes from the host file, or DD_COMFY_URL)")
@@ -114,6 +119,17 @@ def _cmd_watch(a) -> int:
         outcome = watcher.run()
     finally:
         lock.release()
+    if outcome.get("stale"):
+        # The watch refused its start: the checkout it loaded from is
+        # behind current main, and it ran nothing. A refusal exit, like
+        # the lock's above — a launcher that retries sees the same
+        # refusal until the checkout moves, and the watch's own log
+        # line carries the remedy in plain words.
+        print("smoke watch: not starting on stale code "
+              f"(checkout {str(outcome.get('from'))[:12]}; current main "
+              f"{str(outcome.get('to'))[:12]}) — move the checkout to "
+              "current main and restart the watch")
+        return 2
     if outcome.get("reload"):
         # The watcher found its own code stale and stopped between
         # cases; the lock is already released, so the replacement
