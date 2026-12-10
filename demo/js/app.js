@@ -9,7 +9,6 @@ import { attentionCount, catalogue, home, newSubject, scenarioDoor, typeList } f
 import { coverage } from "./views_coverage.js";
 import { buildPage } from "./views_build.js";
 import { verify } from "./views_verify.js";
-import { smoke } from "./views_smoke.js";
 import { bench } from "./views_bench.js";
 import { hardware } from "./views_hardware.js";
 import { feedback, feedbackSheet } from "./views_feedback.js";
@@ -48,7 +47,14 @@ const ROUTES = [
   [/^\/coverage$/, coverage],
   [/^\/build$/, buildPage],
   [/^\/verify$/, verify],
-  [/^\/smoke$/, smoke],
+  // Smoke lives in the new studio now (#905): the old address redirects
+  // to the SPA page instead of rendering the legacy view (#911). The
+  // server path form (/smoke) redirects server-side; the hash form is
+  // resolved here, the only place it is ever seen.
+  [/^\/smoke$/, () => {
+    location.replace("/app/smoke");
+    return { title: "" };
+  }],
   [/^\/bench$/, bench],
   [/^\/hardware$/, hardware],
   [/^\/feedback$/, feedback],
