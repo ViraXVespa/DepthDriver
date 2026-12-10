@@ -642,16 +642,21 @@ _ACTION_SCENARIO = {
              "is one coherent solid body matching the reference subject's form and "
              "proportions, complete, with no missing parts, no extra bodies, and no "
              "collapsed or melted geometry."),
-    "smooth": ("A studio mesh-smoothing test: the smooth action took a subject's "
-               "existing three-dimensional body and smoothed it. The attached "
-               "results are the smoothed body drawn in plain grey clay from the "
-               "front three-quarter and from four "
+    "smooth": ("A studio body-pictures-and-build test: the smooth action made the "
+               "subject's four body pictures from the recipe's views — front, left, "
+               "right and back — each asked for the subject in that view on a plain "
+               "magenta background (the prompt below is the front picture's), tuned "
+               "each picture against its checklist role with the subject's measures "
+               "as proportion gates, and then built the three-dimensional body from "
+               "the front picture. The attached results are that body drawn in plain "
+               "grey clay from the front three-quarter and from four "
                "sides — front, left, back and above — with no colour or texture, "
                "because what is being judged is the body's shape. "
                + _CLAY_VIEWS_NOTE +
-               " A successful "
-               "result is the same body with a cleaner, more even shape — its form "
-               "and proportions kept, nothing melted away, pinched or collapsed."),
+               " A successful result "
+               "is one coherent solid body matching the subject's form and "
+               "proportions, complete, with no missing parts, no extra bodies, and "
+               "no collapsed or melted geometry."),
     "sound": ("A studio sound test: the sound action was asked, through a subject's "
               "recipe, for the sound the prompt below names. The result cannot be "
               "listened to here, so the attached picture draws it: the top half is "
