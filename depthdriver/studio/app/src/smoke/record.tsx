@@ -1,0 +1,951 @@
+// A case's face and its full record — one representation of a case
+// anywhere on the surface (a View row, a comparison cell, the review
+// node's standing item, a pool band): the face (name, the one current
+// state badge, at most one qualifier, the last-run line and the
+// one-tap acts), and the record behind its fold (what it was given,
+// what it made, what was asked, the VL review, the failing run, the
+// bookkeeping fold, the notes, the known-issue block). Ported from
+// the old page's views_smoke.js record sections, with the #852
+// rulings in force: no fixture caption names a picture (the given
+// pictures stand unlabelled, media.tsx), and on the review surface
+// the note and known-issue forms are contingent on the reader's acts
+// (the judge variants below), not standing open.
+
+import { useRef, useState, type ReactNode } from "react";
+import {
+  categoryOf,
+  dispositionOf,
+  inDispositioned,
+  inKnown,
+  isDispositioned,
+  knownResurfaced,
+  needsEyes,
+  personFailNote,
+  CORROBORATION_AUTHOR,
+} from "./categories";
+import { artifactView, inputView, itemPair, outputView } from "./media";
+import type { ArtifactRef, SmokeAsk, SmokeEntry, SmokeNote, SmokeRow, Suspicion } from "./types";
+import { Badge, duration, faceQualifier, human, useSmokeUi, when } from "./ui";
+
+// What a state means, where it is not obvious from the word itself.
+export const STATE_NOTES: Record<string, string> = {
+  stale: "What this case tests changed since its last run — the workflow, its catalog entry, or the case definition. Run the smoke checks again to refresh it.",
+  never: "Not run yet on this PC.",
+  missing: "No saved workflow yet, so there is no case to run.",
+  "workflow-only": "The workflows behind this action pass; the action's own wiring has no case of its own.",
+  uncovered: "No case of its own, and the workflows behind it are not all passing.",
+  "not-wired": "Not set up yet, so there is nothing to run.",
+  interrupted: "The last run was interrupted (the card was needed for other work). It counts as still owed, not as a failure.",
+  "no-prompt": "This run is on record, but what was asked — the prompt — was not recorded for it. The case is queued for a redo, behind everything that has not been tested yet; the redo records the prompt and clears this.",
+};
+
+// States whose note is part of the record rather than the face.
+const RECORD_NOTE_STATES = ["stale", "interrupted", "no-prompt", "workflow-only", "uncovered"];
+
+// Measurement keys arrive from the checkers; the page speaks plainly.
+const MEASURE_WORDS: Record<string, string> = {
+  width: "Width", height: "Height", saturation: "Saturation", brightness_std: "Brightness spread",
+  seam_ratio_x: "Seam step, across", seam_ratio_y: "Seam step, down", seam_worst: "Worst seam step",
+  seam_wrap_step_x: "Wrap step, across", seam_wrap_step_y: "Wrap step, down", seam_verdict: "Seam check",
+  guide_iou: "Guide overlap", guide_box_iou: "Guide box overlap", guide_centroid_shift: "Guide shift",
+  verts: "Vertices", faces: "Faces", one_body_ok: "One body", one_body_share: "Largest piece share",
+  pieces: "Pieces", reply_chars: "Answer length", bytes: "Size in bytes", tiles: "Tiles", columns: "Columns",
+};
+
+export function measureWord(key: string): string {
+  const word = MEASURE_WORDS[key];
+  if (word) return word;
+  const k = key.startsWith("action_seam_") ? "Action seam " + key.slice("action_seam_".length) : key;
+  return human(k);
+}
+
+export function measureValue(v: unknown): string {
+  if (typeof v === "boolean") return v ? "yes" : "no";
+  if (typeof v === "number") return Number.isInteger(v) ? String(v) : String(Math.round(v * 1000) / 1000);
+  return String(v);
+}
+
+// A case's verdict edge wears its category's meaning, muted where the
+// category is a resting one.
+const EDGE_TONES: Record<string, string> = {
+  passed: "ok", failed: "fail", look: "warn", stale: "warn",
+  notrun: "unknown", skipped: "unknown", cantrun: "unknown",
+};
+export const edgeTone = (row: SmokeRow): string => EDGE_TONES[categoryOf(row)] ?? "unknown";
+
+// The face's one badge (issue #661): the case's CURRENT state — the
+// reader word for its category in the one bucketing — and nothing
+// else. The history lives in the record.
+const CATEGORY_BADGE: Record<string, string> = {
+  passed: "passed", failed: "fail", look: "needs_look",
+  stale: "out_of_date", notrun: "not_run", skipped: "skipped", cantrun: "cant_run",
+};
+
+export function StateBadge({ row }: { row: SmokeRow }) {
+  return <Badge state={CATEGORY_BADGE[categoryOf(row)] ?? "not_run"} />;
+}
+
+// ---- the ask ------------------------------------------------------------------
+// The run's own recorded prompt is the standard for its run; the
+// definition's ask stands in only where the run recorded none.
+export function reviewAskOf(row: SmokeRow): { prompt: string; negative: string | null } | null {
+  const req = row.entry?.request;
+  if (req && req.prompt) return { prompt: req.prompt, negative: req.negative || null };
+  const a = row.ask;
+  if (a && a.prompt) return { prompt: a.prompt, negative: a.negative || null };
+  return null;
+}
+
+export function StandingAsk({ title, ask }: { title: string; ask: { prompt: string; negative: string | null } }) {
+  return (
+    <div className="smoke-ask-stand">
+      <p className="small smoke-ask-head">{title}</p>
+      <p className="small smoke-prompt">{ask.prompt}</p>
+      {ask.negative ? <p className="small muted">Not this: {ask.negative}</p> : null}
+    </div>
+  );
+}
+
+// The ask a whole group shares, when it shares one.
+export function sharedAskOf(rows: SmokeRow[]): { prompt: string; negative: string | null } | null {
+  const asks = rows.map(reviewAskOf);
+  if (!asks.length || asks.some((a) => !a)) return null;
+  const first = asks[0]!;
+  return asks.every((a) => a!.prompt === first.prompt && a!.negative === first.negative) ? first : null;
+}
+
+// Cases whose definitions ask the same thing the same way group for
+// comparison (the View's comparison groups): the key is the ask
+// itself — same prompt, same input pictures, same mask/mesh fixtures.
+export function askKey(row: SmokeRow): string | null {
+  const a = row.ask;
+  if (!a) return null;
+  return JSON.stringify([a.prompt || null, a.negative || null, a.pictures || [], a.mask || null, a.mesh || null]);
+}
+
+// Fixture names are the case layer's words for its test pictures; the
+// page names them plainly. (Browse furniture only — the review item
+// carries no fixture line at all, issue #852 point 2.)
+const FIXTURE_WORDS: Record<string, string> = {
+  card: "the test card", guide: "the guide render",
+  silhouette: "the test silhouette", mesh: "the test mesh",
+};
+const fixtureWord = (name: string): string => FIXTURE_WORDS[name] || `the ${name}`;
+
+// How the shared ask was fed, in one plain line.
+export function methodLine(ask: SmokeAsk): string {
+  const bits: string[] = [];
+  const pics = ask.pictures || [];
+  if (pics.length) {
+    const counts = new Map<string, number>();
+    for (const p of pics) counts.set(p, (counts.get(p) || 0) + 1);
+    const words = [...counts].map(([p, n]) => (n > 1 ? `${fixtureWord(p)}, in ${n} slots` : fixtureWord(p)));
+    bits.push(`Fed ${words.join(" and ")}`);
+  } else bits.push("Fed words only — no input picture");
+  if (ask.mask) bits.push("a mask over the centre of the picture");
+  if (ask.mesh) bits.push(`${fixtureWord(ask.mesh)} to work on`);
+  return bits.join(", ") + ".";
+}
+
+// The inputs a set of rows shares, when they share any: every member
+// that has run as its test now stands must have been fed, and all of
+// them the same media — one member's copies then stand for all.
+export function sharedInputsOf(rows: SmokeRow[]): { inputs: ArtifactRef[] | null; fedCount: number } {
+  const ran = rows.filter((r) => r.entry_current && r.entry);
+  const fed = ran.filter((r) => (r.entry!.inputs || []).length);
+  const first = fed[0];
+  const sameInputs = (a: ArtifactRef[], b: ArtifactRef[]) =>
+    a.length === b.length && a.every((ref, i) => ref.role === b[i]?.role && ref.name === b[i]?.name);
+  const shared =
+    !!first && fed.length === ran.length &&
+    fed.every((r) => sameInputs(r.entry!.inputs || [], first.entry!.inputs || []));
+  return { inputs: shared && first ? first.entry!.inputs || [] : null, fedCount: fed.length };
+}
+
+// ---- the VL review and mesh corroboration --------------------------------------
+const REVIEW_QUESTIONS = [
+  "Did the test successfully perform the requested work?",
+  "Does the result look correct?",
+  "Is the image clear of any generation errors and evidence of model failures?",
+];
+const REVIEW_KEYS = ["performed", "looks_correct", "clear"] as const;
+
+function measurementWords(measurements?: Record<string, unknown>): string {
+  return Object.entries(measurements || {})
+    .map(([k, v]) => `${k} ${typeof v === "number" ? Math.round(v * 1000) / 1000 : v}`)
+    .join(", ");
+}
+
+function suspicionLine(s: Suspicion): string {
+  const claim = s.source === "structural"
+    ? `Structural check — ${s.class || "structural break"}${s.part ? ` (${s.part})` : ""}`
+    : (s.text || "").trim()
+      ? `The reviewer said: ${(s.text || "").trim()}`
+      : "The review answered No but named no defect a check can settle";
+  let words: string;
+  if (s.outcome === "corroborated") words = `${claim} — ${s.reason || "the measurement backs it"}`;
+  else if (s.outcome === "refuted") words = `${claim} — checked: ${s.reason || "the mesh measures whole"}`;
+  else words = `${claim} — not settled by any check${s.reason ? `: ${s.reason}` : ""}`;
+  const measured = measurementWords(s.measurements);
+  return measured ? `${words} [${measured}]` : words;
+}
+
+function CorroborationKids({ corr }: { corr: NonNullable<NonNullable<SmokeEntry["review"]>["corroboration"]> }) {
+  const kids: ReactNode[] = [];
+  const suspicions = corr.suspicions || [];
+  const backed = suspicions.filter((s) => s.outcome === "corroborated");
+  const unbacked = suspicions.filter((s) => s.outcome !== "corroborated");
+  if (corr.state === "not_run")
+    kids.push(
+      <p className="small" key="notrun">
+        {`Mesh corroboration could not run — ${(corr.problems || []).join("; ") || "the mesh could not be measured"}. ` +
+          "Nothing in this review was checked against the mesh, so its suspicions stand unverified."}
+      </p>,
+    );
+  if (backed.length) {
+    kids.push(<p className="small" key="backed-h"><b>Checked against the mesh — backed by measurement:</b></p>);
+    kids.push(<ul className="small" key="backed">{backed.map((s, i) => <li key={i}>{suspicionLine(s)}</li>)}</ul>);
+  }
+  if (unbacked.length) {
+    kids.push(
+      <p className="small" key="unbacked-h">
+        <b>{corr.state === "unverified"
+          ? "Unverified suspicions — the reviewer raised these; the geometry checks do not back them:"
+          : "Raised, but not backed:"}</b>
+      </p>,
+    );
+    kids.push(<ul className="small" key="unbacked">{unbacked.map((s, i) => <li key={i}>{suspicionLine(s)}</li>)}</ul>);
+  }
+  if (corr.state === "clean")
+    kids.push(
+      <p className="small muted" key="clean">
+        Mesh corroboration: the structural check raised nothing on this mesh, and no claim stood to settle.
+      </p>,
+    );
+  return <>{kids}</>;
+}
+
+// The review fold: a model's second opinion on a result — its three
+// answers, its explanation, and (for a mesh review) the corroboration
+// block that settles its suspicions.
+export function ReviewBlock({ entry }: { entry: SmokeEntry }) {
+  const r = entry.review;
+  if (!r) return null;
+  const corr = r.corroboration || null;
+  const title = corr && corr.flag_written ? "Mesh corroboration — flagged, backed by measurement"
+    : corr && corr.state === "flagged" ? "Mesh review — a claim was checked and backed"
+    : corr && corr.state === "unverified" ? "VL review — suspicions the checks do not back"
+    : corr && corr.state === "not_run" ? "VL review — its suspicions could not be checked"
+    : r.outcome === "fail" ? "VL review — flagged for a recheck"
+    : r.outcome === "unparseable" ? "VL review — couldn't judge this result"
+    : "VL review — passed";
+  const meta: string[] = [];
+  if (r.workflow) meta.push(`reviewed by ${r.workflow}`);
+  if (r.model) meta.push(r.model);
+  if (r.at) meta.push(when(r.at));
+  return (
+    <details className="details">
+      <summary>{title}</summary>
+      {r.fingerprint && entry.fingerprint && r.fingerprint !== entry.fingerprint ? (
+        <p className="small muted">
+          This review judged an earlier run of this case; the run above has not been reviewed yet.
+        </p>
+      ) : null}
+      {r.answers ? (
+        <ul className="small">
+          {REVIEW_QUESTIONS.map((q, i) => (
+            <li key={i}>{q} <b>{r.answers![REVIEW_KEYS[i]!] ? "Yes" : "No"}</b></li>
+          ))}
+        </ul>
+      ) : r.outcome === "fail" ? (
+        <p className="small">
+          The review model answered No overall; its reply did not split the answer question by question. What it said is below.
+        </p>
+      ) : (
+        <p className="small">
+          The review model's reply held no three Yes/No answers, so no verdict could be read from it. What it said is below.
+        </p>
+      )}
+      {r.explanation ? <p className="small">{r.explanation}</p> : null}
+      {corr ? <CorroborationKids corr={corr} /> : null}
+      {meta.length ? <p className="small muted">{meta.join(" · ")}</p> : null}
+    </details>
+  );
+}
+
+// ---- notes ----------------------------------------------------------------------
+// A note snapshots the run it was written on; an old note is marked
+// as the old run's. Resolving a note is the deliberate close-out of
+// the flag it raised (or the fail verdict a note on a passed case
+// carries, issue #849): it restores the case's standing without
+// deleting anything. #693: on the judging surface a note WITH WORDS
+// is the review itself; a flag-only save is not a verdict.
+function flagWords(note: SmokeNote): string {
+  return note.by === CORROBORATION_AUTHOR
+    ? "Mesh corroboration — a defect claim checked against the mesh and backed by measurement"
+    : "Flagged for a look";
+}
+
+function noteLine(
+  note: SmokeNote,
+  row: SmokeRow,
+  acts?: { onResolve: (n: SmokeNote) => void; onEdit: (n: SmokeNote) => void },
+): ReactNode {
+  const ui = useSmokeUi();
+  const meta: string[] = [];
+  if (note.by) meta.push(note.by);
+  if (note.at) meta.push(when(note.at));
+  if (note.run?.fingerprint && row.entry && note.run.fingerprint !== row.entry.fingerprint)
+    meta.push("written on an earlier run");
+  // The line is block text, not a flex row: at phone width the old
+  // one-line layout (badge, words, meta, three buttons in a row)
+  // squeezed the words themselves to a word per line — the words are
+  // the note, so they take the line and the acts stand under them.
+  return (
+    <>
+      <div>
+        {note.flagged && !note.resolution ? (
+          <><span className="badge tone-fail">{flagWords(note)}</span>{" "}</>
+        ) : null}
+        <span>{note.text || (note.flagged ? "" : "(no words)")}</span>
+        {meta.length ? <> <span className="small muted">{meta.join(" · ")}</span></> : null}
+      </div>
+      {note.resolution ? (
+        <p className="note-resolution small" style={{ margin: "4px 0 0" }}>
+          Closed out by {note.resolution.by || "a reader"}
+          {note.resolution.at ? `, ${when(note.resolution.at)}` : ""} — {note.resolution.text || "no reason given"}
+        </p>
+      ) : null}
+      {acts ? (
+        <div className="row" style={{ marginTop: 4 }}>
+          {!note.resolution ? (
+            <button type="button" className="btn small-btn ghost"
+              onClick={() => acts.onResolve(note)}>
+              Mark done
+            </button>
+          ) : null}
+          <button type="button" className="btn small-btn ghost" onClick={() => acts.onEdit(note)}>
+            {note.resolution ? "Reopen" : "Edit"}
+          </button>
+          <button type="button" className="btn small-btn ghost"
+            onClick={() => { void ui.deleteNote(row, note); }}>
+            Remove
+          </button>
+        </div>
+      ) : null}
+    </>
+  );
+}
+
+export function NotesBlock({
+  row, variant = "record", onNoteSaved,
+}: {
+  row: SmokeRow;
+  variant?: "record" | "judge";
+  onNoteSaved?: (row: SmokeRow, saved: { text: string; flagged: boolean }) => void;
+}) {
+  const ui = useSmokeUi();
+  const [formOpen, setFormOpen] = useState(false);
+  const [text, setText] = useState("");
+  const [flagged, setFlagged] = useState(false);
+  const [editing, setEditing] = useState<SmokeNote | null>(null);
+  const [editText, setEditText] = useState("");
+  const [resolving, setResolving] = useState<SmokeNote | null>(null);
+  const [resolution, setResolution] = useState("");
+  const notes = row.notes || [];
+  if (!notes.length && !needsEyes(row)) return null;
+  const passed = row.state === "pass" || row.state === "workflow-only";
+
+  const beginEdit = (note: SmokeNote) => {
+    setResolving(null);
+    setEditing(note);
+    setEditText(note.text || "");
+  };
+  const beginResolve = (note: SmokeNote) => {
+    setEditing(null);
+    setResolving(note);
+    setResolution("");
+  };
+  const saveNew = async () => {
+    const saved = await ui.saveNote(row, text.trim(), passed ? false : flagged);
+    if (!saved) return;
+    const words = text.trim();
+    setText(""); setFlagged(false); setFormOpen(false);
+    if (variant === "judge") onNoteSaved?.(row, { text: words, flagged: passed ? false : flagged });
+  };
+
+  const noteForm = (mode: "new" | "edit") => {
+    const isEdit = mode === "edit";
+    const value = isEdit ? editText : text;
+    const setValue = isEdit ? setEditText : setText;
+    return (
+      <div>
+        <label className="field">
+          <span>{isEdit ? "Edit the note" : "Add a note"}</span>
+          <textarea className="note-input" placeholder="What did you see? Leave it empty to only flag."
+            value={value} onChange={(ev) => setValue(ev.target.value)} />
+        </label>
+        {!isEdit && (passed ? (
+          <p className="small muted">
+            The checks passed this, but it is wrong — your note here fails it on your word, and it
+            stands in the Failed band until the note is closed out.
+          </p>
+        ) : (
+          <label className="check">
+            <input type="checkbox" checked={flagged} onChange={(ev) => setFlagged(ev.target.checked)} />
+            <span>Flag it for a look<span className="help"> — the case joins the review queue.</span></span>
+          </label>
+        ))}
+        <div className="row">
+          <button type="button" className="btn small-btn primary"
+            onClick={() => { void (isEdit ? (async () => {
+              await ui.editNote(row, editing!, value.trim());
+              setEditing(null);
+            })() : saveNew()); }}>
+            {isEdit ? "Save the edit" : "Save the note"}
+          </button>
+          <button type="button" className="btn small-btn ghost"
+            onClick={() => { if (isEdit) setEditing(null); else { setFormOpen(false); setText(""); setFlagged(false); } }}>
+            Cancel
+          </button>
+        </div>
+      </div>
+    );
+  };
+
+  const resolveForm = resolving ? (
+    <div>
+      <label className="field">
+        <span>Close out this note</span>
+        <textarea className="note-input" placeholder="Why is this done — what changed, or why is it fine as it stands?"
+          value={resolution} onChange={(ev) => setResolution(ev.target.value)} />
+      </label>
+      <div className="row">
+        <button type="button" className="btn small-btn primary"
+          onClick={() => { void (async () => {
+            await ui.resolveNote(row, resolving, resolution.trim());
+            setResolving(null);
+          })(); }}>
+          Close it out
+        </button>
+        <button type="button" className="btn small-btn ghost" onClick={() => setResolving(null)}>Cancel</button>
+      </div>
+      <p className="small muted">
+        Closing out a flag or a fail note clears it from the queue and restores the case's standing;
+        the note itself stays in the record.
+      </p>
+    </div>
+  ) : null;
+
+  const editorFor = (note: SmokeNote): ReactNode => {
+    if (resolving && resolving.id === note.id) return resolveForm;
+    if (editing && editing.id === note.id) return noteForm("edit");
+    return null;
+  };
+
+  if (variant === "judge") {
+    // On the judging surface (issue #852 point 4): what was written
+    // before folds away as history, and the writing controls open on
+    // the reader's act — nothing stands open by default.
+    return (
+      <div className="smoke-notes">
+        {notes.length ? (
+          <details className="details smoke-notes-history">
+            <summary>{notes.length === 1 ? "1 earlier note" : `${notes.length} earlier notes`}</summary>
+            <ul className="notes">
+              {notes.map((n) => (
+                <li key={n.id} className={[n.resolution ? "resolved" : "", n.by === CORROBORATION_AUTHOR ? "corroborated" : ""].filter(Boolean).join(" ") || undefined}>
+                  <div className="grow">
+                    {noteLine(n, row, { onResolve: beginResolve, onEdit: beginEdit })}
+                    {editorFor(n)}
+                  </div>
+                </li>
+              ))}
+            </ul>
+          </details>
+        ) : null}
+        {formOpen ? noteForm("new") : (
+          <button type="button" className="btn small-btn" onClick={() => setFormOpen(true)}>Add a note</button>
+        )}
+      </div>
+    );
+  }
+  return (
+    <div className="smoke-notes">
+      <h4 className="smoke-media-head">Notes</h4>
+      {notes.length ? (
+        <ul className="notes">
+          {notes.map((n) => (
+            <li key={n.id} className={[n.resolution ? "resolved" : "", n.by === CORROBORATION_AUTHOR ? "corroborated" : ""].filter(Boolean).join(" ") || undefined}>
+              <div className="grow">
+                {noteLine(n, row, { onResolve: beginResolve, onEdit: beginEdit })}
+                {editorFor(n)}
+              </div>
+            </li>
+          ))}
+        </ul>
+      ) : null}
+      {noteForm("new")}
+    </div>
+  );
+}
+
+// ---- known issues ------------------------------------------------------------------
+// A case can be attached to a GitHub issue: the reader's word that
+// this failure is already known and being handled. A parked known
+// issue leaves the bands until its issue closes; then the case
+// resurfaces.
+export function KnownBlock({ row, variant = "record" }: { row: SmokeRow; variant?: "record" | "judge" }) {
+  const ui = useSmokeUi();
+  const [formOpen, setFormOpen] = useState(variant === "record");
+  const [num, setNum] = useState("");
+  const [title, setTitle] = useState("");
+  const numRef = useRef<HTMLInputElement>(null);
+  const k = row.known;
+  if (!k && !needsEyes(row)) return null;
+  const issues = k?.issues || [];
+  const attach = () => {
+    const number = parseInt(num.trim().replace(/^#/, ""), 10);
+    if (!Number.isInteger(number) || number <= 0) {
+      ui.toast("Give the issue's number.", "attention");
+      numRef.current?.focus();
+      return;
+    }
+    void (async () => {
+      await ui.attachKnown(row, number, title.trim());
+      setNum(""); setTitle(""); if (variant === "judge") setFormOpen(false);
+    })();
+  };
+  return (
+    <div className="smoke-known">
+      <h4 className="smoke-media-head">Known issue</h4>
+      {issues.length ? (
+        <div className="list">
+          {issues.map((issue) => (
+            <div className="row smoke-known-issue" key={issue.number}>
+              <span className="grow">
+                <span>#{issue.number} {issue.title || ""}</span>
+                <span className="small muted">
+                  {issue.state === "closed"
+                    ? ` — closed${k?.resurfaced ? ", and this case has come back to be looked at again" : ""}`
+                    : issue.state === "open"
+                      ? " — open"
+                      : ""}
+                  {k?.parked ? " · parked — out of the bands until the issue closes" : ""}
+                </span>
+              </span>
+              <button type="button" className="btn small-btn ghost"
+                onClick={() => { void ui.detachKnown(row, issue.number); }}>
+                Detach
+              </button>
+            </div>
+          ))}
+        </div>
+      ) : (
+        <p className="small muted">
+          No known issue attached. If this failure is already tracked, attach its GitHub issue and
+          the case can be parked out of the bands until the issue closes.
+        </p>
+      )}
+      {k ? (
+        <div className="row" style={{ marginTop: 8 }}>
+          {k.parked ? (
+            <button type="button" className="btn small-btn" onClick={() => { void ui.unparkKnown(row); }}>
+              Bring it back into the bands
+            </button>
+          ) : (
+            <button type="button" className="btn small-btn" onClick={() => { void ui.parkKnown(row); }}>
+              Park it out of the bands
+            </button>
+          )}
+        </div>
+      ) : null}
+      {formOpen ? (
+        <div className="smoke-known-form">
+          <input type="text" inputMode="numeric" placeholder="Issue number, e.g. 812" ref={numRef}
+            value={num} onChange={(ev) => setNum(ev.target.value)} />
+          <input type="text" placeholder="Title (optional — the issue's own title is used when blank)"
+            value={title} onChange={(ev) => setTitle(ev.target.value)} />
+          <button type="button" className="btn small-btn primary" onClick={attach}>Attach</button>
+          {variant === "judge" ? (
+            <button type="button" className="btn small-btn ghost" onClick={() => setFormOpen(false)}>Cancel</button>
+          ) : null}
+        </div>
+      ) : (
+        <div className="row" style={{ marginTop: 8 }}>
+          <button type="button" className="btn small-btn" onClick={() => setFormOpen(true)}>Attach a known issue</button>
+        </div>
+      )}
+    </div>
+  );
+}
+
+// ---- the record's folds and pair ---------------------------------------------------
+// The given/made pair as one component, so media.tsx's hook-using
+// itemPair is always called unconditionally from a component body.
+export function ItemPair({ row }: { row: SmokeRow }) {
+  return <>{itemPair(row)}</>;
+}
+
+// The record's given/made section: a run made under a different shape
+// of the test does not stand as this test's given pictures — the
+// superseded words stand instead, with what it made.
+function RecordPair({ row }: { row: SmokeRow }) {
+  const e = row.entry!;
+  if (!row.entry_current && (e.inputs || []).length) {
+    return (
+      <>
+        <p className="small muted">
+          That run was made under a different shape of this test, so the inputs it kept are not
+          shown as this test's — the test has changed since the run.
+        </p>
+        <div className="smoke-media">
+          <p className="smoke-media-head">Made</p>
+          {outputView(e)}
+        </div>
+      </>
+    );
+  }
+  return (
+    <>
+      {row.expects_inputs && e.inputs === undefined ? (
+        <p className="small muted">
+          The reference media wasn't recorded for this run — only runs since inputs started being
+          kept carry it.
+        </p>
+      ) : null}
+      <ItemPair row={row} />
+    </>
+  );
+}
+
+function FailPair({ row }: { row: SmokeRow }) {
+  const ui = useSmokeUi();
+  const e = row.entry!;
+  const given = ui.itemView.refs && row.entry_current ? e.fail_inputs || [] : [];
+  const made = e.fail_artifacts || [];
+  const pairCls = "smoke-pair" + (given.length && made.length ? (ui.itemView.layout === "side" ? " side" : " stack") : "")
+    + (given.length && made.length && ui.itemView.equalSize ? " eq" : "");
+  return (
+    <div className={pairCls}>
+      {given.length ? (
+        <div className="smoke-media">
+          <p className="smoke-media-head">What it was given (the failing run)</p>
+          {inputView(given)}
+        </div>
+      ) : null}
+      {made.length ? (
+        <div className="smoke-media">
+          <p className="smoke-media-head">Kept from the failing run ({when(e.fail_at)})</p>
+          <div>{made.map((ref) => artifactView(ref))}</div>
+        </div>
+      ) : null}
+    </div>
+  );
+}
+
+// What the run was actually asked to do, in the model's own words —
+// the exact request, folded away on the record.
+export function RequestBlock({ row }: { row: SmokeRow }) {
+  const req = row.entry?.request;
+  if (!req) return null;
+  const kids: ReactNode[] = [];
+  const detail: string[] = [];
+  if (req.workflow) detail.push(`Workflow: ${req.workflow}`);
+  if (req.seed !== null && req.seed !== undefined) detail.push(`Seed ${req.seed}`);
+  if (req.size) detail.push(`${req.size[0]}×${req.size[1]}`);
+  if (req.models && req.models.length) detail.push(req.models.join(", "));
+  if (detail.length) kids.push(<p className="small" key="d">{detail.join(" · ")}</p>);
+  if (req.prompt)
+    kids.push(
+      <div className="smoke-ask" key="p">
+        <p className="small smoke-ask-head">Prompt</p>
+        <p className="small smoke-prompt">{req.prompt}</p>
+      </div>,
+    );
+  if (req.negative)
+    kids.push(
+      <div className="smoke-ask" key="n">
+        <p className="small smoke-ask-head">Not this</p>
+        <p className="small smoke-prompt">{req.negative}</p>
+      </div>,
+    );
+  if (!kids.length) return null;
+  return (
+    <details className="details smoke-setup-request">
+      <summary>What was asked — the exact request</summary>
+      {kids}
+    </details>
+  );
+}
+
+function runLine(e: SmokeEntry): string {
+  const bits: string[] = [];
+  if (e.at) bits.push(when(e.at));
+  if (e.seconds) bits.push(duration(e.seconds));
+  if (e.request?.workflow) bits.push(e.request.workflow);
+  if (e.request?.models && e.request.models.length) bits.push(e.request.models.join(", "));
+  if (e.machine) bits.push(`ran on ${e.machine}`);
+  return bits.join(" · ");
+}
+
+// Everything about the run that is bookkeeping — how long it took,
+// what the checkers measured, which run and which code — folds away
+// into one "Run details" fold (issue #698).
+function RunDetailsFold({ row }: { row: SmokeRow }) {
+  const e = row.entry!;
+  const kids: ReactNode[] = [];
+  const line = runLine(e);
+  if (line) kids.push(<p className="small muted" key="run">{line}</p>);
+  const measures = Object.entries(e.measurements || {});
+  if (measures.length) {
+    kids.push(
+      <div className="smoke-measures" key="m">
+        {measures.map(([k, v]) => (
+          <span className="smoke-measure" key={k}>
+            <span className="muted">{measureWord(k)}</span>
+            <span>{measureValue(v)}</span>
+          </span>
+        ))}
+      </div>,
+    );
+  }
+  if (e.artifacts && e.artifacts.length) {
+    kids.push(
+      <div className="smoke-artifacts small" key="a">
+        <p className="smoke-media-head">Files kept</p>
+        {e.artifacts.map((ref) => artifactView(ref))}
+      </div>,
+    );
+  }
+  kids.push(
+    <p className="small muted" key="ids">
+      {`Case ${row.case || row.id}`}
+      {e.fingerprint ? ` · run ${e.fingerprint}` : ""}
+    </p>,
+  );
+  return (
+    <details className="details smoke-run-details">
+      <summary>Run details</summary>
+      {kids}
+    </details>
+  );
+}
+
+// The record's insides, shared by the standing row (its own fold),
+// the comparison cell, and the review node's full-record fold.
+// surface=true leaves the pair, the notes and the known block out —
+// on the judging surface those stand in the working area themselves.
+export function RecordKids({
+  row, surface = false, inGroup = false, groupShared = false,
+}: {
+  row: SmokeRow;
+  surface?: boolean;
+  inGroup?: boolean;
+  groupShared?: boolean;
+}) {
+  const ui = useSmokeUi();
+  const e = row.entry;
+  const kids: ReactNode[] = [];
+  if (RECORD_NOTE_STATES.includes(row.state) && STATE_NOTES[row.state])
+    kids.push(<p className="small" key="state-note">{STATE_NOTES[row.state]}</p>);
+  if (row.proof_failed)
+    kids.push(
+      <p className="small" key="proof">
+        {`The smoke proof for this case failed on ${((e && e.problems) || []).join("; ") || "its own evidence"}.`}
+      </p>,
+    );
+  if (row.review)
+    kids.push(
+      <p className="small" key="reviewed">
+        {`Reviewed by a person${row.review.by ? ` (${row.review.by})` : ""} ${when(row.review.at)} — it leaves the queue.`}
+      </p>,
+    );
+  const disp = dispositionOf(row);
+  if (e && disp)
+    kids.push(
+      <p className="small" key="disp">
+        {`Dispositioned: the objection to this run was answered${disp.by ? ` by ${disp.by}` : ""} ` +
+          `${when(disp.at)} — ${disp.text || "no reason recorded"}.`}
+      </p>,
+    );
+  if (!surface) kids.push(<KnownBlock key="known" row={row} />);
+  const personFail = personFailNote(row);
+  if (personFail)
+    kids.push(
+      <p className="small" key="person-fail">
+        {`Failed on a person's word: ${personFail.by || "a reader"} wrote “${personFail.text}” ` +
+          "on a case the checks had passed. The note below carries the fail — close it out there " +
+          "and the case's standing comes back."}
+      </p>,
+    );
+  if (row.state === "stale" && e && e.verdict)
+    kids.push(
+      <p className="small" key="stale-verdict">
+        {`The last run ${e.verdict === "pass" ? "passed" : "failed"} — ${when(e.at)}. ` +
+          "It no longer counts: what this case tests has changed since."}
+      </p>,
+    );
+  if (e && (e.problems || []).length) {
+    kids.push(
+      <div key="problems">
+        <p className="small"><b>What went wrong:</b></p>
+        <ul className="small">{(e.problems || []).map((p, i) => <li key={i}>{p}</li>)}</ul>
+      </div>,
+    );
+  }
+  if (e && !surface) {
+    if (inGroup) {
+      const given = ui.itemView.refs && row.entry_current ? e.inputs || [] : [];
+      if (ui.itemView.refs && !groupShared && given.length) {
+        kids.push(
+          <div className="smoke-media" key="given">
+            <p className="smoke-media-head">Given</p>
+            {inputView(given)}
+          </div>,
+        );
+      }
+      if ((e.artifacts || []).length) {
+        kids.push(
+          <div className="smoke-media" key="made">
+            <p className="smoke-media-head">Made</p>
+            <div>{(e.artifacts || []).map((ref) => artifactView(ref))}</div>
+          </div>,
+        );
+      }
+    } else {
+      kids.push(<RecordPair key="pair" row={row} />);
+    }
+  }
+  if (e) kids.push(<RequestBlock key="request" row={row} />);
+  if (e && e.review) kids.push(<ReviewBlock key="review" entry={e} />);
+  if (e && ((e.fail_artifacts || []).length || (e.fail_inputs || []).length)) {
+    kids.push(<FailPair key="fail-pair" row={row} />);
+    if (e.fail_request)
+      kids.push(
+        <p className="small" key="fail-request">
+          {`The failing run asked: ${e.fail_request.prompt || "(no prompt recorded)"}` +
+            (e.fail_request.seed !== null && e.fail_request.seed !== undefined
+              ? ` · seed ${e.fail_request.seed}` : "")}
+        </p>,
+      );
+  }
+  if (e) kids.push(<RunDetailsFold key="run" row={row} />);
+  if (!surface) kids.push(<NotesBlock key="notes" row={row} />);
+  return <>{kids}</>;
+}
+
+export function RecordFold({ row }: { row: SmokeRow }) {
+  if (!row.entry && !(row.notes || []).length && !row.known) return null;
+  return (
+    <details className="details">
+      <summary>Full record and notes</summary>
+      <RecordKids row={row} />
+    </details>
+  );
+}
+
+// ---- the face ---------------------------------------------------------------------
+export function RowHead({
+  row, reviewing = false,
+}: {
+  row: SmokeRow;
+  reviewing?: boolean;
+}) {
+  const ui = useSmokeUi();
+  const e = row.entry;
+  const qual = faceQualifier(row);
+  const meta: string[] = [];
+  if (e && e.at) meta.push(when(e.at));
+  if (e && e.seconds) meta.push(duration(e.seconds));
+  const reviewAct = needsEyes(row) && !reviewing && ui.reviewingCaseId !== row.id ? (
+    <button type="button" className="btn small-btn" onClick={() => ui.openInReview(row)}>Review</button>
+  ) : null;
+  return (
+    <>
+      <div className="row between">
+        <span>
+          <b>{row.label}</b> <StateBadge row={row} />
+          {qual ? <> <span className="smoke-face-qual">{qual}</span></> : null}
+        </span>
+        {reviewAct}
+      </div>
+      {meta.length ? <p className="small muted smoke-face-meta">{meta.join(" · ")}</p> : null}
+    </>
+  );
+}
+
+export function FaceNote({ row }: { row: SmokeRow }) {
+  if (RECORD_NOTE_STATES.includes(row.state)) return null;
+  const text = STATE_NOTES[row.state];
+  return text ? <p className="small">{text}</p> : null;
+}
+
+// A case as it stands in a list: the face, its note, its record fold.
+export function CaseRow({ row }: { row: SmokeRow }) {
+  return (
+    <div className={`smoke-row edge-${edgeTone(row)}`}>
+      <RowHead row={row} />
+      <FaceNote row={row} />
+      <RecordFold row={row} />
+    </div>
+  );
+}
+
+// A case inside a comparison group: its own given (when the group
+// does not share one), its made picture, and the record fold.
+export function CompareCell({
+  row, groupShared,
+}: {
+  row: SmokeRow;
+  groupShared: boolean;
+}) {
+  return (
+    <div className="compare-cell">
+      <RowHead row={row} />
+      <FaceNote row={row} />
+      <RecordKids row={row} inGroup groupShared={groupShared} />
+    </div>
+  );
+}
+
+// ---- methods and models (the registry's words) --------------------------------------
+// A case's method is the kind of its setup, named plainly; its model
+// is the model its run names. Both groupings (the review node's
+// groups, the View's method folds) read the same words. A workflow
+// row carries its kind itself and its id IS its setup's id; an
+// action row reaches its setup through the registry's actions.
+export interface RegistryShape {
+  setups?: Record<string, { label?: string; kind?: string }>;
+  actions?: Record<string, { label?: string; setup?: string }>;
+}
+
+export const KIND_WORD: Record<string, string> = {
+  still: "Pictures", edit: "Changing pictures", "multi-ref-still": "Pictures from several references",
+  review: "Checking pictures", mesh: "3D models", refine: "Refining 3D", inpaint: "Masked fixes",
+  denoise: "Cleaning pictures", tile: "Tiles", "wang-tile": "Tile edges", frames: "Flat frames",
+  video: "Video", audio: "Sound", segment: "Cutting out",
+};
+export const KIND_ORDER = [
+  "still", "edit", "multi-ref-still", "inpaint", "denoise", "review", "mesh", "refine",
+  "tile", "wang-tile", "frames", "audio", "video", "segment",
+];
+
+export function setupOf(row: SmokeRow, registry?: RegistryShape | null): string | null {
+  if (row.kind) return row.id;
+  return registry?.actions?.[row.id]?.setup || null;
+}
+
+export function kindOf(row: SmokeRow, registry?: RegistryShape | null): string | null {
+  if (row.kind) return row.kind;
+  const id = setupOf(row, registry);
+  return (id ? registry?.setups?.[id]?.kind : undefined) || null;
+}
+
+export function methodOf(row: SmokeRow, registry?: RegistryShape | null): string {
+  const kind = kindOf(row, registry);
+  return kind ? KIND_WORD[kind] || kind : "Other checks";
+}
+
+export const modelOf = (row: SmokeRow): string =>
+  row.entry?.request?.models?.[0] || row.entry?.review?.model || "No model recorded";

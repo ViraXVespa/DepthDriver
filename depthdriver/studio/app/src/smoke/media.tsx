@@ -1,0 +1,181 @@
+// What a run was given and what it made — the artifact views, the
+// given/made pair with its item-view settings, and the ask, carried
+// over from the old Smoke page (views_smoke.js) with the #852
+// rulings applied: no caption line names the fixture a picture came
+// from (her point 2), and an ask with no text prompt is one plain
+// line, "No text prompt sent.", standing alone with no heading
+// (point 3).
+
+import { useEffect, useRef, useState, type ReactNode } from "react";
+import { present, viewer } from "./glb";
+import type { ArtifactRef, SmokeAsk, SmokeEntry, SmokeRow } from "./types";
+import { useSmokeUi } from "./ui";
+
+// The artifacts a run kept, in the order the entry carries them
+// (artifacts.file_set's canonical order: primary output first).
+export function artifactsOf(entry: SmokeEntry | null | undefined): ArtifactRef[] {
+  return entry && entry.artifacts ? entry.artifacts : [];
+}
+
+// One artifact's view, by kind: a picture stands as the picture; a
+// mesh stands as the shared stage's stand-in (see MeshStage) with
+// its measurements reported off the artwork; a sound is a player; a
+// video a player with a poster frame where the run kept one; a text
+// file is a download link — its content is never loaded by the page;
+// anything else is a named download. A file that is not there
+// anymore says so in words — never a broken image.
+export function artifactView(ref: ArtifactRef): ReactNode {
+  if (!ref.exists) {
+    return (
+      <p className="smoke-shot-name text-[13px] text-ink-2">
+        {ref.name} — no longer on disk.
+      </p>
+    );
+  }
+  if (ref.kind === "image") {
+    return (
+      <a href={ref.url} target="_blank" rel="noreferrer">
+        <img className="smoke-img" src={ref.url} alt={ref.name} loading="lazy" />
+      </a>
+    );
+  }
+  if (ref.kind === "mesh") return <MeshFold ref_={ref} />;
+  if (ref.kind === "sound") return <audio className="w-full" controls src={ref.url} />;
+  if (ref.kind === "video") {
+    return (
+      <video className="smoke-video" controls preload="metadata" src={ref.url} playsInline />
+    );
+  }
+  return (
+    <p className="smoke-shot-name text-[13px]">
+      <a href={ref.url} download>
+        {ref.name}
+      </a>
+    </p>
+  );
+}
+
+// A mesh's fold: opening it claims the shared stage for this mesh
+// (MeshStage.present) — standing in the queue loads no 3D payload,
+// and the viewer shows the model and nothing else; the measurements
+// the stage reports land in the run's Details.
+function MeshFold({ ref_ }: { ref_: ArtifactRef }) {
+  const hostRef = useRef<HTMLDivElement>(null);
+  const [open, setOpen] = useState(false);
+  useEffect(() => {
+    if (!open || !hostRef.current) return;
+    const elm = viewer(ref_.preview_url || ref_.url || "", (stats) => {
+      const host = hostRef.current;
+      if (host) host.dataset.stats = stats;
+    });
+    hostRef.current.replaceChildren(elm);
+    present(elm);
+  }, [open, ref_.preview_url, ref_.url]);
+  return (
+    <details
+      className="smoke-mesh"
+      onToggle={(e) => setOpen((e.target as HTMLDetailsElement).open)}
+    >
+      <summary>Look at the mesh</summary>
+      <div ref={hostRef} />
+      <p className="text-[13px]">
+        <a href={ref_.url} download>
+          Download the model file
+        </a>
+      </p>
+    </details>
+  );
+}
+
+// The inputs a run was given, as pictures standing unlabelled — the
+// pictures are the record (issue #852, point 2: no line names the
+// fixture a picture came from). The empty state is one plain line.
+export function inputView(refs: ArtifactRef[]): ReactNode {
+  if (!refs.length) return <p className="text-[13px] text-ink-2">No input pictures.</p>;
+  return (
+    <div className="smoke-input-row">
+      {refs.map((ref, i) => (
+        <div className="smoke-input" key={i}>
+          {artifactView(ref)}
+        </div>
+      ))}
+    </div>
+  );
+}
+
+// The made side of a pair: the run's kept outputs, standing as
+// themselves. A run that kept nothing says so in words.
+export function outputView(entry: SmokeEntry): ReactNode {
+  const refs = artifactsOf(entry);
+  if (!refs.length) return <p className="text-[13px] text-ink-2">No outputs kept.</p>;
+  return (
+    <>
+      {refs.map((ref, i) => (
+        <div key={i}>{artifactView(ref)}</div>
+      ))}
+    </>
+  );
+}
+
+// What the run was asked for, standing in the item (issue #698):
+// the given and the made as one pair. The pair's settings — layout,
+// reference pictures on or off, same size — live on the surface's
+// item-view state and persist across items (the settings' home is
+// the review banner, #698); this is the pair they shape. The
+// settings carry across surfaces: the same localStorage key the old
+// page used, so a person's choice survives the move to this surface.
+// When the reference pictures are off, the made side stands alone.
+export function itemPair(row: SmokeRow): ReactNode {
+  const ui = useSmokeUi();
+  const entry = row.entry;
+  if (!entry) return null;
+  const given = row.expects_inputs ? (entry.inputs || []).filter((r) => r.kind === "image") : [];
+  const settings = ui.itemView;
+  const pairCls =
+    "smoke-pair" +
+    (given.length && settings.refs ? " " + settings.layout : "") +
+    (settings.equalSize ? " eq" : "");
+  return (
+    <div className={pairCls}>
+      {given.length && settings.refs ? (
+        <div className="smoke-media">
+          <p className="smoke-media-head">Given</p>
+          {inputView(entry.inputs || [])}
+        </div>
+      ) : null}
+      <div className="smoke-media">
+        <p className="smoke-media-head">Made</p>
+        {outputView(entry)}
+      </div>
+    </div>
+  );
+}
+
+// The ask, in words: what the case asked the run to do, standing
+// wherever the case's evidence stands. A run asked nothing in text
+// is ONE plain line — "No text prompt sent." — with no heading over
+// it (issue #852, point 3): the old page's "What it was asked"
+// section, standing open over an empty ask, is exactly what she
+// called out. Given pictures, a mask or a mesh are named as the
+// files they are.
+export function askBlock(ask: SmokeAsk | null | undefined): ReactNode {
+  const a = ask || {};
+  if (!a.prompt) return <p className="text-[13.5px]">No text prompt sent.</p>;
+  return (
+    <div>
+      <p className="smoke-prompt whitespace-pre-wrap">{a.prompt}</p>
+      {a.negative ? (
+        <p className="text-[13px] text-ink-2">
+          <span className="font-semibold text-ink">Avoid:</span> {a.negative}
+        </p>
+      ) : null}
+      {(a.pictures || []).length ? (
+        <p className="text-[13px] text-ink-2">
+          Given pictures: {(a.pictures || []).join(", ")}
+        </p>
+      ) : null}
+      {a.mask ? <p className="text-[13px] text-ink-2">Mask: {a.mask}</p> : null}
+      {a.mesh ? <p className="text-[13px] text-ink-2">Mesh: {a.mesh}</p> : null}
+    </div>
+  );
+}
