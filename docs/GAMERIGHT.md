@@ -118,10 +118,20 @@ carries; no source-shape migration was needed.
   from their stored status. The stored status remains in the
   source as the offline fallback; it is no longer the authority
   for a cited item. `design/roadmap.yaml` itself is untouched.
-- **The gate needed no change.** `tools/roadmap_check.py` reads
-  the pinned version from the pin file's wheel names, so the
-  bump flows through it: with the 0.2.1 install it judges and
-  passes, and the CI roadmap job now derives the same way.
+- **The local gate needed no change; the CI gate needed the
+  board.** `tools/roadmap_check.py` reads the pinned version
+  from the pin file's wheel names, so the bump flows through it:
+  with the 0.2.1 install it judges and passes. The CI roadmap
+  job is a different story — this PR's first CI run failed all
+  three surfaces as stale, because the job could not read the
+  board (no `gh` sign-in, and the workflow's token carried no
+  issues permission), so the check fell back to comparing the
+  renders against stored status — the pre-derivation world.
+  The job now carries `issues: read` and hands its check step
+  `GH_TOKEN`, so the gate derives in CI the same way it does
+  locally. Both directions were proven before the fix landed:
+  the derived render passes with the board readable, and the
+  old stored-status render fails against the derived state.
 - **The count was derived twice.** An independent derivation —
   a separate parse of the source's citations (field + also-cites
   clauses) against a full `gh issue list --state all` dump
