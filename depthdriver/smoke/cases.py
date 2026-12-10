@@ -211,10 +211,23 @@ ZIMAGE_CONTROL_PROMPT = ("A cartoon man with skin tones and brown hair, wearing 
 # card's palette, echoing its layout — the distilled model's four
 # unguided passes steer fine, correcting the assumption recorded when
 # the SD stills were wired (issue #301).
-SD_REFERENCE_PROMPT = ("Flat coloured shapes on a plain green background — a red square, "
-                       "a blue circle, a yellow triangle and a purple rectangle — in the "
-                       "flat, bold style of the reference picture, flat colours, simple "
-                       "shapes, clean edges, no text.")
+# The ask takes the content FROM the reference, in the multi-ref
+# pattern (point and enumerate): an earlier wording named the four
+# shapes and the green ground as the words' own content and took only
+# the manner from the reference ("in the flat, bold style of the
+# reference picture") — so the reference's content contribution was
+# untestable, the words alone specifying the whole picture and the
+# one part left to the reference being the vaguest (Vira's flag,
+# issue #873, on the sd15 case; the ask is one shared definition, so
+# the fix is the group's). The wiring was never the wrong side — the
+# card is fed, and the graph's IPAdapter chain is real — the ask was.
+# Judging needed no change to agree: the scenario the VL review reads
+# for these cases already judges the result as the reference's own
+# shapes, colours and ground reproduced in its manner.
+SD_REFERENCE_PROMPT = ("The four flat shapes from the reference picture — a red square, "
+                       "a blue circle, a yellow triangle and a purple rectangle — on the "
+                       "reference picture's plain green background, in its flat, bold "
+                       "style: flat colours, simple shapes, clean edges, no text.")
 # The workflows whose still case is the reference-steered one above.
 SD_REFERENCE_STILLS = ("sdxl", "sd15", "sdxl-turbo")
 # The SD reference stills' own negative: the still's avoid list minus
