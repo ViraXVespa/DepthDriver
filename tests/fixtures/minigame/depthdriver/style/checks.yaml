@@ -104,3 +104,16 @@ roles:
       fail_if: A frame or border is drawn around the picture.
     - id: scale
       fail_if: The things in the view are far too big or far too small next to each other.
+  ref-fill:
+    flow: prompt
+    about: "A generated reference picture for a subject's ref pool: one slot of its planned tree, made from its sample source. The fill's own ask rides along as prompt checks — the picture must show the thing the slot names."
+    allow: The subject may be a creature, a person, an item, a prop, a place, or an effect, in the game's own style and on the background the source picture carries.
+    checks:
+    - id: one_thing
+      fail_if: There is not exactly one subject.
+    - id: facing
+      fail_if: The subject faces the wrong way for this view, or which way it faces cannot be told.
+    - id: no_text
+      fail_if: Letters, numbers, or a watermark are drawn.
+    - id: no_border
+      fail_if: A frame or border is drawn around the picture.

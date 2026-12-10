@@ -45,7 +45,8 @@ class RefsBase(unittest.TestCase):
 class RecordShape(RefsBase):
     def test_new_records_start_with_an_empty_pool(self):
         refs = self.store.load("hero")["refs"]
-        self.assertEqual(refs, {"pool": [], "ref_rules": [], "slots": [], "sample": None})
+        self.assertEqual(refs, {"pool": [], "ref_rules": [], "slots": [], "sample": None,
+                                "fills": []})
 
     def test_a_record_written_before_refs_heals_on_load(self):
         doc = self.store.load("hero")
@@ -197,7 +198,8 @@ class Tree(RefsBase):
                                   "three-quarter": "proposed"})
         self.assertEqual([e["path"] for e in tree["loose"]],
                          ["subjects/hero/hero/pool/loose.png"])
-        self.assertEqual(tree["counts"], {"pool": 2, "filled": 1, "gaps": 1, "proposed": 7})
+        self.assertEqual(tree["counts"], {"pool": 2, "filled": 1, "gaps": 1, "proposed": 7,
+                                          "awaiting": 0})
 
     def test_an_entry_says_whether_its_file_is_there(self):
         add_ref(self.store, "hero", "hero", self.pic("front.png"), "identity", "front")
