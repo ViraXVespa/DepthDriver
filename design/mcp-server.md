@@ -76,6 +76,7 @@ carry the argument and return detail; this table is the complete name list.
 | `set_many` | Set one facet field on every subject a find matches (by type, tag or name), in order; stops at the first refusal. Not for one subject only, use set. |
 | `link` | Link one subject to another, creating a named relation between them. Not for viewing a subject's existing links and neighbours, use graph. |
 | `graph` | One subject and its neighbours: the subjects it links to and the subjects that link to it. Not for creating a link, use link. |
+| `links` | Links across the whole game matching every filter given: the relation, the from/to subject (as type/id) or type, and one prop condition — prop alone asks that links carry it; prop with a value asks equality, or membership when the prop holds a list, as stance does. Each result names the from-subject, the relation, the target and the link's whole props. Read-only. Not for one subject's neighbours, use graph; not for creating a link, use link. |
 | `upload_lore` | Upload a markdown file as a lore subject: its text is the lore, the name comes from the file's first heading or its file name. |
 | `suggest_tags` | Tags a local model proposes for one subject, for a person to accept. Read-only: it saves nothing; keep some with set on the tags facet. Not for the tags a subject already has, use tag_pool. |
 | `tag_pool` | The tags a prompt can reference for one subject: its own tags, then the tags of everything it links to. Not for proposing new tags, use suggest_tags. |
