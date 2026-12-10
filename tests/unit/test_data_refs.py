@@ -11,11 +11,14 @@ from pathlib import Path
 from depthdriver.config.load import load_game
 from depthdriver.core.check import run_check
 from depthdriver.core.store import Layout, Store
-from depthdriver.data import (add_ref, add_ref_rule, assemble_refs, identity_entries,
-                              load_families, place_ref, ref_pool_notes,
+from depthdriver.data import (add_ref, add_ref_rule, all_associations, assemble_refs,
+                              association_feed, association_words, associations_for_run,
+                              brick_ref_declaration, identity_entries,
+                              load_families, place_ref, ref_pool_notes, ref_sets,
                               ref_pool_problems, ref_tree, remove_ref, remove_ref_rule,
                               rule_feed, rule_words, run_pool, seed_ref, set_ref_rules,
-                              subject_ref_rules, type_ref_rules, validate_rule)
+                              subject_ref_rules, type_ref_rules, validate_ref_declaration,
+                              validate_rule, workflow_ref_declaration)
 from tests.helpers import cleanup, fresh_game
 
 PIC = b"a picture, honestly"
@@ -754,6 +757,249 @@ class RulesStudio(RulesBase):
                                      {"rules": [{"when": {"step": "body"}, "use": ["expressions"]}]})
         self.assertEqual(status, 200, payload)
         self.assertEqual(len(payload["refs"]["situations"]["subject"]), 1)
+
+
+class AssociationsBase(Assembly):
+    """Slice 5 fixture: the Assembly pool, shared pictures in the game's
+    content, and a game brick (whole-brick and per-step declarations) that
+    the hero type includes — the machinery an association rides."""
+
+    BRICK = """schema: dd.bricks/1
+id: paperdoll
+version: 1.0.0
+label: Paperdoll
+refs: {families: [detail]}
+steps:
+- id: body
+  label: Body
+  refs: {families: [identity/front]}
+  fields:
+  - {key: shape, label: Shape, kind: text}
+"""
+
+    def seed_shared(self):
+        shared = self.game.content / "shared"
+        shared.mkdir(parents=True, exist_ok=True)
+        (shared / "sheet.png").write_bytes(b"sheet")
+        (shared / "coat.png").write_bytes(b"coat")
+        return shared
+
+    def with_brick(self, brick: str | None = None):
+        brick_dir = self.root / "depthdriver" / "bricks" / "paperdoll"
+        brick_dir.mkdir(parents=True, exist_ok=True)
+        (brick_dir / "brick.yaml").write_text(
+            brick if brick is not None else self.BRICK, encoding="utf-8")
+        path = self.game.content / "types" / "hero.yaml"
+        text = path.read_text(encoding="utf-8")
+        if "include: paperdoll" not in text:
+            path.write_text(text + "- include: paperdoll@1\n  as: doll\n",
+                            encoding="utf-8")
+        self.game = load_game(self.root)
+        self.store = Store(self.game, Layout.real(self.game))
+
+    def assoc(self, decl, via="workflow:fake", name="the Fake workflow"):
+        return {"decl": decl, "via": via, "name": name}
+
+
+class Associations(AssociationsBase):
+    def test_declaration_validation_refuses_in_plain_words(self):
+        v = validate_ref_declaration
+        with self.assertRaisesRegex(ValueError, "no reference family 'nope'"):
+            v(self.game, {"families": ["nope"]})
+        with self.assertRaisesRegex(ValueError, "has no slot 'nope'"):
+            v(self.game, {"families": ["identity/nope"]})
+        with self.assertRaisesRegex(ValueError, "absolute path"):
+            v(self.game, {"files": ["/elsewhere/sheet.png"]})
+        with self.assertRaisesRegex(ValueError, "not a picture"):
+            v(self.game, {"files": ["shared/notes.txt"]})
+        with self.assertRaisesRegex(ValueError, "names nothing"):
+            v(self.game, {})
+        with self.assertRaisesRegex(ValueError, "not 'bogus'"):
+            v(self.game, {"bogus": ["identity"]})
+        good = {"families": ["identity/front"], "files": ["shared/sheet.png"],
+                "sets": ["winter"]}
+        self.assertEqual(v(self.game, good), good)
+
+    def test_ref_sets_read_the_game_config(self):
+        self.game.config["refs"] = {"sets": {"winter": ["shared/coat.png"],
+                                             "broken": "not-a-list"}}
+        self.assertEqual(ref_sets(self.game), {"winter": ["shared/coat.png"]})
+        self.assertEqual(ref_sets(load_game(self.root)), {})
+
+    def test_a_workflow_association_feeds_between_the_pick_and_the_default(self):
+        self.seed_pool()
+        out = assemble_refs(self.store, "hero", "hero", [],
+                            pick=["loose.png"],
+                            associations=[self.assoc({"families": ["detail"]})])
+        self.assertEqual(self.fed_names(out),
+                         [("loose.png", "pick"), ("grin.png", "association"),
+                          ("front.png", "default"), ("side.png", "default")])
+        self.assertEqual(out["fed"][1]["via"], "workflow:fake")
+
+    def test_a_files_association_feeds_the_shared_picture(self):
+        self.seed_pool()
+        self.seed_shared()
+        out = assemble_refs(self.store, "hero", "hero", [],
+                            associations=[self.assoc({"files": ["shared/sheet.png"]})])
+        self.assertEqual(self.fed_names(out),
+                         [("sheet.png", "association"), ("front.png", "default"),
+                          ("side.png", "default")])
+        fed = out["fed"][0]
+        self.assertEqual(fed["path"], "shared/sheet.png")
+        self.assertIsNone(fed["family"])
+
+    def test_a_set_association_expands_and_an_unknown_set_warns(self):
+        self.seed_pool()
+        self.seed_shared()
+        self.game.config["refs"] = {"sets": {"winter": ["shared/coat.png"]}}
+        out = assemble_refs(self.store, "hero", "hero", [],
+                            associations=[self.assoc({"sets": ["winter"]})])
+        self.assertEqual(out["fed"][0]["name"], "coat.png")
+        self.assertEqual(out["fed"][0]["chose"], "association")
+        out = assemble_refs(self.store, "hero", "hero", [],
+                            associations=[self.assoc({"sets": ["summer"]})])
+        self.assertEqual(self.fed_names(out), [("front.png", "default"), ("side.png", "default")])
+        self.assertTrue(any("the summer set, which the game does not have" in w
+                            for w in out["warnings"]))
+
+    def test_a_missing_shared_file_is_skipped_with_a_warning(self):
+        self.seed_pool()
+        out = assemble_refs(self.store, "hero", "hero", [],
+                            associations=[self.assoc({"files": ["shared/gone.png"]})])
+        self.assertEqual(self.fed_names(out), [("front.png", "default"), ("side.png", "default")])
+        self.assertTrue(any("shared/gone.png" in w and "not fed" in w for w in out["warnings"]))
+
+    def test_an_association_ref_can_be_left_out_of_one_run(self):
+        self.seed_pool()
+        self.seed_shared()
+        assoc = self.assoc({"families": ["detail"], "files": ["shared/sheet.png"]})
+        out = assemble_refs(self.store, "hero", "hero", [], associations=[assoc],
+                            drop=["grin.png", "sheet.png"])
+        self.assertEqual(self.fed_names(out), [("front.png", "default"), ("side.png", "default")])
+        out = assemble_refs(self.store, "hero", "hero", [], associations=[assoc])
+        self.assertEqual(len(out["fed"]), 4)
+
+    def test_trimming_gives_up_the_default_then_associations_then_never_the_pick(self):
+        self.seed_pool()
+        out = assemble_refs(self.store, "hero", "hero", [self.style()],
+                            pick=["loose.png"],
+                            associations=[self.assoc({"families": ["detail"]})], room=1)
+        self.assertEqual(self.fed_names(out), [("loose.png", "pick")])
+        self.assertEqual([e["name"] for e in out["dropped"]],
+                         ["grin.png", "front.png", "side.png", "look.png"])
+
+    def test_the_declaration_readers(self):
+        self.with_brick()
+        self.assertEqual(brick_ref_declaration(self.game, "paperdoll"),
+                         {"families": ["detail"]})
+        self.assertEqual(brick_ref_declaration(self.game, "paperdoll", "body"),
+                         {"families": ["identity/front"]})
+        with self.assertRaisesRegex(ValueError, "has no step 'nope'"):
+            brick_ref_declaration(self.game, "paperdoll", "nope")
+        self.assertIsNone(workflow_ref_declaration(self.game, "qwen-int8"))
+        with self.assertRaisesRegex(ValueError, "no workflow is called"):
+            workflow_ref_declaration(self.game, "nope")
+
+    def test_associations_for_run_speaks_step_then_brick_then_workflow(self):
+        self.with_brick()
+        wf = {"id": "fake", "label": "Fake", "refs": {"files": ["shared/sheet.png"]}}
+        assocs = associations_for_run(self.game, "hero", "doll.body", wf)
+        self.assertEqual([a["via"] for a in assocs],
+                         ["brick:paperdoll/body", "brick:paperdoll", "workflow:fake"])
+        self.assertEqual(assocs[0]["decl"], {"families": ["identity/front"]})
+        self.assertEqual(assocs[1]["decl"], {"families": ["detail"]})
+        plain = associations_for_run(self.game, "hero", "body", wf)
+        self.assertEqual([a["via"] for a in plain], ["workflow:fake"])
+        self.assertEqual(associations_for_run(self.game, "hero", "body", None), [])
+
+    def test_association_words_and_feed(self):
+        self.seed_pool()
+        self.seed_shared()
+        assoc = self.assoc({"families": ["identity/front"], "files": ["shared/sheet.png"]},
+                           via="brick:paperdoll/body", name="the Paperdoll brick's Body step")
+        self.assertEqual(association_words(self.game, "hero", assoc),
+                         "The Paperdoll brick's Body step brings Identity — Front, "
+                         "then sheet.png.")
+        feed = association_feed(self.store, "hero", "hero", assoc)
+        self.assertEqual([e["name"] for e in feed["fed"]], ["front.png", "sheet.png"])
+        self.assertEqual(feed["empty"], [])
+        self.assertEqual(feed["missing"], [])
+        gone = association_feed(self.store, "hero", "hero",
+                                self.assoc({"files": ["shared/gone.png"]}))
+        self.assertEqual(gone["missing"], ["shared/gone.png"])
+
+    def test_all_associations_surveys_workflows_and_bricks(self):
+        self.with_brick()
+        rows = all_associations(self.game)
+        vias = [a["via"] for a, refusal in rows if refusal is None]
+        self.assertIn("brick:paperdoll", vias)
+        self.assertIn("brick:paperdoll/body", vias)
+        broken = self.BRICK.replace("[detail]", "[nope]")
+        self.with_brick(broken)
+        rows = all_associations(self.game)
+        refusals = [r for a, r in rows if r and a["via"] == "brick:paperdoll"]
+        self.assertEqual(len(refusals), 1)
+        self.assertIn("no reference family 'nope'", refusals[0])
+
+
+class AssociationsCli(AssociationsBase):
+    def test_associations_from_the_command_line(self):
+        self.seed_pool()
+        self.with_brick()
+        code, out = run("data", "refs-associations", "--game", str(self.root))
+        self.assertEqual(code, 0, out)
+        self.assertIn("The Paperdoll brick brings Detail.", out)
+        self.assertIn("The Paperdoll brick's Body step brings Identity — Front.", out)
+        code, out = run("data", "refs-associations", "--game", str(self.root),
+                        "--brick", "paperdoll", "--subject", "hero/hero")
+        self.assertEqual(code, 0, out)
+        self.assertIn("would feed: grin.png", out)
+        code, out = run("data", "refs-associations", "--game", str(self.root),
+                        "--workflow", "qwen-int8")
+        self.assertEqual(code, 0, out)
+        self.assertIn("declares no refs", out)
+
+    def test_a_broken_declaration_refuses_on_a_single_read(self):
+        self.with_brick(self.BRICK.replace("[detail]", "[nope]"))
+        code, out = run("data", "refs-associations", "--game", str(self.root),
+                        "--brick", "paperdoll")
+        self.assertEqual(code, 1)
+        self.assertIn("no reference family 'nope'", out)
+
+
+class AssociationsMcp(Mcp):
+    def test_refs_associations_round_trip(self):
+        add_ref(self.store, "hero", "hero", self.pic("grin.png", b"grin"), "detail", "face")
+        brick_dir = self.root / "depthdriver" / "bricks" / "paperdoll"
+        brick_dir.mkdir(parents=True)
+        (brick_dir / "brick.yaml").write_text(AssociationsBase.BRICK, encoding="utf-8")
+        out = self.call("refs_associations", {"brick": "paperdoll",
+                                              "type": "hero", "id": "hero"})
+        self.assertEqual(len(out["associations"]), 1)
+        self.assertEqual(out["associations"][0]["words"], "The Paperdoll brick brings Detail.")
+        self.assertEqual(out["associations"][0]["would_feed"], ["grin.png"])
+        listing = self.call("refs_associations", {})
+        vias = [row["via"] for row in listing["associations"]]
+        self.assertIn("brick:paperdoll", vias)
+        self.assertIn("brick:paperdoll/body", vias)
+
+
+class AssociationsStudio(AssociationsBase):
+    def test_the_preflight_card_labels_what_the_workflow_brings(self):
+        from depthdriver.core import catalog
+        from depthdriver.studio import run_refs
+        from depthdriver.studio.backend import Backend
+
+        self.seed_pool()
+        b = Backend(self.game)
+        doc = b._load("hero")
+        w = dict(catalog.workflow("klein-base-4b"), refs={"families": ["detail"]})
+        out = run_refs.run_refs(b, doc, "body", w, [], [], 0)
+        self.assertIsNotNone(out)
+        fed = {e["name"]: e for e in out["fed"]}
+        self.assertEqual(fed["grin.png"]["chose"], "association")
+        self.assertEqual(fed["grin.png"]["via"], "workflow:klein-base-4b")
+        self.assertEqual(fed["front.png"]["chose"], "default")
 
 
 if __name__ == "__main__":

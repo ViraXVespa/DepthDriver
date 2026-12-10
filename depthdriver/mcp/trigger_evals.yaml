@@ -34,6 +34,7 @@ prompts:
 - {prompt: "Show a subject's Situations — its selection rules, its own and its type's, each read in words with the pictures it would feed", type: should, expect: [refs_rules]}
 - {prompt: "Add a Situation to a subject: when a run matches the step I name, feed it the families I list, in order", type: should, expect: [refs_rule_add]}
 - {prompt: "Take one Situation off a subject, the second one in its list", type: should, expect: [refs_rule_remove]}
+- {prompt: "Which workflows and bricks have declared reference pictures they always work from, and what would this brick's declaration feed my subject?", type: should, expect: [refs_associations]}
 - {prompt: "Show a subject's generated fills: which ones wait for my word, which landed in the pool, and the attempts that were turned back with their reasons", type: should, expect: [refs_fills]}
 - {prompt: "Grow a subject's planned reference tree from its one sample source — generate the gaps worth filling, judge them by the ref-fill checks, and leave them proposed for my approval", type: should, expect: [refs_fill]}
 - {prompt: "Approve this waiting generated fill into the subject's pool, at the slot it was made for", type: should, expect: [refs_fill_approve]}
