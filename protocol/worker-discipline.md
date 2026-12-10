@@ -1,6 +1,7 @@
 # Worker discipline: worktrees, claims, and PR shape
 
-Status: settled — in force (Vira, 2026-12-07 / 2026-12-08).
+Status: settled — in force (Vira, 2026-12-07 / 2026-12-08 /
+2026-12-09).
 
 The claim flow itself — `/claim`, draft PR immediately, check in at
 least every 90 minutes, one topic per PR — is the repo-root
@@ -51,15 +52,24 @@ it up as a side quest.
   abandoned work delete their remote branch when the job ends without
   a merge.
 
-## Concurrency cap
+## Concurrency: the thread pool
 
-At most **6 concurrent DepthDriver work streams** — a stream is a
-running worker or an open PR (a worker and its PR count once). Count
-the live streams before dispatching any new job; at 6 or more, hold
-the dispatch until one lands or closes. The cap exists so work does
-not pile into a stacked queue of half-finished PRs that all collide
-at merge time. In-flight work is never killed to satisfy the cap —
-it drains; the cap gates new starts.
+Worker concurrency is a **thread pool** (Vira, 2026-12-09 — this
+replaces the flat stream caps of 2026-12-07/08):
+
+- Each side chat holds **1 reserved worker** — always available to
+  that chat, never borrowed.
+- A shared **pool of 10 extra worker threads** sits on top; any
+  single side chat may draw **at most 5 pool threads** at once, so a
+  chat's ceiling is **6 concurrent workers** (1 reserved + 5 pool).
+- At most **1 DepthDriver task that requires the GPU** runs at a
+  time — there is one GPU, so GPU work serializes (the laptop queue
+  already enforces this for live laptop work). This hardware rule
+  survives the pool model.
+- Before dispatching, count the chat's live workers against its
+  reserved slot + pool draw and the pool's remaining threads.
+  In-flight work is never killed to satisfy the pool — it drains;
+  the pool gates new starts.
 
 ## Environment
 
@@ -89,3 +99,10 @@ it drains; the cap gates new starts.
 - 2026-12-08 (Vira): at most 6 concurrent DepthDriver work streams;
   count the live streams before dispatching, and in-flight work
   drains — the cap gates new starts, never kills running work.
+- 2026-12-09 (Vira): the flat stream caps are replaced by the thread
+  pool — 1 reserved worker per side chat plus a shared pool of 10
+  extra threads, at most 5 pool threads per chat (a chat's ceiling
+  is 6 concurrent workers); at most 1 concurrently-running
+  DepthDriver task that requires the GPU. Count a chat's live
+  workers before dispatching; in-flight work drains — the pool
+  gates new starts, never kills running work.
