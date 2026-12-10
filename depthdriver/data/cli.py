@@ -77,6 +77,13 @@ def _emit(lines: list[str], prefix: str, value: object) -> None:
 _SHOWN_KEYS = ("id", "type", "name", "facets", "sections", "prompts", "links", "chain")
 
 
+def _prop_text(value: object) -> str:
+    """A link prop value on one line: a list reads [dutiful, lethal]."""
+    if isinstance(value, list):
+        return "[" + ", ".join(str(v) for v in value) + "]"
+    return str(value)
+
+
 def _show(doc: dict) -> None:
     """The whole record in plain words — the same record the MCP `get`
     returns: facets, every step's section data, prompts and links,
@@ -118,7 +125,7 @@ def _show(doc: dict) -> None:
     links = doc.get("links") or []
     for link in links:
         props = {k: v for k, v in link.items() if k not in ("rel", "id")}
-        extra = (" " + " ".join(f"{k}={v}" for k, v in props.items())) if props else ""
+        extra = (" " + " ".join(f"{k}={_prop_text(v)}" for k, v in props.items())) if props else ""
         print(f"  {link['rel']} -> {link['id']}{extra}")
     if not links:
         print("  (no links)")

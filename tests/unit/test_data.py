@@ -257,7 +257,7 @@ class DataLayer(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "unknown type 'boss'"):
             load_relations(load_game(self.root))
         path.write_text("schema: dd.relations/1\nrelations:\n- {id: drops, from: [slime], to: [coin], inverse: dropped_by, props: {chance: weird}}\n")
-        with self.assertRaisesRegex(ValueError, "not one of"):
+        with self.assertRaisesRegex(ValueError, "any allowed shape"):
             load_relations(load_game(self.root))
 
     def test_old_record_without_facets_loads(self):
@@ -319,6 +319,151 @@ class DataLayer(unittest.TestCase):
         self.assertIn("worn_by", problems[0])
         self.assertIn("no relation with that name", problems[0])
         self.assertTrue(any("worn_by" in p for p in run_check(game, "test")["problems"]))
+
+
+class PropGrammar(unittest.TestCase):
+    """The object-form prop declaration (relation-model slice 2, #773;
+    design §3.2): a choice kind with a declared list of values, `many`
+    (the value is a list of the kind) and `required` (a link must carry
+    the prop) — the grammar `stance` is built from. Bare-word
+    declarations keep meaning exactly what they meant before."""
+
+    RELATIONS = """schema: dd.relations/1
+relations:
+- id: guards
+  from: [hero]
+  to: [hero, slime]
+  inverse: guarded_by
+  props:
+    stance: {kind: choice, values: [dutiful, lethal, devoted], many: true}
+    oath: {kind: choice, values: [sworn, silent]}
+    source: {kind: text, required: true}
+    note: text
+- {id: drops, from: [slime], to: [coin], inverse: dropped_by, props: {chance: number}}
+"""
+
+    def setUp(self):
+        self.root = fresh_game()
+        self.game = load_game(self.root)
+        self.store = Store(self.game, Layout.real(self.game))
+        self.store.create("hero", "Hero", "hero")
+        self.store.create("slime", "Green Slime", "green-slime")
+        self.store.create("coin", "Gold", "gold")
+        (Path(self.root) / "depthdriver" / "relations.yaml").write_text(self.RELATIONS)
+        self.game = load_game(self.root)
+        self.store = Store(self.game, Layout.real(self.game))
+
+    def tearDown(self):
+        cleanup(self.root)
+
+    def link(self, props, target="slime/green-slime"):
+        return add_link(self.store, "hero", "hero", "guards", target, props)
+
+    def stored_link(self):
+        return next(l for l in self.store.load("hero")["links"] if l["rel"] == "guards")
+
+    def test_a_choice_list_round_trips_as_data(self):
+        # The design's worked example shape: two opposed shades on one link.
+        self.link({"stance": ["dutiful", "lethal"], "source": "audit"})
+        self.assertEqual(self.stored_link()["stance"], ["dutiful", "lethal"])
+        out = graph(self.store, "hero", "hero")
+        shown = next(n for n in out["neighbours"] if n["rel"] == "guards")
+        self.assertEqual(shown["props"]["stance"], ["dutiful", "lethal"])
+
+    def test_one_value_for_a_many_prop_stores_as_a_list(self):
+        self.link({"stance": "devoted", "source": "audit"})
+        self.assertEqual(self.stored_link()["stance"], ["devoted"])
+
+    def test_a_choice_outside_the_list_refuses_naming_the_list(self):
+        with self.assertRaisesRegex(ValueError, "must be one of dutiful, lethal, devoted"):
+            self.link({"stance": ["cuddly"], "source": "audit"})
+        with self.assertRaisesRegex(ValueError, "must be one of sworn, silent"):
+            self.link({"oath": "loud", "source": "audit"})
+        self.assertEqual(self.store.load("hero")["links"], [], "a refused link writes nothing")
+
+    def test_a_single_choice_prop_takes_one_word(self):
+        self.link({"oath": "sworn", "source": "audit"})
+        self.assertEqual(self.stored_link()["oath"], "sworn")
+
+    def test_a_repeat_in_a_many_prop_refuses(self):
+        with self.assertRaisesRegex(ValueError, "lists 'dutiful' twice"):
+            self.link({"stance": ["dutiful", "dutiful"], "source": "audit"})
+
+    def test_a_many_prop_wants_values_of_its_kind(self):
+        with self.assertRaisesRegex(ValueError, "must be one of"):
+            self.link({"stance": [5], "source": "audit"})
+        with self.assertRaisesRegex(ValueError, "at least one value"):
+            self.link({"stance": [], "source": "audit"})
+
+    def test_a_list_for_a_single_prop_refuses(self):
+        with self.assertRaisesRegex(ValueError, "wants words"):
+            self.link({"note": ["two", "notes"], "source": "audit"})
+
+    def test_a_required_prop_must_be_there(self):
+        with self.assertRaisesRegex(ValueError, "needs its 'source' prop"):
+            self.link({"stance": ["dutiful"]})
+        self.assertEqual(self.store.load("hero")["links"], [], "a refused link writes nothing")
+        self.link({"source": "audit"})
+        self.assertEqual(self.stored_link()["source"], "audit")
+
+    def test_bare_word_declarations_mean_what_they_meant(self):
+        # The fixture's own bare-word file (the Stankyverse shape: bare
+        # kinds throughout) loads unchanged, and its propped link still
+        # validates the old way.
+        doc = add_link(self.store, "slime", "green-slime", "drops", "coin/gold", {"chance": 0.25})
+        self.assertIn({"rel": "drops", "id": "gold", "chance": 0.25}, doc["links"])
+        with self.assertRaisesRegex(ValueError, "wants a number"):
+            add_link(self.store, "slime", "green-slime", "drops", "coin/gold", {"chance": "often"})
+
+
+class PropDeclarations(unittest.TestCase):
+    """Malformed object-form declarations refuse at load, in plain words."""
+
+    def setUp(self):
+        self.root = fresh_game()
+
+    def tearDown(self):
+        cleanup(self.root)
+
+    def load_with_props(self, props_yaml: str):
+        (Path(self.root) / "depthdriver" / "relations.yaml").write_text(
+            "schema: dd.relations/1\nrelations:\n"
+            f"- {{id: guards, from: [hero], to: [hero], inverse: guarded_by, props: {props_yaml}}}\n")
+        return load_relations(load_game(self.root))
+
+    def test_a_bare_choice_word_asks_for_the_object_form(self):
+        with self.assertRaisesRegex(ValueError, "declare it as an object"):
+            self.load_with_props("{stance: choice}")
+
+    def test_a_choice_without_values_refuses(self):
+        with self.assertRaisesRegex(ValueError, "non-empty list of words"):
+            self.load_with_props("{stance: {kind: choice}}")
+        with self.assertRaisesRegex(ValueError, "any allowed shape"):
+            self.load_with_props("{stance: {kind: choice, values: []}}")
+
+    def test_values_on_a_plain_kind_refuse(self):
+        with self.assertRaisesRegex(ValueError, "only a choice prop has a list of values"):
+            self.load_with_props("{note: {kind: text, values: [a, b]}}")
+
+    def test_a_choice_value_listed_twice_refuses(self):
+        with self.assertRaisesRegex(ValueError, "lists a value twice"):
+            self.load_with_props("{stance: {kind: choice, values: [dutiful, dutiful]}}")
+
+    def test_an_unknown_declaration_key_refuses(self):
+        with self.assertRaisesRegex(ValueError, "any allowed shape"):
+            self.load_with_props("{note: {kind: text, bogus: true}}")
+
+    def test_a_flag_that_is_not_yes_or_no_refuses(self):
+        with self.assertRaisesRegex(ValueError, "any allowed shape"):
+            self.load_with_props("{note: {kind: text, many: 3}}")
+
+    def test_the_full_grammar_loads(self):
+        relations = self.load_with_props(
+            "{stance: {kind: choice, values: [dutiful, lethal], many: true}, "
+            "source: {kind: text, required: true}, note: text}")
+        rel = relations["relations"][0]
+        self.assertEqual(rel["props"]["note"], "text")
+        self.assertEqual(rel["props"]["stance"]["values"], ["dutiful", "lethal"])
 
 
 class DataCli(unittest.TestCase):
