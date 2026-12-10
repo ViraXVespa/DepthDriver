@@ -534,7 +534,9 @@ export function Smoke() {
         : `Watcher: no case has run yet · ${counts.owed} owed a run.`;
       warn = counts.owed > 0 && longAgo;
     }
-    if (data.watcher?.code) text += ` Its code is from checkout ${data.watcher.code.slice(0, 12)}.`;
+    // No checkout named on the watcher line (C2: the code line is
+    // out of Status) — the watcher's code stays in the record's
+    // watcher-lock details, where bookkeeping lives.
     heartbeat = { text, warn };
   }
   const watcherLine = status.key === "blocked"
