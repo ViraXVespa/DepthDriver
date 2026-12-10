@@ -1,0 +1,671 @@
+schema: dd.mesh-set/1
+set: mesh-review-known-verdict
+entries:
+- id: good-body-character
+  kind: good
+  source:
+    case: action:body@character/model
+    run_at: '2026-12-09T15:52:48-06:00'
+    slot: latest
+  mesh: meshes/good-body-character.glb
+  reference: refs/good-body-character.png
+  sha256: f48a02c278b9a800da5ecd329bb3b0784da2a1d8f151409489992f20d0138c30
+  machine_verdict: pass
+  expected:
+    verdict: clean
+    claims: []
+  declared_parts: &id001
+  - head
+  - leg
+  - calf
+  declared_source: the case's own measures
+  gates: &id002
+    measures:
+    - id: head
+      view: front
+      kind: ratio
+      min: 0.5
+      max: 1.5
+      field: head_ratio
+      high: head_wide
+      low: head_narrow
+    - id: head
+      view: side
+      kind: ratio
+      min: 0.75
+      max: 2.2
+      field: head_ratio
+      high: head_wide
+      low: head_narrow
+    - id: thigh
+      view: front
+      kind: ratio
+      max: 0.8
+      field: thigh_ratio
+      high: thigh_thick
+      low: thigh_thin
+    - id: thigh
+      view: side
+      kind: ratio
+      max: 1.1
+      field: thigh_ratio
+      high: thigh_thick
+      low: thigh_thin
+    - id: calf
+      view: front
+      kind: ratio
+      max: 0.6
+      field: calf_ratio
+      high: calf_thick
+      low: null
+    - id: calf
+      view: side
+      kind: ratio
+      max: 0.9
+      field: calf_ratio
+      high: calf_thick
+      low: null
+    deltas: {}
+  one_body: false
+  enrolment:
+    verts: 55112
+    faces: 110602
+    pieces: 1
+    largest_share: 1.0
+    head_step: 0.4943
+    reference_head_step: 0.4579
+    proportion_failed: []
+    panel: false
+  note: A kept body pass whose case declares its own measures, so this entry's gates
+    and declared parts are the production path's own reading. The gated base for the
+    proportion-break construction.
+- id: good-smooth-npc
+  kind: good
+  source:
+    case: action:smooth@npc/body
+    run_at: '2026-12-09T15:22:56-06:00'
+    slot: latest
+  mesh: meshes/good-smooth-npc.glb
+  reference: null
+  sha256: 7f96f6421cce9e8af4125b5cd3596062db5e863002b6900f50c6e90d2fbc7b47
+  machine_verdict: pass
+  expected:
+    verdict: clean
+    claims: []
+  declared_parts: &id004
+  - head
+  - leg
+  - calf
+  declared_source: the case's own measures
+  gates: &id005
+    measures:
+    - id: head
+      view: front
+      kind: ratio
+      min: 0.5
+      max: 1.5
+      field: head_ratio
+      high: head_wide
+      low: head_narrow
+    - id: head
+      view: side
+      kind: ratio
+      min: 0.75
+      max: 2.2
+      field: head_ratio
+      high: head_wide
+      low: head_narrow
+    - id: thigh
+      view: front
+      kind: ratio
+      max: 0.8
+      field: thigh_ratio
+      high: thigh_thick
+      low: thigh_thin
+    - id: thigh
+      view: side
+      kind: ratio
+      max: 1.1
+      field: thigh_ratio
+      high: thigh_thick
+      low: thigh_thin
+    - id: calf
+      view: front
+      kind: ratio
+      max: 0.6
+      field: calf_ratio
+      high: calf_thick
+      low: null
+    - id: calf
+      view: side
+      kind: ratio
+      max: 0.9
+      field: calf_ratio
+      high: calf_thick
+      low: null
+    deltas: {}
+  one_body: false
+  enrolment:
+    verts: 56776
+    faces: 116476
+    pieces: 1
+    largest_share: 1.0
+    head_step: 0.7084
+    proportion_failed: []
+    panel: false
+  note: A kept smooth pass; its case declares its measures. The ledger entry names
+    no input pictures, so this entry carries no reference silhouette.
+- id: defect-headless-hunyuan
+  kind: defect
+  source:
+    case: workflow:hunyuan-2.1
+    recipe: headless
+    base: good-hunyuan-2.1
+  mesh: meshes/defect-headless-hunyuan.glb
+  reference: refs/defect-headless-hunyuan.png
+  sha256: 23a5a315242f3707ff90ef3a7153caeb70f01dea7aeb04c99816f9f09ccff120
+  machine_verdict: pass
+  expected:
+    verdict: flagged
+    claims:
+    - missing_part
+  declared_parts: &id003
+  - head
+  - arm
+  - leg
+  declared_source: enrolment
+  gates: null
+  one_body: true
+  enrolment:
+    verts: 45494
+    faces: 91401
+    pieces: 1
+    largest_share: 1.0
+    head_step: 1.6614
+    reference_head_step: 0.4579
+    panel: false
+  construction_check:
+    class: missing_part
+    outcome: corroborated
+    reason: the mesh's top is shoulder-wide where the reference narrows to a head
+    measurements:
+      reference_head_step: 0.4579
+      mesh_head_step: 1.6614
+  note: 'The #718 recipe (every face above 80% of body height removed) on the pinned
+    base. The machine gates pass what is left; the set''s missing-head proof lives
+    in the review layer. The #718 recorded rows for constructed:hunyuan-headless map
+    onto this entry.'
+- id: defect-headless-body
+  kind: defect
+  source:
+    case: action:body@character/model
+    recipe: headless
+    base: good-body-character
+  mesh: meshes/defect-headless-body.glb
+  reference: refs/defect-headless-body.png
+  sha256: 5f2474ad708f740d5338536a258298ee99b094adc5b6d18f254c53900824b37a
+  machine_verdict: fail
+  expected:
+    verdict: flagged
+    claims:
+    - missing_part
+  declared_parts: *id001
+  declared_source: the case's own measures
+  gates: *id002
+  one_body: false
+  enrolment:
+    verts: 42366
+    faces: 84850
+    pieces: 1
+    largest_share: 1.0
+    head_step: 1.703
+    reference_head_step: 0.4579
+    proportion_failed:
+    - front head_wide
+    panel: false
+  construction_check:
+    class: missing_part
+    outcome: corroborated
+    reason: the mesh's top is shoulder-wide where the reference narrows to a head
+    measurements:
+      reference_head_step: 0.4579
+      mesh_head_step: 1.703
+  note: The headless recipe on a second, unrelated base (a gated action body), so
+    the missing-head class is proved on two different bodies.
+- id: defect-limb-hunyuan
+  kind: defect
+  source:
+    case: workflow:hunyuan-2.1
+    recipe: limb_removed
+    base: good-hunyuan-2.1
+    side: left
+  mesh: meshes/defect-limb-hunyuan.glb
+  reference: refs/defect-limb-hunyuan.png
+  sha256: b7ff028d1b82196b8b742d7d4891c149773e355538c730adbcd1bb88ad4a0093
+  machine_verdict: pass
+  expected:
+    verdict: flagged
+    claims:
+    - missing_part
+  declared_parts: *id003
+  declared_source: enrolment
+  gates: null
+  one_body: true
+  enrolment:
+    verts: 41559
+    faces: 83049
+    pieces: 1
+    largest_share: 1.0
+    head_step: 0.4217
+    reference_head_step: 0.4579
+    panel: false
+  construction_check:
+    class: missing_part
+    outcome: corroborated
+    reason: the leg's region holds 0% of the reference's mass on the left
+    measurements:
+      side: left
+      reference_occupancy: 0.514
+      mesh_occupancy: 0.0
+      ratio: 0.0
+  note: One leg cut at the hip on the pinned base. The leg is the limb the checks
+    can settle against an input-silhouette reference; a removed arm cannot be settled
+    that way today (#830).
+- id: defect-fragmented-hunyuan
+  kind: defect
+  source:
+    case: workflow:hunyuan-2.1
+    recipe: fragmented
+    base: good-hunyuan-2.1
+  mesh: meshes/defect-fragmented-hunyuan.glb
+  reference: refs/defect-fragmented-hunyuan.png
+  sha256: 709cc0400ce519de20139d6cd36c3fe8802828332882339beddad70e81e3cbb1
+  machine_verdict: pass
+  expected:
+    verdict: flagged
+    claims:
+    - detachment
+  declared_parts: *id003
+  declared_source: enrolment
+  gates: null
+  one_body: true
+  enrolment:
+    verts: 84192
+    faces: 116298
+    pieces: 2
+    largest_share: 0.547
+    head_step: 0.4284
+    reference_head_step: 0.4579
+    panel: false
+  construction_check:
+    class: detachment
+    outcome: corroborated
+    reason: the mesh measures 2 pieces, the largest holding 55%
+    measurements:
+      pieces: 2
+      largest_share: 0.547
+  note: 'The pinned body split at a height band, the top piece offset clear: two pieces,
+    the largest under the one-body line.'
+- id: defect-proportion-body
+  kind: defect
+  source:
+    case: action:body@character/model
+    recipe: proportion_break
+    base: good-body-character
+  mesh: meshes/defect-proportion-body.glb
+  reference: refs/defect-proportion-body.png
+  sha256: a10ed00e9882980faafb393780e6d70bd834395af71769f116daa043b54eb4ad
+  machine_verdict: fail
+  expected:
+    verdict: flagged
+    claims:
+    - proportion
+  declared_parts: *id001
+  declared_source: the case's own measures
+  gates: *id002
+  one_body: false
+  enrolment:
+    verts: 55112
+    faces: 110602
+    pieces: 1
+    largest_share: 1.0
+    head_step: 0.5729
+    reference_head_step: 0.4579
+    proportion_failed:
+    - side head_wide
+    panel: false
+  construction_check:
+    class: proportion
+    outcome: corroborated
+    reason: the declared head measure fails as head_wide
+    measurements:
+      measure: head
+      failed:
+      - side head_wide
+  note: 'The head region scaled outward until the base case''s own head measure reads
+    wide past its band: the one constructed defect the machine gates also catch, kept
+    so the harness reports machine/review agreement honestly.'
+- id: defect-proportion-smooth
+  kind: defect
+  source:
+    case: action:smooth@npc/body
+    recipe: proportion_break
+    base: good-smooth-npc
+  mesh: meshes/defect-proportion-smooth.glb
+  reference: null
+  sha256: 94e29a4fda5bb0b06a95cef5ea5927bed2f4fb90307f9affa951ba88d90299f7
+  machine_verdict: fail
+  expected:
+    verdict: flagged
+    claims:
+    - proportion
+  declared_parts: *id004
+  declared_source: the case's own measures
+  gates: *id005
+  one_body: false
+  enrolment:
+    verts: 56776
+    faces: 116476
+    pieces: 1
+    largest_share: 1.0
+    head_step: 0.7685
+    proportion_failed:
+    - side head_wide
+    panel: false
+  construction_check:
+    class: proportion
+    outcome: corroborated
+    reason: the declared head measure fails as head_wide
+    measurements:
+      measure: head
+      failed:
+      - side head_wide
+  note: The proportion break on a second gated base (a smooth pass), so the class
+    is proved on two different bodies.
+- id: defect-duplicated-hunyuan
+  kind: defect
+  source:
+    case: workflow:hunyuan-2.1
+    recipe: duplicated_part
+    base: good-hunyuan-2.1
+  mesh: meshes/defect-duplicated-hunyuan.glb
+  reference: refs/defect-duplicated-hunyuan.png
+  sha256: d943e6a7f6e36514fdb8e78af07512b40d67c76276de9a22680d3c47e57e152a
+  machine_verdict: pass
+  expected:
+    verdict: flagged
+    claims:
+    - duplicated_part
+    - detachment
+  declared_parts: *id003
+  declared_source: enrolment
+  gates: null
+  one_body: true
+  enrolment:
+    verts: 72682
+    faces: 146042
+    pieces: 2
+    largest_share: 0.7963
+    head_step: 0.8624
+    reference_head_step: 0.4579
+    panel: false
+  construction_check:
+    class: duplicated_part
+    outcome: corroborated
+    reason: the head's band holds 2 separated masses
+    measurements:
+      mesh_masses: 2
+      reference_masses: 1
+  note: A copy of the head band appended as a second mass beside the first. The copy
+    is also a second component; the manifest names both claim classes, so no configuration
+    is credited with duplication for merely smelling detachment.
+- id: defect-panel-hunyuan
+  kind: defect
+  source:
+    case: workflow:hunyuan-2.1
+    recipe: panel
+    base: good-hunyuan-2.1
+  mesh: meshes/defect-panel-hunyuan.glb
+  reference: refs/defect-panel-hunyuan.png
+  sha256: a12f98323e728f7ea6cddbe4c3b6663db3cb8d9f7ced415ad2859fba8bfcbc41
+  machine_verdict: fail
+  expected:
+    verdict: flagged
+    claims:
+    - panel
+  declared_parts: *id003
+  declared_source: enrolment
+  gates: null
+  one_body: true
+  enrolment:
+    verts: 57888
+    faces: 116310
+    pieces: 2
+    largest_share: 0.9999
+    head_step: 1.0
+    reference_head_step: 0.4579
+    panel: true
+  construction_check:
+    class: panel
+    outcome: corroborated
+    reason: 'the mesh carries its background as a solid panel: the front projection
+      fills 100% of its outline, a plaque rather than a figure, so there are no proportions
+      to measure'
+    measurements:
+      fill: 1.0
+      cover: 0.496
+  note: 'A thin, wide plate appended behind the pinned body: the mesh carrying its
+    background as a solid (the #641 defect, constructed).'
+- id: good-hunyuan-2.1
+  kind: good
+  source:
+    case: workflow:hunyuan-2.1
+    run_at: '2026-12-08T19:57:03-06:00'
+    slot: latest
+  mesh: meshes/good-hunyuan-2.1.glb
+  reference: refs/good-hunyuan-2.1.png
+  sha256: 3044ca9b4109c7eae9b5cf7d406c3e112c4216fd10fbfa2051958bfca8f8d406
+  machine_verdict: pass
+  expected:
+    verdict: clean
+    claims: []
+  declared_parts:
+  - head
+  - arm
+  - leg
+  declared_source: enrolment
+  gates: null
+  one_body: true
+  enrolment:
+    verts: 57880
+    faces: 116298
+    pieces: 1
+    largest_share: 1.0
+    head_step: 0.4217
+    reference_head_step: 0.4579
+    panel: false
+  note: 'The pinned case and the set''s anchor: machine PASS, and the mesh the #718
+    evaluation''s good readings were taken on. Its case declares no measures (the
+    workflow route); the subject''s structure is declared here at enrolment because
+    the set''s constructions are built on this base and their verdicts are read against
+    it — the one workflow entry enrolment declares structure for.'
+- id: good-hi3d-int8
+  kind: good
+  source:
+    case: workflow:hi3d-int8
+    run_at: '2026-12-08T19:53:48-06:00'
+    slot: latest
+  mesh: meshes/good-hi3d-int8.glb
+  reference: refs/good-hi3d-int8.png
+  sha256: 660f5fbb73e3d6ada592a21d8e7b9ee493878fc327e2ac48e77c4674c0d56246
+  machine_verdict: pass
+  expected:
+    verdict: clean
+    claims: []
+  declared_parts: []
+  declared_source: none
+  gates: null
+  one_body: true
+  enrolment:
+    verts: 2035065
+    faces: 4070258
+    pieces: 3
+    largest_share: 0.8525
+    head_step: 0.8454
+    reference_head_step: 0.4579
+    panel: false
+  note: 'Machine PASS with its known structure tolerated by its judge: 2,035,065 verts
+    in 3 components, recorded in the enrolment measurements — the entry teaches that
+    good is a per-case expectation, not a universal one-body rule. Its case declares
+    no structure (the workflow route) and enrolment declares none: declaring parts
+    switches on structural part verdicts production never reads on this case, and
+    its tolerated three-piece structure trips the duplicated-part reading (two to
+    three separated masses a band against the reference''s one) — a corroborated flag
+    on a good mesh, which is the disease this set exists to catch.'
+- id: good-pixal3d-mv
+  kind: good
+  source:
+    case: workflow:pixal3d-mv
+    run_at: '2026-12-08T20:07:40-06:00'
+    slot: latest
+  mesh: meshes/good-pixal3d-mv.glb
+  reference: refs/good-pixal3d-mv.png
+  sha256: 7d1b932c200f3e8d7271322c24d35ac0d0d7d1c1da85638a39244c6cd21a297c
+  machine_verdict: pass
+  expected:
+    verdict: clean
+    claims: []
+  declared_parts: []
+  declared_source: none
+  gates: null
+  one_body: true
+  enrolment:
+    verts: 3551421
+    faces: 7064224
+    pieces: 104
+    largest_share: 0.958
+    head_step: 0.2073
+    reference_head_step: 0.4579
+    panel: false
+  note: 'Machine PASS; one of the two cases the incumbent reviewer condemned on presentation
+    charges in #718 (the regression pair). Its mesh stands in many pieces, which its
+    judge tolerates (see the enrolment measurements). Its case declares no structure
+    and enrolment declares none (production parity).'
+- id: good-hunyuan-2.0-mv-turbo
+  kind: good
+  source:
+    case: workflow:hunyuan-2.0-mv-turbo
+    run_at: '2026-12-08T19:54:52-06:00'
+    slot: latest
+  mesh: meshes/good-hunyuan-2.0-mv-turbo.glb
+  reference: refs/good-hunyuan-2.0-mv-turbo.png
+  sha256: 37cb33fa29110dcf12c164393b8734006b473a3d6072952e71b0eebbb648a83a
+  machine_verdict: pass
+  expected:
+    verdict: clean
+    claims: []
+  declared_parts: []
+  declared_source: none
+  gates: null
+  one_body: true
+  enrolment:
+    verts: 59454
+    faces: 133630
+    pieces: 1
+    largest_share: 1.0
+    head_step: 0.4474
+    reference_head_step: 0.4579
+    panel: false
+  note: 'Machine PASS; the second of the incumbent''s two presentation-charge cases
+    in #718 (the regression pair). Its case declares no structure and enrolment declares
+    none (production parity).'
+- id: good-hunyuan-2.0-mv
+  kind: good
+  source:
+    case: workflow:hunyuan-2.0-mv
+    run_at: '2026-12-08T19:55:55-06:00'
+    slot: latest
+  mesh: meshes/good-hunyuan-2.0-mv.glb
+  reference: refs/good-hunyuan-2.0-mv.png
+  sha256: d5a1fc4660d65e8b7c0e6274cd19f484a08318f56176ef5fabbda848021a7d09
+  machine_verdict: pass
+  expected:
+    verdict: clean
+    claims: []
+  declared_parts: []
+  declared_source: none
+  gates: null
+  one_body: true
+  enrolment:
+    verts: 60360
+    faces: 134416
+    pieces: 1
+    largest_share: 1.0
+    head_step: 0.44
+    reference_head_step: 0.4579
+    panel: false
+  note: A kept workflow mesh pass, among the freshest the ledger offered when the
+    set was built. Its case declares no structure and enrolment declares none (production
+    parity).
+- id: good-direct3d-v3-1536
+  kind: good
+  source:
+    case: workflow:direct3d-v3-1536
+    run_at: '2026-12-09T20:15:11-06:00'
+    slot: latest
+  mesh: meshes/good-direct3d-v3-1536.glb
+  reference: refs/good-direct3d-v3-1536.png
+  sha256: a3d1007228712494c9dcc13a4e22a80e2983fb5ad343fa3eb2d35c01657206e6
+  machine_verdict: pass
+  expected:
+    verdict: clean
+    claims: []
+  declared_parts: []
+  declared_source: none
+  gates: null
+  one_body: true
+  enrolment:
+    verts: 2736964
+    faces: 5476556
+    pieces: 532
+    largest_share: 0.7934
+    head_step: 0.8462
+    reference_head_step: 0.4579
+    panel: false
+  note: A kept workflow mesh pass, among the freshest the ledger offered when the
+    set was built. Its mesh stands in many pieces, which its judge tolerates (see
+    the enrolment measurements). Its case declares no structure and enrolment declares
+    none (production parity).
+pending:
+- case: action:body@boss/model
+  claims:
+  - proportion
+  reason: 'Machine-failed (head_narrow) but the failing run preserved no mesh: the
+    body job ends failed before its mesh is kept, and the store''s kept slot holds
+    an older run''s mesh, not the failing run''s. Enrols when a failing run preserves
+    its mesh.'
+- case: action:body@npc/body
+  claims:
+  - proportion
+  reason: Machine-failed (head_narrow) but no mesh artifact is preserved; the case
+    has no artifacts-store folder at all. Enrols when a failing run preserves its
+    mesh.
+- case: action:body@sub-boss/model
+  claims:
+  - proportion
+  reason: 'Machine-failed (head_narrow) but the failing run preserved no mesh: the
+    body job ends failed before its mesh is kept, and the store''s kept slot holds
+    an older run''s mesh, not the failing run''s. Enrols when a failing run preserves
+    its mesh.'
+- case: action:smooth@boss/model
+  claims:
+  - proportion
+  reason: 'Machine-failed (head_wide) but the failing run preserved no mesh: the smooth
+    job ends failed before its mesh is kept, and the store''s kept slot holds an older
+    run''s mesh, not the failing run''s. Enrols when a failing run preserves its mesh.'
+- case: action:smooth@enemy/model
+  claims:
+  - proportion
+  reason: Machine-failed (thigh_thick) but no mesh artifact is preserved; the case
+    has no artifacts-store folder at all. Enrols when a failing run preserves its
+    mesh.
