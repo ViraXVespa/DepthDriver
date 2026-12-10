@@ -141,6 +141,43 @@
       "description": "Opt-in: when a subject of this type has its description or lore changed through the data layer, the subjects linked to it are marked \"Might need a look\" (docs/design/game-data.md §3.6). Off when absent.",
       "type": "boolean"
     },
+    "ref_rules": {
+      "description": "Selection rules (Situations) every subject of this type follows: when a run matches (a step, a kind of run, and/or a workflow), the run is fed the named families or slots of the subject's reference pool, in order — between the subject's own Situations and the identity default. The same shape as a subject record's refs.ref_rules (docs/design/game-data.md §3.9).",
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "when",
+          "use"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "when": {
+            "type": "object",
+            "minProperties": 1,
+            "additionalProperties": false,
+            "properties": {
+              "step": {
+                "type": "string"
+              },
+              "kind": {
+                "type": "string"
+              },
+              "workflow": {
+                "type": "string"
+              }
+            }
+          },
+          "use": {
+            "type": "array",
+            "minItems": 1,
+            "items": {
+              "type": "string"
+            }
+          }
+        }
+      }
+    },
     "facets": {
       "type": "array",
       "items": {

@@ -36,6 +36,7 @@ from depthdriver.data import place_ref as data_place_ref
 from depthdriver.data import ref_tree
 from depthdriver.data import remove_ref as data_remove_ref
 from depthdriver.data import seed_ref as data_seed_ref
+from depthdriver.studio import ref_rules as studio_ref_rules
 from depthdriver.studio.run_refs import run_refs
 from depthdriver.style import packs as packs_mod
 
@@ -2509,6 +2510,7 @@ class Backend:
                         and not self.hidden(path.name) and path.resolve() not in pooled):
                     addable.append({"path": self.rel(path), "name": path.name})
         tree["addable"] = addable
+        tree["situations"] = studio_ref_rules.rules_payload(self, doc)
         return tree
 
     def refs_add_upload(self, subject_id: str, body: dict) -> dict:
