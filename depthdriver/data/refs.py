@@ -990,10 +990,12 @@ def fill_targets(store: Store, type_id: str, subject_id: str,
     yourself (`only`, as `family` or `family/slot`) is its own consumer —
     you named it — and is the one way back into a slot whose last fill
     you rejected: a rejected slot is never re-offered by the sweep, so
-    refilling one is always a deliberate act. Filled slots and slots
-    with a fill already waiting are skipped with their reason, named or
-    not — a second fill over a waiting one would spend generation to
-    ask the same question twice.
+    refilling one is always a deliberate act (the sweep still names it
+    in `skipped`, with the rejection's reason, so the omission is never
+    silent). Filled slots and slots with a fill already waiting are
+    passed over quietly by the sweep and answered with their reason
+    when named — a second fill over a waiting one would spend
+    generation to ask the same question twice.
     """
     doc = _doc(store, type_id, subject_id)
     tree = ref_tree(store, type_id, subject_id)
@@ -1015,13 +1017,15 @@ def fill_targets(store: Store, type_id: str, subject_id: str,
         row = rows[key]
         label = f"{family}/{slot}"
         if row["state"] == "filled":
-            skipped.append({"family": family, "slot": slot,
-                            "why": f"{label} is already filled"})
+            if explicit:
+                skipped.append({"family": family, "slot": slot,
+                                "why": f"{label} is already filled"})
             return
         if row["fills"]:
-            skipped.append({"family": family, "slot": slot,
-                            "why": f"a fill for {label} already waits for your word — "
-                                   f"approve or reject it before making another"})
+            if explicit:
+                skipped.append({"family": family, "slot": slot,
+                                "why": f"a fill for {label} already waits for your word — "
+                                       f"approve or reject it before making another"})
             return
         last = _latest_fill(doc, family, slot)
         if last is not None and last.get("state") == "rejected" and not explicit:
