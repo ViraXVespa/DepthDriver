@@ -1,5 +1,7 @@
 # Code map
 
+Status: record
+
 One row per system, naming its live files. This is the checked inventory
 of DepthDriver's own code: `gameright doc code-map check` diffs this table
 against the live code files (`.py` and `.gd`) under the code roots
@@ -38,7 +40,7 @@ Two recorded calls (issue #590):
 | Imaging | `depthdriver/imaging/__init__.py` + `_band.py`, `_mask.py`, `animqa.py`, `clean.py`, `cli.py`, `color.py`, `compare.py`, `crop.py`, `cv.py`, `filters.py`, `flatfinish.py`, `gridfix.py`, `guidecheck.py`, `imgio.py`, `key.py`, `look.py`, `marching.py`, `material.py`, `normal.py`, `ocr.py`, `palette.py`, `pixelgrid.py`, `recolour.py`, `resize.py`, `rewrite.py`, `seamproof.py`, `sequence.py`, `stack.py`, `tile.py`, `wang.py`, `wfc.py` — the built-in non-generative image tools behind dd img |
 | Ops | `depthdriver/ops/__init__.py` + `builtin.py`, `chains.py`, `cli.py`, `core.py`, `plugins.py` — the tools as named ops: the registry, chains and third-party plugins |
 | Style | `depthdriver/style/__init__.py` + `compose.py`, `packs.py` — prompt composition for one run, and style packs |
-| Studio | `depthdriver/studio/__init__.py` + `api.py`, `backend.py`, `fakes.py`, `server.py`, `fastapi_server.py`, `sim.py` — the phone page's server: HTTP, routes, real-mode backend, practice mode; `fastapi_server.py` is the FastAPI + uvicorn shell (migration slices 1–3, #713/#754/#755: static + file/media routes, then the JSON API surfaces as routes of their own, then the /api/studio/live websocket push channel) that `dd studio` starts by default, `server.py` the stdlib handler it substitutes for |
+| Studio | `depthdriver/studio/__init__.py` + `api.py`, `backend.py`, `fakes.py`, `server.py`, `fastapi_server.py`, `sim.py` — the phone page's server: HTTP, routes, real-mode backend, practice mode; `fastapi_server.py` is the FastAPI + uvicorn shell (migration slices 1–3, #713/#754/#755: static + file/media routes, then the JSON API surfaces as routes of their own, then the /api/studio/live websocket push channel) that `dd studio` starts by default, `server.py` the stdlib handler it substitutes for; `run_refs.py` computes the pre-flight card's reference assembly (#766) |
 | Smoke | `depthdriver/smoke/__init__.py` + `artifacts.py`, `cases.py`, `cli.py`, `coverage.py`, `fixtures.py`, `judgeid.py`, `ledger.py`, `media.py`, `notes.py`, `review.py`, `runner.py`, `schedule.py`, `verdicts.py`, `vram.py`, `watch.py`, `why.py` — live smoke runs against a real ComfyUI, their cases, ledger, coverage and review <!-- release-check: allow --> |
 | Bench | `depthdriver/bench/__init__.py` + `artifacts.py`, `cli.py`, `measure.py`, `report.py`, `runner.py`, `store.py`, `suite.py` — dd bench: the smoke cases repeated with fixed seeds and scored per model setup |
 | Golden live runs | `depthdriver/golden/__init__.py` + `cli.py`, `report.py`, `runner.py`, `store.py`, `suite.py` — the curated archive of real runs CI checks practice mode against |
@@ -46,7 +48,7 @@ Two recorded calls (issue #590):
 | Game data | `depthdriver/data/__init__.py` + `changelog.py`, `cli.py`, `dataset.py`, `progression.py`, `suggest.py`, `refs.py` — facets, tags and typed links on subject records; the game-data store layer |
 | MCP server | `depthdriver/mcp/__init__.py` + `cli.py`, `evals.py`, `server.py` — dd mcp: the agent tooling surface and its evals |
 | Setup | `depthdriver/setup/__init__.py` + `cli.py`, `core.py` — dd setup: first-run machine setup — hardware poll, profile pick, model downloads |
-| Mesh | `depthdriver/mesh/__init__.py` + `cli.py`, `glb.py`, `preview.py` — the .glb reader, the one-body check behind dd mesh, and the preview-grade copy maker the studio viewer reads |
+| Mesh | `depthdriver/mesh/__init__.py` + `cli.py`, `glb.py`, `preview.py`, `corroborate.py` — the .glb reader, the one-body check behind dd mesh, the preview-grade copy maker the studio viewer reads, and the corroboration measurements that settle a mesh review's defect claims against the mesh itself |
 | Clip | `depthdriver/clip/__init__.py` + `cli.py`, `edit.py` — ffmpeg clip tools behind dd clip |
 | Blender scripts | `depthdriver/blender/__init__.py` + `capture.py`, `pose.py`, `stand_in.py` — scripts that run inside Blender (capture, pose, stand-in); never imported |
 | Godot delivery | `depthdriver/godot/__init__.py` + `cli.py`, `deliver.py`, `sample_art.py`, `trial.py`, `trial_art.py`; `depthdriver/godot/testbed/dd_export_loader.gd` + `dd_paperdoll.gd`, `dd_preview_stage.gd`, `dd_self_check.gd`, `dd_subject_stage.gd`, `dd_testbed.gd`; `depthdriver/godot/trial/dd_trial.gd` + `dd_trial_check.gd` — delivering art into a Godot project, and the GDScript testbed and trial scenes that prove it |

@@ -320,7 +320,7 @@ def _data_tools() -> list[_Tool]:
         _Tool("link", "Link one subject to another, creating a named relation between them. Not for viewing a subject's existing links and neighbours, use graph.",
               _args("type", "id", "rel", "target", type=_str("the subject type"), id=_str("the subject id"),
                      rel=_str("the relation, for example drops"), target=_str("the other subject, as type/id"),
-                     props=_opt(_obj("link values, plain words, numbers or yes/no")),
+                     props=_opt(_obj("link values: words, numbers, yes/no, or a list of them for a prop declared many")),
                      by=_opt(_str("who wrote it"))),
               _h_link),
         _Tool("graph", "One subject and its neighbours: the subjects it links to and the subjects that link to it. Not for creating a link, use link.",
