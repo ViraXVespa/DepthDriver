@@ -203,9 +203,10 @@ function typedLinkForm(doc, rels) {
     h("label", { class: "field" }, h("span", {}, "How"), relSel),
     h("label", { class: "field" }, h("span", {}, "What"), toSel),
     h("label", { class: "field" }, h("span", {}, "About (optional)"), aboutSel),
+    propsBox,
     h("label", { class: "field" }, h("span", {}, "Phase (optional)"), phaseSeq),
     h("label", { class: "field" }, h("span", {}, "Phase span (optional)"), phaseScope),
-    propsBox, err, h("button", { class: "btn full", onclick: add }, "Connect"));
+    err, h("button", { class: "btn full", onclick: add }, "Connect"));
 }
 
 // Checked pairs (#838): the subject's pair records — pairs that were
