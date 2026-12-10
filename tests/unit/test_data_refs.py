@@ -11,9 +11,11 @@ from pathlib import Path
 from depthdriver.config.load import load_game
 from depthdriver.core.check import run_check
 from depthdriver.core.store import Layout, Store
-from depthdriver.data import (add_ref, assemble_refs, identity_entries, load_families,
-                              place_ref, ref_pool_notes, ref_pool_problems, ref_tree,
-                              remove_ref, run_pool, seed_ref)
+from depthdriver.data import (add_ref, add_ref_rule, assemble_refs, identity_entries,
+                              load_families, place_ref, ref_pool_notes,
+                              ref_pool_problems, ref_tree, remove_ref, remove_ref_rule,
+                              rule_feed, rule_words, run_pool, seed_ref, set_ref_rules,
+                              subject_ref_rules, type_ref_rules, validate_rule)
 from tests.helpers import cleanup, fresh_game
 
 PIC = b"a picture, honestly"
@@ -482,6 +484,274 @@ class Assembly(RefsBase):
         self.seed_pool()
         with self.assertRaisesRegex(ValueError, "nothing to leave out"):
             assemble_refs(self.store, "hero", "hero", [], drop=["loose.png"])
+
+
+class RulesBase(Assembly):
+    """Slice 3 fixture: hero gains an expressions family through a game file
+    (the way the Families tests exercise the two-tier loading), with one
+    expression in the pool."""
+
+    def seed_rules_pool(self):
+        (self.game.content).mkdir(exist_ok=True)
+        (self.game.content / "ref-families.yaml").write_text(
+            "schema: dd.ref-families/1\nfamilies:\n"
+            "- id: expressions\n  label: Expressions\n  types: [hero]\n"
+            "  slots:\n  - {id: happy, label: Happy, words: 'a happy face'}\n"
+            "  - {id: grin, label: Grin, words: 'a wide grin'}\n", encoding="utf-8")
+        self.seed_pool()
+        add_ref(self.store, "hero", "hero", self.pic("happy.png", b"happy"),
+                "expressions", "happy")
+
+    def with_type_rule(self, rule_yaml: str):
+        """Give the hero type a Situation of its own, in its declaration."""
+        path = self.game.content / "types" / "hero.yaml"
+        path.write_text(path.read_text(encoding="utf-8") + "\n" + rule_yaml, encoding="utf-8")
+        self.game = load_game(self.root)
+        self.store = Store(self.game, Layout.real(self.game))
+
+
+class Rules(RulesBase):
+    def test_a_rule_reads_in_words(self):
+        self.seed_rules_pool()
+        self.assertEqual(
+            rule_words(self.game, "hero", {"when": {"step": "body"},
+                                           "use": ["expressions", "identity"]}),
+            "When the run is the body step, use Expressions, then Identity.")
+        self.assertEqual(
+            rule_words(self.game, "hero", {"when": {"kind": "edit"},
+                                           "use": ["expressions/happy"]}),
+            "When the run makes changing pictures, use Expressions — Happy.")
+        words = rule_words(self.game, "hero", {"when": {"workflow": "klein-base-4b"},
+                                               "use": ["detail"]})
+        self.assertTrue(words.startswith("When the run uses the "), words)
+        self.assertTrue(words.endswith(", use Detail."), words)
+
+    def test_validation_refuses_in_plain_words(self):
+        self.seed_rules_pool()
+        cases = [
+            (None, "a Situation is an object with a when and a use"),
+            ({"when": {}, "use": ["identity"]}, "a Situation needs a when"),
+            ({"when": {"step": "body"}, "use": []}, "a Situation needs a use"),
+            ({"when": {"mood": "happy"}, "use": ["identity"]}, "not 'mood'"),
+            ({"when": {"step": "dance"}, "use": ["identity"]}, "no step 'dance'"),
+            ({"when": {"kind": "smell"}, "use": ["identity"]}, "no kind of run is called 'smell'"),
+            ({"when": {"workflow": "nope"}, "use": ["identity"]}, "no workflow is called 'nope'"),
+            ({"when": {"step": "body"}, "use": ["moods"]}, "no reference family 'moods'"),
+            ({"when": {"step": "body"}, "use": ["identity/dance"]}, "no slot 'dance'"),
+            ({"when": {"step": "body"}, "use": ["identity/front/x"]}, "has no slot 'front/x'"),
+        ]
+        for rule, words in cases:
+            with self.subTest(rule=rule):
+                with self.assertRaisesRegex(ValueError, words):
+                    validate_rule(self.game, "hero", rule)
+
+    def test_the_verbs_write_read_and_remove(self):
+        self.seed_rules_pool()
+        rule = {"when": {"step": "body"}, "use": ["expressions", "identity"]}
+        add_ref_rule(self.store, "hero", "hero", rule)
+        self.assertEqual(subject_ref_rules(self.store, "hero", "hero"),
+                         [{"when": {"step": "body"}, "use": ["expressions", "identity"]}])
+        with self.assertRaisesRegex(ValueError, "already in the list"):
+            add_ref_rule(self.store, "hero", "hero", rule)
+        with self.assertRaisesRegex(ValueError, "no Situation number 2"):
+            remove_ref_rule(self.store, "hero", "hero", 2)
+        remove_ref_rule(self.store, "hero", "hero", 1)
+        self.assertEqual(subject_ref_rules(self.store, "hero", "hero"), [])
+        set_ref_rules(self.store, "hero", "hero", [rule])
+        self.assertEqual(len(subject_ref_rules(self.store, "hero", "hero")), 1)
+
+    def test_a_malformed_rule_on_a_record_is_refused_at_save(self):
+        doc = self.store.load("hero")
+        doc["refs"]["ref_rules"] = [{"when": "body", "use": ["identity"]}]
+        with self.assertRaisesRegex(ValueError, "each Situation"):
+            self.store.save(doc)
+
+    def test_rule_feed_names_what_a_rule_would_feed(self):
+        self.seed_rules_pool()
+        feed = rule_feed(self.store, "hero", "hero",
+                         {"when": {"step": "body"}, "use": ["expressions", "detail"]})
+        self.assertEqual([e["name"] for e in feed["fed"]], ["happy.png", "grin.png"])
+        feed = rule_feed(self.store, "hero", "hero",
+                         {"when": {"step": "body"}, "use": ["expressions/grin"]})
+        self.assertEqual(feed["fed"], [])
+        self.assertEqual(feed["empty"], ["expressions/grin"])
+
+
+class RuleAssembly(RulesBase):
+    BODY = {"step": "body", "kind": "multi-ref-still", "workflow": "klein-base-4b"}
+
+    def test_a_matching_subject_rule_feeds_before_the_default(self):
+        self.seed_rules_pool()
+        add_ref_rule(self.store, "hero", "hero",
+                     {"when": {"step": "body"}, "use": ["expressions"]})
+        out = assemble_refs(self.store, "hero", "hero", [], situation=self.BODY)
+        self.assertEqual(self.fed_names(out), [("happy.png", "rule"), ("front.png", "default"),
+                                               ("side.png", "default")])
+        self.assertEqual(out["fed"][0]["via"], "subject")
+
+    def test_a_rule_for_another_step_is_silent(self):
+        self.seed_rules_pool()
+        add_ref_rule(self.store, "hero", "hero",
+                     {"when": {"step": "body"}, "use": ["expressions"]})
+        out = assemble_refs(self.store, "hero", "hero", [],
+                            situation={"step": "details", "kind": "edit", "workflow": "x"})
+        self.assertEqual(self.fed_names(out), [("front.png", "default"), ("side.png", "default")])
+        out = assemble_refs(self.store, "hero", "hero", [])
+        self.assertEqual(self.fed_names(out), [("front.png", "default"), ("side.png", "default")])
+
+    def test_a_kind_rule_matches_on_the_workflows_kind(self):
+        self.seed_rules_pool()
+        add_ref_rule(self.store, "hero", "hero",
+                     {"when": {"kind": "edit"}, "use": ["expressions"]})
+        out = assemble_refs(self.store, "hero", "hero", [],
+                            situation={"step": "details", "kind": "edit", "workflow": "x"})
+        self.assertEqual(out["fed"][0]["name"], "happy.png")
+        out = assemble_refs(self.store, "hero", "hero", [], situation=self.BODY)
+        self.assertEqual(out["fed"][0]["name"], "front.png")
+
+    def test_the_type_rule_speaks_after_the_subjects_own(self):
+        self.seed_rules_pool()
+        self.with_type_rule("ref_rules:\n- when: {step: body}\n  use: [detail]\n")
+        self.assertEqual(type_ref_rules(self.game, "hero"),
+                         [{"when": {"step": "body"}, "use": ["detail"]}])
+        add_ref_rule(self.store, "hero", "hero",
+                     {"when": {"step": "body"}, "use": ["expressions"]})
+        out = assemble_refs(self.store, "hero", "hero", [], situation=self.BODY)
+        self.assertEqual(self.fed_names(out),
+                         [("happy.png", "rule"), ("grin.png", "rule"),
+                          ("front.png", "default"), ("side.png", "default")])
+        self.assertEqual([e.get("via") for e in out["fed"]], ["subject", "type", None, None])
+
+    def test_the_pick_still_leads_the_rules(self):
+        self.seed_rules_pool()
+        add_ref_rule(self.store, "hero", "hero",
+                     {"when": {"step": "body"}, "use": ["expressions"]})
+        out = assemble_refs(self.store, "hero", "hero", [], pick=["loose.png"],
+                            situation=self.BODY)
+        self.assertEqual(self.fed_names(out), [("loose.png", "pick"), ("happy.png", "rule"),
+                                               ("front.png", "default"), ("side.png", "default")])
+
+    def test_a_family_named_by_a_rule_and_the_default_is_fed_once_to_the_rule(self):
+        self.seed_rules_pool()
+        add_ref_rule(self.store, "hero", "hero",
+                     {"when": {"step": "body"}, "use": ["identity"]})
+        out = assemble_refs(self.store, "hero", "hero", [], situation=self.BODY)
+        self.assertEqual(self.fed_names(out), [("front.png", "rule"), ("side.png", "rule")])
+
+    def test_trimming_takes_the_type_rule_before_the_subjects(self):
+        self.seed_rules_pool()
+        self.with_type_rule("ref_rules:\n- when: {step: body}\n  use: [detail]\n")
+        add_ref_rule(self.store, "hero", "hero",
+                     {"when": {"step": "body"}, "use": ["expressions"]})
+        out = assemble_refs(self.store, "hero", "hero", [self.style()], pick=["loose.png"],
+                            room=3, situation=self.BODY)
+        # Trimming drains from the bottom: the style floor, then the whole
+        # default, before the type's Situation is touched.
+        self.assertEqual(self.fed_names(out), [("loose.png", "pick"), ("happy.png", "rule"),
+                                               ("grin.png", "rule")])
+        self.assertEqual([e["name"] for e in out["dropped"]],
+                         ["front.png", "side.png", "look.png"])
+
+    def test_a_drop_leaves_a_rule_fed_ref_out(self):
+        self.seed_rules_pool()
+        add_ref_rule(self.store, "hero", "hero",
+                     {"when": {"step": "body"}, "use": ["expressions"]})
+        out = assemble_refs(self.store, "hero", "hero", [], drop=["happy.png"],
+                            situation=self.BODY)
+        self.assertEqual(self.fed_names(out), [("front.png", "default"), ("side.png", "default")])
+
+    def test_a_rule_entry_whose_file_is_not_there_is_skipped_with_a_warning(self):
+        self.seed_rules_pool()
+        add_ref_rule(self.store, "hero", "hero",
+                     {"when": {"step": "body"}, "use": ["expressions"]})
+        run_pool(self.store, "hero", "hero")[-1]["file"].unlink()
+        out = assemble_refs(self.store, "hero", "hero", [], situation=self.BODY)
+        self.assertEqual(self.fed_names(out), [("front.png", "default"), ("side.png", "default")])
+        self.assertTrue(any("happy.png" in w for w in out["warnings"]), out["warnings"])
+
+
+class RulesCli(RulesBase):
+    def test_rules_from_the_command_line(self):
+        self.seed_rules_pool()
+        code, out = run("data", "refs-rule-add", "--game", str(self.root), "hero/hero",
+                        "--step", "body", "--use", "expressions,identity")
+        self.assertEqual(code, 0, out)
+        self.assertIn("When the run is the body step, use Expressions, then Identity.", out)
+        code, out = run("data", "refs-rules", "--game", str(self.root), "hero/hero")
+        self.assertEqual(code, 0, out)
+        self.assertIn("would feed: happy.png, front.png, side.png", out)
+        code, out = run("data", "refs-rule-remove", "--game", str(self.root), "hero/hero", "1")
+        self.assertEqual(code, 0, out)
+        code, out = run("data", "refs-rule-remove", "--game", str(self.root), "hero/hero", "1")
+        self.assertEqual(code, 1)
+        self.assertIn("no Situation number 1", out)
+
+
+class RulesMcp(Mcp):
+    def test_refs_rules_round_trip(self):
+        add_ref(self.store, "hero", "hero", self.pic("front.png", b"front"), "identity", "front")
+        args = {"type": "hero", "id": "hero",
+                "when": {"step": "body"}, "use": ["identity"]}
+        refused = self.call("refs_rule_add", args)
+        self.assertTrue(refused.get("isError"), refused)
+        self.call("refs_rule_add", args, write=True)
+        out = self.call("refs_rules", {"type": "hero", "id": "hero"})
+        self.assertEqual(out["subject"][0]["words"],
+                         "When the run is the body step, use Identity.")
+        self.assertEqual(out["subject"][0]["would_feed"], ["front.png"])
+        self.assertEqual(out["type"], [])
+        doc = self.call("refs_rule_remove", {"type": "hero", "id": "hero", "number": 1},
+                        write=True)
+        self.assertEqual(doc["refs"]["ref_rules"], [])
+
+
+class RulesStudio(RulesBase):
+    def test_the_payload_save_and_preview(self):
+        from depthdriver.studio import ref_rules as studio_rules
+        from depthdriver.studio.backend import ApiError, Backend
+
+        self.seed_rules_pool()
+        b = Backend(self.game)
+        payload = b.show("hero")
+        sit = payload["refs"]["situations"]
+        self.assertEqual(sit["subject"], [])
+        self.assertIn("body", [s["id"] for s in sit["steps"]])
+        self.assertIn("edit", [k["id"] for k in sit["kinds"]])
+        self.assertTrue(sit["workflows"])
+
+        rule = {"when": {"step": "body"}, "use": ["expressions", "identity"]}
+        preview = studio_rules.preview_rule(b, "hero", {"rule": rule})
+        self.assertEqual(preview["words"],
+                         "When the run is the body step, use Expressions, then Identity.")
+        self.assertEqual(preview["lines"][0], "Would feed: happy.png, front.png, side.png.")
+        bad = studio_rules.preview_rule(b, "hero", {"rule": {"when": {"step": "body"},
+                                                             "use": ["expressions/grin"]}})
+        self.assertIn("nothing yet", bad["lines"][0])
+        self.assertIn("Expressions — Grin holds no picture yet", bad["lines"][1])
+        refused = studio_rules.preview_rule(b, "hero", {"rule": {"when": {"step": "dance"},
+                                                                 "use": ["identity"]}})
+        self.assertIn("no step 'dance'", refused["error"])
+
+        payload = studio_rules.save_rules(b, "hero", {"rules": [rule]})
+        shown = payload["refs"]["situations"]["subject"]
+        self.assertEqual(len(shown), 1)
+        self.assertEqual(shown[0]["fed"], ["happy.png", "front.png", "side.png"])
+        with self.assertRaises(ApiError):
+            studio_rules.save_rules(b, "hero", {"rules": [rule, rule]})
+
+    def test_the_rule_routes_answer(self):
+        from depthdriver.studio.server import make_api
+
+        self.seed_rules_pool()
+        api = make_api(self.game, False)
+        status, payload = api.handle("POST", "/api/studio/subjects/hero/refs/rules/preview",
+                                     {"rule": {"when": {"step": "body"}, "use": ["expressions"]}})
+        self.assertEqual(status, 200, payload)
+        self.assertEqual(payload["words"], "When the run is the body step, use Expressions.")
+        status, payload = api.handle("POST", "/api/studio/subjects/hero/refs/rules",
+                                     {"rules": [{"when": {"step": "body"}, "use": ["expressions"]}]})
+        self.assertEqual(status, 200, payload)
+        self.assertEqual(len(payload["refs"]["situations"]["subject"]), 1)
 
 
 if __name__ == "__main__":

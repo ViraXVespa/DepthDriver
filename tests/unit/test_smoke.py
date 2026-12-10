@@ -2172,6 +2172,26 @@ class LedgerCoverageTests(unittest.TestCase):
         row = next(r for r in cov["workflows"] if r["id"] == "klein-base-4b")
         self.assertEqual(row["state"], "pass")
 
+    def test_coverage_names_the_code_it_was_computed_with(self):
+        """Issue #833: the report carries the checkout stamp of the code
+        that computed it, and the text report names it under the
+        header — a reader comparing two surfaces can see at a glance
+        whether the two were computed by the same code at all."""
+        doc = {"schema": ledger_mod.SCHEMA, "cases": {}}
+        cov = coverage_mod.coverage(doc, stamp=lambda: "c" * 40)
+        self.assertEqual(cov["code"], {"checkout": "c" * 40})
+        text = coverage_mod.render_text(cov, {})
+        self.assertIn("Figures computed with code from checkout " + "c" * 12, text)
+
+    def test_coverage_names_an_unreadable_checkout_as_such(self):
+        """Code that did not come from a readable checkout carries no
+        stamp, and the report says so instead of staying silent."""
+        doc = {"schema": ledger_mod.SCHEMA, "cases": {}}
+        cov = coverage_mod.coverage(doc, stamp=lambda: None)
+        self.assertEqual(cov["code"], {"checkout": None})
+        text = coverage_mod.render_text(cov, {})
+        self.assertIn("did not come from a readable git checkout", text)
+
     def test_coverage_with_cases_handed_in_never_derives(self):
         """A caller that already holds the case definitions (the studio
         backend, which derives once for several reads — issue #647) can
@@ -5871,6 +5891,87 @@ class WatchTests(unittest.TestCase):
         doc = ledger_mod.load(self.ledger_file)
         self.assertEqual(doc["cases"]["workflow:qwen-int8"]["verdict"], "pass")
 
+    def test_a_stale_checkout_refuses_the_start(self):
+        """Issue #833, the 2026-12-09 evening pinned: the checkout
+        already stands behind current main when the watch starts. The
+        moved-head check can never see this — the loaded stamp IS the
+        stale HEAD, so nothing ever moves — so the start is checked
+        against origin/main, and a positive mismatch refuses: not one
+        case runs, and the log says the checkout is stale, in those
+        words, naming both stamps."""
+        watcher = self._make_watcher(stamp=lambda: "a" * 40,
+                                     remote_stamp=lambda: "b" * 40)
+        outcome = watcher.run()
+        self.assertTrue(outcome.get("stale"))
+        self.assertEqual(outcome["from"], "a" * 40)
+        self.assertEqual(outcome["to"], "b" * 40)
+        self.assertEqual(outcome["ran"], 0)
+        stale = [line for line in self.lines if "the checkout is stale" in line]
+        self.assertEqual(len(stale), 1, self.lines)
+        self.assertIn("a" * 12, stale[0])
+        self.assertIn("b" * 12, stale[0])
+        # Nothing ran: the ledger was never written.
+        self.assertFalse(self.ledger_file.exists())
+
+    def test_a_current_checkout_starts_and_runs(self):
+        """The same check, answered current: the watch starts and works
+        exactly as an unwired one does."""
+        watcher = self._make_watcher(stamp=lambda: "d" * 40,
+                                     remote_stamp=lambda: "d" * 40)
+        self._only(watcher, "workflow:qwen-int8")
+
+        def progress(line):
+            self._progress(line)
+            if "nothing owed" in line:
+                watcher.stop()
+
+        watcher.progress = progress
+        outcome = watcher.run()
+        self.assertFalse(outcome.get("stale"))
+        self.assertFalse(any("the checkout is stale" in line
+                             for line in self.lines), self.lines)
+        doc = ledger_mod.load(self.ledger_file)
+        self.assertEqual(doc["cases"]["workflow:qwen-int8"]["verdict"], "pass")
+
+    def test_an_unreadable_remote_never_refuses(self):
+        """A wired probe that cannot read origin/main is honest
+        ignorance, not a mismatch: the watch says it could not check
+        and works — unknowable must never read as stale."""
+        watcher = self._make_watcher(stamp=lambda: "e" * 40,
+                                     remote_stamp=lambda: None)
+        self._only(watcher, "workflow:qwen-int8")
+
+        def progress(line):
+            self._progress(line)
+            if "nothing owed" in line:
+                watcher.stop()
+
+        watcher.progress = progress
+        outcome = watcher.run()
+        self.assertFalse(outcome.get("stale"))
+        self.assertTrue(any("could not check my checkout" in line
+                            for line in self.lines), self.lines)
+        doc = ledger_mod.load(self.ledger_file)
+        self.assertEqual(doc["cases"]["workflow:qwen-int8"]["verdict"], "pass")
+
+    def test_the_code_note_records_the_loaded_stamp(self):
+        """The holder's code is recorded through the seam at startup —
+        the lock's note_code in production — so the surfaces that
+        report on the watch can name the code it is running."""
+        recorded: list[str] = []
+        watcher = self._make_watcher(stamp=lambda: "f" * 40,
+                                     code_note=recorded.append)
+        self._only(watcher, "workflow:qwen-int8")
+
+        def progress(line):
+            self._progress(line)
+            if "nothing owed" in line:
+                watcher.stop()
+
+        watcher.progress = progress
+        watcher.run()
+        self.assertEqual(recorded, ["f" * 40])
+
 
 class CheckoutHeadTests(unittest.TestCase):
     """The code-currency probe and the re-exec, against real git."""
@@ -5906,6 +6007,45 @@ class CheckoutHeadTests(unittest.TestCase):
     def test_checkout_head_is_none_where_there_is_no_checkout(self):
         self.assertIsNone(watch_mod.checkout_head(self.base))
         self.assertIsNone(watch_mod.checkout_head(self.base / "missing"))
+
+    def _git_in(self, root: Path, *args: str) -> str:
+        done = subprocess.run(["git", "-C", str(root), *args],
+                              capture_output=True, text=True, check=True)
+        return done.stdout.strip()
+
+    def test_checkout_remote_head_reads_origin_main_and_follows_it(self):
+        """The stale-start probe against real git: a clone's origin/main
+        is the source repo's HEAD, and after the source moves and the
+        probe fetches, the probe reads the new HEAD — the movement a
+        starting watch must be able to see."""
+        source = self.base / "source"
+        source.mkdir()
+        self._git_in(source, "init", "-q", "-b", "main")
+        (source / "code.py").write_text("one\n", encoding="utf-8")
+        self._git_in(source, "add", ".")
+        self._git_in(source, "-c", "user.email=t@t", "-c", "user.name=t",
+                     "commit", "-q", "-m", "one")
+        clone = self.base / "clone"
+        subprocess.run(["git", "clone", "-q", str(source), str(clone)],
+                       capture_output=True, text=True, check=True)
+        first = watch_mod.checkout_remote_head(clone)
+        self.assertEqual(first, self._git_in(source, "rev-parse", "HEAD"))
+        (source / "code.py").write_text("two\n", encoding="utf-8")
+        self._git_in(source, "add", ".")
+        self._git_in(source, "-c", "user.email=t@t", "-c", "user.name=t",
+                     "commit", "-q", "-m", "two")
+        moved = watch_mod.checkout_remote_head(clone)
+        self.assertEqual(moved, self._git_in(source, "rev-parse", "HEAD"))
+        self.assertNotEqual(first, moved)
+
+    def test_checkout_remote_head_is_none_without_an_origin(self):
+        self._git("init", "-q")
+        (self.base / "code.py").write_text("one\n", encoding="utf-8")
+        self._git("add", ".")
+        self._git("-c", "user.email=t@t", "-c", "user.name=t",
+                  "commit", "-q", "-m", "one")
+        self.assertIsNone(watch_mod.checkout_remote_head(self.base))
+        self.assertIsNone(watch_mod.checkout_remote_head(self.base / "missing"))
 
     def test_reexec_replays_the_same_command(self):
         with mock.patch.object(watch_mod.os, "execv") as execv:
@@ -6008,6 +6148,33 @@ class LockTests(unittest.TestCase):
         self.assertEqual(doc["activity"],
                          {"kind": "waiting", "since": "2026-12-08T10:05:00-06:00"})
         lock.release()
+
+    def test_code_is_recorded_in_the_lock(self):
+        """The holder's code stamp rides in its lock beside the pid and
+        the activity (issue #833), and status() hands it to the lock's
+        readers — the Smoke page names the watch's code beside its own
+        figures, so two surfaces on different code stop presenting as
+        one contradiction with no visible cause."""
+        ledger = Path(self.td.name) / "smoke.json"
+        lock = watch_mod.WatchLock(self.path)
+        self.assertIsNone(lock.acquire())
+        lock.note_code("e" * 40)
+        doc = json.loads(self.path.read_text(encoding="utf-8"))
+        self.assertEqual(doc["code"], "e" * 40)
+        self.assertEqual(doc["pid"], os.getpid())
+        self.assertIn("started", doc)
+        # Recording activity afterwards keeps the code, and vice versa.
+        lock.note_activity({"kind": "waiting", "since": "2026-12-08T10:05:00-06:00"})
+        doc = json.loads(self.path.read_text(encoding="utf-8"))
+        self.assertEqual(doc["code"], "e" * 40)
+        self.assertEqual(doc["activity"]["kind"], "waiting")
+        self.assertEqual(watch_mod.status(ledger)["code"], "e" * 40)
+        lock.release()
+
+    def test_code_from_a_non_holder_writes_nothing(self):
+        lock = watch_mod.WatchLock(self.path)
+        lock.note_code("e" * 40)
+        self.assertFalse(self.path.exists())
 
     def test_activity_from_a_non_holder_writes_nothing(self):
         """Only the holder records: a lock this process never acquired is
