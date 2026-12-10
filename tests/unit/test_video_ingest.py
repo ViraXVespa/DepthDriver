@@ -1,0 +1,286 @@
+"""Video ingest (issue #1012): a video becomes citable source material.
+
+The clips are made here with ffmpeg's own colour sources — three solid
+segments (red, blue, green, two seconds each) — so the extraction controls
+have known changes at known times: nothing changes inside a segment, and the
+whole picture changes at t=2 and t=4.
+"""
+import io
+import json
+import unittest
+from contextlib import redirect_stdout
+from pathlib import Path
+
+from depthdriver import clip
+from depthdriver.cli.main import main
+from depthdriver.config.load import load_game
+from depthdriver.video_ingest import (citation, format_time, frame_at,
+                                      ingest_video, list_videos, load_video,
+                                      parse_citation, parse_time, remove_video)
+from tests.helpers import cleanup, fresh_game
+
+needs_ffmpeg = unittest.skipUnless(clip.have_ffmpeg(), "ffmpeg not installed")
+
+
+def make_segments(path: Path, segments=("red", "blue", "green"), sec=2) -> Path:
+    args = []
+    for colour in segments:
+        args += ["-f", "lavfi", "-i", f"color=c={colour}:size=160x90:rate=12:duration={sec}"]
+    streams = "".join(f"[{i}]" for i in range(len(segments)))
+    args += ["-filter_complex", f"{streams}concat=n={len(segments)}:v=1:a=0",
+             "-pix_fmt", "yuv420p", "-c:v", "libx264", str(path)]
+    clip.run(args)
+    return path
+
+
+@needs_ffmpeg
+class VideoIngest(unittest.TestCase):
+    def setUp(self):
+        self.root = fresh_game()
+        self.game = load_game(self.root)
+        self.src = make_segments(self.root / "appeal.mp4")
+
+    def tearDown(self):
+        cleanup(self.root)
+
+    def test_interval_floor_only(self):
+        rec = ingest_video(self.game, self.src, video_id="appeal",
+                           interval=2.0, diff_threshold=None, sample_step=0.5)
+        times = [f["t"] for f in rec["frames"]]
+        self.assertEqual(times, [0.0, 2.0, 4.0])
+        self.assertEqual([f["why"] for f in rec["frames"]],
+                         ["first", "interval", "interval"])
+        for row in rec["frames"]:
+            self.assertTrue((self.root / "depthdriver" / "sources" / "video"
+                             / "appeal" / "frames" / row["file"]).is_file())
+        self.assertTrue((self.root / "depthdriver" / "sources" / "video"
+                         / "appeal" / "video.mp4").is_file())
+
+    def test_diff_trigger_only(self):
+        rec = ingest_video(self.game, self.src, video_id="appeal",
+                           interval=0, diff_threshold=0.1, sample_step=0.5)
+        times = [f["t"] for f in rec["frames"]]
+        self.assertEqual(times, [0.0, 2.0, 4.0])
+        self.assertEqual([f["why"] for f in rec["frames"]], ["first", "diff", "diff"])
+        self.assertTrue(all(f["diff"] is None or f["diff"] >= 0.1
+                            for f in rec["frames"][1:]))
+
+    def test_controls_compose_diff_fires_between_ticks(self):
+        # A 3s floor alone would take 0 and 3 (inside the blue segment); the
+        # diff trigger must catch the cuts at 2 and 4 between the ticks.
+        rec = ingest_video(self.game, self.src, video_id="appeal",
+                           interval=3.0, diff_threshold=0.1, sample_step=0.5)
+        times = [f["t"] for f in rec["frames"]]
+        self.assertIn(2.0, times)
+        self.assertIn(4.0, times)
+
+    def test_both_controls_off_is_refused(self):
+        with self.assertRaises(ValueError):
+            ingest_video(self.game, self.src, video_id="appeal",
+                         interval=0, diff_threshold=None)
+
+    def test_provenance_and_duplicate_refusal(self):
+        rec = ingest_video(self.game, self.src, video_id="appeal",
+                           url="https://example.invalid/post/1", post_id="42",
+                           date="2026-12-10", interval=2.0, diff_threshold=None)
+        self.assertEqual(rec["provenance"]["url"], "https://example.invalid/post/1")
+        self.assertEqual(rec["provenance"]["post_id"], "42")
+        self.assertEqual(rec["provenance"]["file"], "appeal.mp4")
+        self.assertEqual(rec["transcript"]["provider"], None)
+        self.assertIn("not been run", rec["transcript"]["problem"])
+        with self.assertRaises(ValueError):
+            ingest_video(self.game, self.src, video_id="appeal")
+
+    def test_list_load_frame_remove(self):
+        ingest_video(self.game, self.src, video_id="appeal",
+                     interval=2.0, diff_threshold=None, sample_step=0.5)
+        rows = list_videos(self.game)
+        self.assertEqual([r["id"] for r in rows], ["appeal"])
+        self.assertEqual(rows[0]["frames"], 3)
+        self.assertFalse(rows[0]["has_transcript"])
+        row = frame_at(self.game, "appeal", "00:02")
+        self.assertEqual(row["t"], 2.0)
+        self.assertEqual(row["citation"], "appeal@00:02")
+        near = frame_at(self.game, "appeal", 3.4)
+        self.assertEqual(near["t"], 4.0)  # nearest extraction, its own time stated
+        self.assertEqual(load_video(self.game, "appeal")["id"], "appeal")
+        remove_video(self.game, "appeal")
+        self.assertEqual(list_videos(self.game), [])
+        with self.assertRaises(ValueError):
+            load_video(self.game, "appeal")
+
+    def test_cli_round_trip(self):
+        out = io.StringIO()
+        with redirect_stdout(out):
+            code = main(["video", "ingest", "--game", str(self.root),
+                         str(self.src), "--id", "appeal", "--interval", "2",
+                         "--no-diff", "--sample-step", "0.5"])
+        self.assertEqual(code, 0)
+        self.assertIn("appeal@00:02", out.getvalue())
+        out = io.StringIO()
+        with redirect_stdout(out):
+            code = main(["video", "frame", "--game", str(self.root),
+                         "appeal@00:02", "--json"])
+        self.assertEqual(code, 0)
+        self.assertEqual(json.loads(out.getvalue())["t"], 2.0)
+
+
+def make_talking(path: Path, sec=4) -> Path:
+    """A clip with an audio track (a tone — the fixture providers do the talking)."""
+    clip.run(["-f", "lavfi", "-i", f"color=c=red:size=160x90:rate=12:duration={sec}",
+              "-f", "lavfi", "-i", f"sine=frequency=440:duration={sec}",
+              "-pix_fmt", "yuv420p", "-c:v", "libx264", "-c:a", "aac", "-shortest", str(path)])
+    return path
+
+
+@needs_ffmpeg
+class VideoTranscribe(unittest.TestCase):
+    def setUp(self):
+        self.root = fresh_game()
+        self.game = load_game(self.root)
+        self.src = make_talking(self.root / "appeal.mp4")
+        ingest_video(self.game, self.src, video_id="appeal",
+                     interval=2.0, diff_threshold=None, sample_step=0.5)
+
+    def tearDown(self):
+        cleanup(self.root)
+
+    def test_fixture_provider_segments_land_on_the_record(self):
+        from depthdriver.video_transcribe import FixtureTranscriber, transcribe_video
+        rec = transcribe_video(self.game, "appeal", transcriber=FixtureTranscriber(
+            [{"start": 2.0, "end": 3.5, "text": "the hats are gone"},
+             {"start": 0.5, "end": 2.0, "text": "hear me out"}]))
+        self.assertEqual(rec["transcript"]["provider"], "fixture")
+        self.assertEqual([s["text"] for s in rec["transcript"]["segments"]],
+                         ["hear me out", "the hats are gone"])  # time order
+        self.assertIsNone(rec["transcript"]["problem"])
+        self.assertTrue(list_videos(self.game)[0]["has_transcript"])
+        self.assertEqual(load_video(self.game, "appeal")["transcript"]["provider"], "fixture")
+
+    def test_command_provider_is_a_real_boundary(self):
+        import sys
+        from depthdriver.video_transcribe import CommandTranscriber, transcribe_video
+        script = self.root / "fake_whisper.py"
+        script.write_text(
+            "import json, sys\n"
+            "json.dump([{'start': 0, 'end': 1.5, 'text': 'from the command'}], open(sys.argv[2], 'w'))\n")
+        rec = transcribe_video(self.game, "appeal", transcriber=CommandTranscriber(
+            f"{sys.executable} {script} {{audio}} {{out}}"))
+        self.assertEqual(rec["transcript"]["provider"], "command")
+        self.assertEqual(rec["transcript"]["segments"][0]["text"], "from the command")
+
+    def test_no_provider_configured_says_so(self):
+        from unittest import mock
+        from depthdriver.video_transcribe import transcribe_video
+        with mock.patch("depthdriver.video_transcribe.load_host", return_value={}):
+            rec = transcribe_video(self.game, "appeal")
+        self.assertIsNone(rec["transcript"]["provider"])
+        self.assertIn("[whisper]", rec["transcript"]["problem"])
+
+    def test_no_audio_track_says_so(self):
+        from depthdriver.video_transcribe import FixtureTranscriber, transcribe_video
+        silent = make_segments(self.root / "silent.mp4", segments=("red",), sec=2)
+        ingest_video(self.game, silent, video_id="silent",
+                     interval=2.0, diff_threshold=None)
+        rec = transcribe_video(self.game, "silent",
+                               transcriber=FixtureTranscriber([{"start": 0, "end": 1, "text": "x"}]))
+        self.assertIn("no audio track", rec["transcript"]["problem"])
+
+
+@needs_ffmpeg
+class VideoMcp(unittest.TestCase):
+    """The read-back through the MCP server — the way agents drive DD."""
+
+    def setUp(self):
+        self.root = fresh_game()
+        self.game = load_game(self.root)
+        self.src = make_segments(self.root / "appeal.mp4")
+        ingest_video(self.game, self.src, video_id="appeal",
+                     interval=2.0, diff_threshold=None, sample_step=0.5)
+
+    def tearDown(self):
+        cleanup(self.root)
+
+    def call(self, name, args=None, write=False):
+        from depthdriver.mcp.server import serve
+        from depthdriver.studio.backend import Backend
+        req = {"jsonrpc": "2.0", "id": 1, "method": "tools/call",
+               "params": {"name": name, "arguments": args or {}}}
+        out = io.StringIO()
+        serve(Backend(self.game), write=write, inp=io.StringIO(json.dumps(req) + "\n"), out=out)
+        row = json.loads(out.getvalue().splitlines()[0])
+        if "error" in row:
+            return {"error": row["error"]}
+        if row["result"].get("isError"):
+            return {"isError": True, "text": row["result"]["content"][0]["text"]}
+        return json.loads(row["result"]["content"][0]["text"])
+
+    def test_sources_source_frame(self):
+        rows = self.call("video_sources")
+        self.assertEqual([r["id"] for r in rows["videos"]], ["appeal"])
+        rec = self.call("video_source", {"id": "appeal"})
+        self.assertEqual(len(rec["frames"]), 3)
+        frame = self.call("video_frame", {"id": "appeal", "at": "00:02"})
+        self.assertEqual(frame["citation"], "appeal@00:02")
+        self.assertTrue(Path(frame["path"]).is_file())
+
+    def test_ingest_tool_needs_write_and_lands(self):
+        refused = self.call("video_ingest", {"file": str(self.src), "id": "second"})
+        self.assertTrue(refused.get("isError"))
+        done = self.call("video_ingest", {"file": str(self.src), "id": "second",
+                                          "interval": 2.0, "diff": None}, write=True)
+        self.assertEqual(done["id"], "second")
+        self.assertEqual(done["frames"], 3)
+
+
+@needs_ffmpeg
+class VideoScreenText(unittest.TestCase):
+    def setUp(self):
+        self.root = fresh_game()
+        self.game = load_game(self.root)
+        self.src = make_segments(self.root / "appeal.mp4")
+        ingest_video(self.game, self.src, video_id="appeal",
+                     interval=2.0, diff_threshold=None, sample_step=0.5)
+
+    def tearDown(self):
+        cleanup(self.root)
+
+    def test_fixture_reader_entries_carry_citations(self):
+        from depthdriver.video_text import FixtureTextReader, read_screen_text
+        rec = read_screen_text(self.game, "appeal", reader=FixtureTextReader(
+            {"frame-0002.png": "HATS ARE GONE"}))
+        st = rec["screen_text"]
+        self.assertEqual(st["provider"], "fixture")
+        self.assertEqual(st["frames_read"], 3)
+        self.assertEqual(st["entries"], [{"n": 2, "t": 2.0, "citation": "appeal@00:02",
+                                          "text": "HATS ARE GONE"}])
+        self.assertTrue(list_videos(self.game)[0]["has_screen_text"])
+
+    def test_no_tesseract_says_so(self):
+        from unittest import mock
+        from depthdriver.video_text import read_screen_text
+        with mock.patch("depthdriver.video_text.ocr.have_tesseract", return_value=False):
+            rec = read_screen_text(self.game, "appeal")
+        self.assertIsNone(rec["screen_text"]["provider"])
+        self.assertIn("Tesseract", rec["screen_text"]["problem"])
+        self.assertEqual(rec["screen_text"]["entries"], [])
+
+
+class Times(unittest.TestCase):
+    def test_parse_and_format(self):
+        self.assertEqual(parse_time("01:23"), 83.0)
+        self.assertEqual(parse_time("1:02:03.5"), 3723.5)
+        self.assertEqual(parse_time(12), 12.0)
+        self.assertEqual(format_time(83.0), "01:23")
+        self.assertEqual(format_time(83.5), "01:23.5")
+        self.assertEqual(format_time(3723.5), "1:02:03.5")
+        self.assertEqual(parse_citation("appeal@01:23"), ("appeal", 83.0))
+        self.assertEqual(citation("appeal", 83.0), "appeal@01:23")
+        with self.assertRaises(ValueError):
+            parse_time("soon")
+        with self.assertRaises(ValueError):
+            parse_citation("appeal")
+
+
+if __name__ == "__main__":
+    unittest.main()
