@@ -1,0 +1,209 @@
+// The Smoke payload's shapes, as the studio API carries them — the
+// same payload the old Smoke page consumes (backend._smoke_payload:
+// coverage rows with each entry's kept outputs attached, the notes
+// store's records riding on the rows). Nothing here is invented for
+// the app: a field exists because the payload carries it, and the
+// words for it live in the components that render it.
+
+export interface ArtifactRef {
+  name: string;
+  kind: string; // image | mesh | sound | video | text | file (artifacts.kind_of)
+  slot?: string;
+  path?: string;
+  /** What the file was to the run, in plain words (kept inputs only). */
+  role?: string;
+  exists: boolean;
+  url?: string;
+  /** A mesh's preview-grade copy (#708): the stage judges shape from
+   * the light derivative; the true file stays at `url`. */
+  preview_url?: string;
+}
+
+export interface RunSnapshot {
+  at: string;
+  fingerprint: string;
+  verdict: string;
+}
+
+export interface NoteResolution {
+  at: string;
+  by: string | null;
+  text: string;
+}
+
+export interface SmokeNote {
+  id: string;
+  at: string;
+  by: string | null;
+  text: string;
+  flagged: boolean;
+  run: RunSnapshot | null;
+  resolution?: NoteResolution | null;
+  edited_at?: string;
+}
+
+/** A review or a skip: the queue's per-run human records (#561). */
+export interface QueueRecord {
+  at: string;
+  by: string | null;
+  run: RunSnapshot | null;
+}
+
+export interface KnownIssue {
+  number: number;
+  title: string | null;
+  at: string;
+  by: string | null;
+  /** Read in where the payload is built; null where no state could
+   * be read — unknown never resurfaces a parked case. */
+  state?: string | null;
+}
+
+export interface KnownRecord {
+  run: RunSnapshot | null;
+  issues: KnownIssue[];
+  parked: QueueRecord | null;
+  resurfaced?: boolean;
+}
+
+export interface Suspicion {
+  source?: string;
+  class?: string;
+  part?: string;
+  text?: string;
+  outcome?: string; // corroborated | refuted | indeterminate
+  reason?: string;
+  measurements?: Record<string, unknown>;
+}
+
+export interface Corroboration {
+  state?: string; // flagged | unverified | not_run | clean
+  suspicions?: Suspicion[];
+  flag_written?: boolean;
+  problems?: string[];
+}
+
+export interface EntryReview {
+  outcome?: string; // pass | fail | unparseable
+  answers?: { performed?: boolean; looks_correct?: boolean; clear?: boolean } | null;
+  explanation?: string;
+  workflow?: string;
+  model?: string;
+  at?: string;
+  fingerprint?: string;
+  corroboration?: Corroboration | null;
+}
+
+export interface SmokeRequest {
+  prompt?: string;
+  negative?: string;
+  workflow?: string;
+  seed?: number;
+  size?: [number, number];
+  models?: string[];
+  action?: string;
+  args?: Record<string, unknown>;
+  settings?: Record<string, unknown>;
+  setups?: SmokeRequest[];
+}
+
+export interface SmokeEntry {
+  at: string;
+  by?: string | null;
+  machine?: string;
+  verdict?: string;
+  fingerprint?: string;
+  seconds?: number | null;
+  vram_mib?: number | null;
+  measurements?: Record<string, unknown>;
+  problems?: string[];
+  artifacts?: ArtifactRef[];
+  fail_artifacts?: ArtifactRef[];
+  fail_at?: string;
+  inputs?: ArtifactRef[];
+  fail_inputs?: ArtifactRef[];
+  request?: SmokeRequest;
+  fail_request?: SmokeRequest;
+  review?: EntryReview;
+  notProven?: string[];
+}
+
+export interface SmokeAsk {
+  prompt?: string | null;
+  negative?: string | null;
+  pictures?: string[];
+  mask?: string | null;
+  mesh?: string | null;
+}
+
+export interface SmokeRow {
+  id: string;
+  label: string;
+  kind?: string;
+  action?: string;
+  type?: string;
+  step?: string;
+  op?: string;
+  brick?: string;
+  state: string;
+  case: string | null;
+  ask: SmokeAsk | null;
+  entry: SmokeEntry | null;
+  entry_current: boolean;
+  expects_inputs: boolean;
+  notes: SmokeNote[];
+  flagged: number;
+  review: QueueRecord | null;
+  skip: QueueRecord | null;
+  known: KnownRecord | null;
+  proof_failed: boolean;
+}
+
+export interface WatcherActivity {
+  kind: string; // running | reviewing | waiting
+  case?: string;
+  label?: string;
+  since?: string;
+}
+
+export interface WatcherState {
+  started?: string;
+  activity?: WatcherActivity | null;
+  code?: string;
+}
+
+export interface ReviewerRow {
+  model?: string;
+  structural?: boolean;
+  reviews: number;
+  raised: number;
+  corroborated: number;
+  refuted: number;
+  indeterminate: number;
+}
+
+export interface SmokePayload {
+  simulated: boolean;
+  watcher: WatcherState | null;
+  code: { checkout: string | null };
+  counts: Record<string, number>;
+  flagged: number;
+  vl_flagged: number;
+  reviewers: ReviewerRow[];
+  covered: number;
+  total: number;
+  workflows: SmokeRow[];
+  actions: SmokeRow[];
+  territory: SmokeRow[];
+  ops: SmokeRow[];
+  models: { file: string; workflows: string[]; state: string }[];
+  cases: Record<string, string>;
+  skip_reasons: Record<string, string>;
+}
+
+export const allRows = (d: SmokePayload): SmokeRow[] => [
+  ...d.workflows,
+  ...d.actions,
+  ...(d.territory || []),
+  ...(d.ops || []),
+];
