@@ -625,9 +625,14 @@ export function Smoke() {
           <div className="smoke-status" data-status={status.key}>
             <span className="smoke-live-dot" aria-hidden="true" />
             <span className="smoke-status-word">{STATUS_WORDS[status.key]}</span>
-            <span className="smoke-status-line">{status.sentence}</span>
+            <span className="smoke-status-line">
+              {status.sentence}
+              {activity && (activity.kind === "running" || activity.kind === "reviewing") && data.watcher?.code
+                ? ` Its code is from checkout ${data.watcher.code.slice(0, 12)}.`
+                : ""}
+            </span>
           </div>
-          {heartbeat ? (
+          {heartbeat && !(activity && (activity.kind === "running" || activity.kind === "reviewing")) ? (
             <p
               className={`small smoke-heartbeat ${heartbeat.warn ? "warn" : "muted"}`}
               style={{ margin: "6px 0 0" }}
