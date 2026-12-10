@@ -12,7 +12,7 @@ import {
 } from "./categories";
 import { inputView } from "./media";
 import {
-  CaseRow, CompareCell, KIND_ORDER, KIND_WORD, StandingAsk, askKey, kindOf, methodLine,
+  CaseRow, CompareCell, KIND_ORDER, KIND_WORD, StandingAsk, askKey, kindOf,
   reviewAskOf, sharedInputsOf, type RegistryShape,
 } from "./record";
 import { allRows, type SmokePayload, type SmokeRow } from "./types";
@@ -32,7 +32,6 @@ function CompareGroup({
     <details className="details smoke-group" open>
       <summary>{rows.length} cases asked the same thing</summary>
       {ask ? <StandingAsk title="What was asked" ask={ask} /> : null}
-      {rows[0]?.ask ? <p className="small muted">{methodLine(rows[0].ask)}</p> : null}
       {shared.inputs ? (
         <div className="smoke-media">
           <p className="smoke-media-head">What they were given</p>
