@@ -23,7 +23,7 @@ Runs the affected unit tests plus the always-run cross-cutting set
 (tools/affected_tests.py ALWAYS_RUN: the tests whose verdict depends on the
 tree as a whole, which the import-based selection cannot be trusted to
 pick), or the full suite with --full, plus the fast
-cross-cutting guards that are never skipped: release check, generated lists,
+cross-cutting guards: release check, generated lists,
 hardware profiles, the VRAM-figure guard, the docs guards (workflow notes,
 model license rows, starter-type counts, the workflow title table, the
 telemetry event list), the generated CLI table and the
@@ -31,6 +31,14 @@ generated MCP tool inventory, the studio app bundle's freshness when the
 change touches the app (tools/build_app.py --check), dd check on the
 fake game and a fresh dd
 init, and the wheel build + install smoke. Stops at the first failing step.
+
+On the PR path in CI (--base given, --full not) the guards are scoped to
+the change (issue #894): each guard runs exactly when the change touches
+its inputs (tools/affected_tests.py GUARD_INPUTS), because a generated
+surface's freshness depends only on its inputs — running them all on
+every PR made any merge to main stale every open branch. The release
+check still always runs (its scope is the PR's own files). A push to
+main (--full) and a local run without --base run every guard, as before.
 
 The e2e suites are opt-in locally: they run here only with --e2e, as the
 last steps, and only when the change needs them (the studio or the e2e run
@@ -231,8 +239,9 @@ def run_step_chains(chains: list[list[tuple[str, list[str], dict[str, str] | Non
     return None
 
 
-def guard_steps(files: list[str], tmp_path: Path) -> list[tuple[str, list[str], dict[str, str] | None]]:
-    """The never-skipped cross-cutting guards, in run order: SHORTEST FIRST
+def guard_steps(files: list[str], tmp_path: Path, scoped: bool = False
+                ) -> list[tuple[str, list[str], dict[str, str] | None]]:
+    """The cross-cutting guards, in run order: SHORTEST FIRST
     (issue #867, Vira's rule), so a cheap failure surfaces before the long
     steps are paid for. Durations are the phase timings measured on CI run
     48464440096 (the #859 audit's sample): roadmap 0.03s, VRAM 0.2s, MCP
@@ -246,37 +255,52 @@ def guard_steps(files: list[str], tmp_path: Path) -> list[tuple[str, list[str], 
     worker VM 2026-12-09, npm ci alone 36s of it) and goes last; the
     wheel smoke (15s on CI) runs after the guards in main() - the one
     inversion, disclosed on PR #863: the wheel is a packaging smoke, not
-    a tree check, and it is the guards job's final word either way."""
-    steps: list[tuple[str, list[str], dict[str, str] | None]] = [
-        ("roadmap is current (GameRight check on design/roadmap.yaml)",
+    a tree check, and it is the guards job's final word either way.
+
+    With scoped=True (the PR path in CI: --base given, --full not), a
+    guard runs only when the change touches its inputs
+    (tools/affected_tests.py GUARD_INPUTS, issue #894): a generated
+    surface's freshness depends only on its inputs, so a change that
+    touches none of them cannot stale it, and another branch's landing
+    cannot redden this one through it. The release check always runs —
+    its scope is the PR's own files. Unscoped (a push to main, a local
+    run without --base) every guard runs, as before."""
+    tagged: list[tuple[str, str, list[str], dict[str, str] | None]] = [
+        ("roadmap", "roadmap is current (GameRight check on design/roadmap.yaml)",
          [VENV, "tools/roadmap_check.py"], None),
-        ("VRAM figures agree with the catalog", [VENV, "tools/vram_check.py"], None),
-        ("MCP doc inventory matches the registry", [VENV, "tools/mcp_doc.py"], None),
-        ("CLI reference matches the parser", [VENV, "tools/cli_doc.py"], None),
-        ("showcase page is current", [VENV, "tools/build_showcase.py"], None),
-        ("docs copies agree with their sources", [VENV, "tools/docs_check.py"], None),
-        ("hardware profiles are valid", [VENV, "dd.py", "profiles", "--check"], None),
-        ("generated game list is current",
+        ("vram", "VRAM figures agree with the catalog", [VENV, "tools/vram_check.py"], None),
+        ("mcp_doc", "MCP doc inventory matches the registry", [VENV, "tools/mcp_doc.py"], None),
+        ("cli_doc", "CLI reference matches the parser", [VENV, "tools/cli_doc.py"], None),
+        ("showcase", "showcase page is current", [VENV, "tools/build_showcase.py"], None),
+        ("docs", "docs copies agree with their sources", [VENV, "tools/docs_check.py"], None),
+        ("profiles", "hardware profiles are valid", [VENV, "dd.py", "profiles", "--check"], None),
+        ("game_list", "generated game list is current",
          [VENV, "dd.py", "build-list", "--game", "tests/fixtures/minigame", "--check"], None),
-        ("dd check on the fake game", [VENV, "dd.py", "check", "--game", "tests/fixtures/minigame"], None),
+        ("dd_check", "dd check on the fake game",
+         [VENV, "dd.py", "check", "--game", "tests/fixtures/minigame"], None),
     ]
     host = tmp_path / "host.toml"
     newgame = tmp_path / "newgame"
-    steps.append(("dd check on a fresh dd init",
-                  [VENV, "dd.py", "init", str(newgame), "--name", "CI Game"],
-                  {"DD_HOST_FILE": str(host)}))
-    steps.append(("dd check on the fresh game",
-                  [VENV, "dd.py", "check", "--game", str(newgame)], None))
-    steps.append(("build-list on the fresh game",
-                  [VENV, "dd.py", "build-list", "--game", str(newgame), "--check"], None))
-    steps.append(("release check", [VENV, "tools/release_check.py"], None))
-    if any(f.startswith("depthdriver/studio/app/") or f == "tools/build_app.py" for f in files):
+    tagged.append(("fresh_init", "dd check on a fresh dd init",
+                   [VENV, "dd.py", "init", str(newgame), "--name", "CI Game"],
+                   {"DD_HOST_FILE": str(host)}))
+    tagged.append(("fresh_init", "dd check on the fresh game",
+                   [VENV, "dd.py", "check", "--game", str(newgame)], None))
+    tagged.append(("fresh_init", "build-list on the fresh game",
+                   [VENV, "dd.py", "build-list", "--game", str(newgame), "--check"], None))
+    tagged.append(("release", "release check", [VENV, "tools/release_check.py"], None))
+    if affected_tests.guard_needed("app_bundle", files):
         # The SPA freshness guard (SPA design §3.2): the committed bundle
         # must be what the committed source builds. Only for changes that
         # touch the app — Node is a VM-side build tool, and unrelated PRs
-        # never pay for it.
-        steps.append(("studio app bundle is current", [VENV, "tools/build_app.py", "--check"], None))
-    return steps
+        # never pay for it. (This guard has always been input-scoped;
+        # it is the model the others now follow on the PR path.)
+        tagged.append(("app_bundle", "studio app bundle is current",
+                       [VENV, "tools/build_app.py", "--check"], None))
+    if scoped:
+        needed = affected_tests.needed_guards(files)
+        tagged = [step for step in tagged if step[0] in needed]
+    return [(name, cmd, env) for _guard, name, cmd, env in tagged]
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -340,18 +364,34 @@ def main(argv: list[str] | None = None) -> int:
         # and the order here costs nothing. The e2e chains stay last:
         # they are the longest phase and the only opt-in one.
         steps: list[tuple[str, list[str], dict[str, str] | None]] = []
+        # The PR path in CI passes --base (and not --full): its guards are
+        # scoped to the surfaces this change touches (issue #894). A push
+        # to main passes --full and a local run without --base keeps the
+        # unscoped behaviour — every guard runs.
+        scoped = args.base is not None and not args.full
         if args.only in ("all", "guards"):
-            steps.extend(guard_steps(files, tmp_path))
+            steps.extend(guard_steps(files, tmp_path, scoped=scoped))
+            if scoped:
+                ran = {name for name, _cmd, _env in steps}
+                skipped = [name for name, _cmd, _env in
+                           guard_steps(files, tmp_path) if name not in ran]
+                print(f"check_pr: guards scoped to this change (issue #894); "
+                      f"skipped as untouched: {', '.join(skipped) or 'none'}",
+                      flush=True)
         for name, cmd, env in steps:
             print(f"== {name}", flush=True)
             if run(cmd, env=env):
                 print(f"check_pr: FAILED at: {name}")
                 return 1
         if args.only in ("all", "guards"):
-            print("== wheel build + install smoke", flush=True)
-            if wheel_smoke(tmp_path):
-                print("check_pr: FAILED at: wheel build + install smoke")
-                return 1
+            if scoped and not affected_tests.guard_needed("wheel", files):
+                print("== wheel build + install smoke: skipped — this change "
+                      "touches no package input (issue #894)", flush=True)
+            else:
+                print("== wheel build + install smoke", flush=True)
+                if wheel_smoke(tmp_path):
+                    print("check_pr: FAILED at: wheel build + install smoke")
+                    return 1
         if args.only in ("all", "units") and unit_step is not None:
             name, cmd, env = unit_step
             print(f"== {name}", flush=True)

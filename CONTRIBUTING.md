@@ -93,9 +93,14 @@ python tools/check_pr.py
 ```
 
 It runs the unit tests your change touches (picked by `tools/affected_tests.py`)
-plus the fast cross-cutting guards that are never skipped: release check,
+plus the fast cross-cutting guards: release check,
 generated lists, hardware profiles, `dd check` on the fake game and a fresh
-`dd init`, and the wheel build + install smoke. It also tells you whether the
+`dd init`, and the wheel build + install smoke. On the PR path in CI the
+guards are scoped to the surfaces your change touches (issue #894: each
+guard's inputs are declared in `tools/affected_tests.py`'s GUARD_INPUTS, and
+a guard whose inputs the change never touches is skipped — the release check
+always runs, since its scope is the PR's own files). A local run and a push
+to main run every guard. It also tells you whether the
 e2e runs are needed for your change. The e2e suites are opt-in locally: pass
 `--e2e` and check_pr runs them (when the change needs them) as its last
 steps; without it, a change that needs them gets a plain-words notice that

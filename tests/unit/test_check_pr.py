@@ -63,6 +63,58 @@ class E2eGate(unittest.TestCase):
         self.assertIsNone(notice)
 
 
+def step_names(steps):
+    return [name for name, _cmd, _env in steps]
+
+
+class GuardSteps(unittest.TestCase):
+    def test_unscoped_runs_every_guard_as_before(self):
+        names = step_names(cp.guard_steps(["docs/SMOKE.md"], Path("/tmp/x")))
+        for expected in ("roadmap is current (GameRight check on design/roadmap.yaml)",
+                         "MCP doc inventory matches the registry",
+                         "CLI reference matches the parser",
+                         "showcase page is current",
+                         "release check"):
+            self.assertIn(expected, names)
+
+    def test_scoped_docs_change_skips_the_generated_surface_guards(self):
+        names = step_names(cp.guard_steps(["docs/SMOKE.md"], Path("/tmp/x"),
+                                          scoped=True))
+        self.assertIn("docs copies agree with their sources", names)
+        self.assertIn("release check", names)  # always: its scope is the PR's files
+        for skipped in ("roadmap is current (GameRight check on design/roadmap.yaml)",
+                        "VRAM figures agree with the catalog",
+                        "MCP doc inventory matches the registry",
+                        "CLI reference matches the parser",
+                        "showcase page is current",
+                        "hardware profiles are valid",
+                        "generated game list is current",
+                        "dd check on the fake game"):
+            self.assertNotIn(skipped, names, skipped)
+
+    def test_scoped_surface_change_still_runs_its_guard(self):
+        names = step_names(cp.guard_steps(["depthdriver/mcp/server.py"],
+                                          Path("/tmp/x"), scoped=True))
+        self.assertIn("MCP doc inventory matches the registry", names)
+        self.assertNotIn("CLI reference matches the parser", names)
+        names = step_names(cp.guard_steps(["design/roadmap.yaml"],
+                                          Path("/tmp/x"), scoped=True))
+        self.assertIn("roadmap is current (GameRight check on design/roadmap.yaml)",
+                      names)
+
+    def test_the_fresh_init_chain_stays_together(self):
+        names = step_names(cp.guard_steps(["depthdriver/templates/game/depthdriver.toml"],
+                                          Path("/tmp/x"), scoped=True))
+        chain = [n for n in names if "fresh" in n or n == "dd check on the fresh game"
+                 or n == "build-list on the fresh game"]
+        self.assertEqual(chain, ["dd check on a fresh dd init",
+                                 "dd check on the fresh game",
+                                 "build-list on the fresh game"])
+        names = step_names(cp.guard_steps(["docs/SMOKE.md"], Path("/tmp/x"),
+                                          scoped=True))
+        self.assertFalse(any("fresh" in n for n in names))
+
+
 def py_step(name, code):
     return (name, [sys.executable, "-c", code], None)
 
