@@ -721,6 +721,13 @@ _ACTION_SCENARIO = {
                      "result is a finished drawing of that figure in that pose, "
                      "facing the camera, full body, keeping the guide's outline "
                      "and proportions."),
+    "cutout": ("A 2D-rig cutout test: the cutout action cut a character's approved "
+               "picture into the named parts as full-canvas layers and wrote the "
+               "parts data a 2D skeleton needs. The attached results are the part "
+               "layers and the stack they make. A successful result is every named "
+               "part present as its own complete layer — including what other parts "
+               "hid — with the layers together making the whole character again, "
+               "nothing extra and nothing missing."),
 }
 
 # ---- what a case proves, in plain words -----------------------------------------
@@ -1334,7 +1341,8 @@ def _action_case(decl: dict, case_id: str | None = None,
                 color=bool(decl.get("color", True)),
                 skip=(str(decl["skip"]) if decl.get("skip") else None),
                 fingerprint=_hash(payload), parts=payload,
-                scenario=_ACTION_SCENARIO.get(action, ""))
+                scenario=_ACTION_SCENARIO.get(action, ""),
+                purpose=str(spec.get("about") or ""))
 
 
 # What each op case tests, in plain words — the grid fixtures carry the
@@ -1428,7 +1436,8 @@ def _op_case(decl: dict) -> Case:
     return Case(id=case_id, kind="op", label=label, workflows=(), models=(),
                 judge="grid", color=False, run=run,
                 skip=(str(decl["skip"]) if decl.get("skip") else None),
-                fingerprint=_hash(payload), parts=payload, scenario=scenario)
+                fingerprint=_hash(payload), parts=payload, scenario=scenario,
+                purpose=op.about or "")
 
 
 def derive_cases() -> list[Case]:
