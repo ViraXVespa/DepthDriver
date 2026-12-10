@@ -1057,6 +1057,12 @@ def scenario(p, browser, base: str, shots: Path, tag: str, game_root: Path, seed
             "Everything else is still a band on the landing"
         assert pg.locator(".smoke-row").count() == 0, \
             "case rows stand on the fresh landing"
+        # No mesh review has run here, so the reviewer reliability
+        # readout (issue #800) stands nowhere: no reviewer line in
+        # the header's counts, and no corroboration words on any face.
+        assert data["reviewers"] == [], "practice mode claims a mesh review record"
+        assert pg.locator(".smoke-reviewers-line").count() == 0, \
+            "a reviewer reliability line stands with no reviews on record"
         smoke_browse_all(pg)
         pg.wait_for_selector('details.smoke-group[data-group="kind:still/compare:1"]')
         # The browse view names itself and its selection in its head,

@@ -255,6 +255,61 @@ def coverage(doc: dict | None = None, notes_doc: dict | None = None,
             "cases": {c.id: case_state(c, doc) for c in all_cases}}
 
 
+def reviewer_reliability(doc: dict) -> list[dict]:
+    """The reviewer reliability readout (#791 slice 3, #800): the
+    corroboration blocks the mesh reviews leave on the ledger's
+    entries, aggregated per suspicion source. A VL reviewer's
+    suspicions count under the model that raised them (the review's
+    model, its workflow as fallback); the structural source's count
+    under their own row — no model raised them, and a silent
+    reviewer's row is never padded by the structural check's catches.
+    Each row: how many mesh reviews the source spoke in, how many
+    suspicions it raised, and how they settled — corroborated,
+    refuted, indeterminate. This is the production form of the #718
+    lesson: reviewer quality as numbers that accumulate on the real
+    record, not evaluation-day impressions — a reviewer that
+    manufactures charges reads as a refuted count as large as its
+    raised count. Only reviews carrying a corroboration block speak
+    here (mesh reviews since slice 2); every other review is silent
+    in this readout, as it is in the record."""
+    rows: dict[str, dict] = {}
+    structural: dict | None = None
+
+    def vl_row(model: str) -> dict:
+        return rows.setdefault(model, {"model": model, "structural": False, "reviews": 0,
+                                       "raised": 0, "corroborated": 0, "refuted": 0,
+                                       "indeterminate": 0})
+
+    for entry in (doc.get("cases") or {}).values():
+        review = (entry or {}).get("review") or {}
+        block = review.get("corroboration")
+        if not isinstance(block, dict):
+            continue
+        mine = vl_row(str(review.get("model") or review.get("workflow") or "unknown reviewer"))
+        mine["reviews"] += 1
+        spoke_structural = False
+        for suspicion in block.get("suspicions") or []:
+            if suspicion.get("source") == "structural":
+                if structural is None:
+                    structural = {"model": None, "structural": True, "reviews": 0,
+                                  "raised": 0, "corroborated": 0, "refuted": 0,
+                                  "indeterminate": 0}
+                target = structural
+                spoke_structural = True
+            else:
+                target = mine
+            target["raised"] += 1
+            outcome = suspicion.get("outcome")
+            if outcome in ("corroborated", "refuted", "indeterminate"):
+                target[outcome] += 1
+        if spoke_structural:
+            structural["reviews"] += 1
+    out = [rows[model] for model in sorted(rows)]
+    if structural is not None:
+        out.append(structural)
+    return out
+
+
 _STATE_WORDS = {"pass": "covered", "fail": "FAILED", "unjudged": "ran, unjudged", "stale": "stale",
                 "never": "never run", "interrupted": "interrupted — owed again",
                 "no-prompt": "prompt not recorded — redo queued",

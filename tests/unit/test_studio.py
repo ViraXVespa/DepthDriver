@@ -5416,6 +5416,104 @@ class SmokePage(unittest.TestCase):
         self.assertEqual(data["vl_flagged"], 1)
         self.assertEqual(data["flagged"], 2)
 
+    def test_mesh_corroboration_readout_counts_the_suspicion_record(self):
+        """Issue #800: the payload's reviewer reliability readout is
+        built from the corroboration blocks the mesh reviews leave on
+        the entries — per reviewer model, the suspicions it raised
+        and how they settled — with the structural source on its own
+        row, never padding the model's. A corroborated flag's note
+        counts with the VL review's flags, and the block itself rides
+        the entry to the page."""
+        from depthdriver.smoke import cases as cases_mod
+        from depthdriver.smoke import ledger as ledger_mod
+        from depthdriver.smoke import notes as notes_mod
+
+        def review(model, outcome, block, fingerprint):
+            return {"at": "2026-12-09T05:30:00-06:00", "fingerprint": fingerprint,
+                    "workflow": "qwen3-vl-int8",
+                    "model": model, "outcome": outcome,
+                    "answers": {"performed": True, "looks_correct": outcome == "pass",
+                                "clear": True},
+                    "explanation": "words", "corroboration": block}
+
+        def suspicion(source, outcome, cls="detachment"):
+            return {"source": source, "class": cls, "part": None, "text": "a claim",
+                    "outcome": outcome, "reason": "measured",
+                    "measurements": {"pieces": 1}}
+
+        # This case's reviewer manufactured charges: three suspicions,
+        # none backed — the readout's refuted/indeterminate shape.
+        entry = dict(ledger_mod.load(self.ledger_file)["cases"][self.CASE])
+        entry["review"] = review("qwen3vl_8b.safetensors", "fail", {
+            "state": "unverified", "flag_written": False,
+            "suspicions": [suspicion("vl", "refuted"),
+                           suspicion("vl", "refuted", "missing_part"),
+                           suspicion("vl", "indeterminate", None)]}, entry["fingerprint"])
+        ledger_mod.record(self.CASE, entry, self.ledger_file)
+
+        # A second case: the same model raised one claim the checks
+        # backed, and the structural source caught a missing head the
+        # reviewer never mentioned — its flag stands as a note.
+        case2 = next(c for c in cases_mod.derive_cases()
+                     if c.kind == "workflow" and c.id != self.CASE)
+        entry2 = {"at": "2026-12-09T05:00:00-06:00", "by": None, "machine": "testbox",
+                  "profile": "rtx3080-16gb", "verdict": "pass", "seconds": 12.0,
+                  "vram_mib": None, "fingerprint": case2.fingerprint,
+                  "measurements": {}, "problems": [], "notProven": [],
+                  "artifacts": [], "fail_artifacts": [],
+                  "review": review("qwen3vl_8b.safetensors", "pass", {
+                      "state": "flagged", "flag_written": True,
+                      "suspicions": [suspicion("vl", "corroborated"),
+                                     suspicion("structural", "corroborated", "missing_part")]},
+                      case2.fingerprint)}
+        ledger_mod.record(case2.id, entry2, self.ledger_file)
+        notes_file = Path(self.td) / "smoke-notes.json"
+        notes_doc = notes_mod.load(notes_file)
+        notes_mod.add(notes_doc, case2.id,
+                      "Structural check — missing_part (head) — measured [mesh_head_step 1.0]",
+                      flagged=True, by="Mesh corroboration", entry=entry2)
+        notes_mod.save(notes_doc, notes_file)
+
+        status, data = self.api.handle("GET", "/api/studio/smoke", {})
+        self.assertEqual(status, 200)
+        rows = {r["model"]: r for r in data["reviewers"] if not r["structural"]}
+        self.assertEqual(rows["qwen3vl_8b.safetensors"],
+                         {"model": "qwen3vl_8b.safetensors", "structural": False,
+                          "reviews": 2, "raised": 4, "corroborated": 1,
+                          "refuted": 2, "indeterminate": 1})
+        structural = next(r for r in data["reviewers"] if r["structural"])
+        self.assertEqual(structural,
+                         {"model": None, "structural": True, "reviews": 1,
+                          "raised": 1, "corroborated": 1, "refuted": 0,
+                          "indeterminate": 0})
+        # The corroborated flag counts with the VL review's flags.
+        self.assertEqual(data["vl_flagged"], 1)
+        self.assertEqual(data["flagged"], 1)
+        # The block rides the entry, so the record can present it.
+        row2 = next(r for r in data["workflows"] if r["case"] == case2.id)
+        self.assertEqual(row2["entry"]["review"]["corroboration"]["state"], "flagged")
+        self.assertEqual(row2["flagged"], 1)
+        row1 = self._row(data)
+        self.assertEqual(row1["entry"]["review"]["corroboration"]["state"], "unverified")
+
+    def test_reliability_readout_is_empty_without_mesh_reviews(self):
+        # Stills reviews carry no corroboration block; the readout
+        # stays empty rather than inventing a row for them.
+        from depthdriver.smoke import ledger as ledger_mod
+
+        entry = dict(ledger_mod.load(self.ledger_file)["cases"][self.CASE])
+        entry["review"] = {"at": "2026-12-07T05:30:00-06:00",
+                           "fingerprint": entry["fingerprint"],
+                           "workflow": "qwen3-vl-int8", "model": "qwen3vl.gguf",
+                           "outcome": "pass",
+                           "answers": {"performed": True, "looks_correct": True,
+                                       "clear": True},
+                           "explanation": "fine"}
+        ledger_mod.record(self.CASE, entry, self.ledger_file)
+        status, data = self.api.handle("GET", "/api/studio/smoke", {})
+        self.assertEqual(status, 200)
+        self.assertEqual(data["reviewers"], [])
+
     def test_kept_file_is_served_and_paths_are_guarded(self):
         _, data = self.api.handle("GET", "/api/studio/smoke", {})
         url = self._row(data)["entry"]["artifacts"][0]["url"]
