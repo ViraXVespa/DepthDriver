@@ -74,6 +74,33 @@ export function Smoke() {
   const [reviewKind, setReviewKind] = useState<ReviewKind>("one");
   const [groupBy, setGroupBy] = useState<GroupBy>("method");
   const [topOpen, setTopOpen] = useState(true);
+  // Issue #1027: the scrolled state is the collapsed state — one
+  // state with two doors into it. Scrolling into the results
+  // collapses the top area to the bar (watcher line, verdict line,
+  // the one combined bar), and returning to the top of the page
+  // stands it back up. The button is the same state worked by
+  // hand, and a hand-set state LATCHES: once the person has opened
+  // or closed the area themselves, scrolling never moves it again
+  // — the scroll-collapse serves the untouched page, and it must
+  // never fight a deliberate tap (a hand-opened area that a stray
+  // scroll shut again would take the view controls away mid-work).
+  const topLatched = useRef<"open" | "shut" | null>(null);
+  useEffect(() => {
+    const SHRINK_AT = 120; // scrolled into the results
+    const TOP_AT = 8; // back at the top of the page
+    const onScroll = () => {
+      if (topLatched.current !== null) return;
+      const y = window.scrollY;
+      if (y <= TOP_AT) setTopOpen(true);
+      else if (y > SHRINK_AT) setTopOpen(false);
+    };
+    window.addEventListener("scroll", onScroll, { passive: true });
+    return () => window.removeEventListener("scroll", onScroll);
+  }, []);
+  const toggleTop = () => {
+    topLatched.current = topOpen ? "shut" : "open";
+    setTopOpen(!topOpen);
+  };
   const [currentId, setCurrentId] = useState<string | null>(null);
   const [groupOpen, setGroupOpen] = useState<string | null>(null);
   const queueOrderRef = useRef<string[]>([]);
@@ -567,13 +594,15 @@ export function Smoke() {
               type="button"
               className="btn small-btn ghost"
               aria-expanded={topOpen}
-              onClick={() => setTopOpen((open) => !open)}
+              onClick={toggleTop}
             >
               {topOpen ? "Collapse" : "Expand"}
             </button>
           </div>
-          {topOpen ? (
-            <>
+          {/* The bar stands in both states (issue #1027): the
+              watcher line, the verdict line and the one combined
+              bar are the collapsed area's whole content — the
+              fields below them are what the collapse folds away. */}
           <p className={`smoke-watcher-line${watcherWarn ? " warn" : ""}`}>
             {heartbeat && status.key !== "blocked" ? (
               // The watcher-alive dot: the surface's one magenta
@@ -612,6 +641,8 @@ export function Smoke() {
               />
             ))}
           </div>
+          {topOpen ? (
+            <>
           <div className="smoke-filters">
             <div className="chips-pick">
               {CATEGORIES.map((cat) => (
@@ -664,15 +695,7 @@ export function Smoke() {
             </div>
           </div>
             </>
-          ) : (
-            <p className="smoke-toparea-collapsed-line">
-              {verdictPrefix}
-              {verdictClause}
-              {verdictRest}
-              {" — "}
-              {watcherLine}
-            </p>
-          )}
+          ) : null}
         </header>
 
         {queue.length ? (
