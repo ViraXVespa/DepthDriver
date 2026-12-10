@@ -45,7 +45,7 @@ prompts:
 - {prompt: "Grow a subject's planned reference tree from its one sample source — generate the gaps worth filling, judge them by the ref-fill checks, and leave them proposed for my approval", type: should, expect: [refs_fill]}
 - {prompt: "Approve this waiting generated fill into the subject's pool, at the slot it was made for", type: should, expect: [refs_fill_approve]}
 - {prompt: "Reject this waiting generated fill — the eyes are wrong — and keep my reason on the slot", type: should, expect: [refs_fill_reject]}
-- {prompt: "Regenerate the data export file holding all subjects, facets and links", type: should, expect: [export_data]}
+- {prompt: "Regenerate the data export file holding all subjects, facets, links and pair records", type: should, expect: [export_data]}
 - {prompt: "Build a LoRA training dataset from this game's approved pictures only, with a caption for each picture taken from its subject's record", type: should, expect: [export_dataset]}
 - {prompt: "What progression flags does this game define, the plain marks and the stage flags in their order", type: should, expect: [flags]}
 - {prompt: "Show me the named compound conditions this game defines, the check trees that content refers to by key", type: should, expect: [conditions]}
@@ -85,6 +85,9 @@ prompts:
 - {prompt: "List the feedback reports, newest first", type: should, expect: [feedback]}
 - {prompt: "File a new feedback report saying what is wrong and where it happened", type: should, expect: [feedback_report]}
 - {prompt: "Mark a single feedback report as seen", type: should, expect: [feedback_seen]}
+# ---- should: the server itself --------------------------------------------
+- {prompt: "Which checkout is this MCP server running from, and has the checkout moved since the server started?", type: should, expect: [server_info]}
+- {prompt: "What version of DepthDriver is this server process, and which Python interpreter is it running under?", type: should, expect: [server_info]}
 # ---- should: picture tools ----------------------------------------------
 - {prompt: "Tell me a picture's size, its content box, margins and dominant colours", type: should, expect: [img_info]}
 - {prompt: "What colour is the pixel at these coordinates in a picture?", type: should, expect: [img_probe]}

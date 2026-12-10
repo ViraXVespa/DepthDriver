@@ -343,6 +343,9 @@ def cmd_studio(args) -> int:
     server = make_fastapi_server(game, host=bind, port=port, simulate=simulate, pin=pin)
     mode = "practice mode (nothing real runs)" if simulate else "real mode"
     print(f"{NAME} studio for {game.name}, {mode}: http://{'<this-pc>' if bind == '0.0.0.0' else bind}:{port}/", flush=True)
+    # The substrate line (issue #843): the code this process serves,
+    # named in the startup output — the same stamp /info carries.
+    print(server.api.substrate.startup_line(), flush=True)
     if bind == "0.0.0.0":
         print("Open it from a phone on the same network." + (" PIN is on." if pin else " No PIN: anyone on this network can open it."), flush=True)
     try:

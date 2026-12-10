@@ -424,14 +424,14 @@ class ExportPins(unittest.TestCase):
             self.assertEqual(data["beats"], script["beats"])
 
     def test_data_export_shape_unchanged(self):
-        # data.json carries facets, links and the progression definitions,
-        # as before: the tables ride the subject document, not a new key.
+        # data.json carries facets, links, pair records and the progression
+        # definitions: the tables ride the subject document, not a new key.
         root = template_game()
         try:
             store = filled_store(root)
             doc = export_data(store)
             scene = next(s for s in doc["subjects"] if s["id"] == "caught-at-the-bins")
-            self.assertEqual(set(scene), {"id", "type", "name", "facets", "links"})
+            self.assertEqual(set(scene), {"id", "type", "name", "facets", "links", "pair_records"})
         finally:
             cleanup(root)
 

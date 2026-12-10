@@ -18,7 +18,10 @@ local only: no network socket, no HTTP listener, no login. The game folder is fo
 (`--game`, else this folder or its parents). It holds one studio Backend for that game for the whole session
 and runs until its input closes. Standard output carries only the protocol: anything the server wants to say to
 a person (startup notes, errors about the game folder) goes to standard error, so an agent reading stdout never
-sees it. `--write` turns writes on; without it the server is read-only (below). `--by NAME` signs writes;
+sees it. The first of those notes is the substrate announcement (issue #844): the DepthDriver version, the
+checkout stamp of the code the process loaded, and the interpreter, so a resident server's log names what it
+is from its first line — and the `server_info` tool reports the same stamp on request, naming it when the
+checkout has since moved. `--write` turns writes on; without it the server is read-only (below). `--by NAME` signs writes;
 otherwise the host file's `[me]` name, like `dd data`.
 
 **Protocol.** JSON-RPC 2.0, one message per line on standard input/output.
@@ -103,7 +106,7 @@ carry the argument and return detail; this table is the complete name list.
 | `refs_fill` | Grow a subject's planned ref tree from its sample source: every gap worth filling is generated (identity through the views machinery from the sample, other families as variants from the identity front), judged by the shipped ref-fill checks with the tune repair chance, and lands as a PROPOSED fill for the user to approve. Identity gaps are always worth filling; other families only when a Situation names them, unless only names the families or slots to fill. Only families the game's config sets to auto-accept land straight in the pool, and identity never auto-accepts. Runs real generation against ComfyUI and can take a while. Needs --write. Not for approving a waiting fill, use refs_fill_approve; not for adding your own picture, use refs_add. |
 | `refs_fill_approve` | Approve one waiting generated fill into the subject's pool, at the family slot it was made for. The fill is named by its record path, its file name, or family/slot. Needs --write. Not for placing a picture you added yourself, use refs_place. |
 | `refs_fill_reject` | Reject one waiting generated fill, with the reason in the user's words: the reason is kept on the slot, the picture stays in the subject's refs folder as the attempt record and never joins the pool, and the slot is filled again only when a later fill run names it. Needs --write. |
-| `export_data` | Regenerate the game's data export (subjects, facets and links) in the export folder. Needs --write. |
+| `export_data` | Regenerate the game's data export (subjects, facets, links and pair records) in the export folder. Needs --write. |
 | `export_dataset` | Build a LoRA training dataset from the game's approved pictures only: matte squares at native buckets, a caption per picture from its subject's record, and a manifest of what went in and what was left out and why. Needs --write. |
 | `catalog_actions` | The actions a step can offer: id, label, what it does, wired or not. Not for saved workflows, use catalog_workflows. |
 | `catalog_workflows` | The ComfyUI workflows in the catalog: id, label, kind, whether the workflow file is saved, fit for this machine. File presence only — marks are in status, run proof is in smoke_coverage. Not for step actions, use catalog_actions. |
@@ -136,6 +139,7 @@ carry the argument and return detail; this table is the complete name list.
 | `feedback` | The feedback reports, newest first. Not for filing a report, use feedback_report. |
 | `feedback_report` | File one feedback report: what is wrong, and where. Not for listing reports, use feedback; not for marking a report seen, use feedback_seen. |
 | `feedback_seen` | Mark one feedback report seen. Not for filing a report, use feedback_report. |
+| `server_info` | What this server itself is: the DepthDriver version, the checkout its code loaded from, the interpreter it runs under, and whether that checkout has moved since the server started. Not for the game's status, use status; not for the game's data, use find or get. |
 | `img_info` | size, content box, margins, dominant colours. Not for colours alone, use palette |
 | `img_probe` | the colour of a pixel at given coordinates |
 | `img_count` | count pixels near a colour or darker than a limit. Not for the colour at one pixel, use probe |
@@ -210,7 +214,7 @@ carry the argument and return detail; this table is the complete name list.
 | `upload_lore` | `filename`, `text`, `name?`, `by?` | the whole new record. `filename` ends `.md`; `text` is the markdown. The name comes from the file's first heading, or its file name. Refused in plain words when the file is not markdown, empty, or over 1 MB. |
 | `suggest_tags` | `type`, `id` | `{suggestions: [...], tags: [...]}` — the tags a local model proposes for the subject, alongside the tags it already has. Read-only: nothing is saved; a person accepts by keeping some with `set` on the tags facet. |
 | `tag_pool` | `type`, `id` | `{tags: [{tag, from, name, rel}]}` — the subject's own tags first, then the tags of everything it links to in either direction, each named once with the subject it came from. |
-| `export_data` | — | `{path, subjects}` — regenerates the game's data export (subjects, facets and links) in the export folder and reports where it landed and how many subjects it holds. Needs `--write`. |
+| `export_data` | — | `{path, subjects}` — regenerates the game's data export (subjects, facets, links and pair records) in the export folder and reports where it landed and how many subjects it holds. Needs `--write`. |
 | `export_dataset` | `name?`, `out?`, `resolution?`, `trigger?`, `no_trigger?` | `{path, pictures, left_out, trigger}` — builds a LoRA training dataset from the game's approved pictures only (rejected and unapproved pictures never enter it): matte squares at native buckets, a caption file per picture from its subject's record, alpha masks, and a manifest naming what was left out and why. The same call as `dd data export-dataset`. Needs `--write`. |
 
 **Picture tools.** One tool per `dd img` tool, named `img_<name>` (`img_info`, `img_crop`, `img_diff`, and so
@@ -308,12 +312,21 @@ Working or Broken is `mark`.
 | `feedback_report` | `kind`, `words`, `trait?`, `checker_said?`, `location?`, `by?` | `{report}` — files one report. `kind` is `Gap`, `Bug`, `Feedback` or `Checker miss` (stored as the lowercase id `gap`, `bug`, `feedback` or `checker-miss`, exactly as the studio stores it); `words` is what is wrong (required, under 2000 characters); `location` names where in the studio (`route`, `view`, `subject_id`, `subject_type`, `step_id`, `action`, `job_id`, `image`). A checker miss also needs `trait` — which checklist trait the checker got wrong, in plain words, or `"not listed"` when the checklist does not list the problem — and may carry `checker_said`, what the checker said about that trait. Refused in plain words on a missing kind or empty words, a checker miss with no trait, or a location naming a subject, step or picture that is not there. |
 | `feedback_seen` | `id`, `by?` | `{report}` — marks one report seen. |
 
+**Server tool.** `server_info` (no arguments) returns what the server itself is: `{server, version,
+checkout, checkout_now, moved, interpreter, write, words}` — the DepthDriver version, the checkout
+stamp of the code the process loaded (captured at startup; `null` when the code did not come from a
+readable checkout), the checkout as it stands at the moment of the call, whether the two differ, the
+interpreter, the write mode, and the same account in plain words. A resident server never reloads its
+code, so a checkout that moves under it leaves it serving the old code's surface; this read names that
+— stamp plus "the checkout has moved to …" — instead of letting the old surface pass as current
+(issue #844). It only looks, so it runs read-only.
+
 **Read-only (default) vs `--write`.** Without `--write`, the server refuses before anything runs, in plain
 words — for example "read-only: start `dd mcp --write` to change anything" — and nothing is written. The
 writes are: `create`, `set`, `set_many`, `link`, `upload_lore`, `export_data`, `export_dataset`, `apply_scenario`, `set_pack`,
 `mark`, `mark_note_delete`, `feedback_report`, `feedback_seen`, `job_start`, `job_cancel`, and
 every picture tool that writes a file. These tools only look, so they run read-only: `check`, `bricks`, `job`,
-`jobs`, `info`, `probe`,
+`jobs`, `server_info`, `info`, `probe`,
 `count`, `spans`, `contrast`, `ocr`, `palette`, `seams`, `motion`, `edges`, `sharpness`, `rim`, `find` — plus
 `diff` without `--heatmap`, `regions` without `--annotate` or `--out`, `pixelgrid` without `--sample` or
 `--fill`, and `filter --list`. Everything else under `img_` writes a picture and needs `--write`. With
