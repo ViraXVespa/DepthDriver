@@ -164,7 +164,14 @@
    the Failed chip beside it read 0. And there is no seg-run rule:
    the not-run-yet share is the bar's empty track, not a segment
    (design §3's aggregate bar pattern). */
-.smoke-surface .aggbar .seg-stale { background: var(--warn); }
+/* Out of date is told apart from needs-a-look by weave, not hue
+   (issue #1042): both states are the warn orange — the state table's
+   one tone for both — but out of date's segment is woven, a hatch of
+   the full-strength colour against a darker step of the same hue,
+   where needs-a-look's is solid. The results head's partition line
+   carries the same key in words. */
+.smoke-surface .aggbar .seg-stale { background: repeating-linear-gradient(45deg,
+  var(--warn) 0 6px, color-mix(in srgb, var(--warn) 52%, var(--bg)) 6px 12px); }
 .smoke-surface .aggbar .seg-skip { background: var(--unknown); opacity: .55; }
 .smoke-surface .aggbar .seg-cant { background: var(--unknown); opacity: .3; }
 .smoke-surface .smoke-filters { margin-top: 10px; }
@@ -180,6 +187,19 @@
    cell (~158px content box) and left the viewport in the right column.
    Wrapping costs one extra line of face height in narrow cells only. */
 .smoke-surface .smoke-face-qual { color: var(--warn); font-weight: 600; font-size: 13px; }
+/* The running marker (issue #1042): the case the watcher is on,
+   named on its row and on any closed fold header holding it, in
+   the run tone the Queued chip already wears. */
+.smoke-surface .smoke-running-now { color: var(--run); font-weight: 700; font-size: 12.5px;
+  text-transform: uppercase; letter-spacing: .04em; white-space: nowrap; }
+/* The landing-first case's qualifier note clamps to two lines
+   (issue #1042); its expansion is a plain text button in the
+   note's own line. */
+.smoke-surface .smoke-qual-clamp { display: -webkit-box; -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical; overflow: hidden; }
+.smoke-surface .smoke-qual-more { background: none; border: none; padding: 0; margin: 0;
+  font: inherit; color: var(--ember); cursor: pointer; text-decoration: underline;
+  text-underline-offset: 3px; }
 .smoke-surface .smoke-measures { display: flex; flex-wrap: wrap; gap: 6px 18px; margin-top: 6px; }
 .smoke-surface .smoke-measure { display: flex; gap: 6px; font-size: 13px; }
 .smoke-surface .smoke-artifacts { margin-top: 8px; }
@@ -258,6 +278,14 @@
     radial-gradient(640px 210px at 50% -130px, rgba(239, 124, 57, .11), transparent 70%),
     linear-gradient(180deg, var(--panel-top), var(--panel) 220px); }
 .smoke-surface .smoke-view { scroll-margin-top: calc(var(--header-h) + var(--banner-h) + 60px); }
+/* Rows, cells and grouping folds carry the same scroll-margin
+   treatment (issue #1042): a programmatic jump to a case lands its
+   title below the collapsed sticky strip (which ends ~188px under
+   the header), never parked underneath it. Manual rests are the
+   reader's own; the page's own jumps are the page's fault. */
+.smoke-surface .smoke-row, .smoke-surface .compare-cell,
+.smoke-surface .smoke-cat, .smoke-surface .smoke-group {
+  scroll-margin-top: calc(var(--header-h) + var(--banner-h) + 188px); }
 .smoke-surface .smoke-review-progress { margin: 8px 0 0; }
 .smoke-surface .smoke-review-working { margin-top: 10px; }
 .smoke-surface .smoke-review-item .smoke-pair.eq .smoke-img { height: 300px; object-fit: cover; }
@@ -307,21 +335,38 @@
    catalogue — its head names the selection it shows and carries
    the by-method/by-model toggle; the grouping folds carry the
    cases, comparison groups inside them. */
-.smoke-surface .smoke-browse-head p { margin: 6px 0 0; }
-.smoke-surface .smoke-find { display: flex; align-items: flex-end; gap: 8px; margin-top: 10px; }
+/* The browse head is compacted (issue #1042): every round 3–4
+   line stands — the partition, the checkout line, the find box —
+   but the head's leading tightens and the find box loses its
+   visible label row (its input carries the label as aria-label
+   and placeholder), so the first case can finish on the first
+   screen. */
+.smoke-surface .smoke-browse-head p { margin: 4px 0 0; line-height: 1.35; }
+.smoke-surface .smoke-find { display: flex; align-items: flex-end; gap: 8px; margin-top: 6px; }
 .smoke-surface .smoke-find label.field { flex: 1; min-width: 0; margin: 0; }
 .smoke-surface .smoke-find-count { white-space: nowrap; padding-bottom: 13px; }
-.smoke-surface .smoke-cat { border-top: 1px solid var(--line); padding: 10px 0 4px; }
+.smoke-surface .smoke-cat { border-top: 1px solid var(--line); padding: 6px 0 2px; }
 .smoke-surface .smoke-view .smoke-cat:first-of-type { border-top: none; }
 .smoke-surface .smoke-cat > summary { font-weight: 700; font-size: 17px; color: var(--ink); cursor: pointer; }
 .smoke-surface .smoke-cat > .list { margin-top: 6px; }
-.smoke-surface .smoke-group { border-top: 1px solid var(--line); padding: 10px 0 4px; margin-top: 8px; }
+.smoke-surface .smoke-group { border-top: 1px solid var(--line); padding: 6px 0 2px; margin-top: 6px; }
 .smoke-surface .smoke-group > summary { font-weight: 600; color: var(--ink); cursor: pointer; }
 .smoke-surface .smoke-ask { margin-top: 6px; border-top: 1px solid var(--line); padding-top: 8px; }
 .smoke-surface .compare-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(176px, 1fr)); gap: 10px; margin-top: 8px; }
 .smoke-surface .compare-cell { border-radius: 12px; padding: 10px; background: var(--panel-2); min-width: 0;
   box-shadow: inset 0 1px 0 rgba(244, 240, 250, .04); }
 .smoke-surface .compare-cell .smoke-img { width: 100%; max-height: 240px; object-fit: contain; }
+/* The landing screen's first case (issue #1042): its face is
+   compacted so one complete case fits the first screen — tighter
+   padding, and its Made picture at a compact height, whole
+   (contain, never cropped). The full-size picture stands one tap
+   away on the picture itself and in the case's record fold; every
+   other cell keeps the standing size. */
+.smoke-surface .compare-cell.landing-first { padding: 6px; }
+.smoke-surface .compare-cell.landing-first .smoke-img { max-height: 104px; }
+.smoke-surface .compare-cell.landing-first .smoke-pair.eq .smoke-img { height: 104px; }
+.smoke-surface .compare-cell.landing-first .smoke-media { margin-top: 6px; }
+.smoke-surface .compare-cell.landing-first .smoke-results-area { margin-top: 4px; }
 @media (min-width: 1000px) {
   .smoke-surface .compare-grid { grid-template-columns: repeat(auto-fill, minmax(215px, 1fr)); }
 }

@@ -161,6 +161,16 @@ export interface SmokeUi {
   openInReview(row: SmokeRow): void;
   /** Is the review node currently standing on this case? */
   reviewingCaseId: string | null;
+  /**
+   * The case the watcher is on right now, by case id (issue #1042):
+   * its row carries the "Running now" marker and a closed fold
+   * holding it names the marker on its header, so the case the
+   * watcher line names is findable in the browse. Null when the
+   * watcher is not on a case.
+   */
+  runningCaseId: string | null;
+  /** Whether the watcher is running or reviewing that case. */
+  runningCaseKind: "running" | "reviewing" | null;
 }
 
 export const SmokeUiContext = createContext<SmokeUi | null>(null);
