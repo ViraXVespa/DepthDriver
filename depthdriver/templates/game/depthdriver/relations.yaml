@@ -13,6 +13,10 @@
 # then replaced by the next phase of the pair's one sequence — each phase its own link, under
 # whatever relation held then. Shades that coexisted belong in one link's `stance` list; phases
 # are for succession only.
+# And an end of a link may name a kind rather than the individual (`from_kind` / `to_kind`: the
+# claim is of members of that subject's kind), and a link may state that its claim is only part
+# of the whole (`participation: partial` — the rest is elsewhere and unstated, never a
+# percentage). Neither is a prop: both are link fields, available on every relation.
 # Edit freely; `dd check` validates this file.
 schema: dd.relations/1
 relations:
