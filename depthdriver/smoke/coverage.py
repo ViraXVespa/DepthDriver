@@ -120,24 +120,31 @@ def person_fail(row: dict) -> dict | None:
     The verdict is the words: an unresolved note a person wrote (any
     words at all, flagged or not — the notes she had already written
     before this rule existed were plain comments, and they count the
-    same) on a case whose current run passed. A wordless flag is not
+    same) on the run that now stands passed. A wordless flag is not
     a verdict — flagging says "needs another look" (issue #693) — and
     neither is a machine's note: the VL review's and the mesh
     corroboration's notes are opinions and measurements, not a
     person's judgement, and they keep their own standings. Resolving
     the note is the deliberate close-out: the verdict lifts and the
-    case's machine standing is all that remains. A later run is a new
-    result the note does not speak for — but a note never resolves
-    itself, so while the case stands passed the verdict stands; the
-    note's own run line says which run it was written on."""
+    case's machine standing is all that remains. And the verdict is
+    a verdict on one run, like every verdict record in the store: a
+    note speaks only for the run it snapshots (the identity the
+    disposition read uses — the run's time and fingerprint against
+    the entry's), so a fresh run is judged on its own merits; the
+    note rides forward only as what it also is — a flag, if it was
+    flagged — asking for a look at the new evidence."""
     if row.get("state") not in ("pass", "workflow-only"):
         return None
+    entry = row.get("entry") or {}
     for note in row.get("notes") or []:
         if note.get("by") in (review_mod.AUTHOR, review_mod.CORROBORATION_AUTHOR):
             continue
         if notes_mod.is_resolved(note):
             continue
         if not str(note.get("text") or "").strip():
+            continue
+        run = note.get("run") or {}
+        if run.get("at") != entry.get("at") or run.get("fingerprint") != entry.get("fingerprint"):
             continue
         return note
     return None

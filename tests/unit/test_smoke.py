@@ -4178,6 +4178,24 @@ class NotesTests(unittest.TestCase):
         self.assertNotIn("person fail", text)
         self.assertNotIn("person)", text.split("Covered:")[1].split("\n")[0])
 
+    def test_a_verdict_speaks_only_for_the_run_it_was_written_on(self):
+        # A fresh run is a new result: a note written on an earlier
+        # run does not fail it. The note rides forward only as what
+        # it also is — a flag, when it was flagged — asking for a
+        # look at the new evidence (issue #646's rule for flags).
+        from depthdriver.smoke import notes as notes_mod
+
+        older = {**self.entry, "at": "2026-12-06T00:00:00-06:00"}
+        notes_doc = {"schema": notes_mod.SCHEMA, "cases": {}}
+        notes_mod.add(notes_doc, self.case.id, "Passed, but the pose is wrong.",
+                      flagged=True, by="Vira", entry=older)
+        cov = coverage_mod.coverage(self._passed_doc(), notes_doc)
+        row = next(r for r in cov["workflows"] if r["id"] == "klein-base-4b")
+        self.assertEqual(row["state"], "pass")
+        self.assertIsNone(row["person_fail"])
+        self.assertEqual(cov["person_failed"], 0)
+        self.assertEqual(row["flagged"], 1)
+
     def test_a_persons_note_on_a_failed_case_is_not_a_person_fail(self):
         # The rule is for results the checkers passed: a note on a
         # machine failure adds words to a failure that already stands.
