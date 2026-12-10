@@ -2469,7 +2469,7 @@ class TerritoryCaseTests(unittest.TestCase):
     moves an action case's fingerprint, these tests fail, which is the
     moment to stop and think about the ledger, not to update the pins.
 
-    The pins have moved exactly fourteen times since, deliberately, and
+    The pins have moved exactly fifteen times since, deliberately, and
     each move is recorded here rather than smoothed over. The first was the
     currency fix (issues #346/#347/#386, PR #389), which grew what an
     action case's fingerprint covers — the fixture material it feeds,
@@ -2677,6 +2677,26 @@ class TerritoryCaseTests(unittest.TestCase):
     every case once, the currency fix's trade made a third time.
     The old values are kept below as PRE_717_ACTION_FINGERPRINTS so
     that read is pinned too.
+
+    The fifteenth move is the eleven reviewed action cases', and it
+    is the review's identity that moved, under the fourteenth move's
+    own rule (issue #877): what the VL review is sent for the
+    animation cases changed — the animate case's strips and the
+    sheet case's packed sheet are composed at native width under
+    naming captions instead of fitted into the contact sheet's
+    square cells, and their prompt slot states what produced the
+    result instead of the no-prompt stand-in — and the review's
+    prompt assembly and sheet composition are units of the identity
+    the fourteenth move put in every reviewed case's fingerprint.
+    So the eleven action cases the review reads (generate, icon,
+    variant, tile, wang, body, sound, preview, smooth, cutout, i2v)
+    moved, and the thirteen it never reads — the programmatic
+    picture operations, proportion, flatanim — did not: a review
+    change stales exactly the reviewed cases. The entries the
+    laptop holds under the old fingerprints read stale and are
+    owed one re-run and re-review under the review as it now
+    stands. The old values are kept below as
+    PRE_877_ACTION_FINGERPRINTS so that read is pinned too.
     """
 
     PIECE_ID = "action:generate@customization/piece"
@@ -2783,21 +2803,24 @@ class TerritoryCaseTests(unittest.TestCase):
     # landed on the same character type file; and every case was
     # re-recorded once more for the #717 judge identity, which grew
     # the judge part of every fingerprint from the judge's name to
-    # the judge itself): an entry the
+    # the judge itself; and the eleven reviewed cases were
+    # re-recorded once more for the #877 review fix, which changed
+    # what the VL review is sent and so the review identity those
+    # cases' judge parts carry): an entry the
     # laptop records under one of these reads fresh.
     BASELINE_ACTION_FINGERPRINTS = {
-        'action:generate': 'b9926e84515c9642',
-        'action:icon': 'a23f46b408d76b3b',
-        'action:variant': '7df65e703e8b40aa',
-        'action:tile': '8948fa53237fd0a8',
-        'action:wang': 'c0f409ed81d81944',
-        'action:body': '5a108055b758d9ae',
-        'action:sound': '0afb4d088978673c',
-        'action:preview': '7b531cdd423e26ce',
-        'action:smooth': '80b728a7c51fadb0',
+        'action:generate': 'fa3444a2cd65199b',
+        'action:icon': '3fb4e021286182a7',
+        'action:variant': '76f8e2778fc51b4c',
+        'action:tile': '05616fd95ca53dc6',
+        'action:wang': '6c7d234941b4874a',
+        'action:body': '68492bf95d9cfa61',
+        'action:sound': '6292d862176c3f04',
+        'action:preview': '08e251e4505b89bb',
+        'action:smooth': 'edfebeebc9a0aebf',
         'action:flatanim': '247494b243ea962e',
-        'action:cutout': 'bce53f5e6cf507f4',
-        'action:i2v': 'de06e784fa44aef5',
+        'action:cutout': '3ea663abf5934df5',
+        'action:i2v': 'fc721d2a0323e654',
         'action:pixel': 'e0b0984a13a4c01b',
         'action:frame': '12cb5c6030b2f01c',
         'action:majority-vote': '2cd2d78a05d875b8',
@@ -2810,6 +2833,28 @@ class TerritoryCaseTests(unittest.TestCase):
         'action:material-maps': '35c0d2a0203b7b23',
         'action:correct': '67b846034bb073d2',
         'action:proportion': 'a3419053f24faf55',
+    }
+
+    # The fingerprints the eleven reviewed action cases carried
+    # until the #877 review fix changed what the VL review is sent
+    # (and so the review identity in their judge parts): entries the
+    # laptop recorded under one of these read stale under the new
+    # derivation and are owed one re-run and re-review (see the
+    # class docstring). The thirteen cases the review never reads
+    # carry no review identity and did not move, so they are not
+    # kept here.
+    PRE_877_ACTION_FINGERPRINTS = {
+        'action:generate': 'b9926e84515c9642',
+        'action:icon': 'a23f46b408d76b3b',
+        'action:variant': '7df65e703e8b40aa',
+        'action:tile': '8948fa53237fd0a8',
+        'action:wang': 'c0f409ed81d81944',
+        'action:body': '5a108055b758d9ae',
+        'action:sound': '0afb4d088978673c',
+        'action:preview': '7b531cdd423e26ce',
+        'action:smooth': '80b728a7c51fadb0',
+        'action:cutout': 'bce53f5e6cf507f4',
+        'action:i2v': 'de06e784fa44aef5',
     }
 
     # The fingerprints every action case carried until the judge part
