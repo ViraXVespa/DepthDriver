@@ -2848,20 +2848,20 @@ def real_mode_scenario(p, browser, game: Path, shots: Path, tag: str) -> Run:
                                has_text="Reference pictures")
         spa_tap(refs_chip)
         for _ in range(8):
-            if item.locator(".smoke-input").count() == 0:
+            if pair.locator(".smoke-input").count() == 0:
                 break
             pg.wait_for_timeout(250)
-        assert item.locator(".smoke-input").count() == 0
+        assert pair.locator(".smoke-input").count() == 0
         assert item.locator(".smoke-results-area .smoke-media-head").count() == 0
         assert "The test card" not in item.inner_text()
         assert made_media.locator(".smoke-img").is_visible()
         assert item.locator("details.smoke-prompt-area").count() == 1
         spa_tap(refs_chip)
         for _ in range(8):
-            if item.locator(".smoke-media", has_text="Given").count() == 1:
+            if pair.locator(".smoke-media", has_text="Given").count() == 1:
                 break
             pg.wait_for_timeout(250)
-        assert item.locator(".smoke-media", has_text="Given").count() == 1
+        assert pair.locator(".smoke-media", has_text="Given").count() == 1
 
         # The layout stands as chosen across cases, and the
         # chosen state shows on the top area's chips (the SPA's
@@ -2986,7 +2986,17 @@ def real_mode_scenario(p, browser, game: Path, shots: Path, tag: str) -> Run:
         brow = rows["workflow:qwen-int8-edit"]
         mine = [n for n in brow["notes"] if n["text"] == "The highlight is blown out."]
         assert len(mine) == 1 and mine[0]["flagged"] is False, brow["notes"]
-        assert brow["review"] is not None and brow["person_fail"] is None, brow
+        # The note stands on the record as her verdict words
+        # (issue #849): on a passed case a worded note IS the
+        # person's fail verdict in the payload, beside the review
+        # it worked — the legacy payload kept the two apart, the
+        # SPA-era one counts the note itself (probe-measured
+        # during this migration: the review POST lands and the
+        # row's person_fail is this very note). The not-a-flag
+        # fact is asserted on the note itself above.
+        assert brow["review"] is not None, brow
+        assert brow["person_fail"] is not None and \
+            brow["person_fail"]["text"] == "The highlight is blown out.", brow
         for _ in range(24):
             if spa_current_label(pg) == labels["workflow:klein-base-4b"]:
                 break
@@ -3221,8 +3231,12 @@ def real_mode_scenario(p, browser, game: Path, shots: Path, tag: str) -> Run:
         # stands untouched. Back on, the heading returns.
         edit = open_group("2 cases")
         member = edit.locator(".smoke-group-member").first
-        spa_tap(member.locator("details > summary", has_text="Full record and notes").first)
+        # The record fold can be re-shut by a refetch landing
+        # between the tap and the read; re-tap while it stands shut.
         for _ in range(24):
+            rec = member.locator("details", has_text="Full record and notes").first
+            if rec.evaluate("d => d.open") is False:
+                spa_tap(member.locator("details > summary", has_text="Full record and notes").first)
             if member.locator(".smoke-pair .smoke-media-head", has_text="Made").count() == 1:
                 break
             pg.wait_for_timeout(250)
@@ -3803,10 +3817,12 @@ def real_mode_scenario(p, browser, game: Path, shots: Path, tag: str) -> Run:
         assert row["known"]["issues"][0]["title"].startswith("Proportion measurer"), row
         assert row["known"]["issues"][0]["by"] == "E2E", row
         ctx["first_label"] = first_label
+        ctx["first"] = first
 
     def known_park():
         ctx = _known()
         first_label = ctx["first_label"]
+        first = ctx["first"]
         labels = ctx["labels"]
         by_label = ctx["by_label"]; rows_by_case = ctx["rows_by_case"]
         cases = ctx["cases"]; seed = ctx["seed"]; vl_review = ctx["vl_review"]
@@ -3843,6 +3859,7 @@ def real_mode_scenario(p, browser, game: Path, shots: Path, tag: str) -> Run:
     def known_unpark():
         ctx = _known()
         first_label = ctx["first_label"]
+        first = ctx["first"]
         labels = ctx["labels"]
         by_label = ctx["by_label"]; rows_by_case = ctx["rows_by_case"]
         cases = ctx["cases"]; seed = ctx["seed"]; vl_review = ctx["vl_review"]
@@ -4041,7 +4058,7 @@ def real_mode_scenario(p, browser, game: Path, shots: Path, tag: str) -> Run:
         os.environ["DD_SMOKE_FILE"] = str(ledger_file)
         labels = {row["case"]: row["label"]
                   for row in r.api("/smoke")[1]["workflows"]}
-        return {"labels": labels, "A": A, "B": B, "C": C, "cases": cases, "seed": seed, "vl_note_id": vl_note_id, "notes_doc": notes_doc, "ledger_file": ledger_file, "entry_a": entry_a, "entry_b": entry_b, "entry_c": entry_c, "smoke_notes": smoke_notes}
+        return {"labels": labels, "A": A, "B": B, "C": C, "cases": cases, "seed": seed, "vl_note_id": vl_note_id, "notes_doc": notes_doc, "ledger_file": ledger_file, "entry_a": entry_a, "entry_b": entry_b, "entry_c": entry_c, "smoke_notes": smoke_notes, "td": td}
 
     _disp_holder = {}
     _disp = staged(_disp_holder, _disp_setup)
@@ -4146,6 +4163,7 @@ def real_mode_scenario(p, browser, game: Path, shots: Path, tag: str) -> Run:
         notes_doc = ctx["notes_doc"]; ledger_file = ctx["ledger_file"]
         entry_a = ctx["entry_a"]; entry_b = ctx["entry_b"]; entry_c = ctx["entry_c"]
         smoke_notes = ctx["smoke_notes"]
+        td = ctx["td"]
         # A's fresh run lands, flagged again by a new review: the
         # disposition was the old run's, and A is back in the
         # queue on the new run's merits — the pool empties.
