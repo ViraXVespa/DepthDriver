@@ -426,18 +426,21 @@ The full design is the subject-references design (v2, issue #726): a subject own
 pictures, organised by a **planned tree** that is computed, never stored, and later slices add generated
 fills and selection (by pick, by rule, by workflow or brick). Slice 1 (#746) ships the pool worked by hand;
 slice 2 (#766) ships selection — what a run is fed, below; slice 3 (#767) ships the Situations —
-selection rules as data, with the studio rule editor:
+selection rules as data, with the studio rule editor; slice 4 (#768) ships gap generation — the tree
+grown from one sample source, at the end:
 
 - **The record carries the pool**: `refs.pool` entries name a file by a content-relative path, the family
   and slot the entry sits in when placed, and where it came from (`provided`, `generated`, `kept`).
   `refs.sample` names the sample source; `refs.ref_rules` and `refs.slots` ride in the shape from the
-  start, empty until their slices land. Records written before refs existed heal an empty pool on load.
+  start, empty until their slices land; `refs.fills` records the generated fills (slice 4, below).
+  Records written before refs existed heal an empty pool on load.
   Refs stay out of the game data export — they are authoring material, like marks.
 - **The plan is a catalog**: reference families (`dd.ref-families/1`, shipped in
   `depthdriver/catalog/ref_families.yaml` — identity, expressions, reactions, actions, states, detail)
   declare named slots per subject type, each slot carrying the words a fill run would need and a `core`
   mark. A game's own `depthdriver/ref-families.yaml` replaces a family whole by id or adds new ones.
-  Against a pool, a slot reads **filled**, **gap** (core, empty) or **proposed** (optional, empty). Rank
+  Against a pool, a slot reads **filled**, **gap** (core, empty), **proposed** (optional, empty) or
+  **awaiting** (a generated fill waits there for the user's word, slice 4). Rank
   is structural: the identity family's slots are the primary references because the family is what it is —
   there is no primary flag.
 - **Files live in the subject's folder**: a picture added from elsewhere is copied into
@@ -509,3 +512,43 @@ Selection rules (slice 3, #767) — the **Situations**:
   use Expressions, then Identity.") with the pictures it would feed from the pool right now — and the
   editor previews a rule still being written in those same words before it is saved, so a rule's
   effect is read before it is kept, never after.
+
+Gap generation (slice 4, #768) — **fills**: DepthDriver grows the tree from the subject's one
+**sample source**:
+
+- **Worth filling is computed, never stored** (`data.refs.fill_targets`): identity slots are always
+  worth filling — identity leads every run that is fed references. Any other slot is worth filling
+  only when something would consume it: a Situation on the subject or its type names the family or
+  the slot, and the target carries that consumer in words. Naming a family or slot for one run is
+  its own consumer — and the one way back into a slot whose last fill was rejected: a rejected slot
+  is never re-offered by the sweep, so refilling one is always a deliberate act.
+- **A fill is made with the machinery that already exists** (`drivers.ref_fill.run_fills`): identity
+  slots through the views machinery — when the type has a step whose recipe declares `views:`, the
+  view row for the slot frames the ask and the sample rides as the run's picture; every other family
+  is a variant edit from the filled identity front when there is one, else the sample. A fill is
+  always a picture *of the subject*, made from the subject.
+- **Three gates, in order**: the checklist gate — the shipped `ref-fill` role in the starter's
+  `style/checks.yaml` (exactly one subject, the facing the slot asks for, no text, no border), with
+  the fill's own ask riding as prompt checks so the slot's contract is judged too; the repair chance
+  — a fill failing a check the fix library can word goes through the tune loop before it reaches
+  the user; and the user's gate — a surviving fill is recorded **proposed** and joins the pool only
+  on approval. A fill the checks turn back (failed after its repair chance, or unjudged — unjudged
+  is not a pass) is recorded as an **attempt** on the slot: the tree shows what was tried and what
+  the checks said, and the slot stays a gap.
+- **Approval is the default; auto-accept is the exception** (Vira's ruling on #726): a game's
+  `refs.auto_accept` config names families whose clean fills land straight in the pool. **Identity
+  never auto-accepts** — the reading drops it with a warning, and the settle checks the family's
+  name again, so an identity fill waits for the user's word whatever the config says.
+- **The record**: `refs.fills` rows carry the family and slot, the state (`proposed`, `approved`,
+  `rejected`, `failed`, `unjudged`), the picture it made and the picture it was made from, the
+  checks' verdict, the tune's outcome, a rejection's reason, and whether it landed by auto-accept
+  or in practice mode. Fill pictures live in the subject's `refs/` folder; approving copies the
+  entry into the pool as `generated`; rejecting keeps the picture there as the attempt record —
+  it never joins the pool. Manual assignment (slice 1's verbs) remains the escape hatch throughout.
+- **Surfaces**: the data layer's verbs (`fill_targets`, `record_fill`, `approve_fill`, `reject_fill`,
+  `subject_fills`) are reached as `dd data refs-fill`, `refs-fills`, `refs-fill-approve` and
+  `refs-fill-reject`, the MCP `refs_fill`, `refs_fills`, `refs_fill_approve` and `refs_fill_reject`
+  tools, and the studio References door — where a waiting fill stands on its slot with its picture,
+  and the run itself starts (on a background thread, cancellable, its progress in the payload).
+  Practice mode runs the whole loop with generation and the reviewer faked; the fill stands
+  proposed, marked simulated.
