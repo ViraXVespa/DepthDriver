@@ -312,16 +312,16 @@ def _data_tools() -> list[_Tool]:
                      id=_opt(_str("the new subject's id (default: the name as a slug)")),
                      template=_opt(_str("the id of a subject of the same type to copy"))),
               _h_create),
-        _Tool("set", "Set one facet field on one subject, for example lore.description or the tags facet; or one field of a step's own data as sections.<step>.<field>, for example sections.dialog.lines. Not for changing everything a search matches, use set_many.",
+        _Tool("set", "Set one facet field on one subject, for example lore.description or the tags facet; or one field of a step's own data as sections.<step>.<field>, for example sections.dialog.lines; or the subject's picture registry — the pictures it has had made, each entry naming its file — as sections.pictures.pictures. Not for changing everything a search matches, use set_many; not for the reference pool, use refs_add.",
               _args("type", "id", "path", "value", type=_str("the subject type"), id=_str("the subject id"),
-                     path=_str("facet.field, a list facet such as tags, or sections.<step>.<field>"),
+                     path=_str("facet.field, a list facet such as tags, sections.<step>.<field>, or sections.pictures.pictures"),
                      value=_any("the new value: words, a number, true/false, a list or an object"),
                      by=_opt(_str("who wrote it"))),
               _h_set),
         _Tool("set_many", "Set one facet field on every subject a find matches (by type, tag or name), in order; stops at the first refusal. Not for one subject only, use set.",
               _args("path", "value", type=_opt(_str("only this type")), tag=_opt(_str("only subjects with this tag")),
                      name=_opt(_str("only subjects whose name holds these words")),
-                     path=_str("facet.field, a list facet such as tags, or sections.<step>.<field>"),
+                     path=_str("facet.field, a list facet such as tags, sections.<step>.<field>, or sections.pictures.pictures"),
                      value=_any("the new value: words, a number, true/false, a list or an object"),
                      by=_opt(_str("who wrote it"))),
               _h_set_many),
@@ -397,6 +397,20 @@ def _data_tools() -> list[_Tool]:
         _Tool("tag_pool", "The tags a prompt can reference for one subject: its own tags, then the tags of everything it links to. Not for proposing new tags, use suggest_tags.",
               _args("type", "id", type=_str("the subject type"), id=_str("the subject id")),
               lambda s, a: tag_pool(s.backend.store, a["type"], a["id"])),
+        _Tool("prompt", "The prompt packet DepthDriver itself composes for one subject's step and a kind of run: the composed prompt, the negative, the reference pictures the run would be fed (the uploads, and which pool slots they came from), and the workflow it picks — the same packet `dd run --dry-run` prints, from the same composition, so an agent can generate the art with an external generator and file it back. Read-only: it plans the run and contacts nothing. Not for the tags a prompt can reference, use tag_pool; not for generating the art here, use refs_fill; not for everything the subject still needs, use art_needs.",
+              _args("type", "id", "step", "kind", type=_str("the subject type"), id=_str("the subject id"),
+                    step=_str("the step whose recipe gives the prompt"),
+                    kind=_str("the kind of run: still, edit, mesh, ... (a workflow kind)"),
+                    seed=_opt(_int("the run's seed (default: a fresh one each call)")),
+                    workflow=_opt(_str("catalog workflow id; default: the recipe's model, the game's models, then the profile's pick")),
+                    adjust=_opt(_str("extra words after the recipe")),
+                    prompt=_opt(_str("replace the recipe prompt (the style lock still applies)")),
+                    negative=_opt(_str("replace the recipe avoid-list")),
+                    size=_opt(_str("WxH for workflows that take a size, for example 1280x720")),
+                    pick=_opt(_strs("references from the subject's pool to feed this run, by record path or file name; the pick leads the run's references")),
+                    drop=_opt(_strs("references to leave out of this run, by record path or file name")),
+                    exclude=_opt(_strs("stream names to leave out of the subject this run reads"))),
+              _h_prompt),
         _Tool("flags", "The game's progression flags from progression.yaml: plain marks and stage flags (stages in order). Definitions only — which flags a playthrough has set is the game's save state, not held here. Not for the conditions built on them, use conditions.",
               _args(),
               lambda s, a: {"flags": load_progression(s.backend.store.game)["flags"]}),
@@ -406,6 +420,9 @@ def _data_tools() -> list[_Tool]:
         _Tool("refs", "One subject's reference pool against its planned tree: the families that plan for its type, each slot's state (filled, gap, proposed) and entries, the loose pool, and the sample source. The plan is computed from the reference families, never stored. Not for the subject's generated pictures, use get; not for changing the pool, use refs_add, refs_place, refs_remove or refs_seed.",
               _args("type", "id", type=_str("the subject type"), id=_str("the subject id")),
               lambda s, a: ref_tree(s.backend.store, a["type"], a["id"])),
+        _Tool("art_needs", "Everything one subject still needs, art-wise: each step's state and the artifact kind it is missing (picture, clip, mesh or sound), the prompt packet attached for every gap a generated picture can close, the needs no picture generation can satisfy named plainly as blockers — a step that needs a mesh, pictures waiting for a person's approval, fields that need words — and the reference pool's families and slots with their states (filled, gap, proposed, awaiting) and each empty slot's fill words. Read-only. Not for the reference pool alone, use refs; not for one step's packet on its own, use prompt; not for the game's whole build list, use build.",
+              _args("type", "id", type=_str("the subject type"), id=_str("the subject id")),
+              _h_art_needs),
         _Tool("refs_add", "Add a picture to a subject's reference pool: a path on this machine, copied into the subject's pool folder unless it already lives in the subject's folder; placed in a family slot when family and slot say so, else loose. Needs --write. Not for moving a picture already in the pool, use refs_place.",
               _args("type", "id", "file", type=_str("the subject type"), id=_str("the subject id"),
                     file=_str("the picture's path on this machine"),
@@ -762,6 +779,182 @@ def _h_export_dataset(server: "Server", args: dict) -> dict:
                                 trigger=args.get("trigger"), no_trigger=bool(args.get("no_trigger")))
     return {"path": str(folder), "pictures": len(doc["entries"]), "left_out": len(doc["excluded"]),
             "trigger": doc["trigger"]}
+
+
+def _prompt_packet(server: "Server", type_id: str, subject_id: str, step: str, kind: str,
+                   *, seed=None, workflow=None, adjust="", prompt=None, negative=None,
+                   size=None, pick=None, drop=None, exclude=None) -> dict:
+    """The `dd run --dry-run` packet for one subject's step (issue #1018).
+
+    The CLI's own preparation, shared: the subject's record gives the type
+    and the step's own fields, and the run driver's dry plan composes —
+    there is no second composer here, so the packet this returns is the
+    packet the CLI prints for the same inputs, formatted the same way.
+    The plan's warnings ride along: on the CLI they go to standard error,
+    which a caller of this surface never sees.
+    """
+    from depthdriver.comfy.workflows import strip_meta
+    from depthdriver.config.host import load_host
+    from depthdriver.drivers import run as runner
+
+    store = server.backend.store
+    doc = store.load(subject_id)
+    if doc.get("type") != type_id:
+        raise ValueError(f"{subject_id} is a {doc.get('type')}, not a {type_id}")
+    data = ((doc.get("sections") or {}).get(step) or {}).get("data")
+    fields = data if isinstance(data, dict) else {}
+    parsed_size = None
+    if size:
+        w, _, h = str(size).lower().partition("x")
+        try:
+            parsed_size = (int(w), int(h or w))
+        except ValueError:
+            raise ValueError(f"size {size!r} is not a size: write it as 1280x720") from None
+    plan = runner.run(store.game, kind, dry=True, type_id=type_id, step=step,
+                      subject=subject_id, fields=fields, seed=seed, workflow=workflow,
+                      adjust=adjust or "", prompt=prompt, negative=negative,
+                      size=parsed_size, host=load_host(),
+                      exclude_streams=exclude or None, pick=pick or None,
+                      drop=drop or None, store=store)
+    w = plan.workflow
+    out = {"workflow": w["id"],
+           "prompt": plan.sent.get("prompt", plan.composed["prompt"]),
+           "negative": plan.sent.get("negative", plan.composed["negative"]),
+           "uploads": [str(p) for p in plan.uploads], "api": strip_meta(plan.api)}
+    if plan.streams_excluded:
+        out["streams_excluded"] = plan.streams_excluded
+    if plan.refs_used:
+        out["refs"] = plan.refs_used
+    if plan.refs_dropped:
+        out["refs_dropped"] = plan.refs_dropped
+    if plan.warnings:
+        out["warnings"] = plan.warnings
+    return out
+
+
+def _h_prompt(server: "Server", args: dict) -> dict:
+    packet = _prompt_packet(server, args["type"], args["id"], args["step"], args["kind"],
+                            seed=args.get("seed"), workflow=args.get("workflow"),
+                            adjust=args.get("adjust") or "", prompt=args.get("prompt"),
+                            negative=args.get("negative"), size=args.get("size"),
+                            pick=args.get("pick"), drop=args.get("drop"),
+                            exclude=args.get("exclude"))
+    return {"subject": f"{args['type']}/{args['id']}", "step": args["step"],
+            "kind": args["kind"], **packet}
+
+
+# The artifact kind each declared step need asks for, in the map's words.
+_NEED_KINDS = {"pictures": "picture", "panels": "picture", "views": "picture",
+               "mesh": "mesh", "clips": "clip", "sounds": "sound", "sound": "sound"}
+
+# Finish blockers a generated picture answers: the step is a gap, and the
+# prompt packet goes with it. Every other blocker names something
+# generation cannot supply, and the map says so instead of implying a
+# picture is missing (issue #1018).
+_GAP_BLOCKERS = {"no_approved", "no_panels", "no_views", "no_slot_layers"}
+
+
+def _art_blocker_words(code: str, missing: list[str]) -> str:
+    """Why generation cannot close this step, in plain words."""
+    lack = ", ".join(missing)
+    return {
+        "pending": "Pictures made for this step are waiting for a person's approval. "
+                   "Generating more does not close the step: the waiting pictures must "
+                   "be approved or turned back first.",
+        "fields": f"This step cannot finish until its fields are filled in — missing: "
+                  f"{lack}. Fields are words in the subject's record, not generated art.",
+        "empty": "This step holds nothing yet: none of its fields are written, and it "
+                 "cannot finish until they are. A generated picture alone does not "
+                 "close it.",
+        "no_mesh": "This step needs a mesh, and a mesh is not a picture: no generated "
+                   "picture counts toward it. A mesh comes from the mesh route — a "
+                   "saved mesh workflow on the local AI system, or an external 3D "
+                   "tool. The prompt tool can plan that run (kind \"mesh\") for a "
+                   "route that can take it.",
+        "no_clips": f"This step needs animation clips — missing: {lack}. A still "
+                    f"picture does not count toward a clip; clips come from the "
+                    f"animation route.",
+        "no_slot_place": f"These panels need their character-slot placements filled "
+                         f"in — {lack}: numbers in the step's panels table, not "
+                         f"generated art.",
+        "rejected": "The work made for this step was turned back, and the step needs "
+                    "no generated picture: it waits on new work of its own kind, or "
+                    "a person's call.",
+    }.get(code, "This step is not ready to finish.")
+
+
+def _art_step(server: "Server", type_id: str, subject_id: str, row: dict) -> dict:
+    """One step of the art-needs map, from its step-flow row."""
+    code = row.get("finish_blocker")
+    missing = list(row.get("finish_missing") or [])
+    needs_kind = next((_NEED_KINDS[n] for n in row.get("needs") or [] if n in _NEED_KINDS), None)
+    state, blocker, packet, packet_problem = "filled", None, None, None
+    if row["status"] in ("done", "bypassed") or code is None:
+        state = "filled"
+        needs_kind = None
+    elif code in _GAP_BLOCKERS or (code == "rejected" and row["kind"] == "pictures"):
+        state = "gap"
+        needs_kind = needs_kind or "picture"
+    else:
+        state = "blocked"
+        blocker = _art_blocker_words(code, missing)
+        if code in ("pending", "fields", "empty", "no_slot_place"):
+            needs_kind = None
+    if state == "gap" or (state == "blocked" and code in ("fields", "empty")
+                          and row["kind"] == "pictures"):
+        try:
+            packet = _prompt_packet(server, type_id, subject_id, row["id"], "still")
+        except (ValueError, KeyError, OSError) as exc:
+            packet_problem = _plain(exc)
+    return {"id": row["id"], "label": row["label"], "kind": row["kind"],
+            "status": row["status"], "state": state, "needs": list(row.get("needs") or []),
+            "needs_kind": needs_kind, "finish_blocker": code, "missing": missing,
+            "blocker": blocker, "packet": packet, "packet_problem": packet_problem,
+            "pictures": row["pictures"], "pending": row["pending"],
+            "approved": row["approved"], "available": row["available"],
+            "blocked_by": row["blocked_by"], "blocked_by_label": row["blocked_by_label"]}
+
+
+def _art_refs(tree: dict) -> dict:
+    """The refs half of the art-needs map, from the refs tool's own tree."""
+    families = []
+    for fam in tree["families"]:
+        slots = []
+        for slot in fam["slots"]:
+            row = {"id": slot["id"], "label": slot["label"], "core": slot["core"],
+                   "state": slot["state"], "needs_kind": None, "words": slot["words"],
+                   "entries": [e.get("path") for e in slot["entries"]],
+                   "fills_waiting": len(slot["fills"]), "blocker": None}
+            if slot["state"] in ("gap", "proposed"):
+                row["needs_kind"] = "picture"
+            elif slot["state"] == "awaiting":
+                row["blocker"] = ("A generated fill for this slot is waiting for a "
+                                  "person's approval.")
+            if slot.get("attempt"):
+                row["attempt"] = slot["attempt"]
+            slots.append(row)
+        families.append({"id": fam["id"], "label": fam["label"], "slots": slots})
+    return {"counts": tree["counts"], "sample": tree["sample"], "families": families,
+            "loose": [e.get("path") for e in tree["loose"]]}
+
+
+def _h_art_needs(server: "Server", args: dict) -> dict:
+    store = server.backend.store
+    type_id, subject_id = args["type"], args["id"]
+    doc = get(store, type_id, subject_id)
+    steps = [_art_step(server, type_id, subject_id, row)
+             for row in server.backend.step_states(doc)
+             if row["kind"] not in ("start", "export")]
+    refs = _art_refs(ref_tree(store, type_id, subject_id))
+    counts = {"steps_filled": sum(1 for s in steps if s["state"] == "filled"),
+              "steps_gap": sum(1 for s in steps if s["state"] == "gap"),
+              "steps_blocked": sum(1 for s in steps if s["state"] == "blocked"),
+              "ref_slots_filled": refs["counts"]["filled"],
+              "ref_slots_gap": refs["counts"]["gaps"],
+              "ref_slots_proposed": refs["counts"]["proposed"],
+              "ref_slots_awaiting": refs["counts"]["awaiting"]}
+    return {"subject": {"type": type_id, "id": doc["id"], "name": doc["name"]},
+            "steps": steps, "refs": refs, "counts": counts}
 
 
 def _catalog_tools() -> list[_Tool]:
