@@ -8027,6 +8027,14 @@
       ]
     },
     "store_root": "depthdriver/wip/_sim/subjects",
+    "substrate": {
+      "checkout": null,
+      "checkout_now": null,
+      "diverged": null,
+      "interpreter": null,
+      "version": null,
+      "words": "the checkout cannot be read, so this studio cannot tell whether the checkout has moved under it"
+    },
     "type_meta": {
       "coin": {
         "flag_linked": false,
