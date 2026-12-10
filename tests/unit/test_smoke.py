@@ -400,6 +400,32 @@ class DerivationTests(unittest.TestCase):
                     "workflow:qwen-bf16-edit"):
             self.assertEqual(self.by_id[cid].run["pictures"], ["card1024"], cid)
 
+    def test_krea_edit_case_demands_and_judges_figure_preservation(self):
+        """Issue #871: Krea's reference generation can redraw its
+        subject, so a bare "a standing figure wearing a long red cloak"
+        is satisfied by any figure in a cloak — the reference itself
+        untestable (Vira's flag: the cloak landed, the figure changed,
+        and nothing in the prompt asked to preserve it). The ask takes
+        the figure FROM the reference and names what must survive the
+        redraw, and the review scenario judges that same preservation
+        instead of falling back to the edit kind's test-card scenario
+        for a case that feeds no card and sends no instruction."""
+        case = self.by_id["workflow:krea2-turbo-edit"]
+        self.assertTrue(case.run["prompt"].startswith(
+            "The standing figure from the reference picture"))
+        for words in ("unchanged in pose, proportions and placement",
+                      "one arm raised and one arm lowered",
+                      "wearing a long red cloak"):
+            self.assertIn(words, case.run["prompt"], words)
+        self.assertEqual(case.run["pictures"], ["silhouette"])
+        for words in ("reference-generation", "same figure",
+                      "unchanged in pose, proportions and placement",
+                      "one arm raised and the other lowered",
+                      "long red cloak"):
+            self.assertIn(words, case.scenario, words)
+        self.assertNotIn("test card", case.scenario)
+        self.assertNotEqual(case.scenario, cases_mod._KIND_SCENARIO["edit"])
+
     def test_review_case_carries_its_expectation(self):
         """The review judge's expected words ride in the case definition,
         from the card fixture — so a card change re-proves the case."""
