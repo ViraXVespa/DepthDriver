@@ -1144,7 +1144,7 @@ tool("Cut and fit", "fit", "scale the subject to fit a canvas, centred or standi
 tool("Cut and fit", "fit-like", "place a cut-out on a canvas exactly like a reference picture (size, body size, position). Not for cutting out a box, use crop; not for resizing, use scale", t_fit_like, _setup_fit_like)
 tool("Cut and fit", "despeckle", "keep only the main mass of a cut-out, or clear small specks", t_despeckle, _setup_despeckle)
 tool("Cut and fit", "flip", "mirror a picture", t_flip, _setup_flip)
-tool("Cut and fit", "rotate", "turn a picture by an angle in degrees, clockwise; right angles are exact. Not for mirroring, use flip; not for resizing, use scale", t_rotate, _setup_rotate)
+tool("Cut and fit", "rotate", "turn a picture by an angle in degrees, clockwise; right angles are exact", t_rotate, _setup_rotate)
 tool("Cut and fit", "scale", "resize with a named method (smooth, exact pixels, thin-line safe)", t_scale, _setup_scale)
 tool("Cut and fit", "alpha", "apply a soft, crisp or hard edge rule to transparency", t_alpha, _setup_alpha)
 tool("Colour", "palette", "dominant colours and how many colours are used. Not for repainting to a palette, use snap", t_palette, _setup_palette)
