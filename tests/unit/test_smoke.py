@@ -5536,6 +5536,97 @@ class WatchTests(unittest.TestCase):
         tile = next(c for c in cases_mod.derive_cases() if c.id == "action:tile")
         self.assertEqual(coverage_mod.case_state(tile, doc), "fail")
 
+    def _record_reviewable(self, case) -> None:
+        """A kept, judged run on the ledger, in the runner's own shape —
+        the entry a case carries when the watch owes it a review."""
+        kept = self.base / "smoke-artifacts" / artifacts_mod.case_key(case.id) / "latest"
+        kept.mkdir(parents=True, exist_ok=True)
+        _checker(kept / "out.png", size=(128, 128))
+        ledger_mod.record(case.id, {
+            "at": "2026-12-07T10:00:00+00:00", "machine": "testbox", "by": None,
+            "verdict": "pass", "fingerprint": case.fingerprint,
+            "problems": [], "measurements": {}, "notProven": [],
+            "profile": "profile-16gb", "vram_mib": None, "seconds": 1.0,
+            "request": {"prompt": cases_mod.STILL_PROMPT, "negative": None,
+                        "seed": cases_mod.SEED, "size": [512, 512],
+                        "workflow": "fake", "settings": {}, "models": []},
+            "artifacts": [{"name": "out.png", "kind": "image", "slot": "latest",
+                           "path": f"smoke-artifacts/{artifacts_mod.case_key(case.id)}/latest/out.png"}],
+            "fail_artifacts": [], "fail_at": None, "fail_request": None,
+        }, self.ledger_file)
+
+    def test_a_code_change_returns_a_blocked_review_but_not_a_failed_verdict(self):
+        """Issue #812: a review that could not run is set aside under the
+        code that blocked it. While the code stands, the return check
+        clears nothing; when the checkout moves under the watch, the
+        set-aside returns the case to the review queue, named in the
+        log with its reason. A generation case's recorded fail — a
+        verdict, not a blockage — earns no such return."""
+        current = ["a" * 40]
+        watcher = self._make_watcher(
+            stamp=lambda: current[0],
+            review_ask=lambda p, t: (_ for _ in ()).throw(RuntimeError("no review workflow")))
+        case = next(c for c in cases_mod.derive_cases() if c.id == "workflow:qwen-int8")
+        self._record_reviewable(case)
+        # the review cannot run: set aside, and out of the review queue
+        self.assertFalse(watcher._run_one_review(case))
+        self.assertIn(case.id, watcher.session_review_failed)
+        self.assertNotIn(case.id, [c.id for c in watcher.review_owed_cases()])
+        # the code has not changed: nothing returns
+        watcher._return_review_set_asides()
+        self.assertIn(case.id, watcher.session_review_failed)
+        self.assertFalse(any("returned to the queue" in line for line in self.lines),
+                         self.lines)
+        # a generation verdict set-aside rides beside it
+        tile = next(c for c in cases_mod.derive_cases() if c.id == "action:tile")
+        watcher.session_failed.add(tile.id)
+        # the code changes under the watch: the blocked review returns,
+        # named; the verdict set-aside does not move
+        current[0] = "b" * 40
+        watcher._return_review_set_asides()
+        self.assertNotIn(case.id, watcher.session_review_failed)
+        self.assertIn(case.id, [c.id for c in watcher.review_owed_cases()])
+        returned = [line for line in self.lines if "returned to the queue" in line]
+        self.assertEqual(len(returned), 1, self.lines)
+        self.assertIn(case.id, returned[0])
+        self.assertIn("the review code changed under the watcher", returned[0])
+        self.assertIn(tile.id, watcher.session_failed)
+
+    def test_a_contract_move_returns_a_failed_to_judge_case_to_the_watch(self):
+        """Issue #812, end to end: a case whose review failed to judge
+        before the review contract existed is owed again under the
+        current contract. The watch names the return in its log and
+        reviews the case — no restart, no human — and the new review
+        carries the current contract."""
+        case = next(c for c in cases_mod.derive_cases() if c.id == "workflow:qwen-int8")
+        self._record_reviewable(case)
+        doc = ledger_mod.load(self.ledger_file)
+        entry = doc["cases"][case.id]
+        entry["review"] = {"at": "2026-12-07T10:05:00+00:00",
+                           "fingerprint": entry["fingerprint"],
+                           "workflow": "qwen3-vl-int8", "model": "m.gguf",
+                           "outcome": "unparseable", "answers": None,
+                           "explanation": ""}
+        ledger_mod.record(case.id, entry, self.ledger_file)
+        watcher = self._make_watcher(review_ask=lambda p, t: "1. Yes\n2. Yes\n3. Yes")
+        watcher.owed_cases = lambda: []  # generation is caught up; reviews are the work
+
+        def progress(line):
+            self._progress(line)
+            if "VL PASS" in line:
+                watcher.stop()
+
+        watcher.progress = progress
+        watcher.run()
+        returned = [line for line in self.lines if "returned to the queue" in line]
+        self.assertEqual(len(returned), 1, self.lines)
+        self.assertIn(case.id, returned[0])
+        self.assertIn("failed-to-judge", returned[0])
+        self.assertIn("the review code changed under the watcher", returned[0])
+        entry = ledger_mod.load(self.ledger_file)["cases"][case.id]
+        self.assertEqual(entry["review"]["outcome"], "pass")
+        self.assertEqual(entry["review"]["contract"], review_mod.CONTRACT_VERSION)
+
     def test_clean_stop_during_the_gate_runs_nothing(self):
         watcher = self._make_watcher(idle_seconds=30)
         self._only(watcher, "workflow:qwen-int8")
@@ -6829,6 +6920,97 @@ Explanation:
         entry = ledger_mod.load(self.ledger_file)["cases"][case.id]
         self.assertEqual(entry["review"]["outcome"], "pass")
         self.assertNotIn("review_error", entry, entry)
+
+    def test_a_failed_to_judge_review_carries_the_contract(self):
+        """Issue #812: a review that failed to judge records the review
+        contract that failed it — the version is the record's own word
+        for which review path produced it — and, under that same
+        contract, the case is settled: no loop."""
+        case = self.cases["workflow:qwen-int8"]
+        self._record(case.id)
+        outcome = self._reviews(case.id, ask=lambda p, t: "I cannot determine this from the image.")
+        self.assertEqual(outcome["results"][0]["outcome"], "unparseable")
+        entry = ledger_mod.load(self.ledger_file)["cases"][case.id]
+        self.assertEqual(entry["review"]["outcome"], "unparseable")
+        self.assertEqual(entry["review"]["contract"], review_mod.CONTRACT_VERSION)
+        doc = ledger_mod.load(self.ledger_file)
+        self.assertFalse(review_mod.review_owed(case, doc))
+        self.assertFalse(review_mod.contract_returned(case, doc))
+
+    def test_a_moved_contract_reopens_a_failed_to_judge_review_only(self):
+        """Issue #812: when the review path's version moves — a fix to
+        the prompt, the parse, the validations — a case whose review
+        failed to judge under the old contract is owed a review the
+        new path can judge. Genuine verdicts are not un-judged by the
+        move: a pass still stands, and a fail still stands (a failed
+        verdict is not a blockage and must not loop)."""
+        from unittest import mock
+
+        unjudged = self.cases["workflow:qwen-int8"]
+        self._record(unjudged.id)
+        self._reviews(unjudged.id, ask=lambda p, t: "I cannot determine this from the image.")
+        passed = self.cases["workflow:qwen-int8-edit"]
+        self._record(passed.id)
+        self._reviews(passed.id, ask=lambda p, t: self.ALL_YES)
+        failed = self.cases["workflow:sdxl"]
+        self._record(failed.id)
+        self._reviews(failed.id, ask=lambda p, t: self.ONE_NO)
+        doc = ledger_mod.load(self.ledger_file)
+        for case in (unjudged, passed, failed):
+            self.assertFalse(review_mod.review_owed(case, doc), case.id)
+        with mock.patch.object(review_mod, "CONTRACT_VERSION",
+                               review_mod.CONTRACT_VERSION + 1):
+            doc = ledger_mod.load(self.ledger_file)
+            self.assertTrue(review_mod.review_owed(unjudged, doc))
+            self.assertTrue(review_mod.contract_returned(unjudged, doc))
+            self.assertFalse(review_mod.review_owed(passed, doc))
+            self.assertFalse(review_mod.contract_returned(passed, doc))
+            self.assertFalse(review_mod.review_owed(failed, doc))
+            self.assertFalse(review_mod.contract_returned(failed, doc))
+
+    def test_a_pre_version_failed_to_judge_review_reopens(self):
+        """Issue #812: ledgers written before the contract version
+        existed carry reviews with no version at all. A failed-to-judge
+        one reads as older than any current contract — which is the
+        truth — so the case is owed again under the current code; a
+        pre-version verdict still stands."""
+        case = self.cases["workflow:qwen-int8"]
+        entry = self._record(case.id)
+        review = {"at": "2026-12-07T10:05:00+00:00", "fingerprint": entry["fingerprint"],
+                  "workflow": "qwen3-vl-int8", "model": "m.gguf",
+                  "outcome": "unparseable", "answers": None, "explanation": ""}
+        review_mod.record_review(case.id, review, self.ledger_file)
+        doc = ledger_mod.load(self.ledger_file)
+        self.assertTrue(review_mod.review_owed(case, doc))
+        self.assertTrue(review_mod.contract_returned(case, doc))
+        verdict = self.cases["workflow:qwen-int8-edit"]
+        entry = self._record(verdict.id)
+        review = {"at": "2026-12-07T10:05:00+00:00", "fingerprint": entry["fingerprint"],
+                  "workflow": "qwen3-vl-int8", "model": "m.gguf",
+                  "outcome": "fail",
+                  "answers": {"performed": False, "looks_correct": True, "clear": True},
+                  "explanation": "Nothing was drawn."}
+        review_mod.record_review(verdict.id, review, self.ledger_file)
+        doc = ledger_mod.load(self.ledger_file)
+        self.assertFalse(review_mod.review_owed(verdict, doc))
+        self.assertFalse(review_mod.contract_returned(verdict, doc))
+
+    def test_a_review_error_carries_the_contract(self):
+        """Issue #812: the review-that-could-not-run record names the
+        contract too, so the failure's trace says which review path
+        failed, not just that one did."""
+        from unittest import mock
+
+        from depthdriver.clip import ClipError
+
+        case = self.cases["workflow:stable-audio-3"]
+        self._record(case.id, artifacts="sound")
+        planted = ClipError("ffmpeg failed: Error opening output files")
+        with mock.patch.object(media_mod, "audio_picture", side_effect=planted):
+            outcome = self._reviews(case.id, ask=lambda p, t: self.ALL_YES)
+        self.assertEqual(outcome["results"][0]["outcome"], "error")
+        entry = ledger_mod.load(self.ledger_file)["cases"][case.id]
+        self.assertEqual(entry["review_error"]["contract"], review_mod.CONTRACT_VERSION)
 
     def test_one_flag_per_failed_review(self):
         case = self.cases["workflow:qwen-int8"]
