@@ -273,6 +273,41 @@ mostly prose in `design/`.
   and the links about a subject ride under their own `subject_of` key — the real pair's links,
   stated as `find_links` states them — never as neighbours: being talked about is not being
   linked.
+- **Phased links: a pair's sequence over time (shipped, relation-model extension slice 3).**
+  Some pairs' canon is a *sequence* — state A held, then state B replaced it — where one link's
+  simultaneous `stance` list would flatten the arc into an ambivalence that never existed at
+  any one moment. So a link may carry **`phase`**: a model-level qualifier field stored beside
+  `rel` and `id`, shaped `{rel, id, phase: {seq, scope?}, ...props}`. Each phase is an ordinary
+  link of its own — its own relation (the verb may change between phases), its own stance,
+  note and source — and the qualifier carries only the ordering: `seq`, a positive integer
+  giving the phase's place in **its pair's** sequence (author-asserted story order, never
+  derived from the scope's words), and `scope`, optional text naming the span the phase covers
+  (a work, a chapter range, an encounter). A pair's phased links share **one sequence** across
+  all relations and both stored directions: a phased write at a seq the pair already holds
+  refuses in plain words ("phases of a pair share one sequence"). `phase.seq` is part of the
+  link's **identity** — (from, rel, to, about, phase.seq) — and a phased link counts toward its
+  relation's `max` like any other link of it. An unphased link is a **standing link**: it
+  asserts without a time bound and coexists with the pair's phases. Writes go through
+  `add_link(..., phase={...})` — wrapped by `dd data link --phase SEQ [--phase-scope TEXT]`
+  and the MCP `link` tool — and `remove_link` / `update_link` (and `dd data link-update
+  --phase`) name a link by its seq when a pair's links stand at more than one place in its
+  phases; an update preserves the qualifier. `dd check`'s qualifier pass extends to phases: a
+  malformed phase or a duplicated seq across a pair's phased links is a problem, and a
+  sequence gap (phases run 1, 3) is a note — a gap may be a missing phase or one that never
+  existed, and the model cannot judge. Reads: `find_links` gains the `phase` filter (`dd data
+  links --phase`, the MCP `links` tool) — unstated or `any`, every link; `phased`, only phased
+  links; a seq, only that phase's; and `current`: for each pair that has phased links, only
+  its highest-seq phased link — judged against the pair's whole stored sequence, so a
+  superseded phase does not answer even under its own relation's filter — with standing links
+  always included. Every row carries `phase` beside the pair and the props, and a pair's
+  phases read in seq order. `graph` states a neighbour's phase on the neighbour row. In the
+  studio, a pair with phases renders as one grouped row in the Links door: the latest phase
+  stands as the pair's present link ("now: <relation> · <scope>"), with an "N phases"
+  expander unfolding the sequence in seq order — superseded phases muted, never deleted and
+  never merged into the present row's stance list — and the pair counts once in the door's
+  connected count; the typed link form gains optional Phase fields. Phases are *sequence*,
+  not time: no timestamps, no intervals, no "as of" engine — and a phase is a state that held
+  for a span, not a one-off happening (those are history interactions over standing links).
 - **Pair records: checked pairs beside links (shipped, relation-model extension slice 1).** A link
   asserts a relation; it cannot say "these two were checked and there is nothing there" — and an
   audit that searched a body of work for a pair needs exactly that statement to be findable later,
