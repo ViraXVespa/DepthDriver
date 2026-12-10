@@ -7729,6 +7729,191 @@ Explanation:
         self.assertEqual(entry["review"]["outcome"], "fail")
         self.assertIn(rb"\u2192", raw.getvalue())
 
+    # -- the animation family's asks (issue #877)
+    def _record_strips(self, case_id: str, *, names, request, inputs=()) -> dict:
+        """A kept animation-family run on the ledger, in the runner's
+        shape: the named pictures as its results, and — when given —
+        the named strips as its recorded inputs (what a setup job
+        made and fed forward). Each picture is a 256×64 strip of
+        four square frames."""
+        case = self.cases[case_id]
+        key = artifacts_mod.case_key(case_id)
+        entry = {"at": "2026-12-07T10:00:00+00:00", "machine": "testbox", "by": None,
+                 "verdict": "pass", "fingerprint": case.fingerprint,
+                 "problems": [], "measurements": {}, "notProven": [],
+                 "profile": "profile-16gb", "vram_mib": None, "seconds": 1.0,
+                 "request": request, "artifacts": [],
+                 "fail_artifacts": [], "fail_at": None, "fail_request": None}
+
+        def _refs(slot, names, role=None):
+            folder = self.base / "smoke-artifacts" / key / slot
+            folder.mkdir(parents=True, exist_ok=True)
+            out = []
+            for name in names:
+                Image.new("RGBA", (256, 64), (200, 180, 160, 255)).save(folder / name)
+                ref = {"name": name, "kind": "image", "slot": slot,
+                       "path": f"smoke-artifacts/{key}/{slot}/{name}"}
+                if role:
+                    ref["role"] = role
+                out.append(ref)
+            return out
+
+        entry["artifacts"] = _refs("latest", names)
+        if inputs:
+            entry["inputs"] = _refs("inputs", inputs,
+                                    role="Made by a setup job, then fed to this action")
+        ledger_mod.record(case_id, entry, self.ledger_file)
+        return entry
+
+    def test_strip_sheet_stacks_panels_whole_and_numbers_frames(self):
+        # A strip keeps its native size in the stack (never fitted
+        # into a square cell), a row of square frames is numbered
+        # beneath it, and a panel that is not such a row gets no
+        # numbers — only its caption band.
+        strip = self.base / "down-sheet.png"
+        Image.new("RGBA", (256, 64), (200, 180, 160, 255)).save(strip)
+        plain = self.base / "plain.png"
+        Image.new("RGB", (100, 80), (40, 40, 200)).save(plain)
+        out = review_mod.build_strip_sheet(
+            [strip, plain], self.base / "stack.png",
+            captions=["RESULT — the down facing's strip", "RESULT"])
+        with Image.open(out) as im:
+            self.assertEqual(im.mode, "RGB")
+            # width: the widest panel's own; height: strip 64 + its
+            # number row 30 + caption 40, then plain 80 + caption 40
+            self.assertEqual(im.size, (256, 64 + 30 + 40 + 80 + 40))
+
+    def test_result_captions_name_the_animation_panels(self):
+        self.assertEqual(review_mod._result_caption(Path("down_left-sheet.png")),
+                         "RESULT — the down-left facing's strip of frames, "
+                         "in order left to right")
+        self.assertEqual(review_mod._result_caption(Path("subject-sheet-walk.png")),
+                         "RESULT — the packed sheet of the 'walk' clip's frames, "
+                         "in order left to right")
+        self.assertEqual(review_mod._result_caption(Path("out.png")), "RESULT")
+
+    def test_animate_review_asks_over_labelled_strips_at_full_width(self):
+        case = self.cases["action:animate"]
+        self._record_strips(
+            case.id,
+            names=["down-sheet.png", "left-sheet.png", "up-sheet.png"],
+            request={"action": "animate", "args": {"clip": "walk"}, "prompt": None,
+                     "negative": None, "seed": None, "size": None, "workflow": None,
+                     "models": [], "settings": {}})
+        seen = {}
+
+        def ask(picture, prompt):
+            # the sheet lives in the phase's scratch, which the phase
+            # removes when it ends — read its size here, inside the ask
+            with Image.open(picture) as im:
+                seen["size"] = im.size
+            seen["prompt"] = prompt
+            return self.ALL_YES
+
+        outcome = self._reviews(case.id, ask=ask)
+        self.assertEqual(outcome["results"][0]["outcome"], "pass")
+        # the ask is the strip stack: the strips at their own width,
+        # each with its frame numbers and its naming caption
+        self.assertEqual(seen["size"], (256, 3 * (64 + 30 + 40)))
+        text = seen["prompt"]
+        # the prompt slot says what produced the result — no stand-in
+        self.assertIn("the animate action takes no prompt", text)
+        self.assertIn("Blender rendered the 'walk' clip", text)
+        self.assertNotIn(review_mod.NO_PROMPT, text)
+        # and names every panel by its facing
+        self.assertIn("Panel 1 is the down facing's strip of frames", text)
+        self.assertIn("Panel 2 is the left facing's strip of frames", text)
+        self.assertIn("Panel 3 is the up facing's strip of frames", text)
+
+    def test_sheet_review_names_the_packed_sheet_and_its_source_strips(self):
+        case = self.cases["action:sheet"]
+        self._record_strips(
+            case.id, names=["subject-sheet-walk.png"],
+            request={"action": "sheet", "args": {}, "prompt": None, "negative": None,
+                     "seed": None, "size": None, "workflow": None, "models": [],
+                     "settings": {},
+                     "setups": [{"action": "animate", "args": {"clip": "walk"},
+                                 "prompt": None, "negative": None, "seed": None,
+                                 "size": None, "workflow": None, "models": [],
+                                 "settings": {}}]},
+            inputs=["down-sheet.png", "left-sheet.png"])
+        seen = {}
+
+        def ask(picture, prompt):
+            with Image.open(picture) as im:
+                seen["size"] = im.size
+            seen["prompt"] = prompt
+            return self.ALL_YES
+
+        outcome = self._reviews(case.id, ask=ask)
+        self.assertEqual(outcome["results"][0]["outcome"], "pass")
+        self.assertEqual(seen["size"], (256, 3 * (64 + 30 + 40)))
+        text = seen["prompt"]
+        self.assertIn("the sheet action takes no prompt", text)
+        self.assertIn("packed the frames of the approved 'walk' clip", text)
+        self.assertNotIn(review_mod.NO_PROMPT, text)
+        self.assertIn("Panel 1 is the packed sheet of the 'walk' clip's frames", text)
+        self.assertIn("Panel 2 is the down facing's strip of frames, in order "
+                      "left to right, from the setup animate run", text)
+        # the panel list names the references; the generic section
+        # does not repeat the same recorded role for each of them
+        self.assertNotIn("additional attached media", text)
+        self.assertNotIn("fed to this action", text)
+
+    def test_a_no_on_an_animation_case_flags_with_the_defect_first(self):
+        case = self.cases["action:animate"]
+        self._record_strips(
+            case.id, names=["down-sheet.png", "left-sheet.png"],
+            request={"action": "animate", "args": {"clip": "walk"}, "prompt": None,
+                     "negative": None, "seed": None, "size": None, "workflow": None,
+                     "models": [], "settings": {}})
+        reply = ("Final Answer: Yes, No, Yes\n"
+                 "Panel 2, frame 3: the figure's head is missing; every frame "
+                 "should show the whole figure.")
+        outcome = self._reviews(case.id, ask=lambda p, t: reply)
+        self.assertEqual(outcome["results"][0]["outcome"], "fail")
+        self.assertTrue(outcome["results"][0]["flagged"])
+        notes = notes_mod.for_case(notes_mod.load(self.notes_file), case.id)
+        self.assertEqual(len(notes), 1)
+        text = notes[0]["text"]
+        # the evidence leads; the answers follow, compactly; the
+        # questions are nowhere recited
+        self.assertLess(text.index("Why: Panel 2, frame 3"), text.index("Answers:"))
+        self.assertIn("Answers: Performed Yes · Looks correct No · Clear of errors Yes", text)
+        self.assertNotIn("Did the test successfully perform", text)
+        self.assertNotIn("Does the result look correct?", text)
+
+    # -- the flag text's shape (issue #877)
+    def test_flag_text_leads_with_the_evidence(self):
+        text = review_mod._flag_text(
+            {"answers": {"performed": True, "looks_correct": False, "clear": True},
+             "explanation": "Panel 1: the circle is still blue."})
+        lines = text.splitlines()
+        self.assertEqual(lines[0],
+                         "VL review flagged this result — the reviewing model answered No.")
+        self.assertEqual(lines[1], "Why: Panel 1: the circle is still blue.")
+        self.assertEqual(lines[2],
+                         "Answers: Performed Yes · Looks correct No · Clear of errors Yes")
+        self.assertNotIn("Did the test successfully perform the requested work?", text)
+
+    def test_flag_text_truncation_spends_the_limit_on_the_evidence(self):
+        # A long explanation is trimmed to the store's limit — and
+        # what survives is the verdict and the answers whole, with
+        # the evidence cut, not the other way round.
+        text = review_mod._flag_text(
+            {"answers": {"performed": False, "looks_correct": False, "clear": True},
+             "explanation": "defect " * 600})
+        self.assertLessEqual(len(text), notes_mod.MAX_TEXT)
+        self.assertTrue(text.startswith("VL review flagged this result"))
+        self.assertIn("Answers: Performed No · Looks correct No · Clear of errors Yes", text)
+        self.assertIn("…", text)
+
+    def test_flag_text_without_a_split_keeps_its_shape(self):
+        text = review_mod._flag_text({"answers": None, "explanation": "The body is wrong."})
+        self.assertIn("answered No overall", text)
+        self.assertIn("Why: The body is wrong.", text)
+        self.assertNotIn("Answers:", text)
+
 
 class MediaTests(unittest.TestCase):
     """The pictures the review step makes of non-picture results

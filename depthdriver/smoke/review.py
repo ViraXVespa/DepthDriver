@@ -394,7 +394,7 @@ def build_strip_sheet(panels: list[Path], out: Path, *, captions: list[str] | No
     (build_sheet) fits every panel into a square cell: a 1024×128
     strip landed at 512×64, its frames at a quarter of the size the
     run produced, too small to judge a walk. Here each panel keeps
-    its size (past the cap, all shrink together), carries the same
+    its size (past the cap, it shrinks to the cap), carries the same
     number badge and caption band the grid sheet gives, and — when
     the panel is a single row of square frames, as a strip or a
     packed sheet is — its frames are numbered beneath it, so a
@@ -953,7 +953,7 @@ def review_entry(case, entry: dict, *, ask, sheet_dir: Path,
     panel_words: list[str] = []
     if strip_family:
         panel_words = ([_panel_words(p, result=True) for p in images]
-                       + [_panel_words(p, result=False, desc) for p, desc in references])
+                       + [_panel_words(p, result=False, desc=desc) for p, desc in references])
         captions = ([f"RESULT — {words}" for words in panel_words[:len(images)]]
                     + [f"REFERENCE — {words}" for words in panel_words[len(images):]])
         picture = build_strip_sheet(panels, sheet_dir / f"{artifacts_mod.case_key(case.id)}-sheet.png",
