@@ -42,3 +42,5 @@ OpenCV checks need `pip install "depthdriver[cv]"`, and its `ocr` needs the Tess
 program.
 
 Config reference: [CONFIG.md](CONFIG.md). Architecture: [ARCHITECTURE.md](ARCHITECTURE.md).
+
+DELIBERATE BREAKAGE for #860 acceptance: this line desyncs the generated CLI reference.
