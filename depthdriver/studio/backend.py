@@ -995,12 +995,9 @@ class Backend:
         doc = smoke_watch.status()
         if doc is None:
             return None
-        # "code" is the checkout stamp of the code the watch is
-        # running, from its lock (issue #833): the page names it
-        # beside its own code stamp, so a watch on different code
-        # from the page is visible as exactly that. A watch from
-        # before code recording holds no stamp; the field is then
-        # None and the page names nothing for it.
+        # "code" is the watch's own code stamp, from its lock (issue
+        # #833): the page names it beside its own, so a watch on
+        # different code is visible as exactly that.
         return {"started": doc.get("started"), "activity": doc.get("activity"),
                 "code": doc.get("code")}
 
