@@ -26,7 +26,7 @@ from depthdriver.data import (add_link, add_ref, add_ref_rule, create_subject, f
                               find_links, get, graph, place_ref, ref_tree, remove_ref,
                               remove_ref_rule, rule_feed, rule_words, seed_ref, set_field,
                               set_many, subject_ref_rules, tag_pool, type_ref_rules,
-                              upload_lore, write_data_export)
+                              update_link, upload_lore, write_data_export)
 from depthdriver.data.progression import load_progression
 from depthdriver.imaging import NeedsOpenCV, NeedsTesseract
 from depthdriver.imaging.cli import TOOLS as IMG_TOOLS
@@ -325,6 +325,12 @@ def _data_tools() -> list[_Tool]:
                      props=_opt(_obj("link values: words, numbers, yes/no, or a list of them for a prop declared many")),
                      by=_opt(_str("who wrote it"))),
               _h_link),
+        _Tool("update_link", "Replace the values an existing link carries: props states the link's full set of values, checked against the relation's declared props before anything is stored, so a refused correction leaves the link untouched. The link must already exist. Not for creating a link, use link; not for viewing a subject's links and neighbours, use graph.",
+              _args("type", "id", "rel", "target", type=_str("the subject type"), id=_str("the subject id"),
+                     rel=_str("the relation, for example drops"), target=_str("the other subject, as type/id"),
+                     props=_opt(_obj("the link's whole new values: words, numbers, yes/no, or a list of them for a prop declared many")),
+                     by=_opt(_str("who wrote it"))),
+              _h_update_link),
         _Tool("graph", "One subject and its neighbours: the subjects it links to and the subjects that link to it. Not for creating a link, use link.",
               _args("type", "id", type=_str("the subject type"), id=_str("the subject id")),
               lambda s, a: graph(s.backend.store, a["type"], a["id"])),
@@ -468,6 +474,12 @@ def _h_link(server: "Server", args: dict) -> dict:
     server._need_write()
     return add_link(server.backend.store, args["type"], args["id"], args["rel"], args["target"],
                     props=args.get("props") or {}, by=args.get("by") or server.by)
+
+
+def _h_update_link(server: "Server", args: dict) -> dict:
+    server._need_write()
+    return update_link(server.backend.store, args["type"], args["id"], args["rel"], args["target"],
+                       props=args.get("props") or {}, by=args.get("by") or server.by)
 
 
 def _h_upload_lore(server: "Server", args: dict) -> dict:
