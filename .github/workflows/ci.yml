@@ -100,6 +100,12 @@ jobs:
       - run: pip install -r requirements.txt
       - name: OpenCV extra (the image tools that need it; a test also covers it missing)
         run: pip install "opencv-python-headless>=4.8"
+      # On a PR the guards are scoped to the surfaces the change touches
+      # (issue #894: check_pr scopes when --base is given without --full;
+      # a guard whose inputs the change never touches cannot be staled
+      # by it, and another branch's landing cannot redden this one
+      # through it). The push-to-main step below passes --full and runs
+      # every guard, as before.
       - name: Guards + wheel smoke (PR)
         if: github.event_name == 'pull_request'
         run: python tools/check_pr.py --base ${{ github.event.pull_request.base.sha }} --only guards

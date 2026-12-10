@@ -3,6 +3,16 @@
 # thereafter — edit freely. `gameright setup ci --check` reports how
 # far this file has drifted from a fresh generation; `gameright
 # setup ci --force` regenerates it.
+#
+# Deliberate drift (issue #894): every surface job but the changelog
+# (already diff-scoped by the tooling itself) is gated on the change
+# touching that surface's inputs — `tools/affected_tests.py --guard
+# NAME`, the GUARD_INPUTS registry in that file. A PR that touches no
+# input of a surface cannot stale it, so the job reports green with a
+# plain-words skip instead of running the check; a manual run
+# (workflow_dispatch) always runs everything. Before #894 every job
+# ran on every PR, and any landing that regenerated a surface staled
+# every open branch through these checks.
 name: GameRight checks
 
 on:
@@ -36,58 +46,138 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - id: gate
+        name: Is this surface touched by this change?
+        run: |
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
+            echo "run=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "run=$(python3 tools/affected_tests.py --base ${{ github.event.pull_request.base.sha }} --guard roadmap)" >> "$GITHUB_OUTPUT"
+          fi
+      - name: Surface not touched by this change
+        if: steps.gate.outputs.run == 'false'
+        run: echo "This change touches no roadmap input (tools/affected_tests.py GUARD_INPUTS, issue #894); the check runs in full on manual runs and the roadmap's own changes."
       - uses: actions/setup-python@v5
+        if: steps.gate.outputs.run == 'true'
         with:
           python-version: "3.12"
       - name: Install gameright (pinned)
+        if: steps.gate.outputs.run == 'true'
         run: python3 -m pip install "gameright==0.2.0"
       - name: Check the roadmap
+        if: steps.gate.outputs.run == 'true'
         run: gameright doc roadmap check --root .
 
   code-map:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - id: gate
+        name: Is this surface touched by this change?
+        run: |
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
+            echo "run=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "run=$(python3 tools/affected_tests.py --base ${{ github.event.pull_request.base.sha }} --guard code_map)" >> "$GITHUB_OUTPUT"
+          fi
+      - name: Surface not touched by this change
+        if: steps.gate.outputs.run == 'false'
+        run: echo "This change touches no code_map input (tools/affected_tests.py GUARD_INPUTS, issue #894); the check runs in full on manual runs and the code map's own changes."
       - uses: actions/setup-python@v5
+        if: steps.gate.outputs.run == 'true'
         with:
           python-version: "3.12"
       - name: Install gameright (pinned)
+        if: steps.gate.outputs.run == 'true'
         run: python3 -m pip install "gameright==0.2.0"
       - name: Check the code map
+        if: steps.gate.outputs.run == 'true'
         run: gameright doc code-map check --root .
 
   contracts:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - id: gate
+        name: Is this surface touched by this change?
+        run: |
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
+            echo "run=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "run=$(python3 tools/affected_tests.py --base ${{ github.event.pull_request.base.sha }} --guard contracts)" >> "$GITHUB_OUTPUT"
+          fi
+      - name: Surface not touched by this change
+        if: steps.gate.outputs.run == 'false'
+        run: echo "This change touches no contracts input (tools/affected_tests.py GUARD_INPUTS, issue #894); the proof's subject is the installed GameRight registry, so it runs when this wiring changes and on manual runs."
       - uses: actions/setup-python@v5
+        if: steps.gate.outputs.run == 'true'
         with:
           python-version: "3.12"
       - name: Install gameright (pinned)
+        if: steps.gate.outputs.run == 'true'
         run: python3 -m pip install "gameright==0.2.0"
       - name: Check the CLI contracts
+        if: steps.gate.outputs.run == 'true'
         run: gameright prove contracts
 
   load-graph:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - id: gate
+        name: Is this surface touched by this change?
+        run: |
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
+            echo "run=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "run=$(python3 tools/affected_tests.py --base ${{ github.event.pull_request.base.sha }} --guard load_graph)" >> "$GITHUB_OUTPUT"
+          fi
+      - name: Surface not touched by this change
+        if: steps.gate.outputs.run == 'false'
+        run: echo "This change touches no load_graph input (tools/affected_tests.py GUARD_INPUTS, issue #894); the check runs in full on manual runs and the routing graph's own changes."
       - uses: actions/setup-python@v5
+        if: steps.gate.outputs.run == 'true'
         with:
           python-version: "3.12"
       - name: Install gameright (pinned)
+        if: steps.gate.outputs.run == 'true'
         run: python3 -m pip install "gameright==0.2.0"
       - name: Check the routing graph
+        if: steps.gate.outputs.run == 'true'
         run: gameright prove load-graph --root .
 
   file-cap:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - id: gate
+        name: Is this surface touched by this change?
+        run: |
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
+            echo "run=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "run=$(python3 tools/affected_tests.py --base ${{ github.event.pull_request.base.sha }} --guard file_cap)" >> "$GITHUB_OUTPUT"
+          fi
+      - name: Surface not touched by this change
+        if: steps.gate.outputs.run == 'false'
+        run: echo "This change touches no file_cap input (tools/affected_tests.py GUARD_INPUTS, issue #894); only a change to a capped file or the limits can newly break the caps."
       - uses: actions/setup-python@v5
+        if: steps.gate.outputs.run == 'true'
         with:
           python-version: "3.12"
       - name: Install gameright (pinned)
+        if: steps.gate.outputs.run == 'true'
         run: python3 -m pip install "gameright==0.2.0"
       - name: Check the file caps
+        if: steps.gate.outputs.run == 'true'
         run: gameright prove file-cap --root .
