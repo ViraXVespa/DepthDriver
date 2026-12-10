@@ -18,6 +18,9 @@ prompts:
 - {prompt: "Correct the values an existing link carries — replace the note stored on it with this corrected wording", type: should, expect: [update_link]}
 - {prompt: "Show one subject together with all of its neighbours", type: should, expect: [graph]}
 - {prompt: "List every protects link in the whole game whose stance includes lethal, across all subjects", type: should, expect: [links]}
+- {prompt: "Record that this pair was checked and no relation holds between them: claim absent, with the search's scope and where the evidence lives", type: should, expect: [pair]}
+- {prompt: "Take the checked-pair record between these two subjects off again — the audit was wrong", type: should, expect: [pair_remove]}
+- {prompt: "List every checked pair in the game whose claim is unattested, and everything checked about this one pair in either direction", type: should, expect: [pairs]}
 - {prompt: "Turn a markdown file into a lore subject, taking its name from the file's first heading", type: should, expect: [upload_lore]}
 - {prompt: "Have the local model propose tags for one subject that a person can accept, saving nothing yet", type: should, expect: [suggest_tags]}
 - {prompt: "Which tags can a prompt reference for this subject, including the tags of everything it links to?", type: should, expect: [tag_pool]}
@@ -135,6 +138,8 @@ prompts:
 - {prompt: "Apply this facet field change to every subject matching this tag, all of them at once", type: near-miss, expect: [set_many]}
 - {prompt: "Set this one facet field on this one subject", type: near-miss, expect: [set]}
 - {prompt: "Show this subject's neighbours: which subjects does it link to, and which link back to it?", type: near-miss, expect: [graph]}
+- {prompt: "These two subjects really are counterparts — connect them with the counterpart relation", type: near-miss, expect: [link]}
+- {prompt: "Show me every link in the game between these two subjects, the actual relations asserted", type: near-miss, expect: [links]}
 - {prompt: "Propose some tags for this subject, saving nothing yet", type: near-miss, expect: [suggest_tags]}
 - {prompt: "What tags does this subject already have, plus the tags of its linked neighbours?", type: near-miss, expect: [tag_pool]}
 - {prompt: "List every scenario there is, with any broken files", type: near-miss, expect: [scenarios]}
