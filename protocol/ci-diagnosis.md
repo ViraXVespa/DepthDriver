@@ -1,6 +1,6 @@
 # CI diagnosis: "no runs at all" usually means merge conflicts
 
-Status: **settled — in force** (Vira named the cause, 2026-12-08).
+Status: settled — in force (Vira named the cause, 2026-12-08).
 
 ## The symptom
 

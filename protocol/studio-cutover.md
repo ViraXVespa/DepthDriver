@@ -1,6 +1,6 @@
 # Studio cutover: hard delete, one cutover
 
-Status: **settled — decided by Vira, 2026-12-08 18:35 CST.** This
+Status: settled — decided by Vira, 2026-12-08 18:35 CST. This
 protocol amends the build order in `design/studio-rebuild.md` §12;
 where the two disagree, this protocol governs the build.
 
