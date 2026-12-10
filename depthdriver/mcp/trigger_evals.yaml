@@ -31,6 +31,10 @@ prompts:
 - {prompt: "Move one of the pool's pictures into a different slot — I will name it by its file name", type: should, expect: [refs_place]}
 - {prompt: "Take one picture out of a subject's pool for good, deleting the copy the pool folder holds", type: should, expect: [refs_remove]}
 - {prompt: "Name this pool picture as the subject's sample source, the picture generated fills are made from", type: should, expect: [refs_seed]}
+- {prompt: "Show me the reference families in force for this game, which ones ship with the tool and which ones the game itself declares", type: should, expect: [refs_families]}
+- {prompt: "Declare a new reference family in the game's own families file, with its slots and the types it plans for", type: should, expect: [refs_family_set]}
+- {prompt: "Remove this game's own reference family declaration, so the shipped family it replaced stands again", type: should, expect: [refs_family_remove]}
+- {prompt: "This subject still has its old hand-written references note in its refs facet — turn the pictures it names into real pool entries and seed the primary one", type: should, expect: [refs_lift_facet]}
 - {prompt: "Show a subject's Situations — its selection rules, its own and its type's, each read in words with the pictures it would feed", type: should, expect: [refs_rules]}
 - {prompt: "Add a Situation to a subject: when a run matches the step I name, feed it the families I list, in order", type: should, expect: [refs_rule_add]}
 - {prompt: "Take one Situation off a subject, the second one in its list", type: should, expect: [refs_rule_remove]}
