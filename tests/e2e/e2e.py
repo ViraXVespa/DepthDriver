@@ -2309,7 +2309,7 @@ def real_mode_scenario(p, browser, game: Path, shots: Path, tag: str) -> Run:
         smoke_notes.add(notes_doc, "workflow:klein-base-4b",
                         "VL review flagged this result — the reviewing model answered No.",
                         flagged=True, by="VL review", entry=entry_a)
-        smoke_notes.add(notes_doc, "workflow:qwen-int8-edit", "The card's corner is clipped.",
+        smoke_notes.add(notes_doc, "workflow:qwen-int8-edit", "",
                         flagged=True, by="Vira", entry=entry_b)
         smoke_notes.save(notes_doc, td / "smoke-notes.json")
 
@@ -2734,27 +2734,36 @@ def real_mode_scenario(p, browser, game: Path, shots: Path, tag: str) -> Run:
                 "the queue browser did not reopen after the reload"
 
             # The flag/comment box, worked from the surface (issue
-            # #650): words and a flag, left without opening anything,
-            # land on the standing case as its own flagged note — and
-            # the note is the review (issue #693): the case is
+            # #650): words left without opening anything land on the
+            # standing passed case as its own note — there is no flag
+            # tick to add, because adding the note is the act (issue
+            # #849). The note is the review (issue #693): the case is
             # reviewed as its note lands, with no separate Mark
             # reviewed tap, and the mode advances to the case left.
+            # The same words are also the person's fail verdict: the
+            # payload carries the case failed on her note while its
+            # machine state stays pass.
+            assert item.locator("input[data-field='note-new-flag']").count() == 0, \
+                "a passed case's note form still asks for a separate flag tick"
             item.locator("textarea[data-field='note-new']").fill(
                 "The highlight is blown out.")
-            item.locator("input[data-field='note-new-flag']").check()
             item.locator("button", has_text="Save the note").click()
             notes_b = []
             for _ in range(24):
                 rows = {row["case"]: row for row in r.api("/smoke")[1]["workflows"]}
                 notes_b = rows["workflow:qwen-int8-edit"]["notes"]
-                if any(n["text"] == "The highlight is blown out." and n["flagged"]
-                       for n in notes_b) and \
-                        rows["workflow:qwen-int8-edit"]["review"] is not None:
+                brow = rows["workflow:qwen-int8-edit"]
+                if any(n["text"] == "The highlight is blown out." and not n["flagged"]
+                       for n in notes_b) and brow["person_fail"] is not None and \
+                        brow["review"] is not None:
                     break
                 pg.wait_for_timeout(250)
-            assert any(n["text"] == "The highlight is blown out." and n["flagged"]
+            assert any(n["text"] == "The highlight is blown out." and not n["flagged"]
                        for n in notes_b), notes_b
-            assert rows["workflow:qwen-int8-edit"]["review"] is not None, \
+            brow = rows["workflow:qwen-int8-edit"]
+            assert brow["state"] == "pass" and brow["person_fail"] is not None and \
+                brow["person_fail"]["text"] == "The highlight is blown out.", brow
+            assert brow["review"] is not None, \
                 "the note did not mark its case reviewed"
             left = "workflow:klein-base-4b"
             for _ in range(24):
@@ -2767,19 +2776,21 @@ def real_mode_scenario(p, browser, game: Path, shots: Path, tag: str) -> Run:
             assert "Reviewing · 1 to go" in pg.locator(".smoke-review-head").inner_text()
             assert "Case 1 of 1" in pg.locator(".smoke-review-progress").inner_text()
 
-            # A flag alone is not a verdict (issue #693): the flag
-            # ticked with no words on the case left leaves it exactly
-            # where it was — still standing, still unreviewed.
-            item.locator("input[data-field='note-new-flag']").check()
+            # A flag alone is not a verdict (issue #693), and on a
+            # passed case the note form no longer offers a flag tick
+            # at all (issue #849): the case left was seeded queued on
+            # its VL review, not on any person's words, and saving an
+            # empty note is refused — it stays exactly where it was,
+            # still standing, still unreviewed, its notes unchanged.
+            assert item.locator("input[data-field='note-new-flag']").count() == 0, \
+                "a passed case's note form still asks for a separate flag tick"
+            notes_before = rows[left]["notes"]
             item.locator("button", has_text="Save the note").click()
-            for _ in range(24):
-                rows = {row["case"]: row for row in r.api("/smoke")[1]["workflows"]}
-                if any(n["flagged"] and not n["text"] for n in rows[left]["notes"]):
-                    break
-                pg.wait_for_timeout(250)
-            assert any(n["flagged"] and not n["text"] for n in rows[left]["notes"]), \
-                rows[left]["notes"]
-            assert rows[left]["review"] is None, "a flag alone marked the case reviewed"
+            pg.wait_for_timeout(500)
+            rows = {row["case"]: row for row in r.api("/smoke")[1]["workflows"]}
+            assert rows[left]["notes"] == notes_before, rows[left]["notes"]
+            assert rows[left]["person_fail"] is None, rows[left]
+            assert rows[left]["review"] is None, "an empty save marked the case reviewed"
             assert item.get_attribute("data-case") == left
             assert "Reviewing · 1 to go" in pg.locator(".smoke-review-head").inner_text()
 
@@ -2907,9 +2918,9 @@ def real_mode_scenario(p, browser, game: Path, shots: Path, tag: str) -> Run:
         smoke_notes.add(notes_doc, "workflow:klein-base-4b",
                         "VL review flagged this result — the reviewing model answered No.",
                         flagged=True, by="VL review", entry=entry_a)
-        smoke_notes.add(notes_doc, "workflow:qwen-int8-edit", "The card's corner is clipped.",
+        smoke_notes.add(notes_doc, "workflow:qwen-int8-edit", "",
                         flagged=True, by="Vira", entry=entry_b)
-        smoke_notes.add(notes_doc, "workflow:klein-base-4b-edit", "The corner is clipped here too.",
+        smoke_notes.add(notes_doc, "workflow:klein-base-4b-edit", "",
                         flagged=True, by="Vira", entry=entry_c)
         smoke_notes.save(notes_doc, td / "smoke-notes.json")
 
@@ -3184,14 +3195,14 @@ def real_mode_scenario(p, browser, game: Path, shots: Path, tag: str) -> Run:
         entry_d = seed("workflow:proportion-fix", note="The middle does not match the edges.")
         notes_doc = smoke_notes.load(td / "smoke-notes.json")
         smoke_notes.add(notes_doc, "workflow:qwen-int8-edit",
-                        "The card's corner is clipped.", flagged=True, by="Vira", entry=entry_a)
+                        "", flagged=True, by="Vira", entry=entry_a)
         smoke_notes.add(notes_doc, "workflow:klein-base-4b-edit",
-                        "The corner is clipped here too.", flagged=True, by="Vira", entry=entry_b)
+                        "", flagged=True, by="Vira", entry=entry_b)
         smoke_notes.add(notes_doc, "workflow:klein-base-4b",
                         "VL review flagged this result — the reviewing model answered No.",
                         flagged=True, by="VL review", entry=entry_c)
         smoke_notes.add(notes_doc, "workflow:proportion-fix",
-                        "The middle does not match the edges.", flagged=True, by="Vira", entry=entry_d)
+                        "", flagged=True, by="Vira", entry=entry_d)
         smoke_notes.save(notes_doc, td / "smoke-notes.json")
 
         prev_smoke_file = os.environ.get("DD_SMOKE_FILE")
@@ -3254,14 +3265,16 @@ def real_mode_scenario(p, browser, game: Path, shots: Path, tag: str) -> Run:
             first.locator("button", has_text="Leave it on all").click()
             for _ in range(24):
                 got = rows()
-                if all(any(n["flagged"] and n["text"].startswith("Flagged with the whole group")
+                if all(any(n["flagged"] and not n["text"]
                            for n in got[c]["notes"]) for c in m1):
                     break
                 pg.wait_for_timeout(250)
             got = rows()
-            assert all(any(n["flagged"] and n["text"].startswith("Flagged with the whole group")
+            assert all(any(n["flagged"] and not n["text"]
                            for n in got[c]["notes"]) for c in m1), \
-                "the group's flag never landed on every member"
+                "the group's wordless flag never landed on every member"
+            assert all(got[c]["person_fail"] is None for c in m1), \
+                "the group's flag alone stood as a member's fail verdict"
             assert all(got[c]["review"] is None for c in m1), \
                 "the group's flag alone marked a member reviewed"
             assert presented(g2), \
@@ -3384,9 +3397,9 @@ def real_mode_scenario(p, browser, game: Path, shots: Path, tag: str) -> Run:
         smoke_notes.add(notes_doc, "workflow:klein-base-4b",
                         "VL review flagged this result — the reviewing model answered No.",
                         flagged=True, by="VL review", entry=entry_a)
-        smoke_notes.add(notes_doc, "workflow:qwen-int8-edit", "The card's corner is clipped.",
+        smoke_notes.add(notes_doc, "workflow:qwen-int8-edit", "",
                         flagged=True, by="Vira", entry=entry_b)
-        smoke_notes.add(notes_doc, "workflow:klein-base-4b-edit", "The corner is clipped here too.",
+        smoke_notes.add(notes_doc, "workflow:klein-base-4b-edit", "",
                         flagged=True, by="Vira", entry=entry_c)
         smoke_notes.save(notes_doc, td / "smoke-notes.json")
 
@@ -3596,12 +3609,12 @@ def real_mode_scenario(p, browser, game: Path, shots: Path, tag: str) -> Run:
         smoke_notes.add(notes_doc, A,
                         "VL review flagged this result — the reviewing model answered No.",
                         flagged=True, by="VL review", entry=entry_a)
-        smoke_notes.add(notes_doc, B, "The card's corner is clipped.",
+        smoke_notes.add(notes_doc, B, "",
                         flagged=True, by="Vira", entry=entry_b)
         smoke_notes.add(notes_doc, C,
                         "VL review flagged this result — the reviewing model answered No.",
                         flagged=True, by="VL review", entry=entry_c)
-        smoke_notes.add(notes_doc, C, "This one looks melted to me.",
+        smoke_notes.add(notes_doc, C, "",
                         flagged=True, by="Vira", entry=entry_c)
         smoke_notes.save(notes_doc, td / "smoke-notes.json")
 
@@ -4498,14 +4511,19 @@ def real_mode_scenario(p, browser, game: Path, shots: Path, tag: str) -> Run:
     r.step("real mode: one member's auto-attached input is that member's, never the group's", real_smoke_mixed_inputs)
 
     def real_smoke_note():
-        # A note with a flag, left through the page on a case with a run
-        # on record (the seeded guide-redraw pass): write, flag, see it
-        # counted. This is the flow the practice page cannot offer —
-        # since the F1 fix its rows have no result, so they carry no
-        # note form; the form lives where a result does. The second half
-        # is the draft the practice live-updates step used to type into
-        # a never-run row's box: words half-typed in the new-note box
-        # survive the live beat, focus and caret included.
+        # A note left through the page on a case with a run on record
+        # (the seeded guide-redraw pass) — and, since issue #849, the
+        # acceptance walk for the person's verdict: the checks passed
+        # this result, so the form carries no flag tick (adding the
+        # note is the act), the saved note stands as her fail verdict
+        # on the row while the machine state stays pass, and marking
+        # the note done restores the pass. This is the flow the
+        # practice page cannot offer — since the F1 fix its rows have
+        # no result, so they carry no note form; the form lives where
+        # a result does. The second half is the draft the practice
+        # live-updates step used to type into a never-run row's box:
+        # words half-typed in the new-note box survive the live beat,
+        # focus and caret included.
         # The steps before this one point the ledger env at their own
         # temp ledgers and pop it when they finish, leaving the backend
         # reading the default (empty) ledger: point it back at this
@@ -4515,6 +4533,8 @@ def real_mode_scenario(p, browser, game: Path, shots: Path, tag: str) -> Run:
         case = "workflow:guide-redraw"
         data = r.api("/smoke")[1]
         before = data["flagged"]
+        brow = next(row for row in data["workflows"] if row["case"] == case)
+        assert brow["state"] == "pass" and brow["person_fail"] is None, brow
         # The step before left the browser on the Smoke page reading its
         # own ledger, so go home first: a goto to the same address is a
         # no-op and would leave this step reading that ledger's render
@@ -4533,9 +4553,10 @@ def real_mode_scenario(p, browser, game: Path, shots: Path, tag: str) -> Run:
         block = row.locator(".smoke-notes")
         box = block.locator('[data-field="note-new"]')
         assert box.count() == 1, "a row with a result does not offer the note form"
+        assert block.locator("input[data-field='note-new-flag']").count() == 0, \
+            "a passed case's note form still asks for a separate flag tick"
         box.scroll_into_view_if_needed()
         box.fill("The checks passed this, but the pose is wrong.")
-        block.locator("input[type=checkbox]").check()
         save = block.get_by_role("button", name="Save the note")
         # The button sits deep in a long page: bring it into view and let
         # the scroll come to rest first, like a person who has stopped
@@ -4550,16 +4571,63 @@ def real_mode_scenario(p, browser, game: Path, shots: Path, tag: str) -> Run:
             last_y = y
             pg.wait_for_timeout(100)
         save.click()
-        # Wait for the note itself on the redrawn row, and count the flag
-        # through the API — the toast also says "flagged for a look" and
-        # fades, so it is not the arbiter.
+        # Wait for the note itself on the redrawn row, and read the
+        # verdict through the API — the toast says the result stands
+        # failed on the note and fades, so it is not the arbiter.
         pg.wait_for_selector("text=The checks passed this, but the pose is wrong.")
         for _ in range(20):
             data = r.api("/smoke")[1]
-            if data["flagged"] == before + 1:
+            brow = next(row for row in data["workflows"] if row["case"] == case)
+            if brow["person_fail"] is not None:
                 break
             pg.wait_for_timeout(500)
-        assert data["flagged"] == before + 1, "the header does not count the flag"
+        assert brow["state"] == "pass", brow
+        assert brow["person_fail"] is not None and \
+            brow["person_fail"]["text"] == "The checks passed this, but the pose is wrong.", brow
+        assert data["flagged"] == before, \
+            "the note was saved as a flag instead of standing as the verdict"
+        assert "Person fail" in row.inner_text(), row.inner_text()
+        # Marking the note done is the deliberate close-out: the
+        # verdict lifts and the case is simply passed again. The
+        # exchange runs as one script in a single turn, the way the
+        # resolve step does it, so the live beat's redraws cannot cut
+        # into it; the API poll is the arbiter.
+        script = """(words) => {
+          const row = [...document.querySelectorAll(".smoke-row")]
+            .find((r) => r.textContent.includes("The checks passed this, but the pose is wrong."));
+          if (!row) return "no row";
+          row.querySelectorAll("details").forEach(d => { d.open = true; });
+          let d = row.closest("details");
+          while (d) { d.open = true; d = d.parentElement.closest("details"); }
+          row.scrollIntoView();
+          const li = [...row.querySelectorAll("ul.notes > li")]
+            .find((n) => n.textContent.includes("The checks passed this, but the pose is wrong."));
+          if (!li) return "no note line";
+          const open = [...li.querySelectorAll("button")]
+            .find((b) => b.textContent === "Mark done");
+          if (!open) return "no Mark done button";
+          open.click();
+          const box = li.querySelector("textarea");
+          if (!box) return "the form did not open";
+          box.value = words;
+          const confirm = [...li.querySelectorAll("button")]
+            .find((b) => b.textContent === "Mark it done");
+          if (!confirm) return "no confirm button";
+          confirm.click();
+          return "clicked";
+        }"""
+        landed = pg.evaluate(script, "Re-posed and re-run: it stands right now.")
+        for _ in range(20):
+            data = r.api("/smoke")[1]
+            brow = next(row for row in data["workflows"] if row["case"] == case)
+            if brow["person_fail"] is None:
+                break
+            pg.wait_for_timeout(500)
+        assert brow["person_fail"] is None, \
+            f"the marked-done note still stands as the verdict (resolve try: {landed})"
+        assert brow["state"] == "pass", brow
+        assert data["flagged"] == before, "closing the note out changed the flag count"
+        pg.wait_for_selector("text=Addressed: Re-posed and re-run")
         # A draft in the fresh note box, typed while another note lands
         # through the API: the live beat rebuilds the row around it and
         # the words, the focus and the caret stay exactly as typed.
@@ -4578,7 +4646,7 @@ def real_mode_scenario(p, browser, game: Path, shots: Path, tag: str) -> Run:
         assert box.input_value() == "A draft that must not be lost — still typing", \
             "typing through the refresh lost or reordered words"
         pg.screenshot(path=str(shots / "57-real-smoke-note.png"), full_page=True)
-    r.step("real mode: a note left on a result writes, flags and counts; a draft survives the live beat", real_smoke_note)
+    r.step("real mode: a note on a passed result is her fail verdict until marked done; a draft survives the live beat", real_smoke_note)
 
     def real_smoke_save_stays_put():
         # Saving a smoke note used to redraw the whole page (focus fell

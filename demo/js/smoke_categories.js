@@ -10,12 +10,14 @@
 // then out of date — staleness is decided before any flag is read,
 // because a stale case's evidence is superseded: whatever its last
 // run did, it is owed a run, not a review, and its flags ride
-// forward on its records to the fresh run (issue #646); then a flag
-// (a person's outstanding flagged note, or the VL review's on the
-// current run) or a run the checkers could not judge needs a look
-// before it can count as passed; then passed; the declared states
-// (skipped, can't run) stand as themselves; everything left has not
-// run yet in any way that counts.
+// forward on its records to the fresh run (issue #646); then, on a
+// case the checks passed, a person's worded note is her verdict on
+// that run and the case stands failed on it (personFailOf below,
+// issue #849); then a flag (a person's outstanding flagged note, or
+// the VL review's on the current run) or a run the checkers could
+// not judge needs a look before it can count as passed; then passed;
+// the declared states (skipped, can't run) stand as themselves;
+// everything left has not run yet in any way that counts.
 //
 // The categories ARE the page's accounting (issue #581): their counts
 // partition the case set — they sum to the total, with no overlaps
@@ -59,9 +61,48 @@ export function reviewNeedsLook(row) {
 // are not lost: they live on the case's notes, keyed to the case,
 // and when the fresh run lands they count again — against evidence
 // that is actually current.
+// ---- person fails (issue #849) ------------------------------------------------
+// A person's worded note on a case the checks passed is her verdict
+// on that run (the coverage layer's person_fail, mirrored here over
+// the same notes): the case stands failed on her words — in the
+// Failed band, the Reviewed pool, and the failed count — while its
+// run state stays pass, because the machine's record is not
+// rewritten by a person's judgement. The verdict is the words: any
+// unresolved note a person wrote, flagged or not (the notes she had
+// already written as plain comments count the same), on the run that
+// now stands passed. A wordless flag is not a verdict — flagging
+// says "needs another look" (issue #693) — and neither is a
+// machine's note: the VL review's and the mesh corroboration's notes
+// (their author names are smoke/review.py's, transcribed here as
+// views_smoke.js transcribes the corroboration's) keep their own
+// standings. Resolving the note is the deliberate close-out: the
+// verdict lifts and the machine standing is all that remains. And
+// the verdict speaks for the run the note was written on, like
+// every verdict record in the store (the disposition read's match:
+// the run's time and fingerprint against the entry's, on a current
+// entry): a fresh run is judged on its own merits, and the note
+// rides forward only as a flag, if it was flagged.
+const CORROBORATION_AUTHOR = "Mesh corroboration";
+
+export function personFailOf(row) {
+  if (row.state !== "pass" && row.state !== "workflow-only") return null;
+  const e = row.entry;
+  if (!e || !row.entry_current) return null;
+  for (const n of row.notes || []) {
+    if (n.by === VL_FLAG_AUTHOR || n.by === CORROBORATION_AUTHOR) continue;
+    if (n.resolution) continue;
+    if (!String(n.text || "").trim()) continue;
+    const run = n.run || {};
+    if (run.at !== e.at || run.fingerprint !== e.fingerprint) continue;
+    return n;
+  }
+  return null;
+}
+
 export function categoryOf(row) {
   if (row.state === "fail") return "failed";
   if (row.state === "stale") return "stale";
+  if (personFailOf(row)) return "failed";
   if ((row.flagged || 0) > 0 || reviewNeedsLook(row) || row.state === "unjudged") return "look";
   if (row.state === "pass" || row.state === "workflow-only") return "passed";
   if (row.state === "skipped") return "skipped";
@@ -92,11 +133,14 @@ export const COMPLETED_CATEGORIES = ["passed", "failed", "look", "stale"];
 // ---- the review queue's two questions (issue #561) ---------------------------
 // A category says what a case IS; the queue asks what it still needs.
 // A case in the failed or needs-a-look categories still needs eyes
-// unless one of four records says otherwise, all carried on the row
+// unless one of five records says otherwise, all carried on the row
 // from the payload: a person's review of the current run (it has had
 // eyes — it belongs to the Reviewed pool), the coverage layer's
 // proof boundary (row.proof_failed: the failure is machine-proven and
 // never needed eyes — it stands in the Reviewed pool on that proof),
+// a person's worded note on a passed run (issue #849: the note is
+// her verdict — the case stands in the Reviewed pool as a person
+// fail, and her verdict outranks a park or a disposition beside it),
 // a known-issue park (issue #622: its problem is understood and
 // filed — it stands in the Known issues pool while the attached
 // issue tracks the fix), or a disposition (issue #695: the current
@@ -115,8 +159,8 @@ export const COMPLETED_CATEGORIES = ["passed", "failed", "look", "stale"];
 // its outstanding flags, keyed to the case, count again then.
 
 const EYES_CATEGORIES = ["failed", "look"];
-export const needsEyes = (row) => EYES_CATEGORIES.includes(categoryOf(row)) && !row.review && !row.proof_failed && !isParked(row) && !isDispositioned(row);
-export const inReviewed = (row) => EYES_CATEGORIES.includes(categoryOf(row)) && (!!row.review || !!row.proof_failed);
+export const needsEyes = (row) => EYES_CATEGORIES.includes(categoryOf(row)) && !row.review && !row.proof_failed && !isParked(row) && !isDispositioned(row) && !personFailOf(row);
+export const inReviewed = (row) => EYES_CATEGORIES.includes(categoryOf(row)) && (!!row.review || !!row.proof_failed || !!personFailOf(row));
 
 // ---- known issues (issue #622) ------------------------------------------------
 // A case's known-issue record rides on the row (row.known): the
@@ -133,7 +177,7 @@ export const inReviewed = (row) => EYES_CATEGORIES.includes(categoryOf(row)) && 
 // known + dispositioned = failed + look.
 export const knownResurfaced = (row) => !!(row.known && row.known.parked && row.known.resurfaced);
 export const isParked = (row) => !!(row.known && row.known.parked) && !knownResurfaced(row);
-export const inKnown = (row) => EYES_CATEGORIES.includes(categoryOf(row)) && isParked(row) && !row.review && !row.proof_failed;
+export const inKnown = (row) => EYES_CATEGORIES.includes(categoryOf(row)) && isParked(row) && !row.review && !row.proof_failed && !personFailOf(row);
 
 // ---- dispositions (issue #695) ------------------------------------------------
 // A case whose current run is already dispositioned does not keep
@@ -185,7 +229,7 @@ export function dispositionOf(row) {
 }
 
 export const isDispositioned = (row) => !!dispositionOf(row) && !((row.flagged || 0) > 0);
-export const inDispositioned = (row) => EYES_CATEGORIES.includes(categoryOf(row)) && isDispositioned(row) && !isParked(row) && !row.review && !row.proof_failed;
+export const inDispositioned = (row) => EYES_CATEGORIES.includes(categoryOf(row)) && isDispositioned(row) && !isParked(row) && !row.review && !row.proof_failed && !personFailOf(row);
 
 // The review queue's working order (issues #561, #582): the cases
 // that need eyes, unskipped first in the order the payload carries
