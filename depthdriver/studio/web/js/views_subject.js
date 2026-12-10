@@ -169,6 +169,12 @@ function typedLinkForm(doc, rels) {
     propsBox.replaceChildren(...propInputs.map(([, c]) => c.el));
     drawAbout();
   };
+  // The Phase fields (#840): the link as one phase of the pair's
+  // sequence — its place in the pair's story order, and the span it
+  // covers. Available on every relation, like About: a phase is a link
+  // field, not a prop. Both empty is an ordinary standing link.
+  const phaseSeq = h("input", { type: "number", min: "1", step: "1" });
+  const phaseScope = h("input", { type: "text" });
   relSel.addEventListener("change", draw);
   toSel.addEventListener("change", drawAbout);
   draw();
@@ -183,6 +189,12 @@ function typedLinkForm(doc, rels) {
     await ensureName();
     const body = { rel: rel.id, target: toSel.value, props };
     if (aboutSel.value) body.about = aboutSel.value;
+    if (phaseSeq.value) {
+      const phase = { seq: Number(phaseSeq.value) };
+      const scope = phaseScope.value.trim();
+      if (scope) phase.scope = scope;
+      body.phase = phase;
+    }
     const r = await post(`/data/${doc.type}/${doc.id}/links`, sign(body));
     if (!r.ok) return err.replaceChildren(errorBox(r.data));
     toast("Connected"); refresh();
@@ -191,7 +203,10 @@ function typedLinkForm(doc, rels) {
     h("label", { class: "field" }, h("span", {}, "How"), relSel),
     h("label", { class: "field" }, h("span", {}, "What"), toSel),
     h("label", { class: "field" }, h("span", {}, "About (optional)"), aboutSel),
-    propsBox, err, h("button", { class: "btn full", onclick: add }, "Connect"));
+    propsBox,
+    h("label", { class: "field" }, h("span", {}, "Phase (optional)"), phaseSeq),
+    h("label", { class: "field" }, h("span", {}, "Phase span (optional)"), phaseScope),
+    err, h("button", { class: "btn full", onclick: add }, "Connect"));
 }
 
 // Checked pairs (#838): the subject's pair records — pairs that were
@@ -279,6 +294,55 @@ function linkChip(link, rels) {
       `about: ${link.about.name || human(link.about.id)}`));
   }
   return extras.length ? h("span", { class: "link-row" }, held, ...extras) : held;
+}
+
+// Phased pairs (#840): a pair whose relation changed over time holds
+// one link per phase, and renders as ONE grouped row — the latest
+// phase stands as the pair's present link, with its scope in words
+// ("now: serves · the later chapters"), and an "N phases" fold
+// unfolding the whole sequence in seq order: each phase with its own
+// verb, stance, scope and note, the superseded ones muted. Then, not
+// both — a superseded phase never merges into the present row's
+// stance list, and the pair counts once in the door's count.
+function phaseFoldRow(link, rels, isNow) {
+  const kids = [h("span", { class: "chip phase-seq" }, `phase ${link.phase.seq}`), linkChip(link, rels)];
+  if (link.phase.scope) kids.push(h("span", { class: "small muted" }, link.phase.scope));
+  if (link.note) kids.push(h("div", { class: "small" }, link.note));
+  return h("div", { class: "phase-row" + (isNow ? "" : " superseded") }, ...kids);
+}
+
+function phaseGroup(group, rels) {
+  const sorted = [...group].sort((a, b) => a.phase.seq - b.phase.seq);
+  const now = sorted[sorted.length - 1];
+  const kids = [linkChip(now, rels),
+    h("span", { class: "small muted" }, `now${now.phase.scope ? ` · ${now.phase.scope}` : ""}`)];
+  if (sorted.length > 1) {
+    kids.push(h("details", { class: "pair-fold" },
+      h("summary", { class: "small muted" }, `${sorted.length} phases`),
+      h("div", { class: "phase-list" }, sorted.map((l) => phaseFoldRow(l, rels, l === now)))));
+  }
+  return h("span", { class: "link-row phase-group" }, ...kids);
+}
+
+// The Links door's rows: standing links as their own chips, and each
+// phased pair as one grouped row at its first phase's place.
+function linkRows(links, rels) {
+  const groups = new Map();
+  for (const l of links) {
+    if (l.phase) {
+      if (!groups.has(l.id)) groups.set(l.id, []);
+      groups.get(l.id).push(l);
+    }
+  }
+  const rows = [];
+  const grouped = new Set();
+  for (const l of links) {
+    if (!l.phase) { rows.push(linkChip(l, rels)); continue; }
+    if (grouped.has(l.id)) continue;
+    grouped.add(l.id);
+    rows.push(phaseGroup(groups.get(l.id), rels));
+  }
+  return { rows, connected: rows.length };
 }
 
 // "Subject of" rows (#839): links that are about this subject — she is
@@ -760,7 +824,160 @@ function refsDoor(data) {
   const block = fillsBlock(sid, data);
   if (block) kids.push(block);
   kids.push(situationsBlock(sid, data));
+  const note = facetNoteBlock(sid, data);
+  if (note) kids.push(note);
+  kids.push(familiesBlock(sid, data));
   return door(sid, "refs", summary, ...kids);
+}
+
+// ---- the hand-written references note: the facet lift -----------------------------
+// Before the pool existed, a subject's references lived in a hand-written
+// refs facet — primary and pool prose naming its pictures. The lift turns
+// that note into real pool entries; the facet itself is left as written.
+
+function facetNoteBlock(sid, data) {
+  const note = (data.refs || {}).facet_note;
+  if (!note) return null;
+  const kids = [
+    h("b", {}, "Hand-written references note"),
+    h("p", { class: "small muted" }, "This subject still carries the note its references were first written in, before the pool existed. Lifting it makes the pictures it names into real pool entries: the primary picture becomes the identity front and the sample source, and the pool's pictures join the loose pool. The note itself stays as written."),
+  ];
+  if (note.primary) kids.push(h("p", { class: "small" }, h("b", {}, "Primary: "), note.primary));
+  if (note.pool) kids.push(h("p", { class: "small" }, h("b", {}, "Pool: "), note.pool));
+  kids.push(h("button", { class: "btn full", onclick: async () => {
+    const r = await post(`/subjects/${sid}/refs/lift`, {});
+    if (!r.ok) return showError(r);
+    const rep = r.data.report || {};
+    const lines = [];
+    if (rep.note) lines.push(h("p", {}, rep.note));
+    if (rep.sample) lines.push(h("p", {}, `Sample source: ${rep.sample}`));
+    for (const row of rep.lifted || []) lines.push(h("p", { class: "small" }, `Lifted ${row.path}${row.as ? ` as ${row.as}` : ""} (from ${row.from}).`));
+    for (const row of rep.already || []) lines.push(h("p", { class: "small muted" }, `Already there: ${row.path} (from ${row.from}).`));
+    for (const row of rep.skipped || []) lines.push(h("p", { class: "small muted" }, `Skipped ${row.name}: ${row.why}.`));
+    if (!lines.length) lines.push(h("p", {}, "Nothing to lift."));
+    openSheet(h("h2", {}, "The lift"), ...lines,
+      h("button", { class: "btn primary full", onclick: () => { closeSheet(); refresh(); } }, "Done"));
+  } }, "Lift these into the pool"));
+  return h("div", { class: "list" }, ...kids);
+}
+
+// ---- Families: the game's own declarations -----------------------------------------
+// The plan's families are two-tier data: the shipped set, plus the game's
+// own declarations, which replace a shipped family whole or add new ones.
+// The editor below writes the game's file through the same verb the CLI
+// and the MCP tools use; the shipped catalog is never written. The draft
+// lives outside the door, so a refresh of the page does not lose it.
+
+const FAMILY_ORIGIN_WORD = { shipped: "Ships with DepthDriver", game: "Declared by this game", "game-replaces": "This game replaces the shipped family" };
+let familyDraft = null;
+
+function blankFamilyDraft() {
+  return { id: "", label: "", about: "", typesMode: "all", types: [], slots: [{ id: "", label: "", core: false, words: "" }] };
+}
+
+function familiesBlock(sid, data) {
+  const editor = ((data.refs || {}).families_editor) || { families: [], types: [] };
+  if (!familyDraft) familyDraft = blankFamilyDraft();
+  const box = h("div", { class: "list" });
+  const draw = () => {
+    const draft = familyDraft;
+    const kids = [
+      h("b", {}, "Families"),
+      h("p", { class: "small muted" }, "The families are the plan every subject's pool is worked against. The shipped set is a starting set: declare a family here to add your own, or declare one with a shipped family's name to replace it whole for this game. The shipped catalog itself never changes."),
+    ];
+    for (const fam of editor.families || []) {
+      const rows = [
+        h("div", { class: "grow" }, h("b", {}, `${fam.label || fam.id} (${fam.id})`),
+          h("div", { class: "small muted" }, `${FAMILY_ORIGIN_WORD[fam.origin] || fam.origin || ""} — plans for ${fam.types === "all" ? "every type" : (fam.types || []).join(", ")}`),
+          fam.about ? h("div", { class: "small muted" }, fam.about) : null,
+          h("div", { class: "small muted" }, (fam.slots || []).map((s) => `${s.label || s.id}${s.core ? " (core)" : ""}`).join(", "))),
+        h("button", { class: "btn small-btn", onclick: () => {
+          familyDraft = { id: fam.id, label: fam.label || "", about: fam.about || "",
+            typesMode: fam.types === "all" ? "all" : "list", types: fam.types === "all" ? [] : [...(fam.types || [])],
+            slots: (fam.slots || []).map((s) => ({ id: s.id, label: s.label || "", core: !!s.core, words: s.words || "" })) };
+          draw();
+        } }, fam.origin === "shipped" ? "Replace for this game" : "Edit"),
+      ];
+      if (fam.origin !== "shipped") {
+        rows.push(h("button", { class: "btn ghost small-btn", onclick: async () => {
+          const r = await post("/refs/families/remove", { family: fam.id });
+          if (!r.ok) return showError(r);
+          if (familyDraft && familyDraft.id === fam.id) familyDraft = blankFamilyDraft();
+          toast(r.data.removed && r.data.removed.restored ? "Taken out — the shipped family stands again" : "Family taken out");
+          refresh();
+        } }, "Take out"));
+      }
+      kids.push(h("div", { class: "row ref-row" }, ...rows));
+    }
+    kids.push(h("b", {}, draft.id && (editor.families || []).some((f) => f.id === draft.id) ? `Declare ${draft.id}` : "Declare a family"));
+    const idIn = h("input", { type: "text", placeholder: "Family name in the data, e.g. moods" });
+    idIn.value = draft.id;
+    idIn.onchange = () => { draft.id = idIn.value.trim(); };
+    const labelIn = h("input", { type: "text", placeholder: "What it is called, e.g. Moods" });
+    labelIn.value = draft.label;
+    labelIn.onchange = () => { draft.label = labelIn.value; };
+    const aboutIn = h("textarea", { rows: 2, placeholder: "What this family is for (optional)" });
+    aboutIn.value = draft.about;
+    aboutIn.onchange = () => { draft.about = aboutIn.value; };
+    kids.push(h("label", { class: "field" }, h("span", {}, "Family id"), idIn));
+    kids.push(h("label", { class: "field" }, h("span", {}, "Label"), labelIn));
+    kids.push(h("label", { class: "field" }, h("span", {}, "About (optional)"), aboutIn));
+    const modeSel = h("select", {}, h("option", { value: "all" }, "Every type"), h("option", { value: "list" }, "Only the types I pick"));
+    modeSel.value = draft.typesMode;
+    modeSel.onchange = () => { draft.typesMode = modeSel.value; draw(); };
+    kids.push(h("label", { class: "field" }, h("span", {}, "Plans for"), modeSel));
+    if (draft.typesMode === "list") {
+      for (const t of editor.types || []) {
+        const boxIn = h("input", { type: "checkbox" });
+        boxIn.checked = draft.types.includes(t.id);
+        boxIn.onchange = () => {
+          draft.types = boxIn.checked ? [...new Set([...draft.types, t.id])] : draft.types.filter((x) => x !== t.id);
+        };
+        kids.push(h("label", { class: "check" }, boxIn, h("span", {}, t.label || t.id)));
+      }
+    }
+    kids.push(h("b", {}, "Slots"));
+    draft.slots.forEach((slot, i) => {
+      const sId = h("input", { type: "text", placeholder: "Slot id, e.g. grin" });
+      sId.value = slot.id;
+      sId.onchange = () => { slot.id = sId.value.trim(); };
+      const sLabel = h("input", { type: "text", placeholder: "Label, e.g. Grin" });
+      sLabel.value = slot.label;
+      sLabel.onchange = () => { slot.label = sLabel.value; };
+      const sWords = h("input", { type: "text", placeholder: "Words a fill run would need (optional)" });
+      sWords.value = slot.words;
+      sWords.onchange = () => { slot.words = sWords.value; };
+      const sCore = h("input", { type: "checkbox" });
+      sCore.checked = !!slot.core;
+      sCore.onchange = () => { slot.core = sCore.checked; };
+      kids.push(h("div", { class: "card" },
+        h("label", { class: "field" }, h("span", {}, "Slot id"), sId),
+        h("label", { class: "field" }, h("span", {}, "Label"), sLabel),
+        h("label", { class: "field" }, h("span", {}, "Words (optional)"), sWords),
+        h("label", { class: "check" }, sCore, h("span", {}, "Core — the plan wants one")),
+        h("button", { class: "btn ghost small-btn", onclick: () => { draft.slots.splice(i, 1); draw(); } }, "Take out this slot")));
+    });
+    kids.push(h("button", { class: "btn full", onclick: () => { draft.slots.push({ id: "", label: "", core: false, words: "" }); draw(); } }, "Add a slot"));
+    kids.push(h("button", { class: "btn primary full", onclick: async () => {
+      const family = { id: draft.id.trim(), label: draft.label.trim(), types: draft.typesMode === "all" ? "all" : [...draft.types],
+        slots: draft.slots.filter((s) => s.id.trim() || s.label.trim()).map((s) => {
+          const row = { id: s.id.trim(), label: s.label.trim() };
+          if (s.core) row.core = true;
+          if (s.words.trim()) row.words = s.words.trim();
+          return row;
+        }) };
+      if (draft.about.trim()) family.about = draft.about.trim();
+      const r = await post("/refs/families", { family });
+      if (!r.ok) return showError(r);
+      familyDraft = blankFamilyDraft();
+      toast("Family declared");
+      refresh();
+    } }, "Save this family"));
+    kids.push(h("button", { class: "btn ghost full", onclick: () => { familyDraft = blankFamilyDraft(); draw(); } }, "Start over"));
+    box.replaceChildren(...kids);
+  };
+  draw();
+  return box;
 }
 
 // ---- Situations: the rules that choose references for a run ------------------------
@@ -977,8 +1194,8 @@ export async function subject({ params }) {
       aboutFacets.map((spec) => facetBlock(doc, spec, source_file))) : null,
     lineFacets.length ? door(sid, "lines", `Lines — ${lineFacets.map((f) => f.label).join(", ")}`,
       lineFacets.map((spec) => facetBlock(doc, spec, source_file))) : null,
-    door(sid, "links", links.length ? `Links — ${links.length} connected` : "Links — nothing connected yet",
-      links.length ? h("div", { class: "row" }, links.map((l) => linkChip(l, relations))) : h("p", { class: "muted" }, "Nothing yet."),
+    door(sid, "links", links.length ? `Links — ${linkRows(links, relations).connected} connected` : "Links — nothing connected yet",
+      links.length ? h("div", { class: "row" }, linkRows(links, relations).rows) : h("p", { class: "muted" }, "Nothing yet."),
       linkForm),
     pair_records && pair_records.length ? door(sid, "pairs", "Checked pairs — no link",
       h("div", { class: "pair-list" }, pair_records.map(pairRow))) : null,

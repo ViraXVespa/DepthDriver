@@ -163,6 +163,11 @@ h4.stage { font-size: 13px; margin: 14px 0 6px; color: var(--muted); text-transf
 .pair-row a { color: var(--text); }
 .pair-fold { margin-top: 4px; }
 .link-row { display: inline-flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.phase-group { align-items: flex-start; }
+.phase-list { display: block; margin-top: 4px; }
+.phase-row { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; padding: 3px 0; }
+.phase-row.superseded { opacity: .55; }
+.chip.phase-seq { color: var(--muted); cursor: default; }
 .chip.about { background: transparent; border-style: dotted; color: var(--muted); }
 .chip.prop { background: transparent; border-style: dashed; color: var(--muted); cursor: default; }
 .chip.prop:active { transform: none; }

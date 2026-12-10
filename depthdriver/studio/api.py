@@ -10,6 +10,7 @@ from depthdriver.core import flow
 from depthdriver.core.jobs import ACTIVE, Job, Registry
 from depthdriver.core.status import now_minute
 from depthdriver.data import add_link as data_link
+from depthdriver.studio import ref_families as studio_ref_families
 from depthdriver.studio import ref_fills as studio_ref_fills
 from depthdriver.studio import ref_rules as studio_ref_rules
 from depthdriver.data import find as data_find
@@ -25,6 +26,26 @@ from .backend import ApiError, Backend, NotWired
 PREFIX = "/api/studio"
 # Actions that build on earlier work: if something earlier changed, the page asks first.
 SOFT_CMDS = {"review", "correct", "tune", "frame", "smooth", "body", "edit"}
+
+
+def _ticker_watcher(watch: dict) -> dict:
+    """The smoke watcher's present work, in the header ticker's terms
+    (issue #888): the watch's activity record — running or reviewing a
+    named case, or waiting between cases — carried beside the server's
+    queue read, so the ticker's words can name the watcher's work as
+    work. A live watch whose record names no activity (a watch from
+    before activity recording) reads "live": a watch is running, and
+    the ticker may not call the studio idle over it, but it does not
+    guess at work the record does not name."""
+    activity = watch.get("activity") or {}
+    kind = activity.get("kind")
+    if kind in ("running", "reviewing"):
+        return {"kind": kind,
+                "label": activity.get("label") or activity.get("case"),
+                "since": activity.get("since")}
+    if kind == "waiting":
+        return {"kind": "waiting"}
+    return {"kind": "live"}
 
 
 class Api:
@@ -47,7 +68,7 @@ class Api:
             ("GET", rf"/data/(?P<type>[a-z0-9_-]+)/(?P<sid>[a-z0-9_-]+)/tag-suggestions", lambda q, body, type, sid: self.b.suggest_tags(type, sid)),
             ("GET", rf"/data/(?P<type>[a-z0-9_-]+)/(?P<sid>[a-z0-9_-]+)", lambda q, body, type, sid: {"subject": data_get(self.b.store, type, sid)}),
             ("POST", r"/data/lore/upload", lambda q, body: {"subject": self.b.upload_lore(body)}),
-            ("POST", rf"/data/(?P<type>[a-z0-9_-]+)/(?P<sid>[a-z0-9_-]+)/links", lambda q, body, type, sid: {"subject": data_link(self.b.store, type, sid, str(body.get("rel") or ""), str(body.get("target") or ""), props=body.get("props") or {}, by=body.get("by") or who(), about=body.get("about") or None)}),
+            ("POST", rf"/data/(?P<type>[a-z0-9_-]+)/(?P<sid>[a-z0-9_-]+)/links", lambda q, body, type, sid: {"subject": data_link(self.b.store, type, sid, str(body.get("rel") or ""), str(body.get("target") or ""), props=body.get("props") or {}, by=body.get("by") or who(), about=body.get("about") or None, phase=body.get("phase") or None)}),
             ("POST", rf"/data/(?P<type>[a-z0-9_-]+)/(?P<sid>[a-z0-9_-]+)", lambda q, body, type, sid: self.data_set(type, sid, body)),
             ("GET", rf"/subjects/{sid}", lambda q, body, sid: self.show(sid)),
             ("GET", rf"/subjects/{sid}/run-plan", lambda q, body, sid: self.b.run_plan(
@@ -70,6 +91,10 @@ class Api:
             ("POST", rf"/subjects/{sid}/refs/place", lambda q, body, sid: self.b.refs_place(sid, body)),
             ("POST", rf"/subjects/{sid}/refs/remove", lambda q, body, sid: self.b.refs_remove(sid, body)),
             ("POST", rf"/subjects/{sid}/refs/seed", lambda q, body, sid: self.b.refs_seed(sid, body)),
+            ("GET", r"/refs/families", lambda q, body: studio_ref_families.families_payload(self.b)),
+            ("POST", r"/refs/families", lambda q, body: studio_ref_families.save_family(self.b, body)),
+            ("POST", r"/refs/families/remove", lambda q, body: studio_ref_families.remove_family_decl(self.b, body)),
+            ("POST", rf"/subjects/{sid}/refs/lift", lambda q, body, sid: studio_ref_families.lift_facet(self.b, sid, body)),
             ("POST", rf"/subjects/{sid}/refs/rules", lambda q, body, sid: studio_ref_rules.save_rules(self.b, sid, body)),
             ("POST", rf"/subjects/{sid}/refs/rules/preview", lambda q, body, sid: studio_ref_rules.preview_rule(self.b, sid, body)),
             ("POST", rf"/subjects/{sid}/refs/fill", lambda q, body, sid: studio_ref_fills.start_fill_run(self.b, sid, body)),
@@ -166,7 +191,10 @@ class Api:
     def comfy(self, q: dict, body: dict) -> dict:
         """The header ticker's read: the backend's word on the server's queue,
         plus what this studio's own running GPU job is doing, when there is
-        one — the queue alone cannot name it."""
+        one — the queue alone cannot name it — plus the smoke watcher's
+        present work, when a watch is running: the watcher reviews through
+        the VL reviewer, not the generation server, so a queue-only read
+        called the studio idle through every watcher pass (issue #888)."""
         status = dict(self.b.comfy_status())
         busy = self.jobs.busy_gpu()
         if busy is not None:
@@ -175,6 +203,9 @@ class Api:
             # say how long it has been running — a fact, not a label
             # (issue #654).
             status["doing_since"] = busy.created
+        watch = self.b._watcher_state()
+        if watch is not None:
+            status["watcher"] = _ticker_watcher(watch)
         return {"comfy": status}
 
     def job(self, q: dict, body: dict, jid: str) -> dict:

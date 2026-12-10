@@ -1794,6 +1794,342 @@ class AboutAcceptance(unittest.TestCase):
                             for p in result["problems"]), result["problems"])
 
 
+class PhasedLinks(unittest.TestCase):
+    """The `phase` qualifier (relation-model extension slice 3, #840;
+    design §3): a pair whose state changed over time stores one link
+    per phase — each an ordinary link with its own relation, stance,
+    note and source — carrying `phase: {seq, scope?}`. The pair's
+    phased links share one sequence; the latest phase is the pair's
+    present state. Names are this repo's neutral stand-ins throughout."""
+
+    RELATIONS = """schema: dd.relations/1
+relations:
+- id: watches
+  from: [hero]
+  to: [hero]
+  inverse: watched_by
+  props:
+    stance: {kind: choice, values: [hostile, dutiful], many: true}
+    note: text
+    source: text
+- id: serves
+  from: [hero]
+  to: [hero]
+  inverse: served_by
+  props:
+    stance: {kind: choice, values: [hostile, dutiful], many: true}
+    note: text
+    source: text
+- {id: related, from: [hero], to: [hero], inverse: related, props: {note: text}}
+- {id: carries, from: [hero], to: [coin], inverse: carried_by, max: 1}
+"""
+
+    def setUp(self):
+        self.root = fresh_game()
+        (Path(self.root) / "depthdriver" / "relations.yaml").write_text(self.RELATIONS)
+        self.game = load_game(self.root)
+        self.store = Store(self.game, Layout.real(self.game))
+        for subject_id in ("elder", "stepper", "hauler"):
+            self.store.create("hero", subject_id.title(), subject_id)
+        self.store.create("coin", "Gold", "gold")
+        self.store.create("coin", "Silver", "silver")
+
+    def tearDown(self):
+        cleanup(self.root)
+
+    def arc(self):
+        add_link(self.store, "hero", "elder", "watches", "hero/stepper",
+                 {"stance": ["hostile"], "note": "at first"},
+                 phase={"seq": 1, "scope": "the early chapters"})
+        return add_link(self.store, "hero", "elder", "serves", "hero/stepper",
+                        {"stance": ["dutiful"], "note": "later"},
+                        phase={"seq": 2, "scope": "the later chapters"})
+
+    def test_two_phases_with_a_verb_change_are_two_links(self):
+        doc = self.arc()
+        self.assertEqual(doc["links"], [
+            {"rel": "watches", "id": "stepper",
+             "phase": {"seq": 1, "scope": "the early chapters"},
+             "stance": ["hostile"], "note": "at first"},
+            {"rel": "serves", "id": "stepper",
+             "phase": {"seq": 2, "scope": "the later chapters"},
+             "stance": ["dutiful"], "note": "later"}],
+            "each phase is its own link, its verb and stance its own")
+        rows = find_links(self.store, from_ref="hero/elder", to_ref="hero/stepper")
+        self.assertEqual([(r["rel"], r["phase"]["seq"]) for r in rows],
+                         [("watches", 1), ("serves", 2)],
+                         "a pair's phases read in seq order, not relation order")
+        self.assertEqual(rows[0]["props"], {"stance": ["hostile"], "note": "at first"},
+                         "phase rides beside the props, never among them")
+
+    def test_the_current_readings(self):
+        self.arc()
+        add_link(self.store, "hero", "elder", "watches", "hero/hauler",
+                 {"stance": ["dutiful"], "note": "no arc, just standing"})
+        pair = dict(from_ref="hero/elder", to_ref="hero/stepper")
+        self.assertEqual([r["rel"] for r in find_links(self.store, phase="current", **pair)],
+                         ["serves"], "only the latest phase holds now")
+        self.assertEqual(find_links(self.store, rel="watches", phase="current",
+                                    to_ref="hero/stepper"), [],
+                         "the superseded phase does not answer even under its own relation")
+        self.assertEqual([(r["to"]["id"], r["phase"]) for r in
+                          find_links(self.store, rel="watches", phase="current")],
+                         [("hauler", None)],
+                         "across all pairs, the only current watches is the standing one")
+        self.assertEqual(sorted(r["rel"] for r in find_links(self.store, phase="current")),
+                         ["serves", "watches"],
+                         "standing links always answer a current query")
+        self.assertEqual([(r["rel"], r["phase"]["seq"])
+                          for r in find_links(self.store, phase="phased")],
+                         [("watches", 1), ("serves", 2)])
+        self.assertEqual([r["rel"] for r in find_links(self.store, phase=1)], ["watches"])
+        self.assertEqual(len(find_links(self.store, phase="any")), 3)
+        self.assertEqual(len(find_links(self.store)), 3, "unstated is any, as it always was")
+        with self.assertRaisesRegex(ValueError, "phase must be 'any', 'phased', 'current' "
+                                                "or a phase number"):
+            find_links(self.store, phase="earliest")
+
+    def test_the_same_phase_twice_changes_nothing_and_restated_refuses(self):
+        self.arc()
+        doc = add_link(self.store, "hero", "elder", "watches", "hero/stepper",
+                       {"stance": ["hostile"], "note": "at first"},
+                       phase={"seq": 1, "scope": "the early chapters"})
+        self.assertEqual(len(doc["links"]), 2, "the same phase stated again is the same link")
+        with self.assertRaisesRegex(ValueError, r"already links watches to stepper "
+                                                r"\(phase 1\) \(with different values\)"):
+            add_link(self.store, "hero", "elder", "watches", "hero/stepper",
+                     {"stance": ["hostile"], "note": "a different telling"},
+                     phase={"seq": 1, "scope": "the early chapters"})
+
+    def test_one_sequence_per_pair(self):
+        self.arc()
+        with self.assertRaisesRegex(ValueError, "elder and stepper already have a phase 2 "
+                                                r"\(serves\); phases of a pair share "
+                                                "one sequence"):
+            add_link(self.store, "hero", "elder", "watches", "hero/stepper",
+                     {"note": "a second second phase"}, phase={"seq": 2})
+        with self.assertRaisesRegex(ValueError, "already have a phase 2"):
+            add_link(self.store, "hero", "stepper", "watches", "hero/elder",
+                     {"note": "from the other side"}, phase={"seq": 2})
+        doc = add_link(self.store, "hero", "stepper", "watches", "hero/elder",
+                       {"note": "the next chapter, told back"}, phase={"seq": 3})
+        self.assertEqual(doc["links"][0]["phase"], {"seq": 3},
+                         "a new seq from the other record extends the pair's one sequence")
+
+    def test_phase_refusals_are_plain_words(self):
+        def attempt(phase):
+            return add_link(self.store, "hero", "elder", "watches", "hero/stepper",
+                            {"note": "x"}, phase=phase)
+
+        with self.assertRaisesRegex(ValueError, "a phase's seq must be a positive whole number"):
+            attempt({"seq": 0})
+        with self.assertRaisesRegex(ValueError, "a phase's seq must be a positive whole number"):
+            attempt({"seq": "1"})
+        with self.assertRaisesRegex(ValueError, "a phase's seq must be a positive whole number"):
+            attempt({"seq": True})
+        with self.assertRaisesRegex(ValueError, "a phase's seq must be a positive whole number"):
+            attempt({"scope": "the early chapters"})
+        with self.assertRaisesRegex(ValueError, "a phase's scope must be words"):
+            attempt({"seq": 1, "scope": 3})
+        with self.assertRaisesRegex(ValueError, "a phase has no field 'span'"):
+            attempt({"seq": 1, "span": "the early chapters"})
+        with self.assertRaisesRegex(ValueError, "a link's phase must be an object"):
+            attempt("first")
+        with self.assertRaisesRegex(ValueError, "link prop 'phase' clashes with the link "
+                                                "field of the same name"):
+            add_link(self.store, "hero", "elder", "watches", "hero/stepper",
+                     {"phase": {"seq": 1}})
+        self.assertEqual(self.store.load("elder")["links"], [], "a refused link writes nothing")
+
+    def test_phases_count_toward_max(self):
+        add_link(self.store, "hero", "elder", "carries", "coin/gold", phase={"seq": 1})
+        with self.assertRaisesRegex(ValueError, "already has 1 carries"):
+            add_link(self.store, "hero", "elder", "carries", "coin/silver", phase={"seq": 2})
+
+    def test_a_symmetric_phased_link_is_the_one_link_from_both_sides(self):
+        add_link(self.store, "hero", "elder", "related", "hero/stepper",
+                 {"note": "bound"}, phase={"seq": 1, "scope": "the first telling"})
+        doc = add_link(self.store, "hero", "stepper", "related", "hero/elder",
+                       {"note": "bound"}, phase={"seq": 1, "scope": "the first telling"})
+        self.assertEqual(doc["links"], [], "adding it back stores no second copy")
+        out = graph(self.store, "hero", "elder")
+        self.assertEqual([(n["id"], n["phase"]["seq"]) for n in out["neighbours"]],
+                         [("stepper", 1)])
+        back = graph(self.store, "hero", "stepper")
+        self.assertEqual([(n["id"], n["direction"], n["phase"]["seq"])
+                          for n in back["neighbours"]], [("elder", "in", 1)])
+
+    def test_remove_and_update_name_the_link_by_its_phase(self):
+        add_link(self.store, "hero", "elder", "watches", "hero/stepper",
+                 {"note": "first"}, phase={"seq": 1})
+        add_link(self.store, "hero", "elder", "watches", "hero/stepper",
+                 {"note": "third"}, phase={"seq": 3})
+        with self.assertRaisesRegex(ValueError, r"at more than one place in its phases "
+                                                r"\(1, 3\)"):
+            update_link(self.store, "hero", "elder", "watches", "hero/stepper",
+                        {"note": "corrected"})
+        doc = update_link(self.store, "hero", "elder", "watches", "hero/stepper",
+                          {"note": "corrected"}, phase=3)
+        third = next(l for l in doc["links"] if l["phase"]["seq"] == 3)
+        self.assertEqual(third["note"], "corrected")
+        self.assertEqual(third["phase"], {"seq": 3}, "an update preserves the qualifier")
+        with self.assertRaisesRegex(ValueError, "say which link to remove, with phase"):
+            remove_link(self.store, "hero", "elder", "watches", "hero/stepper")
+        doc = remove_link(self.store, "hero", "elder", "watches", "hero/stepper", phase=1)
+        self.assertEqual([l["phase"]["seq"] for l in doc["links"]], [3],
+                         "only the named phase goes; the sequence is not renumbered")
+        with self.assertRaisesRegex(ValueError, r"does not link watches to stepper \(phase 1\)"):
+            remove_link(self.store, "hero", "elder", "watches", "hero/stepper", phase=1)
+
+    def test_graph_states_each_phase_apart(self):
+        self.arc()
+        out = graph(self.store, "hero", "elder")
+        self.assertEqual(sorted((n["rel"], n["phase"]["seq"]) for n in out["neighbours"]),
+                         [("serves", 2), ("watches", 1)])
+        back = graph(self.store, "hero", "stepper")
+        self.assertEqual(sorted((n["rel"], n["phase"]["seq"]) for n in back["neighbours"]),
+                         [("served_by", 2), ("watched_by", 1)],
+                         "each phase reads from the other side under its inverse")
+
+    def test_the_qualifier_pass_names_hand_edits(self):
+        def plant(links, holder="elder"):
+            doc = self.store.load(holder)
+            doc["links"] = links
+            self.store.save(doc, propagate=False)
+
+        plant([{"rel": "watches", "id": "stepper", "phase": {"seq": 0}}])
+        problems, _ = stored_qualifier_fit(self.store)
+        self.assertTrue(any("a phase's seq must be a positive whole number" in p
+                            for p in problems), problems)
+        plant([{"rel": "watches", "id": "stepper", "phase": "first"}])
+        problems, _ = stored_qualifier_fit(self.store)
+        self.assertTrue(any("carries phase 'first'" in p for p in problems), problems)
+        plant([{"rel": "watches", "id": "stepper", "phase": {"seq": 1, "span": "x"}}])
+        problems, _ = stored_qualifier_fit(self.store)
+        self.assertTrue(any("a phase's fields are seq and scope" in p for p in problems),
+                        problems)
+        plant([{"rel": "watches", "id": "stepper", "phase": {"seq": 2}}])
+        plant([{"rel": "watches", "id": "elder", "phase": {"seq": 2}}], holder="stepper")
+        problems, _ = stored_qualifier_fit(self.store)
+        self.assertTrue(any("two phase 2 links for one pair" in p for p in problems),
+                        problems)
+        plant([{"rel": "watches", "id": "stepper", "phase": {"seq": 1}},
+               {"rel": "serves", "id": "stepper", "phase": {"seq": 3}}])
+        plant([], holder="stepper")
+        problems, notes = stored_qualifier_fit(self.store)
+        self.assertEqual(problems, [])
+        self.assertTrue(any("phases run 1, 3 — phase 2 may be missing or may never "
+                            "have existed" in n for n in notes), notes)
+        plant([{"rel": "watches", "id": "stepper", "phase": {"seq": 1, "scope": "the start"}}])
+        self.assertEqual(stored_qualifier_fit(self.store), ([], []))
+
+
+class PhaseAcceptance(unittest.TestCase):
+    """The design's §3.4 acceptance on a starter-shaped game with this
+    repo's neutral stand-in names: a herald who first guarded the
+    captain, then was dispatched by her — and the surfaces answering
+    alike: the CLI, the MCP server, and the studio payload."""
+
+    def setUp(self):
+        from tests.helpers import REPO
+
+        self.root = fresh_game(REPO / "depthdriver" / "templates" / "game")
+        cfg = self.root / "depthdriver.toml"
+        cfg.write_text(cfg.read_text(encoding="utf-8").replace("{name}", "Phases"),
+                       encoding="utf-8")
+        self.game = load_game(self.root)
+        self.store = Store(self.game, Layout.real(self.game))
+        for subject_id in ("herald", "captain"):
+            self.store.create("character", subject_id.title(), subject_id)
+        add_link(self.store, "character", "herald", "protects", "character/captain",
+                 {"stance": ["dutiful"], "note": "the guard years"},
+                 phase={"seq": 1, "scope": "the first telling"})
+        add_link(self.store, "character", "herald", "dispatches", "character/captain",
+                 {"note": "sent out with her orders"},
+                 phase={"seq": 2, "scope": "the second telling"})
+        self.backend = Backend(self.game)
+
+    def tearDown(self):
+        cleanup(self.root)
+
+    def mcp(self, name, args=None, write=False):
+        req = {"jsonrpc": "2.0", "id": 1, "method": "tools/call",
+               "params": {"name": name, "arguments": args or {}}}
+        out = io.StringIO()
+        serve(self.backend, write=write, inp=io.StringIO(json.dumps(req) + "\n"), out=out)
+        row = json.loads(out.getvalue().splitlines()[0])
+        if "error" in row:
+            return {"error": row["error"]}
+        content = row["result"]["content"]
+        if row["result"].get("isError"):
+            return {"isError": True, "text": content[0]["text"]}
+        return json.loads(content[0]["text"])
+
+    def test_cli_and_mcp_answer_the_same(self):
+        code, out = run("data", "links", "--game", str(self.root),
+                        "--phase", "current", "--json")
+        self.assertEqual(code, 0, out)
+        self.assertEqual(json.loads(out)["links"],
+                         find_links(self.store, phase="current"))
+        self.assertEqual([r["rel"] for r in json.loads(out)["links"]], ["dispatches"],
+                         "the current reading across the CLI is the second phase alone")
+        code, out = run("data", "links", "--game", str(self.root), "--phase", "phased")
+        self.assertEqual(code, 0, out)
+        self.assertIn("character/herald protects -> character/captain "
+                      "(phase 1: the first telling)", out)
+        self.assertIn("character/herald dispatches -> character/captain "
+                      "(phase 2: the second telling)", out)
+        via_mcp = self.mcp("links", {"phase": "current"})
+        self.assertEqual(via_mcp["links"], find_links(self.store, phase="current"))
+        code, out = run("data", "link", "--game", str(self.root), "character/captain",
+                        "protects", "character/herald", "--phase", "3",
+                        "--phase-scope", "the third telling", "--prop", "note=the later guard")
+        self.assertEqual(code, 0, out)
+        self.assertIn("linked character/captain protects -> character/herald "
+                      "(phase 3: the third telling)", out)
+        made = self.mcp("link", {"type": "character", "id": "captain", "rel": "dispatches",
+                                 "target": "character/herald",
+                                 "phase": {"seq": 4, "scope": "the fourth telling"},
+                                 "props": {"note": "orders back"}}, write=True)
+        self.assertIn({"rel": "dispatches", "id": "herald",
+                       "phase": {"seq": 4, "scope": "the fourth telling"},
+                       "note": "orders back"}, made["links"])
+        code, out = run("data", "link-update", "--game", str(self.root), "character/captain",
+                        "protects", "character/herald", "--phase", "3",
+                        "--prop", "note=the later guard, corrected")
+        self.assertEqual(code, 0, out)
+        rows = find_links(self.store, from_ref="character/captain", phase=3)
+        self.assertEqual(rows[0]["props"]["note"], "the later guard, corrected")
+
+    def test_the_studio_payload_carries_the_phases(self):
+        payload = self.backend.show("herald")
+        rows = [l for l in payload["links"] if l["id"] == "captain"]
+        self.assertEqual([(l["rel"], l["phase"]["seq"], l["direction"]) for l in rows],
+                         [("dispatches", 2, "out"), ("protects", 1, "out")])
+        self.assertEqual(rows[0]["phase"]["scope"], "the second telling")
+        back = self.backend.show("captain")
+        rows = [l for l in back["links"] if l["id"] == "herald"]
+        self.assertEqual(sorted((l["phase"]["seq"], l["direction"]) for l in rows),
+                         [(1, "in"), (2, "in")],
+                         "the other side's page carries the same phases, pointing in")
+
+    def test_check_names_a_gap_and_a_duplicate(self):
+        from depthdriver.core.check import run_check
+
+        doc = self.store.load("herald")
+        doc["links"].append({"rel": "protects", "id": "captain",
+                             "phase": {"seq": 4, "scope": "the fourth telling"}})
+        self.store.save(doc, propagate=False)
+        result = run_check(self.game, "test")
+        self.assertTrue(any("phases run 1, 2, 4 — phase 3 may be missing or may never "
+                            "have existed" in n for n in result["notes"]), result["notes"])
+        doc["links"].append({"rel": "dispatches", "id": "captain", "phase": {"seq": 4}})
+        self.store.save(doc, propagate=False)
+        result = run_check(self.game, "test")
+        self.assertTrue(any("two phase 4 links for one pair" in p
+                            for p in result["problems"]), result["problems"])
+
+
 class SymmetricRelations(unittest.TestCase):
     """A symmetric relation (its inverse is itself — the minigame's `related`,
     lore to lore) is the one link from both sides: adding it from the other
