@@ -30,6 +30,13 @@ and will speak between the pick and the rules. The `dd check` sweep at
 the bottom keeps the pool honest (a named file that is not there is a
 problem; a picture sitting in the pool folder that no entry names is a
 note).
+
+Gap fills (slice 4) are recorded here too: `refs.fills` is the record of
+every fill DD generated for a slot — where it stands (proposed, approved,
+rejected, or an attempt the checks turned back) and, for a rejection, why.
+The generation itself lives in `depthdriver.drivers.ref_fill`; this
+module holds the bookkeeping every surface shares: which gaps are worth
+filling, the auto-accept reading, and the approve/reject verbs.
 """
 from __future__ import annotations
 
@@ -41,13 +48,15 @@ from depthdriver.config.host import who
 from depthdriver.config.load import Game
 from depthdriver.config.schema import validate as validate_schema
 from depthdriver.core import catalog
-from depthdriver.core.store import Store
+from depthdriver.core.store import Store, now
 
 FAMILIES_SCHEMA = "dd.ref-families/1"
 FAMILIES_FILE = "ref-families.yaml"
 POOL_DIR = "pool"
+FILLS_DIR = "refs"
 PIC_EXTS = {".png", ".jpg", ".jpeg", ".webp"}
 SOURCES = ("provided", "generated", "kept")
+FILL_STATES = ("proposed", "approved", "rejected", "failed", "unjudged")
 
 
 # ---- families ------------------------------------------------------------------
@@ -133,9 +142,11 @@ def _refs_of(doc: dict) -> dict:
     dict is always here — the fallback is for records read raw."""
     refs = doc.get("refs")
     if not isinstance(refs, dict):
-        refs = doc["refs"] = {"pool": [], "ref_rules": [], "slots": [], "sample": None}
+        refs = doc["refs"] = {"pool": [], "ref_rules": [], "slots": [], "sample": None, "fills": []}
     if not isinstance(refs.get("pool"), list):
         refs["pool"] = []
+    if not isinstance(refs.get("fills"), list):
+        refs["fills"] = []
     return refs
 
 
@@ -208,12 +219,14 @@ def ref_tree(store: Store, type_id: str, subject_id: str) -> dict:
     """One subject's pool against its plan: the tree the Refs page shows.
 
     Every family that plans for the subject's type, its slots in order, each
-    slot's state — `filled` (entries sit in it), `gap` (a core slot, empty),
-    `proposed` (an optional slot, empty: the plan proposes it, nothing is
-    owed) — and the loose pool (entries placed nowhere, plus any entry whose
-    placement the current plan no longer knows). Each entry says whether its
-    file is there. Emptiness is computed here, never stored, so the tree
-    cannot drift from the pool it describes.
+    slot's state — `filled` (entries sit in it), `awaiting` (a generated
+    fill waits for the user's word), `gap` (a core slot, empty), `proposed`
+    (an optional slot, empty: the plan proposes it, nothing is owed) — and
+    the loose pool (entries placed nowhere, plus any entry whose placement
+    the current plan no longer knows). Each slot also carries its waiting
+    fills and its latest settled attempt, from the record's fill history.
+    Each entry says whether its file is there. Emptiness is computed here,
+    never stored, so the tree cannot drift from the pool it describes.
     """
     doc = _doc(store, type_id, subject_id)
     refs = _refs_of(doc)
@@ -229,15 +242,35 @@ def ref_tree(store: Store, type_id: str, subject_id: str) -> dict:
             placed.setdefault((str(item["family"]), str(item["slot"])), []).append(item)
         else:
             loose.append(item)
+    # The slot's fills: the ones waiting for the user's word, and the
+    # latest settled attempt (rejected, or turned back by the checks) —
+    # so the tree can say "tried, and what came of it" instead of
+    # offering the same failure again as if it were new.
+    waiting: dict[tuple[str, str], list[dict]] = {}
+    attempts: dict[tuple[str, str], dict] = {}
+    for fill in refs.get("fills") or []:
+        if not isinstance(fill, dict):
+            continue
+        key = (str(fill.get("family") or ""), str(fill.get("slot") or ""))
+        if fill.get("state") == "proposed":
+            item = dict(fill)
+            item["exists"] = bool(fill.get("path")) and _abs(store, str(fill["path"])).is_file()
+            waiting.setdefault(key, []).append(item)
+        elif fill.get("state") in ("rejected", "failed", "unjudged"):
+            attempts[key] = dict(fill)
     families = []
-    counts = {"pool": len(entries), "filled": 0, "gaps": 0, "proposed": 0}
+    counts = {"pool": len(entries), "filled": 0, "gaps": 0, "proposed": 0, "awaiting": 0}
     for fam in families_for_type(load_families(store.game), type_id):
         slots = []
         for slot in fam.get("slots") or []:
             held = placed.pop((fam["id"], slot["id"]), [])
+            key = (fam["id"], slot["id"])
             if held:
                 state = "filled"
                 counts["filled"] += 1
+            elif waiting.get(key):
+                state = "awaiting"
+                counts["awaiting"] += 1
             elif slot.get("core"):
                 state = "gap"
                 counts["gaps"] += 1
@@ -246,7 +279,8 @@ def ref_tree(store: Store, type_id: str, subject_id: str) -> dict:
                 counts["proposed"] += 1
             slots.append({"id": slot["id"], "label": slot.get("label") or slot["id"],
                           "words": slot.get("words") or "", "core": bool(slot.get("core")),
-                          "state": state, "entries": held})
+                          "state": state, "entries": held,
+                          "fills": waiting.get(key, []), "attempt": attempts.get(key)})
         families.append({"id": fam["id"], "label": fam.get("label") or fam["id"],
                          "about": fam.get("about") or "", "slots": slots})
     # Placements the current plan no longer knows (a family file changed
@@ -874,6 +908,271 @@ def seed_ref(store: Store, type_id: str, subject_id: str, name: str,
         _check_placement(store.game, type_id, "identity", slot)
         entry["family"] = "identity"
         entry["slot"] = slot
+    _sign(doc, by)
+    return store.save(doc, propagate=False)
+
+
+# ---- gap fills: the record of generated fills (slice 4) -----------------------------
+#
+# A fill is DD generating one planned slot's picture from the subject's
+# sample source (or its filled identity front). The generation, the
+# checklist gate and the tune repair live in drivers.ref_fill; what lives
+# here is the record every surface shares: the fill history on the record,
+# which gaps are worth spending generation on, the game's auto-accept
+# reading, and the approve/reject verbs that settle a proposed fill into
+# the pool (or turn it away, with the reason kept on the slot).
+
+def subject_fills(store: Store, type_id: str, subject_id: str) -> list[dict]:
+    """The subject's fill history, in the order the fills were made."""
+    refs = _refs_of(_doc(store, type_id, subject_id))
+    return [f for f in refs.get("fills") or [] if isinstance(f, dict)]
+
+
+def _latest_fill(doc: dict, family: str, slot: str) -> dict | None:
+    found = None
+    for fill in _refs_of(doc).get("fills") or []:
+        if isinstance(fill, dict) and fill.get("family") == family and fill.get("slot") == slot:
+            found = fill
+    return found
+
+
+def _proposed_fill(doc: dict, family: str, slot: str) -> dict | None:
+    found = None
+    for fill in _refs_of(doc).get("fills") or []:
+        if (isinstance(fill, dict) and fill.get("family") == family
+                and fill.get("slot") == slot and fill.get("state") == "proposed"):
+            found = fill
+    return found
+
+
+def auto_accept_families(game: Game) -> tuple[set[str], list[str]]:
+    """The families whose clean-passed fills may join the pool without
+    waiting for the user's word: the game's `[refs] auto_accept` list in
+    depthdriver.toml, read with Vira's ruling enforced — approval is the
+    default, the opt-in is per family, and **identity is never
+    auto-accepted**: a config that names it is read with a warning and
+    the identity family left out, whatever the file says. Returns the
+    accepted set and the warnings the reading earned."""
+    raw = (game.config.get("refs") or {}).get("auto_accept")
+    warnings: list[str] = []
+    if raw is None:
+        return set(), warnings
+    if not isinstance(raw, list):
+        return set(), ["[refs] auto_accept in depthdriver.toml is not a list of family "
+                       "names, so no family is auto-accepted"]
+    families = load_families(game)
+    out: set[str] = set()
+    for name in raw:
+        name = str(name)
+        if name == "identity":
+            warnings.append("identity is never auto-accepted — a generated identity fill "
+                            "always waits for your word, so that part of [refs] auto_accept "
+                            "is ignored")
+            continue
+        if family_for(families, name) is None:
+            warnings.append(f"[refs] auto_accept names {name!r}, which is not a reference "
+                            f"family — it is ignored")
+            continue
+        out.add(name)
+    return out, warnings
+
+
+def fill_targets(store: Store, type_id: str, subject_id: str,
+                 only: list[str] | None = None) -> tuple[list[dict], list[dict]]:
+    """The gaps a fill run would work on: (targets, skipped).
+
+    A target is {family, slot, words, core, consumer} — the slot, the
+    words a fill run makes it from, and who would consume the picture, in
+    words. A gap is worth filling only when something would consume it
+    (design §2): identity slots always (identity leads every run that is
+    fed references); another family's slot when one of the subject's or
+    its type's Situations names the family or the slot. Naming slots
+    yourself (`only`, as `family` or `family/slot`) is its own consumer —
+    you named it — and is the one way back into a slot whose last fill
+    you rejected: a rejected slot is never re-offered by the sweep, so
+    refilling one is always a deliberate act. Filled slots and slots
+    with a fill already waiting are skipped with their reason, named or
+    not — a second fill over a waiting one would spend generation to
+    ask the same question twice.
+    """
+    doc = _doc(store, type_id, subject_id)
+    tree = ref_tree(store, type_id, subject_id)
+    rows: dict[tuple[str, str], dict] = {}
+    order: list[tuple[str, str]] = []
+    for fam in tree["families"]:
+        for slot in fam["slots"]:
+            rows[(fam["id"], slot["id"])] = slot
+            order.append((fam["id"], slot["id"]))
+    targets: list[dict] = []
+    skipped: list[dict] = []
+    seen: set[tuple[str, str]] = set()
+
+    def offer(family: str, slot: str, consumer: str, explicit: bool) -> None:
+        key = (family, slot)
+        if key in seen or key not in rows:
+            return
+        seen.add(key)
+        row = rows[key]
+        label = f"{family}/{slot}"
+        if row["state"] == "filled":
+            skipped.append({"family": family, "slot": slot,
+                            "why": f"{label} is already filled"})
+            return
+        if row["fills"]:
+            skipped.append({"family": family, "slot": slot,
+                            "why": f"a fill for {label} already waits for your word — "
+                                   f"approve or reject it before making another"})
+            return
+        last = _latest_fill(doc, family, slot)
+        if last is not None and last.get("state") == "rejected" and not explicit:
+            skipped.append({"family": family, "slot": slot,
+                            "why": f"you rejected the last fill for {label} "
+                                   f"({last.get('reason') or 'no reason recorded'}) — "
+                                   f"name the slot to fill it again"})
+            return
+        targets.append({"family": family, "slot": slot, "words": row["words"],
+                        "core": row["core"], "consumer": consumer})
+
+    if only:
+        for name in only:
+            _check_use_name(store.game, type_id, str(name))
+            family, _, slot = str(name).partition("/")
+            if slot:
+                offer(family, slot, "you named it for this run", explicit=True)
+            else:
+                for key_family, key_slot in order:
+                    if key_family == family:
+                        offer(family, key_slot, "you named it for this run", explicit=True)
+        return targets, skipped
+    for key_family, key_slot in order:
+        if key_family == "identity":
+            offer(key_family, key_slot,
+                  "identity leads every run that is fed references", explicit=False)
+    for _via, rules in (("subject", subject_ref_rules(store, type_id, subject_id)),
+                        ("type", type_ref_rules(store.game, type_id))):
+        for rule in rules:
+            words = rule_words(store.game, type_id, rule)
+            for name in rule.get("use") or []:
+                family, _, slot = str(name).partition("/")
+                if slot:
+                    offer(family, slot, f"the Situation: {words}", explicit=False)
+                else:
+                    for key_family, key_slot in order:
+                        if key_family == family:
+                            offer(family, key_slot, f"the Situation: {words}", explicit=False)
+    return targets, skipped
+
+
+def fill_picture_path(store: Store, type_id: str, subject_id: str,
+                      family: str, slot: str) -> tuple[str, Path]:
+    """Where a surviving fill's picture lands: the subject's own `refs`
+    folder, named for its slot — `<family>-<slot>.png`, numbered when a
+    kept picture (an earlier fill, kept or rejected) already holds the
+    name. Returns the record path and the absolute path; nothing is
+    written."""
+    doc = _doc(store, type_id, subject_id)
+    taken = {str(e.get("path") or "") for e in _refs_of(doc)["pool"]}
+    taken |= {str(f.get("path") or "") for f in _refs_of(doc).get("fills") or []
+              if isinstance(f, dict)}
+    folder = subject_folder(store, type_id, subject_id) / FILLS_DIR
+    n = 1
+    while True:
+        name = f"{family}-{slot}.png" if n == 1 else f"{family}-{slot}-{n}.png"
+        path = folder / name
+        if not path.exists() and _rel(store, path) not in taken:
+            return _rel(store, path), path
+        n += 1
+
+
+def record_fill(store: Store, type_id: str, subject_id: str, fill: dict,
+                by: str | None = None) -> dict:
+    """Record one fill on the subject: its family and slot, where it
+    stands, and the facts the surfaces show — the picture it made (when
+    one survived), the picture it was made from, the checks' verdict,
+    the tune's outcome, a rejection's reason. The fill's placement is
+    judged like any placement; nothing is written on a refusal."""
+    doc = _doc(store, type_id, subject_id)
+    family, slot, state = fill.get("family"), fill.get("slot"), fill.get("state")
+    _check_placement(store.game, type_id, family, slot)
+    if state not in FILL_STATES:
+        raise ValueError(f"a fill stands as one of {', '.join(FILL_STATES)} — got {state!r}")
+    entry: dict = {"family": family, "slot": slot, "state": state, "at": now()}
+    for key in ("path", "from", "reason"):
+        if fill.get(key):
+            entry[key] = str(fill[key])
+    for key in ("checks", "tune"):
+        if isinstance(fill.get(key), dict):
+            entry[key] = fill[key]
+    for key in ("auto", "simulated"):
+        if fill.get(key):
+            entry[key] = True
+    _refs_of(doc).setdefault("fills", []).append(entry)
+    _sign(doc, by)
+    return store.save(doc, propagate=False)
+
+
+def _find_proposed_fill(doc: dict, name: str) -> dict:
+    """One proposed fill named by its record path, its file name, or its
+    `family/slot` (the latest proposed for that slot). Plain-words
+    refusals, in the pool's own style."""
+    fills = [f for f in _refs_of(doc).get("fills") or []
+             if isinstance(f, dict) and f.get("state") == "proposed"]
+    for fill in fills:
+        if fill.get("path") == name:
+            return fill
+    if "/" in name and not name.endswith(tuple(PIC_EXTS)):
+        family, _, slot = name.partition("/")
+        found = [f for f in fills if f.get("family") == family and f.get("slot") == slot]
+        if found:
+            return found[-1]
+    named = [f for f in fills if f.get("path") and Path(str(f["path"])).name == name]
+    if len(named) == 1:
+        return named[0]
+    if len(named) > 1:
+        raise ValueError(f"more than one waiting fill is called {name!r} — name it by its "
+                         f"family/slot: " + ", ".join(f"{f['family']}/{f['slot']}" for f in named))
+    raise ValueError(f"no fill {name!r} waits for {doc['id']} — fills wait as family/slot "
+                     f"or by their picture's name")
+
+
+def approve_fill(store: Store, type_id: str, subject_id: str, name: str,
+                 by: str | None = None) -> dict:
+    """Approve one proposed fill into the pool: the picture becomes a pool
+    entry in its slot, marked generated, with the picture it was made
+    from as its provenance. The fill record stays, settled as approved,
+    so the slot keeps the story of how its picture arrived."""
+    doc = _doc(store, type_id, subject_id)
+    fill = _find_proposed_fill(doc, name)
+    _check_placement(store.game, type_id, fill["family"], fill["slot"])
+    path = str(fill.get("path") or "")
+    if not path or not _abs(store, path).is_file():
+        raise ValueError(f"the fill for {fill['family']}/{fill['slot']} names a picture "
+                         f"that is not there ({path or 'none recorded'}) — it cannot join "
+                         f"the pool; reject it and fill the slot again")
+    entry = {"path": path, "family": fill["family"], "slot": fill["slot"],
+             "source": "generated"}
+    if fill.get("from"):
+        entry["from"] = fill["from"]
+    _refs_of(doc)["pool"].append(entry)
+    fill["state"] = "approved"
+    _sign(doc, by)
+    return store.save(doc, propagate=False)
+
+
+def reject_fill(store: Store, type_id: str, subject_id: str, name: str, reason: str,
+                by: str | None = None) -> dict:
+    """Reject one proposed fill, with the reason kept on the slot: the
+    tree shows "tried, rejected, why", and the slot is not offered for
+    filling again until it is named deliberately. The picture stays in
+    the subject's refs folder as the record of the attempt; it never
+    joins the pool."""
+    doc = _doc(store, type_id, subject_id)
+    if not str(reason or "").strip():
+        raise ValueError("a rejection keeps its reason — say why this fill is not her, "
+                         "so the slot can show it and the next fill can do better")
+    fill = _find_proposed_fill(doc, name)
+    fill["state"] = "rejected"
+    fill["reason"] = str(reason).strip()
     _sign(doc, by)
     return store.save(doc, propagate=False)
 
