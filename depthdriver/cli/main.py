@@ -656,6 +656,8 @@ def build_parser() -> argparse.ArgumentParser:
     add_golden_parser(sub)
     from depthdriver.ingest import add_parser as add_ingest_parser
     add_ingest_parser(sub)
+    from depthdriver.video_ingest import add_parser as add_video_parser
+    add_video_parser(sub)
     from depthdriver.glyphs import add_parser as add_glyphs_parser
     add_glyphs_parser(sub)
     from depthdriver.godot.cli import add_parser as add_godot_parser
