@@ -42,6 +42,16 @@
 # holding pen). The drift read is kept clean: tag on GitHub, sync,
 # render.
 #
+# Citation corrections (roadmap reconciliation, 2026-12-09): model
+# v3's `issue:` field names ONE issue and the tie is one item per
+# issue, so an item whose work carries further issues records them
+# as an "also cites #N" line in its want — the citation is explicit
+# there until GameRight #260 defines a multi-issue field for
+# derivation to consume. An item whose want leads with MANUAL is
+# an observation with no completable work: derivation can never
+# turn it done while its issue stands open, so it is reviewed by
+# eye, not by issue state.
+#
 # A milestone's state is DERIVED from its items, never written here:
 # planned = no items yet, audited = items exist and none has
 # started, in-progress = some pieces done or started but not all
@@ -739,9 +749,9 @@ items:
     want: >-
       Issue #591, step 6 of the adoption umbrella (#585). The audit
       pass over DD's design/ + protocol/ split against GameRight's
-      prescribed shape; completion is gated on GameRight #95 (the
-      published prescribed docs do not cover protocol/ yet). Under
-      way: the issue is claimed.
+      prescribed shape; completion was gated on GameRight #95 (the
+      published prescribed docs did not cover protocol/ yet).
+      Landed: the issue is closed.
   - id: changelog-surface
     title: "Adoption step 7: changelog discipline — CHANGELOG.md + changelog/unreleased/"
     milestone: M15
@@ -764,7 +774,7 @@ items:
       Issue #593, step 8 of the adoption umbrella (#585).
       `gameright setup ci` generates DD's gameright.yml now the
       surfaces exist; check_pr's superseded roadmap gate retires in
-      step with #588's replacement. Not yet started.
+      step with #588's replacement. Landed: the issue is closed.
   - id: feature-inventory-audit
     title: "Feature inventory audit: every feature, verified, with proof status"
     issue: 530
@@ -966,14 +976,15 @@ items:
       Issue #763. The utility band rebuilt in the SPA, deployed and
       usability-walked.
   - id: spa-smoke
-    title: "SPA rebuild step 7: Smoke surface (last)"
+    title: "SPA rebuild step 7: Smoke surface"
     milestone: M17
     issue: 764
     status: planned
     group: spa-rebuild
     want: >-
-      Issue #764. Smoke rebuilt in the SPA, deliberately last; #708's shared
-      mesh renderer ports in as the MeshStage module.
+      Issue #764, landed (PR #857). Smoke rebuilt in the SPA — pulled
+      forward ahead of Home by Vira's re-ruling (2026-12-09), not last;
+      #708's shared mesh renderer ports in as the MeshStage module.
   - id: spa-retire-old-web
     title: "SPA rebuild step 8: retire the old web/ tree"
     milestone: M17
@@ -1056,8 +1067,10 @@ items:
     status: planned
     group: contest-findings
     want: >-
-      Issue #733. Working as designed but noisy in multi-agent editing; a
-      design consideration for the agent-surface work, not a defect claim.
+      MANUAL — observation only; no completable work; reviewed by eye,
+      not by issue state. Issue #733. Working as designed but noisy in
+      multi-agent editing; a design consideration for the agent-surface
+      work, not a defect claim.
   - id: npc-dialog-facet-asymmetry
     title: "Starter facet asymmetry: npc's dialog STEP had no dialog FACET"
     milestone: M18
@@ -1074,7 +1087,7 @@ items:
     status: done
     group: contest-findings
     want: >-
-      Issue #736, claimed and in flight. The two agent read surfaces present
+      Issue #736, landed. The two agent read surfaces present
       the same record; compounds #722's family.
   - id: ref-pool-drift-invisible
     title: Reference-pool drift is invisible to the store
@@ -1105,7 +1118,7 @@ items:
     status: in-progress
     group: refs-system
     want: >-
-      Issue #746, claimed and in flight. The record's refs, the data-layer
+      Issue #746, landed (PR #795). The record's refs, the data-layer
       verbs, the studio Refs page with the base plan as slots; #737's pool
       sweep rides along. Gates slices 2-6.
   - id: refs-slice-2-selection
@@ -1192,7 +1205,7 @@ items:
     status: done
     group: stream-exclusion
     want: >-
-      Issue #744, claimed and in flight (Vira ruled DD's own generation gets
+      Issue #744, landed (Vira ruled DD's own generation gets
       the switch, 2026-12-09): generation records streams_excluded beside the
       prompt.
   - id: starter-streams-example
@@ -1211,9 +1224,13 @@ items:
     status: planned
     group: relation-model
     want: >-
-      Issue #772. Template-only: carries #731 (employs), the #727 repair and
-      the widened related; acceptance is the design's audit table accepted
-      with no declaration edits.
+      Issue #772; also cites #728. Template-only: carries #731 (employs),
+      the #727 repair and the widened related — the widening discharges
+      #728's named cast↔cast gap under #728's own design thread (Vira's
+      "One generic" ruling); #728's remaining scope rides the relation
+      extension slices (#838-#841, post-re-cut work with no roadmap
+      items), so #728 stands open past this item. Acceptance is the
+      design's audit table accepted with no declaration edits.
   - id: relation-slice-2-prop-grammar
     title: "Relation slice 2: the prop grammar — stance becomes validated data"
     milestone: M21
@@ -1221,8 +1238,10 @@ items:
     status: planned
     group: relation-model
     want: >-
-      Issue #773. Carries #729 (dual valence) and the grammar half of #730:
-      choice/many/required prop declarations, validated at write.
+      Issue #773; also cites #729 and #730. Carries #729 (dual valence)
+      and the grammar half of #730: choice/many/required prop
+      declarations, validated at write. #729 and #730 stand open, so the
+      carried work is not discharged by #773's close.
   - id: relation-slice-3-link-sweep
     title: "Relation slice 3: the dd check stored-link sweep"
     milestone: M21
@@ -1239,8 +1258,10 @@ items:
     status: planned
     group: relation-model
     want: >-
-      Issue #775. Carries the queryable half of #730: find_links in the data
-      layer, the MCP read tool, dd data links.
+      Issue #775; also cites #730. Carries the queryable half of #730:
+      find_links in the data layer, the MCP read tool, dd data links.
+      #730 stands open, so the carried work is not discharged by #775's
+      close.
   - id: relation-slice-5-studio-chips
     title: "Relation slice 5 (optional polish): link props as readable chips in the studio"
     milestone: M21
