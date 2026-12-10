@@ -56,12 +56,15 @@ draws placeholder figures; no model made these pictures. Retake them with `pytho
 > its frozen record is [docs/ROADMAP-0.2.0.md](docs/ROADMAP-0.2.0.md)), and the current line's
 > [roadmap](#roadmap) is generated from its source so it cannot drift from the plan. The
 > studio, practice mode, the subject store with approval gates, hardware profiles, Working / Broken marks
-> with the Build list, the signal-chain data model — and real generation — all work today: pictures, edits,
-> 3D models, tiles, animation and sound run on your own GPU through saved ComfyUI workflows, and finished
-> work exports to the game. None of that is a claim on faith: a **99-case live smoke suite** exercises every
+> with the Build list, and the signal-chain data model all work today — that operations layer is the
+> proved part, and none of it is a claim on faith: a **99-case live smoke suite** exercises every
 > workflow, every action and every layout brick end to end on the reference machine, and keeps re-running
-> whatever goes stale (see [Proved, not promised](#proved-not-promised)). The next version's roadmap —
-> the current line, chunk by chunk — is [below](#roadmap).
+> whatever goes stale (see [Proved, not promised](#proved-not-promised)). The generation pipeline is
+> built on top of that layer: pictures, edits, 3D models, tiles, animation and sound are wired to run on
+> your own GPU through saved ComfyUI workflows, and finished work exports to the game. Putting the
+> pipeline through a full production generation phase is the current work (the generation milestone in
+> the [roadmap](#roadmap) below) — until it lands, generation results are not claimed as demonstrated.
+> The next version's roadmap — the current line, chunk by chunk — is [below](#roadmap).
 
 ## What it is
 
@@ -140,8 +143,10 @@ step: [docs/MODELS.md](docs/MODELS.md#what-runs-where); how they fit together:
 [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md#diagrams).
 
 - **Today:** `dd init` gives you the starter types with their steps, fields and gates. Practice mode walks any
-  of them end to end with placeholder results; real mode runs the same steps on your GPU, and **Send to the
-  game** delivers the approved results.
+  of them end to end with placeholder results. Real mode is built to run the same steps on your GPU, with
+  **Send to the game** delivering the approved results — the production generation phase that proves real
+  mode at scale is the work in progress on the [roadmap](#roadmap), so real-mode generation output is
+  arriving, not yet demonstrated.
 
 ### "How do I keep my game's art style locked across hundreds of assets?"
 
@@ -149,8 +154,9 @@ The style lives in one place, in your game repo, and every subject of a type wal
 recipes. Approved pictures are copied next to the subject's record (`depthdriver/subjects/<type>/<id>/`) and
 travel with the repo. Coverage shows which of the slots your game already uses have been sent from DepthDriver.
 Automatic picture checks (a vision-language model, Qwen3-VL) run against the game's rules on the results.
-Consistency across a scene's cast is a proved route, not a hope: a character's approved portrait feeds the
-group picture, and the working configuration — with its limits — is recorded from live runs.
+The consistency route is built into the subject system: a character's approved portrait feeds the group
+picture, and a working configuration — with its limits — was recorded from early live runs. Cast-wide
+consistency at production scale is part of the generation phase now in progress, not a finished claim.
 
 ### "Can I run this on my 16 GB GPU?"
 
@@ -195,26 +201,34 @@ The flow from a run to the Build list is diagrammed in [docs/ARCHITECTURE.md](do
 
 ## Proved, not promised
 
-Every capability above is exercised end to end, on the reference 16 GB machine, by machinery that runs
-whether or not anyone is watching:
+What is proved today is the operations layer and the machinery around generation — exercised end to end,
+on the reference 16 GB machine, by machinery that runs whether or not anyone is watching:
 
 - **99 live smoke cases** — 36 workflows, 56 actions, and 7 op cases covering all six layout bricks plus
   marching squares — run real workflows and real studio actions against a real ComfyUI and judge what comes
   back (grids judged cell-for-cell, masks by adherence, sheets against their own packing spec). A background
-  watcher re-runs whatever goes stale: [docs/SMOKE.md](docs/SMOKE.md).
-- **Animation that reads:** the lit-clay render route was proved live against its flat predecessor — the
-  finished front walk strip's frame-to-frame change rose from 0.17% to 2.70%, and the shading survives the
-  palette snap (15 colours in the finished frames, up from 7).
-- **Variant spreads:** a live piece run generated four variants in one pass; two drew real pieces, two came
-  back near-empty — and the pick landed on a drawn one, approved on the subject like a person's pick.
-- **Tilesets with a seam gate:** seamless and Wang tiles are generated, measured for seams, and exported;
-  the marching-squares op case proves all sixteen tile masks, each exactly once.
+  watcher re-runs whatever goes stale: [docs/SMOKE.md](docs/SMOKE.md). This proves the machinery works;
+  it is not, by itself, a claim about finished generated content.
+- **Animation that reads — a measured prototype result:** the lit-clay render route was measured live
+  against its flat predecessor on a prototype run — the finished front walk strip's frame-to-frame change
+  rose from 0.17% to 2.70%, and the shading survives the palette snap (15 colours in the finished frames,
+  up from 7). The route is built on those numbers; production animation arrives with the generation phase.
+- **Variant spreads — one early live run:** a single live piece run generated four variants in one pass;
+  two drew real pieces, two came back near-empty — and the pick landed on a drawn one, approved on the
+  subject like a person's pick. That run shows the spread-and-pick machinery working end to end; it is an
+  early result, not a quality claim.
+- **Tilesets with a seam gate:** the seam gate measures tiles for seams and the export path carries them
+  into the game; the marching-squares op case proves all sixteen tile masks, each exactly once. Generating
+  tilesets at production scale is part of the arriving generation phase.
 - **Dialogue that exports whole:** branching dialogue is authored as decisions and options — each option
   carrying its own wording — and exports to the game under derived keys, validated by `dd check`
   ([the design](docs/design/dialogue-choices.md)).
 - **Golden runs:** `dd golden` captures the fixed flows live on the reference PC into a checked-in archive,
-  so practice mode's shapes are checked against what the real pipeline actually produced
+  so practice mode's shapes are checked against recorded runs of the real pipeline's machinery
   ([docs/GOLDEN.md](docs/GOLDEN.md)).
+- **Still arriving:** a full production generation phase — a whole game's content generated end to end on
+  this pipeline, judged piece by piece. That phase is the current work (the generation milestone in the
+  [roadmap](#roadmap)), and it is the proof the generation claims above are waiting on.
 
 ## How the pieces fit
 
