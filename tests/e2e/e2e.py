@@ -2708,27 +2708,10 @@ def real_mode_scenario(p, browser, game: Path, shots: Path, tag: str) -> Run:
         first = ctx["first"]
         other = ("workflow:qwen-int8-edit" if first == "workflow:klein-base-4b"
                  else "workflow:klein-base-4b")
-        # Jump to the other case through the browser: its groups
-        # stand folded, one per category the queue holds.
-        browser = pg.locator("details.smoke-review-browser")
-        spa_tap(browser.locator(":scope > summary"))
-        group_btn = browser.locator(".smoke-review-browser-group").first
-        spa_tap(group_btn)
-        jumps = browser.locator(".smoke-review-jump")
-        assert jumps.count() == 2, f"browser shows {jumps.count()} jumps"
-        jump_texts = jumps.all_inner_texts()
-        assert any(labels[other] in t for t in jump_texts), jump_texts
-        assert any(labels[first] in t for t in jump_texts), jump_texts
-        spa_tap(jumps.filter(has_text=labels[other]).first)
-        for _ in range(24):
-            if spa_current_label(pg) == labels[other]:
-                break
-            pg.wait_for_timeout(250)
-        assert spa_current_label(pg) == labels[other]
-        assert "Case 2 of 2" in pg.locator(".smoke-review-progress").inner_text()
-
-        # The edit's pair: given and made at the same size, the
-        # made picture stretched to the given one's box.
+        # The standing case is the edit (the SPA's queue presents
+        # it first: its VL failure outranks the still's unjudged
+        # run), so its pair stands here: given and made at the
+        # same size, the made picture stretched to the given one's box.
         item = pg.locator(".smoke-review-item")
         pair = item.locator(".smoke-pair")
         assert pair.count() == 1
@@ -2795,6 +2778,33 @@ def real_mode_scenario(p, browser, game: Path, shots: Path, tag: str) -> Run:
         assert pg.get_by_text("ran on e2e", exact=False).first.is_visible()
         assert pg.get_by_text("Saturation", exact=False).first.is_visible()
 
+        # Jump to the other case through the browser: its groups
+        # stand folded, one per category the queue holds — then
+        # back, leaving the node standing on the edit for the
+        # parts that follow.
+        browser = pg.locator("details.smoke-review-browser")
+        spa_tap(browser.locator(":scope > summary"))
+        group_btn = browser.locator(".smoke-review-browser-group").first
+        spa_tap(group_btn)
+        jumps = browser.locator(".smoke-review-jump")
+        assert jumps.count() == 2, f"browser shows {jumps.count()} jumps"
+        jump_texts = jumps.all_inner_texts()
+        assert any(labels[other] in t for t in jump_texts), jump_texts
+        assert any(labels[first] in t for t in jump_texts), jump_texts
+        spa_tap(jumps.filter(has_text=labels[other]).first)
+        for _ in range(24):
+            if spa_current_label(pg) == labels[other]:
+                break
+            pg.wait_for_timeout(250)
+        assert spa_current_label(pg) == labels[other]
+        assert "Case 2 of 2" in pg.locator(".smoke-review-progress").inner_text()
+        spa_tap(jumps.filter(has_text=labels[first]).first)
+        for _ in range(24):
+            if spa_current_label(pg) == labels[first]:
+                break
+            pg.wait_for_timeout(250)
+        assert spa_current_label(pg) == labels[first]
+
 
     def queue_controls_and_choices():
         ctx = _queue()
@@ -2822,8 +2832,12 @@ def real_mode_scenario(p, browser, game: Path, shots: Path, tag: str) -> Run:
         order = pg.eval_on_selector_all(
             ".smoke-review-node > *",
             """els => els.map(e => e.className.split(' ')[0])""")
-        assert order == ["smoke-review-head", "smoke-review-item",
-                         "smoke-review-browser"], order
+        # The node's children in order: the head, the working area
+        # (the wrapper the standing case renders inside), and the
+        # browser — a details element, whose first class is the
+        # shared "details".
+        assert order == ["smoke-review-head", "smoke-review-working",
+                         "details"], order
 
         # The reference pictures off: the given picture and its
         # heading leave; the made picture and the prompt stay.
@@ -3754,6 +3768,7 @@ def real_mode_scenario(p, browser, game: Path, shots: Path, tag: str) -> Run:
         by_label = ctx["by_label"]; rows_by_case = ctx["rows_by_case"]
         cases = ctx["cases"]; seed = ctx["seed"]; vl_review = ctx["vl_review"]
         entry_a = ctx["entry_a"]; entry_b = ctx["entry_b"]; entry_c = ctx["entry_c"]
+        smoke_notes = ctx["smoke_notes"]
         notes_doc = ctx["notes_doc"]; ledger_file = ctx["ledger_file"]
         spa_goto(pg, base)
         assert "Reviewing · 3 to go" in pg.locator(".smoke-review-head").inner_text()
@@ -3782,10 +3797,11 @@ def real_mode_scenario(p, browser, game: Path, shots: Path, tag: str) -> Run:
         assert row["known"] and [i["number"] for i in row["known"]["issues"]] == [607], row
         assert row["known"]["issues"][0]["title"].startswith("Proportion measurer"), row
         assert row["known"]["issues"][0]["by"] == "E2E", row
-
+        ctx["first_label"] = first_label
 
     def known_park():
         ctx = _known()
+        first_label = ctx["first_label"]
         labels = ctx["labels"]
         by_label = ctx["by_label"]; rows_by_case = ctx["rows_by_case"]
         cases = ctx["cases"]; seed = ctx["seed"]; vl_review = ctx["vl_review"]
@@ -3821,6 +3837,7 @@ def real_mode_scenario(p, browser, game: Path, shots: Path, tag: str) -> Run:
 
     def known_unpark():
         ctx = _known()
+        first_label = ctx["first_label"]
         labels = ctx["labels"]
         by_label = ctx["by_label"]; rows_by_case = ctx["rows_by_case"]
         cases = ctx["cases"]; seed = ctx["seed"]; vl_review = ctx["vl_review"]
@@ -3851,6 +3868,7 @@ def real_mode_scenario(p, browser, game: Path, shots: Path, tag: str) -> Run:
 
     def known_group():
         ctx = _known()
+        first_label = ctx["first_label"]
         labels = ctx["labels"]
         by_label = ctx["by_label"]; rows_by_case = ctx["rows_by_case"]
         cases = ctx["cases"]; seed = ctx["seed"]; vl_review = ctx["vl_review"]
@@ -4018,7 +4036,7 @@ def real_mode_scenario(p, browser, game: Path, shots: Path, tag: str) -> Run:
         os.environ["DD_SMOKE_FILE"] = str(ledger_file)
         labels = {row["case"]: row["label"]
                   for row in r.api("/smoke")[1]["workflows"]}
-        return {"labels": labels, "A": A, "B": B, "C": C, "cases": cases, "seed": seed, "vl_note_id": vl_note_id, "notes_doc": notes_doc, "ledger_file": ledger_file, "entry_a": entry_a, "entry_b": entry_b, "entry_c": entry_c}
+        return {"labels": labels, "A": A, "B": B, "C": C, "cases": cases, "seed": seed, "vl_note_id": vl_note_id, "notes_doc": notes_doc, "ledger_file": ledger_file, "entry_a": entry_a, "entry_b": entry_b, "entry_c": entry_c, "smoke_notes": smoke_notes}
 
     _disp_holder = {}
     _disp = staged(_disp_holder, _disp_setup)
