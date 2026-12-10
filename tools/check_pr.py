@@ -30,7 +30,14 @@ telemetry event list), the generated CLI table and the
 generated MCP tool inventory, the studio app bundle's freshness when the
 change touches the app (tools/build_app.py --check), dd check on the
 fake game and a fresh dd
-init, and the wheel build + install smoke. Stops at the first failing step.
+init, and the wheel build + install smoke. Every step runs even when
+an earlier step fails: the run tallies every failure and reports them
+together at the end, exiting non-zero if any step failed (issue #997),
+so one run names every broken step instead of only the first. The one
+exception is a chain of order-dependent steps — the fresh-init chain
+among the guards, and each e2e chain: a chain stops at its own first
+failure and its remaining steps are reported as skipped, because they
+would only fail again on the state the failed step was to create.
 
 On the PR path in CI (--base given, --full not) the guards are scoped to
 the change (issue #894): each guard runs exactly when the change touches
@@ -206,15 +213,15 @@ def plan_e2e(files: list[str], want_e2e: bool, starter: Path, host: Path
     return [minigame, starter_chain], None
 
 
-def run_step_chains(chains: list[list[tuple[str, list[str], dict[str, str] | None]]]) -> str | None:
+def _run_step_chains(chains: list[list[tuple[str, list[str], dict[str, str] | None]]]) -> list[str]:
     """Run step chains concurrently; steps within a chain run in order.
 
-    Returns the name of the first failing step in the chains' original
-    order, or None when everything passed. A chain stops at its own first
-    failure (later steps in that chain do not run — the same
-    stop-at-first-failure rule the serial runner has always applied);
-    the other chains run to completion, so a failure report names every
-    chain's outcome, not just the fastest one's."""
+    Returns the failing steps' names — the first failure of each chain
+    that failed — in the chains' original order (empty when everything
+    passed). A chain stops at its own first failure (later steps in
+    that chain do not run: they build on the state the failed step was
+    to create); the other chains run to completion, so the result names
+    every chain's outcome, not just the fastest one's."""
     import threading
     results: dict[tuple[int, int], int] = {}
 
@@ -232,11 +239,25 @@ def run_step_chains(chains: list[list[tuple[str, list[str], dict[str, str] | Non
         thread.start()
     for thread in threads:
         thread.join()
-    for chain_index, chain in enumerate(chains):
-        for step_index, (name, _cmd, _env) in enumerate(chain):
-            if results.get((chain_index, step_index)):
-                return name
-    return None
+    return [name
+            for chain_index, chain in enumerate(chains)
+            for step_index, (name, _cmd, _env) in enumerate(chain)
+            if results.get((chain_index, step_index))]
+
+
+def run_step_chains(chains: list[list[tuple[str, list[str], dict[str, str] | None]]]) -> str | None:
+    """The first failing step's name across the chains, or None when
+    everything passed. Kept for callers that only need the headline;
+    run_step_chains_all returns every failing chain's first failure."""
+    failures = _run_step_chains(chains)
+    return failures[0] if failures else None
+
+
+def run_step_chains_all(chains: list[list[tuple[str, list[str], dict[str, str] | None]]]) -> list[str]:
+    """Every failing chain's first failing step, in the chains' original
+    order (empty when everything passed) — the tally form check_pr's
+    summary reports (issue #997)."""
+    return _run_step_chains(chains)
 
 
 def guard_steps(files: list[str], tmp_path: Path, scoped: bool = False
@@ -303,6 +324,45 @@ def guard_steps(files: list[str], tmp_path: Path, scoped: bool = False
     return [(name, cmd, env) for _guard, name, cmd, env in tagged]
 
 
+# The fresh-init chain's step names (guard_steps keeps the three
+# together as one order-dependent block): each step builds on the game
+# the step before it made, so the chain tallies as a chain — see
+# run_steps.
+FRESH_INIT_CHAIN = ("dd check on a fresh dd init",
+                    "dd check on the fresh game",
+                    "build-list on the fresh game")
+
+
+def run_steps(steps: list[tuple[str, list[str], dict[str, str] | None]]
+              ) -> tuple[list[str], list[str]]:
+    """Run steps in order, tallying failures instead of stopping at
+    the first (issue #997): every step runs, each failure is named as
+    it happens and collected, and the caller reports them together at
+    the end. Returns (failures, skipped).
+
+    The fresh-init chain is the one dependency inside the step list:
+    when one of its steps fails, the chain's later steps are skipped
+    (returned in `skipped`, not counted as failures) — they would only
+    fail again on the missing game the failed step was to create.
+    Every other step is independent and always runs."""
+    failures: list[str] = []
+    skipped: list[str] = []
+    chain_failed = False
+    for name, cmd, env in steps:
+        if name in FRESH_INIT_CHAIN and chain_failed:
+            skipped.append(name)
+            print(f"== {name}: skipped — an earlier step in the fresh-init "
+                  f"chain failed", flush=True)
+            continue
+        print(f"== {name}", flush=True)
+        if run(cmd, env=env):
+            failures.append(name)
+            print(f"check_pr: FAILED at: {name}", flush=True)
+            if name in FRESH_INIT_CHAIN:
+                chain_failed = True
+    return failures, skipped
+
+
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description="PR-path checks, as CI runs them.")
     ap.add_argument("--base", default=None, help="diff base (default: merge-base with origin/main)")
@@ -355,14 +415,20 @@ def main(argv: list[str] | None = None) -> int:
                          [VENV, "-m", "unittest", *sorted(modules), "-v"], None)
     else:
         print("check_pr: no unit tests touch this change; skipping the unit step")
+    failures: list[str] = []
+    chain_skipped: list[str] = []
+    e2e_notice = None
     with tempfile.TemporaryDirectory(prefix="dd-check-pr-") as tmp:
         tmp_path = Path(tmp)
         # Phase order is shortest-first (#867): the guards (~30s in all)
         # and the wheel smoke (15s) run before the unit phase (minutes),
-        # so in a combined local run a cheap red surfaces before the long
-        # phase is paid for. In CI the phases are separate parallel jobs
-        # and the order here costs nothing. The e2e chains stay last:
-        # they are the longest phase and the only opt-in one.
+        # so in a combined local run the cheap verdicts print first. In
+        # CI the phases are separate parallel jobs and the order here
+        # costs nothing. The e2e chains stay last: they are the longest
+        # phase and the only opt-in one. The order is about reading, not
+        # gating: since issue #997 every phase runs even when an earlier
+        # one failed, and all failures tally into the one summary at
+        # the end.
         steps: list[tuple[str, list[str], dict[str, str] | None]] = []
         # The PR path in CI passes --base (and not --full): its guards are
         # scoped to the surfaces this change touches (issue #894). A push
@@ -373,16 +439,13 @@ def main(argv: list[str] | None = None) -> int:
             steps.extend(guard_steps(files, tmp_path, scoped=scoped))
             if scoped:
                 ran = {name for name, _cmd, _env in steps}
-                skipped = [name for name, _cmd, _env in
-                           guard_steps(files, tmp_path) if name not in ran]
+                untouched = [name for name, _cmd, _env in
+                             guard_steps(files, tmp_path) if name not in ran]
                 print(f"check_pr: guards scoped to this change (issue #894); "
-                      f"skipped as untouched: {', '.join(skipped) or 'none'}",
+                      f"skipped as untouched: {', '.join(untouched) or 'none'}",
                       flush=True)
-        for name, cmd, env in steps:
-            print(f"== {name}", flush=True)
-            if run(cmd, env=env):
-                print(f"check_pr: FAILED at: {name}")
-                return 1
+        guard_failures, chain_skipped = run_steps(steps)
+        failures.extend(guard_failures)
         if args.only in ("all", "guards"):
             if scoped and not affected_tests.guard_needed("wheel", files):
                 print("== wheel build + install smoke: skipped — this change "
@@ -390,15 +453,15 @@ def main(argv: list[str] | None = None) -> int:
             else:
                 print("== wheel build + install smoke", flush=True)
                 if wheel_smoke(tmp_path):
-                    print("check_pr: FAILED at: wheel build + install smoke")
-                    return 1
+                    failures.append("wheel build + install smoke")
+                    print("check_pr: FAILED at: wheel build + install smoke",
+                          flush=True)
         if args.only in ("all", "units") and unit_step is not None:
             name, cmd, env = unit_step
             print(f"== {name}", flush=True)
             if run(cmd, env=env):
-                print(f"check_pr: FAILED at: {name}")
-                return 1
-        e2e_notice = None
+                failures.append(name)
+                print(f"check_pr: FAILED at: {name}", flush=True)
         if args.only == "all":
             e2e_chains, e2e_notice = plan_e2e(files, args.e2e,
                                               tmp_path / "starter", tmp_path / "starter-host.toml")
@@ -408,10 +471,17 @@ def main(argv: list[str] | None = None) -> int:
                 # concurrent run is one flag away (--e2e-parallel) on a
                 # machine that can host two Chromium suites at once.
                 e2e_chains = [[step for chain in e2e_chains for step in chain]]
-            failed = run_step_chains(e2e_chains)
-            if failed is not None:
-                print(f"check_pr: FAILED at: {failed}")
-                return 1
+            failures.extend(run_step_chains_all(e2e_chains))
+    if failures:
+        print(f"check_pr: FAILED — {len(failures)} step(s) failed:")
+        for name in failures:
+            print(f"  - {name}")
+        if chain_skipped:
+            print("check_pr: skipped because an earlier step in their chain "
+                  f"failed: {', '.join(chain_skipped)}")
+        if e2e_notice:
+            print(e2e_notice)
+        return 1
     if args.only != "all":
         print(f"check_pr: OK - {args.only} only")
         return 0
