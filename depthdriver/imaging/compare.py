@@ -123,10 +123,10 @@ def onion(a: Image.Image, b: Image.Image, opacity: float = 0.5) -> Image.Image:
     return Image.blend(a.convert("RGBA"), b.convert("RGBA"), float(opacity))
 
 
-def place(base: Image.Image, ref: Image.Image, opacity: float = 0.5, scale: float = 1.0, anchor_ref=(0.0, 0.0),
+def place(base: Image.Image, ref: Image.Image, opacity: float = 1.0, scale: float = 1.0, anchor_ref=(0.0, 0.0),
           anchor_base=(0.0, 0.0), flip_x: bool = False, nearest: bool = True) -> dict:
     """Source/target overlay: scale `ref`, land its `anchor_ref` pixel on `anchor_base` of `base`, and blend it over the
-    whole picture at `opacity` (its own alpha counts). Returns {"image", "left", "top", "scaled"} where scaled is the
+    whole picture at `opacity` (its own alpha counts; full strength unless the caller asks for less). Returns {"image", "left", "top", "scaled"} where scaled is the
     placed reference as an RGBA array. Scaling is nearest by default (exact pixels); pass nearest=False for smooth."""
     if scale <= 0:
         raise ValueError("scale must be above 0")
