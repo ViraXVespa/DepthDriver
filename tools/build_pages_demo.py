@@ -93,13 +93,17 @@ def build(out: Path, game_dir: Path) -> dict:
         backend = SimBackend(game)
         registry = Registry(backend.layout.wip / "_studio" / "jobs.json")
         # The demo's Api carries a pinned substrate (issue #843): the
-        # stamp is the build machine's own checkout and interpreter,
-        # and neither belongs in a committed snapshot — the same leak
-        # class the identity scrub below exists for (#666/#670).
+        # stamp is the build machine's own checkout, interpreter and
+        # installed version, and none belongs in a committed snapshot
+        # — the same leak class the identity scrub below exists for
+        # (#666/#670). The version pin matters most: __version__ reads
+        # the installed package metadata, so a machine whose install
+        # is stale builds a snapshot CI (fresh install) calls stale.
         from depthdriver.studio.substrate import Substrate
 
         api = Api(backend, registry,
-                  substrate=Substrate(stamp=lambda: None, interpreter=None))
+                  substrate=Substrate(stamp=lambda: None, interpreter=None,
+                                      version=None))
 
         def call(method: str, path: str, body: dict | None = None) -> dict:
             status, data = api.handle(method, "/api/studio" + path, body or {})

@@ -45,18 +45,23 @@ class Substrate:
 
     `stamp` is the tests' seam — a callable returning a checkout sha
     or None, like the watch's own; production leaves it None and the
-    probe reads git. `interpreter` is the same kind of seam: left
-    unset it is this process's own interpreter; the Pages demo build
-    pins it to None explicitly, so its committed snapshot carries no
-    build machine's paths. Both are read once, here: the stamp is
-    what the process STARTED on, and view() re-probes for the
-    checkout as it stands now."""
+    probe reads git. `interpreter` and `version` are the same kind of
+    seam: left unset they are this process's own interpreter and the
+    package's version; the Pages demo build pins both to None
+    explicitly, so its committed snapshot carries no build machine's
+    paths — nor its installed version, which is the machine's install
+    state, not the tree's (a stale install reports the old version,
+    and the snapshot built under it goes stale in CI, whose install
+    is fresh). All three are read once, here: the stamp is what the
+    process STARTED on, and view() re-probes for the checkout as it
+    stands now."""
 
-    def __init__(self, *, stamp=None, interpreter: str | None = _UNSET) -> None:
+    def __init__(self, *, stamp=None, interpreter: str | None = _UNSET,
+                 version: str | None = _UNSET) -> None:
         self._stamp = stamp if stamp is not None else _probe
         self.checkout: str | None = self._stamp()
         self.interpreter = sys.executable if interpreter is _UNSET else interpreter
-        self.version = depthdriver.__version__
+        self.version = depthdriver.__version__ if version is _UNSET else version
 
     def startup_line(self) -> str:
         """The one line `dd studio` prints at startup, where an
