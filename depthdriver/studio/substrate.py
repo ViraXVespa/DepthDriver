@@ -26,6 +26,8 @@ import sys
 
 import depthdriver
 
+_UNSET = object()  # the interpreter seam's "not handed in" marker
+
 
 def _probe() -> str | None:
     """The checkout stamp of the running code, through the smoke
@@ -43,16 +45,17 @@ class Substrate:
 
     `stamp` is the tests' seam — a callable returning a checkout sha
     or None, like the watch's own; production leaves it None and the
-    probe reads git. `interpreter` is the same kind of seam (the
-    Pages demo build pins both, so its committed snapshot carries no
-    build machine's paths). Both are read once, here: the stamp is
+    probe reads git. `interpreter` is the same kind of seam: left
+    unset it is this process's own interpreter; the Pages demo build
+    pins it to None explicitly, so its committed snapshot carries no
+    build machine's paths. Both are read once, here: the stamp is
     what the process STARTED on, and view() re-probes for the
     checkout as it stands now."""
 
-    def __init__(self, *, stamp=None, interpreter: str | None = None) -> None:
+    def __init__(self, *, stamp=None, interpreter: str | None = _UNSET) -> None:
         self._stamp = stamp if stamp is not None else _probe
         self.checkout: str | None = self._stamp()
-        self.interpreter = sys.executable if interpreter is None else interpreter
+        self.interpreter = sys.executable if interpreter is _UNSET else interpreter
         self.version = depthdriver.__version__
 
     def startup_line(self) -> str:

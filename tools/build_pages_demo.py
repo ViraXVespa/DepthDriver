@@ -92,7 +92,14 @@ def build(out: Path, game_dir: Path) -> dict:
         game = load_game(game_root)
         backend = SimBackend(game)
         registry = Registry(backend.layout.wip / "_studio" / "jobs.json")
-        api = Api(backend, registry)
+        # The demo's Api carries a pinned substrate (issue #843): the
+        # stamp is the build machine's own checkout and interpreter,
+        # and neither belongs in a committed snapshot — the same leak
+        # class the identity scrub below exists for (#666/#670).
+        from depthdriver.studio.substrate import Substrate
+
+        api = Api(backend, registry,
+                  substrate=Substrate(stamp=lambda: None, interpreter=None))
 
         def call(method: str, path: str, body: dict | None = None) -> dict:
             status, data = api.handle(method, "/api/studio" + path, body or {})
