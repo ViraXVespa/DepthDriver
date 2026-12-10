@@ -1212,22 +1212,56 @@ def _h_feedback_seen(server: "Server", args: dict) -> dict:
     return server.backend.feedback_seen(args["id"], {"by": args.get("by") or server.by})
 
 
+# ---- the server's substrate (issue #844) --------------------------------------
+
+def _checkout_head() -> str | None:
+    """The HEAD commit of the git checkout the running code came from,
+    read through the smoke watcher's probe (imported here, not at module
+    level: the smoke package is heavy, and the coverage report reads the
+    same probe the same way). None when that cannot be read — the code
+    was installed rather than checked out, git is missing, the read
+    failed. None is honest ignorance, never a match."""
+    from depthdriver.smoke.watch import checkout_head
+    return checkout_head()
+
+
+def _server_tools() -> list[_Tool]:
+    return [
+        _Tool("server_info", "What this server itself is: the DepthDriver version, the checkout its code loaded from, the interpreter it runs under, and whether that checkout has moved since the server started. Not for the game's status, use status; not for the game's data, use find or get.",
+              _args(),
+              _h_server_info),
+    ]
+
+
+def _h_server_info(server: "Server", args: dict) -> dict:
+    return server.substrate()
+
+
 # ---- the server --------------------------------------------------------------
 
 class Server:
     """One MCP session on one game: the tools, the read-only gate, the protocol."""
 
-    def __init__(self, backend: Backend, write: bool = False, by: str | None = None) -> None:
+    def __init__(self, backend: Backend, write: bool = False, by: str | None = None,
+                 stamp=None) -> None:
         self.backend = backend
         self.write = bool(write)
         self.by = by
+        # The substrate this process serves from (issue #844): the checkout
+        # stamp of the code it loaded, captured once here. A resident server
+        # never reloads its code, so the stamp is a fact about the process,
+        # not about the checkout, which may move under it. `stamp` is the
+        # tests' seam, a callable like the watcher's own; production leaves
+        # it None and the probe reads git.
+        self._stamp = stamp if stamp is not None else _checkout_head
+        self.loaded_stamp: str | None = self._stamp()
         # The job lifecycle is the studio's own: the same registry file the studio
         # server keeps, and the same Api that starts, watches and cancels its jobs.
         self.jobs = Registry(backend.layout.wip / "_studio" / "jobs.json")
         self.api = Api(backend, self.jobs)
         self._tools: dict[str, _Tool] = {}
         for tool in (_data_tools() + _catalog_tools() + _build_tools() + _check_tools()
-                     + _job_tools() + _status_tools() + _feedback_tools()):
+                     + _job_tools() + _status_tools() + _feedback_tools() + _server_tools()):
             self._tools[tool.name] = tool
         for _group, name, help_, setup, run in IMG_TOOLS:
             schema, handler = _make_img_handler(name, setup, run)
@@ -1236,6 +1270,39 @@ class Server:
     def _need_write(self) -> None:
         if not self.write:
             raise ValueError(READ_ONLY_MESSAGE)
+
+    def substrate(self) -> dict:
+        """What this server is (issue #844): the stamp it loaded from,
+        captured at startup; the checkout as it stands now; and whether
+        the two differ — a checkout that moved under a resident server
+        leaves it serving the old code's surface, and this read names
+        that instead of letting the old surface pass as current. The
+        account comes as data and in plain words. Either stamp
+        unreadable is honest ignorance, never a match and never a move."""
+        now = self._stamp()
+        loaded = self.loaded_stamp
+        moved = loaded is not None and now is not None and now != loaded
+        if loaded is None:
+            words = ("This server's code did not come from a readable checkout "
+                     "(installed, or git could not be read), so it cannot name "
+                     "its checkout or notice the checkout moving.")
+        elif now is None:
+            words = (f"This server runs code loaded from checkout {loaded[:12]}, "
+                     "but the checkout cannot be read right now, so it cannot "
+                     "tell whether the checkout has moved since it started.")
+        elif moved:
+            words = (f"This server runs code loaded from checkout {loaded[:12]}, "
+                     f"but the checkout has moved to {now[:12]} since it started, "
+                     "and a running process cannot pick up new code: its answers "
+                     "still come from the old code. Restart the server to serve "
+                     "the current code.")
+        else:
+            words = (f"This server runs code loaded from checkout {loaded[:12]}, "
+                     "and the checkout still stands there.")
+        return {"server": "depthdriver", "version": __version__,
+                "checkout": loaded, "checkout_now": now, "moved": moved,
+                "interpreter": sys.executable, "write": self.write,
+                "words": words}
 
     def _error(self, mid: object, code: int, message: str) -> str:
         return json.dumps({"jsonrpc": "2.0", "id": mid, "error": {"code": code, "message": message}})
@@ -1308,11 +1375,21 @@ class Server:
 
 
 def serve(backend: Backend, write: bool = False, by: str | None = None,
-          inp=None, out=None) -> int:
+          inp=None, out=None, err=None, stamp=None) -> int:
     """Run the server on the given streams (standard input/output by default)."""
-    server = Server(backend, write=write, by=by)
+    server = Server(backend, write=write, by=by, stamp=stamp)
     inp = sys.stdin if inp is None else inp
     out = sys.stdout if out is None else out
+    err = sys.stderr if err is None else err
+    # The startup announcement (issue #844): the substrate this process
+    # loaded, said on standard error — never the protocol stream — so a
+    # resident server's log names what it is from its first line.
+    loaded = server.loaded_stamp
+    where = f"checkout {loaded[:12]}" if loaded else "code with no readable checkout"
+    print(f"dd mcp: DepthDriver {__version__} from {where} "
+          f"(interpreter {sys.executable}), "
+          f"{'writes on' if write else 'read-only'}.",
+          file=err, flush=True)
     for line in inp:
         if not line.strip():
             continue
