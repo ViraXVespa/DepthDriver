@@ -328,12 +328,13 @@ def _setup_guide_check(p):
 
 def t_anim_qa(a):
     from . import animqa
-    return animqa.check_animation([imgio.load(p) for p in a.images], loop=a.loop)
+    return animqa.check_animation([imgio.load(p) for p in a.images], loop=a.loop, scene=a.scene)
 
 
 def _setup_anim_qa(p):
     p.add_argument("images", nargs="+", help="the animation's frames in order, all the same size")
     _a(p, "--loop", action="store_true", help="the clip loops — gate the last-frame-to-first wrap as well")
+    _a(p, "--scene", action="store_true", help="the frames are composited scenes, not a lone figure — island and drift measurements are reported, not gated")
 
 
 def t_filter(a):
@@ -375,6 +376,16 @@ def t_despeckle(a):
 def t_flip(a):
     from . import crop
     return {"outputs": [_save(crop.flip(imgio.load(a.image), not a.vertical), _out(a, a.image, "flip"))]}
+
+
+def t_rotate(a):
+    from . import crop
+    im = imgio.load(a.image)
+    out = crop.rotate(im, a.angle, a.method, a.canvas, parse_color(a.bg) if a.bg else None)
+    exact = a.angle % 90 == 0
+    return {"before": list(im.size), "after": list(out.size), "angle": a.angle % 360, "direction": "clockwise",
+            "method": "exact" if exact else a.method, "canvas": a.canvas,
+            "outputs": [_save(out, _out(a, a.image, "rotate"))]}
 
 
 def t_scale(a):
@@ -928,6 +939,17 @@ def _setup_flip(p):
     _image(p); _a(p, "--vertical", action="store_true", help="flip top to bottom instead of left to right"); _out_flag(p)
 
 
+def _setup_rotate(p):
+    _image(p)
+    _a(p, "--angle", type=float, required=True, help="degrees to turn, clockwise (90 turns a vertical piece horizontal; right angles are exact, no pixel blended or lost)")
+    _a(p, "--method", choices=["nearest", "bilinear", "bicubic"], default="nearest",
+       help="how other angles resample: nearest keeps exact pixels (default, the pixel-art choice), bilinear and bicubic blend")
+    _a(p, "--canvas", choices=["expand", "keep"], default="expand",
+       help="expand grows the canvas so the whole turned picture fits (default); keep holds the original size and loses what turns outside it")
+    _a(p, "--bg", metavar="COLOR", help="paint the corners the turn exposes this colour, opaque (default: leave them transparent)")
+    _out_flag(p)
+
+
 def _setup_scale(p):
     _image(p); g = p.add_mutually_exclusive_group()
     g.add_argument("--size", metavar="WxH"); g.add_argument("--factor", type=float); g.add_argument("--max", type=int, help="longest side at most this")
@@ -1028,7 +1050,7 @@ def _setup_overlay(p):
     p.add_argument("base", help="the picture to draw on (the target)"); p.add_argument("ref", help="the picture laid over it (the source)")
     _a(p, "--anchor-ref", required=True, metavar="X,Y", help="a pixel on the source that lands on --anchor-base")
     _a(p, "--anchor-base", required=True, metavar="X,Y", help="the pixel on the base that receives it")
-    _a(p, "--scale", type=float, default=1.0, help="scale the source first"); _a(p, "--opacity", type=float, default=0.5)
+    _a(p, "--scale", type=float, default=1.0, help="scale the source first"); _a(p, "--opacity", type=float, default=1.0, help="blend strength of the source (default 1: laid on at full strength; below 1 ghosts it into the base)")
     _a(p, "--flip-x", action="store_true", help="mirror the source first"); _a(p, "--smooth", action="store_true", help="smooth scaling instead of exact pixels")
     _a(p, "--rows", action="store_true", help="also list where each subject starts and ends, row by row")
     _a(p, "--step", type=int, default=8); _a(p, "--tol", type=int, default=8); _out_flag(p)
@@ -1123,6 +1145,7 @@ tool("Cut and fit", "fit", "scale the subject to fit a canvas, centred or standi
 tool("Cut and fit", "fit-like", "place a cut-out on a canvas exactly like a reference picture (size, body size, position). Not for cutting out a box, use crop; not for resizing, use scale", t_fit_like, _setup_fit_like)
 tool("Cut and fit", "despeckle", "keep only the main mass of a cut-out, or clear small specks", t_despeckle, _setup_despeckle)
 tool("Cut and fit", "flip", "mirror a picture", t_flip, _setup_flip)
+tool("Cut and fit", "rotate", "turn a picture by an angle in degrees, clockwise; right angles are exact", t_rotate, _setup_rotate)
 tool("Cut and fit", "scale", "resize with a named method (smooth, exact pixels, thin-line safe)", t_scale, _setup_scale)
 tool("Cut and fit", "alpha", "apply a soft, crisp or hard edge rule to transparency", t_alpha, _setup_alpha)
 tool("Colour", "palette", "dominant colours and how many colours are used. Not for repainting to a palette, use snap", t_palette, _setup_palette)

@@ -711,35 +711,61 @@ class Catalogs(unittest.TestCase):
         # The rendering is GameRight's now (issue #587): the root
         # ROADMAP.md is generated from design/roadmap.yaml and the
         # roadmap gate (tools/roadmap_check.py) fails when it is stale.
-        # This test is the in-suite read of the same agreement: the
-        # progress the render claims is the progress the source holds,
-        # recomputed here from the source (derive, don't pin — #350),
-        # and every item the source carries appears in the render.
+        # Since the derivation adoption (issue #898, GameRight #260)
+        # the render claims the progress the BOARD holds — a cited
+        # item's state is computed from its issues' live states, and
+        # the source's stored status is only the offline fallback —
+        # so the old in-suite read (recompute the headline from the
+        # stored statuses) would be checking a claim the render no
+        # longer makes. Board agreement is the deriving gate's job
+        # (the pinned roadmap check, run by the CI roadmap job with
+        # the board readable). What a hermetic suite can honestly
+        # hold is the render's agreement with itself and with the
+        # source's structure (derive, don't pin — #350): the
+        # headline against the milestone table it summarises, the
+        # pen split against the source's pen membership, the
+        # still-open arithmetic, and every item the source carries
+        # appearing in the render.
+        import re
+
         from depthdriver.core import roadmap
 
         road = (REPO / "ROADMAP.md").read_text(encoding="utf-8")
         items = roadmap.items()
         milestoned = [i for i in items if i.get("milestone") is not None]
         pen = [i for i in items if i.get("milestone") is None]
-        done = sum(1 for i in milestoned if i["status"] == "done")
-        pct = int(done * 100 / len(milestoned) + 0.5) if milestoned else 0
+
+        head = re.search(
+            r"\*\*(\d+) of (\d+) pieces done \((\d+)%\), "
+            r"and (\d+) in the holding pen(?: \((\d+) done\))?\.\*\*", road)
+        self.assertIsNotNone(head, "headline progress line")
+        done, total, pct, pen_open, pen_done = (
+            int(g) if g is not None else 0 for g in head.groups())
+        self.assertEqual(total, len(milestoned))
+        self.assertEqual(pct, int(done * 100 / total + 0.5) if total else 0)
         # The headline pen count follows the renderer's split
         # (GameRight 0.2.0, its #130): the pen's unfinished work is
         # the number, finished pen items are noted beside it once
-        # any exist; before that the line reads as it always has.
-        pen_done = sum(1 for i in pen if i["status"] == "done")
-        pen_open = len(pen) - pen_done
-        pen_text = (f"and {pen_open} in the holding pen ({pen_done} done)"
-                    if pen_done else
-                    f"and {pen_open} in the holding pen")
-        self.assertIn(f"**{done} of {len(milestoned)} pieces done ({pct}%), "
-                      f"{pen_text}.**", road)
-        open_counts = {s: sum(1 for i in milestoned if i["status"] == s)
-                       for s in ("in-progress", "pending-verification", "planned")}
-        self.assertIn(f"- Still open: {sum(open_counts.values())} "
-                      f"({open_counts['in-progress']} in progress, "
-                      f"{open_counts['pending-verification']} pending verification, "
-                      f"{open_counts['planned']} planned).", road)
+        # any exist. The split itself is derived now; its sum is
+        # the source's pen membership either way.
+        self.assertEqual(pen_open + pen_done, len(pen))
+
+        rows = re.findall(
+            r"^\| (M\d+) \| .+? \| (?:Planned|Audited|In Progress|Done) \| "
+            r"[^|]*?(\d+) of (\d+) done \|", road, re.M)
+        self.assertEqual(len(rows), len(roadmap.milestones()))
+        self.assertEqual(sum(int(d) for _m, d, _t in rows), done)
+        self.assertEqual(sum(int(t) for _m, _d, t in rows), total)
+
+        open_line = re.search(
+            r"- Still open: (\d+) \((\d+) in progress, "
+            r"(\d+) pending verification, (\d+) planned\)\.", road)
+        self.assertIsNotNone(open_line, "still-open line")
+        still, in_prog, pend, planned = (int(g) for g in open_line.groups())
+        self.assertEqual(still, total - done)
+        self.assertEqual(in_prog + pend + planned, still)
+        self.assertIn(f"## What remains ({still})", road)
+
         for i in items:
             self.assertIn(f"(`{i['id']}`", road, i["id"])
 
@@ -749,26 +775,38 @@ class Catalogs(unittest.TestCase):
         # planned = no items yet, audited = items exist and none has
         # started, in-progress = some pieces done or started but not
         # all done, done = every piece done; pending-verification does
-        # not count as done. Recomputed from the source and checked
-        # against the rendered table, the way the retired test checked
-        # the spec's declared states against its mechanical rule.
+        # not count as done. The items' states the rule reads are the
+        # derived ones now (issue #898): the render's table is checked
+        # against the rule applied to the table's own per-milestone
+        # counts — the part of the rule counts decide — with each
+        # row's total held against the source's membership. (Whether
+        # a zero-done milestone has started is not in the counts; the
+        # deriving gate owns that agreement against the board.)
+        import re
+
         from depthdriver.core import roadmap
 
         road = (REPO / "ROADMAP.md").read_text(encoding="utf-8")
         items = roadmap.items()
+        rows = {m: (state, int(d), int(t)) for m, _title, state, d, t in
+                re.findall(
+                    r"^\| (M\d+) \| (.+?) \| "
+                    r"(Planned|Audited|In Progress|Done) \| "
+                    r"[^|]*?(\d+) of (\d+) done \|", road, re.M)}
+        self.assertEqual(sorted(rows), sorted(roadmap.milestones()))
         for m, title in roadmap.milestones().items():
+            state, done, total = rows[m]
             mine = [i for i in items if i.get("milestone") == m]
-            done = sum(1 for i in mine if i["status"] == "done")
-            if not mine:
-                state = "Planned"
-            elif done == len(mine):
-                state = "Done"
-            elif any(i["status"] != "planned" for i in mine):
-                state = "In Progress"
-            else:
-                state = "Audited"
+            self.assertEqual(total, len(mine), m)
             self.assertIn(f"| {m} | {title} | {state} |", road, m)
-            self.assertIn(f"{done} of {len(mine)} done", road, m)
+            if total == 0:
+                self.assertEqual(state, "Planned", m)
+            elif done == total:
+                self.assertEqual(state, "Done", m)
+            elif done > 0:
+                self.assertEqual(state, "In Progress", m)
+            else:
+                self.assertIn(state, ("Audited", "In Progress"), m)
 
     def test_wired_actions_are_the_ported_ones(self):
         # Every action flipped to wired has a real driver behind it; flip this list
