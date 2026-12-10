@@ -19,6 +19,12 @@ permissions:
 jobs:
   test:
     runs-on: ubuntu-latest
+    # issues: read is for the roadmap guard's board read (issue
+    # #898), as in ci.yml's guards job; the two files mirror each
+    # other.
+    permissions:
+      contents: read
+      issues: read
     strategy:
       matrix:
         python: ["3.11", "3.13"]
@@ -51,6 +57,10 @@ jobs:
       - name: Full checks
         env:
           ROADMAP_CHECK_REQUIRED: "1"
+          # The roadmap guard derives from the board under the
+          # 0.2.1 pin (issue #898) and reads it through `gh`; the
+          # job's permissions below grant the read.
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: python tools/check_pr.py --full
 
   # The two e2e suites run as separate jobs, side by side (as in ci.yml).

@@ -79,6 +79,15 @@ jobs:
   # Python-version-sensitive, so one 3.13 job serves both PRs and pushes.
   guards:
     runs-on: ubuntu-latest
+    # The roadmap guard derives from the board under the 0.2.1 pin
+    # (issue #898): its check reads the cited issues' live states
+    # through `gh`, so this job carries issues: read and the check
+    # steps hand over the run's token. Without them the deriving
+    # check cannot read the board, and #996's fail-closed flag
+    # turns that into a red job.
+    permissions:
+      contents: read
+      issues: read
     steps:
       - uses: actions/checkout@v4
         with:
@@ -121,11 +130,13 @@ jobs:
         if: github.event_name == 'pull_request'
         env:
           ROADMAP_CHECK_REQUIRED: "1"
+          GH_TOKEN: ${{ github.token }}
         run: python tools/check_pr.py --base ${{ github.event.pull_request.base.sha }} --only guards
       - name: Guards + wheel smoke (push to main)
         if: github.event_name == 'push'
         env:
           ROADMAP_CHECK_REQUIRED: "1"
+          GH_TOKEN: ${{ github.token }}
         run: python tools/check_pr.py --full --only guards
 
   # The two e2e suites are separate jobs so they run side by side instead
