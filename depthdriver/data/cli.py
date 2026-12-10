@@ -245,14 +245,15 @@ def cmd_link(args) -> int:
     try:
         type_id, subject_id = _split(args.subject)
         doc = add_link(_store(args), type_id, subject_id, args.rel, args.target,
-                       props=_props(args.prop), by=args.by)
+                       props=_props(args.prop), by=args.by, about=args.about)
     except ValueError as exc:
         print(f"{NAME}: {exc}")
         return 1
     if args.json:
         print(json.dumps(doc, indent=1))
     else:
-        print(f"linked {args.subject} {args.rel} -> {args.target}")
+        about = f" about {args.about}" if args.about else ""
+        print(f"linked {args.subject} {args.rel} -> {args.target}{about}")
     return 0
 
 
@@ -260,7 +261,7 @@ def cmd_link_update(args) -> int:
     try:
         type_id, subject_id = _split(args.subject)
         doc = update_link(_store(args), type_id, subject_id, args.rel, args.target,
-                          props=_props(args.prop), by=args.by)
+                          props=_props(args.prop), by=args.by, about=args.about)
     except ValueError as exc:
         print(f"{NAME}: {exc}")
         return 1
@@ -285,9 +286,13 @@ def cmd_graph(args) -> int:
     for n in result["neighbours"]:
         arrow = "->" if n["direction"] == "out" else "<-"
         name = f": {n['name']}" if n.get("name") else ""
-        print(f"  {n['rel']} {arrow} {n['type']}/{n['id']}{name}")
+        about = f" (about {n['about']['type']}/{n['about']['id']})" if n.get("about") else ""
+        print(f"  {n['rel']} {arrow} {n['type']}/{n['id']}{name}{about}")
     if not result["neighbours"]:
         print("  (no links)")
+    for r in result["subject_of"]:
+        print(f"  subject of — {r['from']['type']}/{r['from']['id']} {r['rel']} -> "
+              f"{r['to']['type']}/{r['to']['id']}")
     for r in result["pair_records"]:
         other = r["with"] if r["direction"] == "out" else r["from"]
         about = f" about {r['about_rel']}" if r["about_rel"] else ""
@@ -308,7 +313,8 @@ def cmd_links(args) -> int:
     try:
         rows = find_links(_store(args), rel=args.rel, prop=prop, value=value,
                           from_ref=args.from_ref, to_ref=args.to_ref,
-                          from_type=args.from_type, to_type=args.to_type)
+                          from_type=args.from_type, to_type=args.to_type,
+                          about_ref=args.about_ref)
     except ValueError as exc:
         print(f"{NAME}: {exc}")
         return 1
@@ -317,7 +323,8 @@ def cmd_links(args) -> int:
         return 0
     for r in rows:
         extra = (" " + " ".join(f"{k}={_prop_text(v)}" for k, v in r["props"].items())) if r["props"] else ""
-        print(f"{r['from']['type']}/{r['from']['id']} {r['rel']} -> {r['to']['type']}/{r['to']['id']}{extra}")
+        about = f" about {r['about']['type']}/{r['about']['id']}" if r["about"] else ""
+        print(f"{r['from']['type']}/{r['from']['id']} {r['rel']} -> {r['to']['type']}/{r['to']['id']}{about}{extra}")
     if not rows:
         print("No links match.")
     return 0
@@ -936,6 +943,7 @@ def add_parser(sub) -> None:
     l.add_argument("rel", help="relation, for example drops")
     l.add_argument("target", help="the other subject, as type/id")
     l.add_argument("--prop", action="append", help="a link value, key=value (repeat)")
+    l.add_argument("--about", help="what the link is about, as type/id: a third subject the link concerns — the link is not to them, and nothing follows it to them")
     l.add_argument("--game", default=argparse.SUPPRESS)
     l.add_argument("--by", help="who wrote it (default: [me] name in the host file)")
     l.add_argument("--json", action="store_true", help="print the whole record")
@@ -945,6 +953,7 @@ def add_parser(sub) -> None:
     lu.add_argument("rel", help="relation, for example drops")
     lu.add_argument("target", help="the other subject, as type/id")
     lu.add_argument("--prop", action="append", help="a link value, key=value (repeat); the whole new set")
+    lu.add_argument("--about", help="which link, when the pair carries several about different subjects: the one about this subject, as type/id")
     lu.add_argument("--game", default=argparse.SUPPRESS)
     lu.add_argument("--by", help="who wrote it (default: [me] name in the host file)")
     lu.add_argument("--json", action="store_true", help="print the whole record")
@@ -961,6 +970,7 @@ def add_parser(sub) -> None:
     k.add_argument("--from-type", help="only links starting from this type")
     k.add_argument("--to-type", help="only links pointing at this type")
     k.add_argument("--prop", help="only links carrying this prop; as name=value, only links whose prop equals it (or holds it, for a list prop like stance)")
+    k.add_argument("--about", dest="about_ref", help="only links about this subject, as type/id: a mention query — the links whose subject matter it is, not the links pointing at it")
     k.add_argument("--game", default=argparse.SUPPRESS)
     k.add_argument("--json", action="store_true")
     k.set_defaults(fn=cmd_links)
