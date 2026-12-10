@@ -290,6 +290,36 @@ class DerivationTests(unittest.TestCase):
         self.assertEqual(case.run["prompt"], cases_mod.MULTI_REF_PROMPT)
         self.assertEqual(case.run["pictures"], ["silhouette", "card", "guide"])
 
+    def test_multi_ref_cases_state_their_purpose(self):
+        """Each multi-reference case carries a purpose (issue #869):
+        what it takes in, what it proves, and what would make its
+        result wrong — so the person reviewing its result can judge it
+        against an intent (Vira's flag: "I'm not sure what this test
+        is supposed to accomplish/check"). Each statement names its
+        own workflow's model, and neither is the other's text. The
+        purpose is reader material, not run material: like the
+        scenario, it is no part of the fingerprint, so rewording it
+        cannot stale a run."""
+        for wid, model in (("klein-base-4b", "Flux 2 Klein"), ("krea2-turbo", "Krea 2 Turbo")):
+            case = self.by_id[f"workflow:{wid}"]
+            self.assertTrue(case.purpose, wid)
+            self.assertIn(model, case.purpose, wid)
+            # What it takes in: the three reference pictures.
+            self.assertIn("three", case.purpose, wid)
+            self.assertIn("reference", case.purpose, wid)
+            # What would make it wrong: the picture the words alone
+            # could have produced, or a reference slot dropped.
+            self.assertIn("words alone", case.purpose, wid)
+            self.assertIn("dropped", case.purpose, wid)
+            self.assertNotIn("purpose", case.parts, wid)
+        self.assertNotEqual(self.by_id["workflow:klein-base-4b"].purpose,
+                            self.by_id["workflow:krea2-turbo"].purpose)
+        # No other workflow case declares one yet: the field exists for
+        # the cases whose point is not plain from their label.
+        for case in self.cases:
+            if case.kind == "workflow" and case.workflows[0] not in cases_mod._WORKFLOW_PURPOSE:
+                self.assertEqual(case.purpose, "", case.id)
+
     def test_no_case_carries_the_retired_strip_judge(self):
         """The `strip` judge key is retired (issue #387): judge_strip
         survives only as judge_anim's first stage, and no derived case
@@ -1998,6 +2028,22 @@ class LedgerCoverageTests(unittest.TestCase):
                 "request": {"prompt": "a brass compass", "negative": None, "seed": 4242,
                             "size": [512, 512], "workflow": "klein-base-4b",
                             "models": [], "settings": {}}}
+
+    def test_coverage_rows_carry_the_cases_purpose(self):
+        """A workflow row carries its case's purpose beside its ask
+        (issue #869), so every surface reading coverage — the Smoke
+        page, the MCP read — can state the intent a result is judged
+        against. A case that declares no purpose carries None, the
+        ask's own convention for an absent statement, and so do the
+        action rows."""
+        cov = coverage_mod.coverage({"schema": ledger_mod.SCHEMA, "cases": {}})
+        rows = {r["id"]: r for r in cov["workflows"]}
+        self.assertEqual(rows["klein-base-4b"]["purpose"], self.case.purpose)
+        krea = next(c for c in self.cases if c.id == "workflow:krea2-turbo")
+        self.assertEqual(rows["krea2-turbo"]["purpose"], krea.purpose)
+        self.assertIsNone(rows["qwen-int8"]["purpose"])
+        for row in cov["actions"] + cov["territory"] + cov["ops"]:
+            self.assertIsNone(row["purpose"], row["id"])
 
     def test_a_result_recorded_under_an_old_ask_reads_stale(self):
         """The prompt is part of a case's fingerprint, so a pass recorded
