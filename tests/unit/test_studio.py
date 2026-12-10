@@ -6820,6 +6820,7 @@ class ComfyTicker(unittest.TestCase):
         self.assertEqual(status["watcher"],
                          {"kind": "reviewing",
                           "label": "3D model from four pictures (Pixal3D)",
+                          "short_label": "3D model from four pictures (Pixal3D)",
                           "since": "2026-12-09T23:16:38"})
 
     def test_a_running_watcher_is_in_the_tickers_read(self):
@@ -6830,6 +6831,20 @@ class ComfyTicker(unittest.TestCase):
         self.assertEqual(status["watcher"]["kind"], "running")
         self.assertEqual(status["watcher"]["label"],
                          "Picture from a description (Krea 2 Turbo)")
+
+    def test_the_tickers_short_label_drops_the_action_suffix(self):
+        # Issue #1042: the ticker words carry the short label — the
+        # case name without its "(studio action…)" suffix, which at
+        # ticker width cost the name itself. The full label stands
+        # beside it for the popover.
+        status = self.read_with_watch(
+            {"kind": "running", "case": "action:smooth@boss/model",
+             "label": "Make the four body pictures (studio action, boss / model)",
+             "since": "2026-12-09T23:10:00"})
+        self.assertEqual(status["watcher"]["label"],
+                         "Make the four body pictures (studio action, boss / model)")
+        self.assertEqual(status["watcher"]["short_label"],
+                         "Make the four body pictures")
 
     def test_a_waiting_watcher_reads_as_waiting(self):
         # The waiting carries its start (issue #1036): the ticker

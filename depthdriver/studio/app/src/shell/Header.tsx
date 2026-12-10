@@ -19,6 +19,19 @@ import { ageWords, comfyWords, comfyWorking, fetchComfy, fetchJobs, watcherStall
 // it exists for. The title itself still never sheds; only the
 // eyebrow above it and the block's min-width go, and only while the
 // warning stands.
+//
+// The exception extends to the working states (issue #1042): the
+// running/reviewing words are the longest the ticker ever carries
+// ("Running · Make the four body pictures (studio action, boss /
+// model)" measures ~400px against the span's ~100px), and under the
+// standing order they truncated to a fraction of themselves in
+// exactly the state the ticker exists to name — what is running
+// now. The shed is the same bounded shape: eyebrow and min-width
+// only, only while work is being named. The ticker's projection
+// also carries a short label (the case's name without its
+// "(studio action…)" suffix — api.py's _ticker_watcher), which the
+// words use; the popover keeps the full label, where there is room
+// for it.
 
 export interface HeaderInfo {
   title: string;
@@ -240,11 +253,14 @@ export function Header({
   simulated: boolean;
   onMenu: () => void;
 }) {
-  // The stall read, shared with the Ticker below through the query
-  // cache (same key, one fetch): the shed exception above keys off
-  // exactly the state the Ticker words as "Watch looks stuck" — a
-  // waiting watch aged past the Smoke page's warning threshold, with
-  // no work in progress and the server not down.
+  // The shed reads, shared with the Ticker below through the query
+  // cache (same key, one fetch): the exception above keys off the
+  // states whose words the standing order would truncate — the
+  // stall warning exactly as the Ticker words it ("Watch looks
+  // stuck": a waiting watch aged past the Smoke page's warning
+  // threshold, with no work in progress and the server not down),
+  // and the working states (issue #1042), whose running/reviewing
+  // words are the longest the ticker carries.
   const comfy = useQuery({
     queryKey: ["comfy"],
     queryFn: fetchComfy,
@@ -259,6 +275,8 @@ export function Header({
     !comfyWorking(c) &&
     c.state !== "down" &&
     watcherStalled(c, Date.now());
+  const working = !simulated && !!c && comfyWorking(c);
+  const shed = stalled || working;
   return (
     <header className="flex h-[var(--header-h)] items-center gap-2 border-b border-line bg-bg px-3 max-[480px]:gap-1.5 max-[480px]:px-2">
       <button
@@ -281,9 +299,9 @@ export function Header({
         </button>
       )}
       <div
-        className={`flex ${stalled ? "min-w-0" : "min-w-[40%]"} flex-1 flex-col justify-center gap-px overflow-hidden`}
+        className={`flex ${shed ? "min-w-0" : "min-w-[40%]"} flex-1 flex-col justify-center gap-px overflow-hidden`}
       >
-        {!stalled && (
+        {!shed && (
           <div className="t-micro overflow-hidden whitespace-nowrap text-ellipsis text-ink-2 max-[380px]:hidden">
             {info.eyebrow}
           </div>

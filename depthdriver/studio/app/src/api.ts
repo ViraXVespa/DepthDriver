@@ -65,6 +65,7 @@ export interface ComfyStatus {
 export interface WatcherStatus {
   kind: string; // "running" | "reviewing" | "waiting" | "live" (no activity recorded)
   label?: string | null; // the case the watcher is on, in words
+  short_label?: string | null; // the same name without its "(studio action…)" suffix — the ticker's form (issue #1042)
   since?: string | null; // ISO time the named work began (the watch's own record)
 }
 
@@ -95,8 +96,14 @@ export const login = (pin: string) => post<{ ok: boolean }>("/login", { pin });
 export function comfyWords(c: ComfyStatus): string {
   if (c.doing) return `Working · ${c.doing}`;
   const w = c.watcher;
-  if (w?.kind === "reviewing") return `Reviewing · ${w.label ?? "a case"}`;
-  if (w?.kind === "running") return `Running · ${w.label ?? "a case"}`;
+  // The watcher's work is worded with the short label (issue
+  // #1042): the full label's "(studio action, boss / model)" suffix
+  // is the system's own-case/territory distinguisher, and at ticker
+  // width it cost the name itself — the words truncated to
+  // "Running · Mak…" under the standing shed order. The popover
+  // carries the full label, where there is room for it.
+  if (w?.kind === "reviewing") return `Reviewing · ${w.short_label ?? w.label ?? "a case"}`;
+  if (w?.kind === "running") return `Running · ${w.short_label ?? w.label ?? "a case"}`;
   if (w?.kind === "live") return "Watching";
   if (c.state === "down") return "Not connected";
   if (c.state === "working") return "Working";
