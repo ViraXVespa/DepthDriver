@@ -79,6 +79,9 @@ prompts:
 - {prompt: "List the feedback reports, newest first", type: should, expect: [feedback]}
 - {prompt: "File a new feedback report saying what is wrong and where it happened", type: should, expect: [feedback_report]}
 - {prompt: "Mark a single feedback report as seen", type: should, expect: [feedback_seen]}
+# ---- should: the server itself --------------------------------------------
+- {prompt: "Which checkout is this MCP server running from, and has the checkout moved since the server started?", type: should, expect: [server_info]}
+- {prompt: "What version of DepthDriver is this server process, and which Python interpreter is it running under?", type: should, expect: [server_info]}
 # ---- should: picture tools ----------------------------------------------
 - {prompt: "Tell me a picture's size, its content box, margins and dominant colours", type: should, expect: [img_info]}
 - {prompt: "What colour is the pixel at these coordinates in a picture?", type: should, expect: [img_probe]}
