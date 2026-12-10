@@ -216,7 +216,7 @@ class McpCase(unittest.TestCase):
     def test_tools_list_names_and_schemas(self):
         got = self.drive(self.req(1, "tools/list"))
         names = [t["name"] for t in got[1]["result"]["tools"]]
-        for want in ("get", "get_many", "find", "create", "set", "set_many", "link", "graph", "links", "upload_lore", "tag_pool", "suggest_tags",
+        for want in ("get", "get_many", "find", "create", "set", "set_many", "link", "update_link", "graph", "links", "upload_lore", "tag_pool", "suggest_tags",
                      "catalog_actions", "catalog_workflows", "catalog_types", "brick", "bricks",
                      "pack", "packs", "set_pack", "export_data",
                      "build", "build_section", "roadmap", "roadmap_item", "check",
@@ -303,6 +303,8 @@ class McpCase(unittest.TestCase):
                 ("set", {"type": "hero", "id": "hero", "path": "tags", "value": "x"}),
                 ("set_many", {"path": "tags", "value": "x"}),
                 ("link", {"type": "hero", "id": "hero", "rel": "carries", "target": "coin/gold"}),
+                ("update_link", {"type": "slime", "id": "green-slime", "rel": "drops",
+                                 "target": "coin/gold", "props": {"chance": 0.9}}),
                 ("upload_lore", {"filename": "fall.md", "text": "# The Fall"}),
                 ("mark", {"scope": "workflows", "key": "qwen-int8", "state": "working"}),
                 ("feedback_report", {"kind": "Bug", "words": "something broke"}),
@@ -323,6 +325,33 @@ class McpCase(unittest.TestCase):
         doc = self.call("link", {"type": "hero", "id": "hero", "rel": "carries",
                                  "target": "coin/gold"}, write=True)
         self.assertIn({"rel": "carries", "id": "gold"}, doc["links"])
+
+    def test_update_link_corrects_a_note_end_to_end(self):
+        # The #828 acceptance, through the MCP surface alone: a link is
+        # created carrying a note, the note is corrected, and the
+        # corrected value is what reads back.
+        self.call("link", {"type": "hero", "id": "hero", "rel": "owes", "target": "coin/gold",
+                           "props": {"note": "pre-correction phrasing"}}, write=True)
+        doc = self.call("update_link", {"type": "hero", "id": "hero", "rel": "owes",
+                                        "target": "coin/gold",
+                                        "props": {"note": "corrected phrasing"}}, write=True)
+        self.assertIn({"rel": "owes", "id": "gold", "note": "corrected phrasing"}, doc["links"])
+        out = self.call("graph", {"type": "hero", "id": "hero"})
+        shown = next(n for n in out["neighbours"] if n["rel"] == "owes")
+        self.assertEqual(shown["props"], {"note": "corrected phrasing"})
+        # A refused correction leaves the link as it was (the setUp drops
+        # link still carries its original chance).
+        got = self.call("update_link", {"type": "slime", "id": "green-slime", "rel": "drops",
+                                        "target": "coin/gold", "props": {"chance": "often"}},
+                        write=True)
+        self.assertTrue(got.get("isError"))
+        self.assertIn("wants a number", got["text"])
+        self.assertIn({"rel": "drops", "id": "gold", "chance": 0.5},
+                      self.store.load("green-slime")["links"])
+        got = self.call("update_link", {"type": "hero", "id": "hero", "rel": "carries",
+                                        "target": "coin/gold", "props": {}}, write=True)
+        self.assertTrue(got.get("isError"))
+        self.assertIn("does not link carries to gold", got["text"])
 
     def test_set_section_field(self):
         doc = self.call("set", {"type": "hero", "id": "hero", "path": "sections.animation.clips",
