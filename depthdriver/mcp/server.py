@@ -325,18 +325,20 @@ def _data_tools() -> list[_Tool]:
                      value=_any("the new value: words, a number, true/false, a list or an object"),
                      by=_opt(_str("who wrote it"))),
               _h_set_many),
-        _Tool("link", "Link one subject to another, creating a named relation between them. The link may be about a third subject (about, as type/id): its subject matter, never an end of the link — a report to a recipient about someone is a link to the recipient, about that someone. Not for viewing a subject's existing links and neighbours, use graph.",
+        _Tool("link", "Link one subject to another, creating a named relation between them. The link may be about a third subject (about, as type/id): its subject matter, never an end of the link — a report to a recipient about someone is a link to the recipient, about that someone. The link may also be one phase of the pair's sequence (phase, as {seq, scope}): a state that held for a span and was then replaced by a later phase; a pair shares one sequence across all its relations. Not for viewing a subject's existing links and neighbours, use graph.",
               _args("type", "id", "rel", "target", type=_str("the subject type"), id=_str("the subject id"),
                      rel=_str("the relation, for example drops"), target=_str("the other subject, as type/id"),
                      props=_opt(_obj("link values: words, numbers, yes/no, or a list of them for a prop declared many")),
                      about=_opt(_str("what the link is about, as type/id: a third subject the link concerns — the link is not to them")),
+                     phase=_opt(_obj("the link's phase, when it is one of the pair's sequence: {seq: its place in the pair's story order, a positive whole number; scope: words naming the span it covers}")),
                      by=_opt(_str("who wrote it"))),
               _h_link),
-        _Tool("update_link", "Replace the values an existing link carries: props states the link's full set of values, checked against the relation's declared props before anything is stored, so a refused correction leaves the link untouched. The link must already exist. When the pair carries several links about different subjects, about names the one meant; an update never changes what a link is about. Not for creating a link, use link; not for viewing a subject's links and neighbours, use graph.",
+        _Tool("update_link", "Replace the values an existing link carries: props states the link's full set of values, checked against the relation's declared props before anything is stored, so a refused correction leaves the link untouched. The link must already exist. When the pair carries several links about different subjects, about names the one meant; when its links stand at more than one place in its phases, phase (a seq) names the one meant; an update never changes what a link is about or which phase it is. Not for creating a link, use link; not for viewing a subject's links and neighbours, use graph.",
               _args("type", "id", "rel", "target", type=_str("the subject type"), id=_str("the subject id"),
                      rel=_str("the relation, for example drops"), target=_str("the other subject, as type/id"),
                      props=_opt(_obj("the link's whole new values: words, numbers, yes/no, or a list of them for a prop declared many")),
                      about=_opt(_str("which link, when the pair carries several about different subjects: the one about this subject, as type/id")),
+                     phase=_opt(_int("which link, when the pair's links stand at more than one place in its phases: the seq of the one meant")),
                      by=_opt(_str("who wrote it"))),
               _h_update_link),
         _Tool("pair", "Record a checked pair on a subject: the pair was checked and claim says what the check found — absent (no relation holds), unattested (a named relation is not there), distinct (not the same being under a named relation) or co-present (the two appear together, in a scope). A pair record is NOT a link and asserts no relation; it is stored in the subject's pair_records, never in its links. The subject named by target must exist, the claim must be one of the four words, and about_rel must name a declared relation. Needs --write. Not for creating a relation between subjects, use link; not for listing checked pairs, use pairs.",
@@ -367,13 +369,14 @@ def _data_tools() -> list[_Tool]:
         _Tool("graph", "One subject and its neighbours: the subjects it links to and the subjects that link to it; its checked pair records ride under their own pair_records key, never as neighbours; and links that are about it — where it is the subject matter, not an end — ride under their own subject_of key, never as neighbours either. Not for creating a link, use link.",
               _args("type", "id", type=_str("the subject type"), id=_str("the subject id")),
               lambda s, a: graph(s.backend.store, a["type"], a["id"])),
-        _Tool("links", "Links across the whole game matching every filter given: the relation, the from/to subject (as type/id) or type, one prop condition — prop alone asks that links carry it; prop with a value asks equality, or membership when the prop holds a list, as stance does — and about: the subject a link is about (as type/id), a mention query that returns the links whose subject matter it is, never the links pointing at it. Each result names the from-subject, the relation, the target, what the link is about when it is about someone, and the link's whole props. Read-only. Not for one subject's neighbours, use graph; not for creating a link, use link.",
+        _Tool("links", "Links across the whole game matching every filter given: the relation, the from/to subject (as type/id) or type, one prop condition — prop alone asks that links carry it; prop with a value asks equality, or membership when the prop holds a list, as stance does — about: the subject a link is about (as type/id), a mention query that returns the links whose subject matter it is, never the links pointing at it — and phase: 'phased' for only phased links, a seq for only that phase's, or 'current' for each pair's latest phase with standing links always included — what holds now, without the superseded phases answering too. Each result names the from-subject, the relation, the target, what the link is about when it is about someone, its phase when it is phased, and the link's whole props. Read-only. Not for one subject's neighbours, use graph; not for creating a link, use link.",
               _args(rel=_opt(_str("only this relation")),
                     from_type=_opt(_str("only links starting from this type")),
                     to_type=_opt(_str("only links pointing at this type")),
                     prop=_opt(_str("only links carrying this prop")),
                     value=_opt(_any("the prop's value: equality, or membership for a list prop")),
                     about=_opt(_str("only links about this subject, as type/id")),
+                    phase=_opt(_any("only links at a place in a pair's sequence: 'phased', a phase number, or 'current'")),
                     **{"from": _opt(_str("only links starting from this subject, as type/id")),
                        "to": _opt(_str("only links pointing at this subject, as type/id")),
                        **_paging({})}),
@@ -518,10 +521,14 @@ def _h_find(server: "Server", args: dict) -> dict:
 
 
 def _h_links(server: "Server", args: dict) -> dict:
+    phase = args.get("phase")
+    if isinstance(phase, str) and phase.isdigit():
+        phase = int(phase)
     rows = find_links(server.backend.store, rel=args.get("rel"), prop=args.get("prop"),
                       value=args.get("value"), from_ref=args.get("from"),
                       to_ref=args.get("to"), from_type=args.get("from_type"),
-                      to_type=args.get("to_type"), about_ref=args.get("about"))
+                      to_type=args.get("to_type"), about_ref=args.get("about"),
+                      phase=phase)
     page, total, limit, offset = _page(rows, args)
     return {"links": page, "total": total, "limit": limit, "offset": offset}
 
@@ -573,14 +580,14 @@ def _h_link(server: "Server", args: dict) -> dict:
     server._need_write()
     return add_link(server.backend.store, args["type"], args["id"], args["rel"], args["target"],
                     props=args.get("props") or {}, by=args.get("by") or server.by,
-                    about=args.get("about"))
+                    about=args.get("about"), phase=args.get("phase"))
 
 
 def _h_update_link(server: "Server", args: dict) -> dict:
     server._need_write()
     return update_link(server.backend.store, args["type"], args["id"], args["rel"], args["target"],
                        props=args.get("props") or {}, by=args.get("by") or server.by,
-                       about=args.get("about"))
+                       about=args.get("about"), phase=args.get("phase"))
 
 
 def _h_upload_lore(server: "Server", args: dict) -> dict:

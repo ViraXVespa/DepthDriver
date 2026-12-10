@@ -102,7 +102,10 @@ steps; without it, a change that needs them gets a plain-words notice that
 they were not run — CI runs them on the pull request either way. `python
 tools/check_pr.py --full` runs the whole unit suite instead (what CI runs on
 a push to main). CI installs ffmpeg and Tesseract so their tests run; on your
-machine those tests skip when the program is missing.
+machine those tests skip when the program is missing. In CI, check_pr runs
+split for speed — the unit tests as four parallel shards (`--only units
+--shard INDEX/4`) and the guards as their own job (`--only guards`) — but a
+local run needs none of those flags and behaves exactly as described above.
 
 The full list, for when you want one piece instead of the entry point:
 

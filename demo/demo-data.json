@@ -9032,9 +9032,11 @@
       "links": [
         {
           "about": null,
+          "direction": "in",
           "id": "sim-hero",
           "missing": false,
           "name": "Sim Hero",
+          "phase": null,
           "rel": "used_by",
           "type": "hero"
         }
@@ -10693,17 +10695,21 @@
       "links": [
         {
           "about": null,
+          "direction": "out",
           "id": "sim-coin",
           "missing": false,
           "name": "Sim Coin",
+          "phase": null,
           "rel": "uses",
           "type": "coin"
         },
         {
           "about": null,
+          "direction": "out",
           "id": "sim-slime",
           "missing": false,
           "name": "Sim Slime",
+          "phase": null,
           "rel": "uses",
           "type": "slime"
         }
@@ -13801,9 +13807,11 @@
       "links": [
         {
           "about": null,
+          "direction": "in",
           "id": "sim-hero",
           "missing": false,
           "name": "Sim Hero",
+          "phase": null,
           "rel": "used_by",
           "type": "hero"
         }
