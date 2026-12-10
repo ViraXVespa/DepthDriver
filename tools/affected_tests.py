@@ -2,6 +2,7 @@
 """Pick the unit tests a change touches, so a PR runs only those.
 
     python tools/affected_tests.py [--base REF] [--list] [--run] [--e2e-needed] [--all]
+                                   [--guard NAME | --guards]
 
 --base REF    diff base (default: the merge-base of HEAD with origin/main)
 --list        print the selected test modules, one per line (default action)
@@ -10,11 +11,27 @@
 --all         select the whole unit suite
 --pr          select what the PR path runs: the affected tests plus the
               always-run cross-cutting set (ALWAYS_RUN below)
+--guard NAME  print true when the change touches guard NAME's inputs
+              (GUARD_INPUTS below; the GameRight workflow gates its jobs
+              on this, one surface per job)
+--guards      print the guards the PR path runs for this change, one per line
 
 A change to CI, to this selector, to a shared test helper, or to anything
 unmapped selects the whole suite: that is the safe default, and it is also
 what a change with no tests of its own gets (a brand-new module with no test
 yet must not pass by running nothing).
+
+The same diff answers a second question for the PR path: which of the
+cross-cutting guards this change can possibly stale (GUARD_INPUTS below,
+issue #894). The guards guard generated or restated surfaces — the roadmap
+renders, the CLI/MCP doc tables, the showcase, the committed SPA bundle,
+the file caps — and each surface's freshness depends only on its inputs.
+Running every guard on every PR made any merge to main stale every open
+branch's copies and reddened branches for other branches' changes, so the
+PR path runs a guard exactly when the change touches that guard's inputs
+(or the guard machinery itself). Pushes to main run them all, unchanged:
+the scoping is a PR-path property, and main stays the place where the
+whole tree is verified as one.
 
 The diff-based selection follows imports, so it structurally cannot pick a
 test whose verdict depends on the tree as a whole rather than on the modules
@@ -25,6 +42,7 @@ caught on the PR instead of by the full suite on main after the merge.
 from __future__ import annotations
 
 import argparse
+import fnmatch
 import re
 import subprocess
 import sys
@@ -79,6 +97,136 @@ def pr_modules(files: list[str]) -> set[str]:
     """The unit tests the PR path runs for a change: the affected tests
     plus ALWAYS_RUN, the cross-cutting set that always runs."""
     return select_tests(files) | set(ALWAYS_RUN)
+
+
+# ---------------------------------------------------------------------------
+# Guard scoping (issue #894)
+#
+# Every cross-cutting guard, and the files that can stale what it guards:
+# the surface's inputs (the sources its verdict is computed from), its
+# generated outputs (editing one by hand is exactly what the guard exists
+# to catch), and the guard's own implementation. Patterns are repo-relative
+# paths in the resolve_generated.py shapes: an exact path, a directory
+# prefix ending in "/", or a glob ("*" crosses "/").
+#
+# Two guards are deliberately not in the registry:
+# - "release" (tools/release_check.py, run by check_pr) scans the PR's own
+#   files for secrets, machine paths, game words and oversize files — any
+#   file a PR touches is in its scope by construction, so it always runs.
+#   Its generated-surface sub-checks (the fixture BUILD.md, the Pages demo)
+#   read the same inputs as the game_list guard and the Pages workflow.
+# - The trigger evals are a unit test (tests/unit/test_trigger_evals.py),
+#   selected by the module mapping above when the MCP package changes;
+#   the index they score against is their subject, not a freshness guard.
+GUARD_INPUTS: dict[str, tuple[str, ...]] = {
+    # design/roadmap.yaml and its renders (ROADMAP.md, roadmap-badge.json),
+    # judged by the pinned GameRight tooling. README.md is not an input:
+    # its progress block is one render among three, and the block's own
+    # staleness is caught by the full run on main; scoping it in would put
+    # the roadmap guard on every README-currency change for no verdict the
+    # PR path can act on.
+    "roadmap": ("design/roadmap.yaml", "ROADMAP.md", "roadmap-badge.json",
+                "tools/roadmap_check.py", "tools/requirements-gameright.txt"),
+    # VRAM figures restated in the profiles and docs/VRAM.md, against
+    # workflows/catalog.yaml.
+    "vram": ("workflows/catalog.yaml", "profiles/", "docs/VRAM.md",
+             "tools/vram_check.py", "depthdriver/yamlio.py"),
+    # The MCP tool inventory in design/mcp-server.md, from the registry
+    # (the server's tool groups plus the dd img tool list).
+    "mcp_doc": ("depthdriver/mcp/", "depthdriver/imaging/cli.py",
+                "design/mcp-server.md", "tools/mcp_doc.py"),
+    # The CLI command table in docs/CLI.md, from the parser.
+    "cli_doc": ("depthdriver/cli/", "docs/CLI.md", "tools/cli_doc.py"),
+    # The showcase page, from FEATURES.md, README's failure-honesty words,
+    # the style packs, the example pictures, and the CLI/MCP counts.
+    "showcase": ("docs/FEATURES.md", "README.md", "styles/", "docs/media/",
+                 "showcase/", "tools/build_showcase.py",
+                 "tools/cli_doc.py", "tools/mcp_doc.py",
+                 "depthdriver/cli/", "depthdriver/mcp/",
+                 "depthdriver/imaging/cli.py"),
+    # The docs copies (tools/docs_check.py): workflow notes and the
+    # catalog's families/titles, the starter-type counts in the docs, the
+    # field-notes routes, and the telemetry kinds the code sends.
+    "docs": ("workflows/", "docs/", "README.md", "CONTRIBUTING.md",
+             "depthdriver/templates/", "depthdriver/", "tools/docs_check.py"),
+    # The hardware profiles' validity against the catalog.
+    "profiles": ("profiles/", "workflows/catalog.yaml", "depthdriver/catalog/",
+                 "depthdriver/core/profiles.py", "depthdriver/core/catalog.py",
+                 "depthdriver/cli/", "dd.py"),
+    # The fixture game's BUILD.md (dd build-list --check): the fixture,
+    # the catalog, and the loaders the list is built through.
+    "game_list": ("tests/fixtures/minigame/", "workflows/catalog.yaml",
+                  "depthdriver/catalog/", "depthdriver/core/buildlist.py",
+                  "depthdriver/core/status.py", "depthdriver/core/store.py",
+                  "depthdriver/config/", "dd.py"),
+    # dd check on the fixture game validates the game against the whole
+    # data ecosystem; its inputs are broad by nature.
+    "dd_check": ("depthdriver/", "tests/fixtures/minigame/", "workflows/",
+                 "schemas/", "bricks/", "profiles/", "scenarios/", "styles/",
+                 "glyphs/", "dd.py"),
+    # A fresh dd init, checked and build-listed: the templates and the
+    # code that stamps, checks and lists a new game.
+    "fresh_init": ("depthdriver/", "schemas/", "workflows/catalog.yaml", "dd.py"),
+    # The committed SPA bundle, from the app source (the rule check_pr
+    # has always applied to this one guard).
+    "app_bundle": ("depthdriver/studio/app/", "tools/build_app.py"),
+    # The wheel build + install smoke: the package and its data files.
+    "wheel": ("depthdriver/", "pyproject.toml", "dd.py", "schemas/",
+              "workflows/", "profiles/"),
+    # The GameRight workflow's own surfaces (gated per job there):
+    # the code map over the code roots declared in design/routes.yaml;
+    "code_map": ("depthdriver/", "tools/", "design/code-map.md",
+                 "design/routes.yaml"),
+    # the routing doors and the docs they name;
+    "load_graph": ("design/", "docs/field-notes/"),
+    # the file caps, which cap .py/.gd files under the code roots at the
+    # limits design/routes.yaml declares — only a change to a capped file
+    # (or to the limits) can newly break them;
+    "file_cap": ("*.py", "*.gd", "design/routes.yaml"),
+    # and the contracts proof, whose subject is the installed GameRight
+    # registry itself — the only repo input is the wiring that installs it.
+    "contracts": (".github/workflows/gameright.yml",),
+}
+
+# A change to the guard machinery itself — the selector, the PR runner, or
+# the workflows that invoke them — runs every guard: the mapping is part of
+# what such a change has to prove.
+GUARD_MACHINERY = (
+    "tools/affected_tests.py",
+    "tools/check_pr.py",
+    ".github/workflows/ci.yml",
+    ".github/workflows/gameright.yml",
+)
+
+ALL_GUARDS = frozenset(GUARD_INPUTS) | {"release"}
+
+
+def _guard_match(path: str, pattern: str) -> bool:
+    if pattern.endswith("/"):
+        return path.startswith(pattern)
+    if "*" in pattern:
+        return fnmatch.fnmatch(path, pattern)
+    return path == pattern
+
+
+def guard_needed(guard: str, files: list[str]) -> bool:
+    """True when a change can stale what `guard` guards (see GUARD_INPUTS).
+
+    The release check always runs (its scope is the PR's own files). Any
+    other guard runs when the change touches its inputs — or the guard
+    machinery, which runs them all."""
+    if guard == "release":
+        return True
+    patterns = GUARD_INPUTS[guard]
+    return any(f in GUARD_MACHINERY or
+               any(_guard_match(f, p) for p in patterns)
+               for f in files)
+
+
+def needed_guards(files: list[str]) -> set[str]:
+    """The guards the PR path runs for a change: release, plus every
+    guard whose inputs the change touches."""
+    return {g for g in ALL_GUARDS if guard_needed(g, files)}
 
 
 def _importers(module: str) -> set[str]:
@@ -194,12 +342,27 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--all", action="store_true", help="select the whole unit suite")
     ap.add_argument("--pr", action="store_true",
                     help="select what the PR path runs: the affected tests plus the always-run cross-cutting set")
+    ap.add_argument("--guard", metavar="NAME", default=None,
+                    help="print true/false: does the change touch this guard's inputs?")
+    ap.add_argument("--guards", action="store_true",
+                    help="print the guards the PR path runs for this change, one per line")
     args = ap.parse_args(argv)
     try:
         files = changed_files(args.base)
     except RuntimeError as exc:
         print(f"affected_tests: {exc}", file=sys.stderr)
         return 2
+    if args.guard is not None:
+        if args.guard not in ALL_GUARDS:
+            print(f"affected_tests: unknown guard {args.guard!r} "
+                  f"(known: {', '.join(sorted(ALL_GUARDS))})", file=sys.stderr)
+            return 2
+        print("true" if guard_needed(args.guard, files) else "false")
+        return 0
+    if args.guards:
+        for guard in sorted(needed_guards(files)):
+            print(guard)
+        return 0
     if args.e2e_needed:
         print("true" if e2e_needed(files) else "false")
         return 0
