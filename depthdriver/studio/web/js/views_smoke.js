@@ -22,7 +22,7 @@ import { errorBox, h, showError, toast, when } from "./ui.js";
 import { badge, stateWord } from "./states.js";
 import { CATEGORIES, COMPLETED_CATEGORIES, categoryOf, clearSelection, dispositionOf,
   getSelection, inDispositioned, inKnown, inReviewed, isDispositioned, knownResurfaced, needsEyes,
-  reviewQueue, selectCategories, selectionMatches, smokeCounts,
+  personFailOf, reviewQueue, selectCategories, selectionMatches, smokeCounts,
   toggleCategory } from "./smoke_categories.js";
 import { viewer, present } from "./glb.js";
 import { KIND_WORD } from "./views_build.js";
@@ -391,7 +391,9 @@ function reviewBlock(e) {
 // ---- notes: a person's comments and flags on a result --------------------------------
 // The ledger says what the checkers found; these notes are what a person found. A note
 // is written about the run that was showing when it was left, and it stays about that
-// run — a later run does not clear a flag. A note is closed out deliberately instead:
+// run — a later run does not clear a flag. On a result the checkers passed, a person's
+// worded note is her verdict on the run (issue #849): the case stands failed on it —
+// a person fail — until the note is closed out. A note is closed out deliberately instead:
 // whoever addressed it marks it done with a short account of what was done, and the
 // note stays as history with that resolution on it, no longer counted as flagged.
 // The store is the machine's own notes file (never the ledger); in practice mode the
@@ -504,22 +506,40 @@ function notesBlock(row, refresh, opts = {}) {
     if (e) {
       const box = h("textarea", { class: "note-input", rows: "3", "data-field": "note-new",
         placeholder: "What do you see that the checks did not?" });
-      const flag = h("input", { type: "checkbox", "data-field": "note-new-flag" });
+      // On a case the checks passed, the form carries no flag tick
+      // (issue #849): adding the note is the act — her words on a
+      // passed result are her verdict on it, and the case stands
+      // failed on them until the note is marked done, so a separate
+      // tick would only ask her to say the same thing twice. A
+      // wordless flag stays its own one-tap act on the row ("Flag
+      // for a look"), here as everywhere: a flag alone is not a
+      // verdict (issue #693). Every other case keeps the tick, as
+      // it has always stood.
+      const passed = row.state === "pass" || row.state === "workflow-only";
+      const flag = passed ? null
+        : h("input", { type: "checkbox", "data-field": "note-new-flag" });
       form.push(
         h("label", { class: "field" }, h("span", {}, "Leave a note on this result"), box),
-        h("label", { class: "check" }, flag, h("span", {}, h("b", {}, "Flag it for a look"),
-          h("small", { class: "help" }, " The checks passed this, but it is wrong — flag it so it gets looked at."))),
+        passed
+          ? h("small", { class: "help" },
+              "The checks passed this result — a note here is your verdict on it: "
+              + "it stands failed on your words until the note is marked done.")
+          : h("label", { class: "check" }, flag, h("span", {}, h("b", {}, "Flag it for a look"),
+              h("small", { class: "help" }, " The checks passed this, but it is wrong — flag it so it gets looked at."))),
         h("button", { class: "btn small-btn", onclick: async () => {
-          if (!box.value.trim() && !flag.checked) { box.focus(); return toast("Write the note first."); }
+          const flagged = flag ? flag.checked : false;
+          if (!box.value.trim() && !flagged) { box.focus(); return toast("Write the note first."); }
           await ensureName();
           const text = box.value.trim();
-          const res = await post("/smoke/notes", { case: row.case, text, flagged: flag.checked });
+          const res = await post("/smoke/notes", { case: row.case, text, flagged });
           if (!res.ok) return showError(res);
-          toast(flag.checked
-            ? (text ? "Saved, and flagged for a look" : "Flagged for a look")
-            : "Note saved");
+          toast(passed
+            ? "Saved — this result stands failed on your note"
+            : (flagged
+              ? (text ? "Saved, and flagged for a look" : "Flagged for a look")
+              : "Note saved"));
           refresh(res.data.notes);
-          if (opts.onNoteSaved) opts.onNoteSaved({ text, flagged: flag.checked });
+          if (opts.onNoteSaved) opts.onNoteSaved({ text, flagged });
         } }, "Save the note"));
     }
     if (opts.judge && history.length)
@@ -870,7 +890,11 @@ function faceQualifier(row) {
     // still's failed review wears.
     const corr = corroborationOf(row);
     const r = row.entry_current && row.entry ? row.entry.review : null;
-    if (corr && corr.state === "flagged" && corr.flag_written) words = "Flagged by mesh corroboration";
+    // A person fail is why the case stands failed (issue #849): her
+    // note is the verdict, and the face names it before any machine
+    // word — the machines' facts about the run are in the record.
+    if (personFailOf(row)) words = "Person fail";
+    else if (corr && corr.state === "flagged" && corr.flag_written) words = "Flagged by mesh corroboration";
     else if (corr && corr.state === "flagged") words = "Mesh corroboration: a claim was backed";
     else if (corr && (corr.state === "unverified" || corr.state === "not_run")) words = "Unverified suspicion";
     else if (r && r.outcome === "fail") words = "VL review: needs a look";
