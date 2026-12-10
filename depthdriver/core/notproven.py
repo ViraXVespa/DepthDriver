@@ -69,6 +69,15 @@ ANIM_QA_NOT_PROVEN = [
     "Whether the art reads at game size beyond contrast and silhouette survival — the readability check measures those two at the downscaled size, not whether a player can tell what the sprite is.",
 ]
 
+# The strip grid check (imaging/stripgrid.py check_strip_grid): whether a
+# frames strip's drawn figures sit on the even grid it will be sliced by.
+STRIP_GRID_NOT_PROVEN = [
+    "Whether the figures are the right subject, drawn well — the check measures where the drawn content sits against the grid, never what it depicts.",
+    "Whether a figure's pose or baseline is right — vertical placement is the align step's business; this check measures the horizontal grid only.",
+    "Whether a mass of content the segmentation reads as one group is exactly one figure — two touching figures read as one group, and one figure split by a pale gap can read as two.",
+    "Whether an opaque strip on a busy ground was measured fairly — its content is read against the strip's own border colour, so a ground that varies from that colour can hide content or invent it.",
+]
+
 # A WFC layout join check (imaging/wfc.py check_layout).
 LAYOUT_NOT_PROVEN = [
     "Whether the tiles' own edge pixels are right — this check compares peering signatures, not pixels (the seam proof checks the pixels).",

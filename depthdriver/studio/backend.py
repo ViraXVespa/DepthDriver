@@ -5035,7 +5035,9 @@ class Backend:
 
         The frames-2d workflow draws a whole strip of frames in one run, conditioned on the
         key picture (the caller's picture, else the subject's newest approved still). The
-        strip is sliced into frames, the frames are lined up on their baseline so the loop
+        strip is measured against the frame grid it will be sliced by (issue #1014) and
+        refused in plain words when its figures do not sit on that grid; a strip that
+        passes is sliced into frames, the frames are lined up on their baseline so the loop
         does not wobble, and they land in the same review layout the animate driver writes,
         with a down-sheet packed from them — so keyframes and sheet read flat clips too."""
         from PIL import Image
@@ -5128,10 +5130,23 @@ class Backend:
             if not new:
                 raise ApiError(502, "the frames workflow finished without saving a picture")
             strip_path = new[-1]
-        job.emit("stage", "Slicing the strip into frames", 80)
+        job.emit("stage", "Measuring the strip against the frame grid", 76)
         with Image.open(strip_path) as im:
             strip = im.convert("RGBA")
             strip.load()
+        # The grid is a request the model only approximately honours
+        # (issue #1014: live strips came back with figures off the grid,
+        # spaced wrong, one short, one extra — and equal-cell slicing
+        # registered the wreck as success). The strip is measured
+        # before it is sliced; a strip that fails the measurement is
+        # refused in plain words, never sliced silently.
+        from depthdriver.imaging import stripgrid
+
+        grid = stripgrid.check_strip_grid(strip, count)
+        if grid["fail"]:
+            raise ApiError(502, grid["message"])
+        job.emit("log", f"flatanim: {grid['message']}")
+        job.emit("stage", "Slicing the strip into frames", 80)
         cell = strip.width // count
         frames = [strip.crop((i * cell, 0, (i + 1) * cell, strip.height)) for i in range(count)]
         aligned, _shifts = stack.align(frames, mode="baseline")
