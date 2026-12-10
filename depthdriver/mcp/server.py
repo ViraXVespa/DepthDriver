@@ -25,9 +25,11 @@ from depthdriver.core.jobs import Registry
 from depthdriver.data import (add_link, add_pair_record, add_ref, add_ref_rule,
                               all_associations, approve_fill, association_feed,
                               association_words, brick_ref_declaration, create_subject,
-                              find, find_links, find_pair_records, get, graph, place_ref,
-                              ref_tree, reject_fill, remove_pair_record, remove_ref,
-                              remove_ref_rule, rule_feed, rule_words, seed_ref, set_field,
+                              families_with_origin, find, find_links, find_pair_records,
+                              get, graph, lift_facet_refs, place_ref,
+                              ref_tree, reject_fill, remove_family, remove_pair_record,
+                              remove_ref, remove_ref_rule, rule_feed, rule_words,
+                              seed_ref, set_family, set_field,
                               set_many, subject_fills, subject_ref_rules, tag_pool,
                               type_ref_rules, update_link, upload_lore,
                               workflow_ref_declaration, write_data_export)
@@ -323,18 +325,20 @@ def _data_tools() -> list[_Tool]:
                      value=_any("the new value: words, a number, true/false, a list or an object"),
                      by=_opt(_str("who wrote it"))),
               _h_set_many),
-        _Tool("link", "Link one subject to another, creating a named relation between them. The link may be about a third subject (about, as type/id): its subject matter, never an end of the link — a report to a recipient about someone is a link to the recipient, about that someone. Not for viewing a subject's existing links and neighbours, use graph.",
+        _Tool("link", "Link one subject to another, creating a named relation between them. The link may be about a third subject (about, as type/id): its subject matter, never an end of the link — a report to a recipient about someone is a link to the recipient, about that someone. The link may also be one phase of the pair's sequence (phase, as {seq, scope}): a state that held for a span and was then replaced by a later phase; a pair shares one sequence across all its relations. Not for viewing a subject's existing links and neighbours, use graph.",
               _args("type", "id", "rel", "target", type=_str("the subject type"), id=_str("the subject id"),
                      rel=_str("the relation, for example drops"), target=_str("the other subject, as type/id"),
                      props=_opt(_obj("link values: words, numbers, yes/no, or a list of them for a prop declared many")),
                      about=_opt(_str("what the link is about, as type/id: a third subject the link concerns — the link is not to them")),
+                     phase=_opt(_obj("the link's phase, when it is one of the pair's sequence: {seq: its place in the pair's story order, a positive whole number; scope: words naming the span it covers}")),
                      by=_opt(_str("who wrote it"))),
               _h_link),
-        _Tool("update_link", "Replace the values an existing link carries: props states the link's full set of values, checked against the relation's declared props before anything is stored, so a refused correction leaves the link untouched. The link must already exist. When the pair carries several links about different subjects, about names the one meant; an update never changes what a link is about. Not for creating a link, use link; not for viewing a subject's links and neighbours, use graph.",
+        _Tool("update_link", "Replace the values an existing link carries: props states the link's full set of values, checked against the relation's declared props before anything is stored, so a refused correction leaves the link untouched. The link must already exist. When the pair carries several links about different subjects, about names the one meant; when its links stand at more than one place in its phases, phase (a seq) names the one meant; an update never changes what a link is about or which phase it is. Not for creating a link, use link; not for viewing a subject's links and neighbours, use graph.",
               _args("type", "id", "rel", "target", type=_str("the subject type"), id=_str("the subject id"),
                      rel=_str("the relation, for example drops"), target=_str("the other subject, as type/id"),
                      props=_opt(_obj("the link's whole new values: words, numbers, yes/no, or a list of them for a prop declared many")),
                      about=_opt(_str("which link, when the pair carries several about different subjects: the one about this subject, as type/id")),
+                     phase=_opt(_int("which link, when the pair's links stand at more than one place in its phases: the seq of the one meant")),
                      by=_opt(_str("who wrote it"))),
               _h_update_link),
         _Tool("pair", "Record a checked pair on a subject: the pair was checked and claim says what the check found — absent (no relation holds), unattested (a named relation is not there), distinct (not the same being under a named relation) or co-present (the two appear together, in a scope). A pair record is NOT a link and asserts no relation; it is stored in the subject's pair_records, never in its links. The subject named by target must exist, the claim must be one of the four words, and about_rel must name a declared relation. Needs --write. Not for creating a relation between subjects, use link; not for listing checked pairs, use pairs.",
@@ -365,13 +369,14 @@ def _data_tools() -> list[_Tool]:
         _Tool("graph", "One subject and its neighbours: the subjects it links to and the subjects that link to it; its checked pair records ride under their own pair_records key, never as neighbours; and links that are about it — where it is the subject matter, not an end — ride under their own subject_of key, never as neighbours either. Not for creating a link, use link.",
               _args("type", "id", type=_str("the subject type"), id=_str("the subject id")),
               lambda s, a: graph(s.backend.store, a["type"], a["id"])),
-        _Tool("links", "Links across the whole game matching every filter given: the relation, the from/to subject (as type/id) or type, one prop condition — prop alone asks that links carry it; prop with a value asks equality, or membership when the prop holds a list, as stance does — and about: the subject a link is about (as type/id), a mention query that returns the links whose subject matter it is, never the links pointing at it. Each result names the from-subject, the relation, the target, what the link is about when it is about someone, and the link's whole props. Read-only. Not for one subject's neighbours, use graph; not for creating a link, use link.",
+        _Tool("links", "Links across the whole game matching every filter given: the relation, the from/to subject (as type/id) or type, one prop condition — prop alone asks that links carry it; prop with a value asks equality, or membership when the prop holds a list, as stance does — about: the subject a link is about (as type/id), a mention query that returns the links whose subject matter it is, never the links pointing at it — and phase: 'phased' for only phased links, a seq for only that phase's, or 'current' for each pair's latest phase with standing links always included — what holds now, without the superseded phases answering too. Each result names the from-subject, the relation, the target, what the link is about when it is about someone, its phase when it is phased, and the link's whole props. Read-only. Not for one subject's neighbours, use graph; not for creating a link, use link.",
               _args(rel=_opt(_str("only this relation")),
                     from_type=_opt(_str("only links starting from this type")),
                     to_type=_opt(_str("only links pointing at this type")),
                     prop=_opt(_str("only links carrying this prop")),
                     value=_opt(_any("the prop's value: equality, or membership for a list prop")),
                     about=_opt(_str("only links about this subject, as type/id")),
+                    phase=_opt(_any("only links at a place in a pair's sequence: 'phased', a phase number, or 'current'")),
                     **{"from": _opt(_str("only links starting from this subject, as type/id")),
                        "to": _opt(_str("only links pointing at this subject, as type/id")),
                        **_paging({})}),
@@ -422,6 +427,19 @@ def _data_tools() -> list[_Tool]:
                     slot=_opt(_str("the identity slot the sample depicts (default front)")),
                     by=_opt(_str("who wrote it"))),
               _h_refs_seed),
+        _Tool("refs_families", "The reference families in force for the game: the shipped set and the game's own declarations, each with its origin (shipped, game, or game-replaces), the types it plans for, and its slots. Read-only. Not for one subject's pool against the plan, use refs; not for changing a family, use refs_family_set or refs_family_remove.",
+              _args(),
+              lambda s, a: {"families": families_with_origin(s.backend.store.game)}),
+        _Tool("refs_family_set", "Declare one reference family in the game's own ref-families.yaml: the family object carries an id, a label, the types it plans for (a list of the game's types, or \"all\"), and its slots (each an id, a label, optional core mark and fill words). A new id adds a family; an id the game already declares is replaced whole; a shipped family's id replaces the shipped one whole for this game. The shipped catalog is never written. Needs --write. Not for a subject's pool, use refs_add or refs_place.",
+              _args("family", family=_obj("the family declaration: {\"id\": ..., \"label\": ..., \"types\": [...] or \"all\", \"slots\": [{\"id\": ..., \"label\": ..., \"core\": true, \"words\": ...}]}")),
+              _h_refs_family_set),
+        _Tool("refs_family_remove", "Take one family out of the game's own ref-families.yaml: when the game was replacing a shipped family, the shipped one stands again; when the family was the game's own, it is gone. A shipped family the game does not replace cannot be removed — it can only be replaced with refs_family_set. Needs --write.",
+              _args("family", family=_str("the family's id")),
+              _h_refs_family_remove),
+        _Tool("refs_lift_facet", "Lift one subject's hand-written references note — the primary and pool wording in its refs facet, from before the pool existed — into real pool entries: the primary picture becomes the identity front and the sample source, and every picture the pool wording names (a file, or every picture in a named folder) joins the loose pool. Pictures already in the pool are reported, never duplicated; paths naming nothing on disk are reported as skipped. The facet itself is left as written. Needs --write. Not for adding one known picture, use refs_add.",
+              _args("type", "id", type=_str("the subject type"), id=_str("the subject id"),
+                    by=_opt(_str("who wrote it"))),
+              _h_refs_lift_facet),
         _Tool("refs_rules", "A subject's Situations (selection rules): its own and its type's, each read in words with the pictures it would feed from the subject's pool right now. Not for the pool itself, use refs; not for changing the rules, use refs_rule_add or refs_rule_remove.",
               _args("type", "id", type=_str("the subject type"), id=_str("the subject id")),
               _h_refs_rules),
@@ -503,10 +521,14 @@ def _h_find(server: "Server", args: dict) -> dict:
 
 
 def _h_links(server: "Server", args: dict) -> dict:
+    phase = args.get("phase")
+    if isinstance(phase, str) and phase.isdigit():
+        phase = int(phase)
     rows = find_links(server.backend.store, rel=args.get("rel"), prop=args.get("prop"),
                       value=args.get("value"), from_ref=args.get("from"),
                       to_ref=args.get("to"), from_type=args.get("from_type"),
-                      to_type=args.get("to_type"), about_ref=args.get("about"))
+                      to_type=args.get("to_type"), about_ref=args.get("about"),
+                      phase=phase)
     page, total, limit, offset = _page(rows, args)
     return {"links": page, "total": total, "limit": limit, "offset": offset}
 
@@ -558,14 +580,14 @@ def _h_link(server: "Server", args: dict) -> dict:
     server._need_write()
     return add_link(server.backend.store, args["type"], args["id"], args["rel"], args["target"],
                     props=args.get("props") or {}, by=args.get("by") or server.by,
-                    about=args.get("about"))
+                    about=args.get("about"), phase=args.get("phase"))
 
 
 def _h_update_link(server: "Server", args: dict) -> dict:
     server._need_write()
     return update_link(server.backend.store, args["type"], args["id"], args["rel"], args["target"],
                        props=args.get("props") or {}, by=args.get("by") or server.by,
-                       about=args.get("about"))
+                       about=args.get("about"), phase=args.get("phase"))
 
 
 def _h_upload_lore(server: "Server", args: dict) -> dict:
@@ -599,6 +621,22 @@ def _h_refs_seed(server: "Server", args: dict) -> dict:
     server._need_write()
     return seed_ref(server.backend.store, args["type"], args["id"], args["name"],
                     slot=args.get("slot") or "front", by=args.get("by") or server.by)
+
+
+def _h_refs_family_set(server: "Server", args: dict) -> dict:
+    server._need_write()
+    return set_family(server.backend.store.game, args["family"])
+
+
+def _h_refs_family_remove(server: "Server", args: dict) -> dict:
+    server._need_write()
+    return remove_family(server.backend.store.game, args["family"])
+
+
+def _h_refs_lift_facet(server: "Server", args: dict) -> dict:
+    server._need_write()
+    return lift_facet_refs(server.backend.store, args["type"], args["id"],
+                           by=args.get("by") or server.by)
 
 
 def _h_refs_rules(server: "Server", args: dict) -> dict:
@@ -1174,22 +1212,56 @@ def _h_feedback_seen(server: "Server", args: dict) -> dict:
     return server.backend.feedback_seen(args["id"], {"by": args.get("by") or server.by})
 
 
+# ---- the server's substrate (issue #844) --------------------------------------
+
+def _checkout_head() -> str | None:
+    """The HEAD commit of the git checkout the running code came from,
+    read through the smoke watcher's probe (imported here, not at module
+    level: the smoke package is heavy, and the coverage report reads the
+    same probe the same way). None when that cannot be read — the code
+    was installed rather than checked out, git is missing, the read
+    failed. None is honest ignorance, never a match."""
+    from depthdriver.smoke.watch import checkout_head
+    return checkout_head()
+
+
+def _server_tools() -> list[_Tool]:
+    return [
+        _Tool("server_info", "What this server itself is: the DepthDriver version, the checkout its code loaded from, the interpreter it runs under, and whether that checkout has moved since the server started. Not for the game's status, use status; not for the game's data, use find or get.",
+              _args(),
+              _h_server_info),
+    ]
+
+
+def _h_server_info(server: "Server", args: dict) -> dict:
+    return server.substrate()
+
+
 # ---- the server --------------------------------------------------------------
 
 class Server:
     """One MCP session on one game: the tools, the read-only gate, the protocol."""
 
-    def __init__(self, backend: Backend, write: bool = False, by: str | None = None) -> None:
+    def __init__(self, backend: Backend, write: bool = False, by: str | None = None,
+                 stamp=None) -> None:
         self.backend = backend
         self.write = bool(write)
         self.by = by
+        # The substrate this process serves from (issue #844): the checkout
+        # stamp of the code it loaded, captured once here. A resident server
+        # never reloads its code, so the stamp is a fact about the process,
+        # not about the checkout, which may move under it. `stamp` is the
+        # tests' seam, a callable like the watcher's own; production leaves
+        # it None and the probe reads git.
+        self._stamp = stamp if stamp is not None else _checkout_head
+        self.loaded_stamp: str | None = self._stamp()
         # The job lifecycle is the studio's own: the same registry file the studio
         # server keeps, and the same Api that starts, watches and cancels its jobs.
         self.jobs = Registry(backend.layout.wip / "_studio" / "jobs.json")
         self.api = Api(backend, self.jobs)
         self._tools: dict[str, _Tool] = {}
         for tool in (_data_tools() + _catalog_tools() + _build_tools() + _check_tools()
-                     + _job_tools() + _status_tools() + _feedback_tools()):
+                     + _job_tools() + _status_tools() + _feedback_tools() + _server_tools()):
             self._tools[tool.name] = tool
         for _group, name, help_, setup, run in IMG_TOOLS:
             schema, handler = _make_img_handler(name, setup, run)
@@ -1198,6 +1270,39 @@ class Server:
     def _need_write(self) -> None:
         if not self.write:
             raise ValueError(READ_ONLY_MESSAGE)
+
+    def substrate(self) -> dict:
+        """What this server is (issue #844): the stamp it loaded from,
+        captured at startup; the checkout as it stands now; and whether
+        the two differ — a checkout that moved under a resident server
+        leaves it serving the old code's surface, and this read names
+        that instead of letting the old surface pass as current. The
+        account comes as data and in plain words. Either stamp
+        unreadable is honest ignorance, never a match and never a move."""
+        now = self._stamp()
+        loaded = self.loaded_stamp
+        moved = loaded is not None and now is not None and now != loaded
+        if loaded is None:
+            words = ("This server's code did not come from a readable checkout "
+                     "(installed, or git could not be read), so it cannot name "
+                     "its checkout or notice the checkout moving.")
+        elif now is None:
+            words = (f"This server runs code loaded from checkout {loaded[:12]}, "
+                     "but the checkout cannot be read right now, so it cannot "
+                     "tell whether the checkout has moved since it started.")
+        elif moved:
+            words = (f"This server runs code loaded from checkout {loaded[:12]}, "
+                     f"but the checkout has moved to {now[:12]} since it started, "
+                     "and a running process cannot pick up new code: its answers "
+                     "still come from the old code. Restart the server to serve "
+                     "the current code.")
+        else:
+            words = (f"This server runs code loaded from checkout {loaded[:12]}, "
+                     "and the checkout still stands there.")
+        return {"server": "depthdriver", "version": __version__,
+                "checkout": loaded, "checkout_now": now, "moved": moved,
+                "interpreter": sys.executable, "write": self.write,
+                "words": words}
 
     def _error(self, mid: object, code: int, message: str) -> str:
         return json.dumps({"jsonrpc": "2.0", "id": mid, "error": {"code": code, "message": message}})
@@ -1270,11 +1375,21 @@ class Server:
 
 
 def serve(backend: Backend, write: bool = False, by: str | None = None,
-          inp=None, out=None) -> int:
+          inp=None, out=None, err=None, stamp=None) -> int:
     """Run the server on the given streams (standard input/output by default)."""
-    server = Server(backend, write=write, by=by)
+    server = Server(backend, write=write, by=by, stamp=stamp)
     inp = sys.stdin if inp is None else inp
     out = sys.stdout if out is None else out
+    err = sys.stderr if err is None else err
+    # The startup announcement (issue #844): the substrate this process
+    # loaded, said on standard error — never the protocol stream — so a
+    # resident server's log names what it is from its first line.
+    loaded = server.loaded_stamp
+    where = f"checkout {loaded[:12]}" if loaded else "code with no readable checkout"
+    print(f"dd mcp: DepthDriver {__version__} from {where} "
+          f"(interpreter {sys.executable}), "
+          f"{'writes on' if write else 'read-only'}.",
+          file=err, flush=True)
     for line in inp:
         if not line.strip():
             continue

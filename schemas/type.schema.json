@@ -34,7 +34,8 @@
             "list",
             "table",
             "group",
-            "subject"
+            "subject",
+            "image"
           ]
         },
         "help": {

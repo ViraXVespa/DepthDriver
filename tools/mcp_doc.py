@@ -44,7 +44,7 @@ def registry_tools() -> list[tuple[str, str]]:
     tools = (mcp_server._data_tools() + mcp_server._catalog_tools()
              + mcp_server._build_tools() + mcp_server._check_tools()
              + mcp_server._job_tools() + mcp_server._status_tools()
-             + mcp_server._feedback_tools())
+             + mcp_server._feedback_tools() + mcp_server._server_tools())
     rows = [(t.name, t.description) for t in tools]
     rows += [(f"img_{name}", help_text) for _group, name, help_text, _setup, _run in IMG_TOOLS]
     return rows

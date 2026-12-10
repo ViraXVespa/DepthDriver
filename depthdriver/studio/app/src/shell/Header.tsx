@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { ageWords, comfyWords, fetchComfy, fetchJobs, type JobRow } from "../api";
+import { ageWords, comfyWords, comfyWorking, fetchComfy, fetchJobs, type JobRow } from "../api";
 
 // The header — a fixed inventory, composed once (design §5.2), left to
 // right: menu button; back (drill-downs only); the title block
@@ -38,7 +38,8 @@ function Ticker({ simulated }: { simulated: boolean }) {
   const c = query.data;
   const failed = query.isError || !c;
   const words = failed ? "Server unknown" : comfyWords(c);
-  const state = failed ? "unknown" : c.state === "down" ? "down" : c.doing || c.state === "working" ? "working" : "idle";
+  const working = !failed && comfyWorking(c);
+  const state = failed ? "unknown" : working ? "working" : c.state === "down" ? "down" : "idle";
   const dot =
     state === "idle"
       ? "bg-ok"
@@ -84,6 +85,20 @@ function Ticker({ simulated }: { simulated: boolean }) {
                       c.doing_since
                         ? `${c.doing} · started ${ageWords(c.doing_since * 1000, now)}`
                         : c.doing
+                    }
+                  />
+                )}
+                {c.watcher && (
+                  <Row
+                    k="Smoke watch"
+                    v={
+                      c.watcher.kind === "reviewing"
+                        ? `Reviewing ${c.watcher.label ?? "a case"}`
+                        : c.watcher.kind === "running"
+                          ? `Running ${c.watcher.label ?? "a case"}`
+                          : c.watcher.kind === "waiting"
+                            ? "Waiting between cases"
+                            : "Running — its activity is not recorded"
                     }
                   />
                 )}

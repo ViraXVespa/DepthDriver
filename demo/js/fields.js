@@ -1,5 +1,6 @@
 // Plain form for a section's data: text, numbers, yes/no, lists and nested groups.
 // Editing as raw text stays behind "Edit as text" in Details.
+import { fileUrl } from "./api.js";
 import { h, toast } from "./ui.js";
 import { app } from "./state.js";
 import { human } from "./subject_ui.js";
@@ -114,6 +115,26 @@ function typed(f, value, readOnly, onChange, opts = {}) {
       return b;
     }));
     return { el: wrap(box), read: () => (f.options || []).filter((o) => on.has(o)).concat([...on].filter((o) => !(f.options || []).includes(o))) };
+  }
+  if (f.kind === "image") {
+    // The name of a picture in the game, typed as words; when the page
+    // knows where record paths root (facet fields carry it), the picture
+    // it names shows beside the box.
+    const el = h("input", { type: "text", disabled: readOnly, onchange: onChange });
+    el.value = v ?? "";
+    const kids = [el];
+    if (f.file_base !== undefined) {
+      const img = h("img", { class: "ref-thumb", alt: "", loading: "lazy" });
+      const sync = () => {
+        const val = el.value.trim();
+        img.style.display = val ? "" : "none";
+        if (val) img.src = fileUrl((f.file_base ? `${f.file_base}/` : "") + val);
+      };
+      el.addEventListener("change", sync);
+      sync();
+      kids.push(img);
+    }
+    return { el: wrap(h("div", {}, ...kids)), read: () => el.value.trim() };
   }
   if (f.kind === "color") {
     const el = h("input", { type: "color", value: /^#[0-9a-f]{6}$/i.test(v) ? v : "#808080", disabled: readOnly, onchange: onChange });
