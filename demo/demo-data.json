@@ -16901,7 +16901,7 @@
           "pictures": [
             "silhouette"
           ],
-          "prompt": "A standing figure wearing a long red cloak, full body, facing the camera, plain magenta background, flat colours, clean silhouette, no text."
+          "prompt": "The standing figure from the reference picture, unchanged in pose, proportions and placement \u2014 one arm raised and one arm lowered \u2014 wearing a long red cloak, full body, facing the camera, plain magenta background, flat colours, clean silhouette, no text."
         },
         "case": "workflow:krea2-turbo-edit",
         "entry": null,
