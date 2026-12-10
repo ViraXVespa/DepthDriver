@@ -246,6 +246,38 @@ mostly prose in `design/`.
   links [--rel R] [--from type/id] [--to type/id] [--from-type T] [--to-type T] [--prop name[=value]]
   [--json]` and the MCP server's read-only `links` tool, and the three answer identically on the same
   store because they share the one function.
+- **Pair records: checked pairs beside links (shipped, relation-model extension slice 1).** A link
+  asserts a relation; it cannot say "these two were checked and there is nothing there" — and an
+  audit that searched a body of work for a pair needs exactly that statement to be findable later,
+  distinct from "nobody looked". A **pair record** is that statement: stored on the from-subject's
+  record in its own `pair_records` list (never inside `links`, never a link with a flag), shaped
+  `{with: "type/id", claim, about_rel?, scope?, note, source}`. The claim vocabulary is closed in
+  the model — a game cannot declare more words: `absent` (the whole game was searched; no relation
+  holds), `unattested` (a named relation was checked for and is not there), `distinct` (the two are
+  not the same being under a named relation), `co-present` (the two appear together, in a named
+  scope; co-presence is a claim inside this system, not a link, because it asserts nothing about a
+  relation). Writes go through the data layer — `add_pair_record` / `remove_pair_record`, wrapped by
+  `dd data pair <subject> <target> --claim <word> [--about-rel R] [--scope S] [--note N]
+  [--source SRC]`, `dd data pair-remove`, and the MCP `pair` / `pair_remove` tools — and are
+  deliberately stricter than link writes, because a pair record has no untyped reading: the `with`
+  subject must exist and not be the subject itself, the claim must be one of the four words (the
+  refusal names them), and an `about_rel` must name a declared relation. Recording the same check
+  twice changes nothing; the same pair, claim and relation with different words is refused.
+  `dd check` sweeps the records beside the stored links: a record naming a missing subject, a claim
+  outside the vocabulary, or an undeclared `about_rel` is a problem, and so is a **contradiction** —
+  a record claiming a pair absent (or a relation unattested or distinct) while a link asserts
+  exactly that pair. The problem names both records; neither is deleted or trumped, because a
+  contradiction means the corpus changed or the audit was wrong, and either way a human decides.
+  `co-present` never contradicts a link, and two records for one pair with different claims that do
+  not formally contradict are a note, not a problem — the sweep cannot judge scopes. Reads have
+  their own surface at the same parity as links: `find_pair_records(store, claim=None,
+  about_rel=None, from_ref=None, with_ref=None, pair=None)` — `pair` answers "everything checked
+  about this pair", either direction — wrapped by `dd data pairs` and the MCP read-only `pairs`
+  tool, answering identically on the same store. `graph` carries a subject's records under their
+  own `pair_records` key (both directions computed), outside its neighbours, and `find_links` never
+  returns a pair record under any filter. Pair records are not a truth-maintenance system: no
+  inference, no transitivity, no auto-expiry, and no "undecided" claim word — a record is a
+  finished check, not a parking lot for an unmade modelling decision.
 - A subject's step changes are data too: `dd data set <type>/<id> chain.edits '<json list>'` replaces the
   subject's chain edits (the same list the studio's steps editor writes), checked against the chain before
   anything is written; `dd check` sweeps every subject's edits and names the ones that no longer fit.
@@ -313,6 +345,14 @@ The MCP server specification (§3.5a) now lives in [mcp-server.md](mcp-server.md
   facet; Art and Links always appear. The header (progress, Continue) and the Details fold stay outside the
   tabs, and the open tab is kept when the page re-renders, so saving a facet or adding a link does not drop
   you back on Art.
+- **Checked pairs on the subject page (shipped, #838).** Under the links, a subject's pair records
+  get their own section, "Checked pairs — no link": muted rows with no arrow and no link styling,
+  the claim word as a grey chip ("Absent — checked", "Unattested", "Distinct", "Co-present only"),
+  the other subject's name followable, the scope in words where the record carries one ("searched:
+  the comics and the novel" for an absence; "in: " plus the named story for a co-presence), a
+  `distinct` row reading as the sentence it is ("Not the same being as …"), and the record's note
+  and source one tap away in the record fold. Nothing in the section is counted in the page's link
+  counts.
 - Translations: a "Languages" sheet per text field showing which languages are missing; editing a translation is
   the same text box.
 - A changed description or lore line marks linked subjects "Might need a look" only when the type opts in

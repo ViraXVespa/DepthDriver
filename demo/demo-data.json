@@ -9031,6 +9031,7 @@
         }
       ],
       "overrides": {},
+      "pair_records": [],
       "refs": {
         "addable": [],
         "counts": {
@@ -10389,6 +10390,7 @@
         }
       ],
       "overrides": {},
+      "pair_records": [],
       "refs": {
         "addable": [],
         "counts": {
@@ -11737,6 +11739,7 @@
       },
       "links": [],
       "overrides": {},
+      "pair_records": [],
       "refs": {
         "addable": [],
         "counts": {
@@ -12252,6 +12255,7 @@
         "id": "sim-lore",
         "links": [],
         "name": "Demo Lore",
+        "pair_records": [],
         "prompts": {
           "detail": "",
           "steps": {}
@@ -12870,6 +12874,7 @@
         }
       ],
       "overrides": {},
+      "pair_records": [],
       "refs": {
         "addable": [],
         "counts": {
