@@ -16928,7 +16928,7 @@
           "pictures": [
             "card"
           ],
-          "prompt": "Flat coloured shapes on a plain green background \u2014 a red square, a blue circle, a yellow triangle and a purple rectangle \u2014 in the flat, bold style of the reference picture, flat colours, simple shapes, clean edges, no text."
+          "prompt": "The four flat shapes from the reference picture \u2014 a red square, a blue circle, a yellow triangle and a purple rectangle \u2014 on the reference picture's plain green background, in its flat, bold style: flat colours, simple shapes, clean edges, no text."
         },
         "case": "workflow:sdxl",
         "entry": null,
@@ -16982,7 +16982,7 @@
           "pictures": [
             "card"
           ],
-          "prompt": "Flat coloured shapes on a plain green background \u2014 a red square, a blue circle, a yellow triangle and a purple rectangle \u2014 in the flat, bold style of the reference picture, flat colours, simple shapes, clean edges, no text."
+          "prompt": "The four flat shapes from the reference picture \u2014 a red square, a blue circle, a yellow triangle and a purple rectangle \u2014 on the reference picture's plain green background, in its flat, bold style: flat colours, simple shapes, clean edges, no text."
         },
         "case": "workflow:sdxl-turbo",
         "entry": null,
@@ -17009,7 +17009,7 @@
           "pictures": [
             "card"
           ],
-          "prompt": "Flat coloured shapes on a plain green background \u2014 a red square, a blue circle, a yellow triangle and a purple rectangle \u2014 in the flat, bold style of the reference picture, flat colours, simple shapes, clean edges, no text."
+          "prompt": "The four flat shapes from the reference picture \u2014 a red square, a blue circle, a yellow triangle and a purple rectangle \u2014 on the reference picture's plain green background, in its flat, bold style: flat colours, simple shapes, clean edges, no text."
         },
         "case": "workflow:sd15",
         "entry": null,
