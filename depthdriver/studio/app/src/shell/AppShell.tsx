@@ -1,4 +1,4 @@
-import { useCallback, useState, type ReactNode } from "react";
+import { useCallback, useState, type CSSProperties, type ReactNode } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Link, Outlet, useMatches, useRouter, useRouterState } from "@tanstack/react-router";
 import { fetchInfo, PinRequired } from "../api";
@@ -167,7 +167,18 @@ export function AppShell() {
         </div>
       </nav>
 
-      <div className="min-[1000px]:pl-[var(--rail-w)]">
+      {/* The banner slot exists only in practice mode, so its
+          height token must follow the banner's existence: sticky
+          offsets below (the Smoke top area, the review node's
+          scroll margins) reserve var(--banner-h), and in a real
+          studio that reservation is empty space the strip floats
+          below — a see-through gap under the header (issue #1036).
+          In practice the token keeps its theme value and the
+          banner fills the slot exactly. */}
+      <div
+        className="min-[1000px]:pl-[var(--rail-w)]"
+        style={info.simulated ? undefined : ({ "--banner-h": "0px" } as CSSProperties)}
+      >
         <div className="sticky top-0 z-30">
           {info.simulated && (
             <div

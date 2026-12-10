@@ -49,6 +49,10 @@
   /* Layout tokens: every chrome dimension derives from these. */
   --tap: 44px;
   --header-h: 56px;
+  /* The practice banner's height. The shell zeroes this token on
+     the layout wrapper whenever the banner does not stand (a real
+     studio), so sticky offsets that reserve it stay flush
+     (issue #1036). */
   --banner-h: 30px;
   --tabbar-h: 62px;
   --rail-w: 232px;
