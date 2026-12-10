@@ -88,6 +88,14 @@ class Plan:
     streams_excluded: list[str] = field(default_factory=list)  # streams this run left out of the
     # subject it read (issue #744): the ablation's name, carried beside the prompt in every
     # record the plan feeds. Empty means the run read the subject whole.
+    refs_used: list[dict] = field(default_factory=list)  # every reference picture the run was
+    # fed, in feed order — {path, name, chose, family, slot}, `chose` naming who chose it
+    # (pick / default / style; rules and associations are later slices of #726 and will
+    # speak between pick and default). A wrong picture can be traced to the refs it was
+    # shown from this (issue #766).
+    refs_dropped: list[dict] = field(default_factory=list)  # refs that were selected but
+    # not fed — the workflow's picture slots ran out. Same shape as refs_used; the plan's
+    # warnings name them too, so a dropped ref is never a silent one.
 
 
 def size_warning(w: dict, values: dict) -> str | None:
@@ -110,6 +118,22 @@ def size_warning(w: dict, values: dict) -> str | None:
         return None
     return (f"{w['label']} is made for {native}x{native} pictures. {width}x{height} is far below that, "
             f"so faces and fine detail may come out muddled. The run goes ahead at {width}x{height} anyway.")
+
+
+def _ref_record(entry: dict, game) -> dict:
+    """One fed (or dropped) reference as the run record names it: the path a
+    reader can find it by — a pool entry's record path stands as assembled;
+    a style ref's composed absolute path is named relative to the game's
+    content folder when it lives under it — the file's name, and who chose
+    it (`chose`), with the family and slot for a pool entry."""
+    path = str(entry["path"])
+    if entry.get("chose") == "style" and Path(path).is_absolute():
+        try:
+            path = Path(path).resolve().relative_to(Path(game.content).resolve()).as_posix()
+        except (ValueError, OSError):
+            pass
+    return {"path": path, "name": entry["name"], "chose": entry["chose"],
+            "family": entry.get("family"), "slot": entry.get("slot")}
 
 
 def _picture_size(path: Path) -> tuple[int, int] | None:
@@ -204,7 +228,8 @@ def plan(game, kind: str, *, type_id: str, step: str, subject: str | None = None
          adjust: str = "", prompt: str | None = None, negative: str | None = None, set_widgets: dict | None = None,
          passes: tuple[str, ...] | None = None, seconds: float | None = None, size: tuple[int, int] | None = None,
          settings: dict | None = None, host: dict | None = None, names: dict[Path, str] | None = None,
-         store=None, solo: bool = False, exclude_streams: list[str] | None = None) -> Plan:
+         store=None, solo: bool = False, exclude_streams: list[str] | None = None,
+         pick: list[str] | None = None, drop: list[str] | None = None) -> Plan:
     """Everything up to the queue. `names` maps local files to ComfyUI input names (after upload); missing
     entries use the file name, which is what a dry run shows.
 
@@ -224,7 +249,20 @@ def plan(game, kind: str, *, type_id: str, step: str, subject: str | None = None
     the plan carries the names in `streams_excluded` beside the prompt, with a plain-words
     warning, so a run made from a partial subject can never pass as a whole one silently. An
     exclusion the run cannot honour — an unknown stream, a game that declares no streams, or
-    no store/subject to read — refuses, rather than quietly running whole."""
+    no store/subject to read — refuses, rather than quietly running whole.
+
+    `pick` and `drop` are the per-request reference pick (issue #766, design Job 7): `pick`
+    names pool entries of the subject (by record path or file name) the user chose for this
+    run alone — they lead the run's references; `drop` names refs (pool entries, or style
+    refs by path or file name) to leave out of this run. The pick is spent with the run;
+    the pool underneath is untouched. With a store and subject, the run's references are
+    assembled from the pool — the pick, then the game default (the subject's identity
+    entries), then the style lock's refs as the floor — unless a suppression stands over
+    the whole assembly (a recipe's `lock: false`, or `solo`), exactly as it stands over
+    the style refs today. The plan records what it fed and who chose it in `refs_used`,
+    and what was selected but not fed in `refs_dropped`. A pick or drop the run cannot
+    honour — no store/subject to pick from, a name nothing carries, a workflow that takes
+    no reference pictures — refuses in plain words rather than silently running unpicked."""
     if subject and game.protected(subject, kind):
         raise RunError(f"{subject} is protected from {kind}")
     settings = dict(settings or {})
@@ -287,9 +325,74 @@ def plan(game, kind: str, *, type_id: str, step: str, subject: str | None = None
         composed = dict(composed, prompt=prompt or adjust,
                         negative=negative if negative is not None else "", refs=[])
     pictures = [Path(p) for p in images or []]
-    if w["kind"] in PICTURE_KINDS:
-        pictures += [Path(r) for r in composed["refs"] if Path(r).is_file()]
     slots = W.picture_slots(ui)
+    if len(pictures) > len(slots):
+        raise RunError(f"{w['label']} takes {len(slots)} picture(s), got {len(pictures)}")
+    refs_used: list[dict] = []
+    refs_dropped: list[dict] = []
+    ref_notes: list[str] = []
+    if pick and (store is None or not subject):
+        raise RunError("this run picks reference pictures from a subject's pool, but it was "
+                       "given no subject record to pick from — pass the store and subject "
+                       "the run is for, or drop the pick")
+    if w["kind"] in PICTURE_KINDS:
+        style_paths = [Path(r) for r in composed["refs"] if Path(r).is_file()]
+        # The suppressions stand over the whole reference assembly, not just
+        # the style layer: a recipe's `lock: false` and the solo override
+        # zero the composed refs above, and the subject's own refs stand
+        # down with them — a style `replace` or a caller's whole ask must
+        # never quietly keep, or quietly lose, the pool's contribution.
+        suppressed = solo or recipe.get("lock") is False
+        if store is not None and subject and not suppressed:
+            from depthdriver.data.refs import assemble_refs
+
+            try:
+                assembly = assemble_refs(store, type_id, subject, style_paths,
+                                         pick=pick, drop=drop,
+                                         room=len(slots) - len(pictures),
+                                         refuse_overflow=not pictures)
+            except ValueError as exc:
+                raise RunError(str(exc)) from None
+            pictures += [entry["file"] for entry in assembly["fed"]]
+            refs_used = [_ref_record(entry, game) for entry in assembly["fed"]]
+            refs_dropped = [_ref_record(entry, game) for entry in assembly["dropped"]]
+            ref_notes += assembly["warnings"]
+            if assembly["dropped"]:
+                names_out = ", ".join(entry["name"] for entry in assembly["dropped"])
+                ref_notes.append(f"Not fed: {names_out} — {w['label']} has {len(slots)} "
+                                 f"picture slot(s) and the pictures ahead of them filled "
+                                 f"them. The run record names what was dropped.")
+        else:
+            if pick:
+                raise RunError("this run stands without reference pictures, so the picked "
+                               "references cannot be fed — the pick names pool entries, and "
+                               "this run's ask or recipe leaves references out entirely")
+            kept = style_paths
+            if drop:
+                drop_names = [str(n).strip() for n in drop if str(n).strip()]
+                kept = []
+                for path in style_paths:
+                    if str(path) in drop_names or path.name in drop_names:
+                        refs_dropped.append(_ref_record(
+                            {"path": str(path), "name": path.name, "chose": "style",
+                             "family": None, "slot": None, "file": path}, game))
+                    else:
+                        kept.append(path)
+                matched = {str(p) for p in style_paths} | {p.name for p in style_paths}
+                unknown = [n for n in drop_names if n not in matched]
+                if unknown:
+                    raise RunError(f"no ref {unknown[0]!r} is going into this run, so there "
+                                   f"is nothing to leave out")
+                if refs_dropped:
+                    names_out = ", ".join(e["name"] for e in refs_dropped)
+                    ref_notes.append(f"Not fed: {names_out} — left out of this run on request.")
+            pictures += kept
+            refs_used = [_ref_record({"path": str(p), "name": p.name, "chose": "style",
+                                      "family": None, "slot": None, "file": p}, game)
+                         for p in kept]
+    elif pick:
+        raise RunError(f"{w['label']} takes no reference pictures, so the picked "
+                       f"references cannot be fed")
     if len(pictures) > len(slots):
         raise RunError(f"{w['label']} takes {len(slots)} picture(s), got {len(pictures)}")
     names = names or {}
@@ -391,8 +494,10 @@ def plan(game, kind: str, *, type_id: str, step: str, subject: str | None = None
                      "says so. The subject itself is unchanged.")
     if warning:
         notes.append(warning)
+    notes += ref_notes
     return Plan(workflow=w, api=api, composed=composed, uploads=uploads, used=used, sent=sent,
-                warnings=notes, streams_excluded=exclude)
+                warnings=notes, streams_excluded=exclude,
+                refs_used=refs_used, refs_dropped=refs_dropped)
 
 
 def run(game, kind: str, *, client=None, dest: Path | None = None, dry: bool = False, timeout: float = 1800,

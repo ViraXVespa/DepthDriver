@@ -568,6 +568,111 @@ class PracticeWalk(unittest.TestCase):
         self.assertEqual(w.bad, [])
 
 
+class RunRefsPreview(unittest.TestCase):
+    """Issue #766: the pre-flight card's refs line reads the same assembly
+    the run will use — run-plan carries what a run would be fed, who chose
+    each ref, and the pool the card can offer for this run."""
+
+    def setUp(self):
+        self.root = fresh_game()
+        self.w = Walk(make_api(load_game(self.root), True), "refs")
+        w = self.w
+        w.call("POST", "/subjects", {"type": "coin", "name": "Gold"})
+        w.finish("gold", "start")
+        import base64
+
+        def up(name, family, slot):
+            code, out = w.call("POST", "/subjects/gold/refs/upload",
+                               {"filename": name, "data": base64.b64encode(b"pic").decode(),
+                                "family": family, "slot": slot})
+            self.assertEqual(code, 200, out)
+
+        up("front.png", "identity", "front")
+        up("side.png", "identity", "side")
+        up("grin.png", "detail", "face")
+        self.assertEqual(w.bad, [])
+
+    def tearDown(self):
+        cleanup(self.root)
+
+    def refs(self, query=""):
+        code, out = self.w.call("GET", f"/subjects/gold/run-plan?step=art&cmd=generate{query}")
+        self.assertEqual(code, 200, out)
+        return out["plan"]["refs"]
+
+    def test_the_preview_feeds_the_identity_refs_by_default(self):
+        refs = self.refs()
+        self.assertEqual([(e["name"], e["chose"]) for e in refs["fed"]],
+                         [("front.png", "default"), ("side.png", "default")])
+        self.assertEqual(refs["dropped"], [])
+        self.assertEqual([e["name"] for e in refs["pool"]],
+                         ["front.png", "side.png", "grin.png"])
+        self.assertTrue(all(e["file"] for e in refs["fed"]))
+
+    def test_a_pick_leads_the_preview_and_a_drop_leaves_one_out(self):
+        refs = self.refs("&pick=grin.png")
+        self.assertEqual([(e["name"], e["chose"]) for e in refs["fed"]],
+                         [("grin.png", "pick"), ("front.png", "default"), ("side.png", "default")])
+        refs = self.refs("&drop=side.png")
+        self.assertEqual([e["name"] for e in refs["fed"]], ["front.png"])
+
+    def test_a_pick_nothing_carries_is_the_previews_error_in_plain_words(self):
+        refs = self.refs("&pick=nope.png")
+        self.assertIn("no ref 'nope.png'", refs["error"])
+        self.assertEqual([e["name"] for e in refs["pool"]],
+                         ["front.png", "side.png", "grin.png"])
+
+
+class RunRefsRecord(unittest.TestCase):
+    """Issue #766: a made picture's record names the references it was fed
+    and who chose each — the answer to "was it even shown the right refs?"
+    stands on the run's own record, not in anyone's memory."""
+
+    def setUp(self):
+        self.root = fresh_game()
+        self.game = load_game(self.root)
+        self.api = make_api(self.game, False)
+        self.fake = FakeComfy()
+        self.api.b.comfy_client = self.fake
+        self.w = Walk(self.api, "refs-record")
+        w = self.w
+        w.call("POST", "/subjects", {"type": "coin", "name": "Gold"})
+        w.finish("gold", "start")
+        from depthdriver.data import add_ref
+
+        scratch = self.root.parent / "record-pics"
+        scratch.mkdir(exist_ok=True)
+        for name, family, slot in (("front.png", "identity", "front"),
+                                   ("side.png", "identity", "side"),
+                                   ("grin.png", "detail", "face")):
+            path = scratch / name
+            path.write_bytes(b"pic")
+            add_ref(self.api.b.store, "coin", "gold", path, family, slot)
+        self.assertEqual(w.bad, [])
+
+    def tearDown(self):
+        cleanup(self.root)
+
+    def test_a_generate_records_what_it_was_fed_and_who_chose_it(self):
+        code, job = self.w.call("POST", "/jobs", {"cmd": "generate", "subject": "gold",
+                                                  "step": "art", "ack_soft": True,
+                                                  "args": {"count": 1, "pick_refs": ["grin.png"]}})
+        self.assertEqual(code, 200, job)
+        end = time.time() + 30
+        while time.time() < end:
+            job = self.w.call("GET", f"/jobs/{job['id']}")[1]
+            if job.get("status") not in ("queued", "running"):
+                break
+            time.sleep(0.02)
+        self.assertEqual(job["status"], "done", job)
+        used = job["result"]["used"][0]
+        self.assertEqual([(r["name"], r["chose"]) for r in used["refs"]],
+                         [("grin.png", "pick"), ("front.png", "default"), ("side.png", "default")])
+        # The uploads the fake server received are the same pictures, in
+        # the same order: the record is what the run was actually fed.
+        self.assertEqual(self.fake.uploaded, ["grin.png", "front.png", "side.png"])
+
+
 class PerRunWords(unittest.TestCase):
     """Issue #492: a generate job may carry its own words — the run form's
     'For this run only' scope (§7.4). Each of the job's prompt/negative wins

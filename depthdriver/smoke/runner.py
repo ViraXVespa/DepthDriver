@@ -219,6 +219,12 @@ def _request_from_plan(case, plan) -> dict:
            "settings": {k: v for k, v in used.items() if k not in ("seed", "width", "height")}}
     if getattr(plan, "streams_excluded", None):
         req["streams_excluded"] = list(plan.streams_excluded)
+    if getattr(plan, "refs_used", None):
+        # What the run was fed, and who chose each ref (issue #766): a
+        # judged output can be read against the references it was shown.
+        req["refs"] = [dict(r) for r in plan.refs_used]
+    if getattr(plan, "refs_dropped", None):
+        req["refs_dropped"] = [dict(r) for r in plan.refs_dropped]
     return req
 
 
@@ -250,6 +256,12 @@ def _request_from_result(spec: dict, result: dict, setups: list | None = None) -
         # request names them beside the prompt, so an ablated case result
         # is attributable and never reads as a whole-subject one.
         req["streams_excluded"] = list(first["streams_excluded"])
+    if first.get("refs"):
+        # What the action's run was fed, and who chose each ref (issue
+        # #766), carried from the made picture's own record.
+        req["refs"] = list(first["refs"])
+    if first.get("refs_dropped"):
+        req["refs_dropped"] = list(first["refs_dropped"])
     if setups:
         req["setups"] = setups
     return req

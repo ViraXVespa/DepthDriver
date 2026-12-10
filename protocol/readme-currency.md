@@ -1,6 +1,6 @@
 # README currency
 
-Status: **settled — in force** (Vira, 2026-12-08).
+Status: settled — in force (Vira, 2026-12-08).
 
 The repo README is a living front door, not a polish-phase artifact.
 
