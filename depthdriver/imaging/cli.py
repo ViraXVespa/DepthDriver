@@ -1049,7 +1049,7 @@ def _setup_overlay(p):
     p.add_argument("base", help="the picture to draw on (the target)"); p.add_argument("ref", help="the picture laid over it (the source)")
     _a(p, "--anchor-ref", required=True, metavar="X,Y", help="a pixel on the source that lands on --anchor-base")
     _a(p, "--anchor-base", required=True, metavar="X,Y", help="the pixel on the base that receives it")
-    _a(p, "--scale", type=float, default=1.0, help="scale the source first"); _a(p, "--opacity", type=float, default=0.5)
+    _a(p, "--scale", type=float, default=1.0, help="scale the source first"); _a(p, "--opacity", type=float, default=1.0, help="blend strength of the source (default 1: laid on at full strength; below 1 ghosts it into the base)")
     _a(p, "--flip-x", action="store_true", help="mirror the source first"); _a(p, "--smooth", action="store_true", help="smooth scaling instead of exact pixels")
     _a(p, "--rows", action="store_true", help="also list where each subject starts and ends, row by row")
     _a(p, "--step", type=int, default=8); _a(p, "--tol", type=int, default=8); _out_flag(p)

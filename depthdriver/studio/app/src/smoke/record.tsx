@@ -335,7 +335,18 @@ export function NotesBlock({
   const [resolving, setResolving] = useState<SmokeNote | null>(null);
   const [resolution, setResolution] = useState("");
   const notes = row.notes || [];
-  if (!notes.length && !needsEyes(row)) return null;
+  // The block stands wherever there is anything to read or anything
+  // to write on: notes already written, a case standing in the
+  // queue — or a result standing at all. A plain passed case with
+  // no notes and no queue standing still offers the writing
+  // controls, because #849's flow starts there: her first worded
+  // note on a passed result is her fail verdict, and it cannot be
+  // left if the form is nowhere on the surface (issue #917; the
+  // legacy page offered the note form on every row with a result,
+  // and #890's C4 gives results-area items the same review surface
+  // as the review node). Only a case with no run yet — nothing
+  // written, nothing queued, no result to write on — has no block.
+  if (!notes.length && !needsEyes(row) && !row.entry) return null;
   const passed = row.state === "pass" || row.state === "workflow-only";
 
   const beginEdit = (note: SmokeNote) => {
@@ -484,7 +495,10 @@ export function KnownBlock({ row, variant = "record" }: { row: SmokeRow; variant
   const [title, setTitle] = useState("");
   const numRef = useRef<HTMLInputElement>(null);
   const k = row.known;
-  if (!k && !needsEyes(row)) return null;
+  // Same standing rule as the notes block (issue #917): a first
+  // attach must be possible on any case with a result standing,
+  // not only on one already queued or already attached.
+  if (!k && !needsEyes(row) && !row.entry) return null;
   const issues = k?.issues || [];
   const attach = () => {
     const number = parseInt(num.trim().replace(/^#/, ""), 10);
