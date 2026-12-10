@@ -9128,6 +9128,192 @@
         "loose": [],
         "pool": [],
         "sample": null,
+        "situations": {
+          "kinds": [
+            {
+              "id": "edit",
+              "words": "Changing pictures"
+            },
+            {
+              "id": "multi-ref-still",
+              "words": "Pictures from several references"
+            },
+            {
+              "id": "inpaint",
+              "words": "Masked fixes"
+            },
+            {
+              "id": "wang-tile",
+              "words": "Tile edges"
+            },
+            {
+              "id": "frames",
+              "words": "Flat frames"
+            },
+            {
+              "id": "video",
+              "words": "Video"
+            }
+          ],
+          "steps": [
+            {
+              "id": "art",
+              "label": "art"
+            },
+            {
+              "id": "stats",
+              "label": "stats"
+            }
+          ],
+          "subject": [],
+          "type": [],
+          "workflows": [
+            {
+              "id": "qwen-int8",
+              "label": "Picture from a description (Qwen Image)"
+            },
+            {
+              "id": "qwen-int8-edit",
+              "label": "Change a picture (Qwen Image)"
+            },
+            {
+              "id": "qwen-bf16",
+              "label": "Picture from a description (Qwen Image, full size)"
+            },
+            {
+              "id": "qwen-bf16-edit",
+              "label": "Change a picture (Qwen Image, full size)"
+            },
+            {
+              "id": "klein-base-4b",
+              "label": "Picture from a description (Flux 2 Klein)"
+            },
+            {
+              "id": "klein-base-4b-edit",
+              "label": "Change a picture (Flux 2 Klein)"
+            },
+            {
+              "id": "flux3-klein",
+              "label": "Picture from a description (Flux 3 Klein)"
+            },
+            {
+              "id": "flux3-klein-edit",
+              "label": "Change a picture (Flux 3 Klein)"
+            },
+            {
+              "id": "zimage-turbo",
+              "label": "Picture from a description (Z-Image Turbo)"
+            },
+            {
+              "id": "zimage-turbo-edit",
+              "label": "Change a picture (Z-Image Turbo)"
+            },
+            {
+              "id": "krea2-turbo",
+              "label": "Picture from a description (Krea 2 Turbo)"
+            },
+            {
+              "id": "krea2-turbo-edit",
+              "label": "Change a picture (Krea 2 Turbo)"
+            },
+            {
+              "id": "sdxl",
+              "label": "Picture from a description (Stable Diffusion XL)"
+            },
+            {
+              "id": "sdxl-edit",
+              "label": "Change a picture (Stable Diffusion XL)"
+            },
+            {
+              "id": "sdxl-turbo",
+              "label": "Picture from a description (Stable Diffusion XL Turbo)"
+            },
+            {
+              "id": "sd15",
+              "label": "Picture from a description (Stable Diffusion 1.5)"
+            },
+            {
+              "id": "sd15-edit",
+              "label": "Change a picture (Stable Diffusion 1.5)"
+            },
+            {
+              "id": "sd3",
+              "label": "Picture from a description (Stable Diffusion 3.5)"
+            },
+            {
+              "id": "sd3-edit",
+              "label": "Change a picture (Stable Diffusion 3.5)"
+            },
+            {
+              "id": "proportion-fix",
+              "label": "Fix proportions with a masked change"
+            },
+            {
+              "id": "qwen3-vl-int8",
+              "label": "Check a picture (Qwen3-VL)"
+            },
+            {
+              "id": "hunyuan-2.1",
+              "label": "3D model from a front picture (Hunyuan3D 2.1)"
+            },
+            {
+              "id": "hunyuan-2.0-mv",
+              "label": "3D model from four pictures (Hunyuan3D 2.0)"
+            },
+            {
+              "id": "hunyuan-2.0-mv-turbo",
+              "label": "Faster 3D model from four pictures (Hunyuan3D 2.0 turbo)"
+            },
+            {
+              "id": "pixal3d-mv",
+              "label": "3D model from four pictures (Pixal3D)"
+            },
+            {
+              "id": "hi3d-int8",
+              "label": "Refine a 3D model from a picture (Hi3D)"
+            },
+            {
+              "id": "direct3d-v3-1536",
+              "label": "Refine a 3D model from a picture (Direct3D-V3)"
+            },
+            {
+              "id": "scunet-denoise",
+              "label": "Clean noise and grain from a picture (SCUNet)"
+            },
+            {
+              "id": "tile-seamless",
+              "label": "Seamless tile"
+            },
+            {
+              "id": "wang-masked-edit",
+              "label": "One Wang tile from two seamless materials and a mask"
+            },
+            {
+              "id": "frames-2d",
+              "label": "Frames for a flat effect or object"
+            },
+            {
+              "id": "guide-redraw",
+              "label": "Redraw a frame over its guide render"
+            },
+            {
+              "id": "wan2.2-ti2v-5b",
+              "label": "Short video from a picture (Wan 2.2 5B)"
+            },
+            {
+              "id": "stable-audio-3",
+              "label": "Sound effect (Stable Audio)"
+            },
+            {
+              "id": "ace-step-1.5-turbo",
+              "label": "Music and ambience (ACE-Step 1.5 Turbo)"
+            },
+            {
+              "id": "sam3-segment",
+              "label": "Find a named part (SAM 3)"
+            }
+          ]
+        },
         "subject": {
           "id": "sim-coin",
           "name": "Sim Coin",
@@ -10239,6 +10425,196 @@
         "loose": [],
         "pool": [],
         "sample": null,
+        "situations": {
+          "kinds": [
+            {
+              "id": "edit",
+              "words": "Changing pictures"
+            },
+            {
+              "id": "multi-ref-still",
+              "words": "Pictures from several references"
+            },
+            {
+              "id": "inpaint",
+              "words": "Masked fixes"
+            },
+            {
+              "id": "wang-tile",
+              "words": "Tile edges"
+            },
+            {
+              "id": "frames",
+              "words": "Flat frames"
+            },
+            {
+              "id": "video",
+              "words": "Video"
+            }
+          ],
+          "steps": [
+            {
+              "id": "details",
+              "label": "details"
+            },
+            {
+              "id": "body",
+              "label": "body"
+            },
+            {
+              "id": "animation",
+              "label": "animation"
+            }
+          ],
+          "subject": [],
+          "type": [],
+          "workflows": [
+            {
+              "id": "qwen-int8",
+              "label": "Picture from a description (Qwen Image)"
+            },
+            {
+              "id": "qwen-int8-edit",
+              "label": "Change a picture (Qwen Image)"
+            },
+            {
+              "id": "qwen-bf16",
+              "label": "Picture from a description (Qwen Image, full size)"
+            },
+            {
+              "id": "qwen-bf16-edit",
+              "label": "Change a picture (Qwen Image, full size)"
+            },
+            {
+              "id": "klein-base-4b",
+              "label": "Picture from a description (Flux 2 Klein)"
+            },
+            {
+              "id": "klein-base-4b-edit",
+              "label": "Change a picture (Flux 2 Klein)"
+            },
+            {
+              "id": "flux3-klein",
+              "label": "Picture from a description (Flux 3 Klein)"
+            },
+            {
+              "id": "flux3-klein-edit",
+              "label": "Change a picture (Flux 3 Klein)"
+            },
+            {
+              "id": "zimage-turbo",
+              "label": "Picture from a description (Z-Image Turbo)"
+            },
+            {
+              "id": "zimage-turbo-edit",
+              "label": "Change a picture (Z-Image Turbo)"
+            },
+            {
+              "id": "krea2-turbo",
+              "label": "Picture from a description (Krea 2 Turbo)"
+            },
+            {
+              "id": "krea2-turbo-edit",
+              "label": "Change a picture (Krea 2 Turbo)"
+            },
+            {
+              "id": "sdxl",
+              "label": "Picture from a description (Stable Diffusion XL)"
+            },
+            {
+              "id": "sdxl-edit",
+              "label": "Change a picture (Stable Diffusion XL)"
+            },
+            {
+              "id": "sdxl-turbo",
+              "label": "Picture from a description (Stable Diffusion XL Turbo)"
+            },
+            {
+              "id": "sd15",
+              "label": "Picture from a description (Stable Diffusion 1.5)"
+            },
+            {
+              "id": "sd15-edit",
+              "label": "Change a picture (Stable Diffusion 1.5)"
+            },
+            {
+              "id": "sd3",
+              "label": "Picture from a description (Stable Diffusion 3.5)"
+            },
+            {
+              "id": "sd3-edit",
+              "label": "Change a picture (Stable Diffusion 3.5)"
+            },
+            {
+              "id": "proportion-fix",
+              "label": "Fix proportions with a masked change"
+            },
+            {
+              "id": "qwen3-vl-int8",
+              "label": "Check a picture (Qwen3-VL)"
+            },
+            {
+              "id": "hunyuan-2.1",
+              "label": "3D model from a front picture (Hunyuan3D 2.1)"
+            },
+            {
+              "id": "hunyuan-2.0-mv",
+              "label": "3D model from four pictures (Hunyuan3D 2.0)"
+            },
+            {
+              "id": "hunyuan-2.0-mv-turbo",
+              "label": "Faster 3D model from four pictures (Hunyuan3D 2.0 turbo)"
+            },
+            {
+              "id": "pixal3d-mv",
+              "label": "3D model from four pictures (Pixal3D)"
+            },
+            {
+              "id": "hi3d-int8",
+              "label": "Refine a 3D model from a picture (Hi3D)"
+            },
+            {
+              "id": "direct3d-v3-1536",
+              "label": "Refine a 3D model from a picture (Direct3D-V3)"
+            },
+            {
+              "id": "scunet-denoise",
+              "label": "Clean noise and grain from a picture (SCUNet)"
+            },
+            {
+              "id": "tile-seamless",
+              "label": "Seamless tile"
+            },
+            {
+              "id": "wang-masked-edit",
+              "label": "One Wang tile from two seamless materials and a mask"
+            },
+            {
+              "id": "frames-2d",
+              "label": "Frames for a flat effect or object"
+            },
+            {
+              "id": "guide-redraw",
+              "label": "Redraw a frame over its guide render"
+            },
+            {
+              "id": "wan2.2-ti2v-5b",
+              "label": "Short video from a picture (Wan 2.2 5B)"
+            },
+            {
+              "id": "stable-audio-3",
+              "label": "Sound effect (Stable Audio)"
+            },
+            {
+              "id": "ace-step-1.5-turbo",
+              "label": "Music and ambience (ACE-Step 1.5 Turbo)"
+            },
+            {
+              "id": "sam3-segment",
+              "label": "Find a named part (SAM 3)"
+            }
+          ]
+        },
         "subject": {
           "id": "sim-hero",
           "name": "Sim Hero",
@@ -11336,6 +11712,188 @@
         "loose": [],
         "pool": [],
         "sample": null,
+        "situations": {
+          "kinds": [
+            {
+              "id": "edit",
+              "words": "Changing pictures"
+            },
+            {
+              "id": "multi-ref-still",
+              "words": "Pictures from several references"
+            },
+            {
+              "id": "inpaint",
+              "words": "Masked fixes"
+            },
+            {
+              "id": "wang-tile",
+              "words": "Tile edges"
+            },
+            {
+              "id": "frames",
+              "words": "Flat frames"
+            },
+            {
+              "id": "video",
+              "words": "Video"
+            }
+          ],
+          "steps": [
+            {
+              "id": "text",
+              "label": "Text"
+            }
+          ],
+          "subject": [],
+          "type": [],
+          "workflows": [
+            {
+              "id": "qwen-int8",
+              "label": "Picture from a description (Qwen Image)"
+            },
+            {
+              "id": "qwen-int8-edit",
+              "label": "Change a picture (Qwen Image)"
+            },
+            {
+              "id": "qwen-bf16",
+              "label": "Picture from a description (Qwen Image, full size)"
+            },
+            {
+              "id": "qwen-bf16-edit",
+              "label": "Change a picture (Qwen Image, full size)"
+            },
+            {
+              "id": "klein-base-4b",
+              "label": "Picture from a description (Flux 2 Klein)"
+            },
+            {
+              "id": "klein-base-4b-edit",
+              "label": "Change a picture (Flux 2 Klein)"
+            },
+            {
+              "id": "flux3-klein",
+              "label": "Picture from a description (Flux 3 Klein)"
+            },
+            {
+              "id": "flux3-klein-edit",
+              "label": "Change a picture (Flux 3 Klein)"
+            },
+            {
+              "id": "zimage-turbo",
+              "label": "Picture from a description (Z-Image Turbo)"
+            },
+            {
+              "id": "zimage-turbo-edit",
+              "label": "Change a picture (Z-Image Turbo)"
+            },
+            {
+              "id": "krea2-turbo",
+              "label": "Picture from a description (Krea 2 Turbo)"
+            },
+            {
+              "id": "krea2-turbo-edit",
+              "label": "Change a picture (Krea 2 Turbo)"
+            },
+            {
+              "id": "sdxl",
+              "label": "Picture from a description (Stable Diffusion XL)"
+            },
+            {
+              "id": "sdxl-edit",
+              "label": "Change a picture (Stable Diffusion XL)"
+            },
+            {
+              "id": "sdxl-turbo",
+              "label": "Picture from a description (Stable Diffusion XL Turbo)"
+            },
+            {
+              "id": "sd15",
+              "label": "Picture from a description (Stable Diffusion 1.5)"
+            },
+            {
+              "id": "sd15-edit",
+              "label": "Change a picture (Stable Diffusion 1.5)"
+            },
+            {
+              "id": "sd3",
+              "label": "Picture from a description (Stable Diffusion 3.5)"
+            },
+            {
+              "id": "sd3-edit",
+              "label": "Change a picture (Stable Diffusion 3.5)"
+            },
+            {
+              "id": "proportion-fix",
+              "label": "Fix proportions with a masked change"
+            },
+            {
+              "id": "qwen3-vl-int8",
+              "label": "Check a picture (Qwen3-VL)"
+            },
+            {
+              "id": "hunyuan-2.1",
+              "label": "3D model from a front picture (Hunyuan3D 2.1)"
+            },
+            {
+              "id": "hunyuan-2.0-mv",
+              "label": "3D model from four pictures (Hunyuan3D 2.0)"
+            },
+            {
+              "id": "hunyuan-2.0-mv-turbo",
+              "label": "Faster 3D model from four pictures (Hunyuan3D 2.0 turbo)"
+            },
+            {
+              "id": "pixal3d-mv",
+              "label": "3D model from four pictures (Pixal3D)"
+            },
+            {
+              "id": "hi3d-int8",
+              "label": "Refine a 3D model from a picture (Hi3D)"
+            },
+            {
+              "id": "direct3d-v3-1536",
+              "label": "Refine a 3D model from a picture (Direct3D-V3)"
+            },
+            {
+              "id": "scunet-denoise",
+              "label": "Clean noise and grain from a picture (SCUNet)"
+            },
+            {
+              "id": "tile-seamless",
+              "label": "Seamless tile"
+            },
+            {
+              "id": "wang-masked-edit",
+              "label": "One Wang tile from two seamless materials and a mask"
+            },
+            {
+              "id": "frames-2d",
+              "label": "Frames for a flat effect or object"
+            },
+            {
+              "id": "guide-redraw",
+              "label": "Redraw a frame over its guide render"
+            },
+            {
+              "id": "wan2.2-ti2v-5b",
+              "label": "Short video from a picture (Wan 2.2 5B)"
+            },
+            {
+              "id": "stable-audio-3",
+              "label": "Sound effect (Stable Audio)"
+            },
+            {
+              "id": "ace-step-1.5-turbo",
+              "label": "Music and ambience (ACE-Step 1.5 Turbo)"
+            },
+            {
+              "id": "sam3-segment",
+              "label": "Find a named part (SAM 3)"
+            }
+          ]
+        },
         "subject": {
           "id": "sim-lore",
           "name": "Demo Lore",
@@ -12226,6 +12784,200 @@
         "loose": [],
         "pool": [],
         "sample": null,
+        "situations": {
+          "kinds": [
+            {
+              "id": "edit",
+              "words": "Changing pictures"
+            },
+            {
+              "id": "multi-ref-still",
+              "words": "Pictures from several references"
+            },
+            {
+              "id": "inpaint",
+              "words": "Masked fixes"
+            },
+            {
+              "id": "wang-tile",
+              "words": "Tile edges"
+            },
+            {
+              "id": "frames",
+              "words": "Flat frames"
+            },
+            {
+              "id": "video",
+              "words": "Video"
+            }
+          ],
+          "steps": [
+            {
+              "id": "details",
+              "label": "details"
+            },
+            {
+              "id": "look",
+              "label": "look"
+            },
+            {
+              "id": "big",
+              "label": "big"
+            },
+            {
+              "id": "small",
+              "label": "small"
+            }
+          ],
+          "subject": [],
+          "type": [],
+          "workflows": [
+            {
+              "id": "qwen-int8",
+              "label": "Picture from a description (Qwen Image)"
+            },
+            {
+              "id": "qwen-int8-edit",
+              "label": "Change a picture (Qwen Image)"
+            },
+            {
+              "id": "qwen-bf16",
+              "label": "Picture from a description (Qwen Image, full size)"
+            },
+            {
+              "id": "qwen-bf16-edit",
+              "label": "Change a picture (Qwen Image, full size)"
+            },
+            {
+              "id": "klein-base-4b",
+              "label": "Picture from a description (Flux 2 Klein)"
+            },
+            {
+              "id": "klein-base-4b-edit",
+              "label": "Change a picture (Flux 2 Klein)"
+            },
+            {
+              "id": "flux3-klein",
+              "label": "Picture from a description (Flux 3 Klein)"
+            },
+            {
+              "id": "flux3-klein-edit",
+              "label": "Change a picture (Flux 3 Klein)"
+            },
+            {
+              "id": "zimage-turbo",
+              "label": "Picture from a description (Z-Image Turbo)"
+            },
+            {
+              "id": "zimage-turbo-edit",
+              "label": "Change a picture (Z-Image Turbo)"
+            },
+            {
+              "id": "krea2-turbo",
+              "label": "Picture from a description (Krea 2 Turbo)"
+            },
+            {
+              "id": "krea2-turbo-edit",
+              "label": "Change a picture (Krea 2 Turbo)"
+            },
+            {
+              "id": "sdxl",
+              "label": "Picture from a description (Stable Diffusion XL)"
+            },
+            {
+              "id": "sdxl-edit",
+              "label": "Change a picture (Stable Diffusion XL)"
+            },
+            {
+              "id": "sdxl-turbo",
+              "label": "Picture from a description (Stable Diffusion XL Turbo)"
+            },
+            {
+              "id": "sd15",
+              "label": "Picture from a description (Stable Diffusion 1.5)"
+            },
+            {
+              "id": "sd15-edit",
+              "label": "Change a picture (Stable Diffusion 1.5)"
+            },
+            {
+              "id": "sd3",
+              "label": "Picture from a description (Stable Diffusion 3.5)"
+            },
+            {
+              "id": "sd3-edit",
+              "label": "Change a picture (Stable Diffusion 3.5)"
+            },
+            {
+              "id": "proportion-fix",
+              "label": "Fix proportions with a masked change"
+            },
+            {
+              "id": "qwen3-vl-int8",
+              "label": "Check a picture (Qwen3-VL)"
+            },
+            {
+              "id": "hunyuan-2.1",
+              "label": "3D model from a front picture (Hunyuan3D 2.1)"
+            },
+            {
+              "id": "hunyuan-2.0-mv",
+              "label": "3D model from four pictures (Hunyuan3D 2.0)"
+            },
+            {
+              "id": "hunyuan-2.0-mv-turbo",
+              "label": "Faster 3D model from four pictures (Hunyuan3D 2.0 turbo)"
+            },
+            {
+              "id": "pixal3d-mv",
+              "label": "3D model from four pictures (Pixal3D)"
+            },
+            {
+              "id": "hi3d-int8",
+              "label": "Refine a 3D model from a picture (Hi3D)"
+            },
+            {
+              "id": "direct3d-v3-1536",
+              "label": "Refine a 3D model from a picture (Direct3D-V3)"
+            },
+            {
+              "id": "scunet-denoise",
+              "label": "Clean noise and grain from a picture (SCUNet)"
+            },
+            {
+              "id": "tile-seamless",
+              "label": "Seamless tile"
+            },
+            {
+              "id": "wang-masked-edit",
+              "label": "One Wang tile from two seamless materials and a mask"
+            },
+            {
+              "id": "frames-2d",
+              "label": "Frames for a flat effect or object"
+            },
+            {
+              "id": "guide-redraw",
+              "label": "Redraw a frame over its guide render"
+            },
+            {
+              "id": "wan2.2-ti2v-5b",
+              "label": "Short video from a picture (Wan 2.2 5B)"
+            },
+            {
+              "id": "stable-audio-3",
+              "label": "Sound effect (Stable Audio)"
+            },
+            {
+              "id": "ace-step-1.5-turbo",
+              "label": "Music and ambience (ACE-Step 1.5 Turbo)"
+            },
+            {
+              "id": "sam3-segment",
+              "label": "Find a named part (SAM 3)"
+            }
+          ]
+        },
         "subject": {
           "id": "sim-slime",
           "name": "Sim Slime",

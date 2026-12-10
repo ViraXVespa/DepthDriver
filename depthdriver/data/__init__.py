@@ -35,10 +35,12 @@ from depthdriver.core import chain
 from depthdriver.core.store import ProjectedRecord, Store, _write
 from depthdriver.data.progression import export_progression, load_progression
 from depthdriver.data.refs import (  # noqa: F401  (the data layer's refs surface)
-    FAMILIES_FILE, FAMILIES_SCHEMA, PIC_EXTS, POOL_DIR, SOURCES,
-    add_ref, assemble_refs, families_for_type, family_for, identity_entries,
-    load_families, place_ref, ref_pool_notes, ref_pool_problems, ref_tree,
-    remove_ref, run_pool, seed_ref, subject_folder,
+    FAMILIES_FILE, FAMILIES_SCHEMA, PIC_EXTS, POOL_DIR, SOURCES, WHEN_KEYS,
+    add_ref, add_ref_rule, assemble_refs, families_for_type, family_for,
+    identity_entries, load_families, place_ref, ref_pool_notes,
+    ref_pool_problems, ref_tree, remove_ref, remove_ref_rule, rule_feed,
+    rule_matches, rule_words, run_pool, seed_ref, set_ref_rules,
+    subject_folder, subject_ref_rules, type_ref_rules, use_words, validate_rule,
 )
 from depthdriver import yamlio
 

@@ -276,6 +276,16 @@ class Store:
             for key in ("family", "slot", "source", "from"):
                 if key in entry and not isinstance(entry[key], str):
                     raise ValueError(f"a ref's {key} must be words")
+        for rule in refs["ref_rules"]:
+            if not isinstance(rule, dict) or not isinstance(rule.get("when"), dict) \
+                    or not isinstance(rule.get("use"), list) \
+                    or any(not isinstance(name, str) for name in rule.get("use") or []):
+                raise ValueError("each Situation (refs.ref_rules) needs a when and a use — "
+                                 "an object naming the run it is for, and a list of the "
+                                 "families or slots it feeds")
+            for key, value in rule["when"].items():
+                if not isinstance(value, str):
+                    raise ValueError(f"a Situation's when {key} must be a name")
         if refs.get("sample") is not None and not isinstance(refs.get("sample"), str):
             raise ValueError("refs.sample must be a path or nothing")
 
