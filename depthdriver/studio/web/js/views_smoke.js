@@ -254,17 +254,114 @@ function sharedAskOf(rows) {
 // the media the run was given) and asked three Yes/No questions about
 // them. The review is a layer over the checkers' verdict, recorded on the
 // entry; this fold is where its answers and its explanation are read. A
-// failed review also stands as a flagged note below, authored "VL review".
+// failed review also stands as a flagged note below, authored "VL review"
+// — except a mesh review, whose No raises suspicions that corroboration
+// settles first (the section below): only a backed claim flags there,
+// authored "Mesh corroboration", and the unbacked ones stand in the
+// queue labelled unverified.
 
 const REVIEW_QUESTIONS = ["Did the test successfully perform the requested work?",
   "Does the result look correct?",
   "Is the image clear of any generation errors and evidence of model failures?"];
 const REVIEW_KEYS = ["performed", "looks_correct", "clear"];
 
+// ---- mesh corroboration: the review's suspicions, settled (issues #791, #800) ----------
+// A mesh review's No raises suspicions, not a flag: each claim the
+// review named was settled against the judged mesh itself by the
+// geometry checks (smoke/review.py's corroboration step, slice 2),
+// and the block rides the review record — {state, suspicions,
+// flag_written}, each suspicion carrying its outcome and the
+// measurements behind it. The presentation below is slice 3: a
+// corroborated claim stands as a flag in its own right (the note it
+// wrote is authored "Mesh corroboration", its text the claim plus
+// the measurement); an unverified suspicion stands in the queue too
+// (Vira's ruling on #791 question 3 — full visibility wins over
+// queue quiet), labelled unverified wherever it shows, never read
+// as a flag. The author string is smoke/review.py's
+// CORROBORATION_AUTHOR, transcribed once, here.
+const CORROBORATION_AUTHOR = "Mesh corroboration";
+
+// The corroboration block a row's current entry carries, when its
+// review was a mesh review since slice 2. Only a current entry's
+// block speaks — a review of a superseded run is history, the same
+// rule the review itself follows.
+function corroborationOf(row) {
+  if (!row.entry_current || !row.entry || !row.entry.review) return null;
+  return row.entry.review.corroboration || null;
+}
+
+// A suspicion's measurements as one compact line of numbers — the
+// same words the corroborated flag's text carries (review.py's
+// _measurement_words, mirrored).
+function measurementWords(measurements) {
+  return Object.entries(measurements || {})
+    .map(([k, v]) => `${k} ${typeof v === "number" ? Math.round(v * 1000) / 1000 : v}`)
+    .join(", ");
+}
+
+// One suspicion, worded by how it settled: corroborated — the claim,
+// the reason, the measurement; refuted — checked, and the mesh
+// measures whole; indeterminate — not settled by any check, which
+// is a different thing from refuted and is worded differently.
+function suspicionLine(s) {
+  const claim = s.source === "structural"
+    ? `Structural check — ${s.class || "structural break"}${s.part ? ` (${s.part})` : ""}`
+    : (s.text || "").trim()
+      ? `The reviewer said: ${(s.text || "").trim()}`
+      : "The review answered No but named no defect a check can settle";
+  let words;
+  if (s.outcome === "corroborated")
+    words = `${claim} — ${s.reason || "the measurement backs it"}`;
+  else if (s.outcome === "refuted")
+    words = `${claim} — checked: ${s.reason || "the mesh measures whole"}`;
+  else
+    words = `${claim} — not settled by any check${s.reason ? `: ${s.reason}` : ""}`;
+  const measured = measurementWords(s.measurements);
+  return measured ? `${words} [${measured}]` : words;
+}
+
+// The corroboration section of a mesh review's record: the backed
+// claims first (they are the flag's evidence), then the ones no
+// check backed — the unverified suspicions, each with its
+// settlement and its measurements, so the queue's "Unverified
+// suspicion" label opens onto exactly what was raised and what the
+// mesh measured. A clean block says the checks ran and raised
+// nothing; a block that could not run says so, and its suspicions
+// stand unverified for that reason.
+function corroborationKids(corr) {
+  const kids = [];
+  const suspicions = corr.suspicions || [];
+  const backed = suspicions.filter((s) => s.outcome === "corroborated");
+  const unbacked = suspicions.filter((s) => s.outcome !== "corroborated");
+  if (corr.state === "not_run")
+    kids.push(h("p", { class: "small" },
+      `Mesh corroboration could not run — ${(corr.problems || []).join("; ") || "the mesh could not be measured"}. ` +
+      "Nothing in this review was checked against the mesh, so its suspicions stand unverified."));
+  if (backed.length) {
+    kids.push(h("p", { class: "small" }, h("b", {}, "Checked against the mesh — backed by measurement:")));
+    kids.push(h("ul", { class: "small" }, backed.map((s) => h("li", {}, suspicionLine(s)))));
+  }
+  if (unbacked.length) {
+    kids.push(h("p", { class: "small" }, h("b", {}, corr.state === "unverified"
+      ? "Unverified suspicions — the reviewer raised these; the geometry checks do not back them:"
+      : "Raised, but not backed:")));
+    kids.push(h("ul", { class: "small" }, unbacked.map((s) => h("li", {}, suspicionLine(s)))));
+  }
+  if (corr.state === "clean")
+    kids.push(h("p", { class: "small muted" },
+      "Mesh corroboration: the structural check raised nothing on this mesh, and no claim stood to settle."));
+  return kids;
+}
+
 function reviewBlock(e) {
   const r = e.review;
   if (!r) return null;
-  const title = r.outcome === "fail" ? "VL review — flagged for a recheck"
+  const corr = r.corroboration || null;
+  const title = corr && corr.flag_written ? "Mesh corroboration — flagged, backed by measurement"
+    : corr && corr.state === "flagged" ? "Mesh review — a claim was checked and backed"
+    : corr && corr.state === "unverified" ? "VL review — suspicions the checks do not back"
+    : corr && corr.state === "not_run" ? "VL review — its suspicions could not be checked"
+    : r.outcome === "fail" ? "VL review — flagged for a recheck"
     : r.outcome === "unparseable" ? "VL review — couldn't judge this result"
     : "VL review — passed";
   const kids = [];
@@ -282,6 +379,7 @@ function reviewBlock(e) {
       "The review model's reply held no three Yes/No answers, so no verdict could be read from it. What it said is below."));
   }
   if (r.explanation) kids.push(h("p", { class: "small" }, r.explanation));
+  if (corr) kids.push(...corroborationKids(corr));
   const meta = [];
   if (r.workflow) meta.push(`reviewed by ${r.workflow}`);
   if (r.model) meta.push(r.model);
@@ -366,9 +464,18 @@ function notesBlock(row, refresh, opts = {}) {
         if (editingNotes.get(row.case) === n.id) return h("li", {}, noteEditor(n));
         if (resolvingNotes.get(row.case) === n.id) return h("li", {}, noteResolver(n));
         const done = n.resolution || null;
-        const meta = [!done && n.flagged ? "Flagged for a look" : null, when(n.at),
+        // A corroborated mesh flag names its author in its flag
+        // words (issue #800): it is a flag in its own right — a
+        // claim plus the measurement that backs it — not a model's
+        // or a person's "for a look", and its list row wears the
+        // distinction (the .corroborated edge in studio.css).
+        const flagWords = !done && n.flagged
+          ? (n.by === CORROBORATION_AUTHOR ? "Flagged by mesh corroboration" : "Flagged for a look")
+          : null;
+        const meta = [flagWords, when(n.at),
           n.by ? `by ${n.by}` : "no name", n.edited_at ? "edited" : null].filter(Boolean).join(" · ");
-        const li = h("li", done ? { class: "resolved" } : {},
+        const li = h("li", done ? { class: "resolved" }
+          : (n.by === CORROBORATION_AUTHOR && n.flagged ? { class: "corroborated" } : {}),
           h("span", { class: "grow" }, n.text || null,
             h("small", { class: "muted" }, n.text ? ` — ${meta}` : meta),
             runLine(n, e) ? h("small", { class: "muted" }, ` ${runLine(n, e)}`) : null,
@@ -662,6 +769,29 @@ function modelsLine(d) {
     h("a", { href: "#/build?show=setups" }, "Model setups"));
 }
 
+// The reviewer reliability readout (issue #800): the corroboration
+// record read as production numbers, one line per suspicion source
+// beside the model-files line in the header's counts. Per reviewer
+// model: the suspicions it raised on mesh reviews, and how the
+// geometry checks settled them — a reviewer that manufactures
+// charges reads as a refuted count as large as its raised count, at
+// a glance, which is the whole point of keeping the record. The
+// structural source stands on its own line: its catches never pad a
+// reviewer's row, and a reviewer that stayed silent is not credited
+// with them.
+function reviewersLine(d) {
+  const rows = (d.reviewers || []).filter((r) => r.reviews > 0);
+  if (!rows.length) return null;
+  const line = (r) => {
+    const who = r.structural ? "Structural check" : `Reviewer ${r.model}`;
+    return `${who}: ${r.raised} suspicion${r.raised === 1 ? "" : "s"} raised over ` +
+      `${r.reviews} mesh review${r.reviews === 1 ? "" : "s"} — ${r.corroborated} backed by measurement · ` +
+      `${r.refuted} refuted · ${r.indeterminate} not settled.`;
+  };
+  return h("div", { class: "smoke-reviewers" },
+    rows.map((r) => h("p", { class: "small muted smoke-reviewers-line" }, line(r))));
+}
+
 // ---- a case's face and its record ------------------------------------------------------
 // A case shows its face — verdict colour, name, state word, when it
 // last ran — and its record sits behind its own fold, opened on demand:
@@ -705,8 +835,17 @@ function faceQualifier(row) {
   let words = null;
   if (knownResurfaced(row)) words = "Issue closed — back for a look";
   else {
+    // A mesh review's corroboration speaks before the review's own
+    // words (issue #800): a flag the corroboration step wrote is not
+    // a VL opinion, and suspicions no check backed are labelled
+    // unverified — the two never share the "needs a look" wording a
+    // still's failed review wears.
+    const corr = corroborationOf(row);
     const r = row.entry_current && row.entry ? row.entry.review : null;
-    if (r && r.outcome === "fail") words = "VL review: needs a look";
+    if (corr && corr.state === "flagged" && corr.flag_written) words = "Flagged by mesh corroboration";
+    else if (corr && corr.state === "flagged") words = "Mesh corroboration: a claim was backed";
+    else if (corr && (corr.state === "unverified" || corr.state === "not_run")) words = "Unverified suspicion";
+    else if (r && r.outcome === "fail") words = "VL review: needs a look";
     else if (r && r.outcome === "unparseable") words = "VL review: couldn't judge";
     else if ((row.flagged || 0) > 0) words = "Flagged for a look";
     else if (row.state === "unjudged") words = "Couldn't judge";
@@ -1461,6 +1600,7 @@ function fieldsBlock(d, rows, c) {
   return h("div", { class: "smoke-fields", hidden: !smokeFieldsOpen || undefined },
     categoryChips(c),
     modelsLine(d),
+    reviewersLine(d),
     heartbeat(d, rows, c));
 }
 
