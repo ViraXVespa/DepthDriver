@@ -1,6 +1,6 @@
 # Laptop job queue
 
-Status: **settled — in force** (Vira, 2026-12-07; studio deploy rule
+Status: settled — in force (Vira, 2026-12-07; studio deploy rule
 amended 2026-12-08, see `studio-cutover.md`).
 
 All live work on Vira's laptop goes through one job queue — ComfyUI
