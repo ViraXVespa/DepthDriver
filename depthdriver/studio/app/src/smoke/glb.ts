@@ -76,12 +76,12 @@ interface AccessorData {
 }
 
 function readAccessor(g: GlbJson, bin: ArrayBuffer, index: number): AccessorData {
-  const acc = g.accessors[index];
-  const n = SIZE[acc.type];
+  const acc = g.accessors[index]!;
+  const n = SIZE[acc.type]!;
   const count = acc.count;
-  const Arr = COMP[acc.componentType];
+  const Arr = COMP[acc.componentType]!;
   if (acc.bufferView === undefined) return { data: new Float32Array(count * n), n, count };
-  const bv = g.bufferViews[acc.bufferView];
+  const bv = g.bufferViews[acc.bufferView]!;
   const base = (bv.byteOffset || 0) + (acc.byteOffset || 0);
   const stride = bv.byteStride || n * Arr.BYTES_PER_ELEMENT;
   // Fast path: a tightly packed, unnormalized accessor is a typed-array
@@ -100,8 +100,8 @@ function readAccessor(g: GlbJson, bin: ArrayBuffer, index: number): AccessorData
     5125: "getUint32",
     5126: "getFloat32",
   } as const;
-  const fn = getters[acc.componentType as keyof typeof getters];
-  const scale = acc.normalized ? NORM[acc.componentType] : 0;
+  const fn = getters[acc.componentType as keyof typeof getters]!;
+  const scale = acc.normalized ? (NORM[acc.componentType] ?? 0) : 0;
   for (let i = 0; i < count; i++) {
     for (let k = 0; k < n; k++) {
       let v = dv[fn](base + i * stride + k * Arr.BYTES_PER_ELEMENT, true);
@@ -113,26 +113,33 @@ function readAccessor(g: GlbJson, bin: ArrayBuffer, index: number): AccessorData
 }
 
 function readIndices(g: GlbJson, bin: ArrayBuffer, index: number): Uint32Array {
-  const acc = g.accessors[index];
-  const bv = g.bufferViews[acc.bufferView as number];
-  const Arr = COMP[acc.componentType];
+  const acc = g.accessors[index]!;
+  const bv = g.bufferViews[acc.bufferView as number]!;
+  const Arr = COMP[acc.componentType]!;
   const off = (bv.byteOffset || 0) + (acc.byteOffset || 0);
   return Uint32Array.from(new Arr(bin.slice(off, off + acc.count * Arr.BYTES_PER_ELEMENT)) as ArrayLike<number>);
 }
 
-// 4x4 column-major helpers.
-const ident = (): number[] => [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1];
-function mul(a: number[], b: number[]): number[] {
-  const o = new Array(16).fill(0);
+// 4x4 column-major helpers. A Mat4 is a fixed 16-tuple, so element
+// reads are numbers, not maybe-undefined — the matrices are built
+// whole, here, and never indexed out of range.
+type Mat4 = [
+  number, number, number, number, number, number, number, number,
+  number, number, number, number, number, number, number, number,
+];
+const ident = (): Mat4 => [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1];
+function mul(a: Mat4, b: Mat4): Mat4 {
+  const o = new Array(16).fill(0) as number[];
   for (let c = 0; c < 4; c++)
-    for (let r = 0; r < 4; r++) for (let k = 0; k < 4; k++) o[c * 4 + r] += a[k * 4 + r] * b[c * 4 + k];
-  return o;
+    for (let r = 0; r < 4; r++)
+      for (let k = 0; k < 4; k++) o[c * 4 + r] = (o[c * 4 + r] ?? 0) + a[k * 4 + r]! * b[c * 4 + k]!;
+  return o as Mat4;
 }
-function trs(node: NonNullable<GlbJson["nodes"]>[number]): number[] {
-  if (node.matrix) return node.matrix.slice();
-  const [tx, ty, tz] = node.translation || [0, 0, 0];
-  const [x, y, z, w] = node.rotation || [0, 0, 0, 1];
-  const [sx, sy, sz] = node.scale || [1, 1, 1];
+function trs(node: NonNullable<GlbJson["nodes"]>[number]): Mat4 {
+  if (node.matrix) return node.matrix.slice() as Mat4;
+  const [tx = 0, ty = 0, tz = 0] = node.translation || [];
+  const [x = 0, y = 0, z = 0, w = 1] = node.rotation || [];
+  const [sx = 1, sy = 1, sz = 1] = node.scale || [];
   return [
     (1 - 2 * (y * y + z * z)) * sx, (2 * (x * y + z * w)) * sx, (2 * (x * z - y * w)) * sx, 0,
     (2 * (x * y - z * w)) * sy, (1 - 2 * (x * x + z * z)) * sy, (2 * (y * z + x * w)) * sy, 0,
@@ -140,28 +147,32 @@ function trs(node: NonNullable<GlbJson["nodes"]>[number]): number[] {
     tx, ty, tz, 1,
   ];
 }
-function perspective(fovy: number, aspect: number, near: number, far: number): number[] {
+function perspective(fovy: number, aspect: number, near: number, far: number): Mat4 {
   const f = 1 / Math.tan(fovy / 2);
   const nf = 1 / (near - far);
   return [f / aspect, 0, 0, 0, 0, f, 0, 0, 0, 0, (far + near) * nf, -1, 0, 0, 2 * far * near * nf, 0];
 }
-function lookAt(eye: number[], c: number[], up: number[]): number[] {
-  let zx = eye[0] - c[0], zy = eye[1] - c[1], zz = eye[2] - c[2];
+function lookAt(eye: number[], c: number[], up: number[]): Mat4 {
+  const [ex = 0, ey = 0, ez = 0] = eye;
+  const [cx = 0, cy = 0, cz = 0] = c;
+  const [ux = 0, uy = 0, uz = 0] = up;
+  let zx = ex - cx, zy = ey - cy, zz = ez - cz;
   let l = Math.hypot(zx, zy, zz); zx /= l; zy /= l; zz /= l;
-  let xx = up[1] * zz - up[2] * zy, xy = up[2] * zx - up[0] * zz, xz = up[0] * zy - up[1] * zx;
+  let xx = uy * zz - uz * zy, xy = uz * zx - ux * zz, xz = ux * zy - uy * zx;
   l = Math.hypot(xx, xy, xz); xx /= l; xy /= l; xz /= l;
   const yx = zy * xz - zz * xy, yy = zz * xx - zx * xz, yz = zx * xy - zy * xx;
   return [xx, yx, zx, 0, xy, yy, zy, 0, xz, yz, zz, 0,
-    -(xx * eye[0] + xy * eye[1] + xz * eye[2]), -(yx * eye[0] + yy * eye[1] + yz * eye[2]), -(zx * eye[0] + zy * eye[1] + zz * eye[2]), 1];
+    -(xx * ex + xy * ey + xz * ez), -(yx * ex + yy * ey + yz * ez), -(zx * ex + zy * ey + zz * ez), 1];
 }
 
 async function loadImage(g: GlbJson, bin: ArrayBuffer, texIndex: number): Promise<ImageBitmap | null> {
   const tex = g.textures && g.textures[texIndex];
   if (!tex || tex.source === undefined) return null;
   const img = (g.images || [])[tex.source];
+  if (!img) return null;
   let blob: Blob;
   if (img.bufferView !== undefined) {
-    const bv = g.bufferViews[img.bufferView];
+    const bv = g.bufferViews[img.bufferView]!;
     blob = new Blob([bin.slice(bv.byteOffset || 0, (bv.byteOffset || 0) + bv.byteLength)], {
       type: img.mimeType || "image/png",
     });
@@ -189,10 +200,10 @@ async function buildScene(buf: ArrayBuffer): Promise<{ items: SceneItem[]; gener
   const items: SceneItem[] = [];
   const addPrim = async (
     prim: NonNullable<GlbJson["meshes"]>[number]["primitives"][number],
-    m: number[],
+    m: Mat4,
   ): Promise<void> => {
     if (prim.mode !== undefined && prim.mode !== 4) return;
-    const pos = readAccessor(g, bin, prim.attributes.POSITION);
+    const pos = readAccessor(g, bin, prim.attributes.POSITION!);
     const nrm = prim.attributes.NORMAL !== undefined ? readAccessor(g, bin, prim.attributes.NORMAL) : null;
     const uv = prim.attributes.TEXCOORD_0 !== undefined ? readAccessor(g, bin, prim.attributes.TEXCOORD_0) : null;
     const col = prim.attributes.COLOR_0 !== undefined ? readAccessor(g, bin, prim.attributes.COLOR_0) : null;
@@ -201,13 +212,15 @@ async function buildScene(buf: ArrayBuffer): Promise<{ items: SceneItem[]; gener
       : Uint32Array.from({ length: pos.count }, (_, i) => i);
     const P = new Float32Array(pos.count * 3);
     const N = new Float32Array(pos.count * 3);
+    // The loops below index by the accessors' own counts — every
+    // read is in range by construction, which the assertions record.
     for (let i = 0; i < pos.count; i++) {
-      const x = pos.data[i * 3], y = pos.data[i * 3 + 1], z = pos.data[i * 3 + 2];
+      const x = pos.data[i * 3]!, y = pos.data[i * 3 + 1]!, z = pos.data[i * 3 + 2]!;
       P[i * 3] = m[0] * x + m[4] * y + m[8] * z + m[12];
       P[i * 3 + 1] = m[1] * x + m[5] * y + m[9] * z + m[13];
       P[i * 3 + 2] = m[2] * x + m[6] * y + m[10] * z + m[14];
       if (nrm) {
-        const a = nrm.data[i * 3], b = nrm.data[i * 3 + 1], c = nrm.data[i * 3 + 2];
+        const a = nrm.data[i * 3]!, b = nrm.data[i * 3 + 1]!, c = nrm.data[i * 3 + 2]!;
         const nx = m[0] * a + m[4] * b + m[8] * c, ny = m[1] * a + m[5] * b + m[9] * c, nz = m[2] * a + m[6] * b + m[10] * c;
         const l = Math.hypot(nx, ny, nz) || 1;
         N[i * 3] = nx / l; N[i * 3 + 1] = ny / l; N[i * 3 + 2] = nz / l;
@@ -215,18 +228,18 @@ async function buildScene(buf: ArrayBuffer): Promise<{ items: SceneItem[]; gener
     }
     if (!nrm) {
       for (let t = 0; t < idx.length; t += 3) {
-        const [a, b, c] = [idx[t] * 3, idx[t + 1] * 3, idx[t + 2] * 3];
-        const ux = P[b] - P[a], uy = P[b + 1] - P[a + 1], uz = P[b + 2] - P[a + 2];
-        const vx = P[c] - P[a], vy = P[c + 1] - P[a + 1], vz = P[c + 2] - P[a + 2];
+        const [a, b, c] = [idx[t]! * 3, idx[t + 1]! * 3, idx[t + 2]! * 3];
+        const ux = P[b]! - P[a]!, uy = P[b + 1]! - P[a + 1]!, uz = P[b + 2]! - P[a + 2]!;
+        const vx = P[c]! - P[a]!, vy = P[c + 1]! - P[a + 1]!, vz = P[c + 2]! - P[a + 2]!;
         const nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx;
-        for (const k of [a, b, c]) { N[k] += nx; N[k + 1] += ny; N[k + 2] += nz; }
+        for (const k of [a, b, c]) { N[k] = N[k]! + nx; N[k + 1] = N[k + 1]! + ny; N[k + 2] = N[k + 2]! + nz; }
       }
       for (let i = 0; i < N.length; i += 3) {
-        const l = Math.hypot(N[i], N[i + 1], N[i + 2]) || 1;
-        N[i] /= l; N[i + 1] /= l; N[i + 2] /= l;
+        const l = Math.hypot(N[i]!, N[i + 1]!, N[i + 2]!) || 1;
+        N[i] = N[i]! / l; N[i + 1] = N[i + 1]! / l; N[i + 2] = N[i + 2]! / l;
       }
     }
-    const mat = prim.material !== undefined && g.materials ? g.materials[prim.material] : {};
+    const mat = prim.material !== undefined && g.materials ? g.materials[prim.material] ?? {} : {};
     const pbr = mat.pbrMetallicRoughness || {};
     const image = pbr.baseColorTexture
       ? await loadImage(g, bin, pbr.baseColorTexture.index).catch(() => null)
@@ -235,7 +248,7 @@ async function buildScene(buf: ArrayBuffer): Promise<{ items: SceneItem[]; gener
     if (col) {
       C = new Float32Array(pos.count * 4);
       for (let i = 0; i < pos.count; i++)
-        for (let k = 0; k < 4; k++) C[i * 4 + k] = k < col.n ? col.data[i * col.n + k] : 1;
+        for (let k = 0; k < 4; k++) C[i * 4 + k] = k < col.n ? col.data[i * col.n + k]! : 1;
     }
     items.push({
       P, N,
@@ -245,13 +258,13 @@ async function buildScene(buf: ArrayBuffer): Promise<{ items: SceneItem[]; gener
       image,
     });
   };
-  const scene = g.scenes ? g.scenes[g.scene || 0] : { nodes: (g.nodes || []).map((_, i) => i) };
-  const walk = async (ni: number, parent: number[]): Promise<void> => {
+  const scene = g.scenes?.[g.scene || 0] ?? { nodes: (g.nodes || []).map((_, i) => i) };
+  const walk = async (ni: number, parent: Mat4): Promise<void> => {
     const node = (g.nodes || [])[ni];
     if (!node) return;
     const m = mul(parent, trs(node));
     if (node.mesh !== undefined && g.meshes) {
-      for (const prim of g.meshes[node.mesh].primitives) await addPrim(prim, m);
+      for (const prim of g.meshes[node.mesh]?.primitives ?? []) await addPrim(prim, m);
     }
     for (const c of node.children || []) await walk(c, m);
   };
@@ -430,9 +443,11 @@ function ensureStage(): void {
       stage.view.pitch = Math.max(-1.5, Math.min(1.5, stage.view.pitch + (e.clientY - py) * 0.01));
     } else if (pts.size === 2) {
       const [a, b] = [...pts.values()];
-      const d = Math.hypot(a[0] - b[0], a[1] - b[1]);
-      if (pinch) stage.view.dist = Math.max(stage.radius * 0.3, Math.min(stage.radius * 10, (stage.view.dist * pinch) / d));
-      pinch = d;
+      if (a && b) {
+        const d = Math.hypot(a[0]! - b[0]!, a[1]! - b[1]!);
+        if (pinch) stage.view.dist = Math.max(stage.radius * 0.3, Math.min(stage.radius * 10, (stage.view.dist * pinch) / d));
+        pinch = d;
+      }
     }
     drawStage();
   });
@@ -494,24 +509,24 @@ function drawStage(): void {
   const view = stage.view;
   const center = stage.center;
   const radius = stage.radius;
+  const [ccx = 0, ccy = 0, ccz = 0] = center;
   gl.viewport(0, 0, w, hgt);
   gl.clearColor(0.06, 0.05, 0.075, 1);
   gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
   gl.enable(gl.DEPTH_TEST);
   gl.useProgram(stage.prog);
-  const eye = [
-    center[0] + view.dist * Math.cos(view.pitch) * Math.sin(view.yaw),
-    center[1] + view.dist * Math.sin(view.pitch),
-    center[2] + view.dist * Math.cos(view.pitch) * Math.cos(view.yaw),
-  ];
+  const ex = ccx + view.dist * Math.cos(view.pitch) * Math.sin(view.yaw);
+  const ey = ccy + view.dist * Math.sin(view.pitch);
+  const ez = ccz + view.dist * Math.cos(view.pitch) * Math.cos(view.yaw);
+  const eye = [ex, ey, ez];
   const mvp = mul(perspective(0.8, w / Math.max(1, hgt), radius * 0.01, radius * 20), lookAt(eye, center, [0, 1, 0]));
   gl.uniformMatrix4fv((stage.loc as (n: string) => WebGLUniformLocation | null)("uMVP"), false, new Float32Array(mvp));
   gl.uniform1f((stage.loc as (n: string) => WebGLUniformLocation | null)("uLit"), view.lit ? 1 : 0);
   gl.uniform3f(
     (stage.loc as (n: string) => WebGLUniformLocation | null)("uLight"),
-    eye[0] - center[0] + radius,
-    eye[1] - center[1] + radius * 2,
-    eye[2] - center[2],
+    ex - ccx + radius,
+    ey - ccy + radius * 2,
+    ez - ccz,
   );
   const A = stage.A as { P: number; N: number; UV: number; C: number };
   for (const d of stage.draws) {
@@ -549,22 +564,25 @@ async function loadIntoStage(elm: HTMLElement): Promise<void> {
   try {
     const { items, generator } = await buildScene(await fetchBuf(url));
     if (token !== stage.token || stage.owner !== elm) return; // superseded while loading
-    const min = [Infinity, Infinity, Infinity];
-    const max = [-Infinity, -Infinity, -Infinity];
+    const min: [number, number, number] = [Infinity, Infinity, Infinity];
+    const max: [number, number, number] = [-Infinity, -Infinity, -Infinity];
     let verts = 0;
     let tris = 0;
     for (const it of items) {
       for (let i = 0; i < it.P.length; i += 3)
         for (let k = 0; k < 3; k++) {
-          min[k] = Math.min(min[k], it.P[i + k]);
-          max[k] = Math.max(max[k], it.P[i + k]);
+          const k3 = k as 0 | 1 | 2;
+          min[k3] = Math.min(min[k3], it.P[i + k]!);
+          max[k3] = Math.max(max[k3], it.P[i + k]!);
         }
       verts += it.P.length / 3;
       tris += it.idx.length / 3;
-      const buf = (data: BufferSource, target: number = gl.ARRAY_BUFFER): WebGLBuffer | null => {
+      const buf = (data: ArrayBufferView<ArrayBufferLike> | ArrayBuffer, target: number = gl.ARRAY_BUFFER): WebGLBuffer | null => {
         const b = gl.createBuffer();
         gl.bindBuffer(target, b);
-        gl.bufferData(target, data, gl.STATIC_DRAW);
+        // The arrays handed here are built fresh over real
+        // ArrayBuffers by buildScene; the lib types want that said.
+        gl.bufferData(target, data as ArrayBufferView<ArrayBuffer>, gl.STATIC_DRAW);
         return b;
       };
       const big = it.P.length / 3 > 65535;
@@ -586,7 +604,7 @@ async function loadIntoStage(elm: HTMLElement): Promise<void> {
       }
       stage.draws.push(d);
     }
-    stage.center = [0, 1, 2].map((k) => (min[k] + max[k]) / 2);
+    stage.center = [0, 1, 2].map((k) => (min[k as 0 | 1 | 2] + max[k as 0 | 1 | 2]) / 2);
     stage.radius = Math.max(1e-3, Math.hypot(max[0] - min[0], max[1] - min[1], max[2] - min[2]) / 2);
     stage.url = url;
     const handle = meshOf(elm);
@@ -720,7 +738,7 @@ export function viewer(url: string, onStats?: (stats: string) => void): HTMLDivE
   const face = el("div", "viewer-face", "Tap to look at the mesh");
   const elm = el("div", "viewer");
   elm.append(face);
-  (elm as HTMLElement & { _mesh: MeshHandle })._mesh = {
+  (elm as unknown as HTMLElement & { _mesh: MeshHandle })._mesh = {
     url,
     onStats: onStats || null,
     face,

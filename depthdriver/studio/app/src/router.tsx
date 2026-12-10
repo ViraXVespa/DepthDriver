@@ -2,6 +2,7 @@ import { createRootRoute, createRoute, createRouter } from "@tanstack/react-rout
 import { AppShell } from "./shell/AppShell";
 import { Home } from "./surfaces/Home";
 import { NotBuilt } from "./surfaces/NotBuilt";
+import { Smoke } from "./surfaces/Smoke";
 
 // Routes carry the header's words as static data: a surface names its
 // title (and its parent, for drill-downs) where it is declared, and
@@ -28,7 +29,14 @@ const indexRoute = createRoute({
   staticData: { title: "Home" },
 });
 
-const routeTree = rootRoute.addChildren([indexRoute]);
+const smokeRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/smoke",
+  component: Smoke,
+  staticData: { title: "Smoke" },
+});
+
+const routeTree = rootRoute.addChildren([indexRoute, smokeRoute]);
 
 export const router = createRouter({
   routeTree,
