@@ -202,6 +202,7 @@ def cmd_doctor(args) -> int:
     _doctor_ops_host(host)
     blender = _blender(host["blender"].get("path") or "")
     _line(bool(blender), f"Blender: {blender or 'not found (needed from M5: rigging and animation)'}")
+    _doctor_rig(host, bool(blender))
     smi = shutil.which("nvidia-smi")
     if smi:
         try:
@@ -242,6 +243,20 @@ def cmd_doctor(args) -> int:
     _line(None, f"{len(missing)} of {len(catalog.workflows())} saved workflows are not in {NAME} yet (they arrive with later milestones)")
     print("OK" if not _FIX[0] else f"{_FIX[0]} thing(s) to fix")
     return 1 if _FIX[0] else 0
+
+
+def _doctor_rig(host: dict, blender_found: bool) -> None:
+    """Rig readiness as one answer: the built-in rig step (Rig the 3D body)
+    runs on Blender alone and needs no [rig] entries; the [rig] keys name
+    only the optional external auto-riggers, whose probe verdict rides
+    along. A note, never a fix — when Blender is missing, the Blender line
+    above already carries that fix."""
+    from depthdriver.drivers import rig as rig_driver
+
+    probe = rig_driver.probe_host(host)
+    built_in = ("the built-in rig step (Rig the 3D body) can run" if blender_found
+                else "the built-in rig step (Rig the 3D body) cannot run — it needs Blender")
+    _line(None, f"rig step: {built_in}; external auto-riggers: {probe['status']} — {probe['reason']}")
 
 
 def _doctor_ops_host(host: dict) -> None:

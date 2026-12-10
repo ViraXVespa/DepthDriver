@@ -124,7 +124,7 @@ MESH_CHECK_NOT_PROVEN = [
     "Whether the model looks like the subject it belongs to — the check proves the file is one clean piece of the right height and, when the subject lists measures, inside them, and nothing else.",
 ]
 REPORT_NOT_PROVEN = [
-    "Whether a rigger is actually installed and ready on this machine — the report says that itself, and a blocked report is the action working as designed; the case proves the probe runs and reports, not what it reports.",
+    "Whether a rigger is actually installed and ready on this machine, and whether a rig the build produced is any good — the report says what it measured itself, and a blocked report is the action working as designed; the case proves the action runs and reports, not what it reports.",
 ]
 TUNE_NOT_PROVEN = [
     "Whether the loop can fix a picture that fails — the case tunes a picture drawn to pass, so a healthy loop passes it on the first review; the fixing is the benchmarks' tune task's measure, not this case's.",
@@ -1086,14 +1086,29 @@ def judge_mesh_check(result: dict) -> dict:
 
 
 def judge_report(result: dict) -> dict:
-    """The rigger probe's verdict: the probe is a report, never an
-    error — a blocked rigger is a finding about the machine, delivered
-    the same way as a ready one — so a completed report passes, and the
-    verdict records what it said."""
+    """The rig action's verdict: the action reports — the external-rigger
+    probe, and the built-in build when a body was there to rig — and a
+    completed report passes, a blocked rigger included: both legs are
+    findings delivered the same way, never errors. The verdict records
+    what each leg said: the probe's verdict, and the build's state —
+    when the build ran, its measurements ride along (the weights method,
+    the vertices left uncovered, the motion proof); when it did not run,
+    the state it reported (no body, no subject) is the measurement."""
     measurements = {"status": str(result.get("status") or "")}
     for k in ("mia", "skin", "bones"):
         if isinstance(result.get(k), bool):
             measurements[k] = result[k]
+    build = result.get("build")
+    if isinstance(build, dict) and build.get("status"):
+        measurements["build"] = str(build["status"])
+        if build.get("weights"):
+            measurements["weights"] = str(build["weights"])
+        coverage = build.get("coverage") or {}
+        if isinstance(coverage.get("unweighted"), int):
+            measurements["unweighted"] = coverage["unweighted"]
+        motion = build.get("motion") or {}
+        if isinstance(motion.get("max"), (int, float)):
+            measurements["motion_max"] = motion["max"]
     return _out("pass", measurements, [], REPORT_NOT_PROVEN)
 
 

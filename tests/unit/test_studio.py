@@ -2098,6 +2098,12 @@ class Guards(unittest.TestCase):
         self.assertEqual(w.bad, [])
         self.assertEqual(job["result"]["status"], "blocked")
         self.assertIn("is not set in the host file", job["result"]["reason"])
+        # The build leg rides along: this hero has no kept body, so it reports
+        # there is nothing to rig — in plain words, not as a failed run.
+        self.assertEqual(job["result"]["build"]["status"], "no body")
+        self.assertIn("Build the 3D body first", job["result"]["build"]["reason"])
+        self.assertIsNone(job["result"]["blend"])
+        self.assertEqual(job["result"]["added"], [])
 
     def test_rig_reports_ready_when_a_rigger_is_on_disk(self):
         api = make_api(self.game, False)
@@ -2114,6 +2120,7 @@ class Guards(unittest.TestCase):
         self.assertEqual(job["status"], "done", job)
         self.assertEqual(job["result"]["status"], "ready")
         self.assertIn("can run", job["result"]["reason"])
+        self.assertEqual(job["result"]["build"]["status"], "no body")
 
     def _approved_clip(self, api, w, clip):
         from PIL import Image
@@ -3373,6 +3380,144 @@ class AnimationActions(unittest.TestCase):
         self.assertEqual(err.extra.get("gate"), "rig")
         self.assertIn("has not been rigged", err.message)
         self.assertIn("Rig the 3D body", err.message)
+        self.assertFalse((backend.wip() / "blend" / "hero.blend").is_file())
+
+    def _rig_verdict(self, method="proximity"):
+        """The rig script's verdict as data, at fixture scale: the fused-mesh shape
+        slice 3 measured (automatic weights cover nothing, proximity covers all)."""
+        verdict = {
+            "ok": True, "weights_method": method, "verts": 90,
+            "fit": {"scale": 1.0, "mesh_height": 1.8, "figure_height": 1.8,
+                    "bbox": [[-0.4, -0.2, 0.0], [0.4, 0.2, 1.8]]},
+            "coverage": {"verts": 90, "unweighted": 0,
+                         "per_bone": {"thigh.L": 40, "thigh.R": 50},
+                         "bones_without_verts": [], "ok": True},
+            "motion": {"max": 0.3, "mean": 0.1, "moved_fraction": 1.0},
+        }
+        if method == "proximity":
+            verdict["auto_coverage"] = {"verts": 90, "unweighted": 90,
+                                         "per_bone": {"thigh.L": 0, "thigh.R": 0},
+                                         "bones_without_verts": ["thigh.L", "thigh.R"],
+                                         "ok": False}
+        return verdict
+
+    def _fake_rig_run(self, verdict, calls):
+        """Stand where rig_mesh.py stands (the test_rig_driver fake): write the blend
+        to the spec's dest and return the verdict as data."""
+        def fake(_blender, spec):
+            calls.append(spec)
+            dest = Path(spec["dest"])
+            dest.parent.mkdir(parents=True, exist_ok=True)
+            dest.write_bytes(b"BLENDER")
+            return verdict
+        return fake
+
+    def _kept_body(self, backend, name="hero-body.glb"):
+        kept = backend.wip() / "gen" / name
+        kept.parent.mkdir(parents=True, exist_ok=True)
+        kept.write_bytes(b"glTF")
+        return kept
+
+    def test_rig_builds_the_blend_and_surfaces_the_numbers(self):
+        from depthdriver.drivers import animate as A
+        from depthdriver.drivers import rig as RIG
+
+        backend = self._backend()
+        backend.host = {"rig": {"make_it_animatable": "", "skintokens": ""}}
+        kept = self._kept_body(backend)
+        calls = []
+        with mock.patch.object(RIG, "_run_rig", self._fake_rig_run(self._rig_verdict(), calls)), \
+                mock.patch.object(A, "blender_bin", lambda host=None: Path("blender")):
+            res = self._run(backend, "rig", {})
+        self.assertTrue(res["ok"], res)
+        build = res["build"]
+        self.assertEqual(build["status"], "pass")
+        # The fallback is named on the surface, with the failed attempt's coverage
+        # beside it — nobody opens a Blender log to learn which weights the rig used.
+        self.assertEqual(build["weights"], "proximity")
+        self.assertEqual(build["auto_coverage"]["unweighted"], 90)
+        self.assertEqual(build["coverage"]["unweighted"], 0)
+        self.assertEqual(build["coverage"]["per_bone"], {"thigh.L": 40, "thigh.R": 50})
+        self.assertEqual(build["motion"], {"max": 0.3, "mean": 0.1, "moved_fraction": 1.0})
+        self.assertEqual(build["fit"]["mesh_height"], 1.8)
+        # The blend lands where animate looks, and the result and the registrations
+        # name it and its rig report, labelled with the weights that made it.
+        blend = backend.wip() / "blend" / "hero.blend"
+        self.assertEqual(A.blend_for(backend.game, "hero"), blend)
+        self.assertEqual(res["blend"], backend.rel(blend))
+        self.assertEqual(build["blend"], backend.rel(blend))
+        self.assertEqual(build["glb"], backend.rel(kept))
+        self.assertEqual([row["path"] for row in res["added"]],
+                         [backend.rel(blend),
+                          backend.rel(blend.parent / "hero-rig-report.json")])
+        for row in res["added"]:
+            self.assertEqual(row["weights"], "proximity")
+            self.assertTrue((self.root / row["path"]).is_file(), row)
+        # The driver was invoked on the kept body, and the probe leg still reports.
+        self.assertEqual(calls[0]["glb"], str(kept))
+        self.assertEqual(res["status"], "blocked")
+
+    def test_rig_reports_no_body_in_plain_words_and_runs_no_blender(self):
+        from depthdriver.drivers import rig as RIG
+
+        backend = self._backend()
+        with mock.patch.object(RIG, "_run_rig",
+                               side_effect=AssertionError("blender must not run")):
+            res = self._run(backend, "rig", {})
+        self.assertTrue(res["ok"], res)
+        self.assertEqual(res["build"]["status"], "no body")
+        self.assertIn("no kept 3D body for hero", res["build"]["reason"])
+        self.assertIn("Build the 3D body first", res["build"]["reason"])
+        self.assertIsNone(res["blend"])
+        self.assertEqual(res["added"], [])
+        self.assertFalse((backend.wip() / "blend" / "hero.blend").is_file())
+
+    def test_rig_builds_from_a_named_mesh(self):
+        from depthdriver.drivers import animate as A
+        from depthdriver.drivers import rig as RIG
+
+        backend = self._backend()
+        named = self._kept_body(backend, name="hero-alt.glb")
+        calls = []
+        verdict = self._rig_verdict(method="automatic")
+        with mock.patch.object(RIG, "_run_rig", self._fake_rig_run(verdict, calls)), \
+                mock.patch.object(A, "blender_bin", lambda host=None: Path("blender")):
+            res = self._run(backend, "rig", {"glb": backend.rel(named)})
+        self.assertTrue(res["ok"], res)
+        self.assertEqual(res["build"]["weights"], "automatic")
+        self.assertNotIn("auto_coverage", res["build"])
+        self.assertEqual(calls[0]["glb"], str(named))
+        self.assertEqual(res["build"]["glb"], backend.rel(named))
+
+    def test_rig_refuses_when_the_blend_already_exists(self):
+        from depthdriver.studio.backend import ApiError
+
+        backend = self._backend()
+        self._kept_body(backend)
+        self._posed_blend(backend)
+        with self.assertRaises(ApiError) as caught:
+            self._run(backend, "rig", {})
+        self.assertEqual(caught.exception.status, 400)
+        self.assertIn("already on disk", caught.exception.message)
+        # Nothing new was registered on the refused run.
+        doc = backend.store.load("hero")
+        self.assertEqual((doc.get("studio") or {}).get("stills") or [], [])
+
+    def test_rig_refusal_from_the_bridge_names_its_reason(self):
+        from depthdriver.drivers import animate as A
+        from depthdriver.drivers import rig as RIG
+        from depthdriver.studio.backend import ApiError
+
+        backend = self._backend()
+        self._kept_body(backend)
+        verdict = {"ok": False, "reason": "the rig's weights do not cover the mesh "
+                                          "(12 of 90 vertices carry no weight)"}
+        with mock.patch.object(RIG, "_run_rig", self._fake_rig_run(verdict, [])), \
+                mock.patch.object(A, "blender_bin", lambda host=None: Path("blender")):
+            with self.assertRaises(ApiError) as caught:
+                self._run(backend, "rig", {})
+        self.assertEqual(caught.exception.status, 400)
+        self.assertIn("weights do not cover the mesh", caught.exception.message)
         self.assertFalse((backend.wip() / "blend" / "hero.blend").is_file())
 
     def test_animate_mannequin_only_when_named_and_labelled(self):
