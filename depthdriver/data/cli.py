@@ -1378,7 +1378,7 @@ def add_parser(sub) -> None:
     co.add_argument("--game", default=argparse.SUPPRESS)
     co.add_argument("--json", action="store_true")
     co.set_defaults(fn=cmd_conditions)
-    x = d.add_parser("export", help="regenerate the game's data file (subjects, facets and links) in the export folder")
+    x = d.add_parser("export", help="regenerate the game's data file (subjects, facets, links and pair records) in the export folder")
     x.add_argument("--game", default=argparse.SUPPRESS)
     x.add_argument("--json", action="store_true", help="print the export document")
     x.set_defaults(fn=cmd_export)

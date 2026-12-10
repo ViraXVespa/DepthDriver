@@ -15,7 +15,8 @@
           "shiny"
         ]
       },
-      "links": []
+      "links": [],
+      "pair_records": []
     },
     {
       "id": "green-slime",
@@ -31,7 +32,8 @@
           "id": "gold",
           "chance": 0.25
         }
-      ]
+      ],
+      "pair_records": []
     },
     {
       "id": "hero",
@@ -44,7 +46,8 @@
         "dialog": {},
         "tags": []
       },
-      "links": []
+      "links": [],
+      "pair_records": []
     }
   ],
   "flags": [],
