@@ -1801,8 +1801,8 @@ class Backend:
         # Links are stored once, on the record that made them; the page shows
         # both directions, with links in named by the inverse relation.
         subject_graph = data_graph(self.store, doc["type"], subject_id)
-        links = [{"rel": n["rel"], "id": n["id"], **n["props"], "type": n["type"], "name": n["name"],
-                  "missing": n["type"] is None}
+        links = [{"rel": n["rel"], "id": n["id"], **n["props"], "about": n["about"],
+                  "type": n["type"], "name": n["name"], "missing": n["type"] is None}
                  for n in subject_graph["neighbours"]]
         stills = self.stills(doc)
         facets = [{"id": fid, "label": (spec.get("label") or fid), "kind": spec.get("kind") or "object",
@@ -1835,6 +1835,7 @@ class Backend:
             scenario = scenarios_mod.get_scenario(self.game.root, str(doc["scenario"]).rpartition("@")[0])
             scenario_label = (scenario or {}).get("label") or ""
         return {"subject": doc, "links": links, "pair_records": subject_graph["pair_records"],
+                "subject_of": subject_graph["subject_of"],
                 "stills": stills, "reviews": self.reviews(doc),
                 "gates": self.gates(doc, stills), "steps": steps,
                 "facets": facets, "relations": relations, "chain_info": chain_info,

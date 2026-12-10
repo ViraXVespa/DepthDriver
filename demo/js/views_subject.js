@@ -145,9 +145,21 @@ function propControl(key, declared) {
 function typedLinkForm(doc, rels) {
   const relSel = h("select", {}, rels.map((r) => h("option", { value: r.id }, human(r.id))));
   const toSel = h("select", {});
+  const aboutSel = h("select", {});
   const propsBox = h("div");
   const err = h("div");
   let propInputs = [];
+  // The About picker (#839): what the link is about — a third subject,
+  // never one of its ends, so the pool leaves out this subject and the
+  // picked target. Available on every relation: aboutness is a link
+  // field, not a prop the game declares.
+  const drawAbout = () => {
+    const was = aboutSel.value;
+    const pool = (app.subjects || []).filter((s) => s.id !== doc.id && `${s.type}/${s.id}` !== toSel.value);
+    aboutSel.replaceChildren(h("option", { value: "" }, "Not about anyone"),
+      ...pool.map((s) => h("option", { value: `${s.type}/${s.id}` }, `${s.name} (${typeWord(s.type)})`)));
+    if (pool.some((s) => `${s.type}/${s.id}` === was)) aboutSel.value = was;
+  };
   const draw = () => {
     const rel = rels.find((r) => r.id === relSel.value) || rels[0];
     const pool = (app.subjects || []).filter((s) => s.id !== doc.id && (rel.to || []).includes(s.type));
@@ -155,8 +167,10 @@ function typedLinkForm(doc, rels) {
       ...pool.map((s) => h("option", { value: `${s.type}/${s.id}` }, `${s.name} (${typeWord(s.type)})`)));
     propInputs = Object.entries(rel.props || {}).map(([key, declared]) => [key, propControl(key, declared)]);
     propsBox.replaceChildren(...propInputs.map(([, c]) => c.el));
+    drawAbout();
   };
   relSel.addEventListener("change", draw);
+  toSel.addEventListener("change", drawAbout);
   draw();
   const add = async () => {
     if (!toSel.value) return toast("Pick one to link to");
@@ -167,13 +181,16 @@ function typedLinkForm(doc, rels) {
       if (v !== undefined) props[key] = v;
     }
     await ensureName();
-    const r = await post(`/data/${doc.type}/${doc.id}/links`, sign({ rel: rel.id, target: toSel.value, props }));
+    const body = { rel: rel.id, target: toSel.value, props };
+    if (aboutSel.value) body.about = aboutSel.value;
+    const r = await post(`/data/${doc.type}/${doc.id}/links`, sign(body));
     if (!r.ok) return err.replaceChildren(errorBox(r.data));
     toast("Connected"); refresh();
   };
   return h("details", { class: "card" }, h("summary", {}, "Link to something"),
     h("label", { class: "field" }, h("span", {}, "How"), relSel),
     h("label", { class: "field" }, h("span", {}, "What"), toSel),
+    h("label", { class: "field" }, h("span", {}, "About (optional)"), aboutSel),
     propsBox, err, h("button", { class: "btn full", onclick: add }, "Connect"));
 }
 
@@ -253,8 +270,29 @@ function linkChip(link, rels) {
         h("button", { class: "btn ghost full", onclick: closeSheet }, "Close")),
     );
   }, () => { if (!link.missing) go(`#/s/${link.id}`); });
-  const props = propChips(link, rels);
-  return props.length ? h("span", { class: "link-row" }, held, ...props) : held;
+  const extras = propChips(link, rels);
+  // The about chip (#839): the link's subject matter, followable to that
+  // subject's page. It is a chip beside the link, never a link itself —
+  // being what a link is about is not being linked.
+  if (link.about) {
+    extras.push(h("button", { class: "chip about", onclick: () => go(`#/s/${link.about.id}`) },
+      `about: ${link.about.name || human(link.about.id)}`));
+  }
+  return extras.length ? h("span", { class: "link-row" }, held, ...extras) : held;
+}
+
+// "Subject of" rows (#839): links that are about this subject — she is
+// their subject matter, not an end of them. The row's arrow runs between
+// the real pair (both names followable); nothing here points at her, and
+// nothing in this section counts in the page's link counts.
+function subjectOfRow(r) {
+  const fromName = r.from.name || human(r.from.id);
+  const toName = r.to.name || human(r.to.id);
+  const fromBit = r.from.type ? h("a", { href: `#/s/${r.from.id}` }, fromName) : h("span", {}, fromName);
+  const toBit = r.to.type ? h("a", { href: `#/s/${r.to.id}` }, toName) : h("span", {}, toName);
+  return h("div", { class: "pair-row" },
+    h("span", { class: "chip pair-claim" }, human(r.rel)),
+    h("div", { class: "grow" }, h("span", {}, fromBit, " → ", toBit)));
 }
 
 // One step row (§7.2): the step's own thumbnail — the picture the chain
@@ -882,7 +920,7 @@ export async function subject({ params }) {
   if (!res.ok) return { title: "Not found", node: errorBox(res.data), back: "#/" };
   if (!app.subjects) await loadSubjects();
   const data = res.data;
-  const { subject: doc, links, pair_records, stills, steps, facets, relations, source_file, chain_info } = data;
+  const { subject: doc, links, pair_records, subject_of, stills, steps, facets, relations, source_file, chain_info } = data;
   const done = steps.filter((s) => s.status === "done").length;
   const currentIdx = steps.findIndex((s) => s.status !== "done" && s.status !== "bypassed");
   const current = currentIdx >= 0 ? steps[currentIdx] : null;
@@ -944,6 +982,8 @@ export async function subject({ params }) {
       linkForm),
     pair_records && pair_records.length ? door(sid, "pairs", "Checked pairs — no link",
       h("div", { class: "pair-list" }, pair_records.map(pairRow))) : null,
+    subject_of && subject_of.length ? door(sid, "subjectof", "Subject of — talked about, not linked",
+      h("div", { class: "pair-list" }, subject_of.map(subjectOfRow))) : null,
     refsDoor(data),
     door(sid, "record", "The record", techRows([["id", doc.id], ["type", doc.type], ["file", `${app.info.store_root}/${doc.type}/${doc.id}.json`],
       ...(doc.scenario ? [["from scenario", data.scenario_label ? `${data.scenario_label} (${doc.scenario})` : doc.scenario]] : []), ["sent to the game", doc.exported_at ? when(doc.exported_at) : "never"], ["redo flags", doc.dirty.hard.length ? doc.dirty.hard.map((r) => human(r)).join(", ") : "none"], ["look flags", doc.dirty.soft.map((f) => `${f.source}:${f.reason}`)]])));

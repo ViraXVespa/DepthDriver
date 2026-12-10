@@ -246,6 +246,33 @@ mostly prose in `design/`.
   links [--rel R] [--from type/id] [--to type/id] [--from-type T] [--to-type T] [--prop name[=value]]
   [--json]` and the MCP server's read-only `links` tool, and the three answer identically on the same
   store because they share the one function.
+- **Mediated links: a link about a third subject (shipped, relation-model extension slice 2).** Some
+  relations run *through* a third subject: a reporter talks to one recipient *about* several
+  people; an order is given to one person *about* another. A binary link to the subject matter
+  would assert a connection that does not exist — the talked-about person may never meet either
+  end. So a link may carry **`about`**: a model-level qualifier field stored beside `rel` and
+  `id`, shaped `{rel, id, about: "type/id", ...props}`. It is structural, not a prop — available
+  on every relation without declaration, the same in every game — and the qualifier names
+  (`about`, `phase`, `from_kind`, `to_kind`, `participation`) are reserved: a game declaring a
+  prop with one of those names is a problem `dd check` names on the relations file, and the write
+  paths refuse a prop under a qualifier's name in plain words. `about` names exactly one third
+  subject (a report covering two people is two links), may name neither end of its link, and is
+  part of the link's **identity** — (from, rel, to, about) — so one pair under one relation may
+  carry several links differing only in what they are about; an about-qualified link counts
+  toward the relation's `max` like any other link of it. Writes go through `add_link(...,
+  about=...)` — wrapped by `dd data link --about type/id` and the MCP `link` tool — and
+  `remove_link` / `update_link` (and `dd data link-update --about`) name a link by its about when
+  a pair carries several; an update never changes what a link is about, since that is identity,
+  not a value. `dd check` gains a qualifier pass beside the stored-link sweep: a stored `about`
+  that is not a subject reference, names a subject that is not there, or names one of the link's
+  own ends is a problem. Reads: `find_links` gains the `about_ref` filter — a *mention* query,
+  returning the links whose subject matter a subject is, never the links pointing at it — and
+  every result row carries `about` beside `from`/`rel`/`to`/`props` on all three surfaces (`dd
+  data links --about type/id`, the MCP `links` tool). Nothing traverses `about`: it is not an
+  edge, no path or tag pool follows it. `graph` states a neighbour's about on the neighbour row,
+  and the links about a subject ride under their own `subject_of` key — the real pair's links,
+  stated as `find_links` states them — never as neighbours: being talked about is not being
+  linked.
 - **Pair records: checked pairs beside links (shipped, relation-model extension slice 1).** A link
   asserts a relation; it cannot say "these two were checked and there is nothing there" — and an
   audit that searched a body of work for a pair needs exactly that statement to be findable later,
@@ -345,6 +372,14 @@ The MCP server specification (§3.5a) now lives in [mcp-server.md](mcp-server.md
   facet; Art and Links always appear. The header (progress, Continue) and the Details fold stay outside the
   tabs, and the open tab is kept when the page re-renders, so saving a facet or adding a link does not drop
   you back on Art.
+- **About on the subject page (shipped, #839).** A link that is about a third subject shows an
+  "about: …" chip beside its row in the Links door, followable to that subject's page — a chip
+  beside the link, never a link itself. On the talked-about subject's own page, the links about
+  her get their own section, "Subject of — talked about, not linked": muted rows whose arrow
+  runs between the real pair (both names followable), so her page shows who talks about her, to
+  whom, without listing either among her links; nothing in the section counts in the page's link
+  counts. The typed link form gains an optional About picker (the subject picker, leaving out
+  the link's two ends), available on every relation.
 - **Checked pairs on the subject page (shipped, #838).** Under the links, a subject's pair records
   get their own section, "Checked pairs — no link": muted rows with no arrow and no link styling,
   the claim word as a grey chip ("Absent — checked", "Unattested", "Distinct", "Co-present only"),
