@@ -158,6 +158,10 @@ h4.stage { font-size: 13px; margin: 14px 0 6px; color: var(--muted); text-transf
 .chip.hard { background: #4a1d1b; border-color: var(--bad); }
 .chip.soft { background: #4a3417; border-color: var(--warn); }
 .chip.link { background: #1d2c40; border-color: var(--info); }
+.chip.pair-claim { color: var(--muted); cursor: default; }
+.pair-row { display: flex; align-items: flex-start; gap: 8px; padding: 7px 0; color: var(--muted); }
+.pair-row a { color: var(--text); }
+.pair-fold { margin-top: 4px; }
 .link-row { display: inline-flex; align-items: center; gap: 6px; flex-wrap: wrap; }
 .chip.prop { background: transparent; border-style: dashed; color: var(--muted); cursor: default; }
 .chip.prop:active { transform: none; }

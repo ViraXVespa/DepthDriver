@@ -18,9 +18,10 @@ from depthdriver.config.load import load_game
 from depthdriver.core.backends import FilesBackend, SqliteBackend, _marks_rows, copy_store, db_path_for
 from depthdriver.core.store import Layout, Store
 from depthdriver.config.host import load_host
-from depthdriver.data import (LORE_EXTS, SOURCES, add_link, add_ref, add_ref_rule,
-                              approve_fill, create_subject, find, find_links, get, graph,
-                              linked_flags, place_ref, ref_tree, reject_fill, remove_ref,
+from depthdriver.data import (LORE_EXTS, SOURCES, add_link, add_pair_record, add_ref,
+                              add_ref_rule, approve_fill, create_subject, find, find_links,
+                              find_pair_records, get, graph, linked_flags, place_ref,
+                              ref_tree, reject_fill, remove_pair_record, remove_ref,
                               remove_ref_rule, rule_feed, rule_words, seed_ref, set_field,
                               subject_fills, subject_ref_rules, tag_pool, type_ref_rules,
                               update_link, upload_lore, use_words, write_data_export)
@@ -77,7 +78,7 @@ def _emit(lines: list[str], prefix: str, value: object) -> None:
 # The record keys `_show` presents in their own blocks. Anything else a
 # record carries is named on the closing line instead of going unseen —
 # the CLI read must not silently hold less than the MCP read returns.
-_SHOWN_KEYS = ("id", "type", "name", "facets", "sections", "prompts", "links", "chain")
+_SHOWN_KEYS = ("id", "type", "name", "facets", "sections", "prompts", "links", "pair_records", "chain")
 
 
 def _prop_text(value: object) -> str:
@@ -132,7 +133,19 @@ def _show(doc: dict) -> None:
         print(f"  {link['rel']} -> {link['id']}{extra}")
     if not links:
         print("  (no links)")
+    pair_records = doc.get("pair_records") or []
+    if pair_records:
+        # Checked pairs are not links: their own heading, no arrow, and
+        # never counted with the links above (the studio's section words).
+        print("Checked pairs — no link:")
+        for record in pair_records:
+            parts = [f"{k}={_prop_text(record[k])}" for k in ("about_rel", "scope", "note", "source")
+                     if record.get(k)]
+            extra = (" " + " ".join(parts)) if parts else ""
+            print(f"  {record.get('claim')} — {record.get('with')}{extra}")
     shown = set(_SHOWN_KEYS)
+    if not pair_records:
+        shown.discard("pair_records")  # an empty list is named on the closing line, like chain
     edits = (doc.get("chain") or {}).get("edits") or []
     if edits:
         print(f"  chain edits: {len(edits)} (see them with --json, or set them with dd data set chain.edits)")
@@ -275,6 +288,10 @@ def cmd_graph(args) -> int:
         print(f"  {n['rel']} {arrow} {n['type']}/{n['id']}{name}")
     if not result["neighbours"]:
         print("  (no links)")
+    for r in result["pair_records"]:
+        other = r["with"] if r["direction"] == "out" else r["from"]
+        about = f" about {r['about_rel']}" if r["about_rel"] else ""
+        print(f"  checked pair — {r['claim']}{about}: {other['type']}/{other['id']}")
     return 0
 
 
@@ -303,6 +320,60 @@ def cmd_links(args) -> int:
         print(f"{r['from']['type']}/{r['from']['id']} {r['rel']} -> {r['to']['type']}/{r['to']['id']}{extra}")
     if not rows:
         print("No links match.")
+    return 0
+
+
+def cmd_pair(args) -> int:
+    try:
+        type_id, subject_id = _split(args.subject)
+        record: dict = {"with": args.target, "claim": args.claim}
+        for field in ("about_rel", "scope", "note", "source"):
+            value = getattr(args, field)
+            if value is not None:
+                record[field] = value
+        doc = add_pair_record(_store(args), type_id, subject_id, record, by=args.by)
+    except ValueError as exc:
+        print(f"{NAME}: {exc}")
+        return 1
+    if args.json:
+        print(json.dumps(doc, indent=1))
+    else:
+        print(f"recorded checked pair {args.subject} — {args.claim} — {args.target}")
+    return 0
+
+
+def cmd_pair_remove(args) -> int:
+    try:
+        type_id, subject_id = _split(args.subject)
+        doc = remove_pair_record(_store(args), type_id, subject_id, args.target,
+                                 claim=args.claim, about_rel=args.about_rel, by=args.by)
+    except ValueError as exc:
+        print(f"{NAME}: {exc}")
+        return 1
+    if args.json:
+        print(json.dumps(doc, indent=1))
+    else:
+        print(f"removed the pair record between {args.subject} and {args.target}")
+    return 0
+
+
+def cmd_pairs(args) -> int:
+    try:
+        rows = find_pair_records(_store(args), claim=args.claim, about_rel=args.about_rel,
+                                 from_ref=args.from_ref, with_ref=args.with_ref, pair=args.pair)
+    except ValueError as exc:
+        print(f"{NAME}: {exc}")
+        return 1
+    if args.json:
+        print(json.dumps({"pairs": rows}, indent=1))
+        return 0
+    for r in rows:
+        parts = [f"{k}={_prop_text(r[k])}" for k in ("about_rel", "scope", "note", "source") if r[k]]
+        extra = (" " + " ".join(parts)) if parts else ""
+        print(f"{r['from']['type']}/{r['from']['id']} {r['claim']} — "
+              f"{r['with']['type']}/{r['with']['id']}{extra}")
+    if not rows:
+        print("No pair records match.")
     return 0
 
 
@@ -893,6 +964,36 @@ def add_parser(sub) -> None:
     k.add_argument("--game", default=argparse.SUPPRESS)
     k.add_argument("--json", action="store_true")
     k.set_defaults(fn=cmd_links)
+    pr = d.add_parser("pair", help="record a checked pair on a subject (a pair record, not a link): the pair was checked and this is what the check found")
+    pr.add_argument("subject", help="the subject holding the record, as type/id")
+    pr.add_argument("target", help="the other subject, as type/id")
+    pr.add_argument("--claim", required=True, help="what the check found: absent, unattested, distinct or co-present")
+    pr.add_argument("--about-rel", dest="about_rel", help="the relation the claim is about (must be declared in relations.yaml)")
+    pr.add_argument("--scope", help="where the check looked, in words (for example 'comics and novel')")
+    pr.add_argument("--note", help="the check's finding, in words")
+    pr.add_argument("--source", help="where the check's evidence lives")
+    pr.add_argument("--game", default=argparse.SUPPRESS)
+    pr.add_argument("--by", help="who wrote it (default: [me] name in the host file)")
+    pr.add_argument("--json", action="store_true", help="print the whole record")
+    pr.set_defaults(fn=cmd_pair)
+    prr = d.add_parser("pair-remove", help="remove a pair record between two subjects (from whichever side it is named)")
+    prr.add_argument("subject", help="one subject of the pair, as type/id")
+    prr.add_argument("target", help="the other subject, as type/id")
+    prr.add_argument("--claim", help="which claim's record to remove (needed when the pair holds several)")
+    prr.add_argument("--about-rel", dest="about_rel", help="only the record about this relation")
+    prr.add_argument("--game", default=argparse.SUPPRESS)
+    prr.add_argument("--by", help="who wrote it (default: [me] name in the host file)")
+    prr.add_argument("--json", action="store_true", help="print the whole record")
+    prr.set_defaults(fn=cmd_pair_remove)
+    ps = d.add_parser("pairs", help="list pair records across the whole game by claim, relation or subject (checked pairs — never links)")
+    ps.add_argument("--claim", help="only this claim: absent, unattested, distinct or co-present")
+    ps.add_argument("--about-rel", dest="about_rel", help="only records about this relation")
+    ps.add_argument("--from", dest="from_ref", help="only records held by this subject, as type/id")
+    ps.add_argument("--with", dest="with_ref", help="only records about this subject, as type/id")
+    ps.add_argument("--pair", help="everything checked about this pair, either direction, as type/id,type/id")
+    ps.add_argument("--game", default=argparse.SUPPRESS)
+    ps.add_argument("--json", action="store_true")
+    ps.set_defaults(fn=cmd_pairs)
     u = d.add_parser("upload-lore", help="upload a markdown file as a lore subject")
     u.add_argument("file", help="the markdown file")
     u.add_argument("--name", help="the lore name (default: the file's first heading, else the file name)")
