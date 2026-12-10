@@ -640,6 +640,18 @@ def make_fastapi_app(game: Game, *, simulate: bool, pin: str = "") -> FastAPI:
 
     app.add_api_route("/app", app_root, methods=["GET", "HEAD"])
     app.add_api_route("/app/{path:path}", app_route, methods=["GET", "HEAD"])
+    # -- retired legacy routes for surfaces the SPA has taken over ------------
+    # Smoke landed in the app (#905), so the legacy shell's old server path
+    # for it redirects to the SPA page instead of falling through to the
+    # static catch-all, which would serve the legacy shell (#911). The
+    # hash form of the same address (#/smoke) never reaches the server;
+    # the legacy shell's own router redirects that one (web/js/app.js).
+    # Surfaces the SPA has not taken over keep their legacy routes.
+    async def legacy_smoke_redirect(request: Request) -> Response:
+        return Response(status_code=301, headers={"Location": "/app/smoke"})
+
+    app.add_api_route("/smoke", legacy_smoke_redirect, methods=["GET", "HEAD"])
+    app.add_api_route("/smoke/", legacy_smoke_redirect, methods=["GET", "HEAD"])
     app.add_api_route("/{path:path}", static_route,
                       methods=["GET", "HEAD", "POST", "PUT", "DELETE", "PATCH", "OPTIONS"])
     app.add_middleware(_NoCache)

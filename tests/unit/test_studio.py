@@ -5050,6 +5050,24 @@ class ShellContract(unittest.TestCase):
             self.assertEqual((status, data), (200, index), path)
             self.assertEqual(headers.get("content-type"), "text/html")
 
+    def test_legacy_smoke_route_redirects_to_the_app(self):
+        """The retired legacy Smoke address (#911): Smoke landed in the
+        SPA (#905), so the old server path redirects to /app/smoke
+        instead of falling through to the static catch-all and serving
+        the legacy shell. The shell itself and the SPA page are
+        untouched neighbours: the root still serves the shell for the
+        surfaces that have not migrated, and /app/smoke still serves
+        the app's entry page."""
+        for path in ("/smoke", "/smoke/"):
+            status, headers, _ = self.one("GET", path)
+            self.assertEqual((status, headers.get("location")),
+                             (301, "/app/smoke"), path)
+        status, _, data = self.one("GET", "/")
+        self.assertEqual((status, data), (200, (WEB_DIR / "index.html").read_bytes()))
+        status, _, data = self.one("GET", "/app/smoke")
+        self.assertEqual((status, data),
+                         (200, (APP_DIST_DIR / "index.html").read_bytes()))
+
     def test_live_push_capability(self):
         """Slice 3 (#755): info's live_push is the shell's word that it
         serves the websocket — True from this shell, and the rest of the
