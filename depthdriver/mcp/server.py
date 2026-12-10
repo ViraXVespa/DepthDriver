@@ -25,9 +25,11 @@ from depthdriver.core.jobs import Registry
 from depthdriver.data import (add_link, add_pair_record, add_ref, add_ref_rule,
                               all_associations, approve_fill, association_feed,
                               association_words, brick_ref_declaration, create_subject,
-                              find, find_links, find_pair_records, get, graph, place_ref,
-                              ref_tree, reject_fill, remove_pair_record, remove_ref,
-                              remove_ref_rule, rule_feed, rule_words, seed_ref, set_field,
+                              families_with_origin, find, find_links, find_pair_records,
+                              get, graph, lift_facet_refs, place_ref,
+                              ref_tree, reject_fill, remove_family, remove_pair_record,
+                              remove_ref, remove_ref_rule, rule_feed, rule_words,
+                              seed_ref, set_family, set_field,
                               set_many, subject_fills, subject_ref_rules, tag_pool,
                               type_ref_rules, update_link, upload_lore,
                               workflow_ref_declaration, write_data_export)
@@ -422,6 +424,19 @@ def _data_tools() -> list[_Tool]:
                     slot=_opt(_str("the identity slot the sample depicts (default front)")),
                     by=_opt(_str("who wrote it"))),
               _h_refs_seed),
+        _Tool("refs_families", "The reference families in force for the game: the shipped set and the game's own declarations, each with its origin (shipped, game, or game-replaces), the types it plans for, and its slots. Read-only. Not for one subject's pool against the plan, use refs; not for changing a family, use refs_family_set or refs_family_remove.",
+              _args(),
+              lambda s, a: {"families": families_with_origin(s.backend.store.game)}),
+        _Tool("refs_family_set", "Declare one reference family in the game's own ref-families.yaml: the family object carries an id, a label, the types it plans for (a list of the game's types, or \"all\"), and its slots (each an id, a label, optional core mark and fill words). A new id adds a family; an id the game already declares is replaced whole; a shipped family's id replaces the shipped one whole for this game. The shipped catalog is never written. Needs --write. Not for a subject's pool, use refs_add or refs_place.",
+              _args("family", family=_obj("the family declaration: {\"id\": ..., \"label\": ..., \"types\": [...] or \"all\", \"slots\": [{\"id\": ..., \"label\": ..., \"core\": true, \"words\": ...}]}")),
+              _h_refs_family_set),
+        _Tool("refs_family_remove", "Take one family out of the game's own ref-families.yaml: when the game was replacing a shipped family, the shipped one stands again; when the family was the game's own, it is gone. A shipped family the game does not replace cannot be removed — it can only be replaced with refs_family_set. Needs --write.",
+              _args("family", family=_str("the family's id")),
+              _h_refs_family_remove),
+        _Tool("refs_lift_facet", "Lift one subject's hand-written references note — the primary and pool wording in its refs facet, from before the pool existed — into real pool entries: the primary picture becomes the identity front and the sample source, and every picture the pool wording names (a file, or every picture in a named folder) joins the loose pool. Pictures already in the pool are reported, never duplicated; paths naming nothing on disk are reported as skipped. The facet itself is left as written. Needs --write. Not for adding one known picture, use refs_add.",
+              _args("type", "id", type=_str("the subject type"), id=_str("the subject id"),
+                    by=_opt(_str("who wrote it"))),
+              _h_refs_lift_facet),
         _Tool("refs_rules", "A subject's Situations (selection rules): its own and its type's, each read in words with the pictures it would feed from the subject's pool right now. Not for the pool itself, use refs; not for changing the rules, use refs_rule_add or refs_rule_remove.",
               _args("type", "id", type=_str("the subject type"), id=_str("the subject id")),
               _h_refs_rules),
@@ -599,6 +614,22 @@ def _h_refs_seed(server: "Server", args: dict) -> dict:
     server._need_write()
     return seed_ref(server.backend.store, args["type"], args["id"], args["name"],
                     slot=args.get("slot") or "front", by=args.get("by") or server.by)
+
+
+def _h_refs_family_set(server: "Server", args: dict) -> dict:
+    server._need_write()
+    return set_family(server.backend.store.game, args["family"])
+
+
+def _h_refs_family_remove(server: "Server", args: dict) -> dict:
+    server._need_write()
+    return remove_family(server.backend.store.game, args["family"])
+
+
+def _h_refs_lift_facet(server: "Server", args: dict) -> dict:
+    server._need_write()
+    return lift_facet_refs(server.backend.store, args["type"], args["id"],
+                           by=args.get("by") or server.by)
 
 
 def _h_refs_rules(server: "Server", args: dict) -> dict:

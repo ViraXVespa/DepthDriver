@@ -12,7 +12,7 @@ import json
 
 from pathlib import Path
 
-from depthdriver import NAME
+from depthdriver import NAME, yamlio
 from depthdriver.config.find import GameNotFound, find_game
 from depthdriver.config.load import load_game
 from depthdriver.core.backends import FilesBackend, SqliteBackend, _marks_rows, copy_store, db_path_for
@@ -22,10 +22,12 @@ from depthdriver.catalog.bricks import resolve_brick
 from depthdriver.core import catalog
 from depthdriver.data import (LORE_EXTS, SOURCES, add_link, add_pair_record, add_ref,
                               add_ref_rule, all_associations, approve_fill, association_feed,
-                              association_words, brick_ref_declaration, create_subject, find,
-                              find_links, find_pair_records, get, graph, linked_flags,
-                              place_ref, ref_tree, reject_fill, remove_pair_record, remove_ref,
-                              remove_ref_rule, rule_feed, rule_words, seed_ref, set_field,
+                              association_words, brick_ref_declaration, create_subject,
+                              families_with_origin, find,
+                              find_links, find_pair_records, get, graph, lift_facet_refs,
+                              linked_flags, place_ref, ref_tree, reject_fill, remove_family,
+                              remove_pair_record, remove_ref, remove_ref_rule, rule_feed,
+                              rule_words, seed_ref, set_family, set_field,
                               subject_fills, subject_ref_rules, tag_pool, type_ref_rules,
                               update_link, upload_lore, use_words,
                               workflow_ref_declaration, write_data_export)
@@ -530,6 +532,111 @@ def cmd_refs_seed(args) -> int:
         print(json.dumps(doc["refs"], indent=1))
         return 0
     print(f"{type_id}/{subject_id}'s sample source is now {doc['refs']['sample']}")
+    return 0
+
+
+def _family_origin_words(origin: str) -> str:
+    return {"shipped": "ships with DepthDriver",
+            "game": "declared by this game",
+            "game-replaces": "this game replaces the shipped family"}.get(origin, origin)
+
+
+def _show_family(fam: dict) -> None:
+    """One reference family in words: where it comes from, what it plans
+    for, and its slots."""
+    types = fam.get("types")
+    plans = "every type" if types == "all" else ", ".join(types or [])
+    print(f"  {fam.get('label') or fam['id']} ({fam['id']}) — "
+          f"{_family_origin_words(fam.get('origin', ''))}; plans for {plans}")
+    if fam.get("about"):
+        print(f"    {fam['about']}")
+    for slot in fam.get("slots") or []:
+        core = " (core)" if slot.get("core") else ""
+        print(f"    {slot.get('label') or slot['id']} ({slot['id']}){core}")
+        if slot.get("words"):
+            print(f"      {slot['words']}")
+
+
+def cmd_refs_families(args) -> int:
+    try:
+        families = families_with_origin(_store(args).game)
+    except ValueError as exc:
+        print(f"{NAME}: {exc}")
+        return 1
+    if args.json:
+        print(json.dumps(families, indent=1))
+        return 0
+    print("Reference families:")
+    for fam in families:
+        _show_family(fam)
+    return 0
+
+
+def cmd_refs_family_set(args) -> int:
+    try:
+        path = Path(args.file)
+        try:
+            doc = yamlio.load(path)
+        except OSError as exc:
+            raise ValueError(f"cannot read {args.file}: {exc.strerror or exc}") from None
+        family = doc
+        if isinstance(doc, dict) and "family" in doc:
+            family = doc["family"]
+        elif isinstance(doc, dict) and isinstance(doc.get("families"), list):
+            if len(doc["families"]) != 1:
+                raise ValueError("the file must declare one family")
+            family = doc["families"][0]
+        result = set_family(_store(args).game, family)
+    except ValueError as exc:
+        print(f"{NAME}: {exc}")
+        return 1
+    if args.json:
+        print(json.dumps(result, indent=1))
+        return 0
+    print(f"declared the {result['id']} family ({_family_origin_words(result['origin'])})")
+    return 0
+
+
+def cmd_refs_family_remove(args) -> int:
+    try:
+        result = remove_family(_store(args).game, args.family)
+    except ValueError as exc:
+        print(f"{NAME}: {exc}")
+        return 1
+    if args.json:
+        print(json.dumps(result, indent=1))
+        return 0
+    if result["restored"]:
+        print(f"removed this game's {result['id']} family — the shipped one stands again")
+    else:
+        print(f"removed the {result['id']} family")
+    return 0
+
+
+def cmd_refs_lift_facet(args) -> int:
+    try:
+        type_id, subject_id = _split(args.subject)
+        report = lift_facet_refs(_store(args), type_id, subject_id, by=args.by)
+    except ValueError as exc:
+        print(f"{NAME}: {exc}")
+        return 1
+    if args.json:
+        print(json.dumps(report, indent=1))
+        return 0
+    print(f"lifted {type_id}/{subject_id}'s hand-written references note:")
+    if report.get("note"):
+        print(f"  {report['note']}")
+    if report["sample"]:
+        print(f"  sample source: {report['sample']}")
+    for row in report["lifted"]:
+        as_what = f" as {row['as']}" if row.get("as") else ""
+        print(f"  lifted {row['path']}{as_what} (from {row['from']})")
+    for row in report["already"]:
+        print(f"  already there: {row['path']} (from {row['from']})")
+    for row in report["skipped"]:
+        print(f"  skipped {row['name']}: {row['why']}")
+    if not any(report[key] for key in ("lifted", "already", "skipped")) and not report.get("note"):
+        print("  nothing to lift")
     return 0
 
 
@@ -1151,6 +1258,26 @@ def add_parser(sub) -> None:
     rs.add_argument("--by", help="who wrote it (default: [me] name in the host file)")
     rs.add_argument("--json", action="store_true", help="print the record's refs")
     rs.set_defaults(fn=cmd_refs_seed)
+    rfs = d.add_parser("refs-families", help="show the reference families in force: the shipped set and this game's own declarations, each with where it comes from")
+    rfs.add_argument("--game", default=argparse.SUPPRESS)
+    rfs.add_argument("--json", action="store_true", help="print the families as data")
+    rfs.set_defaults(fn=cmd_refs_families)
+    rfset = d.add_parser("refs-family-set", help="declare one reference family in the game's own ref-families.yaml, from a YAML file holding the family (an id, a label, the types it plans for, and its slots); a shipped family's id replaces the shipped one whole")
+    rfset.add_argument("file", help="the YAML file holding the one family declaration")
+    rfset.add_argument("--game", default=argparse.SUPPRESS)
+    rfset.add_argument("--json", action="store_true", help="print the family as written")
+    rfset.set_defaults(fn=cmd_refs_family_set)
+    rfrem = d.add_parser("refs-family-remove", help="take one family out of the game's own ref-families.yaml (a shipped family it replaced stands again; a shipped family itself can only be replaced, never removed)")
+    rfrem.add_argument("family", help="the family's id")
+    rfrem.add_argument("--game", default=argparse.SUPPRESS)
+    rfrem.add_argument("--json", action="store_true", help="print the outcome")
+    rfrem.set_defaults(fn=cmd_refs_family_remove)
+    rlf = d.add_parser("refs-lift-facet", help="lift a subject's hand-written references note (its refs facet's primary and pool prose) into real pool entries: the primary picture becomes the identity front and the sample source, the pool's pictures join the loose pool")
+    rlf.add_argument("subject", help="the subject, as type/id")
+    rlf.add_argument("--game", default=argparse.SUPPRESS)
+    rlf.add_argument("--by", help="who wrote it (default: [me] name in the host file)")
+    rlf.add_argument("--json", action="store_true", help="print the lift report")
+    rlf.set_defaults(fn=cmd_refs_lift_facet)
     rl = d.add_parser("refs-rules", help="show a subject's Situations (selection rules) — its own and its type's — each in words, with the pictures it would feed")
     rl.add_argument("subject", help="the subject, as type/id")
     rl.add_argument("--game", default=argparse.SUPPRESS)

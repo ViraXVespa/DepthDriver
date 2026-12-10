@@ -37,6 +37,7 @@ from depthdriver.data import ref_tree
 from depthdriver.data import remove_ref as data_remove_ref
 from depthdriver.data import seed_ref as data_seed_ref
 from depthdriver.studio import hardware as studio_hardware
+from depthdriver.studio import ref_families as studio_ref_families
 from depthdriver.studio import ref_fills as studio_ref_fills
 from depthdriver.studio import ref_rules as studio_ref_rules
 from depthdriver.studio.run_refs import run_refs
@@ -1806,8 +1807,20 @@ class Backend:
                   "type": n["type"], "name": n["name"], "missing": n["type"] is None}
                  for n in subject_graph["neighbours"]]
         stills = self.stills(doc)
+        # An image field's value names a picture relative to the content
+        # root; the field editor's preview needs that root in the file
+        # route's game-relative form, so it rides on the field spec here
+        # (a copy — the type's own declaration is never annotated).
+        content_root = self.layout.subjects.parent.resolve()
+        try:
+            content_rel = content_root.relative_to(self.root.resolve()).as_posix()
+        except ValueError:
+            content_rel = ""
+        if content_rel == ".":
+            content_rel = ""
         facets = [{"id": fid, "label": (spec.get("label") or fid), "kind": spec.get("kind") or "object",
-                   "fields": spec.get("fields") or []}
+                   "fields": [{**f, **({"file_base": content_rel} if f.get("kind") == "image" else {})}
+                              for f in spec.get("fields") or []]}
                   for fid in self.game.facets(doc["type"])
                   for spec in [self.game.facet_spec(doc["type"], fid)] if spec is not None]
         try:
@@ -2292,6 +2305,8 @@ class Backend:
         tree["addable"] = addable
         tree["situations"] = studio_ref_rules.rules_payload(self, doc)
         tree["fills"] = studio_ref_fills.fills_payload(self, doc)
+        tree["families_editor"] = studio_ref_families.families_payload(self)
+        tree["facet_note"] = studio_ref_families.facet_note(self, doc)
         return tree
 
     def refs_add_upload(self, subject_id: str, body: dict) -> dict:
