@@ -6093,7 +6093,7 @@ class WatchTests(unittest.TestCase):
 
         def progress(line):
             self._progress(line)
-            if "nothing owed" in line:
+            if "checking again later" in line:
                 watcher.stop()
 
         watcher.progress = progress
@@ -6114,7 +6114,7 @@ class WatchTests(unittest.TestCase):
 
         def progress(line):
             self._progress(line)
-            if "nothing owed" in line:
+            if "checking again later" in line:
                 watcher.stop()
 
         watcher.progress = progress
@@ -6136,7 +6136,7 @@ class WatchTests(unittest.TestCase):
 
         def progress(line):
             self._progress(line)
-            if "nothing owed" in line:
+            if "checking again later" in line:
                 watcher.stop()
 
         watcher.progress = progress
