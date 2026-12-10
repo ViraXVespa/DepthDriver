@@ -1,55 +1,52 @@
-"""Studio server, the FastAPI shell (serving migration slices 1–3, #713/#754/#755).
+"""Studio server, the FastAPI shell (serving migration #712, slices 1–4).
 
-The same studio through a new front door. Vira ruled (issue #710, Option A)
-that the hand-rolled stdlib server gives way to FastAPI + uvicorn, migrated
-gradually behind the existing API contract:
+The studio's serving layer: FastAPI + uvicorn, the studio's only shell
+since the #756 cutover retired the hand-rolled stdlib handler. Vira
+ruled the move in issue #710 (Option A: an established framework,
+migrated gradually behind the existing API contract); it landed as:
 
 - Slice 1 (#713): the static web files and the file/media routes
   (/api/studio/file, /api/studio/smoke-file, /api/studio/bench-file, and
-  /api/studio/smoke-preview when the backend grows it — #708) are served
-  here, byte-for-byte what server.py's stdlib handler answers for them:
-  same bodies, same content types (including the .glb registration
-  server.py makes), same Cache-Control, the same PIN gate (static open,
-  /api/studio/* behind the cookie). (bench-file was missed in slice 1 and
-  joined in slice 2.)
+  /api/studio/smoke-preview — #708) are served here, byte-for-byte what
+  the stdlib handler answered for them: same bodies, same content types
+  (including the .glb registration server.py makes), same Cache-Control,
+  the same PIN gate (static open, /api/studio/* behind the cookie).
+  (bench-file was missed in slice 1 and joined in slice 2.)
 - Slice 2 (#754): the JSON API moved. Every entry in Api.routes is a
   FastAPI route of its own here, calling the same route function (and
   through it the same Backend) Api.handle calls, with Api's own error
-  mapping — the route table stays the single source of truth for both
-  shells. Api.handle remains only as the fallback for paths and methods
-  the table has no entry for, where its own "no route" 404 is the answer
-  either way. tests/unit/test_studio.py's ShellParity sweeps the surfaces
-  against both shells and compares the answers.
+  mapping — the route table stays the single source of truth.
+  Api.handle remains only as the fallback for paths and methods the
+  table has no entry for, where its own "no route" 404 is the answer.
 - Slice 3 (#755): live push. A websocket at /api/studio/live streams the
-  jobs list, per-job views and the smoke watcher's state as they change —
-  every payload produced by Api's own reads, so the pushed state is the
-  polling state. This shell's only: the stdlib handler has no websocket,
-  and the page keeps polling there (and whenever the socket is down).
-  The one answer that differs by shell is info's `live_push` capability
-  word (True here, False there — the page attempts the socket only where
-  it is offered, so a shell without the channel is never asked noisily);
-  ShellParity pins it as a named divergence beside the SPA fallback.
-- Byte-compatibility is deliberate, not aspirational: files are read whole
-  and sent as one response, exactly like the stdlib handler — no range or
-  streaming yet. Those are later slices' unlocks, landed on purpose, not
-  smuggled into a substitution that promises identical answers. The one
-  named divergence: a path that is nothing on disk answers with the SPA
-  entry page instead of the 404 page (the SPA fallback, #714) — client-side
-  routing needs it, and the shell is its permanent home. Its sibling,
-  landed with SPA step 0 (#757): the /app/ tree — the new app's committed
-  bundle, served with its own fallback inside the app — exists only here;
-  the stdlib shell predates the app and answers its 404 for those paths,
-  exactly as it does for the fallback. The parity tests name both.
+  jobs list, per-job views and the smoke watcher's state as they change
+  — every payload produced by Api's own reads, so the pushed state is
+  the polling state. info's `live_push` capability word says the
+  channel is offered: the page attempts the socket only where it is,
+  and polls whenever the socket is down.
+- Slice 4 (#756): the cutover. The stdlib handler, its make_server and
+  the --server stdlib rollback flag are removed, and the cross-shell
+  parity suites became this shell's standing contract suite
+  (tests/unit/test_studio.py's ShellContract). Two behaviours that were
+  divergences under the twin shells are simply this shell's contract
+  now: the SPA fallback (#714) — a path that is nothing on disk answers
+  with the SPA entry page instead of the 404 page, because client-side
+  routing needs it — and the /app/ tree (SPA step 0, #757), the new
+  app's committed bundle, served with its own fallback inside the app.
 
-Run story: `dd studio` starts this shell by default (uvicorn, ONE worker —
-the jobs registry lives in this process, exactly as it did under the stdlib
-server; several workers would split it in two). The StudioServer task on
-the laptop launches the same `dd studio` command it always has; only what
-the command starts changed. `--server stdlib` remains as the rollback: it
-starts server.py's handler, unchanged, with no redeploy needed. Route
-functions that touch the Backend are plain blocking calls, so they run in
-Starlette's thread pool (via run_in_threadpool) and never stall uvicorn's
-event loop.
+Byte-compatibility with the retired handler is deliberate, not
+aspirational: files are read whole and sent as one response, exactly
+like the stdlib handler read them — no range or streaming yet. Those
+are later slices' unlocks, landed on purpose, not smuggled into a
+substitution that promises identical answers.
+
+Run story: `dd studio` starts this shell (uvicorn, ONE worker — the
+jobs registry lives in this process, exactly as it did under the stdlib
+server; several workers would split it in two). The StudioServer task
+on the laptop launches the same `dd studio` command it always has.
+Route functions that touch the Backend are plain blocking calls, so
+they run in Starlette's thread pool (via run_in_threadpool) and never
+stall uvicorn's event loop.
 """
 from __future__ import annotations
 
@@ -86,11 +83,11 @@ from .backend import ApiError
 from .server import APP_DIST_DIR, COOKIE, MAX_BODY, WEB_DIR, make_api
 
 
-# ---- replies, in server.py's exact shapes ---------------------------------------
+# ---- replies, in the serving contract's exact shapes ----------------------------
 
 def _raw(status: int, ctype: str, data: bytes) -> Response:
     # An explicit Content-Type header (never media_type=): Starlette appends
-    # "; charset=..." to text/* media types, and the stdlib handler sends the
+    # "; charset=..." to text/* media types, and the contract sends the
     # bare guessed type. Byte-parity starts at the headers we control.
     return Response(content=data, status_code=status, headers={"Content-Type": ctype})
 
@@ -216,9 +213,8 @@ def _static(request: Request) -> Response:
     if not path.exists():
         # The SPA fallback (umbrella #714): a path that is nothing on disk is
         # a page the client-side router owns, so answer with the entry page
-        # instead of the 404 page. Only here — every existing file, directory,
-        # redirect and /api answer is untouched, and the stdlib shell keeps
-        # answering its 404 (the parity tests name this one divergence).
+        # instead of the 404 page. Every existing file, directory, redirect
+        # and /api answer is untouched by it; the contract tests pin it.
         index = WEB_DIR / "index.html"
         if index.exists():
             return _serve_file(request, index)
@@ -256,14 +252,14 @@ def _app_static(request: Request) -> Response:
 # ---- the JSON API surfaces (slice 2, #754) -----------------------------------------
 #
 # Api.routes is the API's single source of truth: (method, regex, function)
-# entries the stdlib handler's dispatcher scans in table order. This shell
-# turns each entry into a FastAPI route of its own — same order, same path
+# entries Api.handle's dispatcher scans in table order. This shell turns
+# each entry into a FastAPI route of its own — same order, same path
 # shapes, the path groups constrained by convertors carrying the entry's own
 # group regexes, so the router claims exactly the requests Api.handle would
 # claim and in the same order. Each handler calls the entry's function (and
-# through it the same Backend) with Api's own error mapping, in the stdlib
-# shell's order: a POST's body is parsed before the PIN is checked, the PIN
-# before the call.
+# through it the same Backend) with Api's own error mapping, in the
+# contract's order: a POST's body is parsed before the PIN is checked, the
+# PIN before the call.
 
 class _Group(Convertor):
     """A path convertor carrying one Api route group's regex; the value
@@ -330,11 +326,10 @@ def _template(pattern: str) -> str:
 # by `since` exactly the way the poll loop slices it; the client merges
 # the slices with the same merge it already applies to poll answers.
 #
-# The channel is this shell's only: the stdlib handler has no websocket,
-# so under `--server stdlib` the path is not served and the page keeps
-# polling — the rollback's behaviour is the pre-slice behaviour, whole.
-# Polling also remains the page's fallback whenever the socket is down
-# (jobs.js: the poll loops run unless the socket is live).
+# Polling remains the page's fallback whenever the socket is down
+# (jobs.js: the poll loops run unless the socket is live), and surfaces
+# that never offer the channel (the static demo, whose info answers
+# live_push False) poll as they always have.
 
 _LIVE_TICK = 0.5  # seconds between change checks on one connection
 
@@ -413,8 +408,9 @@ class _LiveFeed:
 # ---- the app ----------------------------------------------------------------------
 
 class _NoCache:
-    """Every stdlib response carries Cache-Control: no-cache (its end_headers
-    adds it unconditionally); so does every response here. The one exception
+    """Every response carries Cache-Control: no-cache (the serving
+    contract's rule, carried over from the retired handler's end_headers,
+    which added it unconditionally). The one exception
     is the SPA's hashed assets (/app/assets/): their names are their content
     hashes, so the app route serves them immutable and this middleware
     leaves them alone (SPA design §3.1)."""
@@ -441,9 +437,10 @@ def make_fastapi_app(game: Game, *, simulate: bool, pin: str = "") -> FastAPI:
     api: Api = make_api(game, simulate)
     api.live_push = True  # this shell serves /api/studio/live (#755); info says so
 
-    # No docs/openapi routes: /docs is a static path here, and the stdlib
-    # server 404s it. The shell must not invent pages the old one never had.
+    # No docs/openapi routes: /docs is a static path here, and the retired
+    # server 404'd it. The shell must not invent pages the studio never had.
     app = FastAPI(docs_url=None, redoc_url=None, openapi_url=None)
+    app.state.api = api  # the handle FastAPIServer.api exposes (below)
 
     def authed(request: Request) -> bool:
         if not pin:
@@ -455,8 +452,9 @@ def make_fastapi_app(game: Game, *, simulate: bool, pin: str = "") -> FastAPI:
         return False
 
     async def body_of(request: Request) -> dict | Response:
-        """server.py's _body: the same size cap and the same two 400s, in the
-        same order (a malformed body is answered before the PIN is checked)."""
+        """The request body's read: the contract's size cap and its two
+        400s, in its order (a malformed body is answered before the PIN
+        is checked)."""
         length = int(request.headers.get("Content-Length", 0) or 0)
         if length > MAX_BODY:
             return _json(413, {"error": "request too large"})
@@ -614,7 +612,8 @@ def make_fastapi_app(game: Game, *, simulate: bool, pin: str = "") -> FastAPI:
             return Response(content=b"", status_code=got.status_code,
                             headers=dict(got.headers))
         if request.method == "POST":
-            # The stdlib handler's do_POST answers every non-API POST itself.
+            # The retired handler's do_POST answered every non-API POST
+            # itself, with its 404 page; the contract keeps that answer.
             return _error_page(404)
         return _error_page(501, f"Unsupported method ({request.method!r})")
 
@@ -626,7 +625,7 @@ def make_fastapi_app(game: Game, *, simulate: bool, pin: str = "") -> FastAPI:
     if hasattr(api.b, "resolve_smoke_preview"):
         # #708's preview copies are a file/media route of exactly this shape.
         # The route stands ready the moment the backend grows the resolver;
-        # until then the path delegates and 404s as the stdlib server does.
+        # until then the path delegates and 404s as it always has.
         app.add_api_route("/api/studio/smoke-preview", smoke_preview_route, methods=["GET"])
     for _method, _pattern, _fn in api.routes:
         app.add_api_route(_template(_pattern), surface(_method, _fn), methods=[_method])
@@ -650,10 +649,11 @@ def make_fastapi_app(game: Game, *, simulate: bool, pin: str = "") -> FastAPI:
 # ---- the server handle --------------------------------------------------------------
 
 class FastAPIServer:
-    """uvicorn behind the stdlib server's handle — serve_forever / shutdown /
-    server_close / server_address — so `dd studio` and the test suite drive
-    either shell the same way. One worker, always: the jobs registry lives in
-    this process (see the module docstring)."""
+    """uvicorn behind the server handle the studio has always presented —
+    serve_forever / shutdown / server_close / server_address, and the Api
+    itself as `.api` — so `dd studio` and the test suite drive it the way
+    they drove the stdlib server before the cutover. One worker, always:
+    the jobs registry lives in this process (see the module docstring)."""
 
     def __init__(self, app: FastAPI, *, host: str, port: int):
         verbose = bool(os.environ.get("DD_STUDIO_VERBOSE"))
@@ -662,6 +662,11 @@ class FastAPIServer:
             access_log=verbose, log_level="info" if verbose else "warning",
             proxy_headers=False, server_header=False, date_header=False)
         self._uvicorn = uvicorn.Server(config)
+        self._app = app
+
+    @property
+    def api(self) -> Api:
+        return self._app.state.api
 
     def serve_forever(self) -> None:
         self._uvicorn.run()
@@ -687,7 +692,8 @@ class FastAPIServer:
 
 def make_fastapi_server(game: Game, *, host: str, port: int, simulate: bool,
                         pin: str = "") -> FastAPIServer:
-    """make_server's twin for the FastAPI shell: same arguments, same handle."""
+    """The studio's server: the arguments and the handle the stdlib
+    make_server presented, over the FastAPI shell."""
     return FastAPIServer(make_fastapi_app(game, simulate=simulate, pin=pin),
                          host=host, port=port)
 
