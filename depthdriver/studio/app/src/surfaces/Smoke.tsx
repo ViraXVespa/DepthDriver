@@ -267,7 +267,7 @@ export function Smoke() {
         applySkip(row, res.skip);
       }
       advanceGroup(actedKey);
-      show(`Skipped ${members.length} cases — they come back at the end of the queue.`, "done");
+      show(`Skipped ${members.length} ${members.length === 1 ? "case" : "cases"} — they come back at the end of the queue.`, "done");
     } catch (e) {
       fail(e);
     }
@@ -280,7 +280,7 @@ export function Smoke() {
         applyReview(row, res.review);
       }
       advanceGroup(actedKey);
-      show(`Reviewed ${members.length} cases.`, "done");
+      show(`Reviewed ${members.length} ${members.length === 1 ? "case" : "cases"}.`, "done");
     } catch (e) {
       fail(e);
     }
@@ -304,9 +304,9 @@ export function Smoke() {
         return false;
       }
       advanceGroup(actedKey);
-      show(`Noted and reviewed ${members.length} cases.`, "done");
+      show(`Noted and reviewed ${members.length} ${members.length === 1 ? "case" : "cases"}.`, "done");
     } else {
-      show(`Noted ${members.length} cases.`, "done");
+      show(`Noted ${members.length} ${members.length === 1 ? "case" : "cases"}.`, "done");
     }
     return true;
   };
