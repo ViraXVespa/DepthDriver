@@ -9710,6 +9710,7 @@
         "id": "sim-coin",
         "links": [],
         "name": "Sim Coin",
+        "pair_records": [],
         "prompts": {
           "detail": "",
           "steps": {}
@@ -11153,6 +11154,7 @@
           }
         ],
         "name": "Sim Hero",
+        "pair_records": [],
         "prompts": {
           "detail": "",
           "steps": {}
@@ -13590,6 +13592,7 @@
         "id": "sim-slime",
         "links": [],
         "name": "Sim Slime",
+        "pair_records": [],
         "prompts": {
           "detail": "",
           "steps": {}
