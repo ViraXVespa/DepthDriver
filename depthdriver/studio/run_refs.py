@@ -25,7 +25,7 @@ def run_refs(backend, doc: dict, step: str, w: dict,
     what is left."""
     from depthdriver import shared
     from depthdriver.comfy import workflows as W
-    from depthdriver.data.refs import assemble_refs, run_pool
+    from depthdriver.data.refs import assemble_refs, associations_for_run, run_pool
     from depthdriver.style import compose as compose_mod
     from depthdriver.style.compose import PICTURE_KINDS
 
@@ -57,7 +57,9 @@ def run_refs(backend, doc: dict, step: str, w: dict,
                                  room=max(0, slots - working),
                                  refuse_overflow=not working,
                                  situation={"step": step, "kind": w["kind"],
-                                            "workflow": w["id"]})
+                                            "workflow": w["id"]},
+                                 associations=associations_for_run(
+                                     backend.game, doc["type"], step, w))
     except ValueError as exc:
         return {"error": str(exc), "pool": shown_pool, "slots": slots}
 

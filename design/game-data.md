@@ -455,14 +455,15 @@ summary:
   tested through a first-class `picked` leaf in the condition trees above — authored, validatable content,
   with presenting, deciding, recording and evaluating all staying game-side.
 
-## 3.9 Reference pictures: the pool and the planned tree (slices 1–3 shipped)
+## 3.9 Reference pictures: the pool and the planned tree (slices 1–5 shipped)
 
 The full design is the subject-references design (v2, issue #726): a subject owns a **pool** of reference
 pictures, organised by a **planned tree** that is computed, never stored, and later slices add generated
 fills and selection (by pick, by rule, by workflow or brick). Slice 1 (#746) ships the pool worked by hand;
 slice 2 (#766) ships selection — what a run is fed, below; slice 3 (#767) ships the Situations —
 selection rules as data, with the studio rule editor; slice 4 (#768) ships gap generation — the tree
-grown from one sample source, at the end:
+grown from one sample source; slice 5 (#769) ships associations — workflows and bricks declaring the
+refs they need, so a run through them configures itself, at the end:
 
 - **The record carries the pool**: `refs.pool` entries name a file by a content-relative path, the family
   and slot the entry sits in when placed, and where it came from (`provided`, `generated`, `kept`).
@@ -494,8 +495,9 @@ from layers in order, and the run record says what happened:
 
 - **The layers**: (1) the run's working pictures (the caller's own inputs — not references, they keep
   their place first); (2) **the per-request pick** — pool entries the user named for this run alone
-  (`plan(pick=...)`, the studio run form's refs line, `dd run --pick`), spent with the run; (3) workflow
-  and brick associations (slice 5, not yet); (4) **subject rules** and (5) **type rules** — the
+  (`plan(pick=...)`, the studio run form's refs line, `dd run --pick`), spent with the run; (3) **the
+  associations** — the refs the run's own machinery declares (slice 5, below): the brick step's own
+  declaration first, then the whole brick's, then the workflow's; (4) **subject rules** and (5) **type rules** — the
   Situations, below; (6) **the game default** — the subject's identity entries in the plan's own order (the
   identity family's slots in declaration order, pool order within a slot); (7) **the style lock's refs**,
   the floor. A picture named by two layers is fed once, credited to the higher layer. Within the
@@ -507,7 +509,8 @@ from layers in order, and the run record says what happened:
 - **Trimming replaces the bare refusal**: the ref layers fill the picture slots the working pictures
   leave; overflow drops from the bottom (style first, then the default, then the type's rules, then
   the subject's, then the pick) and every drop
-  is named in the plan's warnings and in the record as dropped. The one refusal that stands: a run
+  is named in the plan's warnings and in the record as dropped (the associations give up their refs
+  after the rules and before the pick). The one refusal that stands: a run
   carrying no working pictures whose pick + identity alone outnumber the slots is refused in plain
   words naming the slot count — those refs must lead, and there is nowhere honest to put them.
   `drop` (the run form's "leave out of this run", `dd run --drop`) names refs to leave out of one run;
@@ -517,8 +520,9 @@ from layers in order, and the run record says what happened:
   entry whose file is not there is skipped with a warning (the pool sweep flags the entry itself).
 - **The record**: every record a run feeds (the studio's used entries, the smoke ledger's request,
   `dd run`'s dry-run output) names each fed ref — its path, its file name, and **who chose it**
-  (`pick`, `rule`, `default`, `style`; a rule's entries also carry `via` — `subject` or `type`, the
-  level whose Situation chose them; `association` joins when its slice lands) — with the refs
+  (`pick`, `association`, `rule`, `default`, `style`; a rule's entries also carry `via` — `subject`
+  or `type`, the level whose Situation chose them; an association's carry `via` naming who brought
+  them — `workflow:<id>` or `brick:<id>`, with `/<step>` for a brick step's own declaration) — with the refs
   selected but not fed standing beside them as dropped. The pre-flight card shows the same assembly
   before the run (from `run-plan`, computed by the same `assemble_refs`), so what the card promises is
   what the run does.
@@ -587,3 +591,34 @@ Gap generation (slice 4, #768) — **fills**: DepthDriver grows the tree from th
   and the run itself starts (on a background thread, cancellable, its progress in the payload).
   Practice mode runs the whole loop with generation and the reviewer faked; the fill stands
   proposed, marked simulated.
+
+Associations (slice 5, #769) — a **workflow** or a **brick** declares the refs it needs, and a run
+through it is fed them without anyone picking by hand:
+
+- **The declaration** is a `refs:` key in the workflow's catalog entry or in the brick's file —
+  the brick's own, or one step's, a step speaking for itself before its brick. It names
+  `families` (the Situations' use-name grammar: a family, or one slot as `family/slot`), `files`
+  (pictures the game keeps outside any subject's pool, named by content-relative path — a picture
+  shared by every subject it is fed to), and/or `sets` (the game's named shared ref sets, below).
+  A family feeds the subject's filled slots in the plan's order; whether a family plans for the
+  run's type is judged per run, never at declaration time.
+- **Named shared ref sets**: a game's config (`[refs] sets` in `depthdriver.toml`) names sets of
+  shared pictures — a set is a plain list of content-relative picture paths. A set is the game's
+  own vocabulary: an association may name one the game does not have (the declaration travels with
+  the workflow or brick, the sets live with the game), and at run time that warns and feeds nothing
+  rather than refusing the run.
+- **Writing is strict, running is tolerant** — the Situations' split. Reading a declaration
+  refuses in plain words when it names a family or slot that does not exist, an absolute file
+  path, a non-picture file, or a key that is not families/files/sets. At run time a renamed
+  family, a missing shared picture or an unknown set warns and the run is made from the rest —
+  a stale association never breaks every run it rides. An association's refs can be left out of
+  one run by `drop`, like any other ref.
+- **Surfaces**: the data layer's verbs (`workflow_ref_declaration`, `brick_ref_declaration`,
+  `associations_for_run`, `association_feed`, `association_words`, `all_associations`, `ref_sets`)
+  are reached as `dd data refs-associations` (no selector surveys every workflow and brick;
+  `--workflow`/`--brick`/`--step` reads one declaration; `--subject` shows what it would feed
+  from that subject's pool right now) and the MCP `refs_associations` tool. The studio's
+  pre-flight card shows the same assembly as a run's, and an association's refs are labelled
+  there in words — the workflow or brick that brings them is named. Declarations are edited in
+  their catalog and brick files; there is no studio editor for them, as there is none for a
+  type's Situations.
