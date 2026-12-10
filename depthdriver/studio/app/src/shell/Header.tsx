@@ -9,6 +9,16 @@ import { ageWords, comfyWords, comfyWorking, fetchComfy, fetchJobs, watcherStall
 // button. When space runs out the elements shed in the design's
 // order: ticker words, then the jobs percent, then the eyebrow. The
 // menu button, the bug button and the title never shed.
+//
+// One bounded exception to that order (issue #1039): when the ticker
+// carries the stall warning ("Watch looks stuck" — the one
+// safety-relevant ticker state, and its longest phrase), the title
+// eyebrow and the title block's width guarantee shed BEFORE the
+// ticker words. Under the standing order the warning truncated to
+// "Watch looks st…" at phone width, illegible in exactly the state
+// it exists for. The title itself still never sheds; only the
+// eyebrow above it and the block's min-width go, and only while the
+// warning stands.
 
 export interface HeaderInfo {
   title: string;
@@ -230,6 +240,25 @@ export function Header({
   simulated: boolean;
   onMenu: () => void;
 }) {
+  // The stall read, shared with the Ticker below through the query
+  // cache (same key, one fetch): the shed exception above keys off
+  // exactly the state the Ticker words as "Watch looks stuck" — a
+  // waiting watch aged past the Smoke page's warning threshold, with
+  // no work in progress and the server not down.
+  const comfy = useQuery({
+    queryKey: ["comfy"],
+    queryFn: fetchComfy,
+    refetchInterval: 5000,
+    retry: false,
+    enabled: !simulated,
+  });
+  const c = comfy.data;
+  const stalled =
+    !simulated &&
+    !!c &&
+    !comfyWorking(c) &&
+    c.state !== "down" &&
+    watcherStalled(c, Date.now());
   return (
     <header className="flex h-[var(--header-h)] items-center gap-2 border-b border-line bg-bg px-3 max-[480px]:gap-1.5 max-[480px]:px-2">
       <button
@@ -251,10 +280,14 @@ export function Header({
           &#8249;
         </button>
       )}
-      <div className="flex min-w-[40%] flex-1 flex-col justify-center gap-px overflow-hidden">
-        <div className="t-micro overflow-hidden whitespace-nowrap text-ellipsis text-ink-2 max-[380px]:hidden">
-          {info.eyebrow}
-        </div>
+      <div
+        className={`flex ${stalled ? "min-w-0" : "min-w-[40%]"} flex-1 flex-col justify-center gap-px overflow-hidden`}
+      >
+        {!stalled && (
+          <div className="t-micro overflow-hidden whitespace-nowrap text-ellipsis text-ink-2 max-[380px]:hidden">
+            {info.eyebrow}
+          </div>
+        )}
         <h1 className="t-title m-0 overflow-hidden whitespace-nowrap text-ellipsis">
           {info.title}
         </h1>
