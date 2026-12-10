@@ -284,6 +284,15 @@ class Compare(unittest.TestCase):
         flipped = compare.place(base, ref, 1.0, 1, (1, 1), (20, 20), flip_x=True)
         self.assertEqual(flipped["image"].getpixel((20, 20))[:3], (0, 0, 0))   # mirrored: the pixel moved to x=2
 
+    def test_place_overlay_defaults_to_full_strength(self):
+        # issue #831: no opacity argument must mean a faithful composite, not a silent half-strength ghost
+        base = solid((40, 40), (0, 0, 200))
+        ref = Image.new("RGBA", (4, 4), (255, 0, 0, 255))
+        res = compare.place(base, ref, anchor_ref=(0, 0), anchor_base=(10, 10))
+        self.assertEqual(res["image"].getpixel((10, 10))[:3], (255, 0, 0))
+        half = compare.place(base, ref, opacity=0.5, anchor_ref=(0, 0), anchor_base=(10, 10))
+        self.assertEqual(half["image"].getpixel((10, 10))[:3], (127, 0, 100))   # an asked-for blend still blends
+
     def test_overlap_scores_shapes_not_canvases(self):
         a = figure(64)
         b = a.resize((128, 128), Image.Resampling.LANCZOS)     # same shape, bigger canvas
@@ -506,6 +515,18 @@ class Cli(Files):
             self.assertEqual(doc["tool"], call[0])
             for path in doc.get("outputs", []):
                 self.assertTrue(Path(path).is_file(), (call, path))
+
+    def test_overlay_cli_defaults_to_full_strength(self):
+        # issue #831: `dd img overlay` (and img_overlay, whose schema derives from this parser) with no
+        # --opacity must report and apply opacity 1.0, not ghost the source at half strength
+        base = self.save(solid((32, 32), (0, 0, 200)), "base.png")
+        ref = self.save(Image.new("RGBA", (8, 8), (255, 0, 0, 255)), "ref.png")
+        o, _ = run_cli("overlay", base, ref, "--anchor-ref", "0,0", "--anchor-base", "4,4",
+                       "--out", self.path("ov.png"), "--json")
+        doc = json.loads(o)
+        self.assertTrue(doc["ok"], doc)
+        self.assertEqual(doc["opacity"], 1.0)
+        self.assertEqual(Image.open(self.path("ov.png")).convert("RGB").getpixel((4, 4)), (255, 0, 0))
 
     def test_text_output_and_default_out_dir(self):
         sprite = self.save(figure(32), "f.png")
