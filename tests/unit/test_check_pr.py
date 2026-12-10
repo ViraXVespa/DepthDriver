@@ -20,10 +20,15 @@ def commands(steps):
     return [" ".join(str(c) for c in cmd) for _name, cmd, _env in steps]
 
 
+def flatten(chains):
+    return [step for chain in chains for step in chain]
+
+
 class E2eGate(unittest.TestCase):
     def test_flag_on_and_needed_runs_both_suites(self):
-        steps, notice = cp.plan_e2e(STUDIO_CHANGE, True, STARTER, HOST)
+        chains, notice = cp.plan_e2e(STUDIO_CHANGE, True, STARTER, HOST)
         self.assertIsNone(notice)
+        steps = flatten(chains)
         cmds = commands(steps)
         self.assertEqual(len([c for c in cmds if "tests/e2e/e2e.py" in c]), 2)
         self.assertTrue(any("--shots e2e-shots/minigame" in c for c in cmds))
@@ -33,21 +38,54 @@ class E2eGate(unittest.TestCase):
         self.assertEqual(len(init), 1)
         self.assertEqual(init[0][2], {"DD_HOST_FILE": str(HOST)})
 
+    def test_suites_are_two_chains_and_the_starter_chain_keeps_its_order(self):
+        chains, _notice = cp.plan_e2e(STUDIO_CHANGE, True, STARTER, HOST)
+        self.assertEqual(len(chains), 2)
+        self.assertEqual([s[0] for s in chains[0]], ["e2e, practice mode, fake game"])
+        self.assertEqual([s[0] for s in chains[1]],
+                         ["e2e starter game, from a fresh dd init",
+                          "e2e, practice mode, starter types"])
+
     def test_flag_off_and_needed_prints_the_notice_and_runs_nothing(self):
-        steps, notice = cp.plan_e2e(STUDIO_CHANGE, False, STARTER, HOST)
-        self.assertEqual(steps, [])
+        chains, notice = cp.plan_e2e(STUDIO_CHANGE, False, STARTER, HOST)
+        self.assertEqual(chains, [])
         self.assertEqual(notice, "check_pr: e2e: needed for this change but not run — "
                                  "pass --e2e to run it locally, or CI will run it")
 
     def test_flag_off_and_not_needed_is_unchanged(self):
-        steps, notice = cp.plan_e2e(PLAIN_CHANGE, False, STARTER, HOST)
-        self.assertEqual(steps, [])
+        chains, notice = cp.plan_e2e(PLAIN_CHANGE, False, STARTER, HOST)
+        self.assertEqual(chains, [])
         self.assertIsNone(notice)
 
     def test_flag_on_and_not_needed_still_runs_nothing(self):
-        steps, notice = cp.plan_e2e(PLAIN_CHANGE, True, STARTER, HOST)
-        self.assertEqual(steps, [])
+        chains, notice = cp.plan_e2e(PLAIN_CHANGE, True, STARTER, HOST)
+        self.assertEqual(chains, [])
         self.assertIsNone(notice)
+
+
+def py_step(name, code):
+    return (name, [sys.executable, "-c", code], None)
+
+
+class StepChains(unittest.TestCase):
+    def test_all_passing_chains_report_no_failure(self):
+        chains = [[py_step("a1", "")], [py_step("b1", ""), py_step("b2", "")]]
+        self.assertIsNone(cp.run_step_chains(chains))
+
+    def test_first_failure_in_original_order_is_named(self):
+        chains = [[py_step("a1", "import sys; sys.exit(3)")],
+                  [py_step("b1", "import sys; sys.exit(2)")]]
+        self.assertEqual(cp.run_step_chains(chains), "a1")
+
+    def test_a_chain_stops_at_its_own_first_failure(self):
+        import tempfile
+        with tempfile.TemporaryDirectory() as tmp:
+            marker = Path(tmp) / "reached"
+            chains = [[py_step("a1", "import sys; sys.exit(1)"),
+                       py_step("a2", f"open({str(marker)!r}, 'w').write('x')")],
+                      [py_step("b1", "")]]
+            self.assertEqual(cp.run_step_chains(chains), "a1")
+            self.assertFalse(marker.exists())
 
     def test_the_flag_is_wired_into_the_parser(self):
         r = subprocess.run([sys.executable, str(REPO / "tools" / "check_pr.py"), "--help"],

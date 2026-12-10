@@ -34,7 +34,10 @@ init, and the wheel build + install smoke. Stops at the first failing step.
 
 The e2e suites are opt-in locally: they run here only with --e2e, as the
 last steps, and only when the change needs them (the studio or the e2e run
-itself changed). Without --e2e they never run locally; when the change
+itself changed). The two suites run concurrently (plan_e2e returns them
+as independent chains): they are separate processes with separate game
+copies, ports and screenshot directories, so the local wall is the longer
+suite, not the sum. Without --e2e they never run locally; when the change
 needs them the script says so in plain words at the end instead of staying
 silent. CI's own gate is unchanged (tools/affected_tests.py --e2e-needed
 is the same gate CI uses): CI runs the e2e jobs on a PR exactly when this
@@ -155,53 +158,104 @@ def _shard_spec(spec: str) -> tuple[int, int]:
 
 
 def plan_e2e(files: list[str], want_e2e: bool, starter: Path, host: Path
-             ) -> tuple[list[tuple[str, list[str], dict[str, str] | None]], str | None]:
-    """The local e2e steps for this change, and a notice to print instead.
+             ) -> tuple[list[list[tuple[str, list[str], dict[str, str] | None]]], str | None]:
+    """The local e2e step chains for this change, and a notice to print instead.
 
     E2e runs locally only when it is both needed (the studio or the e2e run
     itself changed) and asked for (--e2e). Needed but not asked for is never
     a silent skip: the caller prints the returned notice. Not needed means
-    no steps and no notice, whatever was asked for."""
+    no chains and no notice, whatever was asked for.
+
+    The steps come back as two independent chains that run CONCURRENTLY
+    (run_step_chains): the fake-game suite on its own, and the starter
+    chain (dd init, then the starter suite — the suite needs the init, so
+    those two stay in order). The two suites are separate processes with
+    separate temp game copies, ephemeral server ports and screenshot
+    directories, so running them side by side changes nothing either one
+    observes; the wall time becomes the longer chain, not the sum. Inside
+    one suite there is no such split: its four scenarios share one server,
+    one browser and one mutable game copy, and later scenarios read state
+    the earlier ones created — see issue #860 for that assessment."""
     if not affected_tests.e2e_needed(files):
         return [], None
     if not want_e2e:
         return [], E2E_NOTICE
-    steps: list[tuple[str, list[str], dict[str, str] | None]] = [
+    minigame: list[tuple[str, list[str], dict[str, str] | None]] = [
         ("e2e, practice mode, fake game",
          [VENV, "tests/e2e/e2e.py", "--shots", "e2e-shots/minigame"], None),
+    ]
+    starter_chain: list[tuple[str, list[str], dict[str, str] | None]] = [
         ("e2e starter game, from a fresh dd init",
          [VENV, "dd.py", "init", str(starter), "--name", "Starter"],
          {"DD_HOST_FILE": str(host)}),
         ("e2e, practice mode, starter types",
          [VENV, "tests/e2e/e2e.py", "--game", str(starter), "--shots", "e2e-shots/starter"], None),
     ]
-    return steps, None
+    return [minigame, starter_chain], None
+
+
+def run_step_chains(chains: list[list[tuple[str, list[str], dict[str, str] | None]]]) -> str | None:
+    """Run step chains concurrently; steps within a chain run in order.
+
+    Returns the name of the first failing step in the chains' original
+    order, or None when everything passed. A chain stops at its own first
+    failure (later steps in that chain do not run — the same
+    stop-at-first-failure rule the serial runner has always applied);
+    the other chains run to completion, so a failure report names every
+    chain's outcome, not just the fastest one's."""
+    import threading
+    results: dict[tuple[int, int], int] = {}
+
+    def work(chain_index: int, chain: list[tuple[str, list[str], dict[str, str] | None]]) -> None:
+        for step_index, (name, cmd, env) in enumerate(chain):
+            print(f"== {name}", flush=True)
+            rc = run(cmd, env=env)
+            results[(chain_index, step_index)] = rc
+            if rc:
+                break
+
+    threads = [threading.Thread(target=work, args=(i, chain))
+               for i, chain in enumerate(chains) if chain]
+    for thread in threads:
+        thread.start()
+    for thread in threads:
+        thread.join()
+    for chain_index, chain in enumerate(chains):
+        for step_index, (name, _cmd, _env) in enumerate(chain):
+            if results.get((chain_index, step_index)):
+                return name
+    return None
 
 
 def guard_steps(files: list[str], tmp_path: Path) -> list[tuple[str, list[str], dict[str, str] | None]]:
-    """The never-skipped cross-cutting guards, in run order. These are the
-    steps CI's guards job runs (with the wheel smoke); the unsharded run
-    runs them after the unit phase, exactly as before."""
+    """The never-skipped cross-cutting guards, in run order: SHORTEST FIRST
+    (issue #867, Vira's rule), so a cheap failure surfaces before the long
+    steps are paid for. Durations are the phase timings measured on CI run
+    48464440096 (the #859 audit's sample): roadmap 0.03s, VRAM 0.2s, MCP
+    doc 0.3s, CLI doc 0.5s, showcase 0.5s, docs copies 0.6s, hardware
+    profiles 0.6s, generated game list 0.6s, dd check on the fake game
+    0.7s, the fresh-init chain 0.8-0.9s per step, release check 8.4s. The
+    fresh-init chain's three steps are order-dependent (init, then check,
+    then build-list) and keep their order as one block. The SPA bundle
+    guard, when the change touches the app, is the longest guard of all
+    (a full npm ci + tsc + vite build; 1m44s wall measured on the shared
+    worker VM 2026-12-09, npm ci alone 36s of it) and goes last; the
+    wheel smoke (15s on CI) runs after the guards in main() - the one
+    inversion, disclosed on PR #863: the wheel is a packaging smoke, not
+    a tree check, and it is the guards job's final word either way."""
     steps: list[tuple[str, list[str], dict[str, str] | None]] = [
-        ("release check", [VENV, "tools/release_check.py"], None),
         ("roadmap is current (GameRight check on design/roadmap.yaml)",
          [VENV, "tools/roadmap_check.py"], None),
+        ("VRAM figures agree with the catalog", [VENV, "tools/vram_check.py"], None),
+        ("MCP doc inventory matches the registry", [VENV, "tools/mcp_doc.py"], None),
+        ("CLI reference matches the parser", [VENV, "tools/cli_doc.py"], None),
+        ("showcase page is current", [VENV, "tools/build_showcase.py"], None),
+        ("docs copies agree with their sources", [VENV, "tools/docs_check.py"], None),
+        ("hardware profiles are valid", [VENV, "dd.py", "profiles", "--check"], None),
         ("generated game list is current",
          [VENV, "dd.py", "build-list", "--game", "tests/fixtures/minigame", "--check"], None),
-        ("hardware profiles are valid", [VENV, "dd.py", "profiles", "--check"], None),
-        ("VRAM figures agree with the catalog", [VENV, "tools/vram_check.py"], None),
-        ("docs copies agree with their sources", [VENV, "tools/docs_check.py"], None),
-        ("CLI reference matches the parser", [VENV, "tools/cli_doc.py"], None),
-        ("MCP doc inventory matches the registry", [VENV, "tools/mcp_doc.py"], None),
-        ("showcase page is current", [VENV, "tools/build_showcase.py"], None),
+        ("dd check on the fake game", [VENV, "dd.py", "check", "--game", "tests/fixtures/minigame"], None),
     ]
-    if any(f.startswith("depthdriver/studio/app/") or f == "tools/build_app.py" for f in files):
-        # The SPA freshness guard (SPA design §3.2): the committed bundle
-        # must be what the committed source builds. Only for changes that
-        # touch the app — Node is a VM-side build tool, and unrelated PRs
-        # never pay for it.
-        steps.append(("studio app bundle is current", [VENV, "tools/build_app.py", "--check"], None))
-    steps.append(("dd check on the fake game", [VENV, "dd.py", "check", "--game", "tests/fixtures/minigame"], None))
     host = tmp_path / "host.toml"
     newgame = tmp_path / "newgame"
     steps.append(("dd check on a fresh dd init",
@@ -211,6 +265,13 @@ def guard_steps(files: list[str], tmp_path: Path) -> list[tuple[str, list[str], 
                   [VENV, "dd.py", "check", "--game", str(newgame)], None))
     steps.append(("build-list on the fresh game",
                   [VENV, "dd.py", "build-list", "--game", str(newgame), "--check"], None))
+    steps.append(("release check", [VENV, "tools/release_check.py"], None))
+    if any(f.startswith("depthdriver/studio/app/") or f == "tools/build_app.py" for f in files):
+        # The SPA freshness guard (SPA design §3.2): the committed bundle
+        # must be what the committed source builds. Only for changes that
+        # touch the app — Node is a VM-side build tool, and unrelated PRs
+        # never pay for it.
+        steps.append(("studio app bundle is current", [VENV, "tools/build_app.py", "--check"], None))
     return steps
 
 
@@ -261,9 +322,13 @@ def main(argv: list[str] | None = None) -> int:
         print("check_pr: no unit tests touch this change; skipping the unit step")
     with tempfile.TemporaryDirectory(prefix="dd-check-pr-") as tmp:
         tmp_path = Path(tmp)
+        # Phase order is shortest-first (#867): the guards (~30s in all)
+        # and the wheel smoke (15s) run before the unit phase (minutes),
+        # so in a combined local run a cheap red surfaces before the long
+        # phase is paid for. In CI the phases are separate parallel jobs
+        # and the order here costs nothing. The e2e chains stay last:
+        # they are the longest phase and the only opt-in one.
         steps: list[tuple[str, list[str], dict[str, str] | None]] = []
-        if args.only in ("all", "units") and unit_step is not None:
-            steps.append(unit_step)
         if args.only in ("all", "guards"):
             steps.extend(guard_steps(files, tmp_path))
         for name, cmd, env in steps:
@@ -276,15 +341,19 @@ def main(argv: list[str] | None = None) -> int:
             if wheel_smoke(tmp_path):
                 print("check_pr: FAILED at: wheel build + install smoke")
                 return 1
-        e2e_steps: list[tuple[str, list[str], dict[str, str] | None]] = []
-        e2e_notice = None
-        if args.only == "all":
-            e2e_steps, e2e_notice = plan_e2e(files, args.e2e,
-                                             tmp_path / "starter", tmp_path / "starter-host.toml")
-        for name, cmd, env in e2e_steps:
+        if args.only in ("all", "units") and unit_step is not None:
+            name, cmd, env = unit_step
             print(f"== {name}", flush=True)
             if run(cmd, env=env):
                 print(f"check_pr: FAILED at: {name}")
+                return 1
+        e2e_notice = None
+        if args.only == "all":
+            e2e_chains, e2e_notice = plan_e2e(files, args.e2e,
+                                              tmp_path / "starter", tmp_path / "starter-host.toml")
+            failed = run_step_chains(e2e_chains)
+            if failed is not None:
+                print(f"check_pr: FAILED at: {failed}")
                 return 1
     if args.only != "all":
         print(f"check_pr: OK - {args.only} only")

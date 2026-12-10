@@ -38,6 +38,20 @@ jobs:
       - uses: actions/checkout@v4
         with:
           fetch-depth: 0
+      # The apt step is the one setup step independent of the Python
+      # chain, so it goes first among them (issue #867, shortest-first
+      # for free steps): measured on run 48464440096 — checkout 3s, apt
+      # (cached) 5s, setup-python 3s, pip install 6s, OpenCV extra 2s.
+      # If the package-cache action breaks, the job now fails before the
+      # installs are paid for. Cached between runs: the first run
+      # downloads the packages (and their dependencies) once, later runs
+      # restore them. ffmpeg and Tesseract are optional programs; their
+      # tests skip without them, and other tests cover them missing.
+      - name: ffmpeg and Tesseract (cached system packages)
+        uses: awalsh128/cache-apt-pkgs-action@latest
+        with:
+          packages: ffmpeg tesseract-ocr
+          version: 1.0
       - uses: actions/setup-python@v5
         with:
           python-version: ${{ matrix.python }}
@@ -48,15 +62,6 @@ jobs:
       - run: pip install -r requirements.txt
       - name: OpenCV extra (the image tools that need it; a test also covers it missing)
         run: pip install "opencv-python-headless>=4.8"
-      # Cached between runs: the first run downloads the packages (and
-      # their dependencies) once, later runs restore them. ffmpeg and
-      # Tesseract are optional programs; their tests skip without them,
-      # and other tests cover them missing.
-      - name: ffmpeg and Tesseract (cached system packages)
-        uses: awalsh128/cache-apt-pkgs-action@latest
-        with:
-          packages: ffmpeg tesseract-ocr
-          version: 1.0
       # A PR runs only the tests its change touches (plus the always-run
       # cross-cutting set); a push to main runs everything. The guards and
       # the wheel smoke are the separate guards job below, in parallel.
@@ -78,6 +83,13 @@ jobs:
       - uses: actions/checkout@v4
         with:
           fetch-depth: 0
+      # Same free-step ordering as the test job (#867): the independent
+      # apt step first among the setup steps.
+      - name: ffmpeg and Tesseract (cached system packages)
+        uses: awalsh128/cache-apt-pkgs-action@latest
+        with:
+          packages: ffmpeg tesseract-ocr
+          version: 1.0
       - uses: actions/setup-python@v5
         with:
           python-version: "3.13"
@@ -88,11 +100,6 @@ jobs:
       - run: pip install -r requirements.txt
       - name: OpenCV extra (the image tools that need it; a test also covers it missing)
         run: pip install "opencv-python-headless>=4.8"
-      - name: ffmpeg and Tesseract (cached system packages)
-        uses: awalsh128/cache-apt-pkgs-action@latest
-        with:
-          packages: ffmpeg tesseract-ocr
-          version: 1.0
       - name: Guards + wheel smoke (PR)
         if: github.event_name == 'pull_request'
         run: python tools/check_pr.py --base ${{ github.event.pull_request.base.sha }} --only guards
