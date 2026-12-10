@@ -10,7 +10,7 @@ from depthdriver.core.store import Layout, Store
 from depthdriver.data import (add_link, create_subject, data_export_path, export_data, export_problems,
                               find, find_links, find_mirrored_links, get, graph, load_relations,
                               migrate_mirrored_links, remove_link, set_field, set_many,
-                              set_section_field, tag_pool, upload_lore, write_data_export)
+                              set_section_field, tag_pool, update_link, upload_lore, write_data_export)
 from depthdriver.mcp.server import serve
 from depthdriver.studio.backend import Backend
 from depthdriver.studio.server import make_api
@@ -1318,6 +1318,182 @@ class SymmetricRelations(unittest.TestCase):
         self.assertEqual(self.neighbours("coin", "gold"),
                          [("dropped_by", "green-slime", "in"), ("drops", "green-slime", "out")],
                          "an asymmetric pair keeps reading exactly as it did")
+
+
+class UpdateLink(unittest.TestCase):
+    """A stored link's values are corrected in place (issue #828):
+    `add_link` refuses different values on an existing link by design,
+    and no surface exposed even the remove half of a remove-and-re-add —
+    which would anyway lose the link entirely when the re-add refused.
+    `update_link` states the link's whole new set of values, checked by
+    the same `_check_props` before anything is written, so a refused
+    correction leaves the link exactly as it was."""
+
+    def setUp(self):
+        self.root = fresh_game()
+        self.game = load_game(self.root)
+        self.store = Store(self.game, Layout.real(self.game))
+        self.store.create("hero", "Hero", "hero")
+        self.store.create("slime", "Green Slime", "green-slime")
+        self.store.create("coin", "Gold", "gold")
+
+    def tearDown(self):
+        cleanup(self.root)
+
+    def rewrite_relations(self, text):
+        (Path(self.root) / "depthdriver" / "relations.yaml").write_text(text)
+        game = load_game(self.root)
+        return Store(game, Layout.real(game))
+
+    def write_links(self, sid, links):
+        doc = self.store.load(sid)
+        doc["links"] = links
+        self.store.save(doc, propagate=False)
+
+    def test_typed_values_are_replaced(self):
+        add_link(self.store, "slime", "green-slime", "drops", "coin/gold", {"chance": 0.25})
+        doc = update_link(self.store, "slime", "green-slime", "drops", "coin/gold", {"chance": 0.5})
+        self.assertIn({"rel": "drops", "id": "gold", "chance": 0.5}, doc["links"])
+        self.assertEqual(self.store.load("gold")["links"], [],
+                         "the other side still holds no copy: the inverse is computed")
+        out = graph(self.store, "coin", "gold")
+        shown = next(n for n in out["neighbours"] if n["rel"] == "dropped_by")
+        self.assertEqual(shown["props"], {"chance": 0.5})
+
+    def test_a_note_correction_on_an_untyped_link(self):
+        # The isekai shape (#828): no relations file, the note is the value.
+        (Path(self.root) / "depthdriver" / "relations.yaml").unlink()
+        game = load_game(self.root)
+        store = Store(game, Layout.real(game))
+        add_link(store, "hero", "hero", "owes", "coin/gold", {"note": "pre-correction phrasing"})
+        doc = update_link(store, "hero", "hero", "owes", "coin/gold", {"note": "corrected phrasing"})
+        self.assertIn({"rel": "owes", "id": "gold", "note": "corrected phrasing"}, doc["links"])
+        self.assertEqual(get(store, "hero", "hero")["links"],
+                         [{"rel": "owes", "id": "gold", "note": "corrected phrasing"}])
+
+    def test_the_whole_set_is_replaced_not_merged(self):
+        store = self.rewrite_relations(PropGrammar.RELATIONS)
+        add_link(store, "hero", "hero", "guards", "slime/green-slime",
+                 {"stance": ["dutiful"], "source": "audit", "note": "first wording"})
+        doc = update_link(store, "hero", "hero", "guards", "slime/green-slime",
+                          {"source": "audit", "note": "second wording"})
+        link = next(l for l in doc["links"] if l["rel"] == "guards")
+        self.assertEqual(link, {"rel": "guards", "id": "green-slime",
+                                "source": "audit", "note": "second wording"},
+                         "a value the update does not state is gone: the set is stated whole")
+
+    def test_the_link_keeps_its_place_in_the_list(self):
+        (Path(self.root) / "depthdriver" / "relations.yaml").unlink()
+        game = load_game(self.root)
+        store = Store(game, Layout.real(game))
+        store.create("coin", "Silver", "silver")
+        add_link(store, "hero", "hero", "owes", "coin/gold", {"note": "first"})
+        add_link(store, "hero", "hero", "owes", "coin/silver", {"note": "second"})
+        doc = update_link(store, "hero", "hero", "owes", "coin/gold", {"note": "corrected"})
+        self.assertEqual([(l["id"], l["note"]) for l in doc["links"]],
+                         [("gold", "corrected"), ("silver", "second")])
+
+    def test_refusals_leave_the_link_as_it_was(self):
+        add_link(self.store, "slime", "green-slime", "drops", "coin/gold", {"chance": 0.25})
+        before = self.store.load("green-slime")["links"]
+        for props, why in (({"chance": "often"}, "wants a number"),
+                           ({"when": "soon"}, "has no prop 'when'")):
+            with self.assertRaisesRegex(ValueError, why, msg=props):
+                update_link(self.store, "slime", "green-slime", "drops", "coin/gold", props)
+        with self.assertRaisesRegex(ValueError, "link props must be an object"):
+            update_link(self.store, "slime", "green-slime", "drops", "coin/gold",
+                        props=[("chance", 0.5)])
+        with self.assertRaisesRegex(ValueError, "does not start from coin"):
+            update_link(self.store, "coin", "gold", "drops", "slime/green-slime", {"chance": 0.5})
+        self.assertEqual(self.store.load("green-slime")["links"], before,
+                         "every refused update wrote nothing: the link stands as it was")
+
+    def test_a_missing_required_prop_refuses_and_writes_nothing(self):
+        store = self.rewrite_relations(PropGrammar.RELATIONS)
+        add_link(store, "hero", "hero", "guards", "slime/green-slime", {"source": "audit"})
+        with self.assertRaisesRegex(ValueError, "needs its 'source' prop"):
+            update_link(store, "hero", "hero", "guards", "slime/green-slime", {"note": "x"})
+        link = next(l for l in store.load("hero")["links"] if l["rel"] == "guards")
+        self.assertEqual(link, {"rel": "guards", "id": "green-slime", "source": "audit"})
+
+    def test_no_such_link_refuses(self):
+        with self.assertRaisesRegex(ValueError, "does not link drops to gold"):
+            update_link(self.store, "slime", "green-slime", "drops", "coin/gold", {"chance": 0.5})
+        with self.assertRaisesRegex(ValueError, "say which relation"):
+            update_link(self.store, "slime", "green-slime", " ", "coin/gold", {"chance": 0.5})
+
+    def test_a_symmetric_link_updates_from_either_side(self):
+        store = self.rewrite_relations(
+            "schema: dd.relations/1\nrelations:\n"
+            "- {id: allied, from: [hero], to: [hero], inverse: allied, props: {since: number}}\n")
+        store.create("hero", "Second Hero", "hero-2")
+        add_link(store, "hero", "hero", "allied", "hero/hero-2", {"since": 1})
+        # named from the side that holds no copy: the stored copy is the link
+        update_link(store, "hero", "hero-2", "allied", "hero/hero", {"since": 2})
+        self.assertEqual(store.load("hero")["links"],
+                         [{"rel": "allied", "id": "hero-2", "since": 2}])
+        self.assertEqual(store.load("hero-2")["links"], [])
+        out = graph(store, "hero", "hero-2")
+        shown = next(n for n in out["neighbours"] if n["rel"] == "allied")
+        self.assertEqual(shown["props"], {"since": 2})
+
+    def test_a_mirrored_pair_updates_as_one_link(self):
+        store = self.rewrite_relations(
+            "schema: dd.relations/1\nrelations:\n"
+            "- {id: allied, from: [hero], to: [hero], inverse: allied, props: {note: text}}\n")
+        store.create("hero", "Second Hero", "hero-2")
+        for sid, links in (("hero", [{"rel": "allied", "id": "hero-2", "note": "old"}]),
+                           ("hero-2", [{"rel": "allied", "id": "hero", "note": "old"}])):
+            doc = store.load(sid)
+            doc["links"] = links
+            store.save(doc, propagate=False)
+        update_link(store, "hero", "hero", "allied", "hero/hero-2", {"note": "new"})
+        self.assertEqual(store.load("hero")["links"],
+                         [{"rel": "allied", "id": "hero-2", "note": "new"}])
+        self.assertEqual(store.load("hero-2")["links"],
+                         [{"rel": "allied", "id": "hero", "note": "new"}],
+                         "both copies carry the corrected values: the pair stays one link")
+
+    def test_a_both_propped_pair_updates_only_the_named_side(self):
+        self.write_links("hero", [{"rel": "trades", "id": "gold", "note": "swords"}])
+        self.write_links("gold", [{"rel": "trades", "id": "hero", "note": "gems"}])
+        update_link(self.store, "hero", "hero", "trades", "coin/gold", {"note": "axes"})
+        self.assertEqual(self.store.load("hero")["links"],
+                         [{"rel": "trades", "id": "gold", "note": "axes"}])
+        self.assertEqual(self.store.load("gold")["links"],
+                         [{"rel": "trades", "id": "hero", "note": "gems"}],
+                         "two links that both carry values are two links, not a copy")
+
+    def test_check_stays_clean_through_a_correction(self):
+        from depthdriver.data import stored_link_fit
+        add_link(self.store, "slime", "green-slime", "drops", "coin/gold", {"chance": 0.25})
+        self.assertEqual(stored_link_fit(self.store), ([], []))
+        update_link(self.store, "slime", "green-slime", "drops", "coin/gold", {"chance": 0.5})
+        self.assertEqual(stored_link_fit(self.store), ([], []),
+                         "the sweep dd check runs finds nothing to name after the update")
+        with self.assertRaisesRegex(ValueError, "wants a number"):
+            update_link(self.store, "slime", "green-slime", "drops", "coin/gold", {"chance": "often"})
+        self.assertEqual(stored_link_fit(self.store), ([], []))
+
+    def test_cli_link_update_round_trip(self):
+        code, out = run("data", "link", "--game", str(self.root),
+                        "slime/green-slime", "drops", "coin/gold", "--prop", "chance=0.25")
+        self.assertEqual(code, 0, out)
+        code, out = run("data", "link-update", "--game", str(self.root),
+                        "slime/green-slime", "drops", "coin/gold", "--prop", "chance=0.5")
+        self.assertEqual(code, 0, out)
+        self.assertIn("updated slime/green-slime drops -> coin/gold", out)
+        code, out = run("data", "get", "--game", str(self.root), "slime/green-slime", "--json")
+        self.assertEqual(code, 0, out)
+        self.assertIn({"rel": "drops", "id": "gold", "chance": 0.5}, json.loads(out)["links"])
+        code, out = run("data", "link-update", "--game", str(self.root),
+                        "hero/hero", "drops", "coin/gold", "--prop", "chance=0.5")
+        self.assertEqual(code, 1)
+        self.assertIn("does not start from hero", out)
+        code, out = run("data", "link-update", "--game", str(self.root),
+                        "hero/hero", "carries", "coin/gold")
+        self.assertEqual(code, 1)
+        self.assertIn("does not link carries to gold", out)
 
 
 class LinkedReviewFlags(unittest.TestCase):

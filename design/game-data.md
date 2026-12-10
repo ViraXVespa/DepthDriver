@@ -95,7 +95,13 @@ mostly prose in `design/`.
   record pair that still holds a mirrored copy of such a relation shows the neighbour once, not twice;
   the copy itself remains `dd migrate`'s to tidy. The data layer's `remove_link` takes a pair's link
   down whole — the stored copy and, unless both copies carry values (two links, not a copy), the
-  mirrored copy too — from whichever side it is named.
+  mirrored copy too — from whichever side it is named. A stored link's values are corrected in place
+  by `update_link` (`dd data link-update`, MCP `update_link`): the new values are stated whole, as
+  `add_link` states them, and checked by the same prop validation before anything is written, so a
+  correction that does not fit leaves the link as it was — where removing the link and adding it
+  again would leave the pair unlinked when the re-add refuses. The link keeps its place in the
+  record's list; a symmetric link stored on the other record, and a mirrored pair carrying the same
+  values on both copies, are updated as the one link they are.
 
   Stored links are validated when written; reads never re-check them, so narrowing a declaration —
   a type removed from a list, a prop dropped, a choice list tightened, a relation renamed — would
