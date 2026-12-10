@@ -20,10 +20,15 @@ def commands(steps):
     return [" ".join(str(c) for c in cmd) for _name, cmd, _env in steps]
 
 
+def flatten(chains):
+    return [step for chain in chains for step in chain]
+
+
 class E2eGate(unittest.TestCase):
     def test_flag_on_and_needed_runs_both_suites(self):
-        steps, notice = cp.plan_e2e(STUDIO_CHANGE, True, STARTER, HOST)
+        chains, notice = cp.plan_e2e(STUDIO_CHANGE, True, STARTER, HOST)
         self.assertIsNone(notice)
+        steps = flatten(chains)
         cmds = commands(steps)
         self.assertEqual(len([c for c in cmds if "tests/e2e/e2e.py" in c]), 2)
         self.assertTrue(any("--shots e2e-shots/minigame" in c for c in cmds))
@@ -33,27 +38,120 @@ class E2eGate(unittest.TestCase):
         self.assertEqual(len(init), 1)
         self.assertEqual(init[0][2], {"DD_HOST_FILE": str(HOST)})
 
+    def test_suites_are_two_chains_and_the_starter_chain_keeps_its_order(self):
+        chains, _notice = cp.plan_e2e(STUDIO_CHANGE, True, STARTER, HOST)
+        self.assertEqual(len(chains), 2)
+        self.assertEqual([s[0] for s in chains[0]], ["e2e, practice mode, fake game"])
+        self.assertEqual([s[0] for s in chains[1]],
+                         ["e2e starter game, from a fresh dd init",
+                          "e2e, practice mode, starter types"])
+
     def test_flag_off_and_needed_prints_the_notice_and_runs_nothing(self):
-        steps, notice = cp.plan_e2e(STUDIO_CHANGE, False, STARTER, HOST)
-        self.assertEqual(steps, [])
+        chains, notice = cp.plan_e2e(STUDIO_CHANGE, False, STARTER, HOST)
+        self.assertEqual(chains, [])
         self.assertEqual(notice, "check_pr: e2e: needed for this change but not run — "
                                  "pass --e2e to run it locally, or CI will run it")
 
     def test_flag_off_and_not_needed_is_unchanged(self):
-        steps, notice = cp.plan_e2e(PLAIN_CHANGE, False, STARTER, HOST)
-        self.assertEqual(steps, [])
+        chains, notice = cp.plan_e2e(PLAIN_CHANGE, False, STARTER, HOST)
+        self.assertEqual(chains, [])
         self.assertIsNone(notice)
 
     def test_flag_on_and_not_needed_still_runs_nothing(self):
-        steps, notice = cp.plan_e2e(PLAIN_CHANGE, True, STARTER, HOST)
-        self.assertEqual(steps, [])
+        chains, notice = cp.plan_e2e(PLAIN_CHANGE, True, STARTER, HOST)
+        self.assertEqual(chains, [])
         self.assertIsNone(notice)
+
+
+def py_step(name, code):
+    return (name, [sys.executable, "-c", code], None)
+
+
+class StepChains(unittest.TestCase):
+    def test_all_passing_chains_report_no_failure(self):
+        chains = [[py_step("a1", "")], [py_step("b1", ""), py_step("b2", "")]]
+        self.assertIsNone(cp.run_step_chains(chains))
+
+    def test_first_failure_in_original_order_is_named(self):
+        chains = [[py_step("a1", "import sys; sys.exit(3)")],
+                  [py_step("b1", "import sys; sys.exit(2)")]]
+        self.assertEqual(cp.run_step_chains(chains), "a1")
+
+    def test_a_chain_stops_at_its_own_first_failure(self):
+        import tempfile
+        with tempfile.TemporaryDirectory() as tmp:
+            marker = Path(tmp) / "reached"
+            chains = [[py_step("a1", "import sys; sys.exit(1)"),
+                       py_step("a2", f"open({str(marker)!r}, 'w').write('x')")],
+                      [py_step("b1", "")]]
+            self.assertEqual(cp.run_step_chains(chains), "a1")
+            self.assertFalse(marker.exists())
 
     def test_the_flag_is_wired_into_the_parser(self):
         r = subprocess.run([sys.executable, str(REPO / "tools" / "check_pr.py"), "--help"],
                            capture_output=True, text=True)
         self.assertEqual(r.returncode, 0)
         self.assertIn("--e2e", r.stdout)
+
+
+class ShardPartition(unittest.TestCase):
+    MODULES = {f"tests.unit.test_m{i:02d}" for i in range(23)}
+    PINNED = {"tests.unit.test_m03", "tests.unit.test_m07"}
+
+    def test_union_is_the_selection_and_no_module_appears_twice(self):
+        shards = cp.shard_partition(self.MODULES, self.PINNED, 4)
+        flat = [m for shard in shards for m in shard]
+        self.assertEqual(sorted(flat), sorted(self.MODULES))
+        self.assertEqual(len(flat), len(set(flat)))
+
+    def test_deterministic_across_calls(self):
+        self.assertEqual(cp.shard_partition(self.MODULES, self.PINNED, 4),
+                         cp.shard_partition(set(self.MODULES), set(self.PINNED), 4))
+
+    def test_pinned_set_lands_whole_in_shard_zero(self):
+        shards = cp.shard_partition(self.MODULES, self.PINNED, 4)
+        self.assertTrue(self.PINNED <= set(shards[0]))
+        for shard in shards[1:]:
+            self.assertFalse(self.PINNED & set(shard))
+
+    def test_more_shards_than_modules_leaves_empty_shards(self):
+        shards = cp.shard_partition({"tests.unit.test_only"}, set(), 4)
+        self.assertEqual(sum(len(s) for s in shards), 1)
+        self.assertEqual(shards[0], ["tests.unit.test_only"])
+
+    def test_shards_are_sorted_and_roughly_balanced_by_weight(self):
+        modules = cp.affected_tests.all_test_modules()
+        shards = cp.shard_partition(modules, cp.affected_tests.ALWAYS_RUN, 4)
+        for shard in shards:
+            self.assertEqual(shard, sorted(shard))
+        weights = [sum(cp._module_weight(m) for m in shard) for shard in shards]
+        # The heaviest single module bounds how even any partition can be.
+        heaviest = max(cp._module_weight(m) for m in modules)
+        self.assertLessEqual(max(weights) - min(weights), heaviest)
+
+    def test_the_new_flags_are_wired_into_the_parser(self):
+        r = subprocess.run([sys.executable, str(REPO / "tools" / "check_pr.py"), "--help"],
+                           capture_output=True, text=True)
+        self.assertEqual(r.returncode, 0)
+        self.assertIn("--shard", r.stdout)
+        self.assertIn("--only", r.stdout)
+
+    def test_e2e_parallel_flag_is_wired_and_needs_e2e(self):
+        r = subprocess.run([sys.executable, str(REPO / "tools" / "check_pr.py"), "--help"],
+                           capture_output=True, text=True)
+        self.assertEqual(r.returncode, 0)
+        self.assertIn("--e2e-parallel", r.stdout)
+        r = subprocess.run([sys.executable, str(REPO / "tools" / "check_pr.py"),
+                            "--e2e-parallel"],
+                           capture_output=True, text=True)
+        self.assertNotEqual(r.returncode, 0)
+
+    def test_bad_shard_specs_are_refused(self):
+        for spec in ("4/4", "0/0", "x/y", "1"):
+            r = subprocess.run([sys.executable, str(REPO / "tools" / "check_pr.py"),
+                                "--shard", spec],
+                               capture_output=True, text=True)
+            self.assertNotEqual(r.returncode, 0, spec)
 
 
 if __name__ == "__main__":
