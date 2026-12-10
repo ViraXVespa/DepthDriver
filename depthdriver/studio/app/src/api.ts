@@ -59,6 +59,13 @@ export interface ComfyStatus {
   doing?: string | null;
   doing_since?: number | null;
   waiting?: number;
+  watcher?: WatcherStatus | null;
+}
+
+export interface WatcherStatus {
+  kind: string; // "running" | "reviewing" | "waiting" | "live" (no activity recorded)
+  label?: string | null; // the case the watcher is on, in words
+  since?: string | null; // ISO time the named work began (the watch's own record)
 }
 
 export interface JobRow {
@@ -78,15 +85,34 @@ export const fetchJobs = async (): Promise<JobRow[]> =>
 export const login = (pin: string) => post<{ ok: boolean }>("/login", { pin });
 
 /** The ticker's words (design §5.2): one form per state, the words are
- * the ticker — the dot only colours them. Mirrors the old tree's
- * comfyWords, including "Working" naming the studio's own running job
- * whenever the read carries it. */
+ * the ticker — the dot only colours them. The words name what the
+ * studio is doing, in the order work outranks quiet: the studio's own
+ * running job, then the smoke watcher's present work (issue #888 —
+ * the watcher reviews off-server, so a queue-only read called the
+ * studio idle through every watcher pass), then the server's queue.
+ * Work that is verifiably happening is named before the server's
+ * down word; the popout still reports the server's own state. */
 export function comfyWords(c: ComfyStatus): string {
-  if (c.state === "down") return "Not connected";
   if (c.doing) return `Working · ${c.doing}`;
+  const w = c.watcher;
+  if (w?.kind === "reviewing") return `Reviewing · ${w.label ?? "a case"}`;
+  if (w?.kind === "running") return `Running · ${w.label ?? "a case"}`;
+  if (w?.kind === "live") return "Watching";
+  if (c.state === "down") return "Not connected";
   if (c.state === "working") return "Working";
   if (c.waiting) return `${c.waiting} waiting`;
   return "Idle";
+}
+
+/** Whether the read names work in progress — the studio's own job,
+ * the watcher's, or a prompt running on the server — so the header's
+ * dot never colours "idle" over work the words are naming. */
+export function comfyWorking(c: ComfyStatus): boolean {
+  return Boolean(
+    c.doing ||
+      c.state === "working" ||
+      (c.watcher && c.watcher.kind !== "waiting"),
+  );
 }
 
 export function ageWords(atMs: number, nowMs: number): string {
