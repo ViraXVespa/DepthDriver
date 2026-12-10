@@ -189,6 +189,28 @@ class StripComfy(FakeComfy):
         return [path]
 
 
+class OffGridStripComfy(StripComfy):
+    """Answers a frames run with a strip whose figures do not sit on the
+    grid it will be sliced by: five blocks for six asked frames, spaced
+    wider than the cells (the seed-7501 shape from issue #1014)."""
+
+    def save_all(self, item, folder, keys=("images",)):
+        from PIL import Image
+
+        graph = self.queued[-1]
+        latent = next(n["inputs"] for n in graph.values() if n.get("class_type") == "EmptySD3LatentImage")
+        w, h = int(latent["width"]), int(latent["height"])
+        im = Image.new("RGBA", (w, h), (0, 0, 0, 0))
+        for i in range(5):
+            cx = round((i + 0.5) * w / 5)
+            im.paste((220, 120, 30, 255), (cx - 45, h // 4, cx + 45, h - 16))
+        folder.mkdir(parents=True, exist_ok=True)
+        self.runs += 1
+        path = folder / f"fake-{self.runs}.png"
+        im.save(path)
+        return [path]
+
+
 class CutoutComfy(FakeComfy):
     """Answers the cutout driver's two runs. A graph with SAM3_Detect is a
     segmentation: the mask is wherever the source picture holds the colour the
@@ -3348,6 +3370,28 @@ class AnimationActions(unittest.TestCase):
         texts = " ".join(str(n["inputs"].get("prompt") or "") for n in graph.values()
                          if n.get("class_type") == "TextEncodeZImageOmni")
         self.assertIn("one horizontal strip of 6 animation frames", texts)
+
+    def test_flatanim_refuses_a_strip_off_the_grid(self):
+        # Issue #1014: the strip is measured against the grid before it
+        # is sliced. A strip whose figures do not sit on the grid is
+        # refused in plain words and nothing is registered — where the
+        # old handler sliced it anyway and reported success.
+        from depthdriver.studio.backend import ApiError
+
+        backend = self._backend()
+        backend.comfy_client = OffGridStripComfy()
+        self._approved_still(backend)
+        with self.assertRaises(ApiError) as caught:
+            self._run(backend, "flatanim", {"clip": "play", "frames": 6})
+        self.assertIn("does not sit on the 6-frame grid", str(caught.exception))
+        self.assertIn("5 figure group", str(caught.exception))
+        folder = backend.wip() / "review" / "hero-play"
+        self.assertFalse((folder / "down-sheet.png").exists())
+        self.assertFalse((folder / "down-00.png").exists())
+        doc = backend.store.load("hero")
+        stills = backend.stills(doc)
+        self.assertEqual([s["path"] for s in stills if "down-sheet" in s["path"]], [])
+        self.assertEqual(len(stills), 1, "only the approved key picture is recorded")
 
     def _flatanim_prompt(self, data):
         """Run flatanim on a coin (its art step carries the `look` long field)

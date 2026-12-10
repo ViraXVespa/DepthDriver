@@ -92,3 +92,9 @@ pick. `--set "Node title.widget=value"` changes one titled setting for this run 
 Outputs go to `<wip>/gen/<subject>-<step>/`. A protected subject (`[[protect]]`) refuses the action. The library
 calls behind it are `depthdriver.drivers.run.plan()` / `run()`; review, auto-tune, mesh/refine retries, views and
 Blender captures build on them (see `depthdriver/drivers/`).
+
+A `frames` run returns the raw strip the workflow drew, unsliced. The strip's frame grid is a request the
+model only approximately honours: figures can land off the even grid, spaced wrong, one short or one extra
+(issue #1014). The studio's flatanim action measures its strip against the grid before slicing
+(`depthdriver.imaging.stripgrid`) and refuses a strip whose figures do not sit on it; a strip taken from a
+bare `dd run frames` carries no such measurement, so check its grid before slicing it by equal cells.

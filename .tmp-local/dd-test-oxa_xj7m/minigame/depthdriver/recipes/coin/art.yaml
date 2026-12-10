@@ -1,0 +1,5 @@
+schema: dd.recipe/1
+role: isolated
+prompt: One coin, centered.
+negative: extra coins
+model: null
