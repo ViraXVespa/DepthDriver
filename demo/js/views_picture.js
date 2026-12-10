@@ -626,6 +626,7 @@ export async function action({ params, query }) {
   if (runPlan && runPlan.refs && (runPlan.refs.error || runPlan.refs.fed.length || runPlan.refs.pool.length)) {
     const refsNode = h("div", { class: "refs-block" });
     const choseWords = (e) => e.chose === "pick" ? "You picked this for this run."
+      : e.chose === "rule" ? (e.via === "type" ? "A Situation from its type." : "One of its Situations.")
       : e.chose === "style" ? "The style lock."
       : `${human(e.family || "")}${e.slot ? ` · ${human(e.slot)}` : ""} — goes in by default.`;
     const thumb = (e) => e.file ? h("img", { class: "ref-thumb", src: fileUrl(e.file), alt: "", loading: "lazy" })
