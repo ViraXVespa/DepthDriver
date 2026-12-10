@@ -15,6 +15,7 @@ prompts:
 - {prompt: "Change one facet field on a single subject, like its lore description", type: should, expect: [set]}
 - {prompt: "Apply the same field change to everything a search matches, stopping at the first refusal", type: should, expect: [set_many]}
 - {prompt: "Connect one subject to another subject with a named relation, like drops", type: should, expect: [link]}
+- {prompt: "Correct the values an existing link carries — replace the note stored on it with this corrected wording", type: should, expect: [update_link]}
 - {prompt: "Show one subject together with all of its neighbours", type: should, expect: [graph]}
 - {prompt: "Turn a markdown file into a lore subject, taking its name from the file's first heading", type: should, expect: [upload_lore]}
 - {prompt: "Have the local model propose tags for one subject that a person can accept, saving nothing yet", type: should, expect: [suggest_tags]}

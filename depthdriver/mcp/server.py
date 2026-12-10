@@ -323,7 +323,7 @@ def _data_tools() -> list[_Tool]:
                      props=_opt(_obj("link values: words, numbers, yes/no, or a list of them for a prop declared many")),
                      by=_opt(_str("who wrote it"))),
               _h_link),
-        _Tool("update_link", "Replace the values an existing link carries: props is the link's whole new set of values, checked against the relation's declared props before anything is written, so a refused correction leaves the link as it was. The link must already exist — not for creating one, use link; not for removing one, there is no tool for that.",
+        _Tool("update_link", "Replace the values an existing link carries: props states the link's full set of values, checked against the relation's declared props before anything is stored, so a refused correction leaves the link untouched. The link must already exist. Not for creating a link, use link; not for viewing a subject's links and neighbours, use graph.",
               _args("type", "id", "rel", "target", type=_str("the subject type"), id=_str("the subject id"),
                      rel=_str("the relation, for example drops"), target=_str("the other subject, as type/id"),
                      props=_opt(_obj("the link's whole new values: words, numbers, yes/no, or a list of them for a prop declared many")),
