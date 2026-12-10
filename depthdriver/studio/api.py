@@ -10,6 +10,7 @@ from depthdriver.core import flow
 from depthdriver.core.jobs import ACTIVE, Job, Registry
 from depthdriver.core.status import now_minute
 from depthdriver.data import add_link as data_link
+from depthdriver.studio import ref_families as studio_ref_families
 from depthdriver.studio import ref_fills as studio_ref_fills
 from depthdriver.studio import ref_rules as studio_ref_rules
 from depthdriver.data import find as data_find
@@ -77,6 +78,10 @@ class Api:
             ("POST", rf"/subjects/{sid}/refs/place", lambda q, body, sid: self.b.refs_place(sid, body)),
             ("POST", rf"/subjects/{sid}/refs/remove", lambda q, body, sid: self.b.refs_remove(sid, body)),
             ("POST", rf"/subjects/{sid}/refs/seed", lambda q, body, sid: self.b.refs_seed(sid, body)),
+            ("GET", r"/refs/families", lambda q, body: studio_ref_families.families_payload(self.b)),
+            ("POST", r"/refs/families", lambda q, body: studio_ref_families.save_family(self.b, body)),
+            ("POST", r"/refs/families/remove", lambda q, body: studio_ref_families.remove_family_decl(self.b, body)),
+            ("POST", rf"/subjects/{sid}/refs/lift", lambda q, body, sid: studio_ref_families.lift_facet(self.b, sid, body)),
             ("POST", rf"/subjects/{sid}/refs/rules", lambda q, body, sid: studio_ref_rules.save_rules(self.b, sid, body)),
             ("POST", rf"/subjects/{sid}/refs/rules/preview", lambda q, body, sid: studio_ref_rules.preview_rule(self.b, sid, body)),
             ("POST", rf"/subjects/{sid}/refs/fill", lambda q, body, sid: studio_ref_fills.start_fill_run(self.b, sid, body)),
