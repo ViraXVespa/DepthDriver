@@ -941,5 +941,56 @@ class PlanRefs(Base):
             R.plan(self.game, "still", type_id="coin", step="art", seed=7, drop=["nope.png"])
 
 
+class PlanAssociations(PlanRefs):
+    """Issue #769: a run planned through a brick step that declares refs is
+    fed them by association — the autoconfigure, end to end. The brick's
+    step names the identity front; the picture the game default would have
+    fed anyway is credited to the brick, and the record names it."""
+
+    BRICK = """schema: dd.bricks/1
+id: paperdoll
+version: 1.0.0
+label: Paperdoll
+steps:
+- id: art
+  label: Art
+  refs: {families: [identity/front]}
+  fields:
+  - {key: look, label: Look, kind: long}
+"""
+
+    def setUp(self):
+        super().setUp()
+        from depthdriver.core.store import Layout, Store
+
+        brick_dir = self.root / "depthdriver" / "bricks" / "paperdoll"
+        brick_dir.mkdir(parents=True)
+        (brick_dir / "brick.yaml").write_text(self.BRICK, encoding="utf-8")
+        path = self.root / "depthdriver" / "types" / "coin.yaml"
+        path.write_text(path.read_text(encoding="utf-8")
+                        + "- include: paperdoll@1\n  as: doll\n", encoding="utf-8")
+        self.game = load_game(self.root)
+        # PlanRefs' style setup was in-memory on the old game object.
+        self.game.config["style"]["refs"] = ["look.png"]
+        self.game.config["style"]["apply_refs_to"] = ["multi-ref-still", "edit", "frames"]
+        self.store = Store(self.game, Layout.real(self.game))
+
+    def test_a_run_through_the_brick_step_is_fed_by_association(self):
+        p = R.plan(self.game, "still", type_id="coin", step="doll.art", subject="gold",
+                   store=self.store, seed=7)
+        self.assertEqual([(r["name"], r["chose"]) for r in p.refs_used],
+                         [("front.png", "association"), ("side.png", "default"),
+                          ("look.png", "style")])
+        self.assertEqual(p.refs_used[0]["via"], "brick:paperdoll/art")
+        self.assertEqual([x.name for x in p.uploads], ["front.png", "side.png", "look.png"])
+        self.assertEqual(p.refs_dropped, [])
+
+    def test_the_types_own_step_stays_unassociated(self):
+        p = self.plan()
+        self.assertEqual([(r["name"], r["chose"]) for r in p.refs_used],
+                         [("front.png", "default"), ("side.png", "default"),
+                          ("look.png", "style")])
+
+
 if __name__ == "__main__":
     unittest.main()

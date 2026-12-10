@@ -21,6 +21,7 @@ from depthdriver.core.store import Layout, Store
 from depthdriver.data import (dialog_problems, export_problems, find_mirrored_links,
                               known_relations, load_relations, load_streams,
                               ref_pool_notes, ref_pool_problems, stored_link_fit,
+                              stored_pair_fit, stored_qualifier_fit,
                               subject_reference_problems)
 from depthdriver.data.progression import load_progression, progression_problems
 from depthdriver.catalog import scenarios as scenarios_mod
@@ -152,6 +153,22 @@ def run_check(game, how: str = "") -> dict:
         for p in fit_problems:
             problem(p)
         for n in fit_notes:
+            note(n)
+        # Pair records (#838): the sweep's pair-record pass — shape,
+        # vocabulary, and the contradiction rule (a record beside a link
+        # asserting the pair names both; neither is trumped).
+        pair_problems, pair_notes = stored_pair_fit(store)
+        for p in pair_problems:
+            problem(p)
+        for n in pair_notes:
+            note(n)
+        # Link qualifiers (#839): the sweep's qualifier pass — a stored
+        # link's `about` naming a missing subject or one of the link's
+        # own ends is a problem; aboutness is well-formed or it isn't.
+        qualifier_problems, qualifier_notes = stored_qualifier_fit(store)
+        for p in qualifier_problems:
+            problem(p)
+        for n in qualifier_notes:
             note(n)
         for p in export_problems(store):
             problem(p)

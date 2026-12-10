@@ -7381,13 +7381,15 @@
       "fill": "One material that fills the frame. Not a cut-out on magenta.",
       "isolated": "One subject on a flat magenta field.",
       "place": "A view of a location. Not a cut-out icon.",
-      "plan": "A top-down plan of rooms and halls. Not a perspective painting."
+      "plan": "A top-down plan of rooms and halls. Not a perspective painting.",
+      "ref-fill": "A generated reference picture for a subject's ref pool: one slot of its planned tree, made from its sample source. The fill's own ask rides along as prompt checks \u2014 the picture must show the thing the slot names."
     },
     "roles": [
       "fill",
       "isolated",
       "place",
-      "plan"
+      "plan",
+      "ref-fill"
     ],
     "setting_keys": [
       "seed",
@@ -9029,6 +9031,7 @@
       },
       "links": [
         {
+          "about": null,
           "id": "sim-hero",
           "missing": false,
           "name": "Sim Hero",
@@ -9037,9 +9040,11 @@
         }
       ],
       "overrides": {},
+      "pair_records": [],
       "refs": {
         "addable": [],
         "counts": {
+          "awaiting": 0,
           "filled": 0,
           "gaps": 2,
           "pool": 0,
@@ -9052,32 +9057,40 @@
             "label": "Identity",
             "slots": [
               {
+                "attempt": null,
                 "core": true,
                 "entries": [],
+                "fills": [],
                 "id": "front",
                 "label": "Front",
                 "state": "gap",
                 "words": "seen from the front, facing forward"
               },
               {
+                "attempt": null,
                 "core": true,
                 "entries": [],
+                "fills": [],
                 "id": "side",
                 "label": "Side",
                 "state": "gap",
                 "words": "seen from the side, in profile"
               },
               {
+                "attempt": null,
                 "core": false,
                 "entries": [],
+                "fills": [],
                 "id": "back",
                 "label": "Back",
                 "state": "proposed",
                 "words": "seen from behind"
               },
               {
+                "attempt": null,
                 "core": false,
                 "entries": [],
+                "fills": [],
                 "id": "three-quarter",
                 "label": "Three-quarter",
                 "state": "proposed",
@@ -9091,40 +9104,50 @@
             "label": "Detail",
             "slots": [
               {
+                "attempt": null,
                 "core": false,
                 "entries": [],
+                "fills": [],
                 "id": "face",
                 "label": "Face close",
                 "state": "proposed",
                 "words": "a close view of the face"
               },
               {
+                "attempt": null,
                 "core": false,
                 "entries": [],
+                "fills": [],
                 "id": "hands",
                 "label": "Hands",
                 "state": "proposed",
                 "words": "a close view of the hands"
               },
               {
+                "attempt": null,
                 "core": false,
                 "entries": [],
+                "fills": [],
                 "id": "signature",
                 "label": "Signature item",
                 "state": "proposed",
                 "words": "a close view of the signature item"
               },
               {
+                "attempt": null,
                 "core": false,
                 "entries": [],
+                "fills": [],
                 "id": "material",
                 "label": "Material",
                 "state": "proposed",
                 "words": "a close view of the material and surface"
               },
               {
+                "attempt": null,
                 "core": false,
                 "entries": [],
+                "fills": [],
                 "id": "marking",
                 "label": "Marking",
                 "state": "proposed",
@@ -9133,6 +9156,47 @@
             ]
           }
         ],
+        "fills": {
+          "auto_accept": [],
+          "fills": [],
+          "run": {
+            "error": null,
+            "lines": [],
+            "report": null,
+            "running": false
+          },
+          "targets": [
+            {
+              "consumer": "identity leads every run that is fed references",
+              "core": true,
+              "family": "identity",
+              "slot": "front",
+              "words": "seen from the front, facing forward"
+            },
+            {
+              "consumer": "identity leads every run that is fed references",
+              "core": true,
+              "family": "identity",
+              "slot": "side",
+              "words": "seen from the side, in profile"
+            },
+            {
+              "consumer": "identity leads every run that is fed references",
+              "core": false,
+              "family": "identity",
+              "slot": "back",
+              "words": "seen from behind"
+            },
+            {
+              "consumer": "identity leads every run that is fed references",
+              "core": false,
+              "family": "identity",
+              "slot": "three-quarter",
+              "words": "seen from a three-quarter angle"
+            }
+          ],
+          "warnings": []
+        },
         "loose": [],
         "pool": [],
         "sample": null,
@@ -9654,11 +9718,13 @@
         "id": "sim-coin",
         "links": [],
         "name": "Sim Coin",
+        "pair_records": [],
         "prompts": {
           "detail": "",
           "steps": {}
         },
         "refs": {
+          "fills": [],
           "pool": [],
           "ref_rules": [],
           "sample": null,
@@ -9695,7 +9761,8 @@
         "template_of": null,
         "type": "coin",
         "updated": "2026-12-06T00:00"
-      }
+      },
+      "subject_of": []
     },
     "sim-hero": {
       "chain_info": {
@@ -10319,6 +10386,7 @@
       },
       "links": [
         {
+          "about": null,
           "id": "sim-coin",
           "missing": false,
           "name": "Sim Coin",
@@ -10326,6 +10394,7 @@
           "type": "coin"
         },
         {
+          "about": null,
           "id": "sim-slime",
           "missing": false,
           "name": "Sim Slime",
@@ -10334,9 +10403,11 @@
         }
       ],
       "overrides": {},
+      "pair_records": [],
       "refs": {
         "addable": [],
         "counts": {
+          "awaiting": 0,
           "filled": 0,
           "gaps": 2,
           "pool": 0,
@@ -10349,32 +10420,40 @@
             "label": "Identity",
             "slots": [
               {
+                "attempt": null,
                 "core": true,
                 "entries": [],
+                "fills": [],
                 "id": "front",
                 "label": "Front",
                 "state": "gap",
                 "words": "seen from the front, facing forward"
               },
               {
+                "attempt": null,
                 "core": true,
                 "entries": [],
+                "fills": [],
                 "id": "side",
                 "label": "Side",
                 "state": "gap",
                 "words": "seen from the side, in profile"
               },
               {
+                "attempt": null,
                 "core": false,
                 "entries": [],
+                "fills": [],
                 "id": "back",
                 "label": "Back",
                 "state": "proposed",
                 "words": "seen from behind"
               },
               {
+                "attempt": null,
                 "core": false,
                 "entries": [],
+                "fills": [],
                 "id": "three-quarter",
                 "label": "Three-quarter",
                 "state": "proposed",
@@ -10388,40 +10467,50 @@
             "label": "Detail",
             "slots": [
               {
+                "attempt": null,
                 "core": false,
                 "entries": [],
+                "fills": [],
                 "id": "face",
                 "label": "Face close",
                 "state": "proposed",
                 "words": "a close view of the face"
               },
               {
+                "attempt": null,
                 "core": false,
                 "entries": [],
+                "fills": [],
                 "id": "hands",
                 "label": "Hands",
                 "state": "proposed",
                 "words": "a close view of the hands"
               },
               {
+                "attempt": null,
                 "core": false,
                 "entries": [],
+                "fills": [],
                 "id": "signature",
                 "label": "Signature item",
                 "state": "proposed",
                 "words": "a close view of the signature item"
               },
               {
+                "attempt": null,
                 "core": false,
                 "entries": [],
+                "fills": [],
                 "id": "material",
                 "label": "Material",
                 "state": "proposed",
                 "words": "a close view of the material and surface"
               },
               {
+                "attempt": null,
                 "core": false,
                 "entries": [],
+                "fills": [],
                 "id": "marking",
                 "label": "Marking",
                 "state": "proposed",
@@ -10430,6 +10519,47 @@
             ]
           }
         ],
+        "fills": {
+          "auto_accept": [],
+          "fills": [],
+          "run": {
+            "error": null,
+            "lines": [],
+            "report": null,
+            "running": false
+          },
+          "targets": [
+            {
+              "consumer": "identity leads every run that is fed references",
+              "core": true,
+              "family": "identity",
+              "slot": "front",
+              "words": "seen from the front, facing forward"
+            },
+            {
+              "consumer": "identity leads every run that is fed references",
+              "core": true,
+              "family": "identity",
+              "slot": "side",
+              "words": "seen from the side, in profile"
+            },
+            {
+              "consumer": "identity leads every run that is fed references",
+              "core": false,
+              "family": "identity",
+              "slot": "back",
+              "words": "seen from behind"
+            },
+            {
+              "consumer": "identity leads every run that is fed references",
+              "core": false,
+              "family": "identity",
+              "slot": "three-quarter",
+              "words": "seen from a three-quarter angle"
+            }
+          ],
+          "warnings": []
+        },
         "loose": [],
         "pool": [],
         "sample": null,
@@ -11032,11 +11162,13 @@
           }
         ],
         "name": "Sim Hero",
+        "pair_records": [],
         "prompts": {
           "detail": "",
           "steps": {}
         },
         "refs": {
+          "fills": [],
           "pool": [],
           "ref_rules": [],
           "sample": null,
@@ -11094,7 +11226,8 @@
         "template_of": null,
         "type": "hero",
         "updated": "2026-12-06T00:00"
-      }
+      },
+      "subject_of": []
     },
     "sim-lore": {
       "chain_info": {
@@ -11621,9 +11754,11 @@
       },
       "links": [],
       "overrides": {},
+      "pair_records": [],
       "refs": {
         "addable": [],
         "counts": {
+          "awaiting": 0,
           "filled": 0,
           "gaps": 2,
           "pool": 0,
@@ -11636,32 +11771,40 @@
             "label": "Identity",
             "slots": [
               {
+                "attempt": null,
                 "core": true,
                 "entries": [],
+                "fills": [],
                 "id": "front",
                 "label": "Front",
                 "state": "gap",
                 "words": "seen from the front, facing forward"
               },
               {
+                "attempt": null,
                 "core": true,
                 "entries": [],
+                "fills": [],
                 "id": "side",
                 "label": "Side",
                 "state": "gap",
                 "words": "seen from the side, in profile"
               },
               {
+                "attempt": null,
                 "core": false,
                 "entries": [],
+                "fills": [],
                 "id": "back",
                 "label": "Back",
                 "state": "proposed",
                 "words": "seen from behind"
               },
               {
+                "attempt": null,
                 "core": false,
                 "entries": [],
+                "fills": [],
                 "id": "three-quarter",
                 "label": "Three-quarter",
                 "state": "proposed",
@@ -11675,40 +11818,50 @@
             "label": "Detail",
             "slots": [
               {
+                "attempt": null,
                 "core": false,
                 "entries": [],
+                "fills": [],
                 "id": "face",
                 "label": "Face close",
                 "state": "proposed",
                 "words": "a close view of the face"
               },
               {
+                "attempt": null,
                 "core": false,
                 "entries": [],
+                "fills": [],
                 "id": "hands",
                 "label": "Hands",
                 "state": "proposed",
                 "words": "a close view of the hands"
               },
               {
+                "attempt": null,
                 "core": false,
                 "entries": [],
+                "fills": [],
                 "id": "signature",
                 "label": "Signature item",
                 "state": "proposed",
                 "words": "a close view of the signature item"
               },
               {
+                "attempt": null,
                 "core": false,
                 "entries": [],
+                "fills": [],
                 "id": "material",
                 "label": "Material",
                 "state": "proposed",
                 "words": "a close view of the material and surface"
               },
               {
+                "attempt": null,
                 "core": false,
                 "entries": [],
+                "fills": [],
                 "id": "marking",
                 "label": "Marking",
                 "state": "proposed",
@@ -11717,6 +11870,47 @@
             ]
           }
         ],
+        "fills": {
+          "auto_accept": [],
+          "fills": [],
+          "run": {
+            "error": null,
+            "lines": [],
+            "report": null,
+            "running": false
+          },
+          "targets": [
+            {
+              "consumer": "identity leads every run that is fed references",
+              "core": true,
+              "family": "identity",
+              "slot": "front",
+              "words": "seen from the front, facing forward"
+            },
+            {
+              "consumer": "identity leads every run that is fed references",
+              "core": true,
+              "family": "identity",
+              "slot": "side",
+              "words": "seen from the side, in profile"
+            },
+            {
+              "consumer": "identity leads every run that is fed references",
+              "core": false,
+              "family": "identity",
+              "slot": "back",
+              "words": "seen from behind"
+            },
+            {
+              "consumer": "identity leads every run that is fed references",
+              "core": false,
+              "family": "identity",
+              "slot": "three-quarter",
+              "words": "seen from a three-quarter angle"
+            }
+          ],
+          "warnings": []
+        },
         "loose": [],
         "pool": [],
         "sample": null,
@@ -12076,11 +12270,13 @@
         "id": "sim-lore",
         "links": [],
         "name": "Demo Lore",
+        "pair_records": [],
         "prompts": {
           "detail": "",
           "steps": {}
         },
         "refs": {
+          "fills": [],
           "pool": [],
           "ref_rules": [],
           "sample": null,
@@ -12096,7 +12292,8 @@
         "template_of": null,
         "type": "lore",
         "updated": "2026-12-06T00:00"
-      }
+      },
+      "subject_of": []
     },
     "sim-slime": {
       "chain_info": {
@@ -12685,6 +12882,7 @@
       },
       "links": [
         {
+          "about": null,
           "id": "sim-hero",
           "missing": false,
           "name": "Sim Hero",
@@ -12693,9 +12891,11 @@
         }
       ],
       "overrides": {},
+      "pair_records": [],
       "refs": {
         "addable": [],
         "counts": {
+          "awaiting": 0,
           "filled": 0,
           "gaps": 2,
           "pool": 0,
@@ -12708,32 +12908,40 @@
             "label": "Identity",
             "slots": [
               {
+                "attempt": null,
                 "core": true,
                 "entries": [],
+                "fills": [],
                 "id": "front",
                 "label": "Front",
                 "state": "gap",
                 "words": "seen from the front, facing forward"
               },
               {
+                "attempt": null,
                 "core": true,
                 "entries": [],
+                "fills": [],
                 "id": "side",
                 "label": "Side",
                 "state": "gap",
                 "words": "seen from the side, in profile"
               },
               {
+                "attempt": null,
                 "core": false,
                 "entries": [],
+                "fills": [],
                 "id": "back",
                 "label": "Back",
                 "state": "proposed",
                 "words": "seen from behind"
               },
               {
+                "attempt": null,
                 "core": false,
                 "entries": [],
+                "fills": [],
                 "id": "three-quarter",
                 "label": "Three-quarter",
                 "state": "proposed",
@@ -12747,40 +12955,50 @@
             "label": "Detail",
             "slots": [
               {
+                "attempt": null,
                 "core": false,
                 "entries": [],
+                "fills": [],
                 "id": "face",
                 "label": "Face close",
                 "state": "proposed",
                 "words": "a close view of the face"
               },
               {
+                "attempt": null,
                 "core": false,
                 "entries": [],
+                "fills": [],
                 "id": "hands",
                 "label": "Hands",
                 "state": "proposed",
                 "words": "a close view of the hands"
               },
               {
+                "attempt": null,
                 "core": false,
                 "entries": [],
+                "fills": [],
                 "id": "signature",
                 "label": "Signature item",
                 "state": "proposed",
                 "words": "a close view of the signature item"
               },
               {
+                "attempt": null,
                 "core": false,
                 "entries": [],
+                "fills": [],
                 "id": "material",
                 "label": "Material",
                 "state": "proposed",
                 "words": "a close view of the material and surface"
               },
               {
+                "attempt": null,
                 "core": false,
                 "entries": [],
+                "fills": [],
                 "id": "marking",
                 "label": "Marking",
                 "state": "proposed",
@@ -12789,6 +13007,47 @@
             ]
           }
         ],
+        "fills": {
+          "auto_accept": [],
+          "fills": [],
+          "run": {
+            "error": null,
+            "lines": [],
+            "report": null,
+            "running": false
+          },
+          "targets": [
+            {
+              "consumer": "identity leads every run that is fed references",
+              "core": true,
+              "family": "identity",
+              "slot": "front",
+              "words": "seen from the front, facing forward"
+            },
+            {
+              "consumer": "identity leads every run that is fed references",
+              "core": true,
+              "family": "identity",
+              "slot": "side",
+              "words": "seen from the side, in profile"
+            },
+            {
+              "consumer": "identity leads every run that is fed references",
+              "core": false,
+              "family": "identity",
+              "slot": "back",
+              "words": "seen from behind"
+            },
+            {
+              "consumer": "identity leads every run that is fed references",
+              "core": false,
+              "family": "identity",
+              "slot": "three-quarter",
+              "words": "seen from a three-quarter angle"
+            }
+          ],
+          "warnings": []
+        },
         "loose": [],
         "pool": [],
         "sample": null,
@@ -13341,11 +13600,13 @@
         "id": "sim-slime",
         "links": [],
         "name": "Sim Slime",
+        "pair_records": [],
         "prompts": {
           "detail": "",
           "steps": {}
         },
         "refs": {
+          "fills": [],
           "pool": [],
           "ref_rules": [],
           "sample": null,
@@ -13388,7 +13649,8 @@
         "template_of": null,
         "type": "slime",
         "updated": "2026-12-06T00:00"
-      }
+      },
+      "subject_of": []
     }
   },
   "smoke": {
@@ -13406,6 +13668,7 @@
         "notes": [],
         "proof_failed": false,
         "review": null,
+        "review_state": null,
         "skip": null,
         "state": "never"
       },
@@ -13422,6 +13685,7 @@
         "notes": [],
         "proof_failed": false,
         "review": null,
+        "review_state": null,
         "skip": null,
         "state": "never"
       },
@@ -13438,6 +13702,7 @@
         "notes": [],
         "proof_failed": false,
         "review": null,
+        "review_state": null,
         "skip": null,
         "state": "never"
       },
@@ -13454,6 +13719,7 @@
         "notes": [],
         "proof_failed": false,
         "review": null,
+        "review_state": null,
         "skip": null,
         "state": "never"
       },
@@ -13470,6 +13736,7 @@
         "notes": [],
         "proof_failed": false,
         "review": null,
+        "review_state": null,
         "skip": null,
         "state": "never"
       },
@@ -13486,6 +13753,7 @@
         "notes": [],
         "proof_failed": false,
         "review": null,
+        "review_state": null,
         "skip": null,
         "state": "never"
       },
@@ -13502,6 +13770,7 @@
         "notes": [],
         "proof_failed": false,
         "review": null,
+        "review_state": null,
         "skip": null,
         "state": "never"
       },
@@ -13518,6 +13787,7 @@
         "notes": [],
         "proof_failed": false,
         "review": null,
+        "review_state": null,
         "skip": null,
         "state": "never"
       },
@@ -13534,6 +13804,7 @@
         "notes": [],
         "proof_failed": false,
         "review": null,
+        "review_state": null,
         "skip": null,
         "state": "never"
       },
@@ -13550,6 +13821,7 @@
         "notes": [],
         "proof_failed": false,
         "review": null,
+        "review_state": null,
         "skip": null,
         "state": "never"
       },
@@ -13566,6 +13838,7 @@
         "notes": [],
         "proof_failed": false,
         "review": null,
+        "review_state": null,
         "skip": null,
         "state": "never"
       },
@@ -13582,6 +13855,7 @@
         "notes": [],
         "proof_failed": false,
         "review": null,
+        "review_state": null,
         "skip": null,
         "state": "never"
       },
@@ -13598,6 +13872,7 @@
         "notes": [],
         "proof_failed": false,
         "review": null,
+        "review_state": null,
         "skip": null,
         "state": "never"
       },
@@ -13614,6 +13889,7 @@
         "notes": [],
         "proof_failed": false,
         "review": null,
+        "review_state": null,
         "skip": null,
         "state": "never"
       },
@@ -13630,6 +13906,7 @@
         "notes": [],
         "proof_failed": false,
         "review": null,
+        "review_state": null,
         "skip": null,
         "state": "never"
       },
@@ -13646,6 +13923,7 @@
         "notes": [],
         "proof_failed": false,
         "review": null,
+        "review_state": null,
         "skip": null,
         "state": "never"
       },
@@ -13662,6 +13940,7 @@
         "notes": [],
         "proof_failed": false,
         "review": null,
+        "review_state": null,
         "skip": null,
         "state": "never"
       },
@@ -13678,6 +13957,7 @@
         "notes": [],
         "proof_failed": false,
         "review": null,
+        "review_state": null,
         "skip": null,
         "state": "never"
       },
@@ -13694,6 +13974,7 @@
         "notes": [],
         "proof_failed": false,
         "review": null,
+        "review_state": null,
         "skip": null,
         "state": "never"
       },
@@ -13710,6 +13991,7 @@
         "notes": [],
         "proof_failed": false,
         "review": null,
+        "review_state": null,
         "skip": null,
         "state": "never"
       },
@@ -13726,6 +14008,7 @@
         "notes": [],
         "proof_failed": false,
         "review": null,
+        "review_state": null,
         "skip": null,
         "state": "never"
       },
@@ -13742,6 +14025,7 @@
         "notes": [],
         "proof_failed": false,
         "review": null,
+        "review_state": null,
         "skip": null,
         "state": "never"
       },
@@ -13758,6 +14042,7 @@
         "notes": [],
         "proof_failed": false,
         "review": null,
+        "review_state": null,
         "skip": null,
         "state": "never"
       },
@@ -13774,6 +14059,7 @@
         "notes": [],
         "proof_failed": false,
         "review": null,
+        "review_state": null,
         "skip": null,
         "state": "never"
       },
@@ -13790,6 +14076,7 @@
         "notes": [],
         "proof_failed": false,
         "review": null,
+        "review_state": null,
         "skip": null,
         "state": "skipped"
       },
@@ -13806,6 +14093,7 @@
         "notes": [],
         "proof_failed": false,
         "review": null,
+        "review_state": null,
         "skip": null,
         "state": "never"
       },
@@ -13822,6 +14110,7 @@
         "notes": [],
         "proof_failed": false,
         "review": null,
+        "review_state": null,
         "skip": null,
         "state": "never"
       },
@@ -13838,6 +14127,7 @@
         "notes": [],
         "proof_failed": false,
         "review": null,
+        "review_state": null,
         "skip": null,
         "state": "never"
       },
@@ -13854,6 +14144,7 @@
         "notes": [],
         "proof_failed": false,
         "review": null,
+        "review_state": null,
         "skip": null,
         "state": "never"
       },
@@ -13870,6 +14161,7 @@
         "notes": [],
         "proof_failed": false,
         "review": null,
+        "review_state": null,
         "skip": null,
         "state": "never"
       },
@@ -13886,6 +14178,7 @@
         "notes": [],
         "proof_failed": false,
         "review": null,
+        "review_state": null,
         "skip": null,
         "state": "never"
       },
@@ -13902,6 +14195,7 @@
         "notes": [],
         "proof_failed": false,
         "review": null,
+        "review_state": null,
         "skip": null,
         "state": "never"
       },
@@ -13918,6 +14212,7 @@
         "notes": [],
         "proof_failed": false,
         "review": null,
+        "review_state": null,
         "skip": null,
         "state": "never"
       },
@@ -13934,6 +14229,7 @@
         "notes": [],
         "proof_failed": false,
         "review": null,
+        "review_state": null,
         "skip": null,
         "state": "never"
       },
@@ -13950,6 +14246,7 @@
         "notes": [],
         "proof_failed": false,
         "review": null,
+        "review_state": null,
         "skip": null,
         "state": "never"
       },
@@ -13966,6 +14263,7 @@
         "notes": [],
         "proof_failed": false,
         "review": null,
+        "review_state": null,
         "skip": null,
         "state": "never"
       },
@@ -13982,6 +14280,7 @@
         "notes": [],
         "proof_failed": false,
         "review": null,
+        "review_state": null,
         "skip": null,
         "state": "never"
       },
@@ -13998,6 +14297,7 @@
         "notes": [],
         "proof_failed": false,
         "review": null,
+        "review_state": null,
         "skip": null,
         "state": "never"
       }
@@ -14514,6 +14814,7 @@
         "op": "layout-rules",
         "proof_failed": false,
         "review": null,
+        "review_state": null,
         "skip": null,
         "state": "never"
       },
@@ -14532,6 +14833,7 @@
         "op": "layout-rules",
         "proof_failed": false,
         "review": null,
+        "review_state": null,
         "skip": null,
         "state": "never"
       },
@@ -14550,6 +14852,7 @@
         "op": "layout-rules",
         "proof_failed": false,
         "review": null,
+        "review_state": null,
         "skip": null,
         "state": "never"
       },
@@ -14568,6 +14871,7 @@
         "op": "layout-rules",
         "proof_failed": false,
         "review": null,
+        "review_state": null,
         "skip": null,
         "state": "never"
       },
@@ -14586,6 +14890,7 @@
         "op": "layout-rules",
         "proof_failed": false,
         "review": null,
+        "review_state": null,
         "skip": null,
         "state": "never"
       },
@@ -14604,6 +14909,7 @@
         "op": "layout-rules",
         "proof_failed": false,
         "review": null,
+        "review_state": null,
         "skip": null,
         "state": "never"
       },
@@ -14622,11 +14928,19 @@
         "op": "marching-squares",
         "proof_failed": false,
         "review": null,
+        "review_state": null,
         "skip": null,
         "state": "never"
       }
     ],
     "reviewers": [],
+    "reviews": {
+      "awaiting": 0,
+      "could-not-run": 0,
+      "failed-to-judge": 0,
+      "judged": 0,
+      "total": 0
+    },
     "simulated": true,
     "skip_reasons": {
       "action:preview-run": "Its live proof \u2014 filming a change inside a copy of the game \u2014 is deferred until after the game's content checklist (Vira's decision); a case would run that proof on every sweep."
@@ -14646,6 +14960,7 @@
         "notes": [],
         "proof_failed": false,
         "review": null,
+        "review_state": null,
         "skip": null,
         "state": "never",
         "step": "piece",
@@ -14665,6 +14980,7 @@
         "notes": [],
         "proof_failed": false,
         "review": null,
+        "review_state": null,
         "skip": null,
         "state": "never",
         "step": "body",
@@ -14684,6 +15000,7 @@
         "notes": [],
         "proof_failed": false,
         "review": null,
+        "review_state": null,
         "skip": null,
         "state": "never",
         "step": "model",
@@ -14703,6 +15020,7 @@
         "notes": [],
         "proof_failed": false,
         "review": null,
+        "review_state": null,
         "skip": null,
         "state": "never",
         "step": "model",
@@ -14722,6 +15040,7 @@
         "notes": [],
         "proof_failed": false,
         "review": null,
+        "review_state": null,
         "skip": null,
         "state": "never",
         "step": "model",
@@ -14741,6 +15060,7 @@
         "notes": [],
         "proof_failed": false,
         "review": null,
+        "review_state": null,
         "skip": null,
         "state": "never",
         "step": "body",
@@ -14760,6 +15080,7 @@
         "notes": [],
         "proof_failed": false,
         "review": null,
+        "review_state": null,
         "skip": null,
         "state": "never",
         "step": "model",
@@ -14779,6 +15100,7 @@
         "notes": [],
         "proof_failed": false,
         "review": null,
+        "review_state": null,
         "skip": null,
         "state": "never",
         "step": "model",
@@ -14798,6 +15120,7 @@
         "notes": [],
         "proof_failed": false,
         "review": null,
+        "review_state": null,
         "skip": null,
         "state": "never",
         "step": "model",
@@ -14817,6 +15140,7 @@
         "notes": [],
         "proof_failed": false,
         "review": null,
+        "review_state": null,
         "skip": null,
         "state": "never",
         "step": "views",
@@ -14836,6 +15160,7 @@
         "notes": [],
         "proof_failed": false,
         "review": null,
+        "review_state": null,
         "skip": null,
         "state": "never",
         "step": "panels",
@@ -14855,6 +15180,7 @@
         "notes": [],
         "proof_failed": false,
         "review": null,
+        "review_state": null,
         "skip": null,
         "state": "never",
         "step": "art",
@@ -14874,6 +15200,7 @@
         "notes": [],
         "proof_failed": false,
         "review": null,
+        "review_state": null,
         "skip": null,
         "state": "never",
         "step": "art",
@@ -14893,6 +15220,7 @@
         "notes": [],
         "proof_failed": false,
         "review": null,
+        "review_state": null,
         "skip": null,
         "state": "never",
         "step": "art",
@@ -14912,6 +15240,7 @@
         "notes": [],
         "proof_failed": false,
         "review": null,
+        "review_state": null,
         "skip": null,
         "state": "never",
         "step": "art",
@@ -14931,6 +15260,7 @@
         "notes": [],
         "proof_failed": false,
         "review": null,
+        "review_state": null,
         "skip": null,
         "state": "never",
         "step": "art",
@@ -14950,6 +15280,7 @@
         "notes": [],
         "proof_failed": false,
         "review": null,
+        "review_state": null,
         "skip": null,
         "state": "never",
         "step": "model",
@@ -14969,6 +15300,7 @@
         "notes": [],
         "proof_failed": false,
         "review": null,
+        "review_state": null,
         "skip": null,
         "state": "never",
         "step": "model",
@@ -14999,6 +15331,7 @@
         "notes": [],
         "proof_failed": false,
         "review": null,
+        "review_state": null,
         "skip": null,
         "state": "never"
       },
@@ -15024,6 +15357,7 @@
         "notes": [],
         "proof_failed": false,
         "review": null,
+        "review_state": null,
         "skip": null,
         "state": "never"
       },
@@ -15047,6 +15381,7 @@
         "notes": [],
         "proof_failed": false,
         "review": null,
+        "review_state": null,
         "skip": null,
         "state": "never"
       },
@@ -15072,6 +15407,7 @@
         "notes": [],
         "proof_failed": false,
         "review": null,
+        "review_state": null,
         "skip": null,
         "state": "never"
       },
@@ -15099,6 +15435,7 @@
         "notes": [],
         "proof_failed": false,
         "review": null,
+        "review_state": null,
         "skip": null,
         "state": "never"
       },
@@ -15124,6 +15461,7 @@
         "notes": [],
         "proof_failed": false,
         "review": null,
+        "review_state": null,
         "skip": null,
         "state": "never"
       },
@@ -15147,6 +15485,7 @@
         "notes": [],
         "proof_failed": false,
         "review": null,
+        "review_state": null,
         "skip": null,
         "state": "never"
       },
@@ -15172,6 +15511,7 @@
         "notes": [],
         "proof_failed": false,
         "review": null,
+        "review_state": null,
         "skip": null,
         "state": "never"
       },
@@ -15197,6 +15537,7 @@
         "notes": [],
         "proof_failed": false,
         "review": null,
+        "review_state": null,
         "skip": null,
         "state": "never"
       },
@@ -15222,6 +15563,7 @@
         "notes": [],
         "proof_failed": false,
         "review": null,
+        "review_state": null,
         "skip": null,
         "state": "never"
       },
@@ -15249,6 +15591,7 @@
         "notes": [],
         "proof_failed": false,
         "review": null,
+        "review_state": null,
         "skip": null,
         "state": "never"
       },
@@ -15274,6 +15617,7 @@
         "notes": [],
         "proof_failed": false,
         "review": null,
+        "review_state": null,
         "skip": null,
         "state": "never"
       },
@@ -15299,6 +15643,7 @@
         "notes": [],
         "proof_failed": false,
         "review": null,
+        "review_state": null,
         "skip": null,
         "state": "never"
       },
@@ -15324,6 +15669,7 @@
         "notes": [],
         "proof_failed": false,
         "review": null,
+        "review_state": null,
         "skip": null,
         "state": "never"
       },
@@ -15349,6 +15695,7 @@
         "notes": [],
         "proof_failed": false,
         "review": null,
+        "review_state": null,
         "skip": null,
         "state": "never"
       },
@@ -15374,6 +15721,7 @@
         "notes": [],
         "proof_failed": false,
         "review": null,
+        "review_state": null,
         "skip": null,
         "state": "never"
       },
@@ -15399,6 +15747,7 @@
         "notes": [],
         "proof_failed": false,
         "review": null,
+        "review_state": null,
         "skip": null,
         "state": "never"
       },
@@ -15422,6 +15771,7 @@
         "notes": [],
         "proof_failed": false,
         "review": null,
+        "review_state": null,
         "skip": null,
         "state": "never"
       },
@@ -15447,6 +15797,7 @@
         "notes": [],
         "proof_failed": false,
         "review": null,
+        "review_state": null,
         "skip": null,
         "state": "never"
       },
@@ -15472,6 +15823,7 @@
         "notes": [],
         "proof_failed": false,
         "review": null,
+        "review_state": null,
         "skip": null,
         "state": "never"
       },
@@ -15497,6 +15849,7 @@
         "notes": [],
         "proof_failed": false,
         "review": null,
+        "review_state": null,
         "skip": null,
         "state": "never"
       },
@@ -15522,6 +15875,7 @@
         "notes": [],
         "proof_failed": false,
         "review": null,
+        "review_state": null,
         "skip": null,
         "state": "never"
       },
@@ -15550,6 +15904,7 @@
         "notes": [],
         "proof_failed": false,
         "review": null,
+        "review_state": null,
         "skip": null,
         "state": "never"
       },
@@ -15578,6 +15933,7 @@
         "notes": [],
         "proof_failed": false,
         "review": null,
+        "review_state": null,
         "skip": null,
         "state": "never"
       },
@@ -15606,6 +15962,7 @@
         "notes": [],
         "proof_failed": false,
         "review": null,
+        "review_state": null,
         "skip": null,
         "state": "never"
       },
@@ -15631,6 +15988,7 @@
         "notes": [],
         "proof_failed": false,
         "review": null,
+        "review_state": null,
         "skip": null,
         "state": "never"
       },
@@ -15656,6 +16014,7 @@
         "notes": [],
         "proof_failed": false,
         "review": null,
+        "review_state": null,
         "skip": null,
         "state": "never"
       },
@@ -15681,6 +16040,7 @@
         "notes": [],
         "proof_failed": false,
         "review": null,
+        "review_state": null,
         "skip": null,
         "state": "never"
       },
@@ -15704,6 +16064,7 @@
         "notes": [],
         "proof_failed": false,
         "review": null,
+        "review_state": null,
         "skip": null,
         "state": "never"
       },
@@ -15730,6 +16091,7 @@
         "notes": [],
         "proof_failed": false,
         "review": null,
+        "review_state": null,
         "skip": null,
         "state": "never"
       },
@@ -15755,6 +16117,7 @@
         "notes": [],
         "proof_failed": false,
         "review": null,
+        "review_state": null,
         "skip": null,
         "state": "never"
       },
@@ -15780,6 +16143,7 @@
         "notes": [],
         "proof_failed": false,
         "review": null,
+        "review_state": null,
         "skip": null,
         "state": "never"
       },
@@ -15805,6 +16169,7 @@
         "notes": [],
         "proof_failed": false,
         "review": null,
+        "review_state": null,
         "skip": null,
         "state": "never"
       },
@@ -15828,6 +16193,7 @@
         "notes": [],
         "proof_failed": false,
         "review": null,
+        "review_state": null,
         "skip": null,
         "state": "never"
       },
@@ -15851,6 +16217,7 @@
         "notes": [],
         "proof_failed": false,
         "review": null,
+        "review_state": null,
         "skip": null,
         "state": "never"
       },
@@ -15876,6 +16243,7 @@
         "notes": [],
         "proof_failed": false,
         "review": null,
+        "review_state": null,
         "skip": null,
         "state": "never"
       }

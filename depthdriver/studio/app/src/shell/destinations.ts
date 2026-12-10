@@ -17,7 +17,7 @@ export interface Destination {
 export const PRIMARY: Destination[] = [
   { key: "home", word: "Home", appPath: "/" },
   { key: "build", word: "Build", oldHref: "/#/build" },
-  { key: "smoke", word: "Smoke", oldHref: "/#/smoke" },
+  { key: "smoke", word: "Smoke", appPath: "/smoke" },
 ];
 
 export const REST: Destination[] = [

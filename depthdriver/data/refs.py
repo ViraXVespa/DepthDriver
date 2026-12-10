@@ -22,14 +22,23 @@ the subject's folder is named where it sits. The studio's upload places
 files automatically through the same verb, so the common case is one act.
 
 Selection — which refs a run is fed — lives here too, as `assemble_refs`:
-the layers are the per-request pick, then the subject's selection rules
-and its type's (Situations — `ref_rules` on the record and in the type's
-declaration), then the game default (the identity family), over the style
-lock's refs as the floor. Workflow/brick associations are a later slice
-and will speak between the pick and the rules. The `dd check` sweep at
+the layers are the per-request pick, then the workflow/brick associations
+(a `refs:` declaration on a workflow's catalog entry, on a brick file,
+or on one step of a brick — the machinery declaring the pictures it works
+from, fed without anyone remembering to add them), then the subject's
+selection rules and its type's (Situations — `ref_rules` on the record
+and in the type's declaration), then the game default (the identity
+family), over the style lock's refs as the floor. The `dd check` sweep at
 the bottom keeps the pool honest (a named file that is not there is a
 problem; a picture sitting in the pool folder that no entry names is a
 note).
+
+Gap fills (slice 4) are recorded here too: `refs.fills` is the record of
+every fill DD generated for a slot — where it stands (proposed, approved,
+rejected, or an attempt the checks turned back) and, for a rejection, why.
+The generation itself lives in `depthdriver.drivers.ref_fill`; this
+module holds the bookkeeping every surface shares: which gaps are worth
+filling, the auto-accept reading, and the approve/reject verbs.
 """
 from __future__ import annotations
 
@@ -41,13 +50,15 @@ from depthdriver.config.host import who
 from depthdriver.config.load import Game
 from depthdriver.config.schema import validate as validate_schema
 from depthdriver.core import catalog
-from depthdriver.core.store import Store
+from depthdriver.core.store import Store, now
 
 FAMILIES_SCHEMA = "dd.ref-families/1"
 FAMILIES_FILE = "ref-families.yaml"
 POOL_DIR = "pool"
+FILLS_DIR = "refs"
 PIC_EXTS = {".png", ".jpg", ".jpeg", ".webp"}
 SOURCES = ("provided", "generated", "kept")
+FILL_STATES = ("proposed", "approved", "rejected", "failed", "unjudged")
 
 
 # ---- families ------------------------------------------------------------------
@@ -133,9 +144,11 @@ def _refs_of(doc: dict) -> dict:
     dict is always here — the fallback is for records read raw."""
     refs = doc.get("refs")
     if not isinstance(refs, dict):
-        refs = doc["refs"] = {"pool": [], "ref_rules": [], "slots": [], "sample": None}
+        refs = doc["refs"] = {"pool": [], "ref_rules": [], "slots": [], "sample": None, "fills": []}
     if not isinstance(refs.get("pool"), list):
         refs["pool"] = []
+    if not isinstance(refs.get("fills"), list):
+        refs["fills"] = []
     return refs
 
 
@@ -208,12 +221,14 @@ def ref_tree(store: Store, type_id: str, subject_id: str) -> dict:
     """One subject's pool against its plan: the tree the Refs page shows.
 
     Every family that plans for the subject's type, its slots in order, each
-    slot's state — `filled` (entries sit in it), `gap` (a core slot, empty),
-    `proposed` (an optional slot, empty: the plan proposes it, nothing is
-    owed) — and the loose pool (entries placed nowhere, plus any entry whose
-    placement the current plan no longer knows). Each entry says whether its
-    file is there. Emptiness is computed here, never stored, so the tree
-    cannot drift from the pool it describes.
+    slot's state — `filled` (entries sit in it), `awaiting` (a generated
+    fill waits for the user's word), `gap` (a core slot, empty), `proposed`
+    (an optional slot, empty: the plan proposes it, nothing is owed) — and
+    the loose pool (entries placed nowhere, plus any entry whose placement
+    the current plan no longer knows). Each slot also carries its waiting
+    fills and its latest settled attempt, from the record's fill history.
+    Each entry says whether its file is there. Emptiness is computed here,
+    never stored, so the tree cannot drift from the pool it describes.
     """
     doc = _doc(store, type_id, subject_id)
     refs = _refs_of(doc)
@@ -229,15 +244,35 @@ def ref_tree(store: Store, type_id: str, subject_id: str) -> dict:
             placed.setdefault((str(item["family"]), str(item["slot"])), []).append(item)
         else:
             loose.append(item)
+    # The slot's fills: the ones waiting for the user's word, and the
+    # latest settled attempt (rejected, or turned back by the checks) —
+    # so the tree can say "tried, and what came of it" instead of
+    # offering the same failure again as if it were new.
+    waiting: dict[tuple[str, str], list[dict]] = {}
+    attempts: dict[tuple[str, str], dict] = {}
+    for fill in refs.get("fills") or []:
+        if not isinstance(fill, dict):
+            continue
+        key = (str(fill.get("family") or ""), str(fill.get("slot") or ""))
+        if fill.get("state") == "proposed":
+            item = dict(fill)
+            item["exists"] = bool(fill.get("path")) and _abs(store, str(fill["path"])).is_file()
+            waiting.setdefault(key, []).append(item)
+        elif fill.get("state") in ("rejected", "failed", "unjudged"):
+            attempts[key] = dict(fill)
     families = []
-    counts = {"pool": len(entries), "filled": 0, "gaps": 0, "proposed": 0}
+    counts = {"pool": len(entries), "filled": 0, "gaps": 0, "proposed": 0, "awaiting": 0}
     for fam in families_for_type(load_families(store.game), type_id):
         slots = []
         for slot in fam.get("slots") or []:
             held = placed.pop((fam["id"], slot["id"]), [])
+            key = (fam["id"], slot["id"])
             if held:
                 state = "filled"
                 counts["filled"] += 1
+            elif waiting.get(key):
+                state = "awaiting"
+                counts["awaiting"] += 1
             elif slot.get("core"):
                 state = "gap"
                 counts["gaps"] += 1
@@ -246,7 +281,8 @@ def ref_tree(store: Store, type_id: str, subject_id: str) -> dict:
                 counts["proposed"] += 1
             slots.append({"id": slot["id"], "label": slot.get("label") or slot["id"],
                           "words": slot.get("words") or "", "core": bool(slot.get("core")),
-                          "state": state, "entries": held})
+                          "state": state, "entries": held,
+                          "fills": waiting.get(key, []), "attempt": attempts.get(key)})
         families.append({"id": fam["id"], "label": fam.get("label") or fam["id"],
                          "about": fam.get("about") or "", "slots": slots})
     # Placements the current plan no longer knows (a family file changed
@@ -536,42 +572,390 @@ def rule_words(game: Game, type_id: str, rule: dict) -> str:
     return f"When {' and '.join(parts)}, use {uses}."
 
 
+# ---- associations: what a workflow or brick declares it works from --------------
+#
+# An association is a `refs:` declaration living with the machinery that
+# needs the pictures: on a workflow's catalog entry, on a brick file (the
+# whole brick), or on one named step of a brick. It names families or
+# slots of whatever subject the run is for ("this brick always works from
+# the turnaround sheet"), specific shared pictures ("this exact texture
+# sheet, whoever the subject is"), and named shared ref sets — never a
+# subject's pool entries by name, because the pool is the subject's
+# business and the declaration must hold for every subject the machinery
+# runs on. In the assembly the association layer speaks between the pick
+# and the Situations (design §4): the knowledge lives with the machinery,
+# once, instead of in the user's head on every run.
+
+ASSOC_KEYS = ("families", "files", "sets")
+
+
+def _check_family_name(game: Game, name) -> None:
+    """One `families:` name in an association: a family that exists, or a
+    slot of one, written `family` or `family/slot` (the rules' grammar,
+    judged for existence only — whether the family plans for a run's type
+    is the assembly's question, answered per run, because a declaration is
+    written once for every type the machinery runs on). Plain words."""
+    if not isinstance(name, str) or not name.strip() or name.strip() != name:
+        raise ValueError(f"an association's families are words like 'expressions' or "
+                         f"'expressions/laughing' — got {name!r}")
+    family, _, slot = name.partition("/")
+    families = load_families(game)
+    fam = family_for(families, family)
+    if fam is None:
+        known = ", ".join(f["id"] for f in families.get("families") or [])
+        raise ValueError(f"no reference family {family!r} — the families are: {known}")
+    if slot and slot not in [s["id"] for s in fam.get("slots") or []]:
+        known = ", ".join(s["id"] for s in fam.get("slots") or [])
+        raise ValueError(f"the {family} family has no slot {slot!r} — its slots are: {known}")
+
+
+def validate_ref_declaration(game: Game, decl, *, where: str = "a ref association") -> dict:
+    """One `refs:` declaration, checked and normalised, or refused in plain
+    words. The shape: {"families": [...], "files": [...], "sets": [...]} —
+    each part optional, at least one naming something. `families` names
+    families or slots of the run's subject, judged for existence here;
+    `files` names shared pictures by content-relative path (an absolute
+    path is refused — the declaration travels with the game); `sets` names
+    the game's shared ref sets, judged when fed, because a set is a
+    game-side name a shipped workflow cannot be refused for. Nothing else
+    rides on a declaration."""
+    if not isinstance(decl, dict):
+        raise ValueError(f"{where} is an object with families, files and/or sets")
+    for key in decl:
+        if key not in ASSOC_KEYS:
+            raise ValueError(f"{where} carries families, files and/or sets, not {key!r}")
+    out: dict[str, list[str]] = {}
+    families = decl.get("families")
+    if families is not None:
+        if not isinstance(families, list) or not families:
+            raise ValueError(f"{where}'s families must name at least one family or slot, "
+                             f"like 'identity' or 'identity/front'")
+        for name in families:
+            try:
+                _check_family_name(game, name)
+            except ValueError as exc:
+                raise ValueError(f"{where}: {exc}") from None
+        out["families"] = [str(n) for n in families]
+    files = decl.get("files")
+    if files is not None:
+        if not isinstance(files, list) or not files:
+            raise ValueError(f"{where}'s files must name at least one shared picture, "
+                             f"by its path in the game's content folder")
+        for name in files:
+            if not isinstance(name, str) or not name.strip():
+                raise ValueError(f"{where}'s files are paths like 'shared/sheet.png' "
+                                 f"— got {name!r}")
+            if Path(name).is_absolute():
+                raise ValueError(f"{where} names {name!r}, an absolute path — a shared "
+                                 f"picture is named by its path in the game's content "
+                                 f"folder, so the declaration travels with the game")
+            if Path(name).suffix.lower() not in PIC_EXTS:
+                raise ValueError(f"{where} names {name!r}, which is not a picture "
+                                 f"({', '.join(sorted(PIC_EXTS))})")
+        out["files"] = [str(n) for n in files]
+    sets = decl.get("sets")
+    if sets is not None:
+        if not isinstance(sets, list) or not sets:
+            raise ValueError(f"{where}'s sets must name at least one shared ref set")
+        for name in sets:
+            if not isinstance(name, str) or not name.strip():
+                raise ValueError(f"{where}'s sets are names like 'winter' — got {name!r}")
+        out["sets"] = [str(n) for n in sets]
+    if not out:
+        raise ValueError(f"{where} names nothing — give it families, files and/or sets, "
+                         f"or take the declaration off")
+    return out
+
+
+def ref_sets(game: Game) -> dict[str, list[str]]:
+    """The game's named shared ref sets: the `[refs] sets` table in
+    depthdriver.toml, each name a list of content-relative picture paths —
+    the same move the style lock makes for its refs, generalised: name the
+    pictures once, point many associations at the name. A set written in a
+    shape that cannot be read (not a list of paths) is left out of the
+    answer, so an association naming it reads as naming a set the game
+    does not have, in words, wherever it is read."""
+    raw = (game.config.get("refs") or {}).get("sets")
+    if not isinstance(raw, dict):
+        return {}
+    out: dict[str, list[str]] = {}
+    for name, files in raw.items():
+        if (isinstance(files, list) and files
+                and all(isinstance(f, str) and f.strip() for f in files)):
+            out[str(name)] = [str(f) for f in files]
+    return out
+
+
+def workflow_ref_declaration(game: Game, workflow_id: str) -> dict | None:
+    """The `refs:` declaration on one workflow's catalog entry, validated —
+    or None when the entry carries none. A declaration naming a family
+    that does not exist is refused in plain words here, at the reading."""
+    w = catalog.workflow(workflow_id)
+    if w is None:
+        raise ValueError(f"no workflow is called {workflow_id!r}")
+    decl = w.get("refs")
+    if decl is None:
+        return None
+    return validate_ref_declaration(game, decl,
+                                    where=f"the {w.get('label') or workflow_id} workflow's "
+                                          f"refs declaration")
+
+
+def brick_ref_declaration(game: Game, ref: str, step_id: str | None = None) -> dict | None:
+    """The `refs:` declaration on one brick file — the whole brick's, or one
+    named step's when `step_id` names it — validated, or None when the
+    brick (or step) carries none. `ref` is the brick's name as an include
+    line writes it (`paperdoll` or `paperdoll@1`)."""
+    from depthdriver.catalog.bricks import resolve_brick
+
+    doc = resolve_brick(game.root, ref)
+    label = doc.get("label") or doc.get("id")
+    if step_id is None:
+        decl = doc.get("refs")
+        if decl is None:
+            return None
+        return validate_ref_declaration(game, decl, where=f"the {label} brick's refs declaration")
+    step = next((s for s in doc.get("steps") or []
+                 if isinstance(s, dict) and s.get("id") == step_id), None)
+    if step is None:
+        known = ", ".join(str(s.get("id")) for s in doc.get("steps") or []
+                          if isinstance(s, dict) and s.get("id"))
+        raise ValueError(f"the {label} brick has no step {step_id!r} — its steps are: {known}")
+    decl = step.get("refs")
+    if decl is None:
+        return None
+    return validate_ref_declaration(game, decl,
+                                    where=f"the {label} brick's {step_id} step's refs declaration")
+
+
+def associations_for_run(game: Game, type_id: str, step_id: str,
+                         workflow: dict | None) -> list[dict]:
+    """The associations that speak for one run, most specific first: the
+    declaration on the brick step the run's step came through (it rides
+    the type's expanded step, include values already filled), then the
+    whole brick's, then the workflow's. Each is {"decl", "via", "name"}:
+    `via` the machine name the run record carries beside `association`
+    ("brick:<id>/<step>", "brick:<id>", "workflow:<id>"), `name` the
+    source in words ("the Paperdoll brick's Body step"). A run whose step
+    came through no brick, under a workflow with no declaration, has none.
+    Declarations are carried as written — their names are judged when
+    they are fed, the way a type's Situations are."""
+    out: list[dict] = []
+    step_doc = next((s for s in (game.types.get(type_id) or {}).get("steps") or []
+                     if isinstance(s, dict) and s.get("id") == step_id), None)
+    if step_doc is not None and step_doc.get("brick"):
+        from depthdriver.catalog.bricks import resolve_brick
+
+        brick_id, _, version = str(step_doc["brick"]).partition("@")
+        as_name = str(step_doc.get("as") or "")
+        raw_step = (step_id[len(as_name) + 1:]
+                    if as_name and step_id.startswith(as_name + ".") else step_id)
+        doc = None
+        try:
+            major = version.split(".")[0] if version else ""
+            doc = resolve_brick(game.root, f"{brick_id}@{major}" if major else brick_id)
+        except ValueError:
+            doc = None  # the expansion read this brick at load; a brick that
+            # cannot be re-read now contributes its step's declaration only
+        brick_label = (doc or {}).get("label") or brick_id
+        if step_doc.get("refs") is not None:
+            step_label = step_doc.get("label") or raw_step
+            if doc is not None:
+                raw = next((s for s in doc.get("steps") or []
+                            if isinstance(s, dict) and s.get("id") == raw_step), None)
+                if raw is not None:
+                    step_label = raw.get("label") or step_label
+            out.append({"decl": step_doc["refs"], "via": f"brick:{brick_id}/{raw_step}",
+                        "name": f"the {brick_label} brick's {step_label} step"})
+        if doc is not None and doc.get("refs") is not None:
+            out.append({"decl": doc["refs"], "via": f"brick:{brick_id}",
+                        "name": f"the {brick_label} brick"})
+    if workflow is not None and workflow.get("refs") is not None:
+        out.append({"decl": workflow["refs"], "via": f"workflow:{workflow.get('id')}",
+                    "name": f"the {workflow.get('label') or workflow.get('id')} workflow"})
+    return out
+
+
+def _resolve_association(store: Store, type_id: str, subject_id: str, assoc: dict):
+    """One association resolved against the subject's pool and the game's
+    shared pictures: (entries, empty, missing, warnings). Families resolve
+    the way a Situation's use names do; sets expand to their pictures, then
+    `files` follow — shared entries shaped like the style lock's (no family
+    or slot: they are not the subject's). A name the plan no longer knows,
+    a set the game does not have, and a picture whose file is not there
+    each feed nothing and say so — the declaration is machinery data, and
+    a stale name must not break every run it touches."""
+    game = store.game
+    decl = assoc.get("decl") if isinstance(assoc.get("decl"), dict) else {}
+    name = assoc.get("name") or "an association"
+    pool = run_pool(store, type_id, subject_id)
+    families = load_families(game)
+    entries: list[dict] = []
+    empty: list[str] = []
+    missing: list[str] = []
+    warnings: list[str] = []
+    for use in decl.get("families") or []:
+        resolved, problem = _resolve_use(pool, families, type_id, str(use))
+        if problem:
+            warnings.append(f"{name} names {problem}, so that part fed nothing")
+            empty.append(str(use))
+            continue
+        held = False
+        for entry in resolved:
+            held = True
+            if not entry["exists"]:
+                warnings.append(f"{name} names {entry['name']}, whose file is not there, "
+                                f"so it was not fed — dd check flags the pool entry")
+                if entry["path"] not in missing:
+                    missing.append(entry["path"])
+                continue
+            entries.append(entry)
+        if not held:
+            empty.append(str(use))
+    sets = ref_sets(game)
+    shared: list[str] = []
+    for set_name in decl.get("sets") or []:
+        files = sets.get(str(set_name))
+        if files is None:
+            warnings.append(f"{name} names the {set_name} set, which the game does not "
+                            f"have, so that part fed nothing")
+            empty.append(str(set_name))
+            continue
+        shared += files
+    shared += [str(p) for p in decl.get("files") or []]
+    for rel in shared:
+        path = game.content / rel
+        if not path.is_file():
+            warnings.append(f"{name} names {rel}, whose file is not there, so it was not fed")
+            if rel not in missing:
+                missing.append(rel)
+            continue
+        entries.append({"path": rel, "name": Path(rel).name, "family": None,
+                        "slot": None, "file": path})
+    return entries, empty, missing, warnings
+
+
+def association_entries(store: Store, type_id: str, subject_id: str, assoc: dict):
+    """What one association feeds a run, in feeding order: (entries,
+    warnings) — the assembly's reading of `_resolve_association`."""
+    entries, _empty, _missing, warnings = _resolve_association(store, type_id,
+                                                               subject_id, assoc)
+    return entries, warnings
+
+
+def association_feed(store: Store, type_id: str, subject_id: str, assoc: dict) -> dict:
+    """What one association would feed from the subject's pool and the
+    game's shared pictures as they stand now: the entries (in feeding
+    order, each picture once, files that are there), the names that hold
+    no picture at all, and the pictures whose file is missing. The read
+    surfaces' preview — what the association would do for a run of this
+    subject, answered from the pool itself, mirroring `rule_feed`."""
+    entries, empty, missing, _warnings = _resolve_association(store, type_id,
+                                                              subject_id, assoc)
+    fed: list[dict] = []
+    seen: set[Path] = set()
+    for entry in entries:
+        key = entry["file"].resolve()
+        if key in seen:
+            continue
+        seen.add(key)
+        fed.append(entry)
+    return {"fed": fed, "empty": empty, "missing": missing}
+
+
+def all_associations(game: Game) -> list[tuple[dict, str | None]]:
+    """Every association the game can run under, as (assoc, refusal): every
+    workflow catalog entry and every brick (the game's own first, then the
+    shipped ones) carrying a `refs:` declaration — the whole brick's and
+    each step's own. A declaration that will not validate rides with its
+    refusal in words, so a survey names it instead of dying on it."""
+    from depthdriver.catalog.bricks import list_bricks, resolve_brick
+
+    rows: list[tuple[dict, str | None]] = []
+
+    def add(decl, via: str, name: str, where: str) -> None:
+        assoc = {"decl": decl, "via": via, "name": name}
+        try:
+            assoc["decl"] = validate_ref_declaration(game, decl, where=where)
+        except ValueError as exc:
+            rows.append((assoc, str(exc)))
+            return
+        rows.append((assoc, None))
+
+    for w in catalog.workflows():
+        if w.get("refs") is not None:
+            add(w["refs"], f"workflow:{w['id']}", f"the {w.get('label') or w['id']} workflow",
+                f"the {w.get('label') or w['id']} workflow's refs declaration")
+    for summary in list_bricks(game.root)["bricks"]:
+        try:
+            doc = resolve_brick(game.root, summary["id"])
+        except ValueError:
+            continue  # list_bricks already names it under broken
+        label = doc.get("label") or doc.get("id")
+        if doc.get("refs") is not None:
+            add(doc["refs"], f"brick:{doc.get('id')}", f"the {label} brick",
+                f"the {label} brick's refs declaration")
+        for step in doc.get("steps") or []:
+            if isinstance(step, dict) and step.get("refs") is not None:
+                add(step["refs"], f"brick:{doc.get('id')}/{step.get('id')}",
+                    f"the {label} brick's {step.get('label') or step.get('id')} step",
+                    f"the {label} brick's {step.get('id')} step's refs declaration")
+    return rows
+
+
+def association_words(game: Game, type_id: str, assoc: dict) -> str:
+    """One association read in plain words, the sentence the surfaces show:
+    "The Paperdoll brick brings Identity — Front, then the winter set,
+    then sheet.png." Total — a declaration whose names the plan no longer
+    knows still reads, with the names it carries."""
+    decl = assoc.get("decl") or {}
+    parts = [use_words(game, type_id, n) for n in decl.get("families") or []]
+    parts += [f"the {n} set" for n in decl.get("sets") or []]
+    parts += [Path(str(p)).name for p in decl.get("files") or []]
+    name = str(assoc.get("name") or "an association")
+    return f"{name[:1].upper()}{name[1:]} brings {', then '.join(parts)}."
+
+
 def assemble_refs(store: Store, type_id: str, subject_id: str, style_refs,
                   *, pick=None, drop=None, room: int | None = None,
-                  refuse_overflow: bool = False, situation: dict | None = None) -> dict:
+                  refuse_overflow: bool = False, situation: dict | None = None,
+                  associations: list[dict] | None = None) -> dict:
     """Assemble the reference pictures one run is fed, in layer order.
 
-    The layers, highest first (design §4 — workflow/brick associations are
-    a later slice and will speak between the pick and the rules):
+    The layers, highest first (design §4):
 
     1. **the per-request pick** — pool entries the user named for this run
        alone, in the order they named them;
-    2. **the subject's Situations** — its `ref_rules` matching the run's
+    2. **workflow/brick associations** — the `refs:` declarations the
+       run's machinery carries (`associations`, as `associations_for_run`
+       resolves them: the brick step's, the brick's, the workflow's), in
+       the order they are given;
+    3. **the subject's Situations** — its `ref_rules` matching the run's
        `situation` (its step, the workflow's kind, the workflow), in the
        order they are written;
-    3. **the type's Situations** — the `ref_rules` the type's declaration
+    4. **the type's Situations** — the `ref_rules` the type's declaration
        carries, matching the same situation;
-    4. **the game default** — the subject's identity entries, in plan
+    5. **the game default** — the subject's identity entries, in plan
        order;
-    5. **the style lock's refs** — `style_refs`, the composed paths, as
+    6. **the style lock's refs** — `style_refs`, the composed paths, as
        the floor beneath everything.
 
     A picture named by two layers is fed once, credited to the higher
     layer. `drop` names refs to leave out of this run (pool entries by
-    path or file name, style refs by path or file name); a name in both
+    path or file name, shared and style refs by path or file name); a name in both
     the pick and the drop, a pick naming no pool entry, a pick whose file
     is not there, and a drop naming nothing the run would be fed are all
     refused in plain words — a run must never silently feed, or silently
-    not feed, a picture somebody named. An entry a rule or the default
-    names whose file is not there is skipped with a warning (the pool
+    not feed, a picture somebody named. An entry a rule, an association
+    or the default names whose file is not there is skipped with a warning (the pool
     check flags the entry; the run can still be made from the rest), and
-    so is a rule naming a family or slot the plan no longer knows.
+    so is a rule or association naming a family or slot the plan no longer knows.
 
     `room` is how many of the workflow's picture slots the references may
     fill (the run's working pictures keep theirs first — they are not
     references). When the assembly outnumbers the room, it is trimmed
     from the bottom — style refs first, then the default, then the
-    type's Situations, then the subject's, then the pick, each dropped
+    type's Situations, then the subject's, then the associations, then the pick, each dropped
     ref named in `dropped` and in a warning. With `refuse_overflow` (a
     run carrying no working pictures, the case §4 states), a pick +
     identity that alone outnumber the room refuse the run in plain words
@@ -581,9 +965,11 @@ def assemble_refs(store: Store, type_id: str, subject_id: str, style_refs,
     dropped entries are {"path", "name", "chose", "family", "slot",
     "file"} — `path` the record path for a pool entry, the content-
     relative path (else the path as composed) for a style ref; `chose`
-    is "pick", "rule", "default" or "style", and a rule's entries also
-    carry `via` — "subject" or "type", the level whose Situation chose
-    them.
+    is "pick", "association", "rule", "default" or "style", and an
+    association's or a rule's entries also carry `via` — for a rule,
+    "subject" or "type", the level whose Situation chose them; for an
+    association, the workflow or brick that declared it ("workflow:<id>",
+    "brick:<id>", "brick:<id>/<step>").
     """
     pool = run_pool(store, type_id, subject_id)
     pick_names = [str(n).strip() for n in pick or [] if str(n).strip()]
@@ -626,18 +1012,29 @@ def assemble_refs(store: Store, type_id: str, subject_id: str, style_refs,
                 rule_warnings += warnings
                 ruled += [(entry, via) for entry in entries]
 
+    # The associations that speak for this run, in the order the caller
+    # resolved them (brick step, brick, workflow) — each one's entries in
+    # its own feeding order, credited to the association that declared it.
+    assoc_fed: list[tuple[dict, str]] = []
+    assoc_warnings: list[str] = []
+    for assoc in associations or []:
+        entries, warnings = association_entries(store, type_id, subject_id, assoc)
+        assoc_warnings += warnings
+        assoc_fed += [(entry, str(assoc.get("via") or "")) for entry in entries]
+
     default = identity_entries(store, type_id, subject_id)
     for name in drop_names:
         named = _named(pool, name)
         if named is not None and named in picked:
             raise ValueError(f"ref {name!r} is named both to use and to leave out of this run — "
                              f"name it once")
-        if not (any(dropped_by_name(e) for e in picked + [e for e, _ in ruled] + default)
+        if not (any(dropped_by_name(e) for e in picked + [e for e, _ in assoc_fed]
+                    + [e for e, _ in ruled] + default)
                 or any(dropped_by_name(e) for e in style_in)):
             raise ValueError(f"no ref {name!r} is going into this run, so there is nothing "
                              f"to leave out")
 
-    warnings: list[str] = list(rule_warnings)
+    warnings: list[str] = list(assoc_warnings) + list(rule_warnings)
     fed: list[dict] = []
     fed_layers: list[str] = []
     seen_files: set[Path] = set()
@@ -653,6 +1050,9 @@ def assemble_refs(store: Store, type_id: str, subject_id: str, style_refs,
     for entry in picked:
         if not dropped_by_name(entry):
             offer(entry, "pick", "pick")
+    for entry, via in assoc_fed:
+        if not dropped_by_name(entry):
+            offer(entry, "association", "association", via=via)
     for entry, via in ruled:
         if not dropped_by_name(entry):
             offer(entry, "rule", f"rule:{via}", via=via)
@@ -679,10 +1079,11 @@ def assemble_refs(store: Store, type_id: str, subject_id: str, style_refs,
                                  f"reference picture(s); leave some out for this run, "
                                  f"or use a workflow with more picture slots")
         # Trim from the bottom: the floor goes first, then the default,
-        # then the type's Situations, then the subject's, then the pick —
-        # the user's own words for this run are the last thing a run
-        # gives up, and every drop is named, never silent.
-        for layer in ("style", "default", "rule:type", "rule:subject", "pick"):
+        # then the type's Situations, then the subject's, then the
+        # associations, then the pick — the user's own words for this run
+        # are the last thing a run gives up, and every drop is named,
+        # never silent.
+        for layer in ("style", "default", "rule:type", "rule:subject", "association", "pick"):
             for i in range(len(fed) - 1, -1, -1):
                 if len(fed) <= room:
                     break
@@ -874,6 +1275,275 @@ def seed_ref(store: Store, type_id: str, subject_id: str, name: str,
         _check_placement(store.game, type_id, "identity", slot)
         entry["family"] = "identity"
         entry["slot"] = slot
+    _sign(doc, by)
+    return store.save(doc, propagate=False)
+
+
+# ---- gap fills: the record of generated fills (slice 4) -----------------------------
+#
+# A fill is DD generating one planned slot's picture from the subject's
+# sample source (or its filled identity front). The generation, the
+# checklist gate and the tune repair live in drivers.ref_fill; what lives
+# here is the record every surface shares: the fill history on the record,
+# which gaps are worth spending generation on, the game's auto-accept
+# reading, and the approve/reject verbs that settle a proposed fill into
+# the pool (or turn it away, with the reason kept on the slot).
+
+def subject_fills(store: Store, type_id: str, subject_id: str) -> list[dict]:
+    """The subject's fill history, in the order the fills were made."""
+    refs = _refs_of(_doc(store, type_id, subject_id))
+    return [f for f in refs.get("fills") or [] if isinstance(f, dict)]
+
+
+def _latest_fill(doc: dict, family: str, slot: str) -> dict | None:
+    found = None
+    for fill in _refs_of(doc).get("fills") or []:
+        if isinstance(fill, dict) and fill.get("family") == family and fill.get("slot") == slot:
+            found = fill
+    return found
+
+
+def _proposed_fill(doc: dict, family: str, slot: str) -> dict | None:
+    found = None
+    for fill in _refs_of(doc).get("fills") or []:
+        if (isinstance(fill, dict) and fill.get("family") == family
+                and fill.get("slot") == slot and fill.get("state") == "proposed"):
+            found = fill
+    return found
+
+
+def auto_accept_families(game: Game) -> tuple[set[str], list[str]]:
+    """The families whose clean-passed fills may join the pool without
+    waiting for the user's word: the game's `[refs] auto_accept` list in
+    depthdriver.toml, read with Vira's ruling enforced — approval is the
+    default, the opt-in is per family, and **identity is never
+    auto-accepted**: a config that names it is read with a warning and
+    the identity family left out, whatever the file says. Returns the
+    accepted set and the warnings the reading earned."""
+    raw = (game.config.get("refs") or {}).get("auto_accept")
+    warnings: list[str] = []
+    if raw is None:
+        return set(), warnings
+    if not isinstance(raw, list):
+        return set(), ["[refs] auto_accept in depthdriver.toml is not a list of family "
+                       "names, so no family is auto-accepted"]
+    families = load_families(game)
+    out: set[str] = set()
+    for name in raw:
+        name = str(name)
+        if name == "identity":
+            warnings.append("identity is never auto-accepted — a generated identity fill "
+                            "always waits for your word, so that part of [refs] auto_accept "
+                            "is ignored")
+            continue
+        if family_for(families, name) is None:
+            warnings.append(f"[refs] auto_accept names {name!r}, which is not a reference "
+                            f"family — it is ignored")
+            continue
+        out.add(name)
+    return out, warnings
+
+
+def fill_targets(store: Store, type_id: str, subject_id: str,
+                 only: list[str] | None = None) -> tuple[list[dict], list[dict]]:
+    """The gaps a fill run would work on: (targets, skipped).
+
+    A target is {family, slot, words, core, consumer} — the slot, the
+    words a fill run makes it from, and who would consume the picture, in
+    words. A gap is worth filling only when something would consume it
+    (design §2): identity slots always (identity leads every run that is
+    fed references); another family's slot when one of the subject's or
+    its type's Situations names the family or the slot. Naming slots
+    yourself (`only`, as `family` or `family/slot`) is its own consumer —
+    you named it — and is the one way back into a slot whose last fill
+    you rejected: a rejected slot is never re-offered by the sweep, so
+    refilling one is always a deliberate act (the sweep still names it
+    in `skipped`, with the rejection's reason, so the omission is never
+    silent). Filled slots and slots with a fill already waiting are
+    passed over quietly by the sweep and answered with their reason
+    when named — a second fill over a waiting one would spend
+    generation to ask the same question twice.
+    """
+    doc = _doc(store, type_id, subject_id)
+    tree = ref_tree(store, type_id, subject_id)
+    rows: dict[tuple[str, str], dict] = {}
+    order: list[tuple[str, str]] = []
+    for fam in tree["families"]:
+        for slot in fam["slots"]:
+            rows[(fam["id"], slot["id"])] = slot
+            order.append((fam["id"], slot["id"]))
+    targets: list[dict] = []
+    skipped: list[dict] = []
+    seen: set[tuple[str, str]] = set()
+
+    def offer(family: str, slot: str, consumer: str, explicit: bool) -> None:
+        key = (family, slot)
+        if key in seen or key not in rows:
+            return
+        seen.add(key)
+        row = rows[key]
+        label = f"{family}/{slot}"
+        if row["state"] == "filled":
+            if explicit:
+                skipped.append({"family": family, "slot": slot,
+                                "why": f"{label} is already filled"})
+            return
+        if row["fills"]:
+            if explicit:
+                skipped.append({"family": family, "slot": slot,
+                                "why": f"a fill for {label} already waits for your word — "
+                                       f"approve or reject it before making another"})
+            return
+        last = _latest_fill(doc, family, slot)
+        if last is not None and last.get("state") == "rejected" and not explicit:
+            skipped.append({"family": family, "slot": slot,
+                            "why": f"you rejected the last fill for {label} "
+                                   f"({last.get('reason') or 'no reason recorded'}) — "
+                                   f"name the slot to fill it again"})
+            return
+        targets.append({"family": family, "slot": slot, "words": row["words"],
+                        "core": row["core"], "consumer": consumer})
+
+    if only:
+        for name in only:
+            _check_use_name(store.game, type_id, str(name))
+            family, _, slot = str(name).partition("/")
+            if slot:
+                offer(family, slot, "you named it for this run", explicit=True)
+            else:
+                for key_family, key_slot in order:
+                    if key_family == family:
+                        offer(family, key_slot, "you named it for this run", explicit=True)
+        return targets, skipped
+    for key_family, key_slot in order:
+        if key_family == "identity":
+            offer(key_family, key_slot,
+                  "identity leads every run that is fed references", explicit=False)
+    for _via, rules in (("subject", subject_ref_rules(store, type_id, subject_id)),
+                        ("type", type_ref_rules(store.game, type_id))):
+        for rule in rules:
+            words = rule_words(store.game, type_id, rule)
+            for name in rule.get("use") or []:
+                family, _, slot = str(name).partition("/")
+                if slot:
+                    offer(family, slot, f"the Situation: {words}", explicit=False)
+                else:
+                    for key_family, key_slot in order:
+                        if key_family == family:
+                            offer(family, key_slot, f"the Situation: {words}", explicit=False)
+    return targets, skipped
+
+
+def fill_picture_path(store: Store, type_id: str, subject_id: str,
+                      family: str, slot: str) -> tuple[str, Path]:
+    """Where a surviving fill's picture lands: the subject's own `refs`
+    folder, named for its slot — `<family>-<slot>.png`, numbered when a
+    kept picture (an earlier fill, kept or rejected) already holds the
+    name. Returns the record path and the absolute path; nothing is
+    written."""
+    doc = _doc(store, type_id, subject_id)
+    taken = {str(e.get("path") or "") for e in _refs_of(doc)["pool"]}
+    taken |= {str(f.get("path") or "") for f in _refs_of(doc).get("fills") or []
+              if isinstance(f, dict)}
+    folder = subject_folder(store, type_id, subject_id) / FILLS_DIR
+    n = 1
+    while True:
+        name = f"{family}-{slot}.png" if n == 1 else f"{family}-{slot}-{n}.png"
+        path = folder / name
+        if not path.exists() and _rel(store, path) not in taken:
+            return _rel(store, path), path
+        n += 1
+
+
+def record_fill(store: Store, type_id: str, subject_id: str, fill: dict,
+                by: str | None = None) -> dict:
+    """Record one fill on the subject: its family and slot, where it
+    stands, and the facts the surfaces show — the picture it made (when
+    one survived), the picture it was made from, the checks' verdict,
+    the tune's outcome, a rejection's reason. The fill's placement is
+    judged like any placement; nothing is written on a refusal."""
+    doc = _doc(store, type_id, subject_id)
+    family, slot, state = fill.get("family"), fill.get("slot"), fill.get("state")
+    _check_placement(store.game, type_id, family, slot)
+    if state not in FILL_STATES:
+        raise ValueError(f"a fill stands as one of {', '.join(FILL_STATES)} — got {state!r}")
+    entry: dict = {"family": family, "slot": slot, "state": state, "at": now()}
+    for key in ("path", "from", "reason"):
+        if fill.get(key):
+            entry[key] = str(fill[key])
+    for key in ("checks", "tune"):
+        if isinstance(fill.get(key), dict):
+            entry[key] = fill[key]
+    for key in ("auto", "simulated"):
+        if fill.get(key):
+            entry[key] = True
+    _refs_of(doc).setdefault("fills", []).append(entry)
+    _sign(doc, by)
+    return store.save(doc, propagate=False)
+
+
+def _find_proposed_fill(doc: dict, name: str) -> dict:
+    """One proposed fill named by its record path, its file name, or its
+    `family/slot` (the latest proposed for that slot). Plain-words
+    refusals, in the pool's own style."""
+    fills = [f for f in _refs_of(doc).get("fills") or []
+             if isinstance(f, dict) and f.get("state") == "proposed"]
+    for fill in fills:
+        if fill.get("path") == name:
+            return fill
+    if "/" in name and not name.endswith(tuple(PIC_EXTS)):
+        family, _, slot = name.partition("/")
+        found = [f for f in fills if f.get("family") == family and f.get("slot") == slot]
+        if found:
+            return found[-1]
+    named = [f for f in fills if f.get("path") and Path(str(f["path"])).name == name]
+    if len(named) == 1:
+        return named[0]
+    if len(named) > 1:
+        raise ValueError(f"more than one waiting fill is called {name!r} — name it by its "
+                         f"family/slot: " + ", ".join(f"{f['family']}/{f['slot']}" for f in named))
+    raise ValueError(f"no fill {name!r} waits for {doc['id']} — fills wait as family/slot "
+                     f"or by their picture's name")
+
+
+def approve_fill(store: Store, type_id: str, subject_id: str, name: str,
+                 by: str | None = None) -> dict:
+    """Approve one proposed fill into the pool: the picture becomes a pool
+    entry in its slot, marked generated, with the picture it was made
+    from as its provenance. The fill record stays, settled as approved,
+    so the slot keeps the story of how its picture arrived."""
+    doc = _doc(store, type_id, subject_id)
+    fill = _find_proposed_fill(doc, name)
+    _check_placement(store.game, type_id, fill["family"], fill["slot"])
+    path = str(fill.get("path") or "")
+    if not path or not _abs(store, path).is_file():
+        raise ValueError(f"the fill for {fill['family']}/{fill['slot']} names a picture "
+                         f"that is not there ({path or 'none recorded'}) — it cannot join "
+                         f"the pool; reject it and fill the slot again")
+    entry = {"path": path, "family": fill["family"], "slot": fill["slot"],
+             "source": "generated"}
+    if fill.get("from"):
+        entry["from"] = fill["from"]
+    _refs_of(doc)["pool"].append(entry)
+    fill["state"] = "approved"
+    _sign(doc, by)
+    return store.save(doc, propagate=False)
+
+
+def reject_fill(store: Store, type_id: str, subject_id: str, name: str, reason: str,
+                by: str | None = None) -> dict:
+    """Reject one proposed fill, with the reason kept on the slot: the
+    tree shows "tried, rejected, why", and the slot is not offered for
+    filling again until it is named deliberately. The picture stays in
+    the subject's refs folder as the record of the attempt; it never
+    joins the pool."""
+    doc = _doc(store, type_id, subject_id)
+    if not str(reason or "").strip():
+        raise ValueError("a rejection keeps its reason — say why this fill is not her, "
+                         "so the slot can show it and the next fill can do better")
+    fill = _find_proposed_fill(doc, name)
+    fill["state"] = "rejected"
+    fill["reason"] = str(reason).strip()
     _sign(doc, by)
     return store.save(doc, propagate=False)
 
