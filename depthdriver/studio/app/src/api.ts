@@ -104,6 +104,22 @@ export function comfyWords(c: ComfyStatus): string {
   return "Idle";
 }
 
+/** The watch has been waiting past the Smoke page's own warning
+ * threshold — six hours, the STUCK_MS the Smoke surface warns by —
+ * with the waiting's start on the wire (issue #1036). The header
+ * may not colour that state idle-green: on the Smoke page the same
+ * facts stand in the warning colour, and the two readings sit a
+ * screen apart. A waiting whose start the record does not carry
+ * cannot be aged and does not trip this. */
+export const WATCH_STUCK_MS = 6 * 3600 * 1000;
+
+export function watcherStalled(c: ComfyStatus, nowMs: number): boolean {
+  const w = c.watcher;
+  if (!w || w.kind !== "waiting" || !w.since) return false;
+  const since = Date.parse(w.since);
+  return !Number.isNaN(since) && nowMs - since > WATCH_STUCK_MS;
+}
+
 /** Whether the read names work in progress — the studio's own job,
  * the watcher's, or a prompt running on the server — so the header's
  * dot never colours "idle" over work the words are naming. */

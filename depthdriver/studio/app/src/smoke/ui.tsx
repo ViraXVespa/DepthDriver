@@ -97,10 +97,25 @@ export function faceQualifier(row: SmokeRow): string {
     if (cs === "not_run") return "mesh corroboration: not run";
   }
   if (e && e.review && e.review.outcome === "fail") return "VL review failed";
-  if (e && e.review && e.review.outcome === "unparseable") return "VL review unreadable";
+  if (e && e.review && e.review.outcome === "unparseable") return "VL review couldn't judge this";
   if ((row.flagged || 0) > 0) return "flagged";
   if (row.state === "unjudged") return "unjudged";
   return "";
+}
+
+// What the couldn't-judge qualifier means and what happens next,
+// for the face (issue #1036): the fold's own explanation — the
+// review model's reply held no three Yes/No answers, so no verdict
+// could be read from it — and the remedy, which differs by the
+// run's currency: a current run stands in Needs a look for a
+// person; a superseded one is answered by the re-run the case is
+// already owed. Keyed on the qualifier itself, so the note can
+// never stand under a different qualifier's words.
+export function faceQualifierNote(row: SmokeRow): string {
+  if (faceQualifier(row) !== "VL review couldn't judge this") return "";
+  return row.entry_current
+    ? "The review model's reply held no three Yes/No answers, so no verdict could be read from it — this case needs a person's look."
+    : "The review model's reply held no three Yes/No answers, so no verdict could be read from it — the re-run this case is owed will ask again.";
 }
 
 // The surface's verbs, provided once at the route and read by every

@@ -604,11 +604,15 @@ export function Smoke() {
               bar are the collapsed area's whole content — the
               fields below them are what the collapse folds away. */}
           <p className={`smoke-watcher-line${watcherWarn ? " warn" : ""}`}>
-            {heartbeat && status.key !== "blocked" ? (
+            {heartbeat && !watcherWarn ? (
               // The watcher-alive dot: the surface's one magenta
               // element, shown only while a living watcher stands
               // behind the line (never on a warning line, never in
-              // practice mode, where there is no heartbeat).
+              // practice mode, where there is no heartbeat). The
+              // gate is watcherWarn itself (issue #1036): the line
+              // used to check only the blocked form, so the dot
+              // breathed on amber warning lines too — the line
+              // saying "alive" and "looks stalled" at once.
               <span className="smoke-watcher-dot" aria-hidden="true" />
             ) : null}
             {watcherLine}
