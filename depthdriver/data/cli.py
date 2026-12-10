@@ -247,11 +247,35 @@ def _props(rows: list[str] | None) -> dict:
     return out
 
 
+def _phase_arg(args) -> dict | None:
+    """The `link` command's --phase/--phase-scope as the qualifier dict
+    add_link states, or None when no phase was stated."""
+    if args.phase is None:
+        if args.phase_scope:
+            raise ValueError("--phase-scope names a phase's span; say its --phase too")
+        return None
+    phase: dict = {"seq": args.phase}
+    if args.phase_scope:
+        phase["scope"] = args.phase_scope
+    return phase
+
+
+def _phase_words(phase: dict | None) -> str:
+    """A stored phase as words on a printed line: (phase 2: the later
+    chapters), or nothing for a standing link."""
+    if not phase:
+        return ""
+    scope = f": {phase['scope']}" if phase.get("scope") else ""
+    return f" (phase {phase.get('seq')}{scope})"
+
+
 def cmd_link(args) -> int:
     try:
         type_id, subject_id = _split(args.subject)
+        phase = _phase_arg(args)
         doc = add_link(_store(args), type_id, subject_id, args.rel, args.target,
-                       props=_props(args.prop), by=args.by, about=args.about)
+                       props=_props(args.prop), by=args.by, about=args.about,
+                       phase=phase)
     except ValueError as exc:
         print(f"{NAME}: {exc}")
         return 1
@@ -259,7 +283,8 @@ def cmd_link(args) -> int:
         print(json.dumps(doc, indent=1))
     else:
         about = f" about {args.about}" if args.about else ""
-        print(f"linked {args.subject} {args.rel} -> {args.target}{about}")
+        print(f"linked {args.subject} {args.rel} -> {args.target}{about}"
+              f"{_phase_words(phase)}")
     return 0
 
 
@@ -267,7 +292,8 @@ def cmd_link_update(args) -> int:
     try:
         type_id, subject_id = _split(args.subject)
         doc = update_link(_store(args), type_id, subject_id, args.rel, args.target,
-                          props=_props(args.prop), by=args.by, about=args.about)
+                          props=_props(args.prop), by=args.by, about=args.about,
+                          phase=args.phase)
     except ValueError as exc:
         print(f"{NAME}: {exc}")
         return 1
@@ -293,7 +319,8 @@ def cmd_graph(args) -> int:
         arrow = "->" if n["direction"] == "out" else "<-"
         name = f": {n['name']}" if n.get("name") else ""
         about = f" (about {n['about']['type']}/{n['about']['id']})" if n.get("about") else ""
-        print(f"  {n['rel']} {arrow} {n['type']}/{n['id']}{name}{about}")
+        print(f"  {n['rel']} {arrow} {n['type']}/{n['id']}{name}{about}"
+              f"{_phase_words(n.get('phase'))}")
     if not result["neighbours"]:
         print("  (no links)")
     for r in result["subject_of"]:
@@ -316,11 +343,14 @@ def cmd_links(args) -> int:
             return 1
         if sep:
             value = _value(raw)
+    phase: object = args.phase
+    if isinstance(phase, str) and phase.isdigit():
+        phase = int(phase)
     try:
         rows = find_links(_store(args), rel=args.rel, prop=prop, value=value,
                           from_ref=args.from_ref, to_ref=args.to_ref,
                           from_type=args.from_type, to_type=args.to_type,
-                          about_ref=args.about_ref)
+                          about_ref=args.about_ref, phase=phase)
     except ValueError as exc:
         print(f"{NAME}: {exc}")
         return 1
@@ -330,7 +360,7 @@ def cmd_links(args) -> int:
     for r in rows:
         extra = (" " + " ".join(f"{k}={_prop_text(v)}" for k, v in r["props"].items())) if r["props"] else ""
         about = f" about {r['about']['type']}/{r['about']['id']}" if r["about"] else ""
-        print(f"{r['from']['type']}/{r['from']['id']} {r['rel']} -> {r['to']['type']}/{r['to']['id']}{about}{extra}")
+        print(f"{r['from']['type']}/{r['from']['id']} {r['rel']} -> {r['to']['type']}/{r['to']['id']}{about}{_phase_words(r.get('phase'))}{extra}")
     if not rows:
         print("No links match.")
     return 0
@@ -1141,6 +1171,8 @@ def add_parser(sub) -> None:
     l.add_argument("target", help="the other subject, as type/id")
     l.add_argument("--prop", action="append", help="a link value, key=value (repeat)")
     l.add_argument("--about", help="what the link is about, as type/id: a third subject the link concerns — the link is not to them, and nothing follows it to them")
+    l.add_argument("--phase", type=int, help="make the link a phase of the pair's sequence: its place in the pair's story order (a positive whole number); a pair holds one phase per place, under any relation")
+    l.add_argument("--phase-scope", help="what span the phase covers, in words (a work, a chapter range, an encounter); only with --phase")
     l.add_argument("--game", default=argparse.SUPPRESS)
     l.add_argument("--by", help="who wrote it (default: [me] name in the host file)")
     l.add_argument("--json", action="store_true", help="print the whole record")
@@ -1151,6 +1183,7 @@ def add_parser(sub) -> None:
     lu.add_argument("target", help="the other subject, as type/id")
     lu.add_argument("--prop", action="append", help="a link value, key=value (repeat); the whole new set")
     lu.add_argument("--about", help="which link, when the pair carries several about different subjects: the one about this subject, as type/id")
+    lu.add_argument("--phase", type=int, help="which link, when the pair's links stand at more than one place in its phases: the one at this place in the sequence")
     lu.add_argument("--game", default=argparse.SUPPRESS)
     lu.add_argument("--by", help="who wrote it (default: [me] name in the host file)")
     lu.add_argument("--json", action="store_true", help="print the whole record")
@@ -1168,6 +1201,7 @@ def add_parser(sub) -> None:
     k.add_argument("--to-type", help="only links pointing at this type")
     k.add_argument("--prop", help="only links carrying this prop; as name=value, only links whose prop equals it (or holds it, for a list prop like stance)")
     k.add_argument("--about", dest="about_ref", help="only links about this subject, as type/id: a mention query — the links whose subject matter it is, not the links pointing at it")
+    k.add_argument("--phase", help="only links at a place in a pair's sequence: 'phased' (any phase), a phase number, or 'current' (each pair's latest phase, with standing links always included); unstated, every link answers")
     k.add_argument("--game", default=argparse.SUPPRESS)
     k.add_argument("--json", action="store_true")
     k.set_defaults(fn=cmd_links)
