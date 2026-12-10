@@ -14,23 +14,29 @@ machines rather than in this repo (the laptop job queue, the smoke
 watcher). The repo doc is the operating contract; each doc names the
 machine-side sources it governs.
 
-Status key: **settled** = decided and in force; **in build** =
-decided, being built; **open** = questions still Vira's to answer.
-The same three words as the design index — the vocabulary is closed,
-and it is declared in the two folder indexes and nowhere else. In
-the table below, a doc's status is its lifecycle word; a short note
-after a dash may add where it stands ("settled — in force") without
-changing the word. Each protocol doc also repeats its status in its
-own Status line.
+## Status key
+
+A protocol doc's Status line carries its *lifecycle*, one of
+a closed set: `settled` (decided and in force), `in build`
+(decided, being built), `open` (questions still Vira's to
+answer). The same three words as the design index: the
+vocabulary is closed, declared here and in `design/README.md`
+and nowhere else, so a new word is a deliberate amendment to
+this key, never a drift. A doc's *kind* — procedure,
+checklist, standing rule — is a separate axis, stated in its
+Covers line here. In the table below, the Status column
+carries the lifecycle word alone; a doc's own Status line may
+hang a decided-by tail on a dash after the word without
+changing it.
 
 ## Protocol docs
 
 | Doc | Covers | Status |
 |---|---|---|
-| (root) `AGENTS.md` | The settled working rules in seed form: claim discipline, one topic per PR, workflow-first, generic-only, verification. | settled — in force |
-| `laptop-queue.md` | All live work on Vira's laptop is serialized through one job queue: how jobs are submitted, what they may declare, and the checkout discipline that keeps jobs from fighting over the GPU or the tree. | settled — in force |
-| `smoke-watcher.md` | Operating the background smoke watcher on the laptop: it is filler that yields to queue jobs, it self-heals when missing, and it must be restarted after significant landings because it never reloads its code. | settled — in force |
-| `ci-diagnosis.md` | When a PR shows no CI runs at all, check mergeability first — a conflicting PR gets no runs. The symptom, the reliable check, the fix, and the traps. | settled — in force |
-| `worker-discipline.md` | Workers work in their own git worktree, never the shared checkouts; the claim and check-in discipline around that; PR bodies carry a live task list; the concurrency cap; the repo venv. | settled — in force |
-| `readme-currency.md` | The README is a living front door: proved capabilities are written up in the same flow that proves them, and every claim in it is backed by proof that exists. | settled — in force |
-| `studio-cutover.md` | The studio rebuild lands as a hard delete + one cutover, not a slice-by-slice takeover: remaining surfaces build on the `studio-cutover` branch, the old UI is deleted wholesale in the cutover PR, and studio payloads/stores are part of the rebuild. | settled — in force |
+| (root) `AGENTS.md` | The settled working rules in seed form: claim discipline, one topic per PR, workflow-first, generic-only, verification. | settled |
+| `laptop-queue.md` | All live work on Vira's laptop is serialized through one job queue: how jobs are submitted, what they may declare, and the checkout discipline that keeps jobs from fighting over the GPU or the tree. | settled |
+| `smoke-watcher.md` | Operating the background smoke watcher on the laptop: it is filler that yields to queue jobs, it self-heals when missing, and it must be restarted after significant landings because it never reloads its code. | settled |
+| `ci-diagnosis.md` | When a PR shows no CI runs at all, check mergeability first — a conflicting PR gets no runs. The symptom, the reliable check, the fix, and the traps. | settled |
+| `worker-discipline.md` | Workers work in their own git worktree, never the shared checkouts; the claim and check-in discipline around that; PR bodies carry a live task list; the concurrency cap; the repo venv. | settled |
+| `readme-currency.md` | The README is a living front door: proved capabilities are written up in the same flow that proves them, and every claim in it is backed by proof that exists. | settled |
+| `studio-cutover.md` | The studio rebuild lands as a hard delete + one cutover, not a slice-by-slice takeover: remaining surfaces build on the `studio-cutover` branch, the old UI is deleted wholesale in the cutover PR, and studio payloads/stores are part of the rebuild. | settled |
