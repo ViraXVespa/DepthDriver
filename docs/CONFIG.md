@@ -185,6 +185,9 @@ skintokens = ""           # optional: a SkinTokens checkout
 [ollama]
 url = "http://127.0.0.1:11434"
 
+[whisper]
+command = ""     # optional: the transcription command for video ingest; {audio} and {out} are replaced (whisper-class tool)
+
 [gpu]
 vram_gb = 16
 profile = "16gb"   # profiles/16gb.toml; see "Hardware profiles" below

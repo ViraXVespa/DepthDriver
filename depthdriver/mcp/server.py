@@ -34,6 +34,8 @@ from depthdriver.data import (add_link, add_pair_record, add_ref, add_ref_rule,
                               type_ref_rules, update_link, upload_lore,
                               workflow_ref_declaration, write_data_export)
 from depthdriver.data.progression import load_progression
+from depthdriver.video_ingest import frame_at as video_frame_at
+from depthdriver.video_ingest import list_videos, load_video
 from depthdriver.imaging import NeedsOpenCV, NeedsTesseract
 from depthdriver.imaging.cli import TOOLS as IMG_TOOLS
 from depthdriver.studio.api import Api
@@ -150,6 +152,10 @@ def _str(desc: str) -> dict:
 
 def _int(desc: str) -> dict:
     return {"type": "integer", "description": desc}
+
+
+def _num(desc: str) -> dict:
+    return {"type": "number", "description": desc}
 
 
 def _bool(desc: str) -> dict:
@@ -423,6 +429,37 @@ def _data_tools() -> list[_Tool]:
         _Tool("art_needs", "Everything one subject still needs, art-wise: each step's state and the artifact kind it is missing (picture, clip, mesh or sound), the prompt packet attached for every gap a generated picture can close, the needs no picture generation can satisfy named plainly as blockers — a step that needs a mesh, pictures waiting for a person's approval, fields that need words — and the reference pool's families and slots with their states (filled, gap, proposed, awaiting) and each empty slot's fill words. Read-only. Not for the reference pool alone, use refs; not for one step's packet on its own, use prompt; not for the game's whole build list, use build.",
               _args("type", "id", type=_str("the subject type"), id=_str("the subject id")),
               _h_art_needs),
+        _Tool("video_sources", "The video source material ingested into this game: each video's id, name, length, extracted frame count, where it was published (url, post id, date) and whether its transcript and on-screen text have been read. Read-only. Not for one video's whole record, use video_source; not for bringing a video in, use video_ingest.",
+              _args(**_paging({})),
+              _h_video_sources),
+        _Tool("video_source", "One ingested video's whole record: its provenance, the video's facts, the extraction settings, every extracted frame with its timestamp, the transcript's segments with their timestamps when transcription has run, and the on-screen text read from the frames when that has run. Read-only. Not for listing the game's videos, use video_sources; not for one frame's file, use video_frame.",
+              _args("id", id=_str("the ingested video's id")),
+              _h_video_source),
+        _Tool("video_frame", "The extracted frame of an ingested video standing nearest a cited time: its timestamp, which extraction control took it, and its file path — cite it as video-id@MM:SS. Read-only. Not for the video's whole record, use video_source.",
+              _args("id", "at", id=_str("the ingested video's id"),
+                    at=_str("the cited time: seconds, or MM:SS, or H:MM:SS")),
+              _h_video_frame),
+        _Tool("video_ingest", "Bring one video file into the game as citable source material: the file is stored under sources/video with its provenance (the url, post id and date it was published as, when given), and its frames are extracted under the composed controls — a base interval (a frame at least that often) and a diff threshold (a frame whenever the picture changes by more than that share since the last taken frame). Needs --write. Not for listing or reading ingested videos, use video_sources or video_source; not for a markdown lore file, use upload_lore.",
+              _args("file", file=_str("the video file's path on this machine"),
+                    id=_opt(_str("the stored id (default: from the name or the file)")),
+                    name=_opt(_str("the video's name (default: the file's name)")),
+                    url=_opt(_str("where the video was published, recorded as provenance")),
+                    post_id=_opt(_str("the post it was published as, recorded as provenance")),
+                    date=_opt(_str("when it was published, recorded as provenance")),
+                    interval=_opt(_num("a frame at least every N seconds; 0 switches the interval off")),
+                    diff=_opt(_num("also a frame when the picture changes by this share (0 to 1) since the last taken frame")),
+                    sample_step=_opt(_num("seconds between candidate frames the controls judge")),
+                    by=_opt(_str("who is ingesting, written on the record"))),
+              _h_video_ingest),
+        _Tool("video_transcribe", "Run the transcript step for one ingested video: its speech as timestamped segments, written on the video's record. The step uses the transcription provider the host file configures (its [whisper] command); with none configured, the record says so and no words are invented. Needs --write. Not for reading a transcript back, use video_source; not for the words a video shows on screen, use video_screen_text.",
+              _args("id", id=_str("the ingested video's id"),
+                    language=_opt(_str("the spoken language, when the provider takes one")),
+                    by=_opt(_str("who is running the step"))),
+              _h_video_transcribe),
+        _Tool("video_screen_text", "Run the on-screen text step for one ingested video: the words its extracted frames show, read through the imaging OCR and written on the video's record with each frame's timestamp. Needs Tesseract on this machine; without it the record says so and nothing is read. Needs --write. Not for reading the result back, use video_source; not for the speech, use video_transcribe.",
+              _args("id", id=_str("the ingested video's id"),
+                    by=_opt(_str("who is running the step"))),
+              _h_video_screen_text),
         _Tool("refs_add", "Add a picture to a subject's reference pool: a path on this machine, copied into the subject's pool folder unless it already lives in the subject's folder; placed in a family slot when family and slot say so, else loose. Needs --write. Not for moving a picture already in the pool, use refs_place.",
               _args("type", "id", "file", type=_str("the subject type"), id=_str("the subject id"),
                     file=_str("the picture's path on this machine"),
@@ -955,6 +992,55 @@ def _h_art_needs(server: "Server", args: dict) -> dict:
               "ref_slots_awaiting": refs["counts"]["awaiting"]}
     return {"subject": {"type": type_id, "id": doc["id"], "name": doc["name"]},
             "steps": steps, "refs": refs, "counts": counts}
+
+
+def _h_video_sources(server: "Server", args: dict) -> dict:
+    rows = list_videos(server.backend.store.game)
+    page, total, limit, offset = _page(rows, args)
+    return {"videos": page, "total": total, "limit": limit, "offset": offset}
+
+
+def _h_video_source(server: "Server", args: dict) -> dict:
+    return load_video(server.backend.store.game, args["id"])
+
+
+def _h_video_frame(server: "Server", args: dict) -> dict:
+    return video_frame_at(server.backend.store.game, args["id"], args["at"])
+
+
+def _h_video_ingest(server: "Server", args: dict) -> dict:
+    server._need_write()
+    from depthdriver.video_ingest import (DEFAULT_DIFF, DEFAULT_INTERVAL,
+                                          DEFAULT_SAMPLE_STEP, ingest_video)
+    rec = ingest_video(server.backend.store.game, args["file"],
+                       name=args.get("name"), video_id=args.get("id"),
+                       url=args.get("url") or "", post_id=args.get("post_id") or "",
+                       date=args.get("date") or "",
+                       interval=(args.get("interval") if args.get("interval") is not None
+                                 else DEFAULT_INTERVAL),
+                       diff_threshold=(args.get("diff") if args.get("diff") is not None
+                                       else DEFAULT_DIFF),
+                       sample_step=(args.get("sample_step") if args.get("sample_step") is not None
+                                    else DEFAULT_SAMPLE_STEP),
+                       by=args.get("by") or server.by)
+    return {"id": rec["id"], "name": rec["name"], "sec": rec["video"]["sec"],
+            "frames": len(rec["frames"]), "provenance": rec["provenance"],
+            "extraction": rec["extraction"]}
+
+
+def _h_video_transcribe(server: "Server", args: dict) -> dict:
+    server._need_write()
+    from depthdriver.video_transcribe import transcribe_video
+    rec = transcribe_video(server.backend.store.game, args["id"],
+                           language=args.get("language") or "")
+    return {"id": rec["id"], "transcript": rec["transcript"]}
+
+
+def _h_video_screen_text(server: "Server", args: dict) -> dict:
+    server._need_write()
+    from depthdriver.video_text import read_screen_text
+    rec = read_screen_text(server.backend.store.game, args["id"])
+    return {"id": rec["id"], "screen_text": rec["screen_text"]}
 
 
 def _catalog_tools() -> list[_Tool]:
