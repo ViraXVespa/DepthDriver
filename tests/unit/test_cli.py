@@ -104,6 +104,26 @@ class Cli(unittest.TestCase):
         self.assertIn("signed as Vira", out)
         self.assertNotIn("your name is not set", out)
 
+    def test_doctor_reads_rig_readiness_as_one_answer(self):
+        """The rig step's readiness is one line: Blender found means the
+        built-in step can run (it needs no [rig] entries); the external
+        auto-riggers' probe verdict rides along. On a host-less config
+        the probe is blocked, and the line is a note — the exit code is
+        carried by the lines that were already fixes, not this one."""
+        env = {"DD_HOST_FILE": "/nonexistent/none.toml", "DD_COMFY_URL": "http://127.0.0.1:9"}
+        with mock.patch.dict("os.environ", env), \
+                mock.patch("depthdriver.cli.main._blender", return_value="/opt/blender/blender"):
+            code, out = run("doctor", "--game", str(MINIGAME))
+        self.assertIn("rig step: the built-in rig step (Rig the 3D body) can run", out)
+        self.assertIn("external auto-riggers: blocked", out)
+        self.assertIn("is not set in the host file", out)
+        with mock.patch.dict("os.environ", env), \
+                mock.patch("depthdriver.cli.main._blender", return_value=None):
+            code, out = run("doctor", "--game", str(MINIGAME))
+        self.assertIn("rig step: the built-in rig step (Rig the 3D body) cannot run"
+                      " — it needs Blender", out)
+        self.assertIn("external auto-riggers: blocked", out)
+
 
 if __name__ == "__main__":
     unittest.main()

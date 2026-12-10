@@ -251,8 +251,10 @@ Cases come from the catalogs, so coverage is automatic:
   file, each at the level its action honestly runs at. Some are judged
   on what they make: the animation family's sheets, the mesh checker's
   numbers, the document an export writes. Some are judged on a report
-  rather than a file: rig only probes the host and never rigs anything,
-  so a completed report is its pass, a blocked rigger included. The
+  rather than a file: rig reports on the host's external riggers and,
+  when the subject has a kept body, on the built-in build it ran — so
+  a completed report is its pass, a blocked rigger included, and the
+  verdict records the build's measurements when there are any. The
   vision-driver cases (review, tune, reference) are judged on the
   answer coming back and landing where it belongs — the review written,
   the tune loop's picture passing, the description stored on the

@@ -4741,16 +4741,71 @@ class Backend:
         return {"ok": True, "clip": clip, "picked": picked, "added": self.register(subject_id, made, job)}
 
     def _rig(self, job: Job, subject_id: str | None, args: dict) -> dict:
-        """Report whether an auto-rigger can run on this machine. It never rigs anything:
-        a blocked rigger is a report, never an error."""
+        """Rig the subject's kept 3D body into the posed blend animate renders from, and
+        report on the external auto-riggers.
+
+        The build is the action's job: with a kept body (or a mesh named in the args) the
+        built-in bridge (drivers.rig.build_blend) runs, the blend and its rig report are
+        registered, and the result carries the rig's own measurements — the weights method
+        it used (a proximity fallback is named as one, with the failed automatic attempt's
+        coverage beside it), the vertex coverage, the skeleton fit, the motion proof. A rig
+        the bridge refuses (an existing blend, weights that do not cover, a mesh that does
+        not follow its bones) fails the run with the driver's plain-words reason: the blend
+        is a person's call once it exists, never silently replaced. With no body to rig,
+        the build leg of the result says so and names the body step — a report, not an
+        error, and never a substitution. The external probe rides along either way:
+        whether an outside auto-rigger could run on this machine, a blocked one included,
+        is a fact about the machine, not about this subject's rig."""
         from depthdriver.drivers import rig as rig_driver
 
-        job.emit("stage", "Looking for the riggers", 30)
-        report = rig_driver.probe_host(self.host)
-        job.emit("log", f"rigger: {report['reason']}")
+        job.emit("stage", "Looking for the riggers", 20)
+        probe = rig_driver.probe_host(self.host)
+        job.emit("log", f"rigger: {probe['reason']}")
+        build: dict = {"status": "no subject",
+                       "reason": "rigging builds one subject's body — pick a subject to rig"}
+        added: list[dict] = []
+        if subject_id:
+            named = str(args.get("glb") or "").strip()
+            kept = self.wip() / "gen" / f"{subject_id}-{rig_driver.BODY_STEP}.glb"
+            if not named and not kept.is_file():
+                build = {"status": "no body",
+                         "reason": f"no kept 3D body for {subject_id} yet — nothing to rig. "
+                                   "Build the 3D body first (the body step keeps it); "
+                                   "the posed blend animate renders from is rigged from it."}
+                job.emit("log", f"rig: {build['reason']}")
+            else:
+                job.emit("stage", "Rigging the 3D body", 45)
+                try:
+                    report = rig_driver.build_blend(
+                        self.game, subject_id, host=self.host,
+                        glb=self.resolve_file(named) if named else None)
+                except ValueError as exc:  # RigError is one: the bridge refuses in plain words
+                    raise ApiError(400, str(exc)) from None
+                blend = Path(report["blend"])
+                build = {"status": report["status"], "weights": report["weights"],
+                         "verts": report["verts"], "fit": report["fit"],
+                         "coverage": report["coverage"], "motion": report["motion"],
+                         "blend": self.rel(blend), "glb": self.rel(Path(report["glb"])),
+                         "report": self.rel(blend.parent / f"{subject_id}-rig-report.json")}
+                for key in ("auto_coverage", "auto_error"):
+                    if key in report:
+                        build[key] = report[key]
+                if report["weights"] == "proximity":
+                    auto = report.get("auto_coverage") or {}
+                    why = f" — {report['auto_error']}" if report.get("auto_error") else ""
+                    job.emit("log", f"rig: proximity weights — automatic weights left "
+                                    f"{auto.get('unweighted')} of {auto.get('verts')} vertices "
+                                    f"uncovered{why}")
+                job.emit("log", f"rig: {report['weights']} weights, "
+                                f"{report['coverage']['unweighted']} of {report['coverage']['verts']} "
+                                f"vertices uncovered, motion max {report['motion']['max']}")
+                job.check_cancel()  # a cancel asked during the build keeps the blend unregistered
+                added = self.register(subject_id, [blend, blend.parent / f"{subject_id}-rig-report.json"],
+                                      job, extra={"weights": report["weights"]})
         job.check_cancel()  # a probe adopts nothing, but a cancel still ends the job cancelled
-        return {"ok": True, "status": report["status"], "reason": report["reason"], "mia": report["mia"],
-                "skin": report["skin"], "bones": report["bones"]}
+        return {"ok": True, "status": probe["status"], "reason": probe["reason"], "mia": probe["mia"],
+                "skin": probe["skin"], "bones": probe["bones"], "build": build,
+                "blend": build.get("blend"), "added": added}
 
     def _sheet(self, job: Job, subject_id: str, args: dict) -> dict:
         """Pack each approved clip's frames into one sheet for the game."""
