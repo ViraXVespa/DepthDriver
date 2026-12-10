@@ -156,7 +156,7 @@ carry the argument and return detail; this table is the complete name list.
 | `img_fit-like` | place a cut-out on a canvas exactly like a reference picture (size, body size, position). Not for cutting out a box, use crop; not for resizing, use scale |
 | `img_despeckle` | keep only the main mass of a cut-out, or clear small specks |
 | `img_flip` | mirror a picture |
-| `img_rotate` | turn a picture by an angle in degrees, clockwise; right angles are exact. Not for mirroring, use flip; not for resizing, use scale |
+| `img_rotate` | turn a picture by an angle in degrees, clockwise; right angles are exact |
 | `img_scale` | resize with a named method (smooth, exact pixels, thin-line safe) |
 | `img_alpha` | apply a soft, crisp or hard edge rule to transparency |
 | `img_palette` | dominant colours and how many colours are used. Not for repainting to a palette, use snap |
