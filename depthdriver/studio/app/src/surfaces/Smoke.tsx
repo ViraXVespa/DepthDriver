@@ -1,16 +1,17 @@
 // The Smoke surface (issues #764, #890): the studio's smoke page in
 // the Ember Forge app — the same payload and the one category
 // accounting as the old page (smoke/categories.ts is the port; no
-// second accounting is kept here), composed to the Ember Forge
-// design (studio-rebuild §7.11) and recomposed under #890 after the
-// first build read as the old surface in the new shell: an unboxed
-// masthead (verdict, the one combined bar, its legend chips, the
-// watcher line — the design's four header things and nothing else),
-// then ONE workbench surface whose first and primary section is the
-// View (issue #853: every case and what it made, present whether or
-// not anything is owed), with the review desk (issue #852's singular
-// node, drawn from the View) and the pools as sections of that same
-// workbench — no stack of cards anywhere on the page.
+// second accounting is kept here), recomposed to the corrected spec
+// Vira ruled on #890 (2026-12-10, comment 7579076416; the
+// spec-vs-build document's §6, C1–C7): the page is, top to bottom,
+// the top area (Status: the watcher line at the top, the verdict
+// line, the one combined progress bar, the filter chips — and, as
+// the progress-and-view area, the global toggles and the solo/group
+// toggle; fully collapsible/expandable and sticky on scroll), then
+// the Review Node (one unified, self-contained item, hidden when
+// there is nothing to review), then the results area where the
+// smoke results are actually viewed (never labelled "View"), with
+// the pools below it. No stack of cards anywhere on the page.
 //
 // This component owns the surface's state and verbs (the SmokeUi
 // contract the records, node and View consume): the category
@@ -27,7 +28,7 @@ import { fetchInfo, get, post, PinRequired } from "../api";
 import { useToast } from "../shell/toast";
 import "../smoke/smoke.css";
 import {
-  CATEGORIES, COMPLETED_CATEGORIES, reviewQueue, smokeCounts,
+  CATEGORIES, reviewQueue, smokeCounts,
 } from "../smoke/categories";
 import { methodOf, modelOf, type RegistryShape } from "../smoke/record";
 import {
@@ -72,6 +73,7 @@ export function Smoke() {
   const [itemView, setItemViewState] = useState<ItemViewSettings>(loadItemView);
   const [reviewKind, setReviewKind] = useState<ReviewKind>("one");
   const [groupBy, setGroupBy] = useState<GroupBy>("method");
+  const [topOpen, setTopOpen] = useState(true);
   const [currentId, setCurrentId] = useState<string | null>(null);
   const [groupOpen, setGroupOpen] = useState<string | null>(null);
   const queueOrderRef = useRef<string[]>([]);
@@ -458,14 +460,19 @@ export function Smoke() {
     );
   }
 
-  // ---- the header ---------------------------------------------------------------------
-  // The masthead's words, kept from the old page sentence for sentence: the status
-  // (the owed count keeps its own words — "owed a run" — everywhere),
-  // the verdict line (every clause a count from the one partition;
-  // its passing clause is the door to the passed cases, #655), the
-  // code line (#833: the figures' checkout, 12 characters), the
-  // heartbeat (the watcher's state and, when its lock records it,
-  // its code), the stale-model line and the reviewer readout (#800).
+  // ---- the top area -------------------------------------------------------------------
+  // The corrected spec's Status (C2, as amended by C6): exactly the
+  // watcher line (at the top), the verdict line, the one combined
+  // bar and the filter chips — no watcher status sentence beside the
+  // watcher line, no checkout line, no reviewer readout, no
+  // stale-model line, no extra buttons. The verdict line wears the
+  // design's own forms (§7.11): "All clear — N of N cases passing."
+  // or "Not proven yet — N of N passing · N need your eyes · N
+  // still to run."; every other count lives on the chips and in the
+  // pools, nowhere else. The watcher line is ONE line: the blocked
+  // sentence when the watcher looks stuck or absent (it carries the
+  // remedy's words), otherwise the heartbeat's words, otherwise the
+  // status sentence.
   const STUCK_MS = 6 * 3600 * 1000;
   const activity = data.watcher?.activity ?? null;
   const actRow = activity?.case ? rows.find((r) => r.case === activity.case) : undefined;
@@ -490,30 +497,16 @@ export function Smoke() {
           : data.simulated
             ? { key: "waiting", sentence: `${owedWords}.` }
             : { key: "blocked", noWatcher: true, sentence: `${owedWords}, but no smoke watcher is running on this PC.` };
-  const STATUS_WORDS: Record<string, string> = {
-    waiting: "Waiting", running: "Running", complete: "Complete", blocked: "Blocked",
-  };
   const practice = data.simulated ? " Practice — nothing here ran on a PC." : "";
   const still = counts.notrun + counts.stale;
   const allClear = !counts.eyes && !counts.failed && !still && !counts.cantrun;
-  const verdictParts: string[] = [];
-  if (!allClear) {
-    verdictParts.push(`${counts.passed} of ${counts.total} passing`);
-    if (counts.eyes) verdictParts.push(`${counts.eyes} need your eyes`);
-    if (counts.reviewed) verdictParts.push(`${counts.reviewed} reviewed`);
-    if (counts.known) verdictParts.push(`${counts.known} known issue${counts.known === 1 ? "" : "s"}`);
-    if (counts.dispositioned) verdictParts.push(`${counts.dispositioned} dispositioned`);
-    if (still) verdictParts.push(`${still} still to run`);
-    if (counts.skipped) verdictParts.push(`${counts.skipped} skipped`);
-    if (counts.cantrun) verdictParts.push(`${counts.cantrun} can't run`);
-  }
   const verdictPrefix = allClear ? "All clear — " : "Not proven yet — ";
   const verdictClause = allClear
     ? `${counts.passed} of ${counts.total} cases passing`
-    : verdictParts[0]!;
+    : `${counts.passed} of ${counts.total} passing`;
   const verdictRest = allClear
-    ? `${counts.skipped ? ` ${counts.skipped} skipped.` : ""}${practice}`
-    : `${verdictParts.length > 1 ? ` · ${verdictParts.slice(1).join(" · ")}` : ""}.${practice}`;
+    ? `${counts.eyes ? ` · ${counts.eyes} need your eyes` : ""}.${practice}`
+    : `${counts.eyes ? ` · ${counts.eyes} need your eyes` : ""}${still ? ` · ${still} still to run` : ""}.${practice}`;
   const lastRunAt = rows.reduce<string | null>(
     (last, r) => (r.entry?.at && (last === null || r.entry.at > last) ? r.entry.at : last),
     null,
@@ -544,16 +537,35 @@ export function Smoke() {
     if (data.watcher?.code) text += ` Its code is from checkout ${data.watcher.code.slice(0, 12)}.`;
     heartbeat = { text, warn };
   }
-  const staleModels = data.models.filter((m) => m.state === "stale").length;
-  const reviewerRows = data.reviewers.filter((r) => r.reviews > 0);
+  const watcherLine = status.key === "blocked"
+    ? status.noWatcher
+      ? `${status.sentence} Start it with: dd smoke --watch`
+      : status.sentence
+    : heartbeat?.text ?? status.sentence;
+  const watcherWarn = status.key === "blocked" || !!heartbeat?.warn;
   const total = counts.total;
   const segWidth = (n: number) => (total ? `${(n / total) * 100}%` : "0%");
 
   return (
     <div className="smoke-surface">
       <SmokeUiContext.Provider value={ui}>
-        <header className="smoke-masthead">
-          <p className="smoke-eyebrow">Smoke — proof on this PC</p>
+        <header className={`smoke-toparea${topOpen ? "" : " collapsed"}`}>
+          <div className="row between smoke-toparea-bar">
+            <p className="smoke-eyebrow">Smoke — proof on this PC</p>
+            <button
+              type="button"
+              className="btn small-btn ghost"
+              aria-expanded={topOpen}
+              onClick={() => setTopOpen((open) => !open)}
+            >
+              {topOpen ? "Collapse" : "Expand"}
+            </button>
+          </div>
+          {topOpen ? (
+            <>
+          <p className={`smoke-watcher-line${watcherWarn ? " warn" : ""}`}>
+            {watcherLine}
+          </p>
           <p className="smoke-verdict">
             {verdictPrefix}
             {counts.passed > 0 ? (
@@ -600,132 +612,80 @@ export function Smoke() {
                 Queued · {counts.queued}
               </span>
             </div>
-            <div className="row" style={{ marginTop: 10 }}>
-              <button
-                type="button"
-                className="btn small-btn"
-                onClick={() => selectCategories(COMPLETED_CATEGORIES)}
-              >
-                Completed
-              </button>
-              <button
-                type="button"
-                className="btn small-btn ghost"
-                onClick={() => setSelection(null)}
-              >
-                Everything
-              </button>
-              {counts.eyes > 0 ? (
-                <button type="button" className="btn small-btn" onClick={scrollToNode}>
-                  Review queue ({counts.eyes})
-                </button>
-              ) : null}
-            </div>
           </div>
-          <div className="smoke-status" data-status={status.key}>
-            <span className="smoke-live-dot" aria-hidden="true" />
-            <span className="smoke-status-word">{STATUS_WORDS[status.key]}</span>
-            <span className="smoke-status-line">
-              {status.sentence}
-              {activity && (activity.kind === "running" || activity.kind === "reviewing") && data.watcher?.code
-                ? ` Its code is from checkout ${data.watcher.code.slice(0, 12)}.`
-                : ""}
-            </span>
-          </div>
-          {heartbeat && !(activity && (activity.kind === "running" || activity.kind === "reviewing")) ? (
-            <p
-              className={`small smoke-heartbeat ${heartbeat.warn ? "warn" : "muted"}`}
-              style={{ margin: "6px 0 0" }}
-            >
-              {heartbeat.text}
-            </p>
-          ) : null}
-          {!data.simulated ? (
-            <p className="small muted smoke-code">
-              {data.code.checkout
-                ? `Figures computed with code from checkout ${data.code.checkout.slice(0, 12)}.`
-                : "Figures computed with code that did not come from a readable git checkout, so no checkout is named for them."}
-            </p>
-          ) : null}
-          {staleModels ? (
-            <p className="small muted smoke-models-line" style={{ margin: "4px 0 0" }}>
-              {staleModels} model file{staleModels === 1 ? "" : "s"} changed — their cases read
-              Out of date. <a href="/#/build?show=setups">Model setups</a>
-            </p>
-          ) : null}
-          {reviewerRows.length ? (
-            <div style={{ marginTop: 4 }}>
-              {reviewerRows.map((r, i) => (
-                <p className="small muted smoke-reviewers-line" key={i}>
-                  {r.structural ? "Structural check" : `Reviewer ${r.model || ""}`}: {r.raised}{" "}
-                  suspicion{r.raised === 1 ? "" : "s"} raised over {r.reviews} mesh review
-                  {r.reviews === 1 ? "" : "s"} — {r.corroborated} backed by measurement ·{" "}
-                  {r.refuted} refuted · {r.indeterminate} not settled.
-                </p>
-              ))}
-            </div>
-          ) : null}
-        </header>
-
-        {status.key === "blocked" ? (
-          <div className="smoke-blocked edge-fail">
-            <p className="small" style={{ margin: 0 }}>
-              <b>Blocked. </b>
-              {status.noWatcher
-                ? "Nothing will run until the watcher starts. On the PC, start it with: dd smoke --watch"
-                : `The watcher looks stuck on ${status.stuck}. Check on the PC — if that run has died, restarting the watcher (dd smoke --watch) clears it.`}
-            </p>
-          </div>
-        ) : null}
-
-        <div className="smoke-workbench">
-          <div className="smoke-workbench-bar">
-            <span className="smoke-eyebrow">The View — every case, what it made</span>
+          <div className="smoke-view-controls">
             {queue.length ? (
-              <button type="button" className="btn small-btn" onClick={scrollToNode}>
-                Reviewing · {counts.eyes} to go
-              </button>
+              <div className="row smoke-top-controls">
+                <span className="small muted">Review:</span>
+                <div className="chips-pick" role="group" aria-label="How to work the queue">
+                  <button type="button" className={`chip${reviewKind === "one" ? " on" : ""}`}
+                    onClick={() => setReviewKind("one")}>One at a time</button>
+                  <button type="button" className={`chip${reviewKind === "groups" ? " on" : ""}`}
+                    onClick={() => setReviewKind("groups")}>In groups</button>
+                </div>
+              </div>
             ) : null}
-          </div>
-
-          <SmokeView
-            data={data}
-            selection={selection}
-            onClearSelection={() => setSelection(null)}
-            queueCount={counts.eyes}
-            onJumpToReview={scrollToNode}
-            registry={registry}
-          />
-
-          {queue.length ? (
-            <div className="smoke-review-wrap">
-              <div className="row between smoke-review-wrap-head">
-                <span className="smoke-eyebrow">Reviewing — the queue, drawn from the View</span>
-                <button type="button" className="btn small-btn ghost" onClick={scrollToView}>
-                  Back to the View
+            <div className="row smoke-top-controls">
+              <span className="small muted">Pictures:</span>
+              <div className="chips-pick" role="group" aria-label="Picture layout">
+                <button type="button" className={`chip${itemView.layout === "side" ? " on" : ""}`}
+                  onClick={() => setItemView({ layout: "side" })}>Side by side</button>
+                <button type="button" className={`chip${itemView.layout === "stack" ? " on" : ""}`}
+                  onClick={() => setItemView({ layout: "stack" })}>Top and bottom</button>
+              </div>
+              <div className="chips-pick">
+                <button type="button" className={`chip${itemView.refs ? " on" : ""}`}
+                  onClick={() => setItemView({ refs: !itemView.refs })}>
+                  Reference pictures {itemView.refs ? "on" : "off"}
+                </button>
+                <button type="button" className={`chip${itemView.equalSize ? " on" : ""}`}
+                  onClick={() => setItemView({ equalSize: !itemView.equalSize })}>
+                  Same size {itemView.equalSize ? "on" : "off"}
                 </button>
               </div>
-              <ReviewNode
-                queue={queue}
-                current={current}
-                currentIndex={currentIndex}
-                groups={groups}
-                controls={{
-                  kind: reviewKind,
-                  by: groupBy,
-                  groupOpen: openGroupKey(),
-                  onKind: setReviewKind,
-                  onBy: setGroupBy,
-                  onCurrent: setCurrentId,
-                  onGroupOpen: setGroupOpen,
-                }}
-                onNoteSaved={(row, saved) => void handleJudgedNote(row, saved)}
-              />
             </div>
-          ) : null}
+          </div>
+            </>
+          ) : (
+            <p className="smoke-toparea-collapsed-line">
+              {verdictPrefix}
+              {verdictClause}
+              {verdictRest}
+              {" — "}
+              {watcherLine}
+            </p>
+          )}
+        </header>
 
-          <SmokePools data={data} />
-        </div>
+        {queue.length ? (
+          <ReviewNode
+            queue={queue}
+            current={current}
+            currentIndex={currentIndex}
+            groups={groups}
+            controls={{
+              kind: reviewKind,
+              by: groupBy,
+              groupOpen: openGroupKey(),
+              onCurrent: setCurrentId,
+              onGroupOpen: setGroupOpen,
+            }}
+            onNoteSaved={(row, saved) => void handleJudgedNote(row, saved)}
+          />
+        ) : null}
+
+        <SmokeView
+          data={data}
+          selection={selection}
+          onClearSelection={() => setSelection(null)}
+          queueCount={counts.eyes}
+          onJumpToReview={scrollToNode}
+          registry={registry}
+          groupBy={groupBy}
+          onGroupBy={setGroupBy}
+        />
+
+        <SmokePools data={data} />
       </SmokeUiContext.Provider>
     </div>
   );

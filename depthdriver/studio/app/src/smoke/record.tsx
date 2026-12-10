@@ -562,6 +562,94 @@ export function KnownBlock({ row, variant = "record" }: { row: SmokeRow; variant
   );
 }
 
+// ---- the corrected item anatomy (issue #890, C5) -----------------------------------
+// An item — a test, or a group — is, top to bottom: its heading
+// (RowHead, or a group's summary), an Expandable Input Prompt Area,
+// the Results area, and an Expandable actions area. These three
+// sections are the same in the review node's working item and in
+// the results area's rows and cells (C4: the main area gets the
+// same review surface), so they are built once, here.
+
+// The Input Prompt Area: the ask the run is judged against (#691),
+// behind its own expansion — it no longer stands open over the
+// results. An empty ask is one plain line with no area at all
+// (#852 point 3).
+export function PromptArea({ row }: { row: SmokeRow }) {
+  const ask = reviewAskOf(row);
+  if (!ask) return <p className="small smoke-prompt-empty">No text prompt sent.</p>;
+  return (
+    <details className="details smoke-prompt-area">
+      <summary>Input prompt</summary>
+      <StandingAsk title="What was asked" ask={ask} />
+    </details>
+  );
+}
+
+// The Results area: what the run made — the given/made pair (the
+// given side governed by the one global reference toggle, #698),
+// the run's problems, and the failing run's kept evidence. Results
+// are never hidden. In a comparison group the shared given stands
+// at the group level, so a cell's results are its made side alone.
+export function ResultsArea({ row, madeOnly = false }: { row: SmokeRow; madeOnly?: boolean }) {
+  const e = row.entry;
+  return (
+    <div className="smoke-results-area">
+      {e && (e.problems || []).length ? (
+        <div>
+          <p className="small"><b>What went wrong:</b></p>
+          <ul className="small">{(e.problems || []).map((p, i) => <li key={i}>{p}</li>)}</ul>
+        </div>
+      ) : null}
+      {e ? (
+        madeOnly ? (
+          <div className="smoke-media">{outputView(e)}</div>
+        ) : (
+          <RecordPair row={row} />
+        )
+      ) : (
+        <p className="small muted">Nothing made yet — this case has not run.</p>
+      )}
+      {e && ((e.fail_artifacts || []).length || (e.fail_inputs || []).length) ? (
+        <FailPair row={row} />
+      ) : null}
+    </div>
+  );
+}
+
+// The Expandable actions area: the item's acts and its contingent
+// blocks (notes, known issue, the full record) live behind this one
+// expansion — none of them stands open on the item's face (#852
+// point 4).
+export function ActionsArea({ children }: { children: ReactNode }) {
+  return (
+    <details className="details smoke-actions-area">
+      <summary>Actions</summary>
+      {children}
+    </details>
+  );
+}
+
+// The whole anatomy below an item's heading, for the results area's
+// rows and comparison cells: the same sections the review node's
+// working item carries (C4). The actions area stands only when the
+// item has anything to act on or to read.
+export function ItemAnatomy({ row, groupShared = false }: { row: SmokeRow; groupShared?: boolean }) {
+  const hasActions = !!(row.entry || (row.notes || []).length || row.known || needsEyes(row));
+  return (
+    <>
+      <PromptArea row={row} />
+      <ResultsArea row={row} madeOnly={groupShared} />
+      {hasActions ? (
+        <ActionsArea>
+          <NotesBlock row={row} variant="judge" />
+          <KnownBlock row={row} variant="judge" />
+          <RecordFold row={row} />
+        </ActionsArea>
+      ) : null}
+    </>
+  );
+}
+
 // ---- the record's folds and pair ---------------------------------------------------
 // The given/made pair as one component, so media.tsx's hook-using
 // itemPair is always called unconditionally from a component body.
@@ -864,19 +952,24 @@ export function FaceNote({ row }: { row: SmokeRow }) {
   return text ? <p className="small">{text}</p> : null;
 }
 
-// A case as it stands in a list: the face, its note, its record fold.
+// A case as it stands in the results area: its heading, its note,
+// and the corrected anatomy (C5) — the prompt behind its expansion,
+// the results standing, the actions behind theirs. The record
+// furniture no longer leads the item (the spec-vs-build document's
+// V5/A1 contradiction): the made thing is what stands here.
 export function CaseRow({ row }: { row: SmokeRow }) {
   return (
     <div className={`smoke-row edge-${edgeTone(row)}`}>
       <RowHead row={row} />
       <FaceNote row={row} />
-      <RecordFold row={row} />
+      <ItemAnatomy row={row} />
     </div>
   );
 }
 
-// A case inside a comparison group: its own given (when the group
-// does not share one), its made picture, and the record fold.
+// A case inside a comparison group: the same anatomy, with the
+// group's shared given standing at the group level (its results
+// here are its made side alone).
 export function CompareCell({
   row, groupShared,
 }: {
@@ -887,7 +980,7 @@ export function CompareCell({
     <div className="compare-cell">
       <RowHead row={row} />
       <FaceNote row={row} />
-      <RecordKids row={row} inGroup groupShared={groupShared} />
+      <ItemAnatomy row={row} groupShared={groupShared} />
     </div>
   );
 }
