@@ -2766,14 +2766,20 @@ def real_mode_scenario(p, browser, game: Path, shots: Path, tag: str) -> Run:
         # The pair's own heads, read off the pair (the item also
         # carries the notes and known-issue headings under the same
         # class), and polled: the pair's sides render on their own
-        # beat after a jump.
+        # beat after a jump. The Made head names its case (issue
+        # #1039): the label it carries is the standing case's own,
+        # the one the review progress line speaks.
         head_texts = []
         for _ in range(24):
             head_texts = pair.locator(".smoke-media-head").all_inner_texts()
-            if "Given" in head_texts and "Made" in head_texts:
+            if "Given" in head_texts and any(h.startswith("Made — ") for h in head_texts):
                 break
             pg.wait_for_timeout(250)
-        assert "Given" in head_texts and "Made" in head_texts, head_texts
+        assert "Given" in head_texts, head_texts
+        made_heads = [h for h in head_texts if h.startswith("Made — ")]
+        assert len(made_heads) == 1, head_texts
+        standing_label = pg.locator(".smoke-review-progress").inner_text().split(" — ", 1)[1]
+        assert made_heads[0] == f"Made — {standing_label}", (made_heads, standing_label)
         given_media = item.locator(".smoke-media", has_text="Given")
         made_media = item.locator(".smoke-media", has_text="Made")
         assert made_media.locator(".smoke-img").evaluate("i => i.complete && i.naturalWidth > 0")
