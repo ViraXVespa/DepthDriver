@@ -13,6 +13,12 @@
 # (workflow_dispatch) always runs everything. Before #894 every job
 # ran on every PR, and any landing that regenerated a surface staled
 # every open branch through these checks.
+#
+# Deliberate drift (issue #906): the not-touched steps below use block
+# scalars (`run: |`) on purpose. Their text cites issue #894, and as a
+# plain scalar YAML reads ` #` as the start of a comment — the command
+# was truncated at "issue", leaving an unterminated quote that failed
+# the step (and the job) on every PR that touched no surface input.
 name: GameRight checks
 
 on:
@@ -58,7 +64,8 @@ jobs:
           fi
       - name: Surface not touched by this change
         if: steps.gate.outputs.run == 'false'
-        run: echo "This change touches no roadmap input (tools/affected_tests.py GUARD_INPUTS, issue #894); the check runs in full on manual runs and the roadmap's own changes."
+        run: |
+          echo "This change touches no roadmap input (tools/affected_tests.py GUARD_INPUTS, issue #894); the check runs in full on manual runs and the roadmap's own changes."
       - uses: actions/setup-python@v5
         if: steps.gate.outputs.run == 'true'
         with:
@@ -86,7 +93,8 @@ jobs:
           fi
       - name: Surface not touched by this change
         if: steps.gate.outputs.run == 'false'
-        run: echo "This change touches no code_map input (tools/affected_tests.py GUARD_INPUTS, issue #894); the check runs in full on manual runs and the code map's own changes."
+        run: |
+          echo "This change touches no code_map input (tools/affected_tests.py GUARD_INPUTS, issue #894); the check runs in full on manual runs and the code map's own changes."
       - uses: actions/setup-python@v5
         if: steps.gate.outputs.run == 'true'
         with:
@@ -114,7 +122,8 @@ jobs:
           fi
       - name: Surface not touched by this change
         if: steps.gate.outputs.run == 'false'
-        run: echo "This change touches no contracts input (tools/affected_tests.py GUARD_INPUTS, issue #894); the proof's subject is the installed GameRight registry, so it runs when this wiring changes and on manual runs."
+        run: |
+          echo "This change touches no contracts input (tools/affected_tests.py GUARD_INPUTS, issue #894); the proof's subject is the installed GameRight registry, so it runs when this wiring changes and on manual runs."
       - uses: actions/setup-python@v5
         if: steps.gate.outputs.run == 'true'
         with:
@@ -142,7 +151,8 @@ jobs:
           fi
       - name: Surface not touched by this change
         if: steps.gate.outputs.run == 'false'
-        run: echo "This change touches no load_graph input (tools/affected_tests.py GUARD_INPUTS, issue #894); the check runs in full on manual runs and the routing graph's own changes."
+        run: |
+          echo "This change touches no load_graph input (tools/affected_tests.py GUARD_INPUTS, issue #894); the check runs in full on manual runs and the routing graph's own changes."
       - uses: actions/setup-python@v5
         if: steps.gate.outputs.run == 'true'
         with:
@@ -170,7 +180,8 @@ jobs:
           fi
       - name: Surface not touched by this change
         if: steps.gate.outputs.run == 'false'
-        run: echo "This change touches no file_cap input (tools/affected_tests.py GUARD_INPUTS, issue #894); only a change to a capped file or the limits can newly break the caps."
+        run: |
+          echo "This change touches no file_cap input (tools/affected_tests.py GUARD_INPUTS, issue #894); only a change to a capped file or the limits can newly break the caps."
       - uses: actions/setup-python@v5
         if: steps.gate.outputs.run == 'true'
         with:
