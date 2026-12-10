@@ -442,7 +442,13 @@ review-error trace is the record). Every figure names its parts, and
 the parts sum to the total they are counted from, on any surface: the
 coverage report's closing lines enumerate every state present, and its
 reviews line splits the current runs a review applies to across the
-four standings.
+four standings. A failed verdict names its source the same way: a
+**machine fail** is the checkers' verdict; a **person fail** (issue
+#849) is a person's outstanding note on a passed run, standing as her
+fail verdict on that run — in the Failed band, the Reviewed pool, and
+the failed count, with the person as its source — while the run state
+itself stays pass, so the run-state accounting still sums to the case
+total.
 
 The ledger's peaks have a landing step, too: `dd smoke --vram` prints, per
 workflow, what the catalog says (`vram_mib`, or the estimate while nothing is

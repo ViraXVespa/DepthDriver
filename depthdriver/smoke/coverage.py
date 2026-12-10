@@ -39,6 +39,15 @@ parts are always named beside the group, so the count stays checkable.
 A case whose current run failed its checks carries a **failed verdict**:
 the verdict stands and the case awaits nothing — the watcher re-running
 it once a session is the watcher's work list, not the case's state. A
+failed verdict has two possible sources, and the failed figure always
+names which: a **machine fail** (the checkers' verdict, the state
+above) and a **person fail** (issue #849) — a person's outstanding
+note on a passed run, standing as her fail verdict on that run in the
+Failed band, the Reviewed pool, and the failed count, with the person
+as its source. A person fail rides the verdict layer beside the run
+state, the way the review standings do: the run state stays pass (the
+machine's record is not rewritten), so the run-state parts still sum
+to the case total and the failed figure names its two sources. A
 current judged run that takes a review carries one review standing
 (see review_state): **judged**, **awaiting judgement**, **failed to
 judge**, or **review could not run**. Every figure on every surface is
