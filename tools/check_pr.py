@@ -34,10 +34,11 @@ init, and the wheel build + install smoke. Stops at the first failing step.
 
 The e2e suites are opt-in locally: they run here only with --e2e, as the
 last steps, and only when the change needs them (the studio or the e2e run
-itself changed). The two suites run concurrently (plan_e2e returns them
-as independent chains): they are separate processes with separate game
-copies, ports and screenshot directories, so the local wall is the longer
-suite, not the sum. Without --e2e they never run locally; when the change
+itself changed). plan_e2e plans the two suites as independent chains;
+they run in order by default, or concurrently with --e2e-parallel (they
+are separate processes with separate game copies, ports and screenshot
+directories, so a concurrent wall is the longer suite, not the sum).
+Without --e2e they never run locally; when the change
 needs them the script says so in plain words at the end instead of staying
 silent. CI's own gate is unchanged (tools/affected_tests.py --e2e-needed
 is the same gate CI uses): CI runs the e2e jobs on a PR exactly when this
@@ -166,14 +167,17 @@ def plan_e2e(files: list[str], want_e2e: bool, starter: Path, host: Path
     a silent skip: the caller prints the returned notice. Not needed means
     no chains and no notice, whatever was asked for.
 
-    The steps come back as two independent chains that run CONCURRENTLY
-    (run_step_chains): the fake-game suite on its own, and the starter
-    chain (dd init, then the starter suite — the suite needs the init, so
-    those two stay in order). The two suites are separate processes with
-    separate temp game copies, ephemeral server ports and screenshot
-    directories, so running them side by side changes nothing either one
-    observes; the wall time becomes the longer chain, not the sum. Inside
-    one suite there is no such split: its four scenarios share one server,
+    The steps come back as two independent chains: the fake-game suite on
+    its own, and the starter chain (dd init, then the starter suite — the
+    suite needs the init, so those two stay in order). The caller runs
+    them serially in this order by default, or concurrently with
+    --e2e-parallel (run_step_chains): the two suites are separate
+    processes with separate temp game copies, ephemeral server ports and
+    screenshot directories, so running them side by side changes nothing
+    either one observes, and the wall becomes the longer chain, not the
+    sum — on a machine that can host two Chromium suites at once (the
+    shared worker VM cannot; see PR #863's measurements). Inside one
+    suite there is no such split: its four scenarios share one server,
     one browser and one mutable game copy, and later scenarios read state
     the earlier ones created — see issue #860 for that assessment."""
     if not affected_tests.e2e_needed(files):
@@ -281,6 +285,11 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--full", action="store_true", help="run the whole unit suite, not the affected tests")
     ap.add_argument("--e2e", action="store_true",
                     help="also run the e2e suites locally, when this change needs them")
+    ap.add_argument("--e2e-parallel", action="store_true",
+                    help="with --e2e, run the two suites concurrently instead of in "
+                         "order (they are independent processes; see plan_e2e). Measured "
+                         "caution: two Chromium suites at once OOM-crashed on the shared "
+                         "1.5-CPU worker VM (PR #863) - use it on a machine with room.")
     ap.add_argument("--only", choices=("all", "units", "guards"), default="all",
                     help="run only the unit phase or only the guards + wheel smoke "
                          "(CI's parallel split; default: everything, as a local run has always done)")
@@ -290,6 +299,8 @@ def main(argv: list[str] | None = None) -> int:
     args = ap.parse_args(argv)
     if args.e2e and args.only != "all":
         ap.error("--e2e runs as part of the full run; it cannot combine with --only units/guards")
+    if args.e2e_parallel and not args.e2e:
+        ap.error("--e2e-parallel only changes how --e2e runs; pass --e2e too")
     try:
         files = affected_tests.changed_files(args.base)
     except RuntimeError as exc:
@@ -351,6 +362,12 @@ def main(argv: list[str] | None = None) -> int:
         if args.only == "all":
             e2e_chains, e2e_notice = plan_e2e(files, args.e2e,
                                               tmp_path / "starter", tmp_path / "starter-host.toml")
+            if not args.e2e_parallel:
+                # The default stays the serial order the suites have
+                # always run in: the chains flattened into one. The
+                # concurrent run is one flag away (--e2e-parallel) on a
+                # machine that can host two Chromium suites at once.
+                e2e_chains = [[step for chain in e2e_chains for step in chain]]
             failed = run_step_chains(e2e_chains)
             if failed is not None:
                 print(f"check_pr: FAILED at: {failed}")

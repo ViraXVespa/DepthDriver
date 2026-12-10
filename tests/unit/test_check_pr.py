@@ -136,6 +136,16 @@ class ShardPartition(unittest.TestCase):
         self.assertIn("--shard", r.stdout)
         self.assertIn("--only", r.stdout)
 
+    def test_e2e_parallel_flag_is_wired_and_needs_e2e(self):
+        r = subprocess.run([sys.executable, str(REPO / "tools" / "check_pr.py"), "--help"],
+                           capture_output=True, text=True)
+        self.assertEqual(r.returncode, 0)
+        self.assertIn("--e2e-parallel", r.stdout)
+        r = subprocess.run([sys.executable, str(REPO / "tools" / "check_pr.py"),
+                            "--e2e-parallel"],
+                           capture_output=True, text=True)
+        self.assertNotEqual(r.returncode, 0)
+
     def test_bad_shard_specs_are_refused(self):
         for spec in ("4/4", "0/0", "x/y", "1"):
             r = subprocess.run([sys.executable, str(REPO / "tools" / "check_pr.py"),
