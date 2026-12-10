@@ -372,6 +372,7 @@ label.check.card { display: flex; gap: 10px; align-items: flex-start; }
 .words-quote .words-text { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
 .words-quote.open .words-text { -webkit-line-clamp: unset; }
 .setup-line { margin: 6px 0 10px; }
+.refs-block { margin: 6px 0 10px; }
 /* Adjust sheet: groups in her vocabulary, the receipt at the head. */
 .adj-group { margin: 14px 0; }
 .adj-group h3 { margin: 0 0 6px; color: var(--muted); }

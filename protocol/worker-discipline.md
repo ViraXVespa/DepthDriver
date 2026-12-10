@@ -1,6 +1,6 @@
 # Worker discipline: worktrees, claims, and PR shape
 
-Status: **settled — in force** (Vira, 2026-12-07 / 2026-12-08).
+Status: settled — in force (Vira, 2026-12-07 / 2026-12-08).
 
 The claim flow itself — `/claim`, draft PR immediately, check in at
 least every 90 minutes, one topic per PR — is the repo-root
