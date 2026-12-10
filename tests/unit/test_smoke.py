@@ -6482,6 +6482,40 @@ class ReviewTests(unittest.TestCase):
         self.assertEqual(entry["review"]["outcome"], "fail")
         self.assertIn(rb"\u2192", raw.getvalue())
 
+    def test_review_phase_guards_a_cp1252_console_itself(self):
+        """Issue #809: the live failure in the watch's log — a review
+        whose explanation held an arrow crashed on the laptop's cp1252
+        console and the case was set aside for the session. The test
+        above calls the CLI's stream guard by hand first; this one
+        does not: the phase must guard the streams itself, because a
+        caller (a resident watch started before the guard existed, or
+        any non-CLI caller) may never have run the entry point. The
+        explanation carries a battery of characters cp1252 cannot
+        encode; the review completes, records, and flags."""
+        import io
+        import sys
+        from unittest import mock
+
+        case = self.cases["workflow:qwen-int8-edit"]
+        self._record(case.id)
+        reply = ("1. Yes\n2. No\n3. Yes\n"
+                 "The circle → stayed blue: ↔ ✓ ★ ☃ 𝄞 all unmoved.")
+        raw = io.BytesIO()
+        console = io.TextIOWrapper(raw, encoding="cp1252")
+        with mock.patch.object(sys, "stdout", console):
+            outcome = review_mod.run_reviews(
+                [case], client=object(), ledger_file=self.ledger_file,
+                notes_file=self.notes_file, progress=print,
+                scratch_base=self.base / "run", ask=lambda p, t: reply)
+            console.flush()
+        row = outcome["results"][0]
+        self.assertEqual(row["outcome"], "fail")
+        self.assertTrue(row["flagged"])
+        entry = ledger_mod.load(self.ledger_file)["cases"][case.id]
+        self.assertEqual(entry["review"]["outcome"], "fail")
+        self.assertIn("→", entry["review"]["explanation"])
+        self.assertIn(rb"\u2192", raw.getvalue())
+
     def test_a_bare_overall_no_is_a_failed_review_and_flags(self):
         """The shape the live model actually answers in when a result is
         bad: a bare overall "No." and then prose. No per-question split
@@ -6740,6 +6774,34 @@ class ReviewTests(unittest.TestCase):
         self.assertFalse(broken._run_one_review(case))
         self.assertIn(case.id, broken.session_review_failed)
         self.assertNotIn(case.id, [c.id for c in broken.review_owed_cases()])
+
+    def test_watch_review_survives_unencodable_prose_on_a_cp1252_console(self):
+        """Issue #809 through the seat that actually crashed: the
+        watch's own review step, printing with the real print onto a
+        cp1252 console, with no stream guard applied by any entry
+        point first. The review records and the case is NOT set aside
+        as a review that could not run."""
+        import io
+        import sys
+        from unittest import mock
+
+        case = self.cases["workflow:qwen-int8-edit"]
+        self._record(case.id)
+        reply = ("1. Yes\n2. No\n3. Yes\n"
+                 "The circle → stayed blue: ↔ ✓ ★ ☃ 𝄞 all unmoved.")
+        watcher = watch_mod.Watcher(self.fake, ledger_file=self.ledger_file,
+                                    scratch_base=self.base / "watchrun809",
+                                    progress=print,
+                                    review_ask=lambda p, t: reply)
+        raw = io.BytesIO()
+        console = io.TextIOWrapper(raw, encoding="cp1252")
+        with mock.patch.object(sys, "stdout", console):
+            self.assertTrue(watcher._run_one_review(case))
+            console.flush()
+        self.assertNotIn(case.id, watcher.session_review_failed)
+        entry = ledger_mod.load(self.ledger_file)["cases"][case.id]
+        self.assertEqual(entry["review"]["outcome"], "fail")
+        self.assertIn(rb"\u2192", raw.getvalue())
 
 
 class MediaTests(unittest.TestCase):

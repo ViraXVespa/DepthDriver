@@ -36,9 +36,9 @@ from depthdriver.core.store import ProjectedRecord, Store, _write
 from depthdriver.data.progression import export_progression, load_progression
 from depthdriver.data.refs import (  # noqa: F401  (the data layer's refs surface)
     FAMILIES_FILE, FAMILIES_SCHEMA, PIC_EXTS, POOL_DIR, SOURCES,
-    add_ref, families_for_type, family_for, load_families, place_ref,
-    ref_pool_notes, ref_pool_problems, ref_tree, remove_ref, seed_ref,
-    subject_folder,
+    add_ref, assemble_refs, families_for_type, family_for, identity_entries,
+    load_families, place_ref, ref_pool_notes, ref_pool_problems, ref_tree,
+    remove_ref, run_pool, seed_ref, subject_folder,
 )
 from depthdriver import yamlio
 
@@ -48,7 +48,8 @@ WORDS_FIELDS = ("description", "lore")
 
 RELATIONS_SCHEMA = "dd.relations/1"
 RELATIONS_FILE = "relations.yaml"
-PROP_KINDS = ("text", "number", "bool")
+PROP_KINDS = ("text", "number", "bool", "choice")
+PROP_DECL_KEYS = ("kind", "values", "many", "required")
 LORE_EXTS = (".md", ".markdown")
 MAX_LORE_BYTES = 1_000_000  # a markdown lore file is small; anything bigger is refused in plain words
 
@@ -77,13 +78,69 @@ def load_relations(game: Game) -> dict:
             for t in rel[side]:
                 if t not in game.types:
                     raise ValueError(f"relations.yaml: relation {rel['id']!r} names unknown type {t!r}")
-        for name, kind in (rel.get("props") or {}).items():
-            if kind not in PROP_KINDS:
-                raise ValueError(f"relations.yaml: relation {rel['id']!r} prop {name!r} has kind {kind!r} (want text, number or bool)")
+        for name, declared in (rel.get("props") or {}).items():
+            _check_prop_decl(rel["id"], name, declared)
         interactions = rel.get("interactions") or []
         if len(set(interactions)) != len(interactions):
             raise ValueError(f"relations.yaml: relation {rel['id']!r} lists an interaction twice")
     return doc
+
+
+def prop_decl(declared: object) -> dict:
+    """One prop declaration in its full shape.
+
+    A declaration is the bare kind word (`note: text`) or an object
+    (`{kind: choice, values: [dutiful, lethal], many: true}`); both read
+    as {kind, values, many, required} with the object's optional parts
+    defaulted off. The shape is assumed valid — `load_relations` refuses
+    a malformed declaration in plain words when the file is read.
+    """
+    if isinstance(declared, dict):
+        return {"kind": declared.get("kind"),
+                "values": list(declared.get("values") or []),
+                "many": bool(declared.get("many")),
+                "required": bool(declared.get("required"))}
+    return {"kind": declared, "values": [], "many": False, "required": False}
+
+
+def _check_prop_decl(rel_id: str, name: str, declared: object) -> None:
+    """Refuse a malformed prop declaration in plain words.
+
+    The bare kind word is the whole declaration for a plain prop; the
+    object form adds `values` (a choice's list of allowed words), `many`
+    (the value is a list of the kind) and `required` (a link must carry
+    the prop). A choice must name its values, so it only exists in the
+    object form.
+    """
+    where = f"relations.yaml: relation {rel_id!r} prop {name!r}"
+    if isinstance(declared, str):
+        if declared == "choice":
+            raise ValueError(f"{where} is a choice, so declare it as an object naming its values: "
+                             "{kind: choice, values: [...]}")
+        if declared not in PROP_KINDS:
+            raise ValueError(f"{where} has kind {declared!r} (want text, number or bool, "
+                             "or an object: {kind: choice, values: [...]})")
+        return
+    if not isinstance(declared, dict):
+        raise ValueError(f"{where} must be a kind word (text, number or bool) or an object: "
+                         "{kind: ..., values: [...], many: ..., required: ...}")
+    for key in declared:
+        if key not in PROP_DECL_KEYS:
+            raise ValueError(f"{where} declares unknown key {key!r} (want kind, values, many or required)")
+    kind = declared.get("kind")
+    if kind not in PROP_KINDS:
+        raise ValueError(f"{where} has kind {kind!r} (want text, number, bool or choice)")
+    values = declared.get("values")
+    if kind == "choice":
+        if not isinstance(values, list) or not values or not all(isinstance(v, str) for v in values):
+            raise ValueError(f"{where} is a choice, so its values must be a non-empty list of words")
+        if len(set(values)) != len(values):
+            raise ValueError(f"{where} lists a value twice in its choice values")
+    elif values is not None:
+        raise ValueError(f"{where} names values, but only a choice prop has a list of values")
+    for flag in ("many", "required"):
+        if flag in declared and not isinstance(declared[flag], bool):
+            raise ValueError(f"{where} declares {flag} as {declared[flag]!r} (want true or false)")
 
 
 def relation_for(relations: dict, rel_id: str) -> dict | None:
@@ -553,27 +610,67 @@ def _sign(doc: dict, by: str | None) -> None:
 
 # ---- links -------------------------------------------------------------------
 
-def _check_props(rel: dict | None, props: dict) -> None:
-    """Props must be plain values, and match the relation's declared props when there is one."""
-    for key, value in props.items():
-        if not isinstance(value, (str, int, float, bool)):
-            raise ValueError(f"link prop {key!r} must be words, a number or yes/no")
+def _check_prop_value(key: str, decl: dict, value: object) -> object:
+    """One prop's value against its declaration, as it should be stored.
+
+    A `many` prop stores a list: one given value is stored as a one-item
+    list, several are validated item by item, a repeat is refused, and an
+    empty list carries nothing so it is refused too. A choice value must
+    be one of the declared values; the refusal names the list, so the
+    writer learns the vocabulary from the refusal itself.
+    """
+    kind = decl["kind"]
+
+    def one(item: object) -> object:
+        if kind == "text" and not isinstance(item, str):
+            raise ValueError(f"link prop {key!r} wants words")
+        if kind == "number" and (not isinstance(item, (int, float)) or isinstance(item, bool)):
+            raise ValueError(f"link prop {key!r} wants a number")
+        if kind == "bool" and not isinstance(item, bool):
+            raise ValueError(f"link prop {key!r} wants yes or no (true or false)")
+        if kind == "choice" and item not in decl["values"]:
+            raise ValueError(f"link prop {key!r} must be one of {', '.join(decl['values'])}")
+        return item
+
+    if not decl["many"]:
+        return one(value)
+    items = list(value) if isinstance(value, list) else [value]
+    if not items:
+        raise ValueError(f"link prop {key!r} wants at least one value")
+    seen: set = set()
+    for item in items:
+        one(item)
+        if item in seen:
+            raise ValueError(f"link prop {key!r} lists {item!r} twice")
+        seen.add(item)
+    return items
+
+
+def _check_props(rel: dict | None, props: dict) -> dict:
+    """Props against the relation's declared props; returns them as they should be stored.
+
+    With no declared relation the link is untyped: any props go, as long
+    as they are plain values. With one, an undeclared prop name is
+    refused, each value is checked against its declaration (see
+    `_check_prop_value`), and a prop the declaration marks required
+    must be there.
+    """
     if rel is None:
-        return
+        for key, value in props.items():
+            if not isinstance(value, (str, int, float, bool)):
+                raise ValueError(f"link prop {key!r} must be words, a number or yes/no")
+        return dict(props)
     declared = rel.get("props") or {}
     for key in props:
         if key not in declared:
             raise ValueError(f"relation {rel['id']!r} has no prop {key!r}")
-    for key, kind in declared.items():
-        if key not in props:
-            continue
-        value = props[key]
-        if kind == "text" and not isinstance(value, str):
-            raise ValueError(f"link prop {key!r} wants words")
-        if kind == "number" and (not isinstance(value, (int, float)) or isinstance(value, bool)):
-            raise ValueError(f"link prop {key!r} wants a number")
-        if kind == "bool" and not isinstance(value, bool):
-            raise ValueError(f"link prop {key!r} wants yes or no (true or false)")
+    out = {key: _check_prop_value(key, prop_decl(declared[key]), value)
+           for key, value in props.items()}
+    for key, raw in declared.items():
+        if prop_decl(raw)["required"] and key not in props:
+            raise ValueError(f"relation {rel['id']!r} needs its {key!r} prop: "
+                             f"every {rel['id']} link must carry it")
+    return out
 
 
 def _parse_target(store: Store, target: str) -> tuple[str, str]:
@@ -638,8 +735,7 @@ def add_link(store: Store, type_id: str, subject_id: str, rel_id: str,
             raise ValueError(f"relation {rel_id!r} does not point at {target_type}")
     if props is not None and not isinstance(props, dict):
         raise ValueError("link props must be an object")
-    props = dict(props or {})
-    _check_props(rel, props)
+    props = _check_props(rel, dict(props or {}))
     link = {"rel": rel_id, "id": target_id, **props}
     if link in doc["links"]:
         return doc
