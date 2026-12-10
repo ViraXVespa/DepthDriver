@@ -1082,7 +1082,7 @@ def scenario(p, browser, base: str, shots: Path, tag: str, game_root: Path, seed
         shot("39-verify-checked", full=True)
     r.step("verify: confirm one check, the count moves and the Build list updates", verify)
 
-    def smoke_page():
+    def _page_setup(holder):
         # On the SPA (issue #915): the surface is /app/smoke, and the
         # corrected spec (C1/C2) changed the landing's shape — the
         # results area stands on the landing itself (no separate
@@ -1128,6 +1128,18 @@ def scenario(p, browser, base: str, shots: Path, tag: str, game_root: Path, seed
                    and not rw.get("review") and not rw.get("proof_failed"))
         still = counts["notrun"] + counts["stale"]
 
+        return {"data": data, "all_rows": all_rows, "counts": counts, "total": total, "eyes": eyes, "still": still}
+
+    _page_holder = {}
+    _page = staged(_page_holder, _page_setup)
+
+    def page_landing():
+        ctx = _page()
+        data = ctx["data"]
+        counts = ctx["counts"]
+        total = ctx["total"]
+        eyes = ctx["eyes"]
+        still = ctx["still"]
         spa_goto(pg, base)
         # The one-glance status stands at the very top (issue #581):
         # practice owes every unrun case a run and no watcher ever
@@ -1226,6 +1238,14 @@ def scenario(p, browser, base: str, shots: Path, tag: str, game_root: Path, seed
         assert pg.get_by_role("button", name="Add a note").count() == 0, \
             "a row with no result offers the note form"
         pg.screenshot(path=str(shots / "52-smoke.png"), full_page=True)
+
+    def page_accounting():
+        ctx = _page()
+        data = ctx["data"]
+        counts = ctx["counts"]
+        total = ctx["total"]
+        eyes = ctx["eyes"]
+        still = ctx["still"]
         # The header is one accounting (issue #581): the verdict line's
         # numbers, the combined bar's segments and the category toggles
         # all count the same rows through the one partition — every case
@@ -1285,6 +1305,11 @@ def scenario(p, browser, base: str, shots: Path, tag: str, game_root: Path, seed
         assert pg.locator(".smoke-filters button", has_text="Queued").count() == 0, \
             "Queued is a toggle again — it is a figure, not a category"
         pg.screenshot(path=str(shots / "52c-smoke-filters.png"), full_page=True)
+
+    def page_toggles():
+        ctx = _page()
+        data = ctx["data"]
+        counts = ctx["counts"]
         # The toggles drive what is listed: Failed alone shows none
         # of practice's cases and says so in the surface's words;
         # adding Not run yet brings the groups back; toggling both
@@ -1324,6 +1349,9 @@ def scenario(p, browser, base: str, shots: Path, tag: str, game_root: Path, seed
         # states would, before reading the page's text.
         pg.locator("#view details.kind-row").evaluate_all("els => els.forEach(d => { d.open = true; })")
         picker_text = pg.inner_text("#view").lower()
+
+    def page_setups_states():
+        ctx = _page()
         # Derive which smoke states the setups page should show from the
         # API's own per-setup states instead of assuming a setup lacks a
         # case: which workflows are saved changes as workflows land
@@ -1337,9 +1365,13 @@ def scenario(p, browser, base: str, shots: Path, tag: str, game_root: Path, seed
         assert ("can't run" in picker_text) == ("missing" in states), \
             "the setups page's can't-run state does not match the API's states"
         shot("53-build-setups-smoke", full=True)
-    r.step("smoke: the page lists every case with its state; practice shows none run", smoke_page)
 
-    def smoke_resolve():
+    r.step('smoke: the page lists every case with its state; practice shows none run', page_landing)
+    r.step('smoke: the header is one accounting — verdict, bar and toggles count the same partition', page_accounting)
+    r.step('smoke: the toggles drive what is listed, and Show everything clears the selection', page_toggles)
+    r.step('smoke: the setups page shows the states the API derives', page_setups_states)
+
+    def _resolve_setup(holder):
         # A flagged note is closed out from the page: mark it done with an
         # account of what was done, and it leaves the outstanding count
         # while staying on the entry with its resolution showing. The flag
@@ -1362,6 +1394,15 @@ def scenario(p, browser, base: str, shots: Path, tag: str, game_root: Path, seed
         st, out = r.api("/smoke/notes", {"case": case, "flagged": True,
                                          "text": "A flag left by the resolve step, to be marked done."})
         assert st == 200, out
+        return {"before": before, "case": case, "label": label}
+
+    _resolve_holder = {}
+    _resolve = staged(_resolve_holder, _resolve_setup)
+
+    def resolve_exchange():
+        ctx = _resolve()
+        before = ctx["before"]
+        label = ctx["label"]
         spa_goto(pg, base)
         # The flagged case stands in the review node, the only case
         # that needs eyes.
@@ -1403,6 +1444,10 @@ def scenario(p, browser, base: str, shots: Path, tag: str, game_root: Path, seed
         data = r.api("/smoke")[1]
         assert data["flagged"] == before, \
             f"the resolved flag still counts as outstanding ({before} -> {data['flagged']})"
+
+    def resolve_record():
+        ctx = _resolve()
+        label = ctx["label"]
         # The case leaves the queue, and its record stands in the
         # results area: the note stays as history, its resolution
         # showing with it.
@@ -1417,9 +1462,11 @@ def scenario(p, browser, base: str, shots: Path, tag: str, game_root: Path, seed
             "the resolved note vanished instead of staying as history"
         assert "Closed out by" in text and "Looked again at game size" in text, text
         pg.screenshot(path=str(shots / "52c-smoke-resolved.png"), full_page=True)
-    r.step("smoke resolve: a flag marked done leaves the count and keeps its resolution", smoke_resolve)
 
-    def live_updates():
+    r.step('smoke resolve: a flag marked done leaves the count and keeps its resolution', resolve_exchange)
+    r.step('smoke resolve: the resolved note stays as history, its resolution showing with it', resolve_record)
+
+    def live_smoke():
         # The pages keep themselves up to date while open: a change
         # made somewhere else — here, through the API, standing in for
         # the watcher or another window — shows up without a reload,
@@ -1506,6 +1553,8 @@ def scenario(p, browser, base: str, shots: Path, tag: str, game_root: Path, seed
         assert ebox.evaluate("el => document.activeElement === el"), "the update stole focus from the note editor"
         spa_tap(block.get_by_role("button", name="Cancel").first)
         pg.screenshot(path=str(shots / "54-smoke-live.png"), full_page=True)
+
+    def live_other_pages():
         # Verify keeps up the same way: a mark made through the API moves
         # the count on the open page.
         before = r.api("/verify")[1]
@@ -1518,7 +1567,9 @@ def scenario(p, browser, base: str, shots: Path, tag: str, game_root: Path, seed
         assert st == 200, out
         pg.wait_for_selector(f"text={before['checked'] + 1} of {before['total']} marked", timeout=20000)
         assert pg.evaluate("window.__liveMark") == 1, "the Verify page reloaded instead of updating in place"
-    r.step("live updates: pages show changes from elsewhere on their own, drafts and folds untouched", live_updates)
+
+    r.step('live updates: pages show changes from elsewhere on their own, drafts and folds untouched', live_smoke)
+    r.step('live updates: the Verify, Benchmarks and Hardware pages keep up the same way', live_other_pages)
 
     def bench_page():
         # The Benchmarks page in practice mode shows the canned practice
@@ -2084,6 +2135,52 @@ def spa_open_item(item) -> None:
     }""")
 
 
+def staged(holder, setup):
+    """The shared context of a decomposed scenario (issue #995).
+
+    A scenario's independent checks are independent steps, so one
+    run returns the scenario's full failure list instead of the
+    first broken thing per run. The steps share one setup — the
+    seeding, the ledger swap, the landing — performed by the first
+    step to run and read back by the rest through the getter this
+    returns. A setup failure is re-raised to every later step: one
+    run names the root once per step rather than hiding the steps
+    behind it. The setup records what its cleanup needs (the seed
+    dir, the swapped env's previous value) on the holder as it
+    goes, so the cleanup step — see unstaged — can restore the
+    swap even when the setup or a middle step failed: the runner
+    collects a step's failure and moves on, so the cleanup step
+    still runs. Checks that genuinely build on an earlier check's
+    state stay in one step together; the split is at the seams
+    where a check stands on its own."""
+    def get():
+        if "err" in holder:
+            raise holder["err"]
+        if "ctx" not in holder:
+            try:
+                holder["ctx"] = setup(holder)
+            except Exception as e:
+                holder["err"] = e
+                raise
+        return holder["ctx"]
+    return get
+
+
+def unstaged(holder) -> None:
+    """A decomposed scenario's cleanup: restore the DD_SMOKE_FILE
+    swap its setup made and remove its seed dir, from what the
+    setup recorded on the holder — safe to run after any failure."""
+    if "prev_smoke_file" in holder:
+        prev = holder.pop("prev_smoke_file")
+        if prev is None:
+            os.environ.pop("DD_SMOKE_FILE", None)
+        else:
+            os.environ["DD_SMOKE_FILE"] = prev
+    td = holder.get("td")
+    if td is not None:
+        shutil.rmtree(td, ignore_errors=True)
+
+
 def smoke_browse_all(page) -> None:
     """Stand the Smoke surface's results area showing everything:
     on the SPA the results always stand (spec §7.5 C1) — the only
@@ -2140,7 +2237,7 @@ def real_mode_scenario(p, browser, game: Path, shots: Path, tag: str) -> Run:
         pg.screenshot(path=str(shots / "42-real-home.png"))
     r.step("real mode: home loads, the practice banner stays hidden, the tabs share one row", real_home)
 
-    def smoke_vl_review():
+    def _vl_setup(holder):
         # The VL review follow-up on the page, in real mode (practice mode
         # serves no machine ledger, so this belongs here): a seeded ledger
         # entry whose run carries a failed review shows the review's badge
@@ -2165,6 +2262,7 @@ def real_mode_scenario(p, browser, game: Path, shots: Path, tag: str) -> Run:
         case_id = "workflow:klein-base-4b"
         case = next(c for c in smoke_cases.derive_cases() if c.id == case_id)
         td = Path(tempfile.mkdtemp(prefix="dd-e2e-vl-"))
+        holder["td"] = td
         ledger_file = td / "smoke.json"
         src = td / "made.png"
         Image.new("RGB", (32, 32), (10, 10, 10)).save(src)
@@ -2190,52 +2288,60 @@ def real_mode_scenario(p, browser, game: Path, shots: Path, tag: str) -> Run:
                         "VL review flagged this result — the reviewing model answered No.",
                         flagged=True, by="VL review", entry=entry)
         smoke_notes.save(notes_doc, td / "smoke-notes.json")
-        prev_smoke_file = os.environ.get("DD_SMOKE_FILE")
+        holder["prev_smoke_file"] = os.environ.get("DD_SMOKE_FILE")
         os.environ["DD_SMOKE_FILE"] = str(ledger_file)
-        try:
-            data = r.api("/smoke")[1]
-            assert data["vl_flagged"] == 1, f"the payload does not count the VL flag: {data.get('vl_flagged')}"
-            label = next(row["label"] for row in data["workflows"]
-                         if row["case"] == case_id)
-            spa_goto(pg, base)
-            # The case stands in the review node, the only case that
-            # needs eyes under this ledger.
-            item = pg.locator(".smoke-review-item")
-            item.wait_for()
-            assert spa_current_label(pg) == label
-            # The face: the badge says it needs a look, and the
-            # qualifier beside it says whose look — the VL review's.
-            assert item.locator(":scope > .row.between .badge").inner_text().lower() == "needs a look"
-            assert item.locator(".smoke-face-qual").inner_text() == "VL review failed", \
-                item.locator(".smoke-face-qual").inner_text()
-            # The review's fold sits inside the standing case's full
-            # record: open the record, then the fold itself.
-            record = item.locator("details.smoke-review-record")
-            if record.evaluate("d => d.open") is False:
-                spa_tap(record.locator(":scope > summary"))
-            spa_tap(item.locator("summary", has_text="VL review — flagged for a recheck"))
-            text = item.inner_text()
-            assert "Does the result look correct?" in text, "the review's questions are not on the row"
-            assert "The bottle is completely black, not red glass." in text, \
-                "the review's explanation is not readable on the row"
-            pg.screenshot(path=str(shots / "56-smoke-vl-review.png"), full_page=True)
-            # Leave the page where the earlier steps left it (home): the
-            # next step's navigation to /app/smoke must be a real
-            # navigation, not a same-address no-op that would leave it
-            # reading this ledger's render.
-            pg.goto(base + "/")
-            pg.wait_for_selector("a.start-row")
-        finally:
-            # Put the scenario's seeded ledger back, not just out: the
-            # steps after this one read it through the same env.
-            if prev_smoke_file is None:
-                os.environ.pop("DD_SMOKE_FILE", None)
-            else:
-                os.environ["DD_SMOKE_FILE"] = prev_smoke_file
-            shutil.rmtree(td, ignore_errors=True)
-    r.step("smoke VL review: a failed review shows its badge, answers and explanation; its flag counts apart", smoke_vl_review)
+        data = r.api("/smoke")[1]
+        assert data["vl_flagged"] == 1, f"the payload does not count the VL flag: {data.get('vl_flagged')}"
+        label = next(row["label"] for row in data["workflows"]
+                     if row["case"] == case_id)
+        return {"label": label}
 
-    def smoke_mesh_stage():
+    _vl_holder = {}
+    _vl = staged(_vl_holder, _vl_setup)
+
+    def vl_face():
+        ctx = _vl()
+        label = ctx["label"]
+        spa_goto(pg, base)
+        # The case stands in the review node, the only case that
+        # needs eyes under this ledger.
+        item = pg.locator(".smoke-review-item")
+        item.wait_for()
+        assert spa_current_label(pg) == label
+        # The face: the badge says it needs a look, and the
+        # qualifier beside it says whose look — the VL review's.
+        assert item.locator(":scope > .row.between .badge").inner_text().lower() == "needs a look"
+        assert item.locator(".smoke-face-qual").inner_text() == "VL review failed", \
+            item.locator(".smoke-face-qual").inner_text()
+
+    def vl_fold():
+        ctx = _vl()
+        label = ctx["label"]
+        # The review's fold sits inside the standing case's full
+        # record: open the record, then the fold itself.
+        record = item.locator("details.smoke-review-record")
+        if record.evaluate("d => d.open") is False:
+            spa_tap(record.locator(":scope > summary"))
+        spa_tap(item.locator("summary", has_text="VL review — flagged for a recheck"))
+        text = item.inner_text()
+        assert "Does the result look correct?" in text, "the review's questions are not on the row"
+        assert "The bottle is completely black, not red glass." in text, \
+            "the review's explanation is not readable on the row"
+        pg.screenshot(path=str(shots / "56-smoke-vl-review.png"), full_page=True)
+        # Leave the page where the earlier steps left it (home): the
+        # next step's navigation to /app/smoke must be a real
+        # navigation, not a same-address no-op that would leave it
+        # reading this ledger's render.
+        pg.goto(base + "/")
+        pg.wait_for_selector("a.start-row")
+
+    r.step('smoke VL review: a failed review shows its badge, answers and explanation; its flag counts apart', vl_face)
+    r.step("smoke VL review: the review's fold carries its three questions and its explanation", vl_fold)
+    def vl_cleanup():
+        unstaged(_vl_holder)
+    r.step('smoke VL review: the ledger swap is restored', vl_cleanup)
+
+    def _mesh_setup(holder):
         # The shared mesh stage (issue #708): a page full of mesh cases
         # holds lightweight stand-ins and exactly one WebGL context —
         # the stage moves into the mesh being looked at, claiming it
@@ -2258,6 +2364,7 @@ def real_mode_scenario(p, browser, game: Path, shots: Path, tag: str) -> Run:
         from depthdriver.smoke import ledger as smoke_ledger
 
         td = Path(tempfile.mkdtemp(prefix="dd-e2e-mesh-"))
+        holder["td"] = td
         ledger_file = td / "smoke.json"
         fx = smoke_fixtures.build(td / "fixtures")
         workflow_cases = [c for c in smoke_cases.derive_cases() if c.id.startswith("workflow:")][:12]
@@ -2274,121 +2381,140 @@ def real_mode_scenario(p, browser, game: Path, shots: Path, tag: str) -> Run:
                                           "fingerprint": case.fingerprint,
                                           "measurements": {"saturation": 0.8},
                                           "problems": [], "notProven": [], **fields}, ledger_file)
-        prev_smoke_file = os.environ.get("DD_SMOKE_FILE")
+        holder["prev_smoke_file"] = os.environ.get("DD_SMOKE_FILE")
         os.environ["DD_SMOKE_FILE"] = str(ledger_file)
+        pg.add_init_script("""
+          window.__glContexts = 0;
+          const orig = HTMLCanvasElement.prototype.getContext;
+          HTMLCanvasElement.prototype.getContext = function (type, ...rest) {
+            if (String(type).includes('webgl')) window.__glContexts++;
+            return orig.call(this, type, ...rest);
+          };
+        """)
+        spa_goto(pg, base)
+        # A navigation from wherever the scenario left the
+        # browser would keep the old document, and the init
+        # script above would never run in it; a reload guarantees
+        # a fresh document carrying the counter.
+        pg.reload()
+        pg.wait_for_selector(".smoke-surface .smoke-verdict")
+        smoke_browse_all(pg)
+        labels = {row["case"]: row["label"]
+                  for row in r.api("/smoke")[1]["workflows"]}
+
+        def open_mesh_fold(case_id):
+            item = spa_item(pg, labels[case_id])
+            # The item's results area carries the mesh fold this
+            # step drives; the same fold stands again in the
+            # item's record (a second rendering of the pair), and
+            # only the results one is opened — opening every fold
+            # in the item would mount a viewer in the record too,
+            # and the stage would end its claim there instead.
+            fold = item.locator(".smoke-results-area details.smoke-mesh")
+            assert fold.count() == 1, f"{case_id}: no mesh fold on its item"
+            fold.evaluate("""el => {
+                let d = el.parentElement.closest('details');
+                while (d) { d.open = true; d = d.parentElement.closest('details'); }
+            }""")
+            if fold.evaluate("d => d.open") is False:
+                spa_tap(fold.locator(":scope > summary"))
+            viewer = fold.locator(".viewer").first
+            viewer.wait_for()
+            return item, fold, viewer
+
+        def canvas_count():
+            return pg.evaluate(
+                "document.querySelectorAll('.smoke-surface .stage canvas').length")
+
+        def visible_canvas():
+            return pg.evaluate(
+                """[...document.querySelectorAll('.smoke-surface .stage canvas')]
+                   .some(c => { const r = c.getBoundingClientRect();
+                                return r.width > 0 && r.height > 0; })""")
+
+        return {"labels": labels, "open_mesh_fold": open_mesh_fold, "canvas_count": canvas_count, "visible_canvas": visible_canvas, "workflow_cases": workflow_cases}
+
+    _mesh_holder = {}
+    _mesh = staged(_mesh_holder, _mesh_setup)
+
+    def mesh_first_claim():
+        ctx = _mesh()
+        labels = ctx["labels"]
+        open_mesh_fold = ctx["open_mesh_fold"]
+        canvas_count = ctx["canvas_count"]
+        visible_canvas = ctx["visible_canvas"]
+        workflow_cases = ctx["workflow_cases"]
+        first, second = workflow_cases[0].id, workflow_cases[1].id
+        _, fold1, v1 = open_mesh_fold(first)
+        for _ in range(40):
+            if v1.get_attribute("data-loaded") == "1":
+                break
+            pg.wait_for_timeout(250)
+        assert v1.get_attribute("data-loaded") == "1", "the first mesh never loaded"
+        assert canvas_count() == 1, "one mesh open must mean exactly one stage canvas"
+        assert visible_canvas(), "the stage canvas is not visible in the open fold"
+        assert pg.evaluate("window.__glContexts") == 1, "one mesh open must mean one WebGL context"
+        assert pg.evaluate("document.querySelectorAll('.smoke-surface .stage').length") == 1, \
+            "exactly one stage cluster exists"
+        host = fold1.locator(":scope > div").first
+        assert host.get_attribute("data-stats"), \
+            "the stage host never carried its measurements"
+        served = pg.evaluate("performance.getEntriesByType('resource').map(e => e.name)")
+        assert any("smoke-preview" in u for u in served), f"the viewer did not fetch the preview copy: {served}"
+        assert not any("smoke-file" in u and u.endswith(".glb") for u in served), \
+            "the viewer fetched the raw mesh file instead of its preview"
+
+        ctx["fold1"] = fold1
+        ctx["v1"] = v1
+
+    def mesh_second_claim():
+        ctx = _mesh()
+        labels = ctx["labels"]
+        open_mesh_fold = ctx["open_mesh_fold"]
+        canvas_count = ctx["canvas_count"]
+        visible_canvas = ctx["visible_canvas"]
+        workflow_cases = ctx["workflow_cases"]
+        fold1 = ctx["fold1"]
+        v1 = ctx["v1"]
+        second = workflow_cases[1].id
+        _, fold2, v2 = open_mesh_fold(second)
+        for _ in range(40):
+            if v2.get_attribute("data-loaded") == "1":
+                break
+            pg.wait_for_timeout(250)
+        assert v2.get_attribute("data-loaded") == "1", "the second mesh never loaded"
+        assert canvas_count() == 1, "a second mesh must not grow a second stage"
+        assert pg.evaluate("window.__glContexts") == 1, "a second mesh must not grow a second context"
+        assert v1.locator("canvas").count() == 0, "the first mesh kept the stage after the second claimed it"
+        assert fold1.locator(".viewer-face").first.is_visible(), \
+            "the first mesh did not fall back to its stand-in face"
+        pg.screenshot(path=str(shots / "57-smoke-mesh-stage.png"))
+
+        # Closing the second fold: the SPA keeps the stage
+        # mounted (hidden) in the fold that last held it — no
+        # canvas stands visible anywhere on the page.
+        spa_tap(fold2.locator(":scope > summary"))
+        for _ in range(16):
+            if not visible_canvas():
+                break
+            pg.wait_for_timeout(250)
+        assert not visible_canvas(), \
+            "a stage canvas stands visible with the mesh fold shut"
+        pg.goto(base + "/")
+        pg.wait_for_selector("a.start-row")
+
+    r.step('smoke mesh stage: a dozen mesh cases share one stage and one context, claiming releases the last model', mesh_first_claim)
+    r.step('smoke mesh stage: a second mesh claims the same stage — one canvas, one context, the last model released; closing the fold hides the stage', mesh_second_claim)
+    def mesh_cleanup():
+        unstaged(_mesh_holder)
         try:
-            pg.add_init_script("""
-              window.__glContexts = 0;
-              const orig = HTMLCanvasElement.prototype.getContext;
-              HTMLCanvasElement.prototype.getContext = function (type, ...rest) {
-                if (String(type).includes('webgl')) window.__glContexts++;
-                return orig.call(this, type, ...rest);
-              };
-            """)
-            spa_goto(pg, base)
-            # A navigation from wherever the scenario left the
-            # browser would keep the old document, and the init
-            # script above would never run in it; a reload guarantees
-            # a fresh document carrying the counter.
-            pg.reload()
-            pg.wait_for_selector(".smoke-surface .smoke-verdict")
-            smoke_browse_all(pg)
-            labels = {row["case"]: row["label"]
-                      for row in r.api("/smoke")[1]["workflows"]}
+            pg.goto(base + '/')
+            pg.wait_for_selector('a.start-row', timeout=10000)
+        except Exception:
+            pass
+    r.step('smoke mesh stage: the ledger swap is restored and the browser leaves at home', mesh_cleanup)
 
-            def open_mesh_fold(case_id):
-                item = spa_item(pg, labels[case_id])
-                # The item's results area carries the mesh fold this
-                # step drives; the same fold stands again in the
-                # item's record (a second rendering of the pair), and
-                # only the results one is opened — opening every fold
-                # in the item would mount a viewer in the record too,
-                # and the stage would end its claim there instead.
-                fold = item.locator(".smoke-results-area details.smoke-mesh")
-                assert fold.count() == 1, f"{case_id}: no mesh fold on its item"
-                fold.evaluate("""el => {
-                    let d = el.parentElement.closest('details');
-                    while (d) { d.open = true; d = d.parentElement.closest('details'); }
-                }""")
-                if fold.evaluate("d => d.open") is False:
-                    spa_tap(fold.locator(":scope > summary"))
-                viewer = fold.locator(".viewer").first
-                viewer.wait_for()
-                return item, fold, viewer
-
-            def canvas_count():
-                return pg.evaluate(
-                    "document.querySelectorAll('.smoke-surface .stage canvas').length")
-
-            def visible_canvas():
-                return pg.evaluate(
-                    """[...document.querySelectorAll('.smoke-surface .stage canvas')]
-                       .some(c => { const r = c.getBoundingClientRect();
-                                    return r.width > 0 && r.height > 0; })""")
-
-            first, second = workflow_cases[0].id, workflow_cases[1].id
-            _, fold1, v1 = open_mesh_fold(first)
-            for _ in range(40):
-                if v1.get_attribute("data-loaded") == "1":
-                    break
-                pg.wait_for_timeout(250)
-            assert v1.get_attribute("data-loaded") == "1", "the first mesh never loaded"
-            assert canvas_count() == 1, "one mesh open must mean exactly one stage canvas"
-            assert visible_canvas(), "the stage canvas is not visible in the open fold"
-            assert pg.evaluate("window.__glContexts") == 1, "one mesh open must mean one WebGL context"
-            assert pg.evaluate("document.querySelectorAll('.smoke-surface .stage').length") == 1, \
-                "exactly one stage cluster exists"
-            host = fold1.locator(":scope > div").first
-            assert host.get_attribute("data-stats"), \
-                "the stage host never carried its measurements"
-            served = pg.evaluate("performance.getEntriesByType('resource').map(e => e.name)")
-            assert any("smoke-preview" in u for u in served), f"the viewer did not fetch the preview copy: {served}"
-            assert not any("smoke-file" in u and u.endswith(".glb") for u in served), \
-                "the viewer fetched the raw mesh file instead of its preview"
-
-            _, fold2, v2 = open_mesh_fold(second)
-            for _ in range(40):
-                if v2.get_attribute("data-loaded") == "1":
-                    break
-                pg.wait_for_timeout(250)
-            assert v2.get_attribute("data-loaded") == "1", "the second mesh never loaded"
-            assert canvas_count() == 1, "a second mesh must not grow a second stage"
-            assert pg.evaluate("window.__glContexts") == 1, "a second mesh must not grow a second context"
-            assert v1.locator("canvas").count() == 0, "the first mesh kept the stage after the second claimed it"
-            assert fold1.locator(".viewer-face").first.is_visible(), \
-                "the first mesh did not fall back to its stand-in face"
-            pg.screenshot(path=str(shots / "57-smoke-mesh-stage.png"))
-
-            # Closing the second fold: the SPA keeps the stage
-            # mounted (hidden) in the fold that last held it — no
-            # canvas stands visible anywhere on the page.
-            spa_tap(fold2.locator(":scope > summary"))
-            for _ in range(16):
-                if not visible_canvas():
-                    break
-                pg.wait_for_timeout(250)
-            assert not visible_canvas(), \
-                "a stage canvas stands visible with the mesh fold shut"
-            pg.goto(base + "/")
-            pg.wait_for_selector("a.start-row")
-        finally:
-            if prev_smoke_file is None:
-                os.environ.pop("DD_SMOKE_FILE", None)
-            else:
-                os.environ["DD_SMOKE_FILE"] = prev_smoke_file
-            shutil.rmtree(td, ignore_errors=True)
-            # Whatever happened above, leave the browser at home: the
-            # next step's navigation to /app/smoke must be a real
-            # navigation, not a same-address no-op still showing this
-            # step's ledger.
-            try:
-                pg.goto(base + "/")
-                pg.wait_for_selector("a.start-row", timeout=10000)
-            except Exception:
-                pass
-    r.step("smoke mesh stage: a dozen mesh cases share one stage and one context, claiming releases the last model", smoke_mesh_stage)
-
-    def smoke_review_queue():
+    def _queue_setup(holder):
         # The review queue, in real mode against this step's own
         # seeded ledger (the pattern smoke_mesh_stage established):
         # three cases need eyes — a proof-failed edit (already
@@ -2426,6 +2552,7 @@ def real_mode_scenario(p, browser, game: Path, shots: Path, tag: str) -> Run:
 
         cases = {c.id: c for c in smoke_cases.derive_cases()}
         td = Path(tempfile.mkdtemp(prefix="dd-e2e-queue-"))
+        holder["td"] = td
         ledger_file = td / "smoke.json"
         src = td / "made.png"
         Image.new("RGB", (32, 32), (40, 120, 200)).save(src)
@@ -2483,374 +2610,406 @@ def real_mode_scenario(p, browser, game: Path, shots: Path, tag: str) -> Run:
                         flagged=True, by="VL review", entry=entry_b)
         smoke_notes.save(notes_doc, td / "smoke-notes.json")
 
-        prev_smoke_file = os.environ.get("DD_SMOKE_FILE")
+        holder["prev_smoke_file"] = os.environ.get("DD_SMOKE_FILE")
         os.environ["DD_SMOKE_FILE"] = str(ledger_file)
+        rows = {row["case"]: row for row in r.api("/smoke")[1]["workflows"]}
+        a, b, c = (rows["workflow:klein-base-4b"], rows["workflow:qwen-int8-edit"],
+                   rows["workflow:guide-redraw"])
+        assert c["proof_failed"] is True, "the judged failure is not marked proven"
+        assert not a["proof_failed"] and not b["proof_failed"], \
+            "a judgement-call case was marked proven"
+        assert a["review"] is None and b["review"] is None and a["skip"] is None
+        # C stands in the Reviewed band on its proof alone: a
+        # failure the checks prove needs no person's review to
+        # rest there (the band's rule counts a proven failure as
+        # reviewed). Recording a person's review on a case from
+        # the ledger side is issue #941's path (the ledger has
+        # no record_review entry point); this step does not
+        # exercise it, and C's standing here does not need it.
+        assert c["review"] is None
+        labels = {cid: row["label"] for cid, row in rows.items()}
+        by_label = {row["label"]: cid for cid, row in rows.items()}
+
+        return {"labels": labels, "by_label": by_label}
+
+    _queue_holder = {}
+    _queue = staged(_queue_holder, _queue_setup)
+
+    def queue_lands():
+        ctx = _queue()
+        labels = ctx["labels"]
+        spa_goto(pg, base)
+        # The verdict counts the two cases needing eyes; the
+        # reviewed one stands in the Reviewed band, not the
+        # sentence.
+        verdict = pg.locator(".smoke-verdict").inner_text()
+        assert "2 need your eyes" in verdict, verdict
+        band = spa_pool(pg, "Reviewed")
+        assert band is not None and band.evaluate("d => d.open") is False, \
+            "the Reviewed band does not start folded shut"
+        # Reading the band's labels opens it (the helper's
+        # contract) — the folded-shut read above is taken first,
+        # off the band as the page landed.
+        assert spa_pool_labels(pg, "Reviewed") == [labels["workflow:guide-redraw"]]
+        crow = band.locator(".smoke-row",
+                            has=pg.locator(f'b:text-is("{labels["workflow:guide-redraw"]}")'))
+        assert crow.locator(":scope > .row.between .badge").count() == 1
+        assert crow.locator(":scope > .row.between .badge").inner_text().lower() == "failed"
+        spa_open_item(crow)
+        assert "The smoke proof for this case failed on" in crow.inner_text()
+
+
+    def queue_standing_item():
+        ctx = _queue()
+        labels = ctx["labels"]
+        by_label = ctx["by_label"]
+        # The node stands over the queue: two to go, one case
+        # standing for judging.
+        assert pg.locator(".smoke-review-node").count() == 1
+        assert "Reviewing · 2 to go" in pg.locator(".smoke-review-head").inner_text()
+        item = pg.locator(".smoke-review-item")
+        item.wait_for()
+        first_label = spa_current_label(pg)
+        first = by_label[first_label]
+        assert first in ("workflow:klein-base-4b", "workflow:qwen-int8-edit")
+        progress = pg.locator(".smoke-review-progress").inner_text()
+        assert "Case 1 of 2" in progress, progress
+
+        # The standing surface's shape (spec §7.5 C5): the
+        # prompt fold and the results stand open; the contingent
+        # parts — the acts, the note form, the record — stand
+        # behind folds, shut, so no note control shows until its
+        # fold is opened.
+        assert item.locator("details.smoke-actions-area").evaluate("d => d.open") is False
+        assert item.locator("textarea").count() == 0, \
+            "a note control stands on the judging surface before its fold opens"
+        assert item.locator("details.smoke-review-record").evaluate("d => d.open") is False
+        # The prompt fold stands over the standing case: the ask
+        # on the judging surface (issue #691), standing once.
+        prompt_area = item.locator("details.smoke-prompt-area")
+        assert prompt_area.count() == 1
+        if prompt_area.evaluate("d => d.open") is False:
+            spa_tap(prompt_area.locator(":scope > summary"))
+        prompt_text = prompt_area.inner_text()
+        assert "What was asked" in prompt_text and "a brass compass" in prompt_text, prompt_text
+        assert item.locator("details.smoke-review-record .smoke-ask-stand").count() == 0
+        # And the judging surface does not carry the review's
+        # words — they belong to the record, behind its fold.
+        assert "The compass is square" not in item.inner_text()
+
+        ctx["first"] = first
+
+    def queue_pair_and_record():
+        ctx = _queue()
+        labels = ctx["labels"]
+        first = ctx["first"]
+        other = ("workflow:qwen-int8-edit" if first == "workflow:klein-base-4b"
+                 else "workflow:klein-base-4b")
+        # Jump to the other case through the browser: its groups
+        # stand folded, one per category the queue holds.
+        browser = pg.locator("details.smoke-review-browser")
+        spa_tap(browser.locator(":scope > summary"))
+        group_btn = browser.locator(".smoke-review-browser-group").first
+        spa_tap(group_btn)
+        jumps = browser.locator(".smoke-review-jump")
+        assert jumps.count() == 2, f"browser shows {jumps.count()} jumps"
+        jump_texts = jumps.all_inner_texts()
+        assert any(labels[other] in t for t in jump_texts), jump_texts
+        assert any(labels[first] in t for t in jump_texts), jump_texts
+        spa_tap(jumps.filter(has_text=labels[other]).first)
+        for _ in range(24):
+            if spa_current_label(pg) == labels[other]:
+                break
+            pg.wait_for_timeout(250)
+        assert spa_current_label(pg) == labels[other]
+        assert "Case 2 of 2" in pg.locator(".smoke-review-progress").inner_text()
+
+        # The edit's pair: given and made at the same size, the
+        # made picture stretched to the given one's box.
+        item = pg.locator(".smoke-review-item")
+        pair = item.locator(".smoke-pair")
+        assert pair.count() == 1
+        head_texts = item.locator(".smoke-media-head").all_inner_texts()
+        assert "Given" in head_texts and "Made" in head_texts, head_texts
+        given_media = item.locator(".smoke-media", has_text="Given")
+        made_media = item.locator(".smoke-media", has_text="Made")
+        assert made_media.locator(".smoke-img").evaluate("i => i.complete && i.naturalWidth > 0")
+        assert " eq" in (pair.get_attribute("class") or ""), pair.get_attribute("class")
+
+        def pair_boxes():
+            g = given_media.locator(".smoke-img").bounding_box()
+            m = made_media.locator(".smoke-img").bounding_box()
+            return g, m
+
+        g, m = pair_boxes()
+        assert abs(g["width"] - m["width"]) < 2 and abs(g["height"] - m["height"]) < 2, (g, m)
+        # Same size off: each picture at its own shape.
+        chip_eq = pg.locator(".smoke-toparea .smoke-view-controls button.chip",
+                             has_text="Same size")
         try:
-            rows = {row["case"]: row for row in r.api("/smoke")[1]["workflows"]}
-            a, b, c = (rows["workflow:klein-base-4b"], rows["workflow:qwen-int8-edit"],
-                       rows["workflow:guide-redraw"])
-            assert c["proof_failed"] is True, "the judged failure is not marked proven"
-            assert not a["proof_failed"] and not b["proof_failed"], \
-                "a judgement-call case was marked proven"
-            assert a["review"] is None and b["review"] is None and a["skip"] is None
-            # C stands in the Reviewed band on its proof alone: a
-            # failure the checks prove needs no person's review to
-            # rest there (the band's rule counts a proven failure as
-            # reviewed). Recording a person's review on a case from
-            # the ledger side is issue #941's path (the ledger has
-            # no record_review entry point); this step does not
-            # exercise it, and C's standing here does not need it.
-            assert c["review"] is None
-            labels = {cid: row["label"] for cid, row in rows.items()}
-            by_label = {row["label"]: cid for cid, row in rows.items()}
-
-            spa_goto(pg, base)
-            # The verdict counts the two cases needing eyes; the
-            # reviewed one stands in the Reviewed band, not the
-            # sentence.
-            verdict = pg.locator(".smoke-verdict").inner_text()
-            assert "2 need your eyes" in verdict, verdict
-            band = spa_pool(pg, "Reviewed")
-            assert band is not None and band.evaluate("d => d.open") is False, \
-                "the Reviewed band does not start folded shut"
-            # Reading the band's labels opens it (the helper's
-            # contract) — the folded-shut read above is taken first,
-            # off the band as the page landed.
-            assert spa_pool_labels(pg, "Reviewed") == [labels["workflow:guide-redraw"]]
-            crow = band.locator(".smoke-row",
-                                has=pg.locator(f'b:text-is("{labels["workflow:guide-redraw"]}")'))
-            assert crow.locator(":scope > .row.between .badge").count() == 1
-            assert crow.locator(":scope > .row.between .badge").inner_text().lower() == "failed"
-            spa_open_item(crow)
-            assert "The smoke proof for this case failed on" in crow.inner_text()
-
-            # The node stands over the queue: two to go, one case
-            # standing for judging.
-            assert pg.locator(".smoke-review-node").count() == 1
-            assert "Reviewing · 2 to go" in pg.locator(".smoke-review-head").inner_text()
-            item = pg.locator(".smoke-review-item")
-            item.wait_for()
-            first_label = spa_current_label(pg)
-            first = by_label[first_label]
-            assert first in ("workflow:klein-base-4b", "workflow:qwen-int8-edit")
-            progress = pg.locator(".smoke-review-progress").inner_text()
-            assert "Case 1 of 2" in progress, progress
-
-            # The standing surface's shape (spec §7.5 C5): the
-            # prompt fold and the results stand open; the contingent
-            # parts — the acts, the note form, the record — stand
-            # behind folds, shut, so no note control shows until its
-            # fold is opened.
-            assert item.locator("details.smoke-actions-area").evaluate("d => d.open") is False
-            assert item.locator("textarea").count() == 0, \
-                "a note control stands on the judging surface before its fold opens"
-            assert item.locator("details.smoke-review-record").evaluate("d => d.open") is False
-            # The prompt fold stands over the standing case: the ask
-            # on the judging surface (issue #691), standing once.
-            prompt_area = item.locator("details.smoke-prompt-area")
-            assert prompt_area.count() == 1
-            if prompt_area.evaluate("d => d.open") is False:
-                spa_tap(prompt_area.locator(":scope > summary"))
-            prompt_text = prompt_area.inner_text()
-            assert "What was asked" in prompt_text and "a brass compass" in prompt_text, prompt_text
-            assert item.locator("details.smoke-review-record .smoke-ask-stand").count() == 0
-            # And the judging surface does not carry the review's
-            # words — they belong to the record, behind its fold.
-            assert "The compass is square" not in item.inner_text()
-
-            other = ("workflow:qwen-int8-edit" if first == "workflow:klein-base-4b"
-                     else "workflow:klein-base-4b")
-            # Jump to the other case through the browser: its groups
-            # stand folded, one per category the queue holds.
-            browser = pg.locator("details.smoke-review-browser")
-            spa_tap(browser.locator(":scope > summary"))
-            group_btn = browser.locator(".smoke-review-browser-group").first
-            spa_tap(group_btn)
-            jumps = browser.locator(".smoke-review-jump")
-            assert jumps.count() == 2, f"browser shows {jumps.count()} jumps"
-            jump_texts = jumps.all_inner_texts()
-            assert any(labels[other] in t for t in jump_texts), jump_texts
-            assert any(labels[first] in t for t in jump_texts), jump_texts
-            spa_tap(jumps.filter(has_text=labels[other]).first)
-            for _ in range(24):
-                if spa_current_label(pg) == labels[other]:
-                    break
-                pg.wait_for_timeout(250)
-            assert spa_current_label(pg) == labels[other]
-            assert "Case 2 of 2" in pg.locator(".smoke-review-progress").inner_text()
-
-            # The edit's pair: given and made at the same size, the
-            # made picture stretched to the given one's box.
-            item = pg.locator(".smoke-review-item")
-            pair = item.locator(".smoke-pair")
-            assert pair.count() == 1
-            head_texts = item.locator(".smoke-media-head").all_inner_texts()
-            assert "Given" in head_texts and "Made" in head_texts, head_texts
-            given_media = item.locator(".smoke-media", has_text="Given")
-            made_media = item.locator(".smoke-media", has_text="Made")
-            assert made_media.locator(".smoke-img").evaluate("i => i.complete && i.naturalWidth > 0")
-            assert " eq" in (pair.get_attribute("class") or ""), pair.get_attribute("class")
-
-            def pair_boxes():
-                g = given_media.locator(".smoke-img").bounding_box()
-                m = made_media.locator(".smoke-img").bounding_box()
-                return g, m
-
-            g, m = pair_boxes()
-            assert abs(g["width"] - m["width"]) < 2 and abs(g["height"] - m["height"]) < 2, (g, m)
-            # Same size off: each picture at its own shape.
-            chip_eq = pg.locator(".smoke-toparea .smoke-view-controls button.chip",
-                                 has_text="Same size")
-            try:
-                spa_tap(chip_eq)
-                for _ in range(8):
-                    if " eq" not in (pair.get_attribute("class") or ""):
-                        break
-                    pg.wait_for_timeout(250)
-                assert " eq" not in (pair.get_attribute("class") or "")
-                g2, m2 = pair_boxes()
-                assert abs(m2["width"] / m2["height"] - 3.0) < 0.2, m2
-                assert abs(g2["width"] / g2["height"] - 1.0) < 0.2, g2
-            finally:
-                if "Same size on" not in chip_eq.inner_text():
-                    spa_tap(chip_eq)
-            for _ in range(8):
-                if " eq" in (pair.get_attribute("class") or ""):
-                    break
-                pg.wait_for_timeout(250)
-            assert " eq" in (pair.get_attribute("class") or "")
-
-            # The bookkeeping (issue #650): the record fold stands
-            # shut on the judging surface, and opening it shows the
-            # exact request and the run's details — when it ran, on
-            # what machine, and its measurements.
-            record = item.locator("details.smoke-review-record")
-            spa_tap(record.locator(":scope > summary"))
-            setup = item.locator("details.smoke-setup-request")
-            assert setup.count() == 1
-            if setup.evaluate("d => d.open") is False:
-                spa_tap(setup.locator(":scope > summary"))
-            assert "a brass compass" in item.inner_text()
-            rund = item.locator("details.smoke-run-details")
-            assert rund.count() == 1
-            assert pg.get_by_text("Saturation", exact=False).first.is_hidden()
-            spa_tap(rund.locator(":scope > summary"))
-            assert pg.get_by_text("ran on e2e", exact=False).first.is_visible()
-            assert pg.get_by_text("Saturation", exact=False).first.is_visible()
-
-            # The pair's view controls are NOT on the item (issue
-            # #691): they live in the top area (spec §7.5 C6), one
-            # shared set governing every item view.
-            assert item.locator(".smoke-view-controls").count() == 0
-            assert pg.locator(".smoke-toparea .smoke-view-controls").count() == 1
-            # The node keeps its order: head, standing case, browser.
-            order = pg.eval_on_selector_all(
-                ".smoke-review-node > *",
-                """els => els.map(e => e.className.split(' ')[0])""")
-            assert order == ["smoke-review-head", "smoke-review-item",
-                             "smoke-review-browser"], order
-
-            # The reference pictures off: the given picture and its
-            # heading leave; the made picture and the prompt stay.
-            # Back on, the given side returns.
-            refs_chip = pg.locator(".smoke-toparea .smoke-view-controls button.chip",
-                                   has_text="Reference pictures")
-            spa_tap(refs_chip)
-            for _ in range(8):
-                if item.locator(".smoke-input").count() == 0:
-                    break
-                pg.wait_for_timeout(250)
-            assert item.locator(".smoke-input").count() == 0
-            assert item.locator(".smoke-results-area .smoke-media-head").count() == 0
-            assert "The test card" not in item.inner_text()
-            assert made_media.locator(".smoke-img").is_visible()
-            assert item.locator("details.smoke-prompt-area").count() == 1
-            spa_tap(refs_chip)
-            for _ in range(8):
-                if item.locator(".smoke-media", has_text="Given").count() == 1:
-                    break
-                pg.wait_for_timeout(250)
-            assert item.locator(".smoke-media", has_text="Given").count() == 1
-
-            # The layout stands as chosen across cases, and the
-            # chosen state shows on the top area's chips (the SPA's
-            # `on` class carries what the legacy aria-pressed did).
-            stack_chip = pg.locator(".smoke-toparea .smoke-view-controls button.chip",
-                                    has_text="Top and bottom")
-            side_chip = pg.locator(".smoke-toparea .smoke-view-controls button.chip",
-                                   has_text="Side by side")
-            spa_tap(stack_chip)
-            for _ in range(8):
-                if " stack" in (pair.get_attribute("class") or ""):
-                    break
-                pg.wait_for_timeout(250)
-            assert " stack" in (pair.get_attribute("class") or "")
-            spa_tap(jumps.filter(has_text=labels[first]).first)
-            for _ in range(24):
-                if spa_current_label(pg) == labels[first]:
-                    break
-                pg.wait_for_timeout(250)
-            assert "on" in (stack_chip.get_attribute("class") or "").split(), \
-                "the stacked layout does not stand chosen on the other case"
-            spa_tap(jumps.filter(has_text=labels[other]).first)
-            for _ in range(24):
-                if spa_current_label(pg) == labels[other]:
-                    break
-                pg.wait_for_timeout(250)
-            assert " stack" in (pair.get_attribute("class") or "")
-            spa_tap(side_chip)
-            for _ in range(8):
-                if " side" in (pair.get_attribute("class") or ""):
-                    break
-                pg.wait_for_timeout(250)
-            assert " side" in (pair.get_attribute("class") or "")
-
-            # The choices survive a reload: the layout, the size
-            # and the references all stand as left — read back on
-            # the queue's head, because the position itself does not
-            # persist on the SPA: the browser jumps back to the edit.
-            spa_tap(stack_chip)
             spa_tap(chip_eq)
-            spa_tap(refs_chip)
-            pg.reload()
-            pg.wait_for_selector(".smoke-review-item")
-            assert spa_current_label(pg) == labels[first], \
-                "after the reload the node does not stand on the queue's head"
-            assert "on" in (stack_chip.get_attribute("class") or "").split()
-            assert chip_eq.inner_text() == "Same size off", chip_eq.inner_text()
-            assert refs_chip.inner_text() == "Reference pictures off", refs_chip.inner_text()
-            browser = pg.locator("details.smoke-review-browser")
-            if browser.evaluate("d => d.open") is False:
-                spa_tap(browser.locator(":scope > summary"))
-            group_btn = browser.locator(".smoke-review-browser-group").first
-            if group_btn.get_attribute("aria-expanded") != "true":
-                spa_tap(group_btn)
-            spa_tap(browser.locator(".smoke-review-jump").filter(has_text=labels[other]).first)
-            for _ in range(24):
-                if spa_current_label(pg) == labels[other]:
-                    break
-                pg.wait_for_timeout(250)
-            assert spa_current_label(pg) == labels[other]
-            spa_tap(refs_chip)
-            item = pg.locator(".smoke-review-item")
-            pair = item.locator(".smoke-pair")
             for _ in range(8):
-                if item.locator(".smoke-media", has_text="Given").count() == 1:
+                if " eq" not in (pair.get_attribute("class") or ""):
                     break
                 pg.wait_for_timeout(250)
-            assert " stack" in (pair.get_attribute("class") or ""), pair.get_attribute("class")
             assert " eq" not in (pair.get_attribute("class") or "")
-            spa_tap(side_chip)
-            spa_tap(chip_eq)
-            for _ in range(8):
-                cls = pair.get_attribute("class") or ""
-                if " side" in cls and " eq" in cls:
-                    break
-                pg.wait_for_timeout(250)
-            cls = pair.get_attribute("class") or ""
-            assert " side" in cls and " eq" in cls, cls
-
-            # A note on the edit is the review (issue #693): the
-            # words land, the case is reviewed, and the queue
-            # advances to the still. The edit passed, so its note
-            # form carries the #849 explanation instead of a flag
-            # checkbox — no flag is offered on a passed case's form.
-            item = pg.locator(".smoke-review-item")
-            spa_tap(item.locator("details.smoke-actions-area > summary"))
-            block = item.locator(".smoke-notes").first
-            spa_tap(block.get_by_role("button", name="Add a note"))
-            assert block.locator("input[type='checkbox']").count() == 0, \
-                "a flag checkbox stands on a passed case's note form"
-            block.locator("textarea.note-input").fill("The highlight is blown out.")
-            spa_tap(block.get_by_role("button", name="Save the note"))
-            for _ in range(24):
-                rows = {row["case"]: row for row in r.api("/smoke")[1]["workflows"]}
-                brow = rows["workflow:qwen-int8-edit"]
-                if brow["review"] is not None and any(
-                        n["text"] == "The highlight is blown out." for n in brow["notes"]):
-                    break
-                pg.wait_for_timeout(250)
-            brow = rows["workflow:qwen-int8-edit"]
-            mine = [n for n in brow["notes"] if n["text"] == "The highlight is blown out."]
-            assert len(mine) == 1 and mine[0]["flagged"] is False, brow["notes"]
-            assert brow["review"] is not None and brow["person_fail"] is None
-            for _ in range(24):
-                if spa_current_label(pg) == labels["workflow:klein-base-4b"]:
-                    break
-                pg.wait_for_timeout(250)
-            assert spa_current_label(pg) == labels["workflow:klein-base-4b"]
-            assert "Reviewing · 1 to go" in pg.locator(".smoke-review-head").inner_text()
-            assert "Case 1 of 1" in pg.locator(".smoke-review-progress").inner_text()
-
-            # An empty note is refused: nothing is written, nothing
-            # is reviewed, the case still stands.
-            item = pg.locator(".smoke-review-item")
-            if item.locator("details.smoke-actions-area").evaluate("d => d.open") is False:
-                spa_tap(item.locator("details.smoke-actions-area > summary"))
-            block = item.locator(".smoke-notes").first
-            if block.get_by_role("button", name="Add a note").count():
-                spa_tap(block.get_by_role("button", name="Add a note"))
-            before = {row["case"]: row for row in r.api("/smoke")[1]["workflows"]}
-            spa_tap(block.get_by_role("button", name="Save the note"))
-            pg.wait_for_timeout(500)
-            after = {row["case"]: row for row in r.api("/smoke")[1]["workflows"]}
-            arow = after["workflow:klein-base-4b"]
-            assert len(arow["notes"]) == len(before["workflow:klein-base-4b"]["notes"]), arow["notes"]
-            assert arow["person_fail"] is None and arow["review"] is None
-            assert spa_current_label(pg) == labels["workflow:klein-base-4b"]
-            assert "Reviewing · 1 to go" in pg.locator(".smoke-review-head").inner_text()
-
-            # Skip the still: it stays the standing case (it is the
-            # only one left) and carries its skip in the payload —
-            # the SPA's progress line has no "skipped earlier"
-            # wording; the skip's standing is the payload's word and
-            # the case's place alone at the queue's back.
-            spa_tap(item.get_by_role("button", name="Skip for now"))
-            for _ in range(24):
-                rows = {row["case"]: row for row in r.api("/smoke")[1]["workflows"]}
-                if rows["workflow:klein-base-4b"]["skip"] is not None:
-                    break
-                pg.wait_for_timeout(250)
-            assert rows["workflow:klein-base-4b"]["skip"] is not None
-            assert spa_current_label(pg) == labels["workflow:klein-base-4b"]
-            assert "Case 1 of 1" in pg.locator(".smoke-review-progress").inner_text()
-            assert "Reviewing · 1 to go" in pg.locator(".smoke-review-head").inner_text()
-
-            # Mark it reviewed: the queue empties and the node
-            # leaves the page; all three cases stand in the band.
-            spa_tap(item.get_by_role("button", name="Mark reviewed"))
-            for _ in range(24):
-                if pg.locator(".smoke-review-node").count() == 0:
-                    break
-                pg.wait_for_timeout(250)
-            assert pg.locator(".smoke-review-node").count() == 0, \
-                "the review node stands with an empty queue"
-            pg.locator(".smoke-verdict").wait_for()
-            assert "need your eyes" not in pg.locator(".smoke-verdict").inner_text()
-            assert set(spa_pool_labels(pg, "Reviewed")) == {
-                labels[cid] for cid in ("workflow:klein-base-4b", "workflow:qwen-int8-edit",
-                                        "workflow:guide-redraw")}, \
-                spa_pool_labels(pg, "Reviewed")
-            # The edit's own band row carries its review on its
-            # face: one badge, and the record's reviewed line.
-            band = spa_pool(pg, "Reviewed")
-            orow = band.locator(".smoke-row",
-                                has=pg.locator(f'b:text-is("{labels["workflow:qwen-int8-edit"]}")'))
-            spa_open_item(orow)
-            assert orow.locator(":scope > .row.between .badge").count() == 1
-            assert "Reviewed by a person" in orow.inner_text()
-            pg.screenshot(path=str(shots / "57-smoke-review-queue.png"), full_page=True)
-            pg.goto(base + "/")
-            pg.wait_for_selector("a.start-row")
+            g2, m2 = pair_boxes()
+            assert abs(m2["width"] / m2["height"] - 3.0) < 0.2, m2
+            assert abs(g2["width"] / g2["height"] - 1.0) < 0.2, g2
         finally:
-            if prev_smoke_file is None:
-                os.environ.pop("DD_SMOKE_FILE", None)
-            else:
-                os.environ["DD_SMOKE_FILE"] = prev_smoke_file
-            shutil.rmtree(td, ignore_errors=True)
-    r.step("smoke review queue: reviewed pool, skip-to-bottom, standing given/made sections, proven failures bypass", smoke_review_queue)
+            if "Same size on" not in chip_eq.inner_text():
+                spa_tap(chip_eq)
+        for _ in range(8):
+            if " eq" in (pair.get_attribute("class") or ""):
+                break
+            pg.wait_for_timeout(250)
+        assert " eq" in (pair.get_attribute("class") or "")
 
-    def smoke_review_groups():
+        # The bookkeeping (issue #650): the record fold stands
+        # shut on the judging surface, and opening it shows the
+        # exact request and the run's details — when it ran, on
+        # what machine, and its measurements.
+        record = item.locator("details.smoke-review-record")
+        spa_tap(record.locator(":scope > summary"))
+        setup = item.locator("details.smoke-setup-request")
+        assert setup.count() == 1
+        if setup.evaluate("d => d.open") is False:
+            spa_tap(setup.locator(":scope > summary"))
+        assert "a brass compass" in item.inner_text()
+        rund = item.locator("details.smoke-run-details")
+        assert rund.count() == 1
+        assert pg.get_by_text("Saturation", exact=False).first.is_hidden()
+        spa_tap(rund.locator(":scope > summary"))
+        assert pg.get_by_text("ran on e2e", exact=False).first.is_visible()
+        assert pg.get_by_text("Saturation", exact=False).first.is_visible()
+
+
+    def queue_controls_and_choices():
+        ctx = _queue()
+        labels = ctx["labels"]
+        first = ctx["first"]
+        other = ("workflow:qwen-int8-edit" if first == "workflow:klein-base-4b"
+                 else "workflow:klein-base-4b")
+        # The pair's view controls are NOT on the item (issue
+        # #691): they live in the top area (spec §7.5 C6), one
+        # shared set governing every item view.
+        assert item.locator(".smoke-view-controls").count() == 0
+        assert pg.locator(".smoke-toparea .smoke-view-controls").count() == 1
+        # The node keeps its order: head, standing case, browser.
+        order = pg.eval_on_selector_all(
+            ".smoke-review-node > *",
+            """els => els.map(e => e.className.split(' ')[0])""")
+        assert order == ["smoke-review-head", "smoke-review-item",
+                         "smoke-review-browser"], order
+
+        # The reference pictures off: the given picture and its
+        # heading leave; the made picture and the prompt stay.
+        # Back on, the given side returns.
+        refs_chip = pg.locator(".smoke-toparea .smoke-view-controls button.chip",
+                               has_text="Reference pictures")
+        spa_tap(refs_chip)
+        for _ in range(8):
+            if item.locator(".smoke-input").count() == 0:
+                break
+            pg.wait_for_timeout(250)
+        assert item.locator(".smoke-input").count() == 0
+        assert item.locator(".smoke-results-area .smoke-media-head").count() == 0
+        assert "The test card" not in item.inner_text()
+        assert made_media.locator(".smoke-img").is_visible()
+        assert item.locator("details.smoke-prompt-area").count() == 1
+        spa_tap(refs_chip)
+        for _ in range(8):
+            if item.locator(".smoke-media", has_text="Given").count() == 1:
+                break
+            pg.wait_for_timeout(250)
+        assert item.locator(".smoke-media", has_text="Given").count() == 1
+
+        # The layout stands as chosen across cases, and the
+        # chosen state shows on the top area's chips (the SPA's
+        # `on` class carries what the legacy aria-pressed did).
+        stack_chip = pg.locator(".smoke-toparea .smoke-view-controls button.chip",
+                                has_text="Top and bottom")
+        side_chip = pg.locator(".smoke-toparea .smoke-view-controls button.chip",
+                               has_text="Side by side")
+        spa_tap(stack_chip)
+        for _ in range(8):
+            if " stack" in (pair.get_attribute("class") or ""):
+                break
+            pg.wait_for_timeout(250)
+        assert " stack" in (pair.get_attribute("class") or "")
+        spa_tap(jumps.filter(has_text=labels[first]).first)
+        for _ in range(24):
+            if spa_current_label(pg) == labels[first]:
+                break
+            pg.wait_for_timeout(250)
+        assert "on" in (stack_chip.get_attribute("class") or "").split(), \
+            "the stacked layout does not stand chosen on the other case"
+        spa_tap(jumps.filter(has_text=labels[other]).first)
+        for _ in range(24):
+            if spa_current_label(pg) == labels[other]:
+                break
+            pg.wait_for_timeout(250)
+        assert " stack" in (pair.get_attribute("class") or "")
+        spa_tap(side_chip)
+        for _ in range(8):
+            if " side" in (pair.get_attribute("class") or ""):
+                break
+            pg.wait_for_timeout(250)
+        assert " side" in (pair.get_attribute("class") or "")
+
+        # The choices survive a reload: the layout, the size
+        # and the references all stand as left — read back on
+        # the queue's head, because the position itself does not
+        # persist on the SPA: the browser jumps back to the edit.
+        spa_tap(stack_chip)
+        spa_tap(chip_eq)
+        spa_tap(refs_chip)
+        pg.reload()
+        pg.wait_for_selector(".smoke-review-item")
+        assert spa_current_label(pg) == labels[first], \
+            "after the reload the node does not stand on the queue's head"
+        assert "on" in (stack_chip.get_attribute("class") or "").split()
+        assert chip_eq.inner_text() == "Same size off", chip_eq.inner_text()
+        assert refs_chip.inner_text() == "Reference pictures off", refs_chip.inner_text()
+        browser = pg.locator("details.smoke-review-browser")
+        if browser.evaluate("d => d.open") is False:
+            spa_tap(browser.locator(":scope > summary"))
+        group_btn = browser.locator(".smoke-review-browser-group").first
+        if group_btn.get_attribute("aria-expanded") != "true":
+            spa_tap(group_btn)
+        spa_tap(browser.locator(".smoke-review-jump").filter(has_text=labels[other]).first)
+        for _ in range(24):
+            if spa_current_label(pg) == labels[other]:
+                break
+            pg.wait_for_timeout(250)
+        assert spa_current_label(pg) == labels[other]
+        spa_tap(refs_chip)
+        item = pg.locator(".smoke-review-item")
+        pair = item.locator(".smoke-pair")
+        for _ in range(8):
+            if item.locator(".smoke-media", has_text="Given").count() == 1:
+                break
+            pg.wait_for_timeout(250)
+        assert " stack" in (pair.get_attribute("class") or ""), pair.get_attribute("class")
+        assert " eq" not in (pair.get_attribute("class") or "")
+        spa_tap(side_chip)
+        spa_tap(chip_eq)
+        for _ in range(8):
+            cls = pair.get_attribute("class") or ""
+            if " side" in cls and " eq" in cls:
+                break
+            pg.wait_for_timeout(250)
+        cls = pair.get_attribute("class") or ""
+        assert " side" in cls and " eq" in cls, cls
+
+
+    def queue_acts_chain():
+        ctx = _queue()
+        labels = ctx["labels"]
+        # A note on the edit is the review (issue #693): the
+        # words land, the case is reviewed, and the queue
+        # advances to the still. The edit passed, so its note
+        # form carries the #849 explanation instead of a flag
+        # checkbox — no flag is offered on a passed case's form.
+        item = pg.locator(".smoke-review-item")
+        spa_tap(item.locator("details.smoke-actions-area > summary"))
+        block = item.locator(".smoke-notes").first
+        spa_tap(block.get_by_role("button", name="Add a note"))
+        assert block.locator("input[type='checkbox']").count() == 0, \
+            "a flag checkbox stands on a passed case's note form"
+        block.locator("textarea.note-input").fill("The highlight is blown out.")
+        spa_tap(block.get_by_role("button", name="Save the note"))
+        for _ in range(24):
+            rows = {row["case"]: row for row in r.api("/smoke")[1]["workflows"]}
+            brow = rows["workflow:qwen-int8-edit"]
+            if brow["review"] is not None and any(
+                    n["text"] == "The highlight is blown out." for n in brow["notes"]):
+                break
+            pg.wait_for_timeout(250)
+        brow = rows["workflow:qwen-int8-edit"]
+        mine = [n for n in brow["notes"] if n["text"] == "The highlight is blown out."]
+        assert len(mine) == 1 and mine[0]["flagged"] is False, brow["notes"]
+        assert brow["review"] is not None and brow["person_fail"] is None
+        for _ in range(24):
+            if spa_current_label(pg) == labels["workflow:klein-base-4b"]:
+                break
+            pg.wait_for_timeout(250)
+        assert spa_current_label(pg) == labels["workflow:klein-base-4b"]
+        assert "Reviewing · 1 to go" in pg.locator(".smoke-review-head").inner_text()
+        assert "Case 1 of 1" in pg.locator(".smoke-review-progress").inner_text()
+
+        # An empty note is refused: nothing is written, nothing
+        # is reviewed, the case still stands.
+        item = pg.locator(".smoke-review-item")
+        if item.locator("details.smoke-actions-area").evaluate("d => d.open") is False:
+            spa_tap(item.locator("details.smoke-actions-area > summary"))
+        block = item.locator(".smoke-notes").first
+        if block.get_by_role("button", name="Add a note").count():
+            spa_tap(block.get_by_role("button", name="Add a note"))
+        before = {row["case"]: row for row in r.api("/smoke")[1]["workflows"]}
+        spa_tap(block.get_by_role("button", name="Save the note"))
+        pg.wait_for_timeout(500)
+        after = {row["case"]: row for row in r.api("/smoke")[1]["workflows"]}
+        arow = after["workflow:klein-base-4b"]
+        assert len(arow["notes"]) == len(before["workflow:klein-base-4b"]["notes"]), arow["notes"]
+        assert arow["person_fail"] is None and arow["review"] is None
+        assert spa_current_label(pg) == labels["workflow:klein-base-4b"]
+        assert "Reviewing · 1 to go" in pg.locator(".smoke-review-head").inner_text()
+
+        # Skip the still: it stays the standing case (it is the
+        # only one left) and carries its skip in the payload —
+        # the SPA's progress line has no "skipped earlier"
+        # wording; the skip's standing is the payload's word and
+        # the case's place alone at the queue's back.
+        spa_tap(item.get_by_role("button", name="Skip for now"))
+        for _ in range(24):
+            rows = {row["case"]: row for row in r.api("/smoke")[1]["workflows"]}
+            if rows["workflow:klein-base-4b"]["skip"] is not None:
+                break
+            pg.wait_for_timeout(250)
+        assert rows["workflow:klein-base-4b"]["skip"] is not None
+        assert spa_current_label(pg) == labels["workflow:klein-base-4b"]
+        assert "Case 1 of 1" in pg.locator(".smoke-review-progress").inner_text()
+        assert "Reviewing · 1 to go" in pg.locator(".smoke-review-head").inner_text()
+
+        # Mark it reviewed: the queue empties and the node
+        # leaves the page; all three cases stand in the band.
+        spa_tap(item.get_by_role("button", name="Mark reviewed"))
+        for _ in range(24):
+            if pg.locator(".smoke-review-node").count() == 0:
+                break
+            pg.wait_for_timeout(250)
+        assert pg.locator(".smoke-review-node").count() == 0, \
+            "the review node stands with an empty queue"
+        pg.locator(".smoke-verdict").wait_for()
+        assert "need your eyes" not in pg.locator(".smoke-verdict").inner_text()
+        assert set(spa_pool_labels(pg, "Reviewed")) == {
+            labels[cid] for cid in ("workflow:klein-base-4b", "workflow:qwen-int8-edit",
+                                    "workflow:guide-redraw")}, \
+            spa_pool_labels(pg, "Reviewed")
+        # The edit's own band row carries its review on its
+        # face: one badge, and the record's reviewed line.
+        band = spa_pool(pg, "Reviewed")
+        orow = band.locator(".smoke-row",
+                            has=pg.locator(f'b:text-is("{labels["workflow:qwen-int8-edit"]}")'))
+        spa_open_item(orow)
+        assert orow.locator(":scope > .row.between .badge").count() == 1
+        assert "Reviewed by a person" in orow.inner_text()
+        pg.screenshot(path=str(shots / "57-smoke-review-queue.png"), full_page=True)
+        pg.goto(base + "/")
+        pg.wait_for_selector("a.start-row")
+
+    def queue_cleanup():
+        unstaged(_queue_holder)
+
+    r.step('smoke review queue: reviewed pool, skip-to-bottom, standing given/made sections, proven failures bypass', queue_lands)
+    r.step("smoke review queue: the standing case's shape — folds shut, the ask standing, the review's words in the record", queue_standing_item)
+    r.step('smoke review queue: the browser jumps between cases; the pair stands given and made at the same size; the record carries the run', queue_pair_and_record)
+    r.step('smoke review queue: view controls live in the top area; references and layout choices stand across cases and a reload', queue_controls_and_choices)
+    r.step('smoke review queue: a note is the review; an empty note is refused; skip holds the case; mark reviewed empties the queue', queue_acts_chain)
+    r.step('smoke review queue: the ledger swap is restored', queue_cleanup)
+
+    def _groups_setup(holder):
         # The review node's grouped arrangement (issue #582), in real
         # mode against this step's own seeded ledger: three cases
         # need eyes — two edits, one still the VL review failed.
@@ -2884,6 +3043,7 @@ def real_mode_scenario(p, browser, game: Path, shots: Path, tag: str) -> Run:
 
         cases = {c.id: c for c in smoke_cases.derive_cases()}
         td = Path(tempfile.mkdtemp(prefix="dd-e2e-groups-"))
+        holder["td"] = td
         ledger_file = td / "smoke.json"
         src = td / "made.png"
         Image.new("RGB", (32, 32), (40, 120, 200)).save(src)
@@ -2932,245 +3092,280 @@ def real_mode_scenario(p, browser, game: Path, shots: Path, tag: str) -> Run:
                             flagged=True, by="VL review", entry=entry)
         smoke_notes.save(notes_doc, td / "smoke-notes.json")
 
-        prev_smoke_file = os.environ.get("DD_SMOKE_FILE")
+        holder["prev_smoke_file"] = os.environ.get("DD_SMOKE_FILE")
         os.environ["DD_SMOKE_FILE"] = str(ledger_file)
-        try:
-            labels = {row["case"]: row["label"]
-                      for row in r.api("/smoke")[1]["workflows"]}
-            spa_goto(pg, base)
-            assert "Reviewing · 3 to go" in pg.locator(".smoke-review-head").inner_text()
-            pg.locator(".smoke-review-item").wait_for()
+        labels = {row["case"]: row["label"]
+                  for row in r.api("/smoke")[1]["workflows"]}
+        return {"labels": labels}
 
-            def group_with(text):
-                return pg.locator("details.smoke-review-group",
-                                  has=pg.locator("summary", has_text=text)).first
+    _groups_holder = {}
+    _groups = staged(_groups_holder, _groups_setup)
 
-            def open_group(text):
-                g = group_with(text)
-                if g.evaluate("d => d.open") is False:
-                    spa_tap(g.locator(":scope > summary"))
-                return g
+    def groups_landing():
+        ctx = _groups()
+        labels = ctx["labels"]
+        spa_goto(pg, base)
+        assert "Reviewing · 3 to go" in pg.locator(".smoke-review-head").inner_text()
+        pg.locator(".smoke-review-item").wait_for()
 
-            # In groups, by method: the two edits stand together,
-            # the still stands alone — two groups over the queue.
-            spa_tap(pg.locator(".smoke-toparea button.chip", has_text="In groups"))
-            pg.locator("details.smoke-review-group").first.wait_for()
-            for _ in range(24):
-                if pg.locator("details.smoke-review-group").count() == 2:
-                    break
-                pg.wait_for_timeout(250)
-            assert pg.locator("details.smoke-review-group").count() == 2
+        def group_with(text):
+            return pg.locator("details.smoke-review-group",
+                              has=pg.locator("summary", has_text=text)).first
 
-            # No queue browser stands in the grouped arrangement:
-            # each group's own summary carries its member count.
-            assert pg.locator("details.smoke-review-browser").count() == 0, \
-                "a queue browser stands in the grouped arrangement"
-            summaries = pg.eval_on_selector_all(
-                "details.smoke-review-group > summary",
-                "els => els.map(e => e.textContent)")
-            assert any("— 2 cases" in t for t in summaries), summaries
-            assert any("— 1 case" in t for t in summaries), summaries
+        def open_group(text):
+            g = group_with(text)
+            if g.evaluate("d => d.open") is False:
+                spa_tap(g.locator(":scope > summary"))
+            return g
 
-            # The edit group's pictures stand at a glance (issue
-            # #650): one cell per member, its made picture in it.
-            edit_card = open_group("2 cases")
-            assert edit_card.locator(".smoke-review-shot").count() == 2, \
-                "the edit group does not show both members in its grid"
-            assert edit_card.locator(".smoke-review-shot img.smoke-img").count() == 2, \
-                "the members' made pictures are not in the group's grid"
+        # In groups, by method: the two edits stand together,
+        # the still stands alone — two groups over the queue.
+        spa_tap(pg.locator(".smoke-toparea button.chip", has_text="In groups"))
+        pg.locator("details.smoke-review-group").first.wait_for()
+        for _ in range(24):
+            if pg.locator("details.smoke-review-group").count() == 2:
+                break
+            pg.wait_for_timeout(250)
+        assert pg.locator("details.smoke-review-group").count() == 2
 
-            # The top area's toggles govern the grouped arrangement
-            # too: with the reference pictures off, a member's record
-            # keeps its made picture but loses the heading that
-            # labels it, and the group's grid of made pictures
-            # stands untouched. Back on, the heading returns.
-            edit = open_group("2 cases")
-            member = edit.locator(".smoke-group-member").first
-            spa_tap(member.locator("details > summary", has_text="Full record and notes").first)
-            for _ in range(8):
-                if member.locator(".smoke-pair .smoke-media-head", has_text="Made").count() == 1:
-                    break
-                pg.wait_for_timeout(250)
-            assert member.locator(".smoke-pair .smoke-media-head", has_text="Made").count() == 1
-            refs_chip = pg.locator(".smoke-toparea button.chip",
-                                   has_text="Reference pictures")
-            spa_tap(refs_chip)
-            for _ in range(8):
-                if member.locator(".smoke-pair .smoke-media-head").count() == 0:
-                    break
-                pg.wait_for_timeout(250)
-            assert member.locator(".smoke-pair .smoke-media-head").count() == 0, \
-                "a media heading stands in a member's record with the references off"
-            assert member.locator(".smoke-media .smoke-img").count() >= 1, \
-                "the member's made picture left with the references"
-            assert edit.locator(".smoke-review-shot img.smoke-img").count() == 2, \
-                "the group's grid lost a made picture with the references off"
-            spa_tap(refs_chip)
-            for _ in range(8):
-                if member.locator(".smoke-pair .smoke-media-head", has_text="Made").count() == 1:
-                    break
-                pg.wait_for_timeout(250)
-            assert member.locator(".smoke-pair .smoke-media-head", has_text="Made").count() == 1, \
-                "the heading did not return with the references"
+        # No queue browser stands in the grouped arrangement:
+        # each group's own summary carries its member count.
+        assert pg.locator("details.smoke-review-browser").count() == 0, \
+            "a queue browser stands in the grouped arrangement"
+        summaries = pg.eval_on_selector_all(
+            "details.smoke-review-group > summary",
+            "els => els.map(e => e.textContent)")
+        assert any("— 2 cases" in t for t in summaries), summaries
+        assert any("— 1 case" in t for t in summaries), summaries
 
-            # The ask stands in the grouped arrangement too (issue
-            # #691), from the held payload: the two edits were asked
-            # different things, so no ask stands at their group — the
-            # group says so in words, and each member's own ask
-            # stands in its own record. The still is a group of one,
-            # sharing its ask with itself: the ask stands once, at
-            # the group, and the member does not repeat it.
-            # (Reaching the still's group needs a summary tap on a
-            # closed group — the switch that issue #994 tracks: on
-            # the surface as it stands the tap reverts and the first
-            # group stays open, so this is where this step stops
-            # until #994 lands.)
-            edit = open_group("2 cases")
-            assert "These cases were not all asked the same thing" in edit.inner_text(), \
-                "the edit group does not word that its members were asked different things"
-            member_texts = {}
-            for cid in ("workflow:qwen-int8-edit", "workflow:klein-base-4b-edit"):
-                m = edit.locator(".smoke-group-member",
-                                 has=pg.locator(f'b:text-is("{labels[cid]}")'))
-                spa_open_item(m)
-                member_texts[cid] = m.inner_text()
-            assert "a brass compass" in member_texts["workflow:qwen-int8-edit"], \
-                member_texts["workflow:qwen-int8-edit"]
-            assert "a silver astrolabe" in member_texts["workflow:klein-base-4b-edit"], \
-                member_texts["workflow:klein-base-4b-edit"]
-            solo = open_group("1 case")
-            area = solo.locator(":scope > details.smoke-prompt-area")
-            area.evaluate("d => { d.open = true; }")
-            group_ask_text = area.inner_text()
-            assert "What was asked of all of them" in group_ask_text, group_ask_text
-            assert "a brass compass" in group_ask_text, group_ask_text
-            assert solo.locator(".smoke-ask-stand").count() == 1, \
-                "the shared ask does not stand exactly once, at the group"
+        # The edit group's pictures stand at a glance (issue
+        # #650): one cell per member, its made picture in it.
+        edit_card = open_group("2 cases")
+        assert edit_card.locator(".smoke-review-shot").count() == 2, \
+            "the edit group does not show both members in its grid"
+        assert edit_card.locator(".smoke-review-shot img.smoke-img").count() == 2, \
+            "the members' made pictures are not in the group's grid"
 
-            # By model: the queue re-groups under each run's own
-            # model — the expected groups are derived from the
-            # payload's rows the way the surface derives them (the
-            # run's first named model), and every queue case stands
-            # in exactly one of them.
-            queue_rows = [row for row in r.api("/smoke")[1]["workflows"]
-                          if row["case"] in labels and row["case"] in
-                          ("workflow:klein-base-4b", "workflow:qwen-int8-edit",
-                           "workflow:klein-base-4b-edit")]
-            want_models = {(row["entry"]["request"].get("models") or ["No model recorded"])[0]
-                           for row in queue_rows}
-            spa_tap(pg.locator(".smoke-browse-head button.chip", has_text="By model"))
-            for _ in range(24):
-                if pg.locator("details.smoke-review-group").count() == len(want_models):
-                    break
-                pg.wait_for_timeout(250)
-            assert pg.locator("details.smoke-review-group").count() == len(want_models), \
-                f"by model the queue forms {pg.locator('details.smoke-review-group').count()} groups, not {len(want_models)}"
-            spa_tap(pg.locator(".smoke-browse-head button.chip", has_text="By method"))
-            for _ in range(24):
-                if pg.locator("details.smoke-review-group").count() == 2:
-                    break
-                pg.wait_for_timeout(250)
-            assert pg.locator("details.smoke-review-group").count() == 2
+        ctx["group_with"] = group_with
+        ctx["open_group"] = open_group
 
-            # The same words on the whole edit group: each member's
-            # own record gains a note carrying the words and naming
-            # the group — no group-only shadow state — and the note
-            # is the review (issue #693): both members are reviewed
-            # as the words land, with no separate Mark all reviewed
-            # tap, and the group leaves the queue.
-            edit = open_group("2 cases")
-            spa_tap(edit.locator("details.smoke-actions-area > summary"))
-            edit.locator(".smoke-review-group-actions textarea.note-input").fill(
-                "Both corners are clipped the same way.")
-            edit.locator(".smoke-review-group-actions input[type='checkbox']").check()
-            spa_tap(edit.get_by_role("button", name="Save the group note"))
-            # The words land member by member (each is its own note
-            # write, then its own review), so the wait is for the
-            # note AND the review on BOTH members — reading the
-            # second member from the snapshot that first shows the
-            # first member's note races the writes.
-            edit_label = None
-            want_text = "In the Changing pictures group — Both corners are clipped the same way."
-            for _ in range(24):
-                rows = {row["case"]: row for row in r.api("/smoke")[1]["workflows"]}
-                hits = {cid: [n for n in rows[cid]["notes"] if n["text"] == want_text]
-                        for cid in ("workflow:qwen-int8-edit", "workflow:klein-base-4b-edit")}
-                if all(hits.values()) and all(
-                        rows[cid]["review"] is not None for cid in hits):
-                    edit_label = want_text
-                    break
-                pg.wait_for_timeout(250)
-            assert edit_label, f"the group note never landed as {want_text!r}"
-            for cid in ("workflow:qwen-int8-edit", "workflow:klein-base-4b-edit"):
-                notes = rows[cid]["notes"]
-                mine = [n for n in notes if n["text"] == edit_label]
-                assert len(mine) == 1 and mine[0]["flagged"], (cid, notes)
-                assert rows[cid]["review"] is not None, \
-                    "the group note did not mark its member reviewed"
-            still_notes = rows["workflow:klein-base-4b"]["notes"]
-            assert not any("Both corners" in n["text"] for n in still_notes), still_notes
-            assert rows["workflow:klein-base-4b"]["review"] is None
-            for _ in range(24):
-                if pg.locator("details.smoke-review-group").count() == 1 and \
-                        "Reviewing · 1 to go" in pg.locator(".smoke-review-head").inner_text():
-                    break
-                pg.wait_for_timeout(250)
-            assert pg.locator("details.smoke-review-group").count() == 1, \
-                "the noted group did not leave the queue"
-            assert "Reviewing · 1 to go" in pg.locator(".smoke-review-head").inner_text()
+    def groups_refs_toggle():
+        ctx = _groups()
+        labels = ctx["labels"]
+        group_with = ctx["group_with"]
+        open_group = ctx["open_group"]
+        # The top area's toggles govern the grouped arrangement
+        # too: with the reference pictures off, a member's record
+        # keeps its made picture but loses the heading that
+        # labels it, and the group's grid of made pictures
+        # stands untouched. Back on, the heading returns.
+        edit = open_group("2 cases")
+        member = edit.locator(".smoke-group-member").first
+        spa_tap(member.locator("details > summary", has_text="Full record and notes").first)
+        for _ in range(8):
+            if member.locator(".smoke-pair .smoke-media-head", has_text="Made").count() == 1:
+                break
+            pg.wait_for_timeout(250)
+        assert member.locator(".smoke-pair .smoke-media-head", has_text="Made").count() == 1
+        refs_chip = pg.locator(".smoke-toparea button.chip",
+                               has_text="Reference pictures")
+        spa_tap(refs_chip)
+        for _ in range(8):
+            if member.locator(".smoke-pair .smoke-media-head").count() == 0:
+                break
+            pg.wait_for_timeout(250)
+        assert member.locator(".smoke-pair .smoke-media-head").count() == 0, \
+            "a media heading stands in a member's record with the references off"
+        assert member.locator(".smoke-media .smoke-img").count() >= 1, \
+            "the member's made picture left with the references"
+        assert edit.locator(".smoke-review-shot img.smoke-img").count() == 2, \
+            "the group's grid lost a made picture with the references off"
+        spa_tap(refs_chip)
+        for _ in range(8):
+            if member.locator(".smoke-pair .smoke-media-head", has_text="Made").count() == 1:
+                break
+            pg.wait_for_timeout(250)
+        assert member.locator(".smoke-pair .smoke-media-head", has_text="Made").count() == 1, \
+            "the heading did not return with the references"
 
-            # Skip the group of one (the still): its member carries
-            # the skip, unjudged, and the group sinks in the order.
-            solo = open_group("1 case")
-            spa_tap(solo.locator("details.smoke-actions-area > summary"))
-            spa_tap(solo.get_by_role("button", name="Skip the group"))
-            for _ in range(24):
-                rows = {row["case"]: row for row in r.api("/smoke")[1]["workflows"]}
-                if rows["workflow:klein-base-4b"]["skip"] is not None:
-                    break
-                pg.wait_for_timeout(250)
-            a = rows["workflow:klein-base-4b"]
-            assert a["skip"] is not None and a["review"] is None, a
 
-            # One case left — the skipped still. Work it one at a
-            # time: the node stands on it, and reviewing it empties
-            # the queue. (The SPA's progress line carries no
-            # "skipped earlier" wording — the case's place at the
-            # back of the queue is the skip's standing, read here
-            # from the progress line and the payload together.)
-            spa_tap(pg.locator(".smoke-toparea button.chip", has_text="One at a time"))
-            item = pg.locator(".smoke-review-item")
-            item.wait_for()
-            assert spa_current_label(pg) == labels["workflow:klein-base-4b"]
-            assert "Case 1 of 1" in pg.locator(".smoke-review-progress").inner_text()
-            spa_tap(item.locator("details.smoke-actions-area > summary"))
-            spa_tap(item.get_by_role("button", name="Mark reviewed"))
+    def groups_asks():
+        ctx = _groups()
+        labels = ctx["labels"]
+        group_with = ctx["group_with"]
+        open_group = ctx["open_group"]
+        # The ask stands in the grouped arrangement too (issue
+        # #691), from the held payload: the two edits were asked
+        # different things, so no ask stands at their group — the
+        # group says so in words, and each member's own ask
+        # stands in its own record. The still is a group of one,
+        # sharing its ask with itself: the ask stands once, at
+        # the group, and the member does not repeat it.
+        # (Reaching the still's group needs a summary tap on a
+        # closed group — the switch that issue #994 tracks: on
+        # the surface as it stands the tap reverts and the first
+        # group stays open, so this is where this step stops
+        # until #994 lands.)
+        edit = open_group("2 cases")
+        assert "These cases were not all asked the same thing" in edit.inner_text(), \
+            "the edit group does not word that its members were asked different things"
+        member_texts = {}
+        for cid in ("workflow:qwen-int8-edit", "workflow:klein-base-4b-edit"):
+            m = edit.locator(".smoke-group-member",
+                             has=pg.locator(f'b:text-is("{labels[cid]}")'))
+            spa_open_item(m)
+            member_texts[cid] = m.inner_text()
+        assert "a brass compass" in member_texts["workflow:qwen-int8-edit"], \
+            member_texts["workflow:qwen-int8-edit"]
+        assert "a silver astrolabe" in member_texts["workflow:klein-base-4b-edit"], \
+            member_texts["workflow:klein-base-4b-edit"]
+        solo = open_group("1 case")
+        area = solo.locator(":scope > details.smoke-prompt-area")
+        area.evaluate("d => { d.open = true; }")
+        group_ask_text = area.inner_text()
+        assert "What was asked of all of them" in group_ask_text, group_ask_text
+        assert "a brass compass" in group_ask_text, group_ask_text
+        assert solo.locator(".smoke-ask-stand").count() == 1, \
+            "the shared ask does not stand exactly once, at the group"
 
-            # The queue is empty, so the node is gone from the page
-            # entirely: nothing needs review, so nothing of it shows.
-            for _ in range(24):
-                if pg.locator(".smoke-review-node").count() == 0:
-                    break
-                pg.wait_for_timeout(250)
-            assert pg.locator(".smoke-review-node").count() == 0, \
-                "the review node stands with nothing to review"
-            pg.locator(".smoke-verdict").wait_for()
-            assert set(spa_pool_labels(pg, "Reviewed")) == {
-                labels[cid] for cid in ("workflow:klein-base-4b", "workflow:qwen-int8-edit",
-                                        "workflow:klein-base-4b-edit")}, \
-                spa_pool_labels(pg, "Reviewed")
-            pg.screenshot(path=str(shots / "58-smoke-review-groups.png"), full_page=True)
-            pg.goto(base + "/")
-            pg.wait_for_selector("a.start-row")
-        finally:
-            if prev_smoke_file is None:
-                os.environ.pop("DD_SMOKE_FILE", None)
-            else:
-                os.environ["DD_SMOKE_FILE"] = prev_smoke_file
-            shutil.rmtree(td, ignore_errors=True)
-    r.step("smoke review groups: grouped by method/model, group words on every member, group skip and review, section hidden when clear", smoke_review_groups)
 
-    def smoke_review_group_advance():
+    def groups_by_model():
+        ctx = _groups()
+        labels = ctx["labels"]
+        group_with = ctx["group_with"]
+        open_group = ctx["open_group"]
+        # By model: the queue re-groups under each run's own
+        # model — the expected groups are derived from the
+        # payload's rows the way the surface derives them (the
+        # run's first named model), and every queue case stands
+        # in exactly one of them.
+        queue_rows = [row for row in r.api("/smoke")[1]["workflows"]
+                      if row["case"] in labels and row["case"] in
+                      ("workflow:klein-base-4b", "workflow:qwen-int8-edit",
+                       "workflow:klein-base-4b-edit")]
+        want_models = {(row["entry"]["request"].get("models") or ["No model recorded"])[0]
+                       for row in queue_rows}
+        spa_tap(pg.locator(".smoke-browse-head button.chip", has_text="By model"))
+        for _ in range(24):
+            if pg.locator("details.smoke-review-group").count() == len(want_models):
+                break
+            pg.wait_for_timeout(250)
+        assert pg.locator("details.smoke-review-group").count() == len(want_models), \
+            f"by model the queue forms {pg.locator('details.smoke-review-group').count()} groups, not {len(want_models)}"
+        spa_tap(pg.locator(".smoke-browse-head button.chip", has_text="By method"))
+        for _ in range(24):
+            if pg.locator("details.smoke-review-group").count() == 2:
+                break
+            pg.wait_for_timeout(250)
+        assert pg.locator("details.smoke-review-group").count() == 2
+
+
+    def groups_words_and_clear():
+        ctx = _groups()
+        labels = ctx["labels"]
+        group_with = ctx["group_with"]
+        open_group = ctx["open_group"]
+        # The same words on the whole edit group: each member's
+        # own record gains a note carrying the words and naming
+        # the group — no group-only shadow state — and the note
+        # is the review (issue #693): both members are reviewed
+        # as the words land, with no separate Mark all reviewed
+        # tap, and the group leaves the queue.
+        edit = open_group("2 cases")
+        spa_tap(edit.locator("details.smoke-actions-area > summary"))
+        edit.locator(".smoke-review-group-actions textarea.note-input").fill(
+            "Both corners are clipped the same way.")
+        edit.locator(".smoke-review-group-actions input[type='checkbox']").check()
+        spa_tap(edit.get_by_role("button", name="Save the group note"))
+        # The words land member by member (each is its own note
+        # write, then its own review), so the wait is for the
+        # note AND the review on BOTH members — reading the
+        # second member from the snapshot that first shows the
+        # first member's note races the writes.
+        edit_label = None
+        want_text = "In the Changing pictures group — Both corners are clipped the same way."
+        for _ in range(24):
+            rows = {row["case"]: row for row in r.api("/smoke")[1]["workflows"]}
+            hits = {cid: [n for n in rows[cid]["notes"] if n["text"] == want_text]
+                    for cid in ("workflow:qwen-int8-edit", "workflow:klein-base-4b-edit")}
+            if all(hits.values()) and all(
+                    rows[cid]["review"] is not None for cid in hits):
+                edit_label = want_text
+                break
+            pg.wait_for_timeout(250)
+        assert edit_label, f"the group note never landed as {want_text!r}"
+        for cid in ("workflow:qwen-int8-edit", "workflow:klein-base-4b-edit"):
+            notes = rows[cid]["notes"]
+            mine = [n for n in notes if n["text"] == edit_label]
+            assert len(mine) == 1 and mine[0]["flagged"], (cid, notes)
+            assert rows[cid]["review"] is not None, \
+                "the group note did not mark its member reviewed"
+        still_notes = rows["workflow:klein-base-4b"]["notes"]
+        assert not any("Both corners" in n["text"] for n in still_notes), still_notes
+        assert rows["workflow:klein-base-4b"]["review"] is None
+        for _ in range(24):
+            if pg.locator("details.smoke-review-group").count() == 1 and \
+                    "Reviewing · 1 to go" in pg.locator(".smoke-review-head").inner_text():
+                break
+            pg.wait_for_timeout(250)
+        assert pg.locator("details.smoke-review-group").count() == 1, \
+            "the noted group did not leave the queue"
+        assert "Reviewing · 1 to go" in pg.locator(".smoke-review-head").inner_text()
+
+        # Skip the group of one (the still): its member carries
+        # the skip, unjudged, and the group sinks in the order.
+        solo = open_group("1 case")
+        spa_tap(solo.locator("details.smoke-actions-area > summary"))
+        spa_tap(solo.get_by_role("button", name="Skip the group"))
+        for _ in range(24):
+            rows = {row["case"]: row for row in r.api("/smoke")[1]["workflows"]}
+            if rows["workflow:klein-base-4b"]["skip"] is not None:
+                break
+            pg.wait_for_timeout(250)
+        a = rows["workflow:klein-base-4b"]
+        assert a["skip"] is not None and a["review"] is None, a
+
+        # One case left — the skipped still. Work it one at a
+        # time: the node stands on it, and reviewing it empties
+        # the queue. (The SPA's progress line carries no
+        # "skipped earlier" wording — the case's place at the
+        # back of the queue is the skip's standing, read here
+        # from the progress line and the payload together.)
+        spa_tap(pg.locator(".smoke-toparea button.chip", has_text="One at a time"))
+        item = pg.locator(".smoke-review-item")
+        item.wait_for()
+        assert spa_current_label(pg) == labels["workflow:klein-base-4b"]
+        assert "Case 1 of 1" in pg.locator(".smoke-review-progress").inner_text()
+        spa_tap(item.locator("details.smoke-actions-area > summary"))
+        spa_tap(item.get_by_role("button", name="Mark reviewed"))
+
+        # The queue is empty, so the node is gone from the page
+        # entirely: nothing needs review, so nothing of it shows.
+        for _ in range(24):
+            if pg.locator(".smoke-review-node").count() == 0:
+                break
+            pg.wait_for_timeout(250)
+        assert pg.locator(".smoke-review-node").count() == 0, \
+            "the review node stands with nothing to review"
+        pg.locator(".smoke-verdict").wait_for()
+        assert set(spa_pool_labels(pg, "Reviewed")) == {
+            labels[cid] for cid in ("workflow:klein-base-4b", "workflow:qwen-int8-edit",
+                                    "workflow:klein-base-4b-edit")}, \
+            spa_pool_labels(pg, "Reviewed")
+        pg.screenshot(path=str(shots / "58-smoke-review-groups.png"), full_page=True)
+        pg.goto(base + "/")
+        pg.wait_for_selector("a.start-row")
+
+    r.step('smoke review groups: grouped by method/model, group words on every member, group skip and review, section hidden when clear', groups_landing)
+    r.step('smoke review groups: the reference pictures toggle governs the grouped arrangement too', groups_refs_toggle)
+    r.step("smoke review groups: differing asks are worded at the group, each member's own ask in its record, a shared ask stands once at the group", groups_asks)
+    r.step('smoke review groups: grouped by model, every queue case stands in exactly one group', groups_by_model)
+    r.step('smoke review groups: the same words land on every member and review them; a group skip stamps every member; the section hides when the queue clears', groups_words_and_clear)
+    def groups_cleanup():
+        unstaged(_groups_holder)
+    r.step('smoke review groups: the ledger swap is restored', groups_cleanup)
+
+    def _advance_setup(holder):
         # After a group act, the next group presents itself (issue
         # #687): its section stands open and in the viewport, ready to
         # work — for mark-reviewed (the acted group leaves) and for
@@ -3206,6 +3401,7 @@ def real_mode_scenario(p, browser, game: Path, shots: Path, tag: str) -> Run:
 
         cases = {c.id: c for c in smoke_cases.derive_cases()}
         td = Path(tempfile.mkdtemp(prefix="dd-e2e-advance-"))
+        holder["td"] = td
         ledger_file = td / "smoke.json"
         src = td / "made.png"
         Image.new("RGB", (32, 32), (40, 120, 200)).save(src)
@@ -3231,179 +3427,201 @@ def real_mode_scenario(p, browser, game: Path, shots: Path, tag: str) -> Run:
                     "workflow:klein-base-4b", "workflow:proportion-fix"):
             seed(cid)
 
-        prev_smoke_file = os.environ.get("DD_SMOKE_FILE")
+        holder["prev_smoke_file"] = os.environ.get("DD_SMOKE_FILE")
         os.environ["DD_SMOKE_FILE"] = str(ledger_file)
-        try:
-            def rows():
-                return {row["case"]: row for row in r.api("/smoke")[1]["workflows"]}
+        def rows():
+            return {row["case"]: row for row in r.api("/smoke")[1]["workflows"]}
 
-            by_label = {row["label"]: cid for cid, row in rows().items()}
-            spa_goto(pg, base)
-            pg.wait_for_selector(".smoke-review-head")
-            assert "Reviewing · 4 to go" in pg.locator(".smoke-review-head").inner_text()
-            spa_tap(pg.locator(".smoke-toparea button.chip", has_text="In groups"))
-            pg.locator("details.smoke-review-group").first.wait_for()
+        by_label = {row["label"]: cid for cid, row in rows().items()}
+        return {"rows": rows, "by_label": by_label}
+
+    _advance_holder = {}
+    _advance = staged(_advance_holder, _advance_setup)
+
+    def advance_landing():
+        ctx = _advance()
+        rows = ctx["rows"]
+        by_label = ctx["by_label"]
+        spa_goto(pg, base)
+        pg.wait_for_selector(".smoke-review-head")
+        assert "Reviewing · 4 to go" in pg.locator(".smoke-review-head").inner_text()
+        spa_tap(pg.locator(".smoke-toparea button.chip", has_text="In groups"))
+        pg.locator("details.smoke-review-group").first.wait_for()
+        for _ in range(24):
+            if pg.locator("details.smoke-review-group").count() == 3:
+                break
+            pg.wait_for_timeout(250)
+        assert pg.locator("details.smoke-review-group").count() == 3
+        pg.locator(".smoke-review-node").scroll_into_view_if_needed()
+
+        def cards():
+            return pg.eval_on_selector_all(
+                "details.smoke-review-group",
+                """els => els.map(d => { const s = d.querySelector(':scope > summary');
+                   const r = s.getBoundingClientRect();
+                   return { label: s.textContent.split(' — ')[0], open: d.open,
+                            top: r.top, bottom: r.bottom }; })""")
+
+        def card(label):
+            idx = next(i for i, c in enumerate(cards()) if c["label"] == label)
+            return pg.locator("details.smoke-review-group").nth(idx)
+
+        def members_of(label):
+            return [by_label[t] for t in card(label).locator(
+                ".smoke-group-member .row.between b").all_inner_texts()]
+
+        def presented(label):
+            # The named group stands open with its summary in
+            # the viewport — the working surface, presented.
+            # The check does not scroll: presenting is the
+            # surface's own act (measured: after a group skip
+            # the next group's summary lands in view on its
+            # own), so a group the check has to scroll to is a
+            # group that was not presented.
             for _ in range(24):
-                if pg.locator("details.smoke-review-group").count() == 3:
-                    break
+                vh = pg.evaluate("window.innerHeight")
+                hit = [c for c in cards() if c["label"] == label]
+                if hit and hit[0]["open"] and hit[0]["top"] >= 0 \
+                        and hit[0]["top"] < vh and hit[0]["bottom"] > 0:
+                    return True
                 pg.wait_for_timeout(250)
-            assert pg.locator("details.smoke-review-group").count() == 3
-            pg.locator(".smoke-review-node").scroll_into_view_if_needed()
+            return False
 
-            def cards():
-                return pg.eval_on_selector_all(
-                    "details.smoke-review-group",
-                    """els => els.map(d => { const s = d.querySelector(':scope > summary');
-                       const r = s.getBoundingClientRect();
-                       return { label: s.textContent.split(' — ')[0], open: d.open,
-                                top: r.top, bottom: r.bottom }; })""")
+        order = [c["label"] for c in cards()]
+        g1, g2, g3 = order
+        assert cards()[0]["open"], "the first group does not start open"
 
-            def card(label):
-                idx = next(i for i, c in enumerate(cards()) if c["label"] == label)
-                return pg.locator("details.smoke-review-group").nth(idx)
+        ctx["cards"] = cards
+        ctx["card"] = card
+        ctx["members_of"] = members_of
+        ctx["presented"] = presented
+        ctx["order"] = order
 
-            def members_of(label):
-                return [by_label[t] for t in card(label).locator(
-                    ".smoke-group-member .row.between b").all_inner_texts()]
-
-            def presented(label):
-                # The named group stands open with its summary in
-                # the viewport — the working surface, presented.
-                # The check does not scroll: presenting is the
-                # surface's own act (measured: after a group skip
-                # the next group's summary lands in view on its
-                # own), so a group the check has to scroll to is a
-                # group that was not presented.
-                for _ in range(24):
-                    vh = pg.evaluate("window.innerHeight")
-                    hit = [c for c in cards() if c["label"] == label]
-                    if hit and hit[0]["open"] and hit[0]["top"] >= 0 \
-                            and hit[0]["top"] < vh and hit[0]["bottom"] > 0:
-                        return True
-                    pg.wait_for_timeout(250)
-                return False
-
-            order = [c["label"] for c in cards()]
-            g1, g2, g3 = order
-            assert cards()[0]["open"], "the first group does not start open"
-
-            # The passes walk the groups in the order the surface
-            # presents them: a group can only be worked when it
-            # stands presented, because a closed group's summary
-            # cannot be opened by tapping it (issue #994) — the
-            # stand's own advance is the only road between groups.
-            # Pass 1 — skip the first group: it sinks to the back
-            # of the queue, and the second group presents itself.
-            first = card(g1)
-            m1 = members_of(g1)
-            assert m1, "the first group shows no members to act on"
-            spa_tap(first.locator("details.smoke-actions-area > summary"))
-            spa_tap(first.get_by_role("button", name="Skip the group"))
-            for _ in range(24):
-                got = rows()
-                if all(got[c]["skip"] is not None for c in m1):
-                    break
-                pg.wait_for_timeout(250)
+    def advance_passes():
+        ctx = _advance()
+        rows = ctx["rows"]
+        by_label = ctx["by_label"]
+        cards = ctx["cards"]
+        card = ctx["card"]
+        members_of = ctx["members_of"]
+        presented = ctx["presented"]
+        g1, g2, g3 = ctx["order"]
+        # The passes walk the groups in the order the surface
+        # presents them: a group can only be worked when it
+        # stands presented, because a closed group's summary
+        # cannot be opened by tapping it (issue #994) — the
+        # stand's own advance is the only road between groups.
+        # Pass 1 — skip the first group: it sinks to the back
+        # of the queue, and the second group presents itself.
+        first = card(g1)
+        m1 = members_of(g1)
+        assert m1, "the first group shows no members to act on"
+        spa_tap(first.locator("details.smoke-actions-area > summary"))
+        spa_tap(first.get_by_role("button", name="Skip the group"))
+        for _ in range(24):
             got = rows()
-            assert all(got[c]["skip"] is not None for c in m1), \
-                "the group's skips never landed on every member"
-            assert presented(g2), \
-                f"after the group skip, the next group does not present itself: {cards()}"
+            if all(got[c]["skip"] is not None for c in m1):
+                break
+            pg.wait_for_timeout(250)
+        got = rows()
+        assert all(got[c]["skip"] is not None for c in m1), \
+            "the group's skips never landed on every member"
+        assert presented(g2), \
+            f"after the group skip, the next group does not present itself: {cards()}"
 
-            # Pass 2 — mark the presented group reviewed: it
-            # leaves the queue, and the third group presents
-            # itself. The section's going is polled, not read off
-            # the back of the records wait: the store shows the
-            # review the moment the write lands, a breath before
-            # the page's own re-render takes the section away.
-            second = card(g2)
-            assert presented(g2), f"the second group does not stand presented: {cards()}"
-            m2 = members_of(g2)
-            assert m2, "the second group shows no members to act on"
-            spa_tap(second.locator("details.smoke-actions-area > summary"))
-            spa_tap(second.get_by_role("button", name="Mark all reviewed"))
-            for _ in range(24):
-                got = rows()
-                if all(got[c]["review"] is not None for c in m2):
-                    break
-                pg.wait_for_timeout(250)
+        # Pass 2 — mark the presented group reviewed: it
+        # leaves the queue, and the third group presents
+        # itself. The section's going is polled, not read off
+        # the back of the records wait: the store shows the
+        # review the moment the write lands, a breath before
+        # the page's own re-render takes the section away.
+        second = card(g2)
+        assert presented(g2), f"the second group does not stand presented: {cards()}"
+        m2 = members_of(g2)
+        assert m2, "the second group shows no members to act on"
+        spa_tap(second.locator("details.smoke-actions-area > summary"))
+        spa_tap(second.get_by_role("button", name="Mark all reviewed"))
+        for _ in range(24):
             got = rows()
-            assert all(got[c]["review"] is not None for c in m2), \
-                "the group's reviews never landed on every member"
-            for _ in range(24):
-                if all(c["label"] != g2 for c in cards()):
-                    break
-                pg.wait_for_timeout(250)
-            assert all(c["label"] != g2 for c in cards()), \
-                "the reviewed group still stands in the node"
-            assert presented(g3), \
-                f"after the group review, the next group does not present itself: {cards()}"
+            if all(got[c]["review"] is not None for c in m2):
+                break
+            pg.wait_for_timeout(250)
+        got = rows()
+        assert all(got[c]["review"] is not None for c in m2), \
+            "the group's reviews never landed on every member"
+        for _ in range(24):
+            if all(c["label"] != g2 for c in cards()):
+                break
+            pg.wait_for_timeout(250)
+        assert all(c["label"] != g2 for c in cards()), \
+            "the reviewed group still stands in the node"
+        assert presented(g3), \
+            f"after the group review, the next group does not present itself: {cards()}"
 
-            # Pass 3 — flag the presented group, with no words:
-            # the flag lands on every member and is not a verdict
-            # — no member is failed on it or reviewed by it — and
-            # the group stays in the queue. On the SPA a flag-only
-            # group note does not advance the stand (the surface's
-            # noteGroup advances only on a note with words, where
-            # the legacy surface advanced on the flag too): the
-            # acted group stands presented still, asserted here as
-            # the surface's shape, and pass 4 comes back to it
-            # where it stands.
-            third = card(g3)
-            m3 = members_of(g3)
-            assert m3, "the third group shows no members to act on"
-            spa_tap(third.locator("details.smoke-actions-area > summary"))
-            third.locator(".smoke-review-group-actions input[type='checkbox']").check()
-            spa_tap(third.get_by_role("button", name="Save the group note"))
-            for _ in range(24):
-                got = rows()
-                if all(any(n["flagged"] and not n["text"]
-                           for n in got[c]["notes"]) for c in m3):
-                    break
-                pg.wait_for_timeout(250)
+        # Pass 3 — flag the presented group, with no words:
+        # the flag lands on every member and is not a verdict
+        # — no member is failed on it or reviewed by it — and
+        # the group stays in the queue. On the SPA a flag-only
+        # group note does not advance the stand (the surface's
+        # noteGroup advances only on a note with words, where
+        # the legacy surface advanced on the flag too): the
+        # acted group stands presented still, asserted here as
+        # the surface's shape, and pass 4 comes back to it
+        # where it stands.
+        third = card(g3)
+        m3 = members_of(g3)
+        assert m3, "the third group shows no members to act on"
+        spa_tap(third.locator("details.smoke-actions-area > summary"))
+        third.locator(".smoke-review-group-actions input[type='checkbox']").check()
+        spa_tap(third.get_by_role("button", name="Save the group note"))
+        for _ in range(24):
             got = rows()
-            assert all(any(n["flagged"] and not n["text"]
-                           for n in got[c]["notes"]) for c in m3), \
-                "the group's wordless flag never landed on every member"
-            assert all(got[c]["person_fail"] is None for c in m3), \
-                "the group's flag alone stood as a member's fail verdict"
-            assert all(got[c]["review"] is None for c in m3), \
-                "the group's flag alone marked a member reviewed"
-            assert [c for c in cards() if c["label"] == g3][0]["open"], \
-                f"the flagged group does not stand open: {cards()}"
-            assert pg.locator("details.smoke-review-group").count() == 2, \
-                "the flagged group left the queue"
+            if all(any(n["flagged"] and not n["text"]
+                       for n in got[c]["notes"]) for c in m3):
+                break
+            pg.wait_for_timeout(250)
+        got = rows()
+        assert all(any(n["flagged"] and not n["text"]
+                       for n in got[c]["notes"]) for c in m3), \
+            "the group's wordless flag never landed on every member"
+        assert all(got[c]["person_fail"] is None for c in m3), \
+            "the group's flag alone stood as a member's fail verdict"
+        assert all(got[c]["review"] is None for c in m3), \
+            "the group's flag alone marked a member reviewed"
+        assert [c for c in cards() if c["label"] == g3][0]["open"], \
+            f"the flagged group does not stand open: {cards()}"
+        assert pg.locator("details.smoke-review-group").count() == 2, \
+            "the flagged group left the queue"
 
-            # Pass 4 — skip the flagged group where it stands: it
-            # sinks to the back of the queue, and the stand wraps
-            # to the head — the first group presents itself again.
-            spa_tap(third.get_by_role("button", name="Skip the group"))
-            for _ in range(24):
-                got = rows()
-                if all(got[c]["skip"] is not None for c in m3):
-                    break
-                pg.wait_for_timeout(250)
+        # Pass 4 — skip the flagged group where it stands: it
+        # sinks to the back of the queue, and the stand wraps
+        # to the head — the first group presents itself again.
+        spa_tap(third.get_by_role("button", name="Skip the group"))
+        for _ in range(24):
             got = rows()
-            assert all(got[c]["skip"] is not None for c in m3), \
-                "the group's skips never landed on every member"
-            assert presented(g1), \
-                f"after the group skip, the head group does not present itself: {cards()}"
-            pg.screenshot(path=str(shots / "59-smoke-review-group-advance.png"), full_page=True)
-            # Leave the arrangement as the steps after this one
-            # find it on the main run: one at a time.
-            spa_tap(pg.locator(".smoke-toparea button.chip", has_text="One at a time"))
-            pg.locator(".smoke-review-item").wait_for()
-            pg.goto(base + "/")
-            pg.wait_for_selector("a.start-row")
-        finally:
-            if prev_smoke_file is None:
-                os.environ.pop("DD_SMOKE_FILE", None)
-            else:
-                os.environ["DD_SMOKE_FILE"] = prev_smoke_file
-            shutil.rmtree(td, ignore_errors=True)
-    r.step("smoke review group advance: after a group flag, review or skip, the next group presents itself open and in view", smoke_review_group_advance)
+            if all(got[c]["skip"] is not None for c in m3):
+                break
+            pg.wait_for_timeout(250)
+        got = rows()
+        assert all(got[c]["skip"] is not None for c in m3), \
+            "the group's skips never landed on every member"
+        assert presented(g1), \
+            f"after the group skip, the head group does not present itself: {cards()}"
+        pg.screenshot(path=str(shots / "59-smoke-review-group-advance.png"), full_page=True)
+        # Leave the arrangement as the steps after this one
+        # find it on the main run: one at a time.
+        spa_tap(pg.locator(".smoke-toparea button.chip", has_text="One at a time"))
+        pg.locator(".smoke-review-item").wait_for()
+        pg.goto(base + "/")
+        pg.wait_for_selector("a.start-row")
 
-    def smoke_review_known_issue():
+    r.step('smoke review group advance: after a group flag, review or skip, the next group presents itself open and in view', advance_landing)
+    r.step('smoke review group advance: skip presents the next group, review presents the next, a flag leaves its group standing, a final skip wraps to the head', advance_passes)
+    def advance_cleanup():
+        unstaged(_advance_holder)
+    r.step('smoke review group advance: the ledger swap is restored', advance_cleanup)
+
+    def _known_setup(holder):
         # Known issues (issue #622), in real mode against this step's
         # own seeded ledger: three cases need eyes. In the review
         # node, an issue attaches to the standing case by number and
@@ -3433,6 +3651,7 @@ def real_mode_scenario(p, browser, game: Path, shots: Path, tag: str) -> Run:
 
         cases = {c.id: c for c in smoke_cases.derive_cases()}
         td = Path(tempfile.mkdtemp(prefix="dd-e2e-known-"))
+        holder["td"] = td
         ledger_file = td / "smoke.json"
         src = td / "made.png"
         Image.new("RGB", (32, 32), (40, 120, 200)).save(src)
@@ -3477,159 +3696,179 @@ def real_mode_scenario(p, browser, game: Path, shots: Path, tag: str) -> Run:
                             flagged=True, by="VL review", entry=entry)
         smoke_notes.save(notes_doc, td / "smoke-notes.json")
 
-        prev_smoke_file = os.environ.get("DD_SMOKE_FILE")
+        holder["prev_smoke_file"] = os.environ.get("DD_SMOKE_FILE")
         os.environ["DD_SMOKE_FILE"] = str(ledger_file)
-        try:
-            def rows_by_case():
-                return {row["case"]: row for row in r.api("/smoke")[1]["workflows"]}
+        def rows_by_case():
+            return {row["case"]: row for row in r.api("/smoke")[1]["workflows"]}
 
-            labels = {cid: row["label"] for cid, row in rows_by_case().items()}
-            by_label = {row["label"]: cid for cid, row in rows_by_case().items()}
-            spa_goto(pg, base)
-            assert "Reviewing · 3 to go" in pg.locator(".smoke-review-head").inner_text()
-            item = pg.locator(".smoke-review-item")
-            item.wait_for()
-            first_label = spa_current_label(pg)
-            first = by_label[first_label]
-            assert "Case 1 of 3" in pg.locator(".smoke-review-progress").inner_text()
+        labels = {cid: row["label"] for cid, row in rows_by_case().items()}
+        by_label = {row["label"]: cid for cid, row in rows_by_case().items()}
+        return {"labels": labels}
 
-            # Attach an issue to the standing case, by number, from
-            # its actions area: the record gains the issue, and the
-            # park stands offered.
-            spa_tap(item.locator("details.smoke-actions-area > summary"))
-            known = item.locator(".smoke-known")
-            spa_tap(known.get_by_role("button", name="Attach a known issue"))
-            known.locator("input[placeholder^='Issue number']").fill("607")
-            known.locator("input[placeholder^='Title']").fill(
-                "Proportion measurer degenerates on real renders")
-            spa_tap(known.get_by_role("button", name="Attach", exact=True))
-            for _ in range(24):
-                row = rows_by_case()[first]
-                if row["known"] and [i["number"] for i in row["known"]["issues"]] == [607]:
-                    break
-                pg.wait_for_timeout(250)
+    _known_holder = {}
+    _known = staged(_known_holder, _known_setup)
+
+    def known_attach():
+        ctx = _known()
+        labels = ctx["labels"]
+        spa_goto(pg, base)
+        assert "Reviewing · 3 to go" in pg.locator(".smoke-review-head").inner_text()
+        item = pg.locator(".smoke-review-item")
+        item.wait_for()
+        first_label = spa_current_label(pg)
+        first = by_label[first_label]
+        assert "Case 1 of 3" in pg.locator(".smoke-review-progress").inner_text()
+
+        # Attach an issue to the standing case, by number, from
+        # its actions area: the record gains the issue, and the
+        # park stands offered.
+        spa_tap(item.locator("details.smoke-actions-area > summary"))
+        known = item.locator(".smoke-known")
+        spa_tap(known.get_by_role("button", name="Attach a known issue"))
+        known.locator("input[placeholder^='Issue number']").fill("607")
+        known.locator("input[placeholder^='Title']").fill(
+            "Proportion measurer degenerates on real renders")
+        spa_tap(known.get_by_role("button", name="Attach", exact=True))
+        for _ in range(24):
             row = rows_by_case()[first]
-            assert row["known"] and [i["number"] for i in row["known"]["issues"]] == [607], row
-            assert row["known"]["issues"][0]["title"].startswith("Proportion measurer"), row
-            assert row["known"]["issues"][0]["by"] == "E2E", row
+            if row["known"] and [i["number"] for i in row["known"]["issues"]] == [607]:
+                break
+            pg.wait_for_timeout(250)
+        row = rows_by_case()[first]
+        assert row["known"] and [i["number"] for i in row["known"]["issues"]] == [607], row
+        assert row["known"]["issues"][0]["title"].startswith("Proportion measurer"), row
+        assert row["known"]["issues"][0]["by"] == "E2E", row
 
-            # Park it: the node advances to the next case, and the
-            # parked one is out of the queue — two to go.
-            for _ in range(24):
-                if item.locator(".smoke-known button", has_text="Park it out of the bands").count():
-                    break
-                pg.wait_for_timeout(250)
-            spa_tap(item.locator(".smoke-known button", has_text="Park it out of the bands"))
-            for _ in range(24):
-                if spa_current_label(pg) != first_label and \
-                        "Case 1 of 2" in pg.locator(".smoke-review-progress").inner_text():
-                    break
-                pg.wait_for_timeout(250)
-            assert spa_current_label(pg) != first_label, "parking did not advance the node"
-            assert "Case 1 of 2" in pg.locator(".smoke-review-progress").inner_text()
-            row = rows_by_case()[first]
-            assert row["known"]["parked"] is not None, row
 
-            # The node's head counts the two left, the verdict's eyes
-            # clause agrees, and the Known issues pool holds the
-            # parked one.
-            assert "Reviewing · 2 to go" in pg.locator(".smoke-review-head").inner_text()
-            verdict = pg.locator(".smoke-verdict").inner_text()
-            assert "2 need your eyes" in verdict, verdict
-            assert spa_pool_labels(pg, "Known issues") == [first_label], \
-                spa_pool_labels(pg, "Known issues")
+    def known_park():
+        ctx = _known()
+        labels = ctx["labels"]
+        # Park it: the node advances to the next case, and the
+        # parked one is out of the queue — two to go.
+        for _ in range(24):
+            if item.locator(".smoke-known button", has_text="Park it out of the bands").count():
+                break
+            pg.wait_for_timeout(250)
+        spa_tap(item.locator(".smoke-known button", has_text="Park it out of the bands"))
+        for _ in range(24):
+            if spa_current_label(pg) != first_label and \
+                    "Case 1 of 2" in pg.locator(".smoke-review-progress").inner_text():
+                break
+            pg.wait_for_timeout(250)
+        assert spa_current_label(pg) != first_label, "parking did not advance the node"
+        assert "Case 1 of 2" in pg.locator(".smoke-review-progress").inner_text()
+        row = rows_by_case()[first]
+        assert row["known"]["parked"] is not None, row
 
-            # Un-park it from its record in the pool: it returns to
-            # the queue, and the pool leaves the page.
-            band = spa_pool(pg, "Known issues")
-            if band.evaluate("d => d.open") is False:
-                spa_tap(band.locator(":scope > summary"))
-            prow = band.locator(".smoke-row", has=pg.locator(f'b:text-is("{first_label}")'))
-            spa_open_item(prow)
-            spa_tap(prow.locator(".smoke-known button", has_text="Bring it back into the bands").first)
-            for _ in range(24):
-                if rows_by_case()[first]["known"]["parked"] is None:
-                    break
-                pg.wait_for_timeout(250)
-            assert rows_by_case()[first]["known"]["parked"] is None
-            for _ in range(24):
-                if "Reviewing · 3 to go" in pg.locator(".smoke-review-head").inner_text() \
-                        and spa_pool(pg, "Known issues") is None:
-                    break
-                pg.wait_for_timeout(250)
-            assert "Reviewing · 3 to go" in pg.locator(".smoke-review-head").inner_text()
-            assert spa_pool(pg, "Known issues") is None, \
-                "the Known issues pool stands with nothing parked"
+        # The node's head counts the two left, the verdict's eyes
+        # clause agrees, and the Known issues pool holds the
+        # parked one.
+        assert "Reviewing · 2 to go" in pg.locator(".smoke-review-head").inner_text()
+        verdict = pg.locator(".smoke-verdict").inner_text()
+        assert "2 need your eyes" in verdict, verdict
+        assert spa_pool_labels(pg, "Known issues") == [first_label], \
+            spa_pool_labels(pg, "Known issues")
 
-            # Grouped by method: attach one issue to the whole edit
-            # group, then park the group — member by member, from
-            # each member's own record — and the group leaves the
-            # queue whole.
-            pg.locator(".smoke-review-item").wait_for()
-            spa_tap(pg.locator(".smoke-toparea button.chip", has_text="In groups"))
-            pg.locator("details.smoke-review-group").first.wait_for()
-            for _ in range(24):
-                if pg.locator("details.smoke-review-group").count() == 2:
-                    break
-                pg.wait_for_timeout(250)
-            assert pg.locator("details.smoke-review-group").count() == 2
-            edit = pg.locator("details.smoke-review-group", has_text="Changing pictures").first
-            if edit.evaluate("d => d.open") is False:
-                spa_tap(edit.locator(":scope > summary"))
-            spa_tap(edit.locator("details.smoke-actions-area > summary"))
-            edit.locator(".smoke-review-group-known input[placeholder^='Issue number']").fill("608")
-            spa_tap(edit.locator(".smoke-review-group-known").get_by_role("button", name="Attach to all"))
-            members = ("workflow:qwen-int8-edit", "workflow:klein-base-4b-edit")
-            # A member may already carry the issue attached one at a
-            # time above (whichever case stood first in the queue):
-            # the group attach joins its record, so 608 stands among
-            # each member's issues, not necessarily alone.
-            for _ in range(24):
-                rows = rows_by_case()
-                if all(rows[c]["known"] and
-                       608 in [i["number"] for i in rows[c]["known"]["issues"]]
-                       for c in members):
-                    break
-                pg.wait_for_timeout(250)
+
+    def known_unpark():
+        ctx = _known()
+        labels = ctx["labels"]
+        # Un-park it from its record in the pool: it returns to
+        # the queue, and the pool leaves the page.
+        band = spa_pool(pg, "Known issues")
+        if band.evaluate("d => d.open") is False:
+            spa_tap(band.locator(":scope > summary"))
+        prow = band.locator(".smoke-row", has=pg.locator(f'b:text-is("{first_label}")'))
+        spa_open_item(prow)
+        spa_tap(prow.locator(".smoke-known button", has_text="Bring it back into the bands").first)
+        for _ in range(24):
+            if rows_by_case()[first]["known"]["parked"] is None:
+                break
+            pg.wait_for_timeout(250)
+        assert rows_by_case()[first]["known"]["parked"] is None
+        for _ in range(24):
+            if "Reviewing · 3 to go" in pg.locator(".smoke-review-head").inner_text() \
+                    and spa_pool(pg, "Known issues") is None:
+                break
+            pg.wait_for_timeout(250)
+        assert "Reviewing · 3 to go" in pg.locator(".smoke-review-head").inner_text()
+        assert spa_pool(pg, "Known issues") is None, \
+            "the Known issues pool stands with nothing parked"
+
+
+    def known_group():
+        ctx = _known()
+        labels = ctx["labels"]
+        # Grouped by method: attach one issue to the whole edit
+        # group, then park the group — member by member, from
+        # each member's own record — and the group leaves the
+        # queue whole.
+        pg.locator(".smoke-review-item").wait_for()
+        spa_tap(pg.locator(".smoke-toparea button.chip", has_text="In groups"))
+        pg.locator("details.smoke-review-group").first.wait_for()
+        for _ in range(24):
+            if pg.locator("details.smoke-review-group").count() == 2:
+                break
+            pg.wait_for_timeout(250)
+        assert pg.locator("details.smoke-review-group").count() == 2
+        edit = pg.locator("details.smoke-review-group", has_text="Changing pictures").first
+        if edit.evaluate("d => d.open") is False:
+            spa_tap(edit.locator(":scope > summary"))
+        spa_tap(edit.locator("details.smoke-actions-area > summary"))
+        edit.locator(".smoke-review-group-known input[placeholder^='Issue number']").fill("608")
+        spa_tap(edit.locator(".smoke-review-group-known").get_by_role("button", name="Attach to all"))
+        members = ("workflow:qwen-int8-edit", "workflow:klein-base-4b-edit")
+        # A member may already carry the issue attached one at a
+        # time above (whichever case stood first in the queue):
+        # the group attach joins its record, so 608 stands among
+        # each member's issues, not necessarily alone.
+        for _ in range(24):
             rows = rows_by_case()
-            for cid in members:
-                assert rows[cid]["known"] and \
-                    608 in [i["number"] for i in rows[cid]["known"]["issues"]], rows[cid]
-            for cid in members:
-                member = pg.locator(".smoke-group-member",
-                                    has=pg.locator(f'b:text-is("{labels[cid]}")'))
-                fold = member.locator("details", has_text="Full record and notes").first
-                if fold.evaluate("d => d.open") is False:
-                    spa_tap(fold.locator(":scope > summary"))
-                spa_tap(member.locator(".smoke-known button",
-                                       has_text="Park it out of the bands"))
-                for _ in range(24):
-                    if rows_by_case()[cid]["known"]["parked"] is not None:
-                        break
-                    pg.wait_for_timeout(250)
-                assert rows_by_case()[cid]["known"]["parked"] is not None, rows_by_case()[cid]
+            if all(rows[c]["known"] and
+                   608 in [i["number"] for i in rows[c]["known"]["issues"]]
+                   for c in members):
+                break
+            pg.wait_for_timeout(250)
+        rows = rows_by_case()
+        for cid in members:
+            assert rows[cid]["known"] and \
+                608 in [i["number"] for i in rows[cid]["known"]["issues"]], rows[cid]
+        for cid in members:
+            member = pg.locator(".smoke-group-member",
+                                has=pg.locator(f'b:text-is("{labels[cid]}")'))
+            fold = member.locator("details", has_text="Full record and notes").first
+            if fold.evaluate("d => d.open") is False:
+                spa_tap(fold.locator(":scope > summary"))
+            spa_tap(member.locator(".smoke-known button",
+                                   has_text="Park it out of the bands"))
             for _ in range(24):
-                if pg.locator("details.smoke-review-group").count() == 1:
+                if rows_by_case()[cid]["known"]["parked"] is not None:
                     break
                 pg.wait_for_timeout(250)
-            assert pg.locator("details.smoke-review-group").count() == 1, \
-                "the parked group is still in the queue"
-            verdict = pg.locator(".smoke-verdict").inner_text()
-            assert "1 need your eyes" in verdict, verdict
-            assert set(spa_pool_labels(pg, "Known issues")) == {labels[c] for c in members}, \
-                spa_pool_labels(pg, "Known issues")
-            pg.screenshot(path=str(shots / "59-smoke-known-issue.png"), full_page=True)
-            pg.goto(base + "/")
-            pg.wait_for_selector("a.start-row")
-        finally:
-            if prev_smoke_file is None:
-                os.environ.pop("DD_SMOKE_FILE", None)
-            else:
-                os.environ["DD_SMOKE_FILE"] = prev_smoke_file
-            shutil.rmtree(td, ignore_errors=True)
-    r.step("smoke review known issue: attach + park leaves the queue but stays counted, un-park returns it, group park stamps members", smoke_review_known_issue)
+            assert rows_by_case()[cid]["known"]["parked"] is not None, rows_by_case()[cid]
+        for _ in range(24):
+            if pg.locator("details.smoke-review-group").count() == 1:
+                break
+            pg.wait_for_timeout(250)
+        assert pg.locator("details.smoke-review-group").count() == 1, \
+            "the parked group is still in the queue"
+        verdict = pg.locator(".smoke-verdict").inner_text()
+        assert "1 need your eyes" in verdict, verdict
+        assert set(spa_pool_labels(pg, "Known issues")) == {labels[c] for c in members}, \
+            spa_pool_labels(pg, "Known issues")
+        pg.screenshot(path=str(shots / "59-smoke-known-issue.png"), full_page=True)
+        pg.goto(base + "/")
+        pg.wait_for_selector("a.start-row")
 
-    def smoke_review_dispositioned_stands_down():
+    r.step('smoke review known issue: attach + park leaves the queue but stays counted, un-park returns it, group park stamps members', known_attach)
+    r.step('smoke review known issue: parked, the case leaves the queue and the pool holds it, counted', known_park)
+    r.step('smoke review known issue: un-park returns the case to the queue', known_unpark)
+    r.step('smoke review known issue: grouped, one issue attaches to the whole group and every member carries the record', known_group)
+    def known_cleanup():
+        unstaged(_known_holder)
+    r.step('smoke review known issue: the ledger swap is restored', known_cleanup)
+
+    def _disp_setup(holder):
         # Dispositioned cases stand down (issue #695), in real mode
         # against this step's own seeded ledger: three cases need
         # eyes — one on the VL review's flag alone, one on a review
@@ -3665,6 +3904,7 @@ def real_mode_scenario(p, browser, game: Path, shots: Path, tag: str) -> Run:
 
         cases = {c.id: c for c in smoke_cases.derive_cases()}
         td = Path(tempfile.mkdtemp(prefix="dd-e2e-dispositioned-"))
+        holder["td"] = td
         ledger_file = td / "smoke.json"
         src = td / "made.png"
         Image.new("RGB", (32, 32), (40, 120, 200)).save(src)
@@ -3717,105 +3957,125 @@ def real_mode_scenario(p, browser, game: Path, shots: Path, tag: str) -> Run:
             doc = json.loads((td / "smoke-notes.json").read_text(encoding="utf-8"))
             return next(n["id"] for n in doc["cases"][case_id] if n.get("by") == "VL review")
 
-        prev_smoke_file = os.environ.get("DD_SMOKE_FILE")
+        holder["prev_smoke_file"] = os.environ.get("DD_SMOKE_FILE")
         os.environ["DD_SMOKE_FILE"] = str(ledger_file)
-        try:
-            labels = {row["case"]: row["label"]
-                      for row in r.api("/smoke")[1]["workflows"]}
-            spa_goto(pg, base)
-            assert "Reviewing · 3 to go" in pg.locator(".smoke-review-head").inner_text()
+        labels = {row["case"]: row["label"]
+                  for row in r.api("/smoke")[1]["workflows"]}
+        return {"labels": labels}
 
-            # Resolve A's VL flag with a filed-issue disposition, the
-            # burn-down's own act, through the same endpoint the
-            # page's Mark done posts to.
-            status, _ = r.api(f"/smoke/notes/{vl_note_id(A)}/resolve",
-                              {"case": A, "resolution":
-                               "Filed as issue #682 — the fault is understood, its fix "
-                               "is in flight, and this case re-runs when it lands."})
-            assert status == 200, status
-            pg.reload()
-            pg.wait_for_selector(".smoke-verdict")
+    _disp_holder = {}
+    _disp = staged(_disp_holder, _disp_setup)
 
-            # A is out of the queue; the Dispositioned pool holds A
-            # alone, and the eyes count drops to the two left.
-            assert "Reviewing · 2 to go" in pg.locator(".smoke-review-head").inner_text()
-            verdict = pg.locator(".smoke-verdict").inner_text()
-            assert "2 need your eyes" in verdict, verdict
-            assert spa_pool_labels(pg, "Dispositioned") == [labels[A]], \
-                spa_pool_labels(pg, "Dispositioned")
+    def disp_resolve():
+        ctx = _disp()
+        labels = ctx["labels"]
+        spa_goto(pg, base)
+        assert "Reviewing · 3 to go" in pg.locator(".smoke-review-head").inner_text()
 
-            # A's record in the pool quotes the disposition account,
-            # and its face still wears its one badge.
-            band = spa_pool(pg, "Dispositioned")
-            if band.evaluate("d => d.open") is False:
-                spa_tap(band.locator(":scope > summary"))
-            a_row = band.locator(".smoke-row", has=pg.locator(f'b:text-is("{labels[A]}")'))
-            assert a_row.locator(".row.between .badge").count() == 1
-            spa_open_item(a_row)
-            record_text = a_row.inner_text()
-            assert "Dispositioned:" in record_text and "issue #682" in record_text, record_text
+        # Resolve A's VL flag with a filed-issue disposition, the
+        # burn-down's own act, through the same endpoint the
+        # page's Mark done posts to.
+        status, _ = r.api(f"/smoke/notes/{vl_note_id(A)}/resolve",
+                          {"case": A, "resolution":
+                           "Filed as issue #682 — the fault is understood, its fix "
+                           "is in flight, and this case re-runs when it lands."})
+        assert status == 200, status
+        pg.reload()
+        pg.wait_for_selector(".smoke-verdict")
 
-            # A stays in the results area under its category: tap
-            # Needs a look in the top area's chips, and A's item
-            # stands there; Show everything clears the selection.
-            spa_tap(pg.locator(".smoke-filters .chip", has_text="Needs a look"))
-            for _ in range(24):
-                if spa_item(pg, labels[A]).count() == 1:
-                    break
-                pg.wait_for_timeout(250)
-            assert spa_item(pg, labels[A]).count() == 1
-            spa_tap(pg.locator(".smoke-browse-head button", has_text="Show everything"))
-            assert "Reviewing · 2 to go" in pg.locator(".smoke-review-head").inner_text()
 
-            # Resolving one of C's objections changes nothing: the
-            # second is still outstanding, so C stays in the queue
-            # and out of the Dispositioned pool.
-            status, _ = r.api(f"/smoke/notes/{vl_note_id(C)}/resolve",
-                              {"case": C, "resolution":
-                               "Filed as issue #682 — same fault as the case above."})
-            assert status == 200, status
-            pg.reload()
-            pg.wait_for_selector(".smoke-verdict")
-            assert "Reviewing · 2 to go" in pg.locator(".smoke-review-head").inner_text()
-            assert spa_pool_labels(pg, "Dispositioned") == [labels[A]], \
-                spa_pool_labels(pg, "Dispositioned")
-            browser = pg.locator("details.smoke-review-browser")
-            if browser.evaluate("d => d.open") is False:
-                spa_tap(browser.locator(":scope > summary"))
-            spa_tap(pg.locator(".smoke-review-browser-group", has_text="Needs a look"))
-            for _ in range(8):
-                if pg.locator(".smoke-review-jump").count() == 2:
-                    break
-                pg.wait_for_timeout(250)
-            assert pg.locator(".smoke-review-jump").count() == 2, \
-                pg.locator(".smoke-review-jump").all_inner_texts()
+    def disp_stands_down():
+        ctx = _disp()
+        labels = ctx["labels"]
+        # A is out of the queue; the Dispositioned pool holds A
+        # alone, and the eyes count drops to the two left.
+        assert "Reviewing · 2 to go" in pg.locator(".smoke-review-head").inner_text()
+        verdict = pg.locator(".smoke-verdict").inner_text()
+        assert "2 need your eyes" in verdict, verdict
+        assert spa_pool_labels(pg, "Dispositioned") == [labels[A]], \
+            spa_pool_labels(pg, "Dispositioned")
 
-            # A's fresh run lands, flagged again by a new review: the
-            # disposition was the old run's, and A is back in the
-            # queue on the new run's merits — the pool empties.
-            entry_a2 = seed(A, "2026-12-07T06:00:00-06:00", "2026-12-07T06:05:00-06:00")
-            notes_doc = smoke_notes.load(td / "smoke-notes.json")
-            smoke_notes.add(notes_doc, A,
-                            "VL review flagged this result — the reviewing model answered No.",
-                            flagged=True, by="VL review", entry=entry_a2)
-            smoke_notes.save(notes_doc, td / "smoke-notes.json")
-            pg.reload()
-            pg.wait_for_selector(".smoke-verdict")
-            assert "Reviewing · 3 to go" in pg.locator(".smoke-review-head").inner_text()
-            assert spa_pool(pg, "Dispositioned") is None, \
-                "the Dispositioned pool stands with nothing dispositioned"
-            pg.screenshot(path=str(shots / "63-smoke-dispositioned.png"), full_page=True)
-            pg.goto(base + "/")
-            pg.wait_for_selector("a.start-row")
-        finally:
-            if prev_smoke_file is None:
-                os.environ.pop("DD_SMOKE_FILE", None)
-            else:
-                os.environ["DD_SMOKE_FILE"] = prev_smoke_file
-            shutil.rmtree(td, ignore_errors=True)
-    r.step("smoke review dispositioned: a resolved VL flag stands the case down to the Dispositioned pool, an outstanding person flag keeps its case queued, a fresh flagged run returns", smoke_review_dispositioned_stands_down)
+        # A's record in the pool quotes the disposition account,
+        # and its face still wears its one badge.
+        band = spa_pool(pg, "Dispositioned")
+        if band.evaluate("d => d.open") is False:
+            spa_tap(band.locator(":scope > summary"))
+        a_row = band.locator(".smoke-row", has=pg.locator(f'b:text-is("{labels[A]}")'))
+        assert a_row.locator(".row.between .badge").count() == 1
+        spa_open_item(a_row)
+        record_text = a_row.inner_text()
+        assert "Dispositioned:" in record_text and "issue #682" in record_text, record_text
 
-    def smoke_review_stale_waits():
+        # A stays in the results area under its category: tap
+        # Needs a look in the top area's chips, and A's item
+        # stands there; Show everything clears the selection.
+        spa_tap(pg.locator(".smoke-filters .chip", has_text="Needs a look"))
+        for _ in range(24):
+            if spa_item(pg, labels[A]).count() == 1:
+                break
+            pg.wait_for_timeout(250)
+        assert spa_item(pg, labels[A]).count() == 1
+        spa_tap(pg.locator(".smoke-browse-head button", has_text="Show everything"))
+        assert "Reviewing · 2 to go" in pg.locator(".smoke-review-head").inner_text()
+
+
+    def disp_partial():
+        ctx = _disp()
+        labels = ctx["labels"]
+        # Resolving one of C's objections changes nothing: the
+        # second is still outstanding, so C stays in the queue
+        # and out of the Dispositioned pool.
+        status, _ = r.api(f"/smoke/notes/{vl_note_id(C)}/resolve",
+                          {"case": C, "resolution":
+                           "Filed as issue #682 — same fault as the case above."})
+        assert status == 200, status
+        pg.reload()
+        pg.wait_for_selector(".smoke-verdict")
+        assert "Reviewing · 2 to go" in pg.locator(".smoke-review-head").inner_text()
+        assert spa_pool_labels(pg, "Dispositioned") == [labels[A]], \
+            spa_pool_labels(pg, "Dispositioned")
+        browser = pg.locator("details.smoke-review-browser")
+        if browser.evaluate("d => d.open") is False:
+            spa_tap(browser.locator(":scope > summary"))
+        spa_tap(pg.locator(".smoke-review-browser-group", has_text="Needs a look"))
+        for _ in range(8):
+            if pg.locator(".smoke-review-jump").count() == 2:
+                break
+            pg.wait_for_timeout(250)
+        assert pg.locator(".smoke-review-jump").count() == 2, \
+            pg.locator(".smoke-review-jump").all_inner_texts()
+
+
+    def disp_fresh_run():
+        ctx = _disp()
+        labels = ctx["labels"]
+        # A's fresh run lands, flagged again by a new review: the
+        # disposition was the old run's, and A is back in the
+        # queue on the new run's merits — the pool empties.
+        entry_a2 = seed(A, "2026-12-07T06:00:00-06:00", "2026-12-07T06:05:00-06:00")
+        notes_doc = smoke_notes.load(td / "smoke-notes.json")
+        smoke_notes.add(notes_doc, A,
+                        "VL review flagged this result — the reviewing model answered No.",
+                        flagged=True, by="VL review", entry=entry_a2)
+        smoke_notes.save(notes_doc, td / "smoke-notes.json")
+        pg.reload()
+        pg.wait_for_selector(".smoke-verdict")
+        assert "Reviewing · 3 to go" in pg.locator(".smoke-review-head").inner_text()
+        assert spa_pool(pg, "Dispositioned") is None, \
+            "the Dispositioned pool stands with nothing dispositioned"
+        pg.screenshot(path=str(shots / "63-smoke-dispositioned.png"), full_page=True)
+        pg.goto(base + "/")
+        pg.wait_for_selector("a.start-row")
+
+    r.step('smoke review dispositioned: a resolved VL flag stands the case down to the Dispositioned pool, an outstanding person flag keeps its case queued, a fresh flagged run returns', disp_resolve)
+    r.step('smoke review dispositioned: the case stands in the Dispositioned pool, its record quoting the disposition, and in the results under its category', disp_stands_down)
+    r.step('smoke review dispositioned: resolving one of two objections changes nothing — the case still stands down', disp_partial)
+    r.step('smoke review dispositioned: a fresh run flagged again queues the case afresh', disp_fresh_run)
+    def disp_cleanup():
+        unstaged(_disp_holder)
+    r.step('smoke review dispositioned: the ledger swap is restored', disp_cleanup)
+
+    def _stale_setup(holder):
         # A stale case waits for its run, not a review (issue #646),
         # in real mode against this step's own seeded ledger: two
         # cases whose last runs were recorded under a shape of the
@@ -3848,6 +4108,7 @@ def real_mode_scenario(p, browser, game: Path, shots: Path, tag: str) -> Run:
 
         cases = {c.id: c for c in smoke_cases.derive_cases()}
         td = Path(tempfile.mkdtemp(prefix="dd-e2e-stale-"))
+        holder["td"] = td
         ledger_file = td / "smoke.json"
         src = td / "made.png"
         Image.new("RGB", (32, 32), (200, 40, 40)).save(src)
@@ -3879,62 +4140,75 @@ def real_mode_scenario(p, browser, game: Path, shots: Path, tag: str) -> Run:
                         flagged=True, by="Vira", entry=entry_e)
         smoke_notes.save(notes_doc, td / "smoke-notes.json")
 
-        prev_smoke_file = os.environ.get("DD_SMOKE_FILE")
+        holder["prev_smoke_file"] = os.environ.get("DD_SMOKE_FILE")
         os.environ["DD_SMOKE_FILE"] = str(ledger_file)
-        try:
-            rows = {row["case"]: row for row in r.api("/smoke")[1]["workflows"]}
-            d, e = rows["workflow:qwen-int8-edit"], rows["workflow:guide-redraw"]
-            assert d["state"] == "stale", d
-            assert e["state"] == "stale" and e["flagged"] == 1, e
-            assert e["proof_failed"] is False, \
-                "a stale failure read as proven on current evidence"
+        rows = {row["case"]: row for row in r.api("/smoke")[1]["workflows"]}
+        d, e = rows["workflow:qwen-int8-edit"], rows["workflow:guide-redraw"]
+        assert d["state"] == "stale", d
+        assert e["state"] == "stale" and e["flagged"] == 1, e
+        assert e["proof_failed"] is False, \
+            "a stale failure read as proven on current evidence"
 
-            spa_goto(pg, base)
-            verdict = pg.locator(".smoke-verdict").inner_text()
-            assert "need your eyes" not in verdict, verdict
-            assert pg.locator(".smoke-review-node").count() == 0, \
-                "the review node stands for cases that are only stale"
-            assert set(spa_pool_labels(pg, "Out of date")) == {d["label"], e["label"]}, \
-                spa_pool_labels(pg, "Out of date")
-            assert spa_pool(pg, "Reviewed") is None and spa_pool(pg, "Known issues") is None, \
-                "a stale case stands in a queue pool"
+        return {"d": d, "e": e, "cases": cases, "seed": seed}
 
-            # The header counts them as what they are: Out of date —
-            # not Needs a look.
-            chips = pg.inner_text(".smoke-filters")
-            assert "Out of date · 2" in chips, chips
-            assert "Needs a look · 0" in chips, chips
+    _stale_holder = {}
+    _stale = staged(_stale_holder, _stale_setup)
 
-            # The fresh run lands for the edit case and still needs
-            # eyes: the VL review fails it. It enters the queue —
-            # alone; the still-stale failure stays out.
-            case_d = cases["workflow:qwen-int8-edit"]
-            seed("workflow:qwen-int8-edit", "pass", case_d.fingerprint, review={
-                "at": "2026-12-07T06:05:00-06:00",
-                "fingerprint": case_d.fingerprint,
-                "workflow": "qwen3-vl-int8", "model": "qwen3vl-int8.gguf",
-                "outcome": "fail",
-                "answers": {"performed": True, "looks_correct": False, "clear": True},
-                "explanation": "The compass is square, not round."})
-            spa_goto(pg, base)
-            pg.wait_for_selector(".smoke-review-item")
-            assert "Reviewing · 1 to go" in pg.locator(".smoke-review-head").inner_text()
-            verdict = pg.locator(".smoke-verdict").inner_text()
-            assert "1 need your eyes" in verdict, verdict
-            assert spa_current_label(pg) == d["label"]
-            assert "Case 1 of 1" in pg.locator(".smoke-review-progress").inner_text()
-            pg.screenshot(path=str(shots / "60-smoke-stale-queue.png"), full_page=True)
-            pg.goto(base + "/")
-            pg.wait_for_selector("a.start-row")
-        finally:
-            if prev_smoke_file is None:
-                os.environ.pop("DD_SMOKE_FILE", None)
-            else:
-                os.environ["DD_SMOKE_FILE"] = prev_smoke_file
-            shutil.rmtree(td, ignore_errors=True)
-    r.step("smoke review queue: a stale case waits for its run, not a review; the fresh run that still flags queues it", smoke_review_stale_waits)
+    def stale_waits():
+        ctx = _stale()
+        d = ctx["d"]
+        e = ctx["e"]
+        spa_goto(pg, base)
+        verdict = pg.locator(".smoke-verdict").inner_text()
+        assert "need your eyes" not in verdict, verdict
+        assert pg.locator(".smoke-review-node").count() == 0, \
+            "the review node stands for cases that are only stale"
+        assert set(spa_pool_labels(pg, "Out of date")) == {d["label"], e["label"]}, \
+            spa_pool_labels(pg, "Out of date")
+        assert spa_pool(pg, "Reviewed") is None and spa_pool(pg, "Known issues") is None, \
+            "a stale case stands in a queue pool"
 
-    def smoke_browse_passed_and_find():
+        # The header counts them as what they are: Out of date —
+        # not Needs a look.
+        chips = pg.inner_text(".smoke-filters")
+        assert "Out of date · 2" in chips, chips
+        assert "Needs a look · 0" in chips, chips
+
+
+    def stale_fresh_run():
+        ctx = _stale()
+        d = ctx["d"]
+        cases = ctx["cases"]
+        seed = ctx["seed"]
+        # The fresh run lands for the edit case and still needs
+        # eyes: the VL review fails it. It enters the queue —
+        # alone; the still-stale failure stays out.
+        case_d = cases["workflow:qwen-int8-edit"]
+        seed("workflow:qwen-int8-edit", "pass", case_d.fingerprint, review={
+            "at": "2026-12-07T06:05:00-06:00",
+            "fingerprint": case_d.fingerprint,
+            "workflow": "qwen3-vl-int8", "model": "qwen3vl-int8.gguf",
+            "outcome": "fail",
+            "answers": {"performed": True, "looks_correct": False, "clear": True},
+            "explanation": "The compass is square, not round."})
+        spa_goto(pg, base)
+        pg.wait_for_selector(".smoke-review-item")
+        assert "Reviewing · 1 to go" in pg.locator(".smoke-review-head").inner_text()
+        verdict = pg.locator(".smoke-verdict").inner_text()
+        assert "1 need your eyes" in verdict, verdict
+        assert spa_current_label(pg) == d["label"]
+        assert "Case 1 of 1" in pg.locator(".smoke-review-progress").inner_text()
+        pg.screenshot(path=str(shots / "60-smoke-stale-queue.png"), full_page=True)
+        pg.goto(base + "/")
+        pg.wait_for_selector("a.start-row")
+
+    r.step('smoke review queue: a stale case waits for its run, not a review; the fresh run that still flags queues it', stale_waits)
+    r.step('smoke review queue: the fresh run that still flags queues the case, alone', stale_fresh_run)
+    def stale_cleanup():
+        unstaged(_stale_holder)
+    r.step('smoke review stale: the ledger swap is restored', stale_cleanup)
+
+    def _browse_setup(holder):
         # The non-review flow (issues #655, #661, and the audit's
         # J3): the passed cases are viewable — the verdict line's
         # passing clause is itself the door, and the single-category
@@ -3959,6 +4233,7 @@ def real_mode_scenario(p, browser, game: Path, shots: Path, tag: str) -> Run:
 
         all_cases = {c.id: c for c in smoke_cases.derive_cases()}
         td = Path(tempfile.mkdtemp(prefix="dd-e2e-browse-"))
+        holder["td"] = td
         ledger_file = td / "smoke.json"
         now = datetime.datetime.now().astimezone().isoformat(timespec="seconds")
 
@@ -3997,128 +4272,158 @@ def real_mode_scenario(p, browser, game: Path, shots: Path, tag: str) -> Run:
                         flagged=True, by="VL review", entry=entry_d)
         smoke_notes.save(notes_doc, td / "smoke-notes.json")
 
-        prev_smoke_file = os.environ.get("DD_SMOKE_FILE")
+        holder["prev_smoke_file"] = os.environ.get("DD_SMOKE_FILE")
         os.environ["DD_SMOKE_FILE"] = str(ledger_file)
-        try:
-            data = r.api("/smoke")[1]
-            rows = {row["case"]: row for row in data["workflows"]}
-            all_rows = (data["workflows"] + data["actions"]
-                        + (data.get("territory") or []) + (data.get("ops") or []))
+        data = r.api("/smoke")[1]
+        rows = {row["case"]: row for row in data["workflows"]}
+        all_rows = (data["workflows"] + data["actions"]
+                    + (data.get("territory") or []) + (data.get("ops") or []))
 
-            def bucket(rw):
-                # The one bucketing, mirrored (smoke_categories.js):
-                # a failure first, then staleness, then a flag or a
-                # VL review asking for eyes, then the rest.
-                e = rw.get("entry") or {}
-                review = e.get("review") or {}
-                if rw["state"] == "fail":
-                    return "failed"
-                if rw["state"] == "stale":
-                    return "stale"
-                if (rw.get("flagged") or 0) > 0 or rw["state"] == "unjudged" or (
-                        rw.get("entry_current") and review.get("outcome") in ("fail", "unparseable")):
-                    return "look"
-                if rw["state"] in ("pass", "workflow-only"):
-                    return "passed"
-                if rw["state"] == "skipped":
-                    return "skipped"
-                if rw["state"] in ("missing", "not-wired"):
-                    return "cantrun"
-                return "notrun"
+        def bucket(rw):
+            # The one bucketing, mirrored (smoke_categories.js):
+            # a failure first, then staleness, then a flag or a
+            # VL review asking for eyes, then the rest.
+            e = rw.get("entry") or {}
+            review = e.get("review") or {}
+            if rw["state"] == "fail":
+                return "failed"
+            if rw["state"] == "stale":
+                return "stale"
+            if (rw.get("flagged") or 0) > 0 or rw["state"] == "unjudged" or (
+                    rw.get("entry_current") and review.get("outcome") in ("fail", "unparseable")):
+                return "look"
+            if rw["state"] in ("pass", "workflow-only"):
+                return "passed"
+            if rw["state"] == "skipped":
+                return "skipped"
+            if rw["state"] in ("missing", "not-wired"):
+                return "cantrun"
+            return "notrun"
 
-            passed_rows = [rw for rw in all_rows if bucket(rw) == "passed"]
-            assert {a.id, b.id} <= {rw["case"] for rw in passed_rows}, \
-                [rw["case"] for rw in passed_rows]
-            spa_goto(pg, base)
-            verdict = pg.locator(".smoke-verdict").inner_text()
-            # The failure is machine-proven (it stands in Reviewed);
-            # only the VL-failed pass needs eyes.
-            assert "1 need your eyes" in verdict, verdict
-            assert pg.locator(".smoke-verdict-link").inner_text() == \
-                f"{len(passed_rows)} of {len(all_rows)} passing", verdict
+        passed_rows = [rw for rw in all_rows if bucket(rw) == "passed"]
+        assert {a.id, b.id} <= {rw["case"] for rw in passed_rows}, \
+            [rw["case"] for rw in passed_rows]
+        return {"a": a, "b": b, "rows": rows, "all_rows": all_rows, "passed_rows": passed_rows, "bucket": bucket}
 
-            # The VL-failed pass stands in the review node: stand on
-            # it through the queue browser and read its face — one
-            # badge (its current state, Needs a look) and the review
-            # as its qualifier, not a stack of three badges.
-            browser = pg.locator("details.smoke-review-browser")
-            spa_tap(browser.locator(":scope > summary"))
-            spa_tap(pg.locator(".smoke-review-browser-group", has_text="Needs a look"))
-            spa_tap(pg.locator(".smoke-review-jump", has_text=rows[d.id]["label"]))
-            for _ in range(24):
-                if pg.locator(".smoke-review-progress").count() and \
-                        spa_current_label(pg) == rows[d.id]["label"]:
-                    break
-                pg.wait_for_timeout(250)
-            assert spa_current_label(pg) == rows[d.id]["label"]
-            item = pg.locator(".smoke-review-item")
-            head = item.locator(".row.between").first
-            head_badges = head.locator(".badge")
-            assert head_badges.count() == 1, head_badges.all_inner_texts()
-            assert "needs a look" in head_badges.first.inner_text().lower()
-            assert item.locator(".smoke-face-qual").first.inner_text() == "VL review failed", \
-                item.inner_text()
+    _browse_holder = {}
+    _browse = staged(_browse_holder, _browse_setup)
 
-            # The verdict's passing clause is the door (issue #655):
-            # tapping it stands the results area on the passed cases,
-            # their method folds open, both faces on show.
-            spa_tap(pg.locator(".smoke-verdict-link"))
-            pg.wait_for_selector(".smoke-browse-head")
-            head_text = pg.locator(".smoke-browse-head").inner_text()
-            assert "Passed" in head_text, head_text
-            folds = pg.locator("details.smoke-cat")
-            assert folds.count() >= 1, "the passed browse stands no method folds"
-            for _ in range(24):
-                if all(folds.nth(i).evaluate("d => d.open") for i in range(folds.count())):
-                    break
-                pg.wait_for_timeout(250)
-            for i in range(folds.count()):
-                assert folds.nth(i).evaluate("d => d.open"), \
-                    "a single-category browse fold stands shut"
-            a_item = spa_item(pg, rows[a.id]["label"])
-            assert a_item.count() == 1
-            a_badges = a_item.locator(".row.between .badge")
-            assert a_badges.count() == 1
-            assert "passed" in a_badges.first.inner_text().lower()
-            pg.screenshot(path=str(shots / "62-smoke-browse-passed.png"), full_page=True)
+    def browse_standing():
+        ctx = _browse()
+        a = ctx["a"]
+        b = ctx["b"]
+        rows = ctx["rows"]
+        all_rows = ctx["all_rows"]
+        passed_rows = ctx["passed_rows"]
+        bucket = ctx["bucket"]
+        spa_goto(pg, base)
+        verdict = pg.locator(".smoke-verdict").inner_text()
+        # The failure is machine-proven (it stands in Reviewed);
+        # only the VL-failed pass needs eyes.
+        assert "1 need your eyes" in verdict, verdict
+        assert pg.locator(".smoke-verdict-link").inner_text() == \
+            f"{len(passed_rows)} of {len(all_rows)} passing", verdict
 
-            # The find (the audit's J3): typing the other pass's
-            # model narrows the catalogue to it alone, the count on
-            # the control says so, and clearing the words restores
-            # the set.
-            n = len(passed_rows)
-            total = len(all_rows)
-            find = pg.locator(".smoke-find input")
-            find.fill("qwen")
-            for _ in range(24):
-                if pg.locator(".smoke-find-count").count() and \
-                        pg.locator(".smoke-find-count").inner_text() == "1 match":
-                    break
-                pg.wait_for_timeout(250)
-            assert pg.locator(".smoke-find-count").inner_text() == "1 match", \
-                pg.locator(".smoke-find-count").inner_text()
-            assert f"1 of {total} cases shown." in pg.locator(".smoke-browse-head").inner_text()
-            assert spa_item(pg, rows[b.id]["label"]).count() == 1
-            assert spa_item(pg, rows[a.id]["label"]).count() == 0
-            find.fill("")
-            for _ in range(24):
-                if pg.locator(".smoke-find-count").count() == 0 and \
-                        f"{n} of {total} cases shown." in pg.locator(".smoke-browse-head").inner_text():
-                    break
-                pg.wait_for_timeout(250)
-            assert pg.locator(".smoke-find-count").count() == 0
-            assert spa_item(pg, rows[a.id]["label"]).count() == 1
-            pg.goto(base + "/")
-            pg.wait_for_selector("a.start-row")
-        finally:
-            if prev_smoke_file is None:
-                os.environ.pop("DD_SMOKE_FILE", None)
-            else:
-                os.environ["DD_SMOKE_FILE"] = prev_smoke_file
-            shutil.rmtree(td, ignore_errors=True)
-    r.step("smoke browse: passed viewable from the verdict, one badge per face, the find narrows the catalogue", smoke_browse_passed_and_find)
+        # The VL-failed pass stands in the review node: stand on
+        # it through the queue browser and read its face — one
+        # badge (its current state, Needs a look) and the review
+        # as its qualifier, not a stack of three badges.
+        browser = pg.locator("details.smoke-review-browser")
+        spa_tap(browser.locator(":scope > summary"))
+        spa_tap(pg.locator(".smoke-review-browser-group", has_text="Needs a look"))
+        spa_tap(pg.locator(".smoke-review-jump", has_text=rows[d.id]["label"]))
+        for _ in range(24):
+            if pg.locator(".smoke-review-progress").count() and \
+                    spa_current_label(pg) == rows[d.id]["label"]:
+                break
+            pg.wait_for_timeout(250)
+        assert spa_current_label(pg) == rows[d.id]["label"]
+        item = pg.locator(".smoke-review-item")
+        head = item.locator(".row.between").first
+        head_badges = head.locator(".badge")
+        assert head_badges.count() == 1, head_badges.all_inner_texts()
+        assert "needs a look" in head_badges.first.inner_text().lower()
+        assert item.locator(".smoke-face-qual").first.inner_text() == "VL review failed", \
+            item.inner_text()
 
-    def smoke_status_states():
+
+    def browse_door():
+        ctx = _browse()
+        a = ctx["a"]
+        b = ctx["b"]
+        rows = ctx["rows"]
+        all_rows = ctx["all_rows"]
+        passed_rows = ctx["passed_rows"]
+        bucket = ctx["bucket"]
+        # The verdict's passing clause is the door (issue #655):
+        # tapping it stands the results area on the passed cases,
+        # their method folds open, both faces on show.
+        spa_tap(pg.locator(".smoke-verdict-link"))
+        pg.wait_for_selector(".smoke-browse-head")
+        head_text = pg.locator(".smoke-browse-head").inner_text()
+        assert "Passed" in head_text, head_text
+        folds = pg.locator("details.smoke-cat")
+        assert folds.count() >= 1, "the passed browse stands no method folds"
+        for _ in range(24):
+            if all(folds.nth(i).evaluate("d => d.open") for i in range(folds.count())):
+                break
+            pg.wait_for_timeout(250)
+        for i in range(folds.count()):
+            assert folds.nth(i).evaluate("d => d.open"), \
+                "a single-category browse fold stands shut"
+        a_item = spa_item(pg, rows[a.id]["label"])
+        assert a_item.count() == 1
+        a_badges = a_item.locator(".row.between .badge")
+        assert a_badges.count() == 1
+        assert "passed" in a_badges.first.inner_text().lower()
+        pg.screenshot(path=str(shots / "62-smoke-browse-passed.png"), full_page=True)
+
+
+    def browse_find():
+        ctx = _browse()
+        a = ctx["a"]
+        b = ctx["b"]
+        rows = ctx["rows"]
+        all_rows = ctx["all_rows"]
+        passed_rows = ctx["passed_rows"]
+        bucket = ctx["bucket"]
+        # The find (the audit's J3): typing the other pass's
+        # model narrows the catalogue to it alone, the count on
+        # the control says so, and clearing the words restores
+        # the set.
+        n = len(passed_rows)
+        total = len(all_rows)
+        find = pg.locator(".smoke-find input")
+        find.fill("qwen")
+        for _ in range(24):
+            if pg.locator(".smoke-find-count").count() and \
+                    pg.locator(".smoke-find-count").inner_text() == "1 match":
+                break
+            pg.wait_for_timeout(250)
+        assert pg.locator(".smoke-find-count").inner_text() == "1 match", \
+            pg.locator(".smoke-find-count").inner_text()
+        assert f"1 of {total} cases shown." in pg.locator(".smoke-browse-head").inner_text()
+        assert spa_item(pg, rows[b.id]["label"]).count() == 1
+        assert spa_item(pg, rows[a.id]["label"]).count() == 0
+        find.fill("")
+        for _ in range(24):
+            if pg.locator(".smoke-find-count").count() == 0 and \
+                    f"{n} of {total} cases shown." in pg.locator(".smoke-browse-head").inner_text():
+                break
+            pg.wait_for_timeout(250)
+        assert pg.locator(".smoke-find-count").count() == 0
+        assert spa_item(pg, rows[a.id]["label"]).count() == 1
+        pg.goto(base + "/")
+        pg.wait_for_selector("a.start-row")
+
+    r.step('smoke browse: passed viewable from the verdict, one badge per face, the find narrows the catalogue', browse_standing)
+    r.step("smoke browse: the verdict's passing clause opens the passed cases", browse_door)
+    r.step('smoke browse: the find narrows the list and counts its matches', browse_find)
+    def browse_cleanup():
+        unstaged(_browse_holder)
+    r.step('smoke browse: the ledger swap is restored', browse_cleanup)
+
+    def _status_setup(holder):
         # The one-glance status (issue #581), in real mode, derived
         # from the watch's own record beside this step's ledger: owed
         # work with no watch reads Blocked, with its remedy standing in
@@ -4139,6 +4444,7 @@ def real_mode_scenario(p, browser, game: Path, shots: Path, tag: str) -> Run:
 
         all_cases = smoke_cases.derive_cases()
         td = Path(tempfile.mkdtemp(prefix="dd-e2e-status-"))
+        holder["td"] = td
         ledger_file = td / "smoke.json"
         lock_file = td / "smoke-watch.lock"
         now = datetime.datetime.now().astimezone().isoformat(timespec="seconds")
@@ -4164,84 +4470,108 @@ def real_mode_scenario(p, browser, game: Path, shots: Path, tag: str) -> Run:
 
         one = next(c for c in all_cases if c.id == "workflow:klein-base-4b")
         write_ledger({one.id: entry(one)})
-        prev_smoke_file = os.environ.get("DD_SMOKE_FILE")
+        holder["prev_smoke_file"] = os.environ.get("DD_SMOKE_FILE")
         os.environ["DD_SMOKE_FILE"] = str(ledger_file)
-        try:
-            spa_goto(pg, base)
-            # Blocked: owed work and no watcher on this PC — the line
-            # carries the remedy's words.
-            line = pg.locator(".smoke-watcher-line").inner_text()
-            assert "no smoke watcher is running on this PC" in line, line
-            assert "dd smoke --watch" in line, line
-            # One name names one number (issue #662): the watcher line
-            # spends the watcher's owed count in its own words — "owed
-            # a run" — and never in the verdict line's "still to run",
-            # which names the partition's smaller subset on the same
-            # screen.
-            assert "owed a run" in line, line
-            assert "still to run" not in line, line
-            assert "still to run" in pg.locator(".smoke-verdict").inner_text()
-            pg.screenshot(path=str(shots / "58-smoke-status-blocked.png"), full_page=True)
+        return {"write_ledger": write_ledger, "write_lock": write_lock, "entry": entry, "one": one, "all_cases": all_cases, "now": now}
 
-            write_lock({"kind": "running", "case": one.id, "label": one.label, "since": now})
-            pg.reload()
-            pg.wait_for_selector(".smoke-verdict")
-            line = pg.locator(".smoke-watcher-line").inner_text()
-            assert one.label in line, line
-            assert "now" in line, line
-            assert "no smoke watcher is running" not in line, \
-                "a running page carries the blocked sentence"
+    _status_holder = {}
+    _status = staged(_status_holder, _status_setup)
 
-            write_lock({"kind": "waiting", "since": now})
-            pg.reload()
-            pg.wait_for_selector(".smoke-verdict")
-            waiting_line = pg.locator(".smoke-watcher-line").inner_text()
-            assert "waiting for a quiet moment" in waiting_line, waiting_line
-            assert "owed a run" in waiting_line, waiting_line
-            assert "still to run" not in waiting_line, waiting_line
+    def status_blocked():
+        ctx = _status()
+        one = ctx["one"]
+        now = ctx["now"]
+        write_lock = ctx["write_lock"]
+        write_ledger = ctx["write_ledger"]
+        entry = ctx["entry"]
+        all_cases = ctx["all_cases"]
+        spa_goto(pg, base)
+        # Blocked: owed work and no watcher on this PC — the line
+        # carries the remedy's words.
+        line = pg.locator(".smoke-watcher-line").inner_text()
+        assert "no smoke watcher is running on this PC" in line, line
+        assert "dd smoke --watch" in line, line
+        # One name names one number (issue #662): the watcher line
+        # spends the watcher's owed count in its own words — "owed
+        # a run" — and never in the verdict line's "still to run",
+        # which names the partition's smaller subset on the same
+        # screen.
+        assert "owed a run" in line, line
+        assert "still to run" not in line, line
+        assert "still to run" in pg.locator(".smoke-verdict").inner_text()
+        pg.screenshot(path=str(shots / "58-smoke-status-blocked.png"), full_page=True)
 
-            write_ledger({c.id: entry(c) for c in all_cases if not c.skip})
-            pg.reload()
-            pg.wait_for_selector(".smoke-verdict")
-            verdict = pg.locator(".smoke-verdict").inner_text()
-            assert verdict.startswith("All clear —"), verdict
-            assert "cases passing." in verdict, verdict
-            assert "0 owed a run" in pg.locator(".smoke-watcher-line").inner_text()
-            pg.screenshot(path=str(shots / "58b-smoke-status-complete.png"), full_page=True)
 
-            # The ticker's popout: closed until tapped, carrying the
-            # detail behind its words, closed by a tap outside it (its
-            # own backdrop is the tap target while it stands open).
-            ticker = pg.locator("button[aria-haspopup='true']:not([aria-label])")
-            ticker.wait_for(state="visible")
-            assert "Not connected" in ticker.inner_text(), ticker.inner_text()
-            assert ticker.get_attribute("aria-expanded") == "false"
-            panel = ticker.locator("xpath=ancestor::span[1]").locator("span.rounded-card")
-            assert panel.count() == 0, "the ticker popout starts open"
-            ticker.click()
-            assert panel.count() == 1 and panel.is_visible(), \
-                "tapping the ticker did not open its popout"
-            assert "prompts in the server's queue" in panel.inner_text(), panel.inner_text()
-            assert ticker.get_attribute("aria-expanded") == "true"
-            pg.screenshot(path=str(shots / "58c-ticker-popout.png"))
-            ticker.locator("xpath=ancestor::span[1]").locator("> span[aria-hidden='true']").click()
-            for _ in range(8):
-                if panel.count() == 0:
-                    break
-                pg.wait_for_timeout(250)
-            assert panel.count() == 0, "a tap outside did not close the popout"
-            assert ticker.get_attribute("aria-expanded") == "false"
-            pg.goto(base + "/")
-            pg.wait_for_selector("a.start-row")
-        finally:
-            if prev_smoke_file is None:
-                os.environ.pop("DD_SMOKE_FILE", None)
-            else:
-                os.environ["DD_SMOKE_FILE"] = prev_smoke_file
-            shutil.rmtree(td, ignore_errors=True)
-    r.step("smoke status: blocked, running, waiting, complete — and the ticker popout", smoke_status_states)
+    def status_running_waiting():
+        ctx = _status()
+        write_lock = ctx["write_lock"]
+        one = ctx["one"]
+        now = ctx["now"]
+        write_lock({"kind": "running", "case": one.id, "label": one.label, "since": now})
+        pg.reload()
+        pg.wait_for_selector(".smoke-verdict")
+        line = pg.locator(".smoke-watcher-line").inner_text()
+        assert one.label in line, line
+        assert "now" in line, line
+        assert "no smoke watcher is running" not in line, \
+            "a running page carries the blocked sentence"
 
-    def real_smoke_inputs():
+        write_lock({"kind": "waiting", "since": now})
+        pg.reload()
+        pg.wait_for_selector(".smoke-verdict")
+        waiting_line = pg.locator(".smoke-watcher-line").inner_text()
+        assert "waiting for a quiet moment" in waiting_line, waiting_line
+        assert "owed a run" in waiting_line, waiting_line
+        assert "still to run" not in waiting_line, waiting_line
+
+
+    def status_complete_ticker():
+        ctx = _status()
+        write_ledger = ctx["write_ledger"]
+        entry = ctx["entry"]
+        all_cases = ctx["all_cases"]
+        write_ledger({c.id: entry(c) for c in all_cases if not c.skip})
+        pg.reload()
+        pg.wait_for_selector(".smoke-verdict")
+        verdict = pg.locator(".smoke-verdict").inner_text()
+        assert verdict.startswith("All clear —"), verdict
+        assert "cases passing." in verdict, verdict
+        assert "0 owed a run" in pg.locator(".smoke-watcher-line").inner_text()
+        pg.screenshot(path=str(shots / "58b-smoke-status-complete.png"), full_page=True)
+
+        # The ticker's popout: closed until tapped, carrying the
+        # detail behind its words, closed by a tap outside it (its
+        # own backdrop is the tap target while it stands open).
+        ticker = pg.locator("button[aria-haspopup='true']:not([aria-label])")
+        ticker.wait_for(state="visible")
+        assert "Not connected" in ticker.inner_text(), ticker.inner_text()
+        assert ticker.get_attribute("aria-expanded") == "false"
+        panel = ticker.locator("xpath=ancestor::span[1]").locator("span.rounded-card")
+        assert panel.count() == 0, "the ticker popout starts open"
+        ticker.click()
+        assert panel.count() == 1 and panel.is_visible(), \
+            "tapping the ticker did not open its popout"
+        assert "prompts in the server's queue" in panel.inner_text(), panel.inner_text()
+        assert ticker.get_attribute("aria-expanded") == "true"
+        pg.screenshot(path=str(shots / "58c-ticker-popout.png"))
+        ticker.locator("xpath=ancestor::span[1]").locator("> span[aria-hidden='true']").click()
+        for _ in range(8):
+            if panel.count() == 0:
+                break
+            pg.wait_for_timeout(250)
+        assert panel.count() == 0, "a tap outside did not close the popout"
+        assert ticker.get_attribute("aria-expanded") == "false"
+        pg.goto(base + "/")
+        pg.wait_for_selector("a.start-row")
+
+    r.step('smoke status: blocked, running, waiting, complete — and the ticker popout', status_blocked)
+    r.step('smoke status: a live watch reads running on its case, then waiting between cases', status_running_waiting)
+    r.step('smoke status: nothing owed reads complete, and the ticker popout carries its detail', status_complete_ticker)
+    def status_cleanup():
+        unstaged(_status_holder)
+    r.step('smoke status: the ledger swap is restored', status_cleanup)
+
+    def inputs_edit_group():
         # What a run was given, beside what it made: the seeded edit runs
         # were fed the test card, the refine run its picture and its
         # mesh, and the run recorded before inputs were kept words the
@@ -4320,6 +4650,10 @@ def real_mode_scenario(p, browser, game: Path, shots: Path, tag: str) -> Run:
             if loaded:
                 break
         assert loaded, "the test card picture did not load"
+
+    def inputs_refine_group():
+        data = r.api("/smoke")[1]
+        labels = {row["id"]: row["label"] for row in data["workflows"]}
         # The two refine cases share one ask too (the same silhouette
         # and mesh), so their inputs also show once, at their group.
         # The page updates itself on a beat, so the group can be
@@ -4346,6 +4680,10 @@ def real_mode_scenario(p, browser, game: Path, shots: Path, tag: str) -> Run:
             "the refine group's shared mesh input does not stand as its mesh fold"
         assert rgroup.locator(".compare-cell .smoke-results-area .smoke-input").count() == 0, \
             "a grouped refine case's results repeat the shared inputs"
+
+    def inputs_unrecorded():
+        data = r.api("/smoke")[1]
+        labels = {row["id"]: row["label"] for row in data["workflows"]}
         guide = spa_item(pg, labels["guide-redraw"])
         assert guide.count() == 1, "the guide-redraw case does not stand in the results"
         spa_open_item(guide)
@@ -4359,9 +4697,12 @@ def real_mode_scenario(p, browser, game: Path, shots: Path, tag: str) -> Run:
         # read this step's payload until the next live beat.
         pg.goto(base + "/")
         pg.wait_for_selector("a.start-row")
-    r.step("real mode: the Smoke page shows what each run was given, beside what it made", real_smoke_inputs)
 
-    def real_smoke_compare():
+    r.step('real mode: the Smoke page shows what each run was given, beside what it made', inputs_edit_group)
+    r.step("real mode: the refine group's shared inputs stand once at their group, the mesh as its own fold", inputs_refine_group)
+    r.step('real mode: a run from before input recording words its missing inputs instead of reconstructing them', inputs_unrecorded)
+
+    def _compare_setup(holder):
         # A real ledger with two still runs in it, seeded through the
         # ledger's own DD_SMOKE_FILE override, with fingerprints taken
         # from the case definitions so the runs read as fresh passes.
@@ -4406,118 +4747,135 @@ def real_mode_scenario(p, browser, game: Path, shots: Path, tag: str) -> Run:
                 + ([{"name": "output-2.png", "kind": "image", "slot": "latest",
                      "path": f"smoke-artifacts/workflow--{wid}/latest/output-2.png"}] if i == 0 else [])}
         (home / "smoke.json").write_text(json.dumps({"schema": "dd.smoke/1", "cases": entries}))
+        holder["prev_smoke_file"] = os.environ.get("DD_SMOKE_FILE")
         os.environ["DD_SMOKE_FILE"] = str(home / "smoke.json")
-        try:
-            data = r.api("/smoke")[1]
-            rows = {row["id"]: row for row in data["workflows"]}
-            for c in stills:
-                assert rows[c.workflows[0]]["state"] == "pass", "the seeded run does not read as a pass"
-                assert rows[c.workflows[0]]["ask"] == rows[stills[0].workflows[0]]["ask"], \
-                    "the two still cases do not carry the same ask"
-            spa_goto(pg, base)
-            grp = pg.locator("details.smoke-group",
-                             has=pg.locator(f'b:text-is("{rows[stills[0].workflows[0]]["label"]}")'))
-            grp.wait_for()
-            assert grp.count() == 1, "the two still cases are not in one comparison group"
-            assert grp.evaluate("d => d.open"), "the still comparison group does not start open"
-            # The cells stand side by side in the grid, each carrying
-            # its member's whole made side in its results area: the
-            # first still's two kept outputs both stand in its cell.
-            first_cell = grp.locator(".compare-cell",
-                                     has=pg.locator(f'b:text-is("{rows[stills[0].workflows[0]]["label"]}")'))
-            second_cell = grp.locator(".compare-cell",
-                                      has=pg.locator(f'b:text-is("{rows[stills[1].workflows[0]]["label"]}")'))
-            assert first_cell.count() == 1 and second_cell.count() == 1, \
-                "the two stills do not stand as cells in the group"
-            assert first_cell.locator(".smoke-results-area img.smoke-img").count() == 2, \
-                "the first still's cell does not carry both of its kept outputs"
-            assert second_cell.locator(".smoke-results-area img.smoke-img").count() == 1, \
-                "the second still's cell does not carry its kept output"
-            # The page updates itself on a beat, so the located group can
-            # be replaced mid-gesture; locate it again and retry, like the
-            # other steps that touch the live page. The scroll comes
-            # first: the pictures load lazily, so the ones below the
-            # fold have not started until the group is on screen — the
-            # load wait below can only be met once a person could see
-            # them.
-            for attempt in range(3):
-                try:
-                    grp.scroll_into_view_if_needed()
-                    break
-                except Exception:
-                    if attempt == 2:
-                        raise
-                    pg.wait_for_timeout(300)
-                    grp = pg.locator("details.smoke-group",
-                                     has=pg.locator(f'b:text-is("{rows[stills[0].workflows[0]]["label"]}")'))
-            # The load wait is scoped to this group: the page holds
-            # every comparison group at once, and the pictures in
-            # the groups below the fold are lazy — they cannot
-            # complete until someone scrolls to them, so a
-            # page-wide wait could never be met.
-            for _ in range(40):
-                if grp.evaluate(
-                        "el => [...el.querySelectorAll('.smoke-results-area img')]"
-                        ".every(i => i.complete && i.naturalWidth > 0)"):
-                    break
-                pg.wait_for_timeout(250)
-            assert grp.evaluate(
-                "el => [...el.querySelectorAll('.smoke-results-area img')]"
-                ".every(i => i.complete && i.naturalWidth > 0)"), \
-                "the group's pictures never finished loading"
-            # The shared ask stands once, at the group: open its prompt
-            # fold and read it there.
-            area = grp.locator(":scope > details.smoke-prompt-area")
-            area.evaluate("d => { d.open = true; }")
-            assert area.locator(".smoke-prompt").inner_text().count("red glass potion bottle") == 1, \
-                "the shared ask is not shown exactly once above the grid"
-            pg.wait_for_timeout(300)
-            pg.screenshot(path=str(shots / "43-real-smoke-compare.png"))
-            wide = browser.new_context(viewport={"width": 1280, "height": 800})
-            wpg = wide.new_page()
-            wpg.on("pageerror", lambda e: r.errs.append("pageerror (wide): " + str(e)))
-            spa_goto(wpg, base)
-            wgrp = wpg.locator("details.smoke-group",
-                               has=wpg.locator(f'b:text-is("{rows[stills[0].workflows[0]]["label"]}")'))
-            wgrp.wait_for()
-            for attempt in range(3):
-                try:
-                    wgrp.scroll_into_view_if_needed()
-                    break
-                except Exception:
-                    if attempt == 2:
-                        raise
-                    wpg.wait_for_timeout(300)
-                    wgrp = wpg.locator("details.smoke-group",
-                                       has=wpg.locator(f'b:text-is("{rows[stills[0].workflows[0]]["label"]}")'))
-            # The wait covers the results area's pictures, as on
-            # the phone page: the group's other pictures stand
-            # inside folds that start shut (the prompt fold's
-            # given side), and a lazy picture inside a shut fold
-            # cannot complete until the fold opens — it is not
-            # part of what this comparison shows.
-            for _ in range(40):
-                if wgrp.evaluate(
-                        "el => [...el.querySelectorAll('.smoke-results-area img')]"
-                        ".every(i => i.complete && i.naturalWidth > 0)"):
-                    break
-                wgrp.evaluate(
-                    "el => { const i = [...el.querySelectorAll('.smoke-results-area img')]"
-                    ".find(i => !(i.complete && i.naturalWidth > 0));"
-                    " if (i) i.scrollIntoView({block: 'center'}); }")
-                wpg.wait_for_timeout(250)
-            assert wgrp.evaluate(
-                "el => [...el.querySelectorAll('.smoke-results-area img')]"
-                ".every(i => i.complete && i.naturalWidth > 0)"), \
-                "the group's pictures never finished loading on the wide page"
-            wpg.wait_for_timeout(300)
-            wpg.screenshot(path=str(shots / "44-real-smoke-compare-wide.png"))
-            wide.close()
-        finally:
-            os.environ.pop("DD_SMOKE_FILE", None)
-    r.step("real mode: two models asked the same thing compare side by side on the Smoke page", real_smoke_compare)
+        data = r.api("/smoke")[1]
+        rows = {row["id"]: row for row in data["workflows"]}
+        for c in stills:
+            assert rows[c.workflows[0]]["state"] == "pass", "the seeded run does not read as a pass"
+            assert rows[c.workflows[0]]["ask"] == rows[stills[0].workflows[0]]["ask"], \
+                "the two still cases do not carry the same ask"
+        return {"rows": rows, "stills": stills}
 
-    def real_smoke_foreign_inputs():
+    _compare_holder = {}
+    _compare = staged(_compare_holder, _compare_setup)
+
+    def compare_phone():
+        ctx = _compare()
+        rows = ctx["rows"]
+        stills = ctx["stills"]
+        spa_goto(pg, base)
+        grp = pg.locator("details.smoke-group",
+                         has=pg.locator(f'b:text-is("{rows[stills[0].workflows[0]]["label"]}")'))
+        grp.wait_for()
+        assert grp.count() == 1, "the two still cases are not in one comparison group"
+        assert grp.evaluate("d => d.open"), "the still comparison group does not start open"
+        # The cells stand side by side in the grid, each carrying
+        # its member's whole made side in its results area: the
+        # first still's two kept outputs both stand in its cell.
+        first_cell = grp.locator(".compare-cell",
+                                 has=pg.locator(f'b:text-is("{rows[stills[0].workflows[0]]["label"]}")'))
+        second_cell = grp.locator(".compare-cell",
+                                  has=pg.locator(f'b:text-is("{rows[stills[1].workflows[0]]["label"]}")'))
+        assert first_cell.count() == 1 and second_cell.count() == 1, \
+            "the two stills do not stand as cells in the group"
+        assert first_cell.locator(".smoke-results-area img.smoke-img").count() == 2, \
+            "the first still's cell does not carry both of its kept outputs"
+        assert second_cell.locator(".smoke-results-area img.smoke-img").count() == 1, \
+            "the second still's cell does not carry its kept output"
+        # The page updates itself on a beat, so the located group can
+        # be replaced mid-gesture; locate it again and retry, like the
+        # other steps that touch the live page. The scroll comes
+        # first: the pictures load lazily, so the ones below the
+        # fold have not started until the group is on screen — the
+        # load wait below can only be met once a person could see
+        # them.
+        for attempt in range(3):
+            try:
+                grp.scroll_into_view_if_needed()
+                break
+            except Exception:
+                if attempt == 2:
+                    raise
+                pg.wait_for_timeout(300)
+                grp = pg.locator("details.smoke-group",
+                                 has=pg.locator(f'b:text-is("{rows[stills[0].workflows[0]]["label"]}")'))
+        # The load wait is scoped to this group: the page holds
+        # every comparison group at once, and the pictures in
+        # the groups below the fold are lazy — they cannot
+        # complete until someone scrolls to them, so a
+        # page-wide wait could never be met.
+        for _ in range(40):
+            if grp.evaluate(
+                    "el => [...el.querySelectorAll('.smoke-results-area img')]"
+                    ".every(i => i.complete && i.naturalWidth > 0)"):
+                break
+            pg.wait_for_timeout(250)
+        assert grp.evaluate(
+            "el => [...el.querySelectorAll('.smoke-results-area img')]"
+            ".every(i => i.complete && i.naturalWidth > 0)"), \
+            "the group's pictures never finished loading"
+        # The shared ask stands once, at the group: open its prompt
+        # fold and read it there.
+        area = grp.locator(":scope > details.smoke-prompt-area")
+        area.evaluate("d => { d.open = true; }")
+        assert area.locator(".smoke-prompt").inner_text().count("red glass potion bottle") == 1, \
+            "the shared ask is not shown exactly once above the grid"
+        pg.wait_for_timeout(300)
+        pg.screenshot(path=str(shots / "43-real-smoke-compare.png"))
+
+    def compare_wide():
+        ctx = _compare()
+        rows = ctx["rows"]
+        stills = ctx["stills"]
+        wide = browser.new_context(viewport={"width": 1280, "height": 800})
+        wpg = wide.new_page()
+        wpg.on("pageerror", lambda e: r.errs.append("pageerror (wide): " + str(e)))
+        spa_goto(wpg, base)
+        wgrp = wpg.locator("details.smoke-group",
+                           has=wpg.locator(f'b:text-is("{rows[stills[0].workflows[0]]["label"]}")'))
+        wgrp.wait_for()
+        for attempt in range(3):
+            try:
+                wgrp.scroll_into_view_if_needed()
+                break
+            except Exception:
+                if attempt == 2:
+                    raise
+                wpg.wait_for_timeout(300)
+                wgrp = wpg.locator("details.smoke-group",
+                                   has=wpg.locator(f'b:text-is("{rows[stills[0].workflows[0]]["label"]}")'))
+        # The wait covers the results area's pictures, as on
+        # the phone page: the group's other pictures stand
+        # inside folds that start shut (the prompt fold's
+        # given side), and a lazy picture inside a shut fold
+        # cannot complete until the fold opens — it is not
+        # part of what this comparison shows.
+        for _ in range(40):
+            if wgrp.evaluate(
+                    "el => [...el.querySelectorAll('.smoke-results-area img')]"
+                    ".every(i => i.complete && i.naturalWidth > 0)"):
+                break
+            wgrp.evaluate(
+                "el => { const i = [...el.querySelectorAll('.smoke-results-area img')]"
+                ".find(i => !(i.complete && i.naturalWidth > 0));"
+                " if (i) i.scrollIntoView({block: 'center'}); }")
+            wpg.wait_for_timeout(250)
+        assert wgrp.evaluate(
+            "el => [...el.querySelectorAll('.smoke-results-area img')]"
+            ".every(i => i.complete && i.naturalWidth > 0)"), \
+            "the group's pictures never finished loading on the wide page"
+        wpg.wait_for_timeout(300)
+        wpg.screenshot(path=str(shots / "44-real-smoke-compare-wide.png"))
+        wide.close()
+
+    r.step('real mode: two models asked the same thing compare side by side on the Smoke page', compare_phone)
+    r.step('real mode: the comparison stands side by side on a wide page too', compare_wide)
+    def compare_cleanup():
+        os.environ.pop("DD_SMOKE_FILE", None)
+    r.step('real mode compare: the ledger override is lifted', compare_cleanup)
+
+    def _foreign_setup(holder):
         # A words-only still group where one member's ledger entry was
         # recorded under a different shape of its case — a redefined
         # case, run anywhere — and kept a picture that shape was fed.
@@ -4565,39 +4923,59 @@ def real_mode_scenario(p, browser, game: Path, shots: Path, tag: str) -> Run:
                                     "role": "The picture it started from"}]
             entries[c.id] = entry
         (home / "smoke.json").write_text(json.dumps({"schema": "dd.smoke/1", "cases": entries}))
+        holder["prev_smoke_file"] = os.environ.get("DD_SMOKE_FILE")
         os.environ["DD_SMOKE_FILE"] = str(home / "smoke.json")
-        try:
-            data = r.api("/smoke")[1]
-            rows = {row["id"]: row for row in data["workflows"]}
-            stale_wid = stills[2].workflows[0]
-            assert rows[stale_wid]["state"] == "stale", "the foreign entry does not read stale"
-            assert rows[stale_wid]["entry_current"] is False, "the foreign entry is marked current"
-            assert rows[stills[0].workflows[0]]["entry_current"] is True, \
-                "a fresh entry is not marked current"
-            spa_goto(pg, base)
-            grp = pg.locator("details.smoke-group",
-                             has=pg.locator(f'b:text-is("{rows[stills[0].workflows[0]]["label"]}")'))
-            assert grp.count() == 1, "the still cases are not in one comparison group"
-            grp.evaluate("d => { d.open = true; }")
-            area = grp.locator(":scope > details.smoke-prompt-area")
-            area.evaluate("d => { d.open = true; }")
-            ask_text = area.inner_text()
-            assert "What they were given" not in ask_text, \
-                "the group presents a different shape's kept picture as what they were all given"
-            assert grp.locator(".smoke-input").count() == 0, \
-                "an input picture renders somewhere in the group"
-            stale_cell = grp.locator(".compare-cell",
-                                     has=pg.locator(f'b:text-is("{rows[stale_wid]["label"]}")'))
-            assert stale_cell.count() == 1, "the stale member is not in the group"
-            spa_open_item(stale_cell)
-            assert "different shape of this test" in stale_cell.inner_text(), \
-                "the stale member's item does not word why its recorded inputs are not shown"
-            pg.screenshot(path=str(shots / "45-real-smoke-foreign-inputs.png"))
-        finally:
-            os.environ.pop("DD_SMOKE_FILE", None)
-    r.step("real mode: a run recorded under a different shape of a case never lends its inputs to the group", real_smoke_foreign_inputs)
+        data = r.api("/smoke")[1]
+        rows = {row["id"]: row for row in data["workflows"]}
+        stale_wid = stills[2].workflows[0]
+        assert rows[stale_wid]["state"] == "stale", "the foreign entry does not read stale"
+        assert rows[stale_wid]["entry_current"] is False, "the foreign entry is marked current"
+        assert rows[stills[0].workflows[0]]["entry_current"] is True, \
+            "a fresh entry is not marked current"
+        return {"rows": rows, "stills": stills, "stale_wid": stale_wid}
 
-    def real_smoke_mixed_inputs():
+    _foreign_holder = {}
+    _foreign = staged(_foreign_holder, _foreign_setup)
+
+    def foreign_group():
+        ctx = _foreign()
+        rows = ctx["rows"]
+        stills = ctx["stills"]
+        spa_goto(pg, base)
+        grp = pg.locator("details.smoke-group",
+                         has=pg.locator(f'b:text-is("{rows[stills[0].workflows[0]]["label"]}")'))
+        assert grp.count() == 1, "the still cases are not in one comparison group"
+        grp.evaluate("d => { d.open = true; }")
+        area = grp.locator(":scope > details.smoke-prompt-area")
+        area.evaluate("d => { d.open = true; }")
+        ask_text = area.inner_text()
+        assert "What they were given" not in ask_text, \
+            "the group presents a different shape's kept picture as what they were all given"
+        assert grp.locator(".smoke-input").count() == 0, \
+            "an input picture renders somewhere in the group"
+        ctx["grp"] = grp
+
+    def foreign_member():
+        ctx = _foreign()
+        rows = ctx["rows"]
+        stills = ctx["stills"]
+        stale_wid = ctx["stale_wid"]
+        grp = ctx["grp"]
+        stale_cell = grp.locator(".compare-cell",
+                                 has=pg.locator(f'b:text-is("{rows[stale_wid]["label"]}")'))
+        assert stale_cell.count() == 1, "the stale member is not in the group"
+        spa_open_item(stale_cell)
+        assert "different shape of this test" in stale_cell.inner_text(), \
+            "the stale member's item does not word why its recorded inputs are not shown"
+        pg.screenshot(path=str(shots / "45-real-smoke-foreign-inputs.png"))
+
+    r.step('real mode: a run recorded under a different shape of a case never lends its inputs to the group', foreign_group)
+    r.step("real mode: the stale member's item words why its recorded inputs are not shown as this test's", foreign_member)
+    def foreign_cleanup():
+        os.environ.pop("DD_SMOKE_FILE", None)
+    r.step('real mode foreign inputs: the ledger override is lifted', foreign_cleanup)
+
+    def _mixed_setup(holder):
         # The incident of 2026-12-07 (issue #298): a words-only still
         # group where one member's CURRENT entry carries an input the
         # ask never declared — a reference its setup auto-attached at
@@ -4652,51 +5030,71 @@ def real_mode_scenario(p, browser, game: Path, shots: Path, tag: str) -> Run:
                                     "role": "The test card"}]
             entries[c.id] = entry
         (home / "smoke.json").write_text(json.dumps({"schema": "dd.smoke/1", "cases": entries}))
+        holder["prev_smoke_file"] = os.environ.get("DD_SMOKE_FILE")
         os.environ["DD_SMOKE_FILE"] = str(home / "smoke.json")
-        try:
-            data = r.api("/smoke")[1]
-            rows = {row["id"]: row for row in data["workflows"]}
-            for c in stills:
-                assert rows[c.workflows[0]]["entry_current"] is True, \
-                    "a seeded entry does not read as current"
-            fed_wid = stills[2].workflows[0]
-            assert len(rows[fed_wid]["entry"]["inputs"]) == 1, \
-                "the fed member's recorded input is not in the payload"
-            assert rows[stills[0].workflows[0]]["entry"]["inputs"] == [], \
-                "an unfed member's entry does not record that it was fed nothing"
-            spa_goto(pg, base)
-            grp = pg.locator("details.smoke-group",
-                             has=pg.locator(f'b:text-is("{rows[stills[0].workflows[0]]["label"]}")'))
-            assert grp.count() == 1, "the still cases are not in one comparison group"
-            grp.evaluate("d => { d.open = true; }")
-            area = grp.locator(":scope > details.smoke-prompt-area")
-            area.evaluate("d => { d.open = true; }")
-            ask_text = area.inner_text()
-            assert "They were not all fed the same thing" in ask_text, \
-                "the group does not word that its runs were fed differently"
-            assert "What they were given" not in ask_text, \
-                "the group presents one member's input as what they were all given"
-            assert area.locator(".smoke-input").count() == 0, \
-                "an input picture renders in the group's shared area"
-            # The fed member stands in the group (its own showing of
-            # what it was given is issue #919's, above).
-            fed_cell = grp.locator(".compare-cell",
-                                   has=pg.locator(f'b:text-is("{rows[fed_wid]["label"]}")'))
-            assert fed_cell.count() == 1, "the fed member is not in the group"
-            for c in stills[:2]:
-                cell = grp.locator(".compare-cell",
-                                   has=pg.locator(f'b:text-is("{rows[c.workflows[0]]["label"]}")'))
-                assert cell.count() == 1, "an unfed member is not in the group"
-                assert cell.locator(".smoke-input").count() == 0, \
-                    "an input picture renders on an unfed member's item"
-                assert "What this one was given" not in cell.inner_text(), \
-                    "an unfed member's item claims an input"
-            pg.screenshot(path=str(shots / "46-real-smoke-mixed-inputs.png"))
-        finally:
-            os.environ.pop("DD_SMOKE_FILE", None)
-    r.step("real mode: one member's auto-attached input is that member's, never the group's", real_smoke_mixed_inputs)
+        data = r.api("/smoke")[1]
+        rows = {row["id"]: row for row in data["workflows"]}
+        for c in stills:
+            assert rows[c.workflows[0]]["entry_current"] is True, \
+                "a seeded entry does not read as current"
+        fed_wid = stills[2].workflows[0]
+        assert len(rows[fed_wid]["entry"]["inputs"]) == 1, \
+            "the fed member's recorded input is not in the payload"
+        assert rows[stills[0].workflows[0]]["entry"]["inputs"] == [], \
+            "an unfed member's entry does not record that it was fed nothing"
+        return {"rows": rows, "stills": stills, "fed_wid": fed_wid}
 
-    def real_smoke_note():
+    _mixed_holder = {}
+    _mixed = staged(_mixed_holder, _mixed_setup)
+
+    def mixed_group():
+        ctx = _mixed()
+        rows = ctx["rows"]
+        stills = ctx["stills"]
+        spa_goto(pg, base)
+        grp = pg.locator("details.smoke-group",
+                         has=pg.locator(f'b:text-is("{rows[stills[0].workflows[0]]["label"]}")'))
+        assert grp.count() == 1, "the still cases are not in one comparison group"
+        grp.evaluate("d => { d.open = true; }")
+        area = grp.locator(":scope > details.smoke-prompt-area")
+        area.evaluate("d => { d.open = true; }")
+        ask_text = area.inner_text()
+        assert "They were not all fed the same thing" in ask_text, \
+            "the group does not word that its runs were fed differently"
+        assert "What they were given" not in ask_text, \
+            "the group presents one member's input as what they were all given"
+        assert area.locator(".smoke-input").count() == 0, \
+            "an input picture renders in the group's shared area"
+        ctx["grp"] = grp
+
+    def mixed_members():
+        ctx = _mixed()
+        rows = ctx["rows"]
+        stills = ctx["stills"]
+        fed_wid = ctx["fed_wid"]
+        grp = ctx["grp"]
+        # The fed member stands in the group (its own showing of
+        # what it was given is issue #919's, above).
+        fed_cell = grp.locator(".compare-cell",
+                               has=pg.locator(f'b:text-is("{rows[fed_wid]["label"]}")'))
+        assert fed_cell.count() == 1, "the fed member is not in the group"
+        for c in stills[:2]:
+            cell = grp.locator(".compare-cell",
+                               has=pg.locator(f'b:text-is("{rows[c.workflows[0]]["label"]}")'))
+            assert cell.count() == 1, "an unfed member is not in the group"
+            assert cell.locator(".smoke-input").count() == 0, \
+                "an input picture renders on an unfed member's item"
+            assert "What this one was given" not in cell.inner_text(), \
+                "an unfed member's item claims an input"
+        pg.screenshot(path=str(shots / "46-real-smoke-mixed-inputs.png"))
+
+    r.step("real mode: one member's auto-attached input is that member's, never the group's", mixed_group)
+    r.step('real mode: the fed member stands in the group; the unfed members claim no input', mixed_members)
+    def mixed_cleanup():
+        os.environ.pop("DD_SMOKE_FILE", None)
+    r.step('real mode mixed inputs: the ledger override is lifted', mixed_cleanup)
+
+    def note_form():
         # A note left through the page on a case with a run on record
         # (the seeded guide-redraw pass) — and, since issue #849, the
         # acceptance walk for the person's verdict: the checks passed
@@ -4742,6 +5140,16 @@ def real_mode_scenario(p, browser, game: Path, shots: Path, tag: str) -> Run:
         assert box.count() == 1, "a row with a result does not offer the note form"
         assert block.locator("input[type='checkbox']").count() == 0, \
             "a passed case's note form still asks for a separate flag tick"
+
+    def note_verdict():
+        case = "workflow:guide-redraw"
+        data = r.api("/smoke")[1]
+        brow = next(row for row in data["workflows"] if row["case"] == case)
+        item = spa_item(pg, brow["label"])
+        before = data["flagged"]
+        spa_open_item(item)
+        block = item.locator(".smoke-notes").first
+        box = block.locator("textarea.note-input")
         box.scroll_into_view_if_needed()
         box.fill("The checks passed this, but the pose is wrong.")
         save = block.get_by_role("button", name="Save the note")
@@ -4775,6 +5183,13 @@ def real_mode_scenario(p, browser, game: Path, shots: Path, tag: str) -> Run:
             "the note was saved as a flag instead of standing as the verdict"
         assert item.locator(".smoke-face-qual").first.inner_text() == "person fail", \
             item.inner_text()
+
+    def note_close_out():
+        case = "workflow:guide-redraw"
+        data = r.api("/smoke")[1]
+        brow = next(row for row in data["workflows"] if row["case"] == case)
+        item = spa_item(pg, brow["label"])
+        before = data["flagged"]
         # Marking the note done is the deliberate close-out: the
         # verdict lifts and the case is simply passed again. The
         # exchange is driven on the note's own line in the history
@@ -4805,6 +5220,13 @@ def real_mode_scenario(p, browser, game: Path, shots: Path, tag: str) -> Run:
         assert data["flagged"] == before, "closing the note out changed the flag count"
         pg.wait_for_selector("text=Closed out by", state="attached")
         pg.wait_for_selector(f"text={words}", state="attached")
+
+    def note_draft():
+        case = "workflow:guide-redraw"
+        data = r.api("/smoke")[1]
+        brow = next(row for row in data["workflows"] if row["case"] == case)
+        item = spa_item(pg, brow["label"])
+        block = item.locator(".smoke-notes").first
         # A draft in the fresh note box, typed while another note lands
         # through the API: the live beat rebuilds the row around it and
         # the words, the focus and the caret stay exactly as typed.
@@ -4826,9 +5248,13 @@ def real_mode_scenario(p, browser, game: Path, shots: Path, tag: str) -> Run:
         assert box.input_value() == "A draft that must not be lost — still typing", \
             "typing through the refresh lost or reordered words"
         pg.screenshot(path=str(shots / "57-real-smoke-note.png"), full_page=True)
-    r.step("real mode: a note on a passed result is her fail verdict until marked done; a draft survives the live beat", real_smoke_note)
 
-    def real_smoke_save_stays_put():
+    r.step('real mode: a note on a passed result is her fail verdict until marked done; a draft survives the live beat', note_form)
+    r.step('real mode: the note saved on the page stands as her fail verdict while the machine state stays pass', note_verdict)
+    r.step('real mode: marking the note done lifts the verdict and keeps its resolution on the record', note_close_out)
+    r.step('real mode: a draft in the note box survives the live beat — words, focus and caret', note_draft)
+
+    def save_editor():
         # Saving a smoke note used to redraw the whole page (focus fell
         # to the page body) while the toast's room-making padded the view
         # by the scroll depth — the page leapt away and snapped back.
@@ -4901,6 +5327,13 @@ def real_mode_scenario(p, browser, game: Path, shots: Path, tag: str) -> Run:
                 break
             last_h = h
             pg.wait_for_timeout(150)
+
+    def save_measured():
+        case = "workflow:qwen-int8-edit"
+        labels = {row["case"]: row["label"] for row in r.api("/smoke")[1]["workflows"]}
+        cell = spa_item(pg, labels[case])
+        block = cell.locator(".smoke-notes").last
+        save = block.get_by_role("button", name="Save the note")
         save.evaluate("el => el.scrollIntoView({block: 'center'})")
 
         def block_top():
@@ -4935,7 +5368,9 @@ def real_mode_scenario(p, browser, game: Path, shots: Path, tag: str) -> Run:
         assert any(n["text"] == "A note saved without the page jumping"
                    for n in rows[case]["notes"]), rows[case]["notes"]
         pg.screenshot(path=str(shots / "58-real-smoke-save.png"), full_page=True)
-    r.step("real mode: smoke save — scroll and focus stay put, the toast makes no leap", real_smoke_save_stays_put)
+
+    r.step('real mode: smoke save — scroll and focus stay put, the toast makes no leap', save_editor)
+    r.step("real mode: smoke save — the notes block's screen position and the focus hold across the save", save_measured)
     ctx.close()
     server.shutdown()
     server.server_close()
