@@ -18,12 +18,16 @@ from depthdriver.config.load import load_game
 from depthdriver.core.backends import FilesBackend, SqliteBackend, _marks_rows, copy_store, db_path_for
 from depthdriver.core.store import Layout, Store
 from depthdriver.config.host import load_host
+from depthdriver.catalog.bricks import resolve_brick
+from depthdriver.core import catalog
 from depthdriver.data import (LORE_EXTS, SOURCES, add_link, add_ref, add_ref_rule,
-                              approve_fill, create_subject, find, find_links, get, graph,
+                              all_associations, approve_fill, association_feed, association_words,
+                              brick_ref_declaration, create_subject, find, find_links, get, graph,
                               linked_flags, place_ref, ref_tree, reject_fill, remove_ref,
                               remove_ref_rule, rule_feed, rule_words, seed_ref, set_field,
                               subject_fills, subject_ref_rules, tag_pool, type_ref_rules,
-                              update_link, upload_lore, use_words, write_data_export)
+                              update_link, upload_lore, use_words,
+                              workflow_ref_declaration, write_data_export)
 from depthdriver.data.progression import load_progression
 from depthdriver.data.suggest import ollama_ask, suggest_tags
 
@@ -533,6 +537,92 @@ def cmd_refs_rule_remove(args) -> int:
     return 0
 
 
+def _show_association(store, type_id, subject_id, assoc, feed) -> None:
+    """One association as refs-associations shows it: the sentence, then —
+    with a subject — the pictures it would feed from that subject's pool."""
+    print(f"  {association_words(store.game, type_id, assoc)}")
+    if feed is None:
+        return
+    if feed["fed"]:
+        print(f"      would feed: {', '.join(e['name'] for e in feed['fed'])}")
+    else:
+        print("      would feed: nothing yet — what it names holds no pictures")
+    decl = assoc.get("decl") or {}
+    for name in feed["empty"]:
+        words = (use_words(store.game, type_id, name) if name in (decl.get("families") or [])
+                 else f"the {name} set")
+        print(f"      ({words} holds no picture yet)")
+    for path in feed["missing"]:
+        print(f"      ({Path(path).name} names a file that is not there)")
+
+
+def cmd_refs_associations(args) -> int:
+    try:
+        store = _store(args)
+        game = store.game
+        subject = _split(args.subject) if args.subject else None
+        if args.workflow and args.brick:
+            raise ValueError("name a workflow or a brick, not both")
+        if args.step and not args.brick:
+            raise ValueError("--step names a step of the brick --brick names")
+        rows: list[tuple[dict, str | None]] = []
+        if args.workflow:
+            decl = workflow_ref_declaration(game, args.workflow)
+            w = catalog.workflow(args.workflow)
+            if decl is None:
+                print(f"the {w.get('label') or args.workflow} workflow declares no refs — "
+                      f"runs through it bring no pictures of their own")
+                return 0
+            rows = [({"decl": decl, "via": f"workflow:{args.workflow}",
+                      "name": f"the {w.get('label') or args.workflow} workflow"}, None)]
+        elif args.brick:
+            decl = brick_ref_declaration(game, args.brick, args.step)
+            doc = resolve_brick(game.root, args.brick)
+            label = doc.get("label") or doc.get("id")
+            if decl is None:
+                whose = (f"the {label} brick's {args.step} step" if args.step
+                         else f"the {label} brick")
+                print(f"{whose} declares no refs — runs through it bring no pictures of their own")
+                return 0
+            via = f"brick:{doc.get('id')}" + (f"/{args.step}" if args.step else "")
+            name = f"the {label} brick" + (f"'s {args.step} step" if args.step else "")
+            rows = [({"decl": decl, "via": via, "name": name}, None)]
+        else:
+            rows = all_associations(game)
+    except ValueError as exc:
+        print(f"{NAME}: {exc}")
+        return 1
+    if args.json:
+        out = []
+        for assoc, refusal in rows:
+            row = {"via": assoc["via"], "decl": assoc["decl"],
+                   "words": association_words(game, subject[0] if subject else "", assoc)}
+            if refusal:
+                row["refusal"] = refusal
+            if subject and not refusal:
+                feed = association_feed(store, subject[0], subject[1], assoc)
+                row["would_feed"] = [e["name"] for e in feed["fed"]]
+                row["empty"] = feed["empty"]
+                row["missing"] = feed["missing"]
+            out.append(row)
+        print(json.dumps(out, indent=1))
+        return 0
+    if not rows:
+        print("no workflow or brick declares refs — nothing autoconfigures; "
+              "runs are fed by the pick, the Situations, the default and the style lock")
+        return 0
+    print("Ref associations (what workflows and bricks declare they work from):")
+    for assoc, refusal in rows:
+        if refusal:
+            print(f"  {assoc['name']}: {refusal}")
+            continue
+        feed = (association_feed(store, subject[0], subject[1], assoc)
+                if subject else None)
+        _show_association(store, subject[0] if subject else "",
+                          subject[1] if subject else "", assoc, feed)
+    return 0
+
+
 def _show_fill_report(report: dict) -> None:
     """A fill run's outcome in words: what waits, what landed, what didn't."""
     for row in report["proposed"]:
@@ -972,6 +1062,14 @@ def add_parser(sub) -> None:
     rrr.add_argument("--by", help="who wrote it (default: [me] name in the host file)")
     rrr.add_argument("--json", action="store_true", help="print the record's refs")
     rrr.set_defaults(fn=cmd_refs_rule_remove)
+    ras = d.add_parser("refs-associations", help="show the ref associations: the refs: declarations workflows and bricks carry — the pictures they declare they work from, which runs through them are fed automatically (with --subject, what each would feed from that subject's pool)")
+    ras.add_argument("--workflow", help="show one workflow's declaration, by id")
+    ras.add_argument("--brick", help="show one brick's declaration, by name (paperdoll or paperdoll@1)")
+    ras.add_argument("--step", help="with --brick: show one named step's declaration instead of the whole brick's")
+    ras.add_argument("--subject", help="also answer what each association would feed, for this subject (type/id)")
+    ras.add_argument("--game", default=argparse.SUPPRESS)
+    ras.add_argument("--json", action="store_true", help="print the declarations as data")
+    ras.set_defaults(fn=cmd_refs_associations)
     rf = d.add_parser("refs-fill", help="grow a subject's planned ref tree from its sample source: every gap worth filling is made, judged by the ref-fill checks (with the tune repair chance), and lands as a proposed fill — approve it into the pool with refs-fill-approve")
     rf.add_argument("subject", help="the subject, as type/id")
     rf.add_argument("--only", help="fill only these families or slots, comma-separated (default: every gap worth filling; naming a slot is also the way back into one whose fill you rejected)")
