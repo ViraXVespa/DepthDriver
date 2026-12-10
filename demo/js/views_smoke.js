@@ -353,9 +353,28 @@ function corroborationKids(corr) {
   return kids;
 }
 
+// A review that could not run (issue #811): the attempt errored
+// before any review happened, and the entry's review_error trace is
+// the only record — a different state from "couldn't judge", where a
+// review DID run and no verdict could be read from it. The trace
+// speaks only about the run it names (its fingerprint is the run's),
+// so the match is the whole currency test.
+function reviewErrorOf(e) {
+  if (!e || e.review) return null;
+  const err = e.review_error;
+  return err && err.fingerprint === e.fingerprint ? err : null;
+}
+
 function reviewBlock(e) {
   const r = e.review;
-  if (!r) return null;
+  if (!r) {
+    const err = reviewErrorOf(e);
+    if (!err) return null;
+    const kids = (err.problems || []).map((p) => h("p", { class: "small" }, p));
+    if (err.at) kids.push(h("p", { class: "small muted" }, when(err.at)));
+    return h("details", { class: "details" },
+      h("summary", {}, "VL review — could not run"), ...kids);
+  }
   const corr = r.corroboration || null;
   const title = corr && corr.flag_written ? "Mesh corroboration — flagged, backed by measurement"
     : corr && corr.state === "flagged" ? "Mesh review — a claim was checked and backed"
@@ -899,6 +918,7 @@ function faceQualifier(row) {
     else if (corr && (corr.state === "unverified" || corr.state === "not_run")) words = "Unverified suspicion";
     else if (r && r.outcome === "fail") words = "VL review: needs a look";
     else if (r && r.outcome === "unparseable") words = "VL review: couldn't judge";
+    else if (row.entry_current && reviewErrorOf(row.entry)) words = "VL review: could not run";
     else if ((row.flagged || 0) > 0) words = "Flagged for a look";
     else if (row.state === "unjudged") words = "Couldn't judge";
   }

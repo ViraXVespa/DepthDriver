@@ -27,6 +27,32 @@ Op cases (a programmatic op on a planted grid, `op:<op-id>` /
 `op:<op-id>@<brick>`) are reported the same way — their own rows in their
 own section, with their own states and entries, and their own covered
 count in the text report; the headline counts stay workflows and actions.
+
+The accounting vocabulary (issue #811): one name per state, the same name
+on every surface — this read, the watcher's log, the studio Smoke page —
+so two true numbers never again answer different questions under one
+word (the 2026-12-09 read where coverage said "0 stale" while the watch
+said "11 cases still owed"). A case's run state is one of the STATES
+below. The cases that still need a run are **awaiting a run** (never
+run, out of date, interrupted, or owed a prompt-recording redo); the
+parts are always named beside the group, so the count stays checkable.
+A case whose current run failed its checks carries a **failed verdict**:
+the verdict stands and the case awaits nothing — the watcher re-running
+it once a session is the watcher's work list, not the case's state. A
+failed verdict has two possible sources, and the failed figure always
+names which: a **machine fail** (the checkers' verdict, the state
+above) and a **person fail** (issue #849) — a person's outstanding
+note on a passed run, standing as her fail verdict on that run in the
+Failed band, the Reviewed pool, and the failed count, with the person
+as its source. A person fail rides the verdict layer beside the run
+state, the way the review standings do: the run state stays pass (the
+machine's record is not rewritten), so the run-state parts still sum
+to the case total and the failed figure names its two sources. A
+current judged run that takes a review carries one review standing
+(see review_state): **judged**, **awaiting judgement**, **failed to
+judge**, or **review could not run**. Every figure on every surface is
+built from these definitions and names its parts, so the parts visibly
+sum to the total they are counted from.
 The report also carries `code`: the checkout stamp of the code that
 computed it (issue #833), so every surface showing the figures — this
 text report, the studio Smoke page, the MCP read — can name the code
@@ -52,6 +78,19 @@ FRESH = verdicts_mod.JUDGED
 # by a guard test, so a state added here is the only edit a new one needs.
 STATES = ("pass", "fail", "unjudged", "interrupted", "stale", "never", "no-prompt",
           "skipped", "missing", "workflow-only", "uncovered", "not-wired")
+
+# The run states that still need a run — the group every surface names
+# "awaiting a run" (issue #811). A failed verdict is deliberately NOT in
+# this group: the verdict stands, and the watcher's once-a-session
+# re-run of a failure is the watcher's work list, not the case's state.
+AWAITING_RUN = ("never", "stale", "interrupted", "no-prompt")
+
+# The name of each awaiting-a-run part, as the accounting lines spend it.
+_AWAITING_WORDS = {"never": "never run", "stale": "out of date",
+                   "interrupted": "interrupted", "no-prompt": "prompt not recorded"}
+
+# The review standings a current judged run can carry (see review_state).
+REVIEW_STATES = ("judged", "awaiting", "failed-to-judge", "could-not-run")
 
 
 def _ask_of(case) -> dict | None:
@@ -169,6 +208,57 @@ def case_state(case, doc: dict) -> str:
     return verdict
 
 
+def review_state(case, doc: dict) -> str | None:
+    """The review standing of a case's current run, in the accounting
+    vocabulary (issue #811) — one of REVIEW_STATES, or None when no
+    review applies: no current judged run (nothing ran, the run is
+    out of date, or it recorded no prompt and is owed its generation
+    redo first — the redo is what gets reviewed), a judge that takes
+    no VL review, or a declared skip. Otherwise:
+
+      judged           a review of the current run came back with a
+                       verdict (pass or fail)
+      failed-to-judge  the review ran and no verdict could be read
+                       from it, under the current review contract
+      awaiting         owed a review and never attempted — or returned
+                       to owed because its failed-to-judge review
+                       predates the current contract (issue #812)
+      could-not-run    owed, and the last attempt errored before any
+                       review happened; the entry's review-error
+                       trace is the record
+
+    The owed question itself is review.review_owed's to answer; this
+    function names what that predicate already decides, so the
+    watcher's work list and this read can never drift apart."""
+    if case is None or case.skip or case.judge not in review_mod.REVIEWABLE_JUDGES:
+        return None
+    entry = (doc.get("cases") or {}).get(case.id)
+    if entry is None or entry.get("fingerprint") != case.fingerprint:
+        return None
+    if entry.get("verdict") not in verdicts_mod.JUDGED:
+        return None
+    if not isinstance(entry.get("request"), dict):
+        return None
+    if not any(ref.get("kind") == review_mod.kept_kind(case)
+               for ref in entry.get("artifacts") or []):
+        return None
+    review = entry.get("review")
+    if isinstance(review, dict) and review.get("fingerprint") == entry.get("fingerprint"):
+        if review.get("outcome") != "unparseable":
+            return "judged"
+        if (review.get("contract") or 0) >= review_mod.CONTRACT_VERSION:
+            return "failed-to-judge"
+        # Failed to judge under an older contract: the failure was the
+        # review path's, and the case is owed again (issue #812).
+        return "awaiting"
+    if review_mod.review_owed(case, doc):
+        error = entry.get("review_error")
+        if isinstance(error, dict) and error.get("fingerprint") == entry.get("fingerprint"):
+            return "could-not-run"
+        return "awaiting"
+    return None
+
+
 def coverage(doc: dict | None = None, notes_doc: dict | None = None,
              cases: list | None = None, stamp=None) -> dict:
     """Coverage from a ledger document. When a notes document is given (see
@@ -187,7 +277,11 @@ def coverage(doc: dict | None = None, notes_doc: dict | None = None,
     `proof_failed` — the coverage layer's own boundary (see
     proof_failed()): the row's failure is machine-proven and needs no
     eyes; and `person_fail` — the person's note standing as the fail
-    verdict on a passed case (see person_fail()), when one stands."""
+    verdict on a passed case (see person_fail()), when one stands.
+    Each row also carries `review_state` — the review standing
+    of its current run in the accounting vocabulary (issue #811) —
+    and the report carries the `reviews` counts those standings sum
+    to over the headline rows."""
     doc = doc if doc is not None else ledger_mod.load()
     notes_doc = notes_doc if notes_doc is not None else {}
     # The code these figures are computed with (issue #833): the
@@ -290,10 +384,16 @@ def coverage(doc: dict | None = None, notes_doc: dict | None = None,
     counts: dict[str, int] = {}
     for row in workflows + actions:
         counts[row["state"]] = counts.get(row["state"], 0) + 1
+    by_id = {c.id: c for c in all_cases}
     for row in workflows + actions + territory + ops:
         row_notes = notes_mod.for_case(notes_doc, row["case"]) if row.get("case") else []
         row["notes"] = row_notes
         row["flagged"] = sum(1 for n in row_notes if notes_mod.is_outstanding(n))
+        # The review standing of the row's current run, in the
+        # accounting vocabulary (issue #811) — the same name on the
+        # studio Smoke page and in the watcher's log.
+        row["review_state"] = (review_state(by_id.get(row["case"]), doc)
+                               if row.get("case") else None)
         # The review queue's facts (issue #561): a review or a skip
         # counts only while it still speaks about the run on record —
         # a later run is a new result and queues for eyes afresh.
@@ -313,9 +413,21 @@ def coverage(doc: dict | None = None, notes_doc: dict | None = None,
                      for note in case_notes
                      if notes_mod.is_outstanding(note)
                      and note.get("by") in (review_mod.AUTHOR, review_mod.CORROBORATION_AUTHOR))
+    # The review accounting, over the same headline rows the run counts
+    # cover: how many current runs a review applies to, and how they
+    # split across the standings — the four parts sum to the total, so
+    # the read reconciles with the watcher's review work and the Smoke
+    # page's review figures (issue #811).
+    reviews = {"total": 0, "judged": 0, "awaiting": 0,
+               "failed-to-judge": 0, "could-not-run": 0}
+    for row in workflows + actions:
+        if row["review_state"]:
+            reviews["total"] += 1
+            reviews[row["review_state"]] += 1
     return {"workflows": workflows, "actions": actions, "territory": territory,
             "ops": ops, "code": {"checkout": code},
             "models": [models[k] for k in sorted(models)], "counts": counts,
+            "reviews": reviews,
             "flagged": notes_mod.flagged_count(notes_doc),
             "vl_flagged": vl_flagged,
             "resolved": notes_mod.resolved_count(notes_doc),
@@ -413,6 +525,40 @@ def _line(row: dict, doc_cases: dict) -> str:
     return f"  [{_STATE_WORDS.get(state, state)}] {row['id']} — {row['label']}{extra}"
 
 
+def _accounting_parts(counts: dict) -> list[str]:
+    """The accounting line's parts, in vocabulary order (issue #811):
+    every state present in the counts, named — so the parts visibly sum
+    to the total they are counted from. The awaiting-a-run group always
+    names its parts (never run / out of date / interrupted / prompt not
+    recorded): the group is the shared word, the parts are the proof it
+    is one number, not several questions under one word."""
+    parts = []
+    if counts.get("pass"):
+        parts.append(f"{counts['pass']} covered")
+    awaiting = {state: counts.get(state, 0) for state in AWAITING_RUN}
+    owed = sum(awaiting.values())
+    if owed:
+        kinds = ", ".join(f"{awaiting[state]} {_AWAITING_WORDS[state]}"
+                          for state in AWAITING_RUN if awaiting[state])
+        parts.append(f"{owed} awaiting a run ({kinds})")
+    if counts.get("fail"):
+        n = counts["fail"]
+        parts.append(f"{n} failed verdict{'s' if n != 1 else ''}")
+    if counts.get("unjudged"):
+        parts.append(f"{counts['unjudged']} unjudged by the checkers")
+    if counts.get("skipped"):
+        parts.append(f"{counts['skipped']} declared skipped")
+    if counts.get("missing"):
+        parts.append(f"{counts['missing']} with no case yet")
+    if counts.get("workflow-only"):
+        parts.append(f"{counts['workflow-only']} proven only through their workflows")
+    if counts.get("uncovered"):
+        parts.append(f"{counts['uncovered']} uncovered")
+    if counts.get("not-wired"):
+        parts.append(f"{counts['not-wired']} not set up")
+    return parts
+
+
 def render_text(cov: dict, skip_reasons: dict[str, str] | None = None) -> str:
     skip_reasons = skip_reasons or {}
     # The figures name the code they were computed with, directly
@@ -441,30 +587,35 @@ def render_text(cov: dict, skip_reasons: dict[str, str] | None = None) -> str:
         lines.append(f"  [{_STATE_WORDS.get(m['state'], m['state'])}] {m['file']} (in {', '.join(m['workflows'])})")
     counts = cov["counts"]
     total = len(cov["workflows"]) + len(cov["actions"])
-    # The failed figure names its sources (issue #849): the checkers'
-    # failures (the fail state above) and the person fails — passed
-    # cases standing failed on a person's note. The run-state parts
-    # still sum to the total: a person fail's state stays pass, and
-    # this figure is the verdict count, not a state.
-    machine_failed = counts.get("fail", 0)
+    parts = _accounting_parts(counts)
+    lines += ["", f"Covered: {counts.get('pass', 0)} of {total} workflows and actions"
+                  + (f" — {'; '.join(parts)}." if parts else ".")]
+    # The failed figure names its sources (issue #849): the state
+    # parts above count the checkers' verdicts; a person fail is a
+    # passed result standing failed on a person's note, so it is
+    # named here with the person as its source, and the failed
+    # figure a reader adds up is the two together. The state parts
+    # still sum to the total: a person fail's state stays pass.
     person_failed = cov.get("person_failed", 0)
-    failed = (f"{machine_failed + person_failed} failed "
-              f"({machine_failed} machine, {person_failed} person)"
-              if person_failed else f"{machine_failed} failed")
-    tail = (f"{counts.get('never', 0)} never run, {counts.get('stale', 0)} stale, "
-            f"{failed}, {counts.get('unjudged', 0)} unjudged")
-    if counts.get("interrupted"):
-        tail += f", {counts['interrupted']} interrupted (owed again)"
-    if counts.get("no-prompt"):
-        tail += f", {counts['no-prompt']} prompt not recorded (redo queued, back of the queue)"
-    lines += ["", f"Covered: {counts.get('pass', 0)} of {total} workflows and actions; {tail}."]
+    if person_failed:
+        machine_failed = counts.get("fail", 0)
+        lines.append(f"Failed in all: {machine_failed + person_failed} "
+                     f"({machine_failed} machine, {person_failed} person) — "
+                     "the person fails are passed results standing failed "
+                     "on a person's note (the rows above name them).")
+    reviews = cov.get("reviews") or {}
+    if reviews.get("total"):
+        lines.append(f"Reviews: of the {reviews['total']} current runs a review applies to, "
+                     f"{reviews['judged']} judged, {reviews['awaiting']} awaiting judgement, "
+                     f"{reviews['failed-to-judge']} failed to judge, "
+                     f"{reviews['could-not-run']} could not run.")
     if cov.get("ops"):
         op_states: dict[str, int] = {}
         for r in cov["ops"]:
             op_states[r["state"]] = op_states.get(r["state"], 0) + 1
-        lines.append(f"Op cases covered: {op_states.get('pass', 0)} of {len(cov['ops'])}; "
-                     f"{op_states.get('never', 0)} never run, {op_states.get('stale', 0)} stale, "
-                     f"{op_states.get('fail', 0)} failed.")
+        op_parts = _accounting_parts(op_states)
+        lines.append(f"Op cases covered: {op_states.get('pass', 0)} of {len(cov['ops'])}"
+                     + (f" — {'; '.join(op_parts)}." if op_parts else "."))
     person_flagged = cov.get("flagged", 0) - cov.get("vl_flagged", 0)
     if person_flagged:
         lines.append(f"Flagged for a look by a person: {person_flagged} note{'s' if person_flagged != 1 else ''} "

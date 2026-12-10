@@ -80,7 +80,7 @@
     },
     "refs": {
       "type": "object",
-      "description": "The subject's reference pictures: a pool of entries (each a content-relative path, its family and slot when placed, and where it came from), the subject's selection rules (ref_rules), its own added slots, and the sample source the pool was seeded from. The planned tree the pool is organised by is computed from the reference families, never stored.",
+      "description": "The subject's reference pictures: a pool of entries (each a content-relative path, its family and slot when placed, and where it came from), the subject's selection rules (ref_rules), its own added slots, the sample source the pool was seeded from, and the record of generated gap fills (fills) — each fill names its family and slot, the picture it made when one survived the ref-fill checks, and where it stands: proposed, approved, rejected, failed or unjudged. The planned tree the pool is organised by is computed from the reference families, never stored.",
       "properties": {
         "pool": {
           "type": "array",
@@ -158,6 +158,54 @@
             "string",
             "null"
           ]
+        },
+        "fills": {
+          "type": "array",
+          "description": "Generated gap fills (slice 4, #768), in the order they were made. A fill that passed the ref-fill checks stands proposed until it is approved into the pool (or the family's auto-accept took it straight in); a rejected fill keeps its reason; a failed or unjudged attempt keeps the checks that turned it back.",
+          "items": {
+            "type": "object",
+            "required": [
+              "family",
+              "slot",
+              "state"
+            ],
+            "properties": {
+              "family": {
+                "type": "string"
+              },
+              "slot": {
+                "type": "string"
+              },
+              "state": {
+                "type": "string",
+                "enum": [
+                  "proposed",
+                  "approved",
+                  "rejected",
+                  "failed",
+                  "unjudged"
+                ]
+              },
+              "path": {
+                "type": "string"
+              },
+              "from": {
+                "type": "string"
+              },
+              "reason": {
+                "type": "string"
+              },
+              "auto": {
+                "type": "boolean"
+              },
+              "simulated": {
+                "type": "boolean"
+              },
+              "at": {
+                "type": "string"
+              }
+            }
+          }
         }
       }
     },

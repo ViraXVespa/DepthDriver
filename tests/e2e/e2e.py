@@ -370,6 +370,58 @@ def scenario(p, browser, base: str, shots: Path, tag: str, game_root: Path, seed
         pg.wait_for_url("**/s/linked-subject/step/start")
     r.step("hold to edit: long-press a subject row, a step row and a linked subject, each offers Edit to its step", hold_to_edit)
 
+    def link_props():
+        # Relation-model slice 5 (#776): a link's stance and register read as
+        # chips on the subject page, and the Connect form picks stance from
+        # the declared scale. The guards relation is declared on this run's
+        # temp copy of the game only — the fixture file itself is untouched.
+        rel_file = game_root / "depthdriver" / "relations.yaml"
+        everyone = ", ".join(types)
+        rel_file.write_text(rel_file.read_text(encoding="utf-8") +
+            f"- {{id: guards, from: [{everyone}], to: [{everyone}], inverse: guarded_by, "
+            "props: {stance: {kind: choice, values: [lethal, hostile, resentful, wary, instrumental, dutiful, fond, devoted], many: true}, register: text, note: text}}\n",
+            encoding="utf-8")
+        st, out = r.api("/subjects", {"type": deep, "name": "Guarded Subject", "id": "guarded-subject"})
+        assert st == 200, out
+        st, out = r.api("/subjects", {"type": deep, "name": "Second Guard", "id": "second-guard"})
+        assert st == 200, out
+        # Stored out of scale order on purpose: the page must show the
+        # scale's order (lethal before dutiful), not the stored order, and
+        # the note stays in the record — the row carries stance and register.
+        st, out = r.api(f"/data/{deep}/{sid}/links", {"rel": "guards", "target": f"{deep}/guarded-subject",
+                        "props": {"stance": ["dutiful", "lethal"], "register": "two-word radio orders", "note": "on the gate watch"}})
+        assert st == 200, out
+        go("/")
+        pg.wait_for_selector("a.start-row")
+        go(f"/s/{sid}")
+        door = pg.locator("details.door[data-door='links']")
+        if not door.evaluate("el => el.open"):
+            door.locator("> summary").click()
+        row = door.locator(".link-row:has-text('Guarded Subject')")
+        row.locator(".chip.prop").first.wait_for()
+        chips = row.locator(".chip.prop").all_inner_texts()
+        assert chips == ["Stance: lethal", "Stance: dutiful", "two-word radio orders"], chips
+        shot("40-link-props", full=True)
+        # The Connect form: stance is picked from the declared scale, in its
+        # declared order — the eight words, lowest disposition first.
+        form = door.locator("details.card", has_text="Link to something")
+        form.locator("> summary").click()
+        form.locator("select").first.select_option("guards")
+        pick = form.locator(".chips-pick .chip")
+        scale = ["lethal", "hostile", "resentful", "wary", "instrumental", "dutiful", "fond", "devoted"]
+        assert pick.all_inner_texts() == scale, pick.all_inner_texts()
+        pick.filter(has_text="lethal").click()
+        pick.filter(has_text="fond").click()
+        form.locator("input[type='text']").first.fill("short orders only")
+        form.locator("select").nth(1).select_option(f"{deep}/second-guard")
+        form.locator("button:has-text('Connect')").click()
+        made = door.locator(".link-row:has-text('Second Guard')")
+        made.locator(".chip.prop").first.wait_for()
+        chips = made.locator(".chip.prop").all_inner_texts()
+        assert chips == ["Stance: lethal", "Stance: fond", "short orders only"], chips
+        shot("41-link-form", full=True)
+    r.step("link props: stance and register read as chips on the subject page; the Connect form picks stance from the declared scale", link_props)
+
     def locked():
         third = plan[2]
         go(f"/s/{sid}/step/{third['id']}")

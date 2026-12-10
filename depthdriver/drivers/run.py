@@ -125,8 +125,10 @@ def _ref_record(entry: dict, game) -> dict:
     reader can find it by — a pool entry's record path stands as assembled;
     a style ref's composed absolute path is named relative to the game's
     content folder when it lives under it — the file's name, and who chose
-    it (`chose`), with the family and slot for a pool entry, and `via` (the
-    level whose Situation chose it: "subject" or "type") for a rule's."""
+    it (`chose`), with the family and slot for a pool entry, and `via` for
+    a rule's (the level whose Situation chose it: "subject" or "type") or
+    an association's (the workflow or brick that declared it:
+    "workflow:<id>", "brick:<id>", "brick:<id>/<step>")."""
     path = str(entry["path"])
     if entry.get("chose") == "style" and Path(path).is_absolute():
         try:
@@ -260,7 +262,9 @@ def plan(game, kind: str, *, type_id: str, step: str, subject: str | None = None
     run alone — they lead the run's references; `drop` names refs (pool entries, or style
     refs by path or file name) to leave out of this run. The pick is spent with the run;
     the pool underneath is untouched. With a store and subject, the run's references are
-    assembled from the pool — the pick, then the Situations (selection rules, issue #767)
+    assembled from the pool — the pick, then the workflow/brick associations (issue #769:
+    the `refs:` declarations the workflow, the brick the step came through, and the step
+    itself carry), then the Situations (selection rules, issue #767)
     the subject and its type carry for this run's step, workflow kind and workflow, then
     the game default (the subject's identity entries), then the style lock's refs as the
     floor — unless a suppression stands over the whole assembly (a recipe's `lock: false`,
@@ -350,7 +354,7 @@ def plan(game, kind: str, *, type_id: str, step: str, subject: str | None = None
         # never quietly keep, or quietly lose, the pool's contribution.
         suppressed = solo or recipe.get("lock") is False
         if store is not None and subject and not suppressed:
-            from depthdriver.data.refs import assemble_refs
+            from depthdriver.data.refs import assemble_refs, associations_for_run
 
             try:
                 assembly = assemble_refs(store, type_id, subject, style_paths,
@@ -358,7 +362,9 @@ def plan(game, kind: str, *, type_id: str, step: str, subject: str | None = None
                                          room=len(slots) - len(pictures),
                                          refuse_overflow=not pictures,
                                          situation={"step": step, "kind": w["kind"],
-                                                    "workflow": w["id"]})
+                                                    "workflow": w["id"]},
+                                         associations=associations_for_run(
+                                             game, type_id, step, w))
             except ValueError as exc:
                 raise RunError(str(exc)) from None
             pictures += [entry["file"] for entry in assembly["fed"]]

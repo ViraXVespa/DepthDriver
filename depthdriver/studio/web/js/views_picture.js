@@ -625,7 +625,18 @@ export async function action({ params, query }) {
   let refsBlock = null;
   if (runPlan && runPlan.refs && (runPlan.refs.error || runPlan.refs.fed.length || runPlan.refs.pool.length)) {
     const refsNode = h("div", { class: "refs-block" });
+    const associationWords = (e) => {
+      const via = e.via || "";
+      if (via.startsWith("workflow:")) return "This workflow brings it — its own setup asks for it.";
+      if (via.startsWith("brick:")) {
+        const [brick, step] = via.slice("brick:".length).split("/");
+        return step ? `The ${human(brick)} brick's ${human(step)} step brings it.`
+          : `The ${human(brick)} brick brings it.`;
+      }
+      return "The workflow or brick running this brings it.";
+    };
     const choseWords = (e) => e.chose === "pick" ? "You picked this for this run."
+      : e.chose === "association" ? associationWords(e)
       : e.chose === "rule" ? (e.via === "type" ? "A Situation from its type." : "One of its Situations.")
       : e.chose === "style" ? "The style lock."
       : `${human(e.family || "")}${e.slot ? ` · ${human(e.slot)}` : ""} — goes in by default.`;
