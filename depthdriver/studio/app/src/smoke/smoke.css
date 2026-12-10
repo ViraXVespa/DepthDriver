@@ -114,7 +114,7 @@
     radial-gradient(560px 190px at 18% -70px, rgba(239, 124, 57, .14), transparent 70%),
     var(--bg);
   border-bottom: 1px solid var(--line); }
-.smoke-surface .smoke-toparea-bar { min-height: var(--tap); }
+.smoke-surface .smoke-toparea-bar { min-height: var(--tap); justify-content: flex-end; }
 /* Collapsed, the verdict steps down from the Display step to a
    status-strip step: the whole line stands, but the strip is a
    glance while scrolling, not the headline — the headline's size
