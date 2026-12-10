@@ -847,6 +847,195 @@ class MirroredLinks(unittest.TestCase):
         self.assertIn("Nothing to migrate", out)
 
 
+class StoredLinkSweep(unittest.TestCase):
+    """The `dd check` stored-link sweep (relation-model slice 3, #774;
+    design §4): reads never re-check a stored link, so a declaration
+    narrowed after the fact — a type removed, a prop dropped, a choice
+    list tightened, a relation renamed — stranded stored links flagged
+    by nothing. The sweep names each misfit with subject, relation and
+    target; a link whose relation is not declared, in a game that
+    declares others, is a note (it reads as untyped), never a problem.
+    Links are written by hand here, the way a stranded link exists:
+    past the write path's own refusals."""
+
+    GUARDS = """schema: dd.relations/1
+relations:
+- id: guards
+  from: [hero]
+  to: [hero, slime]
+  inverse: guarded_by
+  props:
+    stance: {kind: choice, values: [dutiful, lethal, devoted], many: true}
+    source: {kind: text, required: true}
+    note: text
+- {id: drops, from: [slime], to: [coin], inverse: dropped_by, props: {chance: number}}
+"""
+
+    def setUp(self):
+        self.root = fresh_game()
+        self.game = load_game(self.root)
+        self.store = Store(self.game, Layout.real(self.game))
+        self.store.create("hero", "Hero", "hero")
+        self.store.create("slime", "Green Slime", "green-slime")
+        self.store.create("coin", "Gold", "gold")
+
+    def tearDown(self):
+        cleanup(self.root)
+
+    def write_links(self, sid, links):
+        doc = self.store.load(sid)
+        doc["links"] = links
+        self.store.save(doc, propagate=False)
+
+    def rewrite_relations(self, text):
+        path = Path(self.root) / "depthdriver" / "relations.yaml"
+        path.write_text(text)
+        game = load_game(self.root)
+        return Store(game, Layout.real(game))
+
+    def fit(self, store=None):
+        from depthdriver.data import stored_link_fit
+        return stored_link_fit(store or self.store)
+
+    def test_a_link_its_declarations_refuse_is_named(self):
+        # The design's acceptance shape (the pre-#728 shape): `drops`
+        # starts from slime only, and this link — written by hand — sits
+        # on the hero. `dd check` names subject, relation and target.
+        from depthdriver.core.check import run_check
+
+        self.write_links("hero", [{"rel": "drops", "id": "gold", "chance": 0.5}])
+        problems, notes = self.fit()
+        self.assertEqual(notes, [])
+        self.assertEqual(len(problems), 1, problems)
+        self.assertIn("hero/hero", problems[0])
+        self.assertIn("'drops'", problems[0])
+        self.assertIn("coin/gold", problems[0])
+        self.assertIn("does not start from hero", problems[0])
+        self.assertTrue(any("does not start from hero" in p
+                            for p in run_check(self.game, "test")["problems"]))
+
+    def test_a_link_pointing_at_an_undeclared_type_is_named(self):
+        self.write_links("hero", [{"rel": "carries", "id": "green-slime"}])
+        problems, _ = self.fit()
+        self.assertEqual(len(problems), 1, problems)
+        self.assertIn("does not point at slime", problems[0])
+        self.assertIn("slime/green-slime", problems[0])
+
+    def test_prop_misfits_are_each_named(self):
+        store = self.rewrite_relations(self.GUARDS)
+        cases = [
+            ({"rel": "guards", "id": "green-slime", "source": "ch. 1", "mood": "calm"},
+             "has no prop 'mood'"),
+            ({"rel": "guards", "id": "green-slime", "source": "ch. 1",
+              "stance": ["dutiful", "sneaky"]},
+             "must be one of dutiful, lethal, devoted"),
+            ({"rel": "guards", "id": "green-slime", "source": "ch. 1", "stance": "dutiful"},
+             "stored as one value"),
+            ({"rel": "guards", "id": "green-slime", "source": "ch. 1",
+              "stance": ["dutiful", "dutiful"]},
+             "lists 'dutiful' twice"),
+            ({"rel": "guards", "id": "green-slime", "stance": ["dutiful"]},
+             "needs its 'source' prop"),
+            ({"rel": "drops", "id": "gold", "chance": "lots"},
+             "wants a number"),
+        ]
+        for link, why in cases:
+            holder = "green-slime" if link["rel"] == "drops" else "hero"
+            self.write_links("hero", [link] if holder == "hero" else [])
+            self.write_links("green-slime", [link] if holder == "green-slime" else [])
+            problems, notes = self.fit(store)
+            self.assertEqual(notes, [], (link, notes))
+            self.assertTrue(any(why in p for p in problems), (link, problems))
+            self.assertTrue(all(link["rel"] in p for p in problems), (link, problems))
+
+    def test_more_links_than_max_is_a_problem(self):
+        store = self.rewrite_relations(
+            "schema: dd.relations/1\nrelations:\n"
+            "- {id: uses, from: [hero], to: [slime, coin], inverse: used_by, max: 1}\n")
+        self.write_links("hero", [{"rel": "uses", "id": "gold"},
+                                  {"rel": "uses", "id": "green-slime"}])
+        problems, _ = self.fit(store)
+        self.assertEqual(len(problems), 1, problems)
+        self.assertIn("allows at most 1", problems[0])
+
+    def test_a_symmetric_max_counts_partners_from_either_side(self):
+        store = self.rewrite_relations(
+            "schema: dd.relations/1\nrelations:\n"
+            "- {id: related, from: [lore], to: [lore], inverse: related, max: 1}\n")
+        store.create("lore", "Fall of Ash", "fall-of-ash")
+        store.create("lore", "Rise of Smoke", "rise-of-smoke")
+        store.create("lore", "Ashes", "ashes")
+        self.write_links("fall-of-ash", [{"rel": "related", "id": "rise-of-smoke"}])
+        self.write_links("ashes", [{"rel": "related", "id": "fall-of-ash"}])
+        problems, _ = self.fit(store)
+        self.assertEqual(len(problems), 1, problems)
+        self.assertIn("fall-of-ash", problems[0])
+        self.assertIn("allows at most 1", problems[0])
+
+    def test_an_undeclared_relation_is_a_note_not_a_problem(self):
+        from depthdriver.core.check import run_check
+
+        self.write_links("hero", [{"rel": "owes", "id": "gold"}])
+        problems, notes = self.fit()
+        self.assertEqual(problems, [])
+        self.assertEqual(len(notes), 1, notes)
+        self.assertIn("undeclared relation 'owes'", notes[0])
+        self.assertIn("reads as untyped", notes[0])
+        self.assertIn("coin/gold", notes[0])
+        result = run_check(self.game, "test")
+        self.assertTrue(any("undeclared relation 'owes'" in n for n in result["notes"]))
+        self.assertFalse(any("owes" in p for p in result["problems"]))
+
+    def test_a_game_declaring_no_relations_sweeps_clean(self):
+        (Path(self.root) / "depthdriver" / "relations.yaml").unlink()
+        game = load_game(self.root)
+        store = Store(game, Layout.real(game))
+        self.write_links("hero", [{"rel": "anything", "id": "gold", "note": "hi"}])
+        self.assertEqual(self.fit(store), ([], []))
+
+    def test_healthy_games_report_no_new_problems(self):
+        from depthdriver.core.check import run_check
+
+        before = run_check(self.game, "test")
+        add_link(self.store, "slime", "green-slime", "drops", "coin/gold", {"chance": 0.25})
+        add_link(self.store, "hero", "hero", "carries", "coin/gold")
+        self.assertEqual(self.fit(), ([], []))
+        after = run_check(self.game, "test")
+        self.assertEqual(after["problems"], before["problems"])
+        self.assertEqual(after["notes"], before["notes"])
+
+    def test_a_starter_shaped_game_with_stance_links_is_clean(self):
+        # The design's second acceptance leg: a Stankyverse-shaped game —
+        # the shipped starter declarations and their audit cast, links
+        # written through the data layer — reports no new problems.
+        from depthdriver.core.check import run_check
+        from tests.helpers import REPO
+
+        root = fresh_game(REPO / "depthdriver" / "templates" / "game")
+        try:
+            cfg = root / "depthdriver.toml"
+            cfg.write_text(cfg.read_text(encoding="utf-8").replace("{name}", "Sweep"),
+                           encoding="utf-8")
+            game = load_game(root)
+            store = Store(game, Layout.real(game))
+            for type_id, subject_id in (("character", "guardian"), ("character", "ward"),
+                                        ("boss", "warlord"), ("enemy", "mimic"),
+                                        ("lore", "company"), ("npc", "driver")):
+                store.create(type_id, subject_id.title(), subject_id)
+            before = run_check(game, "test")
+            add_link(store, "character", "guardian", "protects", "character/ward",
+                     {"stance": ["dutiful", "lethal"], "note": "her ward, and her target"})
+            add_link(store, "boss", "warlord", "deploys", "enemy/mimic")
+            add_link(store, "lore", "company", "employs", "npc/driver",
+                     {"stance": "instrumental"})
+            self.assertEqual(stored := self.fit(store), ([], []), stored)
+            after = run_check(game, "test")
+            self.assertEqual(after["problems"], before["problems"])
+            self.assertEqual(after["notes"], before["notes"])
+        finally:
+            cleanup(root)
+
+
 class SymmetricRelations(unittest.TestCase):
     """A symmetric relation (its inverse is itself — the minigame's `related`,
     lore to lore) is the one link from both sides: adding it from the other
