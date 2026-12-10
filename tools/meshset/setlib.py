@@ -110,6 +110,11 @@ def validate_manifest(doc: dict) -> list[str]:
         for key in ("verts", "faces", "pieces", "largest_share"):
             if key not in enrolment:
                 problems.append(f"{where}: enrolment lacks {key}")
+    for row in doc.get("pending") or []:
+        if not isinstance(row, dict) or not row.get("case"):
+            problems.append("a pending row names no case")
+        elif not row.get("reason"):
+            problems.append(f"pending {row['case']}: carries no reason it is waiting")
     ids = {e.get("id") for e in entries if isinstance(e, dict)}
     for entry in entries:
         if isinstance(entry, dict):
