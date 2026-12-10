@@ -28,7 +28,15 @@ from . import ledger as ledger_mod
 # The order parts are reported in: the case's own words first, then what
 # it loads, then what is derived from those.
 PART_ORDER = ("decl", "file", "row", "run", "workflows", "models", "inputs",
-              "input_files", "fixtures", "action", "recipe_file", "type_file", "expect")
+              "input_files", "fixtures", "action", "recipe_file", "type_file", "expect",
+              "judge")
+
+_JUDGE_PATHS = ["depthdriver/smoke/verdicts.py", "depthdriver/smoke/judgeid.py",
+                "depthdriver/smoke/review.py", "depthdriver/smoke/media.py",  # release-check: allow
+                "depthdriver/drivers/proportion.py", "depthdriver/drivers/mesh.py",
+                "depthdriver/drivers/review.py", "depthdriver/mesh/glb.py",
+                "depthdriver/imaging/animqa.py", "depthdriver/imaging/guidecheck.py",
+                "depthdriver/imaging/tile.py", "depthdriver/imaging/color.py"]
 
 _DECL_PATHS = ["depthdriver/catalog/smoke.yaml"]
 _CATALOG_PATHS = ["workflows/catalog.yaml"]
@@ -86,6 +94,12 @@ def _part_info(case, key: str) -> tuple[str, list[str]]:
                 "template the scratch game is copied from", [path])
     if key == "expect":
         return ("what the judge expects, derived from the fixtures", list(_FIXTURE_PATHS))
+    if key == "judge":
+        return ("the judge that read the result — the verdict and measure code "
+                "behind the case's verdict, and, for cases the VL review reads, "
+                "the review's workflow, model and contract; a judge change "
+                "re-proves the case, because the standing verdict was the old "
+                "judge's (issue #717)", list(_JUDGE_PATHS))
     return (key, [])
 
 
