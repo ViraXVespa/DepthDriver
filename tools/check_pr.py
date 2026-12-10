@@ -2,11 +2,22 @@
 """The PR-path checks, exactly as CI runs them on a pull request.
 
     python tools/check_pr.py [--base REF] [--full] [--e2e]
+                             [--only {all,units,guards}] [--shard INDEX/COUNT]
 
 --base REF  diff base for the affected tests (default: merge-base with origin/main)
 --full      run the whole unit suite instead of the affected tests (what CI
             runs on a push to main)
 --e2e       also run the two e2e suites locally, when this change needs them
+--only      run only the unit phase (units) or only the guards + wheel smoke
+            (guards) instead of everything (all, the default). CI runs the
+            two halves as parallel jobs; a local run without the flag is
+            unchanged.
+--shard     run one deterministic slice of the unit phase, INDEX/COUNT with
+            INDEX from 0 (CI: --shard 0/4 .. 3/4 as a matrix). The slices
+            partition the selected modules: every selected module lands in
+            exactly one slice, and the union of the slices is the unsharded
+            selection. The always-run cross-cutting set is pinned to slice
+            0, whole and exactly once — see shard_partition.
 
 Runs the affected unit tests plus the always-run cross-cutting set
 (tools/affected_tests.py ALWAYS_RUN: the tests whose verdict depends on the
@@ -85,6 +96,64 @@ E2E_NOTICE = ("check_pr: e2e: needed for this change but not run — "
               "pass --e2e to run it locally, or CI will run it")
 
 
+def _module_weight(module: str) -> int:
+    """A module's shard-balancing weight: its test file's size in bytes.
+
+    File size is a rough proxy for run time (the big files are the slow
+    suites), it is stable for a given tree, and it needs no timing history
+    — so the partition is a pure function of the tree and two runs of the
+    same checkout always agree on it."""
+    path = REPO / "tests" / "unit" / (module.rpartition(".")[2] + ".py")
+    try:
+        return path.stat().st_size
+    except OSError:
+        return 0
+
+
+def shard_partition(modules: set[str], pinned: set[str], count: int) -> list[list[str]]:
+    """Partition the selected unit modules into `count` deterministic shards.
+
+    The always-run cross-cutting set (tools/affected_tests.py ALWAYS_RUN)
+    is pinned to shard 0, whole and exactly once: those tests judge the
+    tree as a whole, the set is deliberately small, and duplicating it
+    across every shard would pay its cost `count` times for no extra
+    coverage, while splitting it would scatter one coherent verdict.
+    Shard 0's balancing weight includes the pinned set, so the remaining
+    modules are dealt away from it. The rest are dealt heaviest-first
+    (weight: file size) into the currently lightest shard, ties broken by
+    shard index and then module name — a pure function of the inputs, so
+    the partition is identical on every machine and every run. The union
+    of the shards is exactly `modules`; no module appears twice.
+    """
+    shards: list[list[str]] = [[] for _ in range(count)]
+    weights = [0] * count
+    pinned_here = sorted(set(pinned) & set(modules))
+    for module in pinned_here:
+        shards[0].append(module)
+        weights[0] += _module_weight(module)
+    rest = sorted(set(modules) - set(pinned_here),
+                  key=lambda m: (-_module_weight(m), m))
+    for module in rest:
+        target = min(range(count), key=lambda i: (weights[i], i))
+        shards[target].append(module)
+        weights[target] += _module_weight(module)
+    return [sorted(shard) for shard in shards]
+
+
+def _shard_spec(spec: str) -> tuple[int, int]:
+    """Parse a --shard INDEX/COUNT value for argparse."""
+    try:
+        index_s, count_s = spec.split("/")
+        index, count = int(index_s), int(count_s)
+    except ValueError:
+        raise argparse.ArgumentTypeError(
+            f"shard must be INDEX/COUNT (e.g. 0/4), got {spec!r}") from None
+    if count < 1 or not 0 <= index < count:
+        raise argparse.ArgumentTypeError(
+            f"shard INDEX must satisfy 0 <= INDEX < COUNT, got {spec!r}")
+    return index, count
+
+
 def plan_e2e(files: list[str], want_e2e: bool, starter: Path, host: Path
              ) -> tuple[list[tuple[str, list[str], dict[str, str] | None]], str | None]:
     """The local e2e steps for this change, and a notice to print instead.
@@ -109,37 +178,23 @@ def plan_e2e(files: list[str], want_e2e: bool, starter: Path, host: Path
     return steps, None
 
 
-def main(argv: list[str] | None = None) -> int:
-    ap = argparse.ArgumentParser(description="PR-path checks, as CI runs them.")
-    ap.add_argument("--base", default=None, help="diff base (default: merge-base with origin/main)")
-    ap.add_argument("--full", action="store_true", help="run the whole unit suite, not the affected tests")
-    ap.add_argument("--e2e", action="store_true",
-                    help="also run the e2e suites locally, when this change needs them")
-    args = ap.parse_args(argv)
-    try:
-        files = affected_tests.changed_files(args.base)
-    except RuntimeError as exc:
-        print(f"check_pr: {exc}", file=sys.stderr)
-        return 2
-    modules = affected_tests.all_test_modules() if args.full else affected_tests.pr_modules(files)
-    steps: list[tuple[str, list[str], dict[str, str] | None]] = []
-    if modules:
-        steps.append((f"unit tests ({'full suite' if args.full else 'affected + always-run cross-cutting'})",
-                      [VENV, "-m", "unittest", *(["discover", "-s", "tests/unit", "-t", "."]
-                                                 if args.full else sorted(modules)), "-v"], None))
-    else:
-        print("check_pr: no unit tests touch this change; skipping the unit step")
-    steps.append(("release check", [VENV, "tools/release_check.py"], None))
-    steps.append(("roadmap is current (GameRight check on design/roadmap.yaml)",
-                  [VENV, "tools/roadmap_check.py"], None))
-    steps.append(("generated game list is current",
-                  [VENV, "dd.py", "build-list", "--game", "tests/fixtures/minigame", "--check"], None))
-    steps.append(("hardware profiles are valid", [VENV, "dd.py", "profiles", "--check"], None))
-    steps.append(("VRAM figures agree with the catalog", [VENV, "tools/vram_check.py"], None))
-    steps.append(("docs copies agree with their sources", [VENV, "tools/docs_check.py"], None))
-    steps.append(("CLI reference matches the parser", [VENV, "tools/cli_doc.py"], None))
-    steps.append(("MCP doc inventory matches the registry", [VENV, "tools/mcp_doc.py"], None))
-    steps.append(("showcase page is current", [VENV, "tools/build_showcase.py"], None))
+def guard_steps(files: list[str], tmp_path: Path) -> list[tuple[str, list[str], dict[str, str] | None]]:
+    """The never-skipped cross-cutting guards, in run order. These are the
+    steps CI's guards job runs (with the wheel smoke); the unsharded run
+    runs them after the unit phase, exactly as before."""
+    steps: list[tuple[str, list[str], dict[str, str] | None]] = [
+        ("release check", [VENV, "tools/release_check.py"], None),
+        ("roadmap is current (GameRight check on design/roadmap.yaml)",
+         [VENV, "tools/roadmap_check.py"], None),
+        ("generated game list is current",
+         [VENV, "dd.py", "build-list", "--game", "tests/fixtures/minigame", "--check"], None),
+        ("hardware profiles are valid", [VENV, "dd.py", "profiles", "--check"], None),
+        ("VRAM figures agree with the catalog", [VENV, "tools/vram_check.py"], None),
+        ("docs copies agree with their sources", [VENV, "tools/docs_check.py"], None),
+        ("CLI reference matches the parser", [VENV, "tools/cli_doc.py"], None),
+        ("MCP doc inventory matches the registry", [VENV, "tools/mcp_doc.py"], None),
+        ("showcase page is current", [VENV, "tools/build_showcase.py"], None),
+    ]
     if any(f.startswith("depthdriver/studio/app/") or f == "tools/build_app.py" for f in files):
         # The SPA freshness guard (SPA design §3.2): the committed bundle
         # must be what the committed source builds. Only for changes that
@@ -147,35 +202,95 @@ def main(argv: list[str] | None = None) -> int:
         # never pay for it.
         steps.append(("studio app bundle is current", [VENV, "tools/build_app.py", "--check"], None))
     steps.append(("dd check on the fake game", [VENV, "dd.py", "check", "--game", "tests/fixtures/minigame"], None))
+    host = tmp_path / "host.toml"
+    newgame = tmp_path / "newgame"
+    steps.append(("dd check on a fresh dd init",
+                  [VENV, "dd.py", "init", str(newgame), "--name", "CI Game"],
+                  {"DD_HOST_FILE": str(host)}))
+    steps.append(("dd check on the fresh game",
+                  [VENV, "dd.py", "check", "--game", str(newgame)], None))
+    steps.append(("build-list on the fresh game",
+                  [VENV, "dd.py", "build-list", "--game", str(newgame), "--check"], None))
+    return steps
+
+
+def main(argv: list[str] | None = None) -> int:
+    ap = argparse.ArgumentParser(description="PR-path checks, as CI runs them.")
+    ap.add_argument("--base", default=None, help="diff base (default: merge-base with origin/main)")
+    ap.add_argument("--full", action="store_true", help="run the whole unit suite, not the affected tests")
+    ap.add_argument("--e2e", action="store_true",
+                    help="also run the e2e suites locally, when this change needs them")
+    ap.add_argument("--only", choices=("all", "units", "guards"), default="all",
+                    help="run only the unit phase or only the guards + wheel smoke "
+                         "(CI's parallel split; default: everything, as a local run has always done)")
+    ap.add_argument("--shard", type=_shard_spec, default=None, metavar="INDEX/COUNT",
+                    help="run one deterministic slice of the unit phase, INDEX from 0 "
+                         "(CI's unit matrix; the slices partition the selected modules)")
+    args = ap.parse_args(argv)
+    if args.e2e and args.only != "all":
+        ap.error("--e2e runs as part of the full run; it cannot combine with --only units/guards")
+    try:
+        files = affected_tests.changed_files(args.base)
+    except RuntimeError as exc:
+        print(f"check_pr: {exc}", file=sys.stderr)
+        return 2
+    modules = affected_tests.all_test_modules() if args.full else affected_tests.pr_modules(files)
+    unit_step: tuple[str, list[str], dict[str, str] | None] | None = None
+    if modules:
+        label = "full suite" if args.full else "affected + always-run cross-cutting"
+        if args.shard is not None:
+            index, count = args.shard
+            selected = shard_partition(modules, affected_tests.ALWAYS_RUN, count)[index]
+            print(f"check_pr: shard {index}/{count} - {len(selected)} of {len(modules)} "
+                  f"unit modules ({label}); the {count} shards partition the selection, "
+                  f"always-run cross-cutting set pinned to shard 0", flush=True)
+            if selected:
+                unit_step = (f"unit tests ({label})",
+                             [VENV, "-m", "unittest", *selected, "-v"], None)
+            else:
+                print("check_pr: this shard holds no unit modules; skipping the unit step")
+        elif args.full:
+            # Unsharded full mode keeps the exact discover invocation it
+            # has always used; sharding is the only path that names modules.
+            unit_step = (f"unit tests ({label})",
+                         [VENV, "-m", "unittest", "discover", "-s", "tests/unit", "-t", ".", "-v"], None)
+        else:
+            unit_step = (f"unit tests ({label})",
+                         [VENV, "-m", "unittest", *sorted(modules), "-v"], None)
+    else:
+        print("check_pr: no unit tests touch this change; skipping the unit step")
     with tempfile.TemporaryDirectory(prefix="dd-check-pr-") as tmp:
         tmp_path = Path(tmp)
-        host = tmp_path / "host.toml"
-        newgame = tmp_path / "newgame"
-        steps.append(("dd check on a fresh dd init",
-                      [VENV, "dd.py", "init", str(newgame), "--name", "CI Game"],
-                      {"DD_HOST_FILE": str(host)}))
-        steps.append(("dd check on the fresh game",
-                      [VENV, "dd.py", "check", "--game", str(newgame)], None))
-        steps.append(("build-list on the fresh game",
-                      [VENV, "dd.py", "build-list", "--game", str(newgame), "--check"], None))
+        steps: list[tuple[str, list[str], dict[str, str] | None]] = []
+        if args.only in ("all", "units") and unit_step is not None:
+            steps.append(unit_step)
+        if args.only in ("all", "guards"):
+            steps.extend(guard_steps(files, tmp_path))
         for name, cmd, env in steps:
             print(f"== {name}", flush=True)
             if run(cmd, env=env):
                 print(f"check_pr: FAILED at: {name}")
                 return 1
-        print("== wheel build + install smoke", flush=True)
-        if wheel_smoke(tmp_path):
-            print("check_pr: FAILED at: wheel build + install smoke")
-            return 1
-        e2e_steps, e2e_notice = plan_e2e(files, args.e2e,
-                                         tmp_path / "starter", tmp_path / "starter-host.toml")
+        if args.only in ("all", "guards"):
+            print("== wheel build + install smoke", flush=True)
+            if wheel_smoke(tmp_path):
+                print("check_pr: FAILED at: wheel build + install smoke")
+                return 1
+        e2e_steps: list[tuple[str, list[str], dict[str, str] | None]] = []
+        e2e_notice = None
+        if args.only == "all":
+            e2e_steps, e2e_notice = plan_e2e(files, args.e2e,
+                                             tmp_path / "starter", tmp_path / "starter-host.toml")
         for name, cmd, env in e2e_steps:
             print(f"== {name}", flush=True)
             if run(cmd, env=env):
                 print(f"check_pr: FAILED at: {name}")
                 return 1
+    if args.only != "all":
+        print(f"check_pr: OK - {args.only} only")
+        return 0
     needed = affected_tests.e2e_needed(files)
-    print(f"check_pr: OK — e2e needed on this change: {'yes' if needed else 'no'}")
+    print(f"check_pr: OK \u2014 e2e needed on this change: {'yes' if needed else 'no'}")
     if e2e_notice:
         print(e2e_notice)
     return 0

@@ -16,14 +16,24 @@ permissions:
   contents: read
 
 jobs:
+  # The unit phase is split four ways (issue #860): check_pr's --shard
+  # partitions the selected modules deterministically, so the four jobs
+  # together run exactly what the old single job ran — each module in
+  # exactly one shard, the always-run cross-cutting set whole in shard 0 —
+  # and the gate's wall time is the slowest shard, not the whole suite.
+  # fail-fast is off: one shard's failure must not cancel the others,
+  # whose results are still evidence (and the cancelled ones would have
+  # to be re-run anyway).
   test:
     runs-on: ubuntu-latest
     strategy:
+      fail-fast: false
       matrix:
         # A PR runs Python 3.13 only; a push to main runs both 3.11 and
         # 3.13. The second version is still checked — at the merge
         # boundary and in the nightly — just not twice at PR time.
         python: ${{ github.event_name == 'pull_request' && fromJSON('["3.13"]') || fromJSON('["3.11", "3.13"]') }}
+        shard: [0, 1, 2, 3]
     steps:
       - uses: actions/checkout@v4
         with:
@@ -47,14 +57,48 @@ jobs:
         with:
           packages: ffmpeg tesseract-ocr
           version: 1.0
-      # A PR runs only the tests its change touches, plus the fast guards that
-      # are never skipped (tools/check_pr.py). A push to main runs everything.
-      - name: PR-path checks (affected tests + guards + wheel smoke)
+      # A PR runs only the tests its change touches (plus the always-run
+      # cross-cutting set); a push to main runs everything. The guards and
+      # the wheel smoke are the separate guards job below, in parallel.
+      - name: Unit tests, shard ${{ matrix.shard }}/4 (PR, affected)
         if: github.event_name == 'pull_request'
-        run: python tools/check_pr.py --base ${{ github.event.pull_request.base.sha }}
-      - name: Full checks (push to main)
+        run: python tools/check_pr.py --base ${{ github.event.pull_request.base.sha }} --only units --shard ${{ matrix.shard }}/4
+      - name: Unit tests, shard ${{ matrix.shard }}/4 (push to main, full suite)
         if: github.event_name == 'push'
-        run: python tools/check_pr.py --full
+        run: python tools/check_pr.py --full --only units --shard ${{ matrix.shard }}/4
+
+  # The never-skipped guards + wheel smoke, as their own job in parallel
+  # with the unit shards (issue #860): they cost ~45s together, and as a
+  # separate job a cheap red (file cap, docs, roadmap) surfaces in about a
+  # minute instead of after the whole unit phase. The guards are not
+  # Python-version-sensitive, so one 3.13 job serves both PRs and pushes.
+  guards:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+          cache: pip
+          cache-dependency-path: |
+            requirements.txt
+            pyproject.toml
+      - run: pip install -r requirements.txt
+      - name: OpenCV extra (the image tools that need it; a test also covers it missing)
+        run: pip install "opencv-python-headless>=4.8"
+      - name: ffmpeg and Tesseract (cached system packages)
+        uses: awalsh128/cache-apt-pkgs-action@latest
+        with:
+          packages: ffmpeg tesseract-ocr
+          version: 1.0
+      - name: Guards + wheel smoke (PR)
+        if: github.event_name == 'pull_request'
+        run: python tools/check_pr.py --base ${{ github.event.pull_request.base.sha }} --only guards
+      - name: Guards + wheel smoke (push to main)
+        if: github.event_name == 'push'
+        run: python tools/check_pr.py --full --only guards
 
   # The two e2e suites are separate jobs so they run side by side instead
   # of one after the other; the wait is the slower suite, not both added.
