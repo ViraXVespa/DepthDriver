@@ -146,6 +146,46 @@ class StepChains(unittest.TestCase):
         self.assertIn("--e2e", r.stdout)
 
 
+class StepChainsAll(unittest.TestCase):
+    def test_all_passing_chains_report_no_failures(self):
+        chains = [[py_step("a1", "")], [py_step("b1", ""), py_step("b2", "")]]
+        self.assertEqual(cp.run_step_chains_all(chains), [])
+
+    def test_every_failing_chain_is_named_in_original_order(self):
+        chains = [[py_step("a1", "import sys; sys.exit(3)")],
+                  [py_step("b1", "")],
+                  [py_step("c1", "import sys; sys.exit(2)")]]
+        self.assertEqual(cp.run_step_chains_all(chains), ["a1", "c1"])
+
+
+class RunSteps(unittest.TestCase):
+    def test_all_passing_steps_tally_nothing(self):
+        failures, skipped = cp.run_steps([py_step("one", ""), py_step("two", "")])
+        self.assertEqual(failures, [])
+        self.assertEqual(skipped, [])
+
+    def test_a_failure_does_not_stop_the_later_steps(self):
+        import tempfile
+        with tempfile.TemporaryDirectory() as tmp:
+            marker = Path(tmp) / "reached"
+            steps = [py_step("bad", "import sys; sys.exit(1)"),
+                     py_step("after", f"open({str(marker)!r}, 'w').write('x')"),
+                     py_step("also bad", "import sys; sys.exit(2)")]
+            failures, skipped = cp.run_steps(steps)
+            self.assertEqual(failures, ["bad", "also bad"])
+            self.assertEqual(skipped, [])
+            self.assertTrue(marker.exists())
+
+    def test_a_failed_fresh_init_step_skips_the_rest_of_its_chain_only(self):
+        init, check, build = cp.FRESH_INIT_CHAIN
+        steps = [py_step(init, "import sys; sys.exit(1)"),
+                 py_step(check, ""), py_step(build, ""),
+                 py_step("release check", "")]
+        failures, skipped = cp.run_steps(steps)
+        self.assertEqual(failures, [init])
+        self.assertEqual(skipped, [check, build])
+
+
 class ShardPartition(unittest.TestCase):
     MODULES = {f"tests.unit.test_m{i:02d}" for i in range(23)}
     PINNED = {"tests.unit.test_m03", "tests.unit.test_m07"}
