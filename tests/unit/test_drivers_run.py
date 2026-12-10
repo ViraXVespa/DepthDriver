@@ -848,5 +848,98 @@ class Finish(unittest.TestCase):
         self.assertEqual(spec, {"count": 3, "columns": 3, "w": 8, "h": 8, "origin": [0, 0]})
 
 
+class PlanRefs(Base):
+    """Issue #766: plan() assembles a run's references from the subject's
+    pool — the pick, the game default (identity), the style lock's floor —
+    and the plan records what it fed, who chose it, and what was dropped."""
+
+    def setUp(self):
+        super().setUp()
+        from depthdriver.core.store import Layout, Store
+        from depthdriver.data import add_ref
+
+        self.store = Store(self.game, Layout.real(self.game))
+        self.store.create("coin", "Gold", "gold")
+        scratch = self.root.parent / "pool-pics"
+        scratch.mkdir(exist_ok=True)
+
+        def pic(name, body):
+            path = scratch / name
+            path.write_bytes(body)
+            return path
+
+        add_ref(self.store, "coin", "gold", pic("front.png", b"f"), "identity", "front")
+        add_ref(self.store, "coin", "gold", pic("side.png", b"s"), "identity", "side")
+        add_ref(self.store, "coin", "gold", pic("grin.png", b"g"), "detail", "face")
+        (self.game.content / "look.png").write_bytes(b"style")
+        self.game.config["style"]["refs"] = ["look.png"]
+        self.game.config["style"]["apply_refs_to"] = ["multi-ref-still", "edit", "frames"]
+
+    def plan(self, kind="still", **kw):
+        return R.plan(self.game, kind, type_id="coin", step="art", subject="gold",
+                      store=self.store, seed=7, **kw)
+
+    def test_a_still_feeds_identity_then_style_and_records_who_chose(self):
+        p = self.plan()
+        self.assertEqual([x.name for x in p.uploads], ["front.png", "side.png", "look.png"])
+        self.assertEqual([(r["name"], r["chose"]) for r in p.refs_used],
+                         [("front.png", "default"), ("side.png", "default"), ("look.png", "style")])
+        self.assertEqual(p.refs_used[0]["family"], "identity")
+        self.assertEqual(p.refs_used[0]["slot"], "front")
+        self.assertTrue(p.refs_used[0]["path"].endswith("pool/front.png"))
+        self.assertEqual(p.refs_used[2]["path"], "look.png")
+        self.assertEqual(p.refs_dropped, [])
+
+    def test_the_pick_leads_and_the_style_floor_is_what_gives(self):
+        p = self.plan(pick=["grin.png"])
+        self.assertEqual([x.name for x in p.uploads], ["grin.png", "front.png", "side.png"])
+        self.assertEqual(p.refs_used[0]["chose"], "pick")
+        self.assertEqual([(r["name"], r["chose"]) for r in p.refs_dropped], [("look.png", "style")])
+        self.assertTrue(any(w.startswith("Not fed: look.png") for w in p.warnings))
+
+    def test_an_edit_keeps_its_picture_and_records_the_refs_it_could_not_feed(self):
+        p = self.plan("edit", workflow="zimage-turbo-edit", images=[Path("target.png")])
+        self.assertEqual([x.name for x in p.uploads], ["target.png"])
+        self.assertEqual(p.refs_used, [])
+        self.assertEqual([r["name"] for r in p.refs_dropped],
+                         ["front.png", "side.png", "look.png"])
+        self.assertTrue(any(w.startswith("Not fed:") for w in p.warnings))
+
+    def test_no_working_pictures_and_identity_alone_over_the_slots_refuses(self):
+        with self.assertRaisesRegex(R.RunError, "reference picture"):
+            self.plan("edit", workflow="zimage-turbo-edit")
+
+    def test_solo_stands_the_whole_assembly_down(self):
+        p = self.plan(prompt="Show only the lid.", solo=True)
+        self.assertEqual(p.refs_used, [])
+        self.assertEqual([x.name for x in p.uploads], [])
+        with self.assertRaisesRegex(R.RunError, "stands without reference pictures"):
+            self.plan(prompt="Show only the lid.", solo=True, pick=["front.png"])
+
+    def test_a_lock_false_recipe_stands_the_whole_assembly_down(self):
+        self.game.recipes["coin/art"] = dict(self.game.recipes["coin/art"], lock=False)
+        p = self.plan()
+        self.assertEqual(p.refs_used, [])
+        self.assertEqual([x.name for x in p.uploads], [])
+
+    def test_a_pick_with_no_subject_record_refuses(self):
+        with self.assertRaisesRegex(R.RunError, "no subject record to pick from"):
+            R.plan(self.game, "still", type_id="coin", step="art", seed=7, pick=["front.png"])
+
+    def test_a_pick_for_a_kind_that_takes_no_reference_pictures_refuses(self):
+        with self.assertRaisesRegex(R.RunError, "takes no reference pictures"):
+            self.plan("audio", seconds=1.5, pick=["front.png"])
+
+    def test_without_a_store_the_style_refs_are_recorded_and_a_drop_still_names(self):
+        p = R.plan(self.game, "still", type_id="coin", step="art", seed=7)
+        self.assertEqual([(r["name"], r["chose"]) for r in p.refs_used], [("look.png", "style")])
+        p = R.plan(self.game, "still", type_id="coin", step="art", seed=7, drop=["look.png"])
+        self.assertEqual(p.refs_used, [])
+        self.assertEqual([r["name"] for r in p.refs_dropped], ["look.png"])
+        self.assertTrue(any("left out of this run on request" in w for w in p.warnings))
+        with self.assertRaisesRegex(R.RunError, "nothing to leave out"):
+            R.plan(self.game, "still", type_id="coin", step="art", seed=7, drop=["nope.png"])
+
+
 if __name__ == "__main__":
     unittest.main()

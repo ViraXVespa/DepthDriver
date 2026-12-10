@@ -362,11 +362,12 @@ summary:
   tested through a first-class `picked` leaf in the condition trees above — authored, validatable content,
   with presenting, deciding, recording and evaluating all staying game-side.
 
-## 3.9 Reference pictures: the pool and the planned tree (slice 1 shipped)
+## 3.9 Reference pictures: the pool and the planned tree (slices 1–2 shipped)
 
 The full design is the subject-references design (v2, issue #726): a subject owns a **pool** of reference
 pictures, organised by a **planned tree** that is computed, never stored, and later slices add generated
-fills and selection (by pick, by rule, by workflow or brick). Slice 1 (#746) ships the pool worked by hand:
+fills and selection (by pick, by rule, by workflow or brick). Slice 1 (#746) ships the pool worked by hand;
+slice 2 (#766) ships selection — what a run is fed, below:
 
 - **The record carries the pool**: `refs.pool` entries name a file by a content-relative path, the family
   and slot the entry sits in when placed, and where it came from (`provided`, `generated`, `kept`).
@@ -390,3 +391,35 @@ fills and selection (by pick, by rule, by workflow or brick). Slice 1 (#746) shi
 - **Naming** (Vira's ruling on #726): the concept and copy word is **Situations**; the data/model name is
   `ref_rules` — hence the record key. Both were checked against the existing vocabulary (`scenario` is
   taken by `dd.scenario/1`, which is why Situations is not Scenarios); no collision.
+
+Selection (slice 2, #766) — a run's reference pictures are **assembled**, in `data.refs.assemble_refs`,
+from layers in order, and the run record says what happened:
+
+- **The layers**: (1) the run's working pictures (the caller's own inputs — not references, they keep
+  their place first); (2) **the per-request pick** — pool entries the user named for this run alone
+  (`plan(pick=...)`, the studio run form's refs line, `dd run --pick`), spent with the run; (3) workflow
+  and brick associations (slice 5, not yet); (4) subject rules and (5) type rules (`ref_rules`, slice 3,
+  not yet); (6) **the game default** — the subject's identity entries in the plan's own order (the
+  identity family's slots in declaration order, pool order within a slot); (7) **the style lock's refs**,
+  the floor. A picture named by two layers is fed once, credited to the higher layer. Within the
+  subject's contribution the identity entries lead, because the first reference slot of a multi-ref run
+  is read as the figure — the family's slots are the primary references as data, never a flag.
+- **Suppressions stand over the whole assembly**: a recipe's `lock: false`, the solo override, and the
+  review/segment/audio overrides zero every reference layer, exactly as they already zeroed the style
+  refs — a pick under a suppression is refused in plain words rather than silently unfed.
+- **Trimming replaces the bare refusal**: the ref layers fill the picture slots the working pictures
+  leave; overflow drops from the bottom (style first, then the default, then the pick) and every drop
+  is named in the plan's warnings and in the record as dropped. The one refusal that stands: a run
+  carrying no working pictures whose pick + identity alone outnumber the slots is refused in plain
+  words naming the slot count — those refs must lead, and there is nowhere honest to put them.
+  `drop` (the run form's "leave out of this run", `dd run --drop`) names refs to leave out of one run;
+  the pool underneath is untouched. A pick naming no pool entry, a pick whose file is not there, a name
+  in both the pick and the drop, and a drop naming nothing the run would be fed all refuse in plain
+  words — a run never silently feeds, or silently fails to feed, a picture somebody named. A default
+  entry whose file is not there is skipped with a warning (the pool sweep flags the entry itself).
+- **The record**: every record a run feeds (the studio's used entries, the smoke ledger's request,
+  `dd run`'s dry-run output) names each fed ref — its path, its file name, and **who chose it**
+  (`pick`, `default`, `style`; `association` and `rule` join when their slices land) — with the refs
+  selected but not fed standing beside them as dropped. The pre-flight card shows the same assembly
+  before the run (from `run-plan`, computed by the same `assemble_refs`), so what the card promises is
+  what the run does.

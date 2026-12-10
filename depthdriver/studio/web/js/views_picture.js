@@ -517,6 +517,12 @@ export async function action({ params, query }) {
   // the run starts — the next visit to this card speaks with the step's
   // words again.
   const wordStash = runWords.get(runWordsKey(sid, stepId));
+  // References picked, or left out, for this run only (issue #766): the
+  // pre-flight card's refs line edits these, starting the run sends them
+  // as the job's pick_refs/drop_refs, and they are spent with the run —
+  // the pool and the defaults underneath are untouched.
+  const refPick = [];
+  const refDrop = [];
   const run = h("button", { class: "btn primary full", disabled: blocked }, actionLabel(cmd));
   run.onclick = async () => {
     const args = {};
@@ -527,6 +533,8 @@ export async function action({ params, query }) {
       if (wordStash.prompt) args.prompt = wordStash.prompt;
       if (wordStash.negative) args.negative = wordStash.negative;
     }
+    if (refPick.length) args.pick_refs = [...refPick];
+    if (refDrop.length) args.drop_refs = [...refDrop];
     run.disabled = true;
     const job = await jobs.start(cmd, sid, args, { step: stepId });
     run.disabled = false;
@@ -596,17 +604,81 @@ export async function action({ params, query }) {
   if (setup && (setup.models || setup.label)) setupParts.push(setup.models || setup.label);
   const stepSettings = ((data.overrides || {})[stepId] || {}).settings || {};
   if (stepSettings.width && stepSettings.height) setupParts.push(`${stepSettings.width} × ${stepSettings.height}`);
-  const rp = await get(`/subjects/${sid}/run-plan?step=${encodeURIComponent(stepId)}&cmd=${encodeURIComponent(cmd)}`);
+  // Shown which reference pictures: the run's reference assembly, from the
+  // same run-plan read — what the run will be fed and who chose each ref
+  // (issue #766, design Job 7). A variant's own picture takes one of the
+  // workflow's picture slots before any reference does. Picking a pool ref
+  // or leaving one out re-reads the plan, so the line never promises what
+  // the run will not do; the run's own record afterwards names what it
+  // was actually fed.
+  const refWorking = cmd === "variant" && from ? 1 : 0;
+  const refsUrl = () => `/subjects/${sid}/run-plan?step=${encodeURIComponent(stepId)}&cmd=${encodeURIComponent(cmd)}&working=${refWorking}`
+    + (refPick.length ? `&pick=${encodeURIComponent(refPick.join(","))}` : "")
+    + (refDrop.length ? `&drop=${encodeURIComponent(refDrop.join(","))}` : "");
+  const rp = await get(refsUrl());
   const runPlan = rp.ok && rp.data ? rp.data.plan : null;
   if (runPlan) {
     setupParts.length = 0;
     if (runPlan.model) setupParts.push(runPlan.model);
     if (runPlan.width && runPlan.height) setupParts.push(`${runPlan.width} × ${runPlan.height}`);
   }
+  let refsBlock = null;
+  if (runPlan && runPlan.refs && (runPlan.refs.error || runPlan.refs.fed.length || runPlan.refs.pool.length)) {
+    const refsNode = h("div", { class: "refs-block" });
+    const choseWords = (e) => e.chose === "pick" ? "You picked this for this run."
+      : e.chose === "style" ? "The style lock."
+      : `${human(e.family || "")}${e.slot ? ` · ${human(e.slot)}` : ""} — goes in by default.`;
+    const thumb = (e) => e.file ? h("img", { class: "ref-thumb", src: fileUrl(e.file), alt: "", loading: "lazy" })
+      : h("div", { class: "ref-thumb ref-gone" }, "Gone");
+    const drawRefs = (refs) => {
+      const rows = [h("p", { class: "small muted" }, "Shown these reference pictures:")];
+      if (refs.error) rows.push(h("div", { class: "note-box small" }, refs.error));
+      for (const e of refs.fed || []) {
+        rows.push(h("div", { class: "row ref-row" }, thumb(e),
+          h("div", { class: "grow" }, h("div", {}, e.name), h("div", { class: "small muted" }, choseWords(e))),
+          h("button", { class: "btn ghost small-btn", onclick: () => {
+            if (e.chose === "pick") { const i = refPick.indexOf(e.path); if (i >= 0) refPick.splice(i, 1); }
+            else if (!refDrop.includes(e.path)) refDrop.push(e.path);
+            refreshRefs();
+          } }, "Leave out of this run")));
+      }
+      for (const e of refs.dropped || []) {
+        rows.push(h("div", { class: "row ref-row" }, thumb(e),
+          h("div", { class: "grow" }, h("div", {}, e.name),
+            h("div", { class: "small muted" }, `Not fed — the run's ${refs.slots} picture slot(s) filled first. Leave another ref out to make room.`))));
+      }
+      const going = new Set([...(refs.fed || []), ...(refs.dropped || [])].map((e) => e.path));
+      for (const e of refs.pool || []) {
+        if (going.has(e.path)) continue;
+        const leftOut = refDrop.includes(e.path);
+        const acts = [];
+        if (!e.exists) acts.push(h("span", { class: "small muted" }, "Its file is not there."));
+        else if (leftOut) acts.push(h("button", { class: "btn ghost small-btn", onclick: () => { refDrop.splice(refDrop.indexOf(e.path), 1); refreshRefs(); } }, "Use it after all"));
+        else {
+          acts.push(h("button", { class: "btn ghost small-btn", onclick: () => { if (!refPick.includes(e.path)) refPick.push(e.path); refreshRefs(); } }, "Use for this run"));
+          if (e.family === "identity") acts.push(h("button", { class: "btn ghost small-btn", onclick: () => { refDrop.push(e.path); refreshRefs(); } }, "Leave out of this run"));
+        }
+        rows.push(h("div", { class: "row ref-row" }, thumb(e),
+          h("div", { class: "grow" }, h("div", {}, e.name),
+            h("div", { class: "small muted" }, leftOut ? "You left this out of this run." : `${human(e.family || "pool")}${e.slot ? ` · ${human(e.slot)}` : ""}`)),
+          ...acts));
+      }
+      if (!refs.error && !(refs.fed || []).length && !(refs.pool || []).length)
+        rows.push(h("p", { class: "small muted" }, "None — this run works from its words alone."));
+      refsNode.replaceChildren(...rows);
+    };
+    const refreshRefs = async () => {
+      const next = await get(refsUrl());
+      if (next.ok && next.data && next.data.plan && next.data.plan.refs) drawRefs(next.data.plan.refs);
+    };
+    drawRefs(runPlan.refs);
+    refsBlock = refsNode;
+  }
   const node = h("div", { class: "card preflight" },
     whatLine,
     wordsBlock,
     setupParts.length ? h("p", { class: "small muted setup-line" }, setupParts.join(" · ")) : null,
+    refsBlock,
     visible,
     advanced.length ? h("details", { class: "card details", open: needsAdvanced }, h("summary", {}, `More settings (${advanced.length})`), advanced) : null,
     blocked ? h("div", { class: "note-box small" }, gateText(gate)) : null,
