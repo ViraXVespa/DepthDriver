@@ -8,7 +8,7 @@ from pathlib import Path
 
 from PIL import Image
 
-from tests.helpers import cleanup, fresh_game
+from tests.helpers import REPO, cleanup, fresh_game
 
 from depthdriver.cli.main import main
 from depthdriver.comfy import workflows as W
@@ -88,6 +88,84 @@ class Compose(Base):
         c = compose(self.game, "coin", "art", prompt="A coin. {tags}")
         self.assertIn("A coin.", c["prompt"])
         self.assertNotIn("{tags}", c["prompt"])
+
+    def test_declared_step_speaks_only_its_prose_fields(self):
+        # Issue #1020: compose spoke every string in the step's data, so a
+        # data field stored as a string was appended to the prompt as if it
+        # were the subject's words. A declared step now speaks only its
+        # declared prose fields (kind long or text): coin/art declares
+        # `look` (long) and the wang table, so an undeclared string in the
+        # data is data, and stays unspoken.
+        c = compose(self.game, "coin", "art",
+                    fields={"look": "Gold, worn edge.", "motto": "In rust we trust."})
+        self.assertIn("Gold, worn edge.", c["prompt"])
+        self.assertNotIn("In rust we trust.", c["prompt"])
+
+    def test_undeclared_step_keeps_the_string_fallback(self):
+        # A step no type declares (the review driver's synthetic step is
+        # one) has no declared prose to read, so compose keeps the standing
+        # fallback: every string field speaks.
+        c = compose(self.game, "coin", "no-such-step", fields={"look": "Gold, worn edge."})
+        self.assertIn("Gold, worn edge.", c["prompt"])
+
+
+TEMPLATE = REPO / "depthdriver" / "templates" / "game"
+
+
+class TemplateCompose(unittest.TestCase):
+    """The shipped starter game, where the #1020 stress test landed: the
+    npc animation step's packet, composed from the template's own types,
+    style and recipes."""
+
+    def setUp(self):
+        self.root = fresh_game(TEMPLATE)
+        cfg = self.root / "depthdriver.toml"
+        cfg.write_text(cfg.read_text(encoding="utf-8").replace("{name}", "Compose"),
+                       encoding="utf-8")
+        self.game = load_game(self.root)
+
+    def tearDown(self):
+        cleanup(self.root)
+
+    def test_animation_prompt_has_no_directions_enum_and_carries_the_recipe(self):
+        # Before the fix this packet ended in a bare "1" — the animation
+        # data's directions choice, spoken as prose — and carried no
+        # recipe words at all: the step shipped without a recipe, so a
+        # generator invented the scenery the portrait recipe refuses.
+        c = compose(self.game, "npc", "animation",
+                    fields={"clips": ["idle", "talk"], "directions": "1"})
+        self.assertNotIn(" 1", c["prompt"])
+        self.assertIn("standing in a neutral pose", c["prompt"])
+        self.assertTrue(c["prompt"].endswith(
+            "One subject, flat magenta background, even light, no text, no border."))
+        self.assertIn("scenery", c["negative"])
+
+    def test_details_step_speaks_its_summary_not_its_role_choice(self):
+        # The same leak on another step: details declares summary (long),
+        # role (choice) and stationary (bool). Only the summary is prose.
+        c = compose(self.game, "npc", "details",
+                    fields={"summary": "A quiet guild clerk.", "role": "quest giver",
+                            "stationary": True})
+        self.assertIn("A quiet guild clerk.", c["prompt"])
+        self.assertNotIn("quest giver", c["prompt"])
+
+    def test_a_declared_prose_field_for_a_setting_is_spoken(self):
+        # The character animation step declares a long field, "Prompt for
+        # every clip", beside its directions choice: the prose field is
+        # the spoken one, the choice stays data.
+        c = compose(self.game, "character", "animation",
+                    fields={"clips": ["idle"], "directions": "8",
+                            "direction": "Idle sway, slow and calm."})
+        self.assertIn("Idle sway, slow and calm.", c["prompt"])
+        self.assertNotIn(" 8", c["prompt"])
+
+    def test_portrait_packet_is_what_it_was(self):
+        # The portrait step's defaults held in the stress test; its
+        # packet is unchanged (its one field is a multi — never spoken).
+        c = compose(self.game, "npc", "portrait", fields={"expressions": ["neutral"]})
+        self.assertTrue(c["prompt"].endswith(
+            "Head and shoulders of this person, facing forward. "
+            "One subject, flat magenta background, even light, no text, no border."))
 
 
 class Plan(Base):
