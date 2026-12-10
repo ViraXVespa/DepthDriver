@@ -35,6 +35,15 @@ the audio cases, and a proportion fix stales exactly the cases the
 proportion measure reads — the body, smooth and check cases among
 them. The sources are hashed, never executed, so derivation stays a
 pure read, the same posture as the rest of case derivation.
+
+The closure stops at the package boundary: third-party code and the
+values it holds (an optional dependency's constants, the platform
+string) are facts about the machine the derivation runs on, not
+about the checkout, and an identity that moved with the machine
+would read the same verdict covered on one machine and stale on
+another. Whether an optional dependency happens to be installed —
+OpenCV is the case that proved the point, present on the CI runners
+and absent from the repo venv — never moves an identity.
 """
 from __future__ import annotations
 
@@ -169,6 +178,11 @@ class _Closure:
                     bound = alias.asname or alias.name.split(".")[0]
                     if bound not in used:
                         continue
+                    if alias.name.split(".")[0] != self._pkg:
+                        # A third-party import is not judge code, and
+                        # whether it is installed on this machine must
+                        # never move the identity (see _resolve_chain).
+                        continue
                     try:
                         env[bound] = importlib.import_module(
                             alias.name if alias.asname else alias.name.split(".")[0])
@@ -180,7 +194,7 @@ class _Closure:
                 if not wanted:
                     continue
                 module = self._import_from(fn, node)
-                if module is None:
+                if module is None or not module.__name__.startswith(self._pkg):
                     continue
                 for alias in wanted:
                     obj = getattr(module, alias.name, None)
@@ -248,6 +262,16 @@ class _Closure:
         path = cur.id
         for attr in reversed(attrs):
             if isinstance(obj, types.ModuleType):
+                if not obj.__name__.startswith(self._pkg):
+                    # The chain leaves DepthDriver's own code here —
+                    # into a third-party module (cv2's constants, PIL's,
+                    # sys.platform). What it holds is a fact about the
+                    # machine the derivation happens to run on, not
+                    # about the checkout, and an identity that moves
+                    # with the machine would read the same verdict
+                    # covered on one machine and stale on another.
+                    # Third-party code contributes nothing.
+                    return frozenset(found)
                 path = f"{obj.__name__}.{attr}"
                 obj = getattr(obj, attr, None)
             elif isinstance(obj, type) or isinstance(obj, types.FunctionType):
