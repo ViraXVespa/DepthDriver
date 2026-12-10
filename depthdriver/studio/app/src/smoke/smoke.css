@@ -170,7 +170,11 @@
 /* A case's face and record. */
 .smoke-surface .smoke-face-meta { margin-top: 2px; }
 .smoke-surface .smoke-purpose { margin-top: 4px; }
-.smoke-surface .smoke-face-qual { color: var(--warn); font-weight: 600; white-space: nowrap; font-size: 13px; }
+/* The qualifier wraps (issue #1039): at nowrap, "VL review couldn't
+   judge this" (182px) clipped mid-word in every two-column comparison
+   cell (~158px content box) and left the viewport in the right column.
+   Wrapping costs one extra line of face height in narrow cells only. */
+.smoke-surface .smoke-face-qual { color: var(--warn); font-weight: 600; font-size: 13px; }
 .smoke-surface .smoke-measures { display: flex; flex-wrap: wrap; gap: 6px 18px; margin-top: 6px; }
 .smoke-surface .smoke-measure { display: flex; gap: 6px; font-size: 13px; }
 .smoke-surface .smoke-artifacts { margin-top: 8px; }
