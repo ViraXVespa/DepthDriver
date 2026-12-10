@@ -1,0 +1,200 @@
+// The View (issue #853): the surface's standing catalogue — every
+// case and what it made, pictures first, whether or not anything is
+// owed. The header's category selection filters it; the review node
+// stands on it, never instead of it. Below the node stand the pools:
+// the bands' resting places (reviewed, known, dispositioned, out of
+// date), folded away.
+
+import { useState } from "react";
+import {
+  CATEGORIES, categoryOf, inDispositioned, inKnown, inReviewed, knownResurfaced,
+} from "./categories";
+import { inputView } from "./media";
+import {
+  CaseRow, CompareCell, KIND_ORDER, KIND_WORD, StandingAsk, askKey, kindOf, methodLine,
+  reviewAskOf, sharedInputsOf, type RegistryShape,
+} from "./record";
+import { allRows, type SmokePayload, type SmokeRow } from "./types";
+
+// ---- comparison groups -------------------------------------------------------------
+// Cases in one method whose definitions ask the same thing the same
+// way stand side by side: the shared ask and given pictures once,
+// then every case's own result in a grid.
+function CompareGroup({
+  rows,
+}: {
+  rows: SmokeRow[];
+}) {
+  const ask = rows[0] ? reviewAskOf(rows[0]) : null;
+  const shared = sharedInputsOf(rows);
+  return (
+    <details className="details smoke-group" open>
+      <summary>{rows.length} cases asked the same thing</summary>
+      {ask ? <StandingAsk title="What was asked" ask={ask} /> : null}
+      {rows[0]?.ask ? <p className="small muted">{methodLine(rows[0].ask)}</p> : null}
+      {shared.inputs ? (
+        <div className="smoke-media">
+          <p className="smoke-media-head">What they were given</p>
+          {inputView(shared.inputs)}
+        </div>
+      ) : shared.fedCount ? (
+        <p className="small muted">They were not all fed the same thing — each case shows what it was given.</p>
+      ) : null}
+      <div className="compare-grid">
+        {rows.map((row) => (
+          <CompareCell key={row.id} row={row} groupShared={!!shared.inputs} />
+        ))}
+      </div>
+    </details>
+  );
+}
+
+// ---- the View ------------------------------------------------------------------------
+export function SmokeView({
+  data, selection, onClearSelection, queueCount, onJumpToReview, registry,
+}: {
+  data: SmokePayload;
+  selection: Set<string> | null;
+  onClearSelection: () => void;
+  queueCount: number;
+  onJumpToReview: () => void;
+  registry?: RegistryShape | null;
+}) {
+  const [find, setFind] = useState("");
+  const [foldOverrides, setFoldOverrides] = useState<Record<string, boolean>>({});
+  const rows = allRows(data);
+  const selected = selection ? rows.filter((r) => selection.has(categoryOf(r))) : rows;
+  const words = find.trim().toLowerCase().split(/\s+/).filter(Boolean);
+  const shown = words.length
+    ? selected.filter((r) =>
+        words.every((w) => `${r.label} ${r.entry?.request?.workflow || ""}`.toLowerCase().includes(w)))
+    : selected;
+
+  // Method folds, in the kind order, with the unkinded last.
+  const byKind = new Map<string | null, SmokeRow[]>();
+  for (const row of shown) {
+    const kind = kindOf(row, registry);
+    if (!byKind.has(kind)) byKind.set(kind, []);
+    byKind.get(kind)!.push(row);
+  }
+  const kinds = [...KIND_ORDER.filter((k) => byKind.has(k)),
+    ...[...byKind.keys()].filter((k) => k !== null && !KIND_ORDER.includes(k)) as string[],
+    ...(byKind.has(null) ? [null] : [])];
+
+  const selectionWords = selection
+    ? [...selection].map((key) => CATEGORIES.find((c) => c.key === key)?.word || key).join(", ")
+    : null;
+  const openDefault = (index: number) =>
+    (selection !== null && selection.size === 1) || words.length > 0 || index === 0;
+
+  return (
+    <div className="smoke-card" id="smoke-view">
+      <div className="smoke-browse-head">
+        <div className="row between">
+          <h3 style={{ margin: 0 }}>
+            {selection ? `View — ${selectionWords}` : "View — every case"}
+          </h3>
+          {queueCount ? (
+            <button type="button" className="btn small-btn" onClick={onJumpToReview}>
+              Review queue ({queueCount})
+            </button>
+          ) : null}
+        </div>
+        <p className="small muted">
+          {shown.length === rows.length
+            ? `${rows.length} ${rows.length === 1 ? "case" : "cases"} — what each one was given and what it made.`
+            : `${shown.length} of ${rows.length} cases shown.`}
+        </p>
+        {selection ? (
+          <p style={{ margin: "6px 0 0" }}>
+            <button type="button" className="btn small-btn ghost" onClick={onClearSelection}>
+              Show everything
+            </button>
+          </p>
+        ) : null}
+        <div className="smoke-find">
+          <label className="field">
+            <span>Find a case</span>
+            <input type="text" placeholder="Name or workflow words"
+              value={find} onChange={(ev) => setFind(ev.target.value)} />
+          </label>
+          {words.length ? (
+            <span className="small muted smoke-find-count">
+              {shown.length} {shown.length === 1 ? "match" : "matches"}
+            </span>
+          ) : null}
+        </div>
+      </div>
+      {shown.length === 0 ? (
+        <p className="muted" style={{ marginTop: 12 }}>
+          {rows.length === 0
+            ? "No cases on this page yet."
+            : "No case matches — loosen the find words or show everything."}
+        </p>
+      ) : (
+        kinds.map((kind, index) => {
+          const members = byKind.get(kind)!;
+          const groups = new Map<string, SmokeRow[]>();
+          for (const row of members) {
+            const key = askKey(row);
+            if (key) {
+              if (!groups.has(key)) groups.set(key, []);
+              groups.get(key)!.push(row);
+            }
+          }
+          const compareGroups = [...groups.values()].filter((g) => g.length > 1);
+          const grouped = new Set(compareGroups.flatMap((g) => g.map((r) => r.id)));
+          const rest = members.filter((r) => !grouped.has(r.id));
+          const foldKey = kind ?? "__other";
+          const open = foldOverrides[foldKey] ?? openDefault(index);
+          return (
+            <details className="details smoke-cat" key={foldKey} open={open}
+              onToggle={(ev) => setFoldOverrides((prev) => ({
+                ...prev, [foldKey]: (ev.target as HTMLDetailsElement).open,
+              }))}>
+              <summary>
+                {`${kind ? KIND_WORD[kind] || kind : "Other checks"} — ${members.length} ${members.length === 1 ? "case" : "cases"}`}
+              </summary>
+              <div className="list">
+                {compareGroups.map((group) => (
+                  <CompareGroup key={group.map((r) => r.id).join("|")} rows={group} />
+                ))}
+                {rest.map((row) => <CaseRow key={row.id} row={row} />)}
+              </div>
+            </details>
+          );
+        })
+      )}
+    </div>
+  );
+}
+
+// ---- the pools -------------------------------------------------------------------------
+interface Band {
+  key: string;
+  label: string;
+  rows: SmokeRow[];
+}
+
+export function SmokePools({ data }: { data: SmokePayload }) {
+  const rows = allRows(data);
+  const bands: Band[] = [
+    { key: "reviewed", label: "Reviewed", rows: rows.filter(inReviewed) },
+    { key: "known", label: "Known issues", rows: rows.filter((r) => inKnown(r) || knownResurfaced(r)) },
+    { key: "dispositioned", label: "Dispositioned", rows: rows.filter(inDispositioned) },
+    { key: "stale", label: "Out of date", rows: rows.filter((r) => categoryOf(r) === "stale") },
+  ].filter((b) => b.rows.length);
+  if (!bands.length) return null;
+  return (
+    <div className="smoke-pools">
+      {bands.map((band) => (
+        <details className="details smoke-card smoke-band" key={band.key}>
+          <summary>{band.label} — {band.rows.length}</summary>
+          <div className="list">
+            {band.rows.map((row) => <CaseRow key={row.id} row={row} />)}
+          </div>
+        </details>
+      ))}
+    </div>
+  );
+}

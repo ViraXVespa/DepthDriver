@@ -1,0 +1,228 @@
+/* The Smoke surface's component dress — the old tree's studio.css
+   smoke sections carried across with the Ember Forge token names
+   the app speaks (--panel2 → --panel-2, --muted → --ink-2, --text →
+   --ink, --accent → --brand, --good → --ok, --bad → --fail, --info →
+   --run). Everything is scoped under .smoke-surface: these class
+   names are the smoke components' own, and no other surface wears
+   them. One change is deliberate, not a translation: the review node
+   is ONE bordered surface (issue #852 point 1) — .smoke-review-node
+   carries the only card dress in the node, and its banner, working
+   area and queue browser are sections of it, separated by rules,
+   never cards of their own. */
+
+.smoke-surface .muted { color: var(--ink-2); }
+.smoke-surface .small { font-size: 13px; }
+.smoke-surface .row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.smoke-surface .row.between { justify-content: space-between; }
+.smoke-surface .grow { flex: 1; min-width: 0; }
+.smoke-surface .list { display: flex; flex-direction: column; gap: 8px; }
+
+/* Buttons, chips, forms — the studio's standing controls. */
+.smoke-surface .btn { display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: var(--tap); padding: 0 16px; border-radius: 10px;
+  border: 1px solid var(--line); background: var(--panel-2); text-decoration: none; color: var(--ink); cursor: pointer;
+  transition: transform var(--dur-1) var(--ease-out), filter var(--dur-1), background var(--dur-1); }
+.smoke-surface .btn:active { transform: scale(.97); }
+.smoke-surface .btn.primary { background: linear-gradient(180deg, var(--brand), var(--brand-deep)); color: #241a00; border-color: transparent; font-weight: 700; box-shadow: 0 2px 14px rgba(238,192,79,.30); }
+.smoke-surface .btn.ghost { background: transparent; }
+.smoke-surface .btn[disabled] { opacity: .45; }
+.smoke-surface .btn.small-btn { min-height: 40px; padding: 4px 10px; font-size: 13px; }
+.smoke-surface .btn-row { display: grid; grid-template-columns: repeat(auto-fit, minmax(96px, 1fr)); gap: 8px; margin: 8px 0; }
+.smoke-surface .chip { display: inline-flex; align-items: center; gap: 4px; padding: 4px 10px; border-radius: 999px; font-size: 12px; background: var(--panel-2);
+  border: 1px solid var(--line); color: var(--ink); cursor: pointer; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+.smoke-surface .chip:active { transform: scale(.95); }
+.smoke-surface button.chip { min-height: 40px; padding: 6px 12px; font-size: 13px; }
+.smoke-surface .chips-pick { display: flex; flex-wrap: wrap; gap: 6px; }
+.smoke-surface .chips-pick .chip { min-height: 40px; min-width: 44px; justify-content: center; cursor: pointer; }
+.smoke-surface .chips-pick .chip.on { background: var(--brand); color: #241a00; border-color: var(--brand); font-weight: 700; }
+.smoke-surface .field { display: block; margin: 8px 0; }
+.smoke-surface .field > span { display: block; font-size: 13px; font-weight: 600; margin-bottom: 4px; }
+.smoke-surface .field .help { display: block; font-weight: 400; }
+.smoke-surface .check { display: flex; align-items: center; gap: 10px; min-height: var(--tap); cursor: pointer; }
+.smoke-surface .check .help { color: var(--ink-2); }
+.smoke-surface input[type="text"], .smoke-surface input[type="number"], .smoke-surface textarea, .smoke-surface select {
+  width: 100%; min-height: var(--tap); padding: 10px 12px; border-radius: 10px;
+  border: 1px solid var(--line); background: #15121b; color: var(--ink); font: inherit; }
+.smoke-surface textarea { min-height: 90px; resize: vertical; }
+.smoke-surface input[type="checkbox"] { width: 22px; height: 22px; flex: none; accent-color: var(--brand); }
+.smoke-surface .details > summary { cursor: pointer; font-weight: 600; color: var(--ink-2); }
+.smoke-surface .note-input { width: 100%; min-height: 72px; resize: vertical; }
+.smoke-surface .note-resolution { color: var(--ok); }
+
+/* The one state badge (ui.tsx's Badge) and the category dots. */
+.smoke-surface .badge { --tone: var(--unknown); display: inline-block; font-size: 11.5px; font-weight: 600; padding: 2px 7px; border-radius: var(--r-badge); background: color-mix(in srgb, var(--tone) 16%, transparent); color: var(--tone); text-transform: uppercase; letter-spacing: .05em; white-space: nowrap; }
+.smoke-surface .badge.tone-ok { --tone: var(--ok); }
+.smoke-surface .badge.tone-warn { --tone: var(--warn); }
+.smoke-surface .badge.tone-fail { --tone: var(--fail); }
+.smoke-surface .badge.tone-run { --tone: var(--run); }
+.smoke-surface .badge.tone-unknown { --tone: var(--unknown); }
+.smoke-surface .fdot { --tone: var(--unknown); display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: var(--tone); margin-right: 6px; }
+.smoke-surface .fdot.tone-ok { --tone: var(--ok); }
+.smoke-surface .fdot.tone-warn { --tone: var(--warn); }
+.smoke-surface .fdot.tone-fail { --tone: var(--fail); }
+.smoke-surface .fdot.tone-run { --tone: var(--run); }
+.smoke-surface .fdot.tone-unknown { --tone: var(--unknown); }
+
+/* Card-dressed standing pieces: the header, a case row, a pool band,
+   a comparison group. (The review node's pieces are NOT here — the
+   node is one surface, below.) */
+.smoke-surface .smoke-card { background: linear-gradient(180deg, var(--panel-top), var(--panel)); border: 1px solid var(--line); border-radius: var(--r); padding: 12px; margin-bottom: 12px; box-shadow: var(--sh1); }
+.smoke-surface .smoke-row { background: linear-gradient(180deg, var(--panel-top), var(--panel)); border: 1px solid var(--line); border-radius: var(--r); padding: 12px; box-shadow: var(--sh1); }
+.smoke-surface .edge-ok { box-shadow: inset 3px 0 0 var(--ok); }
+.smoke-surface .edge-warn { box-shadow: inset 3px 0 0 var(--warn); }
+.smoke-surface .edge-fail { box-shadow: inset 3px 0 0 var(--fail); }
+.smoke-surface .edge-unknown { box-shadow: inset 3px 0 0 var(--line); }
+
+/* The header: status, verdict, code line, the bar and its fields. */
+.smoke-surface .smoke-status { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; margin-bottom: 6px; }
+.smoke-surface .smoke-status-word { font-weight: 700; font-size: 15px; }
+.smoke-surface .smoke-status[data-status="running"] .smoke-status-word { color: var(--run); }
+.smoke-surface .smoke-status[data-status="waiting"] .smoke-status-word { color: var(--unknown); }
+.smoke-surface .smoke-status[data-status="complete"] .smoke-status-word { color: var(--ok); }
+.smoke-surface .smoke-status[data-status="blocked"] .smoke-status-word { color: var(--fail); }
+.smoke-surface .smoke-status-line { color: var(--ink-2); font-size: 13.5px; }
+.smoke-surface .smoke-verdict { margin: 0; }
+.smoke-surface .smoke-verdict-link { background: none; border: none; padding: 0; margin: 0; font: inherit;
+  color: inherit; cursor: pointer; text-decoration: underline;
+  text-decoration-color: var(--ink-2); text-underline-offset: 4px; }
+.smoke-surface .smoke-code { margin: 4px 0 0; }
+.smoke-surface .smoke-bar { display: flex; align-items: center; gap: 8px; width: 100%; min-height: var(--tap); background: none; border: none; padding: 2px 0; margin: 0; cursor: pointer; font: inherit; color: inherit; }
+.smoke-surface .smoke-bar .aggbar { flex: 1; margin-top: 0; }
+.smoke-surface .smoke-bar-chev { color: var(--ink-2); font-size: 12px; flex: none; }
+.smoke-surface .aggbar { display: flex; height: 10px; background: #141118; border: 1px solid var(--line); border-radius: 999px; overflow: hidden; margin-top: 10px; }
+.smoke-surface .aggbar > div { height: 100%; transition: width var(--dur-3) var(--ease-out); }
+.smoke-surface .aggbar .seg-ok { background: var(--ok); }
+.smoke-surface .aggbar .seg-warn { background: var(--warn); }
+.smoke-surface .aggbar .seg-fail { background: var(--fail); }
+.smoke-surface .aggbar .seg-stale { background: var(--warn); opacity: .45; }
+.smoke-surface .aggbar .seg-run { background: var(--run); }
+.smoke-surface .aggbar .seg-skip { background: var(--unknown); opacity: .55; }
+.smoke-surface .aggbar .seg-cant { background: var(--unknown); opacity: .3; }
+.smoke-surface .smoke-filters { margin-top: 10px; }
+.smoke-surface .chip.smoke-queued { cursor: default; border-style: dashed; }
+.smoke-surface .chip.smoke-queued:active { transform: none; }
+.smoke-surface .smoke-heartbeat.warn { color: var(--warn); }
+.smoke-surface .smoke-reviewers-line { margin: 2px 0; }
+.smoke-surface .smoke-blocked { margin-bottom: 12px; }
+.smoke-surface .smoke-blocked p { margin: 0; }
+
+/* A case's face and record. */
+.smoke-surface .smoke-face-meta { margin-top: 2px; }
+.smoke-surface .smoke-face-qual { color: var(--warn); font-weight: 600; white-space: nowrap; font-size: 13px; }
+.smoke-surface .smoke-measures { display: flex; flex-wrap: wrap; gap: 6px 18px; margin-top: 6px; }
+.smoke-surface .smoke-measure { display: flex; gap: 6px; font-size: 13px; }
+.smoke-surface .smoke-artifacts { margin-top: 8px; }
+.smoke-surface .smoke-ask-stand { margin-top: 10px; }
+.smoke-surface .smoke-ask-head { margin: 0; font-weight: 600; color: var(--ink); font-size: 13px; }
+.smoke-surface .smoke-ask-stand .smoke-prompt { margin: 2px 0 0; }
+.smoke-surface .smoke-prompt { white-space: pre-wrap; }
+.smoke-surface .smoke-setup-request { margin-top: 8px; }
+.smoke-surface .smoke-member { margin-top: 8px; }
+.smoke-surface .smoke-run-details { margin-top: 8px; }
+.smoke-surface ul.notes { list-style: none; padding: 0; margin: 6px 0; }
+.smoke-surface ul.notes li { padding: 6px 0; border-bottom: 1px solid var(--line); }
+.smoke-surface ul.notes li.resolved { opacity: 0.62; }
+.smoke-surface ul.notes li.corroborated { box-shadow: inset 3px 0 0 var(--ok); padding-left: 8px; }
+.smoke-surface .smoke-notes { margin-top: 10px; border-top: 1px solid var(--line); padding-top: 8px; }
+.smoke-surface .smoke-notes-history { margin-bottom: 8px; }
+.smoke-surface .smoke-known { margin-top: 10px; border-top: 1px solid var(--line); padding-top: 8px; }
+.smoke-surface .smoke-known-form { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
+.smoke-surface .smoke-known-form input { flex: 1 1 130px; width: auto; }
+.smoke-surface .smoke-known-issue { align-items: flex-start; margin-top: 6px; }
+
+/* Media: what a run was given and what it made (media.tsx, glb.ts). */
+.smoke-surface .smoke-img { max-width: 100%; max-height: 320px; border-radius: 10px; background: #0f0d13; }
+.smoke-surface .smoke-video { max-width: 100%; border-radius: 10px; background: #0f0d13; }
+.smoke-surface .smoke-input-row { display: flex; flex-wrap: wrap; gap: 8px 14px; }
+.smoke-surface .smoke-input { max-width: 240px; }
+.smoke-surface .smoke-input p { margin: 0 0 4px; }
+.smoke-surface .smoke-input .smoke-img { max-height: 240px; }
+.smoke-surface .smoke-media { margin-top: 10px; }
+.smoke-surface .smoke-media-head { margin: 0; font-weight: 600; color: var(--ink); font-size: 13px; }
+.smoke-surface .smoke-pair { display: grid; gap: 6px 14px; margin-top: 8px; }
+.smoke-surface .smoke-pair.side { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.smoke-surface .smoke-pair > .smoke-media { margin-top: 0; }
+.smoke-surface .smoke-pair.eq .smoke-img { width: 100%; height: 230px; object-fit: contain; }
+.smoke-surface .smoke-pair.eq .smoke-input { max-width: none; flex: 1 1 0; }
+.smoke-surface .smoke-pair.eq .smoke-input .smoke-img { max-height: none; }
+.smoke-surface .viewer { position: relative; width: 100%; aspect-ratio: 1; max-height: 62vh; border-radius: 10px; overflow: hidden; background: #0f0d13; touch-action: none; }
+.smoke-surface .viewer .stage { width: 100%; height: 100%; }
+.smoke-surface .viewer .viewer-face { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; text-align: center; padding: 12px; font-size: 13px; color: var(--ink-2); cursor: pointer; }
+.smoke-surface .viewer canvas { width: 100%; height: 100%; display: block; }
+.smoke-surface .viewer .hud { position: absolute; left: 8px; bottom: 8px; font-size: 12px; color: var(--ink-2); pointer-events: none; }
+.smoke-surface .viewer .hud-r { position: absolute; right: 8px; top: 8px; display: flex; gap: 6px; }
+
+/* The review node (issues #582, #650, #698; #852 point 1): ONE
+   bordered surface. The banner, the working area and the queue
+   browser are sections of the node — the banner opens it, a rule
+   closes the working area off from the browser — and none of them
+   wears a card of its own. */
+.smoke-surface .smoke-review-node { background: linear-gradient(180deg, var(--panel-top), var(--panel)); border: 1px solid var(--line); border-radius: var(--r); padding: 12px; margin-bottom: 12px; box-shadow: var(--sh1); min-width: 0; }
+.smoke-surface .smoke-review-head .smoke-review-modes { margin-top: 10px; }
+.smoke-surface .smoke-item-controls { margin-top: 10px; align-items: center; }
+.smoke-surface .smoke-review-progress { margin: 8px 0 0; }
+.smoke-surface .smoke-review-working { margin-top: 10px; }
+.smoke-surface .smoke-review-item .smoke-pair.eq .smoke-img { height: 300px; }
+.smoke-surface .smoke-review-item .smoke-img { max-height: 400px; }
+.smoke-surface .smoke-review-acts { margin-top: 10px; gap: 8px; flex-wrap: wrap; }
+.smoke-surface .smoke-review-record { margin-top: 12px; }
+.smoke-surface .smoke-review-record > summary { font-weight: 600; color: var(--ink); }
+.smoke-surface .smoke-review-browser { border-top: 1px solid var(--line); margin-top: 12px; padding-top: 10px; }
+.smoke-surface .smoke-review-browser > summary { font-weight: 600; color: var(--ink); }
+.smoke-surface .smoke-review-jumps { display: flex; flex-direction: column; gap: 6px; margin-top: 10px; }
+.smoke-surface .smoke-review-jump { display: flex; align-items: center; gap: 8px; text-align: left;
+  background: var(--panel-2); border: 1px solid var(--line); border-radius: 10px;
+  padding: 8px 10px; color: var(--ink); cursor: pointer; font: inherit; }
+.smoke-surface .smoke-review-jump.on { border-color: var(--brand); }
+.smoke-surface .smoke-review-jump .grow { flex: 1; min-width: 0; }
+.smoke-surface .smoke-review-browser-group { display: flex; align-items: center; gap: 8px; text-align: left;
+  background: none; border: 0; padding: 6px 2px 0; color: var(--ink);
+  font-weight: 600; cursor: pointer; font: inherit; }
+.smoke-surface .smoke-review-browser-group .grow { flex: 1; min-width: 0; }
+/* A group inside the node is a section of the working area, not a
+   card: a rule above it, its summary in the node's voice. */
+.smoke-surface .smoke-review-group { border-top: 1px solid var(--line); margin-top: 10px; padding-top: 8px;
+  scroll-margin-top: calc(var(--header-h) + var(--banner-h) + 8px); }
+.smoke-surface .smoke-review-group > summary { font-weight: 600; color: var(--ink); cursor: pointer; }
+.smoke-surface .smoke-review-group-actions { margin-top: 10px; border-top: 1px solid var(--line); padding-top: 10px; }
+.smoke-surface .smoke-group-member { border-top: 1px solid var(--line); margin-top: 10px; padding-top: 8px; }
+.smoke-surface .smoke-review-group-known { margin-top: 10px; border-top: 1px solid var(--line); padding-top: 10px; }
+.smoke-surface .smoke-review-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; margin-top: 10px; }
+.smoke-surface .smoke-review-shot { min-width: 0; }
+.smoke-surface .smoke-review-shot .smoke-img { width: 100%; height: 130px; object-fit: contain; }
+.smoke-surface .smoke-review-shot-name { margin: 4px 0 2px; font-size: 13px; }
+
+/* The landing's frame: node and pools stack on the phone; at desk
+   width the node takes the left column and the pools the right
+   (issue #663). The View stands below, always. */
+.smoke-surface .smoke-pools { min-width: 0; }
+.smoke-surface .smoke-band > summary { font-weight: 600; color: var(--ink); cursor: pointer; }
+.smoke-surface .smoke-band > .list { margin-top: 10px; }
+@media (min-width: 1000px) {
+  .smoke-surface .smoke-body.has-node { display: grid; grid-template-columns: minmax(0, 7fr) minmax(0, 5fr);
+    gap: 16px; align-items: start; }
+  .smoke-surface .smoke-review-grid { grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); }
+}
+
+/* The View (issue #853): the standing catalogue — its head names the
+   view and the selection it shows; the method folds carry the cases,
+   comparison groups inside them. */
+.smoke-surface .smoke-browse-head p { margin: 6px 0 0; }
+.smoke-surface .smoke-find { display: flex; align-items: flex-end; gap: 8px; margin-top: 10px; }
+.smoke-surface .smoke-find label.field { flex: 1; min-width: 0; margin: 0; }
+.smoke-surface .smoke-find-count { white-space: nowrap; padding-bottom: 13px; }
+.smoke-surface .smoke-cat { margin-bottom: 12px; }
+.smoke-surface .smoke-cat > summary { font-weight: 600; color: var(--ink); cursor: pointer; }
+.smoke-surface .smoke-cat > .list { margin-top: 10px; }
+.smoke-surface .smoke-group { background: var(--panel-2); border: 1px solid var(--line); border-radius: var(--r); padding: 10px 12px; margin: 10px 0; }
+.smoke-surface .smoke-group > summary { font-weight: 600; color: var(--ink); cursor: pointer; }
+.smoke-surface .smoke-ask { margin-top: 6px; border-top: 1px solid var(--line); padding-top: 8px; }
+.smoke-surface .compare-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(176px, 1fr)); gap: 10px; margin-top: 8px; }
+.smoke-surface .compare-cell { border: 1px solid var(--line); border-radius: 10px; padding: 8px; background: var(--panel); min-width: 0; }
+.smoke-surface .compare-cell .smoke-img { width: 100%; max-height: 240px; object-fit: contain; }
+@media (min-width: 1000px) {
+  .smoke-surface .compare-grid { grid-template-columns: repeat(auto-fill, minmax(215px, 1fr)); }
+}
+@media (hover: hover) {
+  .smoke-surface .btn:hover { filter: brightness(1.13); }
+  .smoke-surface .chip:hover { filter: brightness(1.15); }
+}

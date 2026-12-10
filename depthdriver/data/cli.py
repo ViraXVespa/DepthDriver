@@ -18,12 +18,17 @@ from depthdriver.config.load import load_game
 from depthdriver.core.backends import FilesBackend, SqliteBackend, _marks_rows, copy_store, db_path_for
 from depthdriver.core.store import Layout, Store
 from depthdriver.config.host import load_host
-from depthdriver.data import (LORE_EXTS, SOURCES, add_link, add_ref, add_ref_rule,
-                              create_subject, find, find_links, get, graph, linked_flags,
-                              place_ref, ref_tree, remove_ref, remove_ref_rule, rule_feed,
-                              rule_words, seed_ref, set_field, subject_ref_rules, tag_pool,
-                              type_ref_rules, update_link, upload_lore, use_words,
-                              write_data_export)
+from depthdriver.catalog.bricks import resolve_brick
+from depthdriver.core import catalog
+from depthdriver.data import (LORE_EXTS, SOURCES, add_link, add_pair_record, add_ref,
+                              add_ref_rule, all_associations, approve_fill, association_feed,
+                              association_words, brick_ref_declaration, create_subject, find,
+                              find_links, find_pair_records, get, graph, linked_flags,
+                              place_ref, ref_tree, reject_fill, remove_pair_record, remove_ref,
+                              remove_ref_rule, rule_feed, rule_words, seed_ref, set_field,
+                              subject_fills, subject_ref_rules, tag_pool, type_ref_rules,
+                              update_link, upload_lore, use_words,
+                              workflow_ref_declaration, write_data_export)
 from depthdriver.data.progression import load_progression
 from depthdriver.data.suggest import ollama_ask, suggest_tags
 
@@ -77,7 +82,7 @@ def _emit(lines: list[str], prefix: str, value: object) -> None:
 # The record keys `_show` presents in their own blocks. Anything else a
 # record carries is named on the closing line instead of going unseen —
 # the CLI read must not silently hold less than the MCP read returns.
-_SHOWN_KEYS = ("id", "type", "name", "facets", "sections", "prompts", "links", "chain")
+_SHOWN_KEYS = ("id", "type", "name", "facets", "sections", "prompts", "links", "pair_records", "chain")
 
 
 def _prop_text(value: object) -> str:
@@ -132,7 +137,19 @@ def _show(doc: dict) -> None:
         print(f"  {link['rel']} -> {link['id']}{extra}")
     if not links:
         print("  (no links)")
+    pair_records = doc.get("pair_records") or []
+    if pair_records:
+        # Checked pairs are not links: their own heading, no arrow, and
+        # never counted with the links above (the studio's section words).
+        print("Checked pairs — no link:")
+        for record in pair_records:
+            parts = [f"{k}={_prop_text(record[k])}" for k in ("about_rel", "scope", "note", "source")
+                     if record.get(k)]
+            extra = (" " + " ".join(parts)) if parts else ""
+            print(f"  {record.get('claim')} — {record.get('with')}{extra}")
     shown = set(_SHOWN_KEYS)
+    if not pair_records:
+        shown.discard("pair_records")  # an empty list is named on the closing line, like chain
     edits = (doc.get("chain") or {}).get("edits") or []
     if edits:
         print(f"  chain edits: {len(edits)} (see them with --json, or set them with dd data set chain.edits)")
@@ -232,14 +249,15 @@ def cmd_link(args) -> int:
     try:
         type_id, subject_id = _split(args.subject)
         doc = add_link(_store(args), type_id, subject_id, args.rel, args.target,
-                       props=_props(args.prop), by=args.by)
+                       props=_props(args.prop), by=args.by, about=args.about)
     except ValueError as exc:
         print(f"{NAME}: {exc}")
         return 1
     if args.json:
         print(json.dumps(doc, indent=1))
     else:
-        print(f"linked {args.subject} {args.rel} -> {args.target}")
+        about = f" about {args.about}" if args.about else ""
+        print(f"linked {args.subject} {args.rel} -> {args.target}{about}")
     return 0
 
 
@@ -247,7 +265,7 @@ def cmd_link_update(args) -> int:
     try:
         type_id, subject_id = _split(args.subject)
         doc = update_link(_store(args), type_id, subject_id, args.rel, args.target,
-                          props=_props(args.prop), by=args.by)
+                          props=_props(args.prop), by=args.by, about=args.about)
     except ValueError as exc:
         print(f"{NAME}: {exc}")
         return 1
@@ -272,9 +290,17 @@ def cmd_graph(args) -> int:
     for n in result["neighbours"]:
         arrow = "->" if n["direction"] == "out" else "<-"
         name = f": {n['name']}" if n.get("name") else ""
-        print(f"  {n['rel']} {arrow} {n['type']}/{n['id']}{name}")
+        about = f" (about {n['about']['type']}/{n['about']['id']})" if n.get("about") else ""
+        print(f"  {n['rel']} {arrow} {n['type']}/{n['id']}{name}{about}")
     if not result["neighbours"]:
         print("  (no links)")
+    for r in result["subject_of"]:
+        print(f"  subject of — {r['from']['type']}/{r['from']['id']} {r['rel']} -> "
+              f"{r['to']['type']}/{r['to']['id']}")
+    for r in result["pair_records"]:
+        other = r["with"] if r["direction"] == "out" else r["from"]
+        about = f" about {r['about_rel']}" if r["about_rel"] else ""
+        print(f"  checked pair — {r['claim']}{about}: {other['type']}/{other['id']}")
     return 0
 
 
@@ -291,7 +317,8 @@ def cmd_links(args) -> int:
     try:
         rows = find_links(_store(args), rel=args.rel, prop=prop, value=value,
                           from_ref=args.from_ref, to_ref=args.to_ref,
-                          from_type=args.from_type, to_type=args.to_type)
+                          from_type=args.from_type, to_type=args.to_type,
+                          about_ref=args.about_ref)
     except ValueError as exc:
         print(f"{NAME}: {exc}")
         return 1
@@ -300,9 +327,64 @@ def cmd_links(args) -> int:
         return 0
     for r in rows:
         extra = (" " + " ".join(f"{k}={_prop_text(v)}" for k, v in r["props"].items())) if r["props"] else ""
-        print(f"{r['from']['type']}/{r['from']['id']} {r['rel']} -> {r['to']['type']}/{r['to']['id']}{extra}")
+        about = f" about {r['about']['type']}/{r['about']['id']}" if r["about"] else ""
+        print(f"{r['from']['type']}/{r['from']['id']} {r['rel']} -> {r['to']['type']}/{r['to']['id']}{about}{extra}")
     if not rows:
         print("No links match.")
+    return 0
+
+
+def cmd_pair(args) -> int:
+    try:
+        type_id, subject_id = _split(args.subject)
+        record: dict = {"with": args.target, "claim": args.claim}
+        for field in ("about_rel", "scope", "note", "source"):
+            value = getattr(args, field)
+            if value is not None:
+                record[field] = value
+        doc = add_pair_record(_store(args), type_id, subject_id, record, by=args.by)
+    except ValueError as exc:
+        print(f"{NAME}: {exc}")
+        return 1
+    if args.json:
+        print(json.dumps(doc, indent=1))
+    else:
+        print(f"recorded checked pair {args.subject} — {args.claim} — {args.target}")
+    return 0
+
+
+def cmd_pair_remove(args) -> int:
+    try:
+        type_id, subject_id = _split(args.subject)
+        doc = remove_pair_record(_store(args), type_id, subject_id, args.target,
+                                 claim=args.claim, about_rel=args.about_rel, by=args.by)
+    except ValueError as exc:
+        print(f"{NAME}: {exc}")
+        return 1
+    if args.json:
+        print(json.dumps(doc, indent=1))
+    else:
+        print(f"removed the pair record between {args.subject} and {args.target}")
+    return 0
+
+
+def cmd_pairs(args) -> int:
+    try:
+        rows = find_pair_records(_store(args), claim=args.claim, about_rel=args.about_rel,
+                                 from_ref=args.from_ref, with_ref=args.with_ref, pair=args.pair)
+    except ValueError as exc:
+        print(f"{NAME}: {exc}")
+        return 1
+    if args.json:
+        print(json.dumps({"pairs": rows}, indent=1))
+        return 0
+    for r in rows:
+        parts = [f"{k}={_prop_text(r[k])}" for k in ("about_rel", "scope", "note", "source") if r[k]]
+        extra = (" " + " ".join(parts)) if parts else ""
+        print(f"{r['from']['type']}/{r['from']['id']} {r['claim']} — "
+              f"{r['with']['type']}/{r['with']['id']}{extra}")
+    if not rows:
+        print("No pair records match.")
     return 0
 
 
@@ -324,12 +406,26 @@ def cmd_upload_lore(args) -> int:
     return 0
 
 
+def _attempt_words(fill: dict) -> str:
+    """One settled fill attempt in words: what became of it, and why."""
+    state = fill.get("state")
+    if state == "rejected":
+        return f"rejected — {fill.get('reason', 'no reason recorded')}"
+    if state == "failed":
+        failed = ", ".join((fill.get("checks") or {}).get("failed") or []) or "the checks"
+        return f"the checks failed it ({failed})"
+    if state == "unjudged":
+        return "the checks could not be read"
+    return str(state)
+
+
 def _show_tree(tree: dict) -> None:
     """The refs tree in words: families, their slots and what fills them."""
     counts = tree["counts"]
     print(f"{tree['subject']['type']}/{tree['subject']['id']}: {tree['subject']['name']} — "
           f"{counts['pool']} in the pool, {counts['filled']} slots filled, "
-          f"{counts['gaps']} gaps, {counts['proposed']} proposed")
+          f"{counts['gaps']} gaps, {counts['proposed']} proposed, "
+          f"{counts['awaiting']} fills waiting")
     if tree["sample"]:
         print(f"  sample source: {tree['sample']}")
     for fam in tree["families"]:
@@ -338,10 +434,16 @@ def _show_tree(tree: dict) -> None:
             if slot["state"] == "filled":
                 names = ", ".join(Path(e["path"]).name for e in slot["entries"])
                 print(f"    {slot['label']}: {names}")
+            elif slot["state"] == "awaiting":
+                waiting = slot["fills"][0]
+                name = Path(waiting["path"]).name if waiting.get("path") else "a fill"
+                print(f"    {slot['label']}: a generated fill waits for your word ({name})")
             elif slot["state"] == "gap":
                 print(f"    {slot['label']}: gap — nothing there yet")
             else:
                 print(f"    {slot['label']}: proposed")
+            if slot.get("attempt"):
+                print(f"      (last try: {_attempt_words(slot['attempt'])})")
     if tree["loose"]:
         print("  Loose pool (placed nowhere):")
         for entry in tree["loose"]:
@@ -510,6 +612,201 @@ def cmd_refs_rule_remove(args) -> int:
     gone = before[args.number - 1]
     print(f"removed from {type_id}/{subject_id}'s Situations: "
           f"{rule_words(store.game, type_id, gone)}")
+    return 0
+
+
+def _show_association(store, type_id, subject_id, assoc, feed) -> None:
+    """One association as refs-associations shows it: the sentence, then —
+    with a subject — the pictures it would feed from that subject's pool."""
+    print(f"  {association_words(store.game, type_id, assoc)}")
+    if feed is None:
+        return
+    if feed["fed"]:
+        print(f"      would feed: {', '.join(e['name'] for e in feed['fed'])}")
+    else:
+        print("      would feed: nothing yet — what it names holds no pictures")
+    decl = assoc.get("decl") or {}
+    for name in feed["empty"]:
+        words = (use_words(store.game, type_id, name) if name in (decl.get("families") or [])
+                 else f"the {name} set")
+        print(f"      ({words} holds no picture yet)")
+    for path in feed["missing"]:
+        print(f"      ({Path(path).name} names a file that is not there)")
+
+
+def cmd_refs_associations(args) -> int:
+    try:
+        store = _store(args)
+        game = store.game
+        subject = _split(args.subject) if args.subject else None
+        if args.workflow and args.brick:
+            raise ValueError("name a workflow or a brick, not both")
+        if args.step and not args.brick:
+            raise ValueError("--step names a step of the brick --brick names")
+        rows: list[tuple[dict, str | None]] = []
+        if args.workflow:
+            decl = workflow_ref_declaration(game, args.workflow)
+            w = catalog.workflow(args.workflow)
+            if decl is None:
+                print(f"the {w.get('label') or args.workflow} workflow declares no refs — "
+                      f"runs through it bring no pictures of their own")
+                return 0
+            rows = [({"decl": decl, "via": f"workflow:{args.workflow}",
+                      "name": f"the {w.get('label') or args.workflow} workflow"}, None)]
+        elif args.brick:
+            decl = brick_ref_declaration(game, args.brick, args.step)
+            doc = resolve_brick(game.root, args.brick)
+            label = doc.get("label") or doc.get("id")
+            if decl is None:
+                whose = (f"the {label} brick's {args.step} step" if args.step
+                         else f"the {label} brick")
+                print(f"{whose} declares no refs — runs through it bring no pictures of their own")
+                return 0
+            via = f"brick:{doc.get('id')}" + (f"/{args.step}" if args.step else "")
+            name = f"the {label} brick" + (f"'s {args.step} step" if args.step else "")
+            rows = [({"decl": decl, "via": via, "name": name}, None)]
+        else:
+            rows = all_associations(game)
+    except ValueError as exc:
+        print(f"{NAME}: {exc}")
+        return 1
+    if args.json:
+        out = []
+        for assoc, refusal in rows:
+            row = {"via": assoc["via"], "decl": assoc["decl"],
+                   "words": association_words(game, subject[0] if subject else "", assoc)}
+            if refusal:
+                row["refusal"] = refusal
+            if subject and not refusal:
+                feed = association_feed(store, subject[0], subject[1], assoc)
+                row["would_feed"] = [e["name"] for e in feed["fed"]]
+                row["empty"] = feed["empty"]
+                row["missing"] = feed["missing"]
+            out.append(row)
+        print(json.dumps(out, indent=1))
+        return 0
+    if not rows:
+        print("no workflow or brick declares refs — nothing autoconfigures; "
+              "runs are fed by the pick, the Situations, the default and the style lock")
+        return 0
+    print("Ref associations (what workflows and bricks declare they work from):")
+    for assoc, refusal in rows:
+        if refusal:
+            print(f"  {assoc['name']}: {refusal}")
+            continue
+        feed = (association_feed(store, subject[0], subject[1], assoc)
+                if subject else None)
+        _show_association(store, subject[0] if subject else "",
+                          subject[1] if subject else "", assoc, feed)
+    return 0
+
+
+def _show_fill_report(report: dict) -> None:
+    """A fill run's outcome in words: what waits, what landed, what didn't."""
+    for row in report["proposed"]:
+        print(f"  proposed {row['family']}/{row['slot']}: {Path(row['path']).name} "
+              f"waits for your word (refs-fill-approve / refs-fill-reject)")
+    for row in report["auto_accepted"]:
+        print(f"  approved {row['family']}/{row['slot']}: {Path(row['path']).name} "
+              f"is in the pool (the family is set to auto-accept)")
+    for row in report["failed"]:
+        failed = ", ".join((row.get("checks") or {}).get("failed") or []) or "the checks"
+        print(f"  tried {row['family']}/{row['slot']}: the checks failed it ({failed}) — "
+              f"recorded as an attempt, nothing proposed")
+    for row in report["unjudged"]:
+        print(f"  tried {row['family']}/{row['slot']}: the checks could not be read — "
+              f"recorded as an attempt, nothing proposed")
+    for row in report["skipped"]:
+        print(f"  skipped {row['family']}/{row['slot']}: {row['why']}")
+    for row in report["errors"]:
+        print(f"  could not fill {row['family']}/{row['slot']}: {row['why']}")
+    for warning in report["warnings"]:
+        print(f"  note: {warning}")
+    if not any(report[key] for key in ("proposed", "auto_accepted", "failed",
+                                       "unjudged", "errors")):
+        print("  nothing to fill — every gap worth filling is filled, waiting, "
+              "or waiting on a consumer to name it")
+
+
+def cmd_refs_fill(args) -> int:
+    try:
+        type_id, subject_id = _split(args.subject)
+        store = _store(args)
+        only = [n.strip() for n in args.only.split(",") if n.strip()] if args.only else None
+        from depthdriver.drivers.ref_fill import run_fills
+        extra = {"turns": args.turns} if args.turns else {}
+        report = run_fills(store.game, store, type_id, subject_id, only=only,
+                           by=args.by, **extra)
+    except ValueError as exc:
+        print(f"{NAME}: {exc}")
+        return 1
+    if args.json:
+        print(json.dumps(report, indent=1))
+        return 0
+    print(f"fill run for {type_id}/{subject_id}:")
+    _show_fill_report(report)
+    return 0
+
+
+def _fill_state_words(fill: dict) -> str:
+    state = fill.get("state")
+    if state == "proposed":
+        return "waiting for your word"
+    if state == "approved":
+        return "approved — in the pool" + (" (auto-accepted)" if fill.get("auto") else "")
+    return _attempt_words(fill)
+
+
+def cmd_refs_fills(args) -> int:
+    try:
+        type_id, subject_id = _split(args.subject)
+        fills = subject_fills(_store(args), type_id, subject_id)
+    except ValueError as exc:
+        print(f"{NAME}: {exc}")
+        return 1
+    if args.json:
+        print(json.dumps(fills, indent=1))
+        return 0
+    print(f"{type_id}/{subject_id}'s generated fills:")
+    if not fills:
+        print("  none yet — refs-fill grows the tree from the sample source")
+    for fill in fills:
+        name = f" — {Path(fill['path']).name}" if fill.get("path") else ""
+        print(f"  {fill['family']}/{fill['slot']}: {_fill_state_words(fill)}{name}")
+    return 0
+
+
+def cmd_refs_fill_approve(args) -> int:
+    try:
+        type_id, subject_id = _split(args.subject)
+        doc = approve_fill(_store(args), type_id, subject_id, args.name, by=args.by)
+    except ValueError as exc:
+        print(f"{NAME}: {exc}")
+        return 1
+    if args.json:
+        print(json.dumps(doc["refs"], indent=1))
+        return 0
+    entry = doc["refs"]["pool"][-1]
+    print(f"approved: {Path(entry['path']).name} is now in {type_id}/{subject_id}'s pool "
+          f"at {entry['family']}/{entry['slot']}")
+    return 0
+
+
+def cmd_refs_fill_reject(args) -> int:
+    try:
+        type_id, subject_id = _split(args.subject)
+        doc = reject_fill(_store(args), type_id, subject_id, args.name, args.reason,
+                          by=args.by)
+    except ValueError as exc:
+        print(f"{NAME}: {exc}")
+        return 1
+    if args.json:
+        print(json.dumps(doc["refs"], indent=1))
+        return 0
+    fill = [f for f in doc["refs"]["fills"] if f.get("state") == "rejected"][-1]
+    print(f"rejected {fill['family']}/{fill['slot']}: {fill['reason']} — the picture "
+          f"stays in the refs folder as the attempt record; the slot can be filled "
+          f"again only by naming it")
     return 0
 
 
@@ -736,6 +1033,7 @@ def add_parser(sub) -> None:
     l.add_argument("rel", help="relation, for example drops")
     l.add_argument("target", help="the other subject, as type/id")
     l.add_argument("--prop", action="append", help="a link value, key=value (repeat)")
+    l.add_argument("--about", help="what the link is about, as type/id: a third subject the link concerns — the link is not to them, and nothing follows it to them")
     l.add_argument("--game", default=argparse.SUPPRESS)
     l.add_argument("--by", help="who wrote it (default: [me] name in the host file)")
     l.add_argument("--json", action="store_true", help="print the whole record")
@@ -745,6 +1043,7 @@ def add_parser(sub) -> None:
     lu.add_argument("rel", help="relation, for example drops")
     lu.add_argument("target", help="the other subject, as type/id")
     lu.add_argument("--prop", action="append", help="a link value, key=value (repeat); the whole new set")
+    lu.add_argument("--about", help="which link, when the pair carries several about different subjects: the one about this subject, as type/id")
     lu.add_argument("--game", default=argparse.SUPPRESS)
     lu.add_argument("--by", help="who wrote it (default: [me] name in the host file)")
     lu.add_argument("--json", action="store_true", help="print the whole record")
@@ -761,9 +1060,40 @@ def add_parser(sub) -> None:
     k.add_argument("--from-type", help="only links starting from this type")
     k.add_argument("--to-type", help="only links pointing at this type")
     k.add_argument("--prop", help="only links carrying this prop; as name=value, only links whose prop equals it (or holds it, for a list prop like stance)")
+    k.add_argument("--about", dest="about_ref", help="only links about this subject, as type/id: a mention query — the links whose subject matter it is, not the links pointing at it")
     k.add_argument("--game", default=argparse.SUPPRESS)
     k.add_argument("--json", action="store_true")
     k.set_defaults(fn=cmd_links)
+    pr = d.add_parser("pair", help="record a checked pair on a subject (a pair record, not a link): the pair was checked and this is what the check found")
+    pr.add_argument("subject", help="the subject holding the record, as type/id")
+    pr.add_argument("target", help="the other subject, as type/id")
+    pr.add_argument("--claim", required=True, help="what the check found: absent, unattested, distinct or co-present")
+    pr.add_argument("--about-rel", dest="about_rel", help="the relation the claim is about (must be declared in relations.yaml)")
+    pr.add_argument("--scope", help="where the check looked, in words (for example 'comics and novel')")
+    pr.add_argument("--note", help="the check's finding, in words")
+    pr.add_argument("--source", help="where the check's evidence lives")
+    pr.add_argument("--game", default=argparse.SUPPRESS)
+    pr.add_argument("--by", help="who wrote it (default: [me] name in the host file)")
+    pr.add_argument("--json", action="store_true", help="print the whole record")
+    pr.set_defaults(fn=cmd_pair)
+    prr = d.add_parser("pair-remove", help="remove a pair record between two subjects (from whichever side it is named)")
+    prr.add_argument("subject", help="one subject of the pair, as type/id")
+    prr.add_argument("target", help="the other subject, as type/id")
+    prr.add_argument("--claim", help="which claim's record to remove (needed when the pair holds several)")
+    prr.add_argument("--about-rel", dest="about_rel", help="only the record about this relation")
+    prr.add_argument("--game", default=argparse.SUPPRESS)
+    prr.add_argument("--by", help="who wrote it (default: [me] name in the host file)")
+    prr.add_argument("--json", action="store_true", help="print the whole record")
+    prr.set_defaults(fn=cmd_pair_remove)
+    ps = d.add_parser("pairs", help="list pair records across the whole game by claim, relation or subject (checked pairs — never links)")
+    ps.add_argument("--claim", help="only this claim: absent, unattested, distinct or co-present")
+    ps.add_argument("--about-rel", dest="about_rel", help="only records about this relation")
+    ps.add_argument("--from", dest="from_ref", help="only records held by this subject, as type/id")
+    ps.add_argument("--with", dest="with_ref", help="only records about this subject, as type/id")
+    ps.add_argument("--pair", help="everything checked about this pair, either direction, as type/id,type/id")
+    ps.add_argument("--game", default=argparse.SUPPRESS)
+    ps.add_argument("--json", action="store_true")
+    ps.set_defaults(fn=cmd_pairs)
     u = d.add_parser("upload-lore", help="upload a markdown file as a lore subject")
     u.add_argument("file", help="the markdown file")
     u.add_argument("--name", help="the lore name (default: the file's first heading, else the file name)")
@@ -843,6 +1173,42 @@ def add_parser(sub) -> None:
     rrr.add_argument("--by", help="who wrote it (default: [me] name in the host file)")
     rrr.add_argument("--json", action="store_true", help="print the record's refs")
     rrr.set_defaults(fn=cmd_refs_rule_remove)
+    ras = d.add_parser("refs-associations", help="show the ref associations: the refs: declarations workflows and bricks carry — the pictures they declare they work from, which runs through them are fed automatically (with --subject, what each would feed from that subject's pool)")
+    ras.add_argument("--workflow", help="show one workflow's declaration, by id")
+    ras.add_argument("--brick", help="show one brick's declaration, by name (paperdoll or paperdoll@1)")
+    ras.add_argument("--step", help="with --brick: show one named step's declaration instead of the whole brick's")
+    ras.add_argument("--subject", help="also answer what each association would feed, for this subject (type/id)")
+    ras.add_argument("--game", default=argparse.SUPPRESS)
+    ras.add_argument("--json", action="store_true", help="print the declarations as data")
+    ras.set_defaults(fn=cmd_refs_associations)
+    rf = d.add_parser("refs-fill", help="grow a subject's planned ref tree from its sample source: every gap worth filling is made, judged by the ref-fill checks (with the tune repair chance), and lands as a proposed fill — approve it into the pool with refs-fill-approve")
+    rf.add_argument("subject", help="the subject, as type/id")
+    rf.add_argument("--only", help="fill only these families or slots, comma-separated (default: every gap worth filling; naming a slot is also the way back into one whose fill you rejected)")
+    rf.add_argument("--turns", type=int, help="tune repair turns per fill (default: the tune loop's own)")
+    rf.add_argument("--game", default=argparse.SUPPRESS)
+    rf.add_argument("--by", help="who wrote it (default: [me] name in the host file)")
+    rf.add_argument("--json", action="store_true", help="print the run's report")
+    rf.set_defaults(fn=cmd_refs_fill)
+    rfl = d.add_parser("refs-fills", help="show a subject's generated fills: what waits for your word, what landed, and the attempts with their reasons")
+    rfl.add_argument("subject", help="the subject, as type/id")
+    rfl.add_argument("--game", default=argparse.SUPPRESS)
+    rfl.add_argument("--json", action="store_true", help="print the fill records")
+    rfl.set_defaults(fn=cmd_refs_fills)
+    rfa = d.add_parser("refs-fill-approve", help="approve one waiting fill into the pool (name it by its path, file name, or family/slot)")
+    rfa.add_argument("subject", help="the subject, as type/id")
+    rfa.add_argument("name", help="the fill's path in the record, its file name, or family/slot")
+    rfa.add_argument("--game", default=argparse.SUPPRESS)
+    rfa.add_argument("--by", help="who wrote it (default: [me] name in the host file)")
+    rfa.add_argument("--json", action="store_true", help="print the record's refs")
+    rfa.set_defaults(fn=cmd_refs_fill_approve)
+    rfr = d.add_parser("refs-fill-reject", help="reject one waiting fill, with the reason — the reason is kept on the slot, and the slot is only filled again when named")
+    rfr.add_argument("subject", help="the subject, as type/id")
+    rfr.add_argument("name", help="the fill's path in the record, its file name, or family/slot")
+    rfr.add_argument("reason", help="why the fill is wrong, in your words")
+    rfr.add_argument("--game", default=argparse.SUPPRESS)
+    rfr.add_argument("--by", help="who wrote it (default: [me] name in the host file)")
+    rfr.add_argument("--json", action="store_true", help="print the record's refs")
+    rfr.set_defaults(fn=cmd_refs_fill_reject)
     fl = d.add_parser("flags", help="show the game's progression flags (definitions in depthdriver/progression.yaml; which are set is the game's save state)")
     fl.add_argument("--game", default=argparse.SUPPRESS)
     fl.add_argument("--json", action="store_true")

@@ -35,12 +35,17 @@ from depthdriver.core import chain
 from depthdriver.core.store import ProjectedRecord, Store, _write
 from depthdriver.data.progression import export_progression, load_progression
 from depthdriver.data.refs import (  # noqa: F401  (the data layer's refs surface)
-    FAMILIES_FILE, FAMILIES_SCHEMA, PIC_EXTS, POOL_DIR, SOURCES, WHEN_KEYS,
-    add_ref, add_ref_rule, assemble_refs, families_for_type, family_for,
-    identity_entries, load_families, place_ref, ref_pool_notes,
-    ref_pool_problems, ref_tree, remove_ref, remove_ref_rule, rule_feed,
-    rule_matches, rule_words, run_pool, seed_ref, set_ref_rules,
-    subject_folder, subject_ref_rules, type_ref_rules, use_words, validate_rule,
+    FAMILIES_FILE, FAMILIES_SCHEMA, FILL_STATES, FILLS_DIR, PIC_EXTS, POOL_DIR,
+    SOURCES, WHEN_KEYS,
+    add_ref, add_ref_rule, all_associations, approve_fill, assemble_refs,
+    association_entries, association_feed, association_words, associations_for_run,
+    auto_accept_families, brick_ref_declaration,
+    families_for_type, family_for, fill_picture_path, fill_targets,
+    identity_entries, load_families, place_ref, record_fill, ref_pool_notes,
+    ref_pool_problems, ref_sets, ref_tree, reject_fill, remove_ref, remove_ref_rule,
+    rule_feed, rule_matches, rule_words, run_pool, seed_ref, set_ref_rules,
+    subject_fills, subject_folder, subject_ref_rules, type_ref_rules, use_words,
+    validate_ref_declaration, validate_rule, workflow_ref_declaration,
 )
 from depthdriver import yamlio
 
@@ -52,6 +57,27 @@ RELATIONS_SCHEMA = "dd.relations/1"
 RELATIONS_FILE = "relations.yaml"
 PROP_KINDS = ("text", "number", "bool", "choice")
 PROP_DECL_KEYS = ("kind", "values", "many", "required")
+# Pair records (#838, relation-model extension slice 1): a checked statement
+# about a pair of subjects that asserts NO relation, stored on the
+# from-subject's record in its own `pair_records` list, beside `links` and
+# never inside it. The claim vocabulary is closed in the model — a game
+# cannot declare more claim words — because the `dd check` contradiction
+# rule and the studio's rendering both key off these four words.
+PAIR_CLAIMS = ("absent", "unattested", "distinct", "co-present")
+PAIR_RECORD_FIELDS = ("with", "claim", "about_rel", "scope", "note", "source")
+# Link qualifiers (relation-model extension §0): model-level fields that
+# live on a link beside `rel` and `id`. A prop is per-relation, declared in
+# the game's relations.yaml and validated against that declaration; a
+# qualifier is structural — it says what the link *is* (what it is about,
+# which phase of its pair it is, whether an end names a kind, how much of
+# the claim an end carries) — and means the same on every relation in
+# every game, so it is available without declaration and is never a prop.
+# The names are reserved: a game declaring a prop with one of these names
+# has made a collision the model cannot read unambiguously, and `dd check`
+# names it (see `stored_link_fit`). `about` lands with extension slice 2
+# (#839); the rest of the family is named here once, so the reservation
+# and `_props_of` cover the whole family from the start.
+LINK_QUALIFIERS = ("about", "phase", "from_kind", "to_kind", "participation")
 LORE_EXTS = (".md", ".markdown")
 MAX_LORE_BYTES = 1_000_000  # a markdown lore file is small; anything bigger is refused in plain words
 
@@ -704,14 +730,84 @@ def _symmetric_partners(store: Store, subject_id: str, rel_id: str) -> set[str]:
     return partners
 
 
+def _about_pair(about: object) -> tuple[str, str] | None:
+    """A stored link's `about` as (type, id), or None when it is not one."""
+    if not isinstance(about, str):
+        return None
+    type_id, _, subject_id = about.partition("/")
+    if not type_id or not subject_id or "/" in subject_id:
+        return None
+    return type_id, subject_id
+
+
+def _link_matching(links: list, rel_id: str, other_id: str, about: str | None) -> dict | None:
+    """The stored link with this relation to this subject carrying this
+    `about` (None: the unqualified link), or None. Link identity is
+    (from, rel, to, about): two links between the same pair under one
+    relation are two links exactly when their `about` differs — a
+    reporter links to one recipient about several subjects. (A phase
+    part joins the identity when phased links land, #840.)"""
+    for link in links:
+        if (link.get("rel") == rel_id and link.get("id") == other_id
+                and link.get("about") == about):
+            return link
+    return None
+
+
+def _refuse_qualifier_props(props: dict) -> None:
+    """Refuse a prop named for a link qualifier: the qualifier lives on
+    the link beside its props, and a prop of the same name would leave
+    the stored link unreadable — which field is the qualifier and which
+    the prop? The write paths name the clash in plain words."""
+    for key in props:
+        if key in LINK_QUALIFIERS:
+            raise ValueError(f"link prop {key!r} clashes with the link field of the same name — "
+                             f"{key!r} is a link field, not a prop")
+
+
+def _check_about(store: Store, about: str, type_id: str, subject_id: str,
+                 target_type: str, target_id: str) -> str:
+    """A link's `about` as it should be stored: the `type/id` of a third
+    subject — one that is there, and is neither end of the link. A link
+    about the subject it points at is an ordinary link carrying a note;
+    a link about its own holder is a facet claim; both refuse here, in
+    plain words, as does an about-subject that is not there."""
+    parsed = _about_pair(about)
+    if parsed is None:
+        raise ValueError("say what the link is about, as type/id (for example item/wolf-pelt)")
+    about_type, about_id = parsed
+    if about_type not in store.game.types:
+        raise ValueError(f"unknown type {about_type!r}")
+    about_doc = store.load(about_id)
+    if about_doc["type"] != about_type:
+        raise ValueError(f"{about_id} is a {about_doc['type']}, not a {about_type}")
+    if (about_type, about_id) == (type_id, subject_id):
+        raise ValueError(f"a link cannot be about {about_type}/{about_id}: that is the subject "
+                         f"holding it — 'about' names a third subject")
+    if (about_type, about_id) == (target_type, target_id):
+        raise ValueError(f"a link cannot be about {about_type}/{about_id}: that is the subject "
+                         f"it points at — 'about' names a third subject")
+    return f"{about_type}/{about_id}"
+
+
 def add_link(store: Store, type_id: str, subject_id: str, rel_id: str,
-             target: str, props: dict | None = None, by: str | None = None) -> dict:
+             target: str, props: dict | None = None, by: str | None = None,
+             about: str | None = None) -> dict:
     """Link one subject to another. Stored once, on the `from` record.
 
     `target` is `type/id`. When the game declares the relation, both ends
     must be of a declared type, the `max` count is kept, and props must match
     the declared ones. Otherwise the link is untyped and any props go, as
     long as they are plain values. Adding the same link twice changes nothing.
+
+    `about` (extension slice 2, #839) names a third subject the link is
+    about — its subject matter — as `type/id`: the reporter links to the
+    recipient *about* the person reported on. It is a link field, not a
+    prop: available on every relation without declaration, never an end
+    of the link, and nothing ever traverses it. It is part of the link's
+    identity, so one pair under one relation may carry several links
+    that differ only in what they are about; an about-qualified link
+    counts toward the relation's `max` like any other link of it.
 
     A symmetric relation (its inverse is itself, like `related`) is the one
     link from both sides: when the target's record already holds it pointing
@@ -737,18 +833,25 @@ def add_link(store: Store, type_id: str, subject_id: str, rel_id: str,
             raise ValueError(f"relation {rel_id!r} does not point at {target_type}")
     if props is not None and not isinstance(props, dict):
         raise ValueError("link props must be an object")
+    _refuse_qualifier_props(props or {})
+    about_ref = (_check_about(store, about, type_id, subject_id, target_type, target_id)
+                 if about is not None else None)
     props = _check_props(rel, dict(props or {}))
-    link = {"rel": rel_id, "id": target_id, **props}
+    link = {"rel": rel_id, "id": target_id,
+            **({"about": about_ref} if about_ref is not None else {}), **props}
+    about_words = f" about {about_ref}" if about_ref is not None else ""
     if link in doc["links"]:
         return doc
-    if _link_between(doc["links"], rel_id, target_id) is not None:
-        raise ValueError(f"{subject_id} already links {rel_id} to {target_id} (with different values)")
+    if _link_matching(doc["links"], rel_id, target_id, about_ref) is not None:
+        raise ValueError(f"{subject_id} already links {rel_id} to {target_id}{about_words} "
+                         f"(with different values)")
     if is_symmetric(rel):
-        back = _link_between(other["links"], rel_id, subject_id)
+        back = _link_matching(other["links"], rel_id, subject_id, about_ref)
         if back is not None:
             if _props_of(back) == props:
                 return doc  # the pair is already linked; the one stored copy is the link
-            raise ValueError(f"{subject_id} already links {rel_id} to {target_id} (with different values)")
+            raise ValueError(f"{subject_id} already links {rel_id} to {target_id}{about_words} "
+                             f"(with different values)")
     if rel is not None and rel.get("max") is not None:
         if is_symmetric(rel):
             have = len(_symmetric_partners(store, subject_id, rel_id))
@@ -761,8 +864,28 @@ def add_link(store: Store, type_id: str, subject_id: str, rel_id: str,
     return store.save(doc, propagate=False)
 
 
+def _pick_link(own: list, back: list, about: str | None, subject_id: str,
+               rel_id: str, target_id: str, verb: str) -> tuple[dict | None, dict | None]:
+    """The (own, back) stored copies a remove or update names, by `about`.
+
+    With an `about`, the copies carrying it. Without one, the pair's
+    copies — unless the pair holds links about more than one subject, or
+    an unqualified link beside a qualified one, when the write cannot
+    tell which link is meant and refuses in plain words, asking for the
+    about that names it."""
+    if about is not None:
+        return (next((l for l in own if l.get("about") == about), None),
+                next((l for l in back if l.get("about") == about), None))
+    abouts = {l.get("about") for l in own + back}
+    if len(abouts) > 1:
+        named = ", ".join(sorted(a for a in abouts if a is not None))
+        raise ValueError(f"{subject_id} links {rel_id} to {target_id} about more than one "
+                         f"subject ({named}) — say which link to {verb}, with about")
+    return (own[0] if own else None, back[0] if back else None)
+
+
 def remove_link(store: Store, type_id: str, subject_id: str, rel_id: str,
-                target: str, by: str | None = None) -> dict:
+                target: str, by: str | None = None, about: str | None = None) -> dict:
     """Remove the link between two subjects, from whichever side it is named.
 
     The link is stored once, so removing it clears both sides' reading of
@@ -772,6 +895,11 @@ def remove_link(store: Store, type_id: str, subject_id: str, rel_id: str,
     ends unlinked, not half-linked — unless both copies carry values, which
     makes them two links, not a copy: then only this side's link is removed.
     Refuses in plain words when the pair holds no such link.
+
+    `about` names which link, when the pair carries several under this
+    relation about different subjects (#839); without one, that state
+    refuses and asks for it, the way `remove_pair_record` asks for the
+    claim. Removing one about-qualified link leaves the pair's others.
     """
     if not rel_id or not rel_id.strip():
         raise ValueError("say which relation to unlink, for example drops")
@@ -781,27 +909,30 @@ def remove_link(store: Store, type_id: str, subject_id: str, rel_id: str,
     other = store.load(target_id)
     if other["type"] != target_type:
         raise ValueError(f"{target_id} is a {other['type']}, not a {target_type}")
-    own = _link_between(doc["links"], rel_id, target_id)
-    back = _link_between(other["links"], rel_id, subject_id) if target_id != subject_id else None
+    own_matches = [l for l in doc["links"] if l.get("rel") == rel_id and l.get("id") == target_id]
+    back_matches = ([l for l in other["links"]
+                     if l.get("rel") == rel_id and l.get("id") == subject_id]
+                    if target_id != subject_id else [])
+    own, back = _pick_link(own_matches, back_matches, about, subject_id, rel_id, target_id, "remove")
     if own is None and back is None:
-        raise ValueError(f"{subject_id} does not link {rel_id} to {target_id}")
+        about_words = f" about {about}" if about is not None else ""
+        raise ValueError(f"{subject_id} does not link {rel_id} to {target_id}{about_words}")
     both_propped = (own is not None and back is not None
-                    and bool(_props_of(own)) and bool(_props_of(back)))
+                    and _carries_values(own) and _carries_values(back))
     if own is not None:
-        doc["links"] = [l for l in doc["links"]
-                        if not (l.get("rel") == rel_id and l.get("id") == target_id)]
+        doc["links"] = [l for l in doc["links"] if l is not own]
         _sign(doc, by)
         store.save(doc, propagate=False)
     if back is not None and not both_propped:
-        other["links"] = [l for l in other["links"]
-                          if not (l.get("rel") == rel_id and l.get("id") == subject_id)]
+        other["links"] = [l for l in other["links"] if l is not back]
         _sign(other, by)
         store.save(other, propagate=False)
     return doc
 
 
 def update_link(store: Store, type_id: str, subject_id: str, rel_id: str,
-                target: str, props: dict | None = None, by: str | None = None) -> dict:
+                target: str, props: dict | None = None, by: str | None = None,
+                about: str | None = None) -> dict:
     """Replace the values a stored link carries, in place.
 
     `props` is the link's whole new set of values, stated the way
@@ -811,7 +942,10 @@ def update_link(store: Store, type_id: str, subject_id: str, rel_id: str,
     is written, so a correction that does not fit leaves the link as it
     was. (Removing the link and adding it again cannot promise that: a
     refused re-add would leave the pair unlinked.) The link keeps its
-    place in the record's links list.
+    place in the record's links list, and keeps its qualifiers: `about`
+    is the link's identity, not one of its values, so an update states
+    it to say *which* link is meant — never to change it. (Changing
+    what a link is about is removing it and adding the new one.)
 
     The link is stored once, so the copy this names is the one on this
     subject's record. A symmetric relation's link may instead be stored
@@ -821,7 +955,8 @@ def update_link(store: Store, type_id: str, subject_id: str, rel_id: str,
     copies updated, so the pair stays the one link; two copies carrying
     different values are two links, and only this side's is updated, the
     same line `remove_link` draws. Refuses in plain words when the pair
-    holds no such link.
+    holds no such link, and when the pair holds several about different
+    subjects and no `about` names the one meant.
     """
     if not rel_id or not rel_id.strip():
         raise ValueError("say which relation to update, for example drops")
@@ -840,9 +975,13 @@ def update_link(store: Store, type_id: str, subject_id: str, rel_id: str,
             raise ValueError(f"relation {rel_id!r} does not point at {target_type}")
     if props is not None and not isinstance(props, dict):
         raise ValueError("link props must be an object")
+    _refuse_qualifier_props(props or {})
     props = _check_props(rel, dict(props or {}))
-    own = _link_between(doc["links"], rel_id, target_id)
-    back = _link_between(other["links"], rel_id, subject_id) if target_id != subject_id else None
+    own_matches = [l for l in doc["links"] if l.get("rel") == rel_id and l.get("id") == target_id]
+    back_matches = ([l for l in other["links"]
+                     if l.get("rel") == rel_id and l.get("id") == subject_id]
+                    if target_id != subject_id else [])
+    own, back = _pick_link(own_matches, back_matches, about, subject_id, rel_id, target_id, "update")
     holders: list[tuple[dict, dict]] = []
     if own is not None:
         holders.append((doc, own))
@@ -851,12 +990,161 @@ def update_link(store: Store, type_id: str, subject_id: str, rel_id: str,
     elif back is not None and is_symmetric(rel):
         holders.append((other, back))  # the one link, stored from the other side
     if not holders:
-        raise ValueError(f"{subject_id} does not link {rel_id} to {target_id}")
+        about_words = f" about {about}" if about is not None else ""
+        raise ValueError(f"{subject_id} does not link {rel_id} to {target_id}{about_words}")
     for holder, link in holders:
-        fresh = {"rel": rel_id, "id": link["id"], **props}
+        fresh = {"rel": rel_id, "id": link["id"],
+                 **{key: link[key] for key in LINK_QUALIFIERS if key in link}, **props}
         holder["links"] = [fresh if l is link else l for l in holder["links"]]
         _sign(holder, by)
         store.save(holder, propagate=False)
+    return doc
+
+
+# ---- pair records ---------------------------------------------------------------
+# A pair record records that a pair of subjects was checked and what the check
+# found, under one of the closed claim words (PAIR_CLAIMS). It is not a link
+# with a flag: it lives in the record's own `pair_records` list, no link read
+# ever returns one, and there is no inference over records — no transitivity,
+# no auto-expiry, no "undecided" claim word to park a modelling question in.
+
+def _pair_target(record: dict) -> tuple[str, str] | None:
+    """A pair record's `with` as (type, id), or None when it is not one."""
+    ref = record.get("with") if isinstance(record, dict) else None
+    if not isinstance(ref, str):
+        return None
+    target_type, _, target_id = ref.partition("/")
+    if not target_type or not target_id or "/" in target_id:
+        return None
+    return target_type, target_id
+
+
+def _pair_identity(record: dict) -> tuple:
+    """What makes two pair records the same check: the pair, the claim, and
+    the relation the claim is about. The record's words (scope, note,
+    source) are its values, the way a link's props are the link's values."""
+    return (record.get("with"), record.get("claim"), record.get("about_rel"))
+
+
+def _check_claim(claim: object) -> str:
+    """A pair record's claim word, refusing in plain words outside the four."""
+    if not isinstance(claim, str) or claim.strip() not in PAIR_CLAIMS:
+        raise ValueError(f"a pair record's claim must be one of {', '.join(PAIR_CLAIMS)}")
+    return claim.strip()
+
+
+def add_pair_record(store: Store, type_id: str, subject_id: str, record: dict,
+                    by: str | None = None) -> dict:
+    """Record a checked pair on a subject's record, in its `pair_records` list.
+
+    `record` is `{"with": "type/id", "claim": <one of PAIR_CLAIMS>,
+    "about_rel"?: <relation id>, "scope"?: text, "note"?: text,
+    "source"?: text}`. The write path is deliberately stricter than
+    `add_link`'s — a pair record has no untyped reading to fall back to, so
+    a loose record would be worse than none: the `with` subject must exist
+    and not be the subject itself, the claim must be one of the four words
+    (the refusal names them), and an `about_rel` must name a relation the
+    game declares. Recording the same check twice changes nothing;
+    recording the same pair, claim and relation with different words is
+    refused, the way `add_link` refuses a link restated with different
+    values — correct the record by removing it and adding it again.
+    """
+    if not isinstance(record, dict):
+        raise ValueError("a pair record must be an object")
+    for key in record:
+        if key not in PAIR_RECORD_FIELDS:
+            raise ValueError(f"a pair record has no field {key!r}; its fields are "
+                             f"{', '.join(PAIR_RECORD_FIELDS)}")
+    target_type, target_id = _split_ref(record.get("with"),
+                                        "which subject the pair was checked against")
+    if target_type not in store.game.types:
+        raise ValueError(f"unknown type {target_type!r}")
+    doc = get(store, type_id, subject_id)
+    other = store.load(target_id)
+    if other["type"] != target_type:
+        raise ValueError(f"{target_id} is a {other['type']}, not a {target_type}")
+    if target_id == subject_id and target_type == type_id:
+        raise ValueError("a pair record names two different subjects")
+    claim = _check_claim(record.get("claim"))
+    about_rel = record.get("about_rel")
+    if about_rel is not None:
+        if not isinstance(about_rel, str) or not about_rel.strip():
+            raise ValueError("a pair record's about_rel must name a relation")
+        about_rel = about_rel.strip()
+        relations = load_relations(store.game)
+        if relation_for(relations, about_rel) is None:
+            raise ValueError(f"relation {about_rel!r} is not declared in relations.yaml — "
+                             f"a pair record can only be about a relation the game declares")
+    stored: dict = {"with": f"{target_type}/{target_id}", "claim": claim}
+    if about_rel is not None:
+        stored["about_rel"] = about_rel
+    for field in ("scope", "note", "source"):
+        value = record.get(field)
+        if value is None:
+            continue
+        if not isinstance(value, str):
+            raise ValueError(f"a pair record's {field} must be words")
+        if value.strip():
+            stored[field] = value
+    records = doc.setdefault("pair_records", [])
+    for existing in records:
+        if _pair_identity(existing) == _pair_identity(stored):
+            if existing == stored:
+                return doc  # the same check, recorded again: nothing changes
+            raise ValueError(f"{subject_id} already holds a {claim} record about "
+                             f"{stored['with']} (with different words)")
+    records.append(stored)
+    _sign(doc, by)
+    return store.save(doc, propagate=False)
+
+
+def remove_pair_record(store: Store, type_id: str, subject_id: str, target: str,
+                       claim: str | None = None, about_rel: str | None = None,
+                       by: str | None = None) -> dict:
+    """Remove a pair record between two subjects, from whichever side it is named.
+
+    The record is stored once, on one subject's record; naming the pair from
+    the other side removes that same record. `claim` and `about_rel` narrow
+    which record goes when a pair holds several; without them, a pair
+    holding more than one record is refused in plain words naming the
+    claims present, so a removal never guesses which check is retracted.
+    Refuses in plain words when the pair holds no matching record.
+    """
+    target_type, target_id = _split_ref(target, "which subject the pair was checked against")
+    if target_type not in store.game.types:
+        raise ValueError(f"unknown type {target_type!r}")
+    if claim is not None:
+        claim = _check_claim(claim)
+    if about_rel is not None:
+        about_rel = about_rel.strip() if isinstance(about_rel, str) else about_rel
+    doc = get(store, type_id, subject_id)
+    other = store.load(target_id)
+    if other["type"] != target_type:
+        raise ValueError(f"{target_id} is a {other['type']}, not a {target_type}")
+    holders = [(doc, f"{target_type}/{target_id}")]
+    if target_id != subject_id:
+        holders.append((other, f"{type_id}/{subject_id}"))
+    matches: list[tuple[dict, dict]] = []
+    for holder, with_ref in holders:
+        for existing in holder.get("pair_records") or []:
+            if existing.get("with") != with_ref:
+                continue
+            if claim is not None and existing.get("claim") != claim:
+                continue
+            if about_rel is not None and existing.get("about_rel") != about_rel:
+                continue
+            matches.append((holder, existing))
+    named = f"{claim} " if claim else ""
+    if not matches:
+        raise ValueError(f"{subject_id} holds no {named}pair record about {target}")
+    if len(matches) > 1:
+        claims = ", ".join(sorted({m.get("claim") or "?" for _, m in matches}))
+        raise ValueError(f"{subject_id} holds {len(matches)} pair records about {target} "
+                         f"(claims: {claims}) — say which claim to remove")
+    holder, existing = matches[0]
+    holder["pair_records"] = [r for r in holder["pair_records"] if r is not existing]
+    _sign(holder, by)
+    store.save(holder, propagate=False)
     return doc
 
 
@@ -872,25 +1160,64 @@ def graph(store: Store, type_id: str, subject_id: str) -> dict:
     stored on the other record — a mirrored copy left from before the data
     layer — is not a second neighbour, and is not shown twice. Two links
     that both carry values are two links, not a copy, and both are shown.
+
+    The subject's pair records ride under their own `pair_records` key —
+    this subject's records pointing out, and records other subjects hold
+    about this one pointing in, each stated the way `find_pair_records`
+    states it, plus its direction. They are never neighbours: a checked
+    pair is not a link, and nothing here counts one as one.
+
+    A neighbour whose link is about a third subject (#839) carries that
+    subject under its `about` key ({id, type, name} or None) — a field of
+    the link, never a neighbour of its own. Links *about this* subject —
+    where it is the subject matter, not an end — ride under their own
+    `subject_of` key, stated the way `find_links` states them: the real
+    pair's link, which this subject is not part of. Being talked about
+    is not being linked, and no reading here merges the two.
     """
     doc = get(store, type_id, subject_id)
     relations = load_relations(store.game)
     by_id = {r["id"]: r for r in store.list_subjects()}
     neighbours: list[dict] = []
-    seen: set[tuple[str, str, str]] = set()
+    seen: set[tuple] = set()
 
-    def add(rel: str, other_id: str, direction: str, props: dict) -> None:
-        key = (rel, other_id, direction)
+    def add(rel: str, other_id: str, direction: str, link: dict) -> None:
+        about_ref = _about_pair(link.get("about"))
+        key = (rel, other_id, direction, link.get("about"))
         if key in seen:
             return
         seen.add(key)
         entry = by_id.get(other_id) or {}
+        about_entry = by_id.get(about_ref[1]) if about_ref is not None else None
         neighbours.append({"rel": rel, "id": other_id, "type": entry.get("type"),
                            "name": entry.get("name"), "direction": direction,
-                           "props": {k: v for k, v in props.items() if k not in ("rel", "id")}})
+                           "props": _props_of(link),
+                           "about": {"id": about_ref[1],
+                                     "type": (about_entry or {}).get("type") or about_ref[0],
+                                     "name": (about_entry or {}).get("name")}
+                                    if about_ref is not None else None})
+
+    pair_records: list[dict] = []
+
+    def add_pair(holder: dict, record: dict, direction: str, target: dict | None) -> None:
+        target_ref = _pair_target(record)
+        if target_ref is None:
+            return  # a `with` that is not a subject reference is the sweep's to name
+        stated = _pair_row(holder, record, target, target_ref)
+        stated["direction"] = direction
+        pair_records.append(stated)
 
     for link in doc["links"]:
         add(link["rel"], link["id"], "out", link)
+    for record in doc.get("pair_records") or []:
+        target_ref = _pair_target(record)
+        target = None
+        if target_ref is not None:
+            try:
+                target = store.load(target_ref[1])
+            except ValueError:
+                target = None
+        add_pair(doc, record, "out", target)
     for entry in store.list_subjects():
         if entry["id"] == subject_id:
             continue
@@ -899,12 +1226,20 @@ def graph(store: Store, type_id: str, subject_id: str) -> dict:
             if link.get("id") == subject_id:
                 shown = inverse_of(relations, link["rel"])
                 if shown == link["rel"]:
-                    mine = _link_between(doc["links"], link["rel"], entry["id"])
-                    if mine is not None and not (_props_of(mine) and _props_of(link)):
+                    mine = _link_matching(doc["links"], link["rel"], entry["id"],
+                                          link.get("about"))
+                    if mine is not None and not (_carries_values(mine) and _carries_values(link)):
                         continue  # the same link, already shown pointing out
                 add(shown, entry["id"], "in", link)
-    neighbours.sort(key=lambda n: (n["direction"], n["rel"], n["id"]))
-    return {"subject": row(doc), "neighbours": neighbours}
+        for record in other.get("pair_records") or []:
+            if _pair_target(record) == (type_id, subject_id):
+                add_pair(other, record, "in", doc)
+    neighbours.sort(key=lambda n: (n["direction"], n["rel"], n["id"],
+                                   (n["about"] or {}).get("id") or ""))
+    pair_records.sort(key=lambda r: (r["direction"], r["with"]["id"], r["claim"] or ""))
+    subject_of = find_links(store, about_ref=f"{type_id}/{subject_id}")
+    return {"subject": row(doc), "neighbours": neighbours, "pair_records": pair_records,
+            "subject_of": subject_of}
 
 
 def _split_ref(ref: str, what: str) -> tuple[str, str]:
@@ -918,30 +1253,40 @@ def _split_ref(ref: str, what: str) -> tuple[str, str]:
 def find_links(store: Store, rel: str | None = None, prop: str | None = None,
                value: object = None, from_ref: str | None = None,
                to_ref: str | None = None, from_type: str | None = None,
-               to_type: str | None = None) -> list[dict]:
+               to_type: str | None = None, about_ref: str | None = None) -> list[dict]:
     """Every stored link in the game matching all the filters given.
 
     The whole-game link query `graph` cannot answer (it reads one subject
     at a time): "every `protects` link whose stance includes `lethal`" is
     `find_links(store, rel="protects", prop="stance", value="lethal")`.
     The filters compose — the relation, the from/to subject (`from_ref` /
-    `to_ref`, as `type/id`) or the from/to type, and one prop condition:
+    `to_ref`, as `type/id`) or the from/to type, one prop condition, and
+    `about_ref`: the subject a link is *about* (#839), as `type/id`.
     `prop` alone asks that the link carry the prop; with `value`, the
     prop must equal it, or hold it when the stored value is a list (a
     `many` prop like `stance`). A value with no prop names nothing to
     test it against and is refused in plain words, as are an unknown
     from/to type and a malformed subject reference.
 
-    Each result names the from-subject, the relation, the target and the
+    The `about_ref` filter is a *mention* query, not a connection: it
+    returns the links whose subject matter is that subject — a report
+    about someone surfaces from a query naming neither its holder nor
+    its recipient — and it never returns a link merely for pointing at
+    the subject. Aboutness is not a prop, so no prop condition tests it.
+
+    Each result names the from-subject, the relation, the target, what
+    the link is about when it is about a subject (else None), and the
     link's whole props: `{"from": row, "rel": rel_id, "to": row,
-    "props": {...}}`, where a row is the public summary `row()` gives
-    (a target whose record is gone reads with no type or name). A link
+    "about": row | None, "props": {...}}`, where a row is the public
+    summary `row()` gives (a target whose record is gone reads with no
+    type or name; an about-subject gone reads with the type its
+    reference names and no name — the sweep names the absence). A link
     is stored once, on its from record, so it is returned once, in its
     stored direction — a symmetric relation's one link likewise; `graph`
     is the per-subject read that states it from both sides. Results are
-    sorted by from-subject, relation and target, so every surface (this
-    layer, `dd data links`, the MCP `links` tool) answers identically
-    on the same store.
+    sorted by from-subject, relation, target and about, so every surface
+    (this layer, `dd data links`, the MCP `links` tool) answers
+    identically on the same store.
     """
     if value is not None and prop is None:
         raise ValueError("a value needs its prop: say which prop it tests, for example prop='stance'")
@@ -950,6 +1295,7 @@ def find_links(store: Store, rel: str | None = None, prop: str | None = None,
             raise ValueError(f"unknown type {type_id!r}")
     from_pair = _split_ref(from_ref, "which subject the link starts from") if from_ref else None
     to_pair = _split_ref(to_ref, "which subject the link points at") if to_ref else None
+    about_pair = _split_ref(about_ref, "which subject the link is about") if about_ref else None
     docs: dict[str, dict] = {}
     for entry in store.list_subjects():
         try:
@@ -974,6 +1320,9 @@ def find_links(store: Store, rel: str | None = None, prop: str | None = None,
                 continue
             if to_pair is not None and ((target or {}).get("type"), target_id) != to_pair:
                 continue
+            link_about = _about_pair(link.get("about"))
+            if about_pair is not None and link_about != about_pair:
+                continue
             props = _props_of(link)
             if prop is not None:
                 if prop not in props:
@@ -985,11 +1334,99 @@ def find_links(store: Store, rel: str | None = None, prop: str | None = None,
                             continue
                     elif held != value:
                         continue
+            about_doc = docs.get(link_about[1]) if link_about is not None else None
+            if about_doc is not None and about_doc["type"] != link_about[0]:
+                about_doc = None
             out.append({"from": row(doc), "rel": link.get("rel"),
                         "to": row(target) if target is not None else
                               {"id": target_id, "type": None, "name": None, "tags": []},
+                        "about": row(about_doc) if about_doc is not None else
+                                 ({"id": link_about[1], "type": link_about[0],
+                                   "name": None, "tags": []} if link_about is not None else None),
                         "props": props})
-    out.sort(key=lambda r: (r["from"]["type"], r["from"]["id"], r["rel"], r["to"]["id"]))
+    out.sort(key=lambda r: (r["from"]["type"], r["from"]["id"], r["rel"], r["to"]["id"],
+                            (r["about"] or {}).get("id") or ""))
+    return out
+
+
+def _pair_row(holder: dict, record: dict, target: dict | None,
+              target_ref: tuple[str, str]) -> dict:
+    """One pair record as every read surface states it: the holder (`from`),
+    the other subject (`with`), and the record's fields, with fields the
+    record does not carry reading as None. A target whose record is gone
+    reads with the type its reference names and no name — the sweep, not
+    the read, is where that absence is named."""
+    return {"from": row(holder),
+            "with": row(target) if target is not None else
+                    {"id": target_ref[1], "type": target_ref[0], "name": None, "tags": []},
+            "claim": record.get("claim"), "about_rel": record.get("about_rel"),
+            "scope": record.get("scope"), "note": record.get("note"),
+            "source": record.get("source")}
+
+
+def find_pair_records(store: Store, claim: str | None = None, about_rel: str | None = None,
+                      from_ref: str | None = None, with_ref: str | None = None,
+                      pair: str | None = None) -> list[dict]:
+    """Every stored pair record in the game matching all the filters given.
+
+    The pair records' own whole-game read — the question `find_links`
+    must never answer, since a checked pair is not a link. The filters
+    compose: the claim word, the relation a record is about, the holder
+    (`from_ref`) or the other subject (`with_ref`), each as `type/id`,
+    and `pair` — the two subjects as `type/id,type/id` — which answers
+    "everything checked about this pair", records stored on either
+    subject's record alike. A malformed subject reference is refused in
+    plain words. Each result is stated the way `_pair_row` states it:
+    `{"from": row, "with": row, "claim": ..., "about_rel": ...,
+    "scope": ..., "note": ..., "source": ...}`. A record is stored once,
+    on its holder's record, so it is returned once, in its stored
+    direction; a record whose `with` is not a subject reference cannot
+    be attributed to a pair and is skipped here — the `dd check` sweep
+    names it. Results are sorted, so every surface (this layer,
+    `dd data pairs`, the MCP `pairs` tool) answers identically on the
+    same store.
+    """
+    from_pair = _split_ref(from_ref, "which subject holds the record") if from_ref else None
+    with_pair = _split_ref(with_ref, "which subject the record is about") if with_ref else None
+    pair_set: frozenset | None = None
+    if pair is not None:
+        parts = pair.split(",") if isinstance(pair, str) else []
+        if len(parts) != 2:
+            raise ValueError("say the pair as two subjects, type/id,type/id "
+                             "(for example character/stepper,character/hauler)")
+        pair_set = frozenset((_split_ref(parts[0].strip(), "the pair's first subject"),
+                              _split_ref(parts[1].strip(), "the pair's second subject")))
+    docs: dict[str, dict] = {}
+    for entry in store.list_subjects():
+        try:
+            docs[entry["id"]] = store.load(entry["id"])
+        except ValueError:
+            continue
+    out: list[dict] = []
+    for entry in store.list_subjects():
+        doc = docs.get(entry["id"])
+        if doc is None:
+            continue
+        if from_pair is not None and (doc["type"], doc["id"]) != from_pair:
+            continue
+        for record in doc.get("pair_records") or []:
+            target_ref = _pair_target(record)
+            if target_ref is None:
+                continue
+            if claim is not None and record.get("claim") != claim:
+                continue
+            if about_rel is not None and record.get("about_rel") != about_rel:
+                continue
+            if with_pair is not None and target_ref != with_pair:
+                continue
+            if pair_set is not None and frozenset(((doc["type"], doc["id"]), target_ref)) != pair_set:
+                continue
+            target = docs.get(target_ref[1])
+            if target is not None and target["type"] != target_ref[0]:
+                target = None
+            out.append(_pair_row(doc, record, target, target_ref))
+    out.sort(key=lambda r: (r["from"]["type"], r["from"]["id"], r["with"]["type"] or "",
+                            r["with"]["id"], r["claim"] or "", r["about_rel"] or ""))
     return out
 
 
@@ -1092,7 +1529,19 @@ def known_relations(game: Game) -> set[str] | None:
 # ---- mirrored links (migration) -------------------------------------------------
 
 def _props_of(link: dict) -> dict:
-    return {k: v for k, v in link.items() if k not in ("rel", "id")}
+    """A link's props: everything on the stored link that is neither its
+    shape (`rel`, `id`) nor a model-level qualifier (LINK_QUALIFIERS).
+    Qualifiers are not props — they are never validated against a
+    relation's declared props, and a prop query never matches one."""
+    return {k: v for k, v in link.items()
+            if k not in ("rel", "id") and k not in LINK_QUALIFIERS}
+
+
+def _carries_values(link: dict) -> bool:
+    """Whether a stored link carries anything beyond its shape: props, or
+    a qualifier. A mirrored copy (written before the data layer) carries
+    neither, so this is the test that tells a link from its copy."""
+    return bool(_props_of(link)) or any(key in link for key in LINK_QUALIFIERS)
 
 
 def find_mirrored_links(store: Store) -> list[dict]:
@@ -1132,7 +1581,7 @@ def find_mirrored_links(store: Store) -> list[dict]:
             if not back:
                 continue
             seen.add(pair)
-            mine, theirs = _props_of(link), _props_of(back[0])
+            mine, theirs = _carries_values(link), _carries_values(back[0])
             if mine and theirs:
                 continue  # both sides carry values: two links, not a copy
             if mine or theirs:
@@ -1234,7 +1683,11 @@ def stored_link_fit(store: Store) -> tuple[list[str], list[str]]:
     Reads never re-check a stored link, so a game that narrows a
     declaration — removes a type from a list, drops a prop, tightens a
     choice list, renames a relation — leaves stored links that no longer
-    fit, flagged by nothing (design §4). This sweep is the answer. For a
+    fit, flagged by nothing (design §4). This sweep is the answer. A prop
+    declared under a link qualifier's reserved name (`about`, `phase`,
+    `from_kind`, `to_kind`, `participation`) is a problem on the
+    relations file itself: the field would be unreadable on every link
+    carrying it. For a
     stored link whose relation **is** declared, a from/to type outside
     the declaration, a prop the relation does not declare, a value of
     the wrong kind or shape, a choice value outside the declared list,
@@ -1264,6 +1717,14 @@ def stored_link_fit(store: Store) -> tuple[list[str], list[str]]:
             continue
     problems: list[str] = []
     notes: list[str] = []
+    # Reserved names (extension §0): a prop declared with a qualifier's
+    # name makes every stored link carrying that field unreadable — the
+    # model cannot tell the game's prop from the link's own field.
+    for rel in declared.values():
+        for name in rel.get("props") or {}:
+            if name in LINK_QUALIFIERS:
+                problems.append(f"prop {name!r} on relation {rel['id']!r} clashes with the "
+                                f"link field of the same name")
     for sid in sorted(docs):
         doc = docs[sid]
         stype = doc["type"]
@@ -1299,6 +1760,171 @@ def stored_link_fit(store: Store) -> tuple[list[str], list[str]]:
                 problems.append(f"{stype}/{sid}: {have} stored {rel_id!r} links, but relation "
                                 f"{rel_id!r} allows at most {rel['max']}")
     return problems, notes
+
+
+def stored_pair_fit(store: Store) -> tuple[list[str], list[str]]:
+    """Every stored pair record swept: (problems, notes) for `dd check`.
+
+    The pair-record pass beside `stored_link_fit`, and stricter than it,
+    the way the write path is: a pair record has no untyped reading, so
+    this sweep runs even in a game that declares no relations. A record
+    whose `with` is not a subject reference, names a subject that is not
+    there, or names the holder itself is a problem; a claim outside the
+    model's closed vocabulary is a problem (a hand-edited record, most
+    likely — the write path refuses those); an `about_rel` naming no
+    declared relation is a problem. A relations file that fails to load
+    silences only the `about_rel` judgement — the file's own problem is
+    reported by `run_check`'s load — never the rest.
+
+    The contradiction rule: a record claiming a pair `absent` (with no
+    `about_rel`) while any link joins the pair in either direction, or
+    claiming a relation `unattested` or `distinct` while a link of that
+    relation joins the pair, is a problem naming both records. Neither
+    record is deleted or trumped: a contradiction means the corpus
+    changed or the audit was wrong, and either way a human decides.
+    `co-present` never contradicts a link — appearing together asserts
+    nothing about relations — and no record contradicts a `co-present`
+    one. Two records for the same pair with different claims that do not
+    formally contradict (an absence scoped to one body of work beside a
+    co-presence in a named part of it) are a note, not a problem: the
+    sweep cannot judge scopes.
+    """
+    try:
+        relations = load_relations(store.game)
+        declared: set[str] | None = {rel["id"] for rel in relations.get("relations") or []}
+    except ValueError:
+        declared = None  # the relations file itself is reported by run_check's own load
+    docs: dict[str, dict] = {}
+    for entry in store.list_subjects():
+        try:
+            docs[entry["id"]] = store.load(entry["id"])
+        except ValueError:
+            continue
+    links_by_pair: dict[frozenset, list[tuple[str, str]]] = {}
+    for sid, doc in docs.items():
+        for link in doc["links"]:
+            rel_id, target_id = link.get("rel"), link.get("id")
+            if rel_id and target_id and target_id != sid:
+                links_by_pair.setdefault(frozenset((sid, target_id)), []).append((sid, rel_id))
+    problems: list[str] = []
+    notes: list[str] = []
+    claims_by_pair: dict[frozenset, set[str]] = {}
+    names_by_pair: dict[frozenset, tuple[str, str]] = {}
+    contradicted: set[frozenset] = set()
+    for sid in sorted(docs):
+        doc = docs[sid]
+        stype = doc["type"]
+        for record in doc.get("pair_records") or []:
+            where = f"{stype}/{sid}: pair record"
+            if not isinstance(record, dict):
+                problems.append(f"{where} is not an object")
+                continue
+            target_ref = _pair_target(record)
+            if target_ref is None:
+                problems.append(f"{where} names {record.get('with')!r} — 'with' must name "
+                                f"a subject as type/id")
+                continue
+            ttype, tid = target_ref
+            tname = f"{ttype}/{tid}"
+            where = f"{where} about {tname}"
+            claim = record.get("claim")
+            if claim not in PAIR_CLAIMS:
+                problems.append(f"{where} claims {claim!r} — a claim must be one of "
+                                f"{', '.join(PAIR_CLAIMS)}")
+            if (ttype, tid) == (stype, sid):
+                problems.append(f"{where} names the subject itself — a pair record "
+                                f"names two different subjects")
+                continue
+            target = docs.get(tid)
+            if target is None or target["type"] != ttype:
+                problems.append(f"{where} names a subject that is not there")
+                continue
+            about_rel = record.get("about_rel")
+            if about_rel is not None and declared is not None and about_rel not in declared:
+                problems.append(f"{where} is about relation {about_rel!r}, which is not "
+                                f"declared — a pair record can only be about a declared relation")
+            pair_key = frozenset((sid, tid))
+            joined = links_by_pair.get(pair_key) or []
+            hit: tuple[str, str] | None = None
+            if claim == "absent" and about_rel is None:
+                hit = joined[0] if joined else None
+            elif claim in ("unattested", "distinct") and about_rel is not None:
+                hit = next((link for link in joined if link[1] == about_rel), None)
+            if hit is not None:
+                if claim == "absent":
+                    problems.append(f"{where} says no relation holds between {stype}/{sid} "
+                                    f"and {tname} (absent), but a {hit[1]!r} link joins them")
+                else:
+                    problems.append(f"{where} says {about_rel!r} is {claim} between "
+                                    f"{stype}/{sid} and {tname}, but a {about_rel!r} link "
+                                    f"asserts it")
+                contradicted.add(pair_key)
+            if claim in PAIR_CLAIMS:
+                claims_by_pair.setdefault(pair_key, set()).add(claim)
+                names_by_pair[pair_key] = (f"{stype}/{sid}", tname)
+    for pair_key in sorted(claims_by_pair, key=lambda key: sorted(key)):
+        claims = claims_by_pair[pair_key]
+        if len(claims) > 1 and pair_key not in contradicted:
+            first, second = names_by_pair[pair_key]
+            notes.append(f"pair records about {first} and {second} claim "
+                         f"{' and '.join(sorted(claims))} — different claims about one "
+                         f"pair, and no link contradicts either; whether the scopes "
+                         f"explain it is a human look")
+    return problems, notes
+
+
+def stored_qualifier_fit(store: Store) -> tuple[list[str], list[str]]:
+    """Every stored link's model-level qualifiers swept: (problems, notes)
+    for `dd check`.
+
+    The qualifier pass beside `stored_link_fit` and `stored_pair_fit`,
+    built by extension slice 2 (#839) for `about` and extended by the
+    later qualifier slices on the same pass. A qualifier is the model's
+    own field, not the game's, so this pass runs in every game —
+    declared relations or not — the way the pair-record pass does.
+    Aboutness is either well-formed or it isn't, so the pass reports
+    problems and never notes: a stored link whose `about` is not a
+    subject reference, names a subject that is not there, or names one
+    of the link's own ends (its holder, or the subject it points at) is
+    a problem. Reads never judge a stored link, so a hand edit is the
+    only way these arrive — and until this pass, nothing named them.
+    """
+    docs: dict[str, dict] = {}
+    for entry in store.list_subjects():
+        try:
+            docs[entry["id"]] = store.load(entry["id"])
+        except ValueError:
+            continue
+    problems: list[str] = []
+    for sid in sorted(docs):
+        doc = docs[sid]
+        stype = doc["type"]
+        for link in doc["links"]:
+            rel_id, target_id = link.get("rel"), link.get("id")
+            if not rel_id or not target_id or "about" not in link:
+                continue
+            target = docs.get(target_id)
+            tname = f"{target['type']}/{target_id}" if target is not None else target_id
+            where = f"{stype}/{sid}: link {rel_id!r} to {tname}"
+            about = link.get("about")
+            pair = _about_pair(about)
+            if pair is None:
+                problems.append(f"{where} is about {about!r} — 'about' must name a subject "
+                                f"as type/id")
+                continue
+            atype, aid = pair
+            if (atype, aid) == (stype, sid):
+                problems.append(f"{where} is about {stype}/{sid} — 'about' names a third "
+                                f"subject, not the one holding the link")
+                continue
+            if target is not None and (atype, aid) == (target["type"], target_id):
+                problems.append(f"{where} is about {tname} — 'about' names a third subject, "
+                                f"not the one the link points at")
+                continue
+            about_doc = docs.get(aid)
+            if about_doc is None or about_doc["type"] != atype:
+                problems.append(f"{where} is about {atype}/{aid}, which is not there")
+    return problems, []
 
 
 # ---- export -----------------------------------------------------------------------
