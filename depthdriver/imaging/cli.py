@@ -328,12 +328,13 @@ def _setup_guide_check(p):
 
 def t_anim_qa(a):
     from . import animqa
-    return animqa.check_animation([imgio.load(p) for p in a.images], loop=a.loop)
+    return animqa.check_animation([imgio.load(p) for p in a.images], loop=a.loop, scene=a.scene)
 
 
 def _setup_anim_qa(p):
     p.add_argument("images", nargs="+", help="the animation's frames in order, all the same size")
     _a(p, "--loop", action="store_true", help="the clip loops — gate the last-frame-to-first wrap as well")
+    _a(p, "--scene", action="store_true", help="the frames are composited scenes, not a lone figure — island and drift measurements are reported, not gated")
 
 
 def t_filter(a):
