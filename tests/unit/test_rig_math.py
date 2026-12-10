@@ -153,5 +153,38 @@ class Motion(unittest.TestCase):
         self.assertFalse(verdict["ok"])
 
 
+class ScriptShape(unittest.TestCase):
+    """The Blender script's load-bearing order, pinned as text (the test_animate style): automatic
+    weights, then the coverage check, then the fallback, then the motion proof — and the blend is
+    saved only after every check, never before."""
+
+    @classmethod
+    def setUpClass(cls):
+        from depthdriver.drivers import animate as A
+        cls.script = (A.SCRIPTS / "rig_mesh.py").read_text()
+
+    def test_marker_and_import(self):
+        self.assertIn("RIG_RESULT ", self.script)
+        self.assertIn("import_scene.gltf", self.script)
+        self.assertIn("import rig_math", self.script)
+
+    def test_two_attempts_in_order_with_coverage_between(self):
+        auto = self.script.index("ARMATURE_AUTO")
+        check = self.script.index("rig_math.coverage(read_weights()")
+        fallback = self.script.index("rig_math.proximity_weights")
+        self.assertLess(auto, check)
+        self.assertLess(check, fallback)
+
+    def test_motion_proof_and_checks_come_before_the_save(self):
+        motion = self.script.index("rig_math.motion_verdict")
+        save = self.script.index("save_as_mainfile")
+        self.assertLess(motion, save)
+        # The failure path prints the result and never reaches the save.
+        fail_body = self.script[self.script.index("def fail"):self.script.index("bpy.ops.wm.read_factory_settings")]
+        self.assertIn("RIG_RESULT ", fail_body)
+        self.assertIn("SystemExit", fail_body)
+        self.assertNotIn("save_as_mainfile", fail_body)
+
+
 if __name__ == "__main__":
     unittest.main()
