@@ -192,7 +192,7 @@ class Store:
         return {
             "schema": SCHEMA, "id": subject_id, "type": type_name, "name": name, "template_of": None,
             "draw_scale": int(spec.get("draw_scale") or 1), "prompts": {"detail": "", "steps": {}},
-            "links": [], "dirty": {"hard": [], "soft": []},
+            "links": [], "pair_records": [], "dirty": {"hard": [], "soft": []},
             "sections": {s: {"data": {}} for s in self.game.steps(type_name)},
             "facets": {f["id"]: ([] if f.get("kind") == "list" else {})
                        for f in spec.get("facets") or []},
@@ -235,6 +235,15 @@ class Store:
             raise ValueError("dirty.hard and dirty.soft must be lists")
         if not isinstance(doc.get("links"), list) or any(not isinstance(l, dict) or not l.get("rel") or not l.get("id") for l in doc["links"]):
             raise ValueError("each link needs rel and id")
+        # Pair records (checked pairs beside links, #838): only the list-of-
+        # objects shape is enforced here. What a record claims is the data
+        # layer's write path and the `dd check` sweep's business — a record
+        # whose claim is outside the vocabulary must stay loadable so the
+        # sweep can name it, the way a stranded link stays loadable.
+        pair_records = doc.get("pair_records")
+        if pair_records is not None and (not isinstance(pair_records, list)
+                                         or any(not isinstance(r, dict) for r in pair_records)):
+            raise ValueError("pair_records must be a list of objects")
         sections = doc.get("sections")
         if not isinstance(sections, dict):
             raise ValueError("sections must be an object")
