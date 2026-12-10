@@ -177,8 +177,14 @@ def load_recorded(path: Path, entries: list[dict]) -> list[dict]:
     by_case: dict[str, dict] = {}
     by_id = {e["id"]: e for e in entries}
     for entry in entries:
-        case = (entry.get("source") or {}).get("case")
-        if case:
+        src = entry.get("source") or {}
+        case = src.get("case")
+        # A construction's source names its base's case too, and a row
+        # naming a case belongs to the entry harvested from that case,
+        # never to a construction built on it — whichever order the
+        # manifest lists them in. Constructions are reached through
+        # the constructed: branch below, by recipe.
+        if case and "recipe" not in src:
             by_case.setdefault(case, entry)
     out: list[dict] = []
     for line in Path(path).read_text(encoding="utf-8").splitlines():

@@ -211,6 +211,27 @@ class Harness(unittest.TestCase):
         self.assertEqual(review["outcome"], "fail")
         self.assertEqual(review["explanation"], "The head is missing.")
 
+    def test_recorded_rows_resolve_to_the_harvested_entry_not_a_construction(self):
+        # A construction's source names its base's case; with the
+        # construction listed first, a row naming the case must still
+        # land on the entry harvested from the case, and a
+        # constructed: row on the construction.
+        construction = _entry(
+            "defect-headless-figure", kind="defect",
+            source={"case": "workflow:figure", "recipe": "headless",
+                    "base": "good-figure"},
+            expected={"verdict": "flagged", "claims": ["missing_part"]})
+        recorded = Path(self.dir.name) / "rows.jsonl"
+        recorded.write_text(
+            '{"case": "workflow:figure", "model": "m", "rep": "old",'
+            ' "reading": 1, "outcome": "pass", "explanation": ""}\n'
+            '{"case": "constructed:figure-headless", "model": "m",'
+            ' "rep": "old", "reading": 1, "outcome": "pass",'
+            ' "explanation": ""}\n', encoding="utf-8")
+        rows = run.load_recorded(recorded, [construction, self.entry])
+        self.assertEqual([r["entry"] for r in rows],
+                         ["good-figure", "defect-headless-figure"])
+
 
 if __name__ == "__main__":
     unittest.main()
