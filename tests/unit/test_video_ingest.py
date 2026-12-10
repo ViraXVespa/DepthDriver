@@ -201,14 +201,18 @@ class VideoMcp(unittest.TestCase):
     def tearDown(self):
         cleanup(self.root)
 
-    def call(self, name, args=None):
+    def call(self, name, args=None, write=False):
         from depthdriver.mcp.server import serve
         from depthdriver.studio.backend import Backend
         req = {"jsonrpc": "2.0", "id": 1, "method": "tools/call",
                "params": {"name": name, "arguments": args or {}}}
         out = io.StringIO()
-        serve(Backend(self.game), write=False, inp=io.StringIO(json.dumps(req) + "\n"), out=out)
+        serve(Backend(self.game), write=write, inp=io.StringIO(json.dumps(req) + "\n"), out=out)
         row = json.loads(out.getvalue().splitlines()[0])
+        if "error" in row:
+            return {"error": row["error"]}
+        if row["result"].get("isError"):
+            return {"isError": True, "text": row["result"]["content"][0]["text"]}
         return json.loads(row["result"]["content"][0]["text"])
 
     def test_sources_source_frame(self):
@@ -219,6 +223,47 @@ class VideoMcp(unittest.TestCase):
         frame = self.call("video_frame", {"id": "appeal", "at": "00:02"})
         self.assertEqual(frame["citation"], "appeal@00:02")
         self.assertTrue(Path(frame["path"]).is_file())
+
+    def test_ingest_tool_needs_write_and_lands(self):
+        refused = self.call("video_ingest", {"file": str(self.src), "id": "second"})
+        self.assertTrue(refused.get("isError"))
+        done = self.call("video_ingest", {"file": str(self.src), "id": "second",
+                                          "interval": 2.0, "diff": None}, write=True)
+        self.assertEqual(done["id"], "second")
+        self.assertEqual(done["frames"], 3)
+
+
+@needs_ffmpeg
+class VideoScreenText(unittest.TestCase):
+    def setUp(self):
+        self.root = fresh_game()
+        self.game = load_game(self.root)
+        self.src = make_segments(self.root / "appeal.mp4")
+        ingest_video(self.game, self.src, video_id="appeal",
+                     interval=2.0, diff_threshold=None, sample_step=0.5)
+
+    def tearDown(self):
+        cleanup(self.root)
+
+    def test_fixture_reader_entries_carry_citations(self):
+        from depthdriver.video_text import FixtureTextReader, read_screen_text
+        rec = read_screen_text(self.game, "appeal", reader=FixtureTextReader(
+            {"frame-0002.png": "HATS ARE GONE"}))
+        st = rec["screen_text"]
+        self.assertEqual(st["provider"], "fixture")
+        self.assertEqual(st["frames_read"], 3)
+        self.assertEqual(st["entries"], [{"n": 2, "t": 2.0, "citation": "appeal@00:02",
+                                          "text": "HATS ARE GONE"}])
+        self.assertTrue(list_videos(self.game)[0]["has_screen_text"])
+
+    def test_no_tesseract_says_so(self):
+        from unittest import mock
+        from depthdriver.video_text import read_screen_text
+        with mock.patch("depthdriver.video_text.ocr.have_tesseract", return_value=False):
+            rec = read_screen_text(self.game, "appeal")
+        self.assertIsNone(rec["screen_text"]["provider"])
+        self.assertIn("Tesseract", rec["screen_text"]["problem"])
+        self.assertEqual(rec["screen_text"]["entries"], [])
 
 
 class Times(unittest.TestCase):
