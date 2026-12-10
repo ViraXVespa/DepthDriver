@@ -20,7 +20,7 @@ from depthdriver.core.store import Layout, Store
 from depthdriver.config.host import load_host
 from depthdriver.data import (LORE_EXTS, SOURCES, add_link, add_ref, create_subject, find, get,
                               graph, linked_flags, place_ref, ref_tree, remove_ref, seed_ref,
-                              set_field, tag_pool, upload_lore, write_data_export)
+                              set_field, tag_pool, update_link, upload_lore, write_data_export)
 from depthdriver.data.progression import load_progression
 from depthdriver.data.suggest import ollama_ask, suggest_tags
 
@@ -237,6 +237,21 @@ def cmd_link(args) -> int:
         print(json.dumps(doc, indent=1))
     else:
         print(f"linked {args.subject} {args.rel} -> {args.target}")
+    return 0
+
+
+def cmd_link_update(args) -> int:
+    try:
+        type_id, subject_id = _split(args.subject)
+        doc = update_link(_store(args), type_id, subject_id, args.rel, args.target,
+                          props=_props(args.prop), by=args.by)
+    except ValueError as exc:
+        print(f"{NAME}: {exc}")
+        return 1
+    if args.json:
+        print(json.dumps(doc, indent=1))
+    else:
+        print(f"updated {args.subject} {args.rel} -> {args.target}")
     return 0
 
 
@@ -612,6 +627,15 @@ def add_parser(sub) -> None:
     l.add_argument("--by", help="who wrote it (default: [me] name in the host file)")
     l.add_argument("--json", action="store_true", help="print the whole record")
     l.set_defaults(fn=cmd_link)
+    lu = d.add_parser("link-update", help="replace the values a stored link carries (the link must already exist)")
+    lu.add_argument("subject", help="the subject, as type/id")
+    lu.add_argument("rel", help="relation, for example drops")
+    lu.add_argument("target", help="the other subject, as type/id")
+    lu.add_argument("--prop", action="append", help="a link value, key=value (repeat); the whole new set")
+    lu.add_argument("--game", default=argparse.SUPPRESS)
+    lu.add_argument("--by", help="who wrote it (default: [me] name in the host file)")
+    lu.add_argument("--json", action="store_true", help="print the whole record")
+    lu.set_defaults(fn=cmd_link_update)
     h = d.add_parser("graph", help="show a subject and its neighbours")
     h.add_argument("subject", help="the subject, as type/id")
     h.add_argument("--game", default=argparse.SUPPRESS)
