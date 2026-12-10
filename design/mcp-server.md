@@ -18,7 +18,10 @@ local only: no network socket, no HTTP listener, no login. The game folder is fo
 (`--game`, else this folder or its parents). It holds one studio Backend for that game for the whole session
 and runs until its input closes. Standard output carries only the protocol: anything the server wants to say to
 a person (startup notes, errors about the game folder) goes to standard error, so an agent reading stdout never
-sees it. `--write` turns writes on; without it the server is read-only (below). `--by NAME` signs writes;
+sees it. The first of those notes is the substrate announcement (issue #844): the DepthDriver version, the
+checkout stamp of the code the process loaded, and the interpreter, so a resident server's log names what it
+is from its first line — and the `server_info` tool reports the same stamp on request, naming it when the
+checkout has since moved. `--write` turns writes on; without it the server is read-only (below). `--by NAME` signs writes;
 otherwise the host file's `[me]` name, like `dd data`.
 
 **Protocol.** JSON-RPC 2.0, one message per line on standard input/output.
@@ -136,6 +139,7 @@ carry the argument and return detail; this table is the complete name list.
 | `feedback` | The feedback reports, newest first. Not for filing a report, use feedback_report. |
 | `feedback_report` | File one feedback report: what is wrong, and where. Not for listing reports, use feedback; not for marking a report seen, use feedback_seen. |
 | `feedback_seen` | Mark one feedback report seen. Not for filing a report, use feedback_report. |
+| `server_info` | What this server itself is: the DepthDriver version, the checkout its code loaded from, the interpreter it runs under, and whether that checkout has moved since the server started. Not for the game's status, use status; not for the game's data, use find or get. |
 | `img_info` | size, content box, margins, dominant colours. Not for colours alone, use palette |
 | `img_probe` | the colour of a pixel at given coordinates |
 | `img_count` | count pixels near a colour or darker than a limit. Not for the colour at one pixel, use probe |
@@ -308,12 +312,21 @@ Working or Broken is `mark`.
 | `feedback_report` | `kind`, `words`, `trait?`, `checker_said?`, `location?`, `by?` | `{report}` — files one report. `kind` is `Gap`, `Bug`, `Feedback` or `Checker miss` (stored as the lowercase id `gap`, `bug`, `feedback` or `checker-miss`, exactly as the studio stores it); `words` is what is wrong (required, under 2000 characters); `location` names where in the studio (`route`, `view`, `subject_id`, `subject_type`, `step_id`, `action`, `job_id`, `image`). A checker miss also needs `trait` — which checklist trait the checker got wrong, in plain words, or `"not listed"` when the checklist does not list the problem — and may carry `checker_said`, what the checker said about that trait. Refused in plain words on a missing kind or empty words, a checker miss with no trait, or a location naming a subject, step or picture that is not there. |
 | `feedback_seen` | `id`, `by?` | `{report}` — marks one report seen. |
 
+**Server tool.** `server_info` (no arguments) returns what the server itself is: `{server, version,
+checkout, checkout_now, moved, interpreter, write, words}` — the DepthDriver version, the checkout
+stamp of the code the process loaded (captured at startup; `null` when the code did not come from a
+readable checkout), the checkout as it stands at the moment of the call, whether the two differ, the
+interpreter, the write mode, and the same account in plain words. A resident server never reloads its
+code, so a checkout that moves under it leaves it serving the old code's surface; this read names that
+— stamp plus "the checkout has moved to …" — instead of letting the old surface pass as current
+(issue #844). It only looks, so it runs read-only.
+
 **Read-only (default) vs `--write`.** Without `--write`, the server refuses before anything runs, in plain
 words — for example "read-only: start `dd mcp --write` to change anything" — and nothing is written. The
 writes are: `create`, `set`, `set_many`, `link`, `upload_lore`, `export_data`, `export_dataset`, `apply_scenario`, `set_pack`,
 `mark`, `mark_note_delete`, `feedback_report`, `feedback_seen`, `job_start`, `job_cancel`, and
 every picture tool that writes a file. These tools only look, so they run read-only: `check`, `bricks`, `job`,
-`jobs`, `info`, `probe`,
+`jobs`, `server_info`, `info`, `probe`,
 `count`, `spans`, `contrast`, `ocr`, `palette`, `seams`, `motion`, `edges`, `sharpness`, `rim`, `find` — plus
 `diff` without `--heatmap`, `regions` without `--annotate` or `--out`, `pixelgrid` without `--sample` or
 `--fill`, and `filter --list`. Everything else under `img_` writes a picture and needs `--write`. With

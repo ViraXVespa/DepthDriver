@@ -13,6 +13,7 @@ from unittest import mock
 
 from PIL import Image
 
+from depthdriver import __version__
 from depthdriver.cli.main import main
 from depthdriver.config.load import load_game
 from depthdriver.core import roadmap as roadmap_mod
@@ -768,3 +769,80 @@ class McpCase(unittest.TestCase):
         rows = [json.loads(line) for line in out.getvalue().splitlines()]
         self.assertEqual(rows[0]["result"]["serverInfo"]["name"], "depthdriver")
         self.assertIn("Hero", rows[1]["result"]["content"][0]["text"])
+
+
+
+class ServerSubstrate(unittest.TestCase):
+    """Issue #844: the server names its substrate, and names a move.
+
+    The stamp probe is the seam: a callable standing in for the checkout
+    read, so a move is the probe's answer changing under a live server.
+    """
+
+    def setUp(self):
+        self.root = fresh_game()
+        self.backend = Backend(load_game(self.root))
+
+    def tearDown(self):
+        cleanup(self.root)
+
+    def call(self, server, name, args=None):
+        req = {"jsonrpc": "2.0", "id": 1, "method": "tools/call",
+               "params": {"name": name, "arguments": args or {}}}
+        row = json.loads(server.handle(json.dumps(req)))
+        content = row["result"]["content"]
+        if row["result"].get("isError"):
+            return {"isError": True, "text": content[0]["text"]}
+        return json.loads(content[0]["text"])
+
+    def test_server_info_names_the_loaded_checkout(self):
+        server = Server(self.backend, stamp=lambda: "a" * 40)
+        got = self.call(server, "server_info")
+        self.assertEqual(got["checkout"], "a" * 40)
+        self.assertEqual(got["checkout_now"], "a" * 40)
+        self.assertFalse(got["moved"])
+        self.assertEqual(got["version"], __version__)
+        self.assertEqual(got["interpreter"], sys.executable)
+        self.assertIn("still stands there", got["words"])
+
+    def test_server_info_names_a_checkout_that_moved(self):
+        head = {"now": "a" * 40}
+        server = Server(self.backend, stamp=lambda: head["now"])
+        head["now"] = "b" * 40
+        got = self.call(server, "server_info")
+        self.assertEqual(got["checkout"], "a" * 40)
+        self.assertEqual(got["checkout_now"], "b" * 40)
+        self.assertTrue(got["moved"])
+        self.assertIn("moved to " + "b" * 12, got["words"])
+        self.assertIn("Restart the server", got["words"])
+
+    def test_server_info_is_honest_when_no_checkout_can_be_read(self):
+        server = Server(self.backend, stamp=lambda: None)
+        got = self.call(server, "server_info")
+        self.assertIsNone(got["checkout"])
+        self.assertIsNone(got["checkout_now"])
+        self.assertFalse(got["moved"])
+        self.assertIn("cannot name its checkout", got["words"])
+
+    def test_server_info_answers_in_read_only_mode(self):
+        server = Server(self.backend, stamp=lambda: "a" * 40)
+        self.assertFalse(server.write)
+        got = self.call(server, "server_info")
+        self.assertEqual(got["checkout"], "a" * 40)
+        self.assertFalse(got["write"])
+
+    def test_serve_announces_its_substrate_on_stderr(self):
+        err = io.StringIO()
+        out = io.StringIO()
+        req = {"jsonrpc": "2.0", "id": 1, "method": "ping"}
+        code = serve(self.backend, inp=io.StringIO(json.dumps(req) + "\n"),
+                     out=out, err=err, stamp=lambda: "c" * 40)
+        self.assertEqual(code, 0)
+        line = err.getvalue()
+        self.assertIn("dd mcp:", line)
+        self.assertIn("c" * 12, line)
+        self.assertIn(__version__, line)
+        self.assertIn(sys.executable, line)
+        # The protocol stream carries only the protocol.
+        rows = [json.loads(x) for x in out.getvalue().splitlines()]
+        self.assertEqual(rows[0]["result"], {})
