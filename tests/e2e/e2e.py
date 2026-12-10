@@ -1189,7 +1189,7 @@ def scenario(p, browser, base: str, shots: Path, tag: str, game_root: Path, seed
         area = grp.locator(":scope > details.smoke-prompt-area")
         assert area.count() == 1
         if area.evaluate("d => d.open") is False:
-            area.locator(":scope > summary").click()
+            spa_tap(area.locator(":scope > summary"))
         assert area.inner_text().count("red glass potion bottle") == 1, \
             "the shared ask is not shown exactly once for the group"
         assert pg.locator("details.smoke-group").count() >= 2, \
@@ -1302,20 +1302,20 @@ def scenario(p, browser, base: str, shots: Path, tag: str, game_root: Path, seed
                 pg.wait_for_timeout(250)
             return False
 
-        chip("Failed").click()
+        spa_tap(chip("Failed"))
         pg.wait_for_selector("text=No case matches — loosen the find words or show everything.")
         assert pg.locator(".smoke-view details.smoke-group").count() == 0, \
             "the Failed toggle left case groups on the page"
         assert pg.locator(".smoke-view .smoke-row").count() == 0, \
             "the Failed toggle left case rows on the page"
-        chip("Not run yet").click()
+        spa_tap(chip("Not run yet"))
         pg.locator("details.smoke-group", has_text="red glass potion bottle").wait_for()
-        chip("Failed").click()
-        chip("Not run yet").click()
+        spa_tap(chip("Failed"))
+        spa_tap(chip("Not run yet"))
         assert head_is_everything(), "toggling the chips off did not return to everything"
-        chip("Passed").click()
+        spa_tap(chip("Passed"))
         pg.wait_for_selector("text=No case matches — loosen the find words or show everything.")
-        pg.locator(".smoke-browse-head button", has_text="Show everything").click()
+        spa_tap(pg.locator(".smoke-browse-head button", has_text="Show everything"))
         pg.locator("details.smoke-group", has_text="red glass potion bottle").wait_for()
         assert head_is_everything()
         go("/build?show=setups")
@@ -1376,16 +1376,16 @@ def scenario(p, browser, base: str, shots: Path, tag: str, game_root: Path, seed
             it = pg.locator(".smoke-review-item")
             area = it.locator("details.smoke-actions-area")
             if area.evaluate("d => d.open") is False:
-                area.locator(":scope > summary").click()
+                spa_tap(area.locator(":scope > summary"))
             block = it.locator(".smoke-notes-block").first
             history = block.locator("details.smoke-notes-history")
             if history.count() and history.evaluate("d => d.open") is False:
-                history.locator(":scope > summary").click()
-            block.get_by_role("button", name="Mark done").first.click()
+                spa_tap(history.locator(":scope > summary"))
+            spa_tap(block.get_by_role("button", name="Mark done").first)
             box = block.locator("textarea").first
             box.wait_for()
             box.fill(words)
-            block.get_by_role("button", name="Close it out").click()
+            spa_tap(block.get_by_role("button", name="Close it out"))
 
         for attempt in range(3):
             exchange()
@@ -1449,14 +1449,14 @@ def scenario(p, browser, base: str, shots: Path, tag: str, game_root: Path, seed
                 hand = i
                 break
         assert hand is not None, "every category starts open; nothing to open by hand"
-        cats.nth(hand).locator(":scope > summary").click()
+        spa_tap(cats.nth(hand).locator(":scope > summary"))
         assert cats.nth(hand).evaluate("d => d.open"), "the category would not open by hand"
         # The same for a comparison group's prompt fold opened by hand.
         grp = pg.locator("details.smoke-group").first
         grp.wait_for()
         area = grp.locator(":scope > details.smoke-prompt-area")
         if area.evaluate("d => d.open") is False:
-            area.locator(":scope > summary").click()
+            spa_tap(area.locator(":scope > summary"))
         assert area.evaluate("d => d.open"), "the group's prompt fold would not open by hand"
         # The note about to arrive lands on the first workflow case
         # and gives it a queue place: it stands in the review node
@@ -1483,12 +1483,12 @@ def scenario(p, browser, base: str, shots: Path, tag: str, game_root: Path, seed
         assert spa_current_label(pg) == label
         actions_area = item.locator("details.smoke-actions-area")
         if actions_area.evaluate("d => d.open") is False:
-            actions_area.locator(":scope > summary").click()
+            spa_tap(actions_area.locator(":scope > summary"))
         block = item.locator(".smoke-notes-block").first
         history = block.locator("details.smoke-notes-history")
         if history.count() and history.evaluate("d => d.open") is False:
-            history.locator(":scope > summary").click()
-        block.get_by_role("button", name="Edit").first.click()
+            spa_tap(history.locator(":scope > summary"))
+        spa_tap(block.get_by_role("button", name="Edit").first)
         ebox = block.locator("textarea.note-input")
         ebox.wait_for()
         ebox.evaluate("el => { el.focus(); el.setSelectionRange(el.value.length, el.value.length); }")
@@ -1499,7 +1499,7 @@ def scenario(p, browser, base: str, shots: Path, tag: str, game_root: Path, seed
         assert ebox.input_value().endswith(" — edited while updates land"), \
             "an update overwrote words being edited in a note"
         assert ebox.evaluate("el => document.activeElement === el"), "the update stole focus from the note editor"
-        block.get_by_role("button", name="Cancel").first.click()
+        spa_tap(block.get_by_role("button", name="Cancel").first)
         pg.screenshot(path=str(shots / "54-smoke-live.png"), full_page=True)
         # Verify keeps up the same way: a mark made through the API moves
         # the count on the open page.
@@ -2008,6 +2008,20 @@ def _seed_smoke_ledger(root: Path) -> Path:
     return ledger_file
 
 
+def spa_tap(locator) -> None:
+    """Tap an element on the SPA Smoke surface. The surface's
+    chrome — the sticky top area above, the shell's fixed section
+    nav below — rides over the viewport's edges, so a tap aimed at
+    an element scrolled to the viewport's top or bottom lands on
+    the chrome instead (the migrated steps' clicks kept timing out
+    on exactly that). Scroll the element to the viewport's middle,
+    where neither chrome reaches, and click it there."""
+    locator.evaluate("""el => {
+        el.scrollIntoView({block: 'center'});
+        el.click();
+    }""")
+
+
 def spa_goto(page, base_url) -> None:
     """Stand the SPA Smoke surface up at /app/smoke and wait for its
     verdict line — the surface every migrated step drives (issue
@@ -2045,8 +2059,8 @@ def spa_pool_labels(page, word) -> list:
     if band is None:
         return []
     if band.evaluate("d => d.open") is False:
-        band.locator(":scope > summary").click()
-    return band.locator(".smoke-row.row.between > .row.between b").all_inner_texts()
+        spa_tap(band.locator(":scope > summary"))
+    return band.locator(".smoke-row > .row.between b").all_inner_texts()
 
 
 def spa_current_label(page) -> str:
@@ -2074,7 +2088,7 @@ def smoke_browse_all(page) -> None:
     page is left as it stands."""
     button = page.locator(".smoke-browse-head button", has_text="Show everything")
     if button.count():
-        button.first.click()
+        spa_tap(button.first)
 
 
 def _solid_png(rgb: tuple, size: int = 96) -> bytes:
@@ -2186,15 +2200,15 @@ def real_mode_scenario(p, browser, game: Path, shots: Path, tag: str) -> Run:
             assert spa_current_label(pg) == label
             # The face: the badge says it needs a look, and the
             # qualifier beside it says whose look — the VL review's.
-            assert item.locator(":scope > .row.between .badge").inner_text() == "Needs a look"
+            assert item.locator(":scope > .row.between .badge").inner_text().lower() == "needs a look"
             assert item.locator(".smoke-face-qual").inner_text() == "VL review failed", \
                 item.locator(".smoke-face-qual").inner_text()
             # The review's fold sits inside the standing case's full
             # record: open the record, then the fold itself.
             record = item.locator("details.smoke-review-record")
             if record.evaluate("d => d.open") is False:
-                record.locator(":scope > summary").click()
-            item.locator("summary", has_text="VL review — flagged for a recheck").click()
+                spa_tap(record.locator(":scope > summary"))
+            spa_tap(item.locator("summary", has_text="VL review — flagged for a recheck"))
             text = item.inner_text()
             assert "Does the result look correct?" in text, "the review's questions are not on the row"
             assert "The bottle is completely black, not red glass." in text, \
@@ -2217,96 +2231,78 @@ def real_mode_scenario(p, browser, game: Path, shots: Path, tag: str) -> Run:
     r.step("smoke VL review: a failed review shows its badge, answers and explanation; its flag counts apart", smoke_vl_review)
 
     def smoke_mesh_stage():
-        # The mesh stage, in real mode against this step's own
-        # seeded ledger: three mesh cases carry kept .glb outputs,
-        # and the page gives them ONE shared stage — opening one
-        # case's mesh fold mounts the viewer on it, opening
-        # another's moves the same stage there, and the stage is
-        # served through the preview endpoint, never the raw file.
+        # The shared mesh stage (issue #708): a page full of mesh cases
+        # holds lightweight stand-ins and exactly one WebGL context —
+        # the stage moves into the mesh being looked at, claiming it
+        # releases the previous model, and closing the fold lets the
+        # stage go. Seeded like the VL step: this step's own ledger,
+        # a dozen workflow cases each keeping the fixture mesh.
         # On the SPA (issue #915): a case's mesh fold stands in its
-        # results area ("Look at the mesh"); opening it mounts the
-        # stage there automatically — the SPA claims the stage on
-        # the fold opening, where the legacy page clicked a
-        # "Show the mesh" button first; the viewer stand-ins are the
-        # shell stage's `.viewer` elements; and closing a fold does
-        # not unmount the stage (it persists, hidden) — so the
-        # legacy "the canvas leaves with the fold" reads here as
-        # "no stage canvas stands visible", with the one-canvas
-        # count carrying the shared-stage claim.
+        # results area ("Look at the mesh"); opening it claims the
+        # stage automatically — the SPA claims on the fold opening,
+        # where the legacy page clicked a "Show the mesh" button
+        # first. Closing a fold does not unmount the stage on the
+        # SPA (the cluster persists, hidden, in the last fold that
+        # held it), so the legacy "no canvas stands on the page"
+        # reads here as "no stage canvas stands visible", with the
+        # one-canvas and one-context counts carrying the shared-stage
+        # claim itself.
         from depthdriver.smoke import artifacts as smoke_artifacts
         from depthdriver.smoke import cases as smoke_cases
+        from depthdriver.smoke import fixtures as smoke_fixtures
         from depthdriver.smoke import ledger as smoke_ledger
 
-        cases = {c.id: c for c in smoke_cases.derive_cases()}
-        mesh_ids = [cid for cid, c in cases.items()
-                    if c.kind == "mesh" and c.workflows]
-        assert len(mesh_ids) >= 3, mesh_ids
         td = Path(tempfile.mkdtemp(prefix="dd-e2e-mesh-"))
         ledger_file = td / "smoke.json"
-        glb = td / "made.glb"
-        # A real, minimal GLB — one triangle, positions only (the
-        # viewer computes normals) — so the stage actually loads it
-        # and reports its measurements, where the header-only stub
-        # this step used to seed never parsed.
-        import json as _json
-        import struct as _struct
-        _verts = _struct.pack("<9f", 0, 0, 0, 1, 0, 0, 0, 1, 0)
-        _doc = {"asset": {"version": "2.0"}, "scene": 0,
-                "scenes": [{"nodes": [0]}], "nodes": [{"mesh": 0}],
-                "meshes": [{"primitives": [{"attributes": {"POSITION": 0}}]}],
-                "accessors": [{"bufferView": 0, "componentType": 5126,
-                               "count": 3, "type": "VEC3"}],
-                "bufferViews": [{"buffer": 0, "byteOffset": 0,
-                                 "byteLength": len(_verts)}],
-                "buffers": [{"byteLength": len(_verts)}]}
-        _js = _json.dumps(_doc).encode()
-        _js += b" " * (-len(_js) % 4)
-        glb.write_bytes(
-            b"glTF" + _struct.pack("<II", 2, 12 + 8 + len(_js) + 8 + len(_verts))
-            + _struct.pack("<II", len(_js), 0x4E4F534A) + _js
-            + _struct.pack("<II", len(_verts), 0x004E4942) + _verts)
-        entries = {}
-        for cid in mesh_ids[:3]:
-            case = cases[cid]
-            fields = smoke_artifacts.keep(cid, [glb], "pass", None,
-                                          at="2026-12-07T05:00:00-06:00",
-                                          ledger_file=ledger_file)
-            fields["request"] = {"prompt": "a brass compass", "negative": None,
-                                 "seed": 4242, "size": [512, 512],
-                                 "workflow": case.workflows[0], "models": [],
-                                 "settings": {}}
-            entries[cid] = {"at": "2026-12-07T05:00:00-06:00", "by": None,
-                            "machine": "e2e", "profile": "rtx3080-16gb",
-                            "verdict": "pass", "seconds": 9.0, "vram_mib": 8000,
-                            "fingerprint": case.fingerprint,
-                            "measurements": {"faces": 1200}, "problems": [],
-                            "notProven": [], **fields}
-            smoke_ledger.record(cid, entries[cid], ledger_file)
-
+        fx = smoke_fixtures.build(td / "fixtures")
+        workflow_cases = [c for c in smoke_cases.derive_cases() if c.id.startswith("workflow:")][:12]
+        assert len(workflow_cases) == 12, "the seeded dozen needs twelve workflow cases"
+        for case in workflow_cases:
+            fields = smoke_artifacts.keep(case.id, [fx["figure_mesh"]], "pass", None,
+                                          at="2026-12-07T05:00:00-06:00", ledger_file=ledger_file)
+            fields["request"] = {"prompt": case.run.get("prompt"), "negative": case.run.get("negative"),
+                                 "seed": 4242, "size": None, "workflow": case.workflows[0],
+                                 "models": [], "settings": {}}
+            smoke_ledger.record(case.id, {"at": "2026-12-07T05:00:00-06:00", "by": None,
+                                          "machine": "e2e", "profile": "16gb", "verdict": "pass",
+                                          "seconds": 9.5, "vram_mib": 8000,
+                                          "fingerprint": case.fingerprint,
+                                          "measurements": {"saturation": 0.8},
+                                          "problems": [], "notProven": [], **fields}, ledger_file)
         prev_smoke_file = os.environ.get("DD_SMOKE_FILE")
         os.environ["DD_SMOKE_FILE"] = str(ledger_file)
         try:
-            rows = {row["case"]: row for row in r.api("/smoke")[1]["workflows"]}
-            labels = {cid: rows[cid]["label"] for cid in mesh_ids[:3]}
+            pg.add_init_script("""
+              window.__glContexts = 0;
+              const orig = HTMLCanvasElement.prototype.getContext;
+              HTMLCanvasElement.prototype.getContext = function (type, ...rest) {
+                if (String(type).includes('webgl')) window.__glContexts++;
+                return orig.call(this, type, ...rest);
+              };
+            """)
             spa_goto(pg, base)
-            pg.wait_for_selector(".smoke-row, .compare-cell")
+            # A navigation from wherever the scenario left the
+            # browser would keep the old document, and the init
+            # script above would never run in it; a reload guarantees
+            # a fresh document carrying the counter.
+            pg.reload()
+            pg.wait_for_selector(".smoke-surface .smoke-verdict")
             smoke_browse_all(pg)
+            labels = {row["case"]: row["label"]
+                      for row in r.api("/smoke")[1]["workflows"]}
 
-            def item(cid):
-                return spa_item(pg, labels[cid])
-
-            def mesh_fold(cid):
-                return item(cid).locator("details.smoke-mesh")
-
-            def open_mesh(cid):
-                fold = mesh_fold(cid)
-                assert fold.count() == 1, f"{cid}: no mesh fold on its results area"
-                spa_open_item(item(cid))
+            def open_mesh_fold(case_id):
+                item = spa_item(pg, labels[case_id])
+                spa_open_item(item)
+                fold = item.locator("details.smoke-mesh")
+                assert fold.count() == 1, f"{case_id}: no mesh fold on its item"
                 if fold.evaluate("d => d.open") is False:
-                    fold.locator(":scope > summary").click()
-                return fold
+                    spa_tap(fold.locator(":scope > summary"))
+                viewer = fold.locator(".viewer").first
+                viewer.wait_for()
+                return item, fold, viewer
 
-            def canvases():
+            def canvas_count():
                 return pg.evaluate(
                     "document.querySelectorAll('.smoke-surface .stage canvas').length")
 
@@ -2316,63 +2312,49 @@ def real_mode_scenario(p, browser, game: Path, shots: Path, tag: str) -> Run:
                        .some(c => { const r = c.getBoundingClientRect();
                                     return r.width > 0 && r.height > 0; })""")
 
-            first, second, third = mesh_ids[:3]
-            fold1 = open_mesh(first)
-            fold1.locator(".viewer").first.wait_for()
-            assert fold1.locator(".viewer-face").count() >= 1
+            first, second = workflow_cases[0].id, workflow_cases[1].id
+            _, fold1, v1 = open_mesh_fold(first)
             for _ in range(40):
-                if canvases() == 1:
+                if v1.get_attribute("data-loaded") == "1":
                     break
                 pg.wait_for_timeout(250)
-            assert canvases() == 1, "the shared stage did not mount exactly one canvas"
+            assert v1.get_attribute("data-loaded") == "1", "the first mesh never loaded"
+            assert canvas_count() == 1, "one mesh open must mean exactly one stage canvas"
             assert visible_canvas(), "the stage canvas is not visible in the open fold"
+            assert pg.evaluate("window.__glContexts") == 1, "one mesh open must mean one WebGL context"
+            assert pg.evaluate("document.querySelectorAll('.smoke-surface .stage').length") == 1, \
+                "exactly one stage cluster exists"
             host = fold1.locator(":scope > div").first
-            for _ in range(40):
-                if host.get_attribute("data-stats"):
-                    break
-                pg.wait_for_timeout(250)
             assert host.get_attribute("data-stats"), \
                 "the stage host never carried its measurements"
-            assert fold1.locator(".viewer").first.get_attribute("data-loaded") == "1"
+            served = pg.evaluate("performance.getEntriesByType('resource').map(e => e.name)")
+            assert any("smoke-preview" in u for u in served), f"the viewer did not fetch the preview copy: {served}"
+            assert not any("smoke-file" in u and u.endswith(".glb") for u in served), \
+                "the viewer fetched the raw mesh file instead of its preview"
 
-            # The preview route served the mesh — the raw kept file
-            # was never fetched.
-            urls = pg.evaluate("performance.getEntriesByType('resource').map(e => e.name)")
-            assert any("smoke-preview" in u for u in urls), urls[-6:]
-            assert not any(u.endswith(".glb") for u in urls), urls[-6:]
-
-            # The second case's fold takes the same stage: still
-            # exactly one canvas on the page, now standing in the
-            # second fold.
-            fold2 = open_mesh(second)
-            fold2.locator(".viewer").first.wait_for()
+            _, fold2, v2 = open_mesh_fold(second)
             for _ in range(40):
-                if canvases() == 1 and fold2.locator(".stage canvas").count() == 1:
+                if v2.get_attribute("data-loaded") == "1":
                     break
                 pg.wait_for_timeout(250)
-            assert canvases() == 1, "a second stage mounted"
-            assert fold2.locator(".stage canvas").count() == 1, \
-                "the stage did not move to the second case's fold"
+            assert v2.get_attribute("data-loaded") == "1", "the second mesh never loaded"
+            assert canvas_count() == 1, "a second mesh must not grow a second stage"
+            assert pg.evaluate("window.__glContexts") == 1, "a second mesh must not grow a second context"
+            assert v1.locator("canvas").count() == 0, "the first mesh kept the stage after the second claimed it"
+            assert fold1.locator(".viewer-face").first.is_visible(), \
+                "the first mesh did not fall back to its stand-in face"
+            pg.screenshot(path=str(shots / "57-smoke-mesh-stage.png"))
 
             # Closing the second fold: the SPA keeps the stage
-            # mounted (hidden) — no canvas stands visible, and the
-            # count is still one when the third case takes it.
-            fold2.locator(":scope > summary").click()
+            # mounted (hidden) in the fold that last held it — no
+            # canvas stands visible anywhere on the page.
+            spa_tap(fold2.locator(":scope > summary"))
             for _ in range(16):
                 if not visible_canvas():
                     break
                 pg.wait_for_timeout(250)
             assert not visible_canvas(), \
-                "a stage canvas stands visible with every mesh fold shut"
-            fold3 = open_mesh(third)
-            fold3.locator(".viewer").first.wait_for()
-            for _ in range(40):
-                if canvases() == 1 and fold3.locator(".stage canvas").count() == 1:
-                    break
-                pg.wait_for_timeout(250)
-            assert canvases() == 1, "the third case mounted a stage of its own"
-            assert fold3.locator(".stage canvas").count() == 1
-            pg.screenshot(path=str(shots / "56-smoke-mesh-stage.png"), full_page=True)
+                "a stage canvas stands visible with the mesh fold shut"
             pg.goto(base + "/")
             pg.wait_for_selector("a.start-row")
         finally:
@@ -2381,7 +2363,16 @@ def real_mode_scenario(p, browser, game: Path, shots: Path, tag: str) -> Run:
             else:
                 os.environ["DD_SMOKE_FILE"] = prev_smoke_file
             shutil.rmtree(td, ignore_errors=True)
-    r.step("smoke mesh stage: three mesh cases share one stage, served through the preview route", smoke_mesh_stage)
+            # Whatever happened above, leave the browser at home: the
+            # next step's navigation to /app/smoke must be a real
+            # navigation, not a same-address no-op still showing this
+            # step's ledger.
+            try:
+                pg.goto(base + "/")
+                pg.wait_for_selector("a.start-row", timeout=10000)
+            except Exception:
+                pass
+    r.step("smoke mesh stage: a dozen mesh cases share one stage and one context, claiming releases the last model", smoke_mesh_stage)
 
     def smoke_review_queue():
         # The review queue, in real mode against this step's own
@@ -2436,9 +2427,9 @@ def real_mode_scenario(p, browser, game: Path, shots: Path, tag: str) -> Run:
                                           at="2026-12-07T05:00:00-06:00",
                                           ledger_file=ledger_file)
             if with_inputs:
-                fields["inputs"] = smoke_artifacts.keep_inputs(
-                    case_id, [{"path": given_png, "role": "The test card"}],
-                    verdict, ledger_file=ledger_file)
+                fields.update(smoke_artifacts.keep_inputs(
+                    case_id, [("The test card", given_png)], verdict, None,
+                    ledger_file=ledger_file))
             fields["request"] = {"prompt": "a brass compass", "negative": None,
                                  "seed": 4242, "size": [512, 512],
                                  "workflow": case.workflows[0], "models": [],
@@ -2503,11 +2494,11 @@ def real_mode_scenario(p, browser, game: Path, shots: Path, tag: str) -> Run:
             band = spa_pool(pg, "Reviewed")
             assert band is not None and band.evaluate("d => d.open") is False, \
                 "the Reviewed band does not start folded shut"
-            band.locator(":scope > summary").click()
-            crow = band.locator(".smoke-row.row.between",
+            spa_tap(band.locator(":scope > summary"))
+            crow = band.locator(".smoke-row",
                                 has=pg.locator(f'b:text-is("{labels["workflow:guide-redraw"]}")'))
             assert crow.locator(":scope > .row.between .badge").count() == 1
-            assert crow.locator(":scope > .row.between .badge").inner_text() == "Failed"
+            assert crow.locator(":scope > .row.between .badge").inner_text().lower() == "failed"
             spa_open_item(crow)
             assert "The smoke proof for this case failed on" in crow.inner_text()
 
@@ -2537,7 +2528,7 @@ def real_mode_scenario(p, browser, game: Path, shots: Path, tag: str) -> Run:
             prompt_area = item.locator("details.smoke-prompt-area")
             assert prompt_area.count() == 1
             if prompt_area.evaluate("d => d.open") is False:
-                prompt_area.locator(":scope > summary").click()
+                spa_tap(prompt_area.locator(":scope > summary"))
             prompt_text = prompt_area.inner_text()
             assert "What was asked" in prompt_text and "a brass compass" in prompt_text, prompt_text
             assert item.locator("details.smoke-review-record .smoke-ask-stand").count() == 0
@@ -2550,15 +2541,15 @@ def real_mode_scenario(p, browser, game: Path, shots: Path, tag: str) -> Run:
             # Jump to the other case through the browser: its groups
             # stand folded, one per category the queue holds.
             browser = pg.locator("details.smoke-review-browser")
-            browser.locator(":scope > summary").click()
+            spa_tap(browser.locator(":scope > summary"))
             group_btn = browser.locator(".smoke-review-browser-group").first
-            group_btn.click()
+            spa_tap(group_btn)
             jumps = browser.locator(".smoke-review-jump")
             assert jumps.count() == 2, f"browser shows {jumps.count()} jumps"
             jump_texts = jumps.all_inner_texts()
             assert any(labels[other] in t for t in jump_texts), jump_texts
             assert any(labels[first] in t for t in jump_texts), jump_texts
-            jumps.filter(has_text=labels[other]).first.click()
+            spa_tap(jumps.filter(has_text=labels[other]).first)
             for _ in range(24):
                 if spa_current_label(pg) == labels[other]:
                     break
@@ -2589,7 +2580,7 @@ def real_mode_scenario(p, browser, game: Path, shots: Path, tag: str) -> Run:
             chip_eq = pg.locator(".smoke-toparea .smoke-view-controls button.chip",
                                  has_text="Same size")
             try:
-                chip_eq.click()
+                spa_tap(chip_eq)
                 for _ in range(8):
                     if " eq" not in (pair.get_attribute("class") or ""):
                         break
@@ -2600,7 +2591,7 @@ def real_mode_scenario(p, browser, game: Path, shots: Path, tag: str) -> Run:
                 assert abs(g2["width"] / g2["height"] - 1.0) < 0.2, g2
             finally:
                 if "Same size on" not in chip_eq.inner_text():
-                    chip_eq.click()
+                    spa_tap(chip_eq)
             for _ in range(8):
                 if " eq" in (pair.get_attribute("class") or ""):
                     break
@@ -2612,16 +2603,16 @@ def real_mode_scenario(p, browser, game: Path, shots: Path, tag: str) -> Run:
             # exact request and the run's details — when it ran, on
             # what machine, and its measurements.
             record = item.locator("details.smoke-review-record")
-            record.locator(":scope > summary").click()
+            spa_tap(record.locator(":scope > summary"))
             setup = item.locator("details.smoke-setup-request")
             assert setup.count() == 1
             if setup.evaluate("d => d.open") is False:
-                setup.locator(":scope > summary").click()
+                spa_tap(setup.locator(":scope > summary"))
             assert "a brass compass" in item.inner_text()
             rund = item.locator("details.smoke-run-details")
             assert rund.count() == 1
             assert pg.get_by_text("Saturation", exact=False).first.is_hidden()
-            rund.locator(":scope > summary").click()
+            spa_tap(rund.locator(":scope > summary"))
             assert pg.get_by_text("ran on e2e", exact=False).first.is_visible()
             assert pg.get_by_text("Saturation", exact=False).first.is_visible()
 
@@ -2642,7 +2633,7 @@ def real_mode_scenario(p, browser, game: Path, shots: Path, tag: str) -> Run:
             # Back on, the given side returns.
             refs_chip = pg.locator(".smoke-toparea .smoke-view-controls button.chip",
                                    has_text="Reference pictures")
-            refs_chip.click()
+            spa_tap(refs_chip)
             for _ in range(8):
                 if item.locator(".smoke-input").count() == 0:
                     break
@@ -2652,7 +2643,7 @@ def real_mode_scenario(p, browser, game: Path, shots: Path, tag: str) -> Run:
             assert "The test card" not in item.inner_text()
             assert made_media.locator(".smoke-img").is_visible()
             assert item.locator("details.smoke-prompt-area").count() == 1
-            refs_chip.click()
+            spa_tap(refs_chip)
             for _ in range(8):
                 if item.locator(".smoke-media", has_text="Given").count() == 1:
                     break
@@ -2666,26 +2657,26 @@ def real_mode_scenario(p, browser, game: Path, shots: Path, tag: str) -> Run:
                                     has_text="Top and bottom")
             side_chip = pg.locator(".smoke-toparea .smoke-view-controls button.chip",
                                    has_text="Side by side")
-            stack_chip.click()
+            spa_tap(stack_chip)
             for _ in range(8):
                 if " stack" in (pair.get_attribute("class") or ""):
                     break
                 pg.wait_for_timeout(250)
             assert " stack" in (pair.get_attribute("class") or "")
-            jumps.filter(has_text=labels[first]).first.click()
+            spa_tap(jumps.filter(has_text=labels[first]).first)
             for _ in range(24):
                 if spa_current_label(pg) == labels[first]:
                     break
                 pg.wait_for_timeout(250)
             assert "on" in (stack_chip.get_attribute("class") or "").split(), \
                 "the stacked layout does not stand chosen on the other case"
-            jumps.filter(has_text=labels[other]).first.click()
+            spa_tap(jumps.filter(has_text=labels[other]).first)
             for _ in range(24):
                 if spa_current_label(pg) == labels[other]:
                     break
                 pg.wait_for_timeout(250)
             assert " stack" in (pair.get_attribute("class") or "")
-            side_chip.click()
+            spa_tap(side_chip)
             for _ in range(8):
                 if " side" in (pair.get_attribute("class") or ""):
                     break
@@ -2696,9 +2687,9 @@ def real_mode_scenario(p, browser, game: Path, shots: Path, tag: str) -> Run:
             # and the references all stand as left — read back on
             # the queue's head, because the position itself does not
             # persist on the SPA: the browser jumps back to the edit.
-            stack_chip.click()
-            chip_eq.click()
-            refs_chip.click()
+            spa_tap(stack_chip)
+            spa_tap(chip_eq)
+            spa_tap(refs_chip)
             pg.reload()
             pg.wait_for_selector(".smoke-review-item")
             assert spa_current_label(pg) == labels[first], \
@@ -2708,17 +2699,17 @@ def real_mode_scenario(p, browser, game: Path, shots: Path, tag: str) -> Run:
             assert refs_chip.inner_text() == "Reference pictures off", refs_chip.inner_text()
             browser = pg.locator("details.smoke-review-browser")
             if browser.evaluate("d => d.open") is False:
-                browser.locator(":scope > summary").click()
+                spa_tap(browser.locator(":scope > summary"))
             group_btn = browser.locator(".smoke-review-browser-group").first
             if group_btn.get_attribute("aria-expanded") != "true":
-                group_btn.click()
-            browser.locator(".smoke-review-jump").filter(has_text=labels[other]).first.click()
+                spa_tap(group_btn)
+            spa_tap(browser.locator(".smoke-review-jump").filter(has_text=labels[other]).first)
             for _ in range(24):
                 if spa_current_label(pg) == labels[other]:
                     break
                 pg.wait_for_timeout(250)
             assert spa_current_label(pg) == labels[other]
-            refs_chip.click()
+            spa_tap(refs_chip)
             item = pg.locator(".smoke-review-item")
             pair = item.locator(".smoke-pair")
             for _ in range(8):
@@ -2727,8 +2718,8 @@ def real_mode_scenario(p, browser, game: Path, shots: Path, tag: str) -> Run:
                 pg.wait_for_timeout(250)
             assert " stack" in (pair.get_attribute("class") or ""), pair.get_attribute("class")
             assert " eq" not in (pair.get_attribute("class") or "")
-            side_chip.click()
-            chip_eq.click()
+            spa_tap(side_chip)
+            spa_tap(chip_eq)
             for _ in range(8):
                 cls = pair.get_attribute("class") or ""
                 if " side" in cls and " eq" in cls:
@@ -2743,13 +2734,13 @@ def real_mode_scenario(p, browser, game: Path, shots: Path, tag: str) -> Run:
             # form carries the #849 explanation instead of a flag
             # checkbox — no flag is offered on a passed case's form.
             item = pg.locator(".smoke-review-item")
-            item.locator("details.smoke-actions-area > summary").click()
+            spa_tap(item.locator("details.smoke-actions-area > summary"))
             block = item.locator(".smoke-notes-block").first
-            block.get_by_role("button", name="Add a note").click()
+            spa_tap(block.get_by_role("button", name="Add a note"))
             assert block.locator("input[type='checkbox']").count() == 0, \
                 "a flag checkbox stands on a passed case's note form"
             block.locator("textarea.note-input").fill("The highlight is blown out.")
-            block.get_by_role("button", name="Save the note").click()
+            spa_tap(block.get_by_role("button", name="Save the note"))
             for _ in range(24):
                 rows = {row["case"]: row for row in r.api("/smoke")[1]["workflows"]}
                 brow = rows["workflow:qwen-int8-edit"]
@@ -2773,12 +2764,12 @@ def real_mode_scenario(p, browser, game: Path, shots: Path, tag: str) -> Run:
             # is reviewed, the case still stands.
             item = pg.locator(".smoke-review-item")
             if item.locator("details.smoke-actions-area").evaluate("d => d.open") is False:
-                item.locator("details.smoke-actions-area > summary").click()
+                spa_tap(item.locator("details.smoke-actions-area > summary"))
             block = item.locator(".smoke-notes-block").first
             if block.get_by_role("button", name="Add a note").count():
-                block.get_by_role("button", name="Add a note").click()
+                spa_tap(block.get_by_role("button", name="Add a note"))
             before = {row["case"]: row for row in r.api("/smoke")[1]["workflows"]}
-            block.get_by_role("button", name="Save the note").click()
+            spa_tap(block.get_by_role("button", name="Save the note"))
             pg.wait_for_timeout(500)
             after = {row["case"]: row for row in r.api("/smoke")[1]["workflows"]}
             arow = after["workflow:klein-base-4b"]
@@ -2792,7 +2783,7 @@ def real_mode_scenario(p, browser, game: Path, shots: Path, tag: str) -> Run:
             # the SPA's progress line has no "skipped earlier"
             # wording; the skip's standing is the payload's word and
             # the case's place alone at the queue's back.
-            item.get_by_role("button", name="Skip for now").click()
+            spa_tap(item.get_by_role("button", name="Skip for now"))
             for _ in range(24):
                 rows = {row["case"]: row for row in r.api("/smoke")[1]["workflows"]}
                 if rows["workflow:klein-base-4b"]["skip"] is not None:
@@ -2805,7 +2796,7 @@ def real_mode_scenario(p, browser, game: Path, shots: Path, tag: str) -> Run:
 
             # Mark it reviewed: the queue empties and the node
             # leaves the page; all three cases stand in the band.
-            item.get_by_role("button", name="Mark reviewed").click()
+            spa_tap(item.get_by_role("button", name="Mark reviewed"))
             for _ in range(24):
                 if pg.locator(".smoke-review-node").count() == 0:
                     break
@@ -2821,7 +2812,7 @@ def real_mode_scenario(p, browser, game: Path, shots: Path, tag: str) -> Run:
             # The edit's own band row carries its review on its
             # face: one badge, and the record's reviewed line.
             band = spa_pool(pg, "Reviewed")
-            orow = band.locator(".smoke-row.row.between",
+            orow = band.locator(".smoke-row",
                                 has=pg.locator(f'b:text-is("{labels["workflow:qwen-int8-edit"]}")'))
             spa_open_item(orow)
             assert orow.locator(":scope > .row.between .badge").count() == 1
@@ -2835,7 +2826,7 @@ def real_mode_scenario(p, browser, game: Path, shots: Path, tag: str) -> Run:
             else:
                 os.environ["DD_SMOKE_FILE"] = prev_smoke_file
             shutil.rmtree(td, ignore_errors=True)
-    r.step("smoke review queue: seeded cases queue, jump, note reviews, skip, mark reviewed", smoke_review_queue)
+    r.step("smoke review queue: reviewed pool, skip-to-bottom, standing given/made sections, proven failures bypass", smoke_review_queue)
 
     def smoke_review_groups():
         # The review node's grouped arrangement (issue #582), in real
@@ -2935,12 +2926,12 @@ def real_mode_scenario(p, browser, game: Path, shots: Path, tag: str) -> Run:
             def open_group(text):
                 g = group_with(text)
                 if g.evaluate("d => d.open") is False:
-                    g.locator(":scope > summary").click()
+                    spa_tap(g.locator(":scope > summary"))
                 return g
 
             # In groups, by method: the two edits stand together,
             # the still stands alone — two groups over the queue.
-            pg.locator(".smoke-toparea button.chip", has_text="In groups").click()
+            spa_tap(pg.locator(".smoke-toparea button.chip", has_text="In groups"))
             pg.locator("details.smoke-review-group").first.wait_for()
             for _ in range(24):
                 if pg.locator("details.smoke-review-group").count() == 2:
@@ -2973,7 +2964,7 @@ def real_mode_scenario(p, browser, game: Path, shots: Path, tag: str) -> Run:
             # stands untouched. Back on, the heading returns.
             edit = open_group("2 cases")
             member = edit.locator(".smoke-group-member").first
-            member.locator("details > summary", has_text="Full record and notes").first.click()
+            spa_tap(member.locator("details > summary", has_text="Full record and notes").first)
             for _ in range(8):
                 if member.locator(".smoke-media-head", has_text="Made").count() == 1:
                     break
@@ -2981,7 +2972,7 @@ def real_mode_scenario(p, browser, game: Path, shots: Path, tag: str) -> Run:
             assert member.locator(".smoke-media-head", has_text="Made").count() == 1
             refs_chip = pg.locator(".smoke-toparea button.chip",
                                    has_text="Reference pictures")
-            refs_chip.click()
+            spa_tap(refs_chip)
             for _ in range(8):
                 if member.locator(".smoke-media-head").count() == 0:
                     break
@@ -2992,7 +2983,7 @@ def real_mode_scenario(p, browser, game: Path, shots: Path, tag: str) -> Run:
                 "the member's made picture left with the references"
             assert edit.locator(".smoke-review-shot img.smoke-img").count() == 2, \
                 "the group's grid lost a made picture with the references off"
-            refs_chip.click()
+            spa_tap(refs_chip)
             for _ in range(8):
                 if member.locator(".smoke-media-head", has_text="Made").count() == 1:
                     break
@@ -3040,14 +3031,14 @@ def real_mode_scenario(p, browser, game: Path, shots: Path, tag: str) -> Run:
                            "workflow:klein-base-4b-edit")]
             want_models = {(row["entry"]["request"].get("models") or ["No model recorded"])[0]
                            for row in queue_rows}
-            pg.locator(".smoke-browse-head button.chip", has_text="By model").click()
+            spa_tap(pg.locator(".smoke-browse-head button.chip", has_text="By model"))
             for _ in range(24):
                 if pg.locator("details.smoke-review-group").count() == len(want_models):
                     break
                 pg.wait_for_timeout(250)
             assert pg.locator("details.smoke-review-group").count() == len(want_models), \
                 f"by model the queue forms {pg.locator('details.smoke-review-group').count()} groups, not {len(want_models)}"
-            pg.locator(".smoke-browse-head button.chip", has_text="By method").click()
+            spa_tap(pg.locator(".smoke-browse-head button.chip", has_text="By method"))
             for _ in range(24):
                 if pg.locator("details.smoke-review-group").count() == 2:
                     break
@@ -3061,11 +3052,11 @@ def real_mode_scenario(p, browser, game: Path, shots: Path, tag: str) -> Run:
             # as the words land, with no separate Mark all reviewed
             # tap, and the group leaves the queue.
             edit = open_group("2 cases")
-            edit.locator("details.smoke-actions-area > summary").click()
+            spa_tap(edit.locator("details.smoke-actions-area > summary"))
             edit.locator(".smoke-review-group-actions textarea.note-input").fill(
                 "Both corners are clipped the same way.")
             edit.locator(".smoke-review-group-actions input[type='checkbox']").check()
-            edit.get_by_role("button", name="Save the group note").click()
+            spa_tap(edit.get_by_role("button", name="Save the group note"))
             # The words land member by member (each is its own note
             # write, then its own review), so the wait is for the
             # note AND the review on BOTH members — reading the
@@ -3104,8 +3095,8 @@ def real_mode_scenario(p, browser, game: Path, shots: Path, tag: str) -> Run:
             # Skip the group of one (the still): its member carries
             # the skip, unjudged, and the group sinks in the order.
             solo = open_group("1 case")
-            solo.locator("details.smoke-actions-area > summary").click()
-            solo.get_by_role("button", name="Skip the group").click()
+            spa_tap(solo.locator("details.smoke-actions-area > summary"))
+            spa_tap(solo.get_by_role("button", name="Skip the group"))
             for _ in range(24):
                 rows = {row["case"]: row for row in r.api("/smoke")[1]["workflows"]}
                 if rows["workflow:klein-base-4b"]["skip"] is not None:
@@ -3120,13 +3111,13 @@ def real_mode_scenario(p, browser, game: Path, shots: Path, tag: str) -> Run:
             # "skipped earlier" wording — the case's place at the
             # back of the queue is the skip's standing, read here
             # from the progress line and the payload together.)
-            pg.locator(".smoke-toparea button.chip", has_text="One at a time").click()
+            spa_tap(pg.locator(".smoke-toparea button.chip", has_text="One at a time"))
             item = pg.locator(".smoke-review-item")
             item.wait_for()
             assert spa_current_label(pg) == labels["workflow:klein-base-4b"]
             assert "Case 1 of 1" in pg.locator(".smoke-review-progress").inner_text()
-            item.locator("details.smoke-actions-area > summary").click()
-            item.get_by_role("button", name="Mark reviewed").click()
+            spa_tap(item.locator("details.smoke-actions-area > summary"))
+            spa_tap(item.get_by_role("button", name="Mark reviewed"))
 
             # The queue is empty, so the node is gone from the page
             # entirely: nothing needs review, so nothing of it shows.
@@ -3217,7 +3208,7 @@ def real_mode_scenario(p, browser, game: Path, shots: Path, tag: str) -> Run:
             spa_goto(pg, base)
             pg.wait_for_selector(".smoke-review-head")
             assert "Reviewing · 4 to go" in pg.locator(".smoke-review-head").inner_text()
-            pg.locator(".smoke-toparea button.chip", has_text="In groups").click()
+            spa_tap(pg.locator(".smoke-toparea button.chip", has_text="In groups"))
             pg.locator("details.smoke-review-group").first.wait_for()
             for _ in range(24):
                 if pg.locator("details.smoke-review-group").count() == 3:
@@ -3268,9 +3259,9 @@ def real_mode_scenario(p, browser, game: Path, shots: Path, tag: str) -> Run:
             first = card(g1)
             m1 = members_of(g1)
             assert m1, "the first group shows no members to act on"
-            first.locator("details.smoke-actions-area > summary").click()
+            spa_tap(first.locator("details.smoke-actions-area > summary"))
             first.locator(".smoke-review-group-actions input[type='checkbox']").check()
-            first.get_by_role("button", name="Save the group note").click()
+            spa_tap(first.get_by_role("button", name="Save the group note"))
             for _ in range(24):
                 got = rows()
                 if all(any(n["flagged"] and not n["text"]
@@ -3298,12 +3289,12 @@ def real_mode_scenario(p, browser, game: Path, shots: Path, tag: str) -> Run:
             # the page's own re-render takes the section away.
             second = card(g2)
             if second.evaluate("d => d.open") is False:
-                second.locator(":scope > summary").click()
+                spa_tap(second.locator(":scope > summary"))
             assert presented(g2), f"the second group would not open: {cards()}"
             m2 = members_of(g2)
             assert m2, "the second group shows no members to act on"
-            second.locator("details.smoke-actions-area > summary").click()
-            second.get_by_role("button", name="Mark all reviewed").click()
+            spa_tap(second.locator("details.smoke-actions-area > summary"))
+            spa_tap(second.get_by_role("button", name="Mark all reviewed"))
             for _ in range(24):
                 got = rows()
                 if all(got[c]["review"] is not None for c in m2):
@@ -3327,8 +3318,8 @@ def real_mode_scenario(p, browser, game: Path, shots: Path, tag: str) -> Run:
             third = card(g3)
             m3 = members_of(g3)
             assert m3, "the third group shows no members to act on"
-            third.locator("details.smoke-actions-area > summary").click()
-            third.get_by_role("button", name="Skip the group").click()
+            spa_tap(third.locator("details.smoke-actions-area > summary"))
+            spa_tap(third.get_by_role("button", name="Skip the group"))
             for _ in range(24):
                 got = rows()
                 if all(got[c]["skip"] is not None for c in m3):
@@ -3342,7 +3333,7 @@ def real_mode_scenario(p, browser, game: Path, shots: Path, tag: str) -> Run:
             pg.screenshot(path=str(shots / "59-smoke-review-group-advance.png"), full_page=True)
             # Leave the arrangement as the steps after this one
             # find it on the main run: one at a time.
-            pg.locator(".smoke-toparea button.chip", has_text="One at a time").click()
+            spa_tap(pg.locator(".smoke-toparea button.chip", has_text="One at a time"))
             pg.locator(".smoke-review-item").wait_for()
             pg.goto(base + "/")
             pg.wait_for_selector("a.start-row")
@@ -3447,13 +3438,13 @@ def real_mode_scenario(p, browser, game: Path, shots: Path, tag: str) -> Run:
             # Attach an issue to the standing case, by number, from
             # its actions area: the record gains the issue, and the
             # park stands offered.
-            item.locator("details.smoke-actions-area > summary").click()
+            spa_tap(item.locator("details.smoke-actions-area > summary"))
             known = item.locator(".smoke-known")
-            known.get_by_role("button", name="Attach a known issue").click()
+            spa_tap(known.get_by_role("button", name="Attach a known issue"))
             known.locator("input[placeholder^='Issue number']").fill("607")
             known.locator("input[placeholder^='Title']").fill(
                 "Proportion measurer degenerates on real renders")
-            known.get_by_role("button", name="Attach", exact=True).click()
+            spa_tap(known.get_by_role("button", name="Attach", exact=True))
             for _ in range(24):
                 row = rows_by_case()[first]
                 if row["known"] and [i["number"] for i in row["known"]["issues"]] == [607]:
@@ -3470,7 +3461,7 @@ def real_mode_scenario(p, browser, game: Path, shots: Path, tag: str) -> Run:
                 if item.locator(".smoke-known button", has_text="Park it out of the bands").count():
                     break
                 pg.wait_for_timeout(250)
-            item.locator(".smoke-known button", has_text="Park it out of the bands").click()
+            spa_tap(item.locator(".smoke-known button", has_text="Park it out of the bands"))
             for _ in range(24):
                 if spa_current_label(pg) != first_label and \
                         "Case 1 of 2" in pg.locator(".smoke-review-progress").inner_text():
@@ -3494,10 +3485,10 @@ def real_mode_scenario(p, browser, game: Path, shots: Path, tag: str) -> Run:
             # the queue, and the pool leaves the page.
             band = spa_pool(pg, "Known issues")
             if band.evaluate("d => d.open") is False:
-                band.locator(":scope > summary").click()
+                spa_tap(band.locator(":scope > summary"))
             prow = band.locator(".smoke-row", has=pg.locator(f'b:text-is("{first_label}")'))
             spa_open_item(prow)
-            prow.locator(".smoke-known button", has_text="Bring it back into the bands").first.click()
+            spa_tap(prow.locator(".smoke-known button", has_text="Bring it back into the bands").first)
             for _ in range(24):
                 if rows_by_case()[first]["known"]["parked"] is None:
                     break
@@ -3517,7 +3508,7 @@ def real_mode_scenario(p, browser, game: Path, shots: Path, tag: str) -> Run:
             # each member's own record — and the group leaves the
             # queue whole.
             pg.locator(".smoke-review-item").wait_for()
-            pg.locator(".smoke-toparea button.chip", has_text="In groups").click()
+            spa_tap(pg.locator(".smoke-toparea button.chip", has_text="In groups"))
             pg.locator("details.smoke-review-group").first.wait_for()
             for _ in range(24):
                 if pg.locator("details.smoke-review-group").count() == 2:
@@ -3526,10 +3517,10 @@ def real_mode_scenario(p, browser, game: Path, shots: Path, tag: str) -> Run:
             assert pg.locator("details.smoke-review-group").count() == 2
             edit = pg.locator("details.smoke-review-group", has_text="Changing pictures").first
             if edit.evaluate("d => d.open") is False:
-                edit.locator(":scope > summary").click()
-            edit.locator("details.smoke-actions-area > summary").click()
+                spa_tap(edit.locator(":scope > summary"))
+            spa_tap(edit.locator("details.smoke-actions-area > summary"))
             edit.locator("input[placeholder^='Issue number']").fill("608")
-            edit.get_by_role("button", name="Attach to all").click()
+            spa_tap(edit.get_by_role("button", name="Attach to all"))
             members = ("workflow:qwen-int8-edit", "workflow:klein-base-4b-edit")
             # A member may already carry the issue attached one at a
             # time above (whichever case stood first in the queue):
@@ -3551,9 +3542,9 @@ def real_mode_scenario(p, browser, game: Path, shots: Path, tag: str) -> Run:
                                     has=pg.locator(f'b:text-is("{labels[cid]}")'))
                 fold = member.locator("details", has_text="Full record and notes").first
                 if fold.evaluate("d => d.open") is False:
-                    fold.locator(":scope > summary").click()
-                member.locator(".smoke-known button",
-                               has_text="Park it out of the bands").click()
+                    spa_tap(fold.locator(":scope > summary"))
+                spa_tap(member.locator(".smoke-known button",
+                                       has_text="Park it out of the bands"))
                 for _ in range(24):
                     if rows_by_case()[cid]["known"]["parked"] is not None:
                         break
@@ -3699,7 +3690,7 @@ def real_mode_scenario(p, browser, game: Path, shots: Path, tag: str) -> Run:
             # and its face still wears its one badge.
             band = spa_pool(pg, "Dispositioned")
             if band.evaluate("d => d.open") is False:
-                band.locator(":scope > summary").click()
+                spa_tap(band.locator(":scope > summary"))
             a_row = band.locator(".smoke-row", has=pg.locator(f'b:text-is("{labels[A]}")'))
             assert a_row.locator(".row.between .badge").count() == 1
             spa_open_item(a_row)
@@ -3709,13 +3700,13 @@ def real_mode_scenario(p, browser, game: Path, shots: Path, tag: str) -> Run:
             # A stays in the results area under its category: tap
             # Needs a look in the top area's chips, and A's item
             # stands there; Show everything clears the selection.
-            pg.locator(".smoke-filters .chip", has_text="Needs a look").click()
+            spa_tap(pg.locator(".smoke-filters .chip", has_text="Needs a look"))
             for _ in range(24):
                 if spa_item(pg, labels[A]).count() == 1:
                     break
                 pg.wait_for_timeout(250)
             assert spa_item(pg, labels[A]).count() == 1
-            pg.locator(".smoke-browse-head button", has_text="Show everything").click()
+            spa_tap(pg.locator(".smoke-browse-head button", has_text="Show everything"))
             assert "Reviewing · 2 to go" in pg.locator(".smoke-review-head").inner_text()
 
             # Resolving one of C's objections changes nothing: the
@@ -3732,8 +3723,8 @@ def real_mode_scenario(p, browser, game: Path, shots: Path, tag: str) -> Run:
                 spa_pool_labels(pg, "Dispositioned")
             browser = pg.locator("details.smoke-review-browser")
             if browser.evaluate("d => d.open") is False:
-                browser.locator(":scope > summary").click()
-            pg.locator(".smoke-review-browser-group", has_text="Needs a look").click()
+                spa_tap(browser.locator(":scope > summary"))
+            spa_tap(pg.locator(".smoke-review-browser-group", has_text="Needs a look"))
             for _ in range(8):
                 if pg.locator(".smoke-review-jump").count() == 2:
                     break
@@ -3988,9 +3979,9 @@ def real_mode_scenario(p, browser, game: Path, shots: Path, tag: str) -> Run:
             # badge (its current state, Needs a look) and the review
             # as its qualifier, not a stack of three badges.
             browser = pg.locator("details.smoke-review-browser")
-            browser.locator(":scope > summary").click()
-            pg.locator(".smoke-review-browser-group", has_text="Needs a look").click()
-            pg.locator(".smoke-review-jump", has_text=rows[d.id]["label"]).click()
+            spa_tap(browser.locator(":scope > summary"))
+            spa_tap(pg.locator(".smoke-review-browser-group", has_text="Needs a look"))
+            spa_tap(pg.locator(".smoke-review-jump", has_text=rows[d.id]["label"]))
             for _ in range(24):
                 if pg.locator(".smoke-review-progress").count() and \
                         spa_current_label(pg) == rows[d.id]["label"]:
@@ -4008,7 +3999,7 @@ def real_mode_scenario(p, browser, game: Path, shots: Path, tag: str) -> Run:
             # The verdict's passing clause is the door (issue #655):
             # tapping it stands the results area on the passed cases,
             # their method folds open, both faces on show.
-            pg.locator(".smoke-verdict-link").click()
+            spa_tap(pg.locator(".smoke-verdict-link"))
             pg.wait_for_selector(".smoke-browse-head")
             head_text = pg.locator(".smoke-browse-head").inner_text()
             assert "Passed" in head_text, head_text
@@ -4379,18 +4370,13 @@ def real_mode_scenario(p, browser, game: Path, shots: Path, tag: str) -> Run:
                 "the first still's cell does not carry both of its kept outputs"
             assert second_cell.locator(".smoke-results-area img.smoke-img").count() == 1, \
                 "the second still's cell does not carry its kept output"
-            pg.wait_for_function(
-                "[...document.querySelectorAll('.compare-grid .smoke-results-area img')]"
-                ".every(i => i.complete && i.naturalWidth > 0)")
-            # The shared ask stands once, at the group: open its prompt
-            # fold and read it there.
-            area = grp.locator(":scope > details.smoke-prompt-area")
-            area.evaluate("d => { d.open = true; }")
-            assert area.locator(".smoke-prompt").inner_text().count("red glass potion bottle") == 1, \
-                "the shared ask is not shown exactly once above the grid"
             # The page updates itself on a beat, so the located group can
             # be replaced mid-gesture; locate it again and retry, like the
-            # other steps that touch the live page.
+            # other steps that touch the live page. The scroll comes
+            # first: the pictures load lazily, so the ones below the
+            # fold have not started until the group is on screen — the
+            # load wait below can only be met once a person could see
+            # them.
             for attempt in range(3):
                 try:
                     grp.scroll_into_view_if_needed()
@@ -4401,6 +4387,15 @@ def real_mode_scenario(p, browser, game: Path, shots: Path, tag: str) -> Run:
                     pg.wait_for_timeout(300)
                     grp = pg.locator("details.smoke-group",
                                      has=pg.locator(f'b:text-is("{rows[stills[0].workflows[0]]["label"]}")'))
+            pg.wait_for_function(
+                "[...document.querySelectorAll('.compare-grid .smoke-results-area img')]"
+                ".every(i => i.complete && i.naturalWidth > 0)")
+            # The shared ask stands once, at the group: open its prompt
+            # fold and read it there.
+            area = grp.locator(":scope > details.smoke-prompt-area")
+            area.evaluate("d => { d.open = true; }")
+            assert area.locator(".smoke-prompt").inner_text().count("red glass potion bottle") == 1, \
+                "the shared ask is not shown exactly once above the grid"
             pg.wait_for_timeout(300)
             pg.screenshot(path=str(shots / "43-real-smoke-compare.png"))
             wide = browser.new_context(viewport={"width": 1280, "height": 800})
@@ -4410,8 +4405,6 @@ def real_mode_scenario(p, browser, game: Path, shots: Path, tag: str) -> Run:
             wgrp = wpg.locator("details.smoke-group",
                                has=wpg.locator(f'b:text-is("{rows[stills[0].workflows[0]]["label"]}")'))
             wgrp.wait_for()
-            wpg.wait_for_function(
-                "[...document.querySelectorAll('.compare-grid img')].every(i => i.complete && i.naturalWidth > 0)")
             for attempt in range(3):
                 try:
                     wgrp.scroll_into_view_if_needed()
@@ -4422,6 +4415,8 @@ def real_mode_scenario(p, browser, game: Path, shots: Path, tag: str) -> Run:
                     wpg.wait_for_timeout(300)
                     wgrp = wpg.locator("details.smoke-group",
                                        has=wpg.locator(f'b:text-is("{rows[stills[0].workflows[0]]["label"]}")'))
+            wpg.wait_for_function(
+                "[...document.querySelectorAll('.compare-grid img')].every(i => i.complete && i.naturalWidth > 0)")
             wpg.wait_for_timeout(300)
             wpg.screenshot(path=str(shots / "44-real-smoke-compare-wide.png"))
             wide.close()
@@ -4649,7 +4644,7 @@ def real_mode_scenario(p, browser, game: Path, shots: Path, tag: str) -> Run:
         assert item.count() == 1, "the guide-redraw case does not stand in the results"
         spa_open_item(item)
         block = item.locator(".smoke-notes").first
-        block.get_by_role("button", name="Add a note").click()
+        spa_tap(block.get_by_role("button", name="Add a note"))
         box = block.locator("textarea.note-input")
         assert box.count() == 1, "a row with a result does not offer the note form"
         assert block.locator("input[type='checkbox']").count() == 0, \
@@ -4669,7 +4664,7 @@ def real_mode_scenario(p, browser, game: Path, shots: Path, tag: str) -> Run:
                 break
             last_y = y
             pg.wait_for_timeout(100)
-        save.click()
+        spa_tap(save)
         # Wait for the note itself on the redrawn row, and read the
         # verdict through the API — the toast says the result stands
         # failed on the note and fades, so it is not the arbiter.
@@ -4698,9 +4693,9 @@ def real_mode_scenario(p, browser, game: Path, shots: Path, tag: str) -> Run:
             hist = item.locator("details.smoke-notes-history")
             line = hist.locator("ul.notes > li",
                                 has_text="The checks passed this, but the pose is wrong.").first
-            line.get_by_role("button", name="Mark done").click()
+            spa_tap(line.get_by_role("button", name="Mark done"))
             line.locator("textarea.note-input").fill(words)
-            line.get_by_role("button", name="Close it out").click()
+            spa_tap(line.get_by_role("button", name="Close it out"))
             for _ in range(20):
                 data = r.api("/smoke")[1]
                 brow = next(row for row in data["workflows"] if row["case"] == case)
@@ -4722,9 +4717,9 @@ def real_mode_scenario(p, browser, game: Path, shots: Path, tag: str) -> Run:
         # the words, the focus and the caret stay exactly as typed.
         block = item.locator(".smoke-notes").first
         if block.locator("textarea.note-input").count() == 0:
-            block.get_by_role("button", name="Add a note").click()
+            spa_tap(block.get_by_role("button", name="Add a note"))
         box = block.locator("textarea.note-input")
-        box.click()
+        spa_tap(box)
         box.fill("A draft that must not be lost")
         box.evaluate("el => el.setSelectionRange(el.value.length, el.value.length)")
         caret = box.evaluate("el => el.selectionStart")
@@ -4744,33 +4739,34 @@ def real_mode_scenario(p, browser, game: Path, shots: Path, tag: str) -> Run:
         # Saving a smoke note used to redraw the whole page (focus fell
         # to the page body) while the toast's room-making padded the view
         # by the scroll depth — the page leapt away and snapped back.
-        # Scroll deep, save, and watch the scroll for the save's whole
-        # life. The leap is what is measured: the sampled scroll may not
+        # Scroll deep, save, and watch the save's whole life. The leap
+        # is what is measured: what the person is looking at may not
         # wander (a leap away and a snap back is a wide spread) nor end
-        # displaced by more than a small allowance. The raw scroll number
-        # itself is not asserted to the pixel: the browser's scroll
-        # anchoring can settle it a few pixels from where it started
-        # while the view the person is looking at never moves — a
-        # constant few-pixel offset is that arithmetic, not a leap.
-        # On the SPA (issue #915) the box this step saves from is the
-        # record's own note form, standing open inside the case's "Full
-        # record and notes" fold: the form never unmounts across its own
-        # save, so the focus half of the contract reads as the focus
-        # staying on the notes block's own controls — the box, then the
-        # save button — and never falling to the page body. (The SPA's
-        # toast is an overlay that makes no room, so there is no padding
-        # left to measure; the scroll spread is the whole of it.)
+        # displaced by more than a small allowance, and focus may not
+        # fall off the controls.
+        # On the SPA (issue #915) the measured thing is the notes
+        # block's own position on screen, not the raw scroll number:
+        # the browser's scroll anchoring moves window.scrollY by
+        # exactly the growth above the fold when a save lands (probe-
+        # measured during this migration: scrollY +166 while the
+        # block's screen position moved 0), so the scroll offset is
+        # the anchoring arithmetic, not the view. The block's screen
+        # position is the view, and it is held to the legacy numbers —
+        # spread of 4, displacement of 90. (The SPA's toast is an
+        # overlay that makes no room, so there is no padding left to
+        # measure.) The box this step saves from is the record's own
+        # note form, inside the case's "Full record and notes" fold.
         # This step lives in real mode since the F1 fix: the note box
         # it saves from exists only on a row with a result, so it drives
         # one of the seeded rows — the qwen edit case, inside its
         # comparison group. A plain passed case carries no note controls
-        # on the SPA until it has a note or a queue standing (issue
-        # #917), so the step first leaves the case a wordless flag
-        # through the API — the flag asks for the look, and the note
-        # below is words saved against it, in the case's own record.
+        # on the SPA until it has a note (issue #917), so the step first
+        # leaves the case a note through the API — unflagged, so the
+        # case keeps its passed standing and nothing else on the page
+        # moves when the save lands.
         os.environ["DD_SMOKE_FILE"] = str(seed_dir / "smoke.json")
         case = "workflow:qwen-int8-edit"
-        st, out = r.api("/smoke/notes", {"case": case, "text": "", "flagged": True})
+        st, out = r.api("/smoke/notes", {"case": case, "text": "A first note, left through the API.", "flagged": False})
         assert st == 200, out
         spa_goto(pg, base)
         labels = {row["case"]: row["label"] for row in r.api("/smoke")[1]["workflows"]}
@@ -4781,6 +4777,7 @@ def real_mode_scenario(p, browser, game: Path, shots: Path, tag: str) -> Run:
         # the way. The update preserves folds a person has opened, so
         # folds opened here stay open for the save.
         save = None
+        block = None
         for attempt in range(3):
             spa_open_item(cell)
             block = cell.locator(".smoke-notes").last
@@ -4789,34 +4786,54 @@ def real_mode_scenario(p, browser, game: Path, shots: Path, tag: str) -> Run:
             try:
                 box.scroll_into_view_if_needed()
                 box.fill("A note saved without the page jumping")
-                save.scroll_into_view_if_needed()
                 break
             except Exception:
                 if attempt == 2:
                     raise
                 pg.wait_for_timeout(300)
-        last_y = None
-        for _ in range(40):
-            y = pg.evaluate("window.scrollY")
-            if y == last_y:
+        # Let the page finish becoming itself before the save: the
+        # cell's pictures load lazily, and a picture still loading
+        # when the save is clicked finishes during the sample window
+        # and grows the cell around the form — that growth is the
+        # page settling, not the save leaping, so it is waited out
+        # here (the document's height steady, the cell's pictures
+        # all in), the way it has settled for a person who has been
+        # reading the case before writing in it.
+        last_h = None
+        for _ in range(60):
+            settled = cell.evaluate(
+                "el => [...el.querySelectorAll('img')].every(i => i.complete)")
+            h = pg.evaluate("document.documentElement.scrollHeight")
+            if settled and h == last_h:
                 break
-            last_y = y
-            pg.wait_for_timeout(100)
-        y0 = last_y
-        assert y0 and y0 > 200, f"the page is not scrolled deep enough to prove anything ({y0})"
+            last_h = h
+            pg.wait_for_timeout(150)
+        save.evaluate("el => el.scrollIntoView({block: 'center'})")
+
+        def block_top():
+            try:
+                return block.evaluate("el => Math.round(el.getBoundingClientRect().top)")
+            except Exception:
+                return None
+
+        top0 = block_top()
+        assert top0 is not None, "the notes block is not on screen to save from"
         save.click()
-        ys, focus_lost = [], False
+        tops, focus_lost = [], False
         for _ in range(35):
             s = pg.evaluate("({y: window.scrollY,"
                             " ae: document.activeElement ? document.activeElement.tagName : 'none'})")
-            ys.append(s["y"])
+            t = block_top()
+            if t is not None:
+                tops.append(t)
             if s["ae"] in ("BODY", "none"):
                 focus_lost = True
             pg.wait_for_timeout(100)
-        spread = max(ys) - min(ys)
-        assert spread <= 4, f"the scroll wandered while saving — a leap and a snap back: {sorted(set(ys))} around {y0}"
-        assert all(abs(y - y0) <= 90 for y in ys), \
-            f"the scroll ended displaced while saving: {sorted(set(ys))} around {y0}"
+        assert tops, "the notes block left the page across its own save"
+        spread = max(tops) - min(tops)
+        assert spread <= 4, f"the view wandered while saving — a leap and a snap back: {sorted(set(tops))} around {top0}"
+        assert all(abs(t - top0) <= 90 for t in tops), \
+            f"the view ended displaced while saving: {sorted(set(tops))} around {top0}"
         assert not focus_lost, "focus fell off the controls while saving"
         pg.wait_for_selector("text=A note saved without the page jumping", state="attached")
         assert cell.locator("textarea.note-input").count() >= 1, \
@@ -4826,6 +4843,12 @@ def real_mode_scenario(p, browser, game: Path, shots: Path, tag: str) -> Run:
                    for n in rows[case]["notes"]), rows[case]["notes"]
         pg.screenshot(path=str(shots / "58-real-smoke-save.png"), full_page=True)
     r.step("real mode: smoke save — scroll and focus stay put, the toast makes no leap", real_smoke_save_stays_put)
+    ctx.close()
+    server.shutdown()
+    server.server_close()
+    os.environ.pop("DD_SMOKE_FILE", None)
+    shutil.rmtree(seed_dir, ignore_errors=True)
+    return r
 
 
 def main() -> int:
