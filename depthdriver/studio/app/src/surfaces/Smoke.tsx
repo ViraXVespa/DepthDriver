@@ -604,7 +604,11 @@ export function Smoke() {
       <SmokeUiContext.Provider value={ui}>
         <header className={`smoke-toparea${topOpen ? "" : " collapsed"}`}>
           <div className="row between smoke-toparea-bar">
-            <p className="smoke-eyebrow">Smoke — proof on this PC</p>
+            {/* No eyebrow here (issue #1039): the header title 40px
+                above already says "Smoke", and the locality claim the
+                old "proof on this PC" eyebrow gestured at is carried
+                with real provenance by the results head's checkout
+                line. The row holds only the button C6 sanctions. */}
             <button
               type="button"
               className="btn small-btn ghost"
