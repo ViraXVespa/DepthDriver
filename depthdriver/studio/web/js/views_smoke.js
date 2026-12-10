@@ -708,6 +708,9 @@ function verdictLine(d, c) {
 // payload whose code did not come from a readable checkout names
 // that instead of staying silent.
 function codeLine(d) {
+  // Practice keeps its one clause in the verdict line and nowhere
+  // else on the page; its payload claims no checkout stamp either.
+  if (d.simulated) return null;
   const sha = d.code && d.code.checkout;
   const text = sha
     ? `Figures computed with code from checkout ${sha.slice(0, 12)}.`

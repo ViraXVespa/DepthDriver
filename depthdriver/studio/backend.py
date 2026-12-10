@@ -995,9 +995,6 @@ class Backend:
         doc = smoke_watch.status()
         if doc is None:
             return None
-        # "code" is the watch's own code stamp, from its lock (issue
-        # #833): the page names it beside its own, so a watch on
-        # different code is visible as exactly that.
         return {"started": doc.get("started"), "activity": doc.get("activity"),
                 "code": doc.get("code")}
 
@@ -1005,7 +1002,9 @@ class Backend:
         from depthdriver.smoke import coverage as smoke_coverage
 
         cases = self._smoke_cases()
-        cov = smoke_coverage.coverage(doc, self._smoke_notes_doc(), cases=cases)
+        # Practice claims no checkout stamp (#833): snapshots rebuild identically.
+        cov = smoke_coverage.coverage(doc, self._smoke_notes_doc(), cases=cases,
+                                      stamp=(lambda: None) if self.simulated else None)
         # Which cases are fed media at all — a workflow case's fixture
         # pictures/mask/mesh, an action case's setup jobs — so the page can
         # tell a run that was fed nothing (recorded, empty) from a run
@@ -1031,8 +1030,7 @@ class Backend:
 
         counts = cov["counts"]
         return {"simulated": self.simulated, "watcher": self._watcher_state(),
-                "code": cov["code"],
-                "counts": counts, "flagged": cov["flagged"],
+                "code": cov["code"], "counts": counts, "flagged": cov["flagged"],
                 "vl_flagged": cov["vl_flagged"],
                 "reviewers": smoke_coverage.reviewer_reliability(doc),
                 "covered": counts.get("pass", 0),
