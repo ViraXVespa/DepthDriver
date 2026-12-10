@@ -4,6 +4,25 @@ Status: settled — decided by Vira, 2026-12-08 18:35 CST. This
 protocol amends the build order in `design/studio-rebuild.md` §12;
 where the two disagree, this protocol governs the build.
 
+> **Superseded (2026-12-09):** the status above is history. This
+> protocol governed the 2026-12-08 studio cutover, which ran as
+> prescribed and is complete (PR #538; see Outcome below) — it does
+> not govern the studio work now in flight, and no new surface is
+> planned against the branch plan below. What governs now is the
+> SPA rebuild (issue #714): the new front end in
+> `depthdriver/studio/app/` lands **one surface at a time on
+> main**, each surface deployed before the next one's shape is
+> fixed, over the FastAPI serving shell — the serving migration
+> (issue #712) completed on main, its last slice (#756) retiring
+> the stdlib shell. There is no `studio-cutover` branch, no single
+> cutover PR, and no held deploys in the current plan. The standing
+> rules this protocol taught — an instruction's purpose is part of
+> the instruction, the studio's own payloads and stores are part of
+> a rebuild of the studio, the generation backend and the game-data
+> store seam survive — remain in force, as the Outcome section
+> records. Everything below this note is the dated record, kept as
+> written.
+
 ## The decision
 
 The studio rebuild lands as a **hard delete + one cutover**, not a

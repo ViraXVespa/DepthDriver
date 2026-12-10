@@ -55,7 +55,9 @@ def run_refs(backend, doc: dict, step: str, w: dict,
         assembly = assemble_refs(backend.store, doc["type"], doc["id"], style_paths,
                                  pick=pick, drop=drop,
                                  room=max(0, slots - working),
-                                 refuse_overflow=not working)
+                                 refuse_overflow=not working,
+                                 situation={"step": step, "kind": w["kind"],
+                                            "workflow": w["id"]})
     except ValueError as exc:
         return {"error": str(exc), "pool": shown_pool, "slots": slots}
 
@@ -64,8 +66,11 @@ def run_refs(backend, doc: dict, step: str, w: dict,
             file = backend.rel(entry["file"])
         except ValueError:
             file = None  # outside the game's own folders: named, not thumbnailed
-        return {"path": entry["path"], "name": entry["name"], "chose": entry["chose"],
-                "family": entry["family"], "slot": entry["slot"], "file": file}
+        out = {"path": entry["path"], "name": entry["name"], "chose": entry["chose"],
+               "family": entry["family"], "slot": entry["slot"], "file": file}
+        if entry.get("via"):
+            out["via"] = entry["via"]
+        return out
 
     return {"fed": [shown(e) for e in assembly["fed"]],
             "dropped": [shown(e) for e in assembly["dropped"]],

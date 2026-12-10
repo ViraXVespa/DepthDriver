@@ -146,6 +146,13 @@ in on its own while the machine would otherwise sit idle.
   and new HEADs named. A watch whose code did not come from a readable
   git checkout cannot check; it says so at startup and then runs until
   restarted by hand.
+- **It refuses a stale start.** A watch that starts on a checkout
+  already behind current main would never see a "move" — its loaded
+  stamp is the stale HEAD itself — so the start is checked against
+  origin/main too: a positive mismatch refuses, in the words "the
+  checkout is stale", and not one case runs (issue #833). The
+  holder's lock also records the stamp of the code it is running, so
+  the surfaces that report on the watch can name its code.
 - **No spinning on a failure.** A case that records a fresh `fail` is set
   aside for the rest of that watch session: the ledger still shows it
   owed, and the watch moves on to the next case instead of retrying the
@@ -382,7 +389,12 @@ as it was (the principle is pinned per component in
 `tests/unit/test_smoke.py`, `FingerprintPrincipleTests`). `dd smoke --coverage` (and the MCP
 `smoke_coverage` tool) report, per workflow, per action and per model:
 covered, failed, unjudged, stale, never run, or no case — so implementing a
-new model and seeing exactly what is untested is the same screen. Territory
+new model and seeing exactly what is untested is the same screen. The
+report also names the code it was computed with: the checkout stamp of
+the running code stands under the coverage text's header (and in the
+report's `code` field, which the studio Smoke page prints under its
+verdict), so two reports from different code can never again present
+as one contradiction with no visible cause (issue #833). Territory
 cases are reported as their own rows (in the text report, the studio page's
 Territory cases category, and the coverage `cases` map), with their own
 states, entries and notes; an action's own row always reads its own case,

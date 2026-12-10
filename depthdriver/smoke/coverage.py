@@ -44,6 +44,10 @@ current judged run that takes a review carries one review standing
 judge**, or **review could not run**. Every figure on every surface is
 built from these definitions and names its parts, so the parts visibly
 sum to the total they are counted from.
+The report also carries `code`: the checkout stamp of the code that
+computed it (issue #833), so every surface showing the figures — this
+text report, the studio Smoke page, the MCP read — can name the code
+behind them beside the figures themselves.
 """
 from __future__ import annotations
 
@@ -202,7 +206,7 @@ def review_state(case, doc: dict) -> str | None:
 
 
 def coverage(doc: dict | None = None, notes_doc: dict | None = None,
-             cases: list | None = None) -> dict:
+             cases: list | None = None, stamp=None) -> dict:
     """Coverage from a ledger document. When a notes document is given (see
     smoke/notes.py — the person's comments and flags, a separate store),
     each row also carries its case's notes and how many of them are
@@ -224,6 +228,22 @@ def coverage(doc: dict | None = None, notes_doc: dict | None = None,
     to over the headline rows."""
     doc = doc if doc is not None else ledger_mod.load()
     notes_doc = notes_doc if notes_doc is not None else {}
+    # The code these figures are computed with (issue #833): the
+    # checkout stamp of the running code, read through watch.py's
+    # probe (imported here, not at module level — watch.py imports
+    # this module). `stamp` is the tests' seam, a callable like the
+    # watch's own; production leaves it None and the probe reads git.
+    # The stamp rides on the report so every surface that shows the
+    # figures can name the code behind them: two surfaces on
+    # different code once presented as one contradiction with no
+    # visible cause, because neither said what code it ran. A report
+    # whose code did not come from a readable checkout carries None —
+    # named as unreadable by the surfaces, never left silent.
+    if stamp is None:
+        from . import watch as watch_mod
+        code = watch_mod.checkout_head()
+    else:
+        code = stamp()
     # The case definitions may be handed in by a caller that derives
     # them once for several reads (the studio backend, issue #647):
     # deriving is the expensive part of this report — it re-reads the
@@ -348,7 +368,7 @@ def coverage(doc: dict | None = None, notes_doc: dict | None = None,
             reviews["total"] += 1
             reviews[row["review_state"]] += 1
     return {"workflows": workflows, "actions": actions, "territory": territory,
-            "ops": ops,
+            "ops": ops, "code": {"checkout": code},
             "models": [models[k] for k in sorted(models)], "counts": counts,
             "reviews": reviews,
             "flagged": notes_mod.flagged_count(notes_doc),
@@ -472,7 +492,18 @@ def _accounting_parts(counts: dict) -> list[str]:
 
 def render_text(cov: dict, skip_reasons: dict[str, str] | None = None) -> str:
     skip_reasons = skip_reasons or {}
-    lines = ["Smoke coverage (real runs against this machine's ComfyUI):", "", "Workflows:"]
+    # The figures name the code they were computed with, directly
+    # under the header (issue #833): a reader comparing this report
+    # against another surface can see at a glance whether the two
+    # were computed by the same code at all.
+    code = (cov.get("code") or {}).get("checkout")
+    if code:
+        code_line = f"Figures computed with code from checkout {code[:12]}."
+    else:
+        code_line = ("Figures computed with code that did not come from a "
+                     "readable git checkout, so no checkout is named for them.")
+    lines = ["Smoke coverage (real runs against this machine's ComfyUI):",
+             code_line, "", "Workflows:"]
     lines += [_line(r, skip_reasons) for r in cov["workflows"]]
     lines += ["", "Actions:"]
     lines += [_line(r, skip_reasons) for r in cov["actions"]]

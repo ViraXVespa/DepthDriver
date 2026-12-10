@@ -2172,6 +2172,26 @@ class LedgerCoverageTests(unittest.TestCase):
         row = next(r for r in cov["workflows"] if r["id"] == "klein-base-4b")
         self.assertEqual(row["state"], "pass")
 
+    def test_coverage_names_the_code_it_was_computed_with(self):
+        """Issue #833: the report carries the checkout stamp of the code
+        that computed it, and the text report names it under the
+        header — a reader comparing two surfaces can see at a glance
+        whether the two were computed by the same code at all."""
+        doc = {"schema": ledger_mod.SCHEMA, "cases": {}}
+        cov = coverage_mod.coverage(doc, stamp=lambda: "c" * 40)
+        self.assertEqual(cov["code"], {"checkout": "c" * 40})
+        text = coverage_mod.render_text(cov, {})
+        self.assertIn("Figures computed with code from checkout " + "c" * 12, text)
+
+    def test_coverage_names_an_unreadable_checkout_as_such(self):
+        """Code that did not come from a readable checkout carries no
+        stamp, and the report says so instead of staying silent."""
+        doc = {"schema": ledger_mod.SCHEMA, "cases": {}}
+        cov = coverage_mod.coverage(doc, stamp=lambda: None)
+        self.assertEqual(cov["code"], {"checkout": None})
+        text = coverage_mod.render_text(cov, {})
+        self.assertIn("did not come from a readable git checkout", text)
+
     def test_coverage_with_cases_handed_in_never_derives(self):
         """A caller that already holds the case definitions (the studio
         backend, which derives once for several reads — issue #647) can
@@ -6042,6 +6062,87 @@ class WatchTests(unittest.TestCase):
         doc = ledger_mod.load(self.ledger_file)
         self.assertEqual(doc["cases"]["workflow:qwen-int8"]["verdict"], "pass")
 
+    def test_a_stale_checkout_refuses_the_start(self):
+        """Issue #833, the 2026-12-09 evening pinned: the checkout
+        already stands behind current main when the watch starts. The
+        moved-head check can never see this — the loaded stamp IS the
+        stale HEAD, so nothing ever moves — so the start is checked
+        against origin/main, and a positive mismatch refuses: not one
+        case runs, and the log says the checkout is stale, in those
+        words, naming both stamps."""
+        watcher = self._make_watcher(stamp=lambda: "a" * 40,
+                                     remote_stamp=lambda: "b" * 40)
+        outcome = watcher.run()
+        self.assertTrue(outcome.get("stale"))
+        self.assertEqual(outcome["from"], "a" * 40)
+        self.assertEqual(outcome["to"], "b" * 40)
+        self.assertEqual(outcome["ran"], 0)
+        stale = [line for line in self.lines if "the checkout is stale" in line]
+        self.assertEqual(len(stale), 1, self.lines)
+        self.assertIn("a" * 12, stale[0])
+        self.assertIn("b" * 12, stale[0])
+        # Nothing ran: the ledger was never written.
+        self.assertFalse(self.ledger_file.exists())
+
+    def test_a_current_checkout_starts_and_runs(self):
+        """The same check, answered current: the watch starts and works
+        exactly as an unwired one does."""
+        watcher = self._make_watcher(stamp=lambda: "d" * 40,
+                                     remote_stamp=lambda: "d" * 40)
+        self._only(watcher, "workflow:qwen-int8")
+
+        def progress(line):
+            self._progress(line)
+            if "nothing owed" in line:
+                watcher.stop()
+
+        watcher.progress = progress
+        outcome = watcher.run()
+        self.assertFalse(outcome.get("stale"))
+        self.assertFalse(any("the checkout is stale" in line
+                             for line in self.lines), self.lines)
+        doc = ledger_mod.load(self.ledger_file)
+        self.assertEqual(doc["cases"]["workflow:qwen-int8"]["verdict"], "pass")
+
+    def test_an_unreadable_remote_never_refuses(self):
+        """A wired probe that cannot read origin/main is honest
+        ignorance, not a mismatch: the watch says it could not check
+        and works — unknowable must never read as stale."""
+        watcher = self._make_watcher(stamp=lambda: "e" * 40,
+                                     remote_stamp=lambda: None)
+        self._only(watcher, "workflow:qwen-int8")
+
+        def progress(line):
+            self._progress(line)
+            if "nothing owed" in line:
+                watcher.stop()
+
+        watcher.progress = progress
+        outcome = watcher.run()
+        self.assertFalse(outcome.get("stale"))
+        self.assertTrue(any("could not check my checkout" in line
+                            for line in self.lines), self.lines)
+        doc = ledger_mod.load(self.ledger_file)
+        self.assertEqual(doc["cases"]["workflow:qwen-int8"]["verdict"], "pass")
+
+    def test_the_code_note_records_the_loaded_stamp(self):
+        """The holder's code is recorded through the seam at startup —
+        the lock's note_code in production — so the surfaces that
+        report on the watch can name the code it is running."""
+        recorded: list[str] = []
+        watcher = self._make_watcher(stamp=lambda: "f" * 40,
+                                     code_note=recorded.append)
+        self._only(watcher, "workflow:qwen-int8")
+
+        def progress(line):
+            self._progress(line)
+            if "nothing owed" in line:
+                watcher.stop()
+
+        watcher.progress = progress
+        watcher.run()
+        self.assertEqual(recorded, ["f" * 40])
+
 
 class CheckoutHeadTests(unittest.TestCase):
     """The code-currency probe and the re-exec, against real git."""
@@ -6077,6 +6178,45 @@ class CheckoutHeadTests(unittest.TestCase):
     def test_checkout_head_is_none_where_there_is_no_checkout(self):
         self.assertIsNone(watch_mod.checkout_head(self.base))
         self.assertIsNone(watch_mod.checkout_head(self.base / "missing"))
+
+    def _git_in(self, root: Path, *args: str) -> str:
+        done = subprocess.run(["git", "-C", str(root), *args],
+                              capture_output=True, text=True, check=True)
+        return done.stdout.strip()
+
+    def test_checkout_remote_head_reads_origin_main_and_follows_it(self):
+        """The stale-start probe against real git: a clone's origin/main
+        is the source repo's HEAD, and after the source moves and the
+        probe fetches, the probe reads the new HEAD — the movement a
+        starting watch must be able to see."""
+        source = self.base / "source"
+        source.mkdir()
+        self._git_in(source, "init", "-q", "-b", "main")
+        (source / "code.py").write_text("one\n", encoding="utf-8")
+        self._git_in(source, "add", ".")
+        self._git_in(source, "-c", "user.email=t@t", "-c", "user.name=t",
+                     "commit", "-q", "-m", "one")
+        clone = self.base / "clone"
+        subprocess.run(["git", "clone", "-q", str(source), str(clone)],
+                       capture_output=True, text=True, check=True)
+        first = watch_mod.checkout_remote_head(clone)
+        self.assertEqual(first, self._git_in(source, "rev-parse", "HEAD"))
+        (source / "code.py").write_text("two\n", encoding="utf-8")
+        self._git_in(source, "add", ".")
+        self._git_in(source, "-c", "user.email=t@t", "-c", "user.name=t",
+                     "commit", "-q", "-m", "two")
+        moved = watch_mod.checkout_remote_head(clone)
+        self.assertEqual(moved, self._git_in(source, "rev-parse", "HEAD"))
+        self.assertNotEqual(first, moved)
+
+    def test_checkout_remote_head_is_none_without_an_origin(self):
+        self._git("init", "-q")
+        (self.base / "code.py").write_text("one\n", encoding="utf-8")
+        self._git("add", ".")
+        self._git("-c", "user.email=t@t", "-c", "user.name=t",
+                  "commit", "-q", "-m", "one")
+        self.assertIsNone(watch_mod.checkout_remote_head(self.base))
+        self.assertIsNone(watch_mod.checkout_remote_head(self.base / "missing"))
 
     def test_reexec_replays_the_same_command(self):
         with mock.patch.object(watch_mod.os, "execv") as execv:
@@ -6179,6 +6319,33 @@ class LockTests(unittest.TestCase):
         self.assertEqual(doc["activity"],
                          {"kind": "waiting", "since": "2026-12-08T10:05:00-06:00"})
         lock.release()
+
+    def test_code_is_recorded_in_the_lock(self):
+        """The holder's code stamp rides in its lock beside the pid and
+        the activity (issue #833), and status() hands it to the lock's
+        readers — the Smoke page names the watch's code beside its own
+        figures, so two surfaces on different code stop presenting as
+        one contradiction with no visible cause."""
+        ledger = Path(self.td.name) / "smoke.json"
+        lock = watch_mod.WatchLock(self.path)
+        self.assertIsNone(lock.acquire())
+        lock.note_code("e" * 40)
+        doc = json.loads(self.path.read_text(encoding="utf-8"))
+        self.assertEqual(doc["code"], "e" * 40)
+        self.assertEqual(doc["pid"], os.getpid())
+        self.assertIn("started", doc)
+        # Recording activity afterwards keeps the code, and vice versa.
+        lock.note_activity({"kind": "waiting", "since": "2026-12-08T10:05:00-06:00"})
+        doc = json.loads(self.path.read_text(encoding="utf-8"))
+        self.assertEqual(doc["code"], "e" * 40)
+        self.assertEqual(doc["activity"]["kind"], "waiting")
+        self.assertEqual(watch_mod.status(ledger)["code"], "e" * 40)
+        lock.release()
+
+    def test_code_from_a_non_holder_writes_nothing(self):
+        lock = watch_mod.WatchLock(self.path)
+        lock.note_code("e" * 40)
+        self.assertFalse(self.path.exists())
 
     def test_activity_from_a_non_holder_writes_nothing(self):
         """Only the holder records: a lock this process never acquired is
@@ -6602,6 +6769,111 @@ class ReviewTests(unittest.TestCase):
 
         outcome = self._reviews(case.id, ask=ask)
         self.assertEqual(outcome["results"][0]["outcome"], "unparseable")
+        self.assertEqual(len(seen), 2)
+        entry = ledger_mod.load(self.ledger_file)["cases"][case.id]
+        self.assertEqual(entry["review"]["asks"], 2)
+
+    # The recorded no-verdict replies of issue #810, recovered verbatim
+    # from the laptop's smoke ledger (the unparseable review records of
+    # 2026-12-08, kept in the live ledger and the #709 proof copy; the
+    # hunyuan-2.1 reply is trimmed — opening and loop tail — the way
+    # ESSAY_NO above is trimmed). Every one judged substantively — an
+    # all-No verdict with real defect descriptions — and every one
+    # ignored the reply contract's form entirely: no Final Answer
+    # statement, no answer-shaped lines, the overall No stated as a
+    # prose sentence. That is model reply-shape drift, not a parser
+    # near-miss: the parser accepts every shape the contract names
+    # (test_parse_final_answer_variants) and prose whose lines answer
+    # (test_parse_messy_prose); these replies use none of them. The
+    # sentence-form overall No is deliberately not taken at face value
+    # either — a sentence opening on "No" is ambiguous in a reviewer's
+    # mouth ("No errors are visible" is a pass sentiment), and the
+    # bare-No exception is reserved for the bare word. The treatment
+    # for drift is the one #709 built: ask once more. These fixtures
+    # pin the classification — the recorded replies stay unread by the
+    # parser, and the review step's answer stays the re-ask.
+    RECORDED_NO_VERDICT = {
+        "workflow:hunyuan-2.0-mv-turbo": """No, the test did not successfully perform the requested work.
+
+The result does not look correct, and there is clear evidence of generation errors and model failures.
+
+Here is why:
+
+1.  **The results are not coherent 3D bodies.** The 3D models shown in panels 1, 2, 3, and 4 are not solid, coherent representations of a single, unified body. They appear to be separate, disconnected parts or malformed geometry. For example, the "left view" (panel 2) shows a torso that is unnaturally thin and elongated, with legs that are not connected to the torso in a natural way. The "back view" (panel 3) has a torso that is too wide and a head that is misaligned. The "top view" (panel 4) shows a torso that is not centered and has an unnatural, asymmetrical shape.
+
+2.  **The results do not match the reference views.** The 3D models are clearly incorrect in their proportions and structure compared to the reference images (5, 6, 7, 8). The reference images show a simple, stylized figure with a consistent, clean silhouette. The 3D results fail to capture this simplicity and consistency. For instance, the reference front view (5) shows a figure with a square torso and straight legs, while the result (1) has a more complex, blocky torso and legs that appear to be misaligned.
+
+3.  **The results contain generation errors.** The 3D models show signs of model failure, such as collapsed geometry, paper-thin surfaces, and missing parts. The "left view" (2) has a torso that appears to be melting or collapsing, and the "back view" (3) has a torso that is too wide and a head that is misaligned. The "top view" (4) shows a torso that is not centered and has an unnatural, asymmetrical shape.
+
+In summary, the test did not successfully perform the requested work because the 3D results are not coherent, do not match the reference views, and contain generation errors.""",
+        "workflow:pixal3d-mv": """No, the test did not successfully perform the requested work.
+
+The results (1-4) are not coherent 3D bodies. They are flat, 2D silhouettes or wireframe-like representations, not solid 3D meshes as requested. The “mesh” in the results is not a volumetric, solid object but rather a flat projection or a wireframe outline. The prompt specifically asked for a “three-dimensional body” with “no collapsed, melted or paper-thin geometry,” which these results fail to achieve.
+
+The results do not match the reference views (5-8) in terms of form or perspective. For example:
+- Result 1 (front) is a flat silhouette with arms extended, while Reference 5 (front) shows a more compact, upright figure with one arm extended.
+- Result 2 (left) is a flat silhouette with legs spread, while Reference 6 (left) shows a more upright, narrow figure.
+- Result 3 (back) is a flat silhouette with arms extended, while Reference 7 (back) shows a more compact, upright figure.
+- Result 4 (top) is a flat, wireframe-like representation, while Reference 5-8 are solid, 2D silhouettes.
+
+The results are not clear of generation errors. They are not solid 3D bodies, but rather flat, 2D representations. The prompt specifically asked for a “three-dimensional body,” which these results do not fulfill.
+
+In summary, the results are not coherent 3D bodies, do not match the reference views, and are not solid 3D meshes as requested. Therefore, the test did not successfully perform the requested work.""",
+        "action:smooth@boss/model": """No, the test did not successfully perform the requested work.
+
+The result does not look correct, and the image contains generation errors and evidence of model failures.
+
+Explanation:
+
+The prompt specifically requested a “smooth action” — a process that should have taken the existing 3D body and smoothed it while preserving its form and proportions. The results, however, show that the smoothing was not applied correctly. Instead of a clean, even shape, the model has distorted the original mesh significantly.
+
+- In the front view (1), the torso and limbs appear unnaturally elongated and misshapen, with the arms and legs looking stretched and the overall silhouette distorted.
+- In the left view (2), the body is compressed and the proportions are off, with the head and upper torso appearing to collapse inward.
+- In the back view (3), the back is severely warped, with the spine and shoulder blades appearing to melt or collapse into the torso.
+- In the top view (4), the entire body is flattened and distorted, with the limbs appearing to merge and the head being crushed.
+
+These are clear signs of model failure — the smoothing process did not preserve the original shape but instead caused deformation, pinching, and collapse. The result is not a “cleaner, more even shape” as requested, but rather a distorted, melted version of the original mesh. The prompt asked for a “clean readable silhouette” and “consistent lighting,” which are also compromised by the severe distortions.
+
+Therefore, the test failed to perform the requested work, the result is incorrect, and the image contains clear generation errors.""",
+    }
+    RECORDED_LOOP_NO_VERDICT = """No, the test did not successfully perform the requested work.
+
+The result does not look correct, and the image contains generation errors and evidence of model failures.
+
+Explanation:
+
+1.  The model failed to generate a coherent, single 3D body. Instead, it produced four separate, disconnected views (front, left, back, top) that are not part of a single, unified mesh. The prompt asked for a 3D body, and the results show four distinct renderings, not a single 3D model.
+
+2.  The model misinterpreted the reference image. The reference (image 5) shows a simple, flat, 2D silhouette of a person with one arm extended. The model's output (images 1-4) is a 3D model, but it does not match the reference. The reference shows a person with one arm extended to the side, while the model's front view (image 1) shows the arm extended to the side, but the back view (image 3) shows the arm extended to the side as well, which is inconsistent with the refer
+
+[…the reply loops from here, repeating one sentence for tens of thousands of characters; its recorded tail reads:]
+
+… 3D body with the correct proportions and shape. The model also failed to generate a 3D body with the correct proportions and shape. The model also failed to generate a 3D body with the correct proportions and shape. The model also failed to generate a 3D body with the correct proportions and shape. The model also failed to generate a 3D body with the correct proportions and shape. The model also failed to generate a"""
+
+    def test_recorded_no_verdict_replies_stay_unread(self):
+        for case_id, reply in self.RECORDED_NO_VERDICT.items():
+            answers, _ = review_mod.parse_reply(reply)
+            self.assertIsNone(answers, case_id)
+            self.assertIsNone(review_mod.summary_verdict(reply), case_id)
+        answers, _ = review_mod.parse_reply(self.RECORDED_LOOP_NO_VERDICT)
+        self.assertIsNone(answers)
+        self.assertIsNone(review_mod.summary_verdict(self.RECORDED_LOOP_NO_VERDICT))
+
+    def test_a_recorded_no_verdict_reply_is_asked_once_more(self):
+        # The case's own recorded drift reply, answered by an in-form
+        # second reply: the review judges, and the record shows both
+        # asks — the #709 treatment applied to #810's evidence.
+        case = self.cases["workflow:hunyuan-2.0-mv-turbo"]
+        self._record(case.id, artifacts="mesh")
+        seen = []
+
+        def ask(picture, prompt):
+            seen.append(prompt)
+            return (self.RECORDED_NO_VERDICT["workflow:hunyuan-2.0-mv-turbo"]
+                    if len(seen) == 1 else self.ALL_YES)
+
+        outcome = self._reviews(case.id, ask=ask)
+        self.assertEqual(outcome["results"][0]["outcome"], "pass")
         self.assertEqual(len(seen), 2)
         entry = ledger_mod.load(self.ledger_file)["cases"][case.id]
         self.assertEqual(entry["review"]["asks"], 2)

@@ -36,6 +36,7 @@ from depthdriver.data import place_ref as data_place_ref
 from depthdriver.data import ref_tree
 from depthdriver.data import remove_ref as data_remove_ref
 from depthdriver.data import seed_ref as data_seed_ref
+from depthdriver.studio import ref_rules as studio_ref_rules
 from depthdriver.studio.run_refs import run_refs
 from depthdriver.style import packs as packs_mod
 
@@ -995,13 +996,16 @@ class Backend:
         doc = smoke_watch.status()
         if doc is None:
             return None
-        return {"started": doc.get("started"), "activity": doc.get("activity")}
+        return {"started": doc.get("started"), "activity": doc.get("activity"),
+                "code": doc.get("code")}
 
     def _smoke_payload(self, doc: dict) -> dict:
         from depthdriver.smoke import coverage as smoke_coverage
 
         cases = self._smoke_cases()
-        cov = smoke_coverage.coverage(doc, self._smoke_notes_doc(), cases=cases)
+        # Practice claims no checkout stamp (#833): snapshots rebuild identically.
+        cov = smoke_coverage.coverage(doc, self._smoke_notes_doc(), cases=cases,
+                                      stamp=(lambda: None) if self.simulated else None)
         # Which cases are fed media at all — a workflow case's fixture
         # pictures/mask/mesh, an action case's setup jobs — so the page can
         # tell a run that was fed nothing (recorded, empty) from a run
@@ -1027,7 +1031,8 @@ class Backend:
 
         counts = cov["counts"]
         return {"simulated": self.simulated, "watcher": self._watcher_state(),
-                "counts": counts, "reviews": cov["reviews"], "flagged": cov["flagged"],
+                "code": cov["code"], "counts": counts, "reviews": cov["reviews"],
+                "flagged": cov["flagged"],
                 "vl_flagged": cov["vl_flagged"],
                 "reviewers": smoke_coverage.reviewer_reliability(doc),
                 "covered": counts.get("pass", 0),
@@ -2506,6 +2511,7 @@ class Backend:
                         and not self.hidden(path.name) and path.resolve() not in pooled):
                     addable.append({"path": self.rel(path), "name": path.name})
         tree["addable"] = addable
+        tree["situations"] = studio_ref_rules.rules_payload(self, doc)
         return tree
 
     def refs_add_upload(self, subject_id: str, body: dict) -> dict:

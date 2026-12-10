@@ -15,7 +15,9 @@ prompts:
 - {prompt: "Change one facet field on a single subject, like its lore description", type: should, expect: [set]}
 - {prompt: "Apply the same field change to everything a search matches, stopping at the first refusal", type: should, expect: [set_many]}
 - {prompt: "Connect one subject to another subject with a named relation, like drops", type: should, expect: [link]}
+- {prompt: "Correct the values an existing link carries — replace the note stored on it with this corrected wording", type: should, expect: [update_link]}
 - {prompt: "Show one subject together with all of its neighbours", type: should, expect: [graph]}
+- {prompt: "List every protects link in the whole game whose stance includes lethal, across all subjects", type: should, expect: [links]}
 - {prompt: "Turn a markdown file into a lore subject, taking its name from the file's first heading", type: should, expect: [upload_lore]}
 - {prompt: "Have the local model propose tags for one subject that a person can accept, saving nothing yet", type: should, expect: [suggest_tags]}
 - {prompt: "Which tags can a prompt reference for this subject, including the tags of everything it links to?", type: should, expect: [tag_pool]}
@@ -24,6 +26,9 @@ prompts:
 - {prompt: "Move one of the pool's pictures into a different slot — I will name it by its file name", type: should, expect: [refs_place]}
 - {prompt: "Take one picture out of a subject's pool for good, deleting the copy the pool folder holds", type: should, expect: [refs_remove]}
 - {prompt: "Name this pool picture as the subject's sample source, the picture generated fills are made from", type: should, expect: [refs_seed]}
+- {prompt: "Show a subject's Situations — its selection rules, its own and its type's, each read in words with the pictures it would feed", type: should, expect: [refs_rules]}
+- {prompt: "Add a Situation to a subject: when a run matches the step I name, feed it the families I list, in order", type: should, expect: [refs_rule_add]}
+- {prompt: "Take one Situation off a subject, the second one in its list", type: should, expect: [refs_rule_remove]}
 - {prompt: "Regenerate the data export file holding all subjects, facets and links", type: should, expect: [export_data]}
 - {prompt: "Build a LoRA training dataset from this game's approved pictures only, with a caption for each picture taken from its subject's record", type: should, expect: [export_dataset]}
 - {prompt: "What progression flags does this game define, the plain marks and the stage flags in their order", type: should, expect: [flags]}

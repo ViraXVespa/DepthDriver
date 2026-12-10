@@ -10,6 +10,7 @@ from depthdriver.core import flow
 from depthdriver.core.jobs import ACTIVE, Job, Registry
 from depthdriver.core.status import now_minute
 from depthdriver.data import add_link as data_link
+from depthdriver.studio import ref_rules as studio_ref_rules
 from depthdriver.data import find as data_find
 from depthdriver.data import get as data_get
 from depthdriver.data import graph as data_graph
@@ -68,6 +69,8 @@ class Api:
             ("POST", rf"/subjects/{sid}/refs/place", lambda q, body, sid: self.b.refs_place(sid, body)),
             ("POST", rf"/subjects/{sid}/refs/remove", lambda q, body, sid: self.b.refs_remove(sid, body)),
             ("POST", rf"/subjects/{sid}/refs/seed", lambda q, body, sid: self.b.refs_seed(sid, body)),
+            ("POST", rf"/subjects/{sid}/refs/rules", lambda q, body, sid: studio_ref_rules.save_rules(self.b, sid, body)),
+            ("POST", rf"/subjects/{sid}/refs/rules/preview", lambda q, body, sid: studio_ref_rules.preview_rule(self.b, sid, body)),
             ("POST", rf"/subjects/{sid}/ingest-source", lambda q, body, sid: self.b.ingest_source(sid, body)),
             ("POST", rf"/subjects/{sid}/ingest-preview", lambda q, body, sid: self.b.ingest_preview(sid, body)),
             ("POST", rf"/subjects/{sid}/stills", lambda q, body, sid: self.b.set_still_state(sid, body)),
@@ -141,10 +144,9 @@ class Api:
     def info(self, q: dict, body: dict) -> dict:
         busy = self.jobs.busy_gpu()
         # live_push: the serving shell's capability, not the game's — the
-        # FastAPI shell sets the attribute when it builds its Api (#755);
-        # the stdlib shell never does, so its info answers False and the
-        # page keeps polling there. A named divergence between the shells,
-        # pinned in ShellParity beside the SPA fallback.
+        # shell sets the attribute when it builds its Api (#755); a
+        # surface that never builds one (the static demo) answers False
+        # and the page keeps polling there. Pinned in ShellContract.
         return {**self.b.info(), "busy": busy.row() if busy else None,
                 "live_push": bool(getattr(self, "live_push", False))}
 
