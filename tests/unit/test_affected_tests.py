@@ -102,6 +102,72 @@ class Selector(unittest.TestCase):
         self.assertIn("tests.unit.test_affected_tests", got)
         self.assertLessEqual(set(at.ALWAYS_RUN), got)
 
+    def test_guard_scoping_names_real_guards_and_stays_bounded(self):
+        # Every guard id the workflows gate on must exist in the registry,
+        # and the registry must not silently grow past the surfaces the
+        # issue named (plus the GameRight workflow's own jobs).
+        self.assertEqual(set(at.GUARD_INPUTS), {
+            "roadmap", "vram", "mcp_doc", "cli_doc", "showcase", "docs",
+            "profiles", "game_list", "dd_check", "fresh_init", "app_bundle",
+            "wheel", "code_map", "load_graph", "file_cap", "contracts"})
+        self.assertEqual(at.ALL_GUARDS, set(at.GUARD_INPUTS) | {"release"})
+
+    def test_release_guard_always_runs(self):
+        # Its scope is the PR's own files; there is no change it skips.
+        self.assertTrue(at.guard_needed("release", []))
+        self.assertTrue(at.guard_needed("release", ["docs/SMOKE.md"]))
+
+    def test_a_docs_only_change_runs_no_generated_surface_guard(self):
+        needed = at.needed_guards(["docs/SMOKE.md"])
+        self.assertIn("docs", needed)       # the docs copies read docs/
+        self.assertIn("release", needed)    # always
+        for guard in ("roadmap", "vram", "mcp_doc", "cli_doc", "showcase",
+                      "profiles", "game_list", "dd_check", "fresh_init",
+                      "app_bundle", "wheel", "code_map", "load_graph",
+                      "file_cap", "contracts"):
+            self.assertNotIn(guard, needed, guard)
+
+    def test_each_surface_runs_on_its_own_inputs(self):
+        cases = [
+            (["design/roadmap.yaml"], "roadmap"),
+            (["ROADMAP.md"], "roadmap"),
+            (["workflows/catalog.yaml"], "vram"),
+            (["profiles/16gb.toml"], "profiles"),
+            (["depthdriver/mcp/server.py"], "mcp_doc"),
+            (["depthdriver/imaging/cli.py"], "mcp_doc"),
+            (["depthdriver/cli/main.py"], "cli_doc"),
+            (["docs/FEATURES.md"], "showcase"),
+            (["styles/nes/style.yaml"], "showcase"),
+            (["tests/fixtures/minigame/depthdriver.toml"], "game_list"),
+            (["depthdriver/studio/app/src/main.tsx"], "app_bundle"),
+            (["pyproject.toml"], "wheel"),
+            (["design/code-map.md"], "code_map"),
+            (["design/routes.yaml"], "load_graph"),
+            (["depthdriver/core/store.py"], "file_cap"),
+            ([".github/workflows/gameright.yml"], "contracts"),
+        ]
+        for files, guard in cases:
+            self.assertTrue(at.guard_needed(guard, files), (files, guard))
+
+    def test_a_surface_is_not_staled_by_an_unrelated_change(self):
+        # The #894 receipts, as selections: another branch's registry work
+        # does not put the showcase on this branch, a catalog landing does
+        # not put the roadmap here, and a Python landing elsewhere does
+        # not move the file caps under a docs change.
+        self.assertFalse(at.guard_needed("showcase", ["docs/SMOKE.md"]))
+        self.assertFalse(at.guard_needed("roadmap", ["workflows/catalog.yaml"]))
+        self.assertFalse(at.guard_needed("file_cap", ["docs/SMOKE.md"]))
+        self.assertFalse(at.guard_needed("contracts", ["depthdriver/mcp/server.py"]))
+        self.assertFalse(at.guard_needed("mcp_doc", ["depthdriver/cli/main.py"]))
+        self.assertFalse(at.guard_needed("cli_doc", ["depthdriver/mcp/server.py"]))
+
+    def test_guard_machinery_runs_every_guard(self):
+        for machinery in ("tools/affected_tests.py", "tools/check_pr.py",
+                          ".github/workflows/ci.yml",
+                          ".github/workflows/gameright.yml"):
+            self.assertEqual(at.needed_guards([machinery]), set(at.ALL_GUARDS),
+                             machinery)
+
     def test_e2e_gate(self):
         self.assertTrue(at.e2e_needed(["depthdriver/studio/server.py"]))
         self.assertTrue(at.e2e_needed(["tests/e2e/e2e.py"]))
