@@ -1286,6 +1286,23 @@ class PairRecords(unittest.TestCase):
             self.assertEqual((row["from"]["type"], row["with"]["type"]),
                              (_type_id, record["with"].split("/")[0]))
 
+    def test_export_carries_all_five_pair_records_beside_links(self):
+        self.add_five()
+        doc = export_data(self.store)
+        exported = {s["id"]: s for s in doc["subjects"]}
+        held: dict[str, list[dict]] = {}
+        for _type_id, subject_id, record in self.FIVE:
+            held.setdefault(subject_id, []).append(record)
+        for subject_id, records in held.items():
+            self.assertEqual(exported[subject_id]["pair_records"], records, subject_id)
+            self.assertEqual(exported[subject_id]["links"], [],
+                             "a pair record exports beside links, never inside them")
+        self.assertEqual(sum(len(s["pair_records"]) for s in doc["subjects"]), 5,
+                         "five pair records in the store are five in the export")
+        path, written = write_data_export(self.store)
+        self.assertEqual(json.loads(path.read_text(encoding="utf-8")), written)
+        self.assertEqual(export_problems(self.store), [])
+
     def test_the_clean_fixture_sweeps_clean(self):
         from depthdriver.core.check import run_check
 
@@ -2547,6 +2564,20 @@ class DataExport(unittest.TestCase):
         slime = [s for s in doc["subjects"] if s["id"] == "green-slime"][0]
         self.assertEqual(slime["links"], [{"rel": "drops", "id": "gold", "chance": 0.25}])
         self.assertEqual(export_data(self.store), doc, "an unchanged game exports the same document")
+
+    def test_export_document_carries_pair_records_beside_links(self):
+        record = {"with": "slime/green-slime", "claim": "absent",
+                  "note": "Checked the whole game; no relation holds.",
+                  "source": "export test audit"}
+        add_pair_record(self.store, "hero", "hero", dict(record))
+        doc = export_data(self.store)
+        self.assertTrue(all("pair_records" in s for s in doc["subjects"]))
+        hero = [s for s in doc["subjects"] if s["id"] == "hero"][0]
+        self.assertEqual(hero["pair_records"], [record])
+        self.assertEqual(hero["links"], [],
+                         "a pair record exports beside links, never inside them")
+        slime = [s for s in doc["subjects"] if s["id"] == "green-slime"][0]
+        self.assertEqual(slime["pair_records"], [])
 
     def test_write_and_staleness(self):
         self.assertEqual(export_problems(self.store),

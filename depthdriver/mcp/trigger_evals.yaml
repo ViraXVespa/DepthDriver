@@ -45,7 +45,7 @@ prompts:
 - {prompt: "Grow a subject's planned reference tree from its one sample source — generate the gaps worth filling, judge them by the ref-fill checks, and leave them proposed for my approval", type: should, expect: [refs_fill]}
 - {prompt: "Approve this waiting generated fill into the subject's pool, at the slot it was made for", type: should, expect: [refs_fill_approve]}
 - {prompt: "Reject this waiting generated fill — the eyes are wrong — and keep my reason on the slot", type: should, expect: [refs_fill_reject]}
-- {prompt: "Regenerate the data export file holding all subjects, facets and links", type: should, expect: [export_data]}
+- {prompt: "Regenerate the data export file holding all subjects, facets, links and pair records", type: should, expect: [export_data]}
 - {prompt: "Build a LoRA training dataset from this game's approved pictures only, with a caption for each picture taken from its subject's record", type: should, expect: [export_dataset]}
 - {prompt: "What progression flags does this game define, the plain marks and the stage flags in their order", type: should, expect: [flags]}
 - {prompt: "Show me the named compound conditions this game defines, the check trees that content refers to by key", type: should, expect: [conditions]}
