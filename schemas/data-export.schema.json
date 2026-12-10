@@ -274,7 +274,8 @@
           "type",
           "name",
           "facets",
-          "links"
+          "links",
+          "pair_records"
         ],
         "properties": {
           "id": {
@@ -302,6 +303,42 @@
                   "type": "string"
                 },
                 "id": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "pair_records": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": [
+                "with",
+                "claim"
+              ],
+              "properties": {
+                "with": {
+                  "type": "string"
+                },
+                "claim": {
+                  "type": "string",
+                  "enum": [
+                    "absent",
+                    "unattested",
+                    "distinct",
+                    "co-present"
+                  ]
+                },
+                "about_rel": {
+                  "type": "string"
+                },
+                "scope": {
+                  "type": "string"
+                },
+                "note": {
+                  "type": "string"
+                },
+                "source": {
                   "type": "string"
                 }
               }

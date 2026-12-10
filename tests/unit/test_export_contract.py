@@ -19,8 +19,8 @@ from depthdriver.config.schema import schema as load_schema
 from depthdriver.config.schema import validate as validate_schema
 from depthdriver.core.store import (EXPORT_INDEX_SCHEMA, EXPORT_SCHEMA,
                                     Layout, Store, pack_contract)
-from depthdriver.data import (DATA_EXPORT_SCHEMA, add_link, export_data,
-                              set_field, write_data_export)
+from depthdriver.data import (DATA_EXPORT_SCHEMA, PAIR_CLAIMS, PAIR_RECORD_FIELDS,
+                              add_link, export_data, set_field, write_data_export)
 import depthdriver.core.store as store_module
 import depthdriver.data as data_module
 from tests.helpers import REPO, cleanup, fresh_game
@@ -150,6 +150,15 @@ class SchemaAgreementTests(unittest.TestCase):
                          EXPORT_INDEX_SCHEMA)
         self.assertEqual(load_schema("data-export")["properties"]["schema"]["const"],
                          DATA_EXPORT_SCHEMA)
+
+    def test_data_export_schema_carries_pair_records_beside_links(self):
+        subject = load_schema("data-export")["properties"]["subjects"]["items"]
+        self.assertIn("pair_records", subject["required"])
+        self.assertNotIn("pair_records", subject["properties"]["links"]["items"]["properties"])
+        record = subject["properties"]["pair_records"]["items"]
+        self.assertEqual(record["required"], ["with", "claim"])
+        self.assertEqual(sorted(record["properties"]), sorted(PAIR_RECORD_FIELDS))
+        self.assertEqual(record["properties"]["claim"]["enum"], list(PAIR_CLAIMS))
 
     def test_subject_writer_refuses_a_document_off_contract(self):
         root = fresh_game()
