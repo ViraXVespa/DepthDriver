@@ -926,8 +926,17 @@ export function RowHead({
   const e = row.entry;
   const qual = faceQualifier(row);
   const meta: string[] = [];
-  if (e && e.at) meta.push(when(e.at));
-  if (e && e.seconds) meta.push(duration(e.seconds));
+  // On the review surface (reviewing) the age/duration meta does NOT
+  // stand on the item's face: time and benchmark info are never
+  // displayed by default at the top of the item (#583, carried in
+  // #890's corrected spec). The same line lives in the item's full
+  // record instead — RunDetailsFold's run line carries the age and
+  // the duration. The results area's rows keep their small print:
+  // that is a separate, settled surface.
+  if (!reviewing) {
+    if (e && e.at) meta.push(when(e.at));
+    if (e && e.seconds) meta.push(duration(e.seconds));
+  }
   const reviewAct = needsEyes(row) && !reviewing && ui.reviewingCaseId !== row.id ? (
     <button type="button" className="btn small-btn" onClick={() => ui.openInReview(row)}>Review</button>
   ) : null;
