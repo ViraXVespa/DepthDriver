@@ -12,7 +12,7 @@ DepthDriver is a non-Godot project, so the pin follows GameRight's
 non-Godot (generic) path: only the six generic toolsets, no Godot
 toolsets, no metapackage. The pin lives in
 [`tools/requirements-gameright.txt`](../tools/requirements-gameright.txt)
-at **0.2.0**, all six dists at the matched version:
+at **0.2.1**, all six dists at the matched version:
 
 - `gameright-core` (arrives with any toolset; listed for completeness)
 - `gameright-look`, `gameright-prove`, `gameright-doc`,
@@ -82,6 +82,83 @@ records why, and design/routes.yaml now declares the tree's
 file_types so the check's size half reads over=0). The pin those jobs install is the generator's own 0.1.5;
 the tree pin in `tools/requirements-gameright.txt` moves to
 0.1.5 with issue #606.
+
+## The 0.2.1 bump: the roadmap derives from the board (2026-12-10, issue #898)
+
+The pin moved to **0.2.1** — the first published release carrying
+roadmap derivation (GameRight #260): a cited item's state is
+computed at generation time from its issues' live states — done
+when every cited issue is closed, in-progress when some are,
+planned when none are — instead of trusting the source's stored
+`status:`. The citation derivation reads is the `issue:` field
+plus any "also cites #N" clauses in the item's prose
+(GameRight #268), the convention this tree's source already
+carries; no source-shape migration was needed.
+
+- **The pin moved in both places it lives.** The six dists in
+  `tools/requirements-gameright.txt` went to 0.2.1 (wheel URL +
+  sha256 from PyPI's JSON API, as before), and the six installs
+  plus the generated-by stamp in `.github/workflows/gameright.yml`
+  went to `gameright==0.2.1`. The workflow was **not** regenerated
+  with `--force`: it is owned, and carries deliberate drift since
+  the 0.2.0 regeneration (the #894 surface gating — whose gate
+  step needs `fetch-depth: 0` on every job to reach the PR base
+  sha — and the #906 block scalars). A fresh 0.2.1 generation was
+  produced in a scratch worktree and diffed against the owned
+  file: the same six jobs and the same six check commands, and
+  every remaining difference is the recorded deliberate drift.
+  So `gameright setup ci --check` reports the file stale, by
+  design — that has been true since #894, and the bump keeps it
+  true for the same reasons.
+- **The renders were regenerated with derivation live.**
+  `gameright doc roadmap render` read the board and refreshed
+  all three surfaces: the Progress line moves from the stored
+  **65 of 114 done** to the derived **88 of 114 done (77%)**,
+  and the render names the 28 items whose derived state differs
+  from their stored status. The stored status remains in the
+  source as the offline fallback; it is no longer the authority
+  for a cited item. `design/roadmap.yaml` itself is untouched.
+- **The gate needed no change.** `tools/roadmap_check.py` reads
+  the pinned version from the pin file's wheel names, so the
+  bump flows through it: with the 0.2.1 install it judges and
+  passes, and the CI roadmap job now derives the same way.
+- **The count was derived twice.** An independent derivation —
+  a separate parse of the source's citations (field + also-cites
+  clauses) against a full `gh issue list --state all` dump
+  (611 issues, 448 closed) — reproduces the tool's count
+  exactly: 88 of 114 done, 4 in the holding pen (3 done), and
+  the identical 28-item differ list.
+
+The RESULT lines as they came back from the pinned 0.2.1 install
+(a fresh venv installed from `tools/requirements-gameright.txt`
+itself, every wheel hash-checked by pip):
+
+```
+$ gameright doc roadmap render
+RESULT PASS action=render changed=3
+
+$ gameright doc roadmap check --root .
+RESULT PASS action=check milestones=12 items=114 done=88 pen=4 pen_done=3 problems=0
+
+$ python tools/roadmap_check.py   (GAMERIGHT_BIN = the pinned install)
+RESULT PASS action=check milestones=12 items=114 done=88 pen=4 pen_done=3 problems=0
+
+$ gameright prove file-cap --root .
+RESULT PASS checked=210 types=2 over=0 dupes=0 roots=depthdriver,tools
+
+$ gameright doc code-map check --root .
+RESULT PASS action=check rows=24 scripts=210 mapped=210 unmapped=0 missing=0 duplicate=0 roots=depthdriver,tools found=1
+
+$ gameright prove contracts
+RESULT PASS commands=41 problems=0
+
+$ gameright prove load-graph --root .
+RESULT PASS doors=16 jobs=0 docs=16 buckets=0 untruthful=0 problems=0 indexes=2 index_rows=23
+
+$ gameright setup ci --check
+RESULT FAIL workflow=.github/workflows/gameright.yml surfaces=changelog,roadmap,code-map,contracts,load-graph,file-cap jobs=6 version=0.2.1 changed=0 error=workflow-stale
+(the owned file's deliberate drift, above — reported, not written over)
+```
 
 ## The 0.2.0 bump: file-cap blocking again, and the load-graph job (2026-12-09, issue #689)
 
