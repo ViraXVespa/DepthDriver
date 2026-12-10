@@ -14,26 +14,41 @@ import {
 } from "./categories";
 import { inputView } from "./media";
 import {
-  CaseRow, CompareCell, KIND_ORDER, KIND_WORD, StandingAsk, askKey, kindOf, modelOf,
-  reviewAskOf, sharedInputsOf, type RegistryShape,
+  CaseRow, CompareCell, KIND_ORDER, KIND_WORD, SUPERSEDED_NOTE, StandingAsk, askKey, kindOf,
+  modelOf, reviewAskOf, sharedInputsOf, supersededNote, type RegistryShape,
 } from "./record";
 import type { GroupBy } from "./review";
 import { allRows, type SmokePayload, type SmokeRow } from "./types";
+import { useSmokeUi } from "./ui";
 
 // ---- comparison groups -------------------------------------------------------------
 // Cases in one method whose definitions ask the same thing the same
 // way stand side by side: the shared ask and given pictures once,
 // then every case's own result in a grid.
 function CompareGroup({
-  rows,
+  rows, firstCell = false,
 }: {
   rows: SmokeRow[];
+  firstCell?: boolean;
 }) {
+  const ui = useSmokeUi();
   const ask = rows[0] ? reviewAskOf(rows[0]) : null;
   const shared = sharedInputsOf(rows);
+  // When every member's run was made under a different shape of
+  // the test, the cause is the group's, not each cell's (issue
+  // #1042): the superseded line stands once here, and the cells
+  // suppress their copies.
+  const allSuperseded = rows.length > 0 && rows.every(supersededNote);
+  const runningMember = !!ui.runningCaseId
+    && rows.some((r) => (r.case || r.id) === ui.runningCaseId);
+  const runningWords = ui.runningCaseKind === "reviewing" ? "Reviewing now" : "Running now";
   return (
     <details className="details smoke-group" open>
-      <summary>{rows.length} cases asked the same thing</summary>
+      <summary>
+        {rows.length} cases asked the same thing
+        {runningMember ? <> · <span className="smoke-running-now">{runningWords}</span></> : null}
+      </summary>
+      {allSuperseded ? <p className="small muted">{SUPERSEDED_NOTE}</p> : null}
       {ask || shared.inputs || shared.fedCount ? (
         <details className="details smoke-prompt-area">
           <summary>Input prompt</summary>
@@ -49,8 +64,14 @@ function CompareGroup({
         </details>
       ) : null}
       <div className="compare-grid">
-        {rows.map((row) => (
-          <CompareCell key={row.id} row={row} groupShared={!!shared.inputs} />
+        {rows.map((row, i) => (
+          <CompareCell
+            key={row.id}
+            row={row}
+            groupShared={!!shared.inputs}
+            note={!allSuperseded}
+            compact={firstCell && i === 0}
+          />
         ))}
       </div>
     </details>
@@ -72,6 +93,7 @@ export function SmokeView({
 }) {
   const [find, setFind] = useState("");
   const [foldOverrides, setFoldOverrides] = useState<Record<string, boolean>>({});
+  const ui = useSmokeUi();
   const rows = allRows(data);
   // The head line's provenance (issue #1036): the partition in
   // words, counted from the same one bucketing the chips and the
@@ -135,11 +157,20 @@ export function SmokeView({
         </div>
         <p className="small muted">
           {shown.length === rows.length
-            ? `${rows.length} ${rows.length === 1 ? "case" : "cases"} — ${partition}. What each one was given and what it made.`
+            ? `${rows.length} ${rows.length === 1 ? "case" : "cases"} — ${partition}.`
             : `${shown.length} of ${rows.length} cases shown.`}
+          {` Grouped by ${groupBy === "method"
+            ? "method — the kind of each case's setup"
+            : "model — the model each case's run names"}. What each one was given and what it made.`}
+          {counts.look && counts.stale
+            ? " In the bar above, solid orange is needs a look; woven orange is out of date."
+            : ""}
         </p>
         {checkout ? (
-          <p className="small muted">Counted by the studio's code at checkout {checkout}.</p>
+          <p className="small muted">
+            Counted by the studio's code at checkout {checkout} — the exact version of the
+            studio that counted these.
+          </p>
         ) : null}
         {selection ? (
           <p style={{ margin: "6px 0 0" }}>
@@ -150,8 +181,7 @@ export function SmokeView({
         ) : null}
         <div className="smoke-find">
           <label className="field">
-            <span>Find a case</span>
-            <input type="text" placeholder="Name or workflow words"
+            <input type="text" placeholder="Name or workflow words" aria-label="Find a case"
               value={find} onChange={(ev) => setFind(ev.target.value)} />
           </label>
           {words.length ? (
@@ -185,17 +215,25 @@ export function SmokeView({
           const rest = members.filter((r) => !grouped.has(r.id));
           const foldKey = `${groupBy}:${groupKey}`;
           const open = foldOverrides[foldKey] ?? openDefault(index);
+          const runningMember = !!ui.runningCaseId
+            && members.some((r) => (r.case || r.id) === ui.runningCaseId);
+          const runningWords = ui.runningCaseKind === "reviewing" ? "Reviewing now" : "Running now";
           return (
             <details className="details smoke-cat" key={foldKey} open={open}
               onToggle={(ev) => setFoldOverrides((prev) => ({
                 ...prev, [foldKey]: (ev.target as HTMLDetailsElement).open,
               }))}>
               <summary>
-                {`${groupLabel.get(groupKey)} — ${members.length} ${members.length === 1 ? "case" : "cases"}`}
+                {`${groupLabel.get(groupKey)} — ${members.length} of the ${rows.length} ${rows.length === 1 ? "case" : "cases"}`}
+                {runningMember ? <> · <span className="smoke-running-now">{runningWords}</span></> : null}
               </summary>
               <div className="list">
-                {compareGroups.map((group) => (
-                  <CompareGroup key={group.map((r) => r.id).join("|")} rows={group} />
+                {compareGroups.map((group, gi) => (
+                  <CompareGroup
+                    key={group.map((r) => r.id).join("|")}
+                    rows={group}
+                    firstCell={index === 0 && gi === 0}
+                  />
                 ))}
                 {rest.map((row) => <CaseRow key={row.id} row={row} />)}
               </div>
@@ -230,7 +268,7 @@ export function SmokePools({ data }: { data: SmokePayload }) {
         <details className="details smoke-band" key={band.key}>
           <summary>{band.label} — {band.rows.length}</summary>
           <div className="list">
-            {band.rows.map((row) => <CaseRow key={row.id} row={row} />)}
+            {band.rows.map((row) => <CaseRow key={row.id} row={row} note={false} />)}
           </div>
         </details>
       ))}
