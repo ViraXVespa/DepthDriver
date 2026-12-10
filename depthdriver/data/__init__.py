@@ -905,6 +905,92 @@ def graph(store: Store, type_id: str, subject_id: str) -> dict:
     return {"subject": row(doc), "neighbours": neighbours}
 
 
+def _split_ref(ref: str, what: str) -> tuple[str, str]:
+    """A `type/id` subject reference as (type, id), refusing in plain words."""
+    type_id, _, subject_id = (ref or "").partition("/")
+    if not type_id or not subject_id:
+        raise ValueError(f"say {what}, as type/id (for example hero/hero)")
+    return type_id, subject_id
+
+
+def find_links(store: Store, rel: str | None = None, prop: str | None = None,
+               value: object = None, from_ref: str | None = None,
+               to_ref: str | None = None, from_type: str | None = None,
+               to_type: str | None = None) -> list[dict]:
+    """Every stored link in the game matching all the filters given.
+
+    The whole-game link query `graph` cannot answer (it reads one subject
+    at a time): "every `protects` link whose stance includes `lethal`" is
+    `find_links(store, rel="protects", prop="stance", value="lethal")`.
+    The filters compose — the relation, the from/to subject (`from_ref` /
+    `to_ref`, as `type/id`) or the from/to type, and one prop condition:
+    `prop` alone asks that the link carry the prop; with `value`, the
+    prop must equal it, or hold it when the stored value is a list (a
+    `many` prop like `stance`). A value with no prop names nothing to
+    test it against and is refused in plain words, as are an unknown
+    from/to type and a malformed subject reference.
+
+    Each result names the from-subject, the relation, the target and the
+    link's whole props: `{"from": row, "rel": rel_id, "to": row,
+    "props": {...}}`, where a row is the public summary `row()` gives
+    (a target whose record is gone reads with no type or name). A link
+    is stored once, on its from record, so it is returned once, in its
+    stored direction — a symmetric relation's one link likewise; `graph`
+    is the per-subject read that states it from both sides. Results are
+    sorted by from-subject, relation and target, so every surface (this
+    layer, `dd data links`, the MCP `links` tool) answers identically
+    on the same store.
+    """
+    if value is not None and prop is None:
+        raise ValueError("a value needs its prop: say which prop it tests, for example prop='stance'")
+    for type_id in (from_type, to_type):
+        if type_id is not None and type_id not in store.game.types:
+            raise ValueError(f"unknown type {type_id!r}")
+    from_pair = _split_ref(from_ref, "which subject the link starts from") if from_ref else None
+    to_pair = _split_ref(to_ref, "which subject the link points at") if to_ref else None
+    docs: dict[str, dict] = {}
+    for entry in store.list_subjects():
+        try:
+            docs[entry["id"]] = store.load(entry["id"])
+        except ValueError:
+            continue
+    out: list[dict] = []
+    for entry in store.list_subjects():
+        doc = docs.get(entry["id"])
+        if doc is None:
+            continue
+        if from_type is not None and doc["type"] != from_type:
+            continue
+        if from_pair is not None and (doc["type"], doc["id"]) != from_pair:
+            continue
+        for link in doc["links"]:
+            if rel is not None and link.get("rel") != rel:
+                continue
+            target_id = link.get("id")
+            target = docs.get(target_id)
+            if to_type is not None and (target or {}).get("type") != to_type:
+                continue
+            if to_pair is not None and ((target or {}).get("type"), target_id) != to_pair:
+                continue
+            props = _props_of(link)
+            if prop is not None:
+                if prop not in props:
+                    continue
+                if value is not None:
+                    held = props[prop]
+                    if isinstance(held, list):
+                        if value not in held:
+                            continue
+                    elif held != value:
+                        continue
+            out.append({"from": row(doc), "rel": link.get("rel"),
+                        "to": row(target) if target is not None else
+                              {"id": target_id, "type": None, "name": None, "tags": []},
+                        "props": props})
+    out.sort(key=lambda r: (r["from"]["type"], r["from"]["id"], r["rel"], r["to"]["id"]))
+    return out
+
+
 def _lore_name(filename: str, text: str, name: str | None) -> str:
     """The name for an upload: given, else the file's first heading, else the file name."""
     if name and name.strip():

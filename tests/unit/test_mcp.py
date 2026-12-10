@@ -216,7 +216,7 @@ class McpCase(unittest.TestCase):
     def test_tools_list_names_and_schemas(self):
         got = self.drive(self.req(1, "tools/list"))
         names = [t["name"] for t in got[1]["result"]["tools"]]
-        for want in ("get", "get_many", "find", "create", "set", "set_many", "link", "update_link", "graph", "upload_lore", "tag_pool", "suggest_tags",
+        for want in ("get", "get_many", "find", "create", "set", "set_many", "link", "update_link", "graph", "links", "upload_lore", "tag_pool", "suggest_tags",
                      "catalog_actions", "catalog_workflows", "catalog_types", "brick", "bricks",
                      "pack", "packs", "set_pack", "export_data",
                      "build", "build_section", "roadmap", "roadmap_item", "check",
@@ -250,6 +250,26 @@ class McpCase(unittest.TestCase):
         back = self.call("graph", {"type": "coin", "id": "gold"})
         self.assertEqual([(n["rel"], n["id"], n["direction"]) for n in back["neighbours"]],
                          [("dropped_by", "green-slime", "in")])
+
+    def test_links_queries_the_whole_game_read_only(self):
+        # The setUp's one link: slime drops gold, chance 0.5. The links
+        # tool is a read: it answers with no --write, and its rows are
+        # the data layer's own on the same store (the #736 parity shape).
+        from depthdriver.data import find_links
+
+        rows = self.call("links", {"rel": "drops"})
+        self.assertEqual(rows["total"], 1)
+        self.assertEqual(rows["links"], find_links(self.store, rel="drops"))
+        self.assertEqual(rows["links"][0]["props"], {"chance": 0.5})
+        self.assertEqual((rows["links"][0]["from"]["id"], rows["links"][0]["to"]["id"]),
+                         ("green-slime", "gold"))
+        self.assertEqual(self.call("links", {"prop": "chance", "value": 0.5})["total"], 1)
+        self.assertEqual(self.call("links", {"prop": "chance", "value": 0.25})["total"], 0)
+        self.assertEqual(self.call("links", {"prop": "chance"})["total"], 1)
+        self.assertEqual(self.call("links", {"from": "slime/green-slime"})["total"], 1)
+        self.assertEqual(self.call("links", {"to_type": "coin"})["total"], 1)
+        refused = self.call("links", {"value": "lethal"})
+        self.assertIn("a value needs its prop", refused["text"])
 
     def test_get_many_reports_a_missing_subject_in_its_entry(self):
         out = self.call("get_many", {"subjects": [{"type": "hero", "id": "hero"},

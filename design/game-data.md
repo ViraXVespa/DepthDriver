@@ -234,6 +234,18 @@ mostly prose in `design/`.
   enemy/wolf` (neighbors), `dd data upload-lore fall.md` (a markdown file becomes a lore subject),
   `dd data tags <type>/<id>` (the tags a prompt can reference for one subject),
   `dd data suggest-tags <type>/<id>` (tag suggestions from the local model; saves nothing). Every write goes through the same validation the studio uses.
+- **Querying links across the game (shipped, relation-model slice 4).** `graph` reads one subject at a
+  time; the query the prop grammar makes worth asking — "every `protects` link whose stance includes
+  `lethal`" — spans the whole game. The data layer's `find_links(store, rel=None, prop=None,
+  value=None, from_ref=None, to_ref=None, from_type=None, to_type=None)` returns every stored link
+  matching all the filters given: the relation, the from/to subject (as `type/id`) or type, and one
+  prop condition — a prop name alone asks that the link carry it; with a value, the prop must equal
+  it, or hold it when the stored value is a list (a `many` prop like `stance`). Each result names the
+  from-subject, the relation, the target and the link's whole props. A link is stored once, so it is
+  returned once, in its stored direction. The surfaces wrap it the way they wrap `graph`: `dd data
+  links [--rel R] [--from type/id] [--to type/id] [--from-type T] [--to-type T] [--prop name[=value]]
+  [--json]` and the MCP server's read-only `links` tool, and the three answer identically on the same
+  store because they share the one function.
 - A subject's step changes are data too: `dd data set <type>/<id> chain.edits '<json list>'` replaces the
   subject's chain edits (the same list the studio's steps editor writes), checked against the chain before
   anything is written; `dd check` sweeps every subject's edits and names the ones that no longer fit.
