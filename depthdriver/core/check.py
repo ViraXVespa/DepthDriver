@@ -19,9 +19,9 @@ from depthdriver.core.notproven import CHECK_NOT_PROVEN, not_proven
 from depthdriver.core.status import Status
 from depthdriver.core.store import Layout, Store
 from depthdriver.data import (dialog_problems, export_problems, find_mirrored_links,
-                              known_relations, load_relations, load_streams,
-                              ref_pool_notes, ref_pool_problems, stored_link_fit,
-                              stored_pair_fit, stored_qualifier_fit,
+                              image_field_problems, known_relations, load_relations,
+                              load_streams, ref_pool_notes, ref_pool_problems,
+                              stored_link_fit, stored_pair_fit, stored_qualifier_fit,
                               subject_reference_problems)
 from depthdriver.data.progression import load_progression, progression_problems
 from depthdriver.catalog import scenarios as scenarios_mod
@@ -144,6 +144,11 @@ def run_check(game, how: str = "") -> dict:
             problem(p)
         for n in ref_pool_notes(store):
             note(n)
+        # Image fields: the write path judges the value's shape (words
+        # that name a picture); a named picture that is not there is this
+        # sweep's problem, the same division as the pools above.
+        for p in image_field_problems(store):
+            problem(p)
         for p in subject_chain_problems(store):
             problem(p)
         for pair in find_mirrored_links(store):

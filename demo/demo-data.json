@@ -9042,6 +9042,7 @@
           "pool": 0,
           "proposed": 7
         },
+        "facet_note": null,
         "families": [
           {
             "about": "The views that make a generated picture this subject and no other. These are the primary references \u2014 they lead every run that is fed references.",
@@ -9148,6 +9149,311 @@
             ]
           }
         ],
+        "families_editor": {
+          "families": [
+            {
+              "about": "The views that make a generated picture this subject and no other. These are the primary references \u2014 they lead every run that is fed references.",
+              "id": "identity",
+              "label": "Identity",
+              "origin": "shipped",
+              "slots": [
+                {
+                  "core": true,
+                  "id": "front",
+                  "label": "Front",
+                  "words": "seen from the front, facing forward"
+                },
+                {
+                  "core": true,
+                  "id": "side",
+                  "label": "Side",
+                  "words": "seen from the side, in profile"
+                },
+                {
+                  "id": "back",
+                  "label": "Back",
+                  "words": "seen from behind"
+                },
+                {
+                  "id": "three-quarter",
+                  "label": "Three-quarter",
+                  "words": "seen from a three-quarter angle"
+                }
+              ],
+              "types": "all"
+            },
+            {
+              "about": "The standing vocabulary of a face \u2014 what portrait, dialogue and story work is fed from.",
+              "id": "expressions",
+              "label": "Expressions",
+              "origin": "shipped",
+              "slots": [
+                {
+                  "core": true,
+                  "id": "neutral",
+                  "label": "Neutral",
+                  "words": "a calm, neutral expression"
+                },
+                {
+                  "id": "happy",
+                  "label": "Happy",
+                  "words": "smiling, pleased"
+                },
+                {
+                  "id": "angry",
+                  "label": "Angry",
+                  "words": "angry, brows lowered, jaw set"
+                },
+                {
+                  "id": "sad",
+                  "label": "Sad",
+                  "words": "sad, downcast"
+                },
+                {
+                  "id": "surprised",
+                  "label": "Surprised",
+                  "words": "surprised, eyes wide, mouth slightly open"
+                },
+                {
+                  "id": "laughing",
+                  "label": "Laughing",
+                  "words": "laughing, eyes crinkled, mouth open in a laugh"
+                },
+                {
+                  "id": "determined",
+                  "label": "Determined",
+                  "words": "determined, chin up, eyes focused"
+                }
+              ],
+              "types": [
+                "character",
+                "npc",
+                "boss",
+                "sub-boss",
+                "enemy"
+              ]
+            },
+            {
+              "about": "Event pictures \u2014 what just happened to her. Story and combat-adjacent work is fed from these, where expressions are the face at rest.",
+              "id": "reactions",
+              "label": "Reactions",
+              "origin": "shipped",
+              "slots": [
+                {
+                  "id": "hurt",
+                  "label": "Hurt",
+                  "words": "hurt, wincing in pain"
+                },
+                {
+                  "id": "startled",
+                  "label": "Startled",
+                  "words": "startled, flinching back"
+                },
+                {
+                  "id": "triumphant",
+                  "label": "Triumphant",
+                  "words": "triumphant, chin raised in victory"
+                },
+                {
+                  "id": "defeated",
+                  "label": "Defeated",
+                  "words": "defeated, shoulders slumped"
+                },
+                {
+                  "id": "suspicious",
+                  "label": "Suspicious",
+                  "words": "suspicious, eyes narrowed, glancing sideways"
+                }
+              ],
+              "types": [
+                "character",
+                "npc",
+                "boss",
+                "sub-boss",
+                "enemy"
+              ]
+            },
+            {
+              "about": "The subject doing things \u2014 what animation and pose work is fed from, so she stays herself while she moves.",
+              "id": "actions",
+              "label": "Actions",
+              "origin": "shipped",
+              "slots": [
+                {
+                  "core": true,
+                  "id": "idle",
+                  "label": "Idle",
+                  "words": "standing at rest, an idle pose"
+                },
+                {
+                  "id": "walk",
+                  "label": "Walk",
+                  "words": "walking, mid-stride"
+                },
+                {
+                  "id": "run",
+                  "label": "Run",
+                  "words": "running, mid-stride"
+                },
+                {
+                  "id": "attack",
+                  "label": "Attack",
+                  "words": "attacking, mid-action"
+                },
+                {
+                  "id": "cast",
+                  "label": "Cast / use",
+                  "words": "casting or using something, arms raised"
+                },
+                {
+                  "id": "rest",
+                  "label": "Sit / rest",
+                  "words": "sitting or resting"
+                }
+              ],
+              "types": [
+                "character",
+                "npc",
+                "boss",
+                "sub-boss",
+                "enemy"
+              ]
+            },
+            {
+              "about": "The conditions a thing can be in \u2014 what the steps that depict it in a condition are fed from. A game whose things have other states replaces this family with its own.",
+              "id": "states",
+              "label": "States",
+              "origin": "shipped",
+              "slots": [
+                {
+                  "core": true,
+                  "id": "intact",
+                  "label": "Intact",
+                  "words": "intact and undamaged, as made"
+                },
+                {
+                  "id": "damaged",
+                  "label": "Damaged",
+                  "words": "damaged, scratched and worn"
+                },
+                {
+                  "id": "muddy",
+                  "label": "Muddy",
+                  "words": "muddy, splashed with dirt"
+                },
+                {
+                  "id": "loaded",
+                  "label": "Loaded",
+                  "words": "loaded with cargo"
+                },
+                {
+                  "id": "open",
+                  "label": "Open",
+                  "words": "open"
+                },
+                {
+                  "id": "closed",
+                  "label": "Closed",
+                  "words": "closed"
+                },
+                {
+                  "id": "lit",
+                  "label": "Lit",
+                  "words": "lit, glowing with light"
+                },
+                {
+                  "id": "unlit",
+                  "label": "Unlit",
+                  "words": "unlit and dark"
+                },
+                {
+                  "id": "day",
+                  "label": "Day",
+                  "words": "in daylight"
+                },
+                {
+                  "id": "night",
+                  "label": "Night",
+                  "words": "at night"
+                },
+                {
+                  "id": "wide",
+                  "label": "Wide view",
+                  "words": "a wide view of the whole"
+                },
+                {
+                  "id": "entrance",
+                  "label": "Entrance",
+                  "words": "the entrance, seen from outside"
+                }
+              ],
+              "types": [
+                "area",
+                "biome",
+                "building",
+                "customization",
+                "decoration",
+                "equipment",
+                "item",
+                "projectile",
+                "resource",
+                "vfx"
+              ]
+            },
+            {
+              "about": "Close pictures of the parts generation gets wrong at a distance \u2014 what edit and piece work is fed from.",
+              "id": "detail",
+              "label": "Detail",
+              "origin": "shipped",
+              "slots": [
+                {
+                  "id": "face",
+                  "label": "Face close",
+                  "words": "a close view of the face"
+                },
+                {
+                  "id": "hands",
+                  "label": "Hands",
+                  "words": "a close view of the hands"
+                },
+                {
+                  "id": "signature",
+                  "label": "Signature item",
+                  "words": "a close view of the signature item"
+                },
+                {
+                  "id": "material",
+                  "label": "Material",
+                  "words": "a close view of the material and surface"
+                },
+                {
+                  "id": "marking",
+                  "label": "Marking",
+                  "words": "a close view of the marking that must survive"
+                }
+              ],
+              "types": "all"
+            }
+          ],
+          "types": [
+            {
+              "id": "coin",
+              "label": "Coin"
+            },
+            {
+              "id": "hero",
+              "label": "Hero"
+            },
+            {
+              "id": "lore",
+              "label": "Lore"
+            },
+            {
+              "id": "slime",
+              "label": "Slime"
+            }
+          ]
+        },
         "fills": {
           "auto_accept": [],
           "fills": [],
@@ -10405,6 +10711,7 @@
           "pool": 0,
           "proposed": 7
         },
+        "facet_note": null,
         "families": [
           {
             "about": "The views that make a generated picture this subject and no other. These are the primary references \u2014 they lead every run that is fed references.",
@@ -10511,6 +10818,311 @@
             ]
           }
         ],
+        "families_editor": {
+          "families": [
+            {
+              "about": "The views that make a generated picture this subject and no other. These are the primary references \u2014 they lead every run that is fed references.",
+              "id": "identity",
+              "label": "Identity",
+              "origin": "shipped",
+              "slots": [
+                {
+                  "core": true,
+                  "id": "front",
+                  "label": "Front",
+                  "words": "seen from the front, facing forward"
+                },
+                {
+                  "core": true,
+                  "id": "side",
+                  "label": "Side",
+                  "words": "seen from the side, in profile"
+                },
+                {
+                  "id": "back",
+                  "label": "Back",
+                  "words": "seen from behind"
+                },
+                {
+                  "id": "three-quarter",
+                  "label": "Three-quarter",
+                  "words": "seen from a three-quarter angle"
+                }
+              ],
+              "types": "all"
+            },
+            {
+              "about": "The standing vocabulary of a face \u2014 what portrait, dialogue and story work is fed from.",
+              "id": "expressions",
+              "label": "Expressions",
+              "origin": "shipped",
+              "slots": [
+                {
+                  "core": true,
+                  "id": "neutral",
+                  "label": "Neutral",
+                  "words": "a calm, neutral expression"
+                },
+                {
+                  "id": "happy",
+                  "label": "Happy",
+                  "words": "smiling, pleased"
+                },
+                {
+                  "id": "angry",
+                  "label": "Angry",
+                  "words": "angry, brows lowered, jaw set"
+                },
+                {
+                  "id": "sad",
+                  "label": "Sad",
+                  "words": "sad, downcast"
+                },
+                {
+                  "id": "surprised",
+                  "label": "Surprised",
+                  "words": "surprised, eyes wide, mouth slightly open"
+                },
+                {
+                  "id": "laughing",
+                  "label": "Laughing",
+                  "words": "laughing, eyes crinkled, mouth open in a laugh"
+                },
+                {
+                  "id": "determined",
+                  "label": "Determined",
+                  "words": "determined, chin up, eyes focused"
+                }
+              ],
+              "types": [
+                "character",
+                "npc",
+                "boss",
+                "sub-boss",
+                "enemy"
+              ]
+            },
+            {
+              "about": "Event pictures \u2014 what just happened to her. Story and combat-adjacent work is fed from these, where expressions are the face at rest.",
+              "id": "reactions",
+              "label": "Reactions",
+              "origin": "shipped",
+              "slots": [
+                {
+                  "id": "hurt",
+                  "label": "Hurt",
+                  "words": "hurt, wincing in pain"
+                },
+                {
+                  "id": "startled",
+                  "label": "Startled",
+                  "words": "startled, flinching back"
+                },
+                {
+                  "id": "triumphant",
+                  "label": "Triumphant",
+                  "words": "triumphant, chin raised in victory"
+                },
+                {
+                  "id": "defeated",
+                  "label": "Defeated",
+                  "words": "defeated, shoulders slumped"
+                },
+                {
+                  "id": "suspicious",
+                  "label": "Suspicious",
+                  "words": "suspicious, eyes narrowed, glancing sideways"
+                }
+              ],
+              "types": [
+                "character",
+                "npc",
+                "boss",
+                "sub-boss",
+                "enemy"
+              ]
+            },
+            {
+              "about": "The subject doing things \u2014 what animation and pose work is fed from, so she stays herself while she moves.",
+              "id": "actions",
+              "label": "Actions",
+              "origin": "shipped",
+              "slots": [
+                {
+                  "core": true,
+                  "id": "idle",
+                  "label": "Idle",
+                  "words": "standing at rest, an idle pose"
+                },
+                {
+                  "id": "walk",
+                  "label": "Walk",
+                  "words": "walking, mid-stride"
+                },
+                {
+                  "id": "run",
+                  "label": "Run",
+                  "words": "running, mid-stride"
+                },
+                {
+                  "id": "attack",
+                  "label": "Attack",
+                  "words": "attacking, mid-action"
+                },
+                {
+                  "id": "cast",
+                  "label": "Cast / use",
+                  "words": "casting or using something, arms raised"
+                },
+                {
+                  "id": "rest",
+                  "label": "Sit / rest",
+                  "words": "sitting or resting"
+                }
+              ],
+              "types": [
+                "character",
+                "npc",
+                "boss",
+                "sub-boss",
+                "enemy"
+              ]
+            },
+            {
+              "about": "The conditions a thing can be in \u2014 what the steps that depict it in a condition are fed from. A game whose things have other states replaces this family with its own.",
+              "id": "states",
+              "label": "States",
+              "origin": "shipped",
+              "slots": [
+                {
+                  "core": true,
+                  "id": "intact",
+                  "label": "Intact",
+                  "words": "intact and undamaged, as made"
+                },
+                {
+                  "id": "damaged",
+                  "label": "Damaged",
+                  "words": "damaged, scratched and worn"
+                },
+                {
+                  "id": "muddy",
+                  "label": "Muddy",
+                  "words": "muddy, splashed with dirt"
+                },
+                {
+                  "id": "loaded",
+                  "label": "Loaded",
+                  "words": "loaded with cargo"
+                },
+                {
+                  "id": "open",
+                  "label": "Open",
+                  "words": "open"
+                },
+                {
+                  "id": "closed",
+                  "label": "Closed",
+                  "words": "closed"
+                },
+                {
+                  "id": "lit",
+                  "label": "Lit",
+                  "words": "lit, glowing with light"
+                },
+                {
+                  "id": "unlit",
+                  "label": "Unlit",
+                  "words": "unlit and dark"
+                },
+                {
+                  "id": "day",
+                  "label": "Day",
+                  "words": "in daylight"
+                },
+                {
+                  "id": "night",
+                  "label": "Night",
+                  "words": "at night"
+                },
+                {
+                  "id": "wide",
+                  "label": "Wide view",
+                  "words": "a wide view of the whole"
+                },
+                {
+                  "id": "entrance",
+                  "label": "Entrance",
+                  "words": "the entrance, seen from outside"
+                }
+              ],
+              "types": [
+                "area",
+                "biome",
+                "building",
+                "customization",
+                "decoration",
+                "equipment",
+                "item",
+                "projectile",
+                "resource",
+                "vfx"
+              ]
+            },
+            {
+              "about": "Close pictures of the parts generation gets wrong at a distance \u2014 what edit and piece work is fed from.",
+              "id": "detail",
+              "label": "Detail",
+              "origin": "shipped",
+              "slots": [
+                {
+                  "id": "face",
+                  "label": "Face close",
+                  "words": "a close view of the face"
+                },
+                {
+                  "id": "hands",
+                  "label": "Hands",
+                  "words": "a close view of the hands"
+                },
+                {
+                  "id": "signature",
+                  "label": "Signature item",
+                  "words": "a close view of the signature item"
+                },
+                {
+                  "id": "material",
+                  "label": "Material",
+                  "words": "a close view of the material and surface"
+                },
+                {
+                  "id": "marking",
+                  "label": "Marking",
+                  "words": "a close view of the marking that must survive"
+                }
+              ],
+              "types": "all"
+            }
+          ],
+          "types": [
+            {
+              "id": "coin",
+              "label": "Coin"
+            },
+            {
+              "id": "hero",
+              "label": "Hero"
+            },
+            {
+              "id": "lore",
+              "label": "Lore"
+            },
+            {
+              "id": "slime",
+              "label": "Slime"
+            }
+          ]
+        },
         "fills": {
           "auto_accept": [],
           "fills": [],
@@ -11756,6 +12368,7 @@
           "pool": 0,
           "proposed": 7
         },
+        "facet_note": null,
         "families": [
           {
             "about": "The views that make a generated picture this subject and no other. These are the primary references \u2014 they lead every run that is fed references.",
@@ -11862,6 +12475,311 @@
             ]
           }
         ],
+        "families_editor": {
+          "families": [
+            {
+              "about": "The views that make a generated picture this subject and no other. These are the primary references \u2014 they lead every run that is fed references.",
+              "id": "identity",
+              "label": "Identity",
+              "origin": "shipped",
+              "slots": [
+                {
+                  "core": true,
+                  "id": "front",
+                  "label": "Front",
+                  "words": "seen from the front, facing forward"
+                },
+                {
+                  "core": true,
+                  "id": "side",
+                  "label": "Side",
+                  "words": "seen from the side, in profile"
+                },
+                {
+                  "id": "back",
+                  "label": "Back",
+                  "words": "seen from behind"
+                },
+                {
+                  "id": "three-quarter",
+                  "label": "Three-quarter",
+                  "words": "seen from a three-quarter angle"
+                }
+              ],
+              "types": "all"
+            },
+            {
+              "about": "The standing vocabulary of a face \u2014 what portrait, dialogue and story work is fed from.",
+              "id": "expressions",
+              "label": "Expressions",
+              "origin": "shipped",
+              "slots": [
+                {
+                  "core": true,
+                  "id": "neutral",
+                  "label": "Neutral",
+                  "words": "a calm, neutral expression"
+                },
+                {
+                  "id": "happy",
+                  "label": "Happy",
+                  "words": "smiling, pleased"
+                },
+                {
+                  "id": "angry",
+                  "label": "Angry",
+                  "words": "angry, brows lowered, jaw set"
+                },
+                {
+                  "id": "sad",
+                  "label": "Sad",
+                  "words": "sad, downcast"
+                },
+                {
+                  "id": "surprised",
+                  "label": "Surprised",
+                  "words": "surprised, eyes wide, mouth slightly open"
+                },
+                {
+                  "id": "laughing",
+                  "label": "Laughing",
+                  "words": "laughing, eyes crinkled, mouth open in a laugh"
+                },
+                {
+                  "id": "determined",
+                  "label": "Determined",
+                  "words": "determined, chin up, eyes focused"
+                }
+              ],
+              "types": [
+                "character",
+                "npc",
+                "boss",
+                "sub-boss",
+                "enemy"
+              ]
+            },
+            {
+              "about": "Event pictures \u2014 what just happened to her. Story and combat-adjacent work is fed from these, where expressions are the face at rest.",
+              "id": "reactions",
+              "label": "Reactions",
+              "origin": "shipped",
+              "slots": [
+                {
+                  "id": "hurt",
+                  "label": "Hurt",
+                  "words": "hurt, wincing in pain"
+                },
+                {
+                  "id": "startled",
+                  "label": "Startled",
+                  "words": "startled, flinching back"
+                },
+                {
+                  "id": "triumphant",
+                  "label": "Triumphant",
+                  "words": "triumphant, chin raised in victory"
+                },
+                {
+                  "id": "defeated",
+                  "label": "Defeated",
+                  "words": "defeated, shoulders slumped"
+                },
+                {
+                  "id": "suspicious",
+                  "label": "Suspicious",
+                  "words": "suspicious, eyes narrowed, glancing sideways"
+                }
+              ],
+              "types": [
+                "character",
+                "npc",
+                "boss",
+                "sub-boss",
+                "enemy"
+              ]
+            },
+            {
+              "about": "The subject doing things \u2014 what animation and pose work is fed from, so she stays herself while she moves.",
+              "id": "actions",
+              "label": "Actions",
+              "origin": "shipped",
+              "slots": [
+                {
+                  "core": true,
+                  "id": "idle",
+                  "label": "Idle",
+                  "words": "standing at rest, an idle pose"
+                },
+                {
+                  "id": "walk",
+                  "label": "Walk",
+                  "words": "walking, mid-stride"
+                },
+                {
+                  "id": "run",
+                  "label": "Run",
+                  "words": "running, mid-stride"
+                },
+                {
+                  "id": "attack",
+                  "label": "Attack",
+                  "words": "attacking, mid-action"
+                },
+                {
+                  "id": "cast",
+                  "label": "Cast / use",
+                  "words": "casting or using something, arms raised"
+                },
+                {
+                  "id": "rest",
+                  "label": "Sit / rest",
+                  "words": "sitting or resting"
+                }
+              ],
+              "types": [
+                "character",
+                "npc",
+                "boss",
+                "sub-boss",
+                "enemy"
+              ]
+            },
+            {
+              "about": "The conditions a thing can be in \u2014 what the steps that depict it in a condition are fed from. A game whose things have other states replaces this family with its own.",
+              "id": "states",
+              "label": "States",
+              "origin": "shipped",
+              "slots": [
+                {
+                  "core": true,
+                  "id": "intact",
+                  "label": "Intact",
+                  "words": "intact and undamaged, as made"
+                },
+                {
+                  "id": "damaged",
+                  "label": "Damaged",
+                  "words": "damaged, scratched and worn"
+                },
+                {
+                  "id": "muddy",
+                  "label": "Muddy",
+                  "words": "muddy, splashed with dirt"
+                },
+                {
+                  "id": "loaded",
+                  "label": "Loaded",
+                  "words": "loaded with cargo"
+                },
+                {
+                  "id": "open",
+                  "label": "Open",
+                  "words": "open"
+                },
+                {
+                  "id": "closed",
+                  "label": "Closed",
+                  "words": "closed"
+                },
+                {
+                  "id": "lit",
+                  "label": "Lit",
+                  "words": "lit, glowing with light"
+                },
+                {
+                  "id": "unlit",
+                  "label": "Unlit",
+                  "words": "unlit and dark"
+                },
+                {
+                  "id": "day",
+                  "label": "Day",
+                  "words": "in daylight"
+                },
+                {
+                  "id": "night",
+                  "label": "Night",
+                  "words": "at night"
+                },
+                {
+                  "id": "wide",
+                  "label": "Wide view",
+                  "words": "a wide view of the whole"
+                },
+                {
+                  "id": "entrance",
+                  "label": "Entrance",
+                  "words": "the entrance, seen from outside"
+                }
+              ],
+              "types": [
+                "area",
+                "biome",
+                "building",
+                "customization",
+                "decoration",
+                "equipment",
+                "item",
+                "projectile",
+                "resource",
+                "vfx"
+              ]
+            },
+            {
+              "about": "Close pictures of the parts generation gets wrong at a distance \u2014 what edit and piece work is fed from.",
+              "id": "detail",
+              "label": "Detail",
+              "origin": "shipped",
+              "slots": [
+                {
+                  "id": "face",
+                  "label": "Face close",
+                  "words": "a close view of the face"
+                },
+                {
+                  "id": "hands",
+                  "label": "Hands",
+                  "words": "a close view of the hands"
+                },
+                {
+                  "id": "signature",
+                  "label": "Signature item",
+                  "words": "a close view of the signature item"
+                },
+                {
+                  "id": "material",
+                  "label": "Material",
+                  "words": "a close view of the material and surface"
+                },
+                {
+                  "id": "marking",
+                  "label": "Marking",
+                  "words": "a close view of the marking that must survive"
+                }
+              ],
+              "types": "all"
+            }
+          ],
+          "types": [
+            {
+              "id": "coin",
+              "label": "Coin"
+            },
+            {
+              "id": "hero",
+              "label": "Hero"
+            },
+            {
+              "id": "lore",
+              "label": "Lore"
+            },
+            {
+              "id": "slime",
+              "label": "Slime"
+            }
+          ]
+        },
         "fills": {
           "auto_accept": [],
           "fills": [],
@@ -12893,6 +13811,7 @@
           "pool": 0,
           "proposed": 7
         },
+        "facet_note": null,
         "families": [
           {
             "about": "The views that make a generated picture this subject and no other. These are the primary references \u2014 they lead every run that is fed references.",
@@ -12999,6 +13918,311 @@
             ]
           }
         ],
+        "families_editor": {
+          "families": [
+            {
+              "about": "The views that make a generated picture this subject and no other. These are the primary references \u2014 they lead every run that is fed references.",
+              "id": "identity",
+              "label": "Identity",
+              "origin": "shipped",
+              "slots": [
+                {
+                  "core": true,
+                  "id": "front",
+                  "label": "Front",
+                  "words": "seen from the front, facing forward"
+                },
+                {
+                  "core": true,
+                  "id": "side",
+                  "label": "Side",
+                  "words": "seen from the side, in profile"
+                },
+                {
+                  "id": "back",
+                  "label": "Back",
+                  "words": "seen from behind"
+                },
+                {
+                  "id": "three-quarter",
+                  "label": "Three-quarter",
+                  "words": "seen from a three-quarter angle"
+                }
+              ],
+              "types": "all"
+            },
+            {
+              "about": "The standing vocabulary of a face \u2014 what portrait, dialogue and story work is fed from.",
+              "id": "expressions",
+              "label": "Expressions",
+              "origin": "shipped",
+              "slots": [
+                {
+                  "core": true,
+                  "id": "neutral",
+                  "label": "Neutral",
+                  "words": "a calm, neutral expression"
+                },
+                {
+                  "id": "happy",
+                  "label": "Happy",
+                  "words": "smiling, pleased"
+                },
+                {
+                  "id": "angry",
+                  "label": "Angry",
+                  "words": "angry, brows lowered, jaw set"
+                },
+                {
+                  "id": "sad",
+                  "label": "Sad",
+                  "words": "sad, downcast"
+                },
+                {
+                  "id": "surprised",
+                  "label": "Surprised",
+                  "words": "surprised, eyes wide, mouth slightly open"
+                },
+                {
+                  "id": "laughing",
+                  "label": "Laughing",
+                  "words": "laughing, eyes crinkled, mouth open in a laugh"
+                },
+                {
+                  "id": "determined",
+                  "label": "Determined",
+                  "words": "determined, chin up, eyes focused"
+                }
+              ],
+              "types": [
+                "character",
+                "npc",
+                "boss",
+                "sub-boss",
+                "enemy"
+              ]
+            },
+            {
+              "about": "Event pictures \u2014 what just happened to her. Story and combat-adjacent work is fed from these, where expressions are the face at rest.",
+              "id": "reactions",
+              "label": "Reactions",
+              "origin": "shipped",
+              "slots": [
+                {
+                  "id": "hurt",
+                  "label": "Hurt",
+                  "words": "hurt, wincing in pain"
+                },
+                {
+                  "id": "startled",
+                  "label": "Startled",
+                  "words": "startled, flinching back"
+                },
+                {
+                  "id": "triumphant",
+                  "label": "Triumphant",
+                  "words": "triumphant, chin raised in victory"
+                },
+                {
+                  "id": "defeated",
+                  "label": "Defeated",
+                  "words": "defeated, shoulders slumped"
+                },
+                {
+                  "id": "suspicious",
+                  "label": "Suspicious",
+                  "words": "suspicious, eyes narrowed, glancing sideways"
+                }
+              ],
+              "types": [
+                "character",
+                "npc",
+                "boss",
+                "sub-boss",
+                "enemy"
+              ]
+            },
+            {
+              "about": "The subject doing things \u2014 what animation and pose work is fed from, so she stays herself while she moves.",
+              "id": "actions",
+              "label": "Actions",
+              "origin": "shipped",
+              "slots": [
+                {
+                  "core": true,
+                  "id": "idle",
+                  "label": "Idle",
+                  "words": "standing at rest, an idle pose"
+                },
+                {
+                  "id": "walk",
+                  "label": "Walk",
+                  "words": "walking, mid-stride"
+                },
+                {
+                  "id": "run",
+                  "label": "Run",
+                  "words": "running, mid-stride"
+                },
+                {
+                  "id": "attack",
+                  "label": "Attack",
+                  "words": "attacking, mid-action"
+                },
+                {
+                  "id": "cast",
+                  "label": "Cast / use",
+                  "words": "casting or using something, arms raised"
+                },
+                {
+                  "id": "rest",
+                  "label": "Sit / rest",
+                  "words": "sitting or resting"
+                }
+              ],
+              "types": [
+                "character",
+                "npc",
+                "boss",
+                "sub-boss",
+                "enemy"
+              ]
+            },
+            {
+              "about": "The conditions a thing can be in \u2014 what the steps that depict it in a condition are fed from. A game whose things have other states replaces this family with its own.",
+              "id": "states",
+              "label": "States",
+              "origin": "shipped",
+              "slots": [
+                {
+                  "core": true,
+                  "id": "intact",
+                  "label": "Intact",
+                  "words": "intact and undamaged, as made"
+                },
+                {
+                  "id": "damaged",
+                  "label": "Damaged",
+                  "words": "damaged, scratched and worn"
+                },
+                {
+                  "id": "muddy",
+                  "label": "Muddy",
+                  "words": "muddy, splashed with dirt"
+                },
+                {
+                  "id": "loaded",
+                  "label": "Loaded",
+                  "words": "loaded with cargo"
+                },
+                {
+                  "id": "open",
+                  "label": "Open",
+                  "words": "open"
+                },
+                {
+                  "id": "closed",
+                  "label": "Closed",
+                  "words": "closed"
+                },
+                {
+                  "id": "lit",
+                  "label": "Lit",
+                  "words": "lit, glowing with light"
+                },
+                {
+                  "id": "unlit",
+                  "label": "Unlit",
+                  "words": "unlit and dark"
+                },
+                {
+                  "id": "day",
+                  "label": "Day",
+                  "words": "in daylight"
+                },
+                {
+                  "id": "night",
+                  "label": "Night",
+                  "words": "at night"
+                },
+                {
+                  "id": "wide",
+                  "label": "Wide view",
+                  "words": "a wide view of the whole"
+                },
+                {
+                  "id": "entrance",
+                  "label": "Entrance",
+                  "words": "the entrance, seen from outside"
+                }
+              ],
+              "types": [
+                "area",
+                "biome",
+                "building",
+                "customization",
+                "decoration",
+                "equipment",
+                "item",
+                "projectile",
+                "resource",
+                "vfx"
+              ]
+            },
+            {
+              "about": "Close pictures of the parts generation gets wrong at a distance \u2014 what edit and piece work is fed from.",
+              "id": "detail",
+              "label": "Detail",
+              "origin": "shipped",
+              "slots": [
+                {
+                  "id": "face",
+                  "label": "Face close",
+                  "words": "a close view of the face"
+                },
+                {
+                  "id": "hands",
+                  "label": "Hands",
+                  "words": "a close view of the hands"
+                },
+                {
+                  "id": "signature",
+                  "label": "Signature item",
+                  "words": "a close view of the signature item"
+                },
+                {
+                  "id": "material",
+                  "label": "Material",
+                  "words": "a close view of the material and surface"
+                },
+                {
+                  "id": "marking",
+                  "label": "Marking",
+                  "words": "a close view of the marking that must survive"
+                }
+              ],
+              "types": "all"
+            }
+          ],
+          "types": [
+            {
+              "id": "coin",
+              "label": "Coin"
+            },
+            {
+              "id": "hero",
+              "label": "Hero"
+            },
+            {
+              "id": "lore",
+              "label": "Lore"
+            },
+            {
+              "id": "slime",
+              "label": "Slime"
+            }
+          ]
+        },
         "fills": {
           "auto_accept": [],
           "fills": [],

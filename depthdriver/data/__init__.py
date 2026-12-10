@@ -39,12 +39,15 @@ from depthdriver.data.refs import (  # noqa: F401  (the data layer's refs surfac
     SOURCES, WHEN_KEYS,
     add_ref, add_ref_rule, all_associations, approve_fill, assemble_refs,
     association_entries, association_feed, association_words, associations_for_run,
-    auto_accept_families, brick_ref_declaration,
-    families_for_type, family_for, fill_picture_path, fill_targets,
-    identity_entries, load_families, place_ref, record_fill, ref_pool_notes,
-    ref_pool_problems, ref_sets, ref_tree, reject_fill, remove_ref, remove_ref_rule,
-    rule_feed, rule_matches, rule_words, run_pool, seed_ref, set_ref_rules,
-    subject_fills, subject_folder, subject_ref_rules, type_ref_rules, use_words,
+    auto_accept_families, brick_ref_declaration, facet_ref_note,
+    families_for_type, families_with_origin, family_for, fill_picture_path,
+    fill_targets, game_families,
+    identity_entries, lift_facet_refs, load_families, place_ref, record_fill,
+    ref_pool_notes, ref_pool_problems, ref_sets, ref_tree, reject_fill,
+    remove_family, remove_ref, remove_ref_rule,
+    rule_feed, rule_matches, rule_words, run_pool, seed_ref, set_family,
+    set_ref_rules, subject_fills, subject_folder, subject_ref_rules,
+    type_ref_rules, use_words, validate_family,
     validate_ref_declaration, validate_rule, workflow_ref_declaration,
 )
 from depthdriver import yamlio
@@ -414,6 +417,14 @@ def _bad(kind: str, value: object) -> str | None:
     """Plain-words reason the value does not fit its kind, or None when it fits."""
     if kind in ("text", "long", "color", "subject"):
         return None if isinstance(value, str) else f"want words, got {type(value).__name__}"
+    if kind == "image":
+        if not isinstance(value, str) or not value.strip():
+            return "want the name of a picture file"
+        if Path(value).is_absolute():
+            return "want the name of a picture file in the game, not a path on this machine"
+        if Path(value).suffix.lower() not in PIC_EXTS:
+            return "want the name of a picture file (a .png, .jpg or .webp)"
+        return None
     if kind == "number":
         return None if isinstance(value, (int, float)) and not isinstance(value, bool) else "want a number"
     if kind == "bool":
@@ -2384,5 +2395,91 @@ def _value_references(field: dict, value: object, where: str,
         for key, sub in subs.items():
             if key in value:
                 out += _value_references(sub, value[key], f"{where}.{key}", by_id)
+        return out
+    return []
+
+
+# ---- image fields ------------------------------------------------------------
+
+def image_field_problems(store: Store) -> list[str]:
+    """Plain-words problems with image fields, for `dd check`.
+
+    An image field names a picture in the game's content folder; a value
+    naming a file that is not there is a problem — whatever reads the
+    field would be handed a hole. The write path judges the value's shape
+    (words that name a picture, never a path on one machine); existence is
+    this sweep's work, the same division the reference pools keep. Facet
+    fields and step section fields are judged, including image fields
+    nested in groups and table columns. An empty value names no picture
+    and is fine; a value whose shape is wrong is the write-time checks'
+    to refuse, and is skipped here as in the other sweeps.
+    """
+    content_root = store.lay.subjects.parent
+    out: list[str] = []
+    for entry in store.list_subjects():
+        try:
+            doc = store.load_raw(entry["id"])
+        except (ValueError, OSError):
+            continue
+        spec = store.game.types.get(doc.get("type") or "")
+        if spec is None:
+            continue
+        prefix = f"{doc['type']}/{doc['id']}: "
+        for step in spec.get("steps") or []:
+            fields = step.get("fields") or []
+            if not fields:
+                continue
+            data = ((doc.get("sections") or {}).get(step["id"]) or {}).get("data")
+            if isinstance(data, dict):
+                out += [prefix + p for p in _field_images(fields, data, step["id"], content_root)]
+        for facet in spec.get("facets") or []:
+            fields = facet.get("fields") or []
+            if not fields:
+                continue
+            data = (doc.get("facets") or {}).get(facet["id"])
+            if isinstance(data, dict):
+                out += [prefix + p for p in _field_images(fields, data, facet["id"], content_root)]
+    return out
+
+
+def _field_images(fields: list[dict], data: dict, where: str,
+                  content_root: Path) -> list[str]:
+    """Missing-picture problems in one container's values, walked the way
+    `check_value` walks shapes."""
+    out: list[str] = []
+    specs = {f["key"]: f for f in fields if f.get("key")}
+    for key, field in specs.items():
+        if key in data:
+            out += _value_images(field, data[key], f"{where}.{key}", content_root)
+    return out
+
+
+def _value_images(field: dict, value: object, where: str,
+                  content_root: Path) -> list[str]:
+    kind = field.get("kind") or "text"
+    if kind == "image":
+        if not isinstance(value, str) or not value.strip():
+            return []
+        if _bad("image", value) is not None:
+            return []  # the shape is the write path's to refuse
+        if not (content_root / value).is_file():
+            return [f"{where} names {value}, a picture that is not there"]
+        return []
+    if kind == "table" and isinstance(value, list):
+        columns = {c["key"]: c for c in field.get("columns") or [] if c.get("key")}
+        out: list[str] = []
+        for i, item in enumerate(value):
+            if not isinstance(item, dict):
+                continue
+            for key, col in columns.items():
+                if key in item:
+                    out += _value_images(col, item[key], f"{where} row {i + 1} {key}", content_root)
+        return out
+    if kind == "group" and isinstance(value, dict):
+        subs = {f["key"]: f for f in field.get("fields") or [] if f.get("key")}
+        out = []
+        for key, sub in subs.items():
+            if key in value:
+                out += _value_images(sub, value[key], f"{where}.{key}", content_root)
         return out
     return []
