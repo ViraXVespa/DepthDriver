@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { ageWords, comfyWords, comfyWorking, fetchComfy, fetchJobs, type JobRow } from "../api";
+import { ageWords, comfyWords, comfyWorking, fetchComfy, fetchJobs, watcherStalled, type JobRow } from "../api";
 
 // The header — a fixed inventory, composed once (design §5.2), left to
 // right: menu button; back (drill-downs only); the title block
@@ -37,9 +37,23 @@ function Ticker({ simulated }: { simulated: boolean }) {
   const now = Date.now();
   const c = query.data;
   const failed = query.isError || !c;
-  const words = failed ? "Server unknown" : comfyWords(c);
   const working = !failed && comfyWorking(c);
-  const state = failed ? "unknown" : working ? "working" : c.state === "down" ? "down" : "idle";
+  // A watch waiting past the Smoke page's own warning threshold is
+  // not idle-green (issue #1036): the ticker's subject there is the
+  // watch, and its words name it in the Smoke surface's own phrase.
+  // Work in progress and a down server still outrank it — both are
+  // named first, as the words' order already rules.
+  const stalled = !failed && !working && c.state !== "down" && watcherStalled(c, now);
+  const words = failed ? "Server unknown" : stalled ? "Watch looks stuck" : comfyWords(c);
+  const state = failed
+    ? "unknown"
+    : working
+      ? "working"
+      : c.state === "down"
+        ? "down"
+        : stalled
+          ? "stalled"
+          : "idle";
   const dot =
     state === "idle"
       ? "bg-ok"
@@ -47,7 +61,9 @@ function Ticker({ simulated }: { simulated: boolean }) {
         ? "bg-run dd-live-pulse"
         : state === "down"
           ? "bg-fail"
-          : "bg-unknown";
+          : state === "stalled"
+            ? "bg-warn"
+            : "bg-unknown";
 
   return (
     <span className="relative min-w-0 flex-[0_1_auto]">
@@ -97,7 +113,9 @@ function Ticker({ simulated }: { simulated: boolean }) {
                         : c.watcher.kind === "running"
                           ? `Running ${c.watcher.label ?? "a case"}`
                           : c.watcher.kind === "waiting"
-                            ? "Waiting between cases"
+                            ? c.watcher.since
+                              ? `Waiting between cases · began ${ageWords(Date.parse(c.watcher.since), now)}`
+                              : "Waiting between cases"
                             : "Running — its activity is not recorded"
                     }
                   />

@@ -73,17 +73,32 @@ export function Smoke() {
   const [itemView, setItemViewState] = useState<ItemViewSettings>(loadItemView);
   const [reviewKind, setReviewKind] = useState<ReviewKind>("one");
   const [groupBy, setGroupBy] = useState<GroupBy>("method");
-  const [topOpen, setTopOpen] = useState(true);
+  // The top area's home state follows the screen (issue #1036):
+  // on a desktop-width screen the untouched page starts expanded,
+  // as #1027 built it; on a phone-width screen it starts
+  // COLLAPSED, so the first cases stand on the first screen instead
+  // of below half a screen of Status — the round-3 circuit's
+  // charge, reversing #1027's expanded-at-top choice on phone
+  // widths only. The width test is the shell's own phone/desktop
+  // split (the tab bar stands below 1000px, the rail at it).
+  const [topOpen, setTopOpen] = useState<boolean>(
+    () => typeof window === "undefined"
+      || !window.matchMedia("(max-width: 999px)").matches,
+  );
+  const topHome = useRef(topOpen);
   // Issue #1027: the scrolled state is the collapsed state — one
   // state with two doors into it. Scrolling into the results
   // collapses the top area to the bar (watcher line, verdict line,
   // the one combined bar), and returning to the top of the page
-  // stands it back up. The button is the same state worked by
-  // hand, and a hand-set state LATCHES: once the person has opened
-  // or closed the area themselves, scrolling never moves it again
-  // — the scroll-collapse serves the untouched page, and it must
-  // never fight a deliberate tap (a hand-opened area that a stray
-  // scroll shut again would take the view controls away mid-work).
+  // stands it back up TO ITS HOME STATE — expanded on desktop,
+  // collapsed on a phone (#1036); "back up" never meant "open" on
+  // a screen whose home is shut. The button is the same state
+  // worked by hand, and a hand-set state LATCHES: once the person
+  // has opened or closed the area themselves, scrolling never
+  // moves it again — the scroll-collapse serves the untouched
+  // page, and it must never fight a deliberate tap (a hand-opened
+  // area that a stray scroll shut again would take the view
+  // controls away mid-work).
   const topLatched = useRef<"open" | "shut" | null>(null);
   useEffect(() => {
     const SHRINK_AT = 120; // scrolled into the results
@@ -91,7 +106,7 @@ export function Smoke() {
     const onScroll = () => {
       if (topLatched.current !== null) return;
       const y = window.scrollY;
-      if (y <= TOP_AT) setTopOpen(true);
+      if (y <= TOP_AT) setTopOpen(topHome.current);
       else if (y > SHRINK_AT) setTopOpen(false);
     };
     window.addEventListener("scroll", onScroll, { passive: true });
@@ -604,11 +619,15 @@ export function Smoke() {
               bar are the collapsed area's whole content — the
               fields below them are what the collapse folds away. */}
           <p className={`smoke-watcher-line${watcherWarn ? " warn" : ""}`}>
-            {heartbeat && status.key !== "blocked" ? (
+            {heartbeat && !watcherWarn ? (
               // The watcher-alive dot: the surface's one magenta
               // element, shown only while a living watcher stands
               // behind the line (never on a warning line, never in
-              // practice mode, where there is no heartbeat).
+              // practice mode, where there is no heartbeat). The
+              // gate is watcherWarn itself (issue #1036): the line
+              // used to check only the blocked form, so the dot
+              // breathed on amber warning lines too — the line
+              // saying "alive" and "looks stalled" at once.
               <span className="smoke-watcher-dot" aria-hidden="true" />
             ) : null}
             {watcherLine}
@@ -656,9 +675,15 @@ export function Smoke() {
                   {cat.word} · {counts[cat.key]}
                 </button>
               ))}
+              {/* The Queued figure is not a seventh category
+                  (issue #604): it counts the partition's out-of-date
+                  and not-run-yet cases AGAIN, as the still-to-run
+                  set — so its label says so (issue #1036). A reader
+                  who adds the chips otherwise gets more cases than
+                  there are, and nothing on the page said why. */}
               <span className="chip smoke-queued">
                 <span className="fdot tone-run" />
-                Queued · {counts.queued}
+                Queued · {counts.queued} — out of date + not run yet, counted again
               </span>
             </div>
           </div>
