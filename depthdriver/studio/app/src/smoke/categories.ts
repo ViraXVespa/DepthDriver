@@ -48,15 +48,31 @@ const isPersonsNote = (n: SmokeNote): boolean =>
 // as its source. The rule is read-time: notes written before it
 // existed take effect the moment this surface reads them, and the
 // deliberate close-out remains the escape — resolving the note
-// restores the case's machine standing. Like a flag, the note rides
-// forward on the case's records: a later pass does not quietly
-// un-fail a result a person objected to. (A stale case is decided
-// before any of this is read — see categoryOf.)
+// restores the case's machine standing.
+//
+// This mirrors the backend's one accounting (coverage.person_fail)
+// exactly — the port does not soften it (issue #918). The verdict
+// is the words: a note with no words is not a verdict — a wordless
+// flag says "needs another look" (issue #693), and it is the flag,
+// counted on the row, that queues the case in categoryOf below.
+// And the verdict is a verdict on one run: the note must snapshot
+// the run that now stands (its time and fingerprint against the
+// entry's), so a note written on a superseded run does not fail
+// the fresh one — it rides forward only as what it also is, a
+// flag if it was flagged, asking for a look at the new evidence.
+// (A stale case is decided before any of this is read — see
+// categoryOf.)
 export function personFailNote(row: SmokeRow): SmokeNote | null {
   if (row.state !== "pass" && row.state !== "workflow-only") return null;
+  const e = row.entry;
+  if (!e) return null;
   for (const n of row.notes || []) {
     if (n.resolution) continue;
-    if (isPersonsNote(n)) return n;
+    if (!isPersonsNote(n)) continue;
+    if (!(n.text || "").trim()) continue;
+    const run = n.run;
+    if (!run || run.at !== e.at || run.fingerprint !== e.fingerprint) continue;
+    return n;
   }
   return null;
 }

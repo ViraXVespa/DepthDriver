@@ -368,6 +368,22 @@ class McpCase(unittest.TestCase):
         self.assertIn("is not in idle, walk, jump", got["text"])
         self.assertEqual(self.store.load("hero")["sections"]["animation"]["data"]["clips"],
                          ["idle", "jump"], "a refused set writes nothing")
+
+    def test_set_pictures_section(self):
+        entries = [{"file": "pictures/hero-idle.png", "status": "pending",
+                    "provenance": {"source": "run 12"}}]
+        doc = self.call("set", {"type": "hero", "id": "hero", "path": "sections.pictures.pictures",
+                                "value": entries}, write=True)
+        self.assertEqual(doc["sections"]["pictures"]["data"]["pictures"], entries)
+        got = self.call("get", {"type": "hero", "id": "hero"})
+        self.assertEqual(got["sections"]["pictures"]["data"]["pictures"], entries)
+        got = self.call("set", {"type": "hero", "id": "hero", "path": "sections.pictures.pictures",
+                                "value": [{"status": "pending"}]}, write=True)
+        self.assertTrue(got.get("isError"))
+        self.assertIn("each picture needs its file", got["text"])
+        self.assertEqual(self.store.load("hero")["sections"]["pictures"]["data"]["pictures"],
+                         entries, "a refused set writes nothing")
+
     def test_create_lands_a_readable_subject(self):
         doc = self.call("create", {"type": "hero", "name": "Brave Knight"}, write=True)
         self.assertEqual((doc["type"], doc["id"], doc["name"]), ("hero", "brave-knight", "Brave Knight"))
@@ -408,6 +424,99 @@ class McpCase(unittest.TestCase):
         out = self.call("export_data", {}, write=True)
         self.assertEqual(out["subjects"], 3)
         self.assertTrue(Path(out["path"]).is_file())
+
+    # ---- prompt composition and the art-needs map (issue #1018) --------------
+
+    def _cli_dry_run(self, *argv):
+        """The CLI's dry-run packet for the same game, as parsed JSON."""
+        buf = io.StringIO()
+        with redirect_stdout(buf):
+            rc = main(["run", *argv, "--game", str(self.root), "--dry-run"])
+        self.assertEqual(rc, 0)
+        return json.loads(buf.getvalue())
+
+    def test_prompt_tool_returns_the_cli_dry_run_packet(self):
+        packet = self.call("prompt", {"type": "coin", "id": "gold", "step": "art",
+                                      "kind": "still", "seed": 7})
+        cli = self._cli_dry_run("still", "--subject", "gold", "--step", "art",
+                                "--seed", "7")
+        self.assertEqual((packet["subject"], packet["step"], packet["kind"]),
+                         ("coin/gold", "art", "still"))
+        for key in ("workflow", "prompt", "negative", "uploads", "api"):
+            self.assertEqual(packet[key], cli[key], key)
+        self.assertEqual(packet["workflow"], "klein-base-4b")
+        self.assertIn("One coin, centered.", packet["prompt"])
+
+    def test_prompt_tool_feeds_the_subjects_refs(self):
+        self.call("refs_add", {"type": "coin", "id": "gold", "file": str(self.pic),
+                               "family": "identity", "slot": "front"}, write=True)
+        packet = self.call("prompt", {"type": "coin", "id": "gold", "step": "art",
+                                      "kind": "still", "seed": 7})
+        self.assertEqual(len(packet["uploads"]), 1)
+        self.assertTrue(packet["uploads"][0].endswith("red.png"))
+        self.assertEqual([(r["family"], r["slot"]) for r in packet["refs"]],
+                         [("identity", "front")])
+
+    def test_prompt_tool_refusals_are_plain(self):
+        got = self.call("prompt", {"type": "coin", "id": "nobody", "step": "art",
+                                   "kind": "still"})
+        self.assertTrue(got.get("isError"))
+        self.assertIn("no subject nobody", got["text"])
+        got = self.call("prompt", {"type": "hero", "id": "gold", "step": "art",
+                                   "kind": "still"})
+        self.assertTrue(got.get("isError"))
+        self.assertIn("gold is a coin, not a hero", got["text"])
+        got = self.call("prompt", {"type": "coin", "id": "gold", "kind": "still"})
+        self.assertIn("error", got, "a missing step is an argument error")
+
+    def test_art_needs_names_a_mesh_blocker_and_a_picture_gap(self):
+        self.call("set", {"type": "hero", "id": "hero", "path": "sections.body.shape",
+                          "value": "Tall and lean."}, write=True)
+        self.call("set", {"type": "slime", "id": "green-slime",
+                          "path": "sections.look.look", "value": "Wobbling green."},
+                  write=True)
+        hero = self.call("art_needs", {"type": "hero", "id": "hero"})
+        self.assertEqual([s["id"] for s in hero["steps"]],
+                         ["details", "body", "animation"],
+                         "the map covers the type's steps, not Start or Send to the game")
+        body = next(s for s in hero["steps"] if s["id"] == "body")
+        self.assertEqual((body["state"], body["needs_kind"], body["finish_blocker"]),
+                         ("blocked", "mesh", "no_mesh"))
+        self.assertIn("a mesh is not a picture", body["blocker"])
+        self.assertIsNone(body["packet"],
+                          "a blocked step must not imply a picture is missing")
+        slime = self.call("art_needs", {"type": "slime", "id": "green-slime"})
+        look = next(s for s in slime["steps"] if s["id"] == "look")
+        self.assertEqual((look["state"], look["needs_kind"], look["finish_blocker"]),
+                         ("gap", "picture", "no_approved"))
+        self.assertIsNotNone(look["packet"])
+        self.assertEqual(look["packet"]["workflow"], "klein-base-4b")
+        self.assertIn("One slime, centered.", look["packet"]["prompt"])
+        packet = self.call("prompt", {"type": "slime", "id": "green-slime",
+                                      "step": "look", "kind": "still", "seed": 3})
+        for key in ("workflow", "prompt", "negative", "uploads"):
+            self.assertEqual(look["packet"][key], packet[key], key)
+
+    def test_art_needs_refs_half_follows_the_pool(self):
+        needs = self.call("art_needs", {"type": "hero", "id": "hero"})
+        identity = next(f for f in needs["refs"]["families"] if f["id"] == "identity")
+        front = next(s for s in identity["slots"] if s["id"] == "front")
+        self.assertEqual((front["state"], front["needs_kind"]), ("gap", "picture"))
+        self.assertEqual(needs["counts"]["ref_slots_filled"], 0)
+        self.call("refs_add", {"type": "hero", "id": "hero", "file": str(self.pic),
+                               "family": "identity", "slot": "front"}, write=True)
+        needs = self.call("art_needs", {"type": "hero", "id": "hero"})
+        identity = next(f for f in needs["refs"]["families"] if f["id"] == "identity")
+        front = next(s for s in identity["slots"] if s["id"] == "front")
+        self.assertEqual(front["state"], "filled")
+        self.assertEqual(needs["counts"]["ref_slots_filled"], 1)
+        total = sum(needs["counts"][k] for k in
+                    ("steps_filled", "steps_gap", "steps_blocked"))
+        self.assertEqual(total, len(needs["steps"]))
+
+    def test_art_needs_unknown_subject_is_a_plain_error(self):
+        got = self.call("art_needs", {"type": "hero", "id": "nobody"})
+        self.assertTrue(got.get("isError"))
 
     # ---- picture tools -------------------------------------------------------
 
