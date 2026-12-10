@@ -4969,10 +4969,13 @@ class Backend:
         """Render one clip from the subject's posed blend through the animate driver (Blender).
 
         The step's directions choice (8, 4 or 1) sets how many facings are rendered. A subject
-        with no posed blend yet gets the block mannequin (drivers.animate.write_pose) — the
-        designed starting pose — and the render proceeds from it. The per-facing sheets the
-        driver writes are registered as the clip; the frames stay on disk in the driver's
-        layout, where keyframes and sheet read them."""
+        with no posed blend is refused with a gate naming the missing blend and the step that
+        provides it (rig the kept body, or make the body first) — the block mannequin is never
+        substituted in silence. It renders only when the caller names it on purpose (the
+        action's mannequin choice), and that run's result and registered sheets are labelled
+        mannequin, where a run from the subject's own blend is labelled subject. The per-facing
+        sheets the driver writes are registered as the clip; the frames stay on disk in the
+        driver's layout, where keyframes and sheet read them."""
         from depthdriver.drivers import animate as animate_driver
 
         clip = str(args.get("clip") or "").strip()
@@ -4984,7 +4987,27 @@ class Backend:
         dirs = data.get("directions")
         dirs = int(dirs) if str(dirs) in ("1", "4", "8") else 8
         blend_dir = self.wip() / "blend"
-        if not (blend_dir / f"{subject_id}.blend").is_file() and not (blend_dir / f"{subject_id}-idle.blend").is_file():
+        posed = (blend_dir / f"{subject_id}.blend").is_file() \
+            or (blend_dir / f"{subject_id}-idle.blend").is_file()
+        model = "subject"
+        if not posed:
+            if not args.get("mannequin"):
+                gen_dir = self.wip() / "gen"
+                kept_body = gen_dir.is_dir() and any(gen_dir.glob(f"{subject_id}-*.glb"))
+                if kept_body:
+                    raise ApiError(409, f"Animate needs a posed model of {subject_id}. None exists "
+                                        "yet — the kept 3D body has not been rigged. Run 'Rig the 3D "
+                                        "body' first, or choose the block mannequin to animate the "
+                                        "stand-in instead.",
+                                   gate="rig", needed=["posed blend"], missing=["posed blend"],
+                                   cmd="animate")
+                raise ApiError(409, f"Animate needs a posed model of {subject_id}. None exists "
+                                    "yet — no 3D body has been kept for this subject. Make the 3D "
+                                    "body first, or choose the block mannequin to animate the "
+                                    "stand-in instead.",
+                               gate="body", needed=["posed blend"], missing=["posed blend"],
+                               cmd="animate")
+            model = "mannequin"
             job.emit("stage", "Posing the block mannequin", 10)
             try:
                 animate_driver.write_pose(self.game, subject_id, host=self.host)
@@ -5000,11 +5023,12 @@ class Backend:
         sheets = [folder / name for name in report.get("sheets") or []]
         sheets = [s for s in sheets if s.is_file()]
         job.emit("log", f"animate: {clip} — {report.get('frames')} frames, facings "
-                        + ", ".join(sorted((report.get("facings") or {}).keys())))
+                        + ", ".join(sorted((report.get("facings") or {}).keys()))
+                        + (", block mannequin stand-in" if model == "mannequin" else ""))
         job.check_cancel()  # a cancel asked during the render keeps the clip unregistered
-        return {"ok": True, "clip": clip, "frames": report.get("frames"),
+        return {"ok": True, "clip": clip, "model": model, "frames": report.get("frames"),
                 "facings": sorted((report.get("facings") or {}).keys()),
-                "added": self.register(subject_id, sheets, job, {"clip": clip})}
+                "added": self.register(subject_id, sheets, job, {"clip": clip, "model": model})}
 
     def _flatanim(self, job: Job, subject_id: str, args: dict) -> dict:
         """Make flat animation frames from the subject's one key picture.
