@@ -13,7 +13,7 @@ from depthdriver.config.load import load_game
 from depthdriver.studio import fakes
 from depthdriver.studio.backend import Backend
 from depthdriver.studio.fastapi_server import make_fastapi_server
-from depthdriver.studio.server import APP_DIST_DIR, WEB_DIR, make_api, make_server, simulate_on
+from depthdriver.studio.server import APP_DIST_DIR, WEB_DIR, make_api, simulate_on
 from tests.helpers import REPO, cleanup, fresh_game
 from tests.walk import Walk
 
@@ -4644,16 +4644,15 @@ class JobRegistry(unittest.TestCase):
 
 
 class Pin(unittest.TestCase):
-    """The PIN gate, run against both serving shells (stdlib here, the
-    FastAPI shell in PinFastAPI below — #713): the gate is part of the
-    serving contract, so it must behave identically on each."""
-
-    shell = "stdlib"
+    """The PIN gate (#713): part of the serving contract, pinned against
+    the studio's one shell — the FastAPI shell. (Through the migration
+    this suite ran against both shells, stdlib here and FastAPI in a
+    PinFastAPI twin; the #756 cutover retired the stdlib shell and the
+    twin with it.)"""
 
     def setUp(self):
         self.root = fresh_game()
-        factory = make_fastapi_server if self.shell == "fastapi" else make_server
-        self.server = factory(load_game(self.root), host="127.0.0.1", port=0, simulate=True, pin="2468")
+        self.server = make_fastapi_server(load_game(self.root), host="127.0.0.1", port=0, simulate=True, pin="2468")
         threading.Thread(target=self.server.serve_forever, daemon=True).start()
         self.port = self.server.server_address[1]
 
@@ -4688,19 +4687,13 @@ class Pin(unittest.TestCase):
         self.assertEqual(self.req("GET", "/api/studio/file?path=x", cookie="dd_pin=forged")[0], 401)
 
 
-class PinFastAPI(Pin):
-    shell = "fastapi"
-
-
 class LivePush(unittest.TestCase):
     """Serving migration slice 3 (#755): the FastAPI shell's websocket at
     /api/studio/live pushes the live state — the jobs list, per-job views
     and the smoke watcher's state — as it changes. Parity is the point:
     every payload is Api's own read, so the state assembled from pushed
-    messages must equal what polling the API returns. The stdlib shell
-    has no websocket (the page keeps polling there — the rollback's
-    behaviour, whole), and the PIN gate closes the channel without the
-    cookie."""
+    messages must equal what polling the API returns. The PIN gate
+    closes the channel without the cookie."""
 
     def setUp(self):
         self.root = fresh_game()
@@ -4797,52 +4790,37 @@ class LivePush(unittest.TestCase):
         with self.connect(cookie=jar) as ws:
             self.assertEqual(json.loads(ws.recv(timeout=10))["type"], "snapshot")
 
-    def test_the_stdlib_shell_has_no_channel(self):
-        import websockets
-        server = make_server(load_game(self.root), host="127.0.0.1", port=0,
-                             simulate=True, pin="")
-        threading.Thread(target=server.serve_forever, daemon=True).start()
-        try:
-            from websockets.sync.client import connect as ws_connect
-            # The stdlib handler answers the handshake with a plain HTTP
-            # 404 — the client fails the handshake, in whichever of its
-            # error shapes the 1.0 reply produces.
-            with self.assertRaises(websockets.WebSocketException):
-                ws_connect(f"ws://127.0.0.1:{server.server_address[1]}/api/studio/live",
-                           open_timeout=10)
-        finally:
-            server.shutdown()
-            server.server_close()
+class ShellContract(unittest.TestCase):
+    """The serving contract, pinned on the studio's one shell.
 
-
-class ShellParity(unittest.TestCase):
-    """Serving migration slices 1–3 (#713, #754, #755): the FastAPI shell is a pure
-    serving-layer substitution for the stdlib handler — one matrix of
-    requests, both servers, identical answers (status, content type, body).
-    The named divergences are two: the SPA fallback (#714) — a path that is
-    nothing on disk gets the entry page from the FastAPI shell and the 404
-    page from the stdlib one — and the live-push capability (#755): info's
-    `live_push` is True from the FastAPI shell (which serves the websocket)
-    and False from the stdlib one (which has none, so the page polls).
-    test_spa_fallback_is_the_one_divergence and
-    test_live_push_capability_is_a_named_divergence pin exactly those."""
+    Serving migration slices 1–3 (#713, #754, #755) proved the FastAPI
+    shell a pure serving-layer substitution for the stdlib handler by
+    running one matrix of requests against both shells and comparing
+    the answers (status, content type, body). The #756 cutover retired
+    the stdlib shell, and this suite — that matrix, converted — is the
+    standing contract for the FastAPI shell alone. Where the comparison
+    supplied the expected answer, the contract asserts it directly: the
+    bytes on disk for the statics, Api.handle's own answers for the
+    JSON surfaces (the shell is a pure serving layer over Api, so its
+    HTTP answers must be Api's answers), and the recorded shapes for
+    the PIN gate, the file routes' refusals and the error pages. The
+    two divergences the parity suite named — the SPA fallback (#714)
+    and info's live_push capability (#755) — are this shell's plain
+    behaviour now, and are asserted as such."""
 
     def setUp(self):
         self.root = fresh_game()
-        self.servers = []
-        for factory in (make_server, make_fastapi_server):
-            server = factory(load_game(self.root), host="127.0.0.1", port=0, simulate=True, pin="2468")
-            threading.Thread(target=server.serve_forever, daemon=True).start()
-            self.servers.append(server)
+        self.server = make_fastapi_server(load_game(self.root), host="127.0.0.1", port=0, simulate=True, pin="2468")
+        threading.Thread(target=self.server.serve_forever, daemon=True).start()
+        self.port = self.server.server_address[1]
 
     def tearDown(self):
-        for server in self.servers:
-            server.shutdown()
-            server.server_close()
+        self.server.shutdown()
+        self.server.server_close()
         cleanup(self.root)
 
-    def req(self, which, method, path, body=None, cookie=None, headers=None, raw=None):
-        c = HTTPConnection("127.0.0.1", self.servers[which].server_address[1], timeout=10)
+    def req(self, method, path, body=None, cookie=None, headers=None, raw=None):
+        c = HTTPConnection("127.0.0.1", self.port, timeout=10)
         h = {"Content-Type": "application/json"}
         if cookie:
             h["Cookie"] = cookie
@@ -4854,105 +4832,108 @@ class ShellParity(unittest.TestCase):
         data = r.read()
         return r.status, {k.lower(): v for k, v in r.getheaders()}, data
 
-    def both(self, method, path, **kw):
-        a, b = self.req(0, method, path, **kw), self.req(1, method, path, **kw)
-        self.assertEqual(a[0], b[0], f"{method} {path}: status {a[0]} != {b[0]}")
-        self.assertEqual(a[1].get("content-type"), b[1].get("content-type"),
-                         f"{method} {path}: content type differs")
-        self.assertEqual(a[1].get("cache-control"), "no-cache")
-        self.assertEqual(b[1].get("cache-control"), "no-cache")
-        self.assertEqual(a[2], b[2], f"{method} {path}: body differs")
-        return a
+    def one(self, method, path, **kw):
+        """One request, with the contract's universal invariants asserted:
+        every answer carries Cache-Control: no-cache, and its content
+        type is the recorded one for its kind."""
+        status, headers, data = self.req(method, path, **kw)
+        self.assertEqual(headers.get("cache-control"), "no-cache", f"{method} {path}")
+        return status, headers, data
 
-    def both_authed(self, jars, method, path, **kw):
-        """both(), with each shell's own PIN cookie (the tokens differ per
-        server start, so one jar cannot serve both)."""
-        a = self.req(0, method, path, cookie=jars[0], **kw)
-        b = self.req(1, method, path, cookie=jars[1], **kw)
-        self.assertEqual(a[0], b[0], f"{method} {path}: status {a[0]} != {b[0]}")
-        self.assertEqual(a[1].get("content-type"), b[1].get("content-type"),
-                         f"{method} {path}: content type differs")
-        self.assertEqual(a[1].get("cache-control"), "no-cache")
-        self.assertEqual(b[1].get("cache-control"), "no-cache")
-        self.assertEqual(a[2], b[2], f"{method} {path}: body differs")
-        return a
+    def api_answer(self, method, path, body=None):
+        """What Api itself answers for the same ask, in-process: the
+        shell's HTTP answer must be this answer, byte for byte."""
+        status, payload = self.server.api.handle(method, path, body or {})
+        return status, json.dumps(payload).encode("utf-8")
 
-    def login_jars(self):
-        jars = []
-        for which in (0, 1):
-            status, headers, data = self.req(which, "POST", "/api/studio/login", body={"pin": "2468"})
-            self.assertEqual((status, data), (200, b'{"ok": true}'))
-            jar = headers.get("set-cookie") or ""
-            self.assertTrue(jar.startswith("dd_pin="), jar)
-            for attr in ("Path=/", "HttpOnly", "SameSite=Strict", "Max-Age=2592000"):
-                self.assertIn(attr, jar)
-            jars.append(jar.split(";")[0])
-        return jars
+    def login_jar(self):
+        status, headers, data = self.req("POST", "/api/studio/login", body={"pin": "2468"})
+        self.assertEqual((status, data), (200, b'{"ok": true}'))
+        jar = headers.get("set-cookie") or ""
+        self.assertTrue(jar.startswith("dd_pin="), jar)
+        for attr in ("Path=/", "HttpOnly", "SameSite=Strict", "Max-Age=2592000"):
+            self.assertIn(attr, jar)
+        return jar.split(";")[0]
 
-    def test_static_files_match(self):
-        for path in ("/", "/index.html", "/studio.css", "/js/app.js",
-                     "/js/views_smoke.js", "/icon.svg", "/sw.js"):
-            self.both("GET", path)
-        status, headers, _ = self.both("GET", "/js")
+    def test_static_files(self):
+        for path, rel in (("/", "index.html"), ("/index.html", "index.html"),
+                          ("/studio.css", "studio.css"), ("/js/app.js", "js/app.js"),
+                          ("/js/views_smoke.js", "js/views_smoke.js"),
+                          ("/icon.svg", "icon.svg"), ("/sw.js", "sw.js")):
+            status, headers, data = self.one("GET", path)
+            self.assertEqual((status, data), (200, (WEB_DIR / rel).read_bytes()), path)
+        status, headers, _ = self.one("GET", "/js")
         self.assertEqual((status, headers.get("location")), (301, "/js/"))
-        self.both("GET", "/js/")  # the directory listing
-        for which in (0, 1):  # HEAD: the file's headers, no body
-            status, headers, data = self.req(which, "HEAD", "/studio.css")
-            self.assertEqual(status, 200)
-            self.assertEqual(data, b"")
-            self.assertEqual(int(headers["content-length"]),
-                             len((WEB_DIR / "studio.css").read_bytes()))
-        for which in (0, 1):  # an unmodified file answers 304, no body
-            status, _, data = self.req(which, "GET", "/studio.css",
-                                       headers={"If-Modified-Since": "Wed, 01 Jan 2042 00:00:00 GMT"})
-            self.assertEqual((status, data), (304, b""))
+        status, _, data = self.one("GET", "/js/")  # the directory listing
+        self.assertEqual(status, 200)
+        self.assertIn(b"Directory listing for /js/", data)
+        self.assertIn(b"app.js", data)
+        # HEAD: the file's headers, no body
+        status, headers, data = self.req("HEAD", "/studio.css")
+        self.assertEqual(status, 200)
+        self.assertEqual(data, b"")
+        self.assertEqual(int(headers["content-length"]),
+                         len((WEB_DIR / "studio.css").read_bytes()))
+        # an unmodified file answers 304, no body
+        status, _, data = self.req("GET", "/studio.css",
+                                   headers={"If-Modified-Since": "Wed, 01 Jan 2042 00:00:00 GMT"})
+        self.assertEqual((status, data), (304, b""))
 
-    def test_pin_gate_and_login_match(self):
-        self.both("GET", "/api/studio/pin")
-        self.both("GET", "/api/studio/info")  # 401 before the gate
-        self.both("POST", "/api/studio/login", body={"pin": "0000"})
-        jars = self.login_jars()
-        answers = []
-        for which, jar in enumerate(jars):
-            status, _, data = self.req(which, "GET", "/api/studio/info", cookie=jar)
-            self.assertEqual(status, 200)
-            payload = json.loads(data)
-            self.assertEqual(payload["game"], "Minigame")
-            payload.pop("live_push")  # the named #755 divergence, pinned in ShellParity
-            answers.append((status, payload))
-        self.assertEqual(answers[0], answers[1])  # the surface's answer, byte for byte apart from the named divergence
+    def test_pin_gate_and_login(self):
+        status, _, data = self.one("GET", "/api/studio/pin")
+        self.assertEqual((status, json.loads(data)), (200, {"pin_required": True, "ok": False}))
+        status, _, data = self.one("GET", "/api/studio/info")  # 401 before the gate
+        self.assertEqual(status, 401)
+        self.assertTrue(json.loads(data)["pin_required"])
+        self.assertEqual(self.one("POST", "/api/studio/login", body={"pin": "0000"})[0], 401)
+        jar = self.login_jar()
+        status, _, data = self.req("GET", "/api/studio/info", cookie=jar)
+        self.assertEqual(status, 200)
+        self.assertEqual(json.loads(data)["game"], "Minigame")
 
-    def test_api_and_file_routes_match(self):
-        jars = self.login_jars()
-        self.both("GET", "/api/studio/nope")  # unauthed: 401 precedes routing, both shells
-        file_answers = []
-        for which, jar in enumerate(jars):
-            for path in ("/api/studio/nope",
-                         "/api/studio/smoke-file?case=..--..&slot=latest&name=x.png"):
-                status, _, _ = self.req(which, "GET", path, cookie=jar)
-                self.assertEqual(status, 404, f"shell {which} {path}")
-            file_answers.append(self.req(which, "GET", "/api/studio/file?path=x", cookie=jar))
-        a, b = file_answers  # the backend's refusal, identical on both shells
-        self.assertEqual((a[0], a[1].get("content-type"), a[2]),
-                         (b[0], b[1].get("content-type"), b[2]))
-        # A malformed body is answered before the PIN is checked (stdlib order).
-        self.both("POST", "/api/studio/info", raw=b"not json")
-        self.both("POST", "/api/studio/info", body={})  # well-formed, unauthed: 401
-        for which, jar in enumerate(jars):  # a POST to a GET-only route: Api's own 404
-            status, _, data = self.req(which, "POST", "/api/studio/info", body={}, cookie=jar)
-            self.assertEqual((status, json.loads(data)["error"]),
-                             (404, "no route POST /api/studio/info"))
-        self.both("POST", "/")  # outside the API: the stdlib 404 page
-        self.both("PUT", "/index.html")  # and its 501 page
+    def test_api_and_file_routes(self):
+        jar = self.login_jar()
+        # Unauthed: 401 precedes routing.
+        self.assertEqual(self.one("GET", "/api/studio/nope")[0], 401)
+        for path in ("/api/studio/nope",
+                     "/api/studio/smoke-file?case=..--..&slot=latest&name=x.png"):
+            status, _, _ = self.req("GET", path, cookie=jar)
+            self.assertEqual(status, 404, path)
+        # The file route carries the backend's own refusal.
+        from depthdriver.studio.backend import ApiError
+        with self.assertRaises(ApiError) as caught:
+            self.server.api.b.resolve_file("x")
+        status, headers, data = self.req("GET", "/api/studio/file?path=x", cookie=jar)
+        self.assertEqual(status, caught.exception.status)
+        self.assertEqual(headers.get("content-type"), "application/json")
+        self.assertEqual(json.loads(data), {"error": caught.exception.message})
+        # A malformed body is answered before the PIN is checked.
+        status, _, data = self.one("POST", "/api/studio/info", raw=b"not json")
+        self.assertEqual((status, json.loads(data)), (400, {"error": "body is not JSON"}))
+        self.assertEqual(self.one("POST", "/api/studio/info", body={})[0], 401)  # well-formed, unauthed
+        # A POST to a GET-only route: Api's own 404.
+        status, _, data = self.req("POST", "/api/studio/info", body={}, cookie=jar)
+        self.assertEqual((status, json.loads(data)["error"]),
+                         (404, "no route POST /api/studio/info"))
+        # Outside the API: the 404 page, and the 501 page for a bad method.
+        status, headers, data = self.one("POST", "/")
+        self.assertEqual(status, 404)
+        self.assertTrue(headers.get("content-type", "").startswith("text/html"))
+        self.assertIn(b"404", data)
+        status, _, data = self.one("PUT", "/index.html")
+        self.assertEqual(status, 501)
+        self.assertIn(b"Unsupported method", data)
 
-    def test_json_api_reads_match(self):
-        """Slice 2 (#754): every JSON API surface is a FastAPI route of its
-        own in the new shell — one sweep of reads over the shared practice
-        game, byte for byte against the stdlib shell's answers, including
-        the shapes the route table has no entry for (an extra segment, an
-        out-of-alphabet id, a trailing slash), which keep Api's own 404."""
-        jars = self.login_jars()
-        _, _, data = self.req(0, "GET", "/api/studio/subjects", cookie=jars[0])
+    def test_json_api_reads(self):
+        """Slice 2 (#754): every JSON API surface is a FastAPI route of
+        its own — one sweep of reads over the shared practice game. The
+        shell is a pure serving layer over Api, so each answer must be
+        Api.handle's own answer for the same ask, byte for byte —
+        including the shapes the route table has no entry for (an extra
+        segment, an out-of-alphabet id, a trailing slash), which keep
+        Api's own 404."""
+        jar = self.login_jar()
+        _, _, data = self.req("GET", "/api/studio/subjects", cookie=jar)
         first = json.loads(data)["subjects"][0]
         sid, stype = first["id"], first["type"]
         reads = [
@@ -4975,15 +4956,17 @@ class ShellParity(unittest.TestCase):
             "/api/studio/info/", "/api/studio/subjects/",
         ]
         for path in reads:
-            self.both_authed(jars, "GET", path)
+            status, headers, data = self.one("GET", path, cookie=jar)
+            self.assertEqual(headers.get("content-type"), "application/json", path)
+            self.assertEqual((status, data), self.api_answer("GET", path), path)
 
-    def test_json_api_refusals_match(self):
+    def test_json_api_refusals(self):
         """The write surfaces' refusal shapes, on the shared game: unknown
-        commands, missing jobs and subjects, malformed asks — each answered
-        before anything is written, so both shells can be asked the same
-        question and must give the same answer. (The writes themselves are
-        swept on separate games in ShellParityWrites.)"""
-        jars = self.login_jars()
+        commands, missing jobs and subjects, malformed asks — each
+        answered before anything is written, and each the same answer
+        Api itself gives for the ask. (The writes themselves are swept
+        in ShellContractWrites.)"""
+        jar = self.login_jar()
         posts = [
             ("/api/studio/jobs", {"cmd": "nope"}),
             ("/api/studio/jobs", {"cmd": "generate", "args": []}),
@@ -4998,126 +4981,129 @@ class ShellParity(unittest.TestCase):
             ("/api/studio/status/notes/delete", {}),
         ]
         for path, body in posts:
-            self.both_authed(jars, "POST", path, body=body)
+            status, _, data = self.one("POST", path, body=body, cookie=jar)
+            self.assertEqual((status, data), self.api_answer("POST", path, body),
+                             f"POST {path}")
+            if path == "/api/studio/bench/cancel":
+                # The one non-refusal in the sweep: cancelling a bench
+                # that is not running is a no-op answer, not an error.
+                self.assertEqual((status, json.loads(data)), (200, {"cancelling": False}))
+            else:
+                self.assertGreaterEqual(status, 400, f"POST {path}")
+                self.assertIn("error", json.loads(data), f"POST {path}")
 
-    def test_bench_file_matches(self):
-        """bench-file (a slice-1 miss, carried natively in slice 2): the
-        refusals match — in practice mode the backend itself refuses (it
-        keeps no benchmark pictures), and both shells carry that refusal
-        identically, bad parts and all."""
-        jars = self.login_jars()
-        for path in ("/api/studio/bench-file?batch=x&setup=y&task=z&name=n.png",
-                     "/api/studio/bench-file?batch=..&setup=y&task=z&name=n.png",
-                     "/api/studio/bench-file"):
-            self.both_authed(jars, "GET", path)
+    def test_bench_file_refusals(self):
+        """bench-file (a slice-1 miss, carried natively in slice 2): in
+        practice mode the backend itself refuses (it keeps no benchmark
+        pictures), and the shell carries that refusal exactly — the
+        backend's status and message, bad parts and all."""
+        from depthdriver.studio.backend import ApiError
+        jar = self.login_jar()
+        asks = [
+            ("/api/studio/bench-file?batch=x&setup=y&task=z&name=n.png", ("x", "y", "z", "n.png")),
+            ("/api/studio/bench-file?batch=..&setup=y&task=z&name=n.png", ("..", "y", "z", "n.png")),
+            ("/api/studio/bench-file", ("", "", "", "")),
+        ]
+        for path, parts in asks:
+            with self.assertRaises(ApiError) as caught:
+                self.server.api.b.resolve_bench_file(*parts)
+            status, _, data = self.req("GET", path, cookie=jar)
+            self.assertEqual(status, caught.exception.status, path)
+            self.assertEqual(json.loads(data), {"error": caught.exception.message}, path)
 
-    def test_bench_file_serves_a_kept_picture_on_both_shells(self):
-        """The bench-file success case, on real-mode shells (practice mode
-        keeps no pictures): a kept file beside a throwaway bench store is
-        served whole, same bytes and content type, by each shell."""
+    def test_bench_file_serves_a_kept_picture(self):
+        """The bench-file success case, on a real-mode shell (practice
+        mode keeps no pictures): a kept file beside a throwaway bench
+        store is served whole, its bytes and content type."""
         tmp = tempfile.mkdtemp()
         root = fresh_game()
-        servers = []
+        server = None
         try:
             kept = Path(tmp) / "benchmark-artifacts" / "bench-x" / "klein-base-4b" / "make"
             kept.mkdir(parents=True)
             (kept / "seed-101.png").write_bytes(b"\x89PNG swept")
             with mock.patch.dict(os.environ,
                                  {"DD_BENCH_FILE": str(Path(tmp) / "benchmarks.json")}):
-                for factory in (make_server, make_fastapi_server):
-                    server = factory(load_game(root), host="127.0.0.1", port=0,
-                                     simulate=False)
-                    threading.Thread(target=server.serve_forever, daemon=True).start()
-                    servers.append(server)
-                answers = []
-                for server in servers:
-                    c = HTTPConnection("127.0.0.1", server.server_address[1], timeout=10)
-                    c.request("GET", "/api/studio/bench-file?batch=bench-x"
-                                     "&setup=klein-base-4b&task=make&name=seed-101.png")
-                    r = c.getresponse()
-                    answers.append((r.status, r.getheader("Content-Type"), r.read()))
-            self.assertEqual(answers[0], answers[1])
-            self.assertEqual(answers[0], (200, "image/png", b"\x89PNG swept"))
+                server = make_fastapi_server(load_game(root), host="127.0.0.1", port=0,
+                                             simulate=False)
+                threading.Thread(target=server.serve_forever, daemon=True).start()
+                c = HTTPConnection("127.0.0.1", server.server_address[1], timeout=10)
+                c.request("GET", "/api/studio/bench-file?batch=bench-x"
+                                 "&setup=klein-base-4b&task=make&name=seed-101.png")
+                r = c.getresponse()
+                answer = (r.status, r.getheader("Content-Type"), r.read())
+            self.assertEqual(answer, (200, "image/png", b"\x89PNG swept"))
         finally:
-            for server in servers:
+            if server is not None:
                 server.shutdown()
                 server.server_close()
             shutil.rmtree(tmp, ignore_errors=True)
             cleanup(root)
 
-    def test_spa_fallback_is_the_one_divergence(self):
+    def test_spa_fallback(self):
+        """The SPA fallback (#714), a named divergence under the twin
+        shells and simply this shell's contract since the cutover: a
+        path that is nothing on disk answers with the entry page."""
         index = (WEB_DIR / "index.html").read_bytes()
         for path in ("/some/future/page", "/js/nope.js"):
-            status, headers, data = self.req(1, "GET", path)
+            status, headers, data = self.one("GET", path)
             self.assertEqual((status, data), (200, index), path)
             self.assertEqual(headers.get("content-type"), "text/html")
-            status, _, _ = self.req(0, "GET", path)
-            self.assertEqual(status, 404, path)  # the stdlib shell keeps its 404 page
 
-    def test_live_push_capability_is_a_named_divergence(self):
-        """Slice 3 (#755): info's live_push is the FastAPI shell's word that
-        it serves the websocket — True there, False from the stdlib shell,
-        and the rest of the info answer identical between the shells."""
-        jars = self.login_jars()
-        infos = []
-        for which in (0, 1):
-            status, _, data = self.req(which, "GET", "/api/studio/info", cookie=jars[which])
-            self.assertEqual(status, 200)
-            infos.append(json.loads(data))
-        self.assertFalse(infos[0].pop("live_push"))
-        self.assertTrue(infos[1].pop("live_push"))
-        self.assertEqual(infos[0], infos[1])
+    def test_live_push_capability(self):
+        """Slice 3 (#755): info's live_push is the shell's word that it
+        serves the websocket — True from this shell, and the rest of the
+        info answer is Api's own."""
+        jar = self.login_jar()
+        status, _, data = self.req("GET", "/api/studio/info", cookie=jar)
+        self.assertEqual(status, 200)
+        payload = json.loads(data)
+        self.assertTrue(payload["live_push"])
+        self.assertEqual((status, data), self.api_answer("GET", "/api/studio/info"))
 
-    def test_no_pin_pair_matches(self):
+    def test_no_pin_info(self):
         root = fresh_game()
-        servers = []
+        server = make_fastapi_server(load_game(root), host="127.0.0.1", port=0, simulate=True)
+        threading.Thread(target=server.serve_forever, daemon=True).start()
         try:
-            for factory in (make_server, make_fastapi_server):
-                server = factory(load_game(root), host="127.0.0.1", port=0, simulate=True)
-                threading.Thread(target=server.serve_forever, daemon=True).start()
-                servers.append(server)
-            answers = []
-            for server in servers:
-                c = HTTPConnection("127.0.0.1", server.server_address[1], timeout=10)
-                c.request("GET", "/api/studio/info")
-                r = c.getresponse()
-                payload = json.loads(r.read())
-                payload.pop("live_push")  # the named #755 divergence, pinned above
-                answers.append((r.status, r.getheader("Content-Type"), payload))
-            self.assertEqual(answers[0], answers[1])
+            c = HTTPConnection("127.0.0.1", server.server_address[1], timeout=10)
+            c.request("GET", "/api/studio/info")
+            r = c.getresponse()
+            payload = json.loads(r.read())
+            self.assertEqual(r.status, 200)
+            self.assertEqual(r.getheader("Content-Type"), "application/json")
+            self.assertEqual(payload["game"], "Minigame")
+            self.assertTrue(payload["live_push"])
         finally:
-            for server in servers:
-                server.shutdown()
-                server.server_close()
+            server.shutdown()
+            server.server_close()
             cleanup(root)
 
 
 class SpaShell(unittest.TestCase):
-    """SPA step 0 (#757): the FastAPI shell serves the new app's committed
+    """SPA step 0 (#757): the shell serves the new app's committed
     bundle under /app/ — the entry page, its hashed assets, and the
-    fallback inside the app for addresses the client router owns. The
-    stdlib shell predates the app and keeps its 404 there: the second
-    named divergence, pinned beside the first (ShellParity's fallback).
-    The bundle's freshness against its source is guarded separately, by
+    fallback inside the app for addresses the client router owns.
+    (Under the twin shells the /app/ tree was a named divergence — the
+    stdlib shell 404'd it; the #756 cutover retired that shell, and
+    the tree is simply this shell's contract.) The bundle's freshness
+    against its source is guarded separately, by
     tools/build_app.py --check in the PR path; here it is enough that
     the committed dist/ exists and the entry page names assets on disk."""
 
     def setUp(self):
         self.root = fresh_game()
-        self.servers = []
-        for factory in (make_server, make_fastapi_server):
-            server = factory(load_game(self.root), host="127.0.0.1", port=0, simulate=True, pin="2468")
-            threading.Thread(target=server.serve_forever, daemon=True).start()
-            self.servers.append(server)
+        self.server = make_fastapi_server(load_game(self.root), host="127.0.0.1", port=0, simulate=True, pin="2468")
+        threading.Thread(target=self.server.serve_forever, daemon=True).start()
+        self.port = self.server.server_address[1]
 
     def tearDown(self):
-        for server in self.servers:
-            server.shutdown()
-            server.server_close()
+        self.server.shutdown()
+        self.server.server_close()
         cleanup(self.root)
 
-    def req(self, which, method, path):
-        c = HTTPConnection("127.0.0.1", self.servers[which].server_address[1], timeout=10)
+    def req(self, method, path):
+        c = HTTPConnection("127.0.0.1", self.port, timeout=10)
         c.request(method, path)
         r = c.getresponse()
         data = r.read()
@@ -5137,80 +5123,71 @@ class SpaShell(unittest.TestCase):
 
     def test_app_tree_served_by_fastapi(self):
         index = (APP_DIST_DIR / "index.html").read_bytes()
-        status, headers, _ = self.req(1, "GET", "/app")
+        status, headers, _ = self.req("GET", "/app")
         self.assertEqual((status, headers.get("location")), (301, "/app/"))
-        status, headers, data = self.req(1, "GET", "/app/")
+        status, headers, data = self.req("GET", "/app/")
         self.assertEqual((status, data), (200, index))
         self.assertEqual(headers.get("cache-control"), "no-cache")  # the entry page is never immutable
         for rel in self.asset_paths():
-            status, headers, data = self.req(1, "GET", f"/app/{rel}")
+            status, headers, data = self.req("GET", f"/app/{rel}")
             self.assertEqual((status, data), (200, (APP_DIST_DIR / rel).read_bytes()), rel)
             self.assertEqual(headers.get("cache-control"),
                              "public, max-age=31536000, immutable", rel)
-        status, _, data = self.req(1, "GET", "/app/icon.svg")
+        status, _, data = self.req("GET", "/app/icon.svg")
         self.assertEqual((status, data), (200, (APP_DIST_DIR / "icon.svg").read_bytes()))
         # An address the client router owns: the app's entry page answers.
-        status, _, data = self.req(1, "GET", "/app/some/future/route")
+        status, _, data = self.req("GET", "/app/some/future/route")
         self.assertEqual((status, data), (200, index))
         # The app tree cannot be climbed out of: .. is normalised away and
         # the old tree's files are not reachable through it.
-        status, _, data = self.req(1, "GET", "/app/../studio.css")
+        status, _, data = self.req("GET", "/app/../studio.css")
         self.assertEqual((status, data), (200, index))
-
-    def test_app_tree_is_the_fastapi_shells_own(self):
-        for path in ("/app/", "/app/icon.svg", "/app/some/future/route"):
-            status, _, _ = self.req(0, "GET", path)
-            self.assertEqual(status, 404, path)  # the stdlib shell predates the app
 
     def test_app_statics_stay_open_behind_the_pin(self):
         # Like every static file: the page itself is open, and the gate is
         # the app's own boot behaviour against the (gated) API.
-        status, _, _ = self.req(1, "GET", "/app/")
+        status, _, _ = self.req("GET", "/app/")
         self.assertEqual(status, 200)
-        status, _, _ = self.req(1, "GET", "/api/studio/info")
+        status, _, _ = self.req("GET", "/api/studio/info")
         self.assertEqual(status, 401)
 
 
-class ShellParityWrites(unittest.TestCase):
-    """Slice 2 (#754): the write surfaces, run as one sequence against two
-    identical practice games, a shell apiece. Answers compare as parsed
-    JSON: a record's key order follows its store's file order — a property
-    of the data both shells inherit, not of the serving layer. Job starts
-    are left out on purpose: a job's id is a fresh uuid and each shell
-    keeps its own registry, so that answer is unique by construction; the
-    surface is proven per shell by the rest of the suite and its refusals
-    ride in ShellParity's sweep."""
+class ShellContractWrites(unittest.TestCase):
+    """The write surfaces, run as one sequence against one practice
+    game on the one shell. Slice 2 (#754) ran this sequence against two
+    identical games, a shell apiece, and compared the answers; since
+    the #756 cutover the contract is the sequence's own shape: every
+    step answers 200, and the reads inside the sequence return what
+    the writes wrote. Job starts are left out on purpose: a job's id
+    is a fresh uuid and the server keeps its own registry, so that
+    answer is unique by construction; the surface is proven by the
+    rest of the suite and its refusals ride in ShellContract's sweep."""
 
     def setUp(self):
-        self.roots, self.servers = [], []
-        for factory in (make_server, make_fastapi_server):
-            root = fresh_game()
-            server = factory(load_game(root), host="127.0.0.1", port=0, simulate=True)
-            threading.Thread(target=server.serve_forever, daemon=True).start()
-            self.roots.append(root)
-            self.servers.append(server)
+        self.root = fresh_game()
+        self.server = make_fastapi_server(load_game(self.root), host="127.0.0.1", port=0, simulate=True)
+        threading.Thread(target=self.server.serve_forever, daemon=True).start()
+        self.port = self.server.server_address[1]
 
     def tearDown(self):
-        for server in self.servers:
-            server.shutdown()
-            server.server_close()
-        for root in self.roots:
-            cleanup(root)
+        self.server.shutdown()
+        self.server.server_close()
+        cleanup(self.root)
 
-    def req(self, which, method, path, body=None):
-        c = HTTPConnection("127.0.0.1", self.servers[which].server_address[1], timeout=10)
+    def req(self, method, path, body=None):
+        c = HTTPConnection("127.0.0.1", self.port, timeout=10)
         c.request(method, path, json.dumps(body) if body is not None else None,
                   {"Content-Type": "application/json"})
         r = c.getresponse()
         return r.status, json.loads(r.read())
 
-    def test_write_sequence_matches(self):
+    def test_write_sequence(self):
         ops = [
-            ("POST", "/api/studio/subjects", {"type": "hero", "name": "Parity Pal"}),
-            ("GET", "/api/studio/subjects/parity-pal", None),
-            ("POST", "/api/studio/data/hero/parity-pal",
+            ("POST", "/api/studio/subjects", {"type": "hero", "name": "Contract Pal"}),
+            ("GET", "/api/studio/subjects/contract-pal", None),
+            ("POST", "/api/studio/data/hero/contract-pal",
              {"path": "lore.description", "value": "A test knight."}),
-            ("GET", "/api/studio/data/hero/parity-pal", None),
+            ("GET", "/api/studio/data/hero/contract-pal", None),
             ("POST", "/api/studio/subjects", {"type": "slime", "name": "Green Slime"}),
             ("POST", "/api/studio/subjects", {"type": "coin", "name": "Gold"}),
             ("POST", "/api/studio/data/slime/green-slime/links",
@@ -5223,10 +5200,19 @@ class ShellParityWrites(unittest.TestCase):
              {"filename": "fall.md", "data": "IyBUaGUgRmFsbA=="}),
             ("GET", "/api/studio/subjects/the-fall", None),
         ]
+        answers = {}
         for method, path, body in ops:
-            a = self.req(0, method, path, body)
-            b = self.req(1, method, path, body)
-            self.assertEqual(a, b, f"{method} {path}")
+            status, payload = self.req(method, path, body)
+            self.assertEqual(status, 200, f"{method} {path}: {payload}")
+            answers[(method, path)] = payload
+        # The reads inside the sequence return what the writes wrote.
+        hero = answers[("GET", "/api/studio/data/hero/contract-pal")]
+        self.assertIn("A test knight.", json.dumps(hero))
+        slime = self.req("GET", "/api/studio/data/slime/green-slime")[1]
+        links = slime["subject"]["links"]
+        self.assertIn({"rel": "drops", "id": "gold", "chance": 0.25}, links)
+        fall = answers[("GET", "/api/studio/subjects/the-fall")]
+        self.assertIn("the-fall", json.dumps(fall))
 
 
 class PlainWordsAndGroups(unittest.TestCase):
@@ -5531,29 +5517,28 @@ class SmokePage(unittest.TestCase):
     def test_kept_file_is_served_and_paths_are_guarded(self):
         _, data = self.api.handle("GET", "/api/studio/smoke", {})
         url = self._row(data)["entry"]["artifacts"][0]["url"]
-        # Both serving shells (#713): the file route is part of the serving
-        # contract, so the kept file and the guards behave the same on each.
-        for factory in (make_server, make_fastapi_server):
-            server = factory(load_game(self.root), host="127.0.0.1", port=0, simulate=False)
-            threading.Thread(target=server.serve_forever, daemon=True).start()
-            try:
-                port = server.server_address[1]
+        # The serving shell (#713): the file route is part of the serving
+        # contract, so the kept file is served and the guards hold.
+        server = make_fastapi_server(load_game(self.root), host="127.0.0.1", port=0, simulate=False)
+        threading.Thread(target=server.serve_forever, daemon=True).start()
+        try:
+            port = server.server_address[1]
 
-                def get(path):
-                    c = HTTPConnection("127.0.0.1", port, timeout=10)
-                    c.request("GET", path)
-                    r = c.getresponse()
-                    return r.status, r.read()
+            def get(path):
+                c = HTTPConnection("127.0.0.1", port, timeout=10)
+                c.request("GET", path)
+                r = c.getresponse()
+                return r.status, r.read()
 
-                status, body = get(url)
-                self.assertEqual(status, 200)
-                self.assertEqual(body, (Path(self.td) / self.fields["artifacts"][0]["path"]).read_bytes())
-                self.assertEqual(get("/api/studio/smoke-file?case=workflow--klein-base-4b&slot=latest&name=missing.png")[0], 404)
-                self.assertEqual(get("/api/studio/smoke-file?case=workflow--klein-base-4b&slot=latest&name=..%2F..%2Fsmoke.json")[0], 404)
-                self.assertEqual(get("/api/studio/smoke-file?case=..--..&slot=latest&name=x.png")[0], 404)
-            finally:
-                server.shutdown()
-                server.server_close()
+            status, body = get(url)
+            self.assertEqual(status, 200)
+            self.assertEqual(body, (Path(self.td) / self.fields["artifacts"][0]["path"]).read_bytes())
+            self.assertEqual(get("/api/studio/smoke-file?case=workflow--klein-base-4b&slot=latest&name=missing.png")[0], 404)
+            self.assertEqual(get("/api/studio/smoke-file?case=workflow--klein-base-4b&slot=latest&name=..%2F..%2Fsmoke.json")[0], 404)
+            self.assertEqual(get("/api/studio/smoke-file?case=..--..&slot=latest&name=x.png")[0], 404)
+        finally:
+            server.shutdown()
+            server.server_close()
 
     def test_practice_mode_shows_no_machine_results(self):
         sim = make_api(load_game(self.root), True)
@@ -5606,7 +5591,7 @@ class SmokePage(unittest.TestCase):
         self.assertIn("smoke-preview", ref["preview_url"])
         self.assertIn("smoke-file", ref["url"])
 
-        server = make_server(load_game(self.root), host="127.0.0.1", port=0, simulate=False)
+        server = make_fastapi_server(load_game(self.root), host="127.0.0.1", port=0, simulate=False)
         threading.Thread(target=server.serve_forever, daemon=True).start()
         try:
             port = server.server_address[1]

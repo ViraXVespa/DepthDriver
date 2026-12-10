@@ -148,8 +148,8 @@ export async function start(cmd, subject, args, opts = {}) {
 // state. While the socket is live the poll loops stand down (maybePoll);
 // the moment it drops they resume and a reconnect is tried on a slow beat.
 // The socket is only attempted where info's live_push offers it — the
-// stdlib shell and the static demo never offer it, and there polling is
-// simply the way of things, unchanged. A watcher push carries no page data of
+// static demo never offers it, and there polling is simply the way of
+// things, unchanged. A watcher push carries no page data of
 // its own: it nudges the open page's own refresh (live.js), which re-reads
 // the page's payload — the Smoke page's watcher line included — exactly
 // as its slow beat would, just now instead of in a few seconds.
@@ -171,9 +171,9 @@ function applyWatcher(watcher) {
 export function connectPush() {
   if (socket || typeof WebSocket === "undefined") return;
   // Only where the shell offers the channel: info's live_push is the
-  // FastAPI shell's word for it. Asking a shell that has none (the stdlib
-  // rollback, the static demo) would fail the handshake noisily in the
-  // console on every page — and there polling is the way of things anyway.
+  // shell's word for it. Asking a surface that has none (the static demo)
+  // would fail the handshake noisily in the console on every page — and
+  // there polling is the way of things anyway.
   if (!app.info || !app.info.live_push) return;
   let url;
   try {

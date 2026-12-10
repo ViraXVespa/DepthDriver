@@ -95,7 +95,24 @@ mostly prose in `design/`.
   record pair that still holds a mirrored copy of such a relation shows the neighbour once, not twice;
   the copy itself remains `dd migrate`'s to tidy. The data layer's `remove_link` takes a pair's link
   down whole — the stored copy and, unless both copies carry values (two links, not a copy), the
-  mirrored copy too — from whichever side it is named.
+  mirrored copy too — from whichever side it is named. A stored link's values are corrected in place
+  by `update_link` (`dd data link-update`, MCP `update_link`): the new values are stated whole, as
+  `add_link` states them, and checked by the same prop validation before anything is written, so a
+  correction that does not fit leaves the link as it was — where removing the link and adding it
+  again would leave the pair unlinked when the re-add refuses. The link keeps its place in the
+  record's list; a symmetric link stored on the other record, and a mirrored pair carrying the same
+  values on both copies, are updated as the one link they are.
+
+  Stored links are validated when written; reads never re-check them, so narrowing a declaration —
+  a type removed from a list, a prop dropped, a choice list tightened, a relation renamed — would
+  leave stored links that no longer fit, flagged by nothing. `dd check` sweeps them (shipped, #774):
+  for a stored link whose relation is declared, an end of the wrong type, a prop the relation does
+  not declare, a value of the wrong kind or shape (a choice value outside the declared list, a
+  list-valued prop stored as one bare value), a missing required prop, or more links of the relation
+  than its `max` is a problem naming subject, relation and target. A stored link whose relation is
+  not declared, in a game that declares others, is a note, not a problem — it reads as untyped, the
+  designed fallback — but a rename is what an undeclared name usually means after an edit, so the
+  sweep makes it visible instead of silent. A game that declares no relations sweeps clean.
 - **Assets** stay what they are: approved files next to the record and export outputs. A facet can reference an
   asset (`icon: {subject: ui/ash-bell-icon}`) through a relation, not a path.
 
@@ -217,6 +234,18 @@ mostly prose in `design/`.
   enemy/wolf` (neighbors), `dd data upload-lore fall.md` (a markdown file becomes a lore subject),
   `dd data tags <type>/<id>` (the tags a prompt can reference for one subject),
   `dd data suggest-tags <type>/<id>` (tag suggestions from the local model; saves nothing). Every write goes through the same validation the studio uses.
+- **Querying links across the game (shipped, relation-model slice 4).** `graph` reads one subject at a
+  time; the query the prop grammar makes worth asking — "every `protects` link whose stance includes
+  `lethal`" — spans the whole game. The data layer's `find_links(store, rel=None, prop=None,
+  value=None, from_ref=None, to_ref=None, from_type=None, to_type=None)` returns every stored link
+  matching all the filters given: the relation, the from/to subject (as `type/id`) or type, and one
+  prop condition — a prop name alone asks that the link carry it; with a value, the prop must equal
+  it, or hold it when the stored value is a list (a `many` prop like `stance`). Each result names the
+  from-subject, the relation, the target and the link's whole props. A link is stored once, so it is
+  returned once, in its stored direction. The surfaces wrap it the way they wrap `graph`: `dd data
+  links [--rel R] [--from type/id] [--to type/id] [--from-type T] [--to-type T] [--prop name[=value]]
+  [--json]` and the MCP server's read-only `links` tool, and the three answer identically on the same
+  store because they share the one function.
 - A subject's step changes are data too: `dd data set <type>/<id> chain.edits '<json list>'` replaces the
   subject's chain edits (the same list the studio's steps editor writes), checked against the chain before
   anything is written; `dd check` sweeps every subject's edits and names the ones that no longer fit.
