@@ -2812,8 +2812,6 @@ def real_mode_scenario(p, browser, game: Path, shots: Path, tag: str) -> Run:
         first = ctx["first"]
         item = pg.locator(".smoke-review-item")
         pair = item.locator(".smoke-pair")
-        given_media = item.locator(".smoke-media", has_text="Given")
-        made_media = item.locator(".smoke-media", has_text="Made")
         chip_eq = pg.locator(".smoke-toparea .smoke-view-controls button.chip",
                              has_text="Same size")
         browser = pg.locator("details.smoke-review-browser")
@@ -2854,7 +2852,27 @@ def real_mode_scenario(p, browser, game: Path, shots: Path, tag: str) -> Run:
         assert pair.locator(".smoke-input").count() == 0
         assert item.locator(".smoke-results-area .smoke-media-head").count() == 0
         assert "The test card" not in item.inner_text()
-        assert made_media.locator(".smoke-img").is_visible()
+        # The made picture stands, and can be looked at: it loads
+        # lazily below the fold, so scroll it into view the way a
+        # person scrolling to it does, and let it arrive. (The
+        # scroll is an evaluate: Playwright's own scroll-into-view
+        # waits for a stable box, and a lazy picture has no box
+        # until the scroll that loads it — the two wait on each
+        # other and time out.) The picture is found in the pair
+        # itself, never by its "Made" heading: the heading leaves
+        # with the references (asserted just above), so a locator
+        # keyed on the heading's words matches nothing once the
+        # references are off — the first form of this step read
+        # the made side through exactly that locator and failed
+        # on the empty match, not on the picture. With the
+        # references off, the pair's first picture is the made one.
+        made_img = pair.locator(".smoke-img").first
+        made_img.evaluate("i => i.scrollIntoView({block: 'center'})")
+        for _ in range(24):
+            if made_img.is_visible():
+                break
+            pg.wait_for_timeout(250)
+        assert made_img.is_visible()
         assert item.locator("details.smoke-prompt-area").count() == 1
         spa_tap(refs_chip)
         for _ in range(8):
@@ -3245,6 +3263,23 @@ def real_mode_scenario(p, browser, game: Path, shots: Path, tag: str) -> Run:
         # keeps its made picture but loses the heading that
         # labels it, and the group's grid of made pictures
         # stands untouched. Back on, the heading returns.
+        # The step's premise is the references ON at its start,
+        # and the view settings persist across the whole
+        # scenario's steps (the surface keeps them in
+        # localStorage), so the step stands them on itself
+        # rather than inheriting whatever an earlier step left —
+        # a sibling step's abort used to leave them off and this
+        # step failed on the missing heading before it ever
+        # reached the toggle it exists to exercise.
+        refs_chip = pg.locator(".smoke-toparea button.chip",
+                               has_text="Reference pictures")
+        if refs_chip.inner_text().endswith("off"):
+            spa_tap(refs_chip)
+            for _ in range(8):
+                if refs_chip.inner_text().endswith("on"):
+                    break
+                pg.wait_for_timeout(250)
+        assert refs_chip.inner_text().endswith("on"), refs_chip.inner_text()
         edit = open_group("2 cases")
         member = edit.locator(".smoke-group-member").first
         # The record fold can be re-shut by a refetch landing
@@ -3257,8 +3292,6 @@ def real_mode_scenario(p, browser, game: Path, shots: Path, tag: str) -> Run:
                 break
             pg.wait_for_timeout(250)
         assert member.locator(".smoke-pair .smoke-media-head", has_text="Made").count() == 1
-        refs_chip = pg.locator(".smoke-toparea button.chip",
-                               has_text="Reference pictures")
         spa_tap(refs_chip)
         for _ in range(24):
             if member.locator(".smoke-pair .smoke-media-head").count() == 0:
@@ -3292,10 +3325,11 @@ def real_mode_scenario(p, browser, game: Path, shots: Path, tag: str) -> Run:
         # sharing its ask with itself: the ask stands once, at
         # the group, and the member does not repeat it.
         # (Reaching the still's group needs a summary tap on a
-        # closed group — the switch that issue #994 tracks: on
-        # the surface as it stands the tap reverts and the first
-        # group stays open, so this is where this step stops
-        # until #994 lands.)
+        # closed group — the switch issue #994 tracked, fixed
+        # in this PR: a group's toggle report now carries the
+        # group's own key, so the previous group's closing can
+        # no longer undo the selection the tap just made. This
+        # step's second half is the switch's standing proof.)
         edit = open_group("2 cases")
         assert "These cases were not all asked the same thing" in edit.inner_text(), \
             "the edit group does not word that its members were asked different things"
@@ -3478,11 +3512,13 @@ def real_mode_scenario(p, browser, game: Path, shots: Path, tag: str) -> Run:
         # worded note) and keeps a merely-flagged group standing
         # open, which pass 3 asserts as its shape; and the passes
         # walk the groups in presentation order (skip, then review,
-        # then flag where it stands, then skip again to wrap)
-        # because a closed group's summary cannot be tapped open —
-        # the switch reverts (issue #994) — so the stand's own
-        # advance is the only road between groups, and each pass
-        # works the group the previous pass presented.
+        # then flag where it stands, then skip again to wrap),
+        # because the stand's own advance is this scenario's
+        # subject: each pass works the group the previous pass
+        # presented. (The walk was once also the ONLY road
+        # between groups — a closed group's summary could not be
+        # tapped open, issue #994 — but that switch is fixed in
+        # this PR; the groups scenario above proves it.)
         from PIL import Image
 
         from depthdriver.smoke import artifacts as smoke_artifacts
@@ -3597,10 +3633,10 @@ def real_mode_scenario(p, browser, game: Path, shots: Path, tag: str) -> Run:
         presented = ctx["presented"]
         g1, g2, g3 = ctx["order"]
         # The passes walk the groups in the order the surface
-        # presents them: a group can only be worked when it
-        # stands presented, because a closed group's summary
-        # cannot be opened by tapping it (issue #994) — the
-        # stand's own advance is the only road between groups.
+        # presents them: a group is worked when it stands
+        # presented, because the stand's own advance is what
+        # this scenario exercises — each pass takes the group
+        # the previous pass's act presented.
         # Pass 1 — skip the first group: it sinks to the back
         # of the queue, and the second group presents itself.
         first = card(g1)
