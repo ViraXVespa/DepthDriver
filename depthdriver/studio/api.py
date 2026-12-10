@@ -22,16 +22,43 @@ from depthdriver.data import tag_pool as data_tags
 from depthdriver.data import upload_lore as data_upload_lore
 
 from .backend import ApiError, Backend, NotWired
+from .substrate import Substrate
 
 PREFIX = "/api/studio"
 # Actions that build on earlier work: if something earlier changed, the page asks first.
 SOFT_CMDS = {"review", "correct", "tune", "frame", "smooth", "body", "edit"}
 
 
+def _ticker_watcher(watch: dict) -> dict:
+    """The smoke watcher's present work, in the header ticker's terms
+    (issue #888): the watch's activity record — running or reviewing a
+    named case, or waiting between cases — carried beside the server's
+    queue read, so the ticker's words can name the watcher's work as
+    work. A live watch whose record names no activity (a watch from
+    before activity recording) reads "live": a watch is running, and
+    the ticker may not call the studio idle over it, but it does not
+    guess at work the record does not name."""
+    activity = watch.get("activity") or {}
+    kind = activity.get("kind")
+    if kind in ("running", "reviewing"):
+        return {"kind": kind,
+                "label": activity.get("label") or activity.get("case"),
+                "since": activity.get("since")}
+    if kind == "waiting":
+        return {"kind": "waiting"}
+    return {"kind": "live"}
+
+
 class Api:
-    def __init__(self, backend: Backend, registry: Registry) -> None:
+    def __init__(self, backend: Backend, registry: Registry, *,
+                 substrate: Substrate | None = None) -> None:
         self.b = backend
         self.jobs = registry
+        # The substrate stamp is captured here, at the studio's build —
+        # the moment the serving process starts is the moment its code
+        # is fixed (issue #843). A handed-in stamp is the tests' and
+        # the demo build's seam.
+        self.substrate = substrate if substrate is not None else Substrate()
         self._start_lock = threading.Lock()
         sid = r"(?P<sid>[a-z0-9_-]+)"
         self.routes = [
@@ -157,8 +184,13 @@ class Api:
         # shell sets the attribute when it builds its Api (#755); a
         # surface that never builds one (the static demo) answers False
         # and the page keeps polling there. Pinned in ShellContract.
+        # substrate: this process's own stamp, like live_push the
+        # shell's fact rather than the game's (issue #843) — the
+        # startup checkout/interpreter/version, the checkout as it
+        # stands now, and the divergence named when the two differ.
         return {**self.b.info(), "busy": busy.row() if busy else None,
-                "live_push": bool(getattr(self, "live_push", False))}
+                "live_push": bool(getattr(self, "live_push", False)),
+                "substrate": self.substrate.view()}
 
     def watcher(self) -> dict | None:
         """The smoke watcher's live state (what it is running or reviewing
@@ -171,7 +203,10 @@ class Api:
     def comfy(self, q: dict, body: dict) -> dict:
         """The header ticker's read: the backend's word on the server's queue,
         plus what this studio's own running GPU job is doing, when there is
-        one — the queue alone cannot name it."""
+        one — the queue alone cannot name it — plus the smoke watcher's
+        present work, when a watch is running: the watcher reviews through
+        the VL reviewer, not the generation server, so a queue-only read
+        called the studio idle through every watcher pass (issue #888)."""
         status = dict(self.b.comfy_status())
         busy = self.jobs.busy_gpu()
         if busy is not None:
@@ -180,6 +215,9 @@ class Api:
             # say how long it has been running — a fact, not a label
             # (issue #654).
             status["doing_since"] = busy.created
+        watch = self.b._watcher_state()
+        if watch is not None:
+            status["watcher"] = _ticker_watcher(watch)
         return {"comfy": status}
 
     def job(self, q: dict, body: dict, jid: str) -> dict:
