@@ -13,12 +13,15 @@ from depthdriver.core.check import run_check
 from depthdriver.core.store import Layout, Store
 from depthdriver.data import (add_ref, add_ref_rule, all_associations, assemble_refs,
                               association_feed, association_words, associations_for_run,
-                              brick_ref_declaration, identity_entries,
-                              load_families, place_ref, ref_pool_notes, ref_sets,
-                              ref_pool_problems, ref_tree, remove_ref, remove_ref_rule,
-                              rule_feed, rule_words, run_pool, seed_ref, set_ref_rules,
-                              subject_ref_rules, type_ref_rules, validate_ref_declaration,
-                              validate_rule, workflow_ref_declaration)
+                              brick_ref_declaration, facet_ref_note, families_with_origin,
+                              game_families, identity_entries, image_field_problems,
+                              lift_facet_refs, load_families, place_ref, ref_pool_notes,
+                              ref_sets, ref_pool_problems, ref_tree, remove_family,
+                              remove_ref, remove_ref_rule, rule_feed, rule_words, run_pool,
+                              seed_ref, set_family, set_field, set_ref_rules,
+                              subject_ref_rules, type_ref_rules, validate_family,
+                              validate_ref_declaration, validate_rule,
+                              workflow_ref_declaration)
 from tests.helpers import cleanup, fresh_game
 
 PIC = b"a picture, honestly"
@@ -1000,6 +1003,295 @@ class AssociationsStudio(AssociationsBase):
         self.assertEqual(fed["grin.png"]["chose"], "association")
         self.assertEqual(fed["grin.png"]["via"], "workflow:klein-base-4b")
         self.assertEqual(fed["front.png"]["chose"], "default")
+
+
+class FamilyDeclarations(RefsBase):
+    MOODS = {"id": "moods", "label": "Moods", "types": ["hero"],
+             "slots": [{"id": "calm", "label": "Calm", "core": True,
+                        "words": "a calm face"}]}
+
+    def test_set_family_writes_the_game_file_and_plans(self):
+        saved = set_family(self.game, self.MOODS)
+        self.assertEqual(saved["origin"], "game")
+        self.assertTrue((self.game.content / "ref-families.yaml").is_file())
+        self.assertEqual([f["id"] for f in game_families(self.game)], ["moods"])
+        origins = {f["id"]: f["origin"] for f in families_with_origin(self.game)}
+        self.assertEqual(origins["moods"], "game")
+        self.assertEqual(origins["identity"], "shipped")
+        tree = ref_tree(self.store, "hero", "hero")
+        self.assertIn("moods", [f["id"] for f in tree["families"]])
+
+    def test_set_family_normalises_the_declaration(self):
+        saved = set_family(self.game, {"id": "moods", "label": "Moods", "types": ["hero"],
+                                       "slots": [{"id": "calm", "label": "Calm",
+                                                  "core": False, "words": ""}]})
+        self.assertEqual(saved["slots"], [{"id": "calm", "label": "Calm"}])
+
+    def test_replacing_a_shipped_family_and_removing_restores_it(self):
+        saved = set_family(self.game, {"id": "identity", "label": "Looks", "types": "all",
+                                       "slots": [{"id": "main", "label": "Main view",
+                                                  "core": True}]})
+        self.assertEqual(saved["origin"], "game-replaces")
+        fam = [f for f in load_families(self.game)["families"] if f["id"] == "identity"][0]
+        self.assertEqual(fam["label"], "Looks")
+        removed = remove_family(self.game, "identity")
+        self.assertEqual(removed, {"id": "identity", "restored": True})
+        origins = {f["id"]: f["origin"] for f in families_with_origin(self.game)}
+        self.assertEqual(origins["identity"], "shipped")
+
+    def test_removing_a_game_family(self):
+        set_family(self.game, self.MOODS)
+        removed = remove_family(self.game, "moods")
+        self.assertEqual(removed, {"id": "moods", "restored": False})
+        self.assertNotIn("moods", [f["id"] for f in families_with_origin(self.game)])
+
+    def test_a_shipped_family_cannot_be_removed_only_replaced(self):
+        with self.assertRaisesRegex(ValueError, "ships with DepthDriver"):
+            remove_family(self.game, "identity")
+        with self.assertRaisesRegex(ValueError, "no reference family 'nope'"):
+            remove_family(self.game, "nope")
+
+    def test_a_family_is_refused_in_plain_words(self):
+        with self.assertRaisesRegex(ValueError, "unknown type 'dragon'"):
+            validate_family(self.game, {"id": "moods", "label": "Moods", "types": ["dragon"],
+                                        "slots": [{"id": "calm", "label": "Calm"}]})
+        with self.assertRaisesRegex(ValueError, "lists slot 'calm' twice"):
+            set_family(self.game, {"id": "moods", "label": "Moods", "types": ["hero"],
+                                   "slots": [{"id": "calm", "label": "Calm"},
+                                             {"id": "calm", "label": "Calm again"}]})
+        self.assertFalse((self.game.content / "ref-families.yaml").is_file())
+
+
+class FamilyDeclarationsCli(RefsBase):
+    def test_families_from_the_command_line(self):
+        import json
+
+        fam_file = self.outside / "moods.yaml"
+        fam_file.write_text("id: moods\nlabel: Moods\ntypes: [hero]\n"
+                            "slots:\n- {id: calm, label: Calm, core: true}\n",
+                            encoding="utf-8")
+        code, out = run("data", "refs-family-set", "--game", str(self.root), str(fam_file))
+        self.assertEqual(code, 0, out)
+        self.assertIn("declared the moods family", out)
+        code, out = run("data", "refs-families", "--game", str(self.root), "--json")
+        self.assertEqual(code, 0, out)
+        origins = {f["id"]: f["origin"] for f in json.loads(out)}
+        self.assertEqual(origins["moods"], "game")
+        code, out = run("data", "refs-families", "--game", str(self.root))
+        self.assertEqual(code, 0, out)
+        self.assertIn("Moods (moods) — declared by this game", out)
+        code, out = run("data", "refs-family-remove", "--game", str(self.root), "moods")
+        self.assertEqual(code, 0, out)
+        self.assertIn("removed the moods family", out)
+
+    def test_lift_from_the_command_line(self):
+        import json
+
+        (self.root / "refs").mkdir()
+        (self.root / "refs" / "hero.png").write_bytes(b"hero")
+        doc = self.store.load("hero")
+        doc.setdefault("facets", {})["refs"] = {"primary": "PRIMARY: refs/hero.png",
+                                                "pool": ""}
+        self.store.save(doc, propagate=False)
+        code, out = run("data", "refs-lift-facet", "--game", str(self.root),
+                        "hero/hero", "--json")
+        self.assertEqual(code, 0, out)
+        report = json.loads(out)
+        self.assertEqual(report["sample"], "subjects/hero/hero/pool/hero.png")
+        code, out = run("data", "refs-lift-facet", "--game", str(self.root), "hero/hero")
+        self.assertEqual(code, 0, out)
+        self.assertIn("already there", out)
+
+
+class FamilyDeclarationsMcp(Mcp):
+    def test_families_round_trip(self):
+        refused = self.call("refs_family_set", {"family": FamilyDeclarations.MOODS})
+        self.assertTrue(refused.get("isError"), refused)
+        saved = self.call("refs_family_set", {"family": FamilyDeclarations.MOODS}, write=True)
+        self.assertEqual(saved["origin"], "game")
+        listing = self.call("refs_families", {})
+        origins = {f["id"]: f["origin"] for f in listing["families"]}
+        self.assertEqual(origins["moods"], "game")
+        removed = self.call("refs_family_remove", {"family": "moods"}, write=True)
+        self.assertEqual(removed, {"id": "moods", "restored": False})
+
+    def test_lift_facet_round_trip(self):
+        (self.root / "refs").mkdir()
+        (self.root / "refs" / "hero.png").write_bytes(b"hero")
+        doc = self.store.load("hero")
+        doc.setdefault("facets", {})["refs"] = {"primary": "refs/hero.png", "pool": ""}
+        self.store.save(doc, propagate=False)
+        refused = self.call("refs_lift_facet", {"type": "hero", "id": "hero"})
+        self.assertTrue(refused.get("isError"), refused)
+        report = self.call("refs_lift_facet", {"type": "hero", "id": "hero"}, write=True)
+        self.assertEqual(report["sample"], "subjects/hero/hero/pool/hero.png")
+
+
+class FamilyDeclarationsStudio(RefsBase):
+    def test_the_payload_carries_the_editor_and_the_note(self):
+        from depthdriver.studio.backend import Backend
+
+        payload = Backend(self.game).show("hero")
+        origins = {f["id"]: f["origin"]
+                   for f in payload["refs"]["families_editor"]["families"]}
+        self.assertEqual(origins["identity"], "shipped")
+        self.assertIsNone(payload["refs"]["facet_note"])
+        doc = self.store.load("hero")
+        doc.setdefault("facets", {})["refs"] = {"primary": "PRIMARY: refs/hero.png",
+                                                "pool": ""}
+        self.store.save(doc, propagate=False)
+        payload = Backend(self.game).show("hero")
+        self.assertIn("refs/hero.png", payload["refs"]["facet_note"]["primary"])
+
+    def test_the_family_routes_answer(self):
+        from depthdriver.studio.server import make_api
+
+        api = make_api(self.game, False)
+        status, payload = api.handle("GET", "/api/studio/refs/families", {})
+        self.assertEqual(status, 200, payload)
+        status, payload = api.handle("POST", "/api/studio/refs/families",
+                                     {"family": FamilyDeclarations.MOODS})
+        self.assertEqual(status, 200, payload)
+        self.assertEqual(payload["saved"]["origin"], "game")
+        status, payload = api.handle("POST", "/api/studio/refs/families",
+                                     {"family": {"id": "moods", "label": "Moods",
+                                                 "types": ["dragon"],
+                                                 "slots": [{"id": "calm", "label": "Calm"}]}})
+        self.assertEqual(status, 400)
+        self.assertIn("unknown type 'dragon'", payload["error"])
+        status, payload = api.handle("POST", "/api/studio/refs/families/remove",
+                                     {"family": "moods"})
+        self.assertEqual(status, 200, payload)
+        self.assertEqual(payload["removed"], {"id": "moods", "restored": False})
+
+    def test_the_lift_route_answers_with_the_report(self):
+        from depthdriver.studio.server import make_api
+
+        (self.root / "refs").mkdir()
+        (self.root / "refs" / "hero.png").write_bytes(b"hero")
+        doc = self.store.load("hero")
+        doc.setdefault("facets", {})["refs"] = {"primary": "refs/hero.png", "pool": ""}
+        self.store.save(doc, propagate=False)
+        api = make_api(self.game, False)
+        status, payload = api.handle("POST", "/api/studio/subjects/hero/refs/lift", {})
+        self.assertEqual(status, 200, payload)
+        self.assertEqual(payload["report"]["sample"],
+                         "subjects/hero/hero/pool/hero.png")
+
+
+class FacetLift(RefsBase):
+    def game_pic(self, rel: str, body: bytes) -> Path:
+        path = self.root / rel
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_bytes(body)
+        return path
+
+    def write_note(self, primary: str, pool: str = ""):
+        doc = self.store.load("hero")
+        doc.setdefault("facets", {})["refs"] = {"primary": primary, "pool": pool}
+        self.store.save(doc, propagate=False)
+
+    def test_the_primary_becomes_the_sample_and_the_pool_lifts_loose(self):
+        self.game_pic("refs/hero.png", b"hero")
+        self.game_pic("refs/pools/hero/a.png", b"a")
+        self.game_pic("refs/pools/hero/b.png", b"b")
+        self.write_note("PRIMARY REFERENCE: refs/hero.png — the one.",
+                        "POOL: refs/pools/hero/ (2 stills)")
+        self.assertIsNotNone(facet_ref_note(self.store, "hero", "hero"))
+        report = lift_facet_refs(self.store, "hero", "hero")
+        self.assertEqual(len(report["lifted"]), 3, report)
+        self.assertEqual(report["sample"], "subjects/hero/hero/pool/hero.png")
+        pool = self.pool()
+        self.assertEqual(len(pool), 3)
+        sample = [e for e in pool if e["path"] == report["sample"]][0]
+        self.assertEqual((sample["family"], sample["slot"]), ("identity", "front"))
+        loose = [e for e in pool if not e.get("family")]
+        self.assertEqual(len(loose), 2)
+
+    def test_an_in_folder_copy_wins_over_the_outside_original(self):
+        self.game_pic("refs/dup.png", b"same")
+        folder = self.game.content / "subjects" / "hero" / "hero"
+        folder.mkdir(parents=True, exist_ok=True)
+        (folder / "dup.png").write_bytes(b"same")
+        self.write_note("refs/dup.png, ingested at depthdriver/subjects/hero/hero/dup.png")
+        report = lift_facet_refs(self.store, "hero", "hero")
+        self.assertEqual(report["sample"], "subjects/hero/hero/dup.png")
+        self.assertEqual(len(self.pool()), 1)
+        self.assertEqual(len(report["already"]), 1, report)
+
+    def test_a_note_naming_no_pictures_reports_and_writes_nothing(self):
+        (self.root / "refs" / "empty").mkdir(parents=True)
+        (self.root / "refs" / "empty" / "README.md").write_text("none", encoding="utf-8")
+        self.write_note("refs/empty/ and refs/gone.png")
+        report = lift_facet_refs(self.store, "hero", "hero")
+        self.assertEqual(report["lifted"], [])
+        whys = " ".join(row["why"] for row in report["skipped"])
+        self.assertIn("holds no pictures", whys)
+        self.assertIn("names nothing on disk", whys)
+        self.assertIn("nothing to lift", report["note"])
+        self.assertEqual(self.pool(), [])
+
+    def test_no_note_is_a_report_not_a_refusal(self):
+        report = lift_facet_refs(self.store, "hero", "hero")
+        self.assertIn("no hand-written references note", report["note"])
+        self.assertEqual(report["lifted"], [])
+
+    def test_lifting_twice_lifts_nothing_twice(self):
+        self.game_pic("refs/hero.png", b"hero")
+        self.game_pic("refs/pools/hero/a.png", b"a")
+        self.write_note("refs/hero.png", "refs/pools/hero/")
+        first = lift_facet_refs(self.store, "hero", "hero")
+        self.assertEqual(len(first["lifted"]), 2, first)
+        second = lift_facet_refs(self.store, "hero", "hero")
+        self.assertEqual(second["lifted"], [])
+        self.assertEqual(len(second["already"]), 2, second)
+        self.assertEqual(len(self.pool()), 2)
+
+
+class ImageFields(unittest.TestCase):
+    def setUp(self):
+        self.root = fresh_game()
+        hero_type = self.root / "depthdriver" / "types" / "hero.yaml"
+        text = hero_type.read_text(encoding="utf-8")
+        text = text.replace("\n- id: dialog\n",
+                            "\n- id: art\n  label: Art\n  fields:\n"
+                            "  - {key: icon, label: Icon, kind: image}\n"
+                            "  - key: badge\n    label: Badge\n    kind: group\n"
+                            "    fields:\n    - {key: mark, label: Mark, kind: image}\n"
+                            "- id: dialog\n")
+        hero_type.write_text(text, encoding="utf-8")
+        self.game = load_game(self.root)
+        self.store = Store(self.game, Layout.real(self.game))
+        self.store.create("hero", "Hero", "hero")
+
+    def tearDown(self):
+        cleanup(self.root)
+
+    def test_an_image_value_must_name_a_picture_in_the_game(self):
+        set_field(self.store, "hero", "hero", "art.icon", "subjects/hero/hero/icon.png")
+        with self.assertRaisesRegex(ValueError, "not a path on this machine"):
+            set_field(self.store, "hero", "hero", "art.icon", "/tmp/icon.png")
+        with self.assertRaisesRegex(ValueError, "picture file"):
+            set_field(self.store, "hero", "hero", "art.icon", "subjects/hero/hero/notes.txt")
+        with self.assertRaisesRegex(ValueError, "picture file"):
+            set_field(self.store, "hero", "hero", "art.icon", "")
+
+    def test_check_names_a_missing_picture_and_clears_when_it_lands(self):
+        set_field(self.store, "hero", "hero", "art.icon", "subjects/hero/hero/icon.png")
+        set_field(self.store, "hero", "hero", "art.badge",
+                  {"mark": "subjects/hero/hero/mark.png"})
+        problems = image_field_problems(self.store)
+        self.assertTrue(any("art.icon names subjects/hero/hero/icon.png" in p
+                            for p in problems), problems)
+        self.assertTrue(any("art.badge.mark names subjects/hero/hero/mark.png" in p
+                            for p in problems), problems)
+        folder = self.game.content / "subjects" / "hero" / "hero"
+        folder.mkdir(parents=True, exist_ok=True)
+        (folder / "icon.png").write_bytes(b"icon")
+        (folder / "mark.png").write_bytes(b"mark")
+        self.assertEqual(image_field_problems(self.store), [])
+        texts = [e["text"] for e in run_check(self.game)["entries"] if e["kind"] == "problem"]
+        self.assertFalse(any("a picture that is not there" in t for t in texts), texts)
 
 
 if __name__ == "__main__":
