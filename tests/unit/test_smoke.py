@@ -320,6 +320,46 @@ class DerivationTests(unittest.TestCase):
             if case.kind == "workflow" and case.workflows[0] not in cases_mod._WORKFLOW_PURPOSE:
                 self.assertEqual(case.purpose, "", case.id)
 
+    def test_action_cases_state_their_purpose(self):
+        """The action cases Vira flagged carry a purpose (issue #878):
+        action:cutout ("I have no earthly idea what is happening here")
+        and action:ingest ("I have no idea what this test does from its
+        card") — what each takes in, what it proves, and what would
+        make its result wrong, so the person reviewing its card can
+        judge the result against an intent. The statement is the
+        action's, so an action's own case and its territory cases
+        share it. Like the workflow purposes, it is reader material,
+        not run material: no part of the fingerprint, so rewording it
+        cannot stale a run."""
+        cutout = self.by_id["action:cutout"]
+        self.assertTrue(cutout.purpose)
+        # What it takes in: the approved picture and the four parts.
+        self.assertIn("approved picture", cutout.purpose)
+        self.assertIn("back arm, torso, head, front arm", cutout.purpose)
+        # What would make it wrong: the stack no longer matching.
+        self.assertIn("stack", cutout.purpose)
+        self.assertIn("wrong", cutout.purpose)
+        self.assertNotIn("purpose", cutout.parts)
+        ingest = self.by_id["action:ingest"]
+        self.assertTrue(ingest.purpose)
+        # What it takes in: the sheet made elsewhere, the test card.
+        self.assertIn("test card", ingest.purpose)
+        self.assertIn("slices it 2 by 2", ingest.purpose)
+        # What would make it wrong: the brought-in art differing.
+        self.assertIn("redrawn", ingest.purpose)
+        self.assertIn("wrong", ingest.purpose)
+        self.assertNotIn("purpose", ingest.parts)
+        self.assertNotEqual(cutout.purpose, ingest.purpose)
+        # Every action case carries its action's statement from the
+        # table, and no other action case declares one yet: the field
+        # exists for the cases whose point is not plain from their
+        # label.
+        for case in self.cases:
+            if case.kind == "action":
+                self.assertEqual(case.purpose,
+                                 cases_mod._ACTION_PURPOSE.get(case.run["action"], ""),
+                                 case.id)
+
     def test_no_case_carries_the_retired_strip_judge(self):
         """The `strip` judge key is retired (issue #387): judge_strip
         survives only as judge_anim's first stage, and no derived case
@@ -2034,16 +2074,25 @@ class LedgerCoverageTests(unittest.TestCase):
         (issue #869), so every surface reading coverage — the Smoke
         page, the MCP read — can state the intent a result is judged
         against. A case that declares no purpose carries None, the
-        ask's own convention for an absent statement, and so do the
-        action rows."""
+        ask's own convention for an absent statement. Action and
+        territory rows carry their case's purpose the same way (issue
+        #878); op rows declare none."""
         cov = coverage_mod.coverage({"schema": ledger_mod.SCHEMA, "cases": {}})
         rows = {r["id"]: r for r in cov["workflows"]}
         self.assertEqual(rows["klein-base-4b"]["purpose"], self.case.purpose)
         krea = next(c for c in self.cases if c.id == "workflow:krea2-turbo")
         self.assertEqual(rows["krea2-turbo"]["purpose"], krea.purpose)
         self.assertIsNone(rows["qwen-int8"]["purpose"])
+        action_rows = {r["id"]: r for r in cov["actions"]}
+        cutout = next(c for c in self.cases if c.id == "action:cutout")
+        self.assertEqual(action_rows["cutout"]["purpose"], cutout.purpose)
+        ingest = next(c for c in self.cases if c.id == "action:ingest")
+        self.assertEqual(action_rows["ingest"]["purpose"], ingest.purpose)
+        self.assertIsNone(action_rows["tile"]["purpose"])
         for row in cov["actions"] + cov["territory"] + cov["ops"]:
-            self.assertIsNone(row["purpose"], row["id"])
+            case = next((c for c in self.cases if c.id == row["case"]), None)
+            self.assertEqual(row["purpose"], (case.purpose or None) if case else None,
+                             row["id"])
 
     def test_a_result_recorded_under_an_old_ask_reads_stale(self):
         """The prompt is part of a case's fingerprint, so a pass recorded

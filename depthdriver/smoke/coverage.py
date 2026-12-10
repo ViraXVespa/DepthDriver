@@ -284,7 +284,9 @@ def coverage(doc: dict | None = None, notes_doc: dict | None = None,
     to over the headline rows. A workflow row also carries its case's
     `purpose` — what the case proves, in plain words, where the case
     declares one (issue #869) — beside its `ask`, so every surface
-    that shows a result can state the intent it is judged against."""
+    that shows a result can state the intent it is judged against.
+    Action and territory rows carry their case's purpose the same way
+    (issue #878); op rows declare none."""
     doc = doc if doc is not None else ledger_mod.load()
     notes_doc = notes_doc if notes_doc is not None else {}
     # The code these figures are computed with (issue #833): the
@@ -350,7 +352,8 @@ def coverage(doc: dict | None = None, notes_doc: dict | None = None,
             state = "workflow-only" if peers and all(r["state"] == "pass" for r in peers) else "uncovered"
         entry = (doc.get("cases") or {}).get(case.id) if case else None
         actions.append({"id": aid, "label": spec.get("label", aid), "state": state,
-                        "case": case.id if case else None, "ask": None, "purpose": None,
+                        "case": case.id if case else None, "ask": None,
+                        "purpose": (case.purpose or None) if case else None,
                         "entry": entry, "entry_current": _entry_current(case, entry)})
     territory = []
     for case in territory_cases:
@@ -358,7 +361,8 @@ def coverage(doc: dict | None = None, notes_doc: dict | None = None,
         territory.append({"id": case.id, "label": case.label,
                           "action": case.run["action"], "type": case.run["type"],
                           "step": case.run["step"], "state": case_state(case, doc),
-                          "case": case.id, "ask": None, "purpose": None,
+                          "case": case.id, "ask": None,
+                          "purpose": case.purpose or None,
                           "entry": entry, "entry_current": _entry_current(case, entry)})
     ops = []
     for case in (c for c in all_cases if c.kind == "op"):

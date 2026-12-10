@@ -406,8 +406,11 @@ A case may also carry a **purpose**: a plain-words statement of what it
 takes in, what it proves, and what would make its result wrong — the
 intent a reviewer judges its result against. The two multi-reference
 workflow cases carry one (their label alone never said what giving a
-model several reference pictures is meant to check); a case whose point
-is plain from its label needs none. The purpose is declared with the
+model several reference pictures is meant to check), and so do the
+cutout and ingest action cases (their labels never said what cutting a
+rig or bringing in outside art is meant to prove); a case whose point
+is plain from its label needs none. An action's statement is the
+action's, shared by its own case and its territory cases. The purpose is declared with the
 case's definition, rides its coverage row beside the ask, and stands on
 the Smoke page on the case's face. Like the review scenario, it is
 reader material, not run material: it is no part of the fingerprint, so

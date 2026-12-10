@@ -744,6 +744,53 @@ _WORKFLOW_PURPOSE = {
                     "multi-reference while feeding no references at all."),
 }
 
+# The action cases' purposes, by action — the same statement for the
+# same reader, declared the same way (issue #878: Vira, reviewing
+# action:cutout, "I have no earthly idea what is happening here", and
+# on action:ingest, "I have no idea what this test does from its
+# card"). An action's own case and its territory cases share the
+# action's purpose: the territory cases exercise the same action on
+# other types and steps, and what the action proves does not change
+# with the step it is exercised on. Only the actions whose point is
+# not plain from their label carry one, the workflow table's rule.
+
+_ACTION_PURPOSE = {
+    "cutout": ("This case proves the 2D-rig pipeline end to end, the long way "
+               "round: the walk builds a character the way a person does — a "
+               "generated still, approved, a body built from it and approved — "
+               "and the cutout action then cuts that approved picture into a "
+               "rig. It takes in the picture and four part names in "
+               "back-to-front draw order — back arm, torso, head, front arm — "
+               "and for each part it segments the part out of the picture and "
+               "completes what the other parts hid, a segmentation and an edit "
+               "run per part. The result is right when the cut layers stack "
+               "back into the same character the picture showed: every layer "
+               "one named part, whole, the hidden parts completed as that "
+               "character's own, and the parts data naming the same four parts "
+               "for the 2D skeleton. It is wrong when the stack no longer "
+               "matches the approved picture — a part missing, doubled, or cut "
+               "from the wrong place — when a layer holds the wrong part, or "
+               "when a completed part invents something the character never "
+               "had. The machine checks only prove the stacked picture is a "
+               "real, lively picture; the match back to the character is the "
+               "judgement this case asks a reviewer for."),
+    "ingest": ("This case proves that art made outside DepthDriver can be "
+               "brought into a game without being redrawn. It takes in a sheet "
+               "made elsewhere — here the flat test card, a red square, a blue "
+               "circle, a yellow triangle and a purple rectangle on a green "
+               "background — slices it 2 by 2 into frames and registers the "
+               "packed sheet as a clip, the frames landing in the clip layout "
+               "the game packs from. The result is right when the registered "
+               "sheet is that same card, whole: the four shapes in their "
+               "colours and their places, the slices falling on the grid lines "
+               "so each shape sits whole in its own frame, with nothing "
+               "redrawn, moved or recoloured on the way in. It is wrong when "
+               "the brought-in art differs from what was handed over — a shape "
+               "altered, a slice cutting through a shape, a frame missing or "
+               "doubled — because the whole point of bringing art in is that "
+               "the pipeline keeps what it was given, exactly as it was given."),
+}
+
 
 @dataclass
 class Case:
@@ -1307,7 +1354,8 @@ def _action_case(decl: dict, case_id: str | None = None,
                 color=bool(decl.get("color", True)),
                 skip=(str(decl["skip"]) if decl.get("skip") else None),
                 fingerprint=_hash(payload), parts=payload,
-                scenario=_ACTION_SCENARIO.get(action, ""))
+                scenario=_ACTION_SCENARIO.get(action, ""),
+                purpose=_ACTION_PURPOSE.get(action, ""))
 
 
 # What each op case tests, in plain words — the grid fixtures carry the
