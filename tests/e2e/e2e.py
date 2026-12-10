@@ -1310,6 +1310,7 @@ def scenario(p, browser, base: str, shots: Path, tag: str, game_root: Path, seed
         ctx = _page()
         data = ctx["data"]
         counts = ctx["counts"]
+        head = pg.locator(".smoke-browse-head")
         # The toggles drive what is listed: Failed alone shows none
         # of practice's cases and says so in the surface's words;
         # adding Not run yet brings the groups back; toggling both
@@ -1343,15 +1344,15 @@ def scenario(p, browser, base: str, shots: Path, tag: str, game_root: Path, seed
         spa_tap(pg.locator(".smoke-browse-head button", has_text="Show everything"))
         pg.locator("details.smoke-group", has_text="red glass potion bottle").wait_for()
         assert head_is_everything()
+
+    def page_setups_states():
+        ctx = _page()
         go("/build?show=setups")
         pg.wait_for_selector("text=This PC:")
         # Every kind is one fold; open them all, as a person checking the
         # states would, before reading the page's text.
         pg.locator("#view details.kind-row").evaluate_all("els => els.forEach(d => { d.open = true; })")
         picker_text = pg.inner_text("#view").lower()
-
-    def page_setups_states():
-        ctx = _page()
         # Derive which smoke states the setups page should show from the
         # API's own per-setup states instead of assuming a setup lacks a
         # case: which workflows are saved changes as workflows land
@@ -2317,6 +2318,8 @@ def real_mode_scenario(p, browser, game: Path, shots: Path, tag: str) -> Run:
     def vl_fold():
         ctx = _vl()
         label = ctx["label"]
+        item = pg.locator(".smoke-review-item")
+        item.wait_for()
         # The review's fold sits inside the standing case's full
         # record: open the record, then the fold itself.
         record = item.locator("details.smoke-review-record")
@@ -2729,7 +2732,16 @@ def real_mode_scenario(p, browser, game: Path, shots: Path, tag: str) -> Run:
         item = pg.locator(".smoke-review-item")
         pair = item.locator(".smoke-pair")
         assert pair.count() == 1
-        head_texts = item.locator(".smoke-media-head").all_inner_texts()
+        # The pair's own heads, read off the pair (the item also
+        # carries the notes and known-issue headings under the same
+        # class), and polled: the pair's sides render on their own
+        # beat after a jump.
+        head_texts = []
+        for _ in range(24):
+            head_texts = pair.locator(".smoke-media-head").all_inner_texts()
+            if "Given" in head_texts and "Made" in head_texts:
+                break
+            pg.wait_for_timeout(250)
         assert "Given" in head_texts and "Made" in head_texts, head_texts
         given_media = item.locator(".smoke-media", has_text="Given")
         made_media = item.locator(".smoke-media", has_text="Made")
@@ -2788,6 +2800,17 @@ def real_mode_scenario(p, browser, game: Path, shots: Path, tag: str) -> Run:
         ctx = _queue()
         labels = ctx["labels"]
         first = ctx["first"]
+        item = pg.locator(".smoke-review-item")
+        pair = item.locator(".smoke-pair")
+        chip_eq = pg.locator(".smoke-toparea .smoke-view-controls button.chip",
+                             has_text="Same size")
+        browser = pg.locator("details.smoke-review-browser")
+        if browser.evaluate("d => d.open") is False:
+            spa_tap(browser.locator(":scope > summary"))
+        group_btn = browser.locator(".smoke-review-browser-group").first
+        if group_btn.get_attribute("aria-expanded") != "true":
+            spa_tap(group_btn)
+        jumps = browser.locator(".smoke-review-jump")
         other = ("workflow:qwen-int8-edit" if first == "workflow:klein-base-4b"
                  else "workflow:klein-base-4b")
         # The pair's view controls are NOT on the item (issue
@@ -2906,6 +2929,23 @@ def real_mode_scenario(p, browser, game: Path, shots: Path, tag: str) -> Run:
     def queue_acts_chain():
         ctx = _queue()
         labels = ctx["labels"]
+        # Stand on the edit before its note act: the parts before
+        # this one leave the node where their own reads ended (a
+        # reload stands it on the queue's head), and this chain's
+        # acts belong to the edit.
+        browser = pg.locator("details.smoke-review-browser")
+        if browser.evaluate("d => d.open") is False:
+            spa_tap(browser.locator(":scope > summary"))
+        group_btn = browser.locator(".smoke-review-browser-group").first
+        if group_btn.get_attribute("aria-expanded") != "true":
+            spa_tap(group_btn)
+        spa_tap(browser.locator(".smoke-review-jump").filter(
+            has_text=labels["workflow:qwen-int8-edit"]).first)
+        for _ in range(24):
+            if spa_current_label(pg) == labels["workflow:qwen-int8-edit"]:
+                break
+            pg.wait_for_timeout(250)
+        assert spa_current_label(pg) == labels["workflow:qwen-int8-edit"]
         # A note on the edit is the review (issue #693): the
         # words land, the case is reviewed, and the queue
         # advances to the still. The edit passed, so its note
@@ -3703,7 +3743,7 @@ def real_mode_scenario(p, browser, game: Path, shots: Path, tag: str) -> Run:
 
         labels = {cid: row["label"] for cid, row in rows_by_case().items()}
         by_label = {row["label"]: cid for cid, row in rows_by_case().items()}
-        return {"labels": labels}
+        return {"labels": labels, "by_label": by_label, "rows_by_case": rows_by_case, "cases": cases, "seed": seed, "vl_review": vl_review, "entry_a": entry_a, "entry_b": entry_b, "entry_c": entry_c, "notes_doc": notes_doc, "ledger_file": ledger_file}
 
     _known_holder = {}
     _known = staged(_known_holder, _known_setup)
@@ -3711,6 +3751,10 @@ def real_mode_scenario(p, browser, game: Path, shots: Path, tag: str) -> Run:
     def known_attach():
         ctx = _known()
         labels = ctx["labels"]
+        by_label = ctx["by_label"]; rows_by_case = ctx["rows_by_case"]
+        cases = ctx["cases"]; seed = ctx["seed"]; vl_review = ctx["vl_review"]
+        entry_a = ctx["entry_a"]; entry_b = ctx["entry_b"]; entry_c = ctx["entry_c"]
+        notes_doc = ctx["notes_doc"]; ledger_file = ctx["ledger_file"]
         spa_goto(pg, base)
         assert "Reviewing · 3 to go" in pg.locator(".smoke-review-head").inner_text()
         item = pg.locator(".smoke-review-item")
@@ -3743,6 +3787,11 @@ def real_mode_scenario(p, browser, game: Path, shots: Path, tag: str) -> Run:
     def known_park():
         ctx = _known()
         labels = ctx["labels"]
+        by_label = ctx["by_label"]; rows_by_case = ctx["rows_by_case"]
+        cases = ctx["cases"]; seed = ctx["seed"]; vl_review = ctx["vl_review"]
+        entry_a = ctx["entry_a"]; entry_b = ctx["entry_b"]; entry_c = ctx["entry_c"]
+        notes_doc = ctx["notes_doc"]; ledger_file = ctx["ledger_file"]
+        item = pg.locator(".smoke-review-item")
         # Park it: the node advances to the next case, and the
         # parked one is out of the queue — two to go.
         for _ in range(24):
@@ -3773,6 +3822,10 @@ def real_mode_scenario(p, browser, game: Path, shots: Path, tag: str) -> Run:
     def known_unpark():
         ctx = _known()
         labels = ctx["labels"]
+        by_label = ctx["by_label"]; rows_by_case = ctx["rows_by_case"]
+        cases = ctx["cases"]; seed = ctx["seed"]; vl_review = ctx["vl_review"]
+        entry_a = ctx["entry_a"]; entry_b = ctx["entry_b"]; entry_c = ctx["entry_c"]
+        notes_doc = ctx["notes_doc"]; ledger_file = ctx["ledger_file"]
         # Un-park it from its record in the pool: it returns to
         # the queue, and the pool leaves the page.
         band = spa_pool(pg, "Known issues")
@@ -3799,6 +3852,10 @@ def real_mode_scenario(p, browser, game: Path, shots: Path, tag: str) -> Run:
     def known_group():
         ctx = _known()
         labels = ctx["labels"]
+        by_label = ctx["by_label"]; rows_by_case = ctx["rows_by_case"]
+        cases = ctx["cases"]; seed = ctx["seed"]; vl_review = ctx["vl_review"]
+        entry_a = ctx["entry_a"]; entry_b = ctx["entry_b"]; entry_c = ctx["entry_c"]
+        notes_doc = ctx["notes_doc"]; ledger_file = ctx["ledger_file"]
         # Grouped by method: attach one issue to the whole edit
         # group, then park the group — member by member, from
         # each member's own record — and the group leaves the
@@ -3961,7 +4018,7 @@ def real_mode_scenario(p, browser, game: Path, shots: Path, tag: str) -> Run:
         os.environ["DD_SMOKE_FILE"] = str(ledger_file)
         labels = {row["case"]: row["label"]
                   for row in r.api("/smoke")[1]["workflows"]}
-        return {"labels": labels}
+        return {"labels": labels, "A": A, "B": B, "C": C, "cases": cases, "seed": seed, "vl_note_id": vl_note_id, "notes_doc": notes_doc, "ledger_file": ledger_file, "entry_a": entry_a, "entry_b": entry_b, "entry_c": entry_c}
 
     _disp_holder = {}
     _disp = staged(_disp_holder, _disp_setup)
@@ -3969,6 +4026,10 @@ def real_mode_scenario(p, browser, game: Path, shots: Path, tag: str) -> Run:
     def disp_resolve():
         ctx = _disp()
         labels = ctx["labels"]
+        A = ctx["A"]; B = ctx["B"]; C = ctx["C"]; cases = ctx["cases"]
+        seed = ctx["seed"]; vl_note_id = ctx["vl_note_id"]
+        notes_doc = ctx["notes_doc"]; ledger_file = ctx["ledger_file"]
+        entry_a = ctx["entry_a"]; entry_b = ctx["entry_b"]; entry_c = ctx["entry_c"]
         spa_goto(pg, base)
         assert "Reviewing · 3 to go" in pg.locator(".smoke-review-head").inner_text()
 
@@ -3987,6 +4048,10 @@ def real_mode_scenario(p, browser, game: Path, shots: Path, tag: str) -> Run:
     def disp_stands_down():
         ctx = _disp()
         labels = ctx["labels"]
+        A = ctx["A"]; B = ctx["B"]; C = ctx["C"]; cases = ctx["cases"]
+        seed = ctx["seed"]; vl_note_id = ctx["vl_note_id"]
+        notes_doc = ctx["notes_doc"]; ledger_file = ctx["ledger_file"]
+        entry_a = ctx["entry_a"]; entry_b = ctx["entry_b"]; entry_c = ctx["entry_c"]
         # A is out of the queue; the Dispositioned pool holds A
         # alone, and the eyes count drops to the two left.
         assert "Reviewing · 2 to go" in pg.locator(".smoke-review-head").inner_text()
@@ -4022,6 +4087,10 @@ def real_mode_scenario(p, browser, game: Path, shots: Path, tag: str) -> Run:
     def disp_partial():
         ctx = _disp()
         labels = ctx["labels"]
+        A = ctx["A"]; B = ctx["B"]; C = ctx["C"]; cases = ctx["cases"]
+        seed = ctx["seed"]; vl_note_id = ctx["vl_note_id"]
+        notes_doc = ctx["notes_doc"]; ledger_file = ctx["ledger_file"]
+        entry_a = ctx["entry_a"]; entry_b = ctx["entry_b"]; entry_c = ctx["entry_c"]
         # Resolving one of C's objections changes nothing: the
         # second is still outstanding, so C stays in the queue
         # and out of the Dispositioned pool.
@@ -4049,6 +4118,10 @@ def real_mode_scenario(p, browser, game: Path, shots: Path, tag: str) -> Run:
     def disp_fresh_run():
         ctx = _disp()
         labels = ctx["labels"]
+        A = ctx["A"]; B = ctx["B"]; C = ctx["C"]; cases = ctx["cases"]
+        seed = ctx["seed"]; vl_note_id = ctx["vl_note_id"]
+        notes_doc = ctx["notes_doc"]; ledger_file = ctx["ledger_file"]
+        entry_a = ctx["entry_a"]; entry_b = ctx["entry_b"]; entry_c = ctx["entry_c"]
         # A's fresh run lands, flagged again by a new review: the
         # disposition was the old run's, and A is back in the
         # queue on the new run's merits — the pool empties.
@@ -4303,7 +4376,7 @@ def real_mode_scenario(p, browser, game: Path, shots: Path, tag: str) -> Run:
         passed_rows = [rw for rw in all_rows if bucket(rw) == "passed"]
         assert {a.id, b.id} <= {rw["case"] for rw in passed_rows}, \
             [rw["case"] for rw in passed_rows]
-        return {"a": a, "b": b, "rows": rows, "all_rows": all_rows, "passed_rows": passed_rows, "bucket": bucket}
+        return {"a": a, "b": b, "c": c, "d": d, "rows": rows, "all_rows": all_rows, "passed_rows": passed_rows, "bucket": bucket}
 
     _browse_holder = {}
     _browse = staged(_browse_holder, _browse_setup)
@@ -4312,6 +4385,8 @@ def real_mode_scenario(p, browser, game: Path, shots: Path, tag: str) -> Run:
         ctx = _browse()
         a = ctx["a"]
         b = ctx["b"]
+        c = ctx["c"]
+        d = ctx["d"]
         rows = ctx["rows"]
         all_rows = ctx["all_rows"]
         passed_rows = ctx["passed_rows"]
@@ -4351,6 +4426,8 @@ def real_mode_scenario(p, browser, game: Path, shots: Path, tag: str) -> Run:
         ctx = _browse()
         a = ctx["a"]
         b = ctx["b"]
+        c = ctx["c"]
+        d = ctx["d"]
         rows = ctx["rows"]
         all_rows = ctx["all_rows"]
         passed_rows = ctx["passed_rows"]
@@ -4383,6 +4460,8 @@ def real_mode_scenario(p, browser, game: Path, shots: Path, tag: str) -> Run:
         ctx = _browse()
         a = ctx["a"]
         b = ctx["b"]
+        c = ctx["c"]
+        d = ctx["d"]
         rows = ctx["rows"]
         all_rows = ctx["all_rows"]
         passed_rows = ctx["passed_rows"]
