@@ -1,9 +1,10 @@
 // The View (issue #853): the surface's standing catalogue — every
 // case and what it made, pictures first, whether or not anything is
-// owed. The header's category selection filters it; the review node
-// stands on it, never instead of it. Below the node stand the pools:
-// the bands' resting places (reviewed, known, dispositioned, out of
-// date), folded away.
+// owed. The masthead's category selection filters it. It is the
+// workbench's first and primary section (issue #890); the review
+// desk is drawn from it, never instead of it, and the pools — the
+// bands' resting places (reviewed, known, dispositioned, out of
+// date), folded away — close the workbench below it.
 
 import { useState } from "react";
 import {
@@ -11,7 +12,7 @@ import {
 } from "./categories";
 import { inputView } from "./media";
 import {
-  CaseRow, CompareCell, KIND_ORDER, KIND_WORD, StandingAsk, askKey, kindOf, methodLine,
+  CaseRow, CompareCell, KIND_ORDER, KIND_WORD, StandingAsk, askKey, kindOf,
   reviewAskOf, sharedInputsOf, type RegistryShape,
 } from "./record";
 import { allRows, type SmokePayload, type SmokeRow } from "./types";
@@ -31,7 +32,6 @@ function CompareGroup({
     <details className="details smoke-group" open>
       <summary>{rows.length} cases asked the same thing</summary>
       {ask ? <StandingAsk title="What was asked" ask={ask} /> : null}
-      {rows[0]?.ask ? <p className="small muted">{methodLine(rows[0].ask)}</p> : null}
       {shared.inputs ? (
         <div className="smoke-media">
           <p className="smoke-media-head">What they were given</p>
@@ -88,17 +88,12 @@ export function SmokeView({
     (selection !== null && selection.size === 1) || words.length > 0 || index === 0;
 
   return (
-    <div className="smoke-card" id="smoke-view">
+    <div className="smoke-view" id="smoke-view">
       <div className="smoke-browse-head">
         <div className="row between">
           <h3 style={{ margin: 0 }}>
             {selection ? `View — ${selectionWords}` : "View — every case"}
           </h3>
-          {queueCount ? (
-            <button type="button" className="btn small-btn" onClick={onJumpToReview}>
-              Review queue ({queueCount})
-            </button>
-          ) : null}
         </div>
         <p className="small muted">
           {shown.length === rows.length
@@ -187,8 +182,9 @@ export function SmokePools({ data }: { data: SmokePayload }) {
   if (!bands.length) return null;
   return (
     <div className="smoke-pools">
+      <p className="smoke-eyebrow">Pools — where cases rest</p>
       {bands.map((band) => (
-        <details className="details smoke-card smoke-band" key={band.key}>
+        <details className="details smoke-band" key={band.key}>
           <summary>{band.label} — {band.rows.length}</summary>
           <div className="list">
             {band.rows.map((row) => <CaseRow key={row.id} row={row} />)}

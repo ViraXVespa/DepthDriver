@@ -1,11 +1,16 @@
-// The Smoke surface (issue #764): the studio's smoke page in the
-// Ember Forge app — the same payload and the one category accounting
-// as the old page (smoke/categories.ts is the port; no second
-// accounting is kept here), composed View-first (issue #853): the
-// header's standing counts, the review node standing on the View
-// when cases need eyes (issue #852's one bordered surface), the
-// pools beside it, and the View itself — every case and what it
-// made, present whether or not anything is owed.
+// The Smoke surface (issues #764, #890): the studio's smoke page in
+// the Ember Forge app — the same payload and the one category
+// accounting as the old page (smoke/categories.ts is the port; no
+// second accounting is kept here), composed to the Ember Forge
+// design (studio-rebuild §7.11) and recomposed under #890 after the
+// first build read as the old surface in the new shell: an unboxed
+// masthead (verdict, the one combined bar, its legend chips, the
+// watcher line — the design's four header things and nothing else),
+// then ONE workbench surface whose first and primary section is the
+// View (issue #853: every case and what it made, present whether or
+// not anything is owed), with the review desk (issue #852's singular
+// node, drawn from the View) and the pools as sections of that same
+// workbench — no stack of cards anywhere on the page.
 //
 // This component owns the surface's state and verbs (the SmokeUi
 // contract the records, node and View consume): the category
@@ -64,7 +69,6 @@ export function Smoke() {
     ?.registry ?? null;
 
   const [selection, setSelection] = useState<Set<string> | null>(null);
-  const [fieldsOpen, setFieldsOpen] = useState(false);
   const [itemView, setItemViewState] = useState<ItemViewSettings>(loadItemView);
   const [reviewKind, setReviewKind] = useState<ReviewKind>("one");
   const [groupBy, setGroupBy] = useState<GroupBy>("method");
@@ -455,7 +459,7 @@ export function Smoke() {
   }
 
   // ---- the header ---------------------------------------------------------------------
-  // The old page's header, ported sentence for sentence: the status
+  // The masthead's words, kept from the old page sentence for sentence: the status
   // (the owed count keeps its own words — "owed a run" — everywhere),
   // the verdict line (every clause a count from the one partition;
   // its passing clause is the door to the passed cases, #655), the
@@ -548,11 +552,8 @@ export function Smoke() {
   return (
     <div className="smoke-surface">
       <SmokeUiContext.Provider value={ui}>
-        <div className="smoke-card">
-          <div className="smoke-status" data-status={status.key}>
-            <span className="smoke-status-word">{STATUS_WORDS[status.key]}</span>
-            <span className="smoke-status-line">{status.sentence}</span>
-          </div>
+        <header className="smoke-masthead">
+          <p className="smoke-eyebrow">Smoke — proof on this PC</p>
           <p className="smoke-verdict">
             {verdictPrefix}
             {counts.passed > 0 ? (
@@ -572,78 +573,78 @@ export function Smoke() {
             )}
             {verdictRest}
           </p>
+          <div className="aggbar" role="img" aria-label="How the cases stand, in one bar">
+            {CATEGORIES.map((cat) => (
+              <div
+                key={cat.key}
+                className={cat.seg}
+                style={{ width: segWidth(counts[cat.key]) }}
+              />
+            ))}
+          </div>
+          <div className="smoke-filters">
+            <div className="chips-pick">
+              {CATEGORIES.map((cat) => (
+                <button
+                  type="button"
+                  key={cat.key}
+                  className={`chip${selection?.has(cat.key) ? " on" : ""}`}
+                  onClick={() => toggleCategory(cat.key)}
+                >
+                  <span className={`fdot tone-${cat.tone}`} />
+                  {cat.word} · {counts[cat.key]}
+                </button>
+              ))}
+              <span className="chip smoke-queued">
+                <span className="fdot tone-run" />
+                Queued · {counts.queued}
+              </span>
+            </div>
+            <div className="row" style={{ marginTop: 10 }}>
+              <button
+                type="button"
+                className="btn small-btn"
+                onClick={() => selectCategories(COMPLETED_CATEGORIES)}
+              >
+                Completed
+              </button>
+              <button
+                type="button"
+                className="btn small-btn ghost"
+                onClick={() => setSelection(null)}
+              >
+                Everything
+              </button>
+              {counts.eyes > 0 ? (
+                <button type="button" className="btn small-btn" onClick={scrollToNode}>
+                  Review queue ({counts.eyes})
+                </button>
+              ) : null}
+            </div>
+          </div>
+          <div className="smoke-status" data-status={status.key}>
+            <span className="smoke-live-dot" aria-hidden="true" />
+            <span className="smoke-status-word">{STATUS_WORDS[status.key]}</span>
+            <span className="smoke-status-line">
+              {status.sentence}
+              {activity && (activity.kind === "running" || activity.kind === "reviewing") && data.watcher?.code
+                ? ` Its code is from checkout ${data.watcher.code.slice(0, 12)}.`
+                : ""}
+            </span>
+          </div>
+          {heartbeat && !(activity && (activity.kind === "running" || activity.kind === "reviewing")) ? (
+            <p
+              className={`small smoke-heartbeat ${heartbeat.warn ? "warn" : "muted"}`}
+              style={{ margin: "6px 0 0" }}
+            >
+              {heartbeat.text}
+            </p>
+          ) : null}
           {!data.simulated ? (
             <p className="small muted smoke-code">
               {data.code.checkout
                 ? `Figures computed with code from checkout ${data.code.checkout.slice(0, 12)}.`
                 : "Figures computed with code that did not come from a readable git checkout, so no checkout is named for them."}
-            </p>
-          ) : null}
-          <button
-            type="button"
-            className="smoke-bar"
-            aria-expanded={fieldsOpen}
-            onClick={() => setFieldsOpen((open) => !open)}
-          >
-            <span className="aggbar" aria-hidden="true">
-              {CATEGORIES.map((cat) => (
-                <div
-                  key={cat.key}
-                  className={cat.seg}
-                  style={{ width: segWidth(counts[cat.key]) }}
-                />
-              ))}
-            </span>
-            <span className="smoke-bar-chev">{fieldsOpen ? "▾" : "▸"}</span>
-          </button>
-          {fieldsOpen ? (
-            <div className="smoke-filters">
-              <div className="chips-pick">
-                {CATEGORIES.map((cat) => (
-                  <button
-                    type="button"
-                    key={cat.key}
-                    className={`chip${selection?.has(cat.key) ? " on" : ""}`}
-                    onClick={() => toggleCategory(cat.key)}
-                  >
-                    <span className={`fdot tone-${cat.tone}`} />
-                    {cat.word} · {counts[cat.key]}
-                  </button>
-                ))}
-                <span className="chip smoke-queued">
-                  <span className="fdot tone-run" />
-                  Queued · {counts.queued}
-                </span>
-              </div>
-              <div className="row" style={{ marginTop: 10 }}>
-                <button
-                  type="button"
-                  className="btn small-btn"
-                  onClick={() => selectCategories(COMPLETED_CATEGORIES)}
-                >
-                  Completed
-                </button>
-                <button
-                  type="button"
-                  className="btn small-btn ghost"
-                  onClick={() => setSelection(null)}
-                >
-                  Everything
-                </button>
-                {counts.eyes > 0 ? (
-                  <button type="button" className="btn small-btn" onClick={scrollToNode}>
-                    Review queue ({counts.eyes})
-                  </button>
-                ) : null}
-              </div>
-            </div>
-          ) : null}
-          {heartbeat ? (
-            <p
-              className={`small smoke-heartbeat ${heartbeat.warn ? "warn" : "muted"}`}
-              style={{ margin: "8px 0 0" }}
-            >
-              {heartbeat.text}
             </p>
           ) : null}
           {staleModels ? (
@@ -664,10 +665,10 @@ export function Smoke() {
               ))}
             </div>
           ) : null}
-        </div>
+        </header>
 
         {status.key === "blocked" ? (
-          <div className="smoke-card smoke-blocked edge-fail">
+          <div className="smoke-blocked edge-fail">
             <p className="small" style={{ margin: 0 }}>
               <b>Blocked. </b>
               {status.noWatcher
@@ -677,36 +678,54 @@ export function Smoke() {
           </div>
         ) : null}
 
-        <div className={`smoke-body${queue.length ? " has-node" : ""}`}>
+        <div className="smoke-workbench">
+          <div className="smoke-workbench-bar">
+            <span className="smoke-eyebrow">The View — every case, what it made</span>
+            {queue.length ? (
+              <button type="button" className="btn small-btn" onClick={scrollToNode}>
+                Reviewing · {counts.eyes} to go
+              </button>
+            ) : null}
+          </div>
+
+          <SmokeView
+            data={data}
+            selection={selection}
+            onClearSelection={() => setSelection(null)}
+            queueCount={counts.eyes}
+            onJumpToReview={scrollToNode}
+            registry={registry}
+          />
+
           {queue.length ? (
-            <ReviewNode
-              queue={queue}
-              current={current}
-              currentIndex={currentIndex}
-              groups={groups}
-              controls={{
-                kind: reviewKind,
-                by: groupBy,
-                groupOpen: openGroupKey(),
-                onKind: setReviewKind,
-                onBy: setGroupBy,
-                onCurrent: setCurrentId,
-                onGroupOpen: setGroupOpen,
-              }}
-              onNoteSaved={(row, saved) => void handleJudgedNote(row, saved)}
-            />
+            <div className="smoke-review-wrap">
+              <div className="row between smoke-review-wrap-head">
+                <span className="smoke-eyebrow">Reviewing — the queue, drawn from the View</span>
+                <button type="button" className="btn small-btn ghost" onClick={scrollToView}>
+                  Back to the View
+                </button>
+              </div>
+              <ReviewNode
+                queue={queue}
+                current={current}
+                currentIndex={currentIndex}
+                groups={groups}
+                controls={{
+                  kind: reviewKind,
+                  by: groupBy,
+                  groupOpen: openGroupKey(),
+                  onKind: setReviewKind,
+                  onBy: setGroupBy,
+                  onCurrent: setCurrentId,
+                  onGroupOpen: setGroupOpen,
+                }}
+                onNoteSaved={(row, saved) => void handleJudgedNote(row, saved)}
+              />
+            </div>
           ) : null}
+
           <SmokePools data={data} />
         </div>
-
-        <SmokeView
-          data={data}
-          selection={selection}
-          onClearSelection={() => setSelection(null)}
-          queueCount={counts.eyes}
-          onJumpToReview={scrollToNode}
-          registry={registry}
-        />
       </SmokeUiContext.Provider>
     </div>
   );
