@@ -74,9 +74,10 @@ PAIR_RECORD_FIELDS = ("with", "claim", "about_rel", "scope", "note", "source")
 # every game, so it is available without declaration and is never a prop.
 # The names are reserved: a game declaring a prop with one of these names
 # has made a collision the model cannot read unambiguously, and `dd check`
-# names it (see `stored_link_fit`). `about` lands with extension slice 2
-# (#839); the rest of the family is named here once, so the reservation
-# and `_props_of` cover the whole family from the start.
+# names it (see `stored_link_fit`). `about` landed with extension slice 2
+# (#839) and `phase` lands with slice 3 (#840); the rest of the family is
+# named here once, so the reservation and `_props_of` cover the whole
+# family from the start.
 LINK_QUALIFIERS = ("about", "phase", "from_kind", "to_kind", "participation")
 LORE_EXTS = (".md", ".markdown")
 MAX_LORE_BYTES = 1_000_000  # a markdown lore file is small; anything bigger is refused in plain words
@@ -740,16 +741,56 @@ def _about_pair(about: object) -> tuple[str, str] | None:
     return type_id, subject_id
 
 
-def _link_matching(links: list, rel_id: str, other_id: str, about: str | None) -> dict | None:
+def _phase_seq(link: dict) -> int | None:
+    """A stored link's phase seq, when its `phase` is well-formed: a
+    positive integer. Anything else (no phase, a hand-edited shape) is
+    None — reads never judge a stored link; the sweep names the shape."""
+    phase = link.get("phase")
+    if not isinstance(phase, dict):
+        return None
+    seq = phase.get("seq")
+    if isinstance(seq, bool) or not isinstance(seq, int) or seq < 1:
+        return None
+    return seq
+
+
+def _check_phase(phase: object) -> dict:
+    """A link's `phase` as it should be stored: `{"seq": <positive int>,
+    "scope": <text>}` with scope present only when stated. The seq is
+    the phase's place in its pair's sequence — author-asserted story
+    order, never derived from the scope's words — and the scope names
+    the span the phase covers. Refuses in plain words."""
+    if not isinstance(phase, dict):
+        raise ValueError("a link's phase must be an object, for example "
+                         "{\"seq\": 1, \"scope\": \"the first telling\"}")
+    for key in phase:
+        if key not in ("seq", "scope"):
+            raise ValueError(f"a phase has no field {key!r}; its fields are seq and scope")
+    seq = phase.get("seq")
+    if isinstance(seq, bool) or not isinstance(seq, int) or seq < 1:
+        raise ValueError("a phase's seq must be a positive whole number — its place in "
+                         "the pair's sequence")
+    stored: dict = {"seq": seq}
+    scope = phase.get("scope")
+    if scope is not None:
+        if not isinstance(scope, str) or not scope.strip():
+            raise ValueError("a phase's scope must be words naming the span it covers")
+        stored["scope"] = scope.strip()
+    return stored
+
+
+def _link_matching(links: list, rel_id: str, other_id: str, about: str | None,
+                   seq: int | None = None) -> dict | None:
     """The stored link with this relation to this subject carrying this
-    `about` (None: the unqualified link), or None. Link identity is
-    (from, rel, to, about): two links between the same pair under one
-    relation are two links exactly when their `about` differs — a
-    reporter links to one recipient about several subjects. (A phase
-    part joins the identity when phased links land, #840.)"""
+    `about` (None: the unqualified link) at this phase seq (None: the
+    unphased link), or None. Link identity is (from, rel, to, about,
+    phase.seq): two links between the same pair under one relation are
+    two links exactly when their `about` differs — a reporter links to
+    one recipient about several subjects — or when they are phases at
+    different seqs of the pair's one sequence."""
     for link in links:
         if (link.get("rel") == rel_id and link.get("id") == other_id
-                and link.get("about") == about):
+                and link.get("about") == about and _phase_seq(link) == seq):
             return link
     return None
 
@@ -792,7 +833,7 @@ def _check_about(store: Store, about: str, type_id: str, subject_id: str,
 
 def add_link(store: Store, type_id: str, subject_id: str, rel_id: str,
              target: str, props: dict | None = None, by: str | None = None,
-             about: str | None = None) -> dict:
+             about: str | None = None, phase: dict | None = None) -> dict:
     """Link one subject to another. Stored once, on the `from` record.
 
     `target` is `type/id`. When the game declares the relation, both ends
@@ -808,6 +849,17 @@ def add_link(store: Store, type_id: str, subject_id: str, rel_id: str,
     identity, so one pair under one relation may carry several links
     that differ only in what they are about; an about-qualified link
     counts toward the relation's `max` like any other link of it.
+
+    `phase` (extension slice 3, #840) makes the link one phase of its
+    pair's sequence: `{"seq": <positive int>, "scope": <text, optional>}`.
+    A phase is a state that held for a span and was then replaced — the
+    pair's phased links, under whatever relations, share ONE sequence,
+    so a pair that already holds a phase at the stated seq refuses a
+    second one. `phase.seq` is part of the link's identity, so the same
+    pair under the same relation at different seqs is different links.
+    An unphased link is a standing link: it asserts without a time bound
+    and coexists with the pair's phases. A phased link counts toward
+    the relation's `max` like any other link of it.
 
     A symmetric relation (its inverse is itself, like `related`) is the one
     link from both sides: when the target's record already holds it pointing
@@ -836,22 +888,38 @@ def add_link(store: Store, type_id: str, subject_id: str, rel_id: str,
     _refuse_qualifier_props(props or {})
     about_ref = (_check_about(store, about, type_id, subject_id, target_type, target_id)
                  if about is not None else None)
+    phase_stored = _check_phase(phase) if phase is not None else None
+    seq = phase_stored["seq"] if phase_stored is not None else None
     props = _check_props(rel, dict(props or {}))
     link = {"rel": rel_id, "id": target_id,
-            **({"about": about_ref} if about_ref is not None else {}), **props}
+            **({"about": about_ref} if about_ref is not None else {}),
+            **({"phase": phase_stored} if phase_stored is not None else {}), **props}
     about_words = f" about {about_ref}" if about_ref is not None else ""
+    phase_words = f" (phase {seq})" if seq is not None else ""
     if link in doc["links"]:
         return doc
-    if _link_matching(doc["links"], rel_id, target_id, about_ref) is not None:
-        raise ValueError(f"{subject_id} already links {rel_id} to {target_id}{about_words} "
-                         f"(with different values)")
+    if _link_matching(doc["links"], rel_id, target_id, about_ref, seq) is not None:
+        raise ValueError(f"{subject_id} already links {rel_id} to {target_id}{about_words}"
+                         f"{phase_words} (with different values)")
     if is_symmetric(rel):
-        back = _link_matching(other["links"], rel_id, subject_id, about_ref)
+        back = _link_matching(other["links"], rel_id, subject_id, about_ref, seq)
         if back is not None:
             if _props_of(back) == props:
                 return doc  # the pair is already linked; the one stored copy is the link
-            raise ValueError(f"{subject_id} already links {rel_id} to {target_id}{about_words} "
-                             f"(with different values)")
+            raise ValueError(f"{subject_id} already links {rel_id} to {target_id}{about_words}"
+                             f"{phase_words} (with different values)")
+    if seq is not None:
+        # One sequence per pair (design §3.3): a phased link at a seq the
+        # pair already holds — under any relation, stored on either
+        # record — would put two states at one place in the pair's story.
+        held = next((l for l in doc["links"]
+                     if l.get("id") == target_id and _phase_seq(l) == seq), None)
+        if held is None:
+            held = next((l for l in other["links"]
+                         if l.get("id") == subject_id and _phase_seq(l) == seq), None)
+        if held is not None:
+            raise ValueError(f"{subject_id} and {target_id} already have a phase {seq} "
+                             f"({held['rel']}); phases of a pair share one sequence")
     if rel is not None and rel.get("max") is not None:
         if is_symmetric(rel):
             have = len(_symmetric_partners(store, subject_id, rel_id))
@@ -864,28 +932,44 @@ def add_link(store: Store, type_id: str, subject_id: str, rel_id: str,
     return store.save(doc, propagate=False)
 
 
-def _pick_link(own: list, back: list, about: str | None, subject_id: str,
-               rel_id: str, target_id: str, verb: str) -> tuple[dict | None, dict | None]:
-    """The (own, back) stored copies a remove or update names, by `about`.
+def _pick_link(own: list, back: list, about: str | None, seq: int | None,
+               subject_id: str, rel_id: str, target_id: str,
+               verb: str) -> tuple[dict | None, dict | None]:
+    """The (own, back) stored copies a remove or update names, by their
+    qualifiers: the `about` and the phase seq given narrow the copies;
+    whichever is left unstated must leave exactly one link standing.
 
-    With an `about`, the copies carrying it. Without one, the pair's
-    copies — unless the pair holds links about more than one subject, or
-    an unqualified link beside a qualified one, when the write cannot
-    tell which link is meant and refuses in plain words, asking for the
-    about that names it."""
-    if about is not None:
-        return (next((l for l in own if l.get("about") == about), None),
-                next((l for l in back if l.get("about") == about), None))
-    abouts = {l.get("about") for l in own + back}
-    if len(abouts) > 1:
-        named = ", ".join(sorted(a for a in abouts if a is not None))
-        raise ValueError(f"{subject_id} links {rel_id} to {target_id} about more than one "
-                         f"subject ({named}) — say which link to {verb}, with about")
+    When the pair's copies differ in a qualifier the write did not name
+    — links about more than one subject, or phases at more than one
+    seq — the write cannot tell which link is meant and refuses in
+    plain words, asking for the qualifier that names it."""
+    def named_by(link: dict) -> bool:
+        if about is not None and link.get("about") != about:
+            return False
+        if seq is not None and _phase_seq(link) != seq:
+            return False
+        return True
+
+    own = [l for l in own if named_by(l)]
+    back = [l for l in back if named_by(l)]
+    identities = {(l.get("about"), _phase_seq(l)) for l in own + back}
+    if len(identities) > 1:
+        if about is None and len({a for a, _ in identities}) > 1:
+            named = ", ".join(sorted(a for a, _ in identities if a is not None))
+            raise ValueError(f"{subject_id} links {rel_id} to {target_id} about more than one "
+                             f"subject ({named}) — say which link to {verb}, with about")
+        places = ", ".join("standing" if s is None else str(s)
+                           for s in sorted((s for _, s in identities),
+                                           key=lambda s: (s is not None, s or 0)))
+        raise ValueError(f"{subject_id} links {rel_id} to {target_id} at more than one "
+                         f"place in its phases ({places}) — say which link to {verb}, "
+                         f"with phase")
     return (own[0] if own else None, back[0] if back else None)
 
 
 def remove_link(store: Store, type_id: str, subject_id: str, rel_id: str,
-                target: str, by: str | None = None, about: str | None = None) -> dict:
+                target: str, by: str | None = None, about: str | None = None,
+                phase: int | None = None) -> dict:
     """Remove the link between two subjects, from whichever side it is named.
 
     The link is stored once, so removing it clears both sides' reading of
@@ -900,6 +984,10 @@ def remove_link(store: Store, type_id: str, subject_id: str, rel_id: str,
     relation about different subjects (#839); without one, that state
     refuses and asks for it, the way `remove_pair_record` asks for the
     claim. Removing one about-qualified link leaves the pair's others.
+    `phase` — a phase's seq — names which link the same way, when the
+    pair's links under this relation stand at more than one place in
+    its phases (#840); removing one phase leaves the pair's others,
+    and the sequence keeps its remaining seqs (nothing is renumbered).
     """
     if not rel_id or not rel_id.strip():
         raise ValueError("say which relation to unlink, for example drops")
@@ -913,10 +1001,13 @@ def remove_link(store: Store, type_id: str, subject_id: str, rel_id: str,
     back_matches = ([l for l in other["links"]
                      if l.get("rel") == rel_id and l.get("id") == subject_id]
                     if target_id != subject_id else [])
-    own, back = _pick_link(own_matches, back_matches, about, subject_id, rel_id, target_id, "remove")
+    own, back = _pick_link(own_matches, back_matches, about, phase,
+                           subject_id, rel_id, target_id, "remove")
     if own is None and back is None:
         about_words = f" about {about}" if about is not None else ""
-        raise ValueError(f"{subject_id} does not link {rel_id} to {target_id}{about_words}")
+        phase_words = f" (phase {phase})" if phase is not None else ""
+        raise ValueError(f"{subject_id} does not link {rel_id} to {target_id}"
+                         f"{about_words}{phase_words}")
     both_propped = (own is not None and back is not None
                     and _carries_values(own) and _carries_values(back))
     if own is not None:
@@ -932,7 +1023,7 @@ def remove_link(store: Store, type_id: str, subject_id: str, rel_id: str,
 
 def update_link(store: Store, type_id: str, subject_id: str, rel_id: str,
                 target: str, props: dict | None = None, by: str | None = None,
-                about: str | None = None) -> dict:
+                about: str | None = None, phase: int | None = None) -> dict:
     """Replace the values a stored link carries, in place.
 
     `props` is the link's whole new set of values, stated the way
@@ -943,9 +1034,10 @@ def update_link(store: Store, type_id: str, subject_id: str, rel_id: str,
     was. (Removing the link and adding it again cannot promise that: a
     refused re-add would leave the pair unlinked.) The link keeps its
     place in the record's links list, and keeps its qualifiers: `about`
-    is the link's identity, not one of its values, so an update states
-    it to say *which* link is meant — never to change it. (Changing
-    what a link is about is removing it and adding the new one.)
+    and `phase` are the link's identity, not its values, so an update
+    states them to say *which* link is meant — never to change them.
+    (Changing what a link is about, or which phase it is, is removing
+    it and adding the new one.)
 
     The link is stored once, so the copy this names is the one on this
     subject's record. A symmetric relation's link may instead be stored
@@ -955,8 +1047,9 @@ def update_link(store: Store, type_id: str, subject_id: str, rel_id: str,
     copies updated, so the pair stays the one link; two copies carrying
     different values are two links, and only this side's is updated, the
     same line `remove_link` draws. Refuses in plain words when the pair
-    holds no such link, and when the pair holds several about different
-    subjects and no `about` names the one meant.
+    holds no such link, and when the pair holds several the write cannot
+    tell apart — about different subjects, or at different phases — and
+    no qualifier names the one meant.
     """
     if not rel_id or not rel_id.strip():
         raise ValueError("say which relation to update, for example drops")
@@ -981,7 +1074,8 @@ def update_link(store: Store, type_id: str, subject_id: str, rel_id: str,
     back_matches = ([l for l in other["links"]
                      if l.get("rel") == rel_id and l.get("id") == subject_id]
                     if target_id != subject_id else [])
-    own, back = _pick_link(own_matches, back_matches, about, subject_id, rel_id, target_id, "update")
+    own, back = _pick_link(own_matches, back_matches, about, phase,
+                           subject_id, rel_id, target_id, "update")
     holders: list[tuple[dict, dict]] = []
     if own is not None:
         holders.append((doc, own))
@@ -991,7 +1085,9 @@ def update_link(store: Store, type_id: str, subject_id: str, rel_id: str,
         holders.append((other, back))  # the one link, stored from the other side
     if not holders:
         about_words = f" about {about}" if about is not None else ""
-        raise ValueError(f"{subject_id} does not link {rel_id} to {target_id}{about_words}")
+        phase_words = f" (phase {phase})" if phase is not None else ""
+        raise ValueError(f"{subject_id} does not link {rel_id} to {target_id}"
+                         f"{about_words}{phase_words}")
     for holder, link in holders:
         fresh = {"rel": rel_id, "id": link["id"],
                  **{key: link[key] for key in LINK_QUALIFIERS if key in link}, **props}
@@ -1174,6 +1270,13 @@ def graph(store: Store, type_id: str, subject_id: str) -> dict:
     `subject_of` key, stated the way `find_links` states them: the real
     pair's link, which this subject is not part of. Being talked about
     is not being linked, and no reading here merges the two.
+
+    A neighbour whose link is a phase of the pair's sequence (#840)
+    carries the phase under its `phase` key ({"seq": ..., "scope": ...}
+    or None): each phase is its own neighbour row, the way each phase
+    is its own link — which phase is the pair's present one is
+    `find_links(phase="current")`'s answer, and the studio's grouped
+    row, not this read's to collapse.
     """
     doc = get(store, type_id, subject_id)
     relations = load_relations(store.game)
@@ -1183,7 +1286,7 @@ def graph(store: Store, type_id: str, subject_id: str) -> dict:
 
     def add(rel: str, other_id: str, direction: str, link: dict) -> None:
         about_ref = _about_pair(link.get("about"))
-        key = (rel, other_id, direction, link.get("about"))
+        key = (rel, other_id, direction, link.get("about"), _phase_seq(link))
         if key in seen:
             return
         seen.add(key)
@@ -1192,6 +1295,7 @@ def graph(store: Store, type_id: str, subject_id: str) -> dict:
         neighbours.append({"rel": rel, "id": other_id, "type": entry.get("type"),
                            "name": entry.get("name"), "direction": direction,
                            "props": _props_of(link),
+                           "phase": link.get("phase") if _phase_seq(link) is not None else None,
                            "about": {"id": about_ref[1],
                                      "type": (about_entry or {}).get("type") or about_ref[0],
                                      "name": (about_entry or {}).get("name")}
@@ -1227,7 +1331,7 @@ def graph(store: Store, type_id: str, subject_id: str) -> dict:
                 shown = inverse_of(relations, link["rel"])
                 if shown == link["rel"]:
                     mine = _link_matching(doc["links"], link["rel"], entry["id"],
-                                          link.get("about"))
+                                          link.get("about"), _phase_seq(link))
                     if mine is not None and not (_carries_values(mine) and _carries_values(link)):
                         continue  # the same link, already shown pointing out
                 add(shown, entry["id"], "in", link)
@@ -1235,7 +1339,8 @@ def graph(store: Store, type_id: str, subject_id: str) -> dict:
             if _pair_target(record) == (type_id, subject_id):
                 add_pair(other, record, "in", doc)
     neighbours.sort(key=lambda n: (n["direction"], n["rel"], n["id"],
-                                   (n["about"] or {}).get("id") or ""))
+                                   (n["about"] or {}).get("id") or "",
+                                   (n["phase"] or {}).get("seq") or 0))
     pair_records.sort(key=lambda r: (r["direction"], r["with"]["id"], r["claim"] or ""))
     subject_of = find_links(store, about_ref=f"{type_id}/{subject_id}")
     return {"subject": row(doc), "neighbours": neighbours, "pair_records": pair_records,
@@ -1253,7 +1358,8 @@ def _split_ref(ref: str, what: str) -> tuple[str, str]:
 def find_links(store: Store, rel: str | None = None, prop: str | None = None,
                value: object = None, from_ref: str | None = None,
                to_ref: str | None = None, from_type: str | None = None,
-               to_type: str | None = None, about_ref: str | None = None) -> list[dict]:
+               to_type: str | None = None, about_ref: str | None = None,
+               phase: object = None) -> list[dict]:
     """Every stored link in the game matching all the filters given.
 
     The whole-game link query `graph` cannot answer (it reads one subject
@@ -1274,19 +1380,33 @@ def find_links(store: Store, rel: str | None = None, prop: str | None = None,
     its recipient — and it never returns a link merely for pointing at
     the subject. Aboutness is not a prop, so no prop condition tests it.
 
+    The `phase` filter (#840) reads a pair's sequence. Unstated (or
+    `"any"`), every link answers, phased and standing — the behaviour
+    this function has always had. `"phased"` answers only phased links;
+    a seq (a positive integer) answers only that phase's links.
+    `"current"` answers what holds *now*: for each pair that has phased
+    links, only the pair's highest-seq phased link — judged against the
+    pair's whole stored sequence, so a superseded phase does not answer
+    even when a relation filter names its relation and not the current
+    phase's — and standing links always, since a standing link asserts
+    without a time bound. Phase is not a prop either, so no prop
+    condition tests it; anything else stated as `phase` refuses in
+    plain words.
+
     Each result names the from-subject, the relation, the target, what
-    the link is about when it is about a subject (else None), and the
-    link's whole props: `{"from": row, "rel": rel_id, "to": row,
-    "about": row | None, "props": {...}}`, where a row is the public
-    summary `row()` gives (a target whose record is gone reads with no
-    type or name; an about-subject gone reads with the type its
+    the link is about when it is about a subject (else None), the
+    link's phase when it is phased (else None), and the link's whole
+    props: `{"from": row, "rel": rel_id, "to": row, "about": row |
+    None, "phase": {...} | None, "props": {...}}`, where a row is the
+    public summary `row()` gives (a target whose record is gone reads
+    with no type or name; an about-subject gone reads with the type its
     reference names and no name — the sweep names the absence). A link
     is stored once, on its from record, so it is returned once, in its
     stored direction — a symmetric relation's one link likewise; `graph`
     is the per-subject read that states it from both sides. Results are
-    sorted by from-subject, relation, target and about, so every surface
-    (this layer, `dd data links`, the MCP `links` tool) answers
-    identically on the same store.
+    sorted by from-subject and target, with a pair's phases in seq
+    order among its links, so every surface (this layer, `dd data
+    links`, the MCP `links` tool) answers identically on the same store.
     """
     if value is not None and prop is None:
         raise ValueError("a value needs its prop: say which prop it tests, for example prop='stance'")
@@ -1296,12 +1416,35 @@ def find_links(store: Store, rel: str | None = None, prop: str | None = None,
     from_pair = _split_ref(from_ref, "which subject the link starts from") if from_ref else None
     to_pair = _split_ref(to_ref, "which subject the link points at") if to_ref else None
     about_pair = _split_ref(about_ref, "which subject the link is about") if about_ref else None
+    phase_mode: str | None = None
+    phase_seq: int | None = None
+    if phase is not None:
+        if phase == "any":
+            pass
+        elif phase in ("phased", "current"):
+            phase_mode = phase
+        elif isinstance(phase, int) and not isinstance(phase, bool) and phase >= 1:
+            phase_mode, phase_seq = "seq", phase
+        else:
+            raise ValueError("phase must be 'any', 'phased', 'current' or a phase number")
     docs: dict[str, dict] = {}
     for entry in store.list_subjects():
         try:
             docs[entry["id"]] = store.load(entry["id"])
         except ValueError:
             continue
+    # Each pair's present phase, from the whole stored sequence (both
+    # stored directions — a pair's phases live on whichever record
+    # holds them): the "current" reading is judged against this, never
+    # against the rows the other filters happen to keep.
+    pair_latest: dict[tuple[str, str], int] = {}
+    for holder_id, holder in docs.items():
+        for link in holder["links"]:
+            seq = _phase_seq(link)
+            if seq is None:
+                continue
+            key = (min(holder_id, link["id"]), max(holder_id, link["id"]))
+            pair_latest[key] = max(pair_latest.get(key, 0), seq)
     out: list[dict] = []
     for entry in store.list_subjects():
         doc = docs.get(entry["id"])
@@ -1323,6 +1466,15 @@ def find_links(store: Store, rel: str | None = None, prop: str | None = None,
             link_about = _about_pair(link.get("about"))
             if about_pair is not None and link_about != about_pair:
                 continue
+            seq = _phase_seq(link)
+            if phase_mode == "phased" and seq is None:
+                continue
+            if phase_mode == "seq" and seq != phase_seq:
+                continue
+            if phase_mode == "current" and seq is not None:
+                key = (min(doc["id"], target_id), max(doc["id"], target_id))
+                if pair_latest.get(key) != seq:
+                    continue
             props = _props_of(link)
             if prop is not None:
                 if prop not in props:
@@ -1343,8 +1495,10 @@ def find_links(store: Store, rel: str | None = None, prop: str | None = None,
                         "about": row(about_doc) if about_doc is not None else
                                  ({"id": link_about[1], "type": link_about[0],
                                    "name": None, "tags": []} if link_about is not None else None),
+                        "phase": link.get("phase") if seq is not None else None,
                         "props": props})
-    out.sort(key=lambda r: (r["from"]["type"], r["from"]["id"], r["rel"], r["to"]["id"],
+    out.sort(key=lambda r: (r["from"]["type"], r["from"]["id"], r["to"]["id"],
+                            (r["phase"] or {}).get("seq") or 0, r["rel"],
                             (r["about"] or {}).get("id") or ""))
     return out
 
@@ -1878,16 +2032,20 @@ def stored_qualifier_fit(store: Store) -> tuple[list[str], list[str]]:
     for `dd check`.
 
     The qualifier pass beside `stored_link_fit` and `stored_pair_fit`,
-    built by extension slice 2 (#839) for `about` and extended by the
-    later qualifier slices on the same pass. A qualifier is the model's
+    built by extension slice 2 (#839) for `about` and extended by slice
+    3 (#840) for `phase`, on the same pass. A qualifier is the model's
     own field, not the game's, so this pass runs in every game —
     declared relations or not — the way the pair-record pass does.
-    Aboutness is either well-formed or it isn't, so the pass reports
-    problems and never notes: a stored link whose `about` is not a
-    subject reference, names a subject that is not there, or names one
-    of the link's own ends (its holder, or the subject it points at) is
-    a problem. Reads never judge a stored link, so a hand edit is the
-    only way these arrive — and until this pass, nothing named them.
+    Aboutness is either well-formed or it isn't: a stored link whose
+    `about` is not a subject reference, names a subject that is not
+    there, or names one of the link's own ends (its holder, or the
+    subject it points at) is a problem. A phase is judged the same way
+    where its shape is concerned — a malformed phase, or two of a
+    pair's phased links at one seq, is a problem — but a gap in a
+    pair's sequence is only a note: phases run 1, 3 may mean a missing
+    phase or one that never existed, and the model cannot judge which.
+    Reads never judge a stored link, so a hand edit is the only way
+    these arrive — and until this pass, nothing named them.
     """
     docs: dict[str, dict] = {}
     for entry in store.list_subjects():
@@ -1896,12 +2054,39 @@ def stored_qualifier_fit(store: Store) -> tuple[list[str], list[str]]:
         except ValueError:
             continue
     problems: list[str] = []
+    notes: list[str] = []
+    phases_by_pair: dict[tuple[str, str], dict[int, list[str]]] = {}
     for sid in sorted(docs):
         doc = docs[sid]
         stype = doc["type"]
         for link in doc["links"]:
             rel_id, target_id = link.get("rel"), link.get("id")
-            if not rel_id or not target_id or "about" not in link:
+            if not rel_id or not target_id:
+                continue
+            if "phase" in link:
+                target = docs.get(target_id)
+                tname = f"{target['type']}/{target_id}" if target is not None else target_id
+                where = f"{stype}/{sid}: link {rel_id!r} to {tname}"
+                phase = link.get("phase")
+                if not isinstance(phase, dict):
+                    problems.append(f"{where} carries phase {phase!r} — a phase is an "
+                                    f"object with a seq (and a scope, when it has one)")
+                else:
+                    extra = [k for k in phase if k not in ("seq", "scope")]
+                    seq = phase.get("seq")
+                    if extra:
+                        problems.append(f"{where} carries a phase field {extra[0]!r} — a "
+                                        f"phase's fields are seq and scope")
+                    elif isinstance(seq, bool) or not isinstance(seq, int) or seq < 1:
+                        problems.append(f"{where} is phase {seq!r} — a phase's seq must be "
+                                        f"a positive whole number")
+                    elif "scope" in phase and (not isinstance(phase["scope"], str)
+                                               or not phase["scope"].strip()):
+                        problems.append(f"{where} carries a phase scope that is not words")
+                    else:
+                        key = (min(sid, target_id), max(sid, target_id))
+                        phases_by_pair.setdefault(key, {}).setdefault(seq, []).append(where)
+            if "about" not in link:
                 continue
             target = docs.get(target_id)
             tname = f"{target['type']}/{target_id}" if target is not None else target_id
@@ -1924,7 +2109,20 @@ def stored_qualifier_fit(store: Store) -> tuple[list[str], list[str]]:
             about_doc = docs.get(aid)
             if about_doc is None or about_doc["type"] != atype:
                 problems.append(f"{where} is about {atype}/{aid}, which is not there")
-    return problems, []
+    for (first, second), by_seq in sorted(phases_by_pair.items()):
+        for seq, wheres in sorted(by_seq.items()):
+            if len(wheres) > 1:
+                problems.append(f"{' and '.join(wheres)} — two phase {seq} links for one "
+                                f"pair; phases of a pair share one sequence")
+        seqs = sorted(by_seq)
+        missing = [n for n in range(seqs[0], seqs[-1] + 1) if n not in by_seq]
+        if missing:
+            names = " and ".join(f"{docs[s]['type']}/{s}" if s in docs else s
+                                 for s in (first, second))
+            gaps = ", ".join(str(n) for n in missing)
+            notes.append(f"{names}: phases run {', '.join(str(s) for s in seqs)} — "
+                         f"phase {gaps} may be missing or may never have existed")
+    return problems, notes
 
 
 # ---- export -----------------------------------------------------------------------
