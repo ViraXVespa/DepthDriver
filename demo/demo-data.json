@@ -4158,7 +4158,7 @@
     "canvas": 64,
     "commands": {
       "animate": {
-        "about": "Makes one animation from the approved 3D model, for every facing.",
+        "about": "Makes one animation from the subject's posed 3D model, for every facing. With no posed model the run is refused and names the step that provides one \u2014 unless the mannequin choice below is ticked, which animates the block mannequin stand-in and labels the result as the mannequin.",
         "family": "blender",
         "fields": [
           {
@@ -4169,6 +4169,14 @@
             "name": "clip",
             "options": null,
             "required": true
+          },
+          {
+            "default": null,
+            "kind": "bool",
+            "label": "Use the block mannequin \u2014 a stand-in, not the subject",
+            "name": "mannequin",
+            "options": null,
+            "required": false
           }
         ],
         "gpu": true,
@@ -18450,7 +18458,7 @@
         "title": "Make reference frames on Hero > Animation"
       },
       {
-        "about": "Makes one animation from the approved 3D model, for every facing.",
+        "about": "Makes one animation from the subject's posed 3D model, for every facing. With no posed model the run is refused and names the step that provides one \u2014 unless the mannequin choice below is ticked, which animates the block mannequin stand-in and labels the result as the mannequin.",
         "group": "Hero > Animation",
         "how": "Run it from the step (a posed blend, clip name, directions) and check the result looks right.",
         "key": "hero/animation/animate",

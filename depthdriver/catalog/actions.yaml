@@ -501,7 +501,7 @@ actions:
       required: true
   animate:
     label: Make the animation
-    about: Makes one animation from the approved 3D model, for every facing.
+    about: Makes one animation from the subject's posed 3D model, for every facing. With no posed model the run is refused and names the step that provides one — unless the mannequin choice below is ticked, which animates the block mannequin stand-in and labels the result as the mannequin.
     makes: clip
     takes: mesh
     gpu: true
@@ -519,6 +519,9 @@ actions:
       label: Clip
       ask: Which animation
       required: true
+    - name: mannequin
+      kind: bool
+      label: Use the block mannequin — a stand-in, not the subject
   rig:
     label: Probe the rigger
     about: Says what the auto-rigger still needs. It does not rig yet.

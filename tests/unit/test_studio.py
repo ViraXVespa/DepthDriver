@@ -3270,30 +3270,37 @@ class AnimationActions(unittest.TestCase):
         for cmd in ("animate", "flatanim", "i2v", "overlay"):
             self.assertNotIn(cmd, unwired)
 
+    def _fake_blender(self, _blender, script, spec, marker, blend=None):
+        if script == "pose.py":
+            Path(spec["dest"]).write_bytes(b"BLENDER")
+            return marker
+        for cam in spec["cameras"]:
+            for row in spec["cycle"]:
+                from PIL import Image
+
+                im = Image.new("RGBA", (spec["size"], spec["size"]), (0, 0, 0, 0))
+                im.paste((200, 50, 50, 255), (spec["size"] // 4, spec["size"] // 4,
+                                              spec["size"] // 2, spec["size"] // 2))
+                im.save(Path(spec["out"]) / f"{cam}-{int(row['frame']):02d}.png")
+        return marker
+
+    def _posed_blend(self, backend):
+        blend = backend.wip() / "blend" / "hero.blend"
+        blend.parent.mkdir(parents=True, exist_ok=True)
+        blend.write_bytes(b"BLENDER")
+        return blend
+
     def test_animate_renders_and_registers_the_sheets(self):
         from depthdriver.drivers import animate as A
 
         backend = self._backend()
-
-        def fake(_blender, script, spec, marker, blend=None):
-            if script == "pose.py":
-                Path(spec["dest"]).write_bytes(b"BLENDER")
-                return marker
-            for cam in spec["cameras"]:
-                for row in spec["cycle"]:
-                    from PIL import Image
-
-                    im = Image.new("RGBA", (spec["size"], spec["size"]), (0, 0, 0, 0))
-                    im.paste((200, 50, 50, 255), (spec["size"] // 4, spec["size"] // 4,
-                                                  spec["size"] // 2, spec["size"] // 2))
-                    im.save(Path(spec["out"]) / f"{cam}-{int(row['frame']):02d}.png")
-            return marker
-
-        with mock.patch.object(A, "_run_blender", fake), \
+        self._posed_blend(backend)
+        with mock.patch.object(A, "_run_blender", self._fake_blender), \
                 mock.patch.object(A, "blender_bin", lambda host=None: Path("blender")):
             res = self._run(backend, "animate", {"clip": "walk"})
         self.assertTrue(res["ok"], res)
         self.assertEqual(res["clip"], "walk")
+        self.assertEqual(res["model"], "subject")
         self.assertEqual(res["frames"], 8)
         self.assertEqual(len(res["facings"]), 8)
         folder = backend.wip() / "review" / "hero-walk"
@@ -3301,8 +3308,55 @@ class AnimationActions(unittest.TestCase):
         self.assertEqual(len(res["added"]), 8)
         for row in res["added"]:
             self.assertEqual(row["clip"], "walk")
+            self.assertEqual(row["model"], "subject")
             self.assertTrue((self.root / row["path"]).is_file(), row)
-        # The mannequin pose was written on the way, since the hero had no blend.
+
+    def test_animate_refuses_when_no_posed_blend_and_no_body(self):
+        from depthdriver.studio.backend import ApiError
+
+        backend = self._backend()
+        with self.assertRaises(ApiError) as caught:
+            self._run(backend, "animate", {"clip": "walk"})
+        err = caught.exception
+        self.assertEqual(err.status, 409)
+        self.assertEqual(err.extra.get("gate"), "body")
+        self.assertEqual(err.extra.get("needed"), ["posed blend"])
+        self.assertIn("posed model of hero", err.message)
+        self.assertIn("Make the 3D body first", err.message)
+        # Nothing was written and nothing registered on the refused run.
+        self.assertFalse((backend.wip() / "blend" / "hero.blend").is_file())
+        doc = backend.store.load("hero")
+        self.assertFalse((doc.get("sections") or {}).get("animation", {}).get("pictures"))
+
+    def test_animate_refusal_names_the_rig_step_when_a_body_is_kept(self):
+        from depthdriver.studio.backend import ApiError
+
+        backend = self._backend()
+        kept = backend.wip() / "gen" / "hero-body.glb"
+        kept.parent.mkdir(parents=True, exist_ok=True)
+        kept.write_bytes(b"glTF")
+        with self.assertRaises(ApiError) as caught:
+            self._run(backend, "animate", {"clip": "walk"})
+        err = caught.exception
+        self.assertEqual(err.status, 409)
+        self.assertEqual(err.extra.get("gate"), "rig")
+        self.assertIn("has not been rigged", err.message)
+        self.assertIn("Rig the 3D body", err.message)
+        self.assertFalse((backend.wip() / "blend" / "hero.blend").is_file())
+
+    def test_animate_mannequin_only_when_named_and_labelled(self):
+        from depthdriver.drivers import animate as A
+
+        backend = self._backend()
+        with mock.patch.object(A, "_run_blender", self._fake_blender), \
+                mock.patch.object(A, "blender_bin", lambda host=None: Path("blender")):
+            res = self._run(backend, "animate", {"clip": "walk", "mannequin": True})
+        self.assertTrue(res["ok"], res)
+        self.assertEqual(res["model"], "mannequin")
+        self.assertEqual(len(res["added"]), 8)
+        for row in res["added"]:
+            self.assertEqual(row["model"], "mannequin")
+        # The mannequin pose was written on the way — because it was chosen, by name.
         self.assertTrue((backend.wip() / "blend" / "hero.blend").is_file())
 
     def test_animate_refuses_a_bad_clip_name(self):
