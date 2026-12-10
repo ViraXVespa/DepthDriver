@@ -6435,6 +6435,111 @@ class ReviewTests(unittest.TestCase):
         entry = ledger_mod.load(self.ledger_file)["cases"][case.id]
         self.assertEqual(entry["review"]["asks"], 2)
 
+    # The recorded no-verdict replies of issue #810, recovered verbatim
+    # from the laptop's smoke ledger (the unparseable review records of
+    # 2026-12-08, kept in the live ledger and the #709 proof copy; the
+    # hunyuan-2.1 reply is trimmed — opening and loop tail — the way
+    # ESSAY_NO above is trimmed). Every one judged substantively — an
+    # all-No verdict with real defect descriptions — and every one
+    # ignored the reply contract's form entirely: no Final Answer
+    # statement, no answer-shaped lines, the overall No stated as a
+    # prose sentence. That is model reply-shape drift, not a parser
+    # near-miss: the parser accepts every shape the contract names
+    # (test_parse_final_answer_variants) and prose whose lines answer
+    # (test_parse_messy_prose); these replies use none of them. The
+    # sentence-form overall No is deliberately not taken at face value
+    # either — a sentence opening on "No" is ambiguous in a reviewer's
+    # mouth ("No errors are visible" is a pass sentiment), and the
+    # bare-No exception is reserved for the bare word. The treatment
+    # for drift is the one #709 built: ask once more. These fixtures
+    # pin the classification — the recorded replies stay unread by the
+    # parser, and the review step's answer stays the re-ask.
+    RECORDED_NO_VERDICT = {
+        "workflow:hunyuan-2.0-mv-turbo": """No, the test did not successfully perform the requested work.
+
+The result does not look correct, and there is clear evidence of generation errors and model failures.
+
+Here is why:
+
+1.  **The results are not coherent 3D bodies.** The 3D models shown in panels 1, 2, 3, and 4 are not solid, coherent representations of a single, unified body. They appear to be separate, disconnected parts or malformed geometry. For example, the "left view" (panel 2) shows a torso that is unnaturally thin and elongated, with legs that are not connected to the torso in a natural way. The "back view" (panel 3) has a torso that is too wide and a head that is misaligned. The "top view" (panel 4) shows a torso that is not centered and has an unnatural, asymmetrical shape.
+
+2.  **The results do not match the reference views.** The 3D models are clearly incorrect in their proportions and structure compared to the reference images (5, 6, 7, 8). The reference images show a simple, stylized figure with a consistent, clean silhouette. The 3D results fail to capture this simplicity and consistency. For instance, the reference front view (5) shows a figure with a square torso and straight legs, while the result (1) has a more complex, blocky torso and legs that appear to be misaligned.
+
+3.  **The results contain generation errors.** The 3D models show signs of model failure, such as collapsed geometry, paper-thin surfaces, and missing parts. The "left view" (2) has a torso that appears to be melting or collapsing, and the "back view" (3) has a torso that is too wide and a head that is misaligned. The "top view" (4) shows a torso that is not centered and has an unnatural, asymmetrical shape.
+
+In summary, the test did not successfully perform the requested work because the 3D results are not coherent, do not match the reference views, and contain generation errors.""",
+        "workflow:pixal3d-mv": """No, the test did not successfully perform the requested work.
+
+The results (1-4) are not coherent 3D bodies. They are flat, 2D silhouettes or wireframe-like representations, not solid 3D meshes as requested. The “mesh” in the results is not a volumetric, solid object but rather a flat projection or a wireframe outline. The prompt specifically asked for a “three-dimensional body” with “no collapsed, melted or paper-thin geometry,” which these results fail to achieve.
+
+The results do not match the reference views (5-8) in terms of form or perspective. For example:
+- Result 1 (front) is a flat silhouette with arms extended, while Reference 5 (front) shows a more compact, upright figure with one arm extended.
+- Result 2 (left) is a flat silhouette with legs spread, while Reference 6 (left) shows a more upright, narrow figure.
+- Result 3 (back) is a flat silhouette with arms extended, while Reference 7 (back) shows a more compact, upright figure.
+- Result 4 (top) is a flat, wireframe-like representation, while Reference 5-8 are solid, 2D silhouettes.
+
+The results are not clear of generation errors. They are not solid 3D bodies, but rather flat, 2D representations. The prompt specifically asked for a “three-dimensional body,” which these results do not fulfill.
+
+In summary, the results are not coherent 3D bodies, do not match the reference views, and are not solid 3D meshes as requested. Therefore, the test did not successfully perform the requested work.""",
+        "action:smooth@boss/model": """No, the test did not successfully perform the requested work.
+
+The result does not look correct, and the image contains generation errors and evidence of model failures.
+
+Explanation:
+
+The prompt specifically requested a “smooth action” — a process that should have taken the existing 3D body and smoothed it while preserving its form and proportions. The results, however, show that the smoothing was not applied correctly. Instead of a clean, even shape, the model has distorted the original mesh significantly.
+
+- In the front view (1), the torso and limbs appear unnaturally elongated and misshapen, with the arms and legs looking stretched and the overall silhouette distorted.
+- In the left view (2), the body is compressed and the proportions are off, with the head and upper torso appearing to collapse inward.
+- In the back view (3), the back is severely warped, with the spine and shoulder blades appearing to melt or collapse into the torso.
+- In the top view (4), the entire body is flattened and distorted, with the limbs appearing to merge and the head being crushed.
+
+These are clear signs of model failure — the smoothing process did not preserve the original shape but instead caused deformation, pinching, and collapse. The result is not a “cleaner, more even shape” as requested, but rather a distorted, melted version of the original mesh. The prompt asked for a “clean readable silhouette” and “consistent lighting,” which are also compromised by the severe distortions.
+
+Therefore, the test failed to perform the requested work, the result is incorrect, and the image contains clear generation errors.""",
+    }
+    RECORDED_LOOP_NO_VERDICT = """No, the test did not successfully perform the requested work.
+
+The result does not look correct, and the image contains generation errors and evidence of model failures.
+
+Explanation:
+
+1.  The model failed to generate a coherent, single 3D body. Instead, it produced four separate, disconnected views (front, left, back, top) that are not part of a single, unified mesh. The prompt asked for a 3D body, and the results show four distinct renderings, not a single 3D model.
+
+2.  The model misinterpreted the reference image. The reference (image 5) shows a simple, flat, 2D silhouette of a person with one arm extended. The model's output (images 1-4) is a 3D model, but it does not match the reference. The reference shows a person with one arm extended to the side, while the model's front view (image 1) shows the arm extended to the side, but the back view (image 3) shows the arm extended to the side as well, which is inconsistent with the refer
+
+[…the reply loops from here, repeating one sentence for tens of thousands of characters; its recorded tail reads:]
+
+… 3D body with the correct proportions and shape. The model also failed to generate a 3D body with the correct proportions and shape. The model also failed to generate a 3D body with the correct proportions and shape. The model also failed to generate a 3D body with the correct proportions and shape. The model also failed to generate a 3D body with the correct proportions and shape. The model also failed to generate a"""
+
+    def test_recorded_no_verdict_replies_stay_unread(self):
+        for case_id, reply in self.RECORDED_NO_VERDICT.items():
+            answers, _ = review_mod.parse_reply(reply)
+            self.assertIsNone(answers, case_id)
+            self.assertIsNone(review_mod.summary_verdict(reply), case_id)
+        answers, _ = review_mod.parse_reply(self.RECORDED_LOOP_NO_VERDICT)
+        self.assertIsNone(answers)
+        self.assertIsNone(review_mod.summary_verdict(self.RECORDED_LOOP_NO_VERDICT))
+
+    def test_a_recorded_no_verdict_reply_is_asked_once_more(self):
+        # The case's own recorded drift reply, answered by an in-form
+        # second reply: the review judges, and the record shows both
+        # asks — the #709 treatment applied to #810's evidence.
+        case = self.cases["workflow:hunyuan-2.0-mv-turbo"]
+        self._record(case.id, artifacts="mesh")
+        seen = []
+
+        def ask(picture, prompt):
+            seen.append(prompt)
+            return (self.RECORDED_NO_VERDICT["workflow:hunyuan-2.0-mv-turbo"]
+                    if len(seen) == 1 else self.ALL_YES)
+
+        outcome = self._reviews(case.id, ask=ask)
+        self.assertEqual(outcome["results"][0]["outcome"], "pass")
+        self.assertEqual(len(seen), 2)
+        entry = ledger_mod.load(self.ledger_file)["cases"][case.id]
+        self.assertEqual(entry["review"]["asks"], 2)
+
     def test_a_bare_overall_no_is_not_asked_again(self):
         # The bare-No exception stands on the first reply: it is a
         # failed review on its face, and the retry is only for a
