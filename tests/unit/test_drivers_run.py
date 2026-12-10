@@ -89,17 +89,17 @@ class Compose(Base):
         self.assertIn("A coin.", c["prompt"])
         self.assertNotIn("{tags}", c["prompt"])
 
-    def test_declared_step_speaks_only_its_prose_fields(self):
-        # Issue #1020: compose spoke every string in the step's data, so a
-        # data field stored as a string was appended to the prompt as if it
-        # were the subject's words. A declared step now speaks only its
-        # declared prose fields (kind long or text): coin/art declares
-        # `look` (long) and the wang table, so an undeclared string in the
-        # data is data, and stays unspoken.
+    def test_caller_words_beyond_the_record_still_speak(self):
+        # The fields dict is not always the record alone: a caller may add
+        # its own words for this run under a key the step does not declare
+        # (the studio's building-view runs add the view's `shows` text so),
+        # and those are the caller's to speak. What the #1020 rule silences
+        # is the record's own declared data fields — see the template
+        # tests below for a choice stored as a string staying unspoken.
         c = compose(self.game, "coin", "art",
-                    fields={"look": "Gold, worn edge.", "motto": "In rust we trust."})
+                    fields={"look": "Gold, worn edge.", "shows": "A vault under the mint."})
         self.assertIn("Gold, worn edge.", c["prompt"])
-        self.assertNotIn("In rust we trust.", c["prompt"])
+        self.assertIn("A vault under the mint.", c["prompt"])
 
     def test_undeclared_step_keeps_the_string_fallback(self):
         # A step no type declares (the review driver's synthetic step is
