@@ -530,15 +530,123 @@ function refEntryRow(sid, data, entry) {
   return h("div", { class: "row ref-row" }, ...kids);
 }
 
+// ---- gap fills: the tree grown from the sample source ------------------------------
+// A fill is a picture DepthDriver made for one slot, judged by the ref-fill
+// checks before it is shown. It never drops into the pool on its own: it
+// waits on its slot for the user's word — Approve takes it in, Turn back
+// keeps the reason on the slot. The run that makes fills rides a background
+// thread; the door follows it by re-reading the subject while it runs.
+
+const fillPolling = new Set();
+
+async function pollFillRun(sid) {
+  if (fillPolling.has(sid)) return;
+  fillPolling.add(sid);
+  try {
+    for (let i = 0; i < 240; i++) {
+      await new Promise((r) => setTimeout(r, 2500));
+      const res = await get(`/subjects/${sid}`);
+      if (!res.ok) return;
+      const run = (((res.data.refs || {}).fills) || {}).run || {};
+      refresh();
+      if (!run.running) return;
+    }
+  } finally {
+    fillPolling.delete(sid);
+  }
+}
+
+async function startFillRun(sid, only) {
+  const r = await post(`/subjects/${sid}/refs/fill`, only ? { only } : {});
+  if (!r.ok) return showError(r);
+  toast("Growing the tree — fills land on their slots for your word");
+  refresh();
+  pollFillRun(sid);
+}
+
+function fillAttemptWords(attempt) {
+  if (!attempt) return null;
+  if (attempt.state === "rejected") return `Last try: you turned it back — ${attempt.reason || "no reason recorded"}. Name the slot to try again.`;
+  if (attempt.state === "failed") return `Last try: the checks failed it (${((attempt.checks || {}).failed || []).join(", ") || "the checks"}), so nothing was proposed.`;
+  if (attempt.state === "unjudged") return "Last try: the checks could not be read, so nothing was proposed.";
+  return null;
+}
+
+function refRejectSheet(sid, fill, label) {
+  const reason = h("textarea", { rows: 3, placeholder: "Why is it wrong? Your words are kept on the slot" });
+  const err = h("div");
+  openSheet(
+    h("h2", {}, `Turn back the ${label} fill?`),
+    h("p", { class: "muted" }, "The picture stays in the subject's folder as the record of the try — it never joins the pool. The slot is filled again only when a fill run names it."),
+    reason, err,
+    h("button", { class: "btn primary full", onclick: async () => {
+      if (!reason.value.trim()) return err.replaceChildren(h("p", { class: "small" }, "Say why — the reason is kept on the slot, so the next try can do better."));
+      const r = await post(`/subjects/${sid}/refs/fill/reject`, { name: fill.path, reason: reason.value.trim() });
+      if (!r.ok) return err.replaceChildren(errorBox(r.data));
+      closeSheet(); toast("Turned back"); refresh();
+    } }, "Turn it back"),
+    h("button", { class: "btn ghost full", onclick: closeSheet }, "Not now"));
+}
+
+function refFillRow(sid, fill, label) {
+  return h("div", { class: "row ref-row" },
+    fill.file ? h("img", { class: "ref-thumb", src: fileUrl(fill.file), alt: "", loading: "lazy" })
+      : h("div", { class: "ref-thumb ref-gone" }, "Gone"),
+    h("div", { class: "grow" },
+      h("b", {}, human(String(fill.name || "fill").replace(/\.[a-z0-9]+$/i, ""))),
+      h("div", { class: "small muted" }, fill.exists === false
+        ? "The file is not there — turn it back, or put it back"
+        : `Made by DepthDriver${fill.simulated ? " (practice)" : ""} — passed the checks${fill.tune ? ", after a repair" : ""}, and waits for your word`)),
+    h("button", { class: "btn small-btn", onclick: () => refPost(sid, "fill/approve", { name: fill.path }, "In the pool") }, "Approve"),
+    h("button", { class: "btn ghost small-btn", onclick: () => refRejectSheet(sid, fill, label) }, "Turn back"));
+}
+
+function fillsBlock(sid, data) {
+  const fills = (data.refs && data.refs.fills) || { fills: [], targets: [], auto_accept: [], warnings: [], run: {} };
+  const run = fills.run || {};
+  const kids = [];
+  if (run.running) {
+    kids.push(h("b", {}, "Growing the tree"));
+    kids.push(h("pre", { class: "log" }, (run.lines || []).join("\n") || "Starting…"));
+    kids.push(h("button", { class: "btn full", onclick: async () => { await post(`/subjects/${sid}/refs/fill/cancel`, {}); toast("Cancelling — the fill in flight stops; the ones already settled stand."); refresh(); } }, "Cancel the fill run"));
+    return h("div", {}, ...kids);
+  }
+  if (run.error) kids.push(h("p", { class: "small muted" }, `The last fill run stopped: ${run.error}`));
+  if (run.report) {
+    const rep = run.report;
+    const bits = [];
+    if ((rep.proposed || []).length) bits.push(`${rep.proposed.length} waiting for your word`);
+    if ((rep.auto_accepted || []).length) bits.push(`${rep.auto_accepted.length} straight into the pool`);
+    if ((rep.failed || []).length) bits.push(`${rep.failed.length} turned back by the checks`);
+    if ((rep.unjudged || []).length) bits.push(`${rep.unjudged.length} the checks could not read`);
+    if (bits.length) kids.push(h("p", { class: "small muted" }, `The last fill run: ${bits.join(", ")}.`));
+  }
+  if ((fills.targets || []).length) {
+    kids.push(h("button", { class: "btn full", onclick: () => startFillRun(sid, null) },
+      `Make fills for the ${fills.targets.length} gap${fills.targets.length === 1 ? "" : "s"} worth filling`));
+    kids.push(h("p", { class: "small muted" }, data.refs.sample
+      ? "Each fill is made from the sample source, judged by the checks, and lands on its slot for your word — nothing joins the pool unapproved."
+      : "Seed a sample source first — every fill is made from it, so a fill is a picture of this subject."));
+  }
+  if ((fills.auto_accept || []).length) {
+    kids.push(h("p", { class: "small muted" }, `Fills in ${fills.auto_accept.join(", ")} are approved into the pool on their own in this game. Identity always waits for your word.`));
+  }
+  for (const warning of fills.warnings || []) kids.push(h("p", { class: "small muted" }, warning));
+  return kids.length ? h("div", {}, ...kids) : null;
+}
+
 function refsDoor(data) {
   const doc = data.subject;
   const sid = doc.id;
   const refs = data.refs || { families: [], loose: [], pool: [], counts: { pool: 0, gaps: 0 } };
   const c = refs.counts || { pool: 0, gaps: 0 };
   const summary = c.pool
-    ? `References — ${c.pool} in the pool${c.gaps ? `, ${c.gaps} gap${c.gaps === 1 ? "" : "s"}` : ""}`
+    ? `References — ${c.pool} in the pool${c.gaps ? `, ${c.gaps} gap${c.gaps === 1 ? "" : "s"}` : ""}${c.awaiting ? `, ${c.awaiting} fill${c.awaiting === 1 ? "" : "s"} waiting` : ""}`
     : "References — none yet";
   const sampleEntry = (refs.pool || []).find((e) => e.path === refs.sample);
+  const fillsData = refs.fills || { fills: [], targets: [], run: {} };
+  const targetKeys = new Set((fillsData.targets || []).map((t) => `${t.family}/${t.slot}`));
+  const runBusy = !!(fillsData.run && fillsData.run.running);
   const kids = [
     h("p", { class: "small muted" }, "The pictures that keep this subject looking like itself when new work is made from them. The plan below is worked out from the kind of subject this is — fill the gaps first; the rest is there when it is wanted."),
     sampleEntry ? h("p", {}, h("b", {}, "Sample source: "), `${refName(sampleEntry)} — new fills will be made from it.`) : null,
@@ -550,14 +658,25 @@ function refsDoor(data) {
       if (slot.state === "filled") {
         kids.push(h("p", { class: "small ref-slot" }, h("b", {}, slot.label)));
         kids.push(...slot.entries.map((e) => refEntryRow(sid, data, e)));
+      } else if (slot.state === "awaiting") {
+        kids.push(h("p", { class: "small ref-slot" }, h("b", {}, slot.label),
+          h("span", { class: "small muted" }, " — a fill waits for your word")));
+        kids.push(...(slot.fills || []).map((f) => {
+          const full = (fillsData.fills || []).find((x) => x.path === f.path) || f;
+          return refFillRow(sid, full, `${fam.label} — ${slot.label}`);
+        }));
       } else {
-        kids.push(h("div", { class: "row ref-row" },
-          h("div", { class: "grow" }, h("b", {}, slot.label),
-            h("div", { class: "small muted" }, slot.state === "gap"
-              ? "Gap — nothing here yet, and the plan wants one"
-              : "Proposed — the plan offers this slot; nothing is owed")),
-          h("button", { class: "btn small-btn", onclick: () => refAddSheet(sid, data, { family: fam.id, slot: slot.id, label: `${fam.label} — ${slot.label}` }) }, "Add a picture")));
+        const worth = targetKeys.has(`${fam.id}/${slot.id}`);
+        const row = [h("div", { class: "grow" }, h("b", {}, slot.label),
+          h("div", { class: "small muted" }, slot.state === "gap"
+            ? (worth ? "Gap — worth filling: DepthDriver can make this one from the sample source" : "Gap — nothing here yet, and the plan wants one")
+            : "Proposed — the plan offers this slot; nothing is owed"))];
+        if (worth && !runBusy) row.push(h("button", { class: "btn small-btn", onclick: () => startFillRun(sid, [`${fam.id}/${slot.id}`]) }, "Make a fill"));
+        row.push(h("button", { class: "btn small-btn", onclick: () => refAddSheet(sid, data, { family: fam.id, slot: slot.id, label: `${fam.label} — ${slot.label}` }) }, "Add a picture"));
+        kids.push(h("div", { class: "row ref-row" }, ...row));
       }
+      const attemptWords = fillAttemptWords(slot.attempt);
+      if (attemptWords && slot.state !== "filled") kids.push(h("p", { class: "small muted" }, attemptWords));
     }
   }
   if ((refs.loose || []).length) {
@@ -566,6 +685,8 @@ function refsDoor(data) {
     kids.push(...refs.loose.map((e) => refEntryRow(sid, data, e)));
   }
   kids.push(h("button", { class: "btn full", onclick: () => refAddSheet(sid, data, null) }, "Add a picture"));
+  const block = fillsBlock(sid, data);
+  if (block) kids.push(block);
   kids.push(situationsBlock(sid, data));
   return door(sid, "refs", summary, ...kids);
 }

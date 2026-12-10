@@ -19,11 +19,11 @@ from depthdriver.core.backends import FilesBackend, SqliteBackend, _marks_rows, 
 from depthdriver.core.store import Layout, Store
 from depthdriver.config.host import load_host
 from depthdriver.data import (LORE_EXTS, SOURCES, add_link, add_ref, add_ref_rule,
-                              create_subject, find, find_links, get, graph, linked_flags,
-                              place_ref, ref_tree, remove_ref, remove_ref_rule, rule_feed,
-                              rule_words, seed_ref, set_field, subject_ref_rules, tag_pool,
-                              type_ref_rules, update_link, upload_lore, use_words,
-                              write_data_export)
+                              approve_fill, create_subject, find, find_links, get, graph,
+                              linked_flags, place_ref, ref_tree, reject_fill, remove_ref,
+                              remove_ref_rule, rule_feed, rule_words, seed_ref, set_field,
+                              subject_fills, subject_ref_rules, tag_pool, type_ref_rules,
+                              update_link, upload_lore, use_words, write_data_export)
 from depthdriver.data.progression import load_progression
 from depthdriver.data.suggest import ollama_ask, suggest_tags
 
@@ -324,12 +324,26 @@ def cmd_upload_lore(args) -> int:
     return 0
 
 
+def _attempt_words(fill: dict) -> str:
+    """One settled fill attempt in words: what became of it, and why."""
+    state = fill.get("state")
+    if state == "rejected":
+        return f"rejected — {fill.get('reason', 'no reason recorded')}"
+    if state == "failed":
+        failed = ", ".join((fill.get("checks") or {}).get("failed") or []) or "the checks"
+        return f"the checks failed it ({failed})"
+    if state == "unjudged":
+        return "the checks could not be read"
+    return str(state)
+
+
 def _show_tree(tree: dict) -> None:
     """The refs tree in words: families, their slots and what fills them."""
     counts = tree["counts"]
     print(f"{tree['subject']['type']}/{tree['subject']['id']}: {tree['subject']['name']} — "
           f"{counts['pool']} in the pool, {counts['filled']} slots filled, "
-          f"{counts['gaps']} gaps, {counts['proposed']} proposed")
+          f"{counts['gaps']} gaps, {counts['proposed']} proposed, "
+          f"{counts['awaiting']} fills waiting")
     if tree["sample"]:
         print(f"  sample source: {tree['sample']}")
     for fam in tree["families"]:
@@ -338,10 +352,16 @@ def _show_tree(tree: dict) -> None:
             if slot["state"] == "filled":
                 names = ", ".join(Path(e["path"]).name for e in slot["entries"])
                 print(f"    {slot['label']}: {names}")
+            elif slot["state"] == "awaiting":
+                waiting = slot["fills"][0]
+                name = Path(waiting["path"]).name if waiting.get("path") else "a fill"
+                print(f"    {slot['label']}: a generated fill waits for your word ({name})")
             elif slot["state"] == "gap":
                 print(f"    {slot['label']}: gap — nothing there yet")
             else:
                 print(f"    {slot['label']}: proposed")
+            if slot.get("attempt"):
+                print(f"      (last try: {_attempt_words(slot['attempt'])})")
     if tree["loose"]:
         print("  Loose pool (placed nowhere):")
         for entry in tree["loose"]:
@@ -510,6 +530,115 @@ def cmd_refs_rule_remove(args) -> int:
     gone = before[args.number - 1]
     print(f"removed from {type_id}/{subject_id}'s Situations: "
           f"{rule_words(store.game, type_id, gone)}")
+    return 0
+
+
+def _show_fill_report(report: dict) -> None:
+    """A fill run's outcome in words: what waits, what landed, what didn't."""
+    for row in report["proposed"]:
+        print(f"  proposed {row['family']}/{row['slot']}: {Path(row['path']).name} "
+              f"waits for your word (refs-fill-approve / refs-fill-reject)")
+    for row in report["auto_accepted"]:
+        print(f"  approved {row['family']}/{row['slot']}: {Path(row['path']).name} "
+              f"is in the pool (the family is set to auto-accept)")
+    for row in report["failed"]:
+        failed = ", ".join((row.get("checks") or {}).get("failed") or []) or "the checks"
+        print(f"  tried {row['family']}/{row['slot']}: the checks failed it ({failed}) — "
+              f"recorded as an attempt, nothing proposed")
+    for row in report["unjudged"]:
+        print(f"  tried {row['family']}/{row['slot']}: the checks could not be read — "
+              f"recorded as an attempt, nothing proposed")
+    for row in report["skipped"]:
+        print(f"  skipped {row['family']}/{row['slot']}: {row['why']}")
+    for row in report["errors"]:
+        print(f"  could not fill {row['family']}/{row['slot']}: {row['why']}")
+    for warning in report["warnings"]:
+        print(f"  note: {warning}")
+    if not any(report[key] for key in ("proposed", "auto_accepted", "failed",
+                                       "unjudged", "errors")):
+        print("  nothing to fill — every gap worth filling is filled, waiting, "
+              "or waiting on a consumer to name it")
+
+
+def cmd_refs_fill(args) -> int:
+    try:
+        type_id, subject_id = _split(args.subject)
+        store = _store(args)
+        only = [n.strip() for n in args.only.split(",") if n.strip()] if args.only else None
+        from depthdriver.drivers.ref_fill import run_fills
+        extra = {"turns": args.turns} if args.turns else {}
+        report = run_fills(store.game, store, type_id, subject_id, only=only,
+                           by=args.by, **extra)
+    except ValueError as exc:
+        print(f"{NAME}: {exc}")
+        return 1
+    if args.json:
+        print(json.dumps(report, indent=1))
+        return 0
+    print(f"fill run for {type_id}/{subject_id}:")
+    _show_fill_report(report)
+    return 0
+
+
+def _fill_state_words(fill: dict) -> str:
+    state = fill.get("state")
+    if state == "proposed":
+        return "waiting for your word"
+    if state == "approved":
+        return "approved — in the pool" + (" (auto-accepted)" if fill.get("auto") else "")
+    return _attempt_words(fill)
+
+
+def cmd_refs_fills(args) -> int:
+    try:
+        type_id, subject_id = _split(args.subject)
+        fills = subject_fills(_store(args), type_id, subject_id)
+    except ValueError as exc:
+        print(f"{NAME}: {exc}")
+        return 1
+    if args.json:
+        print(json.dumps(fills, indent=1))
+        return 0
+    print(f"{type_id}/{subject_id}'s generated fills:")
+    if not fills:
+        print("  none yet — refs-fill grows the tree from the sample source")
+    for fill in fills:
+        name = f" — {Path(fill['path']).name}" if fill.get("path") else ""
+        print(f"  {fill['family']}/{fill['slot']}: {_fill_state_words(fill)}{name}")
+    return 0
+
+
+def cmd_refs_fill_approve(args) -> int:
+    try:
+        type_id, subject_id = _split(args.subject)
+        doc = approve_fill(_store(args), type_id, subject_id, args.name, by=args.by)
+    except ValueError as exc:
+        print(f"{NAME}: {exc}")
+        return 1
+    if args.json:
+        print(json.dumps(doc["refs"], indent=1))
+        return 0
+    entry = doc["refs"]["pool"][-1]
+    print(f"approved: {Path(entry['path']).name} is now in {type_id}/{subject_id}'s pool "
+          f"at {entry['family']}/{entry['slot']}")
+    return 0
+
+
+def cmd_refs_fill_reject(args) -> int:
+    try:
+        type_id, subject_id = _split(args.subject)
+        doc = reject_fill(_store(args), type_id, subject_id, args.name, args.reason,
+                          by=args.by)
+    except ValueError as exc:
+        print(f"{NAME}: {exc}")
+        return 1
+    if args.json:
+        print(json.dumps(doc["refs"], indent=1))
+        return 0
+    fill = [f for f in doc["refs"]["fills"] if f.get("state") == "rejected"][-1]
+    print(f"rejected {fill['family']}/{fill['slot']}: {fill['reason']} — the picture "
+          f"stays in the refs folder as the attempt record; the slot can be filled "
+          f"again only by naming it")
     return 0
 
 
@@ -843,6 +972,34 @@ def add_parser(sub) -> None:
     rrr.add_argument("--by", help="who wrote it (default: [me] name in the host file)")
     rrr.add_argument("--json", action="store_true", help="print the record's refs")
     rrr.set_defaults(fn=cmd_refs_rule_remove)
+    rf = d.add_parser("refs-fill", help="grow a subject's planned ref tree from its sample source: every gap worth filling is made, judged by the ref-fill checks (with the tune repair chance), and lands as a proposed fill — approve it into the pool with refs-fill-approve")
+    rf.add_argument("subject", help="the subject, as type/id")
+    rf.add_argument("--only", help="fill only these families or slots, comma-separated (default: every gap worth filling; naming a slot is also the way back into one whose fill you rejected)")
+    rf.add_argument("--turns", type=int, help="tune repair turns per fill (default: the tune loop's own)")
+    rf.add_argument("--game", default=argparse.SUPPRESS)
+    rf.add_argument("--by", help="who wrote it (default: [me] name in the host file)")
+    rf.add_argument("--json", action="store_true", help="print the run's report")
+    rf.set_defaults(fn=cmd_refs_fill)
+    rfl = d.add_parser("refs-fills", help="show a subject's generated fills: what waits for your word, what landed, and the attempts with their reasons")
+    rfl.add_argument("subject", help="the subject, as type/id")
+    rfl.add_argument("--game", default=argparse.SUPPRESS)
+    rfl.add_argument("--json", action="store_true", help="print the fill records")
+    rfl.set_defaults(fn=cmd_refs_fills)
+    rfa = d.add_parser("refs-fill-approve", help="approve one waiting fill into the pool (name it by its path, file name, or family/slot)")
+    rfa.add_argument("subject", help="the subject, as type/id")
+    rfa.add_argument("name", help="the fill's path in the record, its file name, or family/slot")
+    rfa.add_argument("--game", default=argparse.SUPPRESS)
+    rfa.add_argument("--by", help="who wrote it (default: [me] name in the host file)")
+    rfa.add_argument("--json", action="store_true", help="print the record's refs")
+    rfa.set_defaults(fn=cmd_refs_fill_approve)
+    rfr = d.add_parser("refs-fill-reject", help="reject one waiting fill, with the reason — the reason is kept on the slot, and the slot is only filled again when named")
+    rfr.add_argument("subject", help="the subject, as type/id")
+    rfr.add_argument("name", help="the fill's path in the record, its file name, or family/slot")
+    rfr.add_argument("reason", help="why the fill is wrong, in your words")
+    rfr.add_argument("--game", default=argparse.SUPPRESS)
+    rfr.add_argument("--by", help="who wrote it (default: [me] name in the host file)")
+    rfr.add_argument("--json", action="store_true", help="print the record's refs")
+    rfr.set_defaults(fn=cmd_refs_fill_reject)
     fl = d.add_parser("flags", help="show the game's progression flags (definitions in depthdriver/progression.yaml; which are set is the game's save state)")
     fl.add_argument("--game", default=argparse.SUPPRESS)
     fl.add_argument("--json", action="store_true")
