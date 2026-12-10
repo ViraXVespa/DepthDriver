@@ -2292,17 +2292,21 @@ export async function smoke() {
   };
   // The review mode's group acts (issue #582): the one per-case
   // endpoints, landed on every member in turn — no group state of
-  // their own. A group flag/comment writes one note per case, its
-  // words naming the group, so each member's own record carries the
-  // note and where it came from; a group skip stamps each member's
-  // skip in turn (the queue order does the rest); a group review
-  // records each member's review.
+  // their own. A group comment writes one note per case, its words
+  // naming the group, so each member's own record carries the note
+  // and where it came from; a flag-only leave writes a wordless flag
+  // on each member — a flag is an act, not words (issue #693), and
+  // a label the act writes on itself would read as the person's
+  // words, which on a passed member would stand as her verdict
+  // (issue #849) when all she did was flag the group. A group skip
+  // stamps each member's skip in turn (the queue order does the
+  // rest); a group review records each member's review.
   const groupApply = async (g, text, flagged, box) => {
     if (!text && !flagged) { box.focus(); return toast("Write the words, or tick the flag."); }
     await ensureName();
     const noteText = text
       ? `${text} (Left for the whole group: ${g.label}.)`
-      : `Flagged with the whole group: ${g.label}.`;
+      : "";
     for (const r of g.rows) {
       const res = await post("/smoke/notes", { case: r.case, text: noteText, flagged });
       if (!res.ok) return showError(res);

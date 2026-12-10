@@ -69,22 +69,31 @@ export function reviewNeedsLook(row) {
 // run state stays pass, because the machine's record is not
 // rewritten by a person's judgement. The verdict is the words: any
 // unresolved note a person wrote, flagged or not (the notes she had
-// already written as plain comments count the same), on a case whose
-// current run passed. A wordless flag is not a verdict — flagging
+// already written as plain comments count the same), on the run that
+// now stands passed. A wordless flag is not a verdict — flagging
 // says "needs another look" (issue #693) — and neither is a
 // machine's note: the VL review's and the mesh corroboration's notes
 // (their author names are smoke/review.py's, transcribed here as
 // views_smoke.js transcribes the corroboration's) keep their own
 // standings. Resolving the note is the deliberate close-out: the
-// verdict lifts and the machine standing is all that remains.
+// verdict lifts and the machine standing is all that remains. And
+// the verdict speaks for the run the note was written on, like
+// every verdict record in the store (the disposition read's match:
+// the run's time and fingerprint against the entry's, on a current
+// entry): a fresh run is judged on its own merits, and the note
+// rides forward only as a flag, if it was flagged.
 const CORROBORATION_AUTHOR = "Mesh corroboration";
 
 export function personFailOf(row) {
   if (row.state !== "pass" && row.state !== "workflow-only") return null;
+  const e = row.entry;
+  if (!e || !row.entry_current) return null;
   for (const n of row.notes || []) {
     if (n.by === VL_FLAG_AUTHOR || n.by === CORROBORATION_AUTHOR) continue;
     if (n.resolution) continue;
     if (!String(n.text || "").trim()) continue;
+    const run = n.run || {};
+    if (run.at !== e.at || run.fingerprint !== e.fingerprint) continue;
     return n;
   }
   return null;

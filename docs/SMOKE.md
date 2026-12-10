@@ -576,9 +576,13 @@ ledger is the machine's record, and a person's judgement rides beside
 it, never inside it). The verdict is the words, flagged or not — the
 notes a person had already written as plain comments count the same —
 and a flag by itself still only asks for another look, never fails
-anything. Resolving the note lifts the verdict and the case's machine
-standing is all that remains. On a passed case the page's note form
-carries no flag tick for this reason: adding the note is the act.
+anything. The verdict speaks for the run the note was written on, like
+every verdict record in the store: a fresh run is judged on its own
+merits, and the note rides forward only as what it also is — a flag,
+if it was flagged — asking for a look at the new evidence. Resolving
+the note lifts the verdict and the case's machine standing is all
+that remains. On a passed case the page's note form carries no flag
+tick for this reason: adding the note is the act.
 
 Agents read the flags where they already read coverage: `dd smoke
 --coverage` marks flagged rows and counts them, and the MCP
