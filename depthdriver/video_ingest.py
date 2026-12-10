@@ -437,6 +437,27 @@ def _cmd_transcribe(args) -> int:
     return 0
 
 
+def _cmd_screen_text(args) -> int:
+    game = _game_or_none(args)
+    if game is None:
+        return 1
+    from depthdriver.video_text import read_screen_text
+    try:
+        rec = read_screen_text(game, args.id)
+    except ValueError as exc:
+        print(str(exc))
+        return 1
+    st = rec["screen_text"]
+    if st["provider"] is None:
+        print(f"{rec['id']}: {st['problem']}")
+        return 0
+    print(f"{rec['id']}: read {st['frames_read']} frame(s) via {st['provider']}, "
+          f"{len(st['entries'])} with text")
+    for entry in st["entries"]:
+        print(f"  {entry['citation']}  {entry['text']}")
+    return 0
+
+
 def _cmd_remove(args) -> int:
     game = _game_or_none(args)
     if game is None:
@@ -495,6 +516,11 @@ def add_parser(sub) -> None:
     s.add_argument("--command", default=None, help="the transcription command template for this run ({audio} and {out} are replaced); default: the host file's [whisper] command")
     s.add_argument("--language", default=None, help="the spoken language, when the provider takes one")
     s.set_defaults(fn=_cmd_transcribe)
+
+    s = vs.add_parser("screen-text", help="run the on-screen text step for one ingested video: read the words its kept frames show (needs Tesseract)")
+    s.add_argument("--game", default=None, help="the game folder (default: search upward from here)")
+    s.add_argument("id", help="the video's stored id")
+    s.set_defaults(fn=_cmd_screen_text)
 
     s = vs.add_parser("remove", help="take one ingested video out of the store")
     s.add_argument("--game", default=None, help="the game folder (default: search upward from here)")
