@@ -6673,9 +6673,13 @@ class ComfyTicker(unittest.TestCase):
                          "Picture from a description (Krea 2 Turbo)")
 
     def test_a_waiting_watcher_reads_as_waiting(self):
+        # The waiting carries its start (issue #1036): the ticker
+        # ages it against the Smoke page's warning threshold, which
+        # the old projection made impossible by dropping `since`.
         status = self.read_with_watch({"kind": "waiting",
                                        "since": "2026-12-09T23:20:00"})
-        self.assertEqual(status["watcher"], {"kind": "waiting"})
+        self.assertEqual(status["watcher"],
+                         {"kind": "waiting", "since": "2026-12-09T23:20:00"})
 
     def test_a_watch_with_no_recorded_activity_reads_as_live(self):
         status = self.read_with_watch(None)

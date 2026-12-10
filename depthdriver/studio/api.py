@@ -45,7 +45,12 @@ def _ticker_watcher(watch: dict) -> dict:
                 "label": activity.get("label") or activity.get("case"),
                 "since": activity.get("since")}
     if kind == "waiting":
-        return {"kind": "waiting"}
+        # The waiting carries its start too: the ticker reads it to
+        # tell a watch that just paused between cases from one that
+        # has waited past the Smoke page's own warning threshold
+        # (issue #1036) — without it, a stalled watch and a fresh
+        # pause were the same record.
+        return {"kind": "waiting", "since": activity.get("since")}
     return {"kind": "live"}
 
 
