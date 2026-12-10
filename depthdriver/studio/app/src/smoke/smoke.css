@@ -114,7 +114,7 @@
     radial-gradient(560px 190px at 18% -70px, rgba(239, 124, 57, .14), transparent 70%),
     var(--bg);
   border-bottom: 1px solid var(--line); }
-.smoke-surface .smoke-toparea-bar { min-height: var(--tap); }
+.smoke-surface .smoke-toparea-bar { min-height: var(--tap); justify-content: flex-end; }
 /* Collapsed, the verdict steps down from the Display step to a
    status-strip step: the whole line stands, but the strip is a
    glance while scrolling, not the headline — the headline's size
@@ -158,8 +158,13 @@
 .smoke-surface .aggbar .seg-ok { background: var(--ok); box-shadow: 0 0 8px rgba(69, 200, 124, .45); }
 .smoke-surface .aggbar .seg-warn { background: var(--warn); }
 .smoke-surface .aggbar .seg-fail { background: var(--fail); box-shadow: 0 0 8px rgba(239, 97, 87, .4); }
-.smoke-surface .aggbar .seg-stale { background: var(--warn); opacity: .45; }
-.smoke-surface .aggbar .seg-run { background: var(--run); }
+/* Out of date wears --warn at full strength, like its chip dot and
+   badge (issue #1039): the old .45 dimming composited the orange over
+   the near-black track into a rust-brown nearer --fail's red, while
+   the Failed chip beside it read 0. And there is no seg-run rule:
+   the not-run-yet share is the bar's empty track, not a segment
+   (design §3's aggregate bar pattern). */
+.smoke-surface .aggbar .seg-stale { background: var(--warn); }
 .smoke-surface .aggbar .seg-skip { background: var(--unknown); opacity: .55; }
 .smoke-surface .aggbar .seg-cant { background: var(--unknown); opacity: .3; }
 .smoke-surface .smoke-filters { margin-top: 10px; }
@@ -170,7 +175,11 @@
 /* A case's face and record. */
 .smoke-surface .smoke-face-meta { margin-top: 2px; }
 .smoke-surface .smoke-purpose { margin-top: 4px; }
-.smoke-surface .smoke-face-qual { color: var(--warn); font-weight: 600; white-space: nowrap; font-size: 13px; }
+/* The qualifier wraps (issue #1039): at nowrap, "VL review couldn't
+   judge this" (182px) clipped mid-word in every two-column comparison
+   cell (~158px content box) and left the viewport in the right column.
+   Wrapping costs one extra line of face height in narrow cells only. */
+.smoke-surface .smoke-face-qual { color: var(--warn); font-weight: 600; font-size: 13px; }
 .smoke-surface .smoke-measures { display: flex; flex-wrap: wrap; gap: 6px 18px; margin-top: 6px; }
 .smoke-surface .smoke-measure { display: flex; gap: 6px; font-size: 13px; }
 .smoke-surface .smoke-artifacts { margin-top: 8px; }

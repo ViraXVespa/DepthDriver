@@ -144,7 +144,7 @@ export function itemPair(row: SmokeRow): ReactNode {
         </div>
       ) : null}
       <div className="smoke-media">
-        {settings.refs ? <p className="smoke-media-head">Made</p> : null}
+        {settings.refs ? <p className="smoke-media-head">Made — {row.label}</p> : null}
         {outputView(entry)}
       </div>
     </div>

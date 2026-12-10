@@ -673,18 +673,25 @@ export function ItemPair({ row }: { row: SmokeRow }) {
 
 // The record's given/made section: a run made under a different shape
 // of the test does not stand as this test's given pictures — the
-// superseded words stand instead, with what it made.
+// superseded note stands instead, with what it made. The note is one
+// line, in the surface's state-note idiom (issue #1039): the old
+// 27-word paragraph stood in place of the given pictures on two dozen
+// faces at once and read as a rendering bug; the fuller account of the
+// change lives on the same record, in the stale state note and the
+// stale-verdict line. And the Made head carries the case's label — a
+// picture scrolled under the sticky top area has neither its pair nor
+// its heading on screen, so the head itself names whose it is.
 function RecordPair({ row }: { row: SmokeRow }) {
   const e = row.entry!;
   if (!row.entry_current && (e.inputs || []).length) {
     return (
       <>
         <p className="small muted">
-          That run was made under a different shape of this test, so the inputs it kept are not
-          shown as this test's — the test has changed since the run.
+          Made under a different shape of this test — the inputs it kept aren't shown as this
+          test's.
         </p>
         <div className="smoke-media">
-          <p className="smoke-media-head">Made</p>
+          <p className="smoke-media-head">Made — {row.label}</p>
           {outputView(e)}
         </div>
       </>
@@ -892,7 +899,7 @@ export function RecordKids({
       if ((e.artifacts || []).length) {
         kids.push(
           <div className="smoke-media" key="made">
-            <p className="smoke-media-head">Made</p>
+            <p className="smoke-media-head">Made — {row.label}</p>
             <div>{(e.artifacts || []).map((ref) => artifactView(ref))}</div>
           </div>,
         );
