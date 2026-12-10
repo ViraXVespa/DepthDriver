@@ -31,6 +31,7 @@ jobs:
           cache-dependency-path: |
             requirements.txt
             pyproject.toml
+            tools/requirements-gameright.txt
       - run: pip install -r requirements.txt
       - name: OpenCV extra (the image tools that need it; a test also covers it missing)
         run: pip install "opencv-python-headless>=4.8"
@@ -39,7 +40,17 @@ jobs:
         with:
           packages: ffmpeg tesseract-ocr
           version: 1.0
+      # The roadmap guard's tooling, as in ci.yml's guards job (the two
+      # files mirror each other): without the pinned install the guard
+      # passes without examining anything (issue #996), and the flag
+      # makes "cannot run here" a failure in CI.
+      - name: Install the pinned GameRight tooling (for the roadmap guard)
+        run: |
+          python -m venv ~/.venvs/gameright
+          ~/.venvs/gameright/bin/pip install -r tools/requirements-gameright.txt
       - name: Full checks
+        env:
+          ROADMAP_CHECK_REQUIRED: "1"
         run: python tools/check_pr.py --full
 
   # The two e2e suites run as separate jobs, side by side (as in ci.yml).

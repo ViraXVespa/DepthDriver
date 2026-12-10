@@ -47,6 +47,22 @@ python3 -m venv ~/.venvs/gameright
   read `design/roadmap.yaml` directly with PyYAML. Nothing in the
   shipped package imports GameRight.
 
+## The gate in CI (2026-12-10, issue #996)
+
+The gate's local rule — no pinned install, no judgement, a
+plain-words pass — silently held in CI too, because the jobs running
+`tools/check_pr.py` never installed the pin: "roadmap is current"
+was green on every push and nightly without examining anything, and
+the stored progress line froze at 65 of 114 while the board-derived
+truth was 88. The workflows now install
+`tools/requirements-gameright.txt` into `~/.venvs/gameright` before
+the check steps (`ci.yml`'s guards job, `nightly.yml`'s test job)
+and set `ROADMAP_CHECK_REQUIRED=1` on those steps; with the flag
+set, the wrapper returns failure when it cannot run — no install,
+or an install that is not the pin. Local runs are unchanged. The
+install reads the pin file, so the deriving check that arrives with
+issue #898's pin move rides the same wiring.
+
 ## The changelog surface (2026-12-09, issue #592)
 
 The changelog discipline runs from the 0.3.0 line: a root
