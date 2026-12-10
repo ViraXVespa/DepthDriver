@@ -169,6 +169,12 @@ function typedLinkForm(doc, rels) {
     propsBox.replaceChildren(...propInputs.map(([, c]) => c.el));
     drawAbout();
   };
+  // The Phase fields (#840): the link as one phase of the pair's
+  // sequence — its place in the pair's story order, and the span it
+  // covers. Available on every relation, like About: a phase is a link
+  // field, not a prop. Both empty is an ordinary standing link.
+  const phaseSeq = h("input", { type: "number", min: "1", step: "1" });
+  const phaseScope = h("input", { type: "text" });
   relSel.addEventListener("change", draw);
   toSel.addEventListener("change", drawAbout);
   draw();
@@ -183,6 +189,12 @@ function typedLinkForm(doc, rels) {
     await ensureName();
     const body = { rel: rel.id, target: toSel.value, props };
     if (aboutSel.value) body.about = aboutSel.value;
+    if (phaseSeq.value) {
+      const phase = { seq: Number(phaseSeq.value) };
+      const scope = phaseScope.value.trim();
+      if (scope) phase.scope = scope;
+      body.phase = phase;
+    }
     const r = await post(`/data/${doc.type}/${doc.id}/links`, sign(body));
     if (!r.ok) return err.replaceChildren(errorBox(r.data));
     toast("Connected"); refresh();
@@ -191,6 +203,8 @@ function typedLinkForm(doc, rels) {
     h("label", { class: "field" }, h("span", {}, "How"), relSel),
     h("label", { class: "field" }, h("span", {}, "What"), toSel),
     h("label", { class: "field" }, h("span", {}, "About (optional)"), aboutSel),
+    h("label", { class: "field" }, h("span", {}, "Phase (optional)"), phaseSeq),
+    h("label", { class: "field" }, h("span", {}, "Phase span (optional)"), phaseScope),
     propsBox, err, h("button", { class: "btn full", onclick: add }, "Connect"));
 }
 
@@ -279,6 +293,55 @@ function linkChip(link, rels) {
       `about: ${link.about.name || human(link.about.id)}`));
   }
   return extras.length ? h("span", { class: "link-row" }, held, ...extras) : held;
+}
+
+// Phased pairs (#840): a pair whose relation changed over time holds
+// one link per phase, and renders as ONE grouped row — the latest
+// phase stands as the pair's present link, with its scope in words
+// ("now: serves · the later chapters"), and an "N phases" fold
+// unfolding the whole sequence in seq order: each phase with its own
+// verb, stance, scope and note, the superseded ones muted. Then, not
+// both — a superseded phase never merges into the present row's
+// stance list, and the pair counts once in the door's count.
+function phaseFoldRow(link, rels, isNow) {
+  const kids = [h("span", { class: "chip phase-seq" }, `phase ${link.phase.seq}`), linkChip(link, rels)];
+  if (link.phase.scope) kids.push(h("span", { class: "small muted" }, link.phase.scope));
+  if (link.note) kids.push(h("div", { class: "small" }, link.note));
+  return h("div", { class: "phase-row" + (isNow ? "" : " superseded") }, ...kids);
+}
+
+function phaseGroup(group, rels) {
+  const sorted = [...group].sort((a, b) => a.phase.seq - b.phase.seq);
+  const now = sorted[sorted.length - 1];
+  const kids = [linkChip(now, rels),
+    h("span", { class: "small muted" }, `now${now.phase.scope ? ` · ${now.phase.scope}` : ""}`)];
+  if (sorted.length > 1) {
+    kids.push(h("details", { class: "pair-fold" },
+      h("summary", { class: "small muted" }, `${sorted.length} phases`),
+      h("div", { class: "phase-list" }, sorted.map((l) => phaseFoldRow(l, rels, l === now)))));
+  }
+  return h("span", { class: "link-row phase-group" }, ...kids);
+}
+
+// The Links door's rows: standing links as their own chips, and each
+// phased pair as one grouped row at its first phase's place.
+function linkRows(links, rels) {
+  const groups = new Map();
+  for (const l of links) {
+    if (l.phase) {
+      if (!groups.has(l.id)) groups.set(l.id, []);
+      groups.get(l.id).push(l);
+    }
+  }
+  const rows = [];
+  const grouped = new Set();
+  for (const l of links) {
+    if (!l.phase) { rows.push(linkChip(l, rels)); continue; }
+    if (grouped.has(l.id)) continue;
+    grouped.add(l.id);
+    rows.push(phaseGroup(groups.get(l.id), rels));
+  }
+  return { rows, connected: rows.length };
 }
 
 // "Subject of" rows (#839): links that are about this subject — she is
@@ -977,8 +1040,8 @@ export async function subject({ params }) {
       aboutFacets.map((spec) => facetBlock(doc, spec, source_file))) : null,
     lineFacets.length ? door(sid, "lines", `Lines — ${lineFacets.map((f) => f.label).join(", ")}`,
       lineFacets.map((spec) => facetBlock(doc, spec, source_file))) : null,
-    door(sid, "links", links.length ? `Links — ${links.length} connected` : "Links — nothing connected yet",
-      links.length ? h("div", { class: "row" }, links.map((l) => linkChip(l, relations))) : h("p", { class: "muted" }, "Nothing yet."),
+    door(sid, "links", links.length ? `Links — ${linkRows(links, relations).connected} connected` : "Links — nothing connected yet",
+      links.length ? h("div", { class: "row" }, linkRows(links, relations).rows) : h("p", { class: "muted" }, "Nothing yet."),
       linkForm),
     pair_records && pair_records.length ? door(sid, "pairs", "Checked pairs — no link",
       h("div", { class: "pair-list" }, pair_records.map(pairRow))) : null,
