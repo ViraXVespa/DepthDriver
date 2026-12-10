@@ -1,10 +1,12 @@
-// The View (issue #853): the surface's standing catalogue — every
-// case and what it made, pictures first, whether or not anything is
-// owed. The masthead's category selection filters it. It is the
-// workbench's first and primary section (issue #890); the review
-// desk is drawn from it, never instead of it, and the pools — the
-// bands' resting places (reviewed, known, dispositioned, out of
-// date), folded away — close the workbench below it.
+// The results area (issue #853; corrected spec on #890, C1/C3/C4):
+// the surface's standing catalogue — every case and what it made,
+// whether or not anything is owed, where the smoke results are
+// actually viewed. It is never labelled "View" (C1). The top area's
+// category selection filters it; its cases group by method or by
+// model behind the one toggle (C3), and its items carry the same
+// review surface as the review node (C4). The pools — the bands'
+// resting places (reviewed, known, dispositioned, out of date),
+// folded away — close the page below it.
 
 import { useState } from "react";
 import {
@@ -12,9 +14,10 @@ import {
 } from "./categories";
 import { inputView } from "./media";
 import {
-  CaseRow, CompareCell, KIND_ORDER, KIND_WORD, StandingAsk, askKey, kindOf,
+  CaseRow, CompareCell, KIND_ORDER, KIND_WORD, StandingAsk, askKey, kindOf, modelOf,
   reviewAskOf, sharedInputsOf, type RegistryShape,
 } from "./record";
+import type { GroupBy } from "./review";
 import { allRows, type SmokePayload, type SmokeRow } from "./types";
 
 // ---- comparison groups -------------------------------------------------------------
@@ -31,14 +34,19 @@ function CompareGroup({
   return (
     <details className="details smoke-group" open>
       <summary>{rows.length} cases asked the same thing</summary>
-      {ask ? <StandingAsk title="What was asked" ask={ask} /> : null}
-      {shared.inputs ? (
-        <div className="smoke-media">
-          <p className="smoke-media-head">What they were given</p>
-          {inputView(shared.inputs)}
-        </div>
-      ) : shared.fedCount ? (
-        <p className="small muted">They were not all fed the same thing — each case shows what it was given.</p>
+      {ask || shared.inputs || shared.fedCount ? (
+        <details className="details smoke-prompt-area">
+          <summary>Input prompt</summary>
+          {ask ? <StandingAsk title="What was asked" ask={ask} /> : null}
+          {shared.inputs ? (
+            <div className="smoke-media">
+              <p className="smoke-media-head">What they were given</p>
+              {inputView(shared.inputs)}
+            </div>
+          ) : shared.fedCount ? (
+            <p className="small muted">They were not all fed the same thing — each case shows what it was given.</p>
+          ) : null}
+        </details>
       ) : null}
       <div className="compare-grid">
         {rows.map((row) => (
@@ -51,7 +59,7 @@ function CompareGroup({
 
 // ---- the View ------------------------------------------------------------------------
 export function SmokeView({
-  data, selection, onClearSelection, queueCount, onJumpToReview, registry,
+  data, selection, onClearSelection, queueCount, onJumpToReview, registry, groupBy, onGroupBy,
 }: {
   data: SmokePayload;
   selection: Set<string> | null;
@@ -59,6 +67,8 @@ export function SmokeView({
   queueCount: number;
   onJumpToReview: () => void;
   registry?: RegistryShape | null;
+  groupBy: GroupBy;
+  onGroupBy: (by: GroupBy) => void;
 }) {
   const [find, setFind] = useState("");
   const [foldOverrides, setFoldOverrides] = useState<Record<string, boolean>>({});
@@ -70,16 +80,25 @@ export function SmokeView({
         words.every((w) => `${r.label} ${r.entry?.request?.workflow || ""}`.toLowerCase().includes(w)))
     : selected;
 
-  // Method folds, in the kind order, with the unkinded last.
-  const byKind = new Map<string | null, SmokeRow[]>();
+  // The grouping folds (C3): by method (the kind order, the
+  // unkinded last) or by model (first-appearance order) — the one
+  // toggle, the same state the review node's groups read.
+  const byGroup = new Map<string, SmokeRow[]>();
+  const groupLabel = new Map<string, string>();
   for (const row of shown) {
-    const kind = kindOf(row, registry);
-    if (!byKind.has(kind)) byKind.set(kind, []);
-    byKind.get(kind)!.push(row);
+    const key = groupBy === "method" ? kindOf(row, registry) ?? "__other" : modelOf(row);
+    const label = groupBy === "method"
+      ? (key === "__other" ? "Other checks" : KIND_WORD[key] || key)
+      : key;
+    if (!byGroup.has(key)) byGroup.set(key, []);
+    byGroup.get(key)!.push(row);
+    groupLabel.set(key, label);
   }
-  const kinds = [...KIND_ORDER.filter((k) => byKind.has(k)),
-    ...[...byKind.keys()].filter((k) => k !== null && !KIND_ORDER.includes(k)) as string[],
-    ...(byKind.has(null) ? [null] : [])];
+  const groupKeys = groupBy === "method"
+    ? [...KIND_ORDER.filter((k) => byGroup.has(k)),
+      ...[...byGroup.keys()].filter((k) => k !== "__other" && !KIND_ORDER.includes(k)),
+      ...(byGroup.has("__other") ? ["__other"] : [])]
+    : [...byGroup.keys()];
 
   const selectionWords = selection
     ? [...selection].map((key) => CATEGORIES.find((c) => c.key === key)?.word || key).join(", ")
@@ -92,8 +111,14 @@ export function SmokeView({
       <div className="smoke-browse-head">
         <div className="row between">
           <h3 style={{ margin: 0 }}>
-            {selection ? `View — ${selectionWords}` : "View — every case"}
+            {selection ? selectionWords : "Every case"}
           </h3>
+          <div className="chips-pick" role="group" aria-label="Group the results by">
+            <button type="button" className={`chip${groupBy === "method" ? " on" : ""}`}
+              onClick={() => onGroupBy("method")}>By method</button>
+            <button type="button" className={`chip${groupBy === "model" ? " on" : ""}`}
+              onClick={() => onGroupBy("model")}>By model</button>
+          </div>
         </div>
         <p className="small muted">
           {shown.length === rows.length
@@ -127,8 +152,8 @@ export function SmokeView({
             : "No case matches — loosen the find words or show everything."}
         </p>
       ) : (
-        kinds.map((kind, index) => {
-          const members = byKind.get(kind)!;
+        groupKeys.map((groupKey, index) => {
+          const members = byGroup.get(groupKey)!;
           const groups = new Map<string, SmokeRow[]>();
           for (const row of members) {
             const key = askKey(row);
@@ -137,10 +162,12 @@ export function SmokeView({
               groups.get(key)!.push(row);
             }
           }
-          const compareGroups = [...groups.values()].filter((g) => g.length > 1);
+          const compareGroups = groupBy === "method"
+            ? [...groups.values()].filter((g) => g.length > 1)
+            : [];
           const grouped = new Set(compareGroups.flatMap((g) => g.map((r) => r.id)));
           const rest = members.filter((r) => !grouped.has(r.id));
-          const foldKey = kind ?? "__other";
+          const foldKey = `${groupBy}:${groupKey}`;
           const open = foldOverrides[foldKey] ?? openDefault(index);
           return (
             <details className="details smoke-cat" key={foldKey} open={open}
@@ -148,7 +175,7 @@ export function SmokeView({
                 ...prev, [foldKey]: (ev.target as HTMLDetailsElement).open,
               }))}>
               <summary>
-                {`${kind ? KIND_WORD[kind] || kind : "Other checks"} — ${members.length} ${members.length === 1 ? "case" : "cases"}`}
+                {`${groupLabel.get(groupKey)} — ${members.length} ${members.length === 1 ? "case" : "cases"}`}
               </summary>
               <div className="list">
                 {compareGroups.map((group) => (
