@@ -6,6 +6,7 @@
 // records, the review node and the View.
 
 import { createContext, useContext } from "react";
+import { personFailNote } from "./categories";
 import type { SmokeNote, SmokeRow } from "./types";
 
 // The reader states (states.js, in full). A reader state is the
@@ -86,6 +87,7 @@ export function human(name: string): string {
 // reasons: the case is in Failed on a person's note, and the tile
 // says so.
 export function faceQualifier(row: SmokeRow): string {
+  if (personFailNote(row)) return "person fail";
   if (row.known && row.known.parked && row.known.resurfaced) return "known issue closed";
   const e = row.entry;
   if (e && e.review && e.review.corroboration) {
@@ -126,6 +128,16 @@ export interface SmokeUi {
   flagCase(row: SmokeRow): Promise<void>;
   skipCase(row: SmokeRow): Promise<void>;
   reviewCase(row: SmokeRow): Promise<void>;
+  /** The group acts: skip or review a whole review group at once. */
+  skipGroup(rows: SmokeRow[]): Promise<void>;
+  reviewGroup(rows: SmokeRow[]): Promise<void>;
+  /**
+   * Save one note to every member of a group (the note names the
+   * group); with words, the note is also the review of all of them
+   * (#693's group rule) and the group advances. Resolves false when
+   * the save failed and the form should keep its words.
+   */
+  noteGroup(rows: SmokeRow[], text: string, flagged: boolean, groupLabel: string): Promise<boolean>;
   attachKnown(row: SmokeRow, number: number, title: string): Promise<void>;
   detachKnown(row: SmokeRow, number: number): Promise<void>;
   parkKnown(row: SmokeRow): Promise<void>;

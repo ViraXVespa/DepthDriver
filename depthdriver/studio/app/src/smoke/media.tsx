@@ -27,7 +27,7 @@ export function artifactsOf(entry: SmokeEntry | null | undefined): ArtifactRef[]
 export function artifactView(ref: ArtifactRef): ReactNode {
   if (!ref.exists) {
     return (
-      <p className="smoke-shot-name text-[13px] text-muted">
+      <p className="smoke-shot-name text-[13px] text-ink-2">
         {ref.name} — no longer on disk.
       </p>
     );
@@ -91,7 +91,7 @@ function MeshFold({ ref_ }: { ref_: ArtifactRef }) {
 // pictures are the record (issue #852, point 2: no line names the
 // fixture a picture came from). The empty state is one plain line.
 export function inputView(refs: ArtifactRef[]): ReactNode {
-  if (!refs.length) return <p className="text-[13px] text-muted">No input pictures.</p>;
+  if (!refs.length) return <p className="text-[13px] text-ink-2">No input pictures.</p>;
   return (
     <div className="smoke-input-row">
       {refs.map((ref, i) => (
@@ -107,7 +107,7 @@ export function inputView(refs: ArtifactRef[]): ReactNode {
 // themselves. A run that kept nothing says so in words.
 export function outputView(entry: SmokeEntry): ReactNode {
   const refs = artifactsOf(entry);
-  if (!refs.length) return <p className="text-[13px] text-muted">No outputs kept.</p>;
+  if (!refs.length) return <p className="text-[13px] text-ink-2">No outputs kept.</p>;
   return (
     <>
       {refs.map((ref, i) => (
@@ -165,17 +165,17 @@ export function askBlock(ask: SmokeAsk | null | undefined): ReactNode {
     <div>
       <p className="smoke-prompt whitespace-pre-wrap">{a.prompt}</p>
       {a.negative ? (
-        <p className="text-[13px] text-muted">
-          <span className="font-semibold text-text">Avoid:</span> {a.negative}
+        <p className="text-[13px] text-ink-2">
+          <span className="font-semibold text-ink">Avoid:</span> {a.negative}
         </p>
       ) : null}
       {(a.pictures || []).length ? (
-        <p className="text-[13px] text-muted">
+        <p className="text-[13px] text-ink-2">
           Given pictures: {(a.pictures || []).join(", ")}
         </p>
       ) : null}
-      {a.mask ? <p className="text-[13px] text-muted">Mask: {a.mask}</p> : null}
-      {a.mesh ? <p className="text-[13px] text-muted">Mesh: {a.mesh}</p> : null}
+      {a.mask ? <p className="text-[13px] text-ink-2">Mask: {a.mask}</p> : null}
+      {a.mesh ? <p className="text-[13px] text-ink-2">Mesh: {a.mesh}</p> : null}
     </div>
   );
 }
