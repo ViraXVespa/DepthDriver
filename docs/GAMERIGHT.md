@@ -148,6 +148,17 @@ carries; no source-shape migration was needed.
   locally. Both directions were proven before the fix landed:
   the derived render passes with the board readable, and the
   old stored-status render fails against the derived state.
+- **The same wiring reached the guards job mid-flight.** While
+  this PR was open, #996 landed on main: the guards job (and
+  the nightly) now installs the pinned tooling and fails
+  closed when the roadmap guard cannot run. On this PR's merge
+  commit that wiring met the deriving pin — the check could
+  not read the board from `ci.yml` either, fell back to stored
+  status, and failed the derived render. So the guards job
+  and the nightly's test job carry the same board read
+  (`issues: read`, `GH_TOKEN` on the check steps). The plan
+  had been to leave `ci.yml` to #996; #996 landing first made
+  the two changes one gate, and the adoption completes it.
 - **Two in-suite tests were re-based.** `test_config.py`'s
   roadmap reads recomputed the render from the stored statuses;
   under derivation that checks a claim the render no longer
