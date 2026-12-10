@@ -22,12 +22,26 @@ import subprocess
 import tempfile
 from pathlib import Path
 
-from PIL import Image
+from PIL import Image, ImageChops
 
 from depthdriver.drivers import finish, stage
 from depthdriver.drivers.turnaround import FACINGS, facings_for, yaw_for
 
 SCRIPTS = Path(__file__).resolve().parent.parent / "blender"
+# Motion floor for a multi-frame clip (frame_motion's measure: per facing,
+# the peak share of pixels changed from the first frame; the clip's score is
+# its largest facing peak). Calibration, measured on this pipeline's own
+# finished frames (issue #1005): the frozen clip that prompted the gate — a
+# mesh whose skinning weights failed, so the bones swung and the mesh never
+# followed — scores exactly 0 on every facing. Real walks score ~2% at
+# their peak facing: a kept character's walk 1.86% (its facings span
+# 0.16–1.86%), the block mannequin's walk 2.37% (facings 0.37–2.37%). The
+# floor sits between, at 0.1%: about twenty times under the weakest real
+# clip score, and above the only frozen measurement there is, which is
+# exactly nothing. Per-facing peaks ride in the report either way, so a
+# single still facing stays visible to a reviewer without failing a clip
+# that demonstrably moves.
+MOTION_FLOOR = 0.001
 STANCES = ("turnaround", "neutral")
 WALK_BONES = ("thigh.L", "thigh.R", "shin.L", "shin.R", "foot.L", "foot.R", "upper_arm.L", "upper_arm.R")
 STAND_PIECES = ("body", "eyes", "coat")
@@ -170,6 +184,35 @@ def blend_for(game, subject_id: str) -> Path:
     raise AnimateError(f"no posed blend for {subject_id} in {folder}")
 
 
+def frame_motion(frames: list[Image.Image]) -> float:
+    """How much a clip's frames move, as the peak fraction of pixels changed from the first frame.
+
+    Every later frame is compared to the first: a pixel counts as changed when any channel
+    differs. Identical frames measure exactly 0. The mean-difference measure the #1005
+    evidence was taken with is dominated by how much of the frame the background fills;
+    the changed-pixel fraction is the same on a tight crop or a wide one, so the floor
+    means the same thing for every subject."""
+    if len(frames) < 2:
+        return 0.0
+    first = frames[0].convert("RGBA")
+    peak = 0.0
+    for frame in frames[1:]:
+        peak = max(peak, _changed_fraction(first, frame))
+    return peak
+
+
+def _changed_fraction(first: Image.Image, frame: Image.Image) -> float:
+    """Fraction of pixels where any channel differs between two frames."""
+    diff = ImageChops.difference(first, frame.convert("RGBA"))
+    r, g, b, a = diff.split()
+    # Collapse the four difference bands to their per-pixel maximum, so a pixel
+    # changed in several channels still counts as one changed pixel.
+    merged = ImageChops.lighter(ImageChops.lighter(r, g), ImageChops.lighter(b, a))
+    hist = merged.histogram()
+    total = merged.size[0] * merged.size[1]
+    return (total - hist[0]) / total if total else 0.0
+
+
 def finish_frame(image: Path, dest: Path, canvas: int, *, colors: int = 16, palette=None) -> None:
     """Key an opaque render, nearest-downscale to the canvas, snap the palette, hard alpha."""
     with Image.open(image) as src:
@@ -184,7 +227,15 @@ def finish_frame(image: Path, dest: Path, canvas: int, *, colors: int = 16, pale
 def render_clip(game, subject_id: str, *, clip: str, dirs: int = 8, frames: int = 8, stance: str | None = None,
                 piece: str | None = None, host: dict | None = None, render_px: int | None = None) -> dict:
     """Render the clip, pixel-finish it to the game's canvas and write one strip per facing under
-    <wip>/review/<subject>-<clip>[/<piece>]/. The blend file is a copy and is not saved."""
+    <wip>/review/<subject>-<clip>[/<piece>]/. The blend file is a copy and is not saved.
+
+    A multi-frame whole-subject clip must also move: if no facing's finished frames change
+    from their first frame beyond MOTION_FLOOR, the report is written with status fail and
+    the measured motion, and the call raises — a frozen clip is never handed back as a
+    pass for a caller to register. One-frame (rest) clips are exempt by construction, and
+    a single piece layer is measured and reported but not gated: a layer that does not
+    itself move (the eyes, on a walk whose head is still) is legitimate, and the assembled
+    clip is what must move."""
     clip = _name(clip, "clip name")
     piece = _name(piece, "piece name") if piece is not None else None
     if game.protected(subject_id, "animate"):
@@ -209,6 +260,7 @@ def render_clip(game, subject_id: str, *, clip: str, dirs: int = 8, frames: int 
         palette = str(Path(game.content) / palette)
     written: dict[str, list[str]] = {}
     sheets: list[str] = []
+    motion: dict[str, float] = {}
     for facing in named:
         from_facing = "down" if stance == "neutral" else facing
         pixels = []
@@ -224,6 +276,8 @@ def render_clip(game, subject_id: str, *, clip: str, dirs: int = 8, frames: int 
                 finish_frame(src, dest, canvas, palette=palette)
             pixels.append(dest)
         frames_im = [Image.open(p).convert("RGBA") for p in pixels]
+        if len(rows) > 1:
+            motion[facing] = round(frame_motion(frames_im), 6)
         sheet, _spec = finish.strip(frames_im)
         sheet.save(folder / f"{facing}-sheet.png")
         written[facing] = [p.name for p in pixels]
@@ -232,7 +286,20 @@ def render_clip(game, subject_id: str, *, clip: str, dirs: int = 8, frames: int 
               "sheets": sheets, "source": source.name}
     if piece:
         report["piece"] = piece
+    frozen = False
+    if motion:
+        peak = max(motion.values())
+        report["motion"] = {"floor": MOTION_FLOOR, "peak": peak, "facings": motion}
+        frozen = piece is None and peak <= MOTION_FLOOR
+        if frozen:
+            report["status"] = "fail"
     (folder / "report.json").write_text(json.dumps(report, indent=2) + "\n", encoding="utf-8")
+    if frozen:
+        raise AnimateError(
+            f"the {clip} clip for {subject_id} did not move: in every facing the finished frames "
+            f"stay within {peak * 100:.2f}% changed pixels of the first frame, under the "
+            f"{MOTION_FLOOR * 100:.2f}% motion floor — the mesh is not following the bones "
+            f"(check the blend's skinning weights); the failed report is in {folder}")
     return report
 
 
@@ -275,8 +342,9 @@ def stand_match(folder: Path, frames: int = 3) -> list[str]:
     return bad
 
 
-__all__ = ["FACINGS", "STANCES", "WALK_BONES", "AnimateError", "blend_for", "cameras_for", "clip_spec", "cycle",
-           "finish_frame", "pose_spec", "render_clip", "render_stand_in", "stance_of", "stand_match", "write_pose"]
+__all__ = ["FACINGS", "MOTION_FLOOR", "STANCES", "WALK_BONES", "AnimateError", "blend_for", "cameras_for", "clip_spec",
+           "cycle", "finish_frame", "frame_motion", "pose_spec", "render_clip", "render_stand_in", "stance_of",
+           "stand_match", "write_pose"]
 
 
 def pick_keyframes(frames: list[Image.Image]) -> list[int]:
