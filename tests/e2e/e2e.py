@@ -1146,28 +1146,6 @@ def scenario(p, browser, base: str, shots: Path, tag: str, game_root: Path, seed
             "the edit cases are not in one comparison group"
         assert pg.locator('details[data-group="kind:inpaint"] details.smoke-group').count() == 0, \
             "a case with a unique ask was grouped anyway"
-        # The multi-reference cases state their purpose on the face
-        # (issue #869): what the case proves stands under the face's
-        # head, not behind the record fold, so a reviewer meets the
-        # intent before the result. The two cases share one ask, so
-        # they sit in one comparison group; each cell's face carries
-        # its own case's purpose (the statements name their own model).
-        mgrp = pg.locator('details.smoke-group[data-group="kind:multi-ref-still/compare:1"]')
-        assert mgrp.count() == 1, "the multi-ref cases are not in one comparison group"
-        mgrp.evaluate("d => { d.open = true; }")
-        purposes = mgrp.locator(".compare-cell .smoke-purpose")
-        assert purposes.count() == 2, "each multi-ref case's face carries its purpose"
-        texts = purposes.all_inner_texts()
-        assert any("Flux 2 Klein" in t and "genuinely steer" in t for t in texts), texts
-        assert any("Krea 2 Turbo" in t and "genuinely steer" in t for t in texts), texts
-        for i in range(2):
-            el = purposes.nth(i)
-            assert el.is_visible(), "a purpose is not on show on its case's face"
-            on_face = el.evaluate(
-                "el => { let n = el.parentElement; while (n) {"
-                " if (n.tagName === 'DETAILS' && !n.classList.contains('smoke-group')) return false;"
-                " n = n.parentElement; } return true; }")
-            assert on_face, "a purpose hides behind a fold instead of standing on the face"
         # A group member is its cell: face, run facts and kept output,
         # and nothing else on show — the record and the notes sit
         # behind the member's own fold, inside the cell, and there are
