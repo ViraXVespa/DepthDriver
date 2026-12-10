@@ -13,6 +13,7 @@ prompts:
 - {prompt: "List the summary rows of subjects filtered by type, tag or name", type: should, expect: [find]}
 - {prompt: "Create a brand-new subject of a type, blank, taking its id from its name", type: should, expect: [create]}
 - {prompt: "Change one facet field on a single subject, like its lore description", type: should, expect: [set]}
+- {prompt: "Register the pictures this subject has had made — replace its picture registry with this list of entries, each entry naming its file", type: should, expect: [set]}
 - {prompt: "Apply the same field change to everything a search matches, stopping at the first refusal", type: should, expect: [set_many]}
 - {prompt: "Connect one subject to another subject with a named relation, like drops", type: should, expect: [link]}
 - {prompt: "Correct the values an existing link carries — replace the note stored on it with this corrected wording", type: should, expect: [update_link]}
