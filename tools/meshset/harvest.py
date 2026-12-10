@@ -232,7 +232,8 @@ def enrol_construction(home: Path, manifest_path: Path, *, base_id: str, recipe:
     construct_mod.build(recipe, base_glb, home / mesh_rel, **kw)
     settled = construct_mod.verify_construction(
         recipe, home / mesh_rel, base_ref,
-        declared_parts=base.get("declared_parts"), gates=base.get("gates"))
+        declared_parts=base.get("declared_parts"), gates=base.get("gates"),
+        side=side if recipe == "limb_removed" else None)
     if settled["outcome"] != cor.CORROBORATED:
         (home / mesh_rel).unlink(missing_ok=True)
         raise SystemExit(f"construction {recipe} on {base_id} did not corroborate: "
