@@ -4787,6 +4787,18 @@ def real_mode_scenario(p, browser, game: Path, shots: Path, tag: str) -> Run:
         assert "owed a run" in waiting_line, waiting_line
         assert "still to run" not in waiting_line, waiting_line
 
+        # A waiting record that carries its blocker (issue #1039) —
+        # the line says why the wait is waiting, in the watch's own
+        # words, between the posture and the last-run fact.
+        write_lock({"kind": "waiting", "since": now,
+                    "reason": "ComfyUI is busy (2 in the queue)"})
+        pg.reload()
+        pg.wait_for_selector(".smoke-verdict")
+        reasoned_line = pg.locator(".smoke-watcher-line").inner_text()
+        assert "waiting for a quiet moment" in reasoned_line, reasoned_line
+        assert "ComfyUI is busy (2 in the queue)" in reasoned_line, reasoned_line
+        assert "owed a run" in reasoned_line, reasoned_line
+
 
     def status_complete_ticker():
         ctx = _status()

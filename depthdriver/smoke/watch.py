@@ -303,7 +303,9 @@ class WatchLock:
     def note_activity(self, activity: dict) -> None:
         """Record what the holder is doing now, in the lock itself: the
         case being run or reviewed ({"kind", "case", "label", "since"}),
-        or {"kind": "waiting", "since"} between cases. The pid and the
+        or {"kind": "waiting", "since"} between cases — a waiting
+        record may also carry its "reason", the gate's blocker in
+        plain words (issue #1039). The pid and the
         start time are preserved; the write is atomic (a sibling temp
         file, replaced over the lock) so a reader never sees a torn
         record. Only the holder writes — a lock this process does not
@@ -495,24 +497,34 @@ class Watcher:
     def stop(self) -> None:
         self.stop_event.set()
 
-    def _set_activity(self, kind: str, case=None) -> None:
+    def _set_activity(self, kind: str, case=None, reason: str | None = None) -> None:
         """Record what the watch is doing now, through the activity seam:
         running or reviewing a named case, or waiting between cases.
         Only transitions are written — the same work continuing keeps
         its original `since`, so the record says when this work began,
-        not when it was last re-announced. A failed write is said in the
-        log and never stops the watch: the record is a courtesy to the
-        studio, the cases are the work."""
+        not when it was last re-announced. A waiting record may carry
+        its `reason`: the gate's current blocker in plain words (issue
+        #1039), the same words the watch logs. A change of reason is a
+        transition and is written, but it keeps the waiting's original
+        `since` — the wait began when it began, however often its cause
+        changes, and the studio ages the stall from that start. A
+        failed write is said in the log and never stops the watch: the
+        record is a courtesy to the studio, the cases are the work."""
         if self.activity is None:
             return
         now = self._activity_now
-        if (now is not None and now.get("kind") == kind
-                and now.get("case") == (case.id if case is not None else None)):
+        same_work = (now is not None and now.get("kind") == kind
+                     and now.get("case") == (case.id if case is not None else None))
+        if same_work and now.get("reason") == reason:
             return
-        record: dict = {"kind": kind, "since": ledger_mod.now_iso()}
+        record: dict = {"kind": kind,
+                        "since": now["since"] if same_work and now.get("since")
+                        else ledger_mod.now_iso()}
         if case is not None:
             record["case"] = case.id
             record["label"] = case.label
+        if reason:
+            record["reason"] = reason
         self._activity_now = record
         try:
             self.activity(record)
@@ -783,7 +795,15 @@ class Watcher:
                 fresh = {pid for pid in ids if pid not in baseline}
                 if fresh:
                     baseline |= fresh  # seen now; the window restarts from here
-                    busy_note = busy_note or "other work just ran on ComfyUI"
+                    busy_note = busy_note or "Other work just ran on ComfyUI"
+            # The wait's cause rides on the waiting record (issue
+            # #1039): these are the watch's own plain words for its
+            # blocker, until now spoken only to its log — the studio's
+            # watcher line says them, so a wait of hours names what
+            # kept resetting the gate. A quiet poll (the window
+            # counting down) clears the reason: nothing is blocking,
+            # the gate is simply opening.
+            self._set_activity("waiting", reason=busy_note or None)
             if busy_note:
                 idle_since = None
                 if busy_note != last_note:
