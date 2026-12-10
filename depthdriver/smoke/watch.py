@@ -42,6 +42,15 @@ The rules it lives by:
   only when no generation case is owed at all, under the same gate and
   the same yield — a review the guard interrupts records nothing and
   stays owed, exactly like a case.
+- **Set-asides are keyed to the code.** A review that could not run
+  is set aside for the session so the watch cannot spin on it — but
+  the set-aside names the checkout stamp it formed under, and a
+  moved stamp returns the case to the queue on the next cycle, named
+  in the log with its reason (issue #812): the blockage was the
+  review path's, and the review path is what changed. A generation
+  case's recorded fail is a verdict, not a blockage, and earns no
+  such return — it lifts on a fingerprint change or a restart, as
+  before.
 - **Current code, or a loud restart.** A Python process cannot pick up
   changed code, so a long-lived watch is one checkout pull away from
   deriving its cases with yesterday's schemas and registries — and
@@ -372,10 +381,21 @@ class Watcher:
         # reason: a review that cannot run (the review workflow missing,
         # a kept picture deleted by hand) records nothing, so without a
         # set-aside the watch would retry it at full speed forever. It
-        # lifts on restart. `review_ask` is the tests' seam for the
-        # review step's asker; production leaves it None and the step
-        # builds the review driver's own asker.
+        # lifts on restart — and, since issue #812, on a code change:
+        # each set-aside records the checkout stamp it formed under
+        # (_review_set_aside_stamps), and a cycle that observes a
+        # different stamp returns those cases to the queue, named in
+        # the log. The blockage was the review path's; when the code
+        # under the watch changes, the blockage may be gone, and the
+        # case should not need a human to notice. `review_ask` is the
+        # tests' seam for the review step's asker; production leaves
+        # it None and the step builds the review driver's own asker.
         self.session_review_failed: set[str] = set()
+        self._review_set_aside_stamps: dict[str, str | None] = {}
+        # Cases a review-contract move returned to the queue, already
+        # named in the log this session (see _announce_contract_returns):
+        # the naming happens once per case, not once per cycle.
+        self._announced_returns: set[str] = set()
         self.review_ask = review_ask
         # The activity seam: a callable the watch tells what it is doing
         # (see _set_activity). Production passes the lock's
@@ -447,6 +467,78 @@ class Watcher:
             "myself now, between cases (nothing was interrupted), so the new "
             "watch process runs the current code.")
 
+    # -- the review set-aside, keyed to the code it formed under (issue #812)
+    def _code_stamp(self) -> str | None:
+        """The stamp of the code this process is running: the HEAD
+        captured when run() started. Before run() (the tests drive
+        single reviews directly) it is a fresh read — the best word
+        available for the code in memory."""
+        return self.loaded_stamp if self.loaded_stamp is not None else self._stamp()
+
+    def _set_aside_review(self, case_id: str) -> None:
+        """Set a blocked review aside for the session, stamped with
+        the code it blocked under — the stamp is what a later cycle
+        compares against to learn the blockage's code is gone."""
+        self.session_review_failed.add(case_id)
+        self._review_set_aside_stamps[case_id] = self._code_stamp()
+
+    def _drop_review_set_aside(self, case_id: str) -> None:
+        self.session_review_failed.discard(case_id)
+        self._review_set_aside_stamps.pop(case_id, None)
+
+    def _return_review_set_asides(self) -> None:
+        """Return set-aside reviews whose code has changed under the
+        watch (issue #812). A set-aside formed under a stamp the
+        checkout no longer carries was a blockage of THAT code — a
+        review workflow that would not load, a crash in the review
+        path — and the fix for it, when it lands, changes no case
+        fingerprint: without this, the case waits for a human to
+        restart the watch. Each return is named in the log with its
+        reason. Unknown stamps never clear anything: a set-aside
+        whose forming code is unknowable, or a checkout that cannot
+        be read now, keeps waiting — unknowable is not a change.
+        Generation set-asides (session_failed) are NOT touched: a
+        recorded fail is a verdict, not a blockage."""
+        if not self.session_review_failed:
+            return
+        now = self._stamp()
+        if now is None:
+            return
+        for case_id in sorted(self.session_review_failed):
+            formed = self._review_set_aside_stamps.get(case_id)
+            if formed is not None and formed != now:
+                self._drop_review_set_aside(case_id)
+                self.progress(
+                    f"smoke watch: {case_id} returned to the queue: the review "
+                    "code changed under the watcher — its review could not run "
+                    f"under checkout {formed[:12]}, and the checkout is now "
+                    f"{now[:12]}; the review is owed again")
+
+    def _announce_contract_returns(self, reviews: list) -> None:
+        """Name, once each, the cases a review-contract move returned
+        to the review queue (issue #812): their failed-to-judge
+        reviews were recorded under an older contract, so the ledger
+        owes them a review the current code can judge. The naming is
+        the retry's receipt — a return the machinery decided on is
+        never silent — and it fires once per case per session, when
+        the case first shows up in the queue again."""
+        pending = [c for c in reviews if c.id not in self._announced_returns]
+        if not pending:
+            return
+        doc = ledger_mod.load(self.ledger_file)
+        for case in pending:
+            if not review_mod.contract_returned(case, doc):
+                continue
+            self._announced_returns.add(case.id)
+            entry = (doc.get("cases") or {}).get(case.id) or {}
+            old = (entry.get("review") or {}).get("contract") or 0
+            self.progress(
+                f"smoke watch: {case.id} returned to the queue: the review "
+                "code changed under the watcher — its failed-to-judge review "
+                f"was recorded under review contract {old}, and the contract "
+                f"is now {review_mod.CONTRACT_VERSION}; it is owed a review "
+                "the current code can judge")
+
     # -- what is owed, in the order it should run
     def owed_cases(self) -> list:
         all_cases = cases_mod.derive_cases()
@@ -487,7 +579,7 @@ class Watcher:
         except Exception as exc:
             self.progress(f"smoke watch: the review of {case.id} could not run "
                           f"({type(exc).__name__}: {exc}); set aside for this session")
-            self.session_review_failed.add(case.id)
+            self._set_aside_review(case.id)
             return False
         row = (outcome.get("results") or [{}])[0]
         result = row.get("outcome")
@@ -501,9 +593,9 @@ class Watcher:
                               "the card is free and the review stays owed")
             return False
         if result in ("error", "not-reviewable"):
-            self.session_review_failed.add(case.id)
+            self._set_aside_review(case.id)
             return False
-        self.session_review_failed.discard(case.id)
+        self._drop_review_set_aside(case.id)
         return result in ("pass", "fail", "unparseable")
 
 
@@ -593,6 +685,13 @@ class Watcher:
         ran = 0
         need_gate = True  # the startup gate: prove a full quiet window first
         while not self.stop_event.is_set():
+            # Blocked reviews whose code has changed come back first
+            # (issue #812): the return is keyed to the checkout stamp,
+            # and it is named in the log before anything else this
+            # cycle — including the stale-code restart a moved HEAD
+            # also earns, whose fresh process starts with clean sets
+            # either way.
+            self._return_review_set_asides()
             # The cycle boundary is the only place staleness is acted on:
             # a case (or review) in flight always finishes on the code it
             # started with, so a reload can never corrupt a run.
@@ -607,6 +706,8 @@ class Watcher:
             # after — and generation that becomes owed mid-window takes
             # the card back at the re-read below.
             reviews = [] if owed else self.review_owed_cases()
+            if reviews:
+                self._announce_contract_returns(reviews)
             if not owed and not reviews:
                 self._set_activity("waiting")
                 if self.session_failed:
@@ -635,6 +736,8 @@ class Watcher:
                     break
                 owed = self.owed_cases()  # the window took a while; re-read the ledger
                 reviews = [] if owed else self.review_owed_cases()
+                if reviews:
+                    self._announce_contract_returns(reviews)
                 if not owed and not reviews:
                     continue
             if not owed:
