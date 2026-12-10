@@ -1246,6 +1246,10 @@ def scenario(p, browser, base: str, shots: Path, tag: str, game_root: Path, seed
         total = ctx["total"]
         eyes = ctx["eyes"]
         still = ctx["still"]
+        # The landing step scrolled the results, which collapses
+        # the top area to the bar (issue #1027); this step reads
+        # the whole standing header, so it opens the area first.
+        spa_open_toparea(pg)
         # The header is one accounting (issue #581): the verdict line's
         # numbers, the combined bar's segments and the category toggles
         # all count the same rows through the one partition — every case
@@ -1310,6 +1314,7 @@ def scenario(p, browser, base: str, shots: Path, tag: str, game_root: Path, seed
         ctx = _page()
         data = ctx["data"]
         counts = ctx["counts"]
+        spa_open_toparea(pg)
         head = pg.locator(".smoke-browse-head")
         # The toggles drive what is listed: Failed alone shows none
         # of practice's cases and says so in the surface's words;
@@ -2079,6 +2084,28 @@ def spa_tap(locator) -> None:
     }""")
 
 
+def spa_open_toparea(page) -> None:
+    """Stand the Smoke top area open. Scrolling into the results
+    collapses it to the bar (issue #1027) — the watcher line, the
+    verdict and the one combined bar stand; the filter chips and
+    the view toggles fold away — so a step that reads or works
+    those fields opens the area first, with the same Expand tap a
+    person makes. The tap is a plain evaluate click: the button
+    stands in the sticky bar, already on screen, and the page must
+    not move for it. A step that opens the area by hand keeps it
+    open while scrolled (the surface never shuts a deliberate
+    opening), so one call covers the step's later reads too."""
+    btn = page.locator(".smoke-toparea-bar button")
+    if btn.get_attribute("aria-expanded") == "false":
+        btn.evaluate("el => el.click()")
+        for _ in range(12):
+            if btn.get_attribute("aria-expanded") == "true":
+                break
+            page.wait_for_timeout(200)
+    assert btn.get_attribute("aria-expanded") == "true", \
+        "the top area did not open"
+
+
 def spa_goto(page, base_url) -> None:
     """Stand the SPA Smoke surface up at /app/smoke and wait for its
     verdict line — the surface every migrated step drives (issue
@@ -2738,9 +2765,12 @@ def real_mode_scenario(p, browser, game: Path, shots: Path, tag: str) -> Run:
 
         g, m = pair_boxes()
         assert abs(g["width"] - m["width"]) < 2 and abs(g["height"] - m["height"]) < 2, (g, m)
-        # Same size off: each picture at its own shape.
+        # Same size off: each picture at its own shape. (The step
+        # stands down at the pair, scrolled — the top area stands
+        # collapsed to the bar, so open it before its chips.)
         chip_eq = pg.locator(".smoke-toparea .smoke-view-controls button.chip",
                              has_text="Same size")
+        spa_open_toparea(pg)
         try:
             spa_tap(chip_eq)
             for _ in range(8):
@@ -2810,6 +2840,10 @@ def real_mode_scenario(p, browser, game: Path, shots: Path, tag: str) -> Run:
         ctx = _queue()
         labels = ctx["labels"]
         first = ctx["first"]
+        # The step works the top area's controls throughout; the
+        # steps before it scrolled, so the area stands collapsed —
+        # open it first (issue #1027).
+        spa_open_toparea(pg)
         item = pg.locator(".smoke-review-item")
         pair = item.locator(".smoke-pair")
         chip_eq = pg.locator(".smoke-toparea .smoke-view-controls button.chip",
@@ -2936,6 +2970,10 @@ def real_mode_scenario(p, browser, game: Path, shots: Path, tag: str) -> Run:
         spa_tap(refs_chip)
         pg.reload()
         pg.wait_for_selector(".smoke-review-item")
+        # The reload can land scrolled, where the top area stands
+        # collapsed (issue #1027); open it before reading the
+        # chips' standing states back.
+        spa_open_toparea(pg)
         assert spa_current_label(pg) == labels[first], \
             "after the reload the node does not stand on the queue's head"
         assert "on" in (stack_chip.get_attribute("class") or "").split()
@@ -3288,6 +3326,7 @@ def real_mode_scenario(p, browser, game: Path, shots: Path, tag: str) -> Run:
         # reached the toggle it exists to exercise.
         refs_chip = pg.locator(".smoke-toparea button.chip",
                                has_text="Reference pictures")
+        spa_open_toparea(pg)
         if refs_chip.inner_text().endswith("off"):
             spa_tap(refs_chip)
             for _ in range(8):
@@ -3470,6 +3509,7 @@ def real_mode_scenario(p, browser, game: Path, shots: Path, tag: str) -> Run:
         # "skipped earlier" wording — the case's place at the
         # back of the queue is the skip's standing, read here
         # from the progress line and the payload together.)
+        spa_open_toparea(pg)
         spa_tap(pg.locator(".smoke-toparea button.chip", has_text="One at a time"))
         item = pg.locator(".smoke-review-item")
         item.wait_for()
@@ -3751,6 +3791,7 @@ def real_mode_scenario(p, browser, game: Path, shots: Path, tag: str) -> Run:
         pg.screenshot(path=str(shots / "59-smoke-review-group-advance.png"), full_page=True)
         # Leave the arrangement as the steps after this one
         # find it on the main run: one at a time.
+        spa_open_toparea(pg)
         spa_tap(pg.locator(".smoke-toparea button.chip", has_text="One at a time"))
         pg.locator(".smoke-review-item").wait_for()
         pg.goto(base + "/")
@@ -3968,6 +4009,7 @@ def real_mode_scenario(p, browser, game: Path, shots: Path, tag: str) -> Run:
         # each member's own record — and the group leaves the
         # queue whole.
         pg.locator(".smoke-review-item").wait_for()
+        spa_open_toparea(pg)
         spa_tap(pg.locator(".smoke-toparea button.chip", has_text="In groups"))
         pg.locator("details.smoke-review-group").first.wait_for()
         for _ in range(24):
@@ -4181,6 +4223,7 @@ def real_mode_scenario(p, browser, game: Path, shots: Path, tag: str) -> Run:
         # A stays in the results area under its category: tap
         # Needs a look in the top area's chips, and A's item
         # stands there; Show everything clears the selection.
+        spa_open_toparea(pg)
         spa_tap(pg.locator(".smoke-filters .chip", has_text="Needs a look"))
         for _ in range(24):
             if spa_item(pg, labels[A]).count() == 1:
@@ -4351,7 +4394,10 @@ def real_mode_scenario(p, browser, game: Path, shots: Path, tag: str) -> Run:
             "a stale case stands in a queue pool"
 
         # The header counts them as what they are: Out of date —
-        # not Needs a look.
+        # not Needs a look. (The pool reads above scrolled the
+        # page, so the top area stands collapsed; open it before
+        # reading its chips.)
+        spa_open_toparea(pg)
         chips = pg.inner_text(".smoke-filters")
         assert "Out of date · 2" in chips, chips
         assert "Needs a look · 0" in chips, chips
