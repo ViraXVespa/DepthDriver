@@ -10,7 +10,7 @@ command's own `--help`; the bigger ones have feature docs too
 | Command | What it does |
 |---|---|
 | `dd init` | set up a game: depthdriver.toml and starter types |
-| `dd check` | validate the game's config, types, recipes and lists (offline) |
+| `dd check` | validate the game's config, types, recipes and lists (offline) | DELIBERATE-BREAKAGE
 | `dd doctor` | check this machine and the game; runs nothing |
 | `dd migrate` | move pre-unification marks into the store, move old marks to their new homes and remove mirrored link copies |
 | `dd profiles` | list the hardware profiles and what each one runs |
