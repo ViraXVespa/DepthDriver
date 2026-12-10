@@ -1,4 +1,4 @@
-"""Crop, trim, pad, fit onto a canvas, flip, split into cells. Nothing here depends on an art style."""
+"""Crop, trim, pad, fit onto a canvas, flip, rotate, split into cells. Nothing here depends on an art style."""
 from __future__ import annotations
 
 import numpy as np
@@ -108,6 +108,30 @@ def fit_axis(im: Image.Image, width: int | None = None, height: int | None = Non
 
 def flip(im: Image.Image, horizontal: bool = True) -> Image.Image:
     return im.transpose(Image.Transpose.FLIP_LEFT_RIGHT if horizontal else Image.Transpose.FLIP_TOP_BOTTOM)
+
+
+_RESAMPLES = {"nearest": Image.Resampling.NEAREST, "bilinear": Image.Resampling.BILINEAR,
+              "bicubic": Image.Resampling.BICUBIC}
+# Pillow's names count the turn counter-clockwise: its ROTATE_270 is a 90-degree clockwise turn.
+_EXACT_TURNS = {90: Image.Transpose.ROTATE_270, 180: Image.Transpose.ROTATE_180,
+                270: Image.Transpose.ROTATE_90}
+
+
+def rotate(im: Image.Image, angle: float, method: str = "nearest", canvas: str = "expand", bg=None) -> Image.Image:
+    """Turn a picture by `angle` degrees clockwise (the screen convention, y down — the way
+    Godot's rotation_degrees turns). Right angles are exact transposes: no pixel is blended,
+    dropped or invented, and 90/270 swap the width and height. Any other angle resamples with
+    `method`: "nearest" keeps exact pixels (the pixel-art choice), "bilinear" and "bicubic"
+    blend. `canvas` says what happens to the frame: "expand" grows it so the whole turned
+    picture fits, "keep" holds the original size and what turns outside it is lost. Corners
+    the turn exposes stay transparent unless `bg` (an RGB colour) paints them with it, opaque.
+    Alpha turns with the picture; the work is done in RGBA."""
+    rgba = im.convert("RGBA")
+    turned = angle % 360.0
+    if turned % 90 == 0:
+        return rgba.copy() if turned == 0 else rgba.transpose(_EXACT_TURNS[int(turned)])
+    fill = (0, 0, 0, 0) if bg is None else (bg[0], bg[1], bg[2], 255)
+    return rgba.rotate(-turned, resample=_RESAMPLES[method], expand=canvas == "expand", fillcolor=fill)
 
 
 def split_grid(im: Image.Image, cols: int, rows: int) -> list[Image.Image]:
