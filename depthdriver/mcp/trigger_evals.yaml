@@ -13,6 +13,7 @@ prompts:
 - {prompt: "List the summary rows of subjects filtered by type, tag or name", type: should, expect: [find]}
 - {prompt: "Create a brand-new subject of a type, blank, taking its id from its name", type: should, expect: [create]}
 - {prompt: "Change one facet field on a single subject, like its lore description", type: should, expect: [set]}
+- {prompt: "Register the pictures this subject has had made — replace its picture registry with this list of entries, each entry naming its file", type: should, expect: [set]}
 - {prompt: "Apply the same field change to everything a search matches, stopping at the first refusal", type: should, expect: [set_many]}
 - {prompt: "Connect one subject to another subject with a named relation, like drops", type: should, expect: [link]}
 - {prompt: "Correct the values an existing link carries — replace the note stored on it with this corrected wording", type: should, expect: [update_link]}
@@ -31,7 +32,11 @@ prompts:
 - {prompt: "Turn a markdown file into a lore subject, taking its name from the file's first heading", type: should, expect: [upload_lore]}
 - {prompt: "Have the local model propose tags for one subject that a person can accept, saving nothing yet", type: should, expect: [suggest_tags]}
 - {prompt: "Which tags can a prompt reference for this subject, including the tags of everything it links to?", type: should, expect: [tag_pool]}
+- {prompt: "What prompt would DepthDriver itself compose for this subject's portrait step? Give me the composed prompt, the negative, the reference pictures the run would be fed, and the workflow it picks — the dry-run packet, without running anything", type: should, expect: [prompt]}
+- {prompt: "I am generating the art with an external generator — hand me the prompt packet for one subject, step and kind of run, so I can make exactly what the system would ask for and file it back", type: should, expect: [prompt]}
 - {prompt: "Show one subject's reference pool against its planned tree: the families, each slot filled, gap or proposed, the loose pool and the sample source", type: should, expect: [refs]}
+- {prompt: "Everything this subject still needs, art-wise, in one call: which steps are missing what kind of artifact, the prompt packet for each gap a generated picture can close, and the needs no picture generation can satisfy named plainly as blockers", type: should, expect: [art_needs]}
+- {prompt: "Give me this subject's art-needs map: the step states, the reference slots still empty, and what stands in the way that generating pictures cannot fix", type: should, expect: [art_needs]}
 - {prompt: "Add a picture from a file on this machine to a subject's reference pool, copied into the pool folder and placed in a family slot", type: should, expect: [refs_add]}
 - {prompt: "Move one of the pool's pictures into a different slot — I will name it by its file name", type: should, expect: [refs_place]}
 - {prompt: "Take one picture out of a subject's pool for good, deleting the copy the pool folder holds", type: should, expect: [refs_remove]}
@@ -108,6 +113,8 @@ prompts:
 - {prompt: "Place a cut-out on a canvas exactly like a reference picture, matching its size, body size and position", type: should, expect: ["img_fit-like"]}
 - {prompt: "Keep only the main mass of a cut-out and clear away the small specks", type: should, expect: [img_despeckle]}
 - {prompt: "Mirror a picture from left to right", type: should, expect: [img_flip]}
+- {prompt: "Turn this vertical sprite 90 degrees so it lies horizontal", type: should, expect: [img_rotate]}
+- {prompt: "Rotate a picture by 30 degrees clockwise, keeping exact pixels", type: should, expect: [img_rotate]}
 - {prompt: "Resize a picture using a named method that is safe for thin lines and exact pixels", type: should, expect: [img_scale]}
 - {prompt: "Apply a soft, crisp or hard edge rule to a picture's transparency", type: should, expect: [img_alpha]}
 - {prompt: "List a picture's dominant colours and how many colours it uses in total", type: should, expect: [img_palette]}
@@ -161,6 +168,10 @@ prompts:
 - {prompt: "Show me every link in the game between these two subjects, the actual relations asserted", type: near-miss, expect: [links]}
 - {prompt: "Propose some tags for this subject, saving nothing yet", type: near-miss, expect: [suggest_tags]}
 - {prompt: "What tags does this subject already have, plus the tags of its linked neighbours?", type: near-miss, expect: [tag_pool]}
+- {prompt: "Compose the prompt for this subject's step and show me the packet — the prompt words and the negative, not the tags a prompt can reference", type: near-miss, expect: [prompt]}
+- {prompt: "Start a run of this step's generate action on the studio machine — actually run the generation, do not just plan it", type: near-miss, expect: [job_start]}
+- {prompt: "Show me this subject's reference pool against its planned tree — just the pool and its slots, not the subject's steps", type: near-miss, expect: [refs]}
+- {prompt: "What does this subject still need across its steps and its reference pool, with the prompt packets attached for the gaps a picture can close?", type: near-miss, expect: [art_needs]}
 - {prompt: "List every scenario there is, with any broken files", type: near-miss, expect: [scenarios]}
 - {prompt: "Which scenarios match the words forest village? Show me how each would resolve", type: near-miss, expect: [find_scenarios]}
 - {prompt: "Show me the single scenario with this exact id and whether it fits this game", type: near-miss, expect: [scenario]}
@@ -201,6 +212,7 @@ prompts:
 - {prompt: "Upload this markdown file as lore, then link the new lore subject to the hero subject", type: combo, expect: [upload_lore, link]}
 - {prompt: "Start a run of this action on this subject, then watch that run's status and progress until it finishes", type: combo, expect: [job_start, job]}
 - {prompt: "Read this subject's whole record, then show me its neighbours and links", type: combo, expect: [get, graph]}
+- {prompt: "Fetch the prompt packet for this subject's portrait step, then add the picture I made from it to the subject's reference pool — a path on this machine, copied into the pool folder and placed in the identity slot", type: combo, expect: [prompt, refs_add]}
 - {prompt: "Cut out this box from the picture, then scale the result down to half size", type: combo, expect: [img_crop, img_scale]}
 - {prompt: "List the open spec items, then show me the first one whole, as written", type: combo, expect: [roadmap, roadmap_item]}
 - {prompt: "Check how visible this picture's seam is, then fix it so it tiles without one", type: combo, expect: [img_seams, img_seamless]}

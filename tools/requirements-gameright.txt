@@ -17,9 +17,9 @@
 # dependencies (e.g. gameright-img's numpy/OpenCV/Pillow) still resolve from
 # the index — those are long-published and unaffected. Matched versions are
 # GameRight's supported configuration; bump all six together.
-gameright-core @ https://files.pythonhosted.org/packages/a0/cc/9f5720d7b66195eeef819f577a482e23c1dd52d3bb87d745673a7f9d856a/gameright_core-0.2.0-py3-none-any.whl#sha256=a8d4867fd770becbd7a18edde7c7cfd6d8abdbf1efb34ed1ce838a217dbd41de
-gameright-look @ https://files.pythonhosted.org/packages/eb/3d/be9a0af8bf78e9375ad14a5f469f48db5d206dc766cd166094464ab3a827/gameright_look-0.2.0-py3-none-any.whl#sha256=9455d075e3d892956978ee7478dbc1110fb8446949a23eaa4f44dacff2e98775
-gameright-prove @ https://files.pythonhosted.org/packages/06/e4/69c2bd71fa30b6122a847daea508ce9aa0b9bc2853581f6754895d96c8af/gameright_prove-0.2.0-py3-none-any.whl#sha256=39a44fd57e791ea3fc4b132a9917bec7e1e2b7c66fa3bc0c26cd13e21f38e9cc
-gameright-doc @ https://files.pythonhosted.org/packages/d1/5e/8e169921667061feef5d5f6e74e7ddba9047d447fb745dcb987e475de294/gameright_doc-0.2.0-py3-none-any.whl#sha256=310583530c96c16733661252f82c8de9e94d904ac96a937bac5e9882a21d3231
-gameright-media @ https://files.pythonhosted.org/packages/01/b8/adbf7cf5bd85f311d6d5c6f52ae752daf990ada69ad4ebedb4938941de8e/gameright_media-0.2.0-py3-none-any.whl#sha256=00d91a7e7208a28da66ce85dd1965dbde687929483c41868f64bfc19ecd28ae7
-gameright-img @ https://files.pythonhosted.org/packages/b2/15/7c423b88395eb55954592e06d329d0cdb7e8918940837797ffdf8275a4a4/gameright_img-0.2.0-py3-none-any.whl#sha256=0ce043d9ac567be359de98871cee35c2eb6a38f03db03fccf2155e7c1881daff
+gameright-core @ https://files.pythonhosted.org/packages/d5/f2/c07bff972a34d2ab02c831e69a982493c208588e1420294f19fac884675b/gameright_core-0.2.1-py3-none-any.whl#sha256=2c9a389036e8dccc0e0bf565ef8fd91cae3eec4f7cc6935db0843199a6a74c79
+gameright-look @ https://files.pythonhosted.org/packages/5d/92/e4bbb748fb699b65a035cc7f0c4f155b67b729b25dfbd43f35e9bdcd2686/gameright_look-0.2.1-py3-none-any.whl#sha256=3e5e436e0f1de8c8bf057714759a013f2baa151b5b38b47d0b2e422a664e732a
+gameright-prove @ https://files.pythonhosted.org/packages/32/ab/1f6c8170c698c1531c4c2a301cc19874f1ce33a6ad6188d84efb1923ff24/gameright_prove-0.2.1-py3-none-any.whl#sha256=70c83d6352d525e1a659b824a2eb0ded1a737303e0ca6bb1375b0166ece90e30
+gameright-doc @ https://files.pythonhosted.org/packages/10/ca/7df6c20ba7d66a0db76db9658facfc8757b20535bc910302603ac37cc9e8/gameright_doc-0.2.1-py3-none-any.whl#sha256=ee6811626f395eea3ef4322c80e7d38a885d4cef16025cfaa511717ad6583320
+gameright-media @ https://files.pythonhosted.org/packages/44/ef/55a63632a3e2d1413909885d8a1756f2fa27a645515ab8f85888fa414d72/gameright_media-0.2.1-py3-none-any.whl#sha256=33fbdc3f23e5e567d86956e5a3e587065e816b36fecb4571adbeb2c46c33f70d
+gameright-img @ https://files.pythonhosted.org/packages/ee/7a/541484590ee469e82359606700d1e2e1af0107d3e5626e027d46c48d7dc1/gameright_img-0.2.1-py3-none-any.whl#sha256=21af17893af79690dfdf74fef22f1ac832d59338a7b191713f35219a57548068

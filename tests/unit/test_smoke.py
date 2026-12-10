@@ -2495,7 +2495,7 @@ class TerritoryCaseTests(unittest.TestCase):
     moves an action case's fingerprint, these tests fail, which is the
     moment to stop and think about the ledger, not to update the pins.
 
-    The pins have moved exactly fifteen times since, deliberately, and
+    The pins have moved exactly sixteen times since, deliberately, and
     each move is recorded here rather than smoothed over. The first was the
     currency fix (issues #346/#347/#386, PR #389), which grew what an
     action case's fingerprint covers — the fixture material it feeds,
@@ -2723,6 +2723,21 @@ class TerritoryCaseTests(unittest.TestCase):
     owed one re-run and re-review under the review as it now
     stands. The old values are kept below as
     PRE_877_ACTION_FINGERPRINTS so that read is pinned too.
+
+    The sixteenth move is one case's, and it is the strip judge's
+    code that moved, under the fourteenth move's own rule:
+    action:flatanim (issue #864). The animation QA the strip judge
+    runs (imaging/animqa) gained a scene configuration — per-check
+    gates on its island and drift checks — because the gate's
+    lone-figure premises could never pass a composited scene. The
+    defaults are unchanged, so the judge's verdicts on lone figures
+    are what they were; but a case's judge part carries the judge's
+    code, not only its behaviour, so flatanim's fingerprint moved
+    and no other case's did — the strip judge reads no other
+    baseline case. The entry the laptop holds under the old one
+    reads stale and is owed one re-run under the judge as it now
+    stands. The old value is kept below as
+    PRE_864_ACTION_FINGERPRINTS so that read is pinned too.
     """
 
     PIECE_ID = "action:generate@customization/piece"
@@ -2832,7 +2847,10 @@ class TerritoryCaseTests(unittest.TestCase):
     # the judge itself; and the eleven reviewed cases were
     # re-recorded once more for the #877 review fix, which changed
     # what the VL review is sent and so the review identity those
-    # cases' judge parts carry): an entry the
+    # cases' judge parts carry; and action:flatanim was
+    # re-recorded once more for the #864 anim-qa scene
+    # configuration, which changed the strip judge's code its
+    # judge part carries): an entry the
     # laptop records under one of these reads fresh.
     BASELINE_ACTION_FINGERPRINTS = {
         'action:generate': 'fa3444a2cd65199b',
@@ -2844,7 +2862,7 @@ class TerritoryCaseTests(unittest.TestCase):
         'action:sound': '6292d862176c3f04',
         'action:preview': '08e251e4505b89bb',
         'action:smooth': 'edfebeebc9a0aebf',
-        'action:flatanim': '247494b243ea962e',
+        'action:flatanim': 'd7056a67f0de359c',
         'action:cutout': '3ea663abf5934df5',
         'action:i2v': 'fc721d2a0323e654',
         'action:pixel': 'e0b0984a13a4c01b',
@@ -2859,6 +2877,18 @@ class TerritoryCaseTests(unittest.TestCase):
         'action:material-maps': '35c0d2a0203b7b23',
         'action:correct': '67b846034bb073d2',
         'action:proportion': 'a3419053f24faf55',
+    }
+
+    # The fingerprint action:flatanim carried until the #864
+    # anim-qa scene configuration changed the strip judge's code
+    # (imaging/animqa gained per-check gates; the defaults, and so
+    # the judge's lone-figure verdicts, are unchanged): an entry
+    # the laptop recorded under this reads stale under the new
+    # derivation and is owed one re-run under the judge as it now
+    # stands (see the class docstring). No other baseline case is
+    # read by the strip judge, so no other value is kept here.
+    PRE_864_ACTION_FINGERPRINTS = {
+        'action:flatanim': '247494b243ea962e',
     }
 
     # The fingerprints the eleven reviewed action cases carried
@@ -3226,6 +3256,21 @@ class TerritoryCaseTests(unittest.TestCase):
         self.assertEqual(ledger_mod.validate_doc(doc), [])
         cov = coverage_mod.coverage(doc)
         self.assertEqual(cov["cases"]["action:cutout"], "stale")
+
+    def test_the_flatanim_entry_recorded_before_the_864_scene_configuration_reads_stale(self):
+        """The same designed read for the sixteenth move: the laptop's
+        action:flatanim entry was recorded under the strip judge
+        before anim-qa gained its scene configuration, so under the
+        new derivation it reads stale and the case is owed one re-run
+        under the judge as it now stands — the fourteenth move's
+        rule, that a change to a judge's code re-proves the cases
+        that judge reads, even when its defaults did not move."""
+        old = self.PRE_864_ACTION_FINGERPRINTS
+        doc = {"schema": ledger_mod.SCHEMA, "cases": {
+            "action:flatanim": self._entry(old["action:flatanim"], "pass")}}
+        self.assertEqual(ledger_mod.validate_doc(doc), [])
+        cov = coverage_mod.coverage(doc)
+        self.assertEqual(cov["cases"]["action:flatanim"], "stale")
 
     def test_entries_recorded_before_the_628_lock_declaration_read_stale(self):
         """The same designed read for the ninth move: entries the

@@ -208,14 +208,24 @@ class Marks(unittest.TestCase):
         # which guarded the retired spec.yaml-generated docs/ROADMAP.md
         # (issue #588). Without the tooling installed the gate says so
         # in plain words and passes; with it, a stale render fails here.
+        # The gate's required mode (ROADMAP_CHECK_REQUIRED, issue #996)
+        # is the workflows' contract, not this test's: CI sets it on the
+        # check steps, under which this suite also runs, so it is
+        # cleared here — a machine whose install is absent or unpinned
+        # must not fail this test for its environment rather than its
+        # tree. Required mode itself is pinned in test_roadmap_check.
         import importlib.util
+        import os
+        from unittest import mock
 
         from tests.helpers import REPO
 
         spec = importlib.util.spec_from_file_location("roadmap_check", REPO / "tools" / "roadmap_check.py")
         gate = importlib.util.module_from_spec(spec)
         spec.loader.exec_module(gate)
-        self.assertEqual(gate.main(), 0)
+        with mock.patch.dict(os.environ):
+            os.environ.pop(gate.REQUIRED_ENV, None)
+            self.assertEqual(gate.main(), 0)
 
     def test_committed_fixture_list_is_current(self):
         game = load_game(MINIGAME)

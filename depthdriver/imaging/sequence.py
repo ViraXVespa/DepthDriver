@@ -111,8 +111,15 @@ def build_shared_palette(frames, colors: int, seed: int = 0, alpha_min: int = 16
 
 
 def _nearest(lab: np.ndarray, pal_lab: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
-    """(index, distance) of the nearest palette colour for each (N, 3) OKLab point. Ties: lowest index."""
-    d = ((lab[:, None, :] - pal_lab[None]) ** 2).sum(-1)
+    """(index, distance) of the nearest palette colour for each (N, 3) OKLab point. Ties: lowest index.
+
+    The squared distances are accumulated one channel at a time over (N, P)
+    planes instead of one (N, P, 3) tensor: the per-element arithmetic (and
+    the order the three channels are summed in) is unchanged, but the wide
+    tensor's memory traffic was the measured hot spot of snap_sequence."""
+    d = (lab[:, 0:1] - pal_lab[None, :, 0]) ** 2
+    d += (lab[:, 1:2] - pal_lab[None, :, 1]) ** 2
+    d += (lab[:, 2:3] - pal_lab[None, :, 2]) ** 2
     idx = d.argmin(axis=1)
     return idx, np.sqrt(d[np.arange(len(lab)), idx])
 
@@ -121,18 +128,33 @@ def _quantize_indices(arr: np.ndarray, pal_lab: np.ndarray, previous, margin: fl
                       alpha_min: int) -> tuple[np.ndarray, np.ndarray, dict]:
     """One frame's palette indices, holding the previous frame's where the margin allows.
 
-    Returns (indices HxW int (-1 = not opaque), opaque HxW bool, stats, alpha-held mask)."""
+    Returns (indices HxW int (-1 = not opaque), opaque HxW bool, stats, alpha-held mask,
+    naive indices HxW int — the same frame quantized with no previous frame, captured
+    before hysteresis moves anything so snap_sequence needs no separate naive pass).
+
+    A pixel's nearest palette colour depends only on the pixel's own colour, so
+    the OKLab conversion and the nearest search run once per distinct colour in
+    the frame and the results are scattered back to the pixels; sprite frames
+    repeat colours heavily. Every value scattered is the very value the
+    per-pixel computation would have produced."""
     h, w = arr.shape[:2]
     alpha = arr[..., 3].astype(np.int32)
     opaque = alpha >= alpha_min
-    lab = rgb_to_oklab(arr[..., :3]).reshape(-1, 3).astype(np.float64)
-    idx, dist = _nearest(lab, pal_lab)
-    idx, opaque_flat = idx.reshape(h, w), opaque.reshape(-1)
+    rgb = arr[..., :3].reshape(-1, 3)
+    packed = (rgb[:, 0].astype(np.int32) << 16) | (rgb[:, 1].astype(np.int32) << 8) | rgb[:, 2]
+    uniq, inverse = np.unique(packed, return_inverse=True)
+    uniq_rgb = np.stack([(uniq >> 16) & 255, (uniq >> 8) & 255, uniq & 255], axis=1).astype(np.uint8)
+    lab_u = rgb_to_oklab(uniq_rgb).astype(np.float64)
+    idx_u, dist_u = _nearest(lab_u, pal_lab)
+    idx, dist = idx_u[inverse], dist_u[inverse]
+    naive = np.where(opaque.reshape(-1), idx, -1).reshape(h, w)
+    idx = idx.reshape(h, w)
     held = held_alpha = 0
     alpha_held = np.zeros((h, w), bool)
     if previous is not None:
         prev_idx, prev_opaque = previous
         cand = np.where(prev_opaque, prev_idx, idx)
+        lab = lab_u[inverse]
         keep_dist = np.sqrt(((lab - pal_lab[cand.reshape(-1)]) ** 2).sum(-1)).reshape(h, w)
         keep = prev_opaque & (cand != idx) & (keep_dist <= dist.reshape(h, w) + margin)
         held = int((keep & opaque).sum())
@@ -141,7 +163,7 @@ def _quantize_indices(arr: np.ndarray, pal_lab: np.ndarray, previous, margin: fl
         alpha_held = ambiguous & (prev_opaque != opaque)
         held_alpha = int(alpha_held.sum())
         opaque = np.where(ambiguous, prev_opaque, opaque)
-    return np.where(opaque, idx, -1), opaque, {"held_px": held, "held_alpha_px": held_alpha}, alpha_held
+    return np.where(opaque, idx, -1), opaque, {"held_px": held, "held_alpha_px": held_alpha}, alpha_held, naive
 
 
 def flip_report(hyst_maps, naive_maps, sources, loop: bool) -> dict:
@@ -155,14 +177,21 @@ def flip_report(hyst_maps, naive_maps, sources, loop: bool) -> dict:
         if loop and len(maps) > 2:
             pairs.append((len(maps) - 1, 0))
         flips = noise = 0
-        labs = [rgb_to_oklab(np.asarray(s)[..., :3]).astype(np.float64) for s in sources]
         for first, second in pairs:
             a, b = maps[first], maps[second]
             both = (a >= 0) & (b >= 0)
             changed = both & (a != b)
             flips += int(changed.sum())
-            moved = np.sqrt(((labs[second] - labs[first]) ** 2).sum(-1))
-            noise += int((changed & (moved < STILL_DE)).sum())
+            if not changed.any():
+                continue
+            # how far a changed pixel's source colour moved is only needed at
+            # the changed positions — converting whole frames to OKLab here
+            # cost more than the counting it fed
+            pos = np.flatnonzero(changed)
+            before = rgb_to_oklab(np.asarray(sources[first])[..., :3].reshape(-1, 3)[pos]).astype(np.float64)
+            after = rgb_to_oklab(np.asarray(sources[second])[..., :3].reshape(-1, 3)[pos]).astype(np.float64)
+            moved = np.sqrt(((after - before) ** 2).sum(-1))
+            noise += int((moved < STILL_DE).sum())
         return flips, noise
     hf, hn = count(hyst_maps)
     nf, nn = count(naive_maps)
@@ -190,24 +219,24 @@ def snap_sequence(frames, palette, margin: float = HYSTERESIS_MARGIN, mode: str 
     pal_lab = rgb_to_oklab(np.array(palette, dtype=np.uint8)).astype(np.float64)
 
     def run(seed):
-        maps, opaque_maps, held, held_alpha, alpha_masks = [], [], 0, 0, []
+        maps, opaque_maps, held, held_alpha, alpha_masks, naive_maps = [], [], 0, 0, [], []
         previous = seed
         for arr in arrs:
-            idx, opaque, st, alpha_held = _quantize_indices(arr, pal_lab, previous, margin, alpha_min)
+            idx, opaque, st, alpha_held, naive_idx = _quantize_indices(arr, pal_lab, previous, margin, alpha_min)
             held += st["held_px"]
             held_alpha += st["held_alpha_px"]
             maps.append(idx)
             opaque_maps.append(opaque)
             alpha_masks.append(alpha_held)
+            naive_maps.append(naive_idx)
             previous = (idx, opaque)
-        return maps, opaque_maps, held, held_alpha, alpha_masks
+        return maps, opaque_maps, held, held_alpha, alpha_masks, naive_maps
 
     seed = None
     if len(arrs) > 1 and mode in ("loop", "pingpong"):
         warm_maps, warm_opaque, *_ = run(None)
         seed = (warm_maps[-1], warm_opaque[-1]) if mode == "loop" else (warm_maps[1], warm_opaque[1])
-    maps, opaque_maps, held, held_alpha, alpha_masks = run(seed)
-    naive = [_quantize_indices(arr, pal_lab, None, margin, alpha_min)[0] for arr in arrs]
+    maps, opaque_maps, held, held_alpha, alpha_masks, naive = run(seed)
     pal = np.array(palette, dtype=np.uint8)
     out = []
     for arr, idx, alpha_held in zip(arrs, maps, alpha_masks):

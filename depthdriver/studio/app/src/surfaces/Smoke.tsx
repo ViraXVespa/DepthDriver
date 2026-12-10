@@ -177,14 +177,20 @@ export function Smoke() {
     const next = order.slice(at + 1).find((id) => idsNow.has(id));
     setCurrentId(next ?? null);
   };
-  const advanceGroup = (actedKey: string | null) => {
+  const advanceGroup = (actedKey: string | null, orderAtStart: string[]) => {
     const now = queryClient.getQueryData<SmokePayload>(["smoke"]);
     const keysNow = new Set(
       now
         ? groupQueue(reviewQueue(allRows(now)), groupBy, methodFn, modelOf).map((g) => g.key)
         : [],
     );
-    const order = groupOrderRef.current;
+    // The order is the one the verb started from, captured by the
+    // caller before its first act: the acts themselves re-order
+    // the groups as they land (a skipped group sinks member by
+    // member), and the ref that tracks the standing order follows
+    // those mid-act orders — reading it here would advance from
+    // a half-acted order and present the wrong group.
+    const order = orderAtStart.length ? orderAtStart : groupOrderRef.current;
     const at = actedKey ? order.indexOf(actedKey) : -1;
     const next = order.slice(at + 1).find((k) => keysNow.has(k));
     setGroupOpen(next ?? null);
@@ -267,12 +273,13 @@ export function Smoke() {
   };
   const skipGroup: SmokeUi["skipGroup"] = async (members) => {
     const actedKey = openGroupKey();
+    const orderAtStart = groupOrderRef.current;
     try {
       for (const row of members) {
         const res = await post<{ skip: QueueRecord }>("/smoke/skip", { case: caseId(row) });
         applySkip(row, res.skip);
       }
-      advanceGroup(actedKey);
+      advanceGroup(actedKey, orderAtStart);
       show(`Skipped ${members.length} ${members.length === 1 ? "case" : "cases"} — they come back at the end of the queue.`, "done");
     } catch (e) {
       fail(e);
@@ -280,12 +287,13 @@ export function Smoke() {
   };
   const reviewGroup: SmokeUi["reviewGroup"] = async (members) => {
     const actedKey = openGroupKey();
+    const orderAtStart = groupOrderRef.current;
     try {
       for (const row of members) {
         const res = await post<{ review: QueueRecord }>("/smoke/review", { case: caseId(row) });
         applyReview(row, res.review);
       }
-      advanceGroup(actedKey);
+      advanceGroup(actedKey, orderAtStart);
       show(`Reviewed ${members.length} ${members.length === 1 ? "case" : "cases"}.`, "done");
     } catch (e) {
       fail(e);
@@ -293,6 +301,7 @@ export function Smoke() {
   };
   const noteGroup: SmokeUi["noteGroup"] = async (members, text, flagged, groupLabel) => {
     const actedKey = openGroupKey();
+    const orderAtStart = groupOrderRef.current;
     for (const row of members) {
       const saved = await saveNote(row, text, flagged, { groupLabel });
       if (!saved) return false;
@@ -309,7 +318,7 @@ export function Smoke() {
         fail(e);
         return false;
       }
-      advanceGroup(actedKey);
+      advanceGroup(actedKey, orderAtStart);
       show(`Noted and reviewed ${members.length} ${members.length === 1 ? "case" : "cases"}.`, "done");
     } else {
       show(`Noted ${members.length} ${members.length === 1 ? "case" : "cases"}.`, "done");
@@ -677,7 +686,23 @@ export function Smoke() {
               by: groupBy,
               groupOpen: openGroupKey(),
               onCurrent: setCurrentId,
-              onGroupOpen: setGroupOpen,
+              // Toggle reports carry the group's own key (issue
+              // #994). An opening selects its group. A closing is
+              // answered only when the closing group is the one
+              // that stands open: then the stand moves to the
+              // first other group (one group open at a time). A
+              // closing from any other group — the previous group
+              // shutting as the tapped one opens — is the switch's
+              // own echo and changes nothing; the first form of
+              // this handler took every close as "no selection"
+              // and the echo undid each switch as it was made.
+              onGroupOpen: (key, open) => {
+                if (open) {
+                  setGroupOpen(key);
+                } else if (key === openGroupKey()) {
+                  setGroupOpen(groups.find((g) => g.key !== key)?.key ?? null);
+                }
+              },
             }}
             onNoteSaved={(row, saved) => void handleJudgedNote(row, saved)}
           />

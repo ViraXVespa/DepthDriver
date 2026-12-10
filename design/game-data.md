@@ -398,6 +398,15 @@ mostly prose in `design/`.
   checked against the field the step declares with the same validation a facet field goes through;
   anything that does not fit is refused in plain words and nothing is written. The MCP `set` tool takes
   the same path.
+- The pictures registry is writable the same way, though no type declares it as a step:
+  `sections.pictures.pictures` sets the list of the pictures a subject has had made — each entry
+  naming its file and carrying its standing (status, provenance, a pose or a note) in the entry's own
+  keys. The section rides beside the steps' sections on any subject, so its one field is built into
+  the data layer rather than read from the type file (a type that does declare a `pictures` step
+  keeps its own declared fields). The value is checked the way the store checks its own picture
+  lists — a list of entries, each naming its file in words, the ref pool's rule — and a refusal
+  writes nothing. Before this path existed, picture registrations were written into the record
+  files by hand, around the data layer (issue #921).
 - **Named datastreams, left out of a read by name (shipped).** A game may declare streams in
   `depthdriver/streams.yaml` (`dd.streams/1`): each stream names the homes its data lives in, per subject
   type — a whole step section (`sections.<step>`), a whole facet (`facets.<facet>`), one facet field

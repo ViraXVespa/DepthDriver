@@ -39,7 +39,7 @@ export interface ReviewControls {
   by: GroupBy;
   groupOpen: string | null;
   onCurrent: (id: string) => void;
-  onGroupOpen: (key: string | null) => void;
+  onGroupOpen: (key: string, open: boolean) => void;
 }
 
 // Cases that test the same thing the same way, worked together: by
@@ -169,6 +169,13 @@ function ReviewGroupSection({
   const sharedAsk = sharedAskOf(rows);
   const shared = sharedInputsOf(rows);
   return (
+    // The toggle reports carry the group's own key (issue #994):
+    // a closing group is identified, so the surface can tell the
+    // closing that belongs to the tap's own switch (the previous
+    // group shutting as the tapped one opens) from a closing of
+    // the group that stands open. The first form of this wiring
+    // reported a bare null on any close, and the previous group's
+    // closing null undid the selection the tap had just made.
     <details className="details smoke-review-group" open={open}
       onToggle={(ev) => onToggle((ev.target as HTMLDetailsElement).open)}>
       <summary>
@@ -308,7 +315,7 @@ export function ReviewNode({
           groups.map((group) => (
             <ReviewGroupSection key={group.key} group={group}
               open={openGroup?.key === group.key}
-              onToggle={(open) => controls.onGroupOpen(open ? group.key : null)}
+              onToggle={(open) => controls.onGroupOpen(group.key, open)}
               />
           ))
         )}
