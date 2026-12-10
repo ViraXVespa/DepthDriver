@@ -4085,7 +4085,7 @@
       "proportion": "Measure proportions",
       "reference": "Read the reference picture",
       "review": "Check a picture",
-      "rig": "Probe the rigger",
+      "rig": "Rig the 3D body",
       "shade-steps": "Shade steps",
       "sheet": "Pack the frames for the game",
       "smooth": "Make the four body pictures",
@@ -5241,7 +5241,7 @@
         "workflow_kind": "review"
       },
       "rig": {
-        "about": "Says what the auto-rigger still needs. It does not rig yet.",
+        "about": "Rigs the subject's kept 3D body into the posed blend animate renders from \u2014 fits the walk skeleton to the body, skins it (automatic weights first; if they leave the mesh uncovered, proximity weights, and the result says which), and proves the mesh follows the bones before the blend is kept. A blend already on disk is never overwritten. The run also reports whether an external auto-rigger could run on this machine; with no kept body it reports there is nothing to rig.",
         "family": "rig",
         "fields": [
           {
@@ -5255,9 +5255,9 @@
         ],
         "gpu": false,
         "id": "required",
-        "inputs": "optional 3D model. The probe does not launch a rigger",
-        "label": "Probe the rigger",
-        "makes": "check",
+        "inputs": "the kept 3D body, or a mesh named here. Without one, the run reports there is nothing to rig",
+        "label": "Rig the 3D body",
+        "makes": "mesh",
         "port": "M7",
         "prompt": false,
         "recipe": false,
@@ -5901,8 +5901,8 @@
           "wired": true
         },
         "rig": {
-          "inputs": "optional 3D model. The probe does not launch a rigger",
-          "label": "Probe the rigger",
+          "inputs": "the kept 3D body, or a mesh named here. Without one, the run reports there is nothing to rig",
+          "label": "Rig the 3D body",
           "port": "M7",
           "recipe": false,
           "setup": null,
@@ -8218,7 +8218,7 @@
         },
         {
           "id": "rig",
-          "label": "Probe the rigger"
+          "label": "Rig the 3D body"
         },
         {
           "id": "ingest",
@@ -8892,9 +8892,9 @@
             "actions": [
               "rig"
             ],
-            "gives": null,
+            "gives": "mesh",
             "id": "rig",
-            "label": "Probe the rigger",
+            "label": "Rig the 3D body",
             "takes": []
           },
           {
@@ -10160,6 +10160,7 @@
             "brick": null,
             "gives": [
               "clip",
+              "mesh",
               "picture"
             ],
             "id": "animation",
@@ -10512,9 +10513,9 @@
             "actions": [
               "rig"
             ],
-            "gives": null,
+            "gives": "mesh",
             "id": "rig",
-            "label": "Probe the rigger",
+            "label": "Rig the 3D body",
             "takes": []
           },
           {
@@ -12237,9 +12238,9 @@
             "actions": [
               "rig"
             ],
-            "gives": null,
+            "gives": "mesh",
             "id": "rig",
-            "label": "Probe the rigger",
+            "label": "Rig the 3D body",
             "takes": []
           },
           {
@@ -13668,9 +13669,9 @@
             "actions": [
               "rig"
             ],
-            "gives": null,
+            "gives": "mesh",
             "id": "rig",
-            "label": "Probe the rigger",
+            "label": "Rig the 3D body",
             "takes": []
           },
           {
@@ -15448,7 +15449,7 @@
         "flagged": 0,
         "id": "rig",
         "known": null,
-        "label": "Probe the rigger",
+        "label": "Rig the 3D body",
         "notes": [],
         "person_fail": null,
         "proof_failed": false,
@@ -18488,14 +18489,14 @@
         "title": "Pack the frames for the game on Hero > Animation"
       },
       {
-        "about": "Says what the auto-rigger still needs. It does not rig yet.",
+        "about": "Rigs the subject's kept 3D body into the posed blend animate renders from \u2014 fits the walk skeleton to the body, skins it (automatic weights first; if they leave the mesh uncovered, proximity weights, and the result says which), and proves the mesh follows the bones before the blend is kept. A blend already on disk is never overwritten. The run also reports whether an external auto-rigger could run on this machine; with no kept body it reports there is nothing to rig.",
         "group": "Hero > Animation",
-        "how": "Run it from the step (optional 3D model. The probe does not launch a rigger) and check the result looks right.",
+        "how": "Run it from the step (the kept 3D body, or a mesh named here. Without one, the run reports there is nothing to rig) and check the result looks right.",
         "key": "hero/animation/rig",
         "kind": "action",
         "note": "",
         "scope": "actions",
-        "title": "Probe the rigger on Hero > Animation"
+        "title": "Rig the 3D body on Hero > Animation"
       },
       {
         "about": "Slices a sprite sheet made elsewhere into frames, or brings in one picture, and puts them in review like anything made here.",
@@ -18940,12 +18941,12 @@
       {
         "about": "Used on Hero > Animation",
         "group": "Step kinds",
-        "how": "Run a step that uses Probe the rigger once, look at what it makes, then say if it worked.",
+        "how": "Run a step that uses Rig the 3D body once, look at what it makes, then say if it worked.",
         "key": "rig",
         "kind": "kind",
         "note": "",
         "scope": "kinds",
-        "title": "Probe the rigger"
+        "title": "Rig the 3D body"
       },
       {
         "about": "Used on Hero > Animation",

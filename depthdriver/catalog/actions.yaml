@@ -523,9 +523,9 @@ actions:
       kind: bool
       label: Use the block mannequin — a stand-in, not the subject
   rig:
-    label: Probe the rigger
-    about: Says what the auto-rigger still needs. It does not rig yet.
-    makes: check
+    label: Rig the 3D body
+    about: Rigs the subject's kept 3D body into the posed blend animate renders from — fits the walk skeleton to the body, skins it (automatic weights first; if they leave the mesh uncovered, proximity weights, and the result says which), and proves the mesh follows the bones before the blend is kept. A blend already on disk is never overwritten. The run also reports whether an external auto-rigger could run on this machine; with no kept body it reports there is nothing to rig.
+    makes: mesh
     takes: none
     gpu: false
     subject: required
@@ -535,7 +535,7 @@ actions:
     family: rig
     wired: true
     port: M7
-    inputs: optional 3D model. The probe does not launch a rigger
+    inputs: the kept 3D body, or a mesh named here. Without one, the run reports there is nothing to rig
     fields:
     - name: glb
       kind: glb
