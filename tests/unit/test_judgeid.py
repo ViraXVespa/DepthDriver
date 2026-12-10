@@ -136,6 +136,24 @@ class CasePartTests(unittest.TestCase):
             else:
                 self.assertTrue(judgeid.machine_sources(case.judge), case.id)
 
+    def test_no_unit_comes_from_outside_the_package(self):
+        """The identity is a fact about the checkout, never about the
+        machine deriving it: every unit in every judge's closure —
+        and in the review's — is DepthDriver's own code. The leak
+        this pins: the proportion measure reads OpenCV's constants
+        behind a lazy `import cv2`, so on a machine where OpenCV is
+        installed (the CI runners) the check judge's closure picked
+        up cv2.* units that a machine without it (the repo venv)
+        never saw, and the same checkout derived two identities.
+        The review closure had the same disease in milder form —
+        a PIL resampling constant and sys.platform itself."""
+        from depthdriver.smoke import verdicts
+        for judge in verdicts.JUDGES:
+            for key in judgeid.machine_sources(judge):
+                self.assertTrue(key.startswith("depthdriver."), (judge, key))
+        for key in judgeid.review_sources():
+            self.assertTrue(key.startswith("depthdriver."), key)
+
 
 if __name__ == "__main__":
     unittest.main()
