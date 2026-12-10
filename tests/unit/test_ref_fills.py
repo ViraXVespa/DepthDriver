@@ -426,6 +426,83 @@ class Cli(FillsBase):
         self.assertIn("no fill 'identity/side' waits", out)
 
 
+class Studio(FillsBase):
+    """The References door's fills block and its two settle words."""
+
+    def backend(self):
+        from depthdriver.studio.backend import Backend
+        return Backend(self.game)
+
+    def propose(self):
+        png(self.root / "depthdriver" / "subjects" / "hero" / "hero"
+            / "refs" / "identity-side.png")
+        record_fill(self.store, "hero", "hero",
+                    {"family": "identity", "slot": "side", "state": "proposed",
+                     "path": "subjects/hero/hero/refs/identity-side.png",
+                     "from": "subjects/hero/hero/pool/sheet.png",
+                     "checks": {"verdict": "pass", "failed": [], "unjudged": []}})
+
+    def test_the_payload_carries_the_waiting_fill_and_the_targets(self):
+        self.propose()
+        payload = self.backend().show("hero")
+        block = payload["refs"]["fills"]
+        fill = block["fills"][0]
+        self.assertEqual(fill["state"], "proposed")
+        self.assertTrue(fill["exists"])
+        self.assertTrue(fill["file"].endswith("subjects/hero/hero/refs/identity-side.png"))
+        self.assertEqual({(t["family"], t["slot"]) for t in block["targets"]},
+                         {("identity", "back"), ("identity", "three-quarter")})
+        self.assertFalse(block["run"]["running"])
+
+    def test_approve_and_reject_from_the_door(self):
+        from depthdriver.studio import ref_fills as studio_fills
+
+        self.propose()
+        b = self.backend()
+        payload = studio_fills.approve(b, "hero", {"name": "identity/side"})
+        self.assertEqual(payload["refs"]["pool"][-1]["source"], "generated")
+        self.propose()
+        payload = studio_fills.reject(b, "hero", {"name": "identity-side.png",
+                                                  "reason": "she faces front"})
+        fill = [f for f in payload["refs"]["fills"]["fills"]
+                if f["state"] == "rejected"][-1]
+        self.assertEqual(fill["reason"], "she faces front")
+
+
+class StudioPractice(TemplateBase):
+    """A practice-mode fill run through the studio: the run, the checks
+    machinery and the settle are real; generation and the reviewer are
+    faked, and the fill stands proposed, marked simulated."""
+
+    def test_a_practice_fill_run_lands_a_proposed_simulated_fill(self):
+        import time
+
+        from depthdriver.studio import ref_fills as studio_fills
+        from depthdriver.studio.sim import SimBackend
+
+        sim = SimBackend(self.game)
+        sim.store.create("character", "Hero", "hero")
+        add_ref(sim.store, "character", "hero", self.sample)
+        seed_ref(sim.store, "character", "hero", "sheet.png")
+        studio_fills.start_fill_run(sim, "hero", {"only": ["identity/side"]})
+        for _ in range(120):
+            if not studio_fills.run_state(sim, "hero")["running"]:
+                break
+            time.sleep(0.25)
+        state = studio_fills.run_state(sim, "hero")
+        self.assertFalse(state["running"])
+        self.assertIsNone(state["error"], state)
+        self.assertEqual([r["slot"] for r in state["report"]["proposed"]], ["side"])
+        payload = sim.show("hero")
+        fill = payload["refs"]["fills"]["fills"][0]
+        self.assertEqual(fill["state"], "proposed")
+        self.assertTrue(fill["simulated"])
+        self.assertTrue(fill["exists"])
+        self.assertIn("_sim", fill["file"])
+        self.assertFalse(any(e.get("source") == "generated"
+                             for e in payload["refs"]["pool"]))
+
+
 class Mcp(FillsBase):
     def call(self, name, args=None, write=False):
         import io
