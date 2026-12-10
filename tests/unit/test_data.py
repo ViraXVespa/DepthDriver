@@ -8,7 +8,7 @@ from depthdriver.cli.main import main
 from depthdriver.config.load import load_game
 from depthdriver.core.store import Layout, Store
 from depthdriver.data import (add_link, create_subject, data_export_path, export_data, export_problems,
-                              find, find_mirrored_links, get, graph, load_relations,
+                              find, find_links, find_mirrored_links, get, graph, load_relations,
                               migrate_mirrored_links, remove_link, set_field, set_many,
                               set_section_field, tag_pool, upload_lore, write_data_export)
 from depthdriver.mcp.server import serve
@@ -1034,6 +1034,155 @@ relations:
             self.assertEqual(after["notes"], before["notes"])
         finally:
             cleanup(root)
+
+
+class FindLinks(unittest.TestCase):
+    """Whole-game link queries (relation-model slice 4, #775; design
+    §3.4): `find_links` in the data layer, wrapped by `dd data links`
+    and the MCP `links` tool the way `graph` already is. The filters
+    compose — relation, from/to subject or type, and one prop condition
+    (presence, or a value: equality for a single-valued prop, membership
+    for a `many` prop like stance)."""
+
+    RELATIONS = """schema: dd.relations/1
+relations:
+- id: guards
+  from: [hero]
+  to: [hero, slime]
+  inverse: guarded_by
+  props:
+    stance: {kind: choice, values: [dutiful, lethal, devoted], many: true}
+    source: {kind: text, required: true}
+    note: text
+- {id: drops, from: [slime], to: [coin], inverse: dropped_by, props: {chance: number}}
+"""
+
+    def setUp(self):
+        self.root = fresh_game()
+        (Path(self.root) / "depthdriver" / "relations.yaml").write_text(self.RELATIONS)
+        self.game = load_game(self.root)
+        self.store = Store(self.game, Layout.real(self.game))
+        self.store.create("hero", "Hero", "hero")
+        self.store.create("hero", "Second Hero", "hero-2")
+        self.store.create("slime", "Green Slime", "green-slime")
+        self.store.create("coin", "Gold", "gold")
+        add_link(self.store, "hero", "hero", "guards", "slime/green-slime",
+                 {"stance": ["dutiful", "lethal"], "source": "audit", "note": "the night watch"})
+        add_link(self.store, "hero", "hero-2", "guards", "hero/hero",
+                 {"stance": ["dutiful"], "source": "audit"})
+        add_link(self.store, "slime", "green-slime", "drops", "coin/gold", {"chance": 0.25})
+
+    def tearDown(self):
+        cleanup(self.root)
+
+    def pairs(self, rows):
+        return [(r["from"]["id"], r["rel"], r["to"]["id"]) for r in rows]
+
+    def test_stance_includes_lethal_returns_exactly_the_matching_links(self):
+        rows = find_links(self.store, rel="guards", prop="stance", value="lethal")
+        self.assertEqual(self.pairs(rows), [("hero", "guards", "green-slime")])
+        self.assertEqual(rows[0]["props"],
+                         {"stance": ["dutiful", "lethal"], "source": "audit", "note": "the night watch"})
+        self.assertEqual((rows[0]["from"]["type"], rows[0]["from"]["name"]), ("hero", "Hero"))
+        self.assertEqual((rows[0]["to"]["type"], rows[0]["to"]["name"]), ("slime", "Green Slime"))
+
+    def test_a_relation_only_query_spans_the_whole_game(self):
+        # Both guards links, held by different subjects — the question
+        # `graph` alone cannot answer, being one subject at a time.
+        rows = find_links(self.store, rel="guards")
+        self.assertEqual(self.pairs(rows), [("hero", "guards", "green-slime"),
+                                            ("hero-2", "guards", "hero")])
+        self.assertEqual(len(find_links(self.store)), 3, "no filters: every stored link")
+
+    def test_prop_presence_and_single_value_equality(self):
+        self.assertEqual(self.pairs(find_links(self.store, prop="note")),
+                         [("hero", "guards", "green-slime")])
+        self.assertEqual(self.pairs(find_links(self.store, prop="source", value="audit")),
+                         [("hero", "guards", "green-slime"), ("hero-2", "guards", "hero")])
+        self.assertEqual(self.pairs(find_links(self.store, prop="chance", value=0.25)),
+                         [("green-slime", "drops", "gold")])
+        self.assertEqual(find_links(self.store, prop="chance", value=0.5), [])
+        self.assertEqual(find_links(self.store, prop="stance", value="devoted"), [])
+
+    def test_subject_and_type_filters_compose(self):
+        self.assertEqual(self.pairs(find_links(self.store, from_ref="hero/hero-2")),
+                         [("hero-2", "guards", "hero")])
+        self.assertEqual(self.pairs(find_links(self.store, to_ref="hero/hero")),
+                         [("hero-2", "guards", "hero")])
+        self.assertEqual(self.pairs(find_links(self.store, from_type="slime")),
+                         [("green-slime", "drops", "gold")])
+        self.assertEqual(self.pairs(find_links(self.store, to_type="coin")),
+                         [("green-slime", "drops", "gold")])
+        self.assertEqual(self.pairs(find_links(self.store, rel="guards", from_type="hero",
+                                               prop="stance", value="dutiful")),
+                         [("hero", "guards", "green-slime"), ("hero-2", "guards", "hero")])
+        self.assertEqual(find_links(self.store, rel="guards", to_type="coin"), [])
+
+    def test_refusals_are_plain_words(self):
+        with self.assertRaisesRegex(ValueError, "a value needs its prop"):
+            find_links(self.store, value="lethal")
+        with self.assertRaisesRegex(ValueError, "unknown type 'dragon'"):
+            find_links(self.store, from_type="dragon")
+        with self.assertRaisesRegex(ValueError, "as type/id"):
+            find_links(self.store, from_ref="hero")
+
+    def test_a_symmetric_link_is_returned_once_in_its_stored_direction(self):
+        (Path(self.root) / "depthdriver" / "relations.yaml").write_text(
+            "schema: dd.relations/1\nrelations:\n"
+            "- {id: related, from: [lore], to: [lore], inverse: related}\n")
+        game = load_game(self.root)
+        store = Store(game, Layout.real(game))
+        store.create("lore", "Fall of Ash", "fall-of-ash")
+        store.create("lore", "Rise of Smoke", "rise-of-smoke")
+        add_link(store, "lore", "fall-of-ash", "related", "lore/rise-of-smoke")
+        rows = find_links(store, rel="related")
+        self.assertEqual(self.pairs(rows), [("fall-of-ash", "related", "rise-of-smoke")])
+
+    def test_the_designs_acceptance_on_a_starter_shaped_game(self):
+        # "every protects link whose stance includes lethal" returns
+        # exactly the one link, in a game shaped like the starter's
+        # Stankyverse audit cast; a relation-only query returns the
+        # relation's links across the whole game.
+        from tests.helpers import REPO
+
+        root = fresh_game(REPO / "depthdriver" / "templates" / "game")
+        try:
+            cfg = root / "depthdriver.toml"
+            cfg.write_text(cfg.read_text(encoding="utf-8").replace("{name}", "Query"),
+                           encoding="utf-8")
+            game = load_game(root)
+            store = Store(game, Layout.real(game))
+            for type_id, subject_id in (("character", "runa"), ("character", "max"),
+                                        ("boss", "warlord"), ("enemy", "mimic")):
+                store.create(type_id, subject_id.title(), subject_id)
+            add_link(store, "character", "runa", "protects", "character/max",
+                     {"stance": ["dutiful", "lethal"]})
+            add_link(store, "boss", "warlord", "protects", "enemy/mimic",
+                     {"stance": ["dutiful"]})
+            rows = find_links(store, rel="protects", prop="stance", value="lethal")
+            self.assertEqual(self.pairs(rows), [("runa", "protects", "max")])
+            rows = find_links(store, rel="protects")
+            self.assertEqual(self.pairs(rows), [("warlord", "protects", "mimic"),
+                                                ("runa", "protects", "max")])
+        finally:
+            cleanup(root)
+
+    def test_cli_answers_the_same_on_the_same_store(self):
+        code, out = run("data", "links", "--game", str(self.root),
+                        "--rel", "guards", "--prop", "stance=lethal", "--json")
+        self.assertEqual(code, 0, out)
+        via_cli = json.loads(out)["links"]
+        self.assertEqual(via_cli, find_links(self.store, rel="guards", prop="stance", value="lethal"))
+        code, out = run("data", "links", "--game", str(self.root), "--rel", "guards")
+        self.assertEqual(code, 0, out)
+        self.assertIn("hero/hero guards -> slime/green-slime stance=[dutiful, lethal]", out)
+        self.assertIn("hero/hero-2 guards -> hero/hero", out)
+        code, out = run("data", "links", "--game", str(self.root), "--prop", "chance=0.25")
+        self.assertEqual(code, 0, out)
+        self.assertIn("slime/green-slime drops -> coin/gold chance=0.25", out)
+        code, out = run("data", "links", "--game", str(self.root), "--rel", "hunts")
+        self.assertEqual(code, 0, out)
+        self.assertIn("No links match.", out)
 
 
 class SymmetricRelations(unittest.TestCase):
