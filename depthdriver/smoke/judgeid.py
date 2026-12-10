@@ -1,0 +1,468 @@
+"""The judge identity: which judge reads a case's result, and which
+version of that judge.
+
+A case's fingerprint covers what the case is made of — its workflow,
+its definition, its fixtures — but a verdict is a fact about two
+things: the run, and the judge that read it. Until now the fingerprint
+carried only the judge's name (its key), so when judge code changed —
+issue #717's founding example is #688, which fixed the chest yardstick
+in the proportion measure — the verdicts the old judge had given kept
+standing as covered passes, and flags parked on those cases could
+never clear by re-run: the watcher owes only missing, stale and
+failed, and the cases read covered.
+
+So the fingerprint's judge part is now an identity: the judge's key,
+a hash of the code that produces its verdicts, and — for the cases
+the VL review reads — a hash of the review's identity (the review
+workflow and model, and the contract the review is asked and parsed
+under, including the pictures the media module makes of non-picture
+results). A judge change changes the identity, the identity changes
+the fingerprint, and the case reads stale through the ordinary
+machinery — owed a re-run under the judge as it now stands, no new
+staleness concept anywhere.
+
+The code hash is a source closure, not a version number a person must
+remember to bump (a hand-bumped version is exactly the step a judge
+fix forgets). Starting from the verdict function for the case's judge
+key — plus, where a verdict is gated by measure code outside
+verdicts.py, that code's entry points — the closure follows every
+DepthDriver function and module constant the verdict path reaches:
+the judge function itself, the helpers it calls, the measure modules
+it delegates to (the proportion measure, the mesh checker, the
+animation QA), and the thresholds it reads. What a judge does not
+reach is not in its identity: a fix to the strip judge does not stale
+the audio cases, and a proportion fix stales exactly the cases the
+proportion measure reads — the body, smooth and check cases among
+them. The sources are hashed, never executed, so derivation stays a
+pure read, the same posture as the rest of case derivation.
+
+The closure stops at the package boundary: third-party code and the
+values it holds (an optional dependency's constants, the platform
+string) are facts about the machine the derivation runs on, not
+about the checkout, and an identity that moved with the machine
+would read the same verdict covered on one machine and stale on
+another. Whether an optional dependency happens to be installed —
+OpenCV is the case that proved the point, present on the CI runners
+and absent from the repo venv — never moves an identity.
+"""
+from __future__ import annotations
+
+import ast
+import hashlib
+import importlib
+import inspect
+import json
+import textwrap
+import types
+
+_PKG = "depthdriver"
+_PLAIN = (type(None), bool, int, float, str, bytes, tuple, list, dict, set, frozenset)
+
+
+def _hash(payload: object) -> str:
+    return hashlib.sha256(json.dumps(payload, sort_keys=True, default=str).encode("utf-8")).hexdigest()[:16]
+
+
+def _stable(value: object) -> str:
+    """A constant's stable text: JSON where it can, repr where it must,
+    and a hash of the text when the value is too large to carry whole
+    (a gate table is evidence; a fixture-sized table is ballast)."""
+    try:
+        text = json.dumps(value, sort_keys=True, default=str)
+    except (TypeError, ValueError):
+        text = repr(value)
+    if len(text) > 8192:
+        return "sha256:" + hashlib.sha256(text.encode("utf-8")).hexdigest()[:16]
+    return text
+
+
+class _Closure:
+    """The source units a set of root functions reaches: each function's
+    source, each DepthDriver class's source, and each module constant
+    read along the way — keyed by dotted name, so the collection is
+    stable across processes and machines running the same checkout.
+    Each function's subtree is collected once and memoised, so the
+    judges that share helpers (most of them compose the picture judge)
+    do not re-walk them per judge."""
+
+    def __init__(self, pkg: str = _PKG) -> None:
+        self.units: dict[str, str] = {}
+        self._subtrees: dict[tuple[str, str], frozenset] = {}
+        self._active: set[tuple[str, str]] = set()
+        self._pkg = pkg
+
+    # -- recording ------------------------------------------------------
+
+    def _record(self, key: str, text: str) -> None:
+        if key not in self.units:
+            self.units[key] = text
+
+    def add_constant(self, key: str, value: object) -> frozenset:
+        if isinstance(value, _PLAIN):
+            self._record(key, _stable(value))
+            return frozenset({key})
+        return frozenset()
+
+    def add_class(self, cls: type) -> frozenset:
+        key = (cls.__module__, cls.__qualname__)
+        dotted = f"{key[0]}.{key[1]}"
+        if dotted not in self.units:
+            try:
+                self._record(dotted, textwrap.dedent(inspect.getsource(cls)))
+            except (OSError, TypeError) as exc:
+                self._record(dotted, f"<source unavailable: {exc}>")
+        return frozenset({dotted})
+
+    def add_function(self, fn: types.FunctionType) -> frozenset:
+        """One function's subtree: its own unit plus everything its
+        verdict path reaches. A function met again while its own
+        subtree is still being collected (a cycle) contributes just
+        its own unit — the outer collection is already gathering
+        everything the cycle reaches."""
+        key = (fn.__module__, fn.__qualname__)
+        if key in self._subtrees:
+            return self._subtrees[key]
+        dotted = f"{key[0]}.{key[1]}"
+        if key in self._active:
+            return frozenset({dotted})
+        self._active.add(key)
+        try:
+            source = textwrap.dedent(inspect.getsource(fn))
+        except (OSError, TypeError) as exc:
+            self._record(dotted, f"<source unavailable: {exc}>")
+            self._active.discard(key)
+            self._subtrees[key] = frozenset({dotted})
+            return self._subtrees[key]
+        self._record(dotted, source)
+        found = {dotted}
+        try:
+            tree = ast.parse(source)
+        except SyntaxError:
+            tree = None
+        if tree is not None:
+            # One walk, three buckets: the names, the attribute chains,
+            # and the import statements the environment is built from.
+            names: list[ast.Name] = []
+            chains: list[ast.Attribute] = []
+            imports: list = []
+            for node in ast.walk(tree):
+                if isinstance(node, ast.Name):
+                    names.append(node)
+                elif isinstance(node, ast.Attribute):
+                    chains.append(node)
+                elif isinstance(node, (ast.Import, ast.ImportFrom)):
+                    imports.append(node)
+            env = self._env(fn, imports, {n.id for n in names})
+            for node in names:
+                found |= self._resolve(env.get(node.id), f"{fn.__module__}.{node.id}")
+            for node in chains:
+                found |= self._resolve_chain(node, env)
+        self._active.discard(key)
+        self._subtrees[key] = frozenset(found)
+        return self._subtrees[key]
+
+    # -- resolution ------------------------------------------------------
+
+    def _env(self, fn: types.FunctionType, imports: list, used: set) -> dict:
+        """The names a function's body can reach: its module globals,
+        plus the bindings its own import statements make (the judge
+        functions import their measures inside the body, in this
+        codebase's lazy-import idiom). Only bindings the body actually
+        names are resolved — an import sitting in a branch the verdict
+        never takes (a ComfyUI client, a run driver) must not be loaded
+        just to fingerprint a judge that never reaches it."""
+        env = dict(fn.__globals__)
+        for node in imports:
+            if isinstance(node, ast.Import):
+                for alias in node.names:
+                    bound = alias.asname or alias.name.split(".")[0]
+                    if bound not in used:
+                        continue
+                    if alias.name.split(".")[0] != self._pkg:
+                        # A third-party import is not judge code, and
+                        # whether it is installed on this machine must
+                        # never move the identity (see _resolve_chain).
+                        continue
+                    try:
+                        env[bound] = importlib.import_module(
+                            alias.name if alias.asname else alias.name.split(".")[0])
+                    except ImportError:
+                        continue
+            elif isinstance(node, ast.ImportFrom):
+                wanted = [a for a in node.names
+                          if a.name != "*" and (a.asname or a.name) in used]
+                if not wanted:
+                    continue
+                module = self._import_from(fn, node)
+                if module is None or not module.__name__.startswith(self._pkg):
+                    continue
+                for alias in wanted:
+                    obj = getattr(module, alias.name, None)
+                    if obj is None:
+                        # `from pkg import submodule`, where the package
+                        # itself has not imported the submodule yet.
+                        try:
+                            obj = importlib.import_module(f"{module.__name__}.{alias.name}")
+                        except ImportError:
+                            obj = None
+                    if obj is not None:
+                        env[alias.asname or alias.name] = obj
+        return env
+
+    @staticmethod
+    def _import_from(fn: types.FunctionType, node: ast.ImportFrom) -> types.ModuleType | None:
+        try:
+            if node.level:
+                # level 1 is the function's own package; each further
+                # level climbs one more.
+                parts = fn.__module__.split(".")[:-1]
+                if node.level > 1:
+                    parts = parts[: -(node.level - 1)] if node.level - 1 <= len(parts) else []
+                base = ".".join(parts)
+                name = f"{base}.{node.module}" if node.module else base
+                return importlib.import_module(name)
+            return importlib.import_module(node.module or "")
+        except ImportError:
+            return None
+
+    def _resolve(self, obj: object, key: str) -> frozenset:
+        """Classify one resolved name: a DepthDriver function is followed,
+        a DepthDriver class is recorded, a plain constant is recorded,
+        anything else (a module, a third-party callable, an instance)
+        is not judge code and stops here."""
+        if obj is None or isinstance(obj, types.ModuleType):
+            return frozenset()
+        if isinstance(obj, types.FunctionType):
+            if (obj.__module__ or "").startswith(self._pkg):
+                return self.add_function(obj)
+            return frozenset()
+        if isinstance(obj, type):
+            if (obj.__module__ or "").startswith(self._pkg):
+                return self.add_class(obj)
+            return frozenset()
+        return self.add_constant(key, obj)
+
+    def _resolve_chain(self, node: ast.Attribute, env: dict) -> frozenset:
+        """An attribute chain (glb.check, tile.seam_score, …): walk it
+        from its base name, following modules to the member they name.
+        Only modules, classes and functions are stepped through — an
+        attribute read on a value a function holds (a picture, a path)
+        is not judge code and is never touched."""
+        attrs: list[str] = []
+        cur: ast.expr = node
+        while isinstance(cur, ast.Attribute):
+            attrs.append(cur.attr)
+            cur = cur.value
+        if not isinstance(cur, ast.Name):
+            return frozenset()
+        obj = env.get(cur.id)
+        if obj is None:
+            return frozenset()
+        found: set[str] = set()
+        path = cur.id
+        for attr in reversed(attrs):
+            if isinstance(obj, types.ModuleType):
+                if not obj.__name__.startswith(self._pkg):
+                    # The chain leaves DepthDriver's own code here —
+                    # into a third-party module (cv2's constants, PIL's,
+                    # sys.platform). What it holds is a fact about the
+                    # machine the derivation happens to run on, not
+                    # about the checkout, and an identity that moves
+                    # with the machine would read the same verdict
+                    # covered on one machine and stale on another.
+                    # Third-party code contributes nothing.
+                    return frozenset(found)
+                path = f"{obj.__name__}.{attr}"
+                obj = getattr(obj, attr, None)
+            elif isinstance(obj, type) or isinstance(obj, types.FunctionType):
+                path = f"{path}.{attr}"
+                obj = getattr(obj, attr, None)
+            else:
+                return frozenset(found)
+            if obj is None:
+                return frozenset(found)
+            if isinstance(obj, types.FunctionType):
+                if (obj.__module__ or "").startswith(self._pkg):
+                    found |= self.add_function(obj)
+                return frozenset(found)
+            if isinstance(obj, type):
+                if (obj.__module__ or "").startswith(self._pkg):
+                    found |= self.add_class(obj)
+                # a class's members may still be constants worth naming
+                continue
+            if not isinstance(obj, types.ModuleType):
+                found |= self.add_constant(path, obj)
+                return frozenset(found)
+        return frozenset(found)
+
+
+# One closure for the whole process: the judges' subtrees overlap
+# heavily, and the units are facts about the checkout, which does not
+# change under a running process.
+_CLOSURE = _Closure()
+
+
+def _closure(roots: list) -> dict[str, str]:
+    keys: set[str] = set()
+    for root in roots:
+        keys |= _CLOSURE.add_function(root)
+    return {key: _CLOSURE.units[key] for key in sorted(keys)}
+
+
+# ---- the machine judges ---------------------------------------------------
+
+def _machine_roots(judge: str) -> list | None:
+    """The verdict-producing entry points for one judge key: the
+    verdicts function the runner dispatches to, plus the measure code
+    outside verdicts.py that gates the verdict where there is any.
+    None for a judge no machine code reads (video: existence only,
+    unjudged by design — its identity is its key alone). A key with no
+    entry here is a judge this module does not know, and derivation
+    refuses it rather than fingerprinting a judge it cannot name."""
+    from depthdriver.drivers import mesh as mesh_driver
+    from depthdriver.drivers import proportion
+    from depthdriver.drivers import review as review_driver
+    from depthdriver.imaging import tile as tile_mod
+    from depthdriver.mesh import glb
+    from depthdriver.smoke import verdicts
+
+    verdict_fn = {"picture": verdicts.judge_picture, "tile": verdicts.judge_tile,
+                  "card": verdicts.judge_card, "guide": verdicts.judge_guide,
+                  "denoise": verdicts.judge_denoise, "inpaint": verdicts.judge_inpaint,
+                  "wangmask": verdicts.judge_wangmask, "anim": verdicts.judge_anim,
+                  "mesh": verdicts.judge_mesh, "mask": verdicts.judge_mask,
+                  "audio": verdicts.judge_audio, "review": verdicts.judge_review,
+                  "check": verdicts.judge_check, "correct": verdicts.judge_correct,
+                  "preview": verdicts.judge_preview, "mesh-check": verdicts.judge_mesh_check,
+                  "report": verdicts.judge_report, "tune": verdicts.judge_tune,
+                  "reviewed": verdicts.judge_reviewed, "describe": verdicts.judge_describe,
+                  "export": verdicts.judge_export, "wang": verdicts.judge_picture,
+                  "downsheet": verdicts.judge_sheet, "pixel": verdicts.judge_pixel,
+                  "frame": verdicts.judge_frame, "majority": verdicts.judge_majority,
+                  "palette": verdicts.judge_palette, "unfake": verdicts.judge_unfake,
+                  "lone": verdicts.judge_lone, "outline": verdicts.judge_outline,
+                  "shades": verdicts.judge_shades, "normal": verdicts.judge_normal,
+                  "material": verdicts.judge_material, "grid": verdicts.judge_grid}
+    if judge == "video":
+        return None
+    if judge not in verdict_fn:
+        raise ValueError(
+            f"smoke judge {judge!r} has no judge identity: judgeid does not know "
+            "the code that produces its verdicts, so a case it judges could not "
+            "go stale when that code changes (issue #717). Add its verdict "
+            "function — and any measure code that gates it — to judgeid.")
+    roots = [verdict_fn[judge]]
+    if judge == "mesh":
+        # The mesh cases' shape is gated inside the run as well as read
+        # after it: the mesh driver's own judge (one-body, the panel
+        # verdict, the proportion measures on the GLB) is part of the
+        # verdict a body, smooth, edit or mesh case stands on.
+        roots.append(mesh_driver.judge)
+    elif judge == "check":
+        # The check verdict records the handler's measurements; the
+        # gate itself is the proportion measure the handler ran.
+        roots += [proportion.measure_mask, proportion.measure_image,
+                  proportion.check_glb, proportion.panel_verdict,
+                  proportion.gates_for, proportion.bound_map]
+    elif judge == "mesh-check":
+        # The mesh checker's reading the verdict records: the GLB
+        # checker's own numbers (pieces, the largest piece's share).
+        roots.append(glb.check)
+    elif judge in ("tune", "reviewed"):
+        # These verdicts rest on the production review's reading — the
+        # tune loop ends on it, the reviewed action's pass is it.
+        roots.append(review_driver.review_image)
+    elif judge == "wang":
+        # The Wang action's verdict folds in the action's own seam
+        # check beside the picture judge's reading.
+        roots.append(tile_mod.seam_score)
+    return roots
+
+
+_MACHINE_CACHE: dict[str, dict[str, str]] = {}
+
+
+def machine_sources(judge: str) -> dict[str, str]:
+    """The source units one judge key's identity is made of, by dotted
+    name — kept readable so a test (or a person) can see exactly which
+    code a case's verdict stands on."""
+    if judge not in _MACHINE_CACHE:
+        roots = _machine_roots(judge)
+        _MACHINE_CACHE[judge] = {} if roots is None else _closure(roots)
+    return _MACHINE_CACHE[judge]
+
+
+def machine_identity(judge: str) -> str:
+    """The machine judge's identity for one judge key: a hash of the
+    source closure of the code that produces its verdicts."""
+    return _hash({"kind": judge, "units": machine_sources(judge)})
+
+
+# ---- the VL review ----------------------------------------------------------
+
+_REVIEW_CACHE: dict[str, str] | None = None
+
+
+def _review_workflow_parts() -> list[dict]:
+    """The catalog's review workflows, fingerprinted the way a workflow
+    case fingerprints its own row: the parts that change what a review
+    does or loads — identity, kind, file, inputs, native size and the
+    model weight files — with the workflow file's bytes hashed."""
+    from depthdriver import shared
+    from depthdriver.core import catalog
+
+    parts = []
+    for row in catalog.workflows():
+        if row.get("kind") != "review":
+            continue
+        part = {k: row.get(k) for k in ("id", "kind", "file", "inputs", "native_px")}
+        part["models"] = list((row.get("models") or {}).get("files") or [])
+        path = shared("workflows") / row["file"] if row.get("file") else None
+        if path is not None and path.is_file():
+            part["file_bytes"] = hashlib.sha256(path.read_bytes()).hexdigest()[:16]
+        else:
+            part["file_bytes"] = "missing"
+        parts.append(part)
+    return sorted(parts, key=lambda p: str(p.get("id")))
+
+
+def review_sources() -> dict[str, str]:
+    """The source units the review's contract identity is made of: the
+    prompt the review is asked with, the reply's parsing, the sheet the
+    result is shown on, and the pictures the media module makes of a
+    mesh, a video and a sound (what the model sees is part of the
+    judge — a waveform drawn on a different scale is a different
+    reading, issue #636)."""
+    from depthdriver.smoke import media, review
+
+    return _closure([review.assemble_prompt, review.parse_reply,
+                     review.summary_verdict, review.build_sheet,
+                     review.result_panels, media.mesh_views,
+                     media.video_frames, media.audio_picture])
+
+
+def review_identity() -> str:
+    """The VL review's identity: the review workflow and model, and the
+    contract the review is asked and read under. One identity for every
+    reviewed case — the review model is the same for all of them."""
+    global _REVIEW_CACHE
+    if _REVIEW_CACHE is None:
+        _REVIEW_CACHE = {"hash": _hash({"workflows": _review_workflow_parts(),
+                                        "units": review_sources()})}
+    return _REVIEW_CACHE["hash"]
+
+
+# ---- the fingerprint part ---------------------------------------------------
+
+
+def part(judge: str) -> dict:
+    """The judge component of a case's fingerprint: which judge reads
+    the case, the identity of the code behind its verdict, and — for
+    the cases the VL review reads — the review's identity. Cases the
+    review never reads carry no review component, so a review change
+    stales exactly the reviewed cases."""
+    from depthdriver.smoke import review
+
+    return {"kind": judge,
+            "code": machine_identity(judge),
+            "review": review_identity() if judge in review.REVIEWABLE_JUDGES else None}
