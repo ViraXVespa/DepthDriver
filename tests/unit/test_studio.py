@@ -5362,6 +5362,37 @@ class SmokePage(unittest.TestCase):
             self.assertIn("state", row)
             self.assertFalse(row["expects_inputs"])
 
+    def test_review_standings_ride_the_payload(self):
+        """Issue #811: the payload carries each row's review standing in
+        the accounting vocabulary, plus the report-level review counts —
+        the page's figures and the coverage read's are the same numbers
+        from the same definitions. A review that could not run rides as
+        its error trace on the entry and is named could-not-run, never
+        folded into the run's unjudged state."""
+        from depthdriver.smoke import ledger as ledger_mod
+        from depthdriver.smoke import review as review_mod
+
+        status, data = self.api.handle("GET", "/api/studio/smoke", {})
+        self.assertEqual(status, 200)
+        self.assertEqual(self._row(data)["review_state"], "awaiting")
+        self.assertEqual(data["reviews"], {"total": 1, "judged": 0, "awaiting": 1,
+                                           "failed-to-judge": 0, "could-not-run": 0})
+
+        entry = dict(ledger_mod.load(self.ledger_file)["cases"][self.CASE])
+        entry["review_error"] = {"at": "2026-12-07T06:00:00-06:00",
+                                 "fingerprint": entry["fingerprint"],
+                                 "contract": review_mod.CONTRACT_VERSION,
+                                 "problems": ["RuntimeError: no review workflow"]}
+        ledger_mod.record(self.CASE, entry, self.ledger_file)
+        status, data = self.api.handle("GET", "/api/studio/smoke", {})
+        self.assertEqual(status, 200)
+        row = self._row(data)
+        self.assertEqual(row["review_state"], "could-not-run")
+        self.assertEqual(row["entry"]["review_error"]["problems"],
+                         ["RuntimeError: no review workflow"])
+        self.assertEqual(data["reviews"]["could-not-run"], 1)
+        self.assertEqual(data["reviews"]["total"], 1)
+
     def test_page_shows_the_run_and_its_kept_output(self):
         status, data = self.api.handle("GET", "/api/studio/smoke", {})
         self.assertEqual(status, 200)

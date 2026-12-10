@@ -37,6 +37,7 @@ from depthdriver.data import ref_tree
 from depthdriver.data import remove_ref as data_remove_ref
 from depthdriver.data import seed_ref as data_seed_ref
 from depthdriver.studio import hardware as studio_hardware
+from depthdriver.studio import ref_fills as studio_ref_fills
 from depthdriver.studio import ref_rules as studio_ref_rules
 from depthdriver.studio.run_refs import run_refs
 from depthdriver.style import packs as packs_mod
@@ -1032,7 +1033,8 @@ class Backend:
 
         counts = cov["counts"]
         return {"simulated": self.simulated, "watcher": self._watcher_state(),
-                "code": cov["code"], "counts": counts, "flagged": cov["flagged"],
+                "code": cov["code"], "counts": counts, "reviews": cov["reviews"],
+                "flagged": cov["flagged"],
                 "vl_flagged": cov["vl_flagged"],
                 "reviewers": smoke_coverage.reviewer_reliability(doc),
                 "covered": counts.get("pass", 0),
@@ -1799,9 +1801,10 @@ class Backend:
         doc = self._load(subject_id)
         # Links are stored once, on the record that made them; the page shows
         # both directions, with links in named by the inverse relation.
-        links = [{"rel": n["rel"], "id": n["id"], **n["props"], "type": n["type"], "name": n["name"],
-                  "missing": n["type"] is None}
-                 for n in data_graph(self.store, doc["type"], subject_id)["neighbours"]]
+        subject_graph = data_graph(self.store, doc["type"], subject_id)
+        links = [{"rel": n["rel"], "id": n["id"], **n["props"], "about": n["about"],
+                  "type": n["type"], "name": n["name"], "missing": n["type"] is None}
+                 for n in subject_graph["neighbours"]]
         stills = self.stills(doc)
         facets = [{"id": fid, "label": (spec.get("label") or fid), "kind": spec.get("kind") or "object",
                    "fields": spec.get("fields") or []}
@@ -1832,7 +1835,9 @@ class Backend:
             from depthdriver.catalog import scenarios as scenarios_mod
             scenario = scenarios_mod.get_scenario(self.game.root, str(doc["scenario"]).rpartition("@")[0])
             scenario_label = (scenario or {}).get("label") or ""
-        return {"subject": doc, "links": links, "stills": stills, "reviews": self.reviews(doc),
+        return {"subject": doc, "links": links, "pair_records": subject_graph["pair_records"],
+                "subject_of": subject_graph["subject_of"],
+                "stills": stills, "reviews": self.reviews(doc),
                 "gates": self.gates(doc, stills), "steps": steps,
                 "facets": facets, "relations": relations, "chain_info": chain_info,
                 "scenario_label": scenario_label, "refs": self.refs_payload(doc, stills),
@@ -2286,6 +2291,7 @@ class Backend:
                     addable.append({"path": self.rel(path), "name": path.name})
         tree["addable"] = addable
         tree["situations"] = studio_ref_rules.rules_payload(self, doc)
+        tree["fills"] = studio_ref_fills.fills_payload(self, doc)
         return tree
 
     def refs_add_upload(self, subject_id: str, body: dict) -> dict:

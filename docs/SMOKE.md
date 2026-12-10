@@ -104,11 +104,12 @@ dd smoke --watch --idle-seconds 300 # a longer quiet window before starting
 ```
 
 The watch is the long-running form: it stays resident on the machine that
-hosts ComfyUI and works through the owed cases (never run, stale, failed,
-interrupted — and, at the very back of the queue, cases owed a redo
-because their last run recorded no prompt) whenever nothing else is using
-the card, so coverage fills in on its own while the machine would
-otherwise sit idle.
+hosts ComfyUI and works through what is owed — the cases awaiting a run
+(never run, out of date, interrupted — and, at the very back of the
+queue, cases owed a redo because their last run recorded no prompt), the
+failed verdicts it re-runs once a session, and last the reviews awaiting
+judgement — whenever nothing else is using the card, so coverage fills
+in on its own while the machine would otherwise sit idle.
 
 - **Idle-gated starts.** A case starts only after ComfyUI has been
   continuously quiet — empty queue, and no new foreign prompts appearing in
@@ -426,6 +427,28 @@ both a plain sweep and the watch. Once the redo runs, the new entry
 carries its prompt and the state clears on its own. (A failing or
 interrupted run keeps its own state — it is already owed a re-run, and
 that re-run records the prompt too.)
+
+The accounting itself has one vocabulary, shared by the coverage read,
+the watch's log and the studio Smoke page (issue #811): a case that
+still needs a run is **awaiting a run**, with its parts always named
+(never run, out of date, interrupted, prompt not recorded); a case whose
+current run failed carries a **failed verdict** — the verdict stands,
+and the watch re-running it once a session is the watch's work list, not
+the case's state; and a current judged run that takes a VL review
+carries one review standing — **judged**, **awaiting judgement**,
+**failed to judge** (the review ran and no verdict could be read from
+it), or **review could not run** (the attempt errored; the entry's
+review-error trace is the record). Every figure names its parts, and
+the parts sum to the total they are counted from, on any surface: the
+coverage report's closing lines enumerate every state present, and its
+reviews line splits the current runs a review applies to across the
+four standings. A failed verdict names its source the same way: a
+**machine fail** is the checkers' verdict; a **person fail** (issue
+#849) is a person's outstanding note on a passed run, standing as her
+fail verdict on that run — in the Failed band, the Reviewed pool, and
+the failed count, with the person as its source — while the run state
+itself stays pass, so the run-state accounting still sums to the case
+total.
 
 The ledger's peaks have a landing step, too: `dd smoke --vram` prints, per
 workflow, what the catalog says (`vram_mib`, or the estimate while nothing is

@@ -7,10 +7,12 @@ from pathlib import Path
 from depthdriver.cli.main import main
 from depthdriver.config.load import load_game
 from depthdriver.core.store import Layout, Store
-from depthdriver.data import (add_link, create_subject, data_export_path, export_data, export_problems,
-                              find, find_links, find_mirrored_links, get, graph, load_relations,
-                              migrate_mirrored_links, remove_link, set_field, set_many,
-                              set_section_field, tag_pool, update_link, upload_lore, write_data_export)
+from depthdriver.data import (add_link, add_pair_record, create_subject, data_export_path,
+                              export_data, export_problems, find, find_links, find_mirrored_links,
+                              find_pair_records, get, graph, load_relations, migrate_mirrored_links,
+                              remove_link, remove_pair_record, set_field, set_many, set_section_field,
+                              stored_link_fit, stored_pair_fit, stored_qualifier_fit, tag_pool,
+                              update_link, upload_lore, write_data_export)
 from depthdriver.mcp.server import serve
 from depthdriver.studio.backend import Backend
 from depthdriver.studio.server import make_api
@@ -1183,6 +1185,613 @@ relations:
         code, out = run("data", "links", "--game", str(self.root), "--rel", "hunts")
         self.assertEqual(code, 0, out)
         self.assertIn("No links match.", out)
+
+
+class PairRecords(unittest.TestCase):
+    """Pair records (relation-model extension slice 1, #838; design §1):
+    checked statements about a pair of subjects that are NOT links. A
+    link asserts; a pair record records that a pair was checked and what
+    the check found, under the claim vocabulary closed in the model —
+    absent, unattested, distinct, co-present. The fixture is the starter
+    template game (the shipped declarations, `counterpart` among them)
+    with a cast shaped like the design's five audit cases, under this
+    repo's neutral stand-in names. The acceptance shape: the five
+    records store and read back verbatim; planting a `counterpart` link
+    between the stepped pair makes `dd check` name the contradiction
+    with the `unattested` record; `find_links` returns none of the five.
+    """
+
+    FIVE = [
+        ("character", "elder", {"with": "lore/void", "claim": "absent",
+                                "scope": "the comics and the novel",
+                                "note": "No link of any kind; the shared name is the whole connection.",
+                                "source": "corpus audit, absence table"}),
+        ("character", "stepper", {"with": "character/hauler", "claim": "unattested",
+                                  "about_rel": "counterpart",
+                                  "note": "Checked the full run; they never meet, merge, or share a scene.",
+                                  "source": "corpus audit, counterpart table"}),
+        ("character", "hauler", {"with": "character/lookalike", "claim": "distinct",
+                                 "about_rel": "counterpart",
+                                 "note": "Same face in the records, two different people.",
+                                 "source": "corpus audit, counterpart table"}),
+        ("character", "stepper", {"with": "npc/officer", "claim": "co-present",
+                                  "scope": "the arrest story",
+                                  "note": "Both appear in the arrest story; no relation is asserted by it.",
+                                  "source": "the arrest story, p. 3"}),
+        ("character", "watcher", {"with": "lore/hauling-company", "claim": "absent",
+                                  "note": "Never tied to the company anywhere.",
+                                  "source": "corpus audit, absence table"}),
+    ]
+
+    def setUp(self):
+        from tests.helpers import REPO
+
+        self.root = fresh_game(REPO / "depthdriver" / "templates" / "game")
+        cfg = self.root / "depthdriver.toml"
+        cfg.write_text(cfg.read_text(encoding="utf-8").replace("{name}", "Pairs"),
+                       encoding="utf-8")
+        self.game = load_game(self.root)
+        self.store = Store(self.game, Layout.real(self.game))
+        for type_id, subject_id in (("character", "elder"), ("lore", "void"),
+                                    ("character", "stepper"), ("character", "hauler"),
+                                    ("character", "lookalike"), ("npc", "officer"),
+                                    ("character", "watcher"), ("lore", "hauling-company")):
+            self.store.create(type_id, subject_id.replace("-", " ").title(), subject_id)
+        self.backend = Backend(self.game)
+
+    def tearDown(self):
+        cleanup(self.root)
+
+    def add_five(self):
+        for type_id, subject_id, record in self.FIVE:
+            add_pair_record(self.store, type_id, subject_id, dict(record))
+
+    def write_records(self, sid, records):
+        doc = self.store.load(sid)
+        doc["pair_records"] = records
+        self.store.save(doc, propagate=False)
+
+    def mcp(self, name, args=None, write=False):
+        req = {"jsonrpc": "2.0", "id": 1, "method": "tools/call",
+               "params": {"name": name, "arguments": args or {}}}
+        out = io.StringIO()
+        serve(self.backend, write=write, inp=io.StringIO(json.dumps(req) + "\n"), out=out)
+        row = json.loads(out.getvalue().splitlines()[0])
+        if "error" in row:
+            return {"error": row["error"]}
+        content = row["result"]["content"]
+        if row["result"].get("isError"):
+            return {"isError": True, "text": content[0]["text"]}
+        return json.loads(content[0]["text"])
+
+    def test_the_five_records_store_and_read_back_verbatim(self):
+        self.add_five()
+        held: dict[str, list[dict]] = {}
+        for _type_id, subject_id, record in self.FIVE:
+            held.setdefault(subject_id, []).append(record)
+        for subject_id, records in held.items():
+            doc = self.store.load(subject_id)
+            self.assertEqual(doc["pair_records"], records, subject_id)
+            self.assertEqual(doc["links"], [], "a pair record is never stored as a link")
+        rows = find_pair_records(self.store)
+        self.assertEqual(len(rows), 5)
+        by_pair = {(r["from"]["id"], r["with"]["id"]): r for r in rows}
+        for _type_id, subject_id, record in self.FIVE:
+            row = by_pair[(subject_id, record["with"].split("/")[1])]
+            self.assertEqual(row["claim"], record["claim"])
+            self.assertEqual(row["about_rel"], record.get("about_rel"))
+            self.assertEqual(row["scope"], record.get("scope"))
+            self.assertEqual(row["note"], record.get("note"))
+            self.assertEqual(row["source"], record.get("source"))
+            self.assertEqual((row["from"]["type"], row["with"]["type"]),
+                             (_type_id, record["with"].split("/")[0]))
+
+    def test_the_clean_fixture_sweeps_clean(self):
+        from depthdriver.core.check import run_check
+
+        self.add_five()
+        self.assertEqual(stored_pair_fit(self.store), ([], []))
+        result = run_check(self.game, "test")
+        self.assertFalse(any("pair record" in p for p in result["problems"]), result["problems"])
+        self.assertFalse(any("pair record" in n for n in result["notes"]), result["notes"])
+
+    def test_find_links_never_returns_a_pair_record(self):
+        self.add_five()
+        self.assertEqual(find_links(self.store), [])
+        self.assertEqual(find_links(self.store, rel="counterpart"), [])
+        add_link(self.store, "character", "stepper", "counterpart", "character/hauler")
+        rows = find_links(self.store)
+        self.assertEqual([(r["from"]["id"], r["rel"], r["to"]["id"]) for r in rows],
+                         [("stepper", "counterpart", "hauler")],
+                         "the one real link, and none of the five records beside it")
+
+    def test_a_planted_link_makes_check_name_the_contradiction(self):
+        from depthdriver.core.check import run_check
+
+        self.add_five()
+        add_link(self.store, "character", "stepper", "counterpart", "character/hauler")
+        problems, _ = stored_pair_fit(self.store)
+        self.assertEqual(len(problems), 1, problems)
+        self.assertIn("'counterpart' is unattested between character/stepper and "
+                      "character/hauler", problems[0])
+        self.assertIn("a 'counterpart' link asserts it", problems[0])
+        result = run_check(self.game, "test")
+        self.assertTrue(any("unattested" in p and "counterpart" in p
+                            for p in result["problems"]), result["problems"])
+        # Neither record is trumped: both still stand after the sweep.
+        self.assertEqual(len(self.store.load("stepper")["pair_records"]), 2)
+        self.assertEqual(len(find_links(self.store, rel="counterpart")), 1)
+
+    def test_an_absent_record_contradicts_a_link_in_either_direction(self):
+        self.add_five()
+        add_link(self.store, "lore", "void", "describes", "character/elder")
+        problems, _ = stored_pair_fit(self.store)
+        self.assertTrue(any("absent" in p and "describes" in p and "elder" in p
+                            for p in problems), problems)
+
+    def test_co_present_never_contradicts_a_link(self):
+        self.add_five()
+        add_link(self.store, "character", "stepper", "counterpart", "npc/officer")
+        problems, _ = stored_pair_fit(self.store)
+        self.assertEqual(problems, [], problems)
+
+    def test_write_refusals_are_plain_words(self):
+        with self.assertRaisesRegex(ValueError, "must be one of absent, unattested, distinct, co-present"):
+            add_pair_record(self.store, "character", "stepper",
+                            {"with": "character/hauler", "claim": "counterpart"})
+        with self.assertRaisesRegex(ValueError, "not declared in relations.yaml"):
+            add_pair_record(self.store, "character", "stepper",
+                            {"with": "character/hauler", "claim": "unattested", "about_rel": "owes"})
+        with self.assertRaisesRegex(ValueError, "two different subjects"):
+            add_pair_record(self.store, "character", "stepper",
+                            {"with": "character/stepper", "claim": "absent"})
+        with self.assertRaisesRegex(ValueError, "no field 'mood'"):
+            add_pair_record(self.store, "character", "stepper",
+                            {"with": "character/hauler", "claim": "absent", "mood": "calm"})
+        with self.assertRaises(ValueError):
+            add_pair_record(self.store, "character", "stepper",
+                            {"with": "character/ghost", "claim": "absent"})
+        self.assertEqual(self.store.load("stepper")["pair_records"], [],
+                         "a refused write stores nothing")
+
+    def test_recording_the_same_check_twice_changes_nothing(self):
+        record = {"with": "character/hauler", "claim": "unattested", "about_rel": "counterpart",
+                  "note": "checked", "source": "audit"}
+        add_pair_record(self.store, "character", "stepper", dict(record))
+        add_pair_record(self.store, "character", "stepper", dict(record))
+        self.assertEqual(self.store.load("stepper")["pair_records"], [record])
+        with self.assertRaisesRegex(ValueError, "with different words"):
+            add_pair_record(self.store, "character", "stepper",
+                            {**record, "note": "checked again, differently"})
+
+    def test_remove_from_either_side_and_refusals(self):
+        self.add_five()
+        # Named from the other side: the record lives on stepper's record.
+        remove_pair_record(self.store, "character", "hauler", "character/stepper",
+                           claim="unattested")
+        self.assertEqual([r["claim"] for r in self.store.load("stepper")["pair_records"]],
+                         ["co-present"])
+        with self.assertRaisesRegex(ValueError, "holds no unattested pair record"):
+            remove_pair_record(self.store, "character", "hauler", "character/stepper",
+                               claim="unattested")
+        # A pair holding several records refuses without a claim, naming them.
+        add_pair_record(self.store, "character", "stepper",
+                        {"with": "npc/officer", "claim": "absent", "scope": "the novels"})
+        with self.assertRaisesRegex(ValueError, "say which claim"):
+            remove_pair_record(self.store, "character", "stepper", "npc/officer")
+        remove_pair_record(self.store, "character", "stepper", "npc/officer", claim="absent")
+        self.assertEqual([r["claim"] for r in self.store.load("stepper")["pair_records"]],
+                         ["co-present"])
+
+    def test_find_pair_records_filters_compose(self):
+        self.add_five()
+        keys = [(r["from"]["id"], r["with"]["id"], r["claim"])
+                for r in find_pair_records(self.store)]
+        self.assertEqual(len(keys), 5)
+        self.assertEqual([(r["from"]["id"], r["with"]["id"])
+                          for r in find_pair_records(self.store, claim="absent")],
+                         [("elder", "void"), ("watcher", "hauling-company")])
+        self.assertEqual([(r["from"]["id"], r["with"]["id"])
+                          for r in find_pair_records(self.store, about_rel="counterpart")],
+                         [("hauler", "lookalike"), ("stepper", "hauler")])
+        self.assertEqual(len(find_pair_records(self.store, from_ref="character/stepper")), 2)
+        self.assertEqual(len(find_pair_records(self.store, with_ref="character/hauler")), 1)
+        forward = find_pair_records(self.store, pair="character/stepper,character/hauler")
+        backward = find_pair_records(self.store, pair="character/hauler,character/stepper")
+        self.assertEqual(forward, backward)
+        self.assertEqual([(r["from"]["id"], r["claim"]) for r in forward],
+                         [("stepper", "unattested")])
+        with self.assertRaisesRegex(ValueError, "two subjects"):
+            find_pair_records(self.store, pair="character/stepper")
+
+    def test_graph_carries_records_under_their_own_key(self):
+        self.add_five()
+        seen = graph(self.store, "character", "hauler")
+        self.assertEqual(seen["neighbours"], [])
+        self.assertEqual([(r["direction"], r["claim"]) for r in seen["pair_records"]],
+                         [("in", "unattested"), ("out", "distinct")])
+        self.assertEqual(seen["pair_records"][0]["from"]["id"], "stepper")
+        self.assertEqual(seen["pair_records"][1]["with"]["id"], "lookalike")
+
+    def test_the_sweep_names_hand_edited_misfits(self):
+        self.write_records("stepper", [
+            {"with": "character/hauler", "claim": "banana"},
+            {"with": "character/ghost", "claim": "absent"},
+            {"with": "character/lookalike", "claim": "unattested", "about_rel": "owes"},
+            {"with": "hauler", "claim": "absent"},
+        ])
+        problems, _ = stored_pair_fit(self.store)
+        self.assertTrue(any("claims 'banana'" in p and "must be one of" in p for p in problems),
+                        problems)
+        self.assertTrue(any("ghost" in p and "not there" in p for p in problems), problems)
+        self.assertTrue(any("'owes'" in p and "not declared" in p for p in problems), problems)
+        self.assertTrue(any("'hauler'" in p and "type/id" in p for p in problems), problems)
+
+    def test_differing_claims_about_one_pair_are_a_note(self):
+        self.add_five()
+        add_pair_record(self.store, "character", "stepper",
+                        {"with": "npc/officer", "claim": "absent", "scope": "the novels",
+                         "note": "No relation anywhere in the novels.", "source": "audit"})
+        problems, notes = stored_pair_fit(self.store)
+        self.assertEqual(problems, [], problems)
+        self.assertEqual(len(notes), 1, notes)
+        self.assertIn("absent and co-present", notes[0])
+        self.assertIn("officer", notes[0])
+
+    def test_cli_and_mcp_answer_the_same_on_the_same_store(self):
+        self.add_five()
+        code, out = run("data", "pairs", "--game", str(self.root), "--json")
+        self.assertEqual(code, 0, out)
+        self.assertEqual(json.loads(out)["pairs"], find_pair_records(self.store))
+        via_mcp = self.mcp("pairs", {})
+        self.assertEqual(via_mcp["pairs"], find_pair_records(self.store))
+        self.assertEqual(via_mcp["total"], 5)
+        code, out = run("data", "pairs", "--game", str(self.root), "--claim", "absent")
+        self.assertEqual(code, 0, out)
+        self.assertIn("character/elder absent — lore/void", out)
+        self.assertNotIn("unattested", out)
+        code, out = run("data", "links", "--game", str(self.root), "--json")
+        self.assertEqual(json.loads(out)["links"], [], "the links read stays links only")
+
+    def test_mcp_pair_writes_through_the_same_layer(self):
+        refused = self.mcp("pair", {"type": "character", "id": "stepper",
+                                    "target": "character/hauler", "claim": "sideways"}, write=True)
+        self.assertIn("must be one of absent, unattested, distinct, co-present", refused["text"])
+        doc = self.mcp("pair", {"type": "character", "id": "stepper", "target": "character/hauler",
+                                "claim": "unattested", "about_rel": "counterpart",
+                                "note": "checked", "source": "audit"}, write=True)
+        self.assertEqual(doc["pair_records"], [{"with": "character/hauler", "claim": "unattested",
+                                                "about_rel": "counterpart", "note": "checked",
+                                                "source": "audit"}])
+        removed = self.mcp("pair_remove", {"type": "character", "id": "hauler",
+                                           "target": "character/stepper", "claim": "unattested"},
+                           write=True)
+        self.assertEqual(removed["id"], "hauler",
+                         "the removal answers with the named subject's record")
+        self.assertEqual(self.store.load("stepper")["pair_records"], [])
+
+    def test_cli_pair_round_trip_and_get_shows_the_section(self):
+        code, out = run("data", "pair", "--game", str(self.root), "character/stepper",
+                        "character/hauler", "--claim", "unattested", "--about-rel", "counterpart",
+                        "--note", "checked", "--source", "audit")
+        self.assertEqual(code, 0, out)
+        self.assertIn("recorded checked pair", out)
+        code, out = run("data", "get", "--game", str(self.root), "character/stepper")
+        self.assertEqual(code, 0, out)
+        self.assertIn("Checked pairs — no link:", out)
+        self.assertIn("unattested — character/hauler", out)
+        code, out = run("data", "pair-remove", "--game", str(self.root), "character/stepper",
+                        "character/hauler", "--claim", "unattested")
+        self.assertEqual(code, 0, out)
+        self.assertEqual(self.store.load("stepper")["pair_records"], [])
+
+    def test_the_studio_payload_carries_the_records_beside_the_links(self):
+        self.add_five()
+        payload = self.backend.show("stepper")
+        self.assertEqual(payload["links"], [])
+        self.assertEqual([(r["direction"], r["claim"]) for r in payload["pair_records"]],
+                         [("out", "unattested"), ("out", "co-present")])
+        payload = self.backend.show("hauler")
+        self.assertEqual([(r["direction"], r["claim"]) for r in payload["pair_records"]],
+                         [("in", "unattested"), ("out", "distinct")])
+
+
+class AboutQualifier(unittest.TestCase):
+    """The `about` qualifier (relation-model extension slice 2, #839;
+    design §2): a link may name a third subject it is about — its subject
+    matter, never an end of it. The reporter's shape drives the fixture:
+    one herald links to one captain about three different subjects, and
+    the three are three links, because `about` is part of link identity.
+    Names are this repo's neutral stand-ins throughout."""
+
+    RELATIONS = """schema: dd.relations/1
+relations:
+- id: reports
+  from: [hero]
+  to: [hero]
+  inverse: reported_to
+  props:
+    note: text
+    source: text
+- {id: related, from: [hero], to: [hero], inverse: related, props: {note: text}}
+- {id: carries, from: [hero], to: [coin], inverse: carried_by, max: 1}
+"""
+
+    def setUp(self):
+        self.root = fresh_game()
+        (Path(self.root) / "depthdriver" / "relations.yaml").write_text(self.RELATIONS)
+        self.game = load_game(self.root)
+        self.store = Store(self.game, Layout.real(self.game))
+        for subject_id in ("herald", "captain", "scout", "lookout", "prisoner"):
+            self.store.create("hero", subject_id.title(), subject_id)
+        self.store.create("coin", "Gold", "gold")
+        self.store.create("coin", "Silver", "silver")
+
+    def tearDown(self):
+        cleanup(self.root)
+
+    def report(self, about, note="a report"):
+        return add_link(self.store, "hero", "herald", "reports", "hero/captain",
+                        {"note": note}, about=f"hero/{about}")
+
+    def test_three_reports_about_three_subjects_are_three_links(self):
+        self.report("scout", "the scout came back late")
+        self.report("lookout", "the lookout saw nothing")
+        doc = self.report("prisoner", "the prisoner asked for water")
+        self.assertEqual(
+            [(l["rel"], l["id"], l.get("about")) for l in doc["links"]],
+            [("reports", "captain", "hero/scout"), ("reports", "captain", "hero/lookout"),
+             ("reports", "captain", "hero/prisoner")])
+        rows = find_links(self.store, rel="reports", from_ref="hero/herald")
+        self.assertEqual([r["about"]["id"] for r in rows], ["lookout", "prisoner", "scout"])
+        self.assertEqual(rows[0]["props"], {"note": "the lookout saw nothing"},
+                         "about rides beside the props, never among them")
+
+    def test_the_same_about_link_twice_changes_nothing_and_restated_refuses(self):
+        self.report("scout")
+        doc = self.report("scout")
+        self.assertEqual(len(doc["links"]), 1)
+        with self.assertRaisesRegex(ValueError, "already links reports to captain about hero/scout "
+                                                r"\(with different values\)"):
+            self.report("scout", "a different report")
+        # and the unqualified link is a different link again, not a restatement
+        doc = add_link(self.store, "hero", "herald", "reports", "hero/captain", {"note": "in person"})
+        self.assertEqual(len(doc["links"]), 2)
+
+    def test_about_refusals_are_plain_words(self):
+        with self.assertRaisesRegex(ValueError, "a link cannot be about hero/captain: that is the "
+                                                "subject it points at"):
+            self.report("captain")
+        with self.assertRaisesRegex(ValueError, "a link cannot be about hero/herald: that is the "
+                                                "subject holding it"):
+            self.report("herald")
+        with self.assertRaisesRegex(ValueError, "no subject"):
+            add_link(self.store, "hero", "herald", "reports", "hero/captain",
+                     about="hero/nobody")
+        with self.assertRaisesRegex(ValueError, "say what the link is about, as type/id"):
+            add_link(self.store, "hero", "herald", "reports", "hero/captain", about="scout")
+        with self.assertRaisesRegex(ValueError, "unknown type 'dragon'"):
+            add_link(self.store, "hero", "herald", "reports", "hero/captain",
+                     about="dragon/scout")
+        self.store.create("slime", "Green Slime", "green-slime")
+        with self.assertRaisesRegex(ValueError, "is a slime, not a hero"):
+            add_link(self.store, "hero", "herald", "reports", "hero/captain",
+                     about="hero/green-slime")
+        self.assertEqual(self.store.load("herald")["links"], [], "a refused link writes nothing")
+
+    def test_about_is_not_a_prop(self):
+        with self.assertRaisesRegex(ValueError, "link prop 'about' clashes with the link field "
+                                                "of the same name"):
+            add_link(self.store, "hero", "herald", "reports", "hero/captain",
+                     {"about": "hero/scout"})
+        self.report("scout")
+        self.assertEqual(find_links(self.store, prop="about"), [],
+                         "a prop query never matches the qualifier")
+        self.assertEqual(stored_link_fit(self.store), ([], []),
+                         "a declared relation sweeps an about link clean: no 'has no prop' problem")
+
+    def test_about_links_count_toward_max(self):
+        add_link(self.store, "hero", "herald", "carries", "coin/gold", about="hero/scout")
+        with self.assertRaisesRegex(ValueError, "already has 1 carries"):
+            add_link(self.store, "hero", "herald", "carries", "coin/silver", about="hero/lookout")
+
+    def test_a_symmetric_about_link_is_the_one_link_from_both_sides(self):
+        add_link(self.store, "hero", "herald", "related", "hero/captain",
+                 {"note": "kin"}, about="hero/scout")
+        doc = add_link(self.store, "hero", "captain", "related", "hero/herald",
+                       {"note": "kin"}, about="hero/scout")
+        self.assertEqual(doc["links"], [], "adding it back stores no second copy")
+        with self.assertRaisesRegex(ValueError, "already links related to herald about hero/scout"):
+            add_link(self.store, "hero", "captain", "related", "hero/herald",
+                     {"note": "not kin"}, about="hero/scout")
+        out = graph(self.store, "hero", "herald")
+        self.assertEqual([(n["id"], n["about"]["id"]) for n in out["neighbours"]],
+                         [("captain", "scout")])
+        back = graph(self.store, "hero", "captain")
+        self.assertEqual([(n["id"], n["direction"], n["about"]["id"]) for n in back["neighbours"]],
+                         [("herald", "in", "scout")])
+
+    def test_remove_and_update_name_the_link_by_its_about(self):
+        self.report("scout", "first wording")
+        self.report("lookout")
+        self.report("prisoner")
+        with self.assertRaisesRegex(ValueError, "say which link to update, with about"):
+            update_link(self.store, "hero", "herald", "reports", "hero/captain",
+                        {"note": "corrected"})
+        doc = update_link(self.store, "hero", "herald", "reports", "hero/captain",
+                          {"note": "corrected"}, about="hero/scout")
+        scout = next(l for l in doc["links"] if l.get("about") == "hero/scout")
+        self.assertEqual(scout["note"], "corrected")
+        self.assertEqual(scout["about"], "hero/scout", "an update preserves the qualifier")
+        with self.assertRaisesRegex(ValueError, "say which link to remove, with about"):
+            remove_link(self.store, "hero", "herald", "reports", "hero/captain")
+        doc = remove_link(self.store, "hero", "herald", "reports", "hero/captain",
+                          about="hero/lookout")
+        self.assertEqual(sorted(l["about"] for l in doc["links"]),
+                         ["hero/prisoner", "hero/scout"], "only the named link goes")
+        with self.assertRaisesRegex(ValueError, "does not link reports to captain about hero/lookout"):
+            remove_link(self.store, "hero", "herald", "reports", "hero/captain",
+                        about="hero/lookout")
+
+    def test_the_qualifier_pass_names_hand_edits(self):
+        def plant(about):
+            doc = self.store.load("herald")
+            doc["links"] = [{"rel": "reports", "id": "captain", "about": about}]
+            self.store.save(doc, propagate=False)
+
+        plant("hero/nobody")
+        problems, notes = stored_qualifier_fit(self.store)
+        self.assertEqual(notes, [])
+        self.assertTrue(any("is about hero/nobody, which is not there" in p for p in problems),
+                        problems)
+        plant("hero/captain")
+        problems, _ = stored_qualifier_fit(self.store)
+        self.assertTrue(any("is about hero/captain — 'about' names a third subject, "
+                            "not the one the link points at" in p for p in problems), problems)
+        plant("hero/herald")
+        problems, _ = stored_qualifier_fit(self.store)
+        self.assertTrue(any("not the one holding the link" in p for p in problems), problems)
+        plant("scout")
+        problems, _ = stored_qualifier_fit(self.store)
+        self.assertTrue(any("'about' must name a subject as type/id" in p for p in problems),
+                        problems)
+        plant("hero/scout")
+        self.assertEqual(stored_qualifier_fit(self.store), ([], []))
+
+    def test_a_declared_prop_named_for_a_qualifier_is_a_check_problem(self):
+        (Path(self.root) / "depthdriver" / "relations.yaml").write_text(
+            "schema: dd.relations/1\nrelations:\n"
+            "- {id: reports, from: [hero], to: [hero], inverse: reported_to,"
+            " props: {about: text, note: text}}\n")
+        game = load_game(self.root)
+        store = Store(game, Layout.real(game))
+        problems, _ = stored_link_fit(store)
+        self.assertIn("prop 'about' on relation 'reports' clashes with the link field "
+                      "of the same name", problems)
+
+    def test_graph_states_about_and_subject_of_apart(self):
+        self.report("scout")
+        add_link(self.store, "hero", "captain", "reports", "hero/scout", {"note": "in person"})
+        out = graph(self.store, "hero", "herald")
+        self.assertEqual([(n["rel"], n["id"], n["about"]["id"]) for n in out["neighbours"]],
+                         [("reports", "captain", "scout")])
+        scout = graph(self.store, "hero", "scout")
+        self.assertEqual([(n["id"], n["direction"]) for n in scout["neighbours"]],
+                         [("captain", "in")],
+                         "the plain link to the scout is a neighbour; the report about her is not")
+        self.assertEqual([(r["from"]["id"], r["rel"], r["to"]["id"]) for r in scout["subject_of"]],
+                         [("herald", "reports", "captain")])
+
+
+class AboutAcceptance(unittest.TestCase):
+    """The design's §2.4 acceptance, on a starter-shaped game with this
+    repo's neutral stand-in names: a commander's order to a courier about
+    a captive, and two reporters to one captain about one scout."""
+
+    def setUp(self):
+        from tests.helpers import REPO
+
+        self.root = fresh_game(REPO / "depthdriver" / "templates" / "game")
+        cfg = self.root / "depthdriver.toml"
+        cfg.write_text(cfg.read_text(encoding="utf-8").replace("{name}", "About"),
+                       encoding="utf-8")
+        self.game = load_game(self.root)
+        self.store = Store(self.game, Layout.real(self.game))
+        for type_id, subject_id in (("character", "herald"), ("character", "elder"),
+                                    ("character", "captain"), ("character", "scout"),
+                                    ("character", "captive"), ("character", "courier"),
+                                    ("boss", "commander")):
+            self.store.create(type_id, subject_id.title(), subject_id)
+        add_link(self.store, "boss", "commander", "dispatches", "character/courier",
+                 {"note": "by radio, never to her"}, about="character/captive")
+        add_link(self.store, "character", "herald", "dispatches", "character/captain",
+                 {"note": "the evening report"}, about="character/scout")
+        add_link(self.store, "character", "elder", "dispatches", "character/captain",
+                 {"note": "the morning report"}, about="character/scout")
+        add_link(self.store, "character", "captain", "protects", "character/scout",
+                 {"stance": ["dutiful"]})
+        self.backend = Backend(self.game)
+
+    def tearDown(self):
+        cleanup(self.root)
+
+    def triples(self, rows):
+        return [(r["from"]["id"], r["rel"], r["to"]["id"]) for r in rows]
+
+    def test_the_acceptance_queries(self):
+        rows = find_links(self.store, rel="dispatches", about_ref="character/captive")
+        self.assertEqual(self.triples(rows), [("commander", "dispatches", "courier")],
+                         "exactly the commander's order to the courier")
+        rows = find_links(self.store, about_ref="character/scout")
+        self.assertEqual(self.triples(rows), [("elder", "dispatches", "captain"),
+                                              ("herald", "dispatches", "captain")])
+        self.assertTrue(all(r["to"]["id"] != "scout" for r in rows),
+                        "no link to the scout answers a mention query about her")
+        self.assertEqual([r["about"]["name"] for r in rows], ["Scout", "Scout"])
+        rows = find_links(self.store, to_ref="character/scout")
+        self.assertEqual(self.triples(rows), [("captain", "protects", "scout")],
+                         "the link pointing at her is a different query's answer")
+
+    def mcp(self, name, args=None, write=False):
+        req = {"jsonrpc": "2.0", "id": 1, "method": "tools/call",
+               "params": {"name": name, "arguments": args or {}}}
+        out = io.StringIO()
+        serve(self.backend, write=write, inp=io.StringIO(json.dumps(req) + "\n"), out=out)
+        row = json.loads(out.getvalue().splitlines()[0])
+        if "error" in row:
+            return {"error": row["error"]}
+        content = row["result"]["content"]
+        if row["result"].get("isError"):
+            return {"isError": True, "text": content[0]["text"]}
+        return json.loads(content[0]["text"])
+
+    def test_cli_and_mcp_answer_the_same(self):
+        code, out = run("data", "links", "--game", str(self.root),
+                        "--about", "character/scout", "--json")
+        self.assertEqual(code, 0, out)
+        self.assertEqual(json.loads(out)["links"],
+                         find_links(self.store, about_ref="character/scout"))
+        code, out = run("data", "links", "--game", str(self.root), "--about", "character/scout")
+        self.assertEqual(code, 0, out)
+        self.assertIn("character/herald dispatches -> character/captain about character/scout", out)
+        via_mcp = self.mcp("links", {"about": "character/scout"})
+        self.assertEqual(via_mcp["links"], find_links(self.store, about_ref="character/scout"))
+        code, out = run("data", "link", "--game", str(self.root), "character/courier",
+                        "dispatches", "character/captain", "--about", "character/captive")
+        self.assertEqual(code, 0, out)
+        self.assertIn("linked character/courier dispatches -> character/captain "
+                      "about character/captive", out)
+        self.assertEqual(self.triples(find_links(self.store, about_ref="character/captive")),
+                         [("commander", "dispatches", "courier"),
+                          ("courier", "dispatches", "captain")])
+        made = self.mcp("link", {"type": "character", "id": "elder", "rel": "dispatches",
+                                 "target": "character/courier", "about": "character/captive",
+                                 "props": {"note": "relayed"}}, write=True)
+        self.assertIn({"rel": "dispatches", "id": "courier", "about": "character/captive",
+                       "note": "relayed"}, made["links"])
+
+    def test_the_studio_payload_carries_about_and_subject_of(self):
+        payload = self.backend.show("herald")
+        rows = [l for l in payload["links"] if l["id"] == "captain"]
+        self.assertEqual(len(rows), 1)
+        self.assertEqual(rows[0]["about"], {"id": "scout", "type": "character", "name": "Scout"})
+        scout = self.backend.show("scout")
+        self.assertEqual([(r["from"]["id"], r["rel"], r["to"]["id"]) for r in scout["subject_of"]],
+                         [("elder", "dispatches", "captain"),
+                          ("herald", "dispatches", "captain")])
+        self.assertEqual([(l["rel"], l["id"]) for l in scout["links"]],
+                         [("protected_by", "captain")],
+                         "her page's links are the real link to her, stated by its inverse side")
+
+    def test_check_names_a_hand_edited_about(self):
+        from depthdriver.core.check import run_check
+
+        doc = self.store.load("herald")
+        doc["links"] = [{"rel": "dispatches", "id": "captain", "about": "character/captain"}]
+        self.store.save(doc, propagate=False)
+        result = run_check(self.game, "test")
+        self.assertTrue(any("is about character/captain" in p and "third subject" in p
+                            for p in result["problems"]), result["problems"])
 
 
 class SymmetricRelations(unittest.TestCase):

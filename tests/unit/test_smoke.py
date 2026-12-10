@@ -2301,6 +2301,108 @@ class LedgerCoverageTests(unittest.TestCase):
         self.assertIsNone(row["case"])
         self.assertIsNone(row["ask"])
 
+    def _reviewable_entry(self, case, verdict="pass"):
+        """A current judged run that kept the result its judge reads —
+        the entry shape a review applies to."""
+        entry = self._entry(case, verdict)
+        entry["artifacts"] = [{"name": "out.png", "kind": review_mod.kept_kind(case),
+                               "slot": "latest",
+                               "path": "smoke-artifacts/x/latest/out.png"}]
+        return entry
+
+    def test_review_standings_name_every_state(self):
+        """Issue #811: the review standing of a current run, in the one
+        vocabulary — judged, awaiting judgement, failed to judge, review
+        could not run — and None where no review applies. A failed-to-
+        judge review under an older contract reads awaiting (the case
+        is owed again, issue #812), never failed-to-judge."""
+        reviewable = [c for c in self.cases
+                      if c.kind == "workflow" and c.judge in review_mod.REVIEWABLE_JUDGES]
+        judged, failed_to_judge, returned, fresh, blocked = reviewable[:5]
+
+        def with_review(case, **review):
+            entry = self._reviewable_entry(case)
+            entry["review"] = {"at": "2026-12-07T01:00:00-06:00",
+                               "fingerprint": case.fingerprint, **review}
+            return entry
+
+        entries = {
+            judged.id: with_review(judged, outcome="pass",
+                                   contract=review_mod.CONTRACT_VERSION),
+            failed_to_judge.id: with_review(failed_to_judge, outcome="unparseable",
+                                            contract=review_mod.CONTRACT_VERSION),
+            returned.id: with_review(returned, outcome="unparseable", contract=0),
+            fresh.id: self._reviewable_entry(fresh),
+            blocked.id: self._reviewable_entry(blocked),
+        }
+        entries[blocked.id]["review_error"] = {
+            "at": "2026-12-07T02:00:00-06:00", "fingerprint": blocked.fingerprint,
+            "contract": review_mod.CONTRACT_VERSION,
+            "problems": ["RuntimeError: no review workflow"]}
+        doc = {"schema": ledger_mod.SCHEMA, "cases": entries}
+        self.assertEqual(coverage_mod.review_state(judged, doc), "judged")
+        self.assertEqual(coverage_mod.review_state(failed_to_judge, doc), "failed-to-judge")
+        self.assertEqual(coverage_mod.review_state(returned, doc), "awaiting")
+        self.assertEqual(coverage_mod.review_state(fresh, doc), "awaiting")
+        self.assertEqual(coverage_mod.review_state(blocked, doc), "could-not-run")
+        # No review applies: nothing kept to judge, an out-of-date run,
+        # and a case that never ran.
+        bare = reviewable[5]
+        doc2 = {"schema": ledger_mod.SCHEMA,
+                "cases": {bare.id: self._entry(bare),
+                          judged.id: {**self._reviewable_entry(judged),
+                                      "fingerprint": "an-older-shape"}}}
+        self.assertIsNone(coverage_mod.review_state(bare, doc2))
+        self.assertIsNone(coverage_mod.review_state(judged, doc2))
+        self.assertIsNone(coverage_mod.review_state(reviewable[6], doc2))
+        # The report's review counts are these standings over the
+        # headline rows, and the four parts sum to the total.
+        cov = coverage_mod.coverage(doc)
+        self.assertEqual(cov["reviews"], {"total": 5, "judged": 1, "awaiting": 2,
+                                          "failed-to-judge": 1, "could-not-run": 1})
+        rows = {r["case"]: r for r in cov["workflows"] if r.get("case")}
+        self.assertEqual(rows[blocked.id]["review_state"], "could-not-run")
+        self.assertEqual(rows[judged.id]["review_state"], "judged")
+
+    def test_the_text_accounting_sums_to_the_total(self):
+        """Issue #811, the incident's shape: the coverage read's closing
+        lines enumerate every state present, so their parts visibly sum
+        to the case total — no state rides unnamed inside another word
+        (the 2026-12-09 read named 73 of 74). The reviews line's four
+        parts likewise sum to the runs a review applies to."""
+        import re
+
+        failed = next(c for c in self.cases if c.id == "workflow:qwen-int8")
+        stale = next(c for c in self.cases if c.id == "workflow:sd3")
+        entries = {self.case.id: self._reviewable_entry(self.case),
+                   failed.id: self._entry(failed, "fail"),
+                   stale.id: {**self._entry(stale), "fingerprint": "an-older-shape"}}
+        cov = coverage_mod.coverage({"schema": ledger_mod.SCHEMA, "cases": entries})
+        text = coverage_mod.render_text(cov)
+        covered_line = next(line for line in text.splitlines() if line.startswith("Covered:"))
+        total = len(cov["workflows"]) + len(cov["actions"])
+        lead = int(re.search(r"Covered: (\d+) of (\d+)", covered_line).group(2))
+        self.assertEqual(lead, total)
+        # The parts after the dash, breakdown parentheses set aside,
+        # sum to the total.
+        parts = covered_line.split(" — ", 1)[1].rstrip(".")
+        parts = re.sub(r"\([^)]*\)", "", parts)
+        self.assertEqual(sum(int(n) for n in re.findall(r"\d+", parts)), total)
+        # The awaiting-a-run group names its parts, and they sum to it.
+        group = re.search(r"(\d+) awaiting a run \(([^)]*)\)", covered_line)
+        self.assertIsNotNone(group, covered_line)
+        self.assertEqual(sum(int(n) for n in re.findall(r"\d+", group.group(2))),
+                         int(group.group(1)))
+        self.assertIn("out of date", group.group(2))
+        self.assertIn("never run", group.group(2))
+        self.assertIn("1 failed verdict", covered_line)
+        # The reviews line: four standings summing to the population.
+        reviews_line = next(line for line in text.splitlines() if line.startswith("Reviews:"))
+        numbers = [int(n) for n in re.findall(r"\d+", reviews_line)]
+        self.assertEqual(numbers[0], cov["reviews"]["total"])
+        self.assertEqual(sum(numbers[1:]), numbers[0])
+        self.assertIn("awaiting judgement", reviews_line)
+
 
 class TerritoryCaseTests(unittest.TestCase):
     """Territory cases (issue #353): an action may carry further cases on
@@ -4113,7 +4215,7 @@ class NotesTests(unittest.TestCase):
         self.assertEqual(coverage_mod.person_fail(row), row["person_fail"])
         self.assertEqual(cov["person_failed"], 1)
         text = coverage_mod.render_text(cov, {})
-        self.assertIn("1 failed (0 machine, 1 person)", text)
+        self.assertIn("Failed in all: 1 (0 machine, 1 person)", text)
         self.assertIn("person fail (by Vira): Passed, but the pose is wrong.", text)
 
     def test_a_flagged_worded_note_on_a_pass_is_also_a_person_fail(self):
@@ -5719,7 +5821,7 @@ class WatchTests(unittest.TestCase):
             self._progress(line)
             if line.startswith("smoke watch: running "):
                 started.append(line.split(" — ")[0].removeprefix("smoke watch: running "))
-            if "nothing owed" in line:
+            if "checking again later" in line:
                 watcher.stop()
 
         watcher.progress = progress
@@ -5795,7 +5897,7 @@ class WatchTests(unittest.TestCase):
 
         def progress(line):
             self._progress(line)
-            if "each has been tried this session" in line:
+            if "tried this session and set aside" in line:
                 watcher.stop()
 
         watcher.progress = progress
@@ -5810,6 +5912,75 @@ class WatchTests(unittest.TestCase):
         doc = ledger_mod.load(self.ledger_file)
         tile = next(c for c in cases_mod.derive_cases() if c.id == "action:tile")
         self.assertEqual(coverage_mod.case_state(tile, doc), "fail")
+
+    def test_the_owed_phrase_names_its_parts(self):
+        """Issue #811: the watch's owed figure is spent in the named
+        parts of the accounting vocabulary — awaiting a run, failed
+        verdicts, awaiting judgement — never one bare "owed" total
+        summed over different questions (the incident: coverage read
+        "0 stale" while the watch read "11 cases still owed")."""
+        watcher = self._make_watcher()
+        never = next(c for c in cases_mod.derive_cases() if c.id == "workflow:qwen-int8")
+        failed = next(c for c in cases_mod.derive_cases() if c.id == "workflow:klein-base-4b")
+        reviewable = next(c for c in cases_mod.derive_cases() if c.id == "workflow:sd3")
+        ledger_mod.record(failed.id, {
+            "at": ledger_mod.now_iso(), "verdict": "fail",
+            "fingerprint": failed.fingerprint, "seconds": 0.5,
+            "vram_mib": None, "measurements": {},
+            "problems": ["stub failure"], "notProven": [],
+        }, self.ledger_file)
+        self._record_reviewable(reviewable)
+        self.assertEqual(watcher._owed_phrase([never, failed], [reviewable]),
+                         "1 awaiting a run, 1 failed verdict, 1 awaiting judgement")
+        self.assertEqual(watcher._owed_phrase([never], []), "1 awaiting a run")
+        self.assertEqual(watcher._owed_phrase([], []), "")
+
+    def test_the_gate_and_running_lines_name_the_owed_parts(self):
+        """Issue #811, in the log itself: the idle-gate line and the
+        running line carry the named parts, not a bare owed count."""
+        watcher = self._make_watcher()
+        self._only(watcher, "workflow:qwen-int8")
+
+        def progress(line):
+            self._progress(line)
+            if line.startswith("PASS"):
+                watcher.stop()
+
+        watcher.progress = progress
+        watcher.run()
+        gate = [line for line in self.lines if "quiet — resuming" in line]
+        self.assertTrue(gate, self.lines)
+        self.assertTrue(all("(1 awaiting a run)" in line for line in gate), gate)
+        running = [line for line in self.lines if line.startswith("smoke watch: running")]
+        self.assertTrue(running, self.lines)
+        self.assertTrue(all("(1 awaiting a run)" in line for line in running), running)
+        self.assertFalse(any("cases owed" in line or "(1 owed)" in line
+                             for line in self.lines), self.lines)
+
+    def test_the_idle_line_names_a_review_that_could_not_run(self):
+        """Issue #811: when the only work left is a review that could
+        not run and was set aside for the session, the idle line says
+        exactly that. It does not claim nothing is owed and every case
+        is covered while a review stands unrun — the falsehood of the
+        same family as the incident."""
+        watcher = self._make_watcher(
+            review_ask=lambda p, t: (_ for _ in ()).throw(RuntimeError("no review workflow")))
+        case = next(c for c in cases_mod.derive_cases() if c.id == "workflow:qwen-int8")
+        self._record_reviewable(case)
+        watcher.owed_cases = lambda: []  # generation is caught up; the review is the work
+
+        def progress(line):
+            self._progress(line)
+            if "could not run this session and set aside" in line:
+                watcher.stop()
+
+        watcher.progress = progress
+        watcher.run()
+        idle = [line for line in self.lines if "could not run this session" in line]
+        self.assertEqual(len(idle), 1, self.lines)
+        self.assertIn("nothing is awaiting a run or a review", idle[0])
+        self.assertIn("1 review could not run", idle[0])
+        self.assertFalse(any("nothing owed" in line for line in self.lines), self.lines)
 
     def _record_reviewable(self, case) -> None:
         """A kept, judged run on the ledger, in the runner's own shape —
@@ -6008,7 +6179,7 @@ class WatchTests(unittest.TestCase):
 
         def progress(line):
             self._progress(line)
-            if "nothing owed" in line:
+            if "checking again later" in line:
                 watcher.stop()
 
         watcher.progress = progress
@@ -6029,7 +6200,7 @@ class WatchTests(unittest.TestCase):
 
         def progress(line):
             self._progress(line)
-            if "nothing owed" in line:
+            if "checking again later" in line:
                 watcher.stop()
 
         watcher.progress = progress
@@ -6071,7 +6242,7 @@ class WatchTests(unittest.TestCase):
 
         def progress(line):
             self._progress(line)
-            if "nothing owed" in line:
+            if "checking again later" in line:
                 watcher.stop()
 
         watcher.progress = progress
@@ -6092,7 +6263,7 @@ class WatchTests(unittest.TestCase):
 
         def progress(line):
             self._progress(line)
-            if "nothing owed" in line:
+            if "checking again later" in line:
                 watcher.stop()
 
         watcher.progress = progress
@@ -6114,7 +6285,7 @@ class WatchTests(unittest.TestCase):
 
         def progress(line):
             self._progress(line)
-            if "nothing owed" in line:
+            if "checking again later" in line:
                 watcher.stop()
 
         watcher.progress = progress

@@ -18,6 +18,11 @@ prompts:
 - {prompt: "Correct the values an existing link carries — replace the note stored on it with this corrected wording", type: should, expect: [update_link]}
 - {prompt: "Show one subject together with all of its neighbours", type: should, expect: [graph]}
 - {prompt: "List every protects link in the whole game whose stance includes lethal, across all subjects", type: should, expect: [links]}
+- {prompt: "Record that the herald reports to the captain about the scout — the report is to the captain, and the scout is what it is about", type: should, expect: [link]}
+- {prompt: "Show me every link in the game that is about this subject — the reports and orders concerning them, whoever sent them to whoever", type: should, expect: [links]}
+- {prompt: "Record that this pair was checked and no relation holds between them: claim absent, with the search's scope and where the evidence lives", type: should, expect: [pair]}
+- {prompt: "Take the checked-pair record between these two subjects off again — the audit was wrong", type: should, expect: [pair_remove]}
+- {prompt: "List every checked pair in the game whose claim is unattested, and everything checked about this one pair in either direction", type: should, expect: [pairs]}
 - {prompt: "Turn a markdown file into a lore subject, taking its name from the file's first heading", type: should, expect: [upload_lore]}
 - {prompt: "Have the local model propose tags for one subject that a person can accept, saving nothing yet", type: should, expect: [suggest_tags]}
 - {prompt: "Which tags can a prompt reference for this subject, including the tags of everything it links to?", type: should, expect: [tag_pool]}
@@ -29,6 +34,11 @@ prompts:
 - {prompt: "Show a subject's Situations — its selection rules, its own and its type's, each read in words with the pictures it would feed", type: should, expect: [refs_rules]}
 - {prompt: "Add a Situation to a subject: when a run matches the step I name, feed it the families I list, in order", type: should, expect: [refs_rule_add]}
 - {prompt: "Take one Situation off a subject, the second one in its list", type: should, expect: [refs_rule_remove]}
+- {prompt: "Which workflows and bricks have declared reference pictures they always work from, and what would this brick's declaration feed my subject?", type: should, expect: [refs_associations]}
+- {prompt: "Show a subject's generated fills: which ones wait for my word, which landed in the pool, and the attempts that were turned back with their reasons", type: should, expect: [refs_fills]}
+- {prompt: "Grow a subject's planned reference tree from its one sample source — generate the gaps worth filling, judge them by the ref-fill checks, and leave them proposed for my approval", type: should, expect: [refs_fill]}
+- {prompt: "Approve this waiting generated fill into the subject's pool, at the slot it was made for", type: should, expect: [refs_fill_approve]}
+- {prompt: "Reject this waiting generated fill — the eyes are wrong — and keep my reason on the slot", type: should, expect: [refs_fill_reject]}
 - {prompt: "Regenerate the data export file holding all subjects, facets and links", type: should, expect: [export_data]}
 - {prompt: "Build a LoRA training dataset from this game's approved pictures only, with a caption for each picture taken from its subject's record", type: should, expect: [export_dataset]}
 - {prompt: "What progression flags does this game define, the plain marks and the stage flags in their order", type: should, expect: [flags]}
@@ -135,6 +145,8 @@ prompts:
 - {prompt: "Apply this facet field change to every subject matching this tag, all of them at once", type: near-miss, expect: [set_many]}
 - {prompt: "Set this one facet field on this one subject", type: near-miss, expect: [set]}
 - {prompt: "Show this subject's neighbours: which subjects does it link to, and which link back to it?", type: near-miss, expect: [graph]}
+- {prompt: "These two subjects really are counterparts — connect them with the counterpart relation", type: near-miss, expect: [link]}
+- {prompt: "Show me every link in the game between these two subjects, the actual relations asserted", type: near-miss, expect: [links]}
 - {prompt: "Propose some tags for this subject, saving nothing yet", type: near-miss, expect: [suggest_tags]}
 - {prompt: "What tags does this subject already have, plus the tags of its linked neighbours?", type: near-miss, expect: [tag_pool]}
 - {prompt: "List every scenario there is, with any broken files", type: near-miss, expect: [scenarios]}

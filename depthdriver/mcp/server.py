@@ -22,11 +22,15 @@ from depthdriver.core import buildlist, catalog, flow, profiles, roadmap
 from depthdriver.core import status as status_mod
 from depthdriver.core.check import run_check
 from depthdriver.core.jobs import Registry
-from depthdriver.data import (add_link, add_ref, add_ref_rule, create_subject, find,
-                              find_links, get, graph, place_ref, ref_tree, remove_ref,
+from depthdriver.data import (add_link, add_pair_record, add_ref, add_ref_rule,
+                              all_associations, approve_fill, association_feed,
+                              association_words, brick_ref_declaration, create_subject,
+                              find, find_links, find_pair_records, get, graph, place_ref,
+                              ref_tree, reject_fill, remove_pair_record, remove_ref,
                               remove_ref_rule, rule_feed, rule_words, seed_ref, set_field,
-                              set_many, subject_ref_rules, tag_pool, type_ref_rules,
-                              update_link, upload_lore, write_data_export)
+                              set_many, subject_fills, subject_ref_rules, tag_pool,
+                              type_ref_rules, update_link, upload_lore,
+                              workflow_ref_declaration, write_data_export)
 from depthdriver.data.progression import load_progression
 from depthdriver.imaging import NeedsOpenCV, NeedsTesseract
 from depthdriver.imaging.cli import TOOLS as IMG_TOOLS
@@ -319,27 +323,55 @@ def _data_tools() -> list[_Tool]:
                      value=_any("the new value: words, a number, true/false, a list or an object"),
                      by=_opt(_str("who wrote it"))),
               _h_set_many),
-        _Tool("link", "Link one subject to another, creating a named relation between them. Not for viewing a subject's existing links and neighbours, use graph.",
+        _Tool("link", "Link one subject to another, creating a named relation between them. The link may be about a third subject (about, as type/id): its subject matter, never an end of the link — a report to a recipient about someone is a link to the recipient, about that someone. Not for viewing a subject's existing links and neighbours, use graph.",
               _args("type", "id", "rel", "target", type=_str("the subject type"), id=_str("the subject id"),
                      rel=_str("the relation, for example drops"), target=_str("the other subject, as type/id"),
                      props=_opt(_obj("link values: words, numbers, yes/no, or a list of them for a prop declared many")),
+                     about=_opt(_str("what the link is about, as type/id: a third subject the link concerns — the link is not to them")),
                      by=_opt(_str("who wrote it"))),
               _h_link),
-        _Tool("update_link", "Replace the values an existing link carries: props states the link's full set of values, checked against the relation's declared props before anything is stored, so a refused correction leaves the link untouched. The link must already exist. Not for creating a link, use link; not for viewing a subject's links and neighbours, use graph.",
+        _Tool("update_link", "Replace the values an existing link carries: props states the link's full set of values, checked against the relation's declared props before anything is stored, so a refused correction leaves the link untouched. The link must already exist. When the pair carries several links about different subjects, about names the one meant; an update never changes what a link is about. Not for creating a link, use link; not for viewing a subject's links and neighbours, use graph.",
               _args("type", "id", "rel", "target", type=_str("the subject type"), id=_str("the subject id"),
                      rel=_str("the relation, for example drops"), target=_str("the other subject, as type/id"),
                      props=_opt(_obj("the link's whole new values: words, numbers, yes/no, or a list of them for a prop declared many")),
+                     about=_opt(_str("which link, when the pair carries several about different subjects: the one about this subject, as type/id")),
                      by=_opt(_str("who wrote it"))),
               _h_update_link),
-        _Tool("graph", "One subject and its neighbours: the subjects it links to and the subjects that link to it. Not for creating a link, use link.",
+        _Tool("pair", "Record a checked pair on a subject: the pair was checked and claim says what the check found — absent (no relation holds), unattested (a named relation is not there), distinct (not the same being under a named relation) or co-present (the two appear together, in a scope). A pair record is NOT a link and asserts no relation; it is stored in the subject's pair_records, never in its links. The subject named by target must exist, the claim must be one of the four words, and about_rel must name a declared relation. Needs --write. Not for creating a relation between subjects, use link; not for listing checked pairs, use pairs.",
+              _args("type", "id", "target", "claim", type=_str("the subject type"), id=_str("the subject id"),
+                     target=_str("the other subject, as type/id"),
+                     claim=_str("what the check found: absent, unattested, distinct or co-present"),
+                     about_rel=_opt(_str("the relation the claim is about (must be declared)")),
+                     scope=_opt(_str("where the check looked, in words")),
+                     note=_opt(_str("the check's finding, in words")),
+                     source=_opt(_str("where the check's evidence lives")),
+                     by=_opt(_str("who wrote it"))),
+              _h_pair),
+        _Tool("pair_remove", "Remove a pair record between two subjects, from whichever side it is named; claim and about_rel narrow which record goes when the pair holds several. Needs --write. Not for removing a link between subjects.",
+              _args("type", "id", "target", type=_str("the subject type"), id=_str("the subject id"),
+                     target=_str("the other subject, as type/id"),
+                     claim=_opt(_str("which claim's record to remove: absent, unattested, distinct or co-present")),
+                     about_rel=_opt(_str("only the record about this relation")),
+                     by=_opt(_str("who wrote it"))),
+              _h_pair_remove),
+        _Tool("pairs", "Pair records across the whole game matching every filter given: the claim word, the relation a record is about, the holder or the other subject (as type/id), or pair — the two subjects as type/id,type/id — for everything checked about one pair, either direction. Each result names the holder, the other subject, the claim and the record's fields. Pair records are checked pairs, never links. Read-only. Not for links, use links; not for one subject's neighbours, use graph.",
+              _args(claim=_opt(_str("only this claim: absent, unattested, distinct or co-present")),
+                    about_rel=_opt(_str("only records about this relation")),
+                    pair=_opt(_str("the pair to answer for, as type/id,type/id")),
+                    **{"from": _opt(_str("only records held by this subject, as type/id")),
+                       "with": _opt(_str("only records about this subject, as type/id")),
+                       **_paging({})}),
+              _h_pairs),
+        _Tool("graph", "One subject and its neighbours: the subjects it links to and the subjects that link to it; its checked pair records ride under their own pair_records key, never as neighbours; and links that are about it — where it is the subject matter, not an end — ride under their own subject_of key, never as neighbours either. Not for creating a link, use link.",
               _args("type", "id", type=_str("the subject type"), id=_str("the subject id")),
               lambda s, a: graph(s.backend.store, a["type"], a["id"])),
-        _Tool("links", "Links across the whole game matching every filter given: the relation, the from/to subject (as type/id) or type, and one prop condition — prop alone asks that links carry it; prop with a value asks equality, or membership when the prop holds a list, as stance does. Each result names the from-subject, the relation, the target and the link's whole props. Read-only. Not for one subject's neighbours, use graph; not for creating a link, use link.",
+        _Tool("links", "Links across the whole game matching every filter given: the relation, the from/to subject (as type/id) or type, one prop condition — prop alone asks that links carry it; prop with a value asks equality, or membership when the prop holds a list, as stance does — and about: the subject a link is about (as type/id), a mention query that returns the links whose subject matter it is, never the links pointing at it. Each result names the from-subject, the relation, the target, what the link is about when it is about someone, and the link's whole props. Read-only. Not for one subject's neighbours, use graph; not for creating a link, use link.",
               _args(rel=_opt(_str("only this relation")),
                     from_type=_opt(_str("only links starting from this type")),
                     to_type=_opt(_str("only links pointing at this type")),
                     prop=_opt(_str("only links carrying this prop")),
                     value=_opt(_any("the prop's value: equality, or membership for a list prop")),
+                    about=_opt(_str("only links about this subject, as type/id")),
                     **{"from": _opt(_str("only links starting from this subject, as type/id")),
                        "to": _opt(_str("only links pointing at this subject, as type/id")),
                        **_paging({})}),
@@ -404,6 +436,33 @@ def _data_tools() -> list[_Tool]:
                     number=_int("the rule's number, as refs_rules shows it (the first is 1)"),
                     by=_opt(_str("who wrote it"))),
               _h_refs_rule_remove),
+        _Tool("refs_associations", "The ref associations: the refs: declarations workflows and bricks carry — the pictures they declare they work from, which runs through them are fed automatically. With no selector, every workflow and brick declaration in the game, each read in words; with workflow or brick (and step), that one; with type and id, also what each would feed from that subject's pool right now. Read-only: a declaration is edited in the workflow's catalog entry or the brick file itself. Not for the pool, use refs; not for Situations, use refs_rules.",
+              _args(type=_opt(_str("the subject type (with id, to also answer what would be fed)")),
+                    id=_opt(_str("the subject id")),
+                    workflow=_opt(_str("one workflow's declaration, by id")),
+                    brick=_opt(_str("one brick's declaration, by name (paperdoll or paperdoll@1)")),
+                    step=_opt(_str("with brick: one named step's declaration instead of the whole brick's"))),
+              _h_refs_associations),
+        _Tool("refs_fills", "A subject's generated fills: the ones waiting for the user's word, the ones approved into the pool, and the attempts that were turned back (rejected with their reason, failed or unjudged by the checks), each with the picture it made. Not for the pool itself, use refs; not for making fills, use refs_fill.",
+              _args("type", "id", type=_str("the subject type"), id=_str("the subject id")),
+              lambda s, a: {"fills": subject_fills(s.backend.store, a["type"], a["id"])}),
+        _Tool("refs_fill", "Grow a subject's planned ref tree from its sample source: every gap worth filling is generated (identity through the views machinery from the sample, other families as variants from the identity front), judged by the shipped ref-fill checks with the tune repair chance, and lands as a PROPOSED fill for the user to approve. Identity gaps are always worth filling; other families only when a Situation names them, unless only names the families or slots to fill. Only families the game's config sets to auto-accept land straight in the pool, and identity never auto-accepts. Runs real generation against ComfyUI and can take a while. Needs --write. Not for approving a waiting fill, use refs_fill_approve; not for adding your own picture, use refs_add.",
+              _args("type", "id", type=_str("the subject type"), id=_str("the subject id"),
+                    only=_opt(_strs("the families or family/slot names to fill (default: every gap worth filling; naming a slot is also the way back into one whose fill was rejected)")),
+                    turns=_opt(_int("tune repair turns per fill (default: the tune loop's own)")),
+                    by=_opt(_str("who wrote it"))),
+              _h_refs_fill),
+        _Tool("refs_fill_approve", "Approve one waiting generated fill into the subject's pool, at the family slot it was made for. The fill is named by its record path, its file name, or family/slot. Needs --write. Not for placing a picture you added yourself, use refs_place.",
+              _args("type", "id", "name", type=_str("the subject type"), id=_str("the subject id"),
+                    name=_str("the fill's path in the record, its file name, or family/slot"),
+                    by=_opt(_str("who wrote it"))),
+              _h_refs_fill_approve),
+        _Tool("refs_fill_reject", "Reject one waiting generated fill, with the reason in the user's words: the reason is kept on the slot, the picture stays in the subject's refs folder as the attempt record and never joins the pool, and the slot is filled again only when a later fill run names it. Needs --write.",
+              _args("type", "id", "name", "reason", type=_str("the subject type"), id=_str("the subject id"),
+                    name=_str("the fill's path in the record, its file name, or family/slot"),
+                    reason=_str("why the fill is wrong, in the user's words"),
+                    by=_opt(_str("who wrote it"))),
+              _h_refs_fill_reject),
         _Tool("export_data", "Regenerate the game's data export (subjects, facets and links) in the export folder. Needs --write.",
               _args(), _h_export_data),
         _Tool("export_dataset", "Build a LoRA training dataset from the game's approved pictures only: matte squares at native buckets, a caption per picture from its subject's record, and a manifest of what went in and what was left out and why. Needs --write.",
@@ -447,9 +506,34 @@ def _h_links(server: "Server", args: dict) -> dict:
     rows = find_links(server.backend.store, rel=args.get("rel"), prop=args.get("prop"),
                       value=args.get("value"), from_ref=args.get("from"),
                       to_ref=args.get("to"), from_type=args.get("from_type"),
-                      to_type=args.get("to_type"))
+                      to_type=args.get("to_type"), about_ref=args.get("about"))
     page, total, limit, offset = _page(rows, args)
     return {"links": page, "total": total, "limit": limit, "offset": offset}
+
+
+def _h_pair(server: "Server", args: dict) -> dict:
+    server._need_write()
+    record = {"with": args["target"], "claim": args["claim"]}
+    for field in ("about_rel", "scope", "note", "source"):
+        if args.get(field) is not None:
+            record[field] = args[field]
+    return add_pair_record(server.backend.store, args["type"], args["id"], record,
+                           by=args.get("by") or server.by)
+
+
+def _h_pair_remove(server: "Server", args: dict) -> dict:
+    server._need_write()
+    return remove_pair_record(server.backend.store, args["type"], args["id"], args["target"],
+                              claim=args.get("claim"), about_rel=args.get("about_rel"),
+                              by=args.get("by") or server.by)
+
+
+def _h_pairs(server: "Server", args: dict) -> dict:
+    rows = find_pair_records(server.backend.store, claim=args.get("claim"),
+                             about_rel=args.get("about_rel"), from_ref=args.get("from"),
+                             with_ref=args.get("with"), pair=args.get("pair"))
+    page, total, limit, offset = _page(rows, args)
+    return {"pairs": page, "total": total, "limit": limit, "offset": offset}
 
 
 def _h_create(server: "Server", args: dict) -> dict:
@@ -473,13 +557,15 @@ def _h_set_many(server: "Server", args: dict) -> dict:
 def _h_link(server: "Server", args: dict) -> dict:
     server._need_write()
     return add_link(server.backend.store, args["type"], args["id"], args["rel"], args["target"],
-                    props=args.get("props") or {}, by=args.get("by") or server.by)
+                    props=args.get("props") or {}, by=args.get("by") or server.by,
+                    about=args.get("about"))
 
 
 def _h_update_link(server: "Server", args: dict) -> dict:
     server._need_write()
     return update_link(server.backend.store, args["type"], args["id"], args["rel"], args["target"],
-                       props=args.get("props") or {}, by=args.get("by") or server.by)
+                       props=args.get("props") or {}, by=args.get("by") or server.by,
+                       about=args.get("about"))
 
 
 def _h_upload_lore(server: "Server", args: dict) -> dict:
@@ -540,6 +626,77 @@ def _h_refs_rule_remove(server: "Server", args: dict) -> dict:
     server._need_write()
     return remove_ref_rule(server.backend.store, args["type"], args["id"], args["number"],
                            by=args.get("by") or server.by)
+
+
+def _h_refs_associations(server: "Server", args: dict) -> dict:
+    from depthdriver.catalog.bricks import resolve_brick
+    from depthdriver.core import catalog as catalog_mod
+
+    store = server.backend.store
+    game = store.game
+    subject = (args["type"], args["id"]) if args.get("type") and args.get("id") else None
+    if args.get("workflow") and args.get("brick"):
+        raise ValueError("name a workflow or a brick, not both")
+    if args.get("step") and not args.get("brick"):
+        raise ValueError("step names a step of the brick the brick argument names")
+    rows: list[tuple[dict, str | None]] = []
+    if args.get("workflow"):
+        decl = workflow_ref_declaration(game, args["workflow"])
+        if decl is None:
+            return {"associations": [], "note": f"the {args['workflow']} workflow declares "
+                                                f"no refs — runs through it bring no pictures "
+                                                f"of their own"}
+        w = catalog_mod.workflow(args["workflow"])
+        rows = [({"decl": decl, "via": f"workflow:{args['workflow']}",
+                  "name": f"the {(w or {}).get('label') or args['workflow']} workflow"}, None)]
+    elif args.get("brick"):
+        decl = brick_ref_declaration(game, args["brick"], args.get("step"))
+        if decl is None:
+            return {"associations": [], "note": "that brick declares no refs — runs through "
+                                                "it bring no pictures of their own"}
+        doc = resolve_brick(game.root, args["brick"])
+        label = doc.get("label") or doc.get("id")
+        via = f"brick:{doc.get('id')}" + (f"/{args['step']}" if args.get("step") else "")
+        name = f"the {label} brick" + (f"'s {args['step']} step" if args.get("step") else "")
+        rows = [({"decl": decl, "via": via, "name": name}, None)]
+    else:
+        rows = all_associations(game)
+    out = []
+    for assoc, refusal in rows:
+        row = {"via": assoc["via"], "decl": assoc["decl"],
+               "words": association_words(game, subject[0] if subject else "", assoc)}
+        if refusal:
+            row["refusal"] = refusal
+        if subject and not refusal:
+            feed = association_feed(store, subject[0], subject[1], assoc)
+            row["would_feed"] = [e["name"] for e in feed["fed"]]
+            row["empty"] = feed["empty"]
+            row["missing"] = feed["missing"]
+        out.append(row)
+    return {"associations": out}
+
+
+def _h_refs_fill(server: "Server", args: dict) -> dict:
+    server._need_write()
+    from depthdriver.drivers.ref_fill import run_fills
+    store = server.backend.store
+    extra = {"turns": args["turns"]} if args.get("turns") else {}
+    # Progress lines stay off stdout: on this surface stdout is the protocol.
+    return run_fills(store.game, store, args["type"], args["id"],
+                     only=args.get("only"), by=args.get("by") or server.by,
+                     log=lambda _line: None, **extra)
+
+
+def _h_refs_fill_approve(server: "Server", args: dict) -> dict:
+    server._need_write()
+    return approve_fill(server.backend.store, args["type"], args["id"], args["name"],
+                        by=args.get("by") or server.by)
+
+
+def _h_refs_fill_reject(server: "Server", args: dict) -> dict:
+    server._need_write()
+    return reject_fill(server.backend.store, args["type"], args["id"], args["name"],
+                       args["reason"], by=args.get("by") or server.by)
 
 
 def _h_export_data(server: "Server", args: dict) -> dict:

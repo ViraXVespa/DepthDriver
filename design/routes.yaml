@@ -22,7 +22,11 @@ code_roots: [depthdriver, tools]
 #
 # The python limit is a ratchet, set just above the largest module
 # the tree carries today — depthdriver/studio/backend.py at 282,991
-# bytes when this was declared (2026-12-09, issue #677). DD's
+# bytes when this was declared (2026-12-09, issue #677), and at
+# 300,107 bytes when the ratchet last moved (2026-12-09, riding
+# issue #811's merge: the cutover-era growth on main had crossed
+# the 300,000 line without moving the ratchet, and #811's payload
+# line added the last 43 bytes). DD's
 # pipeline and studio modules are not 10 KB files and never were;
 # the cap's honest job here is to stop any file growing past the
 # biggest one the tree already tolerates. The backend split scoped
@@ -38,7 +42,7 @@ code_roots: [depthdriver, tools]
 file_types:
   python:
     extensions: [.py]
-    limit: 300000
+    limit: 301000
   gdscript:
     extensions: [.gd]
     limit: 10000

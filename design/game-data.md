@@ -246,6 +246,65 @@ mostly prose in `design/`.
   links [--rel R] [--from type/id] [--to type/id] [--from-type T] [--to-type T] [--prop name[=value]]
   [--json]` and the MCP server's read-only `links` tool, and the three answer identically on the same
   store because they share the one function.
+- **Mediated links: a link about a third subject (shipped, relation-model extension slice 2).** Some
+  relations run *through* a third subject: a reporter talks to one recipient *about* several
+  people; an order is given to one person *about* another. A binary link to the subject matter
+  would assert a connection that does not exist — the talked-about person may never meet either
+  end. So a link may carry **`about`**: a model-level qualifier field stored beside `rel` and
+  `id`, shaped `{rel, id, about: "type/id", ...props}`. It is structural, not a prop — available
+  on every relation without declaration, the same in every game — and the qualifier names
+  (`about`, `phase`, `from_kind`, `to_kind`, `participation`) are reserved: a game declaring a
+  prop with one of those names is a problem `dd check` names on the relations file, and the write
+  paths refuse a prop under a qualifier's name in plain words. `about` names exactly one third
+  subject (a report covering two people is two links), may name neither end of its link, and is
+  part of the link's **identity** — (from, rel, to, about) — so one pair under one relation may
+  carry several links differing only in what they are about; an about-qualified link counts
+  toward the relation's `max` like any other link of it. Writes go through `add_link(...,
+  about=...)` — wrapped by `dd data link --about type/id` and the MCP `link` tool — and
+  `remove_link` / `update_link` (and `dd data link-update --about`) name a link by its about when
+  a pair carries several; an update never changes what a link is about, since that is identity,
+  not a value. `dd check` gains a qualifier pass beside the stored-link sweep: a stored `about`
+  that is not a subject reference, names a subject that is not there, or names one of the link's
+  own ends is a problem. Reads: `find_links` gains the `about_ref` filter — a *mention* query,
+  returning the links whose subject matter a subject is, never the links pointing at it — and
+  every result row carries `about` beside `from`/`rel`/`to`/`props` on all three surfaces (`dd
+  data links --about type/id`, the MCP `links` tool). Nothing traverses `about`: it is not an
+  edge, no path or tag pool follows it. `graph` states a neighbour's about on the neighbour row,
+  and the links about a subject ride under their own `subject_of` key — the real pair's links,
+  stated as `find_links` states them — never as neighbours: being talked about is not being
+  linked.
+- **Pair records: checked pairs beside links (shipped, relation-model extension slice 1).** A link
+  asserts a relation; it cannot say "these two were checked and there is nothing there" — and an
+  audit that searched a body of work for a pair needs exactly that statement to be findable later,
+  distinct from "nobody looked". A **pair record** is that statement: stored on the from-subject's
+  record in its own `pair_records` list (never inside `links`, never a link with a flag), shaped
+  `{with: "type/id", claim, about_rel?, scope?, note, source}`. The claim vocabulary is closed in
+  the model — a game cannot declare more words: `absent` (the whole game was searched; no relation
+  holds), `unattested` (a named relation was checked for and is not there), `distinct` (the two are
+  not the same being under a named relation), `co-present` (the two appear together, in a named
+  scope; co-presence is a claim inside this system, not a link, because it asserts nothing about a
+  relation). Writes go through the data layer — `add_pair_record` / `remove_pair_record`, wrapped by
+  `dd data pair <subject> <target> --claim <word> [--about-rel R] [--scope S] [--note N]
+  [--source SRC]`, `dd data pair-remove`, and the MCP `pair` / `pair_remove` tools — and are
+  deliberately stricter than link writes, because a pair record has no untyped reading: the `with`
+  subject must exist and not be the subject itself, the claim must be one of the four words (the
+  refusal names them), and an `about_rel` must name a declared relation. Recording the same check
+  twice changes nothing; the same pair, claim and relation with different words is refused.
+  `dd check` sweeps the records beside the stored links: a record naming a missing subject, a claim
+  outside the vocabulary, or an undeclared `about_rel` is a problem, and so is a **contradiction** —
+  a record claiming a pair absent (or a relation unattested or distinct) while a link asserts
+  exactly that pair. The problem names both records; neither is deleted or trumped, because a
+  contradiction means the corpus changed or the audit was wrong, and either way a human decides.
+  `co-present` never contradicts a link, and two records for one pair with different claims that do
+  not formally contradict are a note, not a problem — the sweep cannot judge scopes. Reads have
+  their own surface at the same parity as links: `find_pair_records(store, claim=None,
+  about_rel=None, from_ref=None, with_ref=None, pair=None)` — `pair` answers "everything checked
+  about this pair", either direction — wrapped by `dd data pairs` and the MCP read-only `pairs`
+  tool, answering identically on the same store. `graph` carries a subject's records under their
+  own `pair_records` key (both directions computed), outside its neighbours, and `find_links` never
+  returns a pair record under any filter. Pair records are not a truth-maintenance system: no
+  inference, no transitivity, no auto-expiry, and no "undecided" claim word — a record is a
+  finished check, not a parking lot for an unmade modelling decision.
 - A subject's step changes are data too: `dd data set <type>/<id> chain.edits '<json list>'` replaces the
   subject's chain edits (the same list the studio's steps editor writes), checked against the chain before
   anything is written; `dd check` sweeps every subject's edits and names the ones that no longer fit.
@@ -313,6 +372,22 @@ The MCP server specification (§3.5a) now lives in [mcp-server.md](mcp-server.md
   facet; Art and Links always appear. The header (progress, Continue) and the Details fold stay outside the
   tabs, and the open tab is kept when the page re-renders, so saving a facet or adding a link does not drop
   you back on Art.
+- **About on the subject page (shipped, #839).** A link that is about a third subject shows an
+  "about: …" chip beside its row in the Links door, followable to that subject's page — a chip
+  beside the link, never a link itself. On the talked-about subject's own page, the links about
+  her get their own section, "Subject of — talked about, not linked": muted rows whose arrow
+  runs between the real pair (both names followable), so her page shows who talks about her, to
+  whom, without listing either among her links; nothing in the section counts in the page's link
+  counts. The typed link form gains an optional About picker (the subject picker, leaving out
+  the link's two ends), available on every relation.
+- **Checked pairs on the subject page (shipped, #838).** Under the links, a subject's pair records
+  get their own section, "Checked pairs — no link": muted rows with no arrow and no link styling,
+  the claim word as a grey chip ("Absent — checked", "Unattested", "Distinct", "Co-present only"),
+  the other subject's name followable, the scope in words where the record carries one ("searched:
+  the comics and the novel" for an absence; "in: " plus the named story for a co-presence), a
+  `distinct` row reading as the sentence it is ("Not the same being as …"), and the record's note
+  and source one tap away in the record fold. Nothing in the section is counted in the page's link
+  counts.
 - Translations: a "Languages" sheet per text field showing which languages are missing; editing a translation is
   the same text box.
 - A changed description or lore line marks linked subjects "Might need a look" only when the type opts in
@@ -380,24 +455,28 @@ summary:
   tested through a first-class `picked` leaf in the condition trees above — authored, validatable content,
   with presenting, deciding, recording and evaluating all staying game-side.
 
-## 3.9 Reference pictures: the pool and the planned tree (slices 1–3 shipped)
+## 3.9 Reference pictures: the pool and the planned tree (slices 1–5 shipped)
 
 The full design is the subject-references design (v2, issue #726): a subject owns a **pool** of reference
 pictures, organised by a **planned tree** that is computed, never stored, and later slices add generated
 fills and selection (by pick, by rule, by workflow or brick). Slice 1 (#746) ships the pool worked by hand;
 slice 2 (#766) ships selection — what a run is fed, below; slice 3 (#767) ships the Situations —
-selection rules as data, with the studio rule editor:
+selection rules as data, with the studio rule editor; slice 4 (#768) ships gap generation — the tree
+grown from one sample source; slice 5 (#769) ships associations — workflows and bricks declaring the
+refs they need, so a run through them configures itself, at the end:
 
 - **The record carries the pool**: `refs.pool` entries name a file by a content-relative path, the family
   and slot the entry sits in when placed, and where it came from (`provided`, `generated`, `kept`).
   `refs.sample` names the sample source; `refs.ref_rules` and `refs.slots` ride in the shape from the
-  start, empty until their slices land. Records written before refs existed heal an empty pool on load.
+  start, empty until their slices land; `refs.fills` records the generated fills (slice 4, below).
+  Records written before refs existed heal an empty pool on load.
   Refs stay out of the game data export — they are authoring material, like marks.
 - **The plan is a catalog**: reference families (`dd.ref-families/1`, shipped in
   `depthdriver/catalog/ref_families.yaml` — identity, expressions, reactions, actions, states, detail)
   declare named slots per subject type, each slot carrying the words a fill run would need and a `core`
   mark. A game's own `depthdriver/ref-families.yaml` replaces a family whole by id or adds new ones.
-  Against a pool, a slot reads **filled**, **gap** (core, empty) or **proposed** (optional, empty). Rank
+  Against a pool, a slot reads **filled**, **gap** (core, empty), **proposed** (optional, empty) or
+  **awaiting** (a generated fill waits there for the user's word, slice 4). Rank
   is structural: the identity family's slots are the primary references because the family is what it is —
   there is no primary flag.
 - **Files live in the subject's folder**: a picture added from elsewhere is copied into
@@ -416,8 +495,9 @@ from layers in order, and the run record says what happened:
 
 - **The layers**: (1) the run's working pictures (the caller's own inputs — not references, they keep
   their place first); (2) **the per-request pick** — pool entries the user named for this run alone
-  (`plan(pick=...)`, the studio run form's refs line, `dd run --pick`), spent with the run; (3) workflow
-  and brick associations (slice 5, not yet); (4) **subject rules** and (5) **type rules** — the
+  (`plan(pick=...)`, the studio run form's refs line, `dd run --pick`), spent with the run; (3) **the
+  associations** — the refs the run's own machinery declares (slice 5, below): the brick step's own
+  declaration first, then the whole brick's, then the workflow's; (4) **subject rules** and (5) **type rules** — the
   Situations, below; (6) **the game default** — the subject's identity entries in the plan's own order (the
   identity family's slots in declaration order, pool order within a slot); (7) **the style lock's refs**,
   the floor. A picture named by two layers is fed once, credited to the higher layer. Within the
@@ -429,7 +509,8 @@ from layers in order, and the run record says what happened:
 - **Trimming replaces the bare refusal**: the ref layers fill the picture slots the working pictures
   leave; overflow drops from the bottom (style first, then the default, then the type's rules, then
   the subject's, then the pick) and every drop
-  is named in the plan's warnings and in the record as dropped. The one refusal that stands: a run
+  is named in the plan's warnings and in the record as dropped (the associations give up their refs
+  after the rules and before the pick). The one refusal that stands: a run
   carrying no working pictures whose pick + identity alone outnumber the slots is refused in plain
   words naming the slot count — those refs must lead, and there is nowhere honest to put them.
   `drop` (the run form's "leave out of this run", `dd run --drop`) names refs to leave out of one run;
@@ -439,8 +520,9 @@ from layers in order, and the run record says what happened:
   entry whose file is not there is skipped with a warning (the pool sweep flags the entry itself).
 - **The record**: every record a run feeds (the studio's used entries, the smoke ledger's request,
   `dd run`'s dry-run output) names each fed ref — its path, its file name, and **who chose it**
-  (`pick`, `rule`, `default`, `style`; a rule's entries also carry `via` — `subject` or `type`, the
-  level whose Situation chose them; `association` joins when its slice lands) — with the refs
+  (`pick`, `association`, `rule`, `default`, `style`; a rule's entries also carry `via` — `subject`
+  or `type`, the level whose Situation chose them; an association's carry `via` naming who brought
+  them — `workflow:<id>` or `brick:<id>`, with `/<step>` for a brick step's own declaration) — with the refs
   selected but not fed standing beside them as dropped. The pre-flight card shows the same assembly
   before the run (from `run-plan`, computed by the same `assemble_refs`), so what the card promises is
   what the run does.
@@ -469,3 +551,74 @@ Selection rules (slice 3, #767) — the **Situations**:
   use Expressions, then Identity.") with the pictures it would feed from the pool right now — and the
   editor previews a rule still being written in those same words before it is saved, so a rule's
   effect is read before it is kept, never after.
+
+Gap generation (slice 4, #768) — **fills**: DepthDriver grows the tree from the subject's one
+**sample source**:
+
+- **Worth filling is computed, never stored** (`data.refs.fill_targets`): identity slots are always
+  worth filling — identity leads every run that is fed references. Any other slot is worth filling
+  only when something would consume it: a Situation on the subject or its type names the family or
+  the slot, and the target carries that consumer in words. Naming a family or slot for one run is
+  its own consumer — and the one way back into a slot whose last fill was rejected: a rejected slot
+  is never re-offered by the sweep, so refilling one is always a deliberate act.
+- **A fill is made with the machinery that already exists** (`drivers.ref_fill.run_fills`): identity
+  slots through the views machinery — when the type has a step whose recipe declares `views:`, the
+  view row for the slot frames the ask and the sample rides as the run's picture; every other family
+  is a variant edit from the filled identity front when there is one, else the sample. A fill is
+  always a picture *of the subject*, made from the subject.
+- **Three gates, in order**: the checklist gate — the shipped `ref-fill` role in the starter's
+  `style/checks.yaml` (exactly one subject, the facing the slot asks for, no text, no border), with
+  the fill's own ask riding as prompt checks so the slot's contract is judged too; the repair chance
+  — a fill failing a check the fix library can word goes through the tune loop before it reaches
+  the user; and the user's gate — a surviving fill is recorded **proposed** and joins the pool only
+  on approval. A fill the checks turn back (failed after its repair chance, or unjudged — unjudged
+  is not a pass) is recorded as an **attempt** on the slot: the tree shows what was tried and what
+  the checks said, and the slot stays a gap.
+- **Approval is the default; auto-accept is the exception** (Vira's ruling on #726): a game's
+  `refs.auto_accept` config names families whose clean fills land straight in the pool. **Identity
+  never auto-accepts** — the reading drops it with a warning, and the settle checks the family's
+  name again, so an identity fill waits for the user's word whatever the config says.
+- **The record**: `refs.fills` rows carry the family and slot, the state (`proposed`, `approved`,
+  `rejected`, `failed`, `unjudged`), the picture it made and the picture it was made from, the
+  checks' verdict, the tune's outcome, a rejection's reason, and whether it landed by auto-accept
+  or in practice mode. Fill pictures live in the subject's `refs/` folder; approving copies the
+  entry into the pool as `generated`; rejecting keeps the picture there as the attempt record —
+  it never joins the pool. Manual assignment (slice 1's verbs) remains the escape hatch throughout.
+- **Surfaces**: the data layer's verbs (`fill_targets`, `record_fill`, `approve_fill`, `reject_fill`,
+  `subject_fills`) are reached as `dd data refs-fill`, `refs-fills`, `refs-fill-approve` and
+  `refs-fill-reject`, the MCP `refs_fill`, `refs_fills`, `refs_fill_approve` and `refs_fill_reject`
+  tools, and the studio References door — where a waiting fill stands on its slot with its picture,
+  and the run itself starts (on a background thread, cancellable, its progress in the payload).
+  Practice mode runs the whole loop with generation and the reviewer faked; the fill stands
+  proposed, marked simulated.
+
+Associations (slice 5, #769) — a **workflow** or a **brick** declares the refs it needs, and a run
+through it is fed them without anyone picking by hand:
+
+- **The declaration** is a `refs:` key in the workflow's catalog entry or in the brick's file —
+  the brick's own, or one step's, a step speaking for itself before its brick. It names
+  `families` (the Situations' use-name grammar: a family, or one slot as `family/slot`), `files`
+  (pictures the game keeps outside any subject's pool, named by content-relative path — a picture
+  shared by every subject it is fed to), and/or `sets` (the game's named shared ref sets, below).
+  A family feeds the subject's filled slots in the plan's order; whether a family plans for the
+  run's type is judged per run, never at declaration time.
+- **Named shared ref sets**: a game's config (`[refs] sets` in `depthdriver.toml`) names sets of
+  shared pictures — a set is a plain list of content-relative picture paths. A set is the game's
+  own vocabulary: an association may name one the game does not have (the declaration travels with
+  the workflow or brick, the sets live with the game), and at run time that warns and feeds nothing
+  rather than refusing the run.
+- **Writing is strict, running is tolerant** — the Situations' split. Reading a declaration
+  refuses in plain words when it names a family or slot that does not exist, an absolute file
+  path, a non-picture file, or a key that is not families/files/sets. At run time a renamed
+  family, a missing shared picture or an unknown set warns and the run is made from the rest —
+  a stale association never breaks every run it rides. An association's refs can be left out of
+  one run by `drop`, like any other ref.
+- **Surfaces**: the data layer's verbs (`workflow_ref_declaration`, `brick_ref_declaration`,
+  `associations_for_run`, `association_feed`, `association_words`, `all_associations`, `ref_sets`)
+  are reached as `dd data refs-associations` (no selector surveys every workflow and brick;
+  `--workflow`/`--brick`/`--step` reads one declaration; `--subject` shows what it would feed
+  from that subject's pool right now) and the MCP `refs_associations` tool. The studio's
+  pre-flight card shows the same assembly as a run's, and an association's refs are labelled
+  there in words — the workflow or brick that brings them is named. Declarations are edited in
+  their catalog and brick files; there is no studio editor for them, as there is none for a
+  type's Situations.

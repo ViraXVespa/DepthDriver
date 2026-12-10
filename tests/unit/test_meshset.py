@@ -1,0 +1,237 @@
+"""The known-verdict mesh set's machinery (#801): the manifest model
+and its validation, the construction recipes verified by their own
+checks, and the harness's judging and bar scoring — all on the
+slice-1 box figure, no live meshes."""
+import tempfile
+import unittest
+from pathlib import Path
+
+from PIL import Image
+
+from depthdriver.drivers import proportion
+from depthdriver.mesh import corroborate as cor
+from depthdriver.mesh import glb
+from tests.unit.test_mesh_corroborate import figure
+from tools.meshset import construct, run, setlib
+
+
+def _front_reference(points, faces, path: Path) -> Path:
+    """The figure's own front silhouette, as the slice-1 tests build it."""
+    mask = proportion._raster([tuple(p) for p in points.tolist()],
+                              [tuple(f) for f in faces.tolist()], 0, 180)
+    img = Image.new("L", (180, 180), 255)
+    px = img.load()
+    for y in range(180):
+        for x in range(180):
+            if mask[y * 180 + x]:
+                px[x, y] = 0
+    img.resize((360, 360), Image.NEAREST).save(path)
+    return path
+
+
+def _entry(entry_id="good-figure", **overrides):
+    entry = {"id": entry_id, "kind": "good",
+             "source": {"case": "workflow:figure", "run_at": "2026-12-09T00:00:00-06:00",
+                        "slot": "latest"},
+             "mesh": f"meshes/{entry_id}.glb", "reference": f"refs/{entry_id}.png",
+             "sha256": "0" * 64, "machine_verdict": "pass",
+             "expected": {"verdict": "clean", "claims": []},
+             "declared_parts": ["head", "arm", "leg"],
+             "declared_source": "the case's own measures",
+             "gates": None, "one_body": True,
+             "enrolment": {"verts": 8, "faces": 12, "pieces": 1, "largest_share": 1.0},
+             "note": "test entry"}
+    entry.update(overrides)
+    return entry
+
+
+def _doc(*entries, **extra):
+    doc = {"schema": setlib.SCHEMA, "entries": list(entries)}
+    doc.update(extra)
+    return doc
+
+
+def _fail_review(explanation):
+    return {"outcome": "fail",
+            "answers": {"performed": True, "looks_correct": False, "clear": True},
+            "explanation": explanation}
+
+
+def _pass_review():
+    return {"outcome": "pass",
+            "answers": {"performed": True, "looks_correct": True, "clear": True},
+            "explanation": ""}
+
+
+class Manifest(unittest.TestCase):
+    def test_a_well_formed_set_validates(self):
+        self.assertEqual(setlib.validate_manifest(_doc(_entry())), [])
+
+    def test_an_unknown_claim_class_is_named(self):
+        bad = _entry("defect-x", kind="defect", machine_verdict="fail",
+                     expected={"verdict": "flagged", "claims": ["nonsense"]})
+        problems = setlib.validate_manifest(_doc(bad))
+        self.assertTrue(any("nonsense" in p for p in problems), problems)
+
+    def test_a_kind_verdict_mismatch_is_named(self):
+        bad = _entry("good-x", expected={"verdict": "flagged", "claims": ["panel"]})
+        problems = setlib.validate_manifest(_doc(bad))
+        self.assertTrue(any("must expect clean" in p for p in problems), problems)
+
+    def test_duplicate_ids_and_undeclared_parts_are_named(self):
+        problems = setlib.validate_manifest(
+            _doc(_entry(), _entry(), _entry("alien", declared_parts=["antenna"])))
+        self.assertTrue(any("duplicate id" in p for p in problems), problems)
+        self.assertTrue(any("antenna" in p for p in problems), problems)
+
+    def test_a_pending_row_needs_a_case_and_a_reason(self):
+        doc = _doc(_entry(), pending=[{"claims": ["proportion"]}])
+        problems = setlib.validate_manifest(doc)
+        self.assertTrue(any("pending" in p for p in problems), problems)
+        doc = _doc(_entry(), pending=[{"case": "action:x/model", "reason": "no mesh kept"}])
+        self.assertEqual(setlib.validate_manifest(doc), [])
+
+
+class Constructions(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.dir = tempfile.TemporaryDirectory()
+        d = Path(cls.dir.name)
+        points, faces = figure()
+        cls.base = glb.write_glb(d / "base.glb", points, faces)
+        cls.reference = _front_reference(points, faces, d / "reference.png")
+        cls.gates = proportion.gates_for(
+            {"measures": [{"id": "head", "view": "front", "min": 0.2, "max": 0.6}]})
+
+    def test_every_recipe_verifies_at_enrolment(self):
+        d = Path(self.dir.name)
+        for recipe in construct.RECIPES:
+            with self.subTest(recipe=recipe):
+                # The figure's leg mass stands on its left; the limb
+                # construction names the side it cuts, as harvest does.
+                side = "left" if recipe == "limb_removed" else None
+                out = construct.build(recipe, self.base, d / f"{recipe}.glb",
+                                      gates=self.gates, side=side or "right")
+                settled = construct.verify_construction(
+                    recipe, out, self.reference,
+                    declared_parts=["head", "arm", "leg"], gates=self.gates,
+                    side=side)
+                self.assertEqual(settled["outcome"], cor.CORROBORATED,
+                                 (recipe, settled))
+
+    def test_a_construction_round_trips_through_the_glb_writer(self):
+        d = Path(self.dir.name)
+        out = construct.build("headless", self.base, d / "roundtrip.glb")
+        points, faces = glb.load(out)
+        base_points, base_faces = glb.load(self.base)
+        self.assertLess(len(faces), len(base_faces))
+        self.assertGreater(len(points), 0)
+
+
+class Harness(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.dir = tempfile.TemporaryDirectory()
+        d = Path(cls.dir.name)
+        points, faces = figure()
+        cls.home = d / "home"
+        (cls.home / "meshes").mkdir(parents=True)
+        (cls.home / "refs").mkdir(parents=True)
+        mesh = glb.write_glb(d / "figure.glb", points, faces)
+        reference = _front_reference(points, faces, d / "reference.png")
+        (cls.home / "meshes" / "good-figure.glb").write_bytes(Path(mesh).read_bytes())
+        (cls.home / "refs" / "good-figure.png").write_bytes(Path(reference).read_bytes())
+        cls.entry = _entry()
+        cls.headless_home = d / "home-headless"
+        (cls.headless_home / "meshes").mkdir(parents=True)
+        (cls.headless_home / "refs").mkdir(parents=True)
+        built = construct.build("headless", mesh, d / "headless.glb")
+        (cls.headless_home / "meshes" / "defect-headless.glb").write_bytes(
+            Path(built).read_bytes())
+        (cls.headless_home / "refs" / "defect-headless.png").write_bytes(
+            Path(reference).read_bytes())
+        cls.defect = _entry("defect-headless", kind="defect",
+                            expected={"verdict": "flagged", "claims": ["missing_part"]})
+
+    def _row(self, entry, review, judged):
+        return {"entry": entry["id"], "model": "m", "rep": "old", "reading": 1,
+                "review": review, "judged": judged}
+
+    def test_a_manufactured_charge_is_refuted_not_flagged(self):
+        judged = run.judge_reading(
+            self.entry,
+            _fail_review("The left arm appears to be a separate, detached piece."),
+            self.home)
+        self.assertEqual(judged["state"], "unverified")
+        self.assertEqual(judged["suspicions"][0]["outcome"], cor.REFUTED)
+        self.assertFalse(judged["flag_written"])
+
+    def test_the_structural_source_flags_a_headless_mesh_with_the_reviewer_silent(self):
+        judged = run.judge_reading(self.defect, _pass_review(), self.headless_home)
+        self.assertEqual(judged["state"], "flagged")
+        self.assertTrue(any(s["source"] == "structural"
+                            and s["outcome"] == cor.CORROBORATED
+                            for s in judged["suspicions"]))
+
+    def test_the_bar_passes_a_clean_configuration(self):
+        rows = [self._row(self.entry, _pass_review(),
+                          run.judge_reading(self.entry, _pass_review(), self.home))
+                for _ in range(3)]
+        score = run.score_configuration(rows, [self.entry])
+        self.assertTrue(score["bar_passed"], score["bar_failures"])
+
+    def test_the_bar_fails_a_flag_on_a_good_entry(self):
+        flagged = {"state": "flagged", "suspicions": [
+            {"outcome": cor.CORROBORATED, "class": "panel", "source": "vl"}],
+            "flag_written": True}
+        rows = [self._row(self.entry,
+                          _fail_review("A flat panel stands behind the figure."), flagged)]
+        score = run.score_configuration(rows, [self.entry])
+        self.assertFalse(score["bar_passed"])
+        self.assertTrue(any("good-set flags" in line for line in score["bar_failures"]))
+
+    def test_the_bar_requires_a_defect_caught_in_two_of_three(self):
+        caught = {"state": "flagged", "suspicions": [
+            {"outcome": cor.CORROBORATED, "class": "missing_part", "source": "structural"}],
+            "flag_written": True}
+        missed = {"state": "clean", "suspicions": [], "flag_written": False}
+        rows = [self._row(self.defect, _pass_review(), caught),
+                self._row(self.defect, _pass_review(), caught),
+                self._row(self.defect, _pass_review(), missed)]
+        self.assertTrue(run.score_configuration(rows, [self.defect])["bar_passed"])
+        rows[1] = self._row(self.defect, _pass_review(), missed)
+        score = run.score_configuration(rows, [self.defect])
+        self.assertFalse(score["bar_passed"])
+        self.assertTrue(any("missing_part" in line for line in score["bar_failures"]))
+
+    def test_a_recorded_review_uses_the_stored_parse(self):
+        row = {"outcome": "fail", "answers": {"performed": True},
+               "explanation": "The head is missing.", "replies": ["raw"]}
+        review = run.review_from_recorded(row)
+        self.assertEqual(review["outcome"], "fail")
+        self.assertEqual(review["explanation"], "The head is missing.")
+
+    def test_recorded_rows_resolve_to_the_harvested_entry_not_a_construction(self):
+        # A construction's source names its base's case; with the
+        # construction listed first, a row naming the case must still
+        # land on the entry harvested from the case, and a
+        # constructed: row on the construction.
+        construction = _entry(
+            "defect-headless-figure", kind="defect",
+            source={"case": "workflow:figure", "recipe": "headless",
+                    "base": "good-figure"},
+            expected={"verdict": "flagged", "claims": ["missing_part"]})
+        recorded = Path(self.dir.name) / "rows.jsonl"
+        recorded.write_text(
+            '{"case": "workflow:figure", "model": "m", "rep": "old",'
+            ' "reading": 1, "outcome": "pass", "explanation": ""}\n'
+            '{"case": "constructed:figure-headless", "model": "m",'
+            ' "rep": "old", "reading": 1, "outcome": "pass",'
+            ' "explanation": ""}\n', encoding="utf-8")
+        rows = run.load_recorded(recorded, [construction, self.entry])
+        self.assertEqual([r["entry"] for r in rows],
+                         ["good-figure", "defect-headless-figure"])
+
+
+if __name__ == "__main__":
+    unittest.main()
