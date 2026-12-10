@@ -20,6 +20,8 @@ prompts:
 - {prompt: "List every protects link in the whole game whose stance includes lethal, across all subjects", type: should, expect: [links]}
 - {prompt: "Record that the herald reports to the captain about the scout — the report is to the captain, and the scout is what it is about", type: should, expect: [link]}
 - {prompt: "Show me every link in the game that is about this subject — the reports and orders concerning them, whoever sent them to whoever", type: should, expect: [links]}
+- {prompt: "Record the second phase of this pair's story: at first the keeper watched the stepper, then in the later chapters the keeper served them — the serving is phase 2 of the pair's sequence", type: should, expect: [link]}
+- {prompt: "What holds between each pair right now — every pair's current phase, with the superseded phases left out", type: should, expect: [links]}
 - {prompt: "Record that this pair was checked and no relation holds between them: claim absent, with the search's scope and where the evidence lives", type: should, expect: [pair]}
 - {prompt: "Take the checked-pair record between these two subjects off again — the audit was wrong", type: should, expect: [pair_remove]}
 - {prompt: "List every checked pair in the game whose claim is unattested, and everything checked about this one pair in either direction", type: should, expect: [pairs]}
