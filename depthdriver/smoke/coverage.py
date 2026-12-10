@@ -144,6 +144,51 @@ def proof_failed(row: dict) -> bool:
     return row.get("state") == "fail"
 
 
+def person_fail(row: dict) -> dict | None:
+    """The person's note standing as the fail verdict on a passed case
+    (issue #849) — the note itself, or None. A person who looked at a
+    result the checkers passed and wrote down what is wrong with it
+    has given their verdict on that run: the case stands failed on
+    their words — in the Failed band, the Reviewed pool, and this
+    report's failed figure, which names the person as the source —
+    while the run state stays `pass`, because the machine's record is
+    not rewritten by a person's judgement (the two never share a
+    store; the verdict rides beside the state, the way the review
+    standings do).
+
+    The verdict is the words: an unresolved note a person wrote (any
+    words at all, flagged or not — the notes she had already written
+    before this rule existed were plain comments, and they count the
+    same) on the run that now stands passed. A wordless flag is not
+    a verdict — flagging says "needs another look" (issue #693) — and
+    neither is a machine's note: the VL review's and the mesh
+    corroboration's notes are opinions and measurements, not a
+    person's judgement, and they keep their own standings. Resolving
+    the note is the deliberate close-out: the verdict lifts and the
+    case's machine standing is all that remains. And the verdict is
+    a verdict on one run, like every verdict record in the store: a
+    note speaks only for the run it snapshots (the identity the
+    disposition read uses — the run's time and fingerprint against
+    the entry's), so a fresh run is judged on its own merits; the
+    note rides forward only as what it also is — a flag, if it was
+    flagged — asking for a look at the new evidence."""
+    if row.get("state") not in ("pass", "workflow-only"):
+        return None
+    entry = row.get("entry") or {}
+    for note in row.get("notes") or []:
+        if note.get("by") in (review_mod.AUTHOR, review_mod.CORROBORATION_AUTHOR):
+            continue
+        if notes_mod.is_resolved(note):
+            continue
+        if not str(note.get("text") or "").strip():
+            continue
+        run = note.get("run") or {}
+        if run.get("at") != entry.get("at") or run.get("fingerprint") != entry.get("fingerprint"):
+            continue
+        return note
+    return None
+
+
 def case_state(case, doc: dict) -> str:
     if case.skip:
         return "skipped"
@@ -231,7 +276,9 @@ def coverage(doc: dict | None = None, notes_doc: dict | None = None,
     the case out of the active queue while they track its fix); and
     `proof_failed` — the coverage layer's own boundary (see
     proof_failed()): the row's failure is machine-proven and needs no
-    eyes. Each row also carries `review_state` — the review standing
+    eyes; and `person_fail` — the person's note standing as the fail
+    verdict on a passed case (see person_fail()), when one stands.
+    Each row also carries `review_state` — the review standing
     of its current run in the accounting vocabulary (issue #811) —
     and the report carries the `reviews` counts those standings sum
     to over the headline rows."""
@@ -357,6 +404,7 @@ def coverage(doc: dict | None = None, notes_doc: dict | None = None,
         row["known"] = (notes_mod.known_of(notes_doc, row["case"], row.get("entry"))
                         if row.get("case") else None)
         row["proof_failed"] = proof_failed(row)
+        row["person_fail"] = person_fail(row)
     # The outstanding flagged total splits by who flagged: a person's
     # flags and the VL review follow-up's are triaged the same way, but
     # they are not the same signal, and the counts say so. A resolved VL
@@ -383,6 +431,12 @@ def coverage(doc: dict | None = None, notes_doc: dict | None = None,
             "flagged": notes_mod.flagged_count(notes_doc),
             "vl_flagged": vl_flagged,
             "resolved": notes_mod.resolved_count(notes_doc),
+            # The headline person-fail count, over the same population
+            # the counts headline (workflows and actions): how many
+            # passed cases stand failed on a person's note (issue
+            # #849). Territory and op rows carry their own person_fail
+            # on the row, like their notes, but never move this figure.
+            "person_failed": sum(1 for r in workflows + actions if r["person_fail"]),
             "cases": {c.id: case_state(c, doc) for c in all_cases}}
 
 
@@ -458,7 +512,13 @@ def _line(row: dict, doc_cases: dict) -> str:
         extra = f" — {case}" if case else ""
     elif entry:
         extra = f" — last run {entry.get('at', '?')[:10]}, {entry.get('verdict')}"
-    if row.get("flagged"):
+    if row.get("person_fail"):
+        note = row["person_fail"]
+        words = str(note.get("text") or "")
+        if len(words) > 120:
+            words = words[:117] + "..."
+        extra += f" — person fail (by {note.get('by') or 'no name'}): {words}"
+    elif row.get("flagged"):
         extra += f" — flagged for a look ({row['flagged']} note{'s' if row['flagged'] != 1 else ''})"
     elif row.get("notes"):
         extra += f" — {len(row['notes'])} note{'s' if len(row['notes']) != 1 else ''}"
@@ -530,6 +590,19 @@ def render_text(cov: dict, skip_reasons: dict[str, str] | None = None) -> str:
     parts = _accounting_parts(counts)
     lines += ["", f"Covered: {counts.get('pass', 0)} of {total} workflows and actions"
                   + (f" — {'; '.join(parts)}." if parts else ".")]
+    # The failed figure names its sources (issue #849): the state
+    # parts above count the checkers' verdicts; a person fail is a
+    # passed result standing failed on a person's note, so it is
+    # named here with the person as its source, and the failed
+    # figure a reader adds up is the two together. The state parts
+    # still sum to the total: a person fail's state stays pass.
+    person_failed = cov.get("person_failed", 0)
+    if person_failed:
+        machine_failed = counts.get("fail", 0)
+        lines.append(f"Failed in all: {machine_failed + person_failed} "
+                     f"({machine_failed} machine, {person_failed} person) — "
+                     "the person fails are passed results standing failed "
+                     "on a person's note (the rows above name them).")
     reviews = cov.get("reviews") or {}
     if reviews.get("total"):
         lines.append(f"Reviews: of the {reviews['total']} current runs a review applies to, "

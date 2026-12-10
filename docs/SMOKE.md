@@ -591,6 +591,22 @@ without one. A resolved note stops counting as flagged everywhere and
 stays on its entry as history, resolution showing; nothing is deleted,
 and no later run can un-resolve it.
 
+A worded note on a result the checkers passed is the person's verdict
+on that run — a **person fail**: the case stands in the Failed band and
+the Reviewed pool, and coverage's failed figure counts it with the
+person named as the source, while the run's state stays `pass` (the
+ledger is the machine's record, and a person's judgement rides beside
+it, never inside it). The verdict is the words, flagged or not — the
+notes a person had already written as plain comments count the same —
+and a flag by itself still only asks for another look, never fails
+anything. The verdict speaks for the run the note was written on, like
+every verdict record in the store: a fresh run is judged on its own
+merits, and the note rides forward only as what it also is — a flag,
+if it was flagged — asking for a look at the new evidence. Resolving
+the note lifts the verdict and the case's machine standing is all
+that remains. On a passed case the page's note form carries no flag
+tick for this reason: adding the note is the act.
+
 Agents read the flags where they already read coverage: `dd smoke
 --coverage` marks flagged rows and counts them, and the MCP
 `smoke_coverage` tool carries each row's notes and flagged count.
