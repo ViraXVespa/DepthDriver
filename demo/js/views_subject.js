@@ -371,10 +371,10 @@ function door(sid, id, summary, ...children) {
 // The pool is the pictures a subject owns as references; the plan — families
 // of named slots — is worked out from the subject's type, never stored. This
 // door is the pool worked by hand: set a pool up, see the plan, seed it from
-// a sample, place pictures. What a run is fed (picks, Situations, generated
-// fills) is later work; nothing here promises it. Names shown are the
-// pictures' own names in plain words — the file names themselves stay in the
-// record door, where machine text belongs.
+// a sample, place pictures. Below the pool sit its Situations — the rules
+// that choose references automatically when a run matches. Names shown are
+// the pictures' own names in plain words — the file names themselves stay
+// in the record door, where machine text belongs.
 
 const REF_SOURCE_WORD = { provided: "Provided by you", generated: "Made by DepthDriver", kept: "One of its own pictures" };
 const refName = (entry) => human(String(entry.name || "picture").replace(/\.[a-z0-9]+$/i, ""));
@@ -500,7 +500,118 @@ function refsDoor(data) {
     kids.push(...refs.loose.map((e) => refEntryRow(sid, data, e)));
   }
   kids.push(h("button", { class: "btn full", onclick: () => refAddSheet(sid, data, null) }, "Add a picture"));
+  kids.push(situationsBlock(sid, data));
   return door(sid, "refs", summary, ...kids);
+}
+
+// ---- Situations: the rules that choose references for a run ------------------------
+// A Situation is one rule: when a run matches (a step, a kind of run, and/or
+// a workflow), the run is fed the families — or single slots — the rule
+// names, in order. They speak after a per-run pick and before the identity
+// that goes in by default. The draft being written lives outside the door,
+// so a refresh of the page does not lose it; its preview is asked of the
+// server on every change, so what it reads here is what saving will do.
+
+const situationDrafts = {};
+
+function situationDraft(sid) {
+  return situationDrafts[sid] || (situationDrafts[sid] = { step: "", kind: "", workflow: "", use: [] });
+}
+
+function situationShown(shown, onRemove) {
+  const kids = [h("p", {}, shown.words)];
+  if ((shown.fed || []).length) kids.push(h("p", { class: "small muted" }, `Would feed: ${shown.fed.join(", ")}.`));
+  else kids.push(h("p", { class: "small muted" }, "Would feed nothing yet — the families it names hold no pictures."));
+  for (const name of shown.empty || []) kids.push(h("p", { class: "small muted" }, `${human(name)} holds no picture yet.`));
+  for (const path of shown.missing || []) kids.push(h("p", { class: "small muted" }, `${path.split("/").pop()} names a file that is not there, so it would be skipped.`));
+  if (onRemove) kids.push(h("button", { class: "btn ghost small-btn", onclick: onRemove }, "Take away"));
+  return h("div", { class: "note-box" }, ...kids);
+}
+
+function situationsBlock(sid, data) {
+  const sit = (data.refs && data.refs.situations) || { subject: [], type: [], steps: [], kinds: [], workflows: [] };
+  const draft = situationDraft(sid);
+  const own = sit.subject || [];
+  const kids = [
+    h("b", {}, "Situations"),
+    h("p", { class: "small muted" }, "Rules that choose this subject's references for you. When a run matches, it is fed the families the rule names, in order — after anything picked for that run, before the identity that goes in by default. Set them up once; the common runs then go hands-off."),
+  ];
+  own.forEach((shown, i) => {
+    kids.push(situationShown(shown, () => refPost(sid, "rules",
+      { rules: own.filter((_, j) => j !== i).map((s) => s.rule) }, "Situation taken away")));
+  });
+  if (!own.length) kids.push(h("p", { class: "small muted" }, "None of its own yet — write the first one below."));
+  if ((sit.type || []).length) {
+    kids.push(h("b", {}, `From the ${human(data.subject.type)} type`));
+    kids.push(h("p", { class: "small muted" }, "Every subject of this type follows these. They are the type's own — they change in the type's declaration, not here."));
+    for (const shown of sit.type) kids.push(situationShown(shown, null));
+  }
+
+  kids.push(h("b", {}, "Write a Situation"));
+  const whenSel = (choices, anyWord, key) => {
+    const sel = h("select", {}, h("option", { value: "" }, anyWord),
+      ...choices.map((c) => h("option", { value: c.id }, c.label || c.words)));
+    sel.value = draft[key];
+    sel.onchange = () => { draft[key] = sel.value; updatePreview(); };
+    return sel;
+  };
+  kids.push(h("label", { class: "small muted" }, "The step it is for"));
+  kids.push(whenSel(sit.steps || [], "Any step", "step"));
+  kids.push(h("label", { class: "small muted" }, "The kind of run it is for"));
+  kids.push(whenSel(sit.kinds || [], "Any kind of run", "kind"));
+  kids.push(h("label", { class: "small muted" }, "The workflow it is for"));
+  kids.push(whenSel(sit.workflows || [], "Any workflow", "workflow"));
+
+  const chips = h("div", { class: "row" });
+  const preview = h("div", { class: "note-box small" });
+  const drawChips = () => {
+    chips.replaceChildren(...(draft.use.length
+      ? draft.use.map((name, i) => h("span", { class: "chip" }, `${human(name.replace("/", " — "))} `,
+          h("button", { class: "btn ghost small-btn", onclick: () => { draft.use.splice(i, 1); drawChips(); updatePreview(); } }, "×")))
+      : [h("span", { class: "small muted" }, "Nothing chosen yet — add families or slots below, in the order they should be fed.")]));
+  };
+  const updatePreview = async () => {
+    const when = {};
+    if (draft.step) when.step = draft.step;
+    if (draft.kind) when.kind = draft.kind;
+    if (draft.workflow) when.workflow = draft.workflow;
+    if (!Object.keys(when).length || !draft.use.length) {
+      preview.replaceChildren(document.createTextNode("Say when the rule is for and what it should feed — its effect reads here, in words, before you save it."));
+      return;
+    }
+    const r = await post(`/subjects/${sid}/refs/rules/preview`, { rule: { when, use: draft.use } });
+    if (!r.ok) return showError(r);
+    if (r.data.error) preview.replaceChildren(document.createTextNode(r.data.error));
+    else preview.replaceChildren(h("b", {}, r.data.words), ...(r.data.lines || []).map((line) => h("div", {}, line)));
+  };
+  kids.push(h("label", { class: "small muted" }, "What it feeds, in order"));
+  kids.push(chips);
+  for (const fam of data.refs.families || []) {
+    kids.push(h("div", { class: "row" },
+      h("div", { class: "grow" }, h("b", {}, fam.label), h("div", { class: "small muted" }, "The whole family, in the plan's order")),
+      h("button", { class: "btn small-btn", onclick: () => { draft.use.push(fam.id); drawChips(); updatePreview(); } }, "Add")));
+    for (const slot of fam.slots) {
+      kids.push(h("div", { class: "row" },
+        h("div", { class: "grow" }, h("div", {}, `${fam.label} — ${slot.label}`)),
+        h("button", { class: "btn ghost small-btn", onclick: () => { draft.use.push(`${fam.id}/${slot.id}`); drawChips(); updatePreview(); } }, "Add")));
+    }
+  }
+  kids.push(preview);
+  kids.push(h("button", { class: "btn primary full", onclick: async () => {
+    const when = {};
+    if (draft.step) when.step = draft.step;
+    if (draft.kind) when.kind = draft.kind;
+    if (draft.workflow) when.workflow = draft.workflow;
+    const rule = { when, use: [...draft.use] };
+    const r = await post(`/subjects/${sid}/refs/rules`, { rules: [...own.map((s) => s.rule), rule] });
+    if (!r.ok) return showError(r);
+    situationDrafts[sid] = { step: "", kind: "", workflow: "", use: [] };
+    toast("Situation saved");
+    refresh();
+  } }, "Save this Situation"));
+  drawChips();
+  updatePreview();
+  return h("div", { class: "list" }, ...kids);
 }
 
 // The current step, expanded in place at the top of the subject page

@@ -24,6 +24,9 @@ prompts:
 - {prompt: "Move one of the pool's pictures into a different slot — I will name it by its file name", type: should, expect: [refs_place]}
 - {prompt: "Take one picture out of a subject's pool for good, deleting the copy the pool folder holds", type: should, expect: [refs_remove]}
 - {prompt: "Name this pool picture as the subject's sample source, the picture generated fills are made from", type: should, expect: [refs_seed]}
+- {prompt: "Show a subject's Situations — its selection rules, its own and its type's, each read in words with the pictures it would feed", type: should, expect: [refs_rules]}
+- {prompt: "Add a Situation to a subject: when a run matches the step I name, feed it the families I list, in order", type: should, expect: [refs_rule_add]}
+- {prompt: "Take one Situation off a subject, the second one in its list", type: should, expect: [refs_rule_remove]}
 - {prompt: "Regenerate the data export file holding all subjects, facets and links", type: should, expect: [export_data]}
 - {prompt: "Build a LoRA training dataset from this game's approved pictures only, with a caption for each picture taken from its subject's record", type: should, expect: [export_dataset]}
 - {prompt: "What progression flags does this game define, the plain marks and the stage flags in their order", type: should, expect: [flags]}
