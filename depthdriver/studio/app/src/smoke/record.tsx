@@ -871,6 +871,7 @@ export function RowHead({
         {reviewAct}
       </div>
       {meta.length ? <p className="small muted smoke-face-meta">{meta.join(" · ")}</p> : null}
+      {row.purpose ? <p className="small smoke-purpose">{row.purpose}</p> : null}
     </>
   );
 }
