@@ -2130,6 +2130,357 @@ class PhaseAcceptance(unittest.TestCase):
                             for p in result["problems"]), result["problems"])
 
 
+class KindEndpoints(unittest.TestCase):
+    """The kind-endpoint and participation qualifiers (relation-model
+    extension slice 4, #841; design §4): an end of a link may name a
+    kind rather than the individual, and a link may state that its
+    claim is only part of the whole it belongs to. Two fields, kept
+    apart — a kind may be a sole cause, an individual a partial one.
+    Names are this repo's neutral stand-ins throughout."""
+
+    RELATIONS = """schema: dd.relations/1
+relations:
+- id: hunts
+  from: [hero, slime]
+  to: [hero, slime]
+  inverse: hunted_by
+  props:
+    stance: {kind: choice, values: [hostile, dutiful], many: true}
+    note: text
+    source: text
+- {id: related, from: [hero], to: [hero], inverse: related, props: {note: text}}
+- {id: carries, from: [hero], to: [coin], inverse: carried_by, max: 1}
+"""
+
+    def setUp(self):
+        self.root = fresh_game()
+        (Path(self.root) / "depthdriver" / "relations.yaml").write_text(self.RELATIONS)
+        self.game = load_game(self.root)
+        self.store = Store(self.game, Layout.real(self.game))
+        for type_id, subject_id in (("hero", "sibling"), ("hero", "warden"),
+                                    ("slime", "lurker"), ("slime", "prowler")):
+            self.store.create(type_id, subject_id.title(), subject_id)
+        for subject_id in ("gold", "silver"):
+            self.store.create("coin", subject_id.title(), subject_id)
+
+    def tearDown(self):
+        cleanup(self.root)
+
+    def ambush(self):
+        return add_link(self.store, "slime", "lurker", "hunts", "hero/sibling",
+                        {"note": "a mixed ambush; not it alone",
+                         "source": "the telling, part 1"},
+                        from_kind=True, participation="partial")
+
+    def test_the_corpus_record_stores(self):
+        doc = self.ambush()
+        self.assertEqual(doc["links"], [
+            {"rel": "hunts", "id": "sibling", "from_kind": True,
+             "participation": "partial",
+             "note": "a mixed ambush; not it alone", "source": "the telling, part 1"}],
+            "the kind flag and the partial share ride beside rel and id, "
+            "never among the props")
+
+    def test_flags_store_only_when_stated(self):
+        doc = add_link(self.store, "slime", "lurker", "hunts", "hero/warden")
+        self.assertEqual(doc["links"], [{"rel": "hunts", "id": "warden"}],
+                         "an ordinary link stores neither field — absent is the individual")
+        doc = add_link(self.store, "hero", "warden", "hunts", "slime/lurker", to_kind=True)
+        self.assertEqual(doc["links"], [{"rel": "hunts", "id": "lurker", "to_kind": True}])
+
+    def test_restating_changes_nothing_and_a_changed_share_refuses(self):
+        self.ambush()
+        doc = self.ambush()
+        self.assertEqual(len(doc["links"]), 1, "the same link stated again is the same link")
+        with self.assertRaisesRegex(ValueError, r"already links hunts to sibling "
+                                                r"\(with different values\)"):
+            add_link(self.store, "slime", "lurker", "hunts", "hero/sibling",
+                     {"note": "a mixed ambush; not it alone", "source": "the telling, part 1"},
+                     from_kind=True)
+        with self.assertRaisesRegex(ValueError, "with different values"):
+            add_link(self.store, "slime", "lurker", "hunts", "hero/sibling",
+                     {"note": "a mixed ambush; not it alone", "source": "the telling, part 1"},
+                     participation="partial")
+
+    def test_shape_refusals_are_plain_words(self):
+        def attempt(**kwargs):
+            return add_link(self.store, "slime", "lurker", "hunts", "hero/sibling",
+                            {"note": "x"}, **kwargs)
+
+        with self.assertRaisesRegex(ValueError, "link field 'from_kind' must be true or false"):
+            attempt(from_kind="yes")
+        with self.assertRaisesRegex(ValueError, "link field 'to_kind' must be true or false"):
+            attempt(to_kind=1)
+        with self.assertRaisesRegex(ValueError, "a link's participation is 'partial' "
+                                                "or unstated"):
+            attempt(participation="half")
+        with self.assertRaisesRegex(ValueError, "a link's participation is 'partial' "
+                                                "or unstated"):
+            attempt(participation=50)
+        with self.assertRaisesRegex(ValueError, "link prop 'from_kind' clashes with the link "
+                                                "field of the same name"):
+            add_link(self.store, "slime", "lurker", "hunts", "hero/sibling",
+                     {"from_kind": True})
+        with self.assertRaisesRegex(ValueError, "link prop 'participation' clashes"):
+            add_link(self.store, "slime", "lurker", "hunts", "hero/sibling",
+                     {"participation": "partial"})
+        self.assertEqual(self.store.load("lurker")["links"], [], "a refused link writes nothing")
+
+    def test_the_qualifiers_compose_with_phase_and_about(self):
+        add_link(self.store, "slime", "lurker", "hunts", "hero/sibling",
+                 {"note": "its kind, at first"}, phase={"seq": 1},
+                 from_kind=True, participation="partial")
+        add_link(self.store, "slime", "lurker", "hunts", "hero/sibling",
+                 {"note": "the creature itself, later"}, phase={"seq": 2})
+        pair = dict(from_ref="slime/lurker", to_ref="hero/sibling")
+        self.assertEqual([(r["phase"]["seq"], r["from_kind"])
+                          for r in find_links(self.store, phase="current", **pair)],
+                         [(2, False)], "the current phase is the individual one")
+        self.assertEqual([(r["phase"]["seq"], r["participation"])
+                          for r in find_links(self.store, endpoint_kind="from", **pair)],
+                         [(1, "partial")], "the kind-level phase is the earlier one")
+        add_link(self.store, "slime", "lurker", "hunts", "hero/warden",
+                 {"note": "told of the sibling"}, about="hero/sibling",
+                 participation="partial")
+        rows = find_links(self.store, about_ref="hero/sibling", participation="partial")
+        self.assertEqual([(r["from"]["id"], r["to"]["id"]) for r in rows],
+                         [("lurker", "warden")],
+                         "aboutness and partiality filter together, on their own axes")
+
+    def test_kind_links_count_toward_max(self):
+        add_link(self.store, "hero", "warden", "carries", "coin/gold", to_kind=True)
+        with self.assertRaisesRegex(ValueError, "already has 1 carries"):
+            add_link(self.store, "hero", "warden", "carries", "coin/silver")
+
+    def test_the_filters(self):
+        self.ambush()
+        add_link(self.store, "slime", "lurker", "hunts", "hero/warden",
+                 {"note": "it stalks the warden itself"})
+        add_link(self.store, "hero", "warden", "hunts", "slime/lurker",
+                 {"note": "she hunts its kind in turn"}, to_kind=True)
+        ends = [(r["from"]["id"], r["to"]["id"]) for r in
+                find_links(self.store, endpoint_kind="from")]
+        self.assertEqual(ends, [("lurker", "sibling")])
+        ends = [(r["from"]["id"], r["to"]["id"]) for r in
+                find_links(self.store, endpoint_kind="to")]
+        self.assertEqual(ends, [("warden", "lurker")])
+        ends = [(r["from"]["id"], r["to"]["id"]) for r in
+                find_links(self.store, endpoint_kind="any")]
+        self.assertEqual(ends, [("warden", "lurker"), ("lurker", "sibling")],
+                         "rows sort by from-subject, as every find_links answer does")
+        rows = find_links(self.store, participation="partial")
+        self.assertEqual([(r["from"]["id"], r["to"]["id"]) for r in rows],
+                         [("lurker", "sibling")])
+        rows = find_links(self.store, endpoint_kind="any", participation="partial")
+        self.assertEqual([(r["from"]["id"], r["to"]["id"]) for r in rows],
+                         [("lurker", "sibling")], "the filters compose")
+        rows = {(r["from"]["id"], r["to"]["id"]): r for r in find_links(self.store)}
+        self.assertEqual((rows[("lurker", "sibling")]["from_kind"],
+                          rows[("lurker", "sibling")]["to_kind"],
+                          rows[("lurker", "sibling")]["participation"]),
+                         (True, False, "partial"))
+        self.assertEqual((rows[("lurker", "warden")]["from_kind"],
+                          rows[("lurker", "warden")]["participation"]),
+                         (False, None),
+                         "an unfiltered caller still sees the claim stated whole")
+        self.assertEqual((rows[("warden", "lurker")]["from_kind"],
+                          rows[("warden", "lurker")]["to_kind"]), (False, True))
+        with self.assertRaisesRegex(ValueError, "endpoint_kind must be 'from', 'to' or 'any'"):
+            find_links(self.store, endpoint_kind="both")
+        with self.assertRaisesRegex(ValueError, "participation must be 'partial'"):
+            find_links(self.store, participation="full")
+
+    def test_graph_states_the_qualifiers(self):
+        self.ambush()
+        out = graph(self.store, "slime", "lurker")
+        self.assertEqual([(n["id"], n["direction"], n["from_kind"], n["to_kind"],
+                           n["participation"]) for n in out["neighbours"]],
+                         [("sibling", "out", True, False, "partial")])
+        back = graph(self.store, "hero", "sibling")
+        self.assertEqual([(n["id"], n["rel"], n["direction"], n["from_kind"],
+                           n["participation"]) for n in back["neighbours"]],
+                         [("lurker", "hunted_by", "in", True, "partial")],
+                         "the row states the link's own fields beside its direction")
+
+    def test_a_symmetric_kind_link_is_the_one_link_from_both_sides(self):
+        add_link(self.store, "hero", "warden", "related", "hero/sibling",
+                 {"note": "bound"}, from_kind=True)
+        doc = add_link(self.store, "hero", "sibling", "related", "hero/warden",
+                       {"note": "bound"}, to_kind=True)
+        self.assertEqual(doc["links"], [],
+                         "stated back with the ends swapped, it is the same link")
+        with self.assertRaisesRegex(ValueError, r"sibling already links related to warden "
+                                                r"\(with different values\)"):
+            add_link(self.store, "hero", "sibling", "related", "hero/warden",
+                     {"note": "bound"})
+        out = graph(self.store, "hero", "sibling")
+        self.assertEqual([(n["id"], n["from_kind"], n["to_kind"]) for n in out["neighbours"]],
+                         [("warden", True, False)])
+
+    def test_update_preserves_and_remove_needs_no_qualifier(self):
+        self.ambush()
+        doc = update_link(self.store, "slime", "lurker", "hunts", "hero/sibling",
+                          {"note": "a mixed ambush; not it alone, corrected"})
+        self.assertEqual(doc["links"], [
+            {"rel": "hunts", "id": "sibling", "from_kind": True,
+             "participation": "partial",
+             "note": "a mixed ambush; not it alone, corrected"}],
+            "an update restates values only; the qualifiers stand")
+        doc = remove_link(self.store, "slime", "lurker", "hunts", "hero/sibling")
+        self.assertEqual(doc["links"], [])
+
+    def test_the_qualifier_pass_names_hand_edits(self):
+        def plant(links, holder="lurker"):
+            doc = self.store.load(holder)
+            doc["links"] = links
+            self.store.save(doc, propagate=False)
+
+        plant([{"rel": "hunts", "id": "sibling", "from_kind": "yes"}])
+        problems, _ = stored_qualifier_fit(self.store)
+        self.assertTrue(any("carries from_kind 'yes' — a kind field is true or false"
+                            in p for p in problems), problems)
+        plant([{"rel": "hunts", "id": "sibling", "to_kind": 1}])
+        problems, _ = stored_qualifier_fit(self.store)
+        self.assertTrue(any("carries to_kind 1 — a kind field is true or false"
+                            in p for p in problems), problems)
+        plant([{"rel": "hunts", "id": "sibling", "participation": "half"}])
+        problems, _ = stored_qualifier_fit(self.store)
+        self.assertTrue(any("carries participation 'half' — 'partial' is the one value "
+                            "participation takes" in p for p in problems), problems)
+        plant([{"rel": "hunts", "id": "sibling", "participation": "partial",
+                "phase": {"seq": 1}},
+               {"rel": "hunts", "id": "sibling", "phase": {"seq": 2}}])
+        problems, notes = stored_qualifier_fit(self.store)
+        self.assertEqual(problems, [])
+        self.assertTrue(any("stated once with participation 'partial' and once without — "
+                            "partiality usually colours the whole claim" in n
+                            for n in notes), notes)
+        plant([{"rel": "hunts", "id": "sibling", "from_kind": True,
+                "participation": "partial"}])
+        self.assertEqual(stored_qualifier_fit(self.store), ([], []))
+
+    def test_the_export_carries_the_link_whole(self):
+        self.ambush()
+        doc = export_data(self.store)
+        lurker = next(s for s in doc["subjects"] if s["id"] == "lurker")
+        self.assertEqual(lurker["links"], [
+            {"rel": "hunts", "id": "sibling", "from_kind": True,
+             "participation": "partial",
+             "note": "a mixed ambush; not it alone", "source": "the telling, part 1"}],
+            "the export carries links whole, qualifiers with them")
+
+
+class KindAcceptance(unittest.TestCase):
+    """The design's §4.4/§4.5 acceptance on a starter-shaped game with
+    this repo's neutral stand-in names: a beast whose kind ambushed a
+    sibling in part — never the beast alone — and the surfaces
+    answering alike: the data layer, the CLI, the MCP server, and the
+    studio payload."""
+
+    def setUp(self):
+        from tests.helpers import REPO
+
+        self.root = fresh_game(REPO / "depthdriver" / "templates" / "game")
+        cfg = self.root / "depthdriver.toml"
+        cfg.write_text(cfg.read_text(encoding="utf-8").replace("{name}", "Kinds"),
+                       encoding="utf-8")
+        self.game = load_game(self.root)
+        self.store = Store(self.game, Layout.real(self.game))
+        for type_id, subject_id in (("enemy", "lurker"), ("character", "sibling"),
+                                    ("character", "warden")):
+            self.store.create(type_id, subject_id.title(), subject_id)
+        add_link(self.store, "enemy", "lurker", "hunts", "character/sibling",
+                 {"note": "more creatures like it, and others besides",
+                  "source": "the telling, part 1"},
+                 from_kind=True, participation="partial")
+        add_link(self.store, "enemy", "lurker", "hunts", "character/warden",
+                 {"note": "it stalks the warden itself"})
+        self.backend = Backend(self.game)
+
+    def tearDown(self):
+        cleanup(self.root)
+
+    def mcp(self, name, args=None, write=False):
+        req = {"jsonrpc": "2.0", "id": 1, "method": "tools/call",
+               "params": {"name": name, "arguments": args or {}}}
+        out = io.StringIO()
+        serve(self.backend, write=write, inp=io.StringIO(json.dumps(req) + "\n"), out=out)
+        row = json.loads(out.getvalue().splitlines()[0])
+        if "error" in row:
+            return {"error": row["error"]}
+        content = row["result"]["content"]
+        if row["result"].get("isError"):
+            return {"isError": True, "text": content[0]["text"]}
+        return json.loads(content[0]["text"])
+
+    def test_the_acceptance_queries(self):
+        rows = find_links(self.store, from_ref="enemy/lurker", participation="partial")
+        self.assertEqual([r["to"]["id"] for r in rows], ["sibling"],
+                         "the partial query returns the ambush link")
+        rows = find_links(self.store, from_ref="enemy/lurker")
+        self.assertEqual(len(rows), 2)
+        by_target = {r["to"]["id"]: r for r in rows}
+        self.assertEqual((by_target["sibling"]["from_kind"],
+                          by_target["sibling"]["participation"]), (True, "partial"),
+                         "unfiltered, the row still carries the qualifiers")
+        self.assertEqual((by_target["warden"]["from_kind"],
+                          by_target["warden"]["participation"]), (False, None))
+        self.assertEqual([r["to"]["id"] for r in
+                          find_links(self.store, endpoint_kind="from")], ["sibling"])
+        self.assertEqual(find_links(self.store, endpoint_kind="to"), [])
+
+    def test_cli_and_mcp_answer_the_same(self):
+        code, out = run("data", "links", "--game", str(self.root),
+                        "--endpoint-kind", "from", "--json")
+        self.assertEqual(code, 0, out)
+        self.assertEqual(json.loads(out)["links"],
+                         find_links(self.store, endpoint_kind="from"))
+        code, out = run("data", "links", "--game", str(self.root),
+                        "--participation", "partial")
+        self.assertEqual(code, 0, out)
+        self.assertIn("enemy/lurker hunts -> character/sibling "
+                      "(from Lurker's kind; in part)", out)
+        via_mcp = self.mcp("links", {"participation": "partial"})
+        self.assertEqual(via_mcp["links"], find_links(self.store, participation="partial"))
+        code, out = run("data", "link", "--game", str(self.root), "character/warden",
+                        "hunts", "enemy/lurker", "--to-kind",
+                        "--prop", "note=its kind is hunted in turn")
+        self.assertEqual(code, 0, out)
+        self.assertIn("linked character/warden hunts -> enemy/lurker (to lurker's kind)", out)
+        made = self.mcp("link", {"type": "character", "id": "sibling", "rel": "hunts",
+                                 "target": "enemy/lurker", "to_kind": True,
+                                 "props": {"note": "she hunts its kind in turn"}}, write=True)
+        self.assertIn({"rel": "hunts", "id": "lurker", "to_kind": True,
+                       "note": "she hunts its kind in turn"}, made["links"])
+
+    def test_the_studio_payload_carries_the_qualifiers(self):
+        payload = self.backend.show("lurker")
+        rows = [l for l in payload["links"] if l["id"] == "sibling"]
+        self.assertEqual([(l["from_kind"], l["to_kind"], l["participation"], l["direction"])
+                          for l in rows], [(True, False, "partial", "out")])
+        rows = [l for l in payload["links"] if l["id"] == "warden"]
+        self.assertEqual([(l["from_kind"], l["participation"]) for l in rows], [(False, None)],
+                         "the plain link reads plain on the same page")
+        back = self.backend.show("sibling")
+        rows = [l for l in back["links"] if l["id"] == "lurker"]
+        self.assertEqual([(l["rel"], l["from_kind"], l["participation"], l["direction"])
+                          for l in rows], [("hunted_by", True, "partial", "in")],
+                         "the other side's page carries the same claim, pointing in")
+
+    def test_check_names_a_hand_edit(self):
+        from depthdriver.core.check import run_check
+
+        doc = self.store.load("lurker")
+        for link in doc["links"]:
+            if link["id"] == "sibling":
+                link["participation"] = "half"
+        self.store.save(doc, propagate=False)
+        result = run_check(self.game, "test")
+        self.assertTrue(any("carries participation 'half' — 'partial' is the one value "
+                            "participation takes" in p for p in result["problems"]),
+                        result["problems"])
+
+
 class SymmetricRelations(unittest.TestCase):
     """A symmetric relation (its inverse is itself — the minigame's `related`,
     lore to lore) is the one link from both sides: adding it from the other

@@ -22,6 +22,9 @@ prompts:
 - {prompt: "Show me every link in the game that is about this subject — the reports and orders concerning them, whoever sent them to whoever", type: should, expect: [links]}
 - {prompt: "Record the second phase of this pair's story: at first the keeper watched the stepper, then in the later chapters the keeper served them — the serving is phase 2 of the pair's sequence", type: should, expect: [link]}
 - {prompt: "What holds between each pair right now — every pair's current phase, with the superseded phases left out", type: should, expect: [links]}
+- {prompt: "Record that the ambush was by creatures of the lurker's kind, not the lurker itself — and only partly by them: others were involved too, never its kind alone", type: should, expect: [link]}
+- {prompt: "Show me every link in the game whose starting end is a kind rather than the individual creature itself", type: should, expect: [links]}
+- {prompt: "List the links whose claim is only partial — the actor did part of it, with the rest done by others unnamed", type: should, expect: [links]}
 - {prompt: "Record that this pair was checked and no relation holds between them: claim absent, with the search's scope and where the evidence lives", type: should, expect: [pair]}
 - {prompt: "Take the checked-pair record between these two subjects off again — the audit was wrong", type: should, expect: [pair_remove]}
 - {prompt: "List every checked pair in the game whose claim is unattested, and everything checked about this one pair in either direction", type: should, expect: [pairs]}

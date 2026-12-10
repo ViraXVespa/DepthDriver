@@ -308,6 +308,52 @@ mostly prose in `design/`.
   connected count; the typed link form gains optional Phase fields. Phases are *sequence*,
   not time: no timestamps, no intervals, no "as of" engine — and a phase is a state that held
   for a span, not a one-off happening (those are history interactions over standing links).
+- **Kind-level links and partial causation (shipped, relation-model extension slice 4).** A
+  link's end normally names one subject, and the link asserts its claim whole — but a corpus
+  claim can fail on both counts at once: the actor was not this creature but creatures *of its
+  kind*, and even they did not do it alone ("there were others as well"), so a plain binary
+  link overstates the text in exactly the direction the dataset warns against. So a link may
+  carry two more model-level qualifier fields beside `rel` and `id`: **`from_kind` /
+  `to_kind`** (`true`), marking that end as the subject read as **the name of a kind** — the
+  claim is of members of that kind, not of this individual — and **`participation`**, whose
+  one shipped value is `"partial"`: the claim this link makes is part of a larger whole whose
+  remainder exists, is elsewhere, and may stay permanently unnamed. The two are independent
+  (a kind may be a sole cause; an individual may be a partial one), endpoint-neutral (the
+  corpus's kind-level end is the actor, so either end may be kind-level), and structural, not
+  props — available on every relation without declaration, under the same reserved names as
+  the rest of the qualifier family. The kind fields are booleans: there is exactly one
+  alternative reading to mark, and the model builds no quantifier vocabulary (some/all) and
+  no kind subjects or subclassing on one corpus case — the qualifier marks a *reading* of an
+  existing subject and mints nothing. `participation` is qualitative by the same discipline:
+  no percentages, no shares that must sum to one, and no completeness check across a pair's
+  links; it is a claim about causation, not a hedge — a link that merely might be true is an
+  unattested claim (pair records' territory), not a partial one. Writes go through
+  `add_link(..., from_kind=..., to_kind=..., participation=...)` — wrapped by `dd data link
+  --from-kind / --to-kind / --participation partial` and the MCP `link` tool — validating
+  shape only (a kind field is a boolean; participation is `partial` or unstated): which verbs
+  are causal, and whether a claim should have been partial, is the author's statement, not a
+  fit the declarations can judge. The qualifiers are part of what the link *states*, not its
+  identity — restating the same link with different ones refuses like different values, while
+  links differing in `about` or phase may each carry their own (a pair's arc may be kind-level
+  in one phase and individual in another); a kind- or partial-qualified link counts toward
+  its relation's `max` like any other, `remove_link` names it without them, and `update_link`
+  preserves them as it preserves the other qualifiers. `dd check`'s qualifier pass judges
+  their shape — a kind field that is not a boolean, or a participation outside its one value,
+  is a problem — and notes one consistency it can judge: a pair under one relation stated
+  once with `participation: "partial"` and once without is legal but worth an auditor's
+  look, since partiality usually colours the whole claim. Reads: `find_links` gains the
+  `endpoint_kind` filter (`from` / `to` / `any`) and the `participation` filter (`dd data
+  links --endpoint-kind / --participation`, the MCP `links` tool), and **every row carries
+  the qualifiers** — `from_kind`, `to_kind`, `participation` beside the pair and the props —
+  so a caller who never filters still cannot mistake the claim. `graph` states them on the
+  neighbour row in the link's stored frame, beside its direction, and the export carries
+  links whole as always. In the studio, a kind-level endpoint renders as the kind in words
+  (the neighbour named "Lurker's kind", with a `kind` chip on the endpoint; this subject's
+  own kind-level end marked "as its kind") and a partial claim carries an "in part" chip
+  beside the verb, on both endpoints' pages — the phrasing is generated from the qualifiers,
+  so the overstatement cannot reappear as a rendering shortcut; rendering a kind-level or
+  partial link as a plain individual link is a defect. The typed link form gains the three
+  optional fields.
 - **Pair records: checked pairs beside links (shipped, relation-model extension slice 1).** A link
   asserts a relation; it cannot say "these two were checked and there is nothing there" — and an
   audit that searched a body of work for a pair needs exactly that statement to be findable later,

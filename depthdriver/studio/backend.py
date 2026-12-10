@@ -1805,6 +1805,8 @@ class Backend:
         subject_graph = data_graph(self.store, doc["type"], subject_id)
         links = [{"rel": n["rel"], "id": n["id"], **n["props"], "about": n["about"],
                   "phase": n["phase"], "direction": n["direction"],
+                  "from_kind": n["from_kind"], "to_kind": n["to_kind"],
+                  "participation": n["participation"],
                   "type": n["type"], "name": n["name"], "missing": n["type"] is None}
                  for n in subject_graph["neighbours"]]
         stills = self.stills(doc)

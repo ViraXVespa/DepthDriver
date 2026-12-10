@@ -78,10 +78,17 @@ PAIR_RECORD_FIELDS = ("with", "claim", "about_rel", "scope", "note", "source")
 # The names are reserved: a game declaring a prop with one of these names
 # has made a collision the model cannot read unambiguously, and `dd check`
 # names it (see `stored_link_fit`). `about` landed with extension slice 2
-# (#839) and `phase` lands with slice 3 (#840); the rest of the family is
-# named here once, so the reservation and `_props_of` cover the whole
-# family from the start.
+# (#839), `phase` with slice 3 (#840), and the kind fields and
+# `participation` with slice 4 (#841), completing the family; the names
+# were reserved from slice 2 on, so the reservation and `_props_of`
+# covered the whole family before every member landed.
 LINK_QUALIFIERS = ("about", "phase", "from_kind", "to_kind", "participation")
+# The `participation` qualifier's whole vocabulary (#841, design §4.2):
+# a link's claim is part of a larger whole whose remainder is elsewhere
+# and unstated. `partial` is the only value the model ships — it is
+# qualitative by design: no percentages, no shares that must sum to
+# one, and the remainder is allowed to stay permanently unknown.
+PARTICIPATION_VALUES = ("partial",)
 LORE_EXTS = (".md", ".markdown")
 MAX_LORE_BYTES = 1_000_000  # a markdown lore file is small; anything bigger is refused in plain words
 
@@ -790,6 +797,45 @@ def _check_phase(phase: object) -> dict:
     return stored
 
 
+def _check_kind_flag(value: object, field: str) -> bool:
+    """A stated kind flag (`from_kind` / `to_kind`, #841) as a boolean:
+    True says that end of the link names a kind — the subject as the
+    name of a class of beings — not the individual. Unstated (None) is
+    the individual, as links have always read. Anything that is not
+    true or false refuses in plain words: there is exactly one
+    alternative reading to mark, so the field is a boolean and the
+    model builds no quantifier vocabulary on it."""
+    if value is None:
+        return False
+    if not isinstance(value, bool):
+        raise ValueError(f"link field {field!r} must be true or false: true says that end "
+                         f"of the link names a kind, not the individual")
+    return value
+
+
+def _check_participation(value: object) -> str | None:
+    """A stated `participation` (#841) as it should be stored: the one
+    shipped value, or None when unstated (the link asserts as stated,
+    unqualified). The value is a claim about causation — the event is
+    attested and this link carries part of it — never a percentage or
+    a share, so any other word refuses, naming the one value."""
+    if value is None:
+        return None
+    if value not in PARTICIPATION_VALUES:
+        raise ValueError(f"a link's participation is 'partial' or unstated — {value!r} is "
+                         f"not a value it takes; 'partial' says the link carries part of "
+                         f"the claim and the rest is elsewhere, never a percentage")
+    return value
+
+
+def _participation_of(link: dict) -> str | None:
+    """A stored link's participation, well-formed: the shipped value,
+    or None. Anything else (unstated, a hand-edited word) reads as
+    None — reads never judge a stored link; the sweep names the shape."""
+    value = link.get("participation")
+    return value if value in PARTICIPATION_VALUES else None
+
+
 def _link_matching(links: list, rel_id: str, other_id: str, about: str | None,
                    seq: int | None = None) -> dict | None:
     """The stored link with this relation to this subject carrying this
@@ -844,7 +890,9 @@ def _check_about(store: Store, about: str, type_id: str, subject_id: str,
 
 def add_link(store: Store, type_id: str, subject_id: str, rel_id: str,
              target: str, props: dict | None = None, by: str | None = None,
-             about: str | None = None, phase: dict | None = None) -> dict:
+             about: str | None = None, phase: dict | None = None,
+             from_kind: bool = False, to_kind: bool = False,
+             participation: str | None = None) -> dict:
     """Link one subject to another. Stored once, on the `from` record.
 
     `target` is `type/id`. When the game declares the relation, both ends
@@ -871,6 +919,29 @@ def add_link(store: Store, type_id: str, subject_id: str, rel_id: str,
     An unphased link is a standing link: it asserts without a time bound
     and coexists with the pair's phases. A phased link counts toward
     the relation's `max` like any other link of it.
+
+    `from_kind` / `to_kind` (extension slice 4, #841) mark an end of
+    the link as naming a **kind**, not the individual: the subject as
+    the name of a class of beings, so the claim is of members of that
+    kind. They are booleans — there is exactly one alternative reading
+    to mark, and the model builds no quantifier vocabulary (some/all)
+    on it — and they are endpoint-neutral: the corpus's kind-level end
+    is the actor, so either end may carry one. Absent, an end is the
+    individual, as links have always read. `participation` (also
+    #841) states that the claim this link makes is only **part** of
+    the whole it belongs to — the remainder exists, is elsewhere, and
+    may stay permanently unnamed; its one shipped value is
+    `"partial"`, qualitative, never a percentage or a share. Neither
+    half implies the other: a kind may be a sole cause, an individual
+    a partial one. Both are link fields, not props — available on
+    every relation without declaration — and both are part of what
+    the link *states*: restating the same link with different kind
+    flags or a different participation refuses like different values,
+    while links that differ in `about` or phase may each carry their
+    own (a pair's arc may be kind-level in one phase and individual
+    in another). The model validates their shape only; which verbs
+    are causal, and whether a claim should have been partial, is the
+    author's statement to make, not a fit the declarations can judge.
 
     A symmetric relation (its inverse is itself, like `related`) is the one
     link from both sides: when the target's record already holds it pointing
@@ -901,10 +972,17 @@ def add_link(store: Store, type_id: str, subject_id: str, rel_id: str,
                  if about is not None else None)
     phase_stored = _check_phase(phase) if phase is not None else None
     seq = phase_stored["seq"] if phase_stored is not None else None
+    from_kind_stated = _check_kind_flag(from_kind, "from_kind")
+    to_kind_stated = _check_kind_flag(to_kind, "to_kind")
+    participation_stored = _check_participation(participation)
     props = _check_props(rel, dict(props or {}))
     link = {"rel": rel_id, "id": target_id,
             **({"about": about_ref} if about_ref is not None else {}),
-            **({"phase": phase_stored} if phase_stored is not None else {}), **props}
+            **({"phase": phase_stored} if phase_stored is not None else {}),
+            **({"from_kind": True} if from_kind_stated else {}),
+            **({"to_kind": True} if to_kind_stated else {}),
+            **({"participation": participation_stored}
+               if participation_stored is not None else {}), **props}
     about_words = f" about {about_ref}" if about_ref is not None else ""
     phase_words = f" (phase {seq})" if seq is not None else ""
     if link in doc["links"]:
@@ -915,7 +993,14 @@ def add_link(store: Store, type_id: str, subject_id: str, rel_id: str,
     if is_symmetric(rel):
         back = _link_matching(other["links"], rel_id, subject_id, about_ref, seq)
         if back is not None:
-            if _props_of(back) == props:
+            # The stored copy states its ends from its own holder's
+            # side: its from end is this link's target and its to end
+            # is this subject, so the kind flags compare swapped;
+            # participation is the link's own and compares as stated.
+            if (_props_of(back) == props
+                    and (back.get("from_kind") is True) == to_kind_stated
+                    and (back.get("to_kind") is True) == from_kind_stated
+                    and _participation_of(back) == participation_stored):
                 return doc  # the pair is already linked; the one stored copy is the link
             raise ValueError(f"{subject_id} already links {rel_id} to {target_id}{about_words}"
                              f"{phase_words} (with different values)")
@@ -1048,7 +1133,10 @@ def update_link(store: Store, type_id: str, subject_id: str, rel_id: str,
     and `phase` are the link's identity, not its values, so an update
     states them to say *which* link is meant — never to change them.
     (Changing what a link is about, or which phase it is, is removing
-    it and adding the new one.)
+    it and adding the new one.) The kind flags and `participation`
+    (#841) are likewise part of what the link states, not values an
+    update restates: an update preserves them as it finds them, and
+    changing them is the same remove-and-add.
 
     The link is stored once, so the copy this names is the one on this
     subject's record. A symmetric relation's link may instead be stored
@@ -1288,6 +1376,15 @@ def graph(store: Store, type_id: str, subject_id: str) -> dict:
     is its own link — which phase is the pair's present one is
     `find_links(phase="current")`'s answer, and the studio's grouped
     row, not this read's to collapse.
+
+    A neighbour whose link carries a kind-level end (#841) states it
+    on the row: `from_kind` / `to_kind` say which end of the stored
+    link names a kind rather than the individual, and `participation`
+    carries the share the link claims in its whole ("partial", or
+    None). The fields are the link's own, stated in its stored frame
+    beside the row's `direction` — the qualifier is part of the claim,
+    so no reading of the row may drop it and mistake a kind-level or
+    partial claim for a plain individual one.
     """
     doc = get(store, type_id, subject_id)
     relations = load_relations(store.game)
@@ -1307,6 +1404,9 @@ def graph(store: Store, type_id: str, subject_id: str) -> dict:
                            "name": entry.get("name"), "direction": direction,
                            "props": _props_of(link),
                            "phase": link.get("phase") if _phase_seq(link) is not None else None,
+                           "from_kind": link.get("from_kind") is True,
+                           "to_kind": link.get("to_kind") is True,
+                           "participation": _participation_of(link),
                            "about": {"id": about_ref[1],
                                      "type": (about_entry or {}).get("type") or about_ref[0],
                                      "name": (about_entry or {}).get("name")}
@@ -1370,7 +1470,8 @@ def find_links(store: Store, rel: str | None = None, prop: str | None = None,
                value: object = None, from_ref: str | None = None,
                to_ref: str | None = None, from_type: str | None = None,
                to_type: str | None = None, about_ref: str | None = None,
-               phase: object = None) -> list[dict]:
+               phase: object = None, endpoint_kind: str | None = None,
+               participation: str | None = None) -> list[dict]:
     """Every stored link in the game matching all the filters given.
 
     The whole-game link query `graph` cannot answer (it reads one subject
@@ -1404,11 +1505,25 @@ def find_links(store: Store, rel: str | None = None, prop: str | None = None,
     condition tests it; anything else stated as `phase` refuses in
     plain words.
 
+    The `endpoint_kind` and `participation` filters (#841) read a
+    link's kind-level ends and its share in its claim.
+    `endpoint_kind="from"` answers links whose from end names a kind,
+    `"to"` those whose target end does, and `"any"` either; anything
+    else refuses in plain words. `participation="partial"` answers
+    links carrying that qualifier — the one value it takes, so any
+    other stated value refuses, naming it. Neither is a prop, so no
+    prop condition tests them.
+
     Each result names the from-subject, the relation, the target, what
     the link is about when it is about a subject (else None), the
-    link's phase when it is phased (else None), and the link's whole
-    props: `{"from": row, "rel": rel_id, "to": row, "about": row |
-    None, "phase": {...} | None, "props": {...}}`, where a row is the
+    link's phase when it is phased (else None), whether each end
+    names a kind (`from_kind` / `to_kind`), the link's participation
+    ("partial", else None), and the link's whole props:
+    `{"from": row, "rel": rel_id, "to": row, "about": row |
+    None, "phase": {...} | None, "from_kind": bool, "to_kind": bool,
+    "participation": "partial" | None, "props": {...}}` — a caller who
+    never filters on the qualifiers still cannot mistake the claim,
+    because the rows carry them whenever a link does. A row is the
     public summary `row()` gives (a target whose record is gone reads
     with no type or name; an about-subject gone reads with the type its
     reference names and no name — the sweep names the absence). A link
@@ -1438,6 +1553,12 @@ def find_links(store: Store, rel: str | None = None, prop: str | None = None,
             phase_mode, phase_seq = "seq", phase
         else:
             raise ValueError("phase must be 'any', 'phased', 'current' or a phase number")
+    if endpoint_kind is not None and endpoint_kind not in ("from", "to", "any"):
+        raise ValueError("endpoint_kind must be 'from', 'to' or 'any' — which end of the "
+                         "link names a kind")
+    if participation is not None and participation not in PARTICIPATION_VALUES:
+        raise ValueError("participation must be 'partial' — the one value it takes — "
+                         "or unstated")
     docs: dict[str, dict] = {}
     for entry in store.list_subjects():
         try:
@@ -1486,6 +1607,17 @@ def find_links(store: Store, rel: str | None = None, prop: str | None = None,
                 key = (min(doc["id"], target_id), max(doc["id"], target_id))
                 if pair_latest.get(key) != seq:
                     continue
+            from_kind = link.get("from_kind") is True
+            to_kind = link.get("to_kind") is True
+            if endpoint_kind == "from" and not from_kind:
+                continue
+            if endpoint_kind == "to" and not to_kind:
+                continue
+            if endpoint_kind == "any" and not (from_kind or to_kind):
+                continue
+            link_participation = _participation_of(link)
+            if participation is not None and link_participation != participation:
+                continue
             props = _props_of(link)
             if prop is not None:
                 if prop not in props:
@@ -1507,6 +1639,8 @@ def find_links(store: Store, rel: str | None = None, prop: str | None = None,
                                  ({"id": link_about[1], "type": link_about[0],
                                    "name": None, "tags": []} if link_about is not None else None),
                         "phase": link.get("phase") if seq is not None else None,
+                        "from_kind": from_kind, "to_kind": to_kind,
+                        "participation": link_participation,
                         "props": props})
     out.sort(key=lambda r: (r["from"]["type"], r["from"]["id"], r["to"]["id"],
                             (r["phase"] or {}).get("seq") or 0, r["rel"],
@@ -2043,8 +2177,9 @@ def stored_qualifier_fit(store: Store) -> tuple[list[str], list[str]]:
     for `dd check`.
 
     The qualifier pass beside `stored_link_fit` and `stored_pair_fit`,
-    built by extension slice 2 (#839) for `about` and extended by slice
-    3 (#840) for `phase`, on the same pass. A qualifier is the model's
+    built by extension slice 2 (#839) for `about`, extended by slice
+    3 (#840) for `phase` and by slice 4 (#841) for the kind fields
+    and `participation`, on the same pass. A qualifier is the model's
     own field, not the game's, so this pass runs in every game —
     declared relations or not — the way the pair-record pass does.
     Aboutness is either well-formed or it isn't: a stored link whose
@@ -2055,8 +2190,17 @@ def stored_qualifier_fit(store: Store) -> tuple[list[str], list[str]]:
     pair's phased links at one seq, is a problem — but a gap in a
     pair's sequence is only a note: phases run 1, 3 may mean a missing
     phase or one that never existed, and the model cannot judge which.
-    Reads never judge a stored link, so a hand edit is the only way
-    these arrive — and until this pass, nothing named them.
+    The kind fields and `participation` are judged on shape alone —
+    a kind field that is not a boolean, or a participation outside
+    its one shipped value, is a problem; whether a claim *should*
+    have been kind-level or partial is an audit judgement over
+    sources, never a fit this pass names. One consistency it can
+    judge is a note: one pair under one relation stated once with
+    `participation: "partial"` and once without (across its phases
+    or abouts) is legal, but partiality usually colours the whole
+    claim, so the mix is worth an auditor's look. Reads never judge
+    a stored link, so a hand edit is the only way these arrive — and
+    until this pass, nothing named them.
     """
     docs: dict[str, dict] = {}
     for entry in store.list_subjects():
@@ -2067,6 +2211,7 @@ def stored_qualifier_fit(store: Store) -> tuple[list[str], list[str]]:
     problems: list[str] = []
     notes: list[str] = []
     phases_by_pair: dict[tuple[str, str], dict[int, list[str]]] = {}
+    participation_by_claim: dict[tuple[str, str, str], list[bool]] = {}
     for sid in sorted(docs):
         doc = docs[sid]
         stype = doc["type"]
@@ -2097,6 +2242,22 @@ def stored_qualifier_fit(store: Store) -> tuple[list[str], list[str]]:
                     else:
                         key = (min(sid, target_id), max(sid, target_id))
                         phases_by_pair.setdefault(key, {}).setdefault(seq, []).append(where)
+            if "from_kind" in link or "to_kind" in link or "participation" in link:
+                target = docs.get(target_id)
+                tname = f"{target['type']}/{target_id}" if target is not None else target_id
+                where = f"{stype}/{sid}: link {rel_id!r} to {tname}"
+                for field in ("from_kind", "to_kind"):
+                    if field in link and not isinstance(link[field], bool):
+                        problems.append(f"{where} carries {field} {link[field]!r} — a kind "
+                                        f"field is true or false: true says that end names "
+                                        f"a kind, not the individual")
+                if ("participation" in link
+                        and link["participation"] not in PARTICIPATION_VALUES):
+                    problems.append(f"{where} carries participation "
+                                    f"{link['participation']!r} — 'partial' is the one "
+                                    f"value participation takes")
+            participation_by_claim.setdefault((sid, rel_id, target_id), []).append(
+                _participation_of(link) is not None)
             if "about" not in link:
                 continue
             target = docs.get(target_id)
@@ -2133,6 +2294,14 @@ def stored_qualifier_fit(store: Store) -> tuple[list[str], list[str]]:
             gaps = ", ".join(str(n) for n in missing)
             notes.append(f"{names}: phases run {', '.join(str(s) for s in seqs)} — "
                          f"phase {gaps} may be missing or may never have existed")
+    for (sid, rel_id, target_id), stated in sorted(participation_by_claim.items()):
+        if len(stated) > 1 and len(set(stated)) > 1:
+            target = docs.get(target_id)
+            tname = f"{target['type']}/{target_id}" if target is not None else target_id
+            notes.append(f"{docs[sid]['type']}/{sid}: link {rel_id!r} to {tname} is stated "
+                         f"once with participation 'partial' and once without — "
+                         f"partiality usually colours the whole claim, so the mix is "
+                         f"worth an auditor's look")
     return problems, notes
 
 
