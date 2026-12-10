@@ -239,9 +239,10 @@ def plan(game, kind: str, *, type_id: str, step: str, subject: str | None = None
     """Everything up to the queue. `names` maps local files to ComfyUI input names (after upload); missing
     entries use the file name, which is what a dry run shows.
 
-    `field_keys` names which of `fields` compose speaks as the subject's own words (default: every
-    string field); a caller whose `prompt` already carries those words passes [] so they are not
-    appended a second time.
+    `field_keys` names which of `fields` compose speaks as the subject's own words (default: the
+    step's declared prose fields — kind long or text; a step's data fields, a directions choice
+    among them, are never spoken); a caller whose `prompt` already carries those words passes []
+    so they are not appended a second time.
 
     `settings` is the adjust panel's numeric settings (seed, steps, strength, width, height). Each one
     becomes the matching DD:<key> value, so it only reaches a workflow that takes that input; a

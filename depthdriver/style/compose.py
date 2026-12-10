@@ -4,6 +4,15 @@ Order (docs/CONFIG.md): ``[style].prompt``, then ``[style.types.<type>]`` (exten
 recipe prompt, then the subject's own words, then the adjust-panel text. Negatives combine the same way.
 Workflow prompt nodes are saved empty, so this is the only place prompt text comes from.
 
+The subject's own words are the step's declared prose fields — the fields the type declares with
+kind ``long`` or ``text``, in declared order — plus any words a caller put in the fields dict
+under a key the step does not declare at all (the studio's view runs add the view's `shows`
+text that way, and it is the caller's to speak). What never speaks is a field the step declares
+as data — a choice, a count, a pick, a table: data is consumed by the machinery as values, and
+composing it raw put the animation step's ``directions`` choice at the end of its prompt as a
+bare "1" (issue #1020). A type that wants a setting spoken declares a prose field for it — the
+character type's animation step does exactly that with its "Prompt for every clip" long field.
+
 One exception, declared by the recipe itself: a recipe carrying ``lock: false`` composes without the
 style layer — its ask stands with only the subject's own words and the adjust text behind it, and its
 own negative alone. That is for a step whose ask fills the whole frame (a seamless material), which
@@ -64,6 +73,37 @@ def subject_words(fields: dict | None, keys: list[str] | None = None) -> str:
     return _join(*(fields.get(k) for k in keys if isinstance(fields.get(k), str)))
 
 
+# The field kinds that are prose — words a person wrote for a model to read.
+# Every other kind (choice, multi, bool, number, table, group, subject, ...)
+# is data: settings and picks the machinery consumes as values, never as text.
+PROSE_KINDS = ("long", "text")
+
+
+def spoken_keys(game, type_id: str, step: str, fields: dict | None) -> list[str] | None:
+    """The field keys compose speaks as the subject's own words for one step.
+
+    The step's declared prose fields (kind `long` or `text`), in the order the type
+    declares them, then any string a caller put in `fields` under a key the step
+    does not declare — a caller's own words for this run, which are the caller's
+    to speak. A field the step declares as data (any other kind) is never spoken,
+    however it is stored: a choice stored as the string "1" is a value for the
+    machinery, not prose (issue #1020).
+
+    None when the game declares no such step — a caller composing for a step no
+    type declares (the review driver's synthetic step is one) keeps the standing
+    fallback of every string field."""
+    try:
+        spec = game.step_spec(type_id, step)
+    except (KeyError, TypeError, AttributeError):
+        return None
+    declared = {f["key"]: f.get("kind") for f in spec.get("fields") or []
+                if isinstance(f, dict) and f.get("key")}
+    keys = [key for key, kind in declared.items() if kind in PROSE_KINDS]
+    keys += [key for key, value in (fields or {}).items()
+             if key not in declared and isinstance(value, str)]
+    return keys
+
+
 def compose(game, type_id: str, step: str, *, kind: str = "still", fields: dict | None = None,
             field_keys: list[str] | None = None, adjust: str = "", prompt: str | None = None,
             negative: str | None = None, use_refs: bool | None = None,
@@ -74,6 +114,10 @@ def compose(game, type_id: str, step: str, *, kind: str = "still", fields: dict 
     Reference pictures from the style lock attach only to kinds listed in ``[style].apply_refs_to`` unless
     `use_refs` says otherwise (More settings). `loras` is the style lock's LoRA list, in order: the first
     one reaches a workflow that takes DD:lora, the rest are dropped, never faked.
+
+    `field_keys` names which of `fields` are spoken as the subject's own words; the default
+    (None) speaks the step's declared prose fields and any caller-added words, never its
+    declared data fields (see `spoken_keys`).
 
     A recipe declaring `lock: false` stands its ask without the style layer (see the module note): no
     lock prompt in front, no lock negative, no lock reference pictures. The palette and the LoRAs still
@@ -86,6 +130,8 @@ def compose(game, type_id: str, step: str, *, kind: str = "still", fields: dict 
     recipes and are never expanded."""
     style = game.style_for(type_id)
     recipe = game.recipe(type_id, step) or {}
+    if field_keys is None:
+        field_keys = spoken_keys(game, type_id, step, fields)
     body = expand_tags(prompt if prompt is not None else recipe.get("prompt"), tags_pool, known_rels)
     avoid = expand_tags(negative if negative is not None else recipe.get("negative"), tags_pool, known_rels)
     # The recipe's own declaration that its ask stands without the style lock

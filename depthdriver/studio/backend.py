@@ -5084,8 +5084,7 @@ class Backend:
                               dest=folder, type_id=doc["type"], step=step, subject=subject_id,
                               # field_keys=[]: the body above already carries the
                               # subject's words, so compose must not append the
-                              # step's fields (every string field, choices included)
-                              # behind it a second time.
+                              # step's own words behind it a second time.
                               fields=fields, field_keys=[], images=[key_path],
                               adjust=strip_words if user_prompt else "",
                               prompt=user_prompt or body,
