@@ -107,11 +107,15 @@ class Constructions(unittest.TestCase):
         d = Path(self.dir.name)
         for recipe in construct.RECIPES:
             with self.subTest(recipe=recipe):
+                # The figure's leg mass stands on its left; the limb
+                # construction names the side it cuts, as harvest does.
+                side = "left" if recipe == "limb_removed" else None
                 out = construct.build(recipe, self.base, d / f"{recipe}.glb",
-                                      gates=self.gates)
+                                      gates=self.gates, side=side or "right")
                 settled = construct.verify_construction(
                     recipe, out, self.reference,
-                    declared_parts=["head", "arm", "leg"], gates=self.gates)
+                    declared_parts=["head", "arm", "leg"], gates=self.gates,
+                    side=side)
                 self.assertEqual(settled["outcome"], cor.CORROBORATED,
                                  (recipe, settled))
 

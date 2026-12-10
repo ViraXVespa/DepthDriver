@@ -65,21 +65,26 @@ def headless(pts: np.ndarray, faces: np.ndarray) -> tuple[np.ndarray, np.ndarray
 
 def limb_removed(pts: np.ndarray, faces: np.ndarray, side: str = "right"
                  ) -> tuple[np.ndarray, np.ndarray]:
-    """Cut one arm: the faces out on one side through the arm band —
-    far enough from the body's centre, in height units, that the
-    silhouette's reach on that side falls the way the missing-part
-    check reads."""
+    """Cut one leg at the hip: every face on the chosen side of the
+    body's centre plane through the lower body goes, so what remains
+    stands on one leg. The leg is the limb this construction removes
+    because the leg is the limb the checks can settle on a real
+    generated mesh: a removed leg empties its side of the leg region,
+    a mass reading that holds against the case's input-silhouette
+    reference. A removed ARM cannot be settled that way today — the
+    arm check reads reach band by band, a generated torso sits wider
+    than its input silhouette in nearly every band, and the one band
+    the arm occupied cannot carry the reading (found at this set's
+    enrolment; the evidence and the numbers are on #830)."""
     ymin, ymax, height = _frame(pts)
     centre_x = (float(pts[:, 0].min()) + float(pts[:, 0].max())) / 2.0
-    frac = _top_frac(pts)
+    sign = 1.0 if side == "right" else -1.0
     centroids = pts[faces].mean(axis=1)
-    cfrac = (ymax - centroids[:, 1]) / height
-    reach = (centroids[:, 0] - centre_x) / height
-    if side == "right":
-        out = (cfrac >= 0.22) & (cfrac <= 0.58) & (reach >= 0.13)
-    else:
-        out = (cfrac >= 0.22) & (cfrac <= 0.58) & (reach <= -0.13)
-    keep = [f for i, f in enumerate(faces) if not out[i]]
+    offset = sign * (centroids[:, 0] - centre_x) / height
+    frac = _top_frac(pts)
+    cfrac = frac[faces].mean(axis=1)
+    out = (offset > 0.02) & (cfrac >= 0.50)
+    keep = faces[~out]
     return _prune(pts, np.array(keep, dtype=np.int64))
 
 
@@ -200,16 +205,19 @@ def build(recipe: str, base_glb: Path, out_glb: Path, **kw) -> Path:
 
 
 def verify_construction(recipe: str, glb_path: Path, reference_path: Path | None,
-                        *, declared_parts=None, gates: dict | None = None) -> dict:
+                        *, declared_parts=None, gates: dict | None = None,
+                        side: str | None = None) -> dict:
     """The enrolment gate for a construction: the corroboration check
     for the recipe's claim class, run on the constructed mesh, must end
     CORROBORATED. Returns the settled claim (its outcome is the
     verdict on the construction)."""
     ctx = cor.load_context(Path(glb_path), reference_path)
     cls = EXPECTED_CLASS[recipe]
-    part = {"headless": "head", "limb_removed": "arm",
+    part = {"headless": "head", "limb_removed": "leg",
             "duplicated_part": "head", "proportion_break": "head"}.get(recipe)
-    claim = {"class": cls, "part": part, "side": None, "direction": "high" if cls == "proportion" else None,
+    claim = {"class": cls, "part": part,
+             "side": side if recipe == "limb_removed" else None,
+             "direction": "high" if cls == "proportion" else None,
              "view": None, "text": f"construction recipe {recipe}"}
     return cor.check_claim(claim, ctx, declared_parts=declared_parts, gates=gates,
                            one_body=True)
