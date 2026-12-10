@@ -13,7 +13,7 @@ import { CATEGORIES, categoryOf } from "./categories";
 import { inputView, outputView } from "./media";
 import {
   ItemPair, KnownBlock, NotesBlock, RecordKids, RowHead, StandingAsk, StateBadge,
-  methodLine, reviewAskOf, sharedAskOf, sharedInputsOf,
+  reviewAskOf, sharedAskOf, sharedInputsOf,
 } from "./record";
 import type { SmokeRow } from "./types";
 import { faceQualifier, useSmokeUi } from "./ui";
@@ -190,7 +190,6 @@ function ReviewGroupSection({
           {sharedAsk ? (
             <>
               <StandingAsk title="What was asked of all of them" ask={sharedAsk} />
-              {rows[0]?.ask ? <p className="small muted">{methodLine(rows[0].ask)}</p> : null}
             </>
           ) : (
             <p className="small muted">These cases were not all asked the same thing — each case below carries its own ask.</p>

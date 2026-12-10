@@ -24,7 +24,7 @@ import {
   CORROBORATION_AUTHOR,
 } from "./categories";
 import { artifactView, inputView, itemPair, outputView } from "./media";
-import type { ArtifactRef, SmokeAsk, SmokeEntry, SmokeNote, SmokeRow, Suspicion } from "./types";
+import type { ArtifactRef, SmokeEntry, SmokeNote, SmokeRow, Suspicion } from "./types";
 import { Badge, duration, faceQualifier, human, useSmokeUi, when } from "./ui";
 
 // What a state means, where it is not obvious from the word itself.
@@ -123,29 +123,11 @@ export function askKey(row: SmokeRow): string | null {
   return JSON.stringify([a.prompt || null, a.negative || null, a.pictures || [], a.mask || null, a.mesh || null]);
 }
 
-// Fixture names are the case layer's words for its test pictures; the
-// page names them plainly. (Browse furniture only — the review item
-// carries no fixture line at all, issue #852 point 2.)
-const FIXTURE_WORDS: Record<string, string> = {
-  card: "the test card", guide: "the guide render",
-  silhouette: "the test silhouette", mesh: "the test mesh",
-};
-const fixtureWord = (name: string): string => FIXTURE_WORDS[name] || `the ${name}`;
-
-// How the shared ask was fed, in one plain line.
-export function methodLine(ask: SmokeAsk): string {
-  const bits: string[] = [];
-  const pics = ask.pictures || [];
-  if (pics.length) {
-    const counts = new Map<string, number>();
-    for (const p of pics) counts.set(p, (counts.get(p) || 0) + 1);
-    const words = [...counts].map(([p, n]) => (n > 1 ? `${fixtureWord(p)}, in ${n} slots` : fixtureWord(p)));
-    bits.push(`Fed ${words.join(" and ")}`);
-  } else bits.push("Fed words only — no input picture");
-  if (ask.mask) bits.push("a mask over the centre of the picture");
-  if (ask.mesh) bits.push(`${fixtureWord(ask.mesh)} to work on`);
-  return bits.join(", ") + ".";
-}
+// What a group was fed is shown, never captioned: the given
+// pictures stand in the group itself, and a member whose inputs
+// differ says so in its own record. (The fixture-naming line —
+// "Fed the test card…" — was #852 point 2: superfluous where the
+// picture stands right there. It renders nowhere on this surface.)
 
 // The inputs a set of rows shares, when they share any: every member
 // that has run as its test now stands must have been fed, and all of
