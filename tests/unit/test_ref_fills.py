@@ -22,6 +22,7 @@ from depthdriver.data import (add_ref, approve_fill, auto_accept_families,
                               subject_fills)
 from depthdriver.drivers import ref_fill
 from tests.helpers import cleanup, fresh_game
+from tests.unit.test_data_refs import run
 
 
 def png(path: Path, size: int = 8) -> Path:
@@ -378,6 +379,89 @@ class Pipeline(TemplateBase):
             self.run_it(only=["detail/face"], generate=copying_generate(made),
                         ask=scripted_ask())
         self.assertEqual(made, [])
+
+
+class Cli(FillsBase):
+    """The fill verbs from the command line: list, approve, reject — and
+    the tree showing a waiting fill on its slot."""
+
+    def propose(self):
+        made = png(self.root / "depthdriver" / "subjects" / "hero" / "hero"
+                   / "refs" / "identity-side.png")
+        record_fill(self.store, "hero", "hero",
+                    {"family": "identity", "slot": "side", "state": "proposed",
+                     "path": "subjects/hero/hero/refs/identity-side.png",
+                     "from": "subjects/hero/hero/pool/sheet.png"})
+        return made
+
+    def test_the_tree_shows_a_waiting_fill_and_the_verbs_settle_it(self):
+        self.propose()
+        code, out = run("data", "refs", "--game", str(self.root), "hero/hero")
+        self.assertEqual(code, 0, out)
+        self.assertIn("a generated fill waits for your word (identity-side.png)", out)
+        self.assertIn("1 fills waiting", out)
+        code, out = run("data", "refs-fills", "--game", str(self.root), "hero/hero")
+        self.assertEqual(code, 0, out)
+        self.assertIn("identity/side: waiting for your word", out)
+        code, out = run("data", "refs-fill-approve", "--game", str(self.root),
+                        "hero/hero", "identity/side")
+        self.assertEqual(code, 0, out)
+        self.assertIn("is now in hero/hero's pool at identity/side", out)
+        code, out = run("data", "refs-fills", "--game", str(self.root), "hero/hero")
+        self.assertIn("identity/side: approved — in the pool", out)
+
+    def test_reject_from_the_command_line_keeps_the_reason(self):
+        self.propose()
+        code, out = run("data", "refs-fill-reject", "--game", str(self.root),
+                        "hero/hero", "identity-side.png", "she faces front, not side")
+        self.assertEqual(code, 0, out)
+        self.assertIn("rejected identity/side: she faces front, not side", out)
+        code, out = run("data", "refs", "--game", str(self.root), "hero/hero")
+        self.assertIn("(last try: rejected — she faces front, not side)", out)
+
+    def test_a_refusal_prints_plain_words_and_exits_1(self):
+        code, out = run("data", "refs-fill-approve", "--game", str(self.root),
+                        "hero/hero", "identity/side")
+        self.assertEqual(code, 1)
+        self.assertIn("no fill 'identity/side' waits", out)
+
+
+class Mcp(FillsBase):
+    def call(self, name, args=None, write=False):
+        import io
+        import json
+
+        from depthdriver.mcp.server import serve
+        from depthdriver.studio.backend import Backend
+        req = {"jsonrpc": "2.0", "id": 1, "method": "tools/call",
+               "params": {"name": name, "arguments": args or {}}}
+        out = io.StringIO()
+        serve(Backend(self.game), write=write, inp=io.StringIO(json.dumps(req) + "\n"),
+              out=out)
+        row = json.loads(out.getvalue().splitlines()[0])
+        content = row["result"]["content"]
+        if row["result"].get("isError"):
+            return {"isError": True, "text": content[0]["text"]}
+        return json.loads(content[0]["text"])
+
+    def test_fills_read_and_the_settle_verbs_need_write_mode(self):
+        png(self.root / "depthdriver" / "subjects" / "hero" / "hero"
+            / "refs" / "identity-side.png")
+        record_fill(self.store, "hero", "hero",
+                    {"family": "identity", "slot": "side", "state": "proposed",
+                     "path": "subjects/hero/hero/refs/identity-side.png",
+                     "from": "subjects/hero/hero/pool/sheet.png"})
+        got = self.call("refs_fills", {"type": "hero", "id": "hero"})
+        self.assertEqual([f["state"] for f in got["fills"]], ["proposed"])
+        refused = self.call("refs_fill_approve",
+                            {"type": "hero", "id": "hero", "name": "identity/side"})
+        self.assertTrue(refused.get("isError"), refused)
+        doc = self.call("refs_fill_approve",
+                        {"type": "hero", "id": "hero", "name": "identity/side"}, write=True)
+        self.assertEqual(doc["refs"]["pool"][-1]["source"], "generated")
+        refused = self.call("refs_fill",
+                            {"type": "hero", "id": "hero", "only": ["detail/face"]})
+        self.assertTrue(refused.get("isError"), refused)
 
 
 if __name__ == "__main__":
