@@ -995,7 +995,14 @@ class Backend:
         doc = smoke_watch.status()
         if doc is None:
             return None
-        return {"started": doc.get("started"), "activity": doc.get("activity")}
+        # "code" is the checkout stamp of the code the watch is
+        # running, from its lock (issue #833): the page names it
+        # beside its own code stamp, so a watch on different code
+        # from the page is visible as exactly that. A watch from
+        # before code recording holds no stamp; the field is then
+        # None and the page names nothing for it.
+        return {"started": doc.get("started"), "activity": doc.get("activity"),
+                "code": doc.get("code")}
 
     def _smoke_payload(self, doc: dict) -> dict:
         from depthdriver.smoke import coverage as smoke_coverage
@@ -1027,6 +1034,7 @@ class Backend:
 
         counts = cov["counts"]
         return {"simulated": self.simulated, "watcher": self._watcher_state(),
+                "code": cov["code"],
                 "counts": counts, "flagged": cov["flagged"],
                 "vl_flagged": cov["vl_flagged"],
                 "reviewers": smoke_coverage.reviewer_reliability(doc),
