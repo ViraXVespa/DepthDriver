@@ -195,7 +195,9 @@
    rule closes the working area off from the browser — and none of
    them wears a card or a border of its own. */
 .smoke-surface .smoke-review-node { min-width: 0; padding: 10px 2px 2px;
+  scroll-margin-top: calc(var(--header-h) + var(--banner-h) + 60px);
   background: linear-gradient(180deg, rgba(238, 192, 79, .05), transparent 220px); }
+.smoke-surface .smoke-view { scroll-margin-top: calc(var(--header-h) + var(--banner-h) + 60px); }
 .smoke-surface .smoke-review-head .smoke-review-modes { margin-top: 10px; }
 .smoke-surface .smoke-item-controls { margin-top: 10px; align-items: center; }
 .smoke-surface .smoke-review-progress { margin: 8px 0 0; }
