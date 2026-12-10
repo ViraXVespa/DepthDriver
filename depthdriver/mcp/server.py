@@ -22,8 +22,8 @@ from depthdriver.core import buildlist, catalog, flow, profiles, roadmap
 from depthdriver.core import status as status_mod
 from depthdriver.core.check import run_check
 from depthdriver.core.jobs import Registry
-from depthdriver.data import (add_link, add_ref, create_subject, find, get, graph, place_ref,
-                              ref_tree, remove_ref, seed_ref, set_field, set_many,
+from depthdriver.data import (add_link, add_ref, create_subject, find, find_links, get, graph,
+                              place_ref, ref_tree, remove_ref, seed_ref, set_field, set_many,
                               tag_pool, update_link, upload_lore, write_data_export)
 from depthdriver.data.progression import load_progression
 from depthdriver.imaging import NeedsOpenCV, NeedsTesseract
@@ -332,6 +332,16 @@ def _data_tools() -> list[_Tool]:
         _Tool("graph", "One subject and its neighbours: the subjects it links to and the subjects that link to it. Not for creating a link, use link.",
               _args("type", "id", type=_str("the subject type"), id=_str("the subject id")),
               lambda s, a: graph(s.backend.store, a["type"], a["id"])),
+        _Tool("links", "Links across the whole game matching every filter given: the relation, the from/to subject (as type/id) or type, and one prop condition — prop alone asks that links carry it; prop with a value asks equality, or membership when the prop holds a list, as stance does. Each result names the from-subject, the relation, the target and the link's whole props. Read-only. Not for one subject's neighbours, use graph; not for creating a link, use link.",
+              _args(rel=_opt(_str("only this relation")),
+                    from_type=_opt(_str("only links starting from this type")),
+                    to_type=_opt(_str("only links pointing at this type")),
+                    prop=_opt(_str("only links carrying this prop")),
+                    value=_opt(_any("the prop's value: equality, or membership for a list prop")),
+                    **{"from": _opt(_str("only links starting from this subject, as type/id")),
+                       "to": _opt(_str("only links pointing at this subject, as type/id")),
+                       **_paging({})}),
+              _h_links),
         _Tool("upload_lore", "Upload a markdown file as a lore subject: its text is the lore, the name comes from the file's first heading or its file name.",
               _args("filename", "text", filename=_str("the file name, ending .md"), text=_str("the markdown text"),
                      name=_opt(_str("the lore name (default: first heading, else the file name)")),
@@ -415,6 +425,15 @@ def _h_find(server: "Server", args: dict) -> dict:
     rows = find(server.backend.store, args.get("type"), args.get("tag"), args.get("name"))
     page, total, limit, offset = _page(rows, args)
     return {"subjects": page, "total": total, "limit": limit, "offset": offset}
+
+
+def _h_links(server: "Server", args: dict) -> dict:
+    rows = find_links(server.backend.store, rel=args.get("rel"), prop=args.get("prop"),
+                      value=args.get("value"), from_ref=args.get("from"),
+                      to_ref=args.get("to"), from_type=args.get("from_type"),
+                      to_type=args.get("to_type"))
+    page, total, limit, offset = _page(rows, args)
+    return {"links": page, "total": total, "limit": limit, "offset": offset}
 
 
 def _h_create(server: "Server", args: dict) -> dict:
