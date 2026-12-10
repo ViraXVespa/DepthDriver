@@ -125,6 +125,68 @@ class VideoIngest(unittest.TestCase):
         self.assertEqual(json.loads(out.getvalue())["t"], 2.0)
 
 
+def make_talking(path: Path, sec=4) -> Path:
+    """A clip with an audio track (a tone — the fixture providers do the talking)."""
+    clip.run(["-f", "lavfi", "-i", f"color=c=red:size=160x90:rate=12:duration={sec}",
+              "-f", "lavfi", "-i", f"sine=frequency=440:duration={sec}",
+              "-pix_fmt", "yuv420p", "-c:v", "libx264", "-c:a", "aac", "-shortest", str(path)])
+    return path
+
+
+@needs_ffmpeg
+class VideoTranscribe(unittest.TestCase):
+    def setUp(self):
+        self.root = fresh_game()
+        self.game = load_game(self.root)
+        self.src = make_talking(self.root / "appeal.mp4")
+        ingest_video(self.game, self.src, video_id="appeal",
+                     interval=2.0, diff_threshold=None, sample_step=0.5)
+
+    def tearDown(self):
+        cleanup(self.root)
+
+    def test_fixture_provider_segments_land_on_the_record(self):
+        from depthdriver.video_transcribe import FixtureTranscriber, transcribe_video
+        rec = transcribe_video(self.game, "appeal", transcriber=FixtureTranscriber(
+            [{"start": 2.0, "end": 3.5, "text": "the hats are gone"},
+             {"start": 0.5, "end": 2.0, "text": "hear me out"}]))
+        self.assertEqual(rec["transcript"]["provider"], "fixture")
+        self.assertEqual([s["text"] for s in rec["transcript"]["segments"]],
+                         ["hear me out", "the hats are gone"])  # time order
+        self.assertIsNone(rec["transcript"]["problem"])
+        self.assertTrue(list_videos(self.game)[0]["has_transcript"])
+        self.assertEqual(load_video(self.game, "appeal")["transcript"]["provider"], "fixture")
+
+    def test_command_provider_is_a_real_boundary(self):
+        import sys
+        from depthdriver.video_transcribe import CommandTranscriber, transcribe_video
+        script = self.root / "fake_whisper.py"
+        script.write_text(
+            "import json, sys\n"
+            "json.dump([{'start': 0, 'end': 1.5, 'text': 'from the command'}], open(sys.argv[2], 'w'))\n")
+        rec = transcribe_video(self.game, "appeal", transcriber=CommandTranscriber(
+            f"{sys.executable} {script} {{audio}} {{out}}"))
+        self.assertEqual(rec["transcript"]["provider"], "command")
+        self.assertEqual(rec["transcript"]["segments"][0]["text"], "from the command")
+
+    def test_no_provider_configured_says_so(self):
+        from unittest import mock
+        from depthdriver.video_transcribe import transcribe_video
+        with mock.patch("depthdriver.video_transcribe.load_host", return_value={}):
+            rec = transcribe_video(self.game, "appeal")
+        self.assertIsNone(rec["transcript"]["provider"])
+        self.assertIn("[whisper]", rec["transcript"]["problem"])
+
+    def test_no_audio_track_says_so(self):
+        from depthdriver.video_transcribe import FixtureTranscriber, transcribe_video
+        silent = make_segments(self.root / "silent.mp4", segments=("red",), sec=2)
+        ingest_video(self.game, silent, video_id="silent",
+                     interval=2.0, diff_threshold=None)
+        rec = transcribe_video(self.game, "silent",
+                               transcriber=FixtureTranscriber([{"start": 0, "end": 1, "text": "x"}]))
+        self.assertIn("no audio track", rec["transcript"]["problem"])
+
+
 @needs_ffmpeg
 class VideoMcp(unittest.TestCase):
     """The read-back through the MCP server — the way agents drive DD."""

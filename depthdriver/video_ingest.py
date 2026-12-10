@@ -413,6 +413,30 @@ def _cmd_frame(args) -> int:
     return 0
 
 
+def _cmd_transcribe(args) -> int:
+    game = _game_or_none(args)
+    if game is None:
+        return 1
+    from depthdriver.video_transcribe import (CommandTranscriber,
+                                              TranscriptionError,
+                                              transcribe_video)
+    provider = CommandTranscriber(args.command) if args.command else None
+    try:
+        rec = transcribe_video(game, args.id, transcriber=provider,
+                               language=args.language or "")
+    except (ValueError, TranscriptionError) as exc:
+        print(str(exc))
+        return 1
+    tr = rec["transcript"]
+    if tr["provider"] is None:
+        print(f"{rec['id']}: {tr['problem']}")
+        return 0
+    print(f"{rec['id']}: {len(tr['segments'])} segment(s) via {tr['provider']}")
+    for seg in tr["segments"]:
+        print(f"  [{format_time(seg['start'])} - {format_time(seg['end'])}] {seg['text']}")
+    return 0
+
+
 def _cmd_remove(args) -> int:
     game = _game_or_none(args)
     if game is None:
@@ -464,6 +488,13 @@ def add_parser(sub) -> None:
     s.add_argument("citation", help="video-id@MM:SS — the frame extracted nearest that time is returned")
     s.add_argument("--json", action="store_true", help="print the frame row as JSON")
     s.set_defaults(fn=_cmd_frame)
+
+    s = vs.add_parser("transcribe", help="run the transcript step for one ingested video (needs a transcription provider: the host file's [whisper] command, or --command)")
+    s.add_argument("--game", default=None, help="the game folder (default: search upward from here)")
+    s.add_argument("id", help="the video's stored id")
+    s.add_argument("--command", default=None, help="the transcription command template for this run ({audio} and {out} are replaced); default: the host file's [whisper] command")
+    s.add_argument("--language", default=None, help="the spoken language, when the provider takes one")
+    s.set_defaults(fn=_cmd_transcribe)
 
     s = vs.add_parser("remove", help="take one ingested video out of the store")
     s.add_argument("--game", default=None, help="the game folder (default: search upward from here)")
