@@ -1,0 +1,19 @@
+schema: dd.type/1
+id: lore
+label: Lore
+note: World history, factions, places — written, not drawn
+flag_linked: true
+facets:
+- id: lore
+  label: About
+  fields:
+  - {key: description, label: Description, kind: long}
+  - {key: lore, label: Lore, kind: long}
+- id: tags
+  label: Tags
+  kind: list
+steps:
+- id: text
+  label: Text
+  fields:
+  - use: notes

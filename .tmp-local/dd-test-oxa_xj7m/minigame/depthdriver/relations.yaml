@@ -1,0 +1,7 @@
+schema: dd.relations/1
+relations:
+- {id: drops, from: [slime], to: [coin], inverse: dropped_by, props: {chance: number}}
+- {id: carries, from: [hero], to: [coin], inverse: carried_by}
+- {id: uses, from: [hero], to: [slime, coin], inverse: used_by}
+- {id: describes, from: [lore], to: [hero, slime, coin], inverse: described_by}
+- {id: related, from: [lore], to: [lore], inverse: related}
