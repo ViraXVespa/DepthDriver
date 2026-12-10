@@ -1,11 +1,17 @@
 <h1 align="center">DepthDriver</h1>
 
-<p align="center">Add <b>Depth</b> to your AI game development with a pipeline that <b>Drives</b> design from initial concept to game-ready reality!</p>
-<p align="center"><sub>Depth means rich, connected game data; Driver means the pipeline that carries it to the finished game.</sub></p>
+<p align="center">Add <b>Depth</b> to AI media production with an operations layer that <b>Drives</b> it: subjects with memory, tools your agent calls directly, and a human who stays in charge.</p>
+<p align="center"><sub>Depth means rich, connected subject data; Driver means the layer that carries it from first concept to finished work.</sub></p>
 
-<p align="center"><b>Describe it. Approve it from your phone. Ship it to your game.</b><br>
-A local-first art pipeline for game developers: saved ComfyUI workflows, a phone studio for approvals,
-and a Build list that knows which models actually work.</p>
+<p align="center"><b>Your agent does the work. You approve it. DepthDriver keeps it consistent.</b><br>
+An agent-native operations layer for media production: one record per subject carrying its features,
+style lock and references, an imaging toolkit your agent calls directly instead of improvising scripts,
+validation that checks the work, and a plain-words studio where a human reviews and approves what ships.</p>
+
+<p align="center"><b>Proved in production, in two media.</b> Games are the flagship vertical — a full
+subject-to-export pipeline, proved end to end for Godot — and video is the second: the same subject
+records and imaging operations are carrying real video production today. Generation on your own GPU,
+through saved local workflows, is built in; it is the arriving proof, not the premise.</p>
 
 <p align="center"><b>And it tells you what's broken.</b> Every model and workflow is marked Working, Broken or
 Untested, and after each run the studio asks "Did that work?" — when something fails, DepthDriver says so,
