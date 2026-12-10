@@ -566,6 +566,13 @@ export function Smoke() {
           {topOpen ? (
             <>
           <p className={`smoke-watcher-line${watcherWarn ? " warn" : ""}`}>
+            {heartbeat && status.key !== "blocked" ? (
+              // The watcher-alive dot: the surface's one magenta
+              // element, shown only while a living watcher stands
+              // behind the line (never on a warning line, never in
+              // practice mode, where there is no heartbeat).
+              <span className="smoke-watcher-dot" aria-hidden="true" />
+            ) : null}
             {watcherLine}
           </p>
           <p className="smoke-verdict">
