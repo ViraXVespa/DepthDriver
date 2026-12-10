@@ -697,6 +697,27 @@ function verdictLine(d, c) {
     m[3]];
 }
 
+// The code line: the checkout stamp of the code that computed this
+// page's figures, named directly under the verdict (issue #833).
+// Two surfaces on different code once presented as one contradiction
+// with no visible cause — the watcher re-proving under old
+// fingerprints while this page, on current code, read the results
+// as stale — because neither surface said what code it ran. The
+// watcher's own stamp rides the heartbeat below, so a page and a
+// watcher on different code show both stamps on the one page. A
+// payload whose code did not come from a readable checkout names
+// that instead of staying silent.
+function codeLine(d) {
+  // Practice keeps its one clause in the verdict line and nowhere
+  // else on the page; its payload claims no checkout stamp either.
+  if (d.simulated) return null;
+  const sha = d.code && d.code.checkout;
+  const text = sha
+    ? `Figures computed with code from checkout ${sha.slice(0, 12)}.`
+    : "Figures computed with code that did not come from a readable git checkout, so no checkout is named for them.";
+  return h("p", { class: "small muted smoke-code" }, text);
+}
+
 // The combined bar (§3's aggregate pattern): one track, one
 // denominator — the whole partition, one segment per category in the
 // categories' order, so the bar accounts for every case the header
@@ -755,6 +776,13 @@ function heartbeat(d, rows, c) {
       : `Watcher: no case has run yet · ${c.owed} owed a run.`;
     warn = c.owed > 0 && longAgo;
   }
+  // The watch's code rides its heartbeat when its lock records it
+  // (issue #833): named beside the page's own code line above, a
+  // watcher running different code from the page is visible as
+  // exactly that. A watch from before code recording records no
+  // stamp; the line then names nothing for it, as it stands.
+  if (d.watcher && d.watcher.code)
+    text += ` Its code is from checkout ${d.watcher.code.slice(0, 12)}.`;
   return h("p", { class: "small smoke-heartbeat" + (warn ? " warn" : " muted") }, text);
 }
 
@@ -2037,6 +2065,7 @@ function smokePage(d, ui) {
     h("div", { class: "card smoke-top" },
       statusLine(d, rows, c),
       h("p", { class: "t-display smoke-verdict" }, verdictLine(d, c)),
+      codeLine(d),
       barToggle(c),
       fieldsBlock(d, rows, c)),
     blockedNotice(d, rows, c),
