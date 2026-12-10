@@ -447,6 +447,13 @@ def cmd_run(args) -> int:
     game, _how = _game(args)
     exclude = [part.strip() for raw in args.exclude_streams or []
                for part in str(raw).split(",") if part.strip()]
+    pick = [part.strip() for raw in args.pick or []
+            for part in str(raw).split(",") if part.strip()]
+    drop = [part.strip() for raw in args.drop or []
+            for part in str(raw).split(",") if part.strip()]
+    if (pick or drop) and not args.subject:
+        raise SystemExit(f"{NAME}: --pick and --drop name references from a subject's pool; "
+                         "give --subject to name the subject")
     fields: dict = {}
     if args.subject:
         try:
@@ -486,7 +493,7 @@ def cmd_run(args) -> int:
               workflow=args.workflow, adjust=args.adjust or "", prompt=args.prompt, negative=args.negative,
               set_widgets=_set_widgets(args.set), passes=tuple(args.passes.split(",")) if args.passes else None,
               seconds=args.seconds, size=size, settings=settings or None, host=load_host(),
-              exclude_streams=exclude or None,
+              exclude_streams=exclude or None, pick=pick or None, drop=drop or None,
               store=Store(game, Layout.real(game)))
     try:
         plan = runner.run(game, args.kind, dry=args.dry_run, dest=Path(args.out) if args.out else None, **kw)
@@ -502,6 +509,10 @@ def cmd_run(args) -> int:
                "uploads": [str(p) for p in plan.uploads], "api": strip_meta(plan.api)}
         if plan.streams_excluded:
             out["streams_excluded"] = plan.streams_excluded
+        if plan.refs_used:
+            out["refs"] = plan.refs_used
+        if plan.refs_dropped:
+            out["refs_dropped"] = plan.refs_dropped
         print(json.dumps(out, indent=1))
         return 0
     print(f"{w['label']}: saved {plan.dest}")
@@ -617,6 +628,13 @@ def build_parser() -> argparse.ArgumentParser:
     s.add_argument("--exclude-streams", action="append",
                    help="stream names (the game's streams.yaml) to leave out of this run's subject "
                         "(repeat, or comma-join); the run's record names them")
+    s.add_argument("--pick", action="append",
+                   help="a reference from the subject's pool to feed this run, by its path or "
+                        "file name (repeat, or comma-join); the pick leads the run's references "
+                        "and is spent with the run")
+    s.add_argument("--drop", action="append",
+                   help="a reference to leave out of this run, by its path or file name "
+                        "(repeat, or comma-join); the pool itself is untouched")
     s.add_argument("--out", help="folder for the outputs (default <wip>/gen/<subject>-<step>)")
     s.add_argument("--dry-run", action="store_true", help="print the filled workflow; contacts nothing")
     s.set_defaults(fn=cmd_run)
