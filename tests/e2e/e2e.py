@@ -1151,10 +1151,17 @@ def scenario(p, browser, base: str, shots: Path, tag: str, game_root: Path, seed
         assert watcher == f"{still} owed a run.", watcher
         assert pg.locator(".smoke-watcher-dot").count() == 0, \
             "a watcher-alive dot stands in practice, where no watcher runs"
-        # The top area starts expanded on the SPA: its collapse
-        # button says so, and the chips stand on show.
-        assert pg.locator(".smoke-toparea-bar button").get_attribute("aria-expanded") == "true"
-        assert pg.locator(".smoke-filters").is_visible(), "the filter chips do not stand on the landing"
+        # The top area starts COLLAPSED at this (phone) width
+        # (issue #1036, reversing #1027's expanded-at-top on phone
+        # widths only): its button says so, the chips wait behind
+        # it, and the cases stand on the first screen. Opening the
+        # area by hand stands the chips — and latches, per #1027.
+        assert pg.locator(".smoke-toparea-bar button").get_attribute("aria-expanded") == "false"
+        assert pg.locator(".smoke-filters").count() == 0, \
+            "the filter chips stand on a collapsed phone landing"
+        spa_open_toparea(pg)
+        assert pg.locator(".smoke-filters").is_visible(), \
+            "the filter chips do not stand once the area is opened"
         # The landing carries the whole surface (C1): with nothing
         # run and nothing flagged, no review node stands — and the
         # population stands in the results area on the landing
@@ -3287,7 +3294,10 @@ def real_mode_scenario(p, browser, game: Path, shots: Path, tag: str) -> Run:
             return g
 
         # In groups, by method: the two edits stand together,
-        # the still stands alone — two groups over the queue.
+        # the still stands alone — two groups over the queue. (The
+        # chip stands in the top area, which starts collapsed at
+        # this phone width — issue #1036 — so open it first.)
+        spa_open_toparea(pg)
         spa_tap(pg.locator(".smoke-toparea button.chip", has_text="In groups"))
         pg.locator("details.smoke-review-group").first.wait_for()
         for _ in range(24):
@@ -3637,6 +3647,9 @@ def real_mode_scenario(p, browser, game: Path, shots: Path, tag: str) -> Run:
         spa_goto(pg, base)
         pg.wait_for_selector(".smoke-review-head")
         assert "Reviewing · 4 to go" in pg.locator(".smoke-review-head").inner_text()
+        # The chip stands in the top area, which starts collapsed
+        # at this phone width (issue #1036) — open it first.
+        spa_open_toparea(pg)
         spa_tap(pg.locator(".smoke-toparea button.chip", has_text="In groups"))
         pg.locator("details.smoke-review-group").first.wait_for()
         for _ in range(24):
@@ -4325,7 +4338,9 @@ def real_mode_scenario(p, browser, game: Path, shots: Path, tag: str) -> Run:
         # out.
         # On the SPA (issue #915) the pools are the bands below the
         # results area, named by their summary words, and the header
-        # counts stand in the top area, which starts expanded. The
+        # counts stand in the top area, which starts collapsed at
+        # this phone width (issue #1036) and is opened before they
+        # are read. The
         # flag rides on the failed case only: on the SPA a person's
         # note on a case whose current run passed reads as her fail
         # verdict on that run, whatever run the note was written on
