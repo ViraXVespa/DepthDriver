@@ -1033,7 +1033,8 @@ class Backend:
 
         counts = cov["counts"]
         return {"simulated": self.simulated, "watcher": self._watcher_state(),
-                "code": cov["code"], "counts": counts, "flagged": cov["flagged"],
+                "code": cov["code"], "counts": counts, "reviews": cov["reviews"],
+                "flagged": cov["flagged"],
                 "vl_flagged": cov["vl_flagged"],
                 "reviewers": smoke_coverage.reviewer_reliability(doc),
                 "covered": counts.get("pass", 0),
