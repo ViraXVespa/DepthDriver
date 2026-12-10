@@ -6373,6 +6373,59 @@ class ComfyTicker(unittest.TestCase):
         # how long the named work has been running (issue #654).
         self.assertEqual(status["doing_since"], job.created)
 
+    def read_with_watch(self, activity):
+        """The ticker's read with a live smoke watch whose lock carries
+        the given activity record (or none, for a watch from before
+        activity recording)."""
+        from depthdriver.smoke import watch as smoke_watch
+
+        api = make_api(load_game(self.root), False)
+        api.b.comfy_client = QueueFakeComfy(([], []))
+        doc = {"pid": 4242, "started": "2026-12-09T19:26:31", "activity": activity}
+        with mock.patch.object(smoke_watch, "status", return_value=doc):
+            return self.read(api)
+
+    def test_a_reviewing_watcher_is_in_the_tickers_read(self):
+        # Issue #888: the watcher reviews off-server, so an empty server
+        # queue must not leave the ticker nothing to say but "idle" —
+        # the watch's present work rides in the same read.
+        status = self.read_with_watch(
+            {"kind": "reviewing", "case": "workflow:pixal3d-mv",
+             "label": "3D model from four pictures (Pixal3D)",
+             "since": "2026-12-09T23:16:38"})
+        self.assertEqual(status["state"], "idle")  # the server's own word stands
+        self.assertEqual(status["watcher"],
+                         {"kind": "reviewing",
+                          "label": "3D model from four pictures (Pixal3D)",
+                          "since": "2026-12-09T23:16:38"})
+
+    def test_a_running_watcher_is_in_the_tickers_read(self):
+        status = self.read_with_watch(
+            {"kind": "running", "case": "workflow:krea2-turbo",
+             "label": "Picture from a description (Krea 2 Turbo)",
+             "since": "2026-12-09T23:10:00"})
+        self.assertEqual(status["watcher"]["kind"], "running")
+        self.assertEqual(status["watcher"]["label"],
+                         "Picture from a description (Krea 2 Turbo)")
+
+    def test_a_waiting_watcher_reads_as_waiting(self):
+        status = self.read_with_watch({"kind": "waiting",
+                                       "since": "2026-12-09T23:20:00"})
+        self.assertEqual(status["watcher"], {"kind": "waiting"})
+
+    def test_a_watch_with_no_recorded_activity_reads_as_live(self):
+        status = self.read_with_watch(None)
+        self.assertEqual(status["watcher"], {"kind": "live"})
+
+    def test_no_watch_no_watcher_in_the_read(self):
+        api = make_api(load_game(self.root), False)
+        api.b.comfy_client = QueueFakeComfy(([], []))
+        from depthdriver.smoke import watch as smoke_watch
+
+        with mock.patch.object(smoke_watch, "status", return_value=None):
+            status = self.read(api)
+        self.assertNotIn("watcher", status)
+
 
 class RecipeDoor(unittest.TestCase):
     """The Build page's "open the recipe" door (issue #497, design §7.7.4):
