@@ -1195,7 +1195,7 @@ def _action_case(decl: dict, case_id: str | None = None,
              "proportion": "check", "correct": "correct", "preview": "preview",
              "variant": "card",
              # The report actions: their results are reports, not files —
-             # the mesh checker's reading, the rigger probe's report, the
+             # the mesh checker's reading, the rig action's report, the
              # tune loop's and the checklist check's own verdicts, the
              # reference description, the exported document. Each gets
              # the judge that reads its report (see verdicts.py).
