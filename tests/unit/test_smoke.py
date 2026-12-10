@@ -3989,7 +3989,11 @@ class NotesTests(unittest.TestCase):
         self.assertEqual(row["notes"][0]["text"], "Passed, but the pose is wrong.")
         self.assertEqual(cov["flagged"], 1)
         text = coverage_mod.render_text(cov, {})
-        self.assertIn("flagged for a look", text)
+        # The note is worded, so it is also the person's verdict on
+        # the pass (issue #849): the row reads as a person fail, and
+        # the flagged total still counts the flag itself.
+        self.assertIn("person fail (by no name): Passed, but the pose is wrong.", text)
+        self.assertIn("Flagged for a look by a person: 1 note", text)
         # Without a notes document the rows carry no judgment at all.
         plain = coverage_mod.coverage(doc)
         self.assertEqual(plain["flagged"], 0)
@@ -4082,6 +4086,133 @@ class NotesTests(unittest.TestCase):
                          "Answered: the pose is the guide's, by design.")
         text = coverage_mod.render_text(cov, {})
         self.assertIn("marked done: 1", text)
+
+    def _passed_doc(self):
+        return {"schema": ledger_mod.SCHEMA,
+                "cases": {self.case.id: {**self.entry, "machine": "testbox", "profile": "p",
+                                         "seconds": 1.0, "vram_mib": 1, "measurements": {},
+                                         "problems": [], "notProven": []}}}
+
+    def test_a_persons_worded_note_on_a_pass_is_her_fail_verdict(self):
+        # Issue #849: the note she wrote before the rule existed was a
+        # plain comment — no flag — and it counts the same: the words
+        # are the verdict. The run state stays pass (the machine's
+        # record is not rewritten); the verdict rides on the row, and
+        # the failed figure names the person as its source.
+        from depthdriver.smoke import notes as notes_mod
+
+        notes_doc = {"schema": notes_mod.SCHEMA, "cases": {}}
+        notes_mod.add(notes_doc, self.case.id, "Passed, but the pose is wrong.",
+                      by="Vira", entry=self.entry)
+        cov = coverage_mod.coverage(self._passed_doc(), notes_doc)
+        row = next(r for r in cov["workflows"] if r["id"] == "klein-base-4b")
+        self.assertEqual(row["state"], "pass")
+        self.assertIsNotNone(row["person_fail"])
+        self.assertEqual(row["person_fail"]["text"], "Passed, but the pose is wrong.")
+        self.assertEqual(row["person_fail"]["by"], "Vira")
+        self.assertEqual(coverage_mod.person_fail(row), row["person_fail"])
+        self.assertEqual(cov["person_failed"], 1)
+        text = coverage_mod.render_text(cov, {})
+        self.assertIn("1 failed (0 machine, 1 person)", text)
+        self.assertIn("person fail (by Vira): Passed, but the pose is wrong.", text)
+
+    def test_a_flagged_worded_note_on_a_pass_is_also_a_person_fail(self):
+        from depthdriver.smoke import notes as notes_mod
+
+        notes_doc = {"schema": notes_mod.SCHEMA, "cases": {}}
+        notes_mod.add(notes_doc, self.case.id, "The corner is clipped.",
+                      flagged=True, by="Vira", entry=self.entry)
+        cov = coverage_mod.coverage(self._passed_doc(), notes_doc)
+        row = next(r for r in cov["workflows"] if r["id"] == "klein-base-4b")
+        self.assertIsNotNone(row["person_fail"])
+        self.assertEqual(cov["person_failed"], 1)
+
+    def test_a_wordless_flag_on_a_pass_is_not_a_verdict(self):
+        # Issue #693 stands: a flag alone says "needs another look" —
+        # it counts as a flag, never as a fail verdict.
+        from depthdriver.smoke import notes as notes_mod
+
+        notes_doc = {"schema": notes_mod.SCHEMA, "cases": {}}
+        notes_mod.add(notes_doc, self.case.id, "", flagged=True, by="Vira", entry=self.entry)
+        cov = coverage_mod.coverage(self._passed_doc(), notes_doc)
+        row = next(r for r in cov["workflows"] if r["id"] == "klein-base-4b")
+        self.assertIsNone(row["person_fail"])
+        self.assertEqual(cov["person_failed"], 0)
+        self.assertEqual(row["flagged"], 1)
+
+    def test_a_machines_worded_note_on_a_pass_is_not_a_person_fail(self):
+        # The VL review's flag is a model's opinion, however it is
+        # worded: it asks for a look, it is not a person's verdict.
+        from depthdriver.smoke import notes as notes_mod
+
+        notes_doc = {"schema": notes_mod.SCHEMA, "cases": {}}
+        notes_mod.add(notes_doc, self.case.id,
+                      "VL review flagged this result — the reviewing model answered No.",
+                      flagged=True, by="VL review", entry=self.entry)
+        notes_mod.add(notes_doc, self.case.id,
+                      "Mesh corroboration flagged this result — a claim was backed.",
+                      flagged=True, by="Mesh corroboration", entry=self.entry)
+        cov = coverage_mod.coverage(self._passed_doc(), notes_doc)
+        row = next(r for r in cov["workflows"] if r["id"] == "klein-base-4b")
+        self.assertIsNone(row["person_fail"])
+        self.assertEqual(cov["person_failed"], 0)
+        self.assertEqual(cov["vl_flagged"], 2)
+
+    def test_resolving_the_note_restores_the_machine_standing(self):
+        # The deliberate close-out is the escape: the verdict lifts and
+        # the case is simply passed again, everywhere the rule reads.
+        from depthdriver.smoke import notes as notes_mod
+
+        notes_doc = {"schema": notes_mod.SCHEMA, "cases": {}}
+        note = notes_mod.add(notes_doc, self.case.id, "Passed, but the pose is wrong.",
+                             by="Vira", entry=self.entry)
+        before = coverage_mod.coverage(self._passed_doc(), notes_doc)
+        self.assertEqual(before["person_failed"], 1)
+        notes_mod.resolve(notes_doc, self.case.id, note["id"],
+                          resolution="Re-posed and re-run: it stands right now.", by="Muse")
+        cov = coverage_mod.coverage(self._passed_doc(), notes_doc)
+        row = next(r for r in cov["workflows"] if r["id"] == "klein-base-4b")
+        self.assertIsNone(row["person_fail"])
+        self.assertEqual(cov["person_failed"], 0)
+        text = coverage_mod.render_text(cov, {})
+        self.assertNotIn("person fail", text)
+        self.assertNotIn("person)", text.split("Covered:")[1].split("\n")[0])
+
+    def test_a_persons_note_on_a_failed_case_is_not_a_person_fail(self):
+        # The rule is for results the checkers passed: a note on a
+        # machine failure adds words to a failure that already stands.
+        from depthdriver.smoke import notes as notes_mod
+
+        doc = self._passed_doc()
+        doc["cases"][self.case.id] = {**doc["cases"][self.case.id], "verdict": "fail"}
+        notes_doc = {"schema": notes_mod.SCHEMA, "cases": {}}
+        notes_mod.add(notes_doc, self.case.id, "And the pose is wrong too.",
+                      by="Vira", entry=self.entry)
+        cov = coverage_mod.coverage(doc, notes_doc)
+        row = next(r for r in cov["workflows"] if r["id"] == "klein-base-4b")
+        self.assertEqual(row["state"], "fail")
+        self.assertIsNone(row["person_fail"])
+        self.assertEqual(cov["person_failed"], 0)
+        text = coverage_mod.render_text(cov, {})
+        self.assertIn("1 failed", text)
+        self.assertNotIn("machine, ", text)
+
+    def test_a_persons_note_on_a_stale_case_waits_for_the_fresh_run(self):
+        # A stale case is owed a run, not a verdict (issue #646): the
+        # note rides forward and speaks when the fresh run lands.
+        from depthdriver.smoke import notes as notes_mod
+
+        doc = self._passed_doc()
+        doc["cases"][self.case.id] = {**doc["cases"][self.case.id],
+                                      "fingerprint": "an older shape of the case"}
+        notes_doc = {"schema": notes_mod.SCHEMA, "cases": {}}
+        notes_mod.add(notes_doc, self.case.id, "Passed, but the pose is wrong.",
+                      by="Vira", entry=self.entry)
+        cov = coverage_mod.coverage(doc, notes_doc)
+        row = next(r for r in cov["workflows"] if r["id"] == "klein-base-4b")
+        self.assertEqual(row["state"], "stale")
+        self.assertIsNone(row["person_fail"])
+        self.assertEqual(cov["person_failed"], 0)
 
     def test_review_and_skip_records_roundtrip(self):
         from depthdriver.smoke import notes as notes_mod
