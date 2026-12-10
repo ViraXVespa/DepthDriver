@@ -141,6 +141,21 @@ QUESTIONS = ("Did the test successfully perform the requested work?",
 ANSWER_KEYS = ("performed", "looks_correct", "clear")
 OUTCOMES = ("pass", "fail", "unparseable")
 
+# The review path's own version: the prompt, the reply contract, the
+# parse, and the validations that decide what a reply means, taken
+# together. Every review record carries the version that judged it
+# (the record's "contract"), and a fix to any of that machinery bumps
+# the number. The bump is the signal a failed-to-judge record waits
+# for (issue #812): a review that could not judge — an unparseable
+# reply, a hollow pass — settles a case's owedness only while the
+# contract that failed is still the current one; once the contract
+# moves, the case is owed a review the new path can judge. Genuine
+# verdicts (pass, fail) are untouched by the version: they judged,
+# and a new contract does not un-judge them. Records written before
+# the version existed carry no "contract" and read as version 0 —
+# older than any current contract, which is the truth.
+CONTRACT_VERSION = 1
+
 # The review prompt, in the words it is always asked in. The scenario
 # and the verbatim prompt are filled per case; the reference section
 # appears only when the run was given reference media. The closing
@@ -588,7 +603,9 @@ def review_owed(case, doc: dict, *, force: bool = False) -> bool:
     """A case is owed a review when its freshest run could be reviewed
     and has not been: the run is fresh (the case's own fingerprint),
     judged, has its prompt on record, and kept the result its judge
-    produced — and no review of that run is on the entry. A declared
+    produced — and no settled review of that run is on the entry (a
+    failed-to-judge review settles it only until the review contract
+    moves; see CONTRACT_VERSION). A declared
     skip is never owed; a run that recorded no prompt is owed a
     generation redo first, and that redo is what gets reviewed.
     `force` (a manual `dd smoke --review --force`) also counts a run
@@ -612,7 +629,36 @@ def review_owed(case, doc: dict, *, force: bool = False) -> bool:
     if force:
         return True
     review = entry.get("review")
-    return not (isinstance(review, dict) and review.get("fingerprint") == entry.get("fingerprint"))
+    if not (isinstance(review, dict) and review.get("fingerprint") == entry.get("fingerprint")):
+        return True
+    # A review of this run is on the entry. A genuine verdict (pass,
+    # fail) settles the run's review for good. A review that FAILED
+    # TO JUDGE — outcome unparseable — settles it only while the
+    # review contract that failed is still the current one: the
+    # failure was the review path's, not the case's, so once the
+    # contract moves the case is owed a review the new path can
+    # judge (issue #812). Without this, a failed-to-judge record was
+    # permanent under the run's fingerprint — no restart, no fix to
+    # the review path, ever re-asked the question.
+    if review.get("outcome") != "unparseable":
+        return False
+    return (review.get("contract") or 0) < CONTRACT_VERSION
+
+
+def contract_returned(case, doc: dict) -> bool:
+    """True when the case is owed a review only because the review
+    contract moved past a failed-to-judge review on its entry — the
+    case a review-path fix returns to the queue (issue #812). The
+    watcher names these in its log as they come back, so a retry the
+    machinery decided on is never silent."""
+    if not review_owed(case, doc):
+        return False
+    entry = (doc.get("cases") or {}).get(case.id) or {}
+    review = entry.get("review")
+    return (isinstance(review, dict)
+            and review.get("fingerprint") == entry.get("fingerprint")
+            and review.get("outcome") == "unparseable"
+            and (review.get("contract") or 0) < CONTRACT_VERSION)
 
 
 def owed_cases(doc: dict, all_cases: list | None = None, *, force: bool = False) -> list:
@@ -786,6 +832,7 @@ def review_entry(case, entry: dict, *, ask, sheet_dir: Path,
         outcome = "unparseable"
     record = {"at": ledger_mod.now_iso(), "fingerprint": entry.get("fingerprint"),
               "workflow": workflow, "model": model, "outcome": outcome,
+              "contract": CONTRACT_VERSION,
               "answers": answers, "explanation": explanation}
     if asks > 1:
         record["asks"] = asks
@@ -825,6 +872,7 @@ def record_review_error(case_id: str, fingerprint: str | None, problems: list[st
     if entry is None or entry.get("fingerprint") != fingerprint:
         return None
     entry["review_error"] = {"at": ledger_mod.now_iso(), "fingerprint": fingerprint,
+                             "contract": CONTRACT_VERSION,
                              "problems": list(problems)}
     return ledger_mod.record(case_id, entry, ledger_file)
 
