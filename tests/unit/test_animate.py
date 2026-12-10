@@ -28,6 +28,15 @@ class Pure(unittest.TestCase):
         self.assertEqual(A.stance_of(None), "turnaround")
         self.assertEqual(T.camera_for("+y", "left"), "right")
 
+    def test_frame_motion(self):
+        still = [Image.new("RGBA", (16, 16), (10, 20, 30, 255)) for _ in range(4)]
+        self.assertEqual(A.frame_motion(still), 0.0)
+        self.assertEqual(A.frame_motion(still[:1]), 0.0)
+        moved = [Image.new("RGBA", (16, 16), (0, 0, 0, 0)) for _ in range(3)]
+        moved[1].paste((255, 0, 0, 255), (0, 0, 8, 16))
+        moved[2].paste((255, 0, 0, 255), (0, 0, 4, 16))
+        self.assertEqual(A.frame_motion(moved), 0.5)
+
     def test_cycle_opposes_limbs(self):
         with self.assertRaises(ValueError):
             A.cycle(2)
@@ -95,9 +104,11 @@ class WithGame(unittest.TestCase):
             self.assertEqual(script, "capture.py")
             for cam in spec["cameras"]:
                 for row in spec["cycle"]:
+                    n = int(row["frame"])
                     im = Image.new("RGBA", (spec["size"], spec["size"]), (0, 0, 0, 0))
-                    im.paste((200, 50, 50, 255), (spec["size"] // 4, spec["size"] // 4, spec["size"] // 2, spec["size"] // 2))
-                    im.save(Path(spec["out"]) / f"{cam}-{int(row['frame']):02d}.png")
+                    im.paste((200, 50, 50, 255), (spec["size"] // 4 + n * 16, spec["size"] // 4,
+                                                  spec["size"] // 2 + n * 16, spec["size"] // 2))
+                    im.save(Path(spec["out"]) / f"{cam}-{n:02d}.png")
             return marker
 
         with mock.patch.object(A, "_run_blender", fake), mock.patch.object(A, "blender_bin", lambda host=None: Path("blender")):
@@ -107,6 +118,61 @@ class WithGame(unittest.TestCase):
         with Image.open(folder / "left-sheet.png") as sheet:
             self.assertEqual(sheet.size, (canvas * 4, canvas))
         self.assertEqual(json.loads((folder / "report.json").read_text())["stance"], "neutral")
+        self.assertGreater(rep["motion"]["peak"], A.MOTION_FLOOR)
+
+    def _blend(self):
+        blend = Path(self.game.wip) / "blend" / "hero.blend"
+        blend.parent.mkdir(parents=True, exist_ok=True)
+        blend.write_bytes(b"BLENDER")
+        return blend
+
+    def _fake_blender(self, moving):
+        def fake(_blender, script, spec, marker, blend=None):
+            for cam in spec["cameras"]:
+                for row in spec["cycle"]:
+                    n = int(row["frame"])
+                    shift = n * 16 if moving else 0
+                    im = Image.new("RGBA", (spec["size"], spec["size"]), (0, 0, 0, 0))
+                    im.paste((200, 50, 50, 255), (spec["size"] // 4 + shift, spec["size"] // 4,
+                                                  spec["size"] // 2 + shift, spec["size"] // 2))
+                    im.save(Path(spec["out"]) / f"{cam}-{n:02d}.png")
+            return marker
+        return fake
+
+    def test_render_clip_refuses_a_frozen_walk(self):
+        # Issue #1005: a walk whose mesh never follows the bones renders
+        # pixel-identical frames; that is a fail with the measurements in
+        # the report, never a pass a caller can register.
+        self._blend()
+        with mock.patch.object(A, "_run_blender", self._fake_blender(moving=False)), \
+                mock.patch.object(A, "blender_bin", lambda host=None: Path("blender")):
+            with self.assertRaises(A.AnimateError) as caught:
+                A.render_clip(self.game, "hero", clip="walk", dirs=4, frames=4)
+        self.assertIn("did not move", str(caught.exception))
+        folder = Path(self.game.wip) / "review" / "hero-walk"
+        report = json.loads((folder / "report.json").read_text())
+        self.assertEqual(report["status"], "fail")
+        self.assertEqual(report["motion"]["peak"], 0.0)
+        self.assertEqual(report["motion"]["floor"], A.MOTION_FLOOR)
+        self.assertTrue(all(v == 0.0 for v in report["motion"]["facings"].values()))
+
+    def test_render_clip_rest_clip_is_not_gated(self):
+        self._blend()
+        with mock.patch.object(A, "_run_blender", self._fake_blender(moving=False)), \
+                mock.patch.object(A, "blender_bin", lambda host=None: Path("blender")):
+            rep = A.render_clip(self.game, "hero", clip="idle", dirs=4, frames=8)
+        self.assertEqual(rep["status"], "pass")
+        self.assertNotIn("motion", rep)
+
+    def test_render_clip_piece_layer_is_measured_not_gated(self):
+        # A piece that does not itself move (the eyes on a walk) is a
+        # legitimate layer; the assembled clip is what must move.
+        self._blend()
+        with mock.patch.object(A, "_run_blender", self._fake_blender(moving=False)), \
+                mock.patch.object(A, "blender_bin", lambda host=None: Path("blender")):
+            rep = A.render_clip(self.game, "hero", clip="walk", dirs=4, frames=4, piece="eyes")
+        self.assertEqual(rep["status"], "pass")
+        self.assertEqual(rep["motion"]["peak"], 0.0)
 
     def test_missing_blend_and_bad_names(self):
         with self.assertRaises(A.AnimateError):

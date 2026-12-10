@@ -3308,10 +3308,11 @@ class AnimationActions(unittest.TestCase):
             for row in spec["cycle"]:
                 from PIL import Image
 
+                n = int(row["frame"])
                 im = Image.new("RGBA", (spec["size"], spec["size"]), (0, 0, 0, 0))
-                im.paste((200, 50, 50, 255), (spec["size"] // 4, spec["size"] // 4,
-                                              spec["size"] // 2, spec["size"] // 2))
-                im.save(Path(spec["out"]) / f"{cam}-{int(row['frame']):02d}.png")
+                im.paste((200, 50, 50, 255), (spec["size"] // 4 + n * 8, spec["size"] // 4,
+                                              spec["size"] // 2 + n * 8, spec["size"] // 2))
+                im.save(Path(spec["out"]) / f"{cam}-{n:02d}.png")
         return marker
 
     def _posed_blend(self, backend):
