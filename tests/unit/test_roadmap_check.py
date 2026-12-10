@@ -1,5 +1,6 @@
 """The roadmap gate (tools/roadmap_check.py): the locator, the
-absent-tooling pass, and the verdict of the real check carried through.
+absent-tooling pass, the required-mode failure CI demands (issue
+#996), and the verdict of the real check carried through.
 
 The gate replaces `dd build-list --roadmap --check`, which guarded the
 retired spec.yaml-generated docs/ROADMAP.md (issue #588). What it runs
@@ -55,7 +56,12 @@ class RoadmapCheck(unittest.TestCase):
         from contextlib import redirect_stdout
 
         out = io.StringIO()
-        with mock.patch.object(gate, "find_gameright", return_value=None), redirect_stdout(out):
+        with mock.patch.object(gate, "find_gameright", return_value=None), \
+                mock.patch.dict(os.environ), redirect_stdout(out):
+            # The local pass holds whatever the ambient environment says:
+            # CI sets the required flag on the check steps, and these very
+            # tests run under them, so the flag is cleared explicitly.
+            os.environ.pop(gate.REQUIRED_ENV, None)
             self.assertEqual(gate.main(), 0)
         self.assertIn("not installed", out.getvalue())
 
@@ -80,9 +86,53 @@ class RoadmapCheck(unittest.TestCase):
             exe = stub_gameright(tmp, 1, version="0.0.0-not-the-pin")
             out = io.StringIO()
             with mock.patch.dict(os.environ, {"GAMERIGHT_BIN": str(exe)}), redirect_stdout(out):
+                os.environ.pop(gate.REQUIRED_ENV, None)
                 self.assertEqual(gate.main(), 0)
             self.assertIn("pins", out.getvalue())
             self.assertFalse((Path(tmp) / "args.txt").exists())
+
+    def test_required_mode_fails_when_tooling_is_absent(self):
+        # CI sets ROADMAP_CHECK_REQUIRED on the check steps: there, a
+        # gate that cannot run has failed, not passed — the vacuous
+        # green is what issue #996 closes.
+        import io
+        from contextlib import redirect_stdout
+
+        out = io.StringIO()
+        with mock.patch.object(gate, "find_gameright", return_value=None), \
+                mock.patch.dict(os.environ, {gate.REQUIRED_ENV: "1"}), redirect_stdout(out):
+            self.assertEqual(gate.main(), 1)
+        self.assertIn("must run here", out.getvalue())
+
+    def test_required_mode_fails_on_an_unpinned_version(self):
+        import io
+        from contextlib import redirect_stdout
+
+        with tempfile.TemporaryDirectory() as tmp:
+            exe = stub_gameright(tmp, 0, version="0.0.0-not-the-pin")
+            out = io.StringIO()
+            with mock.patch.dict(os.environ, {"GAMERIGHT_BIN": str(exe),
+                                              gate.REQUIRED_ENV: "1"}), redirect_stdout(out):
+                self.assertEqual(gate.main(), 1)
+            self.assertIn("failed, not passed", out.getvalue())
+            self.assertFalse((Path(tmp) / "args.txt").exists())
+
+    def test_required_mode_still_judges_with_the_pin(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            exe = stub_gameright(tmp, 3, version=gate.pinned_version())
+            with mock.patch.dict(os.environ, {"GAMERIGHT_BIN": str(exe),
+                                              gate.REQUIRED_ENV: "1"}):
+                self.assertEqual(gate.main(), 3)
+            self.assertEqual((Path(tmp) / "args.txt").read_text().split(),
+                             ["doc", "roadmap", "check", "--root", str(REPO)])
+
+    def test_required_flag_values(self):
+        for value, want in (("1", True), ("true", True), ("yes", True),
+                            ("0", False), ("false", False), ("no", False), ("", False)):
+            with mock.patch.dict(os.environ, {gate.REQUIRED_ENV: value}):
+                self.assertEqual(gate.required(), want, value)
+        with mock.patch.dict(os.environ, {}, clear=True):
+            self.assertFalse(gate.required())
 
 
 if __name__ == "__main__":
