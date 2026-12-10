@@ -696,6 +696,54 @@ _ACTION_SCENARIO = {
                      "and proportions."),
 }
 
+# ---- what a case proves, in plain words -----------------------------------------
+# The scenarios above are written for the VL review: what a successful
+# result looks like, so a model can judge one. The person reviewing the
+# same result needs a different statement — what the case is FOR: what
+# it takes in, what it proves, and what would make its result wrong —
+# because a result can only be judged against an intent, and the case
+# labels alone do not state one (Vira's flag, 2026-12-09, on the two
+# multi-reference cases: "I'm not sure what this test is supposed to
+# accomplish/check by giving a model unrelated images and no
+# discernable info…"). So a case whose point is not plain from its
+# label carries a purpose here, as data, beside the scenarios. It is
+# reader material, not run material — like the scenario, it is
+# deliberately NOT part of a case's fingerprint: rewording a purpose
+# does not stale a run. Coverage carries it on the case's row, and the
+# Smoke page shows it on the case's face, so the statement stands
+# wherever the result is reviewed.
+
+_WORKFLOW_PURPOSE = {
+    "klein-base-4b": ("This case proves that the Flux 2 Klein workflow's reference "
+                      "pictures genuinely steer what it generates. It takes in three "
+                      "reference pictures — a standing figure, a card of four flat "
+                      "shapes (a red square, a blue circle, a yellow triangle and a "
+                      "purple rectangle), and the figure's guide drawing — and asks "
+                      "for that figure with the four shapes arranged around it. The "
+                      "result is right when it is visibly built from those references: "
+                      "the references' figure, with the named shapes around it. It is "
+                      "wrong when the picture could have come from the words alone — "
+                      "a figure that is not the references' figure, the shapes missing "
+                      "or invented — or when a reference slot was dropped on the way "
+                      "in and the run quietly became text-only. That drop is the "
+                      "failure this case was rebuilt to catch: it once ran labelled "
+                      "multi-reference while feeding no references at all."),
+    "krea2-turbo": ("This case proves that the Krea 2 Turbo workflow's reference "
+                    "pictures genuinely steer what it generates. It takes in three "
+                    "reference pictures — a standing figure, a card of four flat "
+                    "shapes (a red square, a blue circle, a yellow triangle and a "
+                    "purple rectangle), and the figure's guide drawing — and asks "
+                    "for that figure with the four shapes arranged around it. The "
+                    "result is right when it is visibly built from those references: "
+                    "the references' figure, with the named shapes around it. It is "
+                    "wrong when the picture could have come from the words alone — "
+                    "a figure that is not the references' figure, the shapes missing "
+                    "or invented — or when a reference slot was dropped on the way "
+                    "in and the run quietly became text-only. That drop is the "
+                    "failure this case was rebuilt to catch: it once ran labelled "
+                    "multi-reference while feeding no references at all."),
+}
+
 
 @dataclass
 class Case:
@@ -718,6 +766,9 @@ class Case:
                                  # it and `dd smoke --why` can name the part that changed
     scenario: str = ""           # what the case tests, in plain words, for the VL review
                                  # (see the scenario tables above); never fingerprinted
+    purpose: str = ""            # what the case proves, in plain words, for the person
+                                 # reviewing its result (see the purpose table above);
+                                 # never fingerprinted
 
     def describe(self) -> str:
         return self.label
@@ -1065,7 +1116,8 @@ def _workflow_case(w: dict, decl: dict, material: _FixtureMaterial | None = None
                 color=bool(decl.get("color", True)),
                 skip=(decl.get("skip") or None),
                 run=run, fingerprint=_hash(payload), parts=payload,
-                scenario=_WORKFLOW_SCENARIO.get(w["id"]) or _KIND_SCENARIO.get(kind, ""))
+                scenario=_WORKFLOW_SCENARIO.get(w["id"]) or _KIND_SCENARIO.get(kind, ""),
+                purpose=_WORKFLOW_PURPOSE.get(w["id"], ""))
 
 
 def _action_expect(action: str) -> dict:
