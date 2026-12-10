@@ -11,8 +11,9 @@ from pathlib import Path
 from depthdriver.config.load import load_game
 from depthdriver.core.check import run_check
 from depthdriver.core.store import Layout, Store
-from depthdriver.data import (add_ref, load_families, place_ref, ref_pool_notes,
-                              ref_pool_problems, ref_tree, remove_ref, seed_ref)
+from depthdriver.data import (add_ref, assemble_refs, identity_entries, load_families,
+                              place_ref, ref_pool_notes, ref_pool_problems, ref_tree,
+                              remove_ref, run_pool, seed_ref)
 from tests.helpers import cleanup, fresh_game
 
 PIC = b"a picture, honestly"
@@ -378,6 +379,109 @@ class Studio(RefsBase):
                                      {"name": "sheet.png", "family": "expressions", "slot": "happy"})
         self.assertEqual(status, 400)
         self.assertIn("does not plan for a hero", payload["error"])
+
+
+class Assembly(RefsBase):
+    """Slice 2: the layers a run is fed from, and what the assembly refuses."""
+
+    def seed_pool(self):
+        add_ref(self.store, "hero", "hero", self.pic("front.png", b"front"), "identity", "front")
+        add_ref(self.store, "hero", "hero", self.pic("side.png", b"side"), "identity", "side")
+        add_ref(self.store, "hero", "hero", self.pic("grin.png", b"grin"), "detail", "face")
+        add_ref(self.store, "hero", "hero", self.pic("loose.png", b"loose"))
+
+    def style(self, name="look.png"):
+        path = self.store.lay.subjects.parent / "styles" / name
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_bytes(b"style")
+        return path
+
+    def fed_names(self, out):
+        return [(e["name"], e["chose"]) for e in out["fed"]]
+
+    def test_the_default_is_the_identity_entries_in_plan_order(self):
+        self.seed_pool()
+        out = assemble_refs(self.store, "hero", "hero", [])
+        self.assertEqual(self.fed_names(out), [("front.png", "default"), ("side.png", "default")])
+        self.assertEqual(out["dropped"], [])
+        self.assertEqual([e["name"] for e in identity_entries(self.store, "hero", "hero")],
+                         ["front.png", "side.png"])
+        self.assertEqual([e["name"] for e in run_pool(self.store, "hero", "hero")],
+                         ["front.png", "side.png", "grin.png", "loose.png"])
+
+    def test_the_pick_leads_and_the_style_lock_is_the_floor(self):
+        self.seed_pool()
+        out = assemble_refs(self.store, "hero", "hero", [self.style()], pick=["grin.png"])
+        self.assertEqual(self.fed_names(out), [("grin.png", "pick"), ("front.png", "default"),
+                                               ("side.png", "default"), ("look.png", "style")])
+        style = out["fed"][-1]
+        self.assertEqual(style["path"], "styles/look.png")
+        self.assertIsNone(style["family"])
+
+    def test_a_picture_named_by_two_layers_is_fed_once_to_the_higher(self):
+        self.seed_pool()
+        front_file = run_pool(self.store, "hero", "hero")[0]["file"]
+        out = assemble_refs(self.store, "hero", "hero", [front_file])
+        self.assertEqual(self.fed_names(out), [("front.png", "default"), ("side.png", "default")])
+        out = assemble_refs(self.store, "hero", "hero", [], pick=["front.png"])
+        self.assertEqual(self.fed_names(out), [("front.png", "pick"), ("side.png", "default")])
+
+    def test_a_drop_leaves_a_ref_out_of_this_assembly_only(self):
+        self.seed_pool()
+        out = assemble_refs(self.store, "hero", "hero", [self.style()],
+                            drop=["side.png", "look.png"])
+        self.assertEqual(self.fed_names(out), [("front.png", "default")])
+        # The pool underneath is untouched: the next assembly feeds them again.
+        out = assemble_refs(self.store, "hero", "hero", [self.style()])
+        self.assertEqual(len(out["fed"]), 3)
+
+    def test_trimming_drops_from_the_bottom_and_names_every_drop(self):
+        self.seed_pool()
+        out = assemble_refs(self.store, "hero", "hero", [self.style()],
+                            pick=["grin.png"], room=2)
+        self.assertEqual(self.fed_names(out), [("grin.png", "pick"), ("front.png", "default")])
+        self.assertEqual([e["name"] for e in out["dropped"]], ["side.png", "look.png"])
+
+    def test_the_refusal_when_pick_and_identity_alone_outnumber_the_room(self):
+        self.seed_pool()
+        with self.assertRaisesRegex(ValueError, "takes 1 reference picture"):
+            assemble_refs(self.store, "hero", "hero", [self.style()],
+                          pick=["grin.png"], room=1, refuse_overflow=True)
+
+    def test_no_refusal_without_the_flag_the_overflow_just_trims(self):
+        self.seed_pool()
+        out = assemble_refs(self.store, "hero", "hero", [], room=1)
+        self.assertEqual(self.fed_names(out), [("front.png", "default")])
+        self.assertEqual([e["name"] for e in out["dropped"]], ["side.png"])
+
+    def test_a_pick_naming_no_pool_entry_refuses(self):
+        self.seed_pool()
+        with self.assertRaisesRegex(ValueError, "no ref 'nope.png' in hero's pool"):
+            assemble_refs(self.store, "hero", "hero", [], pick=["nope.png"])
+
+    def test_a_pick_whose_file_is_not_there_refuses(self):
+        self.seed_pool()
+        run_pool(self.store, "hero", "hero")[0]["file"].unlink()
+        with self.assertRaisesRegex(ValueError, "would be fed a hole"):
+            assemble_refs(self.store, "hero", "hero", [], pick=["front.png"])
+
+    def test_a_missing_default_file_is_skipped_with_a_warning(self):
+        self.seed_pool()
+        run_pool(self.store, "hero", "hero")[1]["file"].unlink()
+        out = assemble_refs(self.store, "hero", "hero", [])
+        self.assertEqual(self.fed_names(out), [("front.png", "default")])
+        self.assertEqual(len(out["warnings"]), 1)
+        self.assertIn("side.png", out["warnings"][0])
+
+    def test_a_name_in_both_the_pick_and_the_drop_refuses(self):
+        self.seed_pool()
+        with self.assertRaisesRegex(ValueError, "named both to use and to leave out"):
+            assemble_refs(self.store, "hero", "hero", [], pick=["front.png"], drop=["front.png"])
+
+    def test_a_drop_naming_nothing_the_run_would_be_fed_refuses(self):
+        self.seed_pool()
+        with self.assertRaisesRegex(ValueError, "nothing to leave out"):
+            assemble_refs(self.store, "hero", "hero", [], drop=["loose.png"])
 
 
 if __name__ == "__main__":

@@ -72,7 +72,7 @@ from . import ledger as ledger_mod
 from . import review as review_mod
 from . import runner as runner_mod
 from . import schedule as schedule_mod
-from .cli import select
+from .cli import _encode_safe_streams, select
 
 DEFAULT_IDLE_SECONDS = 150.0
 DEFAULT_POLL_SECONDS = 5.0
@@ -567,6 +567,15 @@ class Watcher:
 
     # -- the loop
     def run(self) -> dict:
+        # The watch's log lines carry reviewer prose (a review's
+        # explanation rides its outcome line, and this watch's own
+        # could-not-run line quotes the error), so the console streams
+        # are made encode-safe here as well as at the CLI entry: a
+        # resident process started before the entry guard existed
+        # never reloads its code, and the guard must not depend on how
+        # the watch was launched (issue #809). The review phase guards
+        # itself too (review.run_reviews).
+        _encode_safe_streams()
         self.loaded_stamp = self._stamp()
         self.progress(f"smoke watch: started — cases run only after {int(self.idle_seconds)} s "
                       "of quiet, and other work always goes first")

@@ -1,6 +1,6 @@
 # Laptop job queue
 
-Status: **settled — in force** (Vira, 2026-12-07; studio deploy rule
+Status: settled — in force (Vira, 2026-12-07; studio deploy rule
 amended 2026-12-08, see `studio-cutover.md`).
 
 All live work on Vira's laptop goes through one job queue — ComfyUI
@@ -66,6 +66,33 @@ studio cutover this is suspended — no deploys happen off the
 `studio-cutover` branch; one deploy follows the cutover merge (see
 `studio-cutover.md`).
 
+## Deploy hardening (#639)
+
+A deploy may fail, but it must not leave the studio down. Two
+incidents set the shape: a start step that died terminated
+(0xC000013A) after a good checkout update (2026-12-09 03:54), and the
+FastAPI slice-1 deploy, where the new requirements were installed
+into the wrong checkout's venv and the studio died on
+`ModuleNotFoundError` (2026-12-09 11:47). The standard `deploy-studio`
+job therefore runs, in order:
+
+1. Update the studio checkout (fetch, clean tree, checkout `main`,
+   pull --ff-only), remembering the pre-deploy commit.
+2. Install the studio checkout's `requirements.txt` into the studio
+   checkout's **own** venv. The interpreter path is built from the
+   studio checkout only, so no other tree's venv can receive the
+   install. An install failure aborts the deploy here — the running
+   studio has not been touched.
+3. Stop the 8189 listener and start `Muse\StudioServer`. Success
+   requires the studio to be listening **and answering an HTTP
+   request**; a launcher task that finishes with a nonzero result
+   (the terminated-start signature) fails the start at once.
+4. A failed start is retried once. A second failure rolls the studio
+   checkout back to the pre-deploy commit, reinstalls that commit's
+   requirements into the studio venv, and restarts the old studio;
+   the job reports failure either way, and its log says whether the
+   old studio is running again or the studio is genuinely down.
+
 ## Decided
 
 - 2026-12-07 (Vira): all live laptop work is serialized through the
@@ -73,3 +100,7 @@ studio cutover this is suspended — no deploys happen off the
   waits on.
 - 2026-12-07: the studio checkout split (above) — what the studio
   serves can no longer be flipped by another job's branch checkout.
+- 2026-12-09 (#639): the deploy hardening above — requirements
+  install into the studio checkout's own venv before the restart,
+  success requires the studio answering HTTP, one start retry, and a
+  rollback that restarts the old studio rather than leaving it down.

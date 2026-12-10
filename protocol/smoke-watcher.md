@@ -1,6 +1,6 @@
 # Smoke watcher operation
 
-Status: **settled — in force** (2026-12-07 / 2026-12-08).
+Status: settled — in force (2026-12-07 / 2026-12-08).
 
 The smoke system itself — cases, verdicts, the ledger, coverage — is
 documented in `docs/SMOKE.md`. This protocol is only about operating

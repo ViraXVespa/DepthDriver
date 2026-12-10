@@ -33,7 +33,19 @@ exception is a reply that opens with a bare overall "No.": that is a
 failed review on its face (a flag needs any No, and an overall No is
 one), recorded as a fail with the answers left unread rather than
 invented. A bare overall Yes is not taken as a pass — passing is
-earned in the asked form, three answers. A reply that yields no
+earned in the asked form, three answers. A pass on a still picture
+is earned one step further (issue #684): the reply contract asks for
+no explanation of a Yes, so a pass normally carries none — but when
+a pass does carry an explanation, the explanation must be an account
+of the picture. One that repeats the review prompt's own words, or
+that names nothing the picture was asked to show and no place in the
+frame, is hollow: the record shows the model answering about the ask
+rather than the result, so the review records as `unparseable` with
+the hollow text kept as the evidence and a `hollow` line saying why —
+never as a clean pass. A parsed pass is not re-asked over this (a
+parsed verdict never is); the validation reads the reply that was
+given, once. The media judges are not validated this way: their
+review path is being rebuilt separately (issue #791). A reply that yields no
 answers at all is asked once more before it is recorded as failed to
 judge, with a note that the first reply could not be read (issue
 #709: the mesh reviews answered all three questions in prose
@@ -45,6 +57,27 @@ authored "VL review" so it is distinct from a person's flags and from
 agents', carrying the answers and the explanation. It lands in the
 same triage flow as a person's flag and leaves the same way. One flag
 per failed review: re-reviewing the same run adds no second note.
+
+Mesh cases are the one exception, and the exception is the point of
+issue #791: a mesh review's No is a *suspicion*, not a flag. The
+recorded mesh readings (#709/#718) show the reviewer manufacturing
+defect claims about sound meshes — a detached arm on a one-piece
+body, a missing head on a headed one — so between the review record
+and the flag path sits corroboration (mesh/corroborate.py): the
+fail's explanation is decomposed into claims, each claim is settled
+against the judged mesh itself, and a flagged note is written only
+when at least one claim is corroborated — authored "Mesh
+corroboration", its text the claim plus the measurement that backs
+it. A second, deterministic suspicion source runs on every mesh
+review, pass or fail: the reference-relative structural profile,
+which may author a flag on its own for the gross classes (a declared
+part missing or duplicated, a gross occupancy break) — the cleanly
+missing head neither the machine gates nor a silent reviewer can be
+trusted to catch. Every suspicion, corroborated or not, is recorded
+on the review record with its measurements: the unverified ones are
+the audit trail and the reviewer-reliability evidence (presented in
+the queue by #800), and a machine-failed case gains no flag from
+corroboration — its fail already stands on the machine verdict.
 
 Scheduling treats reviews as the lowest-priority owed work: a case is
 review-owed when its freshest run is fresh, judged, has its prompt on
@@ -83,6 +116,8 @@ from pathlib import Path
 from PIL import Image, ImageDraw, ImageFont
 
 from depthdriver.core import catalog
+from depthdriver.drivers import proportion
+from depthdriver.mesh import corroborate as corroborate_mod
 
 from . import artifacts as artifacts_mod
 from . import cases as cases_mod
@@ -95,6 +130,10 @@ from . import verdicts as verdicts_mod
 # The author the review step's flags carry in the notes store: not the
 # person, not an agent — the model that reviewed the result.
 AUTHOR = "VL review"
+
+# The author a corroborated mesh flag carries: not the model — the
+# measurement step that settled its claim against the mesh itself.
+CORROBORATION_AUTHOR = "Mesh corroboration"
 
 QUESTIONS = ("Did the test successfully perform the requested work?",
              "Does the result look correct?",
@@ -414,6 +453,105 @@ def summary_verdict(text: str | None) -> bool | None:
     return None
 
 
+# ---- is a pass's explanation an account of the picture? -----------------------------------
+
+_WORD = re.compile(r"[a-z0-9]+")
+
+# The words that never ground an explanation: function words, the
+# answer words themselves, and the review's own meta-vocabulary (the
+# image, the result, the test, looks, clear, correct...). An
+# explanation built only of these accounts for the ask, not for
+# anything in the frame.
+_STOPWORDS = frozenset({
+    "a", "an", "the", "and", "or", "of", "to", "in", "on", "at", "by", "for",
+    "with", "without", "is", "are", "was", "were", "be", "been", "being",
+    "it", "its", "this", "that", "these", "those", "there", "here", "as",
+    "so", "than", "then", "when", "while", "all", "any", "no", "not", "yes",
+    "one", "two", "three", "first", "second", "third",
+    "image", "picture", "result", "results", "test", "look", "looks",
+    "looking", "shown", "shows", "show", "visible", "appears", "appear",
+    "seems", "seem", "clear", "correct", "fine", "good", "great", "well",
+    "successfully", "performed", "requested", "work", "works", "everything",
+    "nothing", "something", "anything", "really", "very", "just", "also",
+    "from", "into", "over", "under", "about", "would", "could", "should",
+    "matches", "matching", "match", "asked", "given", "sent", "made",
+})
+
+# Words that place a claim in the frame: naming where in the picture
+# something sits is an account of the picture even when it names no
+# content word. ("left"/"right" are not here: "looks right" and
+# "nothing left out" are filler, not placement.)
+_FRAME_WORDS = frozenset({
+    "top", "bottom", "corner", "corners", "centre", "center", "middle",
+    "edge", "edges", "foreground", "background", "frame", "surroundings",
+    "surrounding",
+})
+_FRAME_REFERENCE = re.compile(r"\b(?:panel|attachment)\s+\d+\b", re.IGNORECASE)
+
+# An explanation sharing a run of this many words with the review
+# prompt's own fixed text is quoting the ask. The recorded hollow
+# pass (issue #684) carried ten of the reply contract's words.
+_ECHO_WORDS = 4
+
+
+def _words(text: str | None) -> list[str]:
+    return _WORD.findall((text or "").lower())
+
+
+def _word_runs(words: list[str], n: int) -> set[tuple[str, ...]]:
+    return {tuple(words[i:i + n]) for i in range(len(words) - n + 1)}
+
+
+# The review prompt's fixed words — the framing, the three questions
+# and the reply contract, with the content slots empty — plus the
+# no-prompt stand-in. What fills the slots (the scenario, the run's
+# prompt, the reference lines) is the case's content, not boilerplate:
+# an explanation is expected to share words with that.
+_BOILERPLATE_RUNS = _word_runs(
+    _words(TEMPLATE.format(scenario="", prompt="", references="") + "\n" + NO_PROMPT),
+    _ECHO_WORDS)
+
+
+def _content_words(entry: dict, references: list[tuple[Path, str]]) -> set[str]:
+    """The words that name what the picture was asked to show: the
+    generation prompt's own content words, and the reference lines'
+    (what the attachments are — an explanation that weighs the result
+    against its reference is accounting for the picture). The
+    scenario is deliberately not a source: its words describe the
+    test ("the generate action was asked..."), and letting them ground
+    an explanation would pass the recorded hollow reply on its own
+    "asked". A run that sent no prompt contributes nothing here, and
+    with no words to test against, engagement goes untested rather
+    than failed."""
+    texts = [str((entry.get("request") or {}).get("prompt") or "")]
+    texts += [desc for _path, desc in references]
+    return {w for text in texts for w in _words(text)
+            if len(w) >= 3 and w not in _STOPWORDS}
+
+
+def hollow_pass_reason(explanation: str, content_words: set[str]) -> str | None:
+    """Why a pass's explanation is hollow, in plain words, or None
+    when the explanation accounts for the picture. Two ways to be
+    hollow, both mechanical: the explanation repeats the review
+    prompt's own fixed words (a run of them, verbatim — the ask
+    talking, not a judgement), or it engages nothing that was asked
+    to be shown — no content word from the run's prompt or its
+    reference lines, and no place in the frame. An empty explanation
+    is never hollow: the contract asks for none on a Yes, so silence
+    is the pass's own shape, and only speech is held to account."""
+    words = _words(explanation)
+    if not words:
+        return None
+    if len(words) >= _ECHO_WORDS and _word_runs(words, _ECHO_WORDS) & _BOILERPLATE_RUNS:
+        return ("the explanation repeats the review prompt's own words "
+                "instead of describing the picture")
+    if (content_words and not (set(words) & content_words)
+            and not _FRAME_REFERENCE.search(explanation)
+            and not (set(words) & _FRAME_WORDS)):
+        return "the explanation names nothing the picture was asked to show"
+    return None
+
+
 # ---- owed-ness ----------------------------------------------------------------------------
 
 # The judges whose output is a generation result — the results this
@@ -619,6 +757,23 @@ def review_entry(case, entry: dict, *, ask, sheet_dir: Path,
         reply = ask(picture, _retry_prompt(prompt))
         answers, explanation = parse_reply(reply)
         asks = 2
+    hollow = None
+    if answers is not None and all(answers.values()) and kept_kind(case) == "image" and explanation:
+        # A still picture's pass, carrying an explanation the contract
+        # never asked for: the explanation is the pass's only written
+        # account, and a hollow one — the prompt's own words repeated,
+        # or nothing the picture was asked to show — means the answers
+        # cannot be tied to the result that was shown (issue #684: a
+        # blank biome/art picture passed with the reply contract's
+        # tail as its "explanation"). The review failed to judge: it
+        # records as unparseable, its answers unread like any other
+        # failed judgement, the hollow text kept as the evidence. The
+        # media judges are not validated here — their review path is
+        # being rebuilt separately (issue #791) — and a parsed pass is
+        # not re-asked over this: a parsed verdict never is.
+        hollow = hollow_pass_reason(explanation, _content_words(entry, references))
+        if hollow is not None:
+            answers = None
     if answers is not None:
         outcome = "pass" if all(answers.values()) else "fail"
     elif summary_verdict(reply) is False:
@@ -634,6 +789,8 @@ def review_entry(case, entry: dict, *, ask, sheet_dir: Path,
               "answers": answers, "explanation": explanation}
     if asks > 1:
         record["asks"] = asks
+    if hollow is not None:
+        record["hollow"] = hollow
     return record
 
 
@@ -714,6 +871,164 @@ def flag_review(case, entry: dict, review: dict, *, notes_file: Path | None = No
     return note
 
 
+# ---- mesh corroboration: between the review record and the flag (#791) ------------------------
+
+def _mesh_expectations(case) -> tuple[dict | None, list[str]]:
+    """The structure a mesh case declares, as (proportion gates, declared
+    parts). A case declares structure the way it declares its subject's
+    measures — the body/smooth/edit actions and their territories carry
+    `measures` + `bands` in their run data, read as gates by the same
+    path the studio reads a subject's. The declared parts are the
+    corroboration parts those measures name (head, thigh→leg, calf,
+    ears→ear). A case that declares no measures — the workflow mesh
+    routes — declares no structure: its gates are None and its part
+    list empty, so part claims on it are indeterminate and the
+    structural source stays silent (the opt-in rule: no declared
+    structure, no part verdict)."""
+    data = case.run.get("data")
+    if not isinstance(data, dict) or not data.get("measures"):
+        return None, []
+    try:
+        gates = proportion.gates_for(data)
+    except ValueError:
+        return None, []
+    declared_ids = {row["id"] for row in gates["measures"]}
+    declared = [part for part, spec in corroborate_mod.PARTS.items()
+                if spec.get("measures") in declared_ids]
+    return gates, declared
+
+
+def corroborate_review(case, entry: dict, review: dict, *, ledger_file: Path | None = None,
+                       fixture_paths: dict | None = None) -> dict:
+    """Settle a mesh review's suspicions against the judged mesh itself.
+
+    Two suspicion sources, one court. The VL source speaks only on a
+    failed review: its explanation decomposes into claims, each settled
+    by the claim's own geometry check (corroborate.py) — corroborated,
+    refuted or indeterminate, with the measurements behind the outcome.
+    A failed review that names no checkable defect is recorded as one
+    claim-free suspicion, unverified by construction. The structural
+    source speaks on every mesh review, pass or fail: the
+    reference-relative structural profile raises its gross-class
+    suspicions already corroborated by the fine check that settles
+    them, so a reviewer that stays silent about a missing head does
+    not let it through.
+
+    Returns the corroboration block the review record gains:
+    {"state", "suspicions", "flag_written"} — the state is "flagged"
+    when at least one suspicion is corroborated (the note itself is
+    flag_corroborated's call, and a machine-failed case gains none),
+    "unverified" when suspicions stand with none corroborated,
+    "clean" when a passed review raised nothing, "no_suspicions" when
+    a review that did not pass raised nothing either, and "not_run"
+    (with "problems") when the mesh or its measurements could not be
+    read at all — in which case no flag is written either: a flag
+    requires a measurement, not a fallback."""
+    glb_path = _kept_result(case, entry, ledger_file)
+    if glb_path is None:
+        return {"state": "not_run", "suspicions": [], "flag_written": False,
+                "problems": ["the run's kept mesh is not on record, so no claim could be checked"]}
+    references = reference_images(case, entry, ledger_file=ledger_file,
+                                  fixture_paths=fixture_paths)
+    reference_path = references[0][0] if references else None
+    gates, declared = _mesh_expectations(case)
+    try:
+        ctx = corroborate_mod.load_context(glb_path, reference_path)
+        suspicions: list[dict] = []
+        if review.get("outcome") == "fail":
+            settled = corroborate_mod.corroborate(
+                review.get("explanation") or "", ctx, declared_parts=declared,
+                gates=gates, one_body=case.kind == "workflow")
+            suspicions.extend({**claim, "source": "vl"} for claim in settled)
+            if not settled:
+                suspicions.append({
+                    "source": "vl", "class": None, "part": None, "side": None,
+                    "direction": None, "view": None, "text": "",
+                    "outcome": corroborate_mod.INDETERMINATE,
+                    "reason": "the review answered No but named no defect a check can settle",
+                    "measurements": {}})
+        for suspicion in corroborate_mod.structural_suspicions(ctx, declared_parts=declared):
+            suspicions.append({"text": "", "side": None, "direction": None, "view": None,
+                               **suspicion})
+    except Exception as exc:  # a broken measurement must not sink the phase
+        return {"state": "not_run", "suspicions": [], "flag_written": False,
+                "problems": [f"corroboration could not run ({type(exc).__name__}: {exc})"]}
+    if any(s["outcome"] == corroborate_mod.CORROBORATED for s in suspicions):
+        state = "flagged"
+    elif suspicions:
+        state = "unverified"
+    elif review.get("outcome") == "pass":
+        state = "clean"
+    else:
+        state = "no_suspicions"
+    return {"state": state, "suspicions": suspicions, "flag_written": False}
+
+
+def _measurement_words(measurements: dict) -> str:
+    """A suspicion's measurements as one compact line of numbers."""
+    words = []
+    for key, value in (measurements or {}).items():
+        if isinstance(value, float):
+            value = round(value, 3)
+        words.append(f"{key} {value}")
+    return ", ".join(words)
+
+
+def _corroborated_flag_text(review: dict) -> str:
+    """A corroborated flag's text: each backed claim, and the
+    measurement that backs it — a flag readable at reading speed,
+    because the number is in it."""
+    block = review.get("corroboration") or {}
+    lines = ["A mesh defect claim was checked against the mesh itself, "
+             "and the measurement backs it."]
+    for suspicion in block.get("suspicions") or []:
+        if suspicion.get("outcome") != corroborate_mod.CORROBORATED:
+            continue
+        if suspicion.get("source") == "structural":
+            what = suspicion.get("class") or "structural break"
+            if suspicion.get("part"):
+                what += f" ({suspicion['part']})"
+            head = f"Structural check — {what}"
+        else:
+            head = f"VL review said: {(suspicion.get('text') or '').strip()}"
+        line = f"{head} — {suspicion.get('reason') or ''}".rstrip()
+        measured = _measurement_words(suspicion.get("measurements") or {})
+        if measured:
+            line += f" [{measured}]"
+        lines.append(line)
+    text = "\n".join(lines)
+    if len(text) > notes_mod.MAX_TEXT:
+        text = text[: notes_mod.MAX_TEXT - 1].rstrip() + "…"
+    return text
+
+
+def flag_corroborated(case, entry: dict, review: dict, *,
+                      notes_file: Path | None = None) -> dict | None:
+    """Flag a mesh review whose suspicions corroboration backed, in the
+    notes store, authored by the corroboration step. One flag per
+    corroborated review of a run, as with the VL flags. A
+    machine-failed case gains no flag here: its fail already stands in
+    the queue on the machine verdict, and corroboration's agreement or
+    disagreement is recorded on the review, not double-reported.
+    Returns the note, or None when no flag is owed or one stands."""
+    block = review.get("corroboration") or {}
+    if block.get("state") != "flagged":
+        return None
+    if entry.get("verdict") == "fail":
+        return None
+    path = notes_file or (artifacts_mod.home(None) / "smoke-notes.json")
+    doc = notes_mod.load(path)
+    for note in notes_mod.for_case(doc, case.id):
+        run = note.get("run") or {}
+        if (note.get("by") == CORROBORATION_AUTHOR and run.get("fingerprint") == review.get("fingerprint")
+                and run.get("at") == entry.get("at")):
+            return None
+    note = notes_mod.add(doc, case.id, _corroborated_flag_text(review), flagged=True,
+                         by=CORROBORATION_AUTHOR, entry=entry)
+    notes_mod.save(doc, path)
+    return note
+
+
 # ---- the phase --------------------------------------------------------------------------------
 
 def run_reviews(selected: list, *, client=None, ledger_file: Path | None = None,
@@ -721,9 +1036,9 @@ def run_reviews(selected: list, *, client=None, ledger_file: Path | None = None,
                 scratch_base: Path | None = None, cancelled=None, ask=None,
                 force: bool = False) -> dict:
     """Review the selected cases' freshest runs, one at a time, in the
-    order given. Each review is recorded (and flagged, on a No) before
-    the next starts, so a phase stopped halfway keeps every finished
-    review. Cases that are not review-owed are reported, not reviewed.
+    order given. Each review is recorded (and flagged, on a No — on a
+    corroborated claim, for a mesh case) before the next starts, so a
+    phase stopped halfway keeps every finished review. Cases that are not review-owed are reported, not reviewed.
     A review that errors is a finding about the review step, not about
     the case: it is reported, and the failure is recorded on the case's
     entry (record_review_error) so the state shows the review was
@@ -739,6 +1054,21 @@ def run_reviews(selected: list, *, client=None, ledger_file: Path | None = None,
     from depthdriver.config.host import load_host
 
     from . import runner as runner_mod
+    from .cli import _encode_safe_streams
+
+    # The phase's progress lines carry the reviewer's own prose (a
+    # fail's explanation above all), and reviewer prose leaves any
+    # given console encoding sooner or later — on the reference PC's
+    # cp1252 console an arrow in an explanation raised
+    # UnicodeEncodeError on the outcome print, after the review was
+    # recorded, and the watch read the phase as a review that could
+    # not run and set the case aside for the session (issue #809).
+    # The CLI entry guards the streams too, but a resident watch
+    # started before that guard existed never reloads its code, and
+    # any caller that reaches this phase without the CLI entry was
+    # unguarded — so the phase guards the streams itself, the same
+    # way (cli._encode_safe_streams).
+    _encode_safe_streams()
 
     host = load_host()
     base = scratch_base or (artifacts_mod.home(ledger_file) / "smoke-run")
@@ -787,14 +1117,41 @@ def run_reviews(selected: list, *, client=None, ledger_file: Path | None = None,
                 results.append({"case": case.id, "outcome": "not-reviewable"})
                 progress(f"skip {case.id} — its kept results hold nothing the review can show")
                 continue
-            record_review(case.id, review, ledger_file)
-            note = flag_review(case, entry, review, notes_file=notes_path)
-            results.append({"case": case.id, "outcome": review["outcome"],
-                            "review": review, "flagged": note is not None})
+            if case.judge == "mesh":
+                # Corroboration stands between the record and the flag:
+                # the block rides on the review record, and the only
+                # note a mesh review can raise is a corroborated one.
+                block = corroborate_review(case, entry, review, ledger_file=ledger_file,
+                                           fixture_paths=fixture_paths)
+                review["corroboration"] = block
+                note = flag_corroborated(case, entry, review, notes_file=notes_path)
+                block["flag_written"] = note is not None
+                record_review(case.id, review, ledger_file)
+            else:
+                record_review(case.id, review, ledger_file)
+                note = flag_review(case, entry, review, notes_file=notes_path)
+            row = {"case": case.id, "outcome": review["outcome"],
+                   "review": review, "flagged": note is not None}
+            if case.judge == "mesh":
+                row["corroboration"] = review["corroboration"]["state"]
+            results.append(row)
             words = {"pass": "VL PASS", "fail": "VL FLAG", "unparseable": "VL NO VERDICT"}
             detail = ""
-            if review["outcome"] == "fail" and review.get("explanation"):
+            if case.judge == "mesh" and note is not None:
+                backed = next(s for s in review["corroboration"]["suspicions"]
+                              if s["outcome"] == corroborate_mod.CORROBORATED)
+                words = {**words, review["outcome"]: "MESH FLAG"}
+                detail = f" — corroborated: {backed.get('reason') or ''}"[:140]
+            elif case.judge == "mesh" and review["outcome"] == "fail":
+                if review["corroboration"]["state"] == "unverified":
+                    detail = " — no claim corroborated; recorded as unverified suspicions, no flag"
+                elif review.get("explanation"):
+                    detail = f" — {review['explanation'].splitlines()[0][:120]}"
+            elif review["outcome"] == "fail" and review.get("explanation"):
                 detail = f" — {review['explanation'].splitlines()[0][:120]}"
+            elif review["outcome"] == "unparseable" and review.get("hollow"):
+                detail = (f" — the pass's explanation was hollow ({review['hollow']}); "
+                          "recorded as failed to judge")
             elif review["outcome"] == "unparseable":
                 detail = " — the reply held no three answers; recorded as failed to judge"
             progress(f"{words[review['outcome']]} {case.id}{detail}")
