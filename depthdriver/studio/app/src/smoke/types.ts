@@ -167,6 +167,11 @@ export interface WatcherActivity {
   case?: string;
   label?: string;
   since?: string;
+  // A waiting record's blocker, in the watch's own plain words
+  // ("ComfyUI is busy (2 in the queue)" — issue #1039). Absent on
+  // records from a watch from before the reason was carried, and
+  // while the idle gate is simply counting down.
+  reason?: string;
 }
 
 export interface WatcherState {

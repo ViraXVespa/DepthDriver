@@ -1285,20 +1285,23 @@ def scenario(p, browser, base: str, shots: Path, tag: str, game_root: Path, seed
         assert pg.locator(".smoke-toparea .bar").count() == 0, \
             "a single-fill bar is encoding the header counts again"
         assert pg.locator(".aggbar").count() == 1, "the combined bar is missing from the header"
-        # The bar shows the whole partition: one segment per category,
-        # standing always, in the categories' order, widths summing
-        # to the whole track — the not-run-yet share included.
+        # The bar follows the aggregate pattern (design §3, issue
+        # #1039): a coloured segment for every category with a result,
+        # standing always, in the categories' order — and the
+        # not-run-yet share as the empty track, no segment at all, so
+        # the coloured widths sum to the share that has run, not 100%.
         seg_want = [(cls, counts[k]) for cls, k in
                     (("seg-ok", "passed"), ("seg-fail", "failed"), ("seg-warn", "look"),
-                     ("seg-stale", "stale"), ("seg-run", "notrun"), ("seg-skip", "skipped"),
+                     ("seg-stale", "stale"), ("seg-skip", "skipped"),
                      ("seg-cant", "cantrun"))]
         segs = pg.locator(".aggbar > div").all()
         assert [s.get_attribute("class") for s in segs] == [cls for cls, _ in seg_want], \
-            "the bar's segments are not the partition in order"
+            "the bar's segments are not the resulted categories in order"
         widths = [float((s.get_attribute("style") or "width: 0%").split(":")[1].strip().rstrip("%;"))
                   for s in segs]
         assert all(abs(w - 100.0 * n / total) < 0.6 for w, (_, n) in zip(widths, seg_want)), widths
-        assert abs(sum(widths) - 100.0) < 0.6, f"the bar does not account for every case: {widths}"
+        assert abs(sum(widths) - 100.0 * (total - counts["notrun"]) / total) < 0.6, \
+            f"the bar's coloured share is not the resulted share: {widths}"
         # The toggles carry the partition's counts, and the Queued
         # figure reads the still-to-run subset — here the whole set,
         # while Failed reads 0: the figure is not the failed set
@@ -2763,14 +2766,20 @@ def real_mode_scenario(p, browser, game: Path, shots: Path, tag: str) -> Run:
         # The pair's own heads, read off the pair (the item also
         # carries the notes and known-issue headings under the same
         # class), and polled: the pair's sides render on their own
-        # beat after a jump.
+        # beat after a jump. The Made head names its case (issue
+        # #1039): the label it carries is the standing case's own,
+        # the one the review progress line speaks.
         head_texts = []
         for _ in range(24):
             head_texts = pair.locator(".smoke-media-head").all_inner_texts()
-            if "Given" in head_texts and "Made" in head_texts:
+            if "Given" in head_texts and any(h.startswith("Made — ") for h in head_texts):
                 break
             pg.wait_for_timeout(250)
-        assert "Given" in head_texts and "Made" in head_texts, head_texts
+        assert "Given" in head_texts, head_texts
+        made_heads = [h for h in head_texts if h.startswith("Made — ")]
+        assert len(made_heads) == 1, head_texts
+        standing_label = pg.locator(".smoke-review-progress").inner_text().split(" — ", 1)[1]
+        assert made_heads[0] == f"Made — {standing_label}", (made_heads, standing_label)
         given_media = item.locator(".smoke-media", has_text="Given")
         made_media = item.locator(".smoke-media", has_text="Made")
         assert made_media.locator(".smoke-img").evaluate("i => i.complete && i.naturalWidth > 0")
@@ -4783,6 +4792,18 @@ def real_mode_scenario(p, browser, game: Path, shots: Path, tag: str) -> Run:
         assert "waiting for a quiet moment" in waiting_line, waiting_line
         assert "owed a run" in waiting_line, waiting_line
         assert "still to run" not in waiting_line, waiting_line
+
+        # A waiting record that carries its blocker (issue #1039) —
+        # the line says why the wait is waiting, in the watch's own
+        # words, between the posture and the last-run fact.
+        write_lock({"kind": "waiting", "since": now,
+                    "reason": "ComfyUI is busy (2 in the queue)"})
+        pg.reload()
+        pg.wait_for_selector(".smoke-verdict")
+        reasoned_line = pg.locator(".smoke-watcher-line").inner_text()
+        assert "waiting for a quiet moment" in reasoned_line, reasoned_line
+        assert "ComfyUI is busy (2 in the queue)" in reasoned_line, reasoned_line
+        assert "owed a run" in reasoned_line, reasoned_line
 
 
     def status_complete_ticker():

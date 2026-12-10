@@ -575,9 +575,15 @@ export function Smoke() {
         : `Watcher: ${verb} ${actName} now · ${counts.owed} owed a run.`;
       warn = stuck && counts.owed > 0;
     } else if (activity && activity.kind === "waiting") {
+      // The wait names its cause when the record carries one (issue
+      // #1039): the watch's own plain words for its blocker, so a
+      // wait of hours says what kept resetting the gate instead of
+      // only naming the posture. A record without a reason (an older
+      // watch, or the gate counting down) reads exactly as before.
+      const cause = activity.reason ? ` · ${activity.reason}` : "";
       text = lastRunAt
-        ? `Watcher: waiting for a quiet moment · last case ran ${when(lastRunAt)} · ${counts.owed} owed a run.`
-        : `Watcher: waiting for a quiet moment · no case has run yet · ${counts.owed} owed a run.`;
+        ? `Watcher: waiting for a quiet moment${cause} · last case ran ${when(lastRunAt)} · ${counts.owed} owed a run.`
+        : `Watcher: waiting for a quiet moment${cause} · no case has run yet · ${counts.owed} owed a run.`;
       warn = counts.owed > 0 && longAgo;
     } else {
       text = lastRunAt
@@ -604,7 +610,11 @@ export function Smoke() {
       <SmokeUiContext.Provider value={ui}>
         <header className={`smoke-toparea${topOpen ? "" : " collapsed"}`}>
           <div className="row between smoke-toparea-bar">
-            <p className="smoke-eyebrow">Smoke — proof on this PC</p>
+            {/* No eyebrow here (issue #1039): the header title 40px
+                above already says "Smoke", and the locality claim the
+                old "proof on this PC" eyebrow gestured at is carried
+                with real provenance by the results head's checkout
+                line. The row holds only the button C6 sanctions. */}
             <button
               type="button"
               className="btn small-btn ghost"
@@ -652,7 +662,15 @@ export function Smoke() {
             {verdictRest}
           </p>
           <div className="aggbar" role="img" aria-label="How the cases stand, in one bar">
-            {CATEGORIES.map((cat) => (
+            {/* The aggregate bar pattern (design §3): coloured
+                segments for the states with a result — passed,
+                failed, needs a look, out of date — and the
+                uncompleted remainder as the empty track. Not run
+                yet is that remainder (issue #1039): it renders no
+                segment, so the track itself is its share. Skipped
+                and can't-run keep their segments; they were not
+                in the charge. */}
+            {CATEGORIES.filter((cat) => cat.key !== "notrun").map((cat) => (
               <div
                 key={cat.key}
                 className={cat.seg}
