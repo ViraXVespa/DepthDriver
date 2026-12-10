@@ -362,12 +362,13 @@ summary:
   tested through a first-class `picked` leaf in the condition trees above — authored, validatable content,
   with presenting, deciding, recording and evaluating all staying game-side.
 
-## 3.9 Reference pictures: the pool and the planned tree (slices 1–2 shipped)
+## 3.9 Reference pictures: the pool and the planned tree (slices 1–3 shipped)
 
 The full design is the subject-references design (v2, issue #726): a subject owns a **pool** of reference
 pictures, organised by a **planned tree** that is computed, never stored, and later slices add generated
 fills and selection (by pick, by rule, by workflow or brick). Slice 1 (#746) ships the pool worked by hand;
-slice 2 (#766) ships selection — what a run is fed, below:
+slice 2 (#766) ships selection — what a run is fed, below; slice 3 (#767) ships the Situations —
+selection rules as data, with the studio rule editor:
 
 - **The record carries the pool**: `refs.pool` entries name a file by a content-relative path, the family
   and slot the entry sits in when placed, and where it came from (`provided`, `generated`, `kept`).
@@ -398,8 +399,8 @@ from layers in order, and the run record says what happened:
 - **The layers**: (1) the run's working pictures (the caller's own inputs — not references, they keep
   their place first); (2) **the per-request pick** — pool entries the user named for this run alone
   (`plan(pick=...)`, the studio run form's refs line, `dd run --pick`), spent with the run; (3) workflow
-  and brick associations (slice 5, not yet); (4) subject rules and (5) type rules (`ref_rules`, slice 3,
-  not yet); (6) **the game default** — the subject's identity entries in the plan's own order (the
+  and brick associations (slice 5, not yet); (4) **subject rules** and (5) **type rules** — the
+  Situations, below; (6) **the game default** — the subject's identity entries in the plan's own order (the
   identity family's slots in declaration order, pool order within a slot); (7) **the style lock's refs**,
   the floor. A picture named by two layers is fed once, credited to the higher layer. Within the
   subject's contribution the identity entries lead, because the first reference slot of a multi-ref run
@@ -408,7 +409,8 @@ from layers in order, and the run record says what happened:
   review/segment/audio overrides zero every reference layer, exactly as they already zeroed the style
   refs — a pick under a suppression is refused in plain words rather than silently unfed.
 - **Trimming replaces the bare refusal**: the ref layers fill the picture slots the working pictures
-  leave; overflow drops from the bottom (style first, then the default, then the pick) and every drop
+  leave; overflow drops from the bottom (style first, then the default, then the type's rules, then
+  the subject's, then the pick) and every drop
   is named in the plan's warnings and in the record as dropped. The one refusal that stands: a run
   carrying no working pictures whose pick + identity alone outnumber the slots is refused in plain
   words naming the slot count — those refs must lead, and there is nowhere honest to put them.
@@ -419,7 +421,33 @@ from layers in order, and the run record says what happened:
   entry whose file is not there is skipped with a warning (the pool sweep flags the entry itself).
 - **The record**: every record a run feeds (the studio's used entries, the smoke ledger's request,
   `dd run`'s dry-run output) names each fed ref — its path, its file name, and **who chose it**
-  (`pick`, `default`, `style`; `association` and `rule` join when their slices land) — with the refs
+  (`pick`, `rule`, `default`, `style`; a rule's entries also carry `via` — `subject` or `type`, the
+  level whose Situation chose them; `association` joins when its slice lands) — with the refs
   selected but not fed standing beside them as dropped. The pre-flight card shows the same assembly
   before the run (from `run-plan`, computed by the same `assemble_refs`), so what the card promises is
   what the run does.
+
+Selection rules (slice 3, #767) — the **Situations**:
+
+- **One shape at both levels**: a rule is `{"when": {...}, "use": [...]}`. `when` names the run it is
+  for — a `step`, a `kind` of run, and/or a `workflow`, at least one; a run matches when everything
+  named agrees (the assembly is told the run's step, its workflow's kind and its workflow, and only
+  those). `use` names what the run is fed: families, or single slots as `family/slot`, in the order
+  written; a family feeds its filled slots in the plan's order. The subject's rules live on its record
+  (`refs.ref_rules`); a type's live in its declaration (`ref_rules` in `types/<id>.yaml`), so every
+  subject of the type follows them. Matching rules speak in the order they are written, the subject's
+  before the type's.
+- **Writing is strict, running is tolerant**: a rule is validated when written — every name it carries
+  is checked against the type's steps, the kinds of run, the workflows and the plan's families, and a
+  refusal says in words what does not exist; an exact repeat of a rule already in the list is refused.
+  At run time a rule naming a family or slot the plan no longer knows, or a picture whose file is not
+  there, is skipped with a warning — the run is still made from the rest, and `dd check` flags the
+  pool entry itself. A rule's pictures can be left out of one run by `drop`, like any other ref.
+- **Surfaces**: the data layer's verbs (`set_ref_rules`, `add_ref_rule`, `remove_ref_rule`,
+  `validate_rule`, `rule_words`, `rule_feed`) are reached as `dd data refs-rules`,
+  `refs-rule-add` and `refs-rule-remove`, the MCP `refs_rules`, `refs_rule_add` and
+  `refs_rule_remove` tools, and the studio References door's Situations editor. Every surface reads a
+  rule the same way — as the sentence `rule_words` writes for it ("When the run is the Portrait step,
+  use Expressions, then Identity.") with the pictures it would feed from the pool right now — and the
+  editor previews a rule still being written in those same words before it is saved, so a rule's
+  effect is read before it is kept, never after.
