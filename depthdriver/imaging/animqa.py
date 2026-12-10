@@ -38,6 +38,16 @@ The checks, over an ordered set of same-size frames:
   silhouette survival and contrast retention. Mushy art that looks fine at
   full size collapses at game size, silently — this is where it is caught.
 
+The drift and island gates are calibrated for a lone figure on a plain
+ground. A composited scene breaks their premises, not their measurements:
+the anvil, the workpiece and the sparks beside the smith are islands by
+shape but set by role, and an accent's share of the whole picture falls
+when a transformation covers it or the framing widens. ``scene=True`` on
+`check_animation` (or the per-check gates on `check_drift` /
+`check_islands`) keeps every measurement and stops gating the two checks
+whose premises a scene violates; the defaults — and every other check —
+are exactly as strict as for a lone figure.
+
 Techniques adapted from GameAssetStudio's `asset_qa` (MIT License,
 Copyright (c) 2026 JaySpiffy, https://github.com/JaySpiffy/GameAssetStudio)
 — the check list and the gameplay-scale idea are its; the implementations
@@ -299,11 +309,19 @@ def _accent(centres: np.ndarray, shares: np.ndarray):
     return centres[best], float(shares[best])
 
 
-def check_drift(frames, *, reference=None) -> dict:
+def check_drift(frames, *, reference=None, gate_accent: bool = True,
+                gate_off_palette: bool = True) -> dict:
     """Every frame against the reference frame's design: palette drift
     (off-palette share), accent retention, and neighbour silhouette
     agreement. Colour words in problems come from imaging.color, the same
-    bands the card judge reads."""
+    bands the card judge reads.
+
+    The accent and off-palette gates read a frame against the reference's
+    design, which a composited scene under transformation legitimately
+    departs from (the accent is covered, new stage colours arrive); either
+    gate can be switched off — the measurement is reported either way.
+    Neighbour agreement is always gated: frames that share almost no
+    silhouette are different drawings in any kind of clip."""
     from .color import colour_name
 
     arrs = _frames(frames)
@@ -329,7 +347,7 @@ def check_drift(frames, *, reference=None) -> dict:
         d = np.sqrt(((lab[:, None, :] - centres_lab[None]) ** 2).sum(-1)).min(axis=1)
         off = float((d > DRIFT_DE).mean())
         off_shares.append(round(off, 4))
-        if off > OFF_PALETTE_MAX:
+        if gate_off_palette and off > OFF_PALETTE_MAX:
             problems.append(f"frame {i + 1} wears {off:.0%} of its figure in colours the "
                             f"reference frame never used — the design drifted")
         if accent_lab is not None:
@@ -339,7 +357,7 @@ def check_drift(frames, *, reference=None) -> dict:
     if accent is not None and accent_shares:
         worst = int(np.argmin(accent_shares))
         retention = accent_shares[worst] / accent[1] if accent[1] else 1.0
-        if retention < ACCENT_MIN_RETENTION:
+        if gate_accent and retention < ACCENT_MIN_RETENTION:
             problems.append(f"the accent colour ({colour_name(accent[0])}) all but vanishes: "
                             f"it covers {accent[1]:.0%} of the reference frame's figure but "
                             f"{accent_shares[worst]:.0%} of frame {worst + 1}'s")
@@ -352,22 +370,39 @@ def check_drift(frames, *, reference=None) -> dict:
         problems.append(f"frames {worst + 1} and {worst + 2} share only "
                         f"{step_ious[worst]:.0%} of their silhouettes — the subject "
                         f"teleports or is replaced between them")
+    notes: list[str] = []
+    if accent is None:
+        notes.append("the reference frame has no accent colour to track")
+    elif not gate_accent:
+        notes.append("accent retention is measured, not gated — on a composited scene "
+                     "the accent's share of the whole picture moves with framing and "
+                     "occlusion, not only with the design")
+    if not gate_off_palette:
+        notes.append("off-palette share is measured, not gated — a scene under "
+                     "transformation wears colours the reference frame did not")
     return {"ok": not problems,
             "measurements": {"palette_colours": int(len(centres)),
                              "off_palette_shares": off_shares,
                              "accent_colour": colour_name(accent[0]) if accent else None,
                              "accent_retention": None if retention is None else round(retention, 4),
                              "accent_shares": accent_shares,
-                             "step_ious": step_ious},
+                             "step_ious": step_ious,
+                             "accent_gated": gate_accent,
+                             "off_palette_gated": gate_off_palette},
             "problems": problems,
-            "note": None if accent else "the reference frame has no accent colour to track"}
+            "note": "; ".join(notes) if notes else None}
 
 
 # ---------------------------------------------------------------- islands
 
-def check_islands(frames) -> dict:
+def check_islands(frames, *, max_share: float | None = None, gate: bool = True) -> dict:
     """Per frame: silhouette components besides the main body. The gate is
-    their total share of the body; the counts ride along either way."""
+    their total share of the body (ISLAND_MAX_SHARE, or `max_share` when
+    given); the counts ride along either way. With `gate=False` the shares
+    are measured, not gated — on a composited scene the pieces beside the
+    figure (the anvil, the workpiece, the sparks) are set, not strays, and
+    their share is a fact to report rather than a defect to name."""
+    cap = ISLAND_MAX_SHARE if max_share is None else float(max_share)
     arrs = _frames(frames)
     problems: list[str] = []
     per_frame: list[dict] = []
@@ -377,14 +412,18 @@ def check_islands(frames) -> dict:
         islands = [s for s in sizes[1:] if s >= ISLAND_MIN_PX]
         share = float(sum(islands) / body) if body else 0.0
         per_frame.append({"islands": len(islands), "island_share": round(share, 4)})
-        if share > ISLAND_MAX_SHARE:
+        if gate and share > cap:
             problems.append(f"frame {i + 1} has {len(islands)} stray piece(s) beside the "
                             f"figure, together {share:.0%} of its size — specks, a detached "
                             f"limb chunk, or a second figure the frame did not ask for")
     return {"ok": not problems,
             "measurements": {"frames": per_frame,
-                             "max_island_share": max((f["island_share"] for f in per_frame), default=0.0)},
-            "problems": problems, "note": None}
+                             "max_island_share": max((f["island_share"] for f in per_frame), default=0.0),
+                             "island_cap_share": cap,
+                             "gated": gate},
+            "problems": problems,
+            "note": None if gate else "island share is measured, not gated — the pieces "
+                                      "beside the figure are read as part of the scene"}
 
 
 # ---------------------------------------------------------------- collage
@@ -526,17 +565,23 @@ CHECKED = ["foot-slide", "loop seam", "palette and accent drift", "neighbour agr
 
 
 def check_animation(frames, *, loop: bool = False, reference=None,
-                    sizes=GAME_SIZES, max_slide: float | None = None) -> dict:
+                    sizes=GAME_SIZES, max_slide: float | None = None,
+                    scene: bool = False) -> dict:
     """Run every deterministic animation check over an ordered set of
     frames (PIL images or RGBA arrays). `loop` declares the clip loops —
     the wrap step is gated only then. `reference` is the frame the design
-    is read against; the first frame when not given. Returns the Verify
-    shape: {ok, fail, checked, message, checks, notProven}."""
+    is read against; the first frame when not given. `scene` declares the
+    frames composited scenes rather than a lone figure: the island and
+    drift gates whose premises a scene breaks are measured, not gated,
+    and every other check gates exactly as strictly as for a lone figure.
+    Returns the Verify shape: {ok, fail, checked, message, checks,
+    notProven}."""
     arrs = _frames(frames)
     checks = {"foot_slide": check_foot_slide(arrs, max_slide=max_slide),
               "loop_seam": check_loop_seam(arrs, loop=loop),
-              "drift": check_drift(arrs, reference=reference),
-              "islands": check_islands(arrs),
+              "drift": check_drift(arrs, reference=reference,
+                                   gate_accent=not scene, gate_off_palette=not scene),
+              "islands": check_islands(arrs, gate=not scene),
               "collage": check_collage(arrs),
               "readability": check_readability(arrs, sizes=sizes)}
     problems = [p for c in checks.values() for p in c["problems"]]
@@ -544,10 +589,20 @@ def check_animation(frames, *, loop: bool = False, reference=None,
     n = len(arrs)
     if ok:
         drift = checks["drift"]["measurements"]
-        message = (f"The {n} frame(s) hold together: no contact jumps, palette drift within "
-                   f"bounds (worst off-palette share "
-                   f"{max(drift['off_palette_shares'], default=0):.0%}), no stray islands, "
-                   f"no grid frames, and the figure survives at game size.")
+        if scene:
+            islands = checks["islands"]["measurements"]
+            message = (f"The {n} frame(s) hold together as a scene: no contact jumps, "
+                       f"neighbour agreement holds, no grid frames, and the scene "
+                       f"survives at game size. Island share (worst "
+                       f"{islands['max_island_share']:.0%} of the main body) and palette "
+                       f"drift (worst off-palette share "
+                       f"{max(drift['off_palette_shares'], default=0):.0%}) were measured, "
+                       f"not gated — set pieces and transformations are part of a scene.")
+        else:
+            message = (f"The {n} frame(s) hold together: no contact jumps, palette drift within "
+                       f"bounds (worst off-palette share "
+                       f"{max(drift['off_palette_shares'], default=0):.0%}), no stray islands, "
+                       f"no grid frames, and the figure survives at game size.")
     else:
         message = "The animation does not hold together: " + "; ".join(problems) + "."
     return {"ok": ok, "fail": not ok, "checked": CHECKED, "message": message,
