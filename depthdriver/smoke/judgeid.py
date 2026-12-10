@@ -437,6 +437,7 @@ def review_sources() -> dict[str, str]:
 
     return _closure([review.assemble_prompt, review.parse_reply,
                      review.summary_verdict, review.build_sheet,
+                     review.build_strip_sheet,
                      review.result_panels, media.mesh_views,
                      media.video_frames, media.audio_picture])
 

@@ -2495,7 +2495,7 @@ class TerritoryCaseTests(unittest.TestCase):
     moves an action case's fingerprint, these tests fail, which is the
     moment to stop and think about the ledger, not to update the pins.
 
-    The pins have moved exactly fourteen times since, deliberately, and
+    The pins have moved exactly fifteen times since, deliberately, and
     each move is recorded here rather than smoothed over. The first was the
     currency fix (issues #346/#347/#386, PR #389), which grew what an
     action case's fingerprint covers — the fixture material it feeds,
@@ -2703,6 +2703,26 @@ class TerritoryCaseTests(unittest.TestCase):
     every case once, the currency fix's trade made a third time.
     The old values are kept below as PRE_717_ACTION_FINGERPRINTS so
     that read is pinned too.
+
+    The fifteenth move is the eleven reviewed action cases', and it
+    is the review's identity that moved, under the fourteenth move's
+    own rule (issue #877): what the VL review is sent for the
+    animation cases changed — the animate case's strips and the
+    sheet case's packed sheet are composed at native width under
+    naming captions instead of fitted into the contact sheet's
+    square cells, and their prompt slot states what produced the
+    result instead of the no-prompt stand-in — and the review's
+    prompt assembly and sheet composition are units of the identity
+    the fourteenth move put in every reviewed case's fingerprint.
+    So the eleven action cases the review reads (generate, icon,
+    variant, tile, wang, body, sound, preview, smooth, cutout, i2v)
+    moved, and the thirteen it never reads — the programmatic
+    picture operations, proportion, flatanim — did not: a review
+    change stales exactly the reviewed cases. The entries the
+    laptop holds under the old fingerprints read stale and are
+    owed one re-run and re-review under the review as it now
+    stands. The old values are kept below as
+    PRE_877_ACTION_FINGERPRINTS so that read is pinned too.
     """
 
     PIECE_ID = "action:generate@customization/piece"
@@ -2809,21 +2829,24 @@ class TerritoryCaseTests(unittest.TestCase):
     # landed on the same character type file; and every case was
     # re-recorded once more for the #717 judge identity, which grew
     # the judge part of every fingerprint from the judge's name to
-    # the judge itself): an entry the
+    # the judge itself; and the eleven reviewed cases were
+    # re-recorded once more for the #877 review fix, which changed
+    # what the VL review is sent and so the review identity those
+    # cases' judge parts carry): an entry the
     # laptop records under one of these reads fresh.
     BASELINE_ACTION_FINGERPRINTS = {
-        'action:generate': 'b9926e84515c9642',
-        'action:icon': 'a23f46b408d76b3b',
-        'action:variant': '7df65e703e8b40aa',
-        'action:tile': '8948fa53237fd0a8',
-        'action:wang': 'c0f409ed81d81944',
-        'action:body': '5a108055b758d9ae',
-        'action:sound': '0afb4d088978673c',
-        'action:preview': '7b531cdd423e26ce',
-        'action:smooth': '80b728a7c51fadb0',
+        'action:generate': 'fa3444a2cd65199b',
+        'action:icon': '3fb4e021286182a7',
+        'action:variant': '76f8e2778fc51b4c',
+        'action:tile': '05616fd95ca53dc6',
+        'action:wang': '6c7d234941b4874a',
+        'action:body': '68492bf95d9cfa61',
+        'action:sound': '6292d862176c3f04',
+        'action:preview': '08e251e4505b89bb',
+        'action:smooth': 'edfebeebc9a0aebf',
         'action:flatanim': '247494b243ea962e',
-        'action:cutout': 'bce53f5e6cf507f4',
-        'action:i2v': 'de06e784fa44aef5',
+        'action:cutout': '3ea663abf5934df5',
+        'action:i2v': 'fc721d2a0323e654',
         'action:pixel': 'e0b0984a13a4c01b',
         'action:frame': '12cb5c6030b2f01c',
         'action:majority-vote': '2cd2d78a05d875b8',
@@ -2836,6 +2859,28 @@ class TerritoryCaseTests(unittest.TestCase):
         'action:material-maps': '35c0d2a0203b7b23',
         'action:correct': '67b846034bb073d2',
         'action:proportion': 'a3419053f24faf55',
+    }
+
+    # The fingerprints the eleven reviewed action cases carried
+    # until the #877 review fix changed what the VL review is sent
+    # (and so the review identity in their judge parts): entries the
+    # laptop recorded under one of these read stale under the new
+    # derivation and are owed one re-run and re-review (see the
+    # class docstring). The thirteen cases the review never reads
+    # carry no review identity and did not move, so they are not
+    # kept here.
+    PRE_877_ACTION_FINGERPRINTS = {
+        'action:generate': 'b9926e84515c9642',
+        'action:icon': 'a23f46b408d76b3b',
+        'action:variant': '7df65e703e8b40aa',
+        'action:tile': '8948fa53237fd0a8',
+        'action:wang': 'c0f409ed81d81944',
+        'action:body': '5a108055b758d9ae',
+        'action:sound': '0afb4d088978673c',
+        'action:preview': '7b531cdd423e26ce',
+        'action:smooth': '80b728a7c51fadb0',
+        'action:cutout': 'bce53f5e6cf507f4',
+        'action:i2v': 'de06e784fa44aef5',
     }
 
     # The fingerprints every action case carried until the judge part
@@ -7754,6 +7799,191 @@ Explanation:
         entry = ledger_mod.load(self.ledger_file)["cases"][case.id]
         self.assertEqual(entry["review"]["outcome"], "fail")
         self.assertIn(rb"\u2192", raw.getvalue())
+
+    # -- the animation family's asks (issue #877)
+    def _record_strips(self, case_id: str, *, names, request, inputs=()) -> dict:
+        """A kept animation-family run on the ledger, in the runner's
+        shape: the named pictures as its results, and — when given —
+        the named strips as its recorded inputs (what a setup job
+        made and fed forward). Each picture is a 256×64 strip of
+        four square frames."""
+        case = self.cases[case_id]
+        key = artifacts_mod.case_key(case_id)
+        entry = {"at": "2026-12-07T10:00:00+00:00", "machine": "testbox", "by": None,
+                 "verdict": "pass", "fingerprint": case.fingerprint,
+                 "problems": [], "measurements": {}, "notProven": [],
+                 "profile": "profile-16gb", "vram_mib": None, "seconds": 1.0,
+                 "request": request, "artifacts": [],
+                 "fail_artifacts": [], "fail_at": None, "fail_request": None}
+
+        def _refs(slot, names, role=None):
+            folder = self.base / "smoke-artifacts" / key / slot
+            folder.mkdir(parents=True, exist_ok=True)
+            out = []
+            for name in names:
+                Image.new("RGBA", (256, 64), (200, 180, 160, 255)).save(folder / name)
+                ref = {"name": name, "kind": "image", "slot": slot,
+                       "path": f"smoke-artifacts/{key}/{slot}/{name}"}
+                if role:
+                    ref["role"] = role
+                out.append(ref)
+            return out
+
+        entry["artifacts"] = _refs("latest", names)
+        if inputs:
+            entry["inputs"] = _refs("inputs", inputs,
+                                    role="Made by a setup job, then fed to this action")
+        ledger_mod.record(case_id, entry, self.ledger_file)
+        return entry
+
+    def test_strip_sheet_stacks_panels_whole_and_numbers_frames(self):
+        # A strip keeps its native size in the stack (never fitted
+        # into a square cell), a row of square frames is numbered
+        # beneath it, and a panel that is not such a row gets no
+        # numbers — only its caption band.
+        strip = self.base / "down-sheet.png"
+        Image.new("RGBA", (256, 64), (200, 180, 160, 255)).save(strip)
+        plain = self.base / "plain.png"
+        Image.new("RGB", (100, 80), (40, 40, 200)).save(plain)
+        out = review_mod.build_strip_sheet(
+            [strip, plain], self.base / "stack.png",
+            captions=["RESULT — the down facing's strip", "RESULT"])
+        with Image.open(out) as im:
+            self.assertEqual(im.mode, "RGB")
+            # width: the widest panel's own; height: strip 64 + its
+            # number row 30 + caption 40, then plain 80 + caption 40
+            self.assertEqual(im.size, (256, 64 + 30 + 40 + 80 + 40))
+
+    def test_result_captions_name_the_animation_panels(self):
+        self.assertEqual(review_mod._result_caption(Path("down_left-sheet.png")),
+                         "RESULT — the down-left facing's strip of frames, "
+                         "in order left to right")
+        self.assertEqual(review_mod._result_caption(Path("subject-sheet-walk.png")),
+                         "RESULT — the packed sheet of the 'walk' clip's frames, "
+                         "in order left to right")
+        self.assertEqual(review_mod._result_caption(Path("out.png")), "RESULT")
+
+    def test_animate_review_asks_over_labelled_strips_at_full_width(self):
+        case = self.cases["action:animate"]
+        self._record_strips(
+            case.id,
+            names=["down-sheet.png", "left-sheet.png", "up-sheet.png"],
+            request={"action": "animate", "args": {"clip": "walk"}, "prompt": None,
+                     "negative": None, "seed": None, "size": None, "workflow": None,
+                     "models": [], "settings": {}})
+        seen = {}
+
+        def ask(picture, prompt):
+            # the sheet lives in the phase's scratch, which the phase
+            # removes when it ends — read its size here, inside the ask
+            with Image.open(picture) as im:
+                seen["size"] = im.size
+            seen["prompt"] = prompt
+            return self.ALL_YES
+
+        outcome = self._reviews(case.id, ask=ask)
+        self.assertEqual(outcome["results"][0]["outcome"], "pass")
+        # the ask is the strip stack: the strips at their own width,
+        # each with its frame numbers and its naming caption
+        self.assertEqual(seen["size"], (256, 3 * (64 + 30 + 40)))
+        text = seen["prompt"]
+        # the prompt slot says what produced the result — no stand-in
+        self.assertIn("the animate action takes no prompt", text)
+        self.assertIn("Blender rendered the 'walk' clip", text)
+        self.assertNotIn(review_mod.NO_PROMPT, text)
+        # and names every panel by its facing
+        self.assertIn("Panel 1 is the down facing's strip of frames", text)
+        self.assertIn("Panel 2 is the left facing's strip of frames", text)
+        self.assertIn("Panel 3 is the up facing's strip of frames", text)
+
+    def test_sheet_review_names_the_packed_sheet_and_its_source_strips(self):
+        case = self.cases["action:sheet"]
+        self._record_strips(
+            case.id, names=["subject-sheet-walk.png"],
+            request={"action": "sheet", "args": {}, "prompt": None, "negative": None,
+                     "seed": None, "size": None, "workflow": None, "models": [],
+                     "settings": {},
+                     "setups": [{"action": "animate", "args": {"clip": "walk"},
+                                 "prompt": None, "negative": None, "seed": None,
+                                 "size": None, "workflow": None, "models": [],
+                                 "settings": {}}]},
+            inputs=["down-sheet.png", "left-sheet.png"])
+        seen = {}
+
+        def ask(picture, prompt):
+            with Image.open(picture) as im:
+                seen["size"] = im.size
+            seen["prompt"] = prompt
+            return self.ALL_YES
+
+        outcome = self._reviews(case.id, ask=ask)
+        self.assertEqual(outcome["results"][0]["outcome"], "pass")
+        self.assertEqual(seen["size"], (256, 3 * (64 + 30 + 40)))
+        text = seen["prompt"]
+        self.assertIn("the sheet action takes no prompt", text)
+        self.assertIn("packed the frames of the approved 'walk' clip", text)
+        self.assertNotIn(review_mod.NO_PROMPT, text)
+        self.assertIn("Panel 1 is the packed sheet of the 'walk' clip's frames", text)
+        self.assertIn("Panel 2 is the down facing's strip of frames, in order "
+                      "left to right, from the setup animate run", text)
+        # the panel list names the references; the generic section
+        # does not repeat the same recorded role for each of them
+        self.assertNotIn("additional attached media", text)
+        self.assertNotIn("fed to this action", text)
+
+    def test_a_no_on_an_animation_case_flags_with_the_defect_first(self):
+        case = self.cases["action:animate"]
+        self._record_strips(
+            case.id, names=["down-sheet.png", "left-sheet.png"],
+            request={"action": "animate", "args": {"clip": "walk"}, "prompt": None,
+                     "negative": None, "seed": None, "size": None, "workflow": None,
+                     "models": [], "settings": {}})
+        reply = ("Final Answer: Yes, No, Yes\n"
+                 "Panel 2, frame 3: the figure's head is missing; every frame "
+                 "should show the whole figure.")
+        outcome = self._reviews(case.id, ask=lambda p, t: reply)
+        self.assertEqual(outcome["results"][0]["outcome"], "fail")
+        self.assertTrue(outcome["results"][0]["flagged"])
+        notes = notes_mod.for_case(notes_mod.load(self.notes_file), case.id)
+        self.assertEqual(len(notes), 1)
+        text = notes[0]["text"]
+        # the evidence leads; the answers follow, compactly; the
+        # questions are nowhere recited
+        self.assertLess(text.index("Why: Panel 2, frame 3"), text.index("Answers:"))
+        self.assertIn("Answers: Performed Yes · Looks correct No · Clear of errors Yes", text)
+        self.assertNotIn("Did the test successfully perform", text)
+        self.assertNotIn("Does the result look correct?", text)
+
+    # -- the flag text's shape (issue #877)
+    def test_flag_text_leads_with_the_evidence(self):
+        text = review_mod._flag_text(
+            {"answers": {"performed": True, "looks_correct": False, "clear": True},
+             "explanation": "Panel 1: the circle is still blue."})
+        lines = text.splitlines()
+        self.assertEqual(lines[0],
+                         "VL review flagged this result — the reviewing model answered No.")
+        self.assertEqual(lines[1], "Why: Panel 1: the circle is still blue.")
+        self.assertEqual(lines[2],
+                         "Answers: Performed Yes · Looks correct No · Clear of errors Yes")
+        self.assertNotIn("Did the test successfully perform the requested work?", text)
+
+    def test_flag_text_truncation_spends_the_limit_on_the_evidence(self):
+        # A long explanation is trimmed to the store's limit — and
+        # what survives is the verdict and the answers whole, with
+        # the evidence cut, not the other way round.
+        text = review_mod._flag_text(
+            {"answers": {"performed": False, "looks_correct": False, "clear": True},
+             "explanation": "defect " * 600})
+        self.assertLessEqual(len(text), notes_mod.MAX_TEXT)
+        self.assertTrue(text.startswith("VL review flagged this result"))
+        self.assertIn("Answers: Performed No · Looks correct No · Clear of errors Yes", text)
+        self.assertIn("…", text)
+
+    def test_flag_text_without_a_split_keeps_its_shape(self):
+        text = review_mod._flag_text({"answers": None, "explanation": "The body is wrong."})
+        self.assertIn("answered No overall", text)
+        self.assertIn("Why: The body is wrong.", text)
+        self.assertNotIn("Answers:", text)
 
 
 class MediaTests(unittest.TestCase):
