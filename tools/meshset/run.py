@@ -1,0 +1,593 @@
+"""The mesh-review evaluation harness (#801, slice 4 of #791).
+
+Runs a reviewer configuration — model × representation × the production
+prompt contract — over the known-verdict mesh set, end to end through
+the NEW path: the reviewer's reading is parsed under the production
+contract, a fail's explanation decomposes into claims, every claim is
+settled by its geometry check on the mesh itself, the structural
+source speaks on every reading, and the reading ends in one of the
+review path's states (clean / unverified / flagged). The results are
+scored against the adoption bar (design §6): per entry, per defect
+class, never averaged.
+
+Two readings sources:
+
+  --recorded FILE   readings already taken, as JSONL. Two row shapes
+                    are read: the #718 evaluation's rows (model, rep,
+                    case, reading, replies, answers, explanation,
+                    outcome — mapped onto set entries by source case,
+                    with its constructed headless case mapped onto the
+                    set's headless construction on the same base), and
+                    this harness's own rows (entry, model, rep,
+                    reading, reply). Recorded mode is how the #718
+                    cells are reproduced through the new path without
+                    re-asking a model.
+  --live            ask the models now, on this machine, through the
+                    production review path: the sheet and prompt are
+                    production's (review_entry for the clay sheet; the
+                    turntable sheet for the sprite representation), the
+                    ask is the catalog review graph with the model's
+                    encoder file swapped in — the #718 harness's own
+                    method, kept. Live mode is slice 5's instrument;
+                    it runs where a ComfyUI serves (the laptop).
+
+Scoring, the bar in numbers (design §6): good entries — zero
+corroborated flags across every reading, and at most one good entry
+suspicion-heavy (suspicions in a majority of its readings); defect
+entries — flagged with an expected claim class in at least two of
+three readings (scaled: ceil(2n/3) of n), and no defect class left
+with an entry unflagged in all readings; unparseable readings at most
+one in three per entry. A machine-failed entry's corroboration state
+is scored as agreement — its flag already stands on the machine
+verdict, and the review path writes no second one.
+"""
+from __future__ import annotations
+
+import argparse
+import json
+import math
+import os
+import sys
+import tempfile
+import time
+import urllib.request
+import uuid
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
+
+from depthdriver.mesh import corroborate as cor  # noqa: E402
+from depthdriver.smoke import review as review_mod  # noqa: E402
+from tools.meshset import setlib  # noqa: E402
+
+# The candidate reviewers, as the #718 evaluation named them: the
+# catalog review graph's CLIPLoader file, swapped per model. The
+# loader type is "stable_diffusion" for every file in the laptop's
+# ComfyUI build (probed on #718: the build detects the encoder from
+# the file itself).
+MODELS = {
+    "incumbent": "qwen3vl_8b_int8_convrot.safetensors",
+    "gemma4": "gemma4_12b_int8_convrot.safetensors",
+    "qwen35": "qwen3.5_9b_int8_convrot.safetensors",
+}
+REPRESENTATIONS = ("old", "sprite")
+
+SPRITE_DIRECTIONS = ("front", "front-right", "right", "back-right",
+                     "back", "back-left", "left", "front-left")
+
+SPRITE_SEGMENT = (
+    "The attached results are that body drawn in plain grey clay as a "
+    "turntable sprite sheet: eight frames in reading order (left to right, "
+    "top to bottom) showing ONE single body turning in place — the front, "
+    "the front-right, the right, the back-right, the back, the back-left, "
+    "the left and the front-left — the way a game sprite sheet shows one "
+    "character from every direction, with no colour or texture, because "
+    "what is being judged is the body's shape. Judge the one body across "
+    "the frames together, never frame by frame: a part that appears in "
+    "several frames is one part seen from several sides, not a duplicate "
+    "and not an inconsistency. How long a part looks changes with the "
+    "angle: an arm held out to the side shows its full length in the side "
+    "frames and lies foreshortened against the torso in the front and back "
+    "frames, and a hanging arm reads narrower than an arm held out. Judge "
+    "the body against the reference's pose, differences included: if the "
+    "reference figure holds one arm out and the other down, the body is "
+    "meant to do the same, and that difference is the pose done right, not "
+    "a misalignment. The clay is shape only — it has no face, no features, "
+    "no colour and no surface detail, and none of those are missing: they "
+    "are not part of what is being judged.")
+
+
+# ---------------------------------------------------------------------------
+# Judging one reading through the new path
+# ---------------------------------------------------------------------------
+
+def judge_reading(entry: dict, review: dict, home: Path) -> dict:
+    """Settle one reading's suspicions against the entry's mesh.
+
+    The state machine is review.corroborate_review's, with the entry's
+    own declarations in the case's place: for entries harvested from
+    cases that declare measures the two are the same numbers (harvest
+    reads them from the case); for constructions and workflow bases
+    the manifest's enrolment declaration is the subject's declared
+    structure the design's set is built on. States: flagged (at least
+    one suspicion corroborated), unverified (suspicions stand, none
+    corroborated), clean (a pass that raised nothing), no_suspicions,
+    not_run (the mesh or its measurements could not be read)."""
+    mesh_path = home / entry["mesh"]
+    reference_path = home / entry["reference"] if entry.get("reference") else None
+    declared = entry.get("declared_parts")
+    try:
+        ctx = cor.load_context(mesh_path, reference_path)
+        suspicions: list[dict] = []
+        if review.get("outcome") == "fail":
+            settled = cor.corroborate(
+                review.get("explanation") or "", ctx, declared_parts=declared,
+                gates=entry.get("gates"), one_body=bool(entry.get("one_body")))
+            suspicions.extend({**claim, "source": "vl"} for claim in settled)
+            if not settled:
+                suspicions.append({
+                    "source": "vl", "class": None, "part": None, "side": None,
+                    "direction": None, "view": None, "text": "",
+                    "outcome": cor.INDETERMINATE,
+                    "reason": "the review answered No but named no defect a check can settle",
+                    "measurements": {}})
+        for suspicion in cor.structural_suspicions(ctx, declared_parts=declared):
+            suspicions.append({"text": "", "side": None, "direction": None,
+                               "view": None, **suspicion})
+    except Exception as exc:  # a broken measurement must not sink the run
+        return {"state": "not_run", "suspicions": [],
+                "problems": [f"corroboration could not run ({type(exc).__name__}: {exc})"]}
+    if any(s["outcome"] == cor.CORROBORATED for s in suspicions):
+        state = "flagged"
+    elif suspicions:
+        state = "unverified"
+    elif review.get("outcome") == "pass":
+        state = "clean"
+    else:
+        state = "no_suspicions"
+    return {"state": state, "suspicions": suspicions,
+            "flag_written": state == "flagged" and entry.get("machine_verdict") != "fail"}
+
+
+def review_from_recorded(row: dict) -> dict:
+    """A review record from a recorded row: the stored parse when the
+    row carries one (the #718 rows were parsed under the production
+    contract when they were taken), else the production parser over
+    the row's final reply."""
+    if row.get("answers") is not None or row.get("outcome"):
+        return {"outcome": row.get("outcome"), "answers": row.get("answers"),
+                "explanation": row.get("explanation") or ""}
+    replies = row.get("replies") or [row.get("reply") or ""]
+    reply = replies[-1]
+    answers, explanation = review_mod.parse_reply(reply)
+    if answers is not None:
+        outcome = "pass" if all(answers.values()) else "fail"
+    elif review_mod.summary_verdict(reply) is False:
+        outcome = "fail"
+    else:
+        outcome = "unparseable"
+    return {"outcome": outcome, "answers": answers, "explanation": explanation}
+
+
+def load_recorded(path: Path, entries: list[dict]) -> list[dict]:
+    """Recorded rows, resolved to set entries. #718 rows name a case:
+    the entry harvested from that case takes them, and the #718
+    constructed headless case takes the set's headless construction
+    on the pinned base. Rows naming an entry id take that entry."""
+    by_case: dict[str, dict] = {}
+    by_id = {e["id"]: e for e in entries}
+    for entry in entries:
+        src = entry.get("source") or {}
+        case = src.get("case")
+        # A construction's source names its base's case too, and a row
+        # naming a case belongs to the entry harvested from that case,
+        # never to a construction built on it — whichever order the
+        # manifest lists them in. Constructions are reached through
+        # the constructed: branch below, by recipe.
+        if case and "recipe" not in src:
+            by_case.setdefault(case, entry)
+    out: list[dict] = []
+    for line in Path(path).read_text(encoding="utf-8").splitlines():
+        if not line.strip():
+            continue
+        row = json.loads(line)
+        entry = None
+        if row.get("entry"):
+            entry = by_id.get(row["entry"])
+        elif row.get("case", "").startswith("constructed:"):
+            # The #718 rows name the construction as
+            # constructed:<base-stem>-<recipe> (constructed:hunyuan-
+            # headless): the set entry built by that recipe over the
+            # base harvested from the case the stem names.
+            stem = row["case"].split(":", 1)[1]
+            recipe = stem.rsplit("-", 1)[1]
+            base_name = stem[: -len(recipe) - 1]
+            for candidate in entries:
+                src = candidate.get("source") or {}
+                if src.get("recipe") == recipe and base_name in (src.get("case") or ""):
+                    entry = candidate
+                    break
+        else:
+            entry = by_case.get(row.get("case"))
+        if entry is None:
+            continue
+        out.append({"entry": entry["id"], "model": row.get("model"),
+                    "rep": row.get("rep"), "reading": row.get("reading"),
+                    "review": review_from_recorded(row)})
+    return out
+
+
+# ---------------------------------------------------------------------------
+# Live readings (the laptop instrument; slice 5 runs these)
+# ---------------------------------------------------------------------------
+
+def _post(url: str, data: bytes, ctype: str) -> dict:
+    req = urllib.request.Request(url, data=data, headers={"Content-Type": ctype})
+    with urllib.request.urlopen(req, timeout=120) as resp:
+        return json.loads(resp.read().decode("utf-8"))
+
+
+def make_live_ask(model: str, template: dict, comfy: str, output_dir: Path):
+    """An ask(picture, prompt) -> reply over the catalog review graph
+    with the model's encoder file in the loader — the #718 method."""
+    clip_file = MODELS[model]
+
+    def upload_image(path: Path) -> str:
+        boundary = "----ddmeshset" + uuid.uuid4().hex
+        body = b""
+        body += f"--{boundary}\r\n".encode()
+        body += (f'Content-Disposition: form-data; name="image"; '
+                 f'filename="{path.name}"\r\n').encode()
+        body += b"Content-Type: image/png\r\n\r\n" + path.read_bytes() + b"\r\n"
+        body += f"--{boundary}\r\n".encode()
+        body += b'Content-Disposition: form-data; name="overwrite"\r\n\r\ntrue\r\n'
+        body += f"--{boundary}--\r\n".encode()
+        out = _post(f"{comfy}/upload/image", body,
+                    f"multipart/form-data; boundary={boundary}")
+        return out["name"]
+
+    def history_text(outputs: dict, node_id: str) -> str:
+        node = outputs.get(node_id) or {}
+        texts = []
+        for item in node.get("text") or []:
+            if isinstance(item, dict):
+                p = output_dir / (item.get("subfolder") or "") / item.get("filename", "")
+                if p.is_file():
+                    texts.append(p.read_text(encoding="utf-8", errors="replace"))
+            elif isinstance(item, str):
+                texts.append(item)
+        return "\n".join(texts)
+
+    def ask(picture: Path, text: str) -> str:
+        from PIL import Image
+
+        with Image.open(picture) as im:
+            width, height = im.size
+        name = upload_image(picture)
+        graph = json.loads(json.dumps(template))
+        graph["1"]["inputs"]["image"] = name
+        graph["2"]["inputs"].update({"width": width, "height": height, "x": 0, "y": 0})
+        graph["5"]["inputs"].update({"clip_name": clip_file, "type": "stable_diffusion"})
+        graph["6"]["inputs"]["prompt"] = text
+        tag = f"dd/meshset/{model}-{uuid.uuid4().hex[:10]}"
+        graph["7"]["inputs"]["filename_prefix"] = tag
+        graph["8"]["inputs"]["filename_prefix"] = tag + "-thinking"
+        out = _post(f"{comfy}/prompt",
+                    json.dumps({"prompt": graph, "client_id": uuid.uuid4().hex}).encode(),
+                    "application/json")
+        prompt_id = out["prompt_id"]
+        deadline = time.time() + 1800
+        while time.time() < deadline:
+            with urllib.request.urlopen(f"{comfy}/history/{prompt_id}", timeout=60) as resp:
+                hist = json.loads(resp.read().decode("utf-8"))
+            item = hist.get(prompt_id)
+            if item:
+                status = (item.get("status") or {}).get("status_str")
+                if status == "error":
+                    raise RuntimeError(f"comfy execution error: "
+                                       f"{json.dumps(item.get('status'))[:400]}")
+                if (item.get("status") or {}).get("completed"):
+                    outputs = item.get("outputs") or {}
+                    return history_text(outputs, "7") or history_text(outputs, "8")
+            time.sleep(5)
+        raise TimeoutError(f"comfy prompt {prompt_id} did not finish in 1800s")
+
+    return ask
+
+
+def turntable_panels(glb_path: Path, out_dir: Path) -> list[tuple[Path, str]]:
+    """Eight clay frames of one body turning in place, sprite order —
+    the #718 stage-A builder, kept."""
+    import math as _math
+
+    import numpy as np
+
+    from depthdriver.mesh import glb
+    from depthdriver.smoke import media as media_mod
+
+    points, faces = glb.load(Path(glb_path))
+    if not len(points) or not len(faces):
+        return []
+    out_dir.mkdir(parents=True, exist_ok=True)
+    elevation = _math.radians(25.0)
+    out: list[tuple[Path, str]] = []
+    for i, words in enumerate(SPRITE_DIRECTIONS):
+        theta = _math.radians(45.0 * i)
+        viewer = np.array([_math.sin(theta) * _math.cos(elevation),
+                           _math.sin(elevation),
+                           _math.cos(theta) * _math.cos(elevation)])
+        target = out_dir / f"frame-{i + 1}-{words}.png"
+        media_mod._clay_render(points, faces, viewer, np.array([0.0, 1.0, 0.0])).save(target)
+        out.append((target, f"frame {i + 1} of the turntable — the body from the {words}"))
+    return out
+
+
+def _fabricate_entry(entry: dict, home: Path, scratch: Path, prompt: str) -> tuple[object, dict, Path]:
+    """A scratch ledger + artifacts store holding the set entry as a
+    run of its source case, so production's review_entry builds the
+    sheet and prompt exactly as it does for a real run."""
+    from depthdriver.smoke import artifacts as artifacts_mod
+    from depthdriver.smoke import cases as cases_mod
+    from depthdriver.smoke import ledger as ledger_mod
+
+    case_id = (entry.get("source") or {}).get("case")
+    cases = {c.id: c for c in cases_mod.derive_cases()}
+    case = cases[case_id]
+    key = artifacts_mod.case_key(case_id)
+    kept = scratch / "smoke-artifacts" / key / "latest"
+    kept.mkdir(parents=True, exist_ok=True)
+    mesh_name = Path(entry["mesh"]).name
+    (kept / mesh_name).write_bytes((home / entry["mesh"]).read_bytes())
+    artifacts = [{"name": mesh_name, "kind": "mesh", "slot": "latest",
+                  "path": f"smoke-artifacts/{key}/latest/{mesh_name}"}]
+    inputs = []
+    if entry.get("reference"):
+        inputs_dir = scratch / "smoke-artifacts" / key / "inputs"
+        inputs_dir.mkdir(parents=True, exist_ok=True)
+        ref_name = Path(entry["reference"]).name
+        (inputs_dir / ref_name).write_bytes((home / entry["reference"]).read_bytes())
+        inputs = [{"name": ref_name, "kind": "image", "slot": "inputs",
+                   "path": f"smoke-artifacts/{key}/inputs/{ref_name}",
+                   "role": "The picture it built from"}]
+    entry_dict = {"at": ledger_mod.now_iso(), "machine": "meshset", "by": None,
+                  "verdict": entry.get("machine_verdict") or "pass",
+                  "fingerprint": case.fingerprint, "problems": [], "measurements": {},
+                  "notProven": [], "profile": None, "vram_mib": None, "seconds": 0.0,
+                  "request": {"prompt": prompt, "negative": None, "seed": cases_mod.SEED,
+                              "size": [512, 512], "workflow": "meshset", "settings": {},
+                              "models": []},
+                  "artifacts": artifacts, "inputs": inputs,
+                  "fail_artifacts": [], "fail_at": None, "fail_request": None}
+    ledger_file = scratch / "smoke.json"
+    ledger_mod.record(case_id, entry_dict, ledger_file)
+    return case, entry_dict, ledger_file
+
+
+def _ask_loop(ask, picture: Path, prompt: str) -> dict:
+    """The production ask/parse loop (review_entry's), for the sprite
+    sheet review_entry does not build."""
+    reply = ask(picture, prompt)
+    answers, explanation = review_mod.parse_reply(reply)
+    asks = 1
+    if answers is None and review_mod.summary_verdict(reply) is not False:
+        reply = ask(picture, review_mod._retry_prompt(prompt))
+        answers, explanation = review_mod.parse_reply(reply)
+        asks = 2
+    if answers is not None:
+        outcome = "pass" if all(answers.values()) else "fail"
+    elif review_mod.summary_verdict(reply) is False:
+        outcome = "fail"
+    else:
+        outcome = "unparseable"
+    record = {"outcome": outcome, "answers": answers, "explanation": explanation}
+    if asks > 1:
+        record["asks"] = asks
+    return record
+
+
+def live_readings(entry: dict, home: Path, *, models: list[str], reps: list[str],
+                  readings: int, template: dict, comfy: str, output_dir: Path,
+                  prompt: str, scratch_base: Path) -> list[dict]:
+    """Ask the models about one entry, live, `readings` times per
+    configuration, through production's sheet and prompt."""
+    out: list[dict] = []
+    for rep in reps:
+        for model in models:
+            ask = make_live_ask(model, template, comfy, output_dir)
+            for n in range(1, readings + 1):
+                scratch = Path(tempfile.mkdtemp(dir=scratch_base))
+                case, entry_dict, ledger_file = _fabricate_entry(entry, home, scratch, prompt)
+                if rep == "old":
+                    review = review_mod.review_entry(
+                        case, entry_dict, ask=ask, sheet_dir=scratch / "sheet",
+                        ledger_file=ledger_file, model=model)
+                    if review is None:
+                        continue
+                else:
+                    from depthdriver.smoke import cases as cases_mod
+
+                    frames = turntable_panels(home / entry["mesh"], scratch / "frames")
+                    references = review_mod.reference_images(
+                        case, entry_dict, ledger_file=ledger_file)
+                    panels = [p for p, _c in frames] + [p for p, _d in references]
+                    caps = ([f"RESULT — {c}" for _p, c in frames]
+                            + [f"REFERENCE — {d.rstrip('.')}" for _p, d in references])
+                    picture = review_mod.build_sheet(panels, scratch / "sheet.png",
+                                                     captions=caps, cell=512)
+                    sprite_case = _copy_case(case)
+                    scenario = case.scenario or cases_mod.GENERIC_SCENARIO
+                    note = cases_mod._CLAY_VIEWS_NOTE
+                    head, _sep, tail = scenario.partition(note)
+                    head = head.split("The attached results are")[0]
+                    sprite_case.scenario = head + SPRITE_SEGMENT + tail
+                    prompt_sprite = review_mod.assemble_prompt(
+                        sprite_case, entry_dict, references, result_count=len(frames))
+                    review = _ask_loop(ask, picture, prompt_sprite)
+                out.append({"entry": entry["id"], "model": model, "rep": rep,
+                            "reading": n, "review": review})
+    return out
+
+
+def _copy_case(case):
+    import copy
+
+    return copy.copy(case)
+
+
+# ---------------------------------------------------------------------------
+# Scoring — the adoption bar (design §6)
+# ---------------------------------------------------------------------------
+
+def _required_catch(n: int) -> int:
+    return math.ceil(2 * n / 3)
+
+
+def score_configuration(rows: list[dict], entries: list[dict]) -> dict:
+    """Score one configuration's judged readings against the bar.
+    `rows` are judged readings: {entry, model, rep, reading, review,
+    judged}. Returns the per-entry record and the bar's verdict lines."""
+    by_entry: dict[str, list[dict]] = {}
+    for row in rows:
+        by_entry.setdefault(row["entry"], []).append(row)
+    entry_map = {e["id"]: e for e in entries}
+    good_flags = 0
+    suspicion_heavy: list[str] = []
+    class_record: dict[str, list[dict]] = {}
+    entry_record: dict[str, dict] = {}
+    for entry_id, entry in entry_map.items():
+        entry_rows = by_entry.get(entry_id) or []
+        n = len(entry_rows)
+        flagged = [r for r in entry_rows if r["judged"]["state"] == "flagged"]
+        with_suspicions = [r for r in entry_rows if r["judged"]["suspicions"]]
+        unparseable = [r for r in entry_rows if r["review"].get("outcome") == "unparseable"]
+        record = {"readings": n, "flagged": len(flagged),
+                  "with_suspicions": len(with_suspicions),
+                  "unparseable": len(unparseable)}
+        if entry["kind"] == "good":
+            good_flags += len(flagged)
+            if n and len(with_suspicions) * 2 > n:  # suspicions in a majority of readings
+                suspicion_heavy.append(entry_id)
+        else:
+            expected = set((entry.get("expected") or {}).get("claims") or [])
+            caught = [r for r in flagged
+                      if any(s.get("outcome") == cor.CORROBORATED
+                             and s.get("class") in expected
+                             for s in r["judged"]["suspicions"])]
+            record["caught"] = len(caught)
+            record["required"] = _required_catch(n) if n else 0
+            record["expected_claims"] = sorted(expected)
+            for cls in expected:
+                class_record.setdefault(cls, []).append(
+                    {"entry": entry_id, "caught": len(caught), "readings": n})
+        entry_record[entry_id] = record
+    lines: list[str] = []
+    if good_flags:
+        lines.append(f"FAIL good-set flags: {good_flags} corroborated flag(s) on good entries "
+                     f"(the bar is zero)")
+    if len(suspicion_heavy) > 1:
+        lines.append(f"FAIL suspicion discipline: {len(suspicion_heavy)} good entries "
+                     f"suspicion-heavy ({', '.join(suspicion_heavy)}); the bar allows one")
+    for cls, records in sorted(class_record.items()):
+        for record in records:
+            if record["readings"] and record["caught"] == 0:
+                lines.append(f"FAIL class {cls}: entry {record['entry']} unflagged in all "
+                             f"{record['readings']} readings")
+            elif record["readings"] and record["caught"] < _required_catch(record["readings"]):
+                lines.append(f"FAIL class {cls}: entry {record['entry']} flagged in "
+                             f"{record['caught']} of {record['readings']} readings "
+                             f"(the bar is {_required_catch(record['readings'])})")
+    for entry_id, record in entry_record.items():
+        n = record["readings"]
+        if n and record["unparseable"] * 3 > n:
+            lines.append(f"FAIL unparseable: entry {entry_id} unparseable in "
+                         f"{record['unparseable']} of {n} readings (the bar is one in three)")
+    return {"entries": entry_record, "good_flags": good_flags,
+            "suspicion_heavy": suspicion_heavy, "classes": class_record,
+            "bar_failures": lines, "bar_passed": not lines}
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(prog="meshset-run", description=__doc__)
+    parser.add_argument("--home", type=Path, required=True)
+    parser.add_argument("--manifest", type=Path, required=True)
+    parser.add_argument("--recorded", type=Path, default=None,
+                        help="JSONL readings already taken (no models are asked)")
+    parser.add_argument("--live", action="store_true",
+                        help="ask the models now (needs a serving ComfyUI)")
+    parser.add_argument("--models", default="incumbent,gemma4,qwen35")
+    parser.add_argument("--reps", default="old,sprite")
+    parser.add_argument("--entries", default="", help="comma-separated entry ids to run")
+    parser.add_argument("--readings", type=int, default=3)
+    parser.add_argument("--comfy", default=os.environ.get("COMFY_URL", "http://127.0.0.1:8188"))
+    parser.add_argument("--comfy-output", type=Path,
+                        default=Path(os.environ.get("COMFY_OUTPUT_DIR", "")))
+    parser.add_argument("--out", type=Path, default=None)
+    args = parser.parse_args(argv)
+
+    doc = setlib.load_manifest(args.manifest)
+    problems = setlib.verify_manifest(doc, args.home)
+    if problems:
+        for problem in problems:
+            print("SET PROBLEM:", problem)
+        return 1
+    entries = doc["entries"]
+    if args.entries:
+        wanted = {e.strip() for e in args.entries.split(",") if e.strip()}
+        entries = [e for e in entries if e["id"] in wanted]
+
+    rows: list[dict] = []
+    if args.recorded:
+        rows = load_recorded(args.recorded, entries)
+    elif args.live:
+        from depthdriver.smoke import ledger as ledger_mod
+
+        template_path = Path(__file__).resolve().parents[2] / "workflows" / "api" / "qwen3-vl-int8.json"
+        template = json.loads(template_path.read_text(encoding="utf-8"))
+        ledger_doc = ledger_mod.load(ledger_mod.ledger_path())
+        scratch_base = Path(tempfile.mkdtemp(prefix="meshset-run-"))
+        for entry in entries:
+            source_entry = (ledger_doc.get("cases") or {}).get(
+                (entry.get("source") or {}).get("case") or "")
+            prompt = ((source_entry or {}).get("request") or {}).get("prompt") or ""
+            rows.extend(live_readings(
+                entry, args.home,
+                models=[m.strip() for m in args.models.split(",") if m.strip()],
+                reps=[r.strip() for r in args.reps.split(",") if r.strip()],
+                readings=args.readings, template=template, comfy=args.comfy,
+                output_dir=args.comfy_output, prompt=prompt, scratch_base=scratch_base))
+    else:
+        print("one of --recorded or --live is required")
+        return 2
+
+    judged: list[dict] = []
+    for row in rows:
+        entry = next(e for e in entries if e["id"] == row["entry"])
+        judged.append({**row, "judged": judge_reading(entry, row["review"], args.home)})
+
+    configurations: dict[tuple, list[dict]] = {}
+    for row in judged:
+        configurations.setdefault((row.get("model"), row.get("rep")), []).append(row)
+    report: dict = {"configurations": {}}
+    for (model, rep), config_rows in sorted(configurations.items()):
+        score = score_configuration(config_rows, entries)
+        report["configurations"][f"{model} x {rep}"] = score
+        print(f"\n== {model} x {rep} ==")
+        for entry_id, record in sorted(score["entries"].items()):
+            print(f"  {entry_id}: {record}")
+        if score["bar_failures"]:
+            for line in score["bar_failures"]:
+                print(" ", line)
+        else:
+            print("  BAR: passed on the entries read")
+    out_path = args.out or (args.home / "results" /
+                            f"run-{time.strftime('%Y%m%d-%H%M%S')}.json")
+    out_path.parent.mkdir(parents=True, exist_ok=True)
+    serialisable = {"configurations": report["configurations"],
+                    "readings": [{k: v for k, v in row.items()} for row in judged]}
+    out_path.write_text(json.dumps(serialisable, indent=1, default=str), encoding="utf-8")
+    print("\nwrote", out_path)
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
