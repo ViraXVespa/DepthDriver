@@ -86,11 +86,11 @@ def tool_descriptions() -> list[dict]:
     from depthdriver.mcp.server import (_build_tools, _catalog_tools,
                                         _check_tools, _data_tools,
                                         _feedback_tools, _job_tools,
-                                        _status_tools)
+                                        _server_tools, _status_tools)
     out = [{"name": t.name, "description": t.description}
            for group in (_data_tools(), _catalog_tools(), _build_tools(),
                          _check_tools(), _job_tools(), _status_tools(),
-                         _feedback_tools())
+                         _feedback_tools(), _server_tools())
            for t in group]
     out += [{"name": f"img_{name}", "description": help_}
             for _group, name, help_, _setup, _run in IMG_TOOLS]
