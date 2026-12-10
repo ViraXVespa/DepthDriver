@@ -2,10 +2,16 @@
 
 A plain sweep runs when someone starts it. The watch is the long-running
 form Vira asked for: it stays resident on the machine that hosts ComfyUI
-and works through the owed cases (never run, stale, failed, interrupted,
-and — at the very back of the queue — cases whose last run recorded no
-prompt and are owed a redo) whenever nothing else is using the card — and
-gets out of the way the moment anything else arrives.
+and works through what is owed — in the accounting vocabulary the
+coverage read and the Smoke page share (issue #811): the cases awaiting
+a run (never run, out of date, interrupted, and — at the very back of
+the queue — cases whose last run recorded no prompt and are owed a
+redo), the failed verdicts it re-runs once a session, and last the
+reviews awaiting judgement — whenever nothing else is using the card,
+and gets out of the way the moment anything else arrives. Its log
+names the owed work by those same parts, never one bare "owed" total:
+the figure and the coverage read are two answers to the same question
+or they are both wrong.
 
 The rules it lives by:
 
@@ -611,8 +617,41 @@ class Watcher:
             self.sleep(min(self.poll_seconds, left))
         return True
 
+    def _owed_phrase(self, owed: list, reviews: list) -> str:
+        """The owed work named in the accounting vocabulary (issue
+        #811): the watch's work list counted by its parts, each under
+        its own name — cases awaiting a run, failed verdicts up for
+        their once-a-session re-run, reviews awaiting judgement,
+        reviews that could not run and are owed another attempt — so
+        the log's figures reconcile with the coverage read's counts
+        instead of summing different questions into one "owed"."""
+        doc = ledger_mod.load(self.ledger_file)
+        awaiting = failed = 0
+        for case in owed:
+            state = coverage_mod.case_state(case, doc)
+            if state == "fail":
+                failed += 1
+            elif state in coverage_mod.AWAITING_RUN:
+                awaiting += 1
+        judgement = could_not_run = 0
+        for case in reviews:
+            if coverage_mod.review_state(case, doc) == "could-not-run":
+                could_not_run += 1
+            else:
+                judgement += 1
+        parts = []
+        if awaiting:
+            parts.append(f"{awaiting} awaiting a run")
+        if failed:
+            parts.append(f"{failed} failed verdict{'s' if failed != 1 else ''}")
+        if judgement:
+            parts.append(f"{judgement} awaiting judgement")
+        if could_not_run:
+            parts.append(f"{could_not_run} review{'s' if could_not_run != 1 else ''} could not run")
+        return ", ".join(parts)
+
     # -- the idle gate
-    def _wait_for_idle_window(self, owed_count: int) -> bool:
+    def _wait_for_idle_window(self, owed_phrase: str) -> bool:
         """True once ComfyUI has been continuously quiet for the whole idle
         window; False when a stop arrived first. Quiet means: empty queue,
         and no foreign prompt appearing in history during the window."""
@@ -651,7 +690,7 @@ class Watcher:
                 note = f"quiet, {int(remaining // 30)}"  # announce in 30 s steps, not every poll
                 if note != last_note:
                     self.progress(f"smoke watch: quiet — resuming in {int(remaining + 0.999)} s "
-                                  f"({owed_count} case{'s' if owed_count != 1 else ''} owed)")
+                                  f"({owed_phrase})")
                     last_note = note
             if self._nap(self.poll_seconds):
                 return False
@@ -710,11 +749,25 @@ class Watcher:
                 self._announce_contract_returns(reviews)
             if not owed and not reviews:
                 self._set_activity("waiting")
-                if self.session_failed:
-                    tried = len(self.session_failed)
-                    self.progress(f"smoke watch: {tried} case{'s' if tried != 1 else ''} "
-                                  "still owed, but each has been tried this session and failed; "
-                                  "they wait for a change (or a restart) — checking again later")
+                if self.session_failed or self.session_review_failed:
+                    # Nothing is awaiting a run or a review — but the
+                    # set-asides are named for what they are (issue
+                    # #811): a failed verdict is not "still owed", and
+                    # a review that could not run must not be folded
+                    # into a claim that every case is covered.
+                    parts = []
+                    if self.session_failed:
+                        tried = len(self.session_failed)
+                        parts.append(f"{tried} failed verdict{'s' if tried != 1 else ''} "
+                                     "tried this session and set aside")
+                    if self.session_review_failed:
+                        blocked = len(self.session_review_failed)
+                        parts.append(f"{blocked} review{'s' if blocked != 1 else ''} "
+                                     "could not run this session and set aside")
+                    self.progress("smoke watch: nothing is awaiting a run or a review, but "
+                                  + "; ".join(parts)
+                                  + " — they wait for a change (or a restart); "
+                                    "checking again later")
                 else:
                     self.progress("smoke watch: nothing owed — every case is covered, declared "
                                   "skipped, or already fresh; checking again later")
@@ -723,7 +776,7 @@ class Watcher:
                 continue
             if need_gate:
                 self._set_activity("waiting")
-                if not self._wait_for_idle_window(len(owed) + len(reviews)):
+                if not self._wait_for_idle_window(self._owed_phrase(owed, reviews)):
                     break
                 need_gate = False
                 if self.stop_event.is_set():
@@ -752,7 +805,7 @@ class Watcher:
                 continue
             case = owed[0]
             self.progress(f"smoke watch: running {case.id} — {case.label} "
-                          f"({len(owed)} owed)")
+                          f"({self._owed_phrase(owed, [])})")
             self._set_activity("running", case)
             self.guard.begin_case()
             try:
