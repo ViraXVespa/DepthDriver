@@ -22,6 +22,7 @@ from depthdriver.data import tag_pool as data_tags
 from depthdriver.data import upload_lore as data_upload_lore
 
 from .backend import ApiError, Backend, NotWired
+from .substrate import Substrate
 
 PREFIX = "/api/studio"
 # Actions that build on earlier work: if something earlier changed, the page asks first.
@@ -49,9 +50,15 @@ def _ticker_watcher(watch: dict) -> dict:
 
 
 class Api:
-    def __init__(self, backend: Backend, registry: Registry) -> None:
+    def __init__(self, backend: Backend, registry: Registry, *,
+                 substrate: Substrate | None = None) -> None:
         self.b = backend
         self.jobs = registry
+        # The substrate stamp is captured here, at the studio's build —
+        # the moment the serving process starts is the moment its code
+        # is fixed (issue #843). A handed-in stamp is the tests' and
+        # the demo build's seam.
+        self.substrate = substrate if substrate is not None else Substrate()
         self._start_lock = threading.Lock()
         sid = r"(?P<sid>[a-z0-9_-]+)"
         self.routes = [
@@ -177,8 +184,13 @@ class Api:
         # shell sets the attribute when it builds its Api (#755); a
         # surface that never builds one (the static demo) answers False
         # and the page keeps polling there. Pinned in ShellContract.
+        # substrate: this process's own stamp, like live_push the
+        # shell's fact rather than the game's (issue #843) — the
+        # startup checkout/interpreter/version, the checkout as it
+        # stands now, and the divergence named when the two differ.
         return {**self.b.info(), "busy": busy.row() if busy else None,
-                "live_push": bool(getattr(self, "live_push", False))}
+                "live_push": bool(getattr(self, "live_push", False)),
+                "substrate": self.substrate.view()}
 
     def watcher(self) -> dict | None:
         """The smoke watcher's live state (what it is running or reviewing
