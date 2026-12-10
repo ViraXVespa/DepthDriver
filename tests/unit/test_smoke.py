@@ -456,6 +456,32 @@ class DerivationTests(unittest.TestCase):
         self.assertNotIn("test card", case.scenario)
         self.assertNotEqual(case.scenario, cases_mod._KIND_SCENARIO["edit"])
 
+    def test_smooth_case_scenario_describes_the_action_as_built(self):
+        """Issue #881: the smooth action makes the subject's four body
+        pictures from the recipe's views, tunes each, and builds the 3D
+        body from the front picture (catalog: "Make the four body
+        pictures"; backend._smooth) — but its scenario told the VL
+        review it took an existing body and smoothed it, an operation
+        that exists nowhere in the product. Judged against that fiction,
+        a recorded live review of action:smooth@boss/model condemned
+        the built body as a botched smoothing of an original that was
+        never an input, and the front picture's genuinely-sent prompt
+        (the recipe's flat-magenta-background ask) read beside the mesh
+        as an ask/output mismatch — Vira's flag. The scenario now names
+        the picture-making and the build, in the body case's shape and
+        success terms, for the action's own case and every territory
+        case that shares it."""
+        for cid, case in self.by_id.items():
+            if case.run.get("action") != "smooth":
+                continue
+            for words in ("four body pictures", "front picture",
+                          "plain magenta background",
+                          "one coherent solid body"):
+                self.assertIn(words, case.scenario, (cid, words))
+            for fiction in ("mesh-smoothing", "existing three-dimensional body",
+                            "smoothed it", "cleaner, more even shape"):
+                self.assertNotIn(fiction, case.scenario, (cid, fiction))
+
     def test_review_case_carries_its_expectation(self):
         """The review judge's expected words ride in the case definition,
         from the card fixture — so a card change re-proves the case."""
