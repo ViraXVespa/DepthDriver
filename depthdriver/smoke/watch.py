@@ -63,6 +63,20 @@ The rules it lives by:
   same command, and says so in the log in as many words. A watch whose
   code did not come from a readable git checkout cannot check, and
   says that at startup instead of staying silent.
+- **No stale starts.** The mid-run check cannot catch a watch that
+  STARTS on a checkout already behind: its loaded stamp is the stale
+  HEAD itself, so nothing ever "moves" (2026-12-09, issue #833: a
+  restart restarted the process without moving its checkout, and the
+  watch spent an evening re-proving cases under old fingerprints
+  while other surfaces, on current code, reported different numbers
+  with no visible cause). So a start is checked too, against current
+  main (the CLI wires the probe; see checkout_remote_head): a
+  positive reading that the checkout stands somewhere else refuses
+  the start, in those words — the checkout is stale — and not one
+  case runs. An unreadable side is honest ignorance, never a
+  refusal. The holder also records its code's stamp in its lock, so
+  the surfaces that report on the watch can name its code beside
+  their own.
 """
 from __future__ import annotations
 
@@ -273,6 +287,13 @@ class WatchLock:
                 pass
             self.acquired = False
 
+    def _store(self, doc: dict) -> None:
+        """Write the lock document atomically (a sibling temp file,
+        replaced over the lock) so a reader never sees a torn record."""
+        tmp = self.path.with_suffix(".tmp")
+        tmp.write_text(json.dumps(doc, indent=1) + "\n", encoding="utf-8")
+        os.replace(tmp, self.path)
+
     def note_activity(self, activity: dict) -> None:
         """Record what the holder is doing now, in the lock itself: the
         case being run or reviewed ({"kind", "case", "label", "since"}),
@@ -285,19 +306,35 @@ class WatchLock:
             return
         doc = self._holder()
         doc.update({"pid": os.getpid(), "activity": activity})
-        tmp = self.path.with_suffix(".tmp")
-        tmp.write_text(json.dumps(doc, indent=1) + "\n", encoding="utf-8")
-        os.replace(tmp, self.path)
+        self._store(doc)
+
+    def note_code(self, stamp: str) -> None:
+        """Record the checkout stamp of the code the holder is running,
+        in the lock itself, under the same holder-only, atomic-write
+        rules as note_activity. The lock's readers (the studio's Smoke
+        page, via status()) can then name the watch's code beside the
+        figures they computed with their own code — two surfaces on
+        different code stop presenting as one contradiction with no
+        visible cause (issue #833)."""
+        if not self.acquired:
+            return
+        doc = self._holder()
+        doc.update({"pid": os.getpid(), "code": stamp})
+        self._store(doc)
 
 
 def status(ledger_file: Path | None = None) -> dict | None:
     """The live watch's own record, for surfaces that report on it (the
     studio's Smoke page): the lock document of a watch whose pid is
-    alive — {pid, started, activity?} — or None when no watch is
+    alive — {pid, started, activity?, code?} — or None when no watch is
     running: no lock, an unreadable lock, or a stale lock whose holder
     is gone. A watch from before activity recording holds a lock with
     no "activity"; that absence is itself the truth (a watch is alive,
-    its present work unrecorded), and the caller words it as such."""
+    its present work unrecorded), and the caller words it as such.
+    "code" is the checkout stamp of the code the holder is running
+    (see WatchLock.note_code); a watch from before code recording
+    holds a lock without one, and that absence is the truth the same
+    way."""
     path = lock_path(ledger_file)
     try:
         doc = json.loads(path.read_text(encoding="utf-8"))
@@ -333,6 +370,31 @@ def checkout_head(root: Path | None = None) -> str | None:
     return head or None
 
 
+def checkout_remote_head(root: Path | None = None) -> str | None:
+    """The HEAD of origin/main for the checkout the running code came
+    from — what "current main" means to a starting watch — or None
+    when that cannot be read. A best-effort `git fetch` runs first so
+    the ref is as fresh as the network allows; a failed fetch is not
+    fatal (the last-fetched ref still reads, and the launcher that
+    moves the checkout fetches as part of the move). A checkout whose
+    refs cannot be read at all answers None: honest ignorance, never
+    a mismatch — the startup check (Watcher._stale_start) refuses
+    only on a positive reading that the checkout stands somewhere
+    else."""
+    here = root or Path(__file__).resolve().parents[2]
+    try:
+        subprocess.run(["git", "-C", str(here), "fetch", "origin", "--quiet"],
+                       capture_output=True, text=True, timeout=30)
+        done = subprocess.run(["git", "-C", str(here), "rev-parse", "origin/main"],
+                              capture_output=True, text=True, timeout=15)
+    except (OSError, subprocess.SubprocessError):
+        return None
+    if done.returncode != 0:
+        return None
+    head = done.stdout.strip()
+    return head or None
+
+
 def reexec() -> None:
     """Replace this process with a fresh run of the same command — the
     only way a Python process picks up changed code. The replacement
@@ -357,7 +419,8 @@ class Watcher:
                  recheck_seconds: float = DEFAULT_RECHECK_SECONDS,
                  clock=time.monotonic, sleep=time.sleep, progress=print,
                  ledger_file: Path | None = None, scratch_base: Path | None = None,
-                 review_ask=None, stamp=None, activity=None) -> None:
+                 review_ask=None, stamp=None, activity=None,
+                 remote_stamp=None, code_note=None) -> None:
         self.tracked = TrackedClient(client)
         self.idle_seconds = float(idle_seconds)
         self.poll_seconds = float(poll_seconds)
@@ -412,6 +475,16 @@ class Watcher:
         self._stamp = stamp if stamp is not None else checkout_head
         self.loaded_stamp: str | None = None
         self._reload_to: str | None = None
+        # The stale-start probe (see _stale_start): a callable reading
+        # current main's HEAD (checkout_remote_head in production, the
+        # CLI wires it), or None for no probe — a watch constructed
+        # without one cannot make the check and does not pretend to.
+        # `remote_stamp` is the tests' seam, like `stamp`.
+        self._remote_stamp = remote_stamp
+        # The code-record seam: a callable told the loaded stamp once
+        # at startup (the lock's note_code in production, so the
+        # lock's readers can name this watch's code); None silences it.
+        self._code_note = code_note
 
     def stop(self) -> None:
         self.stop_event.set()
@@ -454,6 +527,42 @@ class Watcher:
         if now is not None and now != self.loaded_stamp:
             return now
         return None
+
+    def _stale_start(self) -> dict | None:
+        """The stale-start refusal (issue #833): when a remote probe is
+        wired and it positively reads a current main that is not the
+        checkout this process loaded from, the watch must not run a
+        single case — every result it recorded would be read as
+        current by the surfaces that trust the ledger, while its
+        fingerprints came from old code. Returns the refusal outcome,
+        or None to run on. Either side unreadable is honest ignorance,
+        never a refusal: a watch that cannot check says so (when its
+        own stamp is known and only the remote read failed, the
+        startup lines above have not covered that case, so it is said
+        here) and works, as it does for its own stamp."""
+        if self._remote_stamp is None:
+            return None
+        remote = self._remote_stamp()
+        if remote is None:
+            if self.loaded_stamp is not None:
+                self.progress("smoke watch: I could not check my checkout "
+                              "against current main (origin/main could not "
+                              "be read), so I start on the code I have — if "
+                              "this machine's checkout has moved, restart "
+                              "the watch once it is current.")
+            return None
+        if self.loaded_stamp is None or remote == self.loaded_stamp:
+            return None
+        self.progress(
+            "smoke watch: the checkout is stale — it stands at "
+            f"{self.loaded_stamp[:12]} but current main is {remote[:12]}, "
+            "so I will not run cases on stale code: their results would "
+            "be read as current by every surface that trusts this "
+            "ledger. Move the checkout to current main and restart the "
+            "watch — a current launcher makes the move itself before "
+            "starting me.")
+        return {"ran": 0, "stale": True,
+                "from": self.loaded_stamp, "to": remote}
 
     def _note_reload(self, moved_to: str) -> None:
         """Record the restart and say, loudly and in plain words, why —
@@ -682,6 +791,17 @@ class Watcher:
             self.progress(f"smoke watch: my code is from checkout "
                           f"{self.loaded_stamp[:12]} — if that checkout moves, I "
                           "restart myself between cases rather than run stale code")
+        if self._code_note is not None and self.loaded_stamp is not None:
+            try:
+                self._code_note(self.loaded_stamp)
+            except Exception as exc:
+                self.progress(f"smoke watch: I could not record my code's "
+                              f"checkout in my lock ({type(exc).__name__}: "
+                              f"{exc}); surfaces that report on me cannot "
+                              "name my code until the record writes again")
+        stale = self._stale_start()
+        if stale is not None:
+            return stale
         ran = 0
         need_gate = True  # the startup gate: prove a full quiet window first
         while not self.stop_event.is_set():

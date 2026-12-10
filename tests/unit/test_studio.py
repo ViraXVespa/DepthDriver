@@ -5926,6 +5926,37 @@ class SmokeWatcherState(unittest.TestCase):
         self.assertEqual(data["watcher"]["activity"]["case"], "workflow:klein-base-4b")
         self.assertEqual(data["watcher"]["activity"]["since"], "2026-12-08T10:00:00-06:00")
 
+    def test_payload_names_the_watchers_code(self):
+        """Issue #833: the watch's code stamp rides from its lock onto
+        the payload, so the page can name the watch's code beside the
+        code its own figures were computed with — a watch on different
+        code from the page is visible as exactly that."""
+        self._lock({"pid": os.getpid(), "started": "2026-12-08T09:00:00-06:00",
+                    "code": "e" * 40,
+                    "activity": {"kind": "waiting",
+                                 "since": "2026-12-08T10:00:00-06:00"}})
+        status, data = self.api.handle("GET", "/api/studio/smoke", {})
+        self.assertEqual(status, 200)
+        self.assertEqual(data["watcher"]["code"], "e" * 40)
+
+    def test_a_watch_from_before_code_recording_names_no_code(self):
+        self._lock({"pid": os.getpid(), "started": "2026-12-08T09:00:00-06:00",
+                    "activity": {"kind": "waiting",
+                                 "since": "2026-12-08T10:00:00-06:00"}})
+        status, data = self.api.handle("GET", "/api/studio/smoke", {})
+        self.assertEqual(status, 200)
+        self.assertIsNone(data["watcher"]["code"])
+
+    def test_payload_names_the_pages_own_code(self):
+        """The payload carries the checkout stamp of the code that
+        computed the figures (issue #833) — in this test environment
+        that is the repo checkout the suite runs from, so a stamp
+        stands."""
+        status, data = self.api.handle("GET", "/api/studio/smoke", {})
+        self.assertEqual(status, 200)
+        self.assertIn("checkout", data["code"])
+        self.assertTrue(data["code"]["checkout"])
+
     def test_no_watch_and_a_dead_watch_both_read_as_none(self):
         status, data = self.api.handle("GET", "/api/studio/smoke", {})
         self.assertEqual(status, 200)
