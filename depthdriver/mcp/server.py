@@ -23,10 +23,11 @@ from depthdriver.core import status as status_mod
 from depthdriver.core.check import run_check
 from depthdriver.core.jobs import Registry
 from depthdriver.data import (add_link, add_pair_record, add_ref, add_ref_rule,
-                              create_subject, find, find_links, find_pair_records, get,
-                              graph, place_ref, ref_tree, remove_pair_record, remove_ref,
-                              remove_ref_rule, rule_feed, rule_words, seed_ref, set_field,
-                              set_many, subject_ref_rules, tag_pool, type_ref_rules,
+                              approve_fill, create_subject, find, find_links,
+                              find_pair_records, get, graph, place_ref, ref_tree,
+                              reject_fill, remove_pair_record, remove_ref, remove_ref_rule,
+                              rule_feed, rule_words, seed_ref, set_field, set_many,
+                              subject_fills, subject_ref_rules, tag_pool, type_ref_rules,
                               update_link, upload_lore, write_data_export)
 from depthdriver.data.progression import load_progression
 from depthdriver.imaging import NeedsOpenCV, NeedsTesseract
@@ -430,6 +431,26 @@ def _data_tools() -> list[_Tool]:
                     number=_int("the rule's number, as refs_rules shows it (the first is 1)"),
                     by=_opt(_str("who wrote it"))),
               _h_refs_rule_remove),
+        _Tool("refs_fills", "A subject's generated fills: the ones waiting for the user's word, the ones approved into the pool, and the attempts that were turned back (rejected with their reason, failed or unjudged by the checks), each with the picture it made. Not for the pool itself, use refs; not for making fills, use refs_fill.",
+              _args("type", "id", type=_str("the subject type"), id=_str("the subject id")),
+              lambda s, a: {"fills": subject_fills(s.backend.store, a["type"], a["id"])}),
+        _Tool("refs_fill", "Grow a subject's planned ref tree from its sample source: every gap worth filling is generated (identity through the views machinery from the sample, other families as variants from the identity front), judged by the shipped ref-fill checks with the tune repair chance, and lands as a PROPOSED fill for the user to approve. Identity gaps are always worth filling; other families only when a Situation names them, unless only names the families or slots to fill. Only families the game's config sets to auto-accept land straight in the pool, and identity never auto-accepts. Runs real generation against ComfyUI and can take a while. Needs --write. Not for approving a waiting fill, use refs_fill_approve; not for adding your own picture, use refs_add.",
+              _args("type", "id", type=_str("the subject type"), id=_str("the subject id"),
+                    only=_opt(_strs("the families or family/slot names to fill (default: every gap worth filling; naming a slot is also the way back into one whose fill was rejected)")),
+                    turns=_opt(_int("tune repair turns per fill (default: the tune loop's own)")),
+                    by=_opt(_str("who wrote it"))),
+              _h_refs_fill),
+        _Tool("refs_fill_approve", "Approve one waiting generated fill into the subject's pool, at the family slot it was made for. The fill is named by its record path, its file name, or family/slot. Needs --write. Not for placing a picture you added yourself, use refs_place.",
+              _args("type", "id", "name", type=_str("the subject type"), id=_str("the subject id"),
+                    name=_str("the fill's path in the record, its file name, or family/slot"),
+                    by=_opt(_str("who wrote it"))),
+              _h_refs_fill_approve),
+        _Tool("refs_fill_reject", "Reject one waiting generated fill, with the reason in the user's words: the reason is kept on the slot, the picture stays in the subject's refs folder as the attempt record and never joins the pool, and the slot is filled again only when a later fill run names it. Needs --write.",
+              _args("type", "id", "name", "reason", type=_str("the subject type"), id=_str("the subject id"),
+                    name=_str("the fill's path in the record, its file name, or family/slot"),
+                    reason=_str("why the fill is wrong, in the user's words"),
+                    by=_opt(_str("who wrote it"))),
+              _h_refs_fill_reject),
         _Tool("export_data", "Regenerate the game's data export (subjects, facets and links) in the export folder. Needs --write.",
               _args(), _h_export_data),
         _Tool("export_dataset", "Build a LoRA training dataset from the game's approved pictures only: matte squares at native buckets, a caption per picture from its subject's record, and a manifest of what went in and what was left out and why. Needs --write.",
@@ -591,6 +612,29 @@ def _h_refs_rule_remove(server: "Server", args: dict) -> dict:
     server._need_write()
     return remove_ref_rule(server.backend.store, args["type"], args["id"], args["number"],
                            by=args.get("by") or server.by)
+
+
+def _h_refs_fill(server: "Server", args: dict) -> dict:
+    server._need_write()
+    from depthdriver.drivers.ref_fill import run_fills
+    store = server.backend.store
+    extra = {"turns": args["turns"]} if args.get("turns") else {}
+    # Progress lines stay off stdout: on this surface stdout is the protocol.
+    return run_fills(store.game, store, args["type"], args["id"],
+                     only=args.get("only"), by=args.get("by") or server.by,
+                     log=lambda _line: None, **extra)
+
+
+def _h_refs_fill_approve(server: "Server", args: dict) -> dict:
+    server._need_write()
+    return approve_fill(server.backend.store, args["type"], args["id"], args["name"],
+                        by=args.get("by") or server.by)
+
+
+def _h_refs_fill_reject(server: "Server", args: dict) -> dict:
+    server._need_write()
+    return reject_fill(server.backend.store, args["type"], args["id"], args["name"],
+                       args["reason"], by=args.get("by") or server.by)
 
 
 def _h_export_data(server: "Server", args: dict) -> dict:

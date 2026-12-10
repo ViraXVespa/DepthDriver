@@ -73,15 +73,18 @@ def _dig(doc: dict, dotted: str) -> object:
 
 def empty_refs() -> dict:
     """A record's reference pool before anything is in it: no pool entries,
-    no selection rules, no subject-added slots, no sample source.
+    no selection rules, no subject-added slots, no sample source, no fills.
 
     The pool is the pictures a subject owns as references; the planned tree
     they are organised by is computed from the reference families, never
     stored (depthdriver.data.refs). The rules key carries the model's name,
     `ref_rules` — Situations are what the studio calls them; the data model
-    says ref_rules (Vira's naming ruling on #726). A fresh dict each call —
-    records never share the lists."""
-    return {"pool": [], "ref_rules": [], "slots": [], "sample": None}
+    says ref_rules (Vira's naming ruling on #726). `fills` is the record of
+    generated gap fills (slice 4, #768): each names its family and slot, the
+    picture it made when one survived the checks, and where it stands —
+    proposed, approved into the pool, rejected, or an attempt the checks
+    turned back. A fresh dict each call — records never share the lists."""
+    return {"pool": [], "ref_rules": [], "slots": [], "sample": None, "fills": []}
 
 
 class ProjectedRecord(dict):
@@ -274,11 +277,19 @@ class Store:
             refs = doc["refs"] = empty_refs()
         if not isinstance(refs, dict):
             raise ValueError("refs must be an object")
-        for key in ("pool", "ref_rules", "slots"):
+        for key in ("pool", "ref_rules", "slots", "fills"):
             if refs.get(key) is None:
                 refs[key] = []
             if not isinstance(refs[key], list):
                 raise ValueError(f"refs.{key} must be a list")
+        for fill in refs["fills"]:
+            if not isinstance(fill, dict) or not isinstance(fill.get("family"), str) \
+                    or not isinstance(fill.get("slot"), str) \
+                    or not isinstance(fill.get("state"), str):
+                raise ValueError("each ref fill needs its family, slot and state as words")
+            for key in ("path", "from", "reason"):
+                if key in fill and not isinstance(fill[key], str):
+                    raise ValueError(f"a ref fill's {key} must be words")
         for entry in refs["pool"]:
             if not isinstance(entry, dict) or not isinstance(entry.get("path"), str) or not entry["path"].strip():
                 raise ValueError("each ref in the pool needs a path")

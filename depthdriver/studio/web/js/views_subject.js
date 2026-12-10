@@ -102,6 +102,45 @@ function facetBlock(doc, spec, sourceFile) {
     err, h("button", { class: "btn full", onclick: saveFields }, `Save ${spec.label.toLowerCase()}`));
 }
 
+// A prop declaration read in full: the bare kind word (`note: text`) or the
+// object form (`{kind: choice, values: [...], many: true}`) both read as
+// {kind, values, many, required} — the same reading the data layer's
+// prop_decl gives, so the form and the rows below are built from the
+// declarations exactly as the game wrote them.
+const propDecl = (declared) => (declared && typeof declared === "object")
+  ? { kind: declared.kind, values: declared.values || [], many: !!declared.many, required: !!declared.required }
+  : { kind: declared, values: [], many: false, required: false };
+
+// One prop control, built from its declaration. A choice is picked from the
+// declared values, in their declared order — for stance that order is the
+// scale itself — never typed freehand; a many-choice picks any of them, a
+// single choice picks one. read() returns undefined for "not given", which
+// the Connect below leaves out of the props it sends.
+function propControl(key, declared) {
+  const decl = propDecl(declared);
+  const label = human(key) + (decl.required ? "" : " (optional)");
+  if (decl.kind === "choice") {
+    const on = new Set();
+    const box = h("div", { class: "chips-pick" }, decl.values.map((v) => {
+      const b = h("button", { type: "button", class: "chip", "aria-pressed": "false", onclick: () => {
+        if (on.has(v)) on.delete(v);
+        else { if (!decl.many) on.clear(); on.add(v); }
+        for (const c of box.children) { const picked = on.has(c.textContent); c.classList.toggle("on", picked); c.setAttribute("aria-pressed", String(picked)); }
+      } }, v);
+      return b;
+    }));
+    return { el: h("div", { class: "field" }, h("span", {}, label), box),
+      read: () => { if (!on.size) return undefined; const ordered = decl.values.filter((v) => on.has(v)); return decl.many ? ordered : ordered[0]; } };
+  }
+  if (decl.kind === "bool") {
+    const input = h("input", { type: "checkbox" });
+    return { el: h("label", { class: "field" }, h("span", {}, label), input), read: () => input.checked };
+  }
+  const input = h("input", { type: decl.kind === "number" ? "number" : "text" });
+  return { el: h("label", { class: "field" }, h("span", {}, label), input),
+    read: () => { if (decl.kind === "number") return input.value === "" ? undefined : Number(input.value); const v = input.value.trim(); return v === "" ? undefined : v; } };
+}
+
 // Link with a relation the game declares (its targets and values), not a free-text how.
 function typedLinkForm(doc, rels) {
   const relSel = h("select", {}, rels.map((r) => h("option", { value: r.id }, human(r.id))));
@@ -114,11 +153,8 @@ function typedLinkForm(doc, rels) {
     const pool = (app.subjects || []).filter((s) => s.id !== doc.id && (rel.to || []).includes(s.type));
     toSel.replaceChildren(h("option", { value: "" }, pool.length ? "Pick one" : "None made yet"),
       ...pool.map((s) => h("option", { value: `${s.type}/${s.id}` }, `${s.name} (${typeWord(s.type)})`)));
-    propInputs = Object.entries(rel.props || {}).map(([key, kind]) => {
-      const input = kind === "bool" ? h("input", { type: "checkbox" }) : h("input", { type: kind === "number" ? "number" : "text" });
-      return [key, kind, input, h("label", { class: "field" }, h("span", {}, human(key)), input)];
-    });
-    propsBox.replaceChildren(...propInputs.map(([, , , el]) => el));
+    propInputs = Object.entries(rel.props || {}).map(([key, declared]) => [key, propControl(key, declared)]);
+    propsBox.replaceChildren(...propInputs.map(([, c]) => c.el));
   };
   relSel.addEventListener("change", draw);
   draw();
@@ -126,10 +162,9 @@ function typedLinkForm(doc, rels) {
     if (!toSel.value) return toast("Pick one to link to");
     const rel = rels.find((r) => r.id === relSel.value) || rels[0];
     const props = {};
-    for (const [key, kind, input] of propInputs) {
-      if (kind === "bool") props[key] = input.checked;
-      else if (kind === "number") { if (input.value !== "") props[key] = Number(input.value); }
-      else if (input.value.trim()) props[key] = input.value.trim();
+    for (const [key, control] of propInputs) {
+      const v = control.read();
+      if (v !== undefined) props[key] = v;
     }
     await ensureName();
     const r = await post(`/data/${doc.type}/${doc.id}/links`, sign({ rel: rel.id, target: toSel.value, props }));
@@ -176,9 +211,38 @@ function pairRow(r) {
     h("div", { class: "grow" }, sentence, scope, fold));
 }
 
-function linkChip(link) {
+// A link's props as readable chips beside its row, so the shades a link
+// carries are read on the page, not dug out of the record. A choice prop's
+// values stand as chips in their declared order — for stance, the scale
+// order, lowest disposition first — and register, the declared prose shade,
+// stands as one chip carrying its own words. The other props (note, source,
+// chance) stay in the record; the row carries what a reader acts on.
+function propChips(link, rels) {
+  const rel = (rels || []).find((r) => r.id === link.rel || r.inverse === link.rel);
+  const declared = (rel && rel.props) || {};
+  const chips = [];
+  const done = new Set();
+  const choiceChips = (key, value, order) => {
+    const values = Array.isArray(value) ? value : [value];
+    const sorted = [...values].sort((a, b) => {
+      const ia = order.indexOf(a), ib = order.indexOf(b);
+      return (ia < 0 ? order.length : ia) - (ib < 0 ? order.length : ib);
+    });
+    for (const v of sorted) chips.push(h("span", { class: "chip prop" }, `${human(key)}: ${v}`));
+  };
+  for (const [key, raw] of Object.entries(declared)) {
+    if (!(key in link) || link[key] === "" || link[key] === null || link[key] === undefined) continue;
+    if (propDecl(raw).kind === "choice") { choiceChips(key, link[key], propDecl(raw).values); done.add(key); }
+    else if (key === "register") { chips.push(h("span", { class: "chip prop" }, String(link[key]))); done.add(key); }
+  }
+  if ("stance" in link && !done.has("stance")) choiceChips("stance", link.stance, []);
+  if ("register" in link && !done.has("register") && link.register) chips.push(h("span", { class: "chip prop" }, String(link.register)));
+  return chips;
+}
+
+function linkChip(link, rels) {
   const chip = h("button", { class: "chip link" + (link.missing ? " hard" : "") }, `${human(link.rel)}: ${link.name || human(link.id)}`);
-  return holdable(chip, async () => {
+  const held = holdable(chip, async () => {
     const target = await firstOpenStep(link.id);
     openSheet(
       h("h2", {}, link.name || human(link.id)),
@@ -189,6 +253,8 @@ function linkChip(link) {
         h("button", { class: "btn ghost full", onclick: closeSheet }, "Close")),
     );
   }, () => { if (!link.missing) go(`#/s/${link.id}`); });
+  const props = propChips(link, rels);
+  return props.length ? h("span", { class: "link-row" }, held, ...props) : held;
 }
 
 // One step row (§7.2): the step's own thumbnail — the picture the chain
@@ -498,15 +564,123 @@ function refEntryRow(sid, data, entry) {
   return h("div", { class: "row ref-row" }, ...kids);
 }
 
+// ---- gap fills: the tree grown from the sample source ------------------------------
+// A fill is a picture DepthDriver made for one slot, judged by the ref-fill
+// checks before it is shown. It never drops into the pool on its own: it
+// waits on its slot for the user's word — Approve takes it in, Turn back
+// keeps the reason on the slot. The run that makes fills rides a background
+// thread; the door follows it by re-reading the subject while it runs.
+
+const fillPolling = new Set();
+
+async function pollFillRun(sid) {
+  if (fillPolling.has(sid)) return;
+  fillPolling.add(sid);
+  try {
+    for (let i = 0; i < 240; i++) {
+      await new Promise((r) => setTimeout(r, 2500));
+      const res = await get(`/subjects/${sid}`);
+      if (!res.ok) return;
+      const run = (((res.data.refs || {}).fills) || {}).run || {};
+      refresh();
+      if (!run.running) return;
+    }
+  } finally {
+    fillPolling.delete(sid);
+  }
+}
+
+async function startFillRun(sid, only) {
+  const r = await post(`/subjects/${sid}/refs/fill`, only ? { only } : {});
+  if (!r.ok) return showError(r);
+  toast("Growing the tree — fills land on their slots for your word");
+  refresh();
+  pollFillRun(sid);
+}
+
+function fillAttemptWords(attempt) {
+  if (!attempt) return null;
+  if (attempt.state === "rejected") return `Last try: you turned it back — ${attempt.reason || "no reason recorded"}. Name the slot to try again.`;
+  if (attempt.state === "failed") return `Last try: the checks failed it (${((attempt.checks || {}).failed || []).join(", ") || "the checks"}), so nothing was proposed.`;
+  if (attempt.state === "unjudged") return "Last try: the checks could not be read, so nothing was proposed.";
+  return null;
+}
+
+function refRejectSheet(sid, fill, label) {
+  const reason = h("textarea", { rows: 3, placeholder: "Why is it wrong? Your words are kept on the slot" });
+  const err = h("div");
+  openSheet(
+    h("h2", {}, `Turn back the ${label} fill?`),
+    h("p", { class: "muted" }, "The picture stays in the subject's folder as the record of the try — it never joins the pool. The slot is filled again only when a fill run names it."),
+    reason, err,
+    h("button", { class: "btn primary full", onclick: async () => {
+      if (!reason.value.trim()) return err.replaceChildren(h("p", { class: "small" }, "Say why — the reason is kept on the slot, so the next try can do better."));
+      const r = await post(`/subjects/${sid}/refs/fill/reject`, { name: fill.path, reason: reason.value.trim() });
+      if (!r.ok) return err.replaceChildren(errorBox(r.data));
+      closeSheet(); toast("Turned back"); refresh();
+    } }, "Turn it back"),
+    h("button", { class: "btn ghost full", onclick: closeSheet }, "Not now"));
+}
+
+function refFillRow(sid, fill, label) {
+  return h("div", { class: "row ref-row" },
+    fill.file ? h("img", { class: "ref-thumb", src: fileUrl(fill.file), alt: "", loading: "lazy" })
+      : h("div", { class: "ref-thumb ref-gone" }, "Gone"),
+    h("div", { class: "grow" },
+      h("b", {}, human(String(fill.name || "fill").replace(/\.[a-z0-9]+$/i, ""))),
+      h("div", { class: "small muted" }, fill.exists === false
+        ? "The file is not there — turn it back, or put it back"
+        : `Made by DepthDriver${fill.simulated ? " (practice)" : ""} — passed the checks${fill.tune ? ", after a repair" : ""}, and waits for your word`)),
+    h("button", { class: "btn small-btn", onclick: () => refPost(sid, "fill/approve", { name: fill.path }, "In the pool") }, "Approve"),
+    h("button", { class: "btn ghost small-btn", onclick: () => refRejectSheet(sid, fill, label) }, "Turn back"));
+}
+
+function fillsBlock(sid, data) {
+  const fills = (data.refs && data.refs.fills) || { fills: [], targets: [], auto_accept: [], warnings: [], run: {} };
+  const run = fills.run || {};
+  const kids = [];
+  if (run.running) {
+    kids.push(h("b", {}, "Growing the tree"));
+    kids.push(h("pre", { class: "log" }, (run.lines || []).join("\n") || "Starting…"));
+    kids.push(h("button", { class: "btn full", onclick: async () => { await post(`/subjects/${sid}/refs/fill/cancel`, {}); toast("Cancelling — the fill in flight stops; the ones already settled stand."); refresh(); } }, "Cancel the fill run"));
+    return h("div", {}, ...kids);
+  }
+  if (run.error) kids.push(h("p", { class: "small muted" }, `The last fill run stopped: ${run.error}`));
+  if (run.report) {
+    const rep = run.report;
+    const bits = [];
+    if ((rep.proposed || []).length) bits.push(`${rep.proposed.length} waiting for your word`);
+    if ((rep.auto_accepted || []).length) bits.push(`${rep.auto_accepted.length} straight into the pool`);
+    if ((rep.failed || []).length) bits.push(`${rep.failed.length} turned back by the checks`);
+    if ((rep.unjudged || []).length) bits.push(`${rep.unjudged.length} the checks could not read`);
+    if (bits.length) kids.push(h("p", { class: "small muted" }, `The last fill run: ${bits.join(", ")}.`));
+  }
+  if ((fills.targets || []).length) {
+    kids.push(h("button", { class: "btn full", onclick: () => startFillRun(sid, null) },
+      `Make fills for the ${fills.targets.length} gap${fills.targets.length === 1 ? "" : "s"} worth filling`));
+    kids.push(h("p", { class: "small muted" }, data.refs.sample
+      ? "Each fill is made from the sample source, judged by the checks, and lands on its slot for your word — nothing joins the pool unapproved."
+      : "Seed a sample source first — every fill is made from it, so a fill is a picture of this subject."));
+  }
+  if ((fills.auto_accept || []).length) {
+    kids.push(h("p", { class: "small muted" }, `Fills in ${fills.auto_accept.join(", ")} are approved into the pool on their own in this game. Identity always waits for your word.`));
+  }
+  for (const warning of fills.warnings || []) kids.push(h("p", { class: "small muted" }, warning));
+  return kids.length ? h("div", {}, ...kids) : null;
+}
+
 function refsDoor(data) {
   const doc = data.subject;
   const sid = doc.id;
   const refs = data.refs || { families: [], loose: [], pool: [], counts: { pool: 0, gaps: 0 } };
   const c = refs.counts || { pool: 0, gaps: 0 };
   const summary = c.pool
-    ? `References — ${c.pool} in the pool${c.gaps ? `, ${c.gaps} gap${c.gaps === 1 ? "" : "s"}` : ""}`
+    ? `References — ${c.pool} in the pool${c.gaps ? `, ${c.gaps} gap${c.gaps === 1 ? "" : "s"}` : ""}${c.awaiting ? `, ${c.awaiting} fill${c.awaiting === 1 ? "" : "s"} waiting` : ""}`
     : "References — none yet";
   const sampleEntry = (refs.pool || []).find((e) => e.path === refs.sample);
+  const fillsData = refs.fills || { fills: [], targets: [], run: {} };
+  const targetKeys = new Set((fillsData.targets || []).map((t) => `${t.family}/${t.slot}`));
+  const runBusy = !!(fillsData.run && fillsData.run.running);
   const kids = [
     h("p", { class: "small muted" }, "The pictures that keep this subject looking like itself when new work is made from them. The plan below is worked out from the kind of subject this is — fill the gaps first; the rest is there when it is wanted."),
     sampleEntry ? h("p", {}, h("b", {}, "Sample source: "), `${refName(sampleEntry)} — new fills will be made from it.`) : null,
@@ -518,14 +692,25 @@ function refsDoor(data) {
       if (slot.state === "filled") {
         kids.push(h("p", { class: "small ref-slot" }, h("b", {}, slot.label)));
         kids.push(...slot.entries.map((e) => refEntryRow(sid, data, e)));
+      } else if (slot.state === "awaiting") {
+        kids.push(h("p", { class: "small ref-slot" }, h("b", {}, slot.label),
+          h("span", { class: "small muted" }, " — a fill waits for your word")));
+        kids.push(...(slot.fills || []).map((f) => {
+          const full = (fillsData.fills || []).find((x) => x.path === f.path) || f;
+          return refFillRow(sid, full, `${fam.label} — ${slot.label}`);
+        }));
       } else {
-        kids.push(h("div", { class: "row ref-row" },
-          h("div", { class: "grow" }, h("b", {}, slot.label),
-            h("div", { class: "small muted" }, slot.state === "gap"
-              ? "Gap — nothing here yet, and the plan wants one"
-              : "Proposed — the plan offers this slot; nothing is owed")),
-          h("button", { class: "btn small-btn", onclick: () => refAddSheet(sid, data, { family: fam.id, slot: slot.id, label: `${fam.label} — ${slot.label}` }) }, "Add a picture")));
+        const worth = targetKeys.has(`${fam.id}/${slot.id}`);
+        const row = [h("div", { class: "grow" }, h("b", {}, slot.label),
+          h("div", { class: "small muted" }, slot.state === "gap"
+            ? (worth ? "Gap — worth filling: DepthDriver can make this one from the sample source" : "Gap — nothing here yet, and the plan wants one")
+            : "Proposed — the plan offers this slot; nothing is owed"))];
+        if (worth && !runBusy) row.push(h("button", { class: "btn small-btn", onclick: () => startFillRun(sid, [`${fam.id}/${slot.id}`]) }, "Make a fill"));
+        row.push(h("button", { class: "btn small-btn", onclick: () => refAddSheet(sid, data, { family: fam.id, slot: slot.id, label: `${fam.label} — ${slot.label}` }) }, "Add a picture"));
+        kids.push(h("div", { class: "row ref-row" }, ...row));
       }
+      const attemptWords = fillAttemptWords(slot.attempt);
+      if (attemptWords && slot.state !== "filled") kids.push(h("p", { class: "small muted" }, attemptWords));
     }
   }
   if ((refs.loose || []).length) {
@@ -534,6 +719,8 @@ function refsDoor(data) {
     kids.push(...refs.loose.map((e) => refEntryRow(sid, data, e)));
   }
   kids.push(h("button", { class: "btn full", onclick: () => refAddSheet(sid, data, null) }, "Add a picture"));
+  const block = fillsBlock(sid, data);
+  if (block) kids.push(block);
   kids.push(situationsBlock(sid, data));
   return door(sid, "refs", summary, ...kids);
 }
@@ -753,7 +940,7 @@ export async function subject({ params }) {
     lineFacets.length ? door(sid, "lines", `Lines — ${lineFacets.map((f) => f.label).join(", ")}`,
       lineFacets.map((spec) => facetBlock(doc, spec, source_file))) : null,
     door(sid, "links", links.length ? `Links — ${links.length} connected` : "Links — nothing connected yet",
-      links.length ? h("div", { class: "row" }, links.map(linkChip)) : h("p", { class: "muted" }, "Nothing yet."),
+      links.length ? h("div", { class: "row" }, links.map((l) => linkChip(l, relations))) : h("p", { class: "muted" }, "Nothing yet."),
       linkForm),
     pair_records && pair_records.length ? door(sid, "pairs", "Checked pairs — no link",
       h("div", { class: "pair-list" }, pair_records.map(pairRow))) : null,
