@@ -25,7 +25,7 @@ import {
 } from "./categories";
 import { artifactView, inputView, itemPair, outputView } from "./media";
 import type { ArtifactRef, SmokeEntry, SmokeNote, SmokeRow, Suspicion } from "./types";
-import { Badge, duration, faceQualifier, human, useSmokeUi, when } from "./ui";
+import { Badge, duration, faceQualifier, faceQualifierNote, human, useSmokeUi, when } from "./ui";
 
 // What a state means, where it is not obvious from the word itself.
 export const STATE_NOTES: Record<string, string> = {
@@ -975,6 +975,16 @@ export function FaceNote({ row }: { row: SmokeRow }) {
   return text ? <p className="small">{text}</p> : null;
 }
 
+// The qualifier's own note, in the FaceNote idiom (issue #1036):
+// where a qualifier's words alone misdescribe what happened — the
+// couldn't-judge review above all — the face carries what it means
+// and what happens next, instead of leaving the explanation two
+// folds deep in the record.
+export function QualifierNote({ row }: { row: SmokeRow }) {
+  const text = faceQualifierNote(row);
+  return text ? <p className="small">{text}</p> : null;
+}
+
 // A case as it stands in the results area: its heading, its note,
 // and the corrected anatomy (C5) — the prompt behind its expansion,
 // the results standing, the actions behind theirs. The record
@@ -985,6 +995,7 @@ export function CaseRow({ row }: { row: SmokeRow }) {
     <div className={`smoke-row edge-${edgeTone(row)}`}>
       <RowHead row={row} />
       <FaceNote row={row} />
+      <QualifierNote row={row} />
       <ItemAnatomy row={row} />
     </div>
   );
@@ -1003,6 +1014,7 @@ export function CompareCell({
     <div className="compare-cell">
       <RowHead row={row} />
       <FaceNote row={row} />
+      <QualifierNote row={row} />
       <ItemAnatomy row={row} groupShared={groupShared} />
     </div>
   );

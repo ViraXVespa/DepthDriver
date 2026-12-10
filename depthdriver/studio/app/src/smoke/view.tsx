@@ -10,7 +10,7 @@
 
 import { useState } from "react";
 import {
-  CATEGORIES, categoryOf, inDispositioned, inKnown, inReviewed, knownResurfaced,
+  CATEGORIES, categoryOf, inDispositioned, inKnown, inReviewed, knownResurfaced, smokeCounts,
 } from "./categories";
 import { inputView } from "./media";
 import {
@@ -73,6 +73,19 @@ export function SmokeView({
   const [find, setFind] = useState("");
   const [foldOverrides, setFoldOverrides] = useState<Record<string, boolean>>({});
   const rows = allRows(data);
+  // The head line's provenance (issue #1036): the partition in
+  // words, counted from the same one bucketing the chips and the
+  // bar read, so a reader can reconcile the header's numbers
+  // without leaving the page — and the checkout whose code counted
+  // them, named here in the catalogue's bookkeeping, NOT in Status
+  // (C2 evicted the checkout line from there by name). A report
+  // whose code did not come from a readable checkout carries no
+  // stamp, and the line then does not stand.
+  const counts = smokeCounts(rows);
+  const partition = CATEGORIES.filter((c) => counts[c.key] > 0)
+    .map((c) => `${counts[c.key]} ${c.word.toLowerCase()}`)
+    .join(", ");
+  const checkout = data.code?.checkout ? data.code.checkout.slice(0, 7) : null;
   const selected = selection ? rows.filter((r) => selection.has(categoryOf(r))) : rows;
   const words = find.trim().toLowerCase().split(/\s+/).filter(Boolean);
   const shown = words.length
@@ -122,9 +135,12 @@ export function SmokeView({
         </div>
         <p className="small muted">
           {shown.length === rows.length
-            ? `${rows.length} ${rows.length === 1 ? "case" : "cases"} — what each one was given and what it made.`
+            ? `${rows.length} ${rows.length === 1 ? "case" : "cases"} — ${partition}. What each one was given and what it made.`
             : `${shown.length} of ${rows.length} cases shown.`}
         </p>
+        {checkout ? (
+          <p className="small muted">Counted by the studio's code at checkout {checkout}.</p>
+        ) : null}
         {selection ? (
           <p style={{ margin: "6px 0 0" }}>
             <button type="button" className="btn small-btn ghost" onClick={onClearSelection}>
