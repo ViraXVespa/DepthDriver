@@ -102,6 +102,45 @@ function facetBlock(doc, spec, sourceFile) {
     err, h("button", { class: "btn full", onclick: saveFields }, `Save ${spec.label.toLowerCase()}`));
 }
 
+// A prop declaration read in full: the bare kind word (`note: text`) or the
+// object form (`{kind: choice, values: [...], many: true}`) both read as
+// {kind, values, many, required} — the same reading the data layer's
+// prop_decl gives, so the form and the rows below are built from the
+// declarations exactly as the game wrote them.
+const propDecl = (declared) => (declared && typeof declared === "object")
+  ? { kind: declared.kind, values: declared.values || [], many: !!declared.many, required: !!declared.required }
+  : { kind: declared, values: [], many: false, required: false };
+
+// One prop control, built from its declaration. A choice is picked from the
+// declared values, in their declared order — for stance that order is the
+// scale itself — never typed freehand; a many-choice picks any of them, a
+// single choice picks one. read() returns undefined for "not given", which
+// the Connect below leaves out of the props it sends.
+function propControl(key, declared) {
+  const decl = propDecl(declared);
+  const label = human(key) + (decl.required ? "" : " (optional)");
+  if (decl.kind === "choice") {
+    const on = new Set();
+    const box = h("div", { class: "chips-pick" }, decl.values.map((v) => {
+      const b = h("button", { type: "button", class: "chip", "aria-pressed": "false", onclick: () => {
+        if (on.has(v)) on.delete(v);
+        else { if (!decl.many) on.clear(); on.add(v); }
+        for (const c of box.children) { const picked = on.has(c.textContent); c.classList.toggle("on", picked); c.setAttribute("aria-pressed", String(picked)); }
+      } }, v);
+      return b;
+    }));
+    return { el: h("div", { class: "field" }, h("span", {}, label), box),
+      read: () => { if (!on.size) return undefined; const ordered = decl.values.filter((v) => on.has(v)); return decl.many ? ordered : ordered[0]; } };
+  }
+  if (decl.kind === "bool") {
+    const input = h("input", { type: "checkbox" });
+    return { el: h("label", { class: "field" }, h("span", {}, label), input), read: () => input.checked };
+  }
+  const input = h("input", { type: decl.kind === "number" ? "number" : "text" });
+  return { el: h("label", { class: "field" }, h("span", {}, label), input),
+    read: () => { if (decl.kind === "number") return input.value === "" ? undefined : Number(input.value); const v = input.value.trim(); return v === "" ? undefined : v; } };
+}
+
 // Link with a relation the game declares (its targets and values), not a free-text how.
 function typedLinkForm(doc, rels) {
   const relSel = h("select", {}, rels.map((r) => h("option", { value: r.id }, human(r.id))));
@@ -114,11 +153,8 @@ function typedLinkForm(doc, rels) {
     const pool = (app.subjects || []).filter((s) => s.id !== doc.id && (rel.to || []).includes(s.type));
     toSel.replaceChildren(h("option", { value: "" }, pool.length ? "Pick one" : "None made yet"),
       ...pool.map((s) => h("option", { value: `${s.type}/${s.id}` }, `${s.name} (${typeWord(s.type)})`)));
-    propInputs = Object.entries(rel.props || {}).map(([key, kind]) => {
-      const input = kind === "bool" ? h("input", { type: "checkbox" }) : h("input", { type: kind === "number" ? "number" : "text" });
-      return [key, kind, input, h("label", { class: "field" }, h("span", {}, human(key)), input)];
-    });
-    propsBox.replaceChildren(...propInputs.map(([, , , el]) => el));
+    propInputs = Object.entries(rel.props || {}).map(([key, declared]) => [key, propControl(key, declared)]);
+    propsBox.replaceChildren(...propInputs.map(([, c]) => c.el));
   };
   relSel.addEventListener("change", draw);
   draw();
@@ -126,10 +162,9 @@ function typedLinkForm(doc, rels) {
     if (!toSel.value) return toast("Pick one to link to");
     const rel = rels.find((r) => r.id === relSel.value) || rels[0];
     const props = {};
-    for (const [key, kind, input] of propInputs) {
-      if (kind === "bool") props[key] = input.checked;
-      else if (kind === "number") { if (input.value !== "") props[key] = Number(input.value); }
-      else if (input.value.trim()) props[key] = input.value.trim();
+    for (const [key, control] of propInputs) {
+      const v = control.read();
+      if (v !== undefined) props[key] = v;
     }
     await ensureName();
     const r = await post(`/data/${doc.type}/${doc.id}/links`, sign({ rel: rel.id, target: toSel.value, props }));
@@ -142,9 +177,38 @@ function typedLinkForm(doc, rels) {
     propsBox, err, h("button", { class: "btn full", onclick: add }, "Connect"));
 }
 
-function linkChip(link) {
+// A link's props as readable chips beside its row, so the shades a link
+// carries are read on the page, not dug out of the record. A choice prop's
+// values stand as chips in their declared order — for stance, the scale
+// order, lowest disposition first — and register, the declared prose shade,
+// stands as one chip carrying its own words. The other props (note, source,
+// chance) stay in the record; the row carries what a reader acts on.
+function propChips(link, rels) {
+  const rel = (rels || []).find((r) => r.id === link.rel || r.inverse === link.rel);
+  const declared = (rel && rel.props) || {};
+  const chips = [];
+  const done = new Set();
+  const choiceChips = (key, value, order) => {
+    const values = Array.isArray(value) ? value : [value];
+    const sorted = [...values].sort((a, b) => {
+      const ia = order.indexOf(a), ib = order.indexOf(b);
+      return (ia < 0 ? order.length : ia) - (ib < 0 ? order.length : ib);
+    });
+    for (const v of sorted) chips.push(h("span", { class: "chip prop" }, `${human(key)}: ${v}`));
+  };
+  for (const [key, raw] of Object.entries(declared)) {
+    if (!(key in link) || link[key] === "" || link[key] === null || link[key] === undefined) continue;
+    if (propDecl(raw).kind === "choice") { choiceChips(key, link[key], propDecl(raw).values); done.add(key); }
+    else if (key === "register") { chips.push(h("span", { class: "chip prop" }, String(link[key]))); done.add(key); }
+  }
+  if ("stance" in link && !done.has("stance")) choiceChips("stance", link.stance, []);
+  if ("register" in link && !done.has("register") && link.register) chips.push(h("span", { class: "chip prop" }, String(link.register)));
+  return chips;
+}
+
+function linkChip(link, rels) {
   const chip = h("button", { class: "chip link" + (link.missing ? " hard" : "") }, `${human(link.rel)}: ${link.name || human(link.id)}`);
-  return holdable(chip, async () => {
+  const held = holdable(chip, async () => {
     const target = await firstOpenStep(link.id);
     openSheet(
       h("h2", {}, link.name || human(link.id)),
@@ -155,6 +219,8 @@ function linkChip(link) {
         h("button", { class: "btn ghost full", onclick: closeSheet }, "Close")),
     );
   }, () => { if (!link.missing) go(`#/s/${link.id}`); });
+  const props = propChips(link, rels);
+  return props.length ? h("span", { class: "link-row" }, held, ...props) : held;
 }
 
 // One step row (§7.2): the step's own thumbnail — the picture the chain
@@ -608,7 +674,7 @@ export async function subject({ params }) {
     lineFacets.length ? door(sid, "lines", `Lines — ${lineFacets.map((f) => f.label).join(", ")}`,
       lineFacets.map((spec) => facetBlock(doc, spec, source_file))) : null,
     door(sid, "links", links.length ? `Links — ${links.length} connected` : "Links — nothing connected yet",
-      links.length ? h("div", { class: "row" }, links.map(linkChip)) : h("p", { class: "muted" }, "Nothing yet."),
+      links.length ? h("div", { class: "row" }, links.map((l) => linkChip(l, relations))) : h("p", { class: "muted" }, "Nothing yet."),
       linkForm),
     refsDoor(data),
     door(sid, "record", "The record", techRows([["id", doc.id], ["type", doc.type], ["file", `${app.info.store_root}/${doc.type}/${doc.id}.json`],
