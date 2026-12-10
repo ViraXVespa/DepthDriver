@@ -1029,6 +1029,7 @@ class Backend:
         return {"simulated": self.simulated, "watcher": self._watcher_state(),
                 "counts": counts, "flagged": cov["flagged"],
                 "vl_flagged": cov["vl_flagged"],
+                "reviewers": smoke_coverage.reviewer_reliability(doc),
                 "covered": counts.get("pass", 0),
                 "total": len(cov["workflows"]) + len(cov["actions"]),
                 "workflows": rows(cov["workflows"]), "actions": rows(cov["actions"]),
