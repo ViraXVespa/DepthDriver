@@ -419,15 +419,15 @@ class DerivationTests(unittest.TestCase):
         self.assertEqual(inpaint.judge, "inpaint")
         self.assertEqual(inpaint.run["pictures"], ["card"])
         self.assertEqual(inpaint.run["mask"], "mask")
-        self.assertEqual(inpaint.parts["judge"], "inpaint")
+        self.assertEqual(inpaint.parts["judge"]["kind"], "inpaint")
         wang = self.by_id["workflow:wang-masked-edit"]
         self.assertEqual(wang.judge, "wangmask")
         self.assertEqual(wang.run["pictures"], ["grass", "stone"])
         self.assertEqual(wang.run["mask"], "mask")
-        self.assertEqual(wang.parts["judge"], "wangmask")
+        self.assertEqual(wang.parts["judge"]["kind"], "wangmask")
         flat = self.by_id["action:flatanim"]
         self.assertEqual(flat.judge, "downsheet")
-        self.assertEqual(flat.parts["judge"], "downsheet")
+        self.assertEqual(flat.parts["judge"]["kind"], "downsheet")
         self.assertEqual(flat.run["args"]["frames"], cases_mod.FRAMES_COUNT)
 
     def test_denoise_case_feeds_the_noised_card(self):
@@ -2301,7 +2301,7 @@ class TerritoryCaseTests(unittest.TestCase):
     moves an action case's fingerprint, these tests fail, which is the
     moment to stop and think about the ledger, not to update the pins.
 
-    The pins have moved exactly thirteen times since, deliberately, and
+    The pins have moved exactly fourteen times since, deliberately, and
     each move is recorded here rather than smoothed over. The first was the
     currency fix (issues #346/#347/#386, PR #389), which grew what an
     action case's fingerprint covers — the fixture material it feeds,
@@ -2494,6 +2494,21 @@ class TerritoryCaseTests(unittest.TestCase):
     holds under the old fingerprints read stale and are owed one
     re-run under the new template. The old values are kept below
     as PRE_724_ACTION_FINGERPRINTS so that read is pinned too.
+
+    The fourteenth move is every case's, workflow cases included
+    (issue #717): the judge part of the fingerprint became the
+    judge's identity — the code behind its verdict, and for reviewed
+    cases the review's model and contract — where the fifth move
+    had carried only its name. The gap it closes is the fifth move's
+    own limit, found by the post-#688 re-run wave: #688 fixed the
+    chest yardstick in the proportion measure, and the body cases'
+    standing passes, given under the broken ruler, read covered
+    forever, because nothing the fingerprint covers had changed.
+    Every fingerprint moved, including the cases whose judge's code
+    did not: the part's shape changed, so its arrival re-proves
+    every case once, the currency fix's trade made a third time.
+    The old values are kept below as PRE_717_ACTION_FINGERPRINTS so
+    that read is pinned too.
     """
 
     PIECE_ID = "action:generate@customization/piece"
@@ -2597,9 +2612,44 @@ class TerritoryCaseTests(unittest.TestCase):
     # re-recorded again for the #721 starter facets, which landed on
     # the character type file those cases run through; the five were
     # re-recorded once more for the #724 shape-neutral starter, which
-    # landed on the same character type file): an entry the
+    # landed on the same character type file; and every case was
+    # re-recorded once more for the #717 judge identity, which grew
+    # the judge part of every fingerprint from the judge's name to
+    # the judge itself): an entry the
     # laptop records under one of these reads fresh.
     BASELINE_ACTION_FINGERPRINTS = {
+        'action:generate': 'b9926e84515c9642',
+        'action:icon': 'a23f46b408d76b3b',
+        'action:variant': '7df65e703e8b40aa',
+        'action:tile': '8948fa53237fd0a8',
+        'action:wang': 'c0f409ed81d81944',
+        'action:body': '5a108055b758d9ae',
+        'action:sound': '0afb4d088978673c',
+        'action:preview': '7b531cdd423e26ce',
+        'action:smooth': '80b728a7c51fadb0',
+        'action:flatanim': '247494b243ea962e',
+        'action:cutout': 'bce53f5e6cf507f4',
+        'action:i2v': 'de06e784fa44aef5',
+        'action:pixel': 'e0b0984a13a4c01b',
+        'action:frame': '12cb5c6030b2f01c',
+        'action:majority-vote': '2cd2d78a05d875b8',
+        'action:palette-snap': '8332f969eff42c82',
+        'action:unfake': '148bfb397d2a10fa',
+        'action:lone-cleanup': '02895863473d284a',
+        'action:outline': '738c43e87c73fc46',
+        'action:shade-steps': '2c96506724701a64',
+        'action:normal-map': '310b32157c406ca9',
+        'action:material-maps': '35c0d2a0203b7b23',
+        'action:correct': '67b846034bb073d2',
+        'action:proportion': 'a3419053f24faf55',
+    }
+
+    # The fingerprints every action case carried until the judge part
+    # became the judge's identity (issue #717): entries the laptop
+    # recorded under one of these read stale under the new derivation
+    # and are owed one re-run under the judge as it now stands (see
+    # the class docstring).
+    PRE_717_ACTION_FINGERPRINTS = {
         'action:generate': 'f834c46633e08204',
         'action:icon': '256c6a165c39c8be',
         'action:variant': 'fef51af37c72a56c',
@@ -2889,6 +2939,26 @@ class TerritoryCaseTests(unittest.TestCase):
         self.assertEqual(cov["cases"]["action:generate"], "stale")
         self.assertEqual(cov["cases"]["action:tile"], "stale")
         self.assertEqual(cov["cases"]["action:flatanim"], "stale")
+
+    def test_entries_recorded_before_the_judge_identity_move_read_stale(self):
+        """The same designed read for the fourteenth move: entries
+        recorded under pre-identity fingerprints read stale under the
+        new derivation — every action case, including the ones whose
+        judge's code never changed, because the judge part's shape
+        changed under all of them. What the move buys is the read
+        this issue exists for: a verdict the old judge gave — the
+        body cases' passes under the pre-#688 ruler are the standing
+        example — can no longer read covered after its judge is
+        fixed; it reads stale and is owed a re-run under the judge
+        as it now stands."""
+        old = self.PRE_717_ACTION_FINGERPRINTS
+        doc = {"schema": ledger_mod.SCHEMA, "cases": {
+            case_id: self._entry(fingerprint, "pass")
+            for case_id, fingerprint in old.items()}}
+        self.assertEqual(ledger_mod.validate_doc(doc), [])
+        cov = coverage_mod.coverage(doc)
+        for case_id in old:
+            self.assertEqual(cov["cases"][case_id], "stale", case_id)
 
     def test_the_i2v_entry_recorded_before_the_464_fix_reads_stale(self):
         """The same designed read for the one-case move: the laptop's
@@ -3308,7 +3378,11 @@ class FingerprintPrincipleTests(unittest.TestCase):
     in PR #389. A third missing component — the judge itself — was found
     by gap audit 2 (issues #458/#459/#460): a case judged by a different
     judge is a different test, and the fingerprint had never carried it.
-    The missing components' pins are the last tests in this class."""
+    A fourth — the judge's identity, not only its name — was found by
+    the post-#688 re-run wave (issue #717): the fingerprint carried
+    which judge, never which version of it, so a measure fix left the
+    old judge's verdicts standing. The missing components' pins are the
+    last tests in this class."""
 
     def setUp(self):
         from depthdriver.core import catalog
@@ -3730,7 +3804,39 @@ class FingerprintPrincipleTests(unittest.TestCase):
         # fingerprint is made of, for every action case (and the
         # TerritoryCaseTests pins record what its arrival cost).
         for case in cases_mod.derive_cases():
-            self.assertEqual(case.parts["judge"], case.judge, case.id)
+            self.assertEqual(case.parts["judge"]["kind"], case.judge, case.id)
+
+    def test_the_judges_identity_is_fingerprinted(self):
+        """The judge part is an identity, not only a name (issue #717):
+        which judge, a hash of the code behind its verdict, and — for
+        the cases the VL review reads — the review's identity. A judge
+        whose code changed is a different judge, so its cases re-prove;
+        before the identity arrived, the part was the bare name and a
+        measure fix (issue #688's chest yardstick) left verdicts the
+        broken ruler gave standing as covered passes.
+
+        The entries below are recorded the pre-identity way — the same
+        payload with the bare name in the judge part's place, hashed
+        the way the old derivation hashed it — and they read stale
+        under the new derivation, on the workflow path and on the
+        action path alike. That one-time wave is the mechanism working:
+        every standing verdict is re-proved once under the judge as it
+        now stands, and from then on a judge change stales exactly the
+        cases that judge reads."""
+        from depthdriver.smoke import judgeid
+
+        part = self.base.parts["judge"]
+        self.assertEqual(part["kind"], self.base.judge)
+        self.assertEqual(part["code"], judgeid.machine_identity(self.base.judge))
+        self.assertEqual(part["review"], judgeid.review_identity())
+        body = cases_mod._action_case(copy.deepcopy(self._action_decl("body")))
+        self.assertEqual(body.parts["judge"]["code"], judgeid.machine_identity("mesh"))
+        for case in (self.base, body):
+            old_parts = {**case.parts, "judge": case.judge}
+            entry = {**self._entry(case),
+                     "fingerprint": cases_mod._hash(old_parts), "parts": old_parts}
+            doc = {"cases": {case.id: entry}}
+            self.assertEqual(coverage_mod.case_state(case, doc), "stale", case.id)
 
 
 class NotesTests(unittest.TestCase):
@@ -6325,6 +6431,111 @@ class ReviewTests(unittest.TestCase):
 
         outcome = self._reviews(case.id, ask=ask)
         self.assertEqual(outcome["results"][0]["outcome"], "unparseable")
+        self.assertEqual(len(seen), 2)
+        entry = ledger_mod.load(self.ledger_file)["cases"][case.id]
+        self.assertEqual(entry["review"]["asks"], 2)
+
+    # The recorded no-verdict replies of issue #810, recovered verbatim
+    # from the laptop's smoke ledger (the unparseable review records of
+    # 2026-12-08, kept in the live ledger and the #709 proof copy; the
+    # hunyuan-2.1 reply is trimmed — opening and loop tail — the way
+    # ESSAY_NO above is trimmed). Every one judged substantively — an
+    # all-No verdict with real defect descriptions — and every one
+    # ignored the reply contract's form entirely: no Final Answer
+    # statement, no answer-shaped lines, the overall No stated as a
+    # prose sentence. That is model reply-shape drift, not a parser
+    # near-miss: the parser accepts every shape the contract names
+    # (test_parse_final_answer_variants) and prose whose lines answer
+    # (test_parse_messy_prose); these replies use none of them. The
+    # sentence-form overall No is deliberately not taken at face value
+    # either — a sentence opening on "No" is ambiguous in a reviewer's
+    # mouth ("No errors are visible" is a pass sentiment), and the
+    # bare-No exception is reserved for the bare word. The treatment
+    # for drift is the one #709 built: ask once more. These fixtures
+    # pin the classification — the recorded replies stay unread by the
+    # parser, and the review step's answer stays the re-ask.
+    RECORDED_NO_VERDICT = {
+        "workflow:hunyuan-2.0-mv-turbo": """No, the test did not successfully perform the requested work.
+
+The result does not look correct, and there is clear evidence of generation errors and model failures.
+
+Here is why:
+
+1.  **The results are not coherent 3D bodies.** The 3D models shown in panels 1, 2, 3, and 4 are not solid, coherent representations of a single, unified body. They appear to be separate, disconnected parts or malformed geometry. For example, the "left view" (panel 2) shows a torso that is unnaturally thin and elongated, with legs that are not connected to the torso in a natural way. The "back view" (panel 3) has a torso that is too wide and a head that is misaligned. The "top view" (panel 4) shows a torso that is not centered and has an unnatural, asymmetrical shape.
+
+2.  **The results do not match the reference views.** The 3D models are clearly incorrect in their proportions and structure compared to the reference images (5, 6, 7, 8). The reference images show a simple, stylized figure with a consistent, clean silhouette. The 3D results fail to capture this simplicity and consistency. For instance, the reference front view (5) shows a figure with a square torso and straight legs, while the result (1) has a more complex, blocky torso and legs that appear to be misaligned.
+
+3.  **The results contain generation errors.** The 3D models show signs of model failure, such as collapsed geometry, paper-thin surfaces, and missing parts. The "left view" (2) has a torso that appears to be melting or collapsing, and the "back view" (3) has a torso that is too wide and a head that is misaligned. The "top view" (4) shows a torso that is not centered and has an unnatural, asymmetrical shape.
+
+In summary, the test did not successfully perform the requested work because the 3D results are not coherent, do not match the reference views, and contain generation errors.""",
+        "workflow:pixal3d-mv": """No, the test did not successfully perform the requested work.
+
+The results (1-4) are not coherent 3D bodies. They are flat, 2D silhouettes or wireframe-like representations, not solid 3D meshes as requested. The “mesh” in the results is not a volumetric, solid object but rather a flat projection or a wireframe outline. The prompt specifically asked for a “three-dimensional body” with “no collapsed, melted or paper-thin geometry,” which these results fail to achieve.
+
+The results do not match the reference views (5-8) in terms of form or perspective. For example:
+- Result 1 (front) is a flat silhouette with arms extended, while Reference 5 (front) shows a more compact, upright figure with one arm extended.
+- Result 2 (left) is a flat silhouette with legs spread, while Reference 6 (left) shows a more upright, narrow figure.
+- Result 3 (back) is a flat silhouette with arms extended, while Reference 7 (back) shows a more compact, upright figure.
+- Result 4 (top) is a flat, wireframe-like representation, while Reference 5-8 are solid, 2D silhouettes.
+
+The results are not clear of generation errors. They are not solid 3D bodies, but rather flat, 2D representations. The prompt specifically asked for a “three-dimensional body,” which these results do not fulfill.
+
+In summary, the results are not coherent 3D bodies, do not match the reference views, and are not solid 3D meshes as requested. Therefore, the test did not successfully perform the requested work.""",
+        "action:smooth@boss/model": """No, the test did not successfully perform the requested work.
+
+The result does not look correct, and the image contains generation errors and evidence of model failures.
+
+Explanation:
+
+The prompt specifically requested a “smooth action” — a process that should have taken the existing 3D body and smoothed it while preserving its form and proportions. The results, however, show that the smoothing was not applied correctly. Instead of a clean, even shape, the model has distorted the original mesh significantly.
+
+- In the front view (1), the torso and limbs appear unnaturally elongated and misshapen, with the arms and legs looking stretched and the overall silhouette distorted.
+- In the left view (2), the body is compressed and the proportions are off, with the head and upper torso appearing to collapse inward.
+- In the back view (3), the back is severely warped, with the spine and shoulder blades appearing to melt or collapse into the torso.
+- In the top view (4), the entire body is flattened and distorted, with the limbs appearing to merge and the head being crushed.
+
+These are clear signs of model failure — the smoothing process did not preserve the original shape but instead caused deformation, pinching, and collapse. The result is not a “cleaner, more even shape” as requested, but rather a distorted, melted version of the original mesh. The prompt asked for a “clean readable silhouette” and “consistent lighting,” which are also compromised by the severe distortions.
+
+Therefore, the test failed to perform the requested work, the result is incorrect, and the image contains clear generation errors.""",
+    }
+    RECORDED_LOOP_NO_VERDICT = """No, the test did not successfully perform the requested work.
+
+The result does not look correct, and the image contains generation errors and evidence of model failures.
+
+Explanation:
+
+1.  The model failed to generate a coherent, single 3D body. Instead, it produced four separate, disconnected views (front, left, back, top) that are not part of a single, unified mesh. The prompt asked for a 3D body, and the results show four distinct renderings, not a single 3D model.
+
+2.  The model misinterpreted the reference image. The reference (image 5) shows a simple, flat, 2D silhouette of a person with one arm extended. The model's output (images 1-4) is a 3D model, but it does not match the reference. The reference shows a person with one arm extended to the side, while the model's front view (image 1) shows the arm extended to the side, but the back view (image 3) shows the arm extended to the side as well, which is inconsistent with the refer
+
+[…the reply loops from here, repeating one sentence for tens of thousands of characters; its recorded tail reads:]
+
+… 3D body with the correct proportions and shape. The model also failed to generate a 3D body with the correct proportions and shape. The model also failed to generate a 3D body with the correct proportions and shape. The model also failed to generate a 3D body with the correct proportions and shape. The model also failed to generate a 3D body with the correct proportions and shape. The model also failed to generate a"""
+
+    def test_recorded_no_verdict_replies_stay_unread(self):
+        for case_id, reply in self.RECORDED_NO_VERDICT.items():
+            answers, _ = review_mod.parse_reply(reply)
+            self.assertIsNone(answers, case_id)
+            self.assertIsNone(review_mod.summary_verdict(reply), case_id)
+        answers, _ = review_mod.parse_reply(self.RECORDED_LOOP_NO_VERDICT)
+        self.assertIsNone(answers)
+        self.assertIsNone(review_mod.summary_verdict(self.RECORDED_LOOP_NO_VERDICT))
+
+    def test_a_recorded_no_verdict_reply_is_asked_once_more(self):
+        # The case's own recorded drift reply, answered by an in-form
+        # second reply: the review judges, and the record shows both
+        # asks — the #709 treatment applied to #810's evidence.
+        case = self.cases["workflow:hunyuan-2.0-mv-turbo"]
+        self._record(case.id, artifacts="mesh")
+        seen = []
+
+        def ask(picture, prompt):
+            seen.append(prompt)
+            return (self.RECORDED_NO_VERDICT["workflow:hunyuan-2.0-mv-turbo"]
+                    if len(seen) == 1 else self.ALL_YES)
+
+        outcome = self._reviews(case.id, ask=ask)
+        self.assertEqual(outcome["results"][0]["outcome"], "pass")
         self.assertEqual(len(seen), 2)
         entry = ledger_mod.load(self.ledger_file)["cases"][case.id]
         self.assertEqual(entry["review"]["asks"], 2)

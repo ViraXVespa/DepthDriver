@@ -160,6 +160,16 @@ class WhyTests(unittest.TestCase):
         self.assertEqual(len(self._changed_lines(text)), 1, text)
         self.assertIn("the declared inputs", text)
 
+    def test_a_judge_change_is_named(self):
+        """A stale read whose judge moved names the judge (issue #717):
+        the verdict and measure code behind the verdict, and the
+        review's identity for reviewed cases — not a bare 'something
+        changed'."""
+        text = self._planted(self.wcase, "judge",
+                             lambda j: {**j, "code": "0" * 16})
+        self.assertEqual(len(self._changed_lines(text)), 1, text)
+        self.assertIn("the judge that read the result", text)
+
     def test_an_action_expectation_change_is_named(self):
         text = self._planted(self.acase, "expect",
                              lambda e: {**e, "planted": 1})

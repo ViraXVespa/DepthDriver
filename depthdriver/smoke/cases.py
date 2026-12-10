@@ -9,7 +9,10 @@ overrides and skips, and the action cases.
 A case's fingerprint covers the workflow file's bytes, its catalog row,
 the fixture material it feeds and the case's own definition, so a case
 goes stale exactly when what it tests changed — never merely because
-time passed. An action case's fingerprint covers more of what its run
+time passed. It also covers the judge that reads the result (see
+smoke/judgeid.py): a verdict is a fact about the run and the judge
+alike, so a judge change stales the cases that judge reads and their
+verdicts are re-proved under the judge as it now stands (issue #717). An action case's fingerprint covers more of what its run
 runs through: its action's catalog row (the run-relevant subset), the
 recipe and type template the scratch subject is built from, and the
 bytes of any workflow file it feeds.
@@ -47,7 +50,7 @@ from pathlib import Path
 
 from depthdriver import PKG_DIR, shared, yamlio
 from depthdriver.core import catalog
-from depthdriver.smoke import fixtures
+from depthdriver.smoke import fixtures, judgeid
 
 DECL_FILE = PKG_DIR / "catalog" / "smoke.yaml"
 SEED = 4242
@@ -1030,10 +1033,14 @@ def _workflow_case(w: dict, decl: dict, material: _FixtureMaterial | None = None
     # in the fingerprint like the run and the fixtures do. Adding it
     # stales every case once: the currency cost of a component that was
     # missing, the same trade the fixture hashing made (issue #346).
+    # And the part is the judge's identity, not only its name (issue
+    # #717): the code behind the verdict and, for reviewed cases, the
+    # review's model and contract, so a judge fix stales the cases the
+    # judge reads instead of leaving its old verdicts standing.
     payload = {"file": _file_hash(shared("workflows") / w["file"]) if w.get("file") else "missing",
                "row": row_part,
                "run": run, "decl": {k: v for k, v in decl.items() if k != "skip"},
-               "fixtures": _fixture_hashes(material, fed), "judge": judge}
+               "fixtures": _fixture_hashes(material, fed), "judge": judgeid.part(judge)}
     files = tuple((w.get("models") or {}).get("files") or [])
     return Case(id=f"workflow:{w['id']}", kind="workflow", label=w["label"],
                 workflows=(w["id"],), models=files, base=files[0] if files else None,
@@ -1223,7 +1230,7 @@ def _action_case(decl: dict, case_id: str | None = None,
                "workflows": sorted(workflows), "models": models,
                "inputs": run["inputs"], "expect": run["expect"],
                "fixtures": _fixture_hashes(material, fed_fixtures),
-               "input_files": fed_files, "action": row_part, "judge": judge,
+               "input_files": fed_files, "action": row_part, "judge": judgeid.part(judge),
                "recipe_file": recipe_hash, "type_file": type_hash}
     return Case(id=case_id, kind="action",
                 label=label, workflows=workflows,
@@ -1325,7 +1332,7 @@ def _op_case(decl: dict) -> Case:
                "params": [{"name": p.name, "kind": p.kind, "default": p.default,
                            "choices": list(p.choices)} for p in op.params]}
     payload = {"decl": {k: v for k, v in decl.items() if k != "skip"},
-               "op": op_part, "brick": brick_part, "run": run, "judge": "grid"}
+               "op": op_part, "brick": brick_part, "run": run, "judge": judgeid.part("grid")}
     return Case(id=case_id, kind="op", label=label, workflows=(), models=(),
                 judge="grid", color=False, run=run,
                 skip=(str(decl["skip"]) if decl.get("skip") else None),
