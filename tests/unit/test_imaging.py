@@ -114,6 +114,30 @@ class Crop(unittest.TestCase):
         self.assertEqual([c.getpixel((0, 0))[:3] for c in cells], [(255, 0, 0), (0, 255, 0)])
         self.assertEqual(crop.flip(im).getpixel((0, 0))[:3], (0, 255, 0))
 
+    def test_rotate_right_angles_are_exact(self):
+        im = Image.new("RGBA", (4, 2), (0, 0, 0, 0))
+        im.putpixel((0, 0), (255, 0, 0, 255))
+        im.putpixel((3, 1), (0, 255, 0, 128))
+        turned = crop.rotate(im, 90)
+        self.assertEqual(turned.size, (2, 4))  # a quarter turn swaps the width and height
+        # clockwise: the top-left pixel lands top-right, the bottom-right one bottom-left, alpha intact
+        self.assertEqual(turned.getpixel((1, 0)), (255, 0, 0, 255))
+        self.assertEqual(turned.getpixel((0, 3)), (0, 255, 0, 128))
+        self.assertEqual(sorted(map(tuple, np.asarray(turned).reshape(-1, 4))),
+                         sorted(map(tuple, np.asarray(im).reshape(-1, 4))))  # no pixel blended, dropped or invented
+        self.assertEqual(crop.rotate(im, 180).size, (4, 2))
+        self.assertEqual(crop.rotate(im, -90).size, (2, 4))
+        self.assertEqual(crop.rotate(im, 360).getpixel((0, 0)), (255, 0, 0, 255))
+
+    def test_rotate_angle_canvas_and_background(self):
+        im = solid((10, 10), (200, 30, 30))
+        grown = crop.rotate(im, 45)
+        self.assertGreater(grown.width, 10)  # expand: the whole turned picture fits
+        self.assertEqual(grown.getpixel((0, 0)), (0, 0, 0, 0))  # exposed corners stay transparent
+        self.assertEqual(crop.rotate(im, 45, canvas="keep").size, (10, 10))
+        painted = crop.rotate(im, 45, bg=(10, 20, 30))
+        self.assertEqual(painted.getpixel((0, 0)), (10, 20, 30, 255))
+
 
 class Clean(unittest.TestCase):
     def test_largest_mass_and_specks(self):
@@ -484,6 +508,7 @@ class Cli(Files):
             ("gridlines", sprite, "--out", out("grid.png")), ("crop", sprite, "--box", "10,10,20,20", "--zoom", "3", "--out", out("crop.png")),
             ("trim", sprite, "--pad", "1", "--out", out("trim.png")), ("despeckle", sprite, "--out", out("ds.png")), ("pad", sprite, "--all", "4", "--out", out("pad.png")),
             ("fit", sprite, "--size", "32", "--anchor", "bottom", "--out", out("fit.png")), ("flip", sprite, "--out", out("flip.png")),
+            ("rotate", sprite, "--angle", "90", "--out", out("rot.png")), ("rotate", sprite, "--angle", "30", "--bg", "#102030", "--out", out("rot30.png")),
             ("scale", sprite, "--size", "16", "--method", "nearest", "--alpha", "hard", "--out", out("scale.png")), ("alpha", sprite, "--out", out("alpha.png")),
             ("palette", sprite), ("snap", sprite, "--palette", "#000000,#ffffff", "--out", out("snap.png")),
             ("snap", sprite, "--quantize", "4", "--out", out("q.png")),
@@ -506,6 +531,19 @@ class Cli(Files):
             self.assertEqual(doc["tool"], call[0])
             for path in doc.get("outputs", []):
                 self.assertTrue(Path(path).is_file(), (call, path))
+
+    def test_rotate_reports_the_turn(self):
+        sprite = self.save(solid((20, 10), (200, 30, 30)), "wide.png")
+        o, _ = run_cli("rotate", sprite, "--angle", "90", "--json")
+        doc = json.loads(o)
+        self.assertEqual(doc["before"], [20, 10])
+        self.assertEqual(doc["after"], [10, 20])  # a quarter turn swaps the sides
+        self.assertEqual(doc["method"], "exact")
+        o, _ = run_cli("rotate", sprite, "--angle", "30", "--json")
+        doc = json.loads(o)
+        self.assertEqual(doc["method"], "nearest")  # the stated default: exact pixels, no blending
+        self.assertEqual(doc["canvas"], "expand")
+        self.assertGreater(doc["after"][0], 20)
 
     def test_text_output_and_default_out_dir(self):
         sprite = self.save(figure(32), "f.png")

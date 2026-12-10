@@ -108,6 +108,8 @@ prompts:
 - {prompt: "Place a cut-out on a canvas exactly like a reference picture, matching its size, body size and position", type: should, expect: ["img_fit-like"]}
 - {prompt: "Keep only the main mass of a cut-out and clear away the small specks", type: should, expect: [img_despeckle]}
 - {prompt: "Mirror a picture from left to right", type: should, expect: [img_flip]}
+- {prompt: "Turn this vertical sprite 90 degrees so it lies horizontal", type: should, expect: [img_rotate]}
+- {prompt: "Rotate a picture by 30 degrees clockwise, keeping exact pixels", type: should, expect: [img_rotate]}
 - {prompt: "Resize a picture using a named method that is safe for thin lines and exact pixels", type: should, expect: [img_scale]}
 - {prompt: "Apply a soft, crisp or hard edge rule to a picture's transparency", type: should, expect: [img_alpha]}
 - {prompt: "List a picture's dominant colours and how many colours it uses in total", type: should, expect: [img_palette]}
