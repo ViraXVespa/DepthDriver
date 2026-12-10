@@ -798,6 +798,66 @@ def remove_link(store: Store, type_id: str, subject_id: str, rel_id: str,
     return doc
 
 
+def update_link(store: Store, type_id: str, subject_id: str, rel_id: str,
+                target: str, props: dict | None = None, by: str | None = None) -> dict:
+    """Replace the values a stored link carries, in place.
+
+    `props` is the link's whole new set of values, stated the way
+    `add_link` states them and checked by the same `_check_props`, so an
+    undeclared prop, a wrong-shaped value or a missing required prop
+    refuses in the write path's own words — and refuses before anything
+    is written, so a correction that does not fit leaves the link as it
+    was. (Removing the link and adding it again cannot promise that: a
+    refused re-add would leave the pair unlinked.) The link keeps its
+    place in the record's links list.
+
+    The link is stored once, so the copy this names is the one on this
+    subject's record. A symmetric relation's link may instead be stored
+    on the other record (it was added from that side): that copy is the
+    link, and is the one updated. A record pair still holding a mirrored
+    copy of this link — both copies carrying the same values — has both
+    copies updated, so the pair stays the one link; two copies carrying
+    different values are two links, and only this side's is updated, the
+    same line `remove_link` draws. Refuses in plain words when the pair
+    holds no such link.
+    """
+    if not rel_id or not rel_id.strip():
+        raise ValueError("say which relation to update, for example drops")
+    rel_id = rel_id.strip()
+    target_type, target_id = _parse_target(store, target)
+    doc = get(store, type_id, subject_id)
+    other = store.load(target_id)
+    if other["type"] != target_type:
+        raise ValueError(f"{target_id} is a {other['type']}, not a {target_type}")
+    relations = load_relations(store.game)
+    rel = relation_for(relations, rel_id)
+    if rel is not None:
+        if type_id not in (rel.get("from") or []):
+            raise ValueError(f"relation {rel_id!r} does not start from {type_id}")
+        if target_type not in (rel.get("to") or []):
+            raise ValueError(f"relation {rel_id!r} does not point at {target_type}")
+    if props is not None and not isinstance(props, dict):
+        raise ValueError("link props must be an object")
+    props = _check_props(rel, dict(props or {}))
+    own = _link_between(doc["links"], rel_id, target_id)
+    back = _link_between(other["links"], rel_id, subject_id) if target_id != subject_id else None
+    holders: list[tuple[dict, dict]] = []
+    if own is not None:
+        holders.append((doc, own))
+        if back is not None and _props_of(back) == _props_of(own):
+            holders.append((other, back))  # a mirrored copy of this same link
+    elif back is not None and is_symmetric(rel):
+        holders.append((other, back))  # the one link, stored from the other side
+    if not holders:
+        raise ValueError(f"{subject_id} does not link {rel_id} to {target_id}")
+    for holder, link in holders:
+        fresh = {"rel": rel_id, "id": link["id"], **props}
+        holder["links"] = [fresh if l is link else l for l in holder["links"]]
+        _sign(holder, by)
+        store.save(holder, propagate=False)
+    return doc
+
+
 def graph(store: Store, type_id: str, subject_id: str) -> dict:
     """A subject and its neighbours: its own links out, and links in from others.
 
@@ -843,6 +903,92 @@ def graph(store: Store, type_id: str, subject_id: str) -> dict:
                 add(shown, entry["id"], "in", link)
     neighbours.sort(key=lambda n: (n["direction"], n["rel"], n["id"]))
     return {"subject": row(doc), "neighbours": neighbours}
+
+
+def _split_ref(ref: str, what: str) -> tuple[str, str]:
+    """A `type/id` subject reference as (type, id), refusing in plain words."""
+    type_id, _, subject_id = (ref or "").partition("/")
+    if not type_id or not subject_id:
+        raise ValueError(f"say {what}, as type/id (for example hero/hero)")
+    return type_id, subject_id
+
+
+def find_links(store: Store, rel: str | None = None, prop: str | None = None,
+               value: object = None, from_ref: str | None = None,
+               to_ref: str | None = None, from_type: str | None = None,
+               to_type: str | None = None) -> list[dict]:
+    """Every stored link in the game matching all the filters given.
+
+    The whole-game link query `graph` cannot answer (it reads one subject
+    at a time): "every `protects` link whose stance includes `lethal`" is
+    `find_links(store, rel="protects", prop="stance", value="lethal")`.
+    The filters compose — the relation, the from/to subject (`from_ref` /
+    `to_ref`, as `type/id`) or the from/to type, and one prop condition:
+    `prop` alone asks that the link carry the prop; with `value`, the
+    prop must equal it, or hold it when the stored value is a list (a
+    `many` prop like `stance`). A value with no prop names nothing to
+    test it against and is refused in plain words, as are an unknown
+    from/to type and a malformed subject reference.
+
+    Each result names the from-subject, the relation, the target and the
+    link's whole props: `{"from": row, "rel": rel_id, "to": row,
+    "props": {...}}`, where a row is the public summary `row()` gives
+    (a target whose record is gone reads with no type or name). A link
+    is stored once, on its from record, so it is returned once, in its
+    stored direction — a symmetric relation's one link likewise; `graph`
+    is the per-subject read that states it from both sides. Results are
+    sorted by from-subject, relation and target, so every surface (this
+    layer, `dd data links`, the MCP `links` tool) answers identically
+    on the same store.
+    """
+    if value is not None and prop is None:
+        raise ValueError("a value needs its prop: say which prop it tests, for example prop='stance'")
+    for type_id in (from_type, to_type):
+        if type_id is not None and type_id not in store.game.types:
+            raise ValueError(f"unknown type {type_id!r}")
+    from_pair = _split_ref(from_ref, "which subject the link starts from") if from_ref else None
+    to_pair = _split_ref(to_ref, "which subject the link points at") if to_ref else None
+    docs: dict[str, dict] = {}
+    for entry in store.list_subjects():
+        try:
+            docs[entry["id"]] = store.load(entry["id"])
+        except ValueError:
+            continue
+    out: list[dict] = []
+    for entry in store.list_subjects():
+        doc = docs.get(entry["id"])
+        if doc is None:
+            continue
+        if from_type is not None and doc["type"] != from_type:
+            continue
+        if from_pair is not None and (doc["type"], doc["id"]) != from_pair:
+            continue
+        for link in doc["links"]:
+            if rel is not None and link.get("rel") != rel:
+                continue
+            target_id = link.get("id")
+            target = docs.get(target_id)
+            if to_type is not None and (target or {}).get("type") != to_type:
+                continue
+            if to_pair is not None and ((target or {}).get("type"), target_id) != to_pair:
+                continue
+            props = _props_of(link)
+            if prop is not None:
+                if prop not in props:
+                    continue
+                if value is not None:
+                    held = props[prop]
+                    if isinstance(held, list):
+                        if value not in held:
+                            continue
+                    elif held != value:
+                        continue
+            out.append({"from": row(doc), "rel": link.get("rel"),
+                        "to": row(target) if target is not None else
+                              {"id": target_id, "type": None, "name": None, "tags": []},
+                        "props": props})
+    out.sort(key=lambda r: (r["from"]["type"], r["from"]["id"], r["rel"], r["to"]["id"]))
+    return out
 
 
 def _lore_name(filename: str, text: str, name: str | None) -> str:
@@ -1027,6 +1173,130 @@ def migrate_mirrored_links(store: Store) -> list[str]:
         if len(doc["links"]) != before:
             store.save(doc, propagate=False)
     return removed
+
+
+# ---- stored-link sweep (dd check) -------------------------------------------------
+
+def _stored_prop_problems(rel: dict, props: dict) -> list[str]:
+    """Why a stored link's props do not fit the relation's declared props.
+
+    The write path's judge (`_check_props`) refuses the first misfit it
+    meets; a sweep names each one. Kind and choice fitness reuse
+    `_check_prop_value`, so a stored value is judged in the very words a
+    write would be refused with. A `many` prop stored as one bare value
+    is the wrong shape — the write path stores a list, so a bare value
+    only arrives by hand — and is named as such instead of being read
+    as a one-item list.
+    """
+    out: list[str] = []
+    declared = rel.get("props") or {}
+    for key in props:
+        if key not in declared:
+            out.append(f"relation {rel['id']!r} has no prop {key!r}")
+    for key, value in props.items():
+        if key not in declared:
+            continue
+        decl = prop_decl(declared[key])
+        if decl["many"] and not isinstance(value, list):
+            out.append(f"link prop {key!r} is stored as one value, but it takes several "
+                       f"(a list of {decl['kind']} values)")
+            continue
+        try:
+            _check_prop_value(key, decl, value)
+        except ValueError as exc:
+            out.append(str(exc))
+    for key, raw in declared.items():
+        if prop_decl(raw)["required"] and key not in props:
+            out.append(f"relation {rel['id']!r} needs its {key!r} prop: "
+                       f"every {rel['id']} link must carry it")
+    return out
+
+
+def _partners_in(docs: dict, subject_id: str, rel_id: str) -> set[str]:
+    """Every subject a symmetric relation links this one to, from either side,
+    read from records already loaded (the sweep's copy of `_symmetric_partners`)."""
+    partners = {link["id"] for link in docs[subject_id]["links"]
+                if link.get("rel") == rel_id and link.get("id")}
+    for other_id, other in docs.items():
+        if other_id != subject_id and any(
+                link.get("rel") == rel_id and link.get("id") == subject_id
+                for link in other["links"]):
+            partners.add(other_id)
+    return partners
+
+
+def stored_link_fit(store: Store) -> tuple[list[str], list[str]]:
+    """Every stored link swept against the game's relation declarations:
+    (problems, notes) for `dd check`.
+
+    Reads never re-check a stored link, so a game that narrows a
+    declaration — removes a type from a list, drops a prop, tightens a
+    choice list, renames a relation — leaves stored links that no longer
+    fit, flagged by nothing (design §4). This sweep is the answer. For a
+    stored link whose relation **is** declared, a from/to type outside
+    the declaration, a prop the relation does not declare, a value of
+    the wrong kind or shape, a choice value outside the declared list,
+    a missing required prop, or more links of the relation than its
+    `max` is a problem naming subject, relation and target. For a
+    stored link whose relation is **not** declared, in a game that
+    declares others, the entry is a note, not a problem: the link reads
+    as untyped — the designed fallback — but a rename is what an
+    undeclared name usually means after an edit, so it is visible
+    instead of silent. A game that declares no relations sweeps clean:
+    its links are untyped by design. A link pointing at a subject that
+    is not there cannot be type-checked and is left alone, as the
+    mirrored-link sweep leaves it; its props are still swept.
+    """
+    try:
+        relations = load_relations(store.game)
+    except ValueError:
+        return [], []  # the relations file itself is reported by run_check's own load
+    declared = {rel["id"]: rel for rel in relations.get("relations") or []}
+    if not declared:
+        return [], []
+    docs: dict[str, dict] = {}
+    for entry in store.list_subjects():
+        try:
+            docs[entry["id"]] = store.load(entry["id"])
+        except ValueError:
+            continue
+    problems: list[str] = []
+    notes: list[str] = []
+    for sid in sorted(docs):
+        doc = docs[sid]
+        stype = doc["type"]
+        counts: dict[str, int] = {}
+        for link in doc["links"]:
+            rel_id, target_id = link.get("rel"), link.get("id")
+            if not rel_id or not target_id:
+                continue
+            target = docs.get(target_id)
+            tname = f"{target['type']}/{target_id}" if target is not None else target_id
+            rel = declared.get(rel_id)
+            if rel is None:
+                notes.append(f"{stype}/{sid}: link uses undeclared relation {rel_id!r} "
+                             f"to {tname} — it reads as untyped")
+                continue
+            counts[rel_id] = counts.get(rel_id, 0) + 1
+            where = f"{stype}/{sid}: link {rel_id!r} to {tname}"
+            if stype not in (rel.get("from") or []):
+                problems.append(f"{where} starts from {stype}, but relation {rel_id!r} "
+                                f"does not start from {stype}")
+            if target is not None and target["type"] not in (rel.get("to") or []):
+                problems.append(f"{where} points at {target['type']}, but relation {rel_id!r} "
+                                f"does not point at {target['type']}")
+            for p in _stored_prop_problems(rel, _props_of(link)):
+                problems.append(f"{where}: {p}")
+        for rel_id in sorted(counts):
+            rel = declared[rel_id]
+            if rel.get("max") is None:
+                continue
+            have = (len(_partners_in(docs, sid, rel_id)) if is_symmetric(rel)
+                    else counts[rel_id])
+            if have > int(rel["max"]):
+                problems.append(f"{stype}/{sid}: {have} stored {rel_id!r} links, but relation "
+                                f"{rel_id!r} allows at most {rel['max']}")
+    return problems, notes
 
 
 # ---- export -----------------------------------------------------------------------

@@ -18,9 +18,9 @@ from depthdriver.config.load import load_game
 from depthdriver.core.backends import FilesBackend, SqliteBackend, _marks_rows, copy_store, db_path_for
 from depthdriver.core.store import Layout, Store
 from depthdriver.config.host import load_host
-from depthdriver.data import (LORE_EXTS, SOURCES, add_link, add_ref, create_subject, find, get,
-                              graph, linked_flags, place_ref, ref_tree, remove_ref, seed_ref,
-                              set_field, tag_pool, upload_lore, write_data_export)
+from depthdriver.data import (LORE_EXTS, SOURCES, add_link, add_ref, create_subject, find, find_links,
+                              get, graph, linked_flags, place_ref, ref_tree, remove_ref, seed_ref,
+                              set_field, tag_pool, update_link, upload_lore, write_data_export)
 from depthdriver.data.progression import load_progression
 from depthdriver.data.suggest import ollama_ask, suggest_tags
 
@@ -240,6 +240,21 @@ def cmd_link(args) -> int:
     return 0
 
 
+def cmd_link_update(args) -> int:
+    try:
+        type_id, subject_id = _split(args.subject)
+        doc = update_link(_store(args), type_id, subject_id, args.rel, args.target,
+                          props=_props(args.prop), by=args.by)
+    except ValueError as exc:
+        print(f"{NAME}: {exc}")
+        return 1
+    if args.json:
+        print(json.dumps(doc, indent=1))
+    else:
+        print(f"updated {args.subject} {args.rel} -> {args.target}")
+    return 0
+
+
 def cmd_graph(args) -> int:
     try:
         type_id, subject_id = _split(args.subject)
@@ -257,6 +272,34 @@ def cmd_graph(args) -> int:
         print(f"  {n['rel']} {arrow} {n['type']}/{n['id']}{name}")
     if not result["neighbours"]:
         print("  (no links)")
+    return 0
+
+
+def cmd_links(args) -> int:
+    prop = None
+    value = None
+    if args.prop:
+        prop, sep, raw = args.prop.partition("=")
+        if not prop:
+            print(f"{NAME}: --prop wants a prop name, or name=value, got {args.prop!r}")
+            return 1
+        if sep:
+            value = _value(raw)
+    try:
+        rows = find_links(_store(args), rel=args.rel, prop=prop, value=value,
+                          from_ref=args.from_ref, to_ref=args.to_ref,
+                          from_type=args.from_type, to_type=args.to_type)
+    except ValueError as exc:
+        print(f"{NAME}: {exc}")
+        return 1
+    if args.json:
+        print(json.dumps({"links": rows}, indent=1))
+        return 0
+    for r in rows:
+        extra = (" " + " ".join(f"{k}={_prop_text(v)}" for k, v in r["props"].items())) if r["props"] else ""
+        print(f"{r['from']['type']}/{r['from']['id']} {r['rel']} -> {r['to']['type']}/{r['to']['id']}{extra}")
+    if not rows:
+        print("No links match.")
     return 0
 
 
@@ -612,11 +655,30 @@ def add_parser(sub) -> None:
     l.add_argument("--by", help="who wrote it (default: [me] name in the host file)")
     l.add_argument("--json", action="store_true", help="print the whole record")
     l.set_defaults(fn=cmd_link)
+    lu = d.add_parser("link-update", help="replace the values a stored link carries (the link must already exist)")
+    lu.add_argument("subject", help="the subject, as type/id")
+    lu.add_argument("rel", help="relation, for example drops")
+    lu.add_argument("target", help="the other subject, as type/id")
+    lu.add_argument("--prop", action="append", help="a link value, key=value (repeat); the whole new set")
+    lu.add_argument("--game", default=argparse.SUPPRESS)
+    lu.add_argument("--by", help="who wrote it (default: [me] name in the host file)")
+    lu.add_argument("--json", action="store_true", help="print the whole record")
+    lu.set_defaults(fn=cmd_link_update)
     h = d.add_parser("graph", help="show a subject and its neighbours")
     h.add_argument("subject", help="the subject, as type/id")
     h.add_argument("--game", default=argparse.SUPPRESS)
     h.add_argument("--json", action="store_true")
     h.set_defaults(fn=cmd_graph)
+    k = d.add_parser("links", help="list links across the whole game by relation, subject, type or prop value")
+    k.add_argument("--rel", help="only this relation")
+    k.add_argument("--from", dest="from_ref", help="only links starting from this subject, as type/id")
+    k.add_argument("--to", dest="to_ref", help="only links pointing at this subject, as type/id")
+    k.add_argument("--from-type", help="only links starting from this type")
+    k.add_argument("--to-type", help="only links pointing at this type")
+    k.add_argument("--prop", help="only links carrying this prop; as name=value, only links whose prop equals it (or holds it, for a list prop like stance)")
+    k.add_argument("--game", default=argparse.SUPPRESS)
+    k.add_argument("--json", action="store_true")
+    k.set_defaults(fn=cmd_links)
     u = d.add_parser("upload-lore", help="upload a markdown file as a lore subject")
     u.add_argument("file", help="the markdown file")
     u.add_argument("--name", help="the lore name (default: the file's first heading, else the file name)")
