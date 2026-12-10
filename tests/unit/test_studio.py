@@ -5080,6 +5080,117 @@ class ShellContract(unittest.TestCase):
             cleanup(root)
 
 
+class _MovingStamp:
+    """The substrate probe's test double: a checkout sha that the test
+    can move under the studio, the way a deploy fast-forward does."""
+
+    def __init__(self, sha):
+        self.sha = sha
+
+    def __call__(self):
+        return self.sha
+
+
+class StudioSubstrate(unittest.TestCase):
+    """The studio's substrate stamp (issue #843, R4): the process
+    names the code it serves — at startup, and on /info beside the
+    checkout as it stands now, with the divergence named when the
+    checkout moves under it. The stamp mechanism is the smoke watch's
+    (#833): its probe, and its rule that an unreadable checkout is
+    honest ignorance, never a match."""
+
+    A = "a" * 40
+    B = "b" * 40
+
+    def stamp(self, sha=A):
+        from depthdriver.studio.substrate import Substrate
+
+        return Substrate(stamp=_MovingStamp(sha), interpreter="/venv/python")
+
+    def test_startup_line_names_the_substrate(self):
+        line = self.stamp().startup_line()
+        self.assertIn("studio substrate:", line)
+        self.assertIn(self.A[:12], line)
+        self.assertIn("/venv/python", line)
+        self.assertIn(self.stamp().version, line)
+
+    def test_startup_line_unreadable_checkout(self):
+        from depthdriver.studio.substrate import Substrate
+
+        line = Substrate(stamp=lambda: None, interpreter="/venv/python").startup_line()
+        self.assertIn("checkout unreadable", line)
+
+    def test_view_on_the_starting_checkout(self):
+        view = self.stamp().view()
+        self.assertEqual(view["checkout"], self.A)
+        self.assertEqual(view["checkout_now"], self.A)
+        self.assertEqual(view["interpreter"], "/venv/python")
+        self.assertFalse(view["diverged"])
+        self.assertIn("serving the checkout it started on", view["words"])
+
+    def test_view_names_the_divergence(self):
+        sub = self.stamp()
+        sub._stamp.sha = self.B  # the deploy fast-forwards the checkout
+        view = sub.view()
+        self.assertTrue(view["diverged"])
+        self.assertEqual(view["checkout"], self.A)
+        self.assertEqual(view["checkout_now"], self.B)
+        self.assertIn(self.A[:12], view["words"])
+        self.assertIn(self.B[:12], view["words"])
+        self.assertIn("restart the studio to serve the new code", view["words"])
+
+    def test_view_unreadable_checkout(self):
+        from depthdriver.studio.substrate import Substrate
+
+        view = Substrate(stamp=lambda: None, interpreter="/venv/python").view()
+        self.assertIsNone(view["checkout"])
+        self.assertIsNone(view["diverged"])
+        self.assertIn("cannot tell", view["words"])
+
+    def test_info_carries_the_substrate(self):
+        root = fresh_game()
+        try:
+            api = make_api(load_game(root), True)
+            api.substrate = self.stamp()
+            status, payload = api.handle("GET", "/api/studio/info", {})
+            self.assertEqual(status, 200)
+            sub = payload["substrate"]
+            self.assertEqual(sub["checkout"], self.A)
+            self.assertFalse(sub["diverged"])
+        finally:
+            cleanup(root)
+
+    def test_info_over_http_names_a_move(self):
+        root = fresh_game()
+        server = make_fastapi_server(load_game(root), host="127.0.0.1", port=0, simulate=True)
+        stamp = _MovingStamp(self.A)
+        from depthdriver.studio.substrate import Substrate
+
+        server.api.substrate = Substrate(stamp=stamp, interpreter="/venv/python")
+        threading.Thread(target=server.serve_forever, daemon=True).start()
+        try:
+            port = server.server_address[1]
+
+            def info():
+                c = HTTPConnection("127.0.0.1", port, timeout=10)
+                c.request("GET", "/api/studio/info")
+                r = c.getresponse()
+                self.assertEqual(r.status, 200)
+                data = r.read()
+                c.close()
+                return json.loads(data)["substrate"]
+
+            self.assertFalse(info()["diverged"])
+            stamp.sha = self.B
+            moved = info()
+            self.assertTrue(moved["diverged"])
+            self.assertIn("restart the studio", moved["words"])
+        finally:
+            server.shutdown()
+            server.server_close()
+            cleanup(root)
+
+
 class SpaShell(unittest.TestCase):
     """SPA step 0 (#757): the shell serves the new app's committed
     bundle under /app/ — the entry page, its hashed assets, and the
