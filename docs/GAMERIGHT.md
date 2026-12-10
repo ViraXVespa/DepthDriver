@@ -132,6 +132,16 @@ carries; no source-shape migration was needed.
   locally. Both directions were proven before the fix landed:
   the derived render passes with the board readable, and the
   old stored-status render fails against the derived state.
+- **Two in-suite tests were re-based.** `test_config.py`'s
+  roadmap reads recomputed the render from the stored statuses;
+  under derivation that checks a claim the render no longer
+  makes, and the suite cannot read the board hermetically.
+  They now hold the render to its internal consistency (the
+  headline against the milestone table it summarises, the pen
+  split against the source's pen membership, milestone states
+  against the derived rule applied to the table's own counts)
+  and to the source's structure; board agreement belongs to
+  the deriving gate above.
 - **The count was derived twice.** An independent derivation —
   a separate parse of the source's citations (field + also-cites
   clauses) against a full `gh issue list --state all` dump
