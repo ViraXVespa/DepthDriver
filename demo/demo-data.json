@@ -9031,6 +9031,7 @@
         }
       ],
       "overrides": {},
+      "pair_records": [],
       "refs": {
         "addable": [],
         "counts": {
@@ -9708,6 +9709,7 @@
         "id": "sim-coin",
         "links": [],
         "name": "Sim Coin",
+        "pair_records": [],
         "prompts": {
           "detail": "",
           "steps": {}
@@ -10389,6 +10391,7 @@
         }
       ],
       "overrides": {},
+      "pair_records": [],
       "refs": {
         "addable": [],
         "counts": {
@@ -11147,6 +11150,7 @@
           }
         ],
         "name": "Sim Hero",
+        "pair_records": [],
         "prompts": {
           "detail": "",
           "steps": {}
@@ -11737,6 +11741,7 @@
       },
       "links": [],
       "overrides": {},
+      "pair_records": [],
       "refs": {
         "addable": [],
         "counts": {
@@ -12252,6 +12257,7 @@
         "id": "sim-lore",
         "links": [],
         "name": "Demo Lore",
+        "pair_records": [],
         "prompts": {
           "detail": "",
           "steps": {}
@@ -12870,6 +12876,7 @@
         }
       ],
       "overrides": {},
+      "pair_records": [],
       "refs": {
         "addable": [],
         "counts": {
@@ -13578,6 +13585,7 @@
         "id": "sim-slime",
         "links": [],
         "name": "Sim Slime",
+        "pair_records": [],
         "prompts": {
           "detail": "",
           "steps": {}

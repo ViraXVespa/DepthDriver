@@ -177,6 +177,40 @@ function typedLinkForm(doc, rels) {
     propsBox, err, h("button", { class: "btn full", onclick: add }, "Connect"));
 }
 
+// Checked pairs (#838): the subject's pair records — pairs that were
+// checked and are NOT links. They render as muted rows under their own
+// heading: no arrow, no link styling (never the blue .chip.link), the
+// claim as a grey chip, the other subject's name followable, and the
+// record's note and source one tap away in its fold. Nothing here is
+// counted in the page's link counts — a checked pair is not a connection.
+const PAIR_CLAIM_WORD = { absent: "Absent — checked", unattested: "Unattested", distinct: "Distinct", "co-present": "Co-present only" };
+
+function pairRow(r) {
+  const other = r.direction === "in" ? r.from : r.with;
+  const otherName = other.name || human(other.id);
+  const nameLink = other.type ? h("a", { href: `#/s/${other.id}` }, otherName) : h("span", {}, otherName);
+  let sentence;
+  if (r.claim === "distinct") {
+    sentence = h("span", {}, "Not the same being as ", nameLink, r.about_rel ? ` (${human(r.about_rel)})` : "");
+  } else if (r.claim === "unattested") {
+    sentence = h("span", {}, `${human(r.about_rel || "a relation")} checked for with `, nameLink, " — not there");
+  } else if (r.claim === "co-present") {
+    sentence = h("span", {}, "Appears with ", nameLink);
+  } else {
+    sentence = h("span", {}, "No relation with ", nameLink);
+  }
+  const scope = r.scope ? h("div", { class: "small muted" }, r.claim === "co-present" ? `in: ${r.scope}` : `searched: ${r.scope}`) : null;
+  const foldBits = [];
+  if (r.direction === "in") foldBits.push(h("div", {}, h("b", {}, "Checked by: "), otherName));
+  if (r.note) foldBits.push(h("div", {}, h("b", {}, "Note: "), r.note));
+  if (r.source) foldBits.push(h("div", {}, h("b", {}, "Source: "), r.source));
+  const fold = foldBits.length ? h("details", { class: "pair-fold" },
+    h("summary", { class: "small muted" }, "The record"), h("div", { class: "small" }, ...foldBits)) : null;
+  return h("div", { class: "pair-row" },
+    h("span", { class: "chip pair-claim" }, PAIR_CLAIM_WORD[r.claim] || r.claim),
+    h("div", { class: "grow" }, sentence, scope, fold));
+}
+
 // A link's props as readable chips beside its row, so the shades a link
 // carries are read on the page, not dug out of the record. A choice prop's
 // values stand as chips in their declared order — for stance, the scale
@@ -848,7 +882,7 @@ export async function subject({ params }) {
   if (!res.ok) return { title: "Not found", node: errorBox(res.data), back: "#/" };
   if (!app.subjects) await loadSubjects();
   const data = res.data;
-  const { subject: doc, links, stills, steps, facets, relations, source_file, chain_info } = data;
+  const { subject: doc, links, pair_records, stills, steps, facets, relations, source_file, chain_info } = data;
   const done = steps.filter((s) => s.status === "done").length;
   const currentIdx = steps.findIndex((s) => s.status !== "done" && s.status !== "bypassed");
   const current = currentIdx >= 0 ? steps[currentIdx] : null;
@@ -908,6 +942,8 @@ export async function subject({ params }) {
     door(sid, "links", links.length ? `Links — ${links.length} connected` : "Links — nothing connected yet",
       links.length ? h("div", { class: "row" }, links.map((l) => linkChip(l, relations))) : h("p", { class: "muted" }, "Nothing yet."),
       linkForm),
+    pair_records && pair_records.length ? door(sid, "pairs", "Checked pairs — no link",
+      h("div", { class: "pair-list" }, pair_records.map(pairRow))) : null,
     refsDoor(data),
     door(sid, "record", "The record", techRows([["id", doc.id], ["type", doc.type], ["file", `${app.info.store_root}/${doc.type}/${doc.id}.json`],
       ...(doc.scenario ? [["from scenario", data.scenario_label ? `${data.scenario_label} (${doc.scenario})` : doc.scenario]] : []), ["sent to the game", doc.exported_at ? when(doc.exported_at) : "never"], ["redo flags", doc.dirty.hard.length ? doc.dirty.hard.map((r) => human(r)).join(", ") : "none"], ["look flags", doc.dirty.soft.map((f) => `${f.source}:${f.reason}`)]])));
