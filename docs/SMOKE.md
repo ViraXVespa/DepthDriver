@@ -72,7 +72,10 @@ silently succeeding. The variant action case proves the exact path on
 this same card: the blue circle asked yellow, judged region by region
 with the change named. Krea's edit generates a fresh picture from its
 input as a reference, so its case feeds a subject picture (the
-silhouette) and describes the target picture, judged as a generation. The Wang workflow case gets a concrete blend instruction over two
+silhouette) and describes the target picture — the reference's own
+figure, unchanged in pose, proportions and placement, with a long
+red cloak as the named change — judged as a generation against that
+preservation. The Wang workflow case gets a concrete blend instruction over two
 different material pictures. The tile case asks for a texture (a named
 material, edge to edge, nothing centred), the audio case names a sound, and
 the video case gets the silhouette as its first frame with a motion ask in

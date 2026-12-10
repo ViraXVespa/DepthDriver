@@ -142,9 +142,23 @@ REPAINT_NEGATIVE = ("extra subject, crowd, collage, scenery, white background, t
 # subject picture, so its case feeds the silhouette and describes the
 # target picture the way a variant ask does — the figure from the
 # reference, with the change the words name — judged as a generation.
-KREA_REF_PROMPT = ("A standing figure wearing a long red cloak, full body, facing "
-                   "the camera, plain magenta background, flat colours, "
-                   "clean silhouette, no text.")
+# The preservation has to be in the words: a fresh generation can
+# redraw its subject, so the earlier ask ("a standing figure wearing
+# ...") was satisfied by any figure in a cloak and made the reference
+# itself untestable (Vira's flag, issue #871: the cloak landed, the
+# figure changed, and nothing in the prompt asked to preserve it).
+# The ask therefore takes the figure FROM the reference and names what
+# must survive the redraw — pose, proportions and placement, including
+# the fixture's deliberately asymmetric arms — with the cloak the one
+# change. Preservation here is the redrawn figure's identity, not
+# pixel-exactness: the mechanism generates a new picture by
+# construction. Its review scenario is likewise its own, below: the
+# edit kind's scenario describes the test card this case never feeds
+# and an instruction it never sends.
+KREA_REF_PROMPT = ("The standing figure from the reference picture, unchanged in pose, "
+                   "proportions and placement — one arm raised and one arm lowered — "
+                   "wearing a long red cloak, full body, facing the camera, plain "
+                   "magenta background, flat colours, clean silhouette, no text.")
 # The inpaint case gets the same card, with the mask over its centre.
 INPAINT_PROMPT = ("Fill the masked centre with the plain green background, matching "
                   "the rest of the picture. Keep the red square, the blue circle, "
@@ -545,6 +559,19 @@ _WORKFLOW_SCENARIO = {
              "reference. A successful result is a flat picture of those shapes in "
              "those colours on the green background, visibly in the reference's "
              "flat, bold manner, with nothing extra in the picture."),
+    # Krea's edit is a reference generation, not an instruction edit:
+    # the edit kind's scenario (the test card, one named change, the
+    # rest unchanged) describes neither its input nor its ask, so it
+    # carries its own — the same preservation its prompt demands.
+    "krea2-turbo-edit": ("A reference-generation test: the setup was given the attached "
+                         "silhouette — a solid standing figure on a plain magenta "
+                         "background, one arm raised and the other lowered — and the "
+                         "prompt below. This setup generates a fresh picture from the "
+                         "reference rather than editing its pixels. A successful result "
+                         "is that same figure, unchanged in pose, proportions and "
+                         "placement, wearing a long red cloak — full body, facing the "
+                         "camera, on a plain magenta background, in flat colours with "
+                         "a clean silhouette, and nothing extra in the picture."),
     "guide-redraw": ("A guide-redraw test: the setup was given the attached guide — a flat "
                      "silhouette of a standing figure, one arm raised and one arm lowered — "
                      "and the description below. A successful result is a finished drawing "
