@@ -1,14 +1,16 @@
-/* The Smoke surface's component dress — the old tree's studio.css
-   smoke sections carried across with the Ember Forge token names
-   the app speaks (--panel2 → --panel-2, --muted → --ink-2, --text →
-   --ink, --accent → --brand, --good → --ok, --bad → --fail, --info →
-   --run). Everything is scoped under .smoke-surface: these class
-   names are the smoke components' own, and no other surface wears
-   them. One change is deliberate, not a translation: the review node
-   is ONE bordered surface (issue #852 point 1) — .smoke-review-node
-   carries the only card dress in the node, and its banner, working
-   area and queue browser are sections of it, separated by rules,
-   never cards of their own. */
+/* The Smoke surface's dress — composed to the Ember Forge design
+   (studio-rebuild §2/§7.11) and recomposed under issue #890. The
+   first build carried the old tree's composition across inside the
+   new shell — a stack of bordered cards (status card, review node,
+   case cards, pool cards) wearing the forge's tokens — and read as
+   the old surface. This dress is the design's own composition: an
+   unboxed masthead lit by the forge's ember glow, then ONE lit
+   workbench surface whose sections (the View, the review desk, the
+   pools) are separated by hairlines and light, never by nested card
+   borders. Inside the workbench, a case is a hairline row or a
+   panel-2 well (a surface on a surface, §2.1), never a card of its
+   own. Everything is scoped under .smoke-surface: these class names
+   are the smoke components' own, and no other surface wears them. */
 
 .smoke-surface .muted { color: var(--ink-2); }
 .smoke-surface .small { font-size: 13px; }
@@ -41,7 +43,7 @@
 .smoke-surface .check .help { color: var(--ink-2); }
 .smoke-surface input[type="text"], .smoke-surface input[type="number"], .smoke-surface textarea, .smoke-surface select {
   width: 100%; min-height: var(--tap); padding: 10px 12px; border-radius: 10px;
-  border: 1px solid var(--line); background: #15121b; color: var(--ink); font: inherit; }
+  border: 1px solid var(--line); background: var(--bg); color: var(--ink); font: inherit; }
 .smoke-surface textarea { min-height: 90px; resize: vertical; }
 .smoke-surface input[type="checkbox"] { width: 22px; height: 22px; flex: none; accent-color: var(--brand); }
 .smoke-surface .details > summary { cursor: pointer; font-weight: 600; color: var(--ink-2); }
@@ -62,37 +64,67 @@
 .smoke-surface .fdot.tone-run { --tone: var(--run); }
 .smoke-surface .fdot.tone-unknown { --tone: var(--unknown); }
 
-/* Card-dressed standing pieces: the header, a case row, a pool band,
-   a comparison group. (The review node's pieces are NOT here — the
-   node is one surface, below.) */
-.smoke-surface .smoke-card { background: linear-gradient(180deg, var(--panel-top), var(--panel)); border: 1px solid var(--line); border-radius: var(--r); padding: 12px; margin-bottom: 12px; box-shadow: var(--sh1); }
-.smoke-surface .smoke-row { background: linear-gradient(180deg, var(--panel-top), var(--panel)); border: 1px solid var(--line); border-radius: var(--r); padding: 12px; box-shadow: var(--sh1); }
+/* The masthead: unboxed, lit from the forge — the ember glow at its
+   head is one of the design's sanctioned moments of light (§2.1).
+   It carries the design's four header things (§7.11) and nothing
+   else: the verdict, the one combined bar, the legend chips, the
+   watcher line. */
+.smoke-surface .smoke-masthead { position: relative; padding: 14px 2px 16px; margin-bottom: 14px;
+  background: radial-gradient(560px 190px at 18% -70px, rgba(238, 192, 79, .13), transparent 70%); }
+.smoke-surface .smoke-eyebrow { margin: 0; font-size: 11.5px; font-weight: 600; text-transform: uppercase;
+  letter-spacing: .05em; color: var(--brand); }
+.smoke-surface .smoke-live-dot { width: 9px; height: 9px; border-radius: 50%; flex: none;
+  background: var(--unknown); align-self: center; }
+.smoke-surface .smoke-status[data-status="running"] .smoke-live-dot { background: var(--run);
+  box-shadow: 0 0 0 0 rgba(110, 169, 236, .5); animation: dd-pulse 1.6s ease-in-out infinite; }
+.smoke-surface .smoke-status[data-status="complete"] .smoke-live-dot { background: var(--ok); }
+.smoke-surface .smoke-status[data-status="blocked"] .smoke-live-dot { background: var(--fail); }
+
+/* The workbench: the page's ONE lit surface. Its sections — the
+   View, the review desk, the pools — divide by hairlines and section
+   heads, and a sticky bar keeps the whole area's map in reach. */
+.smoke-surface .smoke-workbench { background: linear-gradient(180deg, var(--panel-top), var(--panel));
+  border: 1px solid var(--line); border-radius: var(--r); box-shadow: var(--sh1);
+  padding: 4px 14px 16px; }
+.smoke-surface .smoke-workbench-bar { position: sticky; top: calc(var(--header-h) + var(--banner-h));
+  z-index: 5; display: flex; align-items: center; justify-content: space-between; gap: 10px;
+  min-height: var(--tap); margin: 0 -14px; padding: 4px 14px;
+  background: color-mix(in srgb, var(--panel-top) 92%, transparent);
+  border-bottom: 1px solid var(--line); border-radius: var(--r) var(--r) 0 0;
+  backdrop-filter: blur(6px); }
+.smoke-surface .smoke-review-wrap { border-top: 1px solid var(--line); margin-top: 18px; padding-top: 12px; }
+.smoke-surface .smoke-review-wrap-head { margin-bottom: 2px; }
+
+/* A case's face in a list: a hairline row on the workbench, its
+   verdict as the inset edge — no card, no border, no shadow. */
+.smoke-surface .smoke-row { border-top: 1px solid var(--line); padding: 12px 2px 12px 12px; }
 .smoke-surface .edge-ok { box-shadow: inset 3px 0 0 var(--ok); }
 .smoke-surface .edge-warn { box-shadow: inset 3px 0 0 var(--warn); }
 .smoke-surface .edge-fail { box-shadow: inset 3px 0 0 var(--fail); }
 .smoke-surface .edge-unknown { box-shadow: inset 3px 0 0 var(--line); }
 
-/* The header: status, verdict, code line, the bar and its fields. */
-.smoke-surface .smoke-status { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; margin-bottom: 6px; }
+/* The masthead's pieces: the verdict in the Display step (§2.2),
+   the combined bar as the app's heartbeat (§3's aggregate pattern —
+   segments ease as counts change), its legend chips standing open
+   beneath it, and the watcher line with its live dot. */
+.smoke-surface .smoke-status { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; margin-top: 12px; }
 .smoke-surface .smoke-status-word { font-weight: 700; font-size: 15px; }
 .smoke-surface .smoke-status[data-status="running"] .smoke-status-word { color: var(--run); }
 .smoke-surface .smoke-status[data-status="waiting"] .smoke-status-word { color: var(--unknown); }
 .smoke-surface .smoke-status[data-status="complete"] .smoke-status-word { color: var(--ok); }
 .smoke-surface .smoke-status[data-status="blocked"] .smoke-status-word { color: var(--fail); }
 .smoke-surface .smoke-status-line { color: var(--ink-2); font-size: 13.5px; }
-.smoke-surface .smoke-verdict { margin: 0; }
+.smoke-surface .smoke-verdict { margin: 6px 0 0; font-size: 24px; font-weight: 750; line-height: 1.15; }
 .smoke-surface .smoke-verdict-link { background: none; border: none; padding: 0; margin: 0; font: inherit;
   color: inherit; cursor: pointer; text-decoration: underline;
-  text-decoration-color: var(--ink-2); text-underline-offset: 4px; }
+  text-decoration-color: var(--brand); text-underline-offset: 4px; }
 .smoke-surface .smoke-code { margin: 4px 0 0; }
-.smoke-surface .smoke-bar { display: flex; align-items: center; gap: 8px; width: 100%; min-height: var(--tap); background: none; border: none; padding: 2px 0; margin: 0; cursor: pointer; font: inherit; color: inherit; }
-.smoke-surface .smoke-bar .aggbar { flex: 1; margin-top: 0; }
-.smoke-surface .smoke-bar-chev { color: var(--ink-2); font-size: 12px; flex: none; }
-.smoke-surface .aggbar { display: flex; height: 10px; background: #141118; border: 1px solid var(--line); border-radius: 999px; overflow: hidden; margin-top: 10px; }
-.smoke-surface .aggbar > div { height: 100%; transition: width var(--dur-3) var(--ease-out); }
-.smoke-surface .aggbar .seg-ok { background: var(--ok); }
+.smoke-surface .aggbar { display: flex; height: 12px; background: var(--bg); border: 1px solid var(--line); border-radius: 999px; overflow: hidden; margin-top: 12px;
+  box-shadow: inset 0 1px 3px rgba(0, 0, 0, .5); }
+.smoke-surface .aggbar > div { height: 100%; transition: width var(--dur-bar) var(--ease-out); }
+.smoke-surface .aggbar .seg-ok { background: var(--ok); box-shadow: 0 0 8px rgba(69, 200, 124, .45); }
 .smoke-surface .aggbar .seg-warn { background: var(--warn); }
-.smoke-surface .aggbar .seg-fail { background: var(--fail); }
+.smoke-surface .aggbar .seg-fail { background: var(--fail); box-shadow: 0 0 8px rgba(239, 97, 87, .4); }
 .smoke-surface .aggbar .seg-stale { background: var(--warn); opacity: .45; }
 .smoke-surface .aggbar .seg-run { background: var(--run); }
 .smoke-surface .aggbar .seg-skip { background: var(--unknown); opacity: .55; }
@@ -102,8 +134,10 @@
 .smoke-surface .chip.smoke-queued:active { transform: none; }
 .smoke-surface .smoke-heartbeat.warn { color: var(--warn); }
 .smoke-surface .smoke-reviewers-line { margin: 2px 0; }
-.smoke-surface .smoke-blocked { margin-bottom: 12px; }
+.smoke-surface .smoke-blocked { margin-bottom: 12px; padding: 10px 12px; border-radius: 10px;
+  background: color-mix(in srgb, var(--fail) 8%, transparent); }
 .smoke-surface .smoke-blocked p { margin: 0; }
+.smoke-surface { animation: dd-view-in var(--dur-2) var(--ease-out); }
 
 /* A case's face and record. */
 .smoke-surface .smoke-face-meta { margin-top: 2px; }
@@ -131,8 +165,10 @@
 .smoke-surface .smoke-known-issue { align-items: flex-start; margin-top: 6px; }
 
 /* Media: what a run was given and what it made (media.tsx, glb.ts). */
-.smoke-surface .smoke-img { max-width: 100%; max-height: 320px; border-radius: 10px; background: #0f0d13; }
-.smoke-surface .smoke-video { max-width: 100%; border-radius: 10px; background: #0f0d13; }
+.smoke-surface .smoke-img { max-width: 100%; max-height: 320px; border-radius: 10px; background: var(--bg);
+  box-shadow: 0 0 0 1px var(--line); }
+.smoke-surface .smoke-video { max-width: 100%; border-radius: 10px; background: var(--bg);
+  box-shadow: 0 0 0 1px var(--line); }
 .smoke-surface .smoke-input-row { display: flex; flex-wrap: wrap; gap: 8px 14px; }
 .smoke-surface .smoke-input { max-width: 240px; }
 .smoke-surface .smoke-input p { margin: 0 0 4px; }
@@ -145,19 +181,24 @@
 .smoke-surface .smoke-pair.eq .smoke-img { width: 100%; height: 230px; object-fit: contain; }
 .smoke-surface .smoke-pair.eq .smoke-input { max-width: none; flex: 1 1 0; }
 .smoke-surface .smoke-pair.eq .smoke-input .smoke-img { max-height: none; }
-.smoke-surface .viewer { position: relative; width: 100%; aspect-ratio: 1; max-height: 62vh; border-radius: 10px; overflow: hidden; background: #0f0d13; touch-action: none; }
+.smoke-surface .viewer { position: relative; width: 100%; aspect-ratio: 1; max-height: 62vh; border-radius: 10px; overflow: hidden; background: var(--bg); touch-action: none;
+  box-shadow: 0 0 0 1px var(--line); }
 .smoke-surface .viewer .stage { width: 100%; height: 100%; }
 .smoke-surface .viewer .viewer-face { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; text-align: center; padding: 12px; font-size: 13px; color: var(--ink-2); cursor: pointer; }
 .smoke-surface .viewer canvas { width: 100%; height: 100%; display: block; }
 .smoke-surface .viewer .hud { position: absolute; left: 8px; bottom: 8px; font-size: 12px; color: var(--ink-2); pointer-events: none; }
 .smoke-surface .viewer .hud-r { position: absolute; right: 8px; top: 8px; display: flex; gap: 6px; }
 
-/* The review node (issues #582, #650, #698; #852 point 1): ONE
-   bordered surface. The banner, the working area and the queue
-   browser are sections of the node — the banner opens it, a rule
-   closes the working area off from the browser — and none of them
-   wears a card of its own. */
-.smoke-surface .smoke-review-node { background: linear-gradient(180deg, var(--panel-top), var(--panel)); border: 1px solid var(--line); border-radius: var(--r); padding: 12px; margin-bottom: 12px; box-shadow: var(--sh1); min-width: 0; }
+/* The review node (issues #582, #650, #698; #852 point 1; #890):
+   the workbench's review desk — one section of the one surface,
+   opened by an ember-lit band. The banner, the working area and the
+   queue browser are sections of the desk — the banner opens it, a
+   rule closes the working area off from the browser — and none of
+   them wears a card or a border of its own. */
+.smoke-surface .smoke-review-node { min-width: 0; padding: 10px 2px 2px;
+  scroll-margin-top: calc(var(--header-h) + var(--banner-h) + 60px);
+  background: linear-gradient(180deg, rgba(238, 192, 79, .05), transparent 220px); }
+.smoke-surface .smoke-view { scroll-margin-top: calc(var(--header-h) + var(--banner-h) + 60px); }
 .smoke-surface .smoke-review-head .smoke-review-modes { margin-top: 10px; }
 .smoke-surface .smoke-item-controls { margin-top: 10px; align-items: center; }
 .smoke-surface .smoke-review-progress { margin: 8px 0 0; }
@@ -192,15 +233,17 @@
 .smoke-surface .smoke-review-shot .smoke-img { width: 100%; height: 130px; object-fit: contain; }
 .smoke-surface .smoke-review-shot-name { margin: 4px 0 2px; font-size: 13px; }
 
-/* The landing's frame: node and pools stack on the phone; at desk
-   width the node takes the left column and the pools the right
-   (issue #663). The View stands below, always. */
-.smoke-surface .smoke-pools { min-width: 0; }
+/* The pools: the workbench's closing section — bands divided by
+   hairlines under one section head, their rows the same hairline
+   rows as the View's. */
+.smoke-surface .smoke-pools { min-width: 0; border-top: 1px solid var(--line); margin-top: 18px; padding-top: 12px; }
+.smoke-surface .smoke-band { border-top: 1px solid var(--line); padding: 10px 0 2px; }
+.smoke-surface .smoke-pools .smoke-band:first-of-type { border-top: none; }
 .smoke-surface .smoke-band > summary { font-weight: 600; color: var(--ink); cursor: pointer; }
 .smoke-surface .smoke-band > .list { margin-top: 10px; }
 @media (min-width: 1000px) {
-  .smoke-surface .smoke-body.has-node { display: grid; grid-template-columns: minmax(0, 7fr) minmax(0, 5fr);
-    gap: 16px; align-items: start; }
+  .smoke-surface .smoke-workbench { padding: 4px 24px 24px; }
+  .smoke-surface .smoke-workbench-bar { margin: 0 -24px; padding: 4px 24px; }
   .smoke-surface .smoke-review-grid { grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); }
 }
 
@@ -211,14 +254,16 @@
 .smoke-surface .smoke-find { display: flex; align-items: flex-end; gap: 8px; margin-top: 10px; }
 .smoke-surface .smoke-find label.field { flex: 1; min-width: 0; margin: 0; }
 .smoke-surface .smoke-find-count { white-space: nowrap; padding-bottom: 13px; }
-.smoke-surface .smoke-cat { margin-bottom: 12px; }
-.smoke-surface .smoke-cat > summary { font-weight: 600; color: var(--ink); cursor: pointer; }
-.smoke-surface .smoke-cat > .list { margin-top: 10px; }
-.smoke-surface .smoke-group { background: var(--panel-2); border: 1px solid var(--line); border-radius: var(--r); padding: 10px 12px; margin: 10px 0; }
+.smoke-surface .smoke-cat { border-top: 1px solid var(--line); padding: 10px 0 4px; }
+.smoke-surface .smoke-view .smoke-cat:first-of-type { border-top: none; }
+.smoke-surface .smoke-cat > summary { font-weight: 700; font-size: 17px; color: var(--ink); cursor: pointer; }
+.smoke-surface .smoke-cat > .list { margin-top: 6px; }
+.smoke-surface .smoke-group { border-top: 1px solid var(--line); padding: 10px 0 4px; margin-top: 8px; }
 .smoke-surface .smoke-group > summary { font-weight: 600; color: var(--ink); cursor: pointer; }
 .smoke-surface .smoke-ask { margin-top: 6px; border-top: 1px solid var(--line); padding-top: 8px; }
 .smoke-surface .compare-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(176px, 1fr)); gap: 10px; margin-top: 8px; }
-.smoke-surface .compare-cell { border: 1px solid var(--line); border-radius: 10px; padding: 8px; background: var(--panel); min-width: 0; }
+.smoke-surface .compare-cell { border-radius: 12px; padding: 10px; background: var(--panel-2); min-width: 0;
+  box-shadow: inset 0 1px 0 rgba(244, 240, 250, .04); }
 .smoke-surface .compare-cell .smoke-img { width: 100%; max-height: 240px; object-fit: contain; }
 @media (min-width: 1000px) {
   .smoke-surface .compare-grid { grid-template-columns: repeat(auto-fill, minmax(215px, 1fr)); }
