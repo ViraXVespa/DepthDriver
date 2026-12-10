@@ -166,9 +166,17 @@ class EchoComfy(FakeComfy):
 
 
 class StripComfy(FakeComfy):
-    """Answers a frames run with one wide strip at the graph's latent size: six bands,
-    each a solid block sitting on a different baseline, so slicing the strip and
-    aligning the frames have something to do."""
+    """Answers a frames run with one wide strip at the graph's latent size: `bands`
+    blocks, one inside each of the strip's even cells, each sitting on a different
+    baseline, so slicing the strip and aligning the frames have something to do.
+    `bands` is the number of figures the run asked for — the strip a frames run
+    answers with carries one figure per frame asked (the grid gate of issue #1014
+    refuses any other count), so a caller asking for a frame count other than the
+    default six says so here."""
+
+    def __init__(self, bands=6):
+        super().__init__()
+        self.bands = bands
 
     def save_all(self, item, folder, keys=("images",)):
         from PIL import Image
@@ -176,7 +184,7 @@ class StripComfy(FakeComfy):
         graph = self.queued[-1]
         latent = next(n["inputs"] for n in graph.values() if n.get("class_type") == "EmptySD3LatentImage")
         w, h = int(latent["width"]), int(latent["height"])
-        bands = 6
+        bands = self.bands
         cell = w // bands
         im = Image.new("RGBA", (w, h), (0, 0, 0, 0))
         for i in range(bands):
@@ -3402,7 +3410,9 @@ class AnimationActions(unittest.TestCase):
         from depthdriver.core.jobs import Job
 
         backend = self._backend()
-        backend.comfy_client = StripComfy()
+        # The run below asks for 4 frames, so the fake answers with a true
+        # 4-figure strip — one figure per frame asked, on the 4-frame grid.
+        backend.comfy_client = StripComfy(bands=4)
         backend.create({"type": "coin", "name": "Test Coin", "id": "test-coin"})
         doc = backend.store.load("test-coin")
         doc["sections"]["art"]["data"] = data
