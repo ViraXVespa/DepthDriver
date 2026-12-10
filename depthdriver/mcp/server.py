@@ -22,12 +22,14 @@ from depthdriver.core import buildlist, catalog, flow, profiles, roadmap
 from depthdriver.core import status as status_mod
 from depthdriver.core.check import run_check
 from depthdriver.core.jobs import Registry
-from depthdriver.data import (add_link, add_ref, add_ref_rule, approve_fill,
-                              create_subject, find, find_links, get, graph, place_ref,
+from depthdriver.data import (add_link, add_ref, add_ref_rule, all_associations,
+                              approve_fill, association_feed, association_words,
+                              brick_ref_declaration, create_subject, find, find_links,
+                              get, graph, place_ref,
                               ref_tree, reject_fill, remove_ref, remove_ref_rule, rule_feed,
                               rule_words, seed_ref, set_field, set_many, subject_fills,
                               subject_ref_rules, tag_pool, type_ref_rules, update_link,
-                              upload_lore, write_data_export)
+                              upload_lore, workflow_ref_declaration, write_data_export)
 from depthdriver.data.progression import load_progression
 from depthdriver.imaging import NeedsOpenCV, NeedsTesseract
 from depthdriver.imaging.cli import TOOLS as IMG_TOOLS
@@ -405,6 +407,13 @@ def _data_tools() -> list[_Tool]:
                     number=_int("the rule's number, as refs_rules shows it (the first is 1)"),
                     by=_opt(_str("who wrote it"))),
               _h_refs_rule_remove),
+        _Tool("refs_associations", "The ref associations: the refs: declarations workflows and bricks carry — the pictures they declare they work from, which runs through them are fed automatically. With no selector, every workflow and brick declaration in the game, each read in words; with workflow or brick (and step), that one; with type and id, also what each would feed from that subject's pool right now. Read-only: a declaration is edited in the workflow's catalog entry or the brick file itself. Not for the pool, use refs; not for Situations, use refs_rules.",
+              _args(type=_opt(_str("the subject type (with id, to also answer what would be fed)")),
+                    id=_opt(_str("the subject id")),
+                    workflow=_opt(_str("one workflow's declaration, by id")),
+                    brick=_opt(_str("one brick's declaration, by name (paperdoll or paperdoll@1)")),
+                    step=_opt(_str("with brick: one named step's declaration instead of the whole brick's"))),
+              _h_refs_associations),
         _Tool("refs_fills", "A subject's generated fills: the ones waiting for the user's word, the ones approved into the pool, and the attempts that were turned back (rejected with their reason, failed or unjudged by the checks), each with the picture it made. Not for the pool itself, use refs; not for making fills, use refs_fill.",
               _args("type", "id", type=_str("the subject type"), id=_str("the subject id")),
               lambda s, a: {"fills": subject_fills(s.backend.store, a["type"], a["id"])}),
@@ -561,6 +570,54 @@ def _h_refs_rule_remove(server: "Server", args: dict) -> dict:
     server._need_write()
     return remove_ref_rule(server.backend.store, args["type"], args["id"], args["number"],
                            by=args.get("by") or server.by)
+
+
+def _h_refs_associations(server: "Server", args: dict) -> dict:
+    from depthdriver.catalog.bricks import resolve_brick
+    from depthdriver.core import catalog as catalog_mod
+
+    store = server.backend.store
+    game = store.game
+    subject = (args["type"], args["id"]) if args.get("type") and args.get("id") else None
+    if args.get("workflow") and args.get("brick"):
+        raise ValueError("name a workflow or a brick, not both")
+    if args.get("step") and not args.get("brick"):
+        raise ValueError("step names a step of the brick the brick argument names")
+    rows: list[tuple[dict, str | None]] = []
+    if args.get("workflow"):
+        decl = workflow_ref_declaration(game, args["workflow"])
+        if decl is None:
+            return {"associations": [], "note": f"the {args['workflow']} workflow declares "
+                                                f"no refs — runs through it bring no pictures "
+                                                f"of their own"}
+        w = catalog_mod.workflow(args["workflow"])
+        rows = [({"decl": decl, "via": f"workflow:{args['workflow']}",
+                  "name": f"the {(w or {}).get('label') or args['workflow']} workflow"}, None)]
+    elif args.get("brick"):
+        decl = brick_ref_declaration(game, args["brick"], args.get("step"))
+        if decl is None:
+            return {"associations": [], "note": "that brick declares no refs — runs through "
+                                                "it bring no pictures of their own"}
+        doc = resolve_brick(game.root, args["brick"])
+        label = doc.get("label") or doc.get("id")
+        via = f"brick:{doc.get('id')}" + (f"/{args['step']}" if args.get("step") else "")
+        name = f"the {label} brick" + (f"'s {args['step']} step" if args.get("step") else "")
+        rows = [({"decl": decl, "via": via, "name": name}, None)]
+    else:
+        rows = all_associations(game)
+    out = []
+    for assoc, refusal in rows:
+        row = {"via": assoc["via"], "decl": assoc["decl"],
+               "words": association_words(game, subject[0] if subject else "", assoc)}
+        if refusal:
+            row["refusal"] = refusal
+        if subject and not refusal:
+            feed = association_feed(store, subject[0], subject[1], assoc)
+            row["would_feed"] = [e["name"] for e in feed["fed"]]
+            row["empty"] = feed["empty"]
+            row["missing"] = feed["missing"]
+        out.append(row)
+    return {"associations": out}
 
 
 def _h_refs_fill(server: "Server", args: dict) -> dict:
