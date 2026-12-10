@@ -34,6 +34,8 @@ from depthdriver.data import (add_link, add_pair_record, add_ref, add_ref_rule,
                               type_ref_rules, update_link, upload_lore,
                               workflow_ref_declaration, write_data_export)
 from depthdriver.data.progression import load_progression
+from depthdriver.video_ingest import frame_at as video_frame_at
+from depthdriver.video_ingest import list_videos, load_video
 from depthdriver.imaging import NeedsOpenCV, NeedsTesseract
 from depthdriver.imaging.cli import TOOLS as IMG_TOOLS
 from depthdriver.studio.api import Api
@@ -423,6 +425,16 @@ def _data_tools() -> list[_Tool]:
         _Tool("art_needs", "Everything one subject still needs, art-wise: each step's state and the artifact kind it is missing (picture, clip, mesh or sound), the prompt packet attached for every gap a generated picture can close, the needs no picture generation can satisfy named plainly as blockers — a step that needs a mesh, pictures waiting for a person's approval, fields that need words — and the reference pool's families and slots with their states (filled, gap, proposed, awaiting) and each empty slot's fill words. Read-only. Not for the reference pool alone, use refs; not for one step's packet on its own, use prompt; not for the game's whole build list, use build.",
               _args("type", "id", type=_str("the subject type"), id=_str("the subject id")),
               _h_art_needs),
+        _Tool("video_sources", "The video source material ingested into this game: each video's id, name, length, extracted frame count, where it was published (url, post id, date) and whether its transcript and on-screen text have been read. Read-only. Not for one video's whole record, use video_source; not for bringing a video in, use video_ingest.",
+              _args(**_paging({})),
+              _h_video_sources),
+        _Tool("video_source", "One ingested video's whole record: its provenance, the video's facts, the extraction settings, every extracted frame with its timestamp, the transcript's segments with their timestamps when transcription has run, and the on-screen text read from the frames when that has run. Read-only. Not for listing the game's videos, use video_sources; not for one frame's file, use video_frame.",
+              _args("id", id=_str("the ingested video's id")),
+              _h_video_source),
+        _Tool("video_frame", "The extracted frame of an ingested video standing nearest a cited time: its timestamp, which extraction control took it, and its file path — cite it as video-id@MM:SS. Read-only. Not for the video's whole record, use video_source.",
+              _args("id", "at", id=_str("the ingested video's id"),
+                    at=_str("the cited time: seconds, or MM:SS, or H:MM:SS")),
+              _h_video_frame),
         _Tool("refs_add", "Add a picture to a subject's reference pool: a path on this machine, copied into the subject's pool folder unless it already lives in the subject's folder; placed in a family slot when family and slot say so, else loose. Needs --write. Not for moving a picture already in the pool, use refs_place.",
               _args("type", "id", "file", type=_str("the subject type"), id=_str("the subject id"),
                     file=_str("the picture's path on this machine"),
@@ -955,6 +967,20 @@ def _h_art_needs(server: "Server", args: dict) -> dict:
               "ref_slots_awaiting": refs["counts"]["awaiting"]}
     return {"subject": {"type": type_id, "id": doc["id"], "name": doc["name"]},
             "steps": steps, "refs": refs, "counts": counts}
+
+
+def _h_video_sources(server: "Server", args: dict) -> dict:
+    rows = list_videos(server.backend.store.game)
+    page, total, limit, offset = _page(rows, args)
+    return {"videos": page, "total": total, "limit": limit, "offset": offset}
+
+
+def _h_video_source(server: "Server", args: dict) -> dict:
+    return load_video(server.backend.store.game, args["id"])
+
+
+def _h_video_frame(server: "Server", args: dict) -> dict:
+    return video_frame_at(server.backend.store.game, args["id"], args["at"])
 
 
 def _catalog_tools() -> list[_Tool]:
