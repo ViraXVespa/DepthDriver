@@ -94,11 +94,6 @@ export function SmokeView({
           <h3 style={{ margin: 0 }}>
             {selection ? `View — ${selectionWords}` : "View — every case"}
           </h3>
-          {queueCount ? (
-            <button type="button" className="btn small-btn" onClick={onJumpToReview}>
-              Review queue ({queueCount})
-            </button>
-          ) : null}
         </div>
         <p className="small muted">
           {shown.length === rows.length
