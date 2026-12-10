@@ -660,9 +660,15 @@ export function Smoke() {
                   {cat.word} · {counts[cat.key]}
                 </button>
               ))}
+              {/* The Queued figure is not a seventh category
+                  (issue #604): it counts the partition's out-of-date
+                  and not-run-yet cases AGAIN, as the still-to-run
+                  set — so its label says so (issue #1036). A reader
+                  who adds the chips otherwise gets more cases than
+                  there are, and nothing on the page said why. */}
               <span className="chip smoke-queued">
                 <span className="fdot tone-run" />
-                Queued · {counts.queued}
+                Queued · {counts.queued} — out of date + not run yet, counted again
               </span>
             </div>
           </div>
