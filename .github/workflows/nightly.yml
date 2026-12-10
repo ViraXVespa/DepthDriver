@@ -127,4 +127,4 @@ jobs:
           fi
           gh issue create --repo "$GITHUB_REPOSITORY" --label ci-nightly \
             --title "Nightly CI failed on $(date -u +%F)" \
-            --body "The nightly run failed: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}. Fix it, or the next PRs start from a broken main."
+            --body "The nightly run failed: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}. Job results — test: ${{ needs.test.result }}, e2e-minigame: ${{ needs.e2e-minigame.result }}, e2e-starter: ${{ needs.e2e-starter.result }}. Every phase of the test job ran: check_pr tallies all its steps instead of stopping at the first failure (issue #997), so that job's log ends with a summary naming every failed step — a guard failure can no longer hide whether the unit suite passed. Fix the named steps, or the next PRs start from a broken main."
