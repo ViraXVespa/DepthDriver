@@ -2876,19 +2876,27 @@ def real_mode_scenario(p, browser, game: Path, shots: Path, tag: str) -> Run:
                 break
             pg.wait_for_timeout(250)
         assert " stack" in (pair.get_attribute("class") or "")
-        spa_tap(jumps.filter(has_text=labels[first]).first)
-        for _ in range(24):
-            if spa_current_label(pg) == labels[first]:
-                break
-            pg.wait_for_timeout(250)
-        assert "on" in (stack_chip.get_attribute("class") or "").split(), \
-            "the stacked layout does not stand chosen on the other case"
+        # Across to the other case: the choice stands chosen on
+        # the chips. The other case's pair carries no layout
+        # class — it has no given side, and the SPA shapes only
+        # two-sided pairs (itemPair in smoke/media.tsx); the
+        # layout's effect is read where a pair has two sides.
         spa_tap(jumps.filter(has_text=labels[other]).first)
         for _ in range(24):
             if spa_current_label(pg) == labels[other]:
                 break
             pg.wait_for_timeout(250)
-        assert " stack" in (pair.get_attribute("class") or "")
+        assert "on" in (stack_chip.get_attribute("class") or "").split(), \
+            "the stacked layout does not stand chosen on the other case"
+        assert " stack" not in (pair.get_attribute("class") or ""), \
+            "a one-sided pair carries the layout class"
+        spa_tap(jumps.filter(has_text=labels[first]).first)
+        for _ in range(24):
+            if spa_current_label(pg) == labels[first]:
+                break
+            pg.wait_for_timeout(250)
+        assert " stack" in (pair.get_attribute("class") or ""), \
+            "the stacked layout does not stand on the pair it shapes, back on the first case"
         spa_tap(side_chip)
         for _ in range(8):
             if " side" in (pair.get_attribute("class") or ""):
@@ -2923,6 +2931,14 @@ def real_mode_scenario(p, browser, game: Path, shots: Path, tag: str) -> Run:
             pg.wait_for_timeout(250)
         assert spa_current_label(pg) == labels[other]
         spa_tap(refs_chip)
+        # Back to the edit for the pair reads: the still's pair
+        # has no given side to show or shape.
+        spa_tap(browser.locator(".smoke-review-jump").filter(has_text=labels[first]).first)
+        for _ in range(24):
+            if spa_current_label(pg) == labels[first]:
+                break
+            pg.wait_for_timeout(250)
+        assert spa_current_label(pg) == labels[first]
         item = pg.locator(".smoke-review-item")
         pair = item.locator(".smoke-pair")
         for _ in range(8):
@@ -3234,9 +3250,9 @@ def real_mode_scenario(p, browser, game: Path, shots: Path, tag: str) -> Run:
         # The record fold can be re-shut by a refetch landing
         # between the tap and the read; re-tap while it stands shut.
         for _ in range(24):
-            rec = member.locator("details", has_text="Full record and notes").first
-            if rec.evaluate("d => d.open") is False:
-                spa_tap(member.locator("details > summary", has_text="Full record and notes").first)
+            summ = member.locator("details > summary", has_text="Full record and notes").first
+            if summ.count() and summ.evaluate("s => s.parentElement.open") is False:
+                spa_tap(summ)
             if member.locator(".smoke-pair .smoke-media-head", has_text="Made").count() == 1:
                 break
             pg.wait_for_timeout(250)
