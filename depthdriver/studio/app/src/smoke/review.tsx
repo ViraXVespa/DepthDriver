@@ -1,19 +1,26 @@
-// The review node (issues #582, #650, #698; reshaped by #852): ONE
-// bordered surface standing on the View — the cases that need a
-// person's eyes, worked one at a time or in like groups. Its banner,
-// working area and queue browser are sections of the one surface
-// (point 1: no nested card borders; the position line lives inside
-// the banner). The working item carries no fixture caption (point
-// 2), an empty ask reads as one plain line (point 3), and the note /
-// flag / known-issue controls are contingent on the reader's acts
-// (point 4) — the acts row and the contingent blocks below it.
+// The review node (issues #582, #650, #698; reshaped by #852 and by
+// the corrected spec on #890, C1/C5/C6): ONE unified, self-contained
+// bordered surface — the cases that need a person's eyes, worked one
+// at a time or in like groups — standing between the top area and
+// the results area, and hidden entirely when nothing needs review.
+// Its banner, working area and queue browser are sections of the one
+// surface (point 1: no nested card borders; the position line lives
+// inside the banner). The solo/group toggle and the global picture
+// toggles live in the top area now (C6), not on the banner. The
+// working item carries the corrected anatomy (C5): its heading, an
+// expandable Input Prompt Area, the Results area, and an expandable
+// actions area. It carries no fixture caption (point 2), an empty
+// ask reads as one plain line (point 3), and the note / flag /
+// known-issue controls are contingent on the reader's acts
+// (point 4) — inside the expandable actions area.
 
 import { useState } from "react";
 import { CATEGORIES, categoryOf } from "./categories";
 import { inputView, outputView } from "./media";
 import {
-  ItemPair, KnownBlock, NotesBlock, RecordKids, RowHead, StandingAsk, StateBadge,
-  reviewAskOf, sharedAskOf, sharedInputsOf,
+  ActionsArea, KnownBlock, NotesBlock, PromptArea, RecordKids, ResultsArea, RowHead,
+  StandingAsk, StateBadge,
+  sharedAskOf, sharedInputsOf,
 } from "./record";
 import type { SmokeRow } from "./types";
 import { faceQualifier, useSmokeUi } from "./ui";
@@ -31,8 +38,6 @@ export interface ReviewControls {
   kind: ReviewKind;
   by: GroupBy;
   groupOpen: string | null;
-  onKind: (kind: ReviewKind) => void;
-  onBy: (by: GroupBy) => void;
   onCurrent: (id: string) => void;
   onGroupOpen: (key: string | null) => void;
 }
@@ -63,41 +68,26 @@ function ReviewOne({
   onNoteSaved: (row: SmokeRow, saved: { text: string; flagged: boolean }) => void;
 }) {
   const ui = useSmokeUi();
-  const e = row.entry;
-  const ask = reviewAskOf(row);
   return (
     <div className="smoke-review-item">
       <RowHead row={row} reviewing />
-      {e && (e.problems || []).length ? (
-        <div>
-          <p className="small"><b>What went wrong:</b></p>
-          <ul className="small">{(e.problems || []).map((p, i) => <li key={i}>{p}</li>)}</ul>
+      <PromptArea row={row} />
+      <ResultsArea row={row} />
+      <ActionsArea>
+        <div className="row smoke-review-acts">
+          <button type="button" className="btn" onClick={() => { void ui.skipCase(row); }}>
+            Skip for now
+          </button>
+          <button type="button" className="btn primary" onClick={() => { void ui.reviewCase(row); }}>
+            Mark reviewed
+          </button>
+          <button type="button" className="btn" onClick={() => { void ui.flagCase(row); }}>
+            Flag for a look
+          </button>
         </div>
-      ) : null}
-      {e?.request ? (
-        ask ? (
-          <StandingAsk title="What was asked" ask={ask} />
-        ) : (
-          // #852 point 3: an empty ask is one plain line, no heading.
-          <p className="small">No text prompt sent.</p>
-        )
-      ) : ask ? (
-        <StandingAsk title="What this case asks for" ask={ask} />
-      ) : null}
-      {e ? <ItemPair row={row} /> : null}
-      <div className="row smoke-review-acts">
-        <button type="button" className="btn" onClick={() => { void ui.skipCase(row); }}>
-          Skip for now
-        </button>
-        <button type="button" className="btn primary" onClick={() => { void ui.reviewCase(row); }}>
-          Mark reviewed
-        </button>
-        <button type="button" className="btn" onClick={() => { void ui.flagCase(row); }}>
-          Flag for a look
-        </button>
-      </div>
-      <NotesBlock row={row} variant="judge" onNoteSaved={onNoteSaved} />
-      <KnownBlock row={row} variant="judge" />
+        <NotesBlock row={row} variant="judge" onNoteSaved={onNoteSaved} />
+        <KnownBlock row={row} variant="judge" />
+      </ActionsArea>
       <details className="details smoke-review-record">
         <summary>The full record</summary>
         <RecordKids row={row} surface />
@@ -187,21 +177,26 @@ function ReviewGroupSection({
       </summary>
       {open ? (
         <>
-          {sharedAsk ? (
-            <>
-              <StandingAsk title="What was asked of all of them" ask={sharedAsk} />
-            </>
+          {sharedAsk || shared.inputs ? (
+            <details className="details smoke-prompt-area">
+              <summary>Input prompt</summary>
+              {sharedAsk ? (
+                <StandingAsk title="What was asked of all of them" ask={sharedAsk} />
+              ) : (
+                <p className="small muted">These cases were not all asked the same thing — each case below carries its own ask.</p>
+              )}
+              {shared.inputs ? (
+                <div className="smoke-media">
+                  <p className="smoke-media-head">What they were given</p>
+                  {inputView(shared.inputs)}
+                </div>
+              ) : shared.fedCount ? (
+                <p className="small muted">They were not all fed the same thing — each case below shows what it was given.</p>
+              ) : null}
+            </details>
           ) : (
             <p className="small muted">These cases were not all asked the same thing — each case below carries its own ask.</p>
           )}
-          {shared.inputs ? (
-            <div className="smoke-media">
-              <p className="smoke-media-head">What they were given</p>
-              {inputView(shared.inputs)}
-            </div>
-          ) : shared.fedCount ? (
-            <p className="small muted">They were not all fed the same thing — each case below shows what it was given.</p>
-          ) : null}
           <div className="smoke-review-grid">
             {rows.map((row) => (
               <div className="smoke-review-shot" key={row.id}>
@@ -212,7 +207,9 @@ function ReviewGroupSection({
               </div>
             ))}
           </div>
-          <GroupActs group={group} />
+          <ActionsArea>
+            <GroupActs group={group} />
+          </ActionsArea>
           <div>
             {rows.map((row) => (
               <div className="smoke-group-member" key={row.id}>
@@ -286,16 +283,13 @@ export function ReviewNode({
   controls: ReviewControls;
   onNoteSaved: (row: SmokeRow, saved: { text: string; flagged: boolean }) => void;
 }) {
-  const ui = useSmokeUi();
-  const itemView = ui.itemView;
-  const setItemView = ui.setItemView;
   if (!queue.length) return null;
   const openGroup = groups.find((g) => g.key === controls.groupOpen) || groups[0] || null;
   return (
     <section className="smoke-review-node" aria-label="Review queue">
       <div className="smoke-review-head">
         <h3 style={{ margin: 0 }}>
-          Review — {queue.length} {queue.length === 1 ? "case" : "cases"} waiting for your eyes
+          Reviewing · {queue.length} to go
         </h3>
         {controls.kind === "one" && current ? (
           // Point 1: the position line lives inside the banner section.
@@ -303,41 +297,6 @@ export function ReviewNode({
             Case {currentIndex + 1} of {queue.length} — {current.label}
           </p>
         ) : null}
-        <div className="row smoke-review-modes">
-          <div className="chips-pick" role="group" aria-label="How to work the queue">
-            <button type="button" className={`chip${controls.kind === "one" ? " on" : ""}`}
-              onClick={() => controls.onKind("one")}>One at a time</button>
-            <button type="button" className={`chip${controls.kind === "groups" ? " on" : ""}`}
-              onClick={() => controls.onKind("groups")}>In groups</button>
-          </div>
-          {controls.kind === "groups" ? (
-            <div className="chips-pick" role="group" aria-label="Group the queue by">
-              <button type="button" className={`chip${controls.by === "method" ? " on" : ""}`}
-                onClick={() => controls.onBy("method")}>By method</button>
-              <button type="button" className={`chip${controls.by === "model" ? " on" : ""}`}
-                onClick={() => controls.onBy("model")}>By model</button>
-            </div>
-          ) : null}
-        </div>
-        <div className="row smoke-item-controls">
-          <span className="small muted">Pictures:</span>
-          <div className="chips-pick" role="group" aria-label="Picture layout">
-            <button type="button" className={`chip${itemView.layout === "side" ? " on" : ""}`}
-              onClick={() => setItemView({ ...itemView, layout: "side" })}>Side by side</button>
-            <button type="button" className={`chip${itemView.layout === "stack" ? " on" : ""}`}
-              onClick={() => setItemView({ ...itemView, layout: "stack" })}>Top and bottom</button>
-          </div>
-          <div className="chips-pick">
-            <button type="button" className={`chip${itemView.refs ? " on" : ""}`}
-              onClick={() => setItemView({ ...itemView, refs: !itemView.refs })}>
-              Reference pictures {itemView.refs ? "on" : "off"}
-            </button>
-            <button type="button" className={`chip${itemView.equalSize ? " on" : ""}`}
-              onClick={() => setItemView({ ...itemView, equalSize: !itemView.equalSize })}>
-              Same size {itemView.equalSize ? "on" : "off"}
-            </button>
-          </div>
-        </div>
       </div>
       <div className="smoke-review-working">
         {controls.kind === "one" ? (
