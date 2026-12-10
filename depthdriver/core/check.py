@@ -3,8 +3,9 @@
 `run_check` is the whole composition `dd check` prints: the game's own
 problems, the catalogs validated, the recipe ops, the relations file, the
 streams file, the subject records (their chain edits swept, authored
-dialog decisions, their named subject references, mirrored links and
-the data export) and the marks file.
+dialog decisions, their named subject references, mirrored links,
+stored links swept against the relation declarations and the data
+export) and the marks file.
 It returns the result as data (counts, problems, notes, ok) with
 the entries in print order, so the CLI prints from it and the MCP `check`
 tool returns it — neither holds its own copy of the composition.
@@ -19,7 +20,7 @@ from depthdriver.core.status import Status
 from depthdriver.core.store import Layout, Store
 from depthdriver.data import (dialog_problems, export_problems, find_mirrored_links,
                               known_relations, load_relations, load_streams,
-                              ref_pool_notes, ref_pool_problems,
+                              ref_pool_notes, ref_pool_problems, stored_link_fit,
                               subject_reference_problems)
 from depthdriver.data.progression import load_progression, progression_problems
 from depthdriver.catalog import scenarios as scenarios_mod
@@ -147,6 +148,11 @@ def run_check(game, how: str = "") -> dict:
         for pair in find_mirrored_links(store):
             problem(f"{pair['drop']} holds a mirrored copy of the {pair['rel']} link "
                     f"from {pair['keep']} — run dd migrate")
+        fit_problems, fit_notes = stored_link_fit(store)
+        for p in fit_problems:
+            problem(p)
+        for n in fit_notes:
+            note(n)
         for p in export_problems(store):
             problem(p)
     except ValueError as exc:

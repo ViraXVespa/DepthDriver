@@ -1029,6 +1029,130 @@ def migrate_mirrored_links(store: Store) -> list[str]:
     return removed
 
 
+# ---- stored-link sweep (dd check) -------------------------------------------------
+
+def _stored_prop_problems(rel: dict, props: dict) -> list[str]:
+    """Why a stored link's props do not fit the relation's declared props.
+
+    The write path's judge (`_check_props`) refuses the first misfit it
+    meets; a sweep names each one. Kind and choice fitness reuse
+    `_check_prop_value`, so a stored value is judged in the very words a
+    write would be refused with. A `many` prop stored as one bare value
+    is the wrong shape — the write path stores a list, so a bare value
+    only arrives by hand — and is named as such instead of being read
+    as a one-item list.
+    """
+    out: list[str] = []
+    declared = rel.get("props") or {}
+    for key in props:
+        if key not in declared:
+            out.append(f"relation {rel['id']!r} has no prop {key!r}")
+    for key, value in props.items():
+        if key not in declared:
+            continue
+        decl = prop_decl(declared[key])
+        if decl["many"] and not isinstance(value, list):
+            out.append(f"link prop {key!r} is stored as one value, but it takes several "
+                       f"(a list of {decl['kind']} values)")
+            continue
+        try:
+            _check_prop_value(key, decl, value)
+        except ValueError as exc:
+            out.append(str(exc))
+    for key, raw in declared.items():
+        if prop_decl(raw)["required"] and key not in props:
+            out.append(f"relation {rel['id']!r} needs its {key!r} prop: "
+                       f"every {rel['id']} link must carry it")
+    return out
+
+
+def _partners_in(docs: dict, subject_id: str, rel_id: str) -> set[str]:
+    """Every subject a symmetric relation links this one to, from either side,
+    read from records already loaded (the sweep's copy of `_symmetric_partners`)."""
+    partners = {link["id"] for link in docs[subject_id]["links"]
+                if link.get("rel") == rel_id and link.get("id")}
+    for other_id, other in docs.items():
+        if other_id != subject_id and any(
+                link.get("rel") == rel_id and link.get("id") == subject_id
+                for link in other["links"]):
+            partners.add(other_id)
+    return partners
+
+
+def stored_link_fit(store: Store) -> tuple[list[str], list[str]]:
+    """Every stored link swept against the game's relation declarations:
+    (problems, notes) for `dd check`.
+
+    Reads never re-check a stored link, so a game that narrows a
+    declaration — removes a type from a list, drops a prop, tightens a
+    choice list, renames a relation — leaves stored links that no longer
+    fit, flagged by nothing (design §4). This sweep is the answer. For a
+    stored link whose relation **is** declared, a from/to type outside
+    the declaration, a prop the relation does not declare, a value of
+    the wrong kind or shape, a choice value outside the declared list,
+    a missing required prop, or more links of the relation than its
+    `max` is a problem naming subject, relation and target. For a
+    stored link whose relation is **not** declared, in a game that
+    declares others, the entry is a note, not a problem: the link reads
+    as untyped — the designed fallback — but a rename is what an
+    undeclared name usually means after an edit, so it is visible
+    instead of silent. A game that declares no relations sweeps clean:
+    its links are untyped by design. A link pointing at a subject that
+    is not there cannot be type-checked and is left alone, as the
+    mirrored-link sweep leaves it; its props are still swept.
+    """
+    try:
+        relations = load_relations(store.game)
+    except ValueError:
+        return [], []  # the relations file itself is reported by run_check's own load
+    declared = {rel["id"]: rel for rel in relations.get("relations") or []}
+    if not declared:
+        return [], []
+    docs: dict[str, dict] = {}
+    for entry in store.list_subjects():
+        try:
+            docs[entry["id"]] = store.load(entry["id"])
+        except ValueError:
+            continue
+    problems: list[str] = []
+    notes: list[str] = []
+    for sid in sorted(docs):
+        doc = docs[sid]
+        stype = doc["type"]
+        counts: dict[str, int] = {}
+        for link in doc["links"]:
+            rel_id, target_id = link.get("rel"), link.get("id")
+            if not rel_id or not target_id:
+                continue
+            target = docs.get(target_id)
+            tname = f"{target['type']}/{target_id}" if target is not None else target_id
+            rel = declared.get(rel_id)
+            if rel is None:
+                notes.append(f"{stype}/{sid}: link uses undeclared relation {rel_id!r} "
+                             f"to {tname} — it reads as untyped")
+                continue
+            counts[rel_id] = counts.get(rel_id, 0) + 1
+            where = f"{stype}/{sid}: link {rel_id!r} to {tname}"
+            if stype not in (rel.get("from") or []):
+                problems.append(f"{where} starts from {stype}, but relation {rel_id!r} "
+                                f"does not start from {stype}")
+            if target is not None and target["type"] not in (rel.get("to") or []):
+                problems.append(f"{where} points at {target['type']}, but relation {rel_id!r} "
+                                f"does not point at {target['type']}")
+            for p in _stored_prop_problems(rel, _props_of(link)):
+                problems.append(f"{where}: {p}")
+        for rel_id in sorted(counts):
+            rel = declared[rel_id]
+            if rel.get("max") is None:
+                continue
+            have = (len(_partners_in(docs, sid, rel_id)) if is_symmetric(rel)
+                    else counts[rel_id])
+            if have > int(rel["max"]):
+                problems.append(f"{stype}/{sid}: {have} stored {rel_id!r} links, but relation "
+                                f"{rel_id!r} allows at most {rel['max']}")
+    return problems, notes
+
+
 # ---- export -----------------------------------------------------------------------
 
 DATA_EXPORT_SCHEMA = "dd.data-export/1"
