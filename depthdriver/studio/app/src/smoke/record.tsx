@@ -292,44 +292,49 @@ function noteLine(
   acts?: { onResolve: (n: SmokeNote) => void; onEdit: (n: SmokeNote) => void },
 ): ReactNode {
   const ui = useSmokeUi();
-  const kids: ReactNode[] = [];
-  if (note.flagged && !note.resolution) kids.push(<span className="badge tone-fail" key="flag">{flagWords(note)}</span>);
-  kids.push(<span className="grow" key="text">{note.text || (note.flagged ? "" : "(no words)")}</span>);
   const meta: string[] = [];
   if (note.by) meta.push(note.by);
   if (note.at) meta.push(when(note.at));
-  if (note.run?.fingerprint && row.entry && note.run?.fingerprint !== row.entry.fingerprint)
+  if (note.run?.fingerprint && row.entry && note.run.fingerprint !== row.entry.fingerprint)
     meta.push("written on an earlier run");
-  if (meta.length) kids.push(<span className="small muted" key="meta">{meta.join(" · ")}</span>);
-  if (note.resolution) {
-    kids.push(
-      <span className="note-resolution small" key="res">
-        Closed out by {note.resolution.by || "a reader"}
-        {note.resolution.at ? `, ${when(note.resolution.at)}` : ""} — {note.resolution.text || "no reason given"}
-      </span>,
-    );
-  } else if (acts) {
-    kids.push(
-      <button type="button" className="btn small-btn ghost" key="resolve"
-        onClick={() => acts.onResolve(note)}>
-        Mark done
-      </button>,
-    );
-  }
-  if (acts) {
-    kids.push(
-      <button type="button" className="btn small-btn ghost" key="edit" onClick={() => acts.onEdit(note)}>
-        {note.resolution ? "Reopen" : "Edit"}
-      </button>,
-    );
-    kids.push(
-      <button type="button" className="btn small-btn ghost" key="remove"
-        onClick={() => { void ui.deleteNote(row, note); }}>
-        Remove
-      </button>,
-    );
-  }
-  return kids;
+  // The line is block text, not a flex row: at phone width the old
+  // one-line layout (badge, words, meta, three buttons in a row)
+  // squeezed the words themselves to a word per line — the words are
+  // the note, so they take the line and the acts stand under them.
+  return (
+    <>
+      <div>
+        {note.flagged && !note.resolution ? (
+          <><span className="badge tone-fail">{flagWords(note)}</span>{" "}</>
+        ) : null}
+        <span>{note.text || (note.flagged ? "" : "(no words)")}</span>
+        {meta.length ? <> <span className="small muted">{meta.join(" · ")}</span></> : null}
+      </div>
+      {note.resolution ? (
+        <p className="note-resolution small" style={{ margin: "4px 0 0" }}>
+          Closed out by {note.resolution.by || "a reader"}
+          {note.resolution.at ? `, ${when(note.resolution.at)}` : ""} — {note.resolution.text || "no reason given"}
+        </p>
+      ) : null}
+      {acts ? (
+        <div className="row" style={{ marginTop: 4 }}>
+          {!note.resolution ? (
+            <button type="button" className="btn small-btn ghost"
+              onClick={() => acts.onResolve(note)}>
+              Mark done
+            </button>
+          ) : null}
+          <button type="button" className="btn small-btn ghost" onClick={() => acts.onEdit(note)}>
+            {note.resolution ? "Reopen" : "Edit"}
+          </button>
+          <button type="button" className="btn small-btn ghost"
+            onClick={() => { void ui.deleteNote(row, note); }}>
+            Remove
+          </button>
+        </div>
+      ) : null}
+    </>
+  );
 }
 
 export function NotesBlock({
@@ -451,7 +456,7 @@ export function NotesBlock({
               {notes.map((n) => (
                 <li key={n.id} className={[n.resolution ? "resolved" : "", n.by === CORROBORATION_AUTHOR ? "corroborated" : ""].filter(Boolean).join(" ") || undefined}>
                   <div className="grow">
-                    <div className="row">{noteLine(n, row, { onResolve: beginResolve, onEdit: beginEdit })}</div>
+                    {noteLine(n, row, { onResolve: beginResolve, onEdit: beginEdit })}
                     {editorFor(n)}
                   </div>
                 </li>
@@ -473,7 +478,7 @@ export function NotesBlock({
           {notes.map((n) => (
             <li key={n.id} className={[n.resolution ? "resolved" : "", n.by === CORROBORATION_AUTHOR ? "corroborated" : ""].filter(Boolean).join(" ") || undefined}>
               <div className="grow">
-                <div className="row">{noteLine(n, row, { onResolve: beginResolve, onEdit: beginEdit })}</div>
+                {noteLine(n, row, { onResolve: beginResolve, onEdit: beginEdit })}
                 {editorFor(n)}
               </div>
             </li>

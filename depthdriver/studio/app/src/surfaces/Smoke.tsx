@@ -22,7 +22,7 @@ import { fetchInfo, get, post, PinRequired } from "../api";
 import { useToast } from "../shell/toast";
 import "../smoke/smoke.css";
 import {
-  CATEGORIES, COMPLETED_CATEGORIES, categoryOf, personFailNote, reviewQueue, smokeCounts,
+  CATEGORIES, COMPLETED_CATEGORIES, reviewQueue, smokeCounts,
 } from "../smoke/categories";
 import { methodOf, modelOf, type RegistryShape } from "../smoke/record";
 import {
@@ -455,26 +455,93 @@ export function Smoke() {
   }
 
   // ---- the header ---------------------------------------------------------------------
-  const watcher = data.watcher;
-  const activity = watcher?.activity ?? null;
-  const statusWord = !watcher
-    ? "Waiting"
-    : activity?.kind === "running" || activity?.kind === "reviewing"
-      ? "Running"
-      : activity?.kind === "blocked"
-        ? "Blocked"
-        : "Waiting";
-  const statusAttr = statusWord.toLowerCase();
-  const statusLine = !watcher
-    ? "The smoke watcher is not running on this PC."
-    : activity?.kind === "running"
-      ? `Working on ${activity.label || activity.case || "a case"}`
-      : activity?.kind === "reviewing"
-        ? `Reviewing ${activity.label || activity.case || "a case"}`
-        : counts.owed > 0
-          ? `${counts.owed} ${counts.owed === 1 ? "case" : "cases"} still owed a run`
-          : "Nothing owed";
-  const personFails = rows.filter((r) => personFailNote(r)).length;
+  // The old page's header, ported sentence for sentence: the status
+  // (the owed count keeps its own words — "owed a run" — everywhere),
+  // the verdict line (every clause a count from the one partition;
+  // its passing clause is the door to the passed cases, #655), the
+  // code line (#833: the figures' checkout, 12 characters), the
+  // heartbeat (the watcher's state and, when its lock records it,
+  // its code), the stale-model line and the reviewer readout (#800).
+  const STUCK_MS = 6 * 3600 * 1000;
+  const activity = data.watcher?.activity ?? null;
+  const actRow = activity?.case ? rows.find((r) => r.case === activity.case) : undefined;
+  const actName = actRow?.label || activity?.label || activity?.case || "a case";
+  const owedWords = `${counts.owed} owed a run`;
+  const status: { key: string; sentence: string; stuck?: string; noWatcher?: boolean } =
+    !counts.owed
+      ? { key: "complete", sentence: "Nothing is waiting to run — every case has a current result." }
+      : activity && (activity.kind === "running" || activity.kind === "reviewing")
+        ? activity.since && Date.now() - Date.parse(activity.since) > STUCK_MS
+          ? {
+              key: "blocked",
+              stuck: actName,
+              sentence: `The watcher has been ${activity.kind} ${actName} since ${when(activity.since)} — it looks stuck.`,
+            }
+          : {
+              key: "running",
+              sentence: `The watcher is ${activity.kind} ${actName} now · ${owedWords}.`,
+            }
+        : data.watcher
+          ? { key: "waiting", sentence: `The watcher is waiting for a quiet moment · ${owedWords}.` }
+          : data.simulated
+            ? { key: "waiting", sentence: `${owedWords}.` }
+            : { key: "blocked", noWatcher: true, sentence: `${owedWords}, but no smoke watcher is running on this PC.` };
+  const STATUS_WORDS: Record<string, string> = {
+    waiting: "Waiting", running: "Running", complete: "Complete", blocked: "Blocked",
+  };
+  const practice = data.simulated ? " Practice — nothing here ran on a PC." : "";
+  const still = counts.notrun + counts.stale;
+  const allClear = !counts.eyes && !counts.failed && !still && !counts.cantrun;
+  const verdictParts: string[] = [];
+  if (!allClear) {
+    verdictParts.push(`${counts.passed} of ${counts.total} passing`);
+    if (counts.eyes) verdictParts.push(`${counts.eyes} need your eyes`);
+    if (counts.reviewed) verdictParts.push(`${counts.reviewed} reviewed`);
+    if (counts.known) verdictParts.push(`${counts.known} known issue${counts.known === 1 ? "" : "s"}`);
+    if (counts.dispositioned) verdictParts.push(`${counts.dispositioned} dispositioned`);
+    if (still) verdictParts.push(`${still} still to run`);
+    if (counts.skipped) verdictParts.push(`${counts.skipped} skipped`);
+    if (counts.cantrun) verdictParts.push(`${counts.cantrun} can't run`);
+  }
+  const verdictPrefix = allClear ? "All clear — " : "Not proven yet — ";
+  const verdictClause = allClear
+    ? `${counts.passed} of ${counts.total} cases passing`
+    : verdictParts[0]!;
+  const verdictRest = allClear
+    ? `${counts.skipped ? ` ${counts.skipped} skipped.` : ""}${practice}`
+    : `${verdictParts.length > 1 ? ` · ${verdictParts.slice(1).join(" · ")}` : ""}.${practice}`;
+  const lastRunAt = rows.reduce<string | null>(
+    (last, r) => (r.entry?.at && (last === null || r.entry.at > last) ? r.entry.at : last),
+    null,
+  );
+  const longAgo = !lastRunAt || Date.now() - Date.parse(lastRunAt) > STUCK_MS;
+  let heartbeat: { text: string; warn: boolean } | null = null;
+  if (!data.simulated) {
+    let text: string;
+    let warn = false;
+    if (activity && (activity.kind === "running" || activity.kind === "reviewing")) {
+      const verb = activity.kind === "running" ? "running" : "reviewing";
+      const stuck = !!activity.since && Date.now() - Date.parse(activity.since) > STUCK_MS;
+      text = stuck
+        ? `Watcher: ${verb} ${actName} — started ${when(activity.since)} · ${counts.owed} owed a run.`
+        : `Watcher: ${verb} ${actName} now · ${counts.owed} owed a run.`;
+      warn = stuck && counts.owed > 0;
+    } else if (activity && activity.kind === "waiting") {
+      text = lastRunAt
+        ? `Watcher: waiting for a quiet moment · last case ran ${when(lastRunAt)} · ${counts.owed} owed a run.`
+        : `Watcher: waiting for a quiet moment · no case has run yet · ${counts.owed} owed a run.`;
+      warn = counts.owed > 0 && longAgo;
+    } else {
+      text = lastRunAt
+        ? `Watcher: last case ran ${when(lastRunAt)} · ${counts.owed} owed a run.`
+        : `Watcher: no case has run yet · ${counts.owed} owed a run.`;
+      warn = counts.owed > 0 && longAgo;
+    }
+    if (data.watcher?.code) text += ` Its code is from checkout ${data.watcher.code.slice(0, 12)}.`;
+    heartbeat = { text, warn };
+  }
+  const staleModels = data.models.filter((m) => m.state === "stale").length;
+  const reviewerRows = data.reviewers.filter((r) => r.reviews > 0);
   const total = counts.total;
   const segWidth = (n: number) => (total ? `${(n / total) * 100}%` : "0%");
 
@@ -482,44 +549,35 @@ export function Smoke() {
     <div className="smoke-surface">
       <SmokeUiContext.Provider value={ui}>
         <div className="smoke-card">
-          <div className="smoke-status" data-status={statusAttr}>
-            <span className="smoke-status-word">{statusWord}</span>
-            <span className="smoke-status-line">{statusLine}</span>
+          <div className="smoke-status" data-status={status.key}>
+            <span className="smoke-status-word">{STATUS_WORDS[status.key]}</span>
+            <span className="smoke-status-line">{status.sentence}</span>
           </div>
           <p className="smoke-verdict">
+            {verdictPrefix}
             {counts.passed > 0 ? (
               <button
                 type="button"
                 className="smoke-verdict-link"
+                title="Look at the cases that passed"
                 onClick={() => {
                   selectCategories(["passed"]);
                   scrollToView();
                 }}
               >
-                {counts.passed} of {total} passed
+                {verdictClause}
               </button>
             ) : (
-              <span>{counts.passed} of {total} passed</span>
+              verdictClause
             )}
-            {counts.failed > 0 ? (
-              <span>
-                {" "}· {counts.failed} failed
-                {personFails ? ` (${personFails} on a person's word)` : ""}
-              </span>
-            ) : null}
-            {counts.look > 0 ? <span> · {counts.look} need a look</span> : null}
-            {counts.eyes > 0 ? (
-              <span> · {counts.eyes} waiting for your eyes</span>
-            ) : null}
-            {data.vl_flagged > 0 ? (
-              <span> · the VL review flagged {data.vl_flagged}</span>
-            ) : null}
-            {data.flagged > 0 ? <span> · {data.flagged} flagged</span> : null}
+            {verdictRest}
           </p>
-          {data.code.checkout ? (
-            <p className="small muted smoke-code">Code: checkout {data.code.checkout}</p>
-          ) : data.simulated ? (
-            <p className="small muted smoke-code">Practice mode — no checkout stamp.</p>
+          {!data.simulated ? (
+            <p className="small muted smoke-code">
+              {data.code.checkout
+                ? `Figures computed with code from checkout ${data.code.checkout.slice(0, 12)}.`
+                : "Figures computed with code that did not come from a readable git checkout, so no checkout is named for them."}
+            </p>
           ) : null}
           <button
             type="button"
@@ -580,36 +638,44 @@ export function Smoke() {
               </div>
             </div>
           ) : null}
-          {watcher ? (
+          {heartbeat ? (
             <p
-              className={`small muted smoke-heartbeat${
-                watcher.code && data.code.checkout && watcher.code !== data.code.checkout
-                  ? " warn"
-                  : ""
-              }`}
+              className={`small smoke-heartbeat ${heartbeat.warn ? "warn" : "muted"}`}
               style={{ margin: "8px 0 0" }}
             >
-              {watcher.code && data.code.checkout && watcher.code !== data.code.checkout
-                ? "The watcher is running older code than this page — its verdicts may lag the current checks."
-                : `Watcher up since ${when(watcher.started)}.`}
+              {heartbeat.text}
             </p>
           ) : null}
-          {data.models.length ? (
+          {staleModels ? (
             <p className="small muted smoke-models-line" style={{ margin: "4px 0 0" }}>
-              Model files on this PC: {data.models.map((m) => m.file).join(", ")}
+              {staleModels} model file{staleModels === 1 ? "" : "s"} changed — their cases read
+              Out of date. <a href="/#/build?show=setups">Model setups</a>
             </p>
           ) : null}
-          {data.reviewers.length ? (
+          {reviewerRows.length ? (
             <div style={{ marginTop: 4 }}>
-              {data.reviewers.map((r, i) => (
+              {reviewerRows.map((r, i) => (
                 <p className="small muted smoke-reviewers-line" key={i}>
-                  {r.structural ? "Structural check" : r.model || "Reviewer"}: {r.reviews} reviews
-                  — {r.corroborated} backed, {r.refuted} refuted, {r.indeterminate} unsettled
+                  {r.structural ? "Structural check" : `Reviewer ${r.model || ""}`}: {r.raised}{" "}
+                  suspicion{r.raised === 1 ? "" : "s"} raised over {r.reviews} mesh review
+                  {r.reviews === 1 ? "" : "s"} — {r.corroborated} backed by measurement ·{" "}
+                  {r.refuted} refuted · {r.indeterminate} not settled.
                 </p>
               ))}
             </div>
           ) : null}
         </div>
+
+        {status.key === "blocked" ? (
+          <div className="smoke-card smoke-blocked edge-fail">
+            <p className="small" style={{ margin: 0 }}>
+              <b>Blocked. </b>
+              {status.noWatcher
+                ? "Nothing will run until the watcher starts. On the PC, start it with: dd smoke --watch"
+                : `The watcher looks stuck on ${status.stuck}. Check on the PC — if that run has died, restarting the watcher (dd smoke --watch) clears it.`}
+            </p>
+          </div>
+        ) : null}
 
         <div className={`smoke-body${queue.length ? " has-node" : ""}`}>
           {queue.length ? (

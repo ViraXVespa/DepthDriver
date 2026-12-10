@@ -119,7 +119,7 @@
 .smoke-surface .smoke-member { margin-top: 8px; }
 .smoke-surface .smoke-run-details { margin-top: 8px; }
 .smoke-surface ul.notes { list-style: none; padding: 0; margin: 6px 0; }
-.smoke-surface ul.notes li { display: flex; align-items: center; gap: 8px; padding: 6px 0; border-bottom: 1px solid var(--line); }
+.smoke-surface ul.notes li { padding: 6px 0; border-bottom: 1px solid var(--line); }
 .smoke-surface ul.notes li.resolved { opacity: 0.62; }
 .smoke-surface ul.notes li.corroborated { box-shadow: inset 3px 0 0 var(--ok); padding-left: 8px; }
 .smoke-surface .smoke-notes { margin-top: 10px; border-top: 1px solid var(--line); padding-top: 8px; }
