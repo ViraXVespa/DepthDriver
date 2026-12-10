@@ -35,10 +35,12 @@ from depthdriver.core import chain
 from depthdriver.core.store import ProjectedRecord, Store, _write
 from depthdriver.data.progression import export_progression, load_progression
 from depthdriver.data.refs import (  # noqa: F401  (the data layer's refs surface)
-    FAMILIES_FILE, FAMILIES_SCHEMA, PIC_EXTS, POOL_DIR, SOURCES,
-    add_ref, assemble_refs, families_for_type, family_for, identity_entries,
-    load_families, place_ref, ref_pool_notes, ref_pool_problems, ref_tree,
-    remove_ref, run_pool, seed_ref, subject_folder,
+    FAMILIES_FILE, FAMILIES_SCHEMA, PIC_EXTS, POOL_DIR, SOURCES, WHEN_KEYS,
+    add_ref, add_ref_rule, assemble_refs, families_for_type, family_for,
+    identity_entries, load_families, place_ref, ref_pool_notes,
+    ref_pool_problems, ref_tree, remove_ref, remove_ref_rule, rule_feed,
+    rule_matches, rule_words, run_pool, seed_ref, set_ref_rules,
+    subject_folder, subject_ref_rules, type_ref_rules, use_words, validate_rule,
 )
 from depthdriver import yamlio
 
@@ -798,6 +800,66 @@ def remove_link(store: Store, type_id: str, subject_id: str, rel_id: str,
     return doc
 
 
+def update_link(store: Store, type_id: str, subject_id: str, rel_id: str,
+                target: str, props: dict | None = None, by: str | None = None) -> dict:
+    """Replace the values a stored link carries, in place.
+
+    `props` is the link's whole new set of values, stated the way
+    `add_link` states them and checked by the same `_check_props`, so an
+    undeclared prop, a wrong-shaped value or a missing required prop
+    refuses in the write path's own words — and refuses before anything
+    is written, so a correction that does not fit leaves the link as it
+    was. (Removing the link and adding it again cannot promise that: a
+    refused re-add would leave the pair unlinked.) The link keeps its
+    place in the record's links list.
+
+    The link is stored once, so the copy this names is the one on this
+    subject's record. A symmetric relation's link may instead be stored
+    on the other record (it was added from that side): that copy is the
+    link, and is the one updated. A record pair still holding a mirrored
+    copy of this link — both copies carrying the same values — has both
+    copies updated, so the pair stays the one link; two copies carrying
+    different values are two links, and only this side's is updated, the
+    same line `remove_link` draws. Refuses in plain words when the pair
+    holds no such link.
+    """
+    if not rel_id or not rel_id.strip():
+        raise ValueError("say which relation to update, for example drops")
+    rel_id = rel_id.strip()
+    target_type, target_id = _parse_target(store, target)
+    doc = get(store, type_id, subject_id)
+    other = store.load(target_id)
+    if other["type"] != target_type:
+        raise ValueError(f"{target_id} is a {other['type']}, not a {target_type}")
+    relations = load_relations(store.game)
+    rel = relation_for(relations, rel_id)
+    if rel is not None:
+        if type_id not in (rel.get("from") or []):
+            raise ValueError(f"relation {rel_id!r} does not start from {type_id}")
+        if target_type not in (rel.get("to") or []):
+            raise ValueError(f"relation {rel_id!r} does not point at {target_type}")
+    if props is not None and not isinstance(props, dict):
+        raise ValueError("link props must be an object")
+    props = _check_props(rel, dict(props or {}))
+    own = _link_between(doc["links"], rel_id, target_id)
+    back = _link_between(other["links"], rel_id, subject_id) if target_id != subject_id else None
+    holders: list[tuple[dict, dict]] = []
+    if own is not None:
+        holders.append((doc, own))
+        if back is not None and _props_of(back) == _props_of(own):
+            holders.append((other, back))  # a mirrored copy of this same link
+    elif back is not None and is_symmetric(rel):
+        holders.append((other, back))  # the one link, stored from the other side
+    if not holders:
+        raise ValueError(f"{subject_id} does not link {rel_id} to {target_id}")
+    for holder, link in holders:
+        fresh = {"rel": rel_id, "id": link["id"], **props}
+        holder["links"] = [fresh if l is link else l for l in holder["links"]]
+        _sign(holder, by)
+        store.save(holder, propagate=False)
+    return doc
+
+
 def graph(store: Store, type_id: str, subject_id: str) -> dict:
     """A subject and its neighbours: its own links out, and links in from others.
 
@@ -843,6 +905,92 @@ def graph(store: Store, type_id: str, subject_id: str) -> dict:
                 add(shown, entry["id"], "in", link)
     neighbours.sort(key=lambda n: (n["direction"], n["rel"], n["id"]))
     return {"subject": row(doc), "neighbours": neighbours}
+
+
+def _split_ref(ref: str, what: str) -> tuple[str, str]:
+    """A `type/id` subject reference as (type, id), refusing in plain words."""
+    type_id, _, subject_id = (ref or "").partition("/")
+    if not type_id or not subject_id:
+        raise ValueError(f"say {what}, as type/id (for example hero/hero)")
+    return type_id, subject_id
+
+
+def find_links(store: Store, rel: str | None = None, prop: str | None = None,
+               value: object = None, from_ref: str | None = None,
+               to_ref: str | None = None, from_type: str | None = None,
+               to_type: str | None = None) -> list[dict]:
+    """Every stored link in the game matching all the filters given.
+
+    The whole-game link query `graph` cannot answer (it reads one subject
+    at a time): "every `protects` link whose stance includes `lethal`" is
+    `find_links(store, rel="protects", prop="stance", value="lethal")`.
+    The filters compose — the relation, the from/to subject (`from_ref` /
+    `to_ref`, as `type/id`) or the from/to type, and one prop condition:
+    `prop` alone asks that the link carry the prop; with `value`, the
+    prop must equal it, or hold it when the stored value is a list (a
+    `many` prop like `stance`). A value with no prop names nothing to
+    test it against and is refused in plain words, as are an unknown
+    from/to type and a malformed subject reference.
+
+    Each result names the from-subject, the relation, the target and the
+    link's whole props: `{"from": row, "rel": rel_id, "to": row,
+    "props": {...}}`, where a row is the public summary `row()` gives
+    (a target whose record is gone reads with no type or name). A link
+    is stored once, on its from record, so it is returned once, in its
+    stored direction — a symmetric relation's one link likewise; `graph`
+    is the per-subject read that states it from both sides. Results are
+    sorted by from-subject, relation and target, so every surface (this
+    layer, `dd data links`, the MCP `links` tool) answers identically
+    on the same store.
+    """
+    if value is not None and prop is None:
+        raise ValueError("a value needs its prop: say which prop it tests, for example prop='stance'")
+    for type_id in (from_type, to_type):
+        if type_id is not None and type_id not in store.game.types:
+            raise ValueError(f"unknown type {type_id!r}")
+    from_pair = _split_ref(from_ref, "which subject the link starts from") if from_ref else None
+    to_pair = _split_ref(to_ref, "which subject the link points at") if to_ref else None
+    docs: dict[str, dict] = {}
+    for entry in store.list_subjects():
+        try:
+            docs[entry["id"]] = store.load(entry["id"])
+        except ValueError:
+            continue
+    out: list[dict] = []
+    for entry in store.list_subjects():
+        doc = docs.get(entry["id"])
+        if doc is None:
+            continue
+        if from_type is not None and doc["type"] != from_type:
+            continue
+        if from_pair is not None and (doc["type"], doc["id"]) != from_pair:
+            continue
+        for link in doc["links"]:
+            if rel is not None and link.get("rel") != rel:
+                continue
+            target_id = link.get("id")
+            target = docs.get(target_id)
+            if to_type is not None and (target or {}).get("type") != to_type:
+                continue
+            if to_pair is not None and ((target or {}).get("type"), target_id) != to_pair:
+                continue
+            props = _props_of(link)
+            if prop is not None:
+                if prop not in props:
+                    continue
+                if value is not None:
+                    held = props[prop]
+                    if isinstance(held, list):
+                        if value not in held:
+                            continue
+                    elif held != value:
+                        continue
+            out.append({"from": row(doc), "rel": link.get("rel"),
+                        "to": row(target) if target is not None else
+                              {"id": target_id, "type": None, "name": None, "tags": []},
+                        "props": props})
+    out.sort(key=lambda r: (r["from"]["type"], r["from"]["id"], r["rel"], r["to"]["id"]))
+    return out
 
 
 def _lore_name(filename: str, text: str, name: str | None) -> str:

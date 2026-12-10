@@ -114,7 +114,41 @@
           }
         },
         "ref_rules": {
-          "type": "array"
+          "type": "array",
+          "description": "The subject's own selection rules (Situations): when a run matches (a step, a kind of run, and/or a workflow), the run is fed the named families or slots of its pool, in order. The same shape as a type declaration's ref_rules.",
+          "items": {
+            "type": "object",
+            "required": [
+              "when",
+              "use"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "when": {
+                "type": "object",
+                "minProperties": 1,
+                "additionalProperties": false,
+                "properties": {
+                  "step": {
+                    "type": "string"
+                  },
+                  "kind": {
+                    "type": "string"
+                  },
+                  "workflow": {
+                    "type": "string"
+                  }
+                }
+              },
+              "use": {
+                "type": "array",
+                "minItems": 1,
+                "items": {
+                  "type": "string"
+                }
+              }
+            }
+          }
         },
         "slots": {
           "type": "array"

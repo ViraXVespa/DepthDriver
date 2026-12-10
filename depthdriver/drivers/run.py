@@ -125,15 +125,19 @@ def _ref_record(entry: dict, game) -> dict:
     reader can find it by — a pool entry's record path stands as assembled;
     a style ref's composed absolute path is named relative to the game's
     content folder when it lives under it — the file's name, and who chose
-    it (`chose`), with the family and slot for a pool entry."""
+    it (`chose`), with the family and slot for a pool entry, and `via` (the
+    level whose Situation chose it: "subject" or "type") for a rule's."""
     path = str(entry["path"])
     if entry.get("chose") == "style" and Path(path).is_absolute():
         try:
             path = Path(path).resolve().relative_to(Path(game.content).resolve()).as_posix()
         except (ValueError, OSError):
             pass
-    return {"path": path, "name": entry["name"], "chose": entry["chose"],
-            "family": entry.get("family"), "slot": entry.get("slot")}
+    out = {"path": path, "name": entry["name"], "chose": entry["chose"],
+           "family": entry.get("family"), "slot": entry.get("slot")}
+    if entry.get("via"):
+        out["via"] = entry["via"]
+    return out
 
 
 def _picture_size(path: Path) -> tuple[int, int] | None:
@@ -256,13 +260,15 @@ def plan(game, kind: str, *, type_id: str, step: str, subject: str | None = None
     run alone — they lead the run's references; `drop` names refs (pool entries, or style
     refs by path or file name) to leave out of this run. The pick is spent with the run;
     the pool underneath is untouched. With a store and subject, the run's references are
-    assembled from the pool — the pick, then the game default (the subject's identity
-    entries), then the style lock's refs as the floor — unless a suppression stands over
-    the whole assembly (a recipe's `lock: false`, or `solo`), exactly as it stands over
-    the style refs today. The plan records what it fed and who chose it in `refs_used`,
-    and what was selected but not fed in `refs_dropped`. A pick or drop the run cannot
-    honour — no store/subject to pick from, a name nothing carries, a workflow that takes
-    no reference pictures — refuses in plain words rather than silently running unpicked."""
+    assembled from the pool — the pick, then the Situations (selection rules, issue #767)
+    the subject and its type carry for this run's step, workflow kind and workflow, then
+    the game default (the subject's identity entries), then the style lock's refs as the
+    floor — unless a suppression stands over the whole assembly (a recipe's `lock: false`,
+    or `solo`), exactly as it stands over the style refs today. The plan records what it
+    fed and who chose it in `refs_used`, and what was selected but not fed in
+    `refs_dropped`. A pick or drop the run cannot honour — no store/subject to pick from,
+    a name nothing carries, a workflow that takes no reference pictures — refuses in
+    plain words rather than silently running unpicked."""
     if subject and game.protected(subject, kind):
         raise RunError(f"{subject} is protected from {kind}")
     settings = dict(settings or {})
@@ -350,7 +356,9 @@ def plan(game, kind: str, *, type_id: str, step: str, subject: str | None = None
                 assembly = assemble_refs(store, type_id, subject, style_paths,
                                          pick=pick, drop=drop,
                                          room=len(slots) - len(pictures),
-                                         refuse_overflow=not pictures)
+                                         refuse_overflow=not pictures,
+                                         situation={"step": step, "kind": w["kind"],
+                                                    "workflow": w["id"]})
             except ValueError as exc:
                 raise RunError(str(exc)) from None
             pictures += [entry["file"] for entry in assembly["fed"]]
