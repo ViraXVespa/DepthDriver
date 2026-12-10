@@ -22,11 +22,12 @@ the subject's folder is named where it sits. The studio's upload places
 files automatically through the same verb, so the common case is one act.
 
 Selection — which refs a run is fed — lives here too, as `assemble_refs`:
-the layers this system builds are the per-request pick and the game
-default (the identity family), over the style lock's refs as the floor.
-Rules (ref_rules) and workflow/brick associations are later slices and
-will speak between the pick and the default. The `dd check` sweep at the
-bottom keeps the pool honest (a named file that is not there is a
+the layers are the per-request pick, then the subject's selection rules
+and its type's (Situations — `ref_rules` on the record and in the type's
+declaration), then the game default (the identity family), over the style
+lock's refs as the floor. Workflow/brick associations are a later slice
+and will speak between the pick and the rules. The `dd check` sweep at
+the bottom keeps the pool honest (a named file that is not there is a
 problem; a picture sitting in the pool folder that no entry names is a
 note).
 """
@@ -275,6 +276,15 @@ def run_pool(store: Store, type_id: str, subject_id: str) -> list[dict]:
     return out
 
 
+def _family_entries(pool: list[dict], fam: dict) -> list[dict]:
+    """One family's entries from a read pool, in the plan's own order: the
+    family's slots in declaration order, pool order within a slot."""
+    out = []
+    for slot in fam.get("slots") or []:
+        out.extend(e for e in pool if e["family"] == fam["id"] and e["slot"] == slot["id"])
+    return out
+
+
 def identity_entries(store: Store, type_id: str, subject_id: str) -> list[dict]:
     """The game default layer: the subject's identity entries in the plan's
     own order — the identity family's slots in declaration order, pool order
@@ -285,11 +295,7 @@ def identity_entries(store: Store, type_id: str, subject_id: str) -> list[dict]:
     fam = family_for(families, "identity")
     if fam is None or fam not in families_for_type(families, type_id):
         return []
-    pool = run_pool(store, type_id, subject_id)
-    out = []
-    for slot in fam.get("slots") or []:
-        out.extend(e for e in pool if e["family"] == "identity" and e["slot"] == slot["id"])
-    return out
+    return _family_entries(run_pool(store, type_id, subject_id), fam)
 
 
 def _named(pool: list[dict], name: str) -> dict | None:
@@ -302,19 +308,252 @@ def _named(pool: list[dict], name: str) -> dict | None:
     return named[0] if len(named) == 1 else None
 
 
+# ---- selection rules: Situations ------------------------------------------------
+#
+# A rule (a Situation, in the studio's word; `ref_rules` in the data) says
+# when a run matches — a step, a kind of run, a workflow — use these
+# families or slots of the subject's pool, in this order. One shape at two
+# levels: on the subject's record (its own Situations) and in the type's
+# declaration (Situations every subject of the type follows). Rules name
+# families and slots, never files: files are the pool's business, and a
+# rule that named one would break the day the pool changed.
+
+WHEN_KEYS = ("step", "kind", "workflow")
+
+
+def _check_use_name(game: Game, type_id: str, name: str) -> None:
+    """One `use` name must be a family that plans for this type, or a slot
+    of one, written `family` or `family/slot`. Plain-words refusals."""
+    if not isinstance(name, str) or not name.strip() or name.strip() != name:
+        raise ValueError(f"a Situation's use names are words like 'expressions' or "
+                         f"'expressions/laughing' — got {name!r}")
+    family, _, slot = name.partition("/")
+    families = load_families(game)
+    fam = family_for(families, family)
+    if fam is None:
+        known = ", ".join(f["id"] for f in families.get("families") or [])
+        raise ValueError(f"no reference family {family!r} — the families are: {known}")
+    if fam not in families_for_type(families, type_id):
+        raise ValueError(f"the {family} family does not plan for a {type_id}")
+    if slot and slot not in [s["id"] for s in fam.get("slots") or []]:
+        known = ", ".join(s["id"] for s in fam.get("slots") or [])
+        raise ValueError(f"the {family} family has no slot {slot!r} — its slots are: {known}")
+
+
+def validate_rule(game: Game, type_id: str, rule) -> dict:
+    """One selection rule, checked and normalised, or refused in plain words.
+
+    The shape: {"when": {...}, "use": [...]}. The `when` names at least one
+    of a step of the type, a kind of run, or a workflow — a Situation with
+    no when would fire on every run, and the game default already speaks
+    for every run. The `use` names at least one family or slot of the
+    subject's plan. Nothing else rides on a rule.
+    """
+    if not isinstance(rule, dict):
+        raise ValueError("a Situation is an object with a when and a use")
+    for key in rule:
+        if key not in ("when", "use"):
+            raise ValueError(f"a Situation carries a when and a use, not {key!r}")
+    when = rule.get("when")
+    if not isinstance(when, dict) or not when:
+        raise ValueError("a Situation needs a when — name a step, a kind of run, or a workflow "
+                         "it is for; a rule for every run is the game default's job, not a Situation's")
+    for key in when:
+        if key not in WHEN_KEYS:
+            raise ValueError(f"a Situation's when names a step, a kind or a workflow, not {key!r}")
+    out_when: dict[str, str] = {}
+    for key in WHEN_KEYS:
+        value = when.get(key)
+        if value is None:
+            continue
+        if not isinstance(value, str) or not value.strip():
+            raise ValueError(f"a Situation's {key} must be a name")
+        out_when[key] = value.strip()
+    if "step" in out_when and out_when["step"] not in game.steps(type_id):
+        known = ", ".join(game.steps(type_id))
+        raise ValueError(f"a {type_id} has no step {out_when['step']!r} — its steps are: {known}")
+    if "kind" in out_when:
+        kinds = sorted({w["kind"] for w in catalog.workflows()})
+        if out_when["kind"] not in kinds:
+            raise ValueError(f"no kind of run is called {out_when['kind']!r} — the kinds are: "
+                             f"{', '.join(kinds)}")
+    if "workflow" in out_when and catalog.workflow(out_when["workflow"]) is None:
+        raise ValueError(f"no workflow is called {out_when['workflow']!r}")
+    use = rule.get("use")
+    if not isinstance(use, list) or not use:
+        raise ValueError("a Situation needs a use — name at least one family or slot of the pool "
+                         "it feeds, like 'expressions' or 'expressions/laughing'")
+    for name in use:
+        _check_use_name(game, type_id, name)
+    return {"when": out_when, "use": [str(n) for n in use]}
+
+
+def subject_ref_rules(store: Store, type_id: str, subject_id: str) -> list[dict]:
+    """The subject's own Situations, as stored on its record."""
+    refs = _refs_of(_doc(store, type_id, subject_id))
+    rules = refs.get("ref_rules")
+    return [r for r in rules if isinstance(r, dict)] if isinstance(rules, list) else []
+
+
+def type_ref_rules(game: Game, type_id: str) -> list[dict]:
+    """The type's Situations: the `ref_rules` its declaration carries, which
+    every subject of the type follows. The type file's schema checks the
+    shape at load; the names in them are judged when they are read here."""
+    doc = game.types.get(type_id) or {}
+    rules = doc.get("ref_rules")
+    return [r for r in rules if isinstance(r, dict)] if isinstance(rules, list) else []
+
+
+def rule_matches(rule: dict, situation: dict | None) -> bool:
+    """Whether a rule speaks for one run: every name in its `when` is the
+    run's own — the run's step, the kind of workflow it runs, the workflow
+    itself. A run that cannot name one of them (no situation at all) is
+    matched by no rule."""
+    if not situation:
+        return False
+    when = rule.get("when") or {}
+    return all(situation.get(key) == value for key, value in when.items())
+
+
+def _resolve_use(pool: list[dict], families: dict, type_id: str, name: str):
+    """One `use` name against a read pool: (entries, problem). A family
+    resolves to its entries in plan order; a slot to its entries in pool
+    order. A name the plan no longer knows resolves to nothing with the
+    problem in words — assembly warns and carries on, because a game edit
+    that renamed a family must not break every run the rule touches."""
+    family, _, slot = str(name).partition("/")
+    fam = family_for(families, family)
+    if fam is None or fam not in families_for_type(families, type_id):
+        return [], f"the {family} family, which the plan no longer has for a {type_id}"
+    if slot:
+        if slot not in [s["id"] for s in fam.get("slots") or []]:
+            return [], f"the {family}/{slot} slot, which the plan no longer has"
+        return [e for e in pool if e["family"] == family and e["slot"] == slot], None
+    return _family_entries(pool, fam), None
+
+
+def rule_entries(pool: list[dict], families: dict, type_id: str, rule: dict):
+    """What one matching rule feeds, in its `use` order: (entries, warnings).
+
+    An entry whose file is not there is skipped with a warning, as the
+    default layer skips it — the pool sweep flags the entry itself. A use
+    name the plan no longer knows is skipped with a warning naming it.
+    """
+    out: list[dict] = []
+    warnings: list[str] = []
+    for name in rule.get("use") or []:
+        entries, problem = _resolve_use(pool, families, type_id, name)
+        if problem:
+            warnings.append(f"a Situation names {problem}, so that part fed nothing")
+            continue
+        for entry in entries:
+            if not entry["exists"]:
+                warnings.append(f"a Situation names {entry['name']}, whose file is not there, "
+                                f"so it was not fed — dd check flags the pool entry")
+                continue
+            out.append(entry)
+    return out, warnings
+
+
+def rule_feed(store: Store, type_id: str, subject_id: str, rule: dict) -> dict:
+    """What one rule would feed from the subject's pool as it stands now:
+    the entries (in feeding order, files that are there), the use names
+    that hold no picture at all, and the entries whose file is missing.
+    This is the editor's preview and the rule list's own reading — what a
+    Situation would do for the next run it matches, answered from the pool
+    itself, never promised from the rule's shape alone."""
+    pool = run_pool(store, type_id, subject_id)
+    families = load_families(store.game)
+    fed: list[dict] = []
+    seen: set[str] = set()
+    empty: list[str] = []
+    missing: list[str] = []
+    for name in rule.get("use") or []:
+        entries, problem = _resolve_use(pool, families, type_id, name)
+        if problem:
+            empty.append(str(name))
+            continue
+        held = False
+        for entry in entries:
+            held = True
+            if not entry["exists"]:
+                if entry["path"] not in missing:
+                    missing.append(entry["path"])
+                continue
+            if entry["path"] not in seen:
+                seen.add(entry["path"])
+                fed.append(entry)
+        if not held:
+            empty.append(str(name))
+    return {"fed": fed, "empty": empty, "missing": missing}
+
+
+def _step_label(game: Game, type_id: str, step: str) -> str:
+    for s in (game.types.get(type_id) or {}).get("steps") or []:
+        if s.get("id") == step:
+            return str(s.get("label") or step)
+    return step
+
+
+def _kind_words(kind: str) -> str:
+    words = catalog.KIND_WORDS.get(kind, kind)
+    if len(words) > 1 and words[1].islower():
+        words = words[0].lower() + words[1:]
+    return words
+
+
+def use_words(game: Game, type_id: str, name: str) -> str:
+    """One `use` name in words: the family's label, or family — slot."""
+    family, _, slot = str(name).partition("/")
+    families = load_families(game)
+    fam = family_for(families, family)
+    if fam is None:
+        return str(name)
+    label = str(fam.get("label") or family)
+    if not slot:
+        return label
+    for s in fam.get("slots") or []:
+        if s["id"] == slot:
+            return f"{label} — {s.get('label') or slot}"
+    return f"{label} — {slot}"
+
+
+def rule_words(game: Game, type_id: str, rule: dict) -> str:
+    """One rule read in plain words, the sentence the studio shows and the
+    CLI prints: "When the run is the Portrait step, use Expressions, then
+    Identity." Total — a rule whose names the plan no longer knows still
+    reads, with the names it carries."""
+    when = rule.get("when") or {}
+    parts = []
+    if when.get("step"):
+        parts.append(f"the run is the {_step_label(game, type_id, str(when['step']))} step")
+    if when.get("kind"):
+        parts.append(f"the run makes {_kind_words(str(when['kind']))}")
+    if when.get("workflow"):
+        wf = catalog.workflow(str(when["workflow"]))
+        parts.append(f"the run uses the {(wf or {}).get('label') or when['workflow']} workflow")
+    uses = ", then ".join(use_words(game, type_id, n) for n in rule.get("use") or [])
+    return f"When {' and '.join(parts)}, use {uses}."
+
+
 def assemble_refs(store: Store, type_id: str, subject_id: str, style_refs,
                   *, pick=None, drop=None, room: int | None = None,
-                  refuse_overflow: bool = False) -> dict:
+                  refuse_overflow: bool = False, situation: dict | None = None) -> dict:
     """Assemble the reference pictures one run is fed, in layer order.
 
-    The layers, highest first (design §4 — rules and associations are
-    later slices and will speak between the pick and the default):
+    The layers, highest first (design §4 — workflow/brick associations are
+    a later slice and will speak between the pick and the rules):
 
     1. **the per-request pick** — pool entries the user named for this run
        alone, in the order they named them;
-    2. **the game default** — the subject's identity entries, in plan
+    2. **the subject's Situations** — its `ref_rules` matching the run's
+       `situation` (its step, the workflow's kind, the workflow), in the
+       order they are written;
+    3. **the type's Situations** — the `ref_rules` the type's declaration
+       carries, matching the same situation;
+    4. **the game default** — the subject's identity entries, in plan
        order;
-    3. **the style lock's refs** — `style_refs`, the composed paths, as
+    5. **the style lock's refs** — `style_refs`, the composed paths, as
        the floor beneath everything.
 
     A picture named by two layers is fed once, credited to the higher
@@ -323,24 +562,28 @@ def assemble_refs(store: Store, type_id: str, subject_id: str, style_refs,
     the pick and the drop, a pick naming no pool entry, a pick whose file
     is not there, and a drop naming nothing the run would be fed are all
     refused in plain words — a run must never silently feed, or silently
-    not feed, a picture somebody named. A default entry whose file is not
-    there is skipped with a warning (the pool check flags the entry; the
-    run can still be made from the rest).
+    not feed, a picture somebody named. An entry a rule or the default
+    names whose file is not there is skipped with a warning (the pool
+    check flags the entry; the run can still be made from the rest), and
+    so is a rule naming a family or slot the plan no longer knows.
 
     `room` is how many of the workflow's picture slots the references may
     fill (the run's working pictures keep theirs first — they are not
     references). When the assembly outnumbers the room, it is trimmed
-    from the bottom — style refs first, then the default, then the pick,
-    each dropped ref named in `dropped` and in a warning. With
-    `refuse_overflow` (a run carrying no working pictures, the case §4
-    states), a pick + identity that alone outnumber the room refuse the
-    run in plain words instead of being trimmed.
+    from the bottom — style refs first, then the default, then the
+    type's Situations, then the subject's, then the pick, each dropped
+    ref named in `dropped` and in a warning. With `refuse_overflow` (a
+    run carrying no working pictures, the case §4 states), a pick +
+    identity that alone outnumber the room refuse the run in plain words
+    instead of being trimmed.
 
     Returns {"fed": [...], "dropped": [...], "warnings": [...]}: fed and
     dropped entries are {"path", "name", "chose", "family", "slot",
     "file"} — `path` the record path for a pool entry, the content-
     relative path (else the path as composed) for a style ref; `chose`
-    is "pick", "default" or "style".
+    is "pick", "rule", "default" or "style", and a rule's entries also
+    carry `via` — "subject" or "type", the level whose Situation chose
+    them.
     """
     pool = run_pool(store, type_id, subject_id)
     pick_names = [str(n).strip() for n in pick or [] if str(n).strip()]
@@ -368,31 +611,51 @@ def assemble_refs(store: Store, type_id: str, subject_id: str, style_refs,
     def dropped_by_name(entry: dict) -> bool:
         return entry["path"] in drop_names or entry["name"] in drop_names
 
+    # The Situations that speak for this run, subject's first, then the
+    # type's — each matching rule's entries in its own use order.
+    ruled: list[tuple[dict, str]] = []
+    rule_warnings: list[str] = []
+    if situation:
+        families = load_families(store.game)
+        for via, rules in (("subject", subject_ref_rules(store, type_id, subject_id)),
+                           ("type", type_ref_rules(store.game, type_id))):
+            for rule in rules:
+                if not rule_matches(rule, situation):
+                    continue
+                entries, warnings = rule_entries(pool, families, type_id, rule)
+                rule_warnings += warnings
+                ruled += [(entry, via) for entry in entries]
+
     default = identity_entries(store, type_id, subject_id)
     for name in drop_names:
         named = _named(pool, name)
         if named is not None and named in picked:
             raise ValueError(f"ref {name!r} is named both to use and to leave out of this run — "
                              f"name it once")
-        if not (any(dropped_by_name(e) for e in picked + default)
+        if not (any(dropped_by_name(e) for e in picked + [e for e, _ in ruled] + default)
                 or any(dropped_by_name(e) for e in style_in)):
             raise ValueError(f"no ref {name!r} is going into this run, so there is nothing "
                              f"to leave out")
 
-    warnings: list[str] = []
+    warnings: list[str] = list(rule_warnings)
     fed: list[dict] = []
+    fed_layers: list[str] = []
     seen_files: set[Path] = set()
 
-    def offer(entry: dict, chose: str) -> None:
+    def offer(entry: dict, chose: str, layer: str, via: str | None = None) -> None:
         key = entry["file"].resolve()
         if key in seen_files:
             return  # named by two layers: fed once, credited to the higher
         seen_files.add(key)
-        fed.append({**entry, "chose": chose})
+        fed.append({**entry, "chose": chose, **({"via": via} if via else {})})
+        fed_layers.append(layer)
 
     for entry in picked:
         if not dropped_by_name(entry):
-            offer(entry, "pick")
+            offer(entry, "pick", "pick")
+    for entry, via in ruled:
+        if not dropped_by_name(entry):
+            offer(entry, "rule", f"rule:{via}", via=via)
     for entry in default:
         if dropped_by_name(entry):
             continue
@@ -400,10 +663,10 @@ def assemble_refs(store: Store, type_id: str, subject_id: str, style_refs,
             warnings.append(f"{subject_id}'s identity ref {entry['name']} names a file that "
                             f"is not there, so it was not fed — dd check flags the pool entry")
             continue
-        offer(entry, "default")
+        offer(entry, "default", "default")
     for entry in style_in:
         if not dropped_by_name(entry):
-            offer(entry, "style")
+            offer(entry, "style", "style")
 
     dropped: list[dict] = []
     if room is not None and len(fed) > room:
@@ -416,15 +679,16 @@ def assemble_refs(store: Store, type_id: str, subject_id: str, style_refs,
                                  f"reference picture(s); leave some out for this run, "
                                  f"or use a workflow with more picture slots")
         # Trim from the bottom: the floor goes first, then the default,
-        # then the pick — the user's own words for this run are the last
-        # thing a run gives up, and every drop is named, never silent.
-        for layer in ("style", "default", "pick"):
-            for entry in list(reversed(fed)):
+        # then the type's Situations, then the subject's, then the pick —
+        # the user's own words for this run are the last thing a run
+        # gives up, and every drop is named, never silent.
+        for layer in ("style", "default", "rule:type", "rule:subject", "pick"):
+            for i in range(len(fed) - 1, -1, -1):
                 if len(fed) <= room:
                     break
-                if entry["chose"] == layer:
-                    fed.remove(entry)
-                    dropped.append(entry)
+                if fed_layers[i] == layer:
+                    dropped.append(fed.pop(i))
+                    fed_layers.pop(i)
             if len(fed) <= room:
                 break
         dropped.reverse()
@@ -541,6 +805,55 @@ def remove_ref(store: Store, type_id: str, subject_id: str, name: str,
         path.unlink(missing_ok=True)
     _sign(doc, by)
     return store.save(doc, propagate=False)
+
+
+def set_ref_rules(store: Store, type_id: str, subject_id: str, rules,
+                  by: str | None = None) -> dict:
+    """Replace a subject's Situations with a new list, whole.
+
+    Every rule is validated first (validate_rule's plain words) and an
+    exact repeat — the same when and use as another rule in the list —
+    is refused: two identical Situations would feed the same pictures
+    twice over in the reading, and the second adds nothing. Nothing is
+    written on a refusal. The editor saves through here, so what the
+    page shows is what the verb judged.
+    """
+    doc = _doc(store, type_id, subject_id)
+    if not isinstance(rules, list):
+        raise ValueError("Situations are a list of rules")
+    checked = [validate_rule(store.game, type_id, rule) for rule in rules]
+    seen: set[str] = set()
+    for rule in checked:
+        key = repr(sorted(rule["when"].items())) + "|" + ",".join(rule["use"])
+        if key in seen:
+            raise ValueError(f"that Situation is already in the list — "
+                             f"{rule_words(store.game, type_id, rule)}")
+        seen.add(key)
+    refs = _refs_of(doc)
+    refs["ref_rules"] = checked
+    _sign(doc, by)
+    return store.save(doc, propagate=False)
+
+
+def add_ref_rule(store: Store, type_id: str, subject_id: str, rule,
+                 by: str | None = None) -> dict:
+    """Add one Situation to a subject's list, after the ones it has."""
+    rules = subject_ref_rules(store, type_id, subject_id)
+    rules.append(rule)
+    return set_ref_rules(store, type_id, subject_id, rules, by=by)
+
+
+def remove_ref_rule(store: Store, type_id: str, subject_id: str, number: int,
+                    by: str | None = None) -> dict:
+    """Take one Situation off a subject's list, by the number the rule
+    lists show (the first rule is 1)."""
+    rules = subject_ref_rules(store, type_id, subject_id)
+    if not 1 <= number <= len(rules):
+        raise ValueError(f"there is no Situation number {number} — {subject_id} has "
+                         f"{len(rules)} of them" if rules else
+                         f"there is no Situation number {number} — {subject_id} has none")
+    del rules[number - 1]
+    return set_ref_rules(store, type_id, subject_id, rules, by=by)
 
 
 def seed_ref(store: Store, type_id: str, subject_id: str, name: str,

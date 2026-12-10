@@ -18,9 +18,11 @@ from depthdriver.config.load import load_game
 from depthdriver.core.backends import FilesBackend, SqliteBackend, _marks_rows, copy_store, db_path_for
 from depthdriver.core.store import Layout, Store
 from depthdriver.config.host import load_host
-from depthdriver.data import (LORE_EXTS, SOURCES, add_link, add_ref, create_subject, find, get,
-                              graph, linked_flags, place_ref, ref_tree, remove_ref, seed_ref,
-                              set_field, tag_pool, upload_lore, write_data_export)
+from depthdriver.data import (LORE_EXTS, SOURCES, add_link, add_ref, add_ref_rule,
+                              create_subject, find, get, graph, linked_flags, place_ref,
+                              ref_tree, remove_ref, remove_ref_rule, rule_feed, rule_words,
+                              seed_ref, set_field, subject_ref_rules, tag_pool,
+                              type_ref_rules, upload_lore, use_words, write_data_export)
 from depthdriver.data.progression import load_progression
 from depthdriver.data.suggest import ollama_ask, suggest_tags
 
@@ -385,6 +387,88 @@ def cmd_refs_seed(args) -> int:
     return 0
 
 
+def _show_rule(store, type_id: str, rule: dict, feed: dict) -> None:
+    """One Situation in words, with what it would feed from the pool now."""
+    print(f"    {rule_words(store.game, type_id, rule)}")
+    if feed["fed"]:
+        names = ", ".join(e["name"] for e in feed["fed"])
+        print(f"      would feed: {names}")
+    else:
+        print("      would feed: nothing yet — the families it names hold no pictures")
+    for name in feed["empty"]:
+        print(f"      ({use_words(store.game, type_id, name)} holds no picture yet)")
+    for path in feed["missing"]:
+        print(f"      ({Path(path).name} names a file that is not there)")
+
+
+def cmd_refs_rules(args) -> int:
+    try:
+        type_id, subject_id = _split(args.subject)
+        store = _store(args)
+        own = subject_ref_rules(store, type_id, subject_id)
+        typed = type_ref_rules(store.game, type_id)
+    except ValueError as exc:
+        print(f"{NAME}: {exc}")
+        return 1
+    if args.json:
+        print(json.dumps({"subject": own, "type": typed}, indent=1))
+        return 0
+    print(f"{type_id}/{subject_id}'s Situations (selection rules):")
+    if own:
+        for i, rule in enumerate(own, 1):
+            print(f"  {i}.")
+            _show_rule(store, type_id, rule, rule_feed(store, type_id, subject_id, rule))
+    else:
+        print("  none of its own")
+    if typed:
+        print(f"  From the {type_id} type — every {type_id} follows these:")
+        for rule in typed:
+            _show_rule(store, type_id, rule, rule_feed(store, type_id, subject_id, rule))
+    return 0
+
+
+def cmd_refs_rule_add(args) -> int:
+    when = {}
+    if args.step:
+        when["step"] = args.step
+    if args.kind:
+        when["kind"] = args.kind
+    if args.workflow:
+        when["workflow"] = args.workflow
+    rule = {"when": when, "use": [n.strip() for n in args.use.split(",") if n.strip()]}
+    try:
+        type_id, subject_id = _split(args.subject)
+        store = _store(args)
+        doc = add_ref_rule(store, type_id, subject_id, rule, by=args.by)
+    except ValueError as exc:
+        print(f"{NAME}: {exc}")
+        return 1
+    if args.json:
+        print(json.dumps(doc["refs"], indent=1))
+        return 0
+    print(f"added to {type_id}/{subject_id}'s Situations: "
+          f"{rule_words(store.game, type_id, doc['refs']['ref_rules'][-1])}")
+    return 0
+
+
+def cmd_refs_rule_remove(args) -> int:
+    try:
+        type_id, subject_id = _split(args.subject)
+        store = _store(args)
+        before = subject_ref_rules(store, type_id, subject_id)
+        doc = remove_ref_rule(store, type_id, subject_id, args.number, by=args.by)
+    except ValueError as exc:
+        print(f"{NAME}: {exc}")
+        return 1
+    if args.json:
+        print(json.dumps(doc["refs"], indent=1))
+        return 0
+    gone = before[args.number - 1]
+    print(f"removed from {type_id}/{subject_id}'s Situations: "
+          f"{rule_words(store.game, type_id, gone)}")
+    return 0
+
+
 def cmd_tags(args) -> int:
     try:
         type_id, subject_id = _split(args.subject)
@@ -674,6 +758,28 @@ def add_parser(sub) -> None:
     rs.add_argument("--by", help="who wrote it (default: [me] name in the host file)")
     rs.add_argument("--json", action="store_true", help="print the record's refs")
     rs.set_defaults(fn=cmd_refs_seed)
+    rl = d.add_parser("refs-rules", help="show a subject's Situations (selection rules) — its own and its type's — each in words, with the pictures it would feed")
+    rl.add_argument("subject", help="the subject, as type/id")
+    rl.add_argument("--game", default=argparse.SUPPRESS)
+    rl.add_argument("--json", action="store_true", help="print both rule lists")
+    rl.set_defaults(fn=cmd_refs_rules)
+    rra = d.add_parser("refs-rule-add", help="add one Situation to a subject: when the run matches, it is fed the named families or slots (comma-separated, in order)")
+    rra.add_argument("subject", help="the subject, as type/id")
+    rra.add_argument("--step", help="the step the rule is for, for example portrait")
+    rra.add_argument("--kind", help="the kind of run the rule is for, for example frames")
+    rra.add_argument("--workflow", help="the workflow the rule is for, by id")
+    rra.add_argument("--use", required=True, help="the families or slots to feed, comma-separated, in the order they should be fed")
+    rra.add_argument("--game", default=argparse.SUPPRESS)
+    rra.add_argument("--by", help="who wrote it (default: [me] name in the host file)")
+    rra.add_argument("--json", action="store_true", help="print the record's refs")
+    rra.set_defaults(fn=cmd_refs_rule_add)
+    rrr = d.add_parser("refs-rule-remove", help="take one Situation off a subject, by the number refs-rules shows")
+    rrr.add_argument("subject", help="the subject, as type/id")
+    rrr.add_argument("number", type=int, help="the rule's number, as refs-rules shows it (the first is 1)")
+    rrr.add_argument("--game", default=argparse.SUPPRESS)
+    rrr.add_argument("--by", help="who wrote it (default: [me] name in the host file)")
+    rrr.add_argument("--json", action="store_true", help="print the record's refs")
+    rrr.set_defaults(fn=cmd_refs_rule_remove)
     fl = d.add_parser("flags", help="show the game's progression flags (definitions in depthdriver/progression.yaml; which are set is the game's save state)")
     fl.add_argument("--game", default=argparse.SUPPRESS)
     fl.add_argument("--json", action="store_true")

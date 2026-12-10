@@ -22,9 +22,11 @@ from depthdriver.core import buildlist, catalog, flow, profiles, roadmap
 from depthdriver.core import status as status_mod
 from depthdriver.core.check import run_check
 from depthdriver.core.jobs import Registry
-from depthdriver.data import (add_link, add_ref, create_subject, find, get, graph, place_ref,
-                              ref_tree, remove_ref, seed_ref, set_field, set_many,
-                              tag_pool, upload_lore, write_data_export)
+from depthdriver.data import (add_link, add_ref, add_ref_rule, create_subject, find, get,
+                              graph, place_ref, ref_tree, remove_ref, remove_ref_rule,
+                              rule_feed, rule_words, seed_ref, set_field, set_many,
+                              subject_ref_rules, tag_pool, type_ref_rules, upload_lore,
+                              write_data_export)
 from depthdriver.data.progression import load_progression
 from depthdriver.imaging import NeedsOpenCV, NeedsTesseract
 from depthdriver.imaging.cli import TOOLS as IMG_TOOLS
@@ -372,6 +374,20 @@ def _data_tools() -> list[_Tool]:
                     slot=_opt(_str("the identity slot the sample depicts (default front)")),
                     by=_opt(_str("who wrote it"))),
               _h_refs_seed),
+        _Tool("refs_rules", "A subject's Situations (selection rules): its own and its type's, each read in words with the pictures it would feed from the subject's pool right now. Not for the pool itself, use refs; not for changing the rules, use refs_rule_add or refs_rule_remove.",
+              _args("type", "id", type=_str("the subject type"), id=_str("the subject id")),
+              _h_refs_rules),
+        _Tool("refs_rule_add", "Add one Situation to a subject: when names the run it is for (step, kind and/or workflow — at least one), use names the families or slots of its pool to feed, in order. Every name is checked against the type's steps, the kinds of run and the pool's families, and a refusal says in words what does not exist. Needs --write.",
+              _args("type", "id", "when", "use", type=_str("the subject type"), id=_str("the subject id"),
+                    when=_obj("the run the rule is for: {\"step\": ..., \"kind\": ..., \"workflow\": ...} — at least one"),
+                    use=_strs("the families or family/slot names to feed, in order"),
+                    by=_opt(_str("who wrote it"))),
+              _h_refs_rule_add),
+        _Tool("refs_rule_remove", "Take one Situation off a subject, by its number as refs_rules shows it (the first is 1). Needs --write.",
+              _args("type", "id", "number", type=_str("the subject type"), id=_str("the subject id"),
+                    number=_int("the rule's number, as refs_rules shows it (the first is 1)"),
+                    by=_opt(_str("who wrote it"))),
+              _h_refs_rule_remove),
         _Tool("export_data", "Regenerate the game's data export (subjects, facets and links) in the export folder. Needs --write.",
               _args(), _h_export_data),
         _Tool("export_dataset", "Build a LoRA training dataset from the game's approved pictures only: matte squares at native buckets, a caption per picture from its subject's record, and a manifest of what went in and what was left out and why. Needs --write.",
@@ -466,6 +482,33 @@ def _h_refs_seed(server: "Server", args: dict) -> dict:
     server._need_write()
     return seed_ref(server.backend.store, args["type"], args["id"], args["name"],
                     slot=args.get("slot") or "front", by=args.get("by") or server.by)
+
+
+def _h_refs_rules(server: "Server", args: dict) -> dict:
+    store = server.backend.store
+    type_id, subject_id = args["type"], args["id"]
+
+    def shown(rule: dict) -> dict:
+        feed = rule_feed(store, type_id, subject_id, rule)
+        return {"rule": rule, "words": rule_words(store.game, type_id, rule),
+                "would_feed": [e["name"] for e in feed["fed"]],
+                "empty": feed["empty"], "missing": feed["missing"]}
+
+    return {"subject": [shown(r) for r in subject_ref_rules(store, type_id, subject_id)],
+            "type": [shown(r) for r in type_ref_rules(store.game, type_id)]}
+
+
+def _h_refs_rule_add(server: "Server", args: dict) -> dict:
+    server._need_write()
+    return add_ref_rule(server.backend.store, args["type"], args["id"],
+                        {"when": args["when"], "use": args["use"]},
+                        by=args.get("by") or server.by)
+
+
+def _h_refs_rule_remove(server: "Server", args: dict) -> dict:
+    server._need_write()
+    return remove_ref_rule(server.backend.store, args["type"], args["id"], args["number"],
+                           by=args.get("by") or server.by)
 
 
 def _h_export_data(server: "Server", args: dict) -> dict:
