@@ -2,11 +2,22 @@
 """The PR-path checks, exactly as CI runs them on a pull request.
 
     python tools/check_pr.py [--base REF] [--full] [--e2e]
+                             [--only {all,units,guards}] [--shard INDEX/COUNT]
 
 --base REF  diff base for the affected tests (default: merge-base with origin/main)
 --full      run the whole unit suite instead of the affected tests (what CI
             runs on a push to main)
 --e2e       also run the two e2e suites locally, when this change needs them
+--only      run only the unit phase (units) or only the guards + wheel smoke
+            (guards) instead of everything (all, the default). CI runs the
+            two halves as parallel jobs; a local run without the flag is
+            unchanged.
+--shard     run one deterministic slice of the unit phase, INDEX/COUNT with
+            INDEX from 0 (CI: --shard 0/4 .. 3/4 as a matrix). The slices
+            partition the selected modules: every selected module lands in
+            exactly one slice, and the union of the slices is the unsharded
+            selection. The always-run cross-cutting set is pinned to slice
+            0, whole and exactly once — see shard_partition.
 
 Runs the affected unit tests plus the always-run cross-cutting set
 (tools/affected_tests.py ALWAYS_RUN: the tests whose verdict depends on the
@@ -23,7 +34,11 @@ init, and the wheel build + install smoke. Stops at the first failing step.
 
 The e2e suites are opt-in locally: they run here only with --e2e, as the
 last steps, and only when the change needs them (the studio or the e2e run
-itself changed). Without --e2e they never run locally; when the change
+itself changed). plan_e2e plans the two suites as independent chains;
+they run in order by default, or concurrently with --e2e-parallel (they
+are separate processes with separate game copies, ports and screenshot
+directories, so a concurrent wall is the longer suite, not the sum).
+Without --e2e they never run locally; when the change
 needs them the script says so in plain words at the end instead of staying
 silent. CI's own gate is unchanged (tools/affected_tests.py --e2e-needed
 is the same gate CI uses): CI runs the e2e jobs on a PR exactly when this
@@ -85,28 +100,183 @@ E2E_NOTICE = ("check_pr: e2e: needed for this change but not run — "
               "pass --e2e to run it locally, or CI will run it")
 
 
+def _module_weight(module: str) -> int:
+    """A module's shard-balancing weight: its test file's size in bytes.
+
+    File size is a rough proxy for run time (the big files are the slow
+    suites), it is stable for a given tree, and it needs no timing history
+    — so the partition is a pure function of the tree and two runs of the
+    same checkout always agree on it."""
+    path = REPO / "tests" / "unit" / (module.rpartition(".")[2] + ".py")
+    try:
+        return path.stat().st_size
+    except OSError:
+        return 0
+
+
+def shard_partition(modules: set[str], pinned: set[str], count: int) -> list[list[str]]:
+    """Partition the selected unit modules into `count` deterministic shards.
+
+    The always-run cross-cutting set (tools/affected_tests.py ALWAYS_RUN)
+    is pinned to shard 0, whole and exactly once: those tests judge the
+    tree as a whole, the set is deliberately small, and duplicating it
+    across every shard would pay its cost `count` times for no extra
+    coverage, while splitting it would scatter one coherent verdict.
+    Shard 0's balancing weight includes the pinned set, so the remaining
+    modules are dealt away from it. The rest are dealt heaviest-first
+    (weight: file size) into the currently lightest shard, ties broken by
+    shard index and then module name — a pure function of the inputs, so
+    the partition is identical on every machine and every run. The union
+    of the shards is exactly `modules`; no module appears twice.
+    """
+    shards: list[list[str]] = [[] for _ in range(count)]
+    weights = [0] * count
+    pinned_here = sorted(set(pinned) & set(modules))
+    for module in pinned_here:
+        shards[0].append(module)
+        weights[0] += _module_weight(module)
+    rest = sorted(set(modules) - set(pinned_here),
+                  key=lambda m: (-_module_weight(m), m))
+    for module in rest:
+        target = min(range(count), key=lambda i: (weights[i], i))
+        shards[target].append(module)
+        weights[target] += _module_weight(module)
+    return [sorted(shard) for shard in shards]
+
+
+def _shard_spec(spec: str) -> tuple[int, int]:
+    """Parse a --shard INDEX/COUNT value for argparse."""
+    try:
+        index_s, count_s = spec.split("/")
+        index, count = int(index_s), int(count_s)
+    except ValueError:
+        raise argparse.ArgumentTypeError(
+            f"shard must be INDEX/COUNT (e.g. 0/4), got {spec!r}") from None
+    if count < 1 or not 0 <= index < count:
+        raise argparse.ArgumentTypeError(
+            f"shard INDEX must satisfy 0 <= INDEX < COUNT, got {spec!r}")
+    return index, count
+
+
 def plan_e2e(files: list[str], want_e2e: bool, starter: Path, host: Path
-             ) -> tuple[list[tuple[str, list[str], dict[str, str] | None]], str | None]:
-    """The local e2e steps for this change, and a notice to print instead.
+             ) -> tuple[list[list[tuple[str, list[str], dict[str, str] | None]]], str | None]:
+    """The local e2e step chains for this change, and a notice to print instead.
 
     E2e runs locally only when it is both needed (the studio or the e2e run
     itself changed) and asked for (--e2e). Needed but not asked for is never
     a silent skip: the caller prints the returned notice. Not needed means
-    no steps and no notice, whatever was asked for."""
+    no chains and no notice, whatever was asked for.
+
+    The steps come back as two independent chains: the fake-game suite on
+    its own, and the starter chain (dd init, then the starter suite — the
+    suite needs the init, so those two stay in order). The caller runs
+    them serially in this order by default, or concurrently with
+    --e2e-parallel (run_step_chains): the two suites are separate
+    processes with separate temp game copies, ephemeral server ports and
+    screenshot directories, so running them side by side changes nothing
+    either one observes, and the wall becomes the longer chain, not the
+    sum — on a machine that can host two Chromium suites at once (the
+    shared worker VM cannot; see PR #863's measurements). Inside one
+    suite there is no such split: its four scenarios share one server,
+    one browser and one mutable game copy, and later scenarios read state
+    the earlier ones created — see issue #860 for that assessment."""
     if not affected_tests.e2e_needed(files):
         return [], None
     if not want_e2e:
         return [], E2E_NOTICE
-    steps: list[tuple[str, list[str], dict[str, str] | None]] = [
+    minigame: list[tuple[str, list[str], dict[str, str] | None]] = [
         ("e2e, practice mode, fake game",
          [VENV, "tests/e2e/e2e.py", "--shots", "e2e-shots/minigame"], None),
+    ]
+    starter_chain: list[tuple[str, list[str], dict[str, str] | None]] = [
         ("e2e starter game, from a fresh dd init",
          [VENV, "dd.py", "init", str(starter), "--name", "Starter"],
          {"DD_HOST_FILE": str(host)}),
         ("e2e, practice mode, starter types",
          [VENV, "tests/e2e/e2e.py", "--game", str(starter), "--shots", "e2e-shots/starter"], None),
     ]
-    return steps, None
+    return [minigame, starter_chain], None
+
+
+def run_step_chains(chains: list[list[tuple[str, list[str], dict[str, str] | None]]]) -> str | None:
+    """Run step chains concurrently; steps within a chain run in order.
+
+    Returns the name of the first failing step in the chains' original
+    order, or None when everything passed. A chain stops at its own first
+    failure (later steps in that chain do not run — the same
+    stop-at-first-failure rule the serial runner has always applied);
+    the other chains run to completion, so a failure report names every
+    chain's outcome, not just the fastest one's."""
+    import threading
+    results: dict[tuple[int, int], int] = {}
+
+    def work(chain_index: int, chain: list[tuple[str, list[str], dict[str, str] | None]]) -> None:
+        for step_index, (name, cmd, env) in enumerate(chain):
+            print(f"== {name}", flush=True)
+            rc = run(cmd, env=env)
+            results[(chain_index, step_index)] = rc
+            if rc:
+                break
+
+    threads = [threading.Thread(target=work, args=(i, chain))
+               for i, chain in enumerate(chains) if chain]
+    for thread in threads:
+        thread.start()
+    for thread in threads:
+        thread.join()
+    for chain_index, chain in enumerate(chains):
+        for step_index, (name, _cmd, _env) in enumerate(chain):
+            if results.get((chain_index, step_index)):
+                return name
+    return None
+
+
+def guard_steps(files: list[str], tmp_path: Path) -> list[tuple[str, list[str], dict[str, str] | None]]:
+    """The never-skipped cross-cutting guards, in run order: SHORTEST FIRST
+    (issue #867, Vira's rule), so a cheap failure surfaces before the long
+    steps are paid for. Durations are the phase timings measured on CI run
+    48464440096 (the #859 audit's sample): roadmap 0.03s, VRAM 0.2s, MCP
+    doc 0.3s, CLI doc 0.5s, showcase 0.5s, docs copies 0.6s, hardware
+    profiles 0.6s, generated game list 0.6s, dd check on the fake game
+    0.7s, the fresh-init chain 0.8-0.9s per step, release check 8.4s. The
+    fresh-init chain's three steps are order-dependent (init, then check,
+    then build-list) and keep their order as one block. The SPA bundle
+    guard, when the change touches the app, is the longest guard of all
+    (a full npm ci + tsc + vite build; 1m44s wall measured on the shared
+    worker VM 2026-12-09, npm ci alone 36s of it) and goes last; the
+    wheel smoke (15s on CI) runs after the guards in main() - the one
+    inversion, disclosed on PR #863: the wheel is a packaging smoke, not
+    a tree check, and it is the guards job's final word either way."""
+    steps: list[tuple[str, list[str], dict[str, str] | None]] = [
+        ("roadmap is current (GameRight check on design/roadmap.yaml)",
+         [VENV, "tools/roadmap_check.py"], None),
+        ("VRAM figures agree with the catalog", [VENV, "tools/vram_check.py"], None),
+        ("MCP doc inventory matches the registry", [VENV, "tools/mcp_doc.py"], None),
+        ("CLI reference matches the parser", [VENV, "tools/cli_doc.py"], None),
+        ("showcase page is current", [VENV, "tools/build_showcase.py"], None),
+        ("docs copies agree with their sources", [VENV, "tools/docs_check.py"], None),
+        ("hardware profiles are valid", [VENV, "dd.py", "profiles", "--check"], None),
+        ("generated game list is current",
+         [VENV, "dd.py", "build-list", "--game", "tests/fixtures/minigame", "--check"], None),
+        ("dd check on the fake game", [VENV, "dd.py", "check", "--game", "tests/fixtures/minigame"], None),
+    ]
+    host = tmp_path / "host.toml"
+    newgame = tmp_path / "newgame"
+    steps.append(("dd check on a fresh dd init",
+                  [VENV, "dd.py", "init", str(newgame), "--name", "CI Game"],
+                  {"DD_HOST_FILE": str(host)}))
+    steps.append(("dd check on the fresh game",
+                  [VENV, "dd.py", "check", "--game", str(newgame)], None))
+    steps.append(("build-list on the fresh game",
+                  [VENV, "dd.py", "build-list", "--game", str(newgame), "--check"], None))
+    steps.append(("release check", [VENV, "tools/release_check.py"], None))
+    if any(f.startswith("depthdriver/studio/app/") or f == "tools/build_app.py" for f in files):
+        # The SPA freshness guard (SPA design §3.2): the committed bundle
+        # must be what the committed source builds. Only for changes that
+        # touch the app — Node is a VM-side build tool, and unrelated PRs
+        # never pay for it.
+        steps.append(("studio app bundle is current", [VENV, "tools/build_app.py", "--check"], None))
+    return steps
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -115,67 +285,98 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--full", action="store_true", help="run the whole unit suite, not the affected tests")
     ap.add_argument("--e2e", action="store_true",
                     help="also run the e2e suites locally, when this change needs them")
+    ap.add_argument("--e2e-parallel", action="store_true",
+                    help="with --e2e, run the two suites concurrently instead of in "
+                         "order (they are independent processes; see plan_e2e). Measured "
+                         "caution: two Chromium suites at once OOM-crashed on the shared "
+                         "1.5-CPU worker VM (PR #863) - use it on a machine with room.")
+    ap.add_argument("--only", choices=("all", "units", "guards"), default="all",
+                    help="run only the unit phase or only the guards + wheel smoke "
+                         "(CI's parallel split; default: everything, as a local run has always done)")
+    ap.add_argument("--shard", type=_shard_spec, default=None, metavar="INDEX/COUNT",
+                    help="run one deterministic slice of the unit phase, INDEX from 0 "
+                         "(CI's unit matrix; the slices partition the selected modules)")
     args = ap.parse_args(argv)
+    if args.e2e and args.only != "all":
+        ap.error("--e2e runs as part of the full run; it cannot combine with --only units/guards")
+    if args.e2e_parallel and not args.e2e:
+        ap.error("--e2e-parallel only changes how --e2e runs; pass --e2e too")
     try:
         files = affected_tests.changed_files(args.base)
     except RuntimeError as exc:
         print(f"check_pr: {exc}", file=sys.stderr)
         return 2
     modules = affected_tests.all_test_modules() if args.full else affected_tests.pr_modules(files)
-    steps: list[tuple[str, list[str], dict[str, str] | None]] = []
+    unit_step: tuple[str, list[str], dict[str, str] | None] | None = None
     if modules:
-        steps.append((f"unit tests ({'full suite' if args.full else 'affected + always-run cross-cutting'})",
-                      [VENV, "-m", "unittest", *(["discover", "-s", "tests/unit", "-t", "."]
-                                                 if args.full else sorted(modules)), "-v"], None))
+        label = "full suite" if args.full else "affected + always-run cross-cutting"
+        if args.shard is not None:
+            index, count = args.shard
+            selected = shard_partition(modules, affected_tests.ALWAYS_RUN, count)[index]
+            print(f"check_pr: shard {index}/{count} - {len(selected)} of {len(modules)} "
+                  f"unit modules ({label}); the {count} shards partition the selection, "
+                  f"always-run cross-cutting set pinned to shard 0", flush=True)
+            if selected:
+                unit_step = (f"unit tests ({label})",
+                             [VENV, "-m", "unittest", *selected, "-v"], None)
+            else:
+                print("check_pr: this shard holds no unit modules; skipping the unit step")
+        elif args.full:
+            # Unsharded full mode keeps the exact discover invocation it
+            # has always used; sharding is the only path that names modules.
+            unit_step = (f"unit tests ({label})",
+                         [VENV, "-m", "unittest", "discover", "-s", "tests/unit", "-t", ".", "-v"], None)
+        else:
+            unit_step = (f"unit tests ({label})",
+                         [VENV, "-m", "unittest", *sorted(modules), "-v"], None)
     else:
         print("check_pr: no unit tests touch this change; skipping the unit step")
-    steps.append(("release check", [VENV, "tools/release_check.py"], None))
-    steps.append(("roadmap is current (GameRight check on design/roadmap.yaml)",
-                  [VENV, "tools/roadmap_check.py"], None))
-    steps.append(("generated game list is current",
-                  [VENV, "dd.py", "build-list", "--game", "tests/fixtures/minigame", "--check"], None))
-    steps.append(("hardware profiles are valid", [VENV, "dd.py", "profiles", "--check"], None))
-    steps.append(("VRAM figures agree with the catalog", [VENV, "tools/vram_check.py"], None))
-    steps.append(("docs copies agree with their sources", [VENV, "tools/docs_check.py"], None))
-    steps.append(("CLI reference matches the parser", [VENV, "tools/cli_doc.py"], None))
-    steps.append(("MCP doc inventory matches the registry", [VENV, "tools/mcp_doc.py"], None))
-    steps.append(("showcase page is current", [VENV, "tools/build_showcase.py"], None))
-    if any(f.startswith("depthdriver/studio/app/") or f == "tools/build_app.py" for f in files):
-        # The SPA freshness guard (SPA design §3.2): the committed bundle
-        # must be what the committed source builds. Only for changes that
-        # touch the app — Node is a VM-side build tool, and unrelated PRs
-        # never pay for it.
-        steps.append(("studio app bundle is current", [VENV, "tools/build_app.py", "--check"], None))
-    steps.append(("dd check on the fake game", [VENV, "dd.py", "check", "--game", "tests/fixtures/minigame"], None))
     with tempfile.TemporaryDirectory(prefix="dd-check-pr-") as tmp:
         tmp_path = Path(tmp)
-        host = tmp_path / "host.toml"
-        newgame = tmp_path / "newgame"
-        steps.append(("dd check on a fresh dd init",
-                      [VENV, "dd.py", "init", str(newgame), "--name", "CI Game"],
-                      {"DD_HOST_FILE": str(host)}))
-        steps.append(("dd check on the fresh game",
-                      [VENV, "dd.py", "check", "--game", str(newgame)], None))
-        steps.append(("build-list on the fresh game",
-                      [VENV, "dd.py", "build-list", "--game", str(newgame), "--check"], None))
+        # Phase order is shortest-first (#867): the guards (~30s in all)
+        # and the wheel smoke (15s) run before the unit phase (minutes),
+        # so in a combined local run a cheap red surfaces before the long
+        # phase is paid for. In CI the phases are separate parallel jobs
+        # and the order here costs nothing. The e2e chains stay last:
+        # they are the longest phase and the only opt-in one.
+        steps: list[tuple[str, list[str], dict[str, str] | None]] = []
+        if args.only in ("all", "guards"):
+            steps.extend(guard_steps(files, tmp_path))
         for name, cmd, env in steps:
             print(f"== {name}", flush=True)
             if run(cmd, env=env):
                 print(f"check_pr: FAILED at: {name}")
                 return 1
-        print("== wheel build + install smoke", flush=True)
-        if wheel_smoke(tmp_path):
-            print("check_pr: FAILED at: wheel build + install smoke")
-            return 1
-        e2e_steps, e2e_notice = plan_e2e(files, args.e2e,
-                                         tmp_path / "starter", tmp_path / "starter-host.toml")
-        for name, cmd, env in e2e_steps:
+        if args.only in ("all", "guards"):
+            print("== wheel build + install smoke", flush=True)
+            if wheel_smoke(tmp_path):
+                print("check_pr: FAILED at: wheel build + install smoke")
+                return 1
+        if args.only in ("all", "units") and unit_step is not None:
+            name, cmd, env = unit_step
             print(f"== {name}", flush=True)
             if run(cmd, env=env):
                 print(f"check_pr: FAILED at: {name}")
                 return 1
+        e2e_notice = None
+        if args.only == "all":
+            e2e_chains, e2e_notice = plan_e2e(files, args.e2e,
+                                              tmp_path / "starter", tmp_path / "starter-host.toml")
+            if not args.e2e_parallel:
+                # The default stays the serial order the suites have
+                # always run in: the chains flattened into one. The
+                # concurrent run is one flag away (--e2e-parallel) on a
+                # machine that can host two Chromium suites at once.
+                e2e_chains = [[step for chain in e2e_chains for step in chain]]
+            failed = run_step_chains(e2e_chains)
+            if failed is not None:
+                print(f"check_pr: FAILED at: {failed}")
+                return 1
+    if args.only != "all":
+        print(f"check_pr: OK - {args.only} only")
+        return 0
     needed = affected_tests.e2e_needed(files)
-    print(f"check_pr: OK — e2e needed on this change: {'yes' if needed else 'no'}")
+    print(f"check_pr: OK \u2014 e2e needed on this change: {'yes' if needed else 'no'}")
     if e2e_notice:
         print(e2e_notice)
     return 0

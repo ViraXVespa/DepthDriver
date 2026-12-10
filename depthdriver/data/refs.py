@@ -39,9 +39,17 @@ rejected, or an attempt the checks turned back) and, for a rejection, why.
 The generation itself lives in `depthdriver.drivers.ref_fill`; this
 module holds the bookkeeping every surface shares: which gaps are worth
 filling, the auto-accept reading, and the approve/reject verbs.
+
+Slice 6 completes the extensibility the design promised: a game declares
+its own families through the surfaces (the studio editor, the CLI, and
+the MCP tools — all one set of verbs here), and a hand-written references
+note from the pre-pool audits lifts into real pool entries through
+`lift_facet_refs`.
 """
 from __future__ import annotations
 
+import hashlib
+import re
 import shutil
 from pathlib import Path
 
@@ -124,6 +132,129 @@ def families_for_type(families: dict, type_id: str) -> list[dict]:
         if types == "all" or (isinstance(types, list) and type_id in types):
             out.append(fam)
     return out
+
+
+# ---- declaring families: the game's own file, written through the surfaces ----
+#
+# Slice 1 made families two-tier data — a game's depthdriver/ref-families.yaml
+# replaces a shipped family whole or adds its own. Slice 6 gives that file
+# writers: the same declaration can be made from the studio editor, the CLI
+# and the MCP tools, all ending here, so what one surface writes every other
+# reads. The file is the game's; the shipped catalog is never written.
+
+
+def game_families(game: Game) -> list[dict]:
+    """The families the game's own file declares, as written (empty when the
+    game has no ref-families.yaml). Read raw — the merged reading is
+    load_families; this is the editor's view of what the game itself says."""
+    path = game.content / FAMILIES_FILE
+    if not path.is_file():
+        return []
+    doc = yamlio.load(path) or {}
+    problems = validate_schema(doc, "ref-families", FAMILIES_FILE)
+    if problems:
+        raise ValueError("; ".join(problems))
+    return [dict(f) for f in doc.get("families") or []]
+
+
+def families_with_origin(game: Game) -> list[dict]:
+    """Every family in force, with where it comes from: `origin` is
+    "shipped" (DepthDriver's catalog, untouched), "game" (the game's own
+    invention), or "game-replaces" (the game's file replaces the shipped
+    family of that id whole). The editor's and the survey's reading."""
+    own = {f["id"] for f in game_families(game)}
+    shipped = {f["id"] for f in catalog.ref_families().get("families") or []}
+    out = []
+    for fam in load_families(game)["families"]:
+        item = dict(fam)
+        if fam["id"] in own:
+            item["origin"] = "game-replaces" if fam["id"] in shipped else "game"
+        else:
+            item["origin"] = "shipped"
+        out.append(item)
+    return out
+
+
+def validate_family(game: Game, family) -> dict:
+    """One family declaration, checked and normalised, or refused in plain
+    words. The shape is the catalog's: an id, a label, the types it plans
+    for (a list of the game's types, or "all"), and its slots — each an id,
+    a label, the words a fill run would need, and a core mark. Judged by
+    the shipped schema (ids, required keys, nothing extra) and the game's
+    own facts (its types exist; no slot twice)."""
+    if not isinstance(family, dict):
+        raise ValueError("a family is an object with an id, a label, the types it plans "
+                         "for, and its slots")
+    doc = {"schema": FAMILIES_SCHEMA, "families": [family]}
+    problems = validate_schema(doc, "ref-families", "the family")
+    if problems:
+        raise ValueError("; ".join(problems))
+    _check_family(game, family)
+    out: dict = {"id": family["id"], "label": family["label"]}
+    if family.get("about"):
+        out["about"] = family["about"]
+    out["types"] = family["types"]
+    slots = []
+    for slot in family.get("slots") or []:
+        row: dict = {"id": slot["id"], "label": slot["label"]}
+        if slot.get("core"):
+            row["core"] = True
+        if slot.get("words"):
+            row["words"] = slot["words"]
+        slots.append(row)
+    out["slots"] = slots
+    return out
+
+
+def _write_families(game: Game, families: list[dict]) -> dict:
+    """Write the game's own families file whole (tmp-then-replace, so a
+    crash never leaves half a file)."""
+    doc = {"schema": FAMILIES_SCHEMA, "families": families}
+    path = game.content / FAMILIES_FILE
+    path.parent.mkdir(parents=True, exist_ok=True)
+    tmp = path.with_suffix(".yaml.tmp")
+    tmp.write_text(yamlio.dumps(doc), encoding="utf-8")
+    tmp.replace(path)
+    return doc
+
+
+def set_family(game: Game, family) -> dict:
+    """Declare one family in the game's own file: a new id adds a family; an
+    id the game already declares is replaced whole; an id a shipped family
+    carries replaces the shipped one whole for this game (the two-tier rule,
+    now writable). Returns the family as written, with its origin."""
+    checked = validate_family(game, family)
+    families = game_families(game)
+    for i, old in enumerate(families):
+        if old["id"] == checked["id"]:
+            families[i] = checked
+            break
+    else:
+        families.append(checked)
+    _write_families(game, families)
+    shipped = {f["id"] for f in catalog.ref_families().get("families") or []}
+    return {**checked, "origin": "game-replaces" if checked["id"] in shipped else "game"}
+
+
+def remove_family(game: Game, family_id: str) -> dict:
+    """Take one family out of the game's own file. When the game was
+    replacing a shipped family, the shipped one stands again; when the
+    family was the game's own, it is gone. A family the game's file does
+    not declare cannot be removed — refused in plain words (a shipped
+    family can only be replaced, never deleted from the catalog)."""
+    families = game_families(game)
+    kept = [f for f in families if f["id"] != family_id]
+    if len(kept) == len(families):
+        shipped = {f["id"] for f in catalog.ref_families().get("families") or []}
+        if family_id in shipped:
+            raise ValueError(f"the {family_id} family ships with DepthDriver and your game "
+                             f"does not replace it — there is nothing of yours to remove; "
+                             f"declare your own {family_id} in the game to replace it")
+        known = ", ".join(f["id"] for f in load_families(game)["families"]) or "none"
+        raise ValueError(f"no reference family {family_id!r} — the families are: {known}")
+    _write_families(game, kept)
+    shipped = {f["id"] for f in catalog.ref_families().get("families") or []}
+    return {"id": family_id, "restored": family_id in shipped}
 
 
 # ---- the record's pool -----------------------------------------------------------
@@ -1277,6 +1408,174 @@ def seed_ref(store: Store, type_id: str, subject_id: str, name: str,
         entry["slot"] = slot
     _sign(doc, by)
     return store.save(doc, propagate=False)
+
+
+# ---- the facet lift: a hand-written references note becomes record data --------
+#
+# Before the pool existed, the audits gave subjects a hand-declared `refs`
+# facet — two prose fields, `primary` and `pool`, naming the subject's
+# pictures in words. The lift is the one-off helper that turns that note
+# into real pool entries: the primary picture becomes the identity front
+# and the sample source; every picture the pool prose names (a file, or
+# every picture in a named folder) becomes a loose entry. Paths in the
+# note are named from the game's root, the way the style lock names them.
+# The lift only ever lifts pictures it can see: a path that names nothing
+# on disk, or a folder holding no pictures, is reported, not invented; a
+# picture the note names twice (or one already in the pool) is reported
+# as already there. The facet itself is left as written — it stays
+# harmless, and the report says exactly what was taken from it.
+
+_NOTE_PATH = re.compile(r"(?:refs/|depthdriver/subjects/)[^\s,;()\"'<>`]+")
+
+
+def _note_paths(text: str) -> list[str]:
+    """The paths a hand-written note names, in the order it names them:
+    tokens rooted at the game's refs folder or at a subject folder (the
+    two places the audited notes name pictures from), with punctuation
+    that belongs to the sentence stripped off their tails."""
+    out: list[str] = []
+    for match in _NOTE_PATH.finditer(text or ""):
+        token = match.group(0).rstrip(".")
+        while token.endswith(("—", "–")):
+            token = token[:-1].rstrip(".")
+        if token and token not in out:
+            out.append(token)
+    return out
+
+
+def _note_files(game: Game, token: str) -> tuple[list[Path], str | None]:
+    """The pictures one named path stands for: (files, problem). A file
+    names itself; a folder names every picture under it, sorted."""
+    path = game.root / token
+    if path.is_dir():
+        files = sorted(p for p in path.rglob("*")
+                       if p.is_file() and p.suffix.lower() in PIC_EXTS)
+        if not files:
+            return [], f"{token} holds no pictures"
+        return files, None
+    if path.is_file():
+        if path.suffix.lower() not in PIC_EXTS:
+            return [], f"{token} is not a picture"
+        return [path], None
+    return [], f"{token} names nothing on disk"
+
+
+def facet_ref_note(store: Store, type_id: str, subject_id: str) -> dict | None:
+    """A subject's hand-written references note: the `refs` facet's primary
+    and pool prose, when the record carries them. None when it does not —
+    the lift's raw material, and the studio's cue to offer it."""
+    doc = _doc(store, type_id, subject_id)
+    facet = (doc.get("facets") or {}).get("refs")
+    if not isinstance(facet, dict):
+        return None
+    primary = facet.get("primary")
+    pool = facet.get("pool")
+    has_primary = isinstance(primary, str) and bool(primary.strip())
+    has_pool = isinstance(pool, str) and bool(pool.strip())
+    if not has_primary and not has_pool:
+        return None
+    return {"primary": primary if isinstance(primary, str) else "",
+            "pool": pool if isinstance(pool, str) else ""}
+
+
+def lift_facet_refs(store: Store, type_id: str, subject_id: str,
+                    by: str | None = None) -> dict:
+    """Lift a subject's hand-written references note into its pool.
+
+    The primary note's picture (an in-folder copy winning over an outside
+    file with the same bytes) is filed as the identity front and seeded
+    as the sample source; every other picture either note names joins the
+    loose pool. Returns a report — what was lifted, what was already
+    there, and what was skipped with the reason in plain words. A subject
+    with no note, or a note naming no pictures on disk, is reported, not
+    refused: the lift is a helper run over many subjects at once, and one
+    empty note must not stop the rest. Nothing is written when nothing
+    lifts.
+    """
+    doc = _doc(store, type_id, subject_id)
+    report: dict = {"subject": {"id": doc["id"], "type": doc["type"],
+                                "name": doc["name"]},
+                    "sample": None, "lifted": [], "already": [], "skipped": []}
+    note = facet_ref_note(store, type_id, subject_id)
+    if note is None:
+        report["note"] = f"{subject_id} carries no hand-written references note to lift"
+        return report
+    game = store.game
+    # What the pool already holds, by picture: a note naming a picture the
+    # pool already has is answered "already there", never a second entry.
+    pooled: dict[str, dict] = {}
+    for entry in _refs_of(doc)["pool"]:
+        file = _abs(store, str(entry.get("path") or ""))
+        if file.is_file():
+            pooled.setdefault(hashlib.sha256(file.read_bytes()).hexdigest(), entry)
+
+    def add_picture(path: Path) -> tuple[dict, bool]:
+        """One picture into the pool, loose; (entry, added?) — added is
+        False when the pool already held the same picture."""
+        digest = hashlib.sha256(path.read_bytes()).hexdigest()
+        if digest in pooled:
+            return pooled[digest], False
+        add_ref(store, type_id, subject_id, str(path), by=by)
+        doc_now = _doc(store, type_id, subject_id)
+        for entry in _refs_of(doc_now)["pool"]:
+            file = _abs(store, str(entry.get("path") or ""))
+            if file.is_file() and hashlib.sha256(file.read_bytes()).hexdigest() == digest:
+                pooled[digest] = entry
+                return entry, True
+        raise ValueError(f"{path.name} was added but does not read back in the pool")
+
+    def take(path: Path, token: str, as_what: str | None = None) -> dict | None:
+        """Add one picture and record the outcome; the entry, or None."""
+        try:
+            entry, added = add_picture(path)
+        except ValueError as exc:
+            report["skipped"].append({"name": token, "why": str(exc)})
+            return None
+        row = {"path": entry["path"], "from": token}
+        if as_what:
+            row["as"] = as_what
+        report["lifted" if added else "already"].append(row)
+        return entry
+
+    # The primary: every picture its prose names, an in-folder copy first
+    # (it is home already; the outside original is its duplicate).
+    primary_files: list[tuple[str, Path]] = []
+    for token in _note_paths(note["primary"]):
+        files, problem = _note_files(game, token)
+        if problem:
+            report["skipped"].append({"name": token, "why": problem})
+        primary_files += [(token, f) for f in files]
+    if primary_files:
+        folder = subject_folder(store, type_id, subject_id).resolve()
+        primary_files.sort(key=lambda tf: 0 if folder in tf[1].resolve().parents
+                           or tf[1].resolve().parent == folder else 1)
+        token, first = primary_files[0]
+        entry = take(first, token, "the primary reference")
+        if entry is not None:
+            try:
+                doc_now = _doc(store, type_id, subject_id)
+                current = _find_entry(doc_now, str(entry["path"]))
+                if not current.get("family"):
+                    place_ref(store, type_id, subject_id, str(entry["path"]),
+                              family="identity", slot="front", by=by)
+                seed_ref(store, type_id, subject_id, str(entry["path"]), by=by)
+            except ValueError as exc:
+                report["skipped"].append({"name": token, "why": str(exc)})
+        for token2, extra in primary_files[1:]:
+            take(extra, token2, "named in the primary note")
+    # The pool prose: files, and every picture in a named folder.
+    for token in _note_paths(note["pool"]):
+        files, problem = _note_files(game, token)
+        if problem:
+            report["skipped"].append({"name": token, "why": problem})
+            continue
+        for file in files:
+            take(file, token)
+    doc = _doc(store, type_id, subject_id)
+    report["sample"] = _refs_of(doc).get("sample")
+    if not report["lifted"] and not report["already"]:
+        report["note"] = "the note names no pictures on disk — nothing to lift"
+    return report
 
 
 # ---- gap fills: the record of generated fills (slice 4) -----------------------------

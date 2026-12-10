@@ -9,6 +9,10 @@
 # words — lethal and hostile at the hatred end, devoted at the love end, instrumental the neutral
 # hinge — and the list's order is the scale's order, wherever the words are read or shown. A game
 # changes the words by editing the one `values` list per relation.
+# A link may also carry a `phase` ({seq, scope}): one state of a pair that held for a span and was
+# then replaced by the next phase of the pair's one sequence — each phase its own link, under
+# whatever relation held then. Shades that coexisted belong in one link's `stance` list; phases
+# are for succession only.
 # Edit freely; `dd check` validates this file.
 schema: dd.relations/1
 relations:

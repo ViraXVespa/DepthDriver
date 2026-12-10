@@ -12,7 +12,7 @@ import json
 
 from pathlib import Path
 
-from depthdriver import NAME
+from depthdriver import NAME, yamlio
 from depthdriver.config.find import GameNotFound, find_game
 from depthdriver.config.load import load_game
 from depthdriver.core.backends import FilesBackend, SqliteBackend, _marks_rows, copy_store, db_path_for
@@ -22,10 +22,12 @@ from depthdriver.catalog.bricks import resolve_brick
 from depthdriver.core import catalog
 from depthdriver.data import (LORE_EXTS, SOURCES, add_link, add_pair_record, add_ref,
                               add_ref_rule, all_associations, approve_fill, association_feed,
-                              association_words, brick_ref_declaration, create_subject, find,
-                              find_links, find_pair_records, get, graph, linked_flags,
-                              place_ref, ref_tree, reject_fill, remove_pair_record, remove_ref,
-                              remove_ref_rule, rule_feed, rule_words, seed_ref, set_field,
+                              association_words, brick_ref_declaration, create_subject,
+                              families_with_origin, find,
+                              find_links, find_pair_records, get, graph, lift_facet_refs,
+                              linked_flags, place_ref, ref_tree, reject_fill, remove_family,
+                              remove_pair_record, remove_ref, remove_ref_rule, rule_feed,
+                              rule_words, seed_ref, set_family, set_field,
                               subject_fills, subject_ref_rules, tag_pool, type_ref_rules,
                               update_link, upload_lore, use_words,
                               workflow_ref_declaration, write_data_export)
@@ -245,11 +247,35 @@ def _props(rows: list[str] | None) -> dict:
     return out
 
 
+def _phase_arg(args) -> dict | None:
+    """The `link` command's --phase/--phase-scope as the qualifier dict
+    add_link states, or None when no phase was stated."""
+    if args.phase is None:
+        if args.phase_scope:
+            raise ValueError("--phase-scope names a phase's span; say its --phase too")
+        return None
+    phase: dict = {"seq": args.phase}
+    if args.phase_scope:
+        phase["scope"] = args.phase_scope
+    return phase
+
+
+def _phase_words(phase: dict | None) -> str:
+    """A stored phase as words on a printed line: (phase 2: the later
+    chapters), or nothing for a standing link."""
+    if not phase:
+        return ""
+    scope = f": {phase['scope']}" if phase.get("scope") else ""
+    return f" (phase {phase.get('seq')}{scope})"
+
+
 def cmd_link(args) -> int:
     try:
         type_id, subject_id = _split(args.subject)
+        phase = _phase_arg(args)
         doc = add_link(_store(args), type_id, subject_id, args.rel, args.target,
-                       props=_props(args.prop), by=args.by, about=args.about)
+                       props=_props(args.prop), by=args.by, about=args.about,
+                       phase=phase)
     except ValueError as exc:
         print(f"{NAME}: {exc}")
         return 1
@@ -257,7 +283,8 @@ def cmd_link(args) -> int:
         print(json.dumps(doc, indent=1))
     else:
         about = f" about {args.about}" if args.about else ""
-        print(f"linked {args.subject} {args.rel} -> {args.target}{about}")
+        print(f"linked {args.subject} {args.rel} -> {args.target}{about}"
+              f"{_phase_words(phase)}")
     return 0
 
 
@@ -265,7 +292,8 @@ def cmd_link_update(args) -> int:
     try:
         type_id, subject_id = _split(args.subject)
         doc = update_link(_store(args), type_id, subject_id, args.rel, args.target,
-                          props=_props(args.prop), by=args.by, about=args.about)
+                          props=_props(args.prop), by=args.by, about=args.about,
+                          phase=args.phase)
     except ValueError as exc:
         print(f"{NAME}: {exc}")
         return 1
@@ -291,7 +319,8 @@ def cmd_graph(args) -> int:
         arrow = "->" if n["direction"] == "out" else "<-"
         name = f": {n['name']}" if n.get("name") else ""
         about = f" (about {n['about']['type']}/{n['about']['id']})" if n.get("about") else ""
-        print(f"  {n['rel']} {arrow} {n['type']}/{n['id']}{name}{about}")
+        print(f"  {n['rel']} {arrow} {n['type']}/{n['id']}{name}{about}"
+              f"{_phase_words(n.get('phase'))}")
     if not result["neighbours"]:
         print("  (no links)")
     for r in result["subject_of"]:
@@ -314,11 +343,14 @@ def cmd_links(args) -> int:
             return 1
         if sep:
             value = _value(raw)
+    phase: object = args.phase
+    if isinstance(phase, str) and phase.isdigit():
+        phase = int(phase)
     try:
         rows = find_links(_store(args), rel=args.rel, prop=prop, value=value,
                           from_ref=args.from_ref, to_ref=args.to_ref,
                           from_type=args.from_type, to_type=args.to_type,
-                          about_ref=args.about_ref)
+                          about_ref=args.about_ref, phase=phase)
     except ValueError as exc:
         print(f"{NAME}: {exc}")
         return 1
@@ -328,7 +360,7 @@ def cmd_links(args) -> int:
     for r in rows:
         extra = (" " + " ".join(f"{k}={_prop_text(v)}" for k, v in r["props"].items())) if r["props"] else ""
         about = f" about {r['about']['type']}/{r['about']['id']}" if r["about"] else ""
-        print(f"{r['from']['type']}/{r['from']['id']} {r['rel']} -> {r['to']['type']}/{r['to']['id']}{about}{extra}")
+        print(f"{r['from']['type']}/{r['from']['id']} {r['rel']} -> {r['to']['type']}/{r['to']['id']}{about}{_phase_words(r.get('phase'))}{extra}")
     if not rows:
         print("No links match.")
     return 0
@@ -530,6 +562,111 @@ def cmd_refs_seed(args) -> int:
         print(json.dumps(doc["refs"], indent=1))
         return 0
     print(f"{type_id}/{subject_id}'s sample source is now {doc['refs']['sample']}")
+    return 0
+
+
+def _family_origin_words(origin: str) -> str:
+    return {"shipped": "ships with DepthDriver",
+            "game": "declared by this game",
+            "game-replaces": "this game replaces the shipped family"}.get(origin, origin)
+
+
+def _show_family(fam: dict) -> None:
+    """One reference family in words: where it comes from, what it plans
+    for, and its slots."""
+    types = fam.get("types")
+    plans = "every type" if types == "all" else ", ".join(types or [])
+    print(f"  {fam.get('label') or fam['id']} ({fam['id']}) — "
+          f"{_family_origin_words(fam.get('origin', ''))}; plans for {plans}")
+    if fam.get("about"):
+        print(f"    {fam['about']}")
+    for slot in fam.get("slots") or []:
+        core = " (core)" if slot.get("core") else ""
+        print(f"    {slot.get('label') or slot['id']} ({slot['id']}){core}")
+        if slot.get("words"):
+            print(f"      {slot['words']}")
+
+
+def cmd_refs_families(args) -> int:
+    try:
+        families = families_with_origin(_store(args).game)
+    except ValueError as exc:
+        print(f"{NAME}: {exc}")
+        return 1
+    if args.json:
+        print(json.dumps(families, indent=1))
+        return 0
+    print("Reference families:")
+    for fam in families:
+        _show_family(fam)
+    return 0
+
+
+def cmd_refs_family_set(args) -> int:
+    try:
+        path = Path(args.file)
+        try:
+            doc = yamlio.load(path)
+        except OSError as exc:
+            raise ValueError(f"cannot read {args.file}: {exc.strerror or exc}") from None
+        family = doc
+        if isinstance(doc, dict) and "family" in doc:
+            family = doc["family"]
+        elif isinstance(doc, dict) and isinstance(doc.get("families"), list):
+            if len(doc["families"]) != 1:
+                raise ValueError("the file must declare one family")
+            family = doc["families"][0]
+        result = set_family(_store(args).game, family)
+    except ValueError as exc:
+        print(f"{NAME}: {exc}")
+        return 1
+    if args.json:
+        print(json.dumps(result, indent=1))
+        return 0
+    print(f"declared the {result['id']} family ({_family_origin_words(result['origin'])})")
+    return 0
+
+
+def cmd_refs_family_remove(args) -> int:
+    try:
+        result = remove_family(_store(args).game, args.family)
+    except ValueError as exc:
+        print(f"{NAME}: {exc}")
+        return 1
+    if args.json:
+        print(json.dumps(result, indent=1))
+        return 0
+    if result["restored"]:
+        print(f"removed this game's {result['id']} family — the shipped one stands again")
+    else:
+        print(f"removed the {result['id']} family")
+    return 0
+
+
+def cmd_refs_lift_facet(args) -> int:
+    try:
+        type_id, subject_id = _split(args.subject)
+        report = lift_facet_refs(_store(args), type_id, subject_id, by=args.by)
+    except ValueError as exc:
+        print(f"{NAME}: {exc}")
+        return 1
+    if args.json:
+        print(json.dumps(report, indent=1))
+        return 0
+    print(f"lifted {type_id}/{subject_id}'s hand-written references note:")
+    if report.get("note"):
+        print(f"  {report['note']}")
+    if report["sample"]:
+        print(f"  sample source: {report['sample']}")
+    for row in report["lifted"]:
+        as_what = f" as {row['as']}" if row.get("as") else ""
+        print(f"  lifted {row['path']}{as_what} (from {row['from']})")
+    for row in report["already"]:
+        print(f"  already there: {row['path']} (from {row['from']})")
+    for row in report["skipped"]:
+        print(f"  skipped {row['name']}: {row['why']}")
+    if not any(report[key] for key in ("lifted", "already", "skipped")) and not report.get("note"):
+        print("  nothing to lift")
     return 0
 
 
@@ -1034,6 +1171,8 @@ def add_parser(sub) -> None:
     l.add_argument("target", help="the other subject, as type/id")
     l.add_argument("--prop", action="append", help="a link value, key=value (repeat)")
     l.add_argument("--about", help="what the link is about, as type/id: a third subject the link concerns — the link is not to them, and nothing follows it to them")
+    l.add_argument("--phase", type=int, help="make the link a phase of the pair's sequence: its place in the pair's story order (a positive whole number); a pair holds one phase per place, under any relation")
+    l.add_argument("--phase-scope", help="what span the phase covers, in words (a work, a chapter range, an encounter); only with --phase")
     l.add_argument("--game", default=argparse.SUPPRESS)
     l.add_argument("--by", help="who wrote it (default: [me] name in the host file)")
     l.add_argument("--json", action="store_true", help="print the whole record")
@@ -1044,6 +1183,7 @@ def add_parser(sub) -> None:
     lu.add_argument("target", help="the other subject, as type/id")
     lu.add_argument("--prop", action="append", help="a link value, key=value (repeat); the whole new set")
     lu.add_argument("--about", help="which link, when the pair carries several about different subjects: the one about this subject, as type/id")
+    lu.add_argument("--phase", type=int, help="which link, when the pair's links stand at more than one place in its phases: the one at this place in the sequence")
     lu.add_argument("--game", default=argparse.SUPPRESS)
     lu.add_argument("--by", help="who wrote it (default: [me] name in the host file)")
     lu.add_argument("--json", action="store_true", help="print the whole record")
@@ -1061,6 +1201,7 @@ def add_parser(sub) -> None:
     k.add_argument("--to-type", help="only links pointing at this type")
     k.add_argument("--prop", help="only links carrying this prop; as name=value, only links whose prop equals it (or holds it, for a list prop like stance)")
     k.add_argument("--about", dest="about_ref", help="only links about this subject, as type/id: a mention query — the links whose subject matter it is, not the links pointing at it")
+    k.add_argument("--phase", help="only links at a place in a pair's sequence: 'phased' (any phase), a phase number, or 'current' (each pair's latest phase, with standing links always included); unstated, every link answers")
     k.add_argument("--game", default=argparse.SUPPRESS)
     k.add_argument("--json", action="store_true")
     k.set_defaults(fn=cmd_links)
@@ -1151,6 +1292,26 @@ def add_parser(sub) -> None:
     rs.add_argument("--by", help="who wrote it (default: [me] name in the host file)")
     rs.add_argument("--json", action="store_true", help="print the record's refs")
     rs.set_defaults(fn=cmd_refs_seed)
+    rfs = d.add_parser("refs-families", help="show the reference families in force: the shipped set and this game's own declarations, each with where it comes from")
+    rfs.add_argument("--game", default=argparse.SUPPRESS)
+    rfs.add_argument("--json", action="store_true", help="print the families as data")
+    rfs.set_defaults(fn=cmd_refs_families)
+    rfset = d.add_parser("refs-family-set", help="declare one reference family in the game's own ref-families.yaml, from a YAML file holding the family (an id, a label, the types it plans for, and its slots); a shipped family's id replaces the shipped one whole")
+    rfset.add_argument("file", help="the YAML file holding the one family declaration")
+    rfset.add_argument("--game", default=argparse.SUPPRESS)
+    rfset.add_argument("--json", action="store_true", help="print the family as written")
+    rfset.set_defaults(fn=cmd_refs_family_set)
+    rfrem = d.add_parser("refs-family-remove", help="take one family out of the game's own ref-families.yaml (a shipped family it replaced stands again; a shipped family itself can only be replaced, never removed)")
+    rfrem.add_argument("family", help="the family's id")
+    rfrem.add_argument("--game", default=argparse.SUPPRESS)
+    rfrem.add_argument("--json", action="store_true", help="print the outcome")
+    rfrem.set_defaults(fn=cmd_refs_family_remove)
+    rlf = d.add_parser("refs-lift-facet", help="lift a subject's hand-written references note (its refs facet's primary and pool prose) into real pool entries: the primary picture becomes the identity front and the sample source, the pool's pictures join the loose pool")
+    rlf.add_argument("subject", help="the subject, as type/id")
+    rlf.add_argument("--game", default=argparse.SUPPRESS)
+    rlf.add_argument("--by", help="who wrote it (default: [me] name in the host file)")
+    rlf.add_argument("--json", action="store_true", help="print the lift report")
+    rlf.set_defaults(fn=cmd_refs_lift_facet)
     rl = d.add_parser("refs-rules", help="show a subject's Situations (selection rules) — its own and its type's — each in words, with the pictures it would feed")
     rl.add_argument("subject", help="the subject, as type/id")
     rl.add_argument("--game", default=argparse.SUPPRESS)
