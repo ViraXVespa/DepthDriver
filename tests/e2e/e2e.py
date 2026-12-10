@@ -2085,23 +2085,34 @@ def spa_tap(locator) -> None:
 
 
 def spa_open_toparea(page) -> None:
-    """Stand the Smoke top area open. Scrolling into the results
-    collapses it to the bar (issue #1027) — the watcher line, the
-    verdict and the one combined bar stand; the filter chips and
-    the view toggles fold away — so a step that reads or works
-    those fields opens the area first, with the same Expand tap a
-    person makes. The tap is a plain evaluate click: the button
-    stands in the sticky bar, already on screen, and the page must
-    not move for it. A step that opens the area by hand keeps it
-    open while scrolled (the surface never shuts a deliberate
-    opening), so one call covers the step's later reads too."""
+    """Stand the Smoke top area open AND held. Scrolling into the
+    results collapses it to the bar (issue #1027) — the watcher
+    line, the verdict and the one combined bar stand; the filter
+    chips and the view toggles fold away — so a step that reads or
+    works those fields opens the area first. Merely standing open
+    is not enough: an area nobody has touched still belongs to the
+    scroll and folds again at the step's first scroll down, taking
+    the fields away mid-step. The surface's own latch is its
+    button — a state the button sets is never moved by scrolling —
+    so the step takes the area in hand through the button: Expand
+    when it stands shut; Collapse then Expand when it already
+    stands open, which ends in the same held-open state a person
+    who pressed Expand is in. The taps are plain evaluate clicks:
+    the button stands in the sticky bar, already on screen, and
+    the page must not move for them."""
     btn = page.locator(".smoke-toparea-bar button")
-    if btn.get_attribute("aria-expanded") == "false":
-        btn.evaluate("el => el.click()")
+
+    def wait_state(want: str) -> None:
         for _ in range(12):
-            if btn.get_attribute("aria-expanded") == "true":
-                break
+            if btn.get_attribute("aria-expanded") == want:
+                return
             page.wait_for_timeout(200)
+
+    if btn.get_attribute("aria-expanded") == "true":
+        btn.evaluate("el => el.click()")
+        wait_state("false")
+    btn.evaluate("el => el.click()")
+    wait_state("true")
     assert btn.get_attribute("aria-expanded") == "true", \
         "the top area did not open"
 
