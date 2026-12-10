@@ -368,6 +368,22 @@ class McpCase(unittest.TestCase):
         self.assertIn("is not in idle, walk, jump", got["text"])
         self.assertEqual(self.store.load("hero")["sections"]["animation"]["data"]["clips"],
                          ["idle", "jump"], "a refused set writes nothing")
+
+    def test_set_pictures_section(self):
+        entries = [{"file": "pictures/hero-idle.png", "status": "pending",
+                    "provenance": {"source": "run 12"}}]
+        doc = self.call("set", {"type": "hero", "id": "hero", "path": "sections.pictures.pictures",
+                                "value": entries}, write=True)
+        self.assertEqual(doc["sections"]["pictures"]["data"]["pictures"], entries)
+        got = self.call("get", {"type": "hero", "id": "hero"})
+        self.assertEqual(got["sections"]["pictures"]["data"]["pictures"], entries)
+        got = self.call("set", {"type": "hero", "id": "hero", "path": "sections.pictures.pictures",
+                                "value": [{"status": "pending"}]}, write=True)
+        self.assertTrue(got.get("isError"))
+        self.assertIn("each picture needs its file", got["text"])
+        self.assertEqual(self.store.load("hero")["sections"]["pictures"]["data"]["pictures"],
+                         entries, "a refused set writes nothing")
+
     def test_create_lands_a_readable_subject(self):
         doc = self.call("create", {"type": "hero", "name": "Brave Knight"}, write=True)
         self.assertEqual((doc["type"], doc["id"], doc["name"]), ("hero", "brave-knight", "Brave Knight"))

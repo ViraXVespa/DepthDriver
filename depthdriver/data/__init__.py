@@ -518,6 +518,40 @@ def set_chain_edits(store: Store, type_id: str, subject_id: str, edits: object,
     return store.save(doc, propagate=False)
 
 
+def set_pictures(store: Store, doc: dict, field_key: str, value: object,
+                 by: str | None = None) -> dict:
+    """Set the pictures section's entries (`sections.pictures.pictures`).
+
+    The pictures section is the registry of the pictures a subject has had
+    made: each entry names its file and carries the standing the run left
+    it in — its status, its provenance, a pose or a note — in the entry's
+    own keys. No type declares it as a step: it rides beside the steps'
+    sections on any subject, the registry a production writes as its
+    pictures land, so this is the one `sections.` path whose field is
+    built in rather than read from the type file. (A type that does
+    declare a `pictures` step keeps its own declared fields; this path
+    serves the types that don't.) The value is the whole entries list,
+    checked the way the store checks its own picture lists — a list of
+    entries, each naming its file in words, the ref pool's rule — checked
+    here directly rather than through `check_value`: a declared table's
+    rows must fit its columns, while a registry entry's keys are the
+    record's own and pass as they stand. Anything else is refused in
+    plain words and nothing is written.
+    """
+    if field_key != "pictures":
+        raise ValueError(f"the pictures section holds only its pictures: "
+                         f"there is no field {field_key!r} to set")
+    if not isinstance(value, list) or any(not isinstance(e, dict) for e in value):
+        raise ValueError("pictures.pictures: want a list of rows")
+    for i, entry in enumerate(value):
+        if not isinstance(entry.get("file"), str) or not entry["file"].strip():
+            raise ValueError(f"pictures.pictures row {i + 1}: each picture needs its file, in words")
+    section = doc.setdefault("sections", {}).setdefault("pictures", {"data": {}})
+    section.setdefault("data", {})["pictures"] = value
+    _sign(doc, by)
+    return store.save(doc, propagate=False)
+
+
 def set_section_field(store: Store, type_id: str, subject_id: str, step: str,
                       field_key: str, value: object, by: str | None = None) -> dict:
     """Set one field of one step's section (`sections.dialog.lines`).
@@ -527,10 +561,13 @@ def set_section_field(store: Store, type_id: str, subject_id: str, step: str,
     value must fit the field the step declares, checked with the same
     `check_value` a facet field goes through; anything else is refused in
     plain words and nothing is written. The section's other fields are left
-    as they are.
+    as they are. The one section no type declares — the pictures registry —
+    goes through `set_pictures` instead.
     """
     doc = get(store, type_id, subject_id)
     if step not in store.game.steps(type_id):
+        if step == "pictures":
+            return set_pictures(store, doc, field_key, value, by=by)
         raise ValueError(f"{type_id} has no step {step!r}")
     spec = store.game.step_spec(type_id, step)
     fields = {f["key"]: f for f in spec.get("fields") or [] if f.get("key")}
@@ -551,8 +588,9 @@ def set_field(store: Store, type_id: str, subject_id: str, path: str,
     The value must fit the field the type declares; anything else is refused
     in plain words and nothing is written. The path `chain.edits` sets the
     subject's chain edits instead (a list of changes; see `set_chain_edits`),
-    and `sections.<step>.<field>` sets one field of a step's section (see
-    `set_section_field`).
+    `sections.<step>.<field>` sets one field of a step's section (see
+    `set_section_field`), and `sections.pictures.pictures` sets the
+    subject's picture registry (see `set_pictures`).
     """
     if path and path.strip() == "chain.edits":
         return set_chain_edits(store, type_id, subject_id, value, by=by)
