@@ -2510,11 +2510,13 @@ def real_mode_scenario(p, browser, game: Path, shots: Path, tag: str) -> Run:
             # sentence.
             verdict = pg.locator(".smoke-verdict").inner_text()
             assert "2 need your eyes" in verdict, verdict
-            assert spa_pool_labels(pg, "Reviewed") == [labels["workflow:guide-redraw"]]
             band = spa_pool(pg, "Reviewed")
             assert band is not None and band.evaluate("d => d.open") is False, \
                 "the Reviewed band does not start folded shut"
-            spa_tap(band.locator(":scope > summary"))
+            # Reading the band's labels opens it (the helper's
+            # contract) — the folded-shut read above is taken first,
+            # off the band as the page landed.
+            assert spa_pool_labels(pg, "Reviewed") == [labels["workflow:guide-redraw"]]
             crow = band.locator(".smoke-row",
                                 has=pg.locator(f'b:text-is("{labels["workflow:guide-redraw"]}")'))
             assert crow.locator(":scope > .row.between .badge").count() == 1
@@ -4488,22 +4490,24 @@ def real_mode_scenario(p, browser, game: Path, shots: Path, tag: str) -> Run:
                     wpg.wait_for_timeout(300)
                     wgrp = wpg.locator("details.smoke-group",
                                        has=wpg.locator(f'b:text-is("{rows[stills[0].workflows[0]]["label"]}")'))
-            # The group's pictures are lazy here too: bring each
-            # unloaded one to the viewport in turn until all stand
-            # loaded (a picture below the fold cannot complete
-            # until something scrolls to it).
+            # The wait covers the results area's pictures, as on
+            # the phone page: the group's other pictures stand
+            # inside folds that start shut (the prompt fold's
+            # given side), and a lazy picture inside a shut fold
+            # cannot complete until the fold opens — it is not
+            # part of what this comparison shows.
             for _ in range(40):
                 if wgrp.evaluate(
-                        "el => [...el.querySelectorAll('img')]"
+                        "el => [...el.querySelectorAll('.smoke-results-area img')]"
                         ".every(i => i.complete && i.naturalWidth > 0)"):
                     break
                 wgrp.evaluate(
-                    "el => { const i = [...el.querySelectorAll('img')]"
+                    "el => { const i = [...el.querySelectorAll('.smoke-results-area img')]"
                     ".find(i => !(i.complete && i.naturalWidth > 0));"
                     " if (i) i.scrollIntoView({block: 'center'}); }")
                 wpg.wait_for_timeout(250)
             assert wgrp.evaluate(
-                "el => [...el.querySelectorAll('img')]"
+                "el => [...el.querySelectorAll('.smoke-results-area img')]"
                 ".every(i => i.complete && i.naturalWidth > 0)"), \
                 "the group's pictures never finished loading on the wide page"
             wpg.wait_for_timeout(300)
