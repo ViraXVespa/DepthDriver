@@ -74,6 +74,48 @@ export function Smoke() {
   const [reviewKind, setReviewKind] = useState<ReviewKind>("one");
   const [groupBy, setGroupBy] = useState<GroupBy>("method");
   const [topOpen, setTopOpen] = useState(true);
+  // Issue #1027: the scrolled state is the collapsed state — one
+  // state with two doors into it. Scrolling into the results
+  // collapses the top area to the bar (watcher line, verdict line,
+  // the one combined bar); the Collapse button collapses it by
+  // hand. A collapse the scroll made is undone by returning to the
+  // top of the page; a collapse made by hand stands until the
+  // Expand control is pressed; and an area opened by hand while
+  // scrolled stays open until the page next returns to the top —
+  // the scroll never fights a deliberate tap.
+  const topCollapseCause = useRef<"scroll" | "hand" | null>(null);
+  const topOpenedWhileScrolled = useRef(false);
+  useEffect(() => {
+    const SHRINK_AT = 120; // scrolled into the results
+    const TOP_AT = 8; // back at the top of the page
+    const onScroll = () => {
+      const y = window.scrollY;
+      if (y <= TOP_AT) {
+        topOpenedWhileScrolled.current = false;
+        if (topCollapseCause.current === "scroll") {
+          topCollapseCause.current = null;
+          setTopOpen(true);
+        }
+      } else if (y > SHRINK_AT && !topOpenedWhileScrolled.current
+        && topCollapseCause.current !== "hand") {
+        topCollapseCause.current = "scroll";
+        setTopOpen(false);
+      }
+    };
+    window.addEventListener("scroll", onScroll, { passive: true });
+    return () => window.removeEventListener("scroll", onScroll);
+  }, []);
+  const toggleTop = () => {
+    if (topOpen) {
+      topCollapseCause.current = "hand";
+      topOpenedWhileScrolled.current = false;
+      setTopOpen(false);
+    } else {
+      topCollapseCause.current = null;
+      topOpenedWhileScrolled.current = window.scrollY > 8;
+      setTopOpen(true);
+    }
+  };
   const [currentId, setCurrentId] = useState<string | null>(null);
   const [groupOpen, setGroupOpen] = useState<string | null>(null);
   const queueOrderRef = useRef<string[]>([]);
@@ -567,13 +609,15 @@ export function Smoke() {
               type="button"
               className="btn small-btn ghost"
               aria-expanded={topOpen}
-              onClick={() => setTopOpen((open) => !open)}
+              onClick={toggleTop}
             >
               {topOpen ? "Collapse" : "Expand"}
             </button>
           </div>
-          {topOpen ? (
-            <>
+          {/* The bar stands in both states (issue #1027): the
+              watcher line, the verdict line and the one combined
+              bar are the collapsed area's whole content — the
+              fields below them are what the collapse folds away. */}
           <p className={`smoke-watcher-line${watcherWarn ? " warn" : ""}`}>
             {heartbeat && status.key !== "blocked" ? (
               // The watcher-alive dot: the surface's one magenta
@@ -612,6 +656,8 @@ export function Smoke() {
               />
             ))}
           </div>
+          {topOpen ? (
+            <>
           <div className="smoke-filters">
             <div className="chips-pick">
               {CATEGORIES.map((cat) => (
@@ -664,15 +710,7 @@ export function Smoke() {
             </div>
           </div>
             </>
-          ) : (
-            <p className="smoke-toparea-collapsed-line">
-              {verdictPrefix}
-              {verdictClause}
-              {verdictRest}
-              {" — "}
-              {watcherLine}
-            </p>
-          )}
+          ) : null}
         </header>
 
         {queue.length ? (
