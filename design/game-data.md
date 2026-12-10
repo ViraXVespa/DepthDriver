@@ -337,7 +337,11 @@ mostly prose in `design/`.
   about this pair", either direction — wrapped by `dd data pairs` and the MCP read-only `pairs`
   tool, answering identically on the same store. `graph` carries a subject's records under their
   own `pair_records` key (both directions computed), outside its neighbours, and `find_links` never
-  returns a pair record under any filter. Pair records are not a truth-maintenance system: no
+  returns a pair record under any filter. The game data export carries them too (§3.7): each
+  subject's stored records ride verbatim under that subject's own `pair_records` key in
+  `data.json`, beside its `links` and never inside them, so a consumer reading relations from
+  the export sees the checked-pair claims as well as the links. Pair records are not a
+  truth-maintenance system: no
   inference, no transitivity, no auto-expiry, and no "undecided" claim word — a record is a
   finished check, not a parking lot for an unmade modelling decision.
 - A subject's step changes are data too: `dd data set <type>/<id> chain.edits '<json list>'` replaces the
@@ -441,8 +445,9 @@ there. Anything an agent may need to tune is made easy through a few CLI calls (
   entries). Generated files carry a "generated, do not edit" header, and CI fails when they are stale, like
   `BUILD.md`.
 - **Shipped** as `dd data export` (the name §3.5 already used): it writes one JSON file, `data.json`, in the
-  game's export folder, holding every subject's facets and links in id order (schema `dd.data-export/1`; the
-  MCP server wraps it as `export_data`). The generated marker is a field in the document (JSON has no
+  game's export folder, holding every subject's facets, links and pair records in id order (schema
+  `dd.data-export/1`; the MCP server wraps it as `export_data`). Pair records ride under each subject's
+  own `pair_records` key, beside its `links` and never inside them. The generated marker is a field in the document (JSON has no
   comments), and the document carries no timestamps, so an unchanged game exports the same bytes. `dd check`
   fails when the export is missing (for a game with subjects) or out of date, the way stale generated files
   fail elsewhere. The art export stays per subject behind the export index, unchanged. Not built: `.po`
