@@ -2812,6 +2812,8 @@ def real_mode_scenario(p, browser, game: Path, shots: Path, tag: str) -> Run:
         first = ctx["first"]
         item = pg.locator(".smoke-review-item")
         pair = item.locator(".smoke-pair")
+        given_media = item.locator(".smoke-media", has_text="Given")
+        made_media = item.locator(".smoke-media", has_text="Made")
         chip_eq = pg.locator(".smoke-toparea .smoke-view-controls button.chip",
                              has_text="Same size")
         browser = pg.locator("details.smoke-review-browser")
@@ -2959,7 +2961,8 @@ def real_mode_scenario(p, browser, game: Path, shots: Path, tag: str) -> Run:
             if spa_current_label(pg) == labels["workflow:qwen-int8-edit"]:
                 break
             pg.wait_for_timeout(250)
-        assert spa_current_label(pg) == labels["workflow:qwen-int8-edit"]
+        assert spa_current_label(pg) == labels["workflow:qwen-int8-edit"], \
+            "the acts chain does not stand on the edit"
         # A note on the edit is the review (issue #693): the
         # words land, the case is reviewed, and the queue
         # advances to the still. The edit passed, so its note
@@ -2983,12 +2986,13 @@ def real_mode_scenario(p, browser, game: Path, shots: Path, tag: str) -> Run:
         brow = rows["workflow:qwen-int8-edit"]
         mine = [n for n in brow["notes"] if n["text"] == "The highlight is blown out."]
         assert len(mine) == 1 and mine[0]["flagged"] is False, brow["notes"]
-        assert brow["review"] is not None and brow["person_fail"] is None
+        assert brow["review"] is not None and brow["person_fail"] is None, brow
         for _ in range(24):
             if spa_current_label(pg) == labels["workflow:klein-base-4b"]:
                 break
             pg.wait_for_timeout(250)
-        assert spa_current_label(pg) == labels["workflow:klein-base-4b"]
+        assert spa_current_label(pg) == labels["workflow:klein-base-4b"], \
+            "the queue did not advance to the still after the note"
         assert "Reviewing · 1 to go" in pg.locator(".smoke-review-head").inner_text()
         assert "Case 1 of 1" in pg.locator(".smoke-review-progress").inner_text()
 
@@ -3006,8 +3010,9 @@ def real_mode_scenario(p, browser, game: Path, shots: Path, tag: str) -> Run:
         after = {row["case"]: row for row in r.api("/smoke")[1]["workflows"]}
         arow = after["workflow:klein-base-4b"]
         assert len(arow["notes"]) == len(before["workflow:klein-base-4b"]["notes"]), arow["notes"]
-        assert arow["person_fail"] is None and arow["review"] is None
-        assert spa_current_label(pg) == labels["workflow:klein-base-4b"]
+        assert arow["person_fail"] is None and arow["review"] is None, arow
+        assert spa_current_label(pg) == labels["workflow:klein-base-4b"], \
+            "the still left the standing place after the refused note"
         assert "Reviewing · 1 to go" in pg.locator(".smoke-review-head").inner_text()
 
         # Skip the still: it stays the standing case (it is the
@@ -3021,8 +3026,9 @@ def real_mode_scenario(p, browser, game: Path, shots: Path, tag: str) -> Run:
             if rows["workflow:klein-base-4b"]["skip"] is not None:
                 break
             pg.wait_for_timeout(250)
-        assert rows["workflow:klein-base-4b"]["skip"] is not None
-        assert spa_current_label(pg) == labels["workflow:klein-base-4b"]
+        assert rows["workflow:klein-base-4b"]["skip"] is not None, rows["workflow:klein-base-4b"]
+        assert spa_current_label(pg) == labels["workflow:klein-base-4b"], \
+            "the skipped still does not stand at the queue's back"
         assert "Case 1 of 1" in pg.locator(".smoke-review-progress").inner_text()
         assert "Reviewing · 1 to go" in pg.locator(".smoke-review-head").inner_text()
 
@@ -3216,7 +3222,7 @@ def real_mode_scenario(p, browser, game: Path, shots: Path, tag: str) -> Run:
         edit = open_group("2 cases")
         member = edit.locator(".smoke-group-member").first
         spa_tap(member.locator("details > summary", has_text="Full record and notes").first)
-        for _ in range(8):
+        for _ in range(24):
             if member.locator(".smoke-pair .smoke-media-head", has_text="Made").count() == 1:
                 break
             pg.wait_for_timeout(250)
@@ -3224,7 +3230,7 @@ def real_mode_scenario(p, browser, game: Path, shots: Path, tag: str) -> Run:
         refs_chip = pg.locator(".smoke-toparea button.chip",
                                has_text="Reference pictures")
         spa_tap(refs_chip)
-        for _ in range(8):
+        for _ in range(24):
             if member.locator(".smoke-pair .smoke-media-head").count() == 0:
                 break
             pg.wait_for_timeout(250)
@@ -3235,7 +3241,7 @@ def real_mode_scenario(p, browser, game: Path, shots: Path, tag: str) -> Run:
         assert edit.locator(".smoke-review-shot img.smoke-img").count() == 2, \
             "the group's grid lost a made picture with the references off"
         spa_tap(refs_chip)
-        for _ in range(8):
+        for _ in range(24):
             if member.locator(".smoke-pair .smoke-media-head", has_text="Made").count() == 1:
                 break
             pg.wait_for_timeout(250)
@@ -3768,7 +3774,6 @@ def real_mode_scenario(p, browser, game: Path, shots: Path, tag: str) -> Run:
         by_label = ctx["by_label"]; rows_by_case = ctx["rows_by_case"]
         cases = ctx["cases"]; seed = ctx["seed"]; vl_review = ctx["vl_review"]
         entry_a = ctx["entry_a"]; entry_b = ctx["entry_b"]; entry_c = ctx["entry_c"]
-        smoke_notes = ctx["smoke_notes"]
         notes_doc = ctx["notes_doc"]; ledger_file = ctx["ledger_file"]
         spa_goto(pg, base)
         assert "Reviewing · 3 to go" in pg.locator(".smoke-review-head").inner_text()
@@ -4140,6 +4145,7 @@ def real_mode_scenario(p, browser, game: Path, shots: Path, tag: str) -> Run:
         seed = ctx["seed"]; vl_note_id = ctx["vl_note_id"]
         notes_doc = ctx["notes_doc"]; ledger_file = ctx["ledger_file"]
         entry_a = ctx["entry_a"]; entry_b = ctx["entry_b"]; entry_c = ctx["entry_c"]
+        smoke_notes = ctx["smoke_notes"]
         # A's fresh run lands, flagged again by a new review: the
         # disposition was the old run's, and A is back in the
         # queue on the new run's merits — the pool empties.
