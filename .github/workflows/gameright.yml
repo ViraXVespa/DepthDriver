@@ -50,6 +50,14 @@ jobs:
 
   roadmap:
     runs-on: ubuntu-latest
+    # Derivation (GameRight #260, DD issue #898): the check reads the
+    # board through `gh` — the cited issues' live states — so this job
+    # carries issues: read and hands the step the run's token. Without
+    # them the check cannot read, falls back to the source's stored
+    # status, and a derived render reads as stale against it.
+    permissions:
+      contents: read
+      issues: read
     steps:
       - uses: actions/checkout@v4
         with:
@@ -75,6 +83,8 @@ jobs:
         run: python3 -m pip install "gameright==0.2.1"
       - name: Check the roadmap
         if: steps.gate.outputs.run == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: gameright doc roadmap check --root .
 
   code-map:
