@@ -91,6 +91,22 @@ class Glb(unittest.TestCase):
             Path(d, "junk.glb").write_bytes(b"nope")
             cli("check", str(Path(d, "junk.glb")), expect=2)
 
+    def test_the_preview_reads_the_same_document(self):
+        # One container reader: the preview's chunk split and read_chunks
+        # both come back with the document parse_glb produced. The writer
+        # names a scene (issue #1034); the reader returns that document.
+        from depthdriver.mesh import preview
+        with tempfile.TemporaryDirectory() as d:
+            path = Path(d, "body.glb")
+            glb.write_glb(path, *strip(0, 2))
+            data = path.read_bytes()
+            doc, blob = glb.parse_glb(data)
+            pdoc, pblob = preview._chunks(data)
+            self.assertEqual((pdoc, pblob), (doc, blob))
+            self.assertEqual(glb.read_chunks(path), (doc, blob))
+            self.assertIn("meshes", doc)
+            self.assertEqual(doc["scenes"], [{"nodes": [0]}])
+
     def test_a_written_file_names_a_scene_and_a_node(self):
         # Importers instantiate the default scene. A document that lists a
         # mesh and nothing else imports as an empty file (issue #1034).
