@@ -4548,6 +4548,7 @@ class NotesTests(unittest.TestCase):
         self.assertIsNone(row["person_fail"])
         self.assertEqual(cov["person_failed"], 0)
         self.assertEqual(row["flagged"], 1)
+        self.assertEqual(row["vl_flagged"], 0)
 
     def test_a_machines_worded_note_on_a_pass_is_not_a_person_fail(self):
         # The VL review's flag is a model's opinion, however it is
@@ -4566,6 +4567,26 @@ class NotesTests(unittest.TestCase):
         self.assertIsNone(row["person_fail"])
         self.assertEqual(cov["person_failed"], 0)
         self.assertEqual(cov["vl_flagged"], 2)
+        self.assertEqual(row["flagged"], 2)
+        self.assertEqual(row["vl_flagged"], 2)
+
+    def test_the_row_flag_split_names_a_mixture_as_a_mixture(self):
+        # Issue #1058: the row carries its own author split beside
+        # its flag count, so the face can name the author when the
+        # flags are one author's — and a mixture reads as neither
+        # author's alone (the person's word stands for it).
+        from depthdriver.smoke import notes as notes_mod
+
+        notes_doc = {"schema": notes_mod.SCHEMA, "cases": {}}
+        notes_mod.add(notes_doc, self.case.id,
+                      "VL review flagged this result — the reviewing model answered No.",
+                      flagged=True, by="VL review", entry=self.entry)
+        notes_mod.add(notes_doc, self.case.id, "the pose is wrong",
+                      flagged=True, by="Vira", entry=self.entry)
+        cov = coverage_mod.coverage(self._passed_doc(), notes_doc)
+        row = next(r for r in cov["workflows"] if r["id"] == "klein-base-4b")
+        self.assertEqual(row["flagged"], 2)
+        self.assertEqual(row["vl_flagged"], 1)
 
     def test_resolving_the_note_restores_the_machine_standing(self):
         # The deliberate close-out is the escape: the verdict lifts and
@@ -6469,6 +6490,23 @@ class WatchTests(unittest.TestCase):
         self.assertTrue(waiting)
         self.assertEqual(waiting[-1].get("reason"),
                          "ComfyUI is busy (2 in the queue)")
+
+    def test_the_gate_records_its_countdown_as_the_waiting_reason(self):
+        """Issue #1057: a quiet gate is not a causeless wait. While
+        the window counts down — nothing in the queue, nothing new
+        in history — the waiting record names the posture in plain
+        words, so the studio's line can tell a watcher counting
+        down its quiet window from one stuck waiting for a cause it
+        cannot name; the gate still opens when the window
+        completes."""
+        records: list[dict] = []
+        watcher = self._make_watcher(activity=records.append, idle_seconds=10)
+        self.assertTrue(watcher._wait_for_idle_window("2 owed a run"))
+        waiting = [r for r in records if r["kind"] == "waiting"]
+        self.assertTrue(waiting)
+        self.assertEqual(waiting[-1].get("reason"),
+                         "nothing is blocking — the quiet window is "
+                         "counting down")
 
     def test_activity_names_the_case_while_it_runs(self):
         """End to end: the gate's wait is recorded first, then the case

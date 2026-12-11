@@ -5317,7 +5317,7 @@
         "workflow_kind": null
       },
       "smooth": {
-        "about": "Makes the four body pictures (front, left, back, right), then the 3D body from the front. Wired and test-covered, but not yet run as one full live sequence \u2014 each part (making the pictures, tuning them, building the body) has been run live on its own.",
+        "about": "Makes the four body pictures (front, left, back, right), then the 3D body from the front. The parts are joined up and covered by tests, and each part \u2014 making the pictures, tuning them, building the body \u2014 has run live on its own, but the whole thing has never run live from start to finish.",
         "family": "image",
         "fields": [
           {
@@ -14925,7 +14925,8 @@
         "review": null,
         "review_state": null,
         "skip": null,
-        "state": "never"
+        "state": "never",
+        "vl_flagged": 0
       },
       {
         "ask": null,
@@ -14944,7 +14945,8 @@
         "review": null,
         "review_state": null,
         "skip": null,
-        "state": "never"
+        "state": "never",
+        "vl_flagged": 0
       },
       {
         "ask": null,
@@ -14963,7 +14965,8 @@
         "review": null,
         "review_state": null,
         "skip": null,
-        "state": "never"
+        "state": "never",
+        "vl_flagged": 0
       },
       {
         "ask": null,
@@ -14982,7 +14985,8 @@
         "review": null,
         "review_state": null,
         "skip": null,
-        "state": "never"
+        "state": "never",
+        "vl_flagged": 0
       },
       {
         "ask": null,
@@ -15001,7 +15005,8 @@
         "review": null,
         "review_state": null,
         "skip": null,
-        "state": "never"
+        "state": "never",
+        "vl_flagged": 0
       },
       {
         "ask": null,
@@ -15020,7 +15025,8 @@
         "review": null,
         "review_state": null,
         "skip": null,
-        "state": "never"
+        "state": "never",
+        "vl_flagged": 0
       },
       {
         "ask": null,
@@ -15039,7 +15045,8 @@
         "review": null,
         "review_state": null,
         "skip": null,
-        "state": "never"
+        "state": "never",
+        "vl_flagged": 0
       },
       {
         "ask": null,
@@ -15058,7 +15065,8 @@
         "review": null,
         "review_state": null,
         "skip": null,
-        "state": "never"
+        "state": "never",
+        "vl_flagged": 0
       },
       {
         "ask": null,
@@ -15077,7 +15085,8 @@
         "review": null,
         "review_state": null,
         "skip": null,
-        "state": "never"
+        "state": "never",
+        "vl_flagged": 0
       },
       {
         "ask": null,
@@ -15096,7 +15105,8 @@
         "review": null,
         "review_state": null,
         "skip": null,
-        "state": "never"
+        "state": "never",
+        "vl_flagged": 0
       },
       {
         "ask": null,
@@ -15115,7 +15125,8 @@
         "review": null,
         "review_state": null,
         "skip": null,
-        "state": "never"
+        "state": "never",
+        "vl_flagged": 0
       },
       {
         "ask": null,
@@ -15134,7 +15145,8 @@
         "review": null,
         "review_state": null,
         "skip": null,
-        "state": "never"
+        "state": "never",
+        "vl_flagged": 0
       },
       {
         "ask": null,
@@ -15153,7 +15165,8 @@
         "review": null,
         "review_state": null,
         "skip": null,
-        "state": "never"
+        "state": "never",
+        "vl_flagged": 0
       },
       {
         "ask": null,
@@ -15172,7 +15185,8 @@
         "review": null,
         "review_state": null,
         "skip": null,
-        "state": "never"
+        "state": "never",
+        "vl_flagged": 0
       },
       {
         "ask": null,
@@ -15191,7 +15205,8 @@
         "review": null,
         "review_state": null,
         "skip": null,
-        "state": "never"
+        "state": "never",
+        "vl_flagged": 0
       },
       {
         "ask": null,
@@ -15210,7 +15225,8 @@
         "review": null,
         "review_state": null,
         "skip": null,
-        "state": "never"
+        "state": "never",
+        "vl_flagged": 0
       },
       {
         "ask": null,
@@ -15229,7 +15245,8 @@
         "review": null,
         "review_state": null,
         "skip": null,
-        "state": "never"
+        "state": "never",
+        "vl_flagged": 0
       },
       {
         "ask": null,
@@ -15248,7 +15265,8 @@
         "review": null,
         "review_state": null,
         "skip": null,
-        "state": "never"
+        "state": "never",
+        "vl_flagged": 0
       },
       {
         "ask": null,
@@ -15267,7 +15285,8 @@
         "review": null,
         "review_state": null,
         "skip": null,
-        "state": "never"
+        "state": "never",
+        "vl_flagged": 0
       },
       {
         "ask": null,
@@ -15286,7 +15305,8 @@
         "review": null,
         "review_state": null,
         "skip": null,
-        "state": "never"
+        "state": "never",
+        "vl_flagged": 0
       },
       {
         "ask": null,
@@ -15305,7 +15325,8 @@
         "review": null,
         "review_state": null,
         "skip": null,
-        "state": "never"
+        "state": "never",
+        "vl_flagged": 0
       },
       {
         "ask": null,
@@ -15324,7 +15345,8 @@
         "review": null,
         "review_state": null,
         "skip": null,
-        "state": "never"
+        "state": "never",
+        "vl_flagged": 0
       },
       {
         "ask": null,
@@ -15343,7 +15365,8 @@
         "review": null,
         "review_state": null,
         "skip": null,
-        "state": "never"
+        "state": "never",
+        "vl_flagged": 0
       },
       {
         "ask": null,
@@ -15362,7 +15385,8 @@
         "review": null,
         "review_state": null,
         "skip": null,
-        "state": "never"
+        "state": "never",
+        "vl_flagged": 0
       },
       {
         "ask": null,
@@ -15381,7 +15405,8 @@
         "review": null,
         "review_state": null,
         "skip": null,
-        "state": "skipped"
+        "state": "skipped",
+        "vl_flagged": 0
       },
       {
         "ask": null,
@@ -15400,7 +15425,8 @@
         "review": null,
         "review_state": null,
         "skip": null,
-        "state": "never"
+        "state": "never",
+        "vl_flagged": 0
       },
       {
         "ask": null,
@@ -15419,7 +15445,8 @@
         "review": null,
         "review_state": null,
         "skip": null,
-        "state": "never"
+        "state": "never",
+        "vl_flagged": 0
       },
       {
         "ask": null,
@@ -15438,7 +15465,8 @@
         "review": null,
         "review_state": null,
         "skip": null,
-        "state": "never"
+        "state": "never",
+        "vl_flagged": 0
       },
       {
         "ask": null,
@@ -15457,7 +15485,8 @@
         "review": null,
         "review_state": null,
         "skip": null,
-        "state": "never"
+        "state": "never",
+        "vl_flagged": 0
       },
       {
         "ask": null,
@@ -15476,7 +15505,8 @@
         "review": null,
         "review_state": null,
         "skip": null,
-        "state": "never"
+        "state": "never",
+        "vl_flagged": 0
       },
       {
         "ask": null,
@@ -15495,7 +15525,8 @@
         "review": null,
         "review_state": null,
         "skip": null,
-        "state": "never"
+        "state": "never",
+        "vl_flagged": 0
       },
       {
         "ask": null,
@@ -15510,11 +15541,12 @@
         "notes": [],
         "person_fail": null,
         "proof_failed": false,
-        "purpose": "Makes the four body pictures (front, left, back, right), then the 3D body from the front. Wired and test-covered, but not yet run as one full live sequence \u2014 each part (making the pictures, tuning them, building the body) has been run live on its own.",
+        "purpose": "Makes the four body pictures (front, left, back, right), then the 3D body from the front. The parts are joined up and covered by tests, and each part \u2014 making the pictures, tuning them, building the body \u2014 has run live on its own, but the whole thing has never run live from start to finish.",
         "review": null,
         "review_state": null,
         "skip": null,
-        "state": "never"
+        "state": "never",
+        "vl_flagged": 0
       },
       {
         "ask": null,
@@ -15533,7 +15565,8 @@
         "review": null,
         "review_state": null,
         "skip": null,
-        "state": "never"
+        "state": "never",
+        "vl_flagged": 0
       },
       {
         "ask": null,
@@ -15552,7 +15585,8 @@
         "review": null,
         "review_state": null,
         "skip": null,
-        "state": "never"
+        "state": "never",
+        "vl_flagged": 0
       },
       {
         "ask": null,
@@ -15571,7 +15605,8 @@
         "review": null,
         "review_state": null,
         "skip": null,
-        "state": "never"
+        "state": "never",
+        "vl_flagged": 0
       },
       {
         "ask": null,
@@ -15590,7 +15625,8 @@
         "review": null,
         "review_state": null,
         "skip": null,
-        "state": "never"
+        "state": "never",
+        "vl_flagged": 0
       },
       {
         "ask": null,
@@ -15609,7 +15645,8 @@
         "review": null,
         "review_state": null,
         "skip": null,
-        "state": "never"
+        "state": "never",
+        "vl_flagged": 0
       },
       {
         "ask": null,
@@ -15628,7 +15665,8 @@
         "review": null,
         "review_state": null,
         "skip": null,
-        "state": "never"
+        "state": "never",
+        "vl_flagged": 0
       }
     ],
     "cases": {
@@ -16148,7 +16186,8 @@
         "review": null,
         "review_state": null,
         "skip": null,
-        "state": "never"
+        "state": "never",
+        "vl_flagged": 0
       },
       {
         "ask": null,
@@ -16169,7 +16208,8 @@
         "review": null,
         "review_state": null,
         "skip": null,
-        "state": "never"
+        "state": "never",
+        "vl_flagged": 0
       },
       {
         "ask": null,
@@ -16190,7 +16230,8 @@
         "review": null,
         "review_state": null,
         "skip": null,
-        "state": "never"
+        "state": "never",
+        "vl_flagged": 0
       },
       {
         "ask": null,
@@ -16211,7 +16252,8 @@
         "review": null,
         "review_state": null,
         "skip": null,
-        "state": "never"
+        "state": "never",
+        "vl_flagged": 0
       },
       {
         "ask": null,
@@ -16232,7 +16274,8 @@
         "review": null,
         "review_state": null,
         "skip": null,
-        "state": "never"
+        "state": "never",
+        "vl_flagged": 0
       },
       {
         "ask": null,
@@ -16253,7 +16296,8 @@
         "review": null,
         "review_state": null,
         "skip": null,
-        "state": "never"
+        "state": "never",
+        "vl_flagged": 0
       },
       {
         "ask": null,
@@ -16274,7 +16318,8 @@
         "review": null,
         "review_state": null,
         "skip": null,
-        "state": "never"
+        "state": "never",
+        "vl_flagged": 0
       }
     ],
     "reviewers": [],
@@ -16310,7 +16355,8 @@
         "skip": null,
         "state": "never",
         "step": "piece",
-        "type": "customization"
+        "type": "customization",
+        "vl_flagged": 0
       },
       {
         "action": "rig",
@@ -16332,7 +16378,8 @@
         "skip": null,
         "state": "never",
         "step": "animation",
-        "type": "character"
+        "type": "character",
+        "vl_flagged": 0
       },
       {
         "action": "body",
@@ -16354,7 +16401,8 @@
         "skip": null,
         "state": "never",
         "step": "body",
-        "type": "npc"
+        "type": "npc",
+        "vl_flagged": 0
       },
       {
         "action": "body",
@@ -16376,7 +16424,8 @@
         "skip": null,
         "state": "never",
         "step": "model",
-        "type": "enemy"
+        "type": "enemy",
+        "vl_flagged": 0
       },
       {
         "action": "body",
@@ -16398,7 +16447,8 @@
         "skip": null,
         "state": "never",
         "step": "model",
-        "type": "sub-boss"
+        "type": "sub-boss",
+        "vl_flagged": 0
       },
       {
         "action": "body",
@@ -16420,7 +16470,8 @@
         "skip": null,
         "state": "never",
         "step": "model",
-        "type": "boss"
+        "type": "boss",
+        "vl_flagged": 0
       },
       {
         "action": "smooth",
@@ -16436,13 +16487,14 @@
         "notes": [],
         "person_fail": null,
         "proof_failed": false,
-        "purpose": "Makes the four body pictures (front, left, back, right), then the 3D body from the front. Wired and test-covered, but not yet run as one full live sequence \u2014 each part (making the pictures, tuning them, building the body) has been run live on its own.",
+        "purpose": "Makes the four body pictures (front, left, back, right), then the 3D body from the front. The parts are joined up and covered by tests, and each part \u2014 making the pictures, tuning them, building the body \u2014 has run live on its own, but the whole thing has never run live from start to finish.",
         "review": null,
         "review_state": null,
         "skip": null,
         "state": "never",
         "step": "body",
-        "type": "npc"
+        "type": "npc",
+        "vl_flagged": 0
       },
       {
         "action": "smooth",
@@ -16458,13 +16510,14 @@
         "notes": [],
         "person_fail": null,
         "proof_failed": false,
-        "purpose": "Makes the four body pictures (front, left, back, right), then the 3D body from the front. Wired and test-covered, but not yet run as one full live sequence \u2014 each part (making the pictures, tuning them, building the body) has been run live on its own.",
+        "purpose": "Makes the four body pictures (front, left, back, right), then the 3D body from the front. The parts are joined up and covered by tests, and each part \u2014 making the pictures, tuning them, building the body \u2014 has run live on its own, but the whole thing has never run live from start to finish.",
         "review": null,
         "review_state": null,
         "skip": null,
         "state": "never",
         "step": "model",
-        "type": "enemy"
+        "type": "enemy",
+        "vl_flagged": 0
       },
       {
         "action": "smooth",
@@ -16480,13 +16533,14 @@
         "notes": [],
         "person_fail": null,
         "proof_failed": false,
-        "purpose": "Makes the four body pictures (front, left, back, right), then the 3D body from the front. Wired and test-covered, but not yet run as one full live sequence \u2014 each part (making the pictures, tuning them, building the body) has been run live on its own.",
+        "purpose": "Makes the four body pictures (front, left, back, right), then the 3D body from the front. The parts are joined up and covered by tests, and each part \u2014 making the pictures, tuning them, building the body \u2014 has run live on its own, but the whole thing has never run live from start to finish.",
         "review": null,
         "review_state": null,
         "skip": null,
         "state": "never",
         "step": "model",
-        "type": "sub-boss"
+        "type": "sub-boss",
+        "vl_flagged": 0
       },
       {
         "action": "smooth",
@@ -16502,13 +16556,14 @@
         "notes": [],
         "person_fail": null,
         "proof_failed": false,
-        "purpose": "Makes the four body pictures (front, left, back, right), then the 3D body from the front. Wired and test-covered, but not yet run as one full live sequence \u2014 each part (making the pictures, tuning them, building the body) has been run live on its own.",
+        "purpose": "Makes the four body pictures (front, left, back, right), then the 3D body from the front. The parts are joined up and covered by tests, and each part \u2014 making the pictures, tuning them, building the body \u2014 has run live on its own, but the whole thing has never run live from start to finish.",
         "review": null,
         "review_state": null,
         "skip": null,
         "state": "never",
         "step": "model",
-        "type": "boss"
+        "type": "boss",
+        "vl_flagged": 0
       },
       {
         "action": "generate",
@@ -16530,7 +16585,8 @@
         "skip": null,
         "state": "never",
         "step": "views",
-        "type": "building"
+        "type": "building",
+        "vl_flagged": 0
       },
       {
         "action": "generate",
@@ -16552,7 +16608,8 @@
         "skip": null,
         "state": "never",
         "step": "panels",
-        "type": "story-scene"
+        "type": "story-scene",
+        "vl_flagged": 0
       },
       {
         "action": "generate",
@@ -16574,7 +16631,8 @@
         "skip": null,
         "state": "never",
         "step": "art",
-        "type": "decoration"
+        "type": "decoration",
+        "vl_flagged": 0
       },
       {
         "action": "generate",
@@ -16596,7 +16654,8 @@
         "skip": null,
         "state": "never",
         "step": "art",
-        "type": "projectile"
+        "type": "projectile",
+        "vl_flagged": 0
       },
       {
         "action": "generate",
@@ -16618,7 +16677,8 @@
         "skip": null,
         "state": "never",
         "step": "art",
-        "type": "resource"
+        "type": "resource",
+        "vl_flagged": 0
       },
       {
         "action": "generate",
@@ -16640,7 +16700,8 @@
         "skip": null,
         "state": "never",
         "step": "art",
-        "type": "ui"
+        "type": "ui",
+        "vl_flagged": 0
       },
       {
         "action": "generate",
@@ -16662,7 +16723,8 @@
         "skip": null,
         "state": "never",
         "step": "art",
-        "type": "biome"
+        "type": "biome",
+        "vl_flagged": 0
       },
       {
         "action": "body",
@@ -16684,7 +16746,8 @@
         "skip": null,
         "state": "never",
         "step": "model",
-        "type": "character"
+        "type": "character",
+        "vl_flagged": 0
       },
       {
         "action": "edit",
@@ -16706,7 +16769,8 @@
         "skip": null,
         "state": "never",
         "step": "model",
-        "type": "character"
+        "type": "character",
+        "vl_flagged": 0
       }
     ],
     "total": 74,
@@ -16737,7 +16801,8 @@
         "review": null,
         "review_state": null,
         "skip": null,
-        "state": "never"
+        "state": "never",
+        "vl_flagged": 0
       },
       {
         "ask": {
@@ -16765,7 +16830,8 @@
         "review": null,
         "review_state": null,
         "skip": null,
-        "state": "never"
+        "state": "never",
+        "vl_flagged": 0
       },
       {
         "ask": {
@@ -16791,7 +16857,8 @@
         "review": null,
         "review_state": null,
         "skip": null,
-        "state": "never"
+        "state": "never",
+        "vl_flagged": 0
       },
       {
         "ask": {
@@ -16819,7 +16886,8 @@
         "review": null,
         "review_state": null,
         "skip": null,
-        "state": "never"
+        "state": "never",
+        "vl_flagged": 0
       },
       {
         "ask": {
@@ -16849,7 +16917,8 @@
         "review": null,
         "review_state": null,
         "skip": null,
-        "state": "never"
+        "state": "never",
+        "vl_flagged": 0
       },
       {
         "ask": {
@@ -16877,7 +16946,8 @@
         "review": null,
         "review_state": null,
         "skip": null,
-        "state": "never"
+        "state": "never",
+        "vl_flagged": 0
       },
       {
         "ask": {
@@ -16903,7 +16973,8 @@
         "review": null,
         "review_state": null,
         "skip": null,
-        "state": "never"
+        "state": "never",
+        "vl_flagged": 0
       },
       {
         "ask": {
@@ -16931,7 +17002,8 @@
         "review": null,
         "review_state": null,
         "skip": null,
-        "state": "never"
+        "state": "never",
+        "vl_flagged": 0
       },
       {
         "ask": {
@@ -16959,7 +17031,8 @@
         "review": null,
         "review_state": null,
         "skip": null,
-        "state": "never"
+        "state": "never",
+        "vl_flagged": 0
       },
       {
         "ask": {
@@ -16987,7 +17060,8 @@
         "review": null,
         "review_state": null,
         "skip": null,
-        "state": "never"
+        "state": "never",
+        "vl_flagged": 0
       },
       {
         "ask": {
@@ -17017,7 +17091,8 @@
         "review": null,
         "review_state": null,
         "skip": null,
-        "state": "never"
+        "state": "never",
+        "vl_flagged": 0
       },
       {
         "ask": {
@@ -17045,7 +17120,8 @@
         "review": null,
         "review_state": null,
         "skip": null,
-        "state": "never"
+        "state": "never",
+        "vl_flagged": 0
       },
       {
         "ask": {
@@ -17073,7 +17149,8 @@
         "review": null,
         "review_state": null,
         "skip": null,
-        "state": "never"
+        "state": "never",
+        "vl_flagged": 0
       },
       {
         "ask": {
@@ -17101,7 +17178,8 @@
         "review": null,
         "review_state": null,
         "skip": null,
-        "state": "never"
+        "state": "never",
+        "vl_flagged": 0
       },
       {
         "ask": {
@@ -17129,7 +17207,8 @@
         "review": null,
         "review_state": null,
         "skip": null,
-        "state": "never"
+        "state": "never",
+        "vl_flagged": 0
       },
       {
         "ask": {
@@ -17157,7 +17236,8 @@
         "review": null,
         "review_state": null,
         "skip": null,
-        "state": "never"
+        "state": "never",
+        "vl_flagged": 0
       },
       {
         "ask": {
@@ -17185,7 +17265,8 @@
         "review": null,
         "review_state": null,
         "skip": null,
-        "state": "never"
+        "state": "never",
+        "vl_flagged": 0
       },
       {
         "ask": {
@@ -17211,7 +17292,8 @@
         "review": null,
         "review_state": null,
         "skip": null,
-        "state": "never"
+        "state": "never",
+        "vl_flagged": 0
       },
       {
         "ask": {
@@ -17239,7 +17321,8 @@
         "review": null,
         "review_state": null,
         "skip": null,
-        "state": "never"
+        "state": "never",
+        "vl_flagged": 0
       },
       {
         "ask": {
@@ -17267,7 +17350,8 @@
         "review": null,
         "review_state": null,
         "skip": null,
-        "state": "never"
+        "state": "never",
+        "vl_flagged": 0
       },
       {
         "ask": {
@@ -17295,7 +17379,8 @@
         "review": null,
         "review_state": null,
         "skip": null,
-        "state": "never"
+        "state": "never",
+        "vl_flagged": 0
       },
       {
         "ask": {
@@ -17323,7 +17408,8 @@
         "review": null,
         "review_state": null,
         "skip": null,
-        "state": "never"
+        "state": "never",
+        "vl_flagged": 0
       },
       {
         "ask": {
@@ -17354,7 +17440,8 @@
         "review": null,
         "review_state": null,
         "skip": null,
-        "state": "never"
+        "state": "never",
+        "vl_flagged": 0
       },
       {
         "ask": {
@@ -17385,7 +17472,8 @@
         "review": null,
         "review_state": null,
         "skip": null,
-        "state": "never"
+        "state": "never",
+        "vl_flagged": 0
       },
       {
         "ask": {
@@ -17416,7 +17504,8 @@
         "review": null,
         "review_state": null,
         "skip": null,
-        "state": "never"
+        "state": "never",
+        "vl_flagged": 0
       },
       {
         "ask": {
@@ -17444,7 +17533,8 @@
         "review": null,
         "review_state": null,
         "skip": null,
-        "state": "never"
+        "state": "never",
+        "vl_flagged": 0
       },
       {
         "ask": {
@@ -17472,7 +17562,8 @@
         "review": null,
         "review_state": null,
         "skip": null,
-        "state": "never"
+        "state": "never",
+        "vl_flagged": 0
       },
       {
         "ask": {
@@ -17500,7 +17591,8 @@
         "review": null,
         "review_state": null,
         "skip": null,
-        "state": "never"
+        "state": "never",
+        "vl_flagged": 0
       },
       {
         "ask": {
@@ -17526,7 +17618,8 @@
         "review": null,
         "review_state": null,
         "skip": null,
-        "state": "never"
+        "state": "never",
+        "vl_flagged": 0
       },
       {
         "ask": {
@@ -17555,7 +17648,8 @@
         "review": null,
         "review_state": null,
         "skip": null,
-        "state": "never"
+        "state": "never",
+        "vl_flagged": 0
       },
       {
         "ask": {
@@ -17583,7 +17677,8 @@
         "review": null,
         "review_state": null,
         "skip": null,
-        "state": "never"
+        "state": "never",
+        "vl_flagged": 0
       },
       {
         "ask": {
@@ -17611,7 +17706,8 @@
         "review": null,
         "review_state": null,
         "skip": null,
-        "state": "never"
+        "state": "never",
+        "vl_flagged": 0
       },
       {
         "ask": {
@@ -17639,7 +17735,8 @@
         "review": null,
         "review_state": null,
         "skip": null,
-        "state": "never"
+        "state": "never",
+        "vl_flagged": 0
       },
       {
         "ask": {
@@ -17665,7 +17762,8 @@
         "review": null,
         "review_state": null,
         "skip": null,
-        "state": "never"
+        "state": "never",
+        "vl_flagged": 0
       },
       {
         "ask": {
@@ -17691,7 +17789,8 @@
         "review": null,
         "review_state": null,
         "skip": null,
-        "state": "never"
+        "state": "never",
+        "vl_flagged": 0
       },
       {
         "ask": {
@@ -17719,7 +17818,8 @@
         "review": null,
         "review_state": null,
         "skip": null,
-        "state": "never"
+        "state": "never",
+        "vl_flagged": 0
       }
     ]
   },
@@ -18422,7 +18522,7 @@
         "title": "Center and trim a picture on Hero > Body"
       },
       {
-        "about": "Makes the four body pictures (front, left, back, right), then the 3D body from the front. Wired and test-covered, but not yet run as one full live sequence \u2014 each part (making the pictures, tuning them, building the body) has been run live on its own.",
+        "about": "Makes the four body pictures (front, left, back, right), then the 3D body from the front. The parts are joined up and covered by tests, and each part \u2014 making the pictures, tuning them, building the body \u2014 has run live on its own, but the whole thing has never run live from start to finish.",
         "group": "Hero > Body",
         "how": "Run it from the step (the subject's body measures) and check the result looks right.",
         "key": "hero/body/smooth",
