@@ -50,6 +50,26 @@ The loop, per pose:
    blocked on an unmeasured line is named for that, not for a
    deviation its drawings never had.
 
+One failure the per-drawing reads cannot tell from an ordinary miss
+is a guide the generator is not following at all: every drawing
+comes back at the same low overlap and the same wrong size in the
+frame, whatever the seed — the conditioning never reaches the
+drawings (issue #1150: in the Video B remake's final pass the whole
+hammer family redrew full-frame at 12–35% overlap on every seed
+while the walk poses' drawings varied and sometimes landed). The
+loop reads each pose's tries for that shape — no try keeping the
+guide, the best overlap under half what the guide checker asks for,
+and no try taking the guide's size in the frame — and names it in
+plain words, with both runs, in the pose's record and the set's
+problems. A pose whose drawings vary and sometimes land, or one
+that takes the guide's size under a different silhouette (a pose
+redrawn over a sibling pose's guide, whose overlap can never be
+high), is not given the name. The loop still spends the full budget
+on a collapsed pose: with three tries the shape is only provable in
+hindsight, and a pose can land on its last try from a low overlap —
+the naming is the deliverable, and the attempt record stays exactly
+the attempts that were spent.
+
 When every pose is drawn, the finished set faces the proportion gate
 itself (`keyreg.check_proportions`: the spread of the set as
 generated, and the post-registration residuals — the decisive
@@ -74,6 +94,13 @@ from depthdriver.imaging import guidecheck, keyreg
 # distinguish a stubborn pose from an unlucky seed without turning a
 # failing set into an afternoon.
 DEFAULT_ATTEMPTS = 3
+
+# The silhouette overlap under which a drawing counts as not even
+# roughly on its guide: half the agreement the guide checker asks
+# for. One leg of the collapse read (`_guide_collapse`) — a pose is
+# named as a guide the generator is not following only when every
+# leg reads wrong on every try.
+GUIDE_COLLAPSE_MAX_IOU = guidecheck.MIN_IOU / 2
 
 _MEASURES = (("height_share", "the figure's share of the frame"),
              ("head_share", "the crown-to-shoulder share of the figure's height"),
@@ -192,6 +219,66 @@ def _score(guide_check: dict, worst_dev: float, dev_problems: list[str],
             float(guide_check.get("iou") or 0.0), -worst_dev)
 
 
+def _guide_collapse(tries: list[dict], guide_share: float,
+                    band: float) -> dict | None:
+    """Read one pose's tries for a guide the generator is not
+    following (issue #1150). Three legs, all read from the measures
+    the loop already takes, and all three must read wrong on every
+    try before the name is given:
+
+    - no try kept its guide (the guide checker's own verdict);
+    - the best silhouette overlap across the tries stays under
+      `GUIDE_COLLAPSE_MAX_IOU` — no drawing even roughly landed on
+      the guide's silhouette;
+    - no try took the guide's size in the frame: every drawing's
+      figure share sits outside the proportion band around the
+      conditioned guide's own share (a drawing with no figure read
+      at all counts as not having taken it).
+
+    Each leg alone names too much. A drawing can miss the guide
+    check while overlapping it well (its proportions are the miss,
+    not the conditioning); an overlap can stay low while the size
+    lands (a pose redrawn over a sibling pose's guide — the
+    silhouette can never match, but the conditioning demonstrably
+    reached the drawing); and a set where the generator responds to
+    its seeds shows it in at least one try landing. Only when the
+    seed changes nothing — same low overlap, same wrong size, every
+    time — is the honest sentence that the generator is not
+    following this guide. Returns the naming record, or None."""
+    if not tries or any(t["guide_ok"] for t in tries):
+        return None
+    ious = [float(t.get("iou") or 0.0) for t in tries]
+    if max(ious) >= GUIDE_COLLAPSE_MAX_IOU:
+        return None
+    shares: list[float | None] = []
+    for t in tries:
+        row = t.get("landmarks")
+        shares.append(None if row is None else row.get("height_share"))
+    if any(s is not None and abs(s - guide_share) <= band for s in shares):
+        return None
+    iou_words = ", ".join(f"{v:.0%}" for v in ious)
+    share_words = ", ".join("no figure read" if s is None else f"{s:.0%}"
+                            for s in shares)
+    message = (f"the generator is not following this pose's guide: in "
+               f"{len(tries)} {'try' if len(tries) == 1 else 'tries'} the "
+               f"drawings' silhouette overlap with the guide ran {iou_words} "
+               f"— the best, {max(ious):.0%}, is under the "
+               f"{GUIDE_COLLAPSE_MAX_IOU:.0%} that counts as ignoring a guide "
+               f"(half the {guidecheck.MIN_IOU:.0%} the guide checker asks "
+               f"for) — and no drawing took the guide's size in the frame: "
+               f"the figure's share of the frame ran {share_words} against "
+               f"the guide's {guide_share:.0%}, never within the "
+               f"{band * 100:.1f}-point band. More tries on this guide would "
+               f"redraw the same unfollowed drawing; the guide or its "
+               f"conditioning has to change")
+    return {"ious": [round(v, 4) for v in ious],
+            "best_iou": round(max(ious), 4),
+            "iou_floor": GUIDE_COLLAPSE_MAX_IOU,
+            "guide_share": round(guide_share, 4),
+            "shares": [None if s is None else round(s, 4) for s in shares],
+            "message": message}
+
+
 def generate_keyset(poses, *, master, generate, attempts: int = DEFAULT_ATTEMPTS,
                     max_spread: float | None = None, seed: int | None = None,
                     features=None) -> dict:
@@ -253,6 +340,9 @@ def generate_keyset(poses, *, master, generate, attempts: int = DEFAULT_ATTEMPTS
                                                features=features)
         guide_c = warped[0]
         conditioned.append(guide_c)
+        guide_row = keyreg.landmarks(guide_c)
+        guide_share = (guide_row["height_share"] if guide_row
+                       else mrow["height_share"])
         tries: list[dict] = []
         best: tuple[tuple, Image.Image, dict] | None = None
         for n in range(attempts):
@@ -281,6 +371,9 @@ def generate_keyset(poses, *, master, generate, attempts: int = DEFAULT_ATTEMPTS
                 break
         kept = best[2]
         pose_ok = not kept["problems"] and not kept["unmeasured"] and kept["guide_ok"]
+        collapse = _guide_collapse(tries, guide_share, band)
+        if collapse:
+            problems.append(f"pose {name!r}: " + collapse["message"])
         if kept["unmeasured"]:
             problems.append(f"pose {name!r} could not be measured against the "
                             f"master's skeleton in {len(tries)} "
@@ -295,7 +388,8 @@ def generate_keyset(poses, *, master, generate, attempts: int = DEFAULT_ATTEMPTS
                             + "; ".join(why))
         records.append({"name": name, "ok": pose_ok, "attempts": tries,
                         "kept_seed": kept["seed"], "landmarks": kept["landmarks"],
-                        "unmeasured": kept["unmeasured"]})
+                        "unmeasured": kept["unmeasured"],
+                        "guide_collapse": collapse})
         keys.append(best[1])
 
     set_check = keyreg.check_proportions(keys, master=mrow, max_spread=band,
@@ -317,6 +411,11 @@ def generate_keyset(poses, *, master, generate, attempts: int = DEFAULT_ATTEMPTS
             "checked": ["each pose's guide registered onto the master skeleton",
                         "every drawing fitted back onto its conditioned guide "
                         "(silhouette, bounding box, centroid)",
+                        "each pose's guide adherence read across its tries — a "
+                        "pose whose drawings never kept the guide, never "
+                        "overlapped it beyond half the asked-for agreement, and "
+                        "never took its size in the frame is named as a guide "
+                        "the generator is not following",
                         "every drawing's landmarks (crown, shoulder, hip, sole) "
                         "against the master's, measured inside the loop — a line "
                         "compared only where both keys read it the same measured "
