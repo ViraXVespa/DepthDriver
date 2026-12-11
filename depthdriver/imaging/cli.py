@@ -981,10 +981,13 @@ def t_align(a):
     from . import stack
     frames = [imgio.load(p) for p in a.frames]
     ref = imgio.load(a.ref) if a.ref else None
-    out, shifts = stack.align(frames, a.mode, ref, a.alpha_min)
+    out, report = stack.align(frames, a.mode, ref, a.alpha_min)
+    if not any(b["measured"] for b in report["frames"]):
+        raise ValueError(f"align: {report['message']} — " + "; ".join(report["problems"]))
     d = Path(a.out_dir) if a.out_dir else Path(OUT_DIR) / "aligned"
     outs = [_save(f, d / Path(p).name) for f, p in zip(out, a.frames)]
-    return {"mode": a.mode, "shifts": shifts, "outputs": outs}
+    return {"mode": a.mode, "shifts": report["shifts"], "basis": report["frames"], "target": report["target"],
+            "problems": report["problems"], "message": report["message"], "outputs": outs}
 
 
 # ------------------------------------------------------------------ key, tiles
@@ -1013,7 +1016,8 @@ def t_key_figure(a):
     im = imgio.load(a.image)
     out, stats = figurekey.key_figure(im, parse_color(a.ground) if a.ground else None,
                                       _colour_spec_arg(a.protect), tol=a.tol,
-                                      keep_share=a.keep_share)
+                                      keep_share=a.keep_share,
+                                      enclose=a.enclose, dark_ceiling=a.dark_ceiling)
     stats["outputs"] = [_save(out, _out(a, a.image, "figure"))]
     return stats
 
@@ -1029,6 +1033,13 @@ def _setup_key_figure(p):
        help="Manhattan distance from the ground above which a pixel seeds as not-ground")
     _a(p, "--keep-share", type=float, default=0.02,
        help="components at least this share of the largest component's size are kept")
+    _a(p, "--enclose", action="store_true",
+       help="the enclosure route: the --protect colours are locators, not discriminators — "
+            "for a figure standing in scenery wearing its own colours; dark pixels enclosed "
+            "in the region the locators trace are figure, the same colours outside stay "
+            "ground, and where no enclosure can be established the route refuses by name")
+    _a(p, "--dark-ceiling", type=int, default=46,
+       help="enclosure route: a pixel is dark when its brightest channel is at most this (0-255)")
     _out_flag(p)
 
 
@@ -1585,7 +1596,7 @@ tool("Compare", "motion", "how much changes from frame to frame", t_motion, _set
 tool("Stack and frames", "stack", "stack layers into one picture", t_stack, _setup_stack)
 tool("Stack and frames", "sheet", "pack frames into a sheet. Not for cutting a sheet into frames, use split", t_sheet, _setup_sheet)
 tool("Stack and frames", "split", "cut a sheet into frames. Not for packing frames into a sheet, use sheet", t_split, _setup_split)
-tool("Stack and frames", "align", "line frames up on a baseline or centre so a loop does not wobble", t_align, _setup_align)
+tool("Stack and frames", "align", "line frames up on a baseline or centre so a loop does not wobble. The anchor is read from each frame's alpha silhouette and the result carries the basis (anchor, silhouette pixels, residual per frame); a frame that cannot be measured — opaque, so its alpha holds no silhouette, or empty of silhouette — is named with its reason and left where it was, never reported as a measured zero, and when nothing can be measured the tool refuses instead of writing an aligned set", t_align, _setup_align)
 tool("Key and tiles", "key", "remove a flat coloured background (chroma key, any colour)", t_key, _setup_key)
 tool("Key and tiles", "key-figure", "key a figure off a ground by the figure's own protected colours: colours the caller declares are figure even where they match the ground exactly (a black coat on a near-black ground; clothing within the ground's distance of a plum plate), the silhouette closed and the exterior flooded from the border, every dropped mass reported, and a completeness read (protected coverage, extent, landmarks) that fails a fragment in plain words. Not for a flat saturated plate the figure shares no colour with, use key", t_key_figure, _setup_key_figure)
 tool("Key and tiles", "paint-out", "paint set dressing out of a raw generated frame by colour class and grounding, under a keep list: masses the keep colours cover are never painted, and with the tabletop rule a prop resting on the removed piece is restored above its widest row instead of being swallowed with it. Every mass found is reported with what was done and why. Not for keying the figure itself, use key-figure", t_paint_out, _setup_paint_out)

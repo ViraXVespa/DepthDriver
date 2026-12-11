@@ -2541,7 +2541,7 @@ class TerritoryCaseTests(unittest.TestCase):
     moves an action case's fingerprint, these tests fail, which is the
     moment to stop and think about the ledger, not to update the pins.
 
-    The pins have moved exactly nineteen times since, deliberately, and
+    The pins have moved exactly twenty times since, deliberately, and
     each move is recorded here rather than smoothed over. The first was the
     currency fix (issues #346/#347/#386, PR #389), which grew what an
     action case's fingerprint covers — the fixture material it feeds,
@@ -2867,7 +2867,28 @@ class TerritoryCaseTests(unittest.TestCase):
     stands. The old value is kept below as
     PRE_1134_ACTION_FINGERPRINTS so that read is pinned too.
 
-    The twenty-first move is one case's, and it is the strip
+    The twenty-first move is the eleven reviewed cases', and it
+    is the review's identity that moved again, under the
+    fourteenth move's own rule (issue #1083): the clip tools
+    learned to carry a clip's soundtrack instead of stripping
+    it, and the review's media path reads a kept video through
+    those tools — the clip probe is a unit of the review's
+    identity closure, and the probe now reports every stream's
+    duration beside the format's, which is where the clip
+    tools' audio accounting reads a soundtrack's length. The
+    frames the review samples from a kept video are the frames
+    it sampled before, and its verdicts are what they were; but
+    a case's judge part carries the code, not only its
+    behaviour, so the eleven action cases the review reads
+    (generate, icon, variant, tile, wang, body, sound, preview,
+    smooth, cutout, i2v) moved, and the thirteen it never reads
+    did not — the fifteenth move's set, exactly. The entries
+    the laptop holds under the old fingerprints read stale and
+    are owed one re-run and re-review under the review as it
+    now stands. The old values are kept below as
+    PRE_1083_ACTION_FINGERPRINTS so that read is pinned too.
+
+    The twenty-second move is one case's, and it is the strip
     judge's code that moved again: action:flatanim (issue
     #1141). The plate silhouette the strip judge reads through
     (imaging/guidecheck, which the strip verdicts call) learned
@@ -3000,18 +3021,18 @@ class TerritoryCaseTests(unittest.TestCase):
     # judge part carries): an entry the
     # laptop records under one of these reads fresh.
     BASELINE_ACTION_FINGERPRINTS = {
-        'action:generate': '7c4c253198e748bc',
-        'action:icon': '164cff211f6378cd',
-        'action:variant': 'd83b20d06f7fe2d5',
-        'action:tile': '701af66beda1f3a3',
-        'action:wang': 'b9eaa58670af7151',
-        'action:body': '68492bf95d9cfa61',
-        'action:sound': '6292d862176c3f04',
-        'action:preview': '29022d137c1b679d',
-        'action:smooth': 'edfebeebc9a0aebf',
+        'action:generate': 'ea1afd877e65364b',
+        'action:icon': 'ad7ef8e039ed26a6',
+        'action:variant': 'c10ce85cf92660aa',
+        'action:tile': '870ca6c9dc5c1be9',
+        'action:wang': '8d26e8b4482dd4e2',
+        'action:body': 'a6a2303693580c57',
+        'action:sound': '63086d32c2dbbd9e',
+        'action:preview': '796930da7110584a',
+        'action:smooth': 'be9cb434a1ffa3ff',
         'action:flatanim': '1780a608e1be3732',
-        'action:cutout': '3689ac236b71f4f6',
-        'action:i2v': 'f85922483fd1c800',
+        'action:cutout': '398193c9e88584c6',
+        'action:i2v': '249e3b6ed846ac4b',
         'action:pixel': '4c0980de0295839f',
         'action:frame': '12cb5c6030b2f01c',
         'action:majority-vote': '3644946ef7e2ec3b',
@@ -3084,6 +3105,30 @@ class TerritoryCaseTests(unittest.TestCase):
     PRE_1134_ACTION_FINGERPRINTS = {
         'action:flatanim': '5347574800784e31',
     }
+
+    # The fingerprints the eleven reviewed action cases carried
+    # until the #1083 clip audio carry changed the clip probe in
+    # the VL review's identity closure (the probe now reports
+    # every stream's duration beside the format's; the frames
+    # the review samples are unchanged, and so are its
+    # verdicts): entries the laptop recorded under one of these
+    # read stale under the new derivation and are owed one
+    # re-run and re-review under the review as it now stands
+    # (see the class docstring). The thirteen cases the review
+    # never reads carry no review identity and did not move, so
+    # they are not kept here.
+    PRE_1083_ACTION_FINGERPRINTS = {
+        'action:generate': '7c4c253198e748bc',
+        'action:icon': '164cff211f6378cd',
+        'action:variant': 'd83b20d06f7fe2d5',
+        'action:tile': '701af66beda1f3a3',
+        'action:wang': 'b9eaa58670af7151',
+        'action:body': '68492bf95d9cfa61',
+        'action:sound': '6292d862176c3f04',
+        'action:preview': '29022d137c1b679d',
+        'action:smooth': 'edfebeebc9a0aebf',
+        'action:cutout': '3689ac236b71f4f6',
+        'action:i2v': 'f85922483fd1c800',
 
     # The fingerprint action:flatanim carried until the #1141
     # ring-referenced plate silhouette changed the strip judge's
@@ -3540,6 +3585,23 @@ class TerritoryCaseTests(unittest.TestCase):
         self.assertEqual(ledger_mod.validate_doc(doc), [])
         cov = coverage_mod.coverage(doc)
         self.assertEqual(cov["cases"]["action:flatanim"], "stale")
+
+    def test_entries_recorded_before_the_1083_clip_audio_carry_read_stale(self):
+        """The same designed read for the twenty-first move: entries the
+        laptop recorded for the eleven reviewed action cases under
+        their pre-#1083 fingerprints — verdicts the VL review gave
+        when the clip probe in its identity closure reported only a
+        format duration — read stale under the new derivation, so
+        each case is owed one re-run and re-review under the review
+        as it now stands, whose media path reads kept videos through
+        the clip tools as they now stand."""
+        old = self.PRE_1083_ACTION_FINGERPRINTS
+        doc = {"schema": ledger_mod.SCHEMA, "cases": {
+            case_id: self._entry(fp, "pass") for case_id, fp in old.items()}}
+        self.assertEqual(ledger_mod.validate_doc(doc), [])
+        cov = coverage_mod.coverage(doc)
+        for case_id in old:
+            self.assertEqual(cov["cases"][case_id], "stale", case_id)
 
     def test_the_flatanim_entry_recorded_before_the_1105_feature_reader_reads_stale(self):
         """The same designed read for the nineteenth move: the laptop's
