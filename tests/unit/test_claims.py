@@ -133,8 +133,8 @@ class Claim(unittest.TestCase):
         self.assertIn("draft pull request", body)
         self.assertIn("Closes #7", body)
         self.assertIn("every 90 minutes", body)
-        self.assertIn("released at 2 hours", body)
-        self.assertIn("14:00 UTC", body)                    # claimed 12:00 + 2 hours
+        self.assertIn("released at 2½ hours", body)
+        self.assertIn("14:30 UTC", body)                    # claimed 12:00 + 2½ hours
         self.assertIn("/checkin", body)
         self.assertEqual(cl.read_marker(body)[0], "claim")
 
@@ -147,7 +147,7 @@ class Claim(unittest.TestCase):
         self.assertEqual(gh.issues[7]["assignees"], ["ana"])              # one claimant only
         reply = gh.issues[7]["comments"][-1]["body"]
         self.assertIn("@ana", reply)
-        self.assertIn("14:00 UTC", reply)
+        self.assertIn("14:30 UTC", reply)
         self.assertIn("Thanks", reply)
 
     def test_expiry_shown_moves_with_activity(self):
@@ -156,7 +156,7 @@ class Claim(unittest.TestCase):
         c.claim(7, "ana")
         gh.say(7, user("ana"), "still here", at=at(60))
         c.claim(7, "bo")
-        self.assertIn("15:00 UTC", gh.issues[7]["comments"][-1]["body"])
+        self.assertIn("15:30 UTC", gh.issues[7]["comments"][-1]["body"])
 
     def test_holder_claiming_again_is_told_so(self):
         gh, c = make()
@@ -225,7 +225,7 @@ class Checkin(unittest.TestCase):
         c.claim(7, "ana")
         c2 = cl.Claims(gh, c.cfg, now=at(80))
         self.assertEqual(c2.checkin(7, "ana"), "checked-in")
-        self.assertIn("15:20 UTC", gh.issues[7]["comments"][-1]["body"])    # now + 2 hours
+        self.assertIn("15:50 UTC", gh.issues[7]["comments"][-1]["body"])    # now + 2½ hours
 
     def test_others_cannot_check_in(self):
         gh, c = make()
@@ -307,7 +307,7 @@ class Sweep(unittest.TestCase):
         self.assertEqual(self.sweep(gh, at(90)), [(7, "warned")])
         warn = gh.issues[7]["comments"][-1]["body"]
         self.assertIn("@ana", warn)
-        self.assertIn("14:00 UTC", warn)
+        self.assertIn("14:30 UTC", warn)
         self.assertIn("Open a **draft pull request**", warn)             # none opened yet
         self.assertEqual(gh.issues[7]["assignees"], ["ana"])               # still held
         self.assertEqual(self.sweep(gh, at(105)), [(7, "already-warned")])  # no second warning
@@ -319,25 +319,25 @@ class Sweep(unittest.TestCase):
         self.sweep(gh, at(100))
         self.assertIn("Push your work in progress", gh.issues[7]["comments"][-1]["body"])
 
-    def test_release_at_two_hours_with_a_link_to_the_draft_pr(self):
+    def test_release_at_150_minutes_with_a_link_to_the_draft_pr(self):
         gh = self.claimed()
         gh.add_pr(20, 7, "ana", at(10), events=[(at(11), "ana", "commit")])
-        self.assertEqual(self.sweep(gh, at(131)), [(7, "released")])      # last push at minute 11: 120 idle minutes
+        self.assertEqual(self.sweep(gh, at(161)), [(7, "released")])      # last push at minute 11: 150 idle minutes
         self.assertEqual(gh.issues[7]["assignees"], [])
         self.assertEqual(gh.issues[7]["labels"], [])
         body = gh.issues[7]["comments"][-1]["body"]
         self.assertIn("free again", body)
         self.assertIn("#20", body)
-        self.assertEqual(self.sweep(gh, at(140)), [])                      # nothing left to look at
+        self.assertEqual(self.sweep(gh, at(170)), [])                      # nothing left to look at
 
     def test_release_without_any_pr_says_so(self):
         gh = self.claimed()
-        self.assertEqual(self.sweep(gh, at(120)), [(7, "released")])
+        self.assertEqual(self.sweep(gh, at(150)), [(7, "released")])
         self.assertIn("nothing to continue from", gh.issues[7]["comments"][-1]["body"])
 
-    def test_exactly_119_minutes_is_not_released(self):
+    def test_exactly_149_minutes_is_not_released(self):
         gh = self.claimed()
-        self.assertEqual(self.sweep(gh, at(119)), [(7, "warned")])
+        self.assertEqual(self.sweep(gh, at(149)), [(7, "warned")])
 
     def test_released_work_can_be_continued_by_the_next_claimant(self):
         gh = self.claimed()
@@ -352,19 +352,19 @@ class Sweep(unittest.TestCase):
         gh.say(7, user("ana"), "making progress", at=at(60))
         self.assertEqual(self.sweep(gh, at(140)), [(7, "active")])         # 80 idle minutes
         self.assertEqual(self.sweep(gh, at(150)), [(7, "warned")])
-        self.assertEqual(self.sweep(gh, at(180)), [(7, "released")])
+        self.assertEqual(self.sweep(gh, at(210)), [(7, "released")])
 
     def test_other_peoples_comments_are_not_activity(self):
         gh = self.claimed()
         gh.say(7, user("bo"), "any news?", at=at(100))
-        self.assertEqual(self.sweep(gh, at(120)), [(7, "released")])
+        self.assertEqual(self.sweep(gh, at(150)), [(7, "released")])
 
     def test_push_to_the_linked_pr_counts(self):
         gh = self.claimed()
         gh.add_pr(20, 7, "ana", at(10), events=[(at(60), "ana", "commit")])
         self.assertEqual(self.sweep(gh, at(140)), [(7, "active")])         # last push 80 minutes ago
         self.assertEqual(self.sweep(gh, at(150)), [(7, "warned")])
-        self.assertEqual(self.sweep(gh, at(180)), [(7, "released")])
+        self.assertEqual(self.sweep(gh, at(210)), [(7, "released")])
 
     def test_holder_comment_on_the_pr_counts(self):
         gh = self.claimed()
@@ -374,7 +374,7 @@ class Sweep(unittest.TestCase):
     def test_pr_by_someone_else_does_not_count(self):
         gh = self.claimed()
         gh.add_pr(20, 7, "bo", at(100), events=[(at(100), "bo", "commit")])
-        self.assertEqual(self.sweep(gh, at(120)), [(7, "released")])
+        self.assertEqual(self.sweep(gh, at(150)), [(7, "released")])
 
     def test_warning_is_sent_again_after_new_activity_goes_quiet(self):
         gh = self.claimed()
@@ -409,9 +409,9 @@ class Sweep(unittest.TestCase):
 
     def test_released_claim_does_not_come_back_from_old_markers(self):
         gh = self.claimed()
-        self.sweep(gh, at(130))
+        self.sweep(gh, at(160))
         gh.add_label(7, "claimed")            # a stray label with no claim marker after the release
-        self.assertEqual(self.sweep(gh, at(140)), [(7, "skip")])
+        self.assertEqual(self.sweep(gh, at(170)), [(7, "skip")])
 
 
 class PullRequests(unittest.TestCase):
