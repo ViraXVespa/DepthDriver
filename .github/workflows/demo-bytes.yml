@@ -1,0 +1,32 @@
+# Temporary: build the Pages demo on Linux so the release check's
+# byte compare can take the wang sheet this branch's colours produce.
+# Removed in the follow-up commit that commits that sheet.
+name: demo-bytes
+
+on:
+  pull_request:
+
+permissions:
+  contents: read
+  actions: write
+
+jobs:
+  sheet:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - run: pip install -r requirements.txt
+      - name: Empty host file
+        run: : > /tmp/empty-host.toml
+      - name: Rebuild the demo
+        run: python tools/build_pages_demo.py --out /tmp/demo
+        env:
+          DD_HOST_FILE: /tmp/empty-host.toml
+      - uses: actions/upload-artifact@v4
+        with:
+          name: wang-sheet
+          path: /tmp/demo/files/wang-sheet.png
+          if-no-files-found: error
