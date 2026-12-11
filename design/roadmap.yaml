@@ -16,9 +16,12 @@
 #     as a 48-hour window to a Dec-10 ship; Vira retargeted it on
 #     2026-12-09: the immediate goal is the isekai contest
 #     (submissions due 2026-12-11 17:59 CST, paced by the focused
-#     test set, M22), and the game release is timed to the Dec-19
-#     livestream review — so the deadline here is 2026-12-19, the
-#     release the final milestone's work stands in.
+#     test set, M22), and the game release was timed to the Dec-19
+#     livestream review. Vira moved the release on 2026-12-11:
+#     the livestream still happens on Dec 19, but the game no
+#     longer goes live during it — the release is January 1,
+#     2027 — so the deadline here is 2027-01-01, the release the
+#     final milestone's work stands in.
 #   stretch: true on an item marks work beyond the plan: while any
 #     non-stretch item is open, stretch work is excluded from every
 #     total and shown separately; when the last non-stretch item
@@ -88,7 +91,7 @@
 
 mode: milestones
 start: 2026-12-08
-deadline: 2026-12-19
+deadline: 2027-01-01
 
 milestones:
   M11: "The second clear: the enlarged smoke set run clean end to end on current code, and the readiness declaration"
