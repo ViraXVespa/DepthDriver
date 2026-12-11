@@ -588,15 +588,42 @@ def t_pose_variant(a):
         out_dir = Path(a.out_dir) if a.out_dir else Path(OUT_DIR) / "pose-variant"
         gen = posevar.edit_generator(game, a.images[0], workflow=a.workflow,
                                      seed=a.seed, dest=out_dir)
+        plan = posevar.edit_plan(game, a.images[0], a.ask,
+                                 workflow=a.workflow, seed=a.seed)
         res = posevar.pose_variant(master, a.ask, gen, tries=a.tries, prop=prop,
                                    band=band, prop_band=prop_band)
         saved = _save(res["image"], _out(a, a.images[0], "pose-variant"))
-        return {"ok": res["ok"], "chosen": res["chosen"], "attempts": res["attempts"],
-                "outputs": [saved], "notProven": res["notProven"]}
+        recorded, problem = _record_pose_variant(a, plan, res)
+        out = {"ok": res["ok"], "chosen": res["chosen"], "attempts": res["attempts"],
+               "outputs": [saved], "notProven": res["notProven"],
+               "recorded": recorded}
+        if problem:
+            out["accounting_problem"] = problem
+        return out
     if len(a.images) < 2:
         raise ValueError("give a variant picture to check, or --ask to generate one")
     return posevar.variant_report(master, imgio.load(a.images[1]), prop=prop,
                                   band=band, prop_band=prop_band)
+
+
+def _record_pose_variant(a, plan, res):
+    """Generation accounting (issue #1111): every attempt of the loop
+    lands in the ledger against the gates that judged it, so the route's
+    true success rate exists. Returns (recorded, problem): a recording
+    failure never eats a finished generation — the count is 0 and the
+    problem is named in the result instead."""
+    from depthdriver.smoke import genacct
+
+    route = plan.get("workflow") or a.workflow or "edit"
+    rows = [{"outcomes": genacct.posevar_outcomes(att["check"]),
+             "seed": None if a.seed is None else a.seed + att["attempt"] - 1,
+             "picked": att["attempt"] == res["chosen"]}
+            for att in res["attempts"]]
+    try:
+        genacct.record_spread(route, a.ask, rows)
+    except Exception as exc:  # the ledger refused; the generation stands
+        return 0, f"the run's attempts could not be recorded: {exc}"
+    return len(rows), None
 
 
 def _setup_pose_variant(p):

@@ -157,6 +157,79 @@
         "fingerprint"
       ],
       "type": "object"
+    },
+    "generation": {
+      "additionalProperties": true,
+      "properties": {
+        "ask": {
+          "type": "string"
+        },
+        "at": {
+          "type": "string"
+        },
+        "by": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "failures": {
+          "items": {
+            "type": "object"
+          },
+          "type": "array"
+        },
+        "gates": {
+          "items": {
+            "type": "object"
+          },
+          "type": "array"
+        },
+        "index": {
+          "minimum": 1,
+          "type": "integer"
+        },
+        "machine": {
+          "type": "string"
+        },
+        "ok": {
+          "type": [
+            "boolean",
+            "null"
+          ]
+        },
+        "picked": {
+          "type": "boolean"
+        },
+        "profile": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "route": {
+          "type": "string"
+        },
+        "seed": {
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "subject": {
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "at",
+        "route",
+        "ask",
+        "index"
+      ],
+      "type": "object"
     }
   },
   "$id": "https://github.com/ViraXVespa/DepthDriver/schemas/smoke.schema.json",
@@ -170,6 +243,13 @@
       "description": "Case id -> the entry for its most recent run.",
       "type": "object"
     },
+    "generations": {
+      "description": "Generation attempts in run order (issue #1111): every gated attempt a generation loop made — its route, its ask, its place in the ask, and the gates' verdicts on it. Absent in ledgers written before generation accounting landed; readers treat the absence as no attempts recorded, never as a zero rate.",
+      "items": {
+        "$ref": "#/$defs/generation"
+      },
+      "type": "array"
+    },
     "schema": {
       "const": "dd.smoke/1"
     }
@@ -178,6 +258,6 @@
     "schema",
     "cases"
   ],
-  "title": "Smoke ledger (smoke.json, beside the host file). One machine's record of real smoke runs: which case ran, when, and how it came out. Machine-local; never committed. Entries are additive \u2014 a field a reader predates is simply not shown \u2014 so properties beyond the named ones are allowed on an entry, and only the fields coverage itself reads (at, verdict, fingerprint) are required.",
+  "title": "Smoke ledger (smoke.json, beside the host file). One machine's record of real smoke runs: which case ran, when, and how it came out. Machine-local; never committed. Entries are additive — a field a reader predates is simply not shown — so properties beyond the named ones are allowed on an entry, and only the fields coverage itself reads (at, verdict, fingerprint) are required.",
   "type": "object"
 }
