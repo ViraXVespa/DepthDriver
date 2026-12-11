@@ -155,6 +155,13 @@ def cmd_smoke(a) -> int:
             notes_doc = {}
         print(coverage_mod.render_text(coverage_mod.coverage(doc, notes_doc), skip_reasons))
         return 0
+    if a.generations:
+        from . import genacct
+
+        rep = genacct.report(doc["generations"], route=a.route, subject=a.subject,
+                             since=a.since, until=a.until)
+        print(genacct.render(rep))
+        return 0
     if a.why:
         from . import why as why_mod
 
@@ -294,6 +301,11 @@ def add_parser(sub) -> None:
     s.add_argument("--stale", action="store_true", help="run only cases whose workflow or definition changed since their last run")
     s.add_argument("--force", action="store_true", help="re-run even fresh passes")
     s.add_argument("--coverage", action="store_true", help="print the coverage report and run nothing")
+    s.add_argument("--generations", action="store_true", help="print the generation accounting report (issue #1111): every recorded generation attempt read back as success rates per route and subject, and run nothing")
+    s.add_argument("--route", metavar="ID", help="with --generations: only this route's attempts (a workflow or driver id)")
+    s.add_argument("--subject", metavar="ID", help="with --generations: only this subject's attempts")
+    s.add_argument("--since", metavar="WHEN", help="with --generations: only attempts at or after this ISO date or datetime")
+    s.add_argument("--until", metavar="WHEN", help="with --generations: only attempts at or before this ISO date or datetime")
     s.add_argument("--why", metavar="CASE", help="for one case, explain which part of what it tests changed since its recorded run (or that nothing did), and run nothing")
     s.add_argument("--vram", action="store_true", help="print the catalog's VRAM peaks next to what this machine's smoke runs measured, and run nothing")
     s.add_argument("--wait", type=float, default=900, help="seconds to wait for a busy ComfyUI queue before skipping a case (default 900)")
