@@ -43,6 +43,8 @@ from PIL import Image
 
 from depthdriver.core.notproven import GUIDE_CHECK_NOT_PROVEN, not_proven
 
+from ._mask import flood_border
+
 # Defaults: a frame that keeps at least 80% silhouette overlap with its
 # guide, whose box agrees to 70%, and whose centre sits within 5% of the
 # guide's diagonal, is keeping the guide's pose and proportions.
@@ -54,16 +56,75 @@ _ROWS = ("upper", "middle", "lower")
 _COLS = ("left", "centre", "right")
 
 
-def _mask(im: Image.Image) -> np.ndarray:
-    """The picture's silhouette: alpha where it has any, else luminance
-    differing from the corner (background) colour."""
+# An opaque picture's silhouette is read off its background colour:
+# a pixel belongs to the figure when its colour stands off the
+# background by more than this (summed channel distance).
+PLATE_MIN_DIST = 24
+
+
+def _border_ring(rgb: np.ndarray) -> np.ndarray:
+    """The picture's outermost pixels, as an (N, 3) array — the
+    population a plate's background colour is judged against. A
+    plate's background is what its border is made of; the corner
+    pixel alone is a sample of one."""
+    h, w = rgb.shape[:2]
+    rw = max(1, min(8, min(h, w) // 100))
+    return np.concatenate([rgb[:rw].reshape(-1, 3), rgb[-rw:].reshape(-1, 3),
+                           rgb[:, :rw].reshape(-1, 3), rgb[:, -rw:].reshape(-1, 3)])
+
+
+def silhouette(im: Image.Image) -> tuple[np.ndarray, dict]:
+    """The picture's silhouette, and the basis it was read on:
+    (mask, {"kind", "background", "mask_share"}).
+
+    * `alpha` — the picture carries transparency; the silhouette is
+      its alpha, and there is no background colour to name.
+    * `plate` — an opaque picture whose corner pixel represents its
+      background: the border ring's own pixels sit within
+      PLATE_MIN_DIST of the corner, so the silhouette is colour
+      standing off that corner, exactly as it has always been read.
+    * `plate-ring` — an opaque picture whose corner pixel does NOT
+      represent its background (a shaded or vignetted corner of an
+      otherwise near-flat plate: Lane A's strike key, issue #1141,
+      whose corner sits ~46 summed channels from a background the
+      ring puts within ~7 of its median). Referencing the silhouette
+      to that one pixel counts the whole background as figure — the
+      mask becomes the frame and every read standing on it (the
+      landmark rows, the face zone) collapses. The ring's own colour
+      and spread are the reference instead, and the background is
+      the border-connected mass of background-like pixels, so the
+      shaded corner itself is background, never a spurious figure
+      blob at the frame's edge."""
     rgba = im.convert("RGBA")
     alpha = np.asarray(rgba)[:, :, 3]
     if int(alpha.min()) < 250:
-        return alpha > 127
+        mask = alpha > 127
+        return mask, {"kind": "alpha", "background": None,
+                      "mask_share": round(float(mask.mean()), 4)}
     rgb = np.asarray(rgba.convert("RGB")).astype(int)
     corner = rgb[0, 0]
-    return np.abs(rgb - corner).sum(axis=2) > 24
+    ring = _border_ring(rgb)
+    if float(np.median(np.abs(ring - corner).sum(axis=1))) <= PLATE_MIN_DIST:
+        mask = np.abs(rgb - corner).sum(axis=2) > PLATE_MIN_DIST
+        return mask, {"kind": "plate",
+                      "background": [int(c) for c in corner],
+                      "mask_share": round(float(mask.mean()), 4)}
+    background = np.median(ring, axis=0)
+    ring_spread = float(np.percentile(np.abs(ring - background).sum(axis=1), 99))
+    threshold = max(PLATE_MIN_DIST, int(ring_spread) + 18)
+    like_background = (np.abs(rgb - background).sum(axis=2) <= threshold) \
+        | (np.abs(rgb - corner).sum(axis=2) <= PLATE_MIN_DIST)
+    mask = ~flood_border(like_background)
+    return mask, {"kind": "plate-ring",
+                  "background": [int(round(float(c))) for c in background],
+                  "mask_share": round(float(mask.mean()), 4)}
+
+
+def _mask(im: Image.Image) -> np.ndarray:
+    """The picture's silhouette: alpha where it has any, else colour
+    standing off the plate's background (see `silhouette` for the
+    basis the read stands on)."""
+    return silhouette(im)[0]
 
 
 def _bbox(mask: np.ndarray) -> tuple[int, int, int, int] | None:
