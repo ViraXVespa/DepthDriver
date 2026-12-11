@@ -2846,6 +2846,26 @@ class TerritoryCaseTests(unittest.TestCase):
     one reads stale and is owed one re-run under the judge as
     it now stands. The old value is kept below as
     PRE_1105_ACTION_FINGERPRINTS so that read is pinned too.
+
+    The twentieth move is one case's, and it is the strip
+    judge's code that moved again, under the fourteenth move's
+    own rule: action:flatanim (issue #1134). The proportion
+    gate (imaging/keyreg, which animqa calls) learned to
+    compare a landmark line only where the whole set read it
+    the same measured way: a line any key read as a fallback
+    estimate, or the set read by different routes, is now
+    reported unmeasured instead of being subtracted from a
+    measurement — the phantom deviation that exhausted every
+    pose of the key-set loop's first live run. The gate is
+    off unless a caller asks, and the strip judge does not
+    ask, so its verdicts are what they were; but a case's
+    judge part carries the judge's code, not only its
+    behaviour, so flatanim's fingerprint moved and no other
+    case's did — the strip judge reads no other baseline
+    case. The entry the laptop holds under the old one reads
+    stale and is owed one re-run under the judge as it now
+    stands. The old value is kept below as
+    PRE_1134_ACTION_FINGERPRINTS so that read is pinned too.
     """
 
     PIECE_ID = "action:generate@customization/piece"
@@ -2970,7 +2990,7 @@ class TerritoryCaseTests(unittest.TestCase):
         'action:sound': '6292d862176c3f04',
         'action:preview': '29022d137c1b679d',
         'action:smooth': 'edfebeebc9a0aebf',
-        'action:flatanim': '5347574800784e31',
+        'action:flatanim': 'df48672dc01afd3e',
         'action:cutout': '3689ac236b71f4f6',
         'action:i2v': 'f85922483fd1c800',
         'action:pixel': '4c0980de0295839f',
@@ -3028,6 +3048,22 @@ class TerritoryCaseTests(unittest.TestCase):
     # value is kept here.
     PRE_1092_ACTION_FINGERPRINTS = {
         'action:flatanim': 'fa60ef726fb62258',
+    }
+
+    # The fingerprint action:flatanim carried until the #1134
+    # provenance-consistent gating changed the strip judge's
+    # code (imaging/keyreg's set gate learned to compare a
+    # landmark line only where the whole set read it the same
+    # measured way, reporting the line unmeasured instead of
+    # subtracting a fallback estimate from a measurement; the
+    # judge does not turn the gate on, so its verdicts are
+    # unchanged): an entry the laptop recorded under this
+    # reads stale under the new derivation and is owed one
+    # re-run under the judge as it now stands (see the class
+    # docstring). No other baseline case is read by the strip
+    # judge, so no other value is kept here.
+    PRE_1134_ACTION_FINGERPRINTS = {
+        'action:flatanim': '5347574800784e31',
     }
 
     # The fingerprint action:flatanim carried until the #1105
@@ -3447,6 +3483,23 @@ class TerritoryCaseTests(unittest.TestCase):
         re-proves the cases that judge reads, even when the judge
         never turns the new gate on."""
         old = self.PRE_1092_ACTION_FINGERPRINTS
+        doc = {"schema": ledger_mod.SCHEMA, "cases": {
+            "action:flatanim": self._entry(old["action:flatanim"], "pass")}}
+        self.assertEqual(ledger_mod.validate_doc(doc), [])
+        cov = coverage_mod.coverage(doc)
+        self.assertEqual(cov["cases"]["action:flatanim"], "stale")
+
+    def test_the_flatanim_entry_recorded_before_the_1134_provenance_gating_reads_stale(self):
+        """The same designed read for the twentieth move: the laptop's
+        action:flatanim entry was recorded under the strip judge
+        before its proportion gate learned to compare a landmark
+        line only across consistent provenance routes, so under
+        the new derivation it reads stale and the case is owed
+        one re-run under the judge as it now stands — the
+        fourteenth move's rule, that a change to a judge's code
+        re-proves the cases that judge reads, even when the
+        judge never turns the new gate on."""
+        old = self.PRE_1134_ACTION_FINGERPRINTS
         doc = {"schema": ledger_mod.SCHEMA, "cases": {
             "action:flatanim": self._entry(old["action:flatanim"], "pass")}}
         self.assertEqual(ledger_mod.validate_doc(doc), [])
