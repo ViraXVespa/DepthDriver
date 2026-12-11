@@ -2887,6 +2887,25 @@ class TerritoryCaseTests(unittest.TestCase):
     are owed one re-run and re-review under the review as it
     now stands. The old values are kept below as
     PRE_1083_ACTION_FINGERPRINTS so that read is pinned too.
+
+    The twenty-second move is one case's, and it is the strip
+    judge's code that moved again: action:flatanim (issue
+    #1141). The plate silhouette the strip judge reads through
+    (imaging/guidecheck, which the strip verdicts call) learned
+    a ring-referenced read for a plate whose corner pixel
+    misrepresents its background — the read that collapsed a
+    keyed key's face to a single feature — and every face read
+    now publishes the basis it was read on. A plate whose corner
+    already represents it reads bit-identically, and a border
+    with no plate background to reference keeps the corner
+    read, so the judge's verdicts are what they were; but a
+    case's judge part carries the judge's code, not only its
+    behaviour, so flatanim's fingerprint moved and no other
+    case's did — the strip judge reads no other baseline case.
+    The entry the laptop holds under the old one reads stale
+    and is owed one re-run under the judge as it now stands.
+    The old value is kept below as
+    PRE_1141_ACTION_FINGERPRINTS so that read is pinned too.
     """
 
     PIECE_ID = "action:generate@customization/piece"
@@ -3011,7 +3030,7 @@ class TerritoryCaseTests(unittest.TestCase):
         'action:sound': '63086d32c2dbbd9e',
         'action:preview': '796930da7110584a',
         'action:smooth': 'be9cb434a1ffa3ff',
-        'action:flatanim': 'df48672dc01afd3e',
+        'action:flatanim': '1780a608e1be3732',
         'action:cutout': '398193c9e88584c6',
         'action:i2v': '249e3b6ed846ac4b',
         'action:pixel': '4c0980de0295839f',
@@ -3110,6 +3129,22 @@ class TerritoryCaseTests(unittest.TestCase):
         'action:smooth': 'edfebeebc9a0aebf',
         'action:cutout': '3689ac236b71f4f6',
         'action:i2v': 'f85922483fd1c800',
+    }
+
+    # The fingerprint action:flatanim carried until the #1141
+    # ring-referenced plate silhouette changed the strip judge's
+    # code (imaging/guidecheck's plate read learned to reference
+    # the border ring when the corner pixel misrepresents the
+    # plate, and face reads publish their basis; corner-served
+    # plates read bit-identically and a border with no plate
+    # background keeps the corner read, so the judge's verdicts
+    # are unchanged): an entry the laptop recorded under this
+    # reads stale under the new derivation and is owed one
+    # re-run under the judge as it now stands (see the class
+    # docstring). No other baseline case is read by the strip
+    # judge, so no other value is kept here.
+    PRE_1141_ACTION_FINGERPRINTS = {
+        'action:flatanim': 'df48672dc01afd3e',
     }
 
     # The fingerprint action:flatanim carried until the #1105

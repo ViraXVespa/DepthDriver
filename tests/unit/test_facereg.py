@@ -10,6 +10,7 @@ bands carry: fresh jitter ~0.01 of the zone, wide eyes ~0.11, the
 swap's palette ~0.70, the paste identical to the last pixel."""
 import unittest
 
+import numpy as np
 from PIL import Image, ImageDraw
 
 from tests.helpers import REPO  # noqa: F401  (sets DD_HOST_FILE)
@@ -147,6 +148,74 @@ class HoldGate(unittest.TestCase):
         res = facereg.check_faces([_master(), _fresh()], master=1)
         self.assertTrue(res["ok"], res["problems"])
         self.assertEqual(res["measurements"]["master_index"], 1)
+
+
+def _corner_shaded(im, shade=(8, 6, 10)):
+    """The same drawing on the same plate, with the corner patch
+    shaded away from the plate's colour — Lane A's strike key
+    (issue #1141) planted: the corner stops representing the
+    background, and a silhouette referenced to that one pixel
+    takes the whole frame for the figure."""
+    im = im.copy()
+    ImageDraw.Draw(im).rectangle([0, 0, 2, 2], fill=shade)
+    return im
+
+
+def _on_alpha(im):
+    """The same drawing with the plate made transparent."""
+    rgba = np.array(im.convert("RGBA"))
+    rgba[np.all(rgba[:, :, :3] == BG, axis=2), 3] = 0
+    return Image.fromarray(rgba, "RGBA")
+
+
+class Basis(unittest.TestCase):
+    """Every face read names its silhouette basis, and a comparison
+    across bases is flagged in the verdict (issue #1141)."""
+
+    def test_a_plate_read_names_its_basis(self):
+        read = facereg.face_read(_master())
+        self.assertEqual(read["basis"]["kind"], "plate")
+        self.assertEqual(read["basis"]["background"], list(BG))
+        self.assertGreater(read["basis"]["mask_share"], 0.0)
+        self.assertLess(read["basis"]["mask_share"], 1.0)
+
+    def test_a_corner_shaded_plate_reads_the_same_face_on_a_ring_basis(self):
+        flat = facereg.face_read(_master())
+        ring = facereg.face_read(_corner_shaded(_master()))
+        self.assertIsNotNone(ring)
+        self.assertEqual(ring["basis"]["kind"], "plate-ring")
+        self.assertEqual(ring["basis"]["background"], list(BG))
+        self.assertEqual(ring["box"], flat["box"])
+        self.assertEqual(len(ring["features"]), len(flat["features"]))
+        self.assertEqual(ring["palette"], flat["palette"])
+
+    def test_an_alpha_picture_reads_on_an_alpha_basis(self):
+        read = facereg.face_read(_on_alpha(_master()))
+        self.assertIsNotNone(read)
+        self.assertEqual(read["basis"]["kind"], "alpha")
+        self.assertIsNone(read["basis"]["background"])
+        self.assertEqual(len(read["features"]), len(facereg.face_read(_master())["features"]))
+
+    def test_a_cross_basis_comparison_is_flagged_not_silent(self):
+        res = facereg.check_faces([_master(), _corner_shaded(_fresh())])
+        self.assertTrue(res["ok"], res["problems"])
+        cmp = res["measurements"]["comparisons"][1]
+        self.assertEqual(cmp["basis"], "plate-ring")
+        self.assertTrue(cmp["cross_basis"])
+        self.assertEqual(res["measurements"]["master_basis"]["kind"], "plate")
+        self.assertIsNotNone(res["note"])
+        self.assertIn("crosses silhouette bases", res["note"])
+        report = facereg.faces_report([_master(), _corner_shaded(_fresh())])
+        self.assertIn("crosses silhouette bases", report["message"])
+        self.assertEqual(report["master_basis"]["kind"], "plate")
+
+    def test_a_same_basis_comparison_carries_no_flag(self):
+        res = facereg.check_faces([_master(), _fresh()])
+        self.assertTrue(res["ok"], res["problems"])
+        cmp = res["measurements"]["comparisons"][1]
+        self.assertEqual(cmp["basis"], "plate")
+        self.assertFalse(cmp["cross_basis"])
+        self.assertIsNone(res["note"])
 
 
 if __name__ == "__main__":
