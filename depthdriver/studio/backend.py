@@ -5244,7 +5244,12 @@ class Backend:
         job.emit("stage", "Slicing the strip into frames", 80)
         cell = strip.width // count
         frames = [strip.crop((i * cell, 0, (i + 1) * cell, strip.height)) for i in range(count)]
-        aligned, _shifts = stack.align(frames, mode="baseline")
+        aligned, align_report = stack.align(frames, mode="baseline")
+        if align_report["problems"]:
+            # The frames are used either way, but a strip whose frames could not be
+            # measured (an opaque strip holds no silhouettes to line up) must not
+            # pass as aligned in silence — the state is named in the job's log.
+            job.emit("log", f"flatanim: align — {align_report['message']}: " + "; ".join(align_report["problems"]))
         out_folder = self.wip() / "review" / f"{subject_id}-{clip}"
         out_folder.mkdir(parents=True, exist_ok=True)
         for i, frame in enumerate(aligned):
