@@ -470,6 +470,32 @@ def _key_reg(ctx, ims, master):
     return OpResult(list(out), report)
 
 
+@op("pose-variant", "Check a pose variant", "Gate the second picture against the first (its master key) as a pose variant of the same character: the figure's proportions through the key registration gate, and — when the prop's colours are named — the held prop's scale: its head width, head height and length as ratios of the figure's height on both pictures, each deviation from the master's gated. The edit route's redraws lose prop scale silently (a head drawn at 1.76x the master's ratio passed as a pose); this check names it with both numbers. Generation itself is the dd img pose-variant loop's, not a chain step's. No model is used.", G, [
+    P("prop_name", "text", "", "the held prop's name, for the report's words"),
+    P("prop_head", "text", "", "the prop head's colours, comma-joined #rrggbb (several shades ;-joined)"),
+    P("prop_handle", "text", "", "the prop handle's colours, comma-joined #rrggbb (several shades ;-joined)"),
+    P("prop_tol", "int", 0, "colour tolerance for the prop's classes (0 = the default, 48)"),
+    P("band", "float", 0.0, "the proportion band as a share (0 = the default, 0.03)"),
+    P("prop_band", "float", 0.0, "the prop band as a share of the master's ratio (0 = the default, 0.20)")], takes="pictures", makes="data", cli="dd img pose-variant")
+def _pose_variant(ctx, ims, prop_name, prop_head, prop_handle, prop_tol, band, prop_band):
+    from depthdriver.imaging import posevar
+    from depthdriver.imaging.cli import _colour_arg
+
+    def colours(text):
+        return [_colour_arg(part) for part in str(text or "").split(";") if part.strip()]
+
+    prop = None
+    if str(prop_head or "").strip():
+        prop = {"name": prop_name or "prop", "head": colours(prop_head),
+                "handle": colours(prop_handle) or None, "tol": int(prop_tol) or 0}
+    if len(ims) < 2:
+        raise OpError("pose-variant takes the master key and the variant, in that order")
+    try:
+        return posevar.variant_report(ims[0], ims[1], prop=prop,
+                                      band=float(band) or None,
+                                      prop_band=float(prop_band) or None)
+    except ValueError as exc:
+        raise OpError(str(exc)) from None
 @op("markers", "Gate a sprite against its locked markers", "Check a generated subject sprite against its subject's locked markers — the features that must read, in priority order — at the size it will be staged: the sprite is rendered at the staged size first (never measured at generation size), then each marker is measured in its region of the figure — colour shares, colour masses sized as shares of the figure, horizontal banding — and every verdict carries its measured basis, the first failing marker named in the declared order. The marker list is data: the markers setting is the list as JSON (the same shape a subject record carries). No model is used.", G, [
     P("markers", "text", required=True, help="the locked marker list as JSON: [{name, region, probes}, ...] in priority order"),
     P("staged", "size", None, "the size the sprite will be staged at (default: the picture's own size)")], takes="pictures", makes="data", cli="dd img markers")

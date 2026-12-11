@@ -78,6 +78,17 @@ KEYREG_NOT_PROVEN = [
     "Whether the keys' horizontal proportions agree — registration scales every key's width by its own height ratio and aligns the sole centres; it does not measure or correct a key drawn too wide or too narrow for its height.",
 ]
 
+# The pose-variant check and loop (imaging/posevar.py): a generated pose
+# variant gated against its master key on proportions and prop scale.
+POSEVAR_NOT_PROVEN = [
+    "Whether the variant's pose is the pose that was asked for, or reads well — the gates measure the figure's proportions and the prop's size against the master, never what the pose says.",
+    "Whether the prop is the right prop, drawn well — it is found by its colours, so a different object in the prop's colours at the prop's size passes, and the right prop redrawn off its colours is reported as lost.",
+    "Whether a prop whose head touches another object of the same colours (a hammer head resting on a steel anvil) was measured alone — the two read as one component, so the head's box overstates it and the variant fails loudly rather than passing wrong.",
+    "Whether the master's own prop and proportions are right — every variant is measured against the master, so a wrong master makes uniformly wrong variants that pass every gate.",
+    "Whether a proportion failure is the figure's or the prop's bulk — the landmark rows come from the silhouette's width profile (the key registration reader), so a bulky prop inside the torso band can move a shoulder or hip read; the failure is real either way, but its cause is the reader's, and a feature-aware landmark reader is a separate issue (#1105).",
+    "Whether identity holds beyond proportions — the face and costume are the edit route's to carry; no gate here reads them.",
+]
+
 # The marker gate (imaging/markergate.py): a generated subject sprite
 # checked against its subject's locked markers at its staged size.
 MARKERGATE_NOT_PROVEN = [
