@@ -74,6 +74,7 @@ class GuardSteps(unittest.TestCase):
                          "MCP doc inventory matches the registry",
                          "CLI reference matches the parser",
                          "showcase page is current",
+                         "mesh set manifest holds its contract",
                          "release check"):
             self.assertIn(expected, names)
 
@@ -89,6 +90,7 @@ class GuardSteps(unittest.TestCase):
                         "showcase page is current",
                         "hardware profiles are valid",
                         "generated game list is current",
+                        "mesh set manifest holds its contract",
                         "dd check on the fake game"):
             self.assertNotIn(skipped, names, skipped)
 
@@ -101,6 +103,9 @@ class GuardSteps(unittest.TestCase):
                                           Path("/tmp/x"), scoped=True))
         self.assertIn("roadmap is current (GameRight check on design/roadmap.yaml)",
                       names)
+        names = step_names(cp.guard_steps(["tools/meshset/manifest.yaml"],
+                                          Path("/tmp/x"), scoped=True))
+        self.assertIn("mesh set manifest holds its contract", names)
 
     def test_the_fresh_init_chain_stays_together(self):
         names = step_names(cp.guard_steps(["depthdriver/templates/game/depthdriver.toml"],
