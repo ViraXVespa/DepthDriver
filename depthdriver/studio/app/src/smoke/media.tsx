@@ -168,6 +168,24 @@ function MeshFold({ ref_ }: { ref_: ArtifactRef }) {
   );
 }
 
+// The Made head's words: the case's label, and — on a mask-judged
+// case — the ask's name after it (issue #1060): "Made — Find a
+// named part (SAM 3): the head". The named part is a field
+// (row.ask.prompt), and the mask is the one judge whose own
+// notProven states the placement is judged by the cutout built on
+// the mask, "or by eye" — the face that asks a person to judge
+// the mask does not withhold the one fact that makes the disc
+// readable. The scoping is the judge kind, never the prompt's
+// length: the other asks are descriptions or instructions, and
+// their heads stand as they are. The Input prompt fold keeps the
+// full ask either way; a mask case whose ask names nothing keeps
+// the plain head.
+export function madeHead(row: SmokeRow): string {
+  const ask = row.ask?.prompt;
+  if (ask && judgeKindOf(row.entry) === "mask") return `Made — ${row.label}: ${ask}`;
+  return `Made — ${row.label}`;
+}
+
 // The inputs a run was given, as pictures standing unlabelled — the
 // pictures are the record (issue #852, point 2: no line names the
 // fixture a picture came from). The empty state is one plain line.
@@ -226,7 +244,7 @@ export function itemPair(row: SmokeRow): ReactNode {
         </div>
       ) : null}
       <div className="smoke-media">
-        {settings.refs ? <p className="smoke-media-head">Made — {row.label}</p> : null}
+        {settings.refs ? <p className="smoke-media-head">{madeHead(row)}</p> : null}
         {outputView(entry)}
       </div>
     </div>
