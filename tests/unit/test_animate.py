@@ -83,6 +83,7 @@ class Pure(unittest.TestCase):
         pose = (A.SCRIPTS / "pose.py").read_text()
         self.assertIn("ShaderNodeBsdfPrincipled", pose)
         self.assertIn("(0.72, 0.64, 0.55, 1.0)", pose)
+        self.assertIn("issue #486", pose)
         self.assertNotIn("ShaderNodeEmission", pose)
 
 
