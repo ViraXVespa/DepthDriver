@@ -470,6 +470,27 @@ def _key_reg(ctx, ims, master):
     return OpResult(list(out), report)
 
 
+@op("prop-set", "Gate a prop set", "Measure the separate sprites of one tracked object (a weapon's pieces) against the set's declared spec, given as JSON in the spec setting: one entry per piece in the pictures' order — name, colour anchor, optional accent colour with its minimum share, expected share of the set's total area, station along the assembled object. Each piece's silhouette and colour are measured (against its own anchor and every other piece's, so swapped colours fail), every pair of silhouettes must clear a shape-distance floor, and each piece's area share must land inside its band. The gate a generated prop set answers to after generate + snap, in a recipe chain or under tune. No model is used.", G, [
+    P("spec", "text", "", "the set's declaration as JSON: {\"pieces\": [{name, colour, accent?, accent_min?, area_share, station}, ...]}"),
+    P("anchor_min", "float", 0.0, "floor for a piece's share of pixels near its declared colour (0 = the default, 0.50)"),
+    P("shape_min", "float", 0.0, "floor for pairwise silhouette distance (0 = the default, 0.25)"),
+    P("area_band", "float", 0.0, "band for a piece's share of the set's area (0 = the default, 0.10)")], takes="pictures", makes="data", cli="dd img prop-set")
+def _prop_set(ctx, ims, spec, anchor_min, shape_min, area_band):
+    import json
+    from depthdriver.imaging import propset
+    try:
+        declared = json.loads(spec) if spec else {}
+    except ValueError as exc:
+        raise OpError(f"the prop-set spec is not JSON: {exc}") from None
+    try:
+        return propset.prop_set_report(ims, declared,
+                                       anchor_min=float(anchor_min) or None,
+                                       shape_min=float(shape_min) or None,
+                                       area_band=float(area_band) or None)
+    except ValueError as exc:
+        raise OpError(str(exc)) from None
+
+
 # ---------------------------------------------------------------- frames and sheets (many pictures)
 G = "Stack and frames"
 

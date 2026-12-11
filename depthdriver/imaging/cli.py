@@ -362,6 +362,34 @@ def _setup_key_reg(p):
     _a(p, "--out-dir", help=f"folder for the registered keys (default ./{OUT_DIR}/sequence)")
 
 
+def t_prop_set(a):
+    import json
+    from . import propset
+    try:
+        spec = json.loads(Path(a.spec).read_text(encoding="utf-8"))
+    except (OSError, ValueError) as exc:
+        raise ValueError(f"the spec file {a.spec} could not be read as JSON: {exc}") from None
+    assembled = imgio.load(a.assembled) if a.assembled else None
+    return propset.prop_set_report([imgio.load(p) for p in a.images], spec,
+                                   assembled=assembled,
+                                   anchor_min=a.anchor_min or None,
+                                   shape_min=a.shape_min or None,
+                                   area_band=a.area_band or None,
+                                   station_band=a.station_band or None)
+
+
+def _setup_prop_set(p):
+    p.add_argument("images", nargs="+", help="the set's piece sprites, in the spec's order")
+    _a(p, "--spec", required=True, help="JSON file declaring the set: one entry per piece "
+                                        "(name, colour anchor, optional accent, area_share, station)")
+    _a(p, "--assembled", help="a picture of the whole object the pieces compose — gates "
+                              "the stations along its long axis as well")
+    _a(p, "--anchor-min", type=float, default=0.0, help="floor for a piece's share of pixels near its declared colour (0 = the default, 0.50)")
+    _a(p, "--shape-min", type=float, default=0.0, help="floor for pairwise silhouette distance (0 = the default, 0.25)")
+    _a(p, "--area-band", type=float, default=0.0, help="band for a piece's share of the set's area (0 = the default, 0.10)")
+    _a(p, "--station-band", type=float, default=0.0, help="band for a station in the assembled whole (0 = the default, 0.12)")
+
+
 def t_filter(a):
     from . import filters
     if a.list:
@@ -1207,6 +1235,7 @@ tool("Compare", "guide-check", "fit a generated frame back onto its guide render
 tool("Compare", "anim-qa", "deterministic QA over a set of animation frames: foot-slide, loop seam, palette and accent drift, stray islands, collage grids, and readability at game size (64/128 px). Not for raw frame-to-frame change counts, use motion; not for fitting a frame to its guide, use guide-check", t_anim_qa, _setup_anim_qa)
 tool("Compare", "proportions", "proportion stability of a character's pose keys against one skeleton: per-key landmarks (crown, shoulder, hip, sole), the spread of the figure's frame share and segment shares as generated, and the post-registration residuals — the gate a warped set cannot pass on its anchors alone. Not for frame-to-frame motion QA, use anim-qa; not for warping the keys onto the master, use key-reg", t_proportions, _setup_proportions)
 tool("Compare", "key-reg", "register a character's pose keys onto the master key's skeleton: landmarks read from each silhouette, each key warped segment by segment onto the master's rows, the landmark table published before and after with the proportion verdicts. Not for measuring stability without warping, use proportions", t_key_reg, _setup_key_reg)
+tool("Compare", "prop-set", "gate a prop set — the separate sprites of one tracked object (a weapon's pieces) — against its declared spec: each piece's silhouette and colour measured (its declared anchor, and every other piece's, so swapped colours fail), a declared accent's presence, every pair of silhouettes' shape distance, each piece's share of the set's area, and, with --assembled, the pieces' stations along the whole object's long axis. Not for one picture's own quality, use info/probe; not for a character's pose keys, use proportions", t_prop_set, _setup_prop_set)
 tool("Key and tiles", "seam-proof", "prove a Wang or blob tile set in an atlas tiles exactly: every neighbourhood the set admits, assembled from the atlas and compared pixel for pixel with an independent global render, with seam-versus-interior counts. Not for checking one repeating picture's seam, use seams; not for making the tile set, use wang; not for laying tiles out, use wfc", t_seam_proof, _setup_seam_proof)
 tool("Key and tiles", "seamless", "make a picture tile without a seam. Not for checking a seam, use seams", t_seamless, _setup_seamless)
 tool("Key and tiles", "seams", "check how visible the seam is when a picture repeats. Not for fixing a seam, use seamless", t_seams, lambda p: _image(p))

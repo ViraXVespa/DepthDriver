@@ -165,6 +165,24 @@ class StationDefects(unittest.TestCase):
         self.assertIn("missing", res["message"])
 
 
+class ChainOp(unittest.TestCase):
+    """The gate as a recipe chain op — the surface a generated set
+    answers to after generate + snap."""
+
+    def test_the_op_gates_the_set_it_is_handed(self):
+        import json
+
+        from depthdriver.ops import chains, core
+        spec = json.dumps(SPEC)
+        res = chains.run_chain([{"op": "prop-set", "spec": spec}],
+                               clean_set(), core.Context())
+        self.assertTrue(res.ok)
+        swapped = [draw_ball(STEEL, STEEL_D), draw_chain(GOLD, GOLD_HI), draw_handle()]
+        res = chains.run_chain([{"op": "prop-set", "spec": spec}],
+                               swapped, core.Context())
+        self.assertFalse(res.ok)
+
+
 class SpecShape(unittest.TestCase):
     def test_a_spec_that_does_not_match_the_pictures_is_refused(self):
         with self.assertRaises(ValueError):
