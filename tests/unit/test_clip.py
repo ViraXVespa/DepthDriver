@@ -6,6 +6,7 @@ import subprocess
 import sys
 import tempfile
 import unittest
+from unittest import mock
 from contextlib import redirect_stderr, redirect_stdout
 from pathlib import Path
 
@@ -167,6 +168,74 @@ class Clips(unittest.TestCase):
         cli("info", str(junk), expect=2)
         with redirect_stderr(io.StringIO()), self.assertRaises(SystemExit):
             main(["clip", "trim"])                       # a clip is required
+
+
+@needs_ffmpeg
+class ClipsFrames(unittest.TestCase):
+    """Issue #1084: an export inside the rate cap applies no fps filter at all, and the frame count is
+    verified against the input — a changed count is reported with both numbers, never shipped silently."""
+
+    def setUp(self):
+        self._tmp = tempfile.TemporaryDirectory()
+        self.dir = Path(self._tmp.name)
+
+    def tearDown(self):
+        self._tmp.cleanup()
+
+    def _export_spying(self, src, out, target="x"):
+        seen = []
+        real = edit.run
+
+        def spy(args):
+            seen.append(args)
+            return real(args)
+
+        with mock.patch.object(edit, "run", spy):
+            path, over = edit.export(src, out, target)
+        vf = next(a for args in seen for a in args if "scale=" in a)
+        return path, over, vf
+
+    def test_frame_count_counts_decoded_frames(self):
+        a = make_clip(self.dir / "a.mp4", sec=2, rate=12)
+        self.assertEqual(edit.frame_count(a), 24)
+
+    def test_own_rate_export_keeps_every_frame_and_composes_no_fps_term(self):
+        a = make_clip(self.dir / "a.mp4", sec=2, rate=30)
+        out, over, vf = self._export_spying(a, self.dir / "x.mp4")
+        self.assertNotIn("fps=", vf)
+        self.assertEqual(edit.frame_count(out), 60)
+        self.assertEqual(over, [])
+
+    def test_a_rounding_rate_inside_the_cap_is_not_resampled(self):
+        # 30000/1001 fps — a rate that lands between grid points; inside the 60 fps cap, so no filter.
+        a = self.dir / "ntsc.mp4"
+        clip.run(["-f", "lavfi", "-i", "testsrc2=size=160x90:rate=30000/1001:duration=2",
+                  "-pix_fmt", "yuv420p", "-c:v", "libx264", str(a)])
+        n = edit.frame_count(a)
+        out, over, vf = self._export_spying(a, self.dir / "x.mp4")
+        self.assertNotIn("fps=", vf)
+        self.assertEqual(edit.frame_count(out), n)
+        self.assertEqual(over, [])
+
+    def test_over_the_cap_converts_to_the_expected_count(self):
+        a = make_clip(self.dir / "a.mp4", sec=1, rate=120)
+        out, over, vf = self._export_spying(a, self.dir / "x.mp4")
+        self.assertIn("fps=60", vf)
+        self.assertEqual(edit.frame_count(out), 60)  # round(120 frames * 60 / 120)
+        self.assertEqual(over, [])
+
+    def test_the_account_names_a_loss_with_both_numbers(self):
+        with mock.patch.object(edit, "frame_count", side_effect=[6727, 6726]):
+            said = edit._frame_account("in.mp4", "out.mp4", 30.0, 60)
+        self.assertIn("6727", said)
+        self.assertIn("6726", said)
+
+    def test_the_account_names_an_unexplained_conversion(self):
+        with mock.patch.object(edit, "frame_count", side_effect=[6727, 3000]):
+            said = edit._frame_account("in.mp4", "out.mp4", 120.0, 60)
+        self.assertIn("6727", said)
+        self.assertIn("3000", said)
+        self.assertIn("3364", said)  # round(6727 * 60 / 120)
 
 
 @needs_ffmpeg
