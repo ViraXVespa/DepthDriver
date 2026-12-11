@@ -23,7 +23,7 @@ import {
   personFailNote,
   CORROBORATION_AUTHOR,
 } from "./categories";
-import { artifactView, inputView, itemPair, judgeKindOf, outputView } from "./media";
+import { artifactView, inputView, itemPair, judgeKindOf, madeHead, outputView } from "./media";
 import type { ArtifactRef, SmokeEntry, SmokeNote, SmokeRow, Suspicion } from "./types";
 import { Badge, duration, faceQualifier, faceQualifierNote, human, useSmokeUi, when } from "./ui";
 
@@ -748,7 +748,7 @@ function RecordPair({ row, note = true }: { row: SmokeRow; note?: boolean }) {
       <>
         {note ? <p className="small muted">{SUPERSEDED_NOTE}</p> : null}
         <div className="smoke-media">
-          <p className="smoke-media-head">Made — {row.label}</p>
+          <p className="smoke-media-head">{madeHead(row)}</p>
           {outputView(e)}
         </div>
       </>
@@ -956,7 +956,7 @@ export function RecordKids({
       if ((e.artifacts || []).length) {
         kids.push(
           <div className="smoke-media" key="made">
-            <p className="smoke-media-head">Made — {row.label}</p>
+            <p className="smoke-media-head">{madeHead(row)}</p>
             <div>{(e.artifacts || []).map((ref) => artifactView(ref, judgeKindOf(e)))}</div>
           </div>,
         );
