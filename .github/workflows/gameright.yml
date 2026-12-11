@@ -103,13 +103,16 @@ jobs:
       # checks: write is for the skip verdict's companion check run (issue #1002).
       checks: write
     steps:
+      # Depth 2 on purpose (issue #1000): the checks read the tree;
+      # the gate's three-dot diff needs the merge commit and its
+      # first parent, which depth 2 carries.
       - uses: actions/checkout@v4
         with:
-          fetch-depth: 0
+          fetch-depth: 2
       - id: gate
         name: Is this surface touched by this change?
         run: |
-          if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
+          if [ "${{ github.event_name }}" != "pull_request" ]; then
             echo "run=true" >> "$GITHUB_OUTPUT"
           else
             echo "run=$(python3 tools/affected_tests.py --base ${{ github.event.pull_request.base.sha }} --guard roadmap)" >> "$GITHUB_OUTPUT"
@@ -144,7 +147,9 @@ jobs:
       - uses: actions/setup-python@v5
         if: steps.gate.outputs.run == 'true'
         with:
-          python-version: "3.12"
+          python-version: "3.13"
+          cache: pip
+          cache-dependency-path: tools/requirements-gameright.txt
       - name: Install gameright (pinned)
         if: steps.gate.outputs.run == 'true'
         run: python3 -m pip install "gameright==0.2.1"
@@ -163,13 +168,16 @@ jobs:
       contents: read
       checks: write
     steps:
+      # Depth 2 on purpose (issue #1000): the checks read the tree;
+      # the gate's three-dot diff needs the merge commit and its
+      # first parent, which depth 2 carries.
       - uses: actions/checkout@v4
         with:
-          fetch-depth: 0
+          fetch-depth: 2
       - id: gate
         name: Is this surface touched by this change?
         run: |
-          if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
+          if [ "${{ github.event_name }}" != "pull_request" ]; then
             echo "run=true" >> "$GITHUB_OUTPUT"
           else
             echo "run=$(python3 tools/affected_tests.py --base ${{ github.event.pull_request.base.sha }} --guard code_map)" >> "$GITHUB_OUTPUT"
@@ -204,7 +212,9 @@ jobs:
       - uses: actions/setup-python@v5
         if: steps.gate.outputs.run == 'true'
         with:
-          python-version: "3.12"
+          python-version: "3.13"
+          cache: pip
+          cache-dependency-path: tools/requirements-gameright.txt
       - name: Install gameright (pinned)
         if: steps.gate.outputs.run == 'true'
         run: python3 -m pip install "gameright==0.2.1"
@@ -221,13 +231,16 @@ jobs:
       contents: read
       checks: write
     steps:
+      # Depth 2 on purpose (issue #1000): the checks read the tree;
+      # the gate's three-dot diff needs the merge commit and its
+      # first parent, which depth 2 carries.
       - uses: actions/checkout@v4
         with:
-          fetch-depth: 0
+          fetch-depth: 2
       - id: gate
         name: Is this surface touched by this change?
         run: |
-          if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
+          if [ "${{ github.event_name }}" != "pull_request" ]; then
             echo "run=true" >> "$GITHUB_OUTPUT"
           else
             echo "run=$(python3 tools/affected_tests.py --base ${{ github.event.pull_request.base.sha }} --guard contracts)" >> "$GITHUB_OUTPUT"
@@ -262,7 +275,9 @@ jobs:
       - uses: actions/setup-python@v5
         if: steps.gate.outputs.run == 'true'
         with:
-          python-version: "3.12"
+          python-version: "3.13"
+          cache: pip
+          cache-dependency-path: tools/requirements-gameright.txt
       - name: Install gameright (pinned)
         if: steps.gate.outputs.run == 'true'
         run: python3 -m pip install "gameright==0.2.1"
@@ -279,13 +294,16 @@ jobs:
       contents: read
       checks: write
     steps:
+      # Depth 2 on purpose (issue #1000): the checks read the tree;
+      # the gate's three-dot diff needs the merge commit and its
+      # first parent, which depth 2 carries.
       - uses: actions/checkout@v4
         with:
-          fetch-depth: 0
+          fetch-depth: 2
       - id: gate
         name: Is this surface touched by this change?
         run: |
-          if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
+          if [ "${{ github.event_name }}" != "pull_request" ]; then
             echo "run=true" >> "$GITHUB_OUTPUT"
           else
             echo "run=$(python3 tools/affected_tests.py --base ${{ github.event.pull_request.base.sha }} --guard load_graph)" >> "$GITHUB_OUTPUT"
@@ -320,7 +338,9 @@ jobs:
       - uses: actions/setup-python@v5
         if: steps.gate.outputs.run == 'true'
         with:
-          python-version: "3.12"
+          python-version: "3.13"
+          cache: pip
+          cache-dependency-path: tools/requirements-gameright.txt
       - name: Install gameright (pinned)
         if: steps.gate.outputs.run == 'true'
         run: python3 -m pip install "gameright==0.2.1"
@@ -337,13 +357,16 @@ jobs:
       contents: read
       checks: write
     steps:
+      # Depth 2 on purpose (issue #1000): the checks read the tree;
+      # the gate's three-dot diff needs the merge commit and its
+      # first parent, which depth 2 carries.
       - uses: actions/checkout@v4
         with:
-          fetch-depth: 0
+          fetch-depth: 2
       - id: gate
         name: Is this surface touched by this change?
         run: |
-          if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
+          if [ "${{ github.event_name }}" != "pull_request" ]; then
             echo "run=true" >> "$GITHUB_OUTPUT"
           else
             echo "run=$(python3 tools/affected_tests.py --base ${{ github.event.pull_request.base.sha }} --guard file_cap)" >> "$GITHUB_OUTPUT"
@@ -378,7 +401,9 @@ jobs:
       - uses: actions/setup-python@v5
         if: steps.gate.outputs.run == 'true'
         with:
-          python-version: "3.12"
+          python-version: "3.13"
+          cache: pip
+          cache-dependency-path: tools/requirements-gameright.txt
       - name: Install gameright (pinned)
         if: steps.gate.outputs.run == 'true'
         run: python3 -m pip install "gameright==0.2.1"
