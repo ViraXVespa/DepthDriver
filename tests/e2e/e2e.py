@@ -3058,6 +3058,11 @@ def real_mode_scenario(p, browser, game: Path, shots: Path, tag: str, runs: list
         assert pg.get_by_text("Saturation", exact=False).first.is_hidden()
         spa_tap(rund.locator(":scope > summary"))
         assert pg.get_by_text("ran on e2e", exact=False).first.is_visible()
+        # The run line also carries the run's peak card memory
+        # (issue #916). The queue scenario seeds vram_mib 8000,
+        # and this step is what keeps the line from disappearing
+        # again (issue #1176).
+        assert pg.get_by_text("peak card memory 8,000 MB", exact=False).first.is_visible()
         assert pg.get_by_text("Saturation", exact=False).first.is_visible()
 
     def queue_jumps():
