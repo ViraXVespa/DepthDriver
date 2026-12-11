@@ -125,6 +125,15 @@ FIGURE_KEY_NOT_PROVEN = [
     "Whether a kept component is truly held — paint-out's keep list and tabletop rule are colour and geometry declarations; a piece of set dressing that matches them is kept as if it were held.",
 ]
 
+# Generation accounting (smoke/genacct.py): the recorded attempt history
+# read back as success rates — what the numbers do not establish.
+GENACCT_NOT_PROVEN = [
+    "Whether a passing attempt was any good — a pass is the gates' verdict on what they measure; a key can pass every gate and still be the wrong drawing, which is why picks stay a person's act and are recorded as picks, not as passes.",
+    "Whether the recorded history is all the generation there was — attempts are recorded by the loops that run them (the pose-variant loop today); a generation no recording loop ran leaves no attempt, so a rate is the rate of the recorded generation, and the unjudged count is part of the report, not a rounding error.",
+    "Whether two routes' rates are comparable — a rate is over the asks that route was given, with the gates those asks carried; a route asked for harder poses against stricter gates posts a lower rate for reasons that are not the model's reliability.",
+    "Whether a failure class names the cause — the classes are the gates' vocabularies (which gate failed, on what measure); defect relocation, where fixing one feature moves the failure to its neighbour, shows in the record as the next attempt's different class, not as a diagnosis.",
+]
+
 # The strip grid check (imaging/stripgrid.py check_strip_grid): whether a
 # frames strip's drawn figures sit on the even grid it will be sliced by.
 STRIP_GRID_NOT_PROVEN = [
