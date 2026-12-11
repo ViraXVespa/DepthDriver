@@ -137,6 +137,19 @@ def _diff(a: Image.Image, b: Image.Image) -> float:
     return float(np.abs(x - y).mean() / 255.0)
 
 
+def _shorter_than_step(src: Path, sample_step: float) -> bool:
+    """True when the clip's duration is known and shorter than the sample step.
+
+    Unknown or unreadable durations stay False, so the ordinary sampling path
+    (and its own refusal) still handles a file that cannot be probed.
+    """
+    try:
+        sec = float(_clip_edit.info(src).get("sec") or 0)
+    except (ClipError, OSError, ValueError):
+        return False
+    return sec > 0 and sec < sample_step
+
+
 def check_controls(interval: float, diff_threshold, sample_step: float) -> None:
     """The extraction controls, validated in plain words."""
     if interval < 0:
@@ -158,7 +171,10 @@ def extract_frames(src: Path, out_dir: Path, *, interval: float = DEFAULT_INTERV
     order, a candidate is kept when the interval floor is reached (at least
     `interval` seconds since the last kept frame) or when its picture differs
     from the last kept frame by at least `diff_threshold` — whichever fires.
-    The first frame is always kept. Kept frames land in `out_dir` as
+    The first frame is always kept. A clip shorter than `sample_step` has
+    no sample on that grid — the filter emits nothing — so extraction keeps
+    its opening frame at time 0 instead of refusing a readable file. Kept
+    frames land in `out_dir` as
     frame-NNNN.png; each returned row names its file, its timestamp in
     seconds, which control fired (`first` / `interval` / `diff`), and the
     measured difference from the previous kept frame (None for the first).
@@ -166,8 +182,21 @@ def extract_frames(src: Path, out_dir: Path, *, interval: float = DEFAULT_INTERV
     check_controls(interval, diff_threshold, sample_step)
     out_dir = Path(out_dir)
     out_dir.mkdir(parents=True, exist_ok=True)
-    with tempfile.TemporaryDirectory(prefix="dd-video-candidates-") as tmp:
-        names = _clip_edit.frames(src, Path(tmp), every=sample_step)
+    # A clip shorter than the sample step yields no candidates from the fps
+    # filter: ffmpeg emits a frame every `step` seconds, and a clip that ends
+    # first emits none. Those files are readable (a short GIF-form post is
+    # ordinary source material). Take the opening frame instead of refusing
+    # them (issue #1046).
+    first_only = _shorter_than_step(src, sample_step)
+    # Candidates are staged on the same disk as the kept frames, and removed
+    # once the selection is copied out. The system temp directory is often a
+    # small tmpfs; a multi-minute video's full candidate set overflows it
+    # before a single kept frame is chosen (issue #1045).
+    with tempfile.TemporaryDirectory(prefix="dd-video-candidates-", dir=out_dir) as tmp:
+        if first_only:
+            names = _clip_edit.frames(src, Path(tmp), at=[0.0])
+        else:
+            names = _clip_edit.frames(src, Path(tmp), every=sample_step)
         if not names:
             raise ValueError(f"{src} produced no frames — is it a readable video?")
         kept: list[dict] = []

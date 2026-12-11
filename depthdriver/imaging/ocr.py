@@ -88,8 +88,15 @@ def read_words(im: Image.Image, psm: int = 6, lang: str = "eng", exe: str | None
         src = src.resize((src.width * scale, src.height * scale), Image.LANCZOS)
     buf = io.BytesIO()
     src.save(buf, "PNG")
+    # Default OpenMP threading makes Tesseract thrash: one ordinary frame
+    # took ~115 s, past this 60 s timeout, while the same frame read in ~2 s
+    # with the limit at 1 (issue #1044). The limit applies only to this
+    # child. A caller who already set it keeps their own value.
+    env = os.environ.copy()
+    env.setdefault("OMP_THREAD_LIMIT", "1")
     try:
-        p = subprocess.run([exe, "stdin", "stdout", "--psm", str(psm), "-l", lang, "tsv"], input=buf.getvalue(), capture_output=True, timeout=60)
+        p = subprocess.run([exe, "stdin", "stdout", "--psm", str(psm), "-l", lang, "tsv"],
+                           input=buf.getvalue(), capture_output=True, timeout=60, env=env)
     except subprocess.TimeoutExpired as exc:
         raise RuntimeError("Tesseract timed out after 60 s") from exc
     if p.returncode:
