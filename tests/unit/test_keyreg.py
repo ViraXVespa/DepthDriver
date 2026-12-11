@@ -543,6 +543,15 @@ class ResidualBasis(unittest.TestCase):
         self.assertIn("key 5 +27px", text)
         self.assertNotIn("different silhouette bases", text)
 
+    def test_the_plate_reads_are_one_basis_family(self):
+        # Corner- and ring-referenced plate reads are the same
+        # measurement with two references for the background: they
+        # still compare.
+        res = self._tables("plate-ring")
+        text = " ".join(res["problems"])
+        self.assertIn("key 5 +27px", text)
+        self.assertNotIn("different silhouette bases", text)
+
 
 if __name__ == "__main__":
     unittest.main()
