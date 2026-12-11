@@ -85,6 +85,7 @@ POSEVAR_NOT_PROVEN = [
     "Whether the prop is the right prop, drawn well — it is found by its colours, so a different object in the prop's colours at the prop's size passes, and the right prop redrawn off its colours is reported as lost.",
     "Whether a prop whose head touches another object of the same colours (a hammer head resting on a steel anvil) was measured alone — the two read as one component, so the head's box overstates it and the variant fails loudly rather than passing wrong.",
     "Whether the master's own prop and proportions are right — every variant is measured against the master, so a wrong master makes uniformly wrong variants that pass every gate.",
+    "Whether a proportion failure is the figure's or the prop's bulk — the landmark rows come from the silhouette's width profile (the key registration reader), so a bulky prop inside the torso band can move a shoulder or hip read; the failure is real either way, but its cause is the reader's, and a feature-aware landmark reader is a separate issue (#1105).",
     "Whether identity holds beyond proportions — the face and costume are the edit route's to carry; no gate here reads them.",
 ]
 
