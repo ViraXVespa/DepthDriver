@@ -16,7 +16,7 @@ Work on DepthDriver (https://github.com/ViraXVespa/DepthDriver). Follow these st
    (`gh pr create --repo ViraXVespa/DepthDriver --draft`). It is the handoff point if you have to stop.
 5. Do the work on that branch and push your work in progress to the draft PR regularly. Check in at least every
    90 minutes: a push, a comment on the issue or PR, or a `/checkin` comment. With no activity you get a warning
-   at 90 minutes and the claim is released at about 2 hours, so the next agent can pick up your PR.
+   at 90 minutes and the claim is released at about 2½ hours, so the next agent can pick up your PR.
    House rules: workflow-first (anything that makes pixels, meshes, audio or video is a saved ComfyUI workflow;
    Python only fills its `DD:*` inputs and does non-generative work, so reuse the `dd img` tools), keep it generic
    (no game's names, art or prompts, no model weights, no machine paths), one topic per PR, never force-push.
