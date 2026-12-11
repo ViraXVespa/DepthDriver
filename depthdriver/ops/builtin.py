@@ -637,6 +637,26 @@ def _markers(ctx, ims, markers, staged):
             "notProven": reports[0]["notProven"]}
 
 
+@op("style", "Gate a picture against its locked style profile", "Check a generated picture against a locked style profile — the grid the art must survive, the palette cap, the locked palette — on the picture as generated, before any finish touches it (never measured after the finish, which homogenises drifted and faithful art into one apparent style): effective colours against the cap, the share of the figure that does not survive the finish's own majority vote onto the locked grid, and the share off the locked palette, every verdict with its measured basis. The profile is data: the style setting is the profile as JSON (the same shape a subject record carries, or one derived by dd img style-profile). In a chain after a generate step — and under tune — this is the gate that makes drift a failed generation instead of a finished claim. No model is used.", G, [
+    P("style", "text", required=True, help="the locked style profile as JSON: {grid: [w, h], palette_cap: n, palette: [...], ...}")], takes="pictures", makes="data", cli="dd img style")
+def _style(ctx, ims, style):
+    import json as _json
+    from depthdriver.imaging import stylegate
+    try:
+        prof = stylegate.load_spec(_json.loads(style))
+        reports = [stylegate.style_report(im, prof) for im in ims]
+    except (ValueError, TypeError) as exc:
+        raise OpError(str(exc)) from None
+    if len(reports) == 1:
+        return reports[0]
+    ok = all(r["ok"] for r in reports)
+    return {"ok": ok, "fail": not ok,
+            "message": (f"{sum(r['ok'] for r in reports)} of {len(reports)} picture(s) "
+                        "hold the locked style as generated."),
+            "sprites": reports,
+            "notProven": reports[0]["notProven"]}
+
+
 @op("colours", "Gate a sprite's locked colours", "Check a generated sprite against its subject's locked colour assignments — named features with the canon colour each must wear: the median hue (circular, around canon), saturation and value of each assignment's selected pixels are measured against canon, and a delta outside the assignment's stated band fails it in plain words with both numbers; a locked colour not present to measure fails as absent. The assignment list is data: the colours setting is the list as JSON (the same shape a subject record carries). The correction is the colour-fix op. No model is used.", G, [
     P("colours", "text", required=True, help="the locked colour assignments as JSON: [{name, select, canon, band?}, ...]")], takes="pictures", makes="data", cli="dd img colours")
 def _colours(ctx, ims, colours):
