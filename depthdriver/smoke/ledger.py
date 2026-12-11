@@ -37,6 +37,13 @@ them is how a picked key became a survivor instead of a rate. Ledgers
 written before accounting landed carry no `generations`; readers treat
 the absence as no attempts recorded, never as a zero rate.
 
+An entry may also carry `review` — the reviewer's record of the run
+(at, fingerprint, outcome, the answers and explanation) — or, when a
+review was attempted and could not run, `review_error` with why.
+record_review and record_review_error below are the writes (issue
+#941): both guard on the entry still being the run the review judged,
+by fingerprint, and a recorded review supersedes the failure record.
+
 The shape is declared in schemas/smoke.schema.json and checked on both
 write and read through the one validator below. The schema is additive
 (entries may carry fields it does not name) and asks only for the fields
@@ -145,6 +152,42 @@ def record_generation(attempt: dict, path: Path | None = None) -> dict:
         raise ValueError("generation attempt: " + "; ".join(problems[:3]))
     _save(doc, path)
     return saved
+
+
+def record_review(case_id: str, review: dict, path: Path | None = None) -> dict | None:
+    """Write a review onto its case's entry and save. Returns the saved
+    entry, or None when the review is not written: the entry must still
+    be the run the review judged — if the case ran again while the
+    review was in flight, the review is about a run that is no longer
+    the freshest, and it is dropped rather than misfiled. A recorded
+    review supersedes any review-failure record on the run: the review
+    ran, so the failure is history, not the state."""
+    path = path or ledger_path()
+    doc = load(path)
+    entry = (doc.get("cases") or {}).get(case_id)
+    if entry is None or entry.get("fingerprint") != review.get("fingerprint"):
+        return None
+    entry.pop("review_error", None)
+    entry["review"] = review
+    return record(case_id, entry, path)
+
+
+def record_review_error(case_id: str, error: dict, path: Path | None = None) -> dict | None:
+    """Write a review that could not run onto its case's entry, as
+    `review_error`, and save. Returns the saved entry, or None when it
+    is not written: the entry must still be the run the review attempted
+    (the same fingerprint guard as record_review). The case stays owed —
+    this record is the failure's trace where the state is read (the
+    entry the Smoke page and coverage read), not a verdict: without it
+    a failed review vanished into the watcher log and the entry went on
+    reading as merely unjudged."""
+    path = path or ledger_path()
+    doc = load(path)
+    entry = (doc.get("cases") or {}).get(case_id)
+    if entry is None or entry.get("fingerprint") != error.get("fingerprint"):
+        return None
+    entry["review_error"] = error
+    return record(case_id, entry, path)
 
 
 def load_generations(path: Path | None = None) -> list[dict]:

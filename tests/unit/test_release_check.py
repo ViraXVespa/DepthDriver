@@ -114,6 +114,23 @@ class ReleaseCheck(unittest.TestCase):
             with mock.patch.object(rc, "REPO", root):
                 self.assertEqual(rc.stale_packages(), [])
 
+    def test_dependency_lists_agree(self):
+        self.assertEqual(rc.dependency_lists(), [])
+
+    def test_a_drifted_dependency_list_fails(self):
+        from unittest import mock
+
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            (root / "requirements.txt").write_text("PyYAML>=6\n", encoding="utf-8")
+            (root / "pyproject.toml").write_text(
+                '[project]\ndependencies = ["PyYAML>=6", "numpy>=1.24"]\n',
+                encoding="utf-8")
+            with mock.patch.object(rc, "REPO", root):
+                problems = rc.dependency_lists()
+        self.assertEqual(len(problems), 1)
+        self.assertIn("disagree", problems[0])
+
     def test_repo_is_clean(self):
         self.assertEqual(rc.main(), 0)
 
