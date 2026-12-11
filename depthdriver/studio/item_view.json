@@ -1,0 +1,10 @@
+{
+  "key": "dd.studio.smoke.itemView",
+  "fields": ["layout", "refs", "equalSize"],
+  "layout": ["side", "stack"],
+  "defaults": {
+    "layout": "side",
+    "refs": true,
+    "equalSize": true
+  }
+}
