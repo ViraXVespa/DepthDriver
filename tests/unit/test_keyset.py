@@ -1,0 +1,182 @@
+"""Key-set generation (issue #1104): the generation-time loop that
+holds one skeleton across a character's pose keys. Every behaviour is
+proven with fake generators at the generation boundary — a loop that
+has never been seen catching a bad drawing inside the loop is
+unproven. The fixtures are drawn figures whose heights and segment
+lengths move under the test's control (the test_keyreg figures, at a
+smaller canvas so the guide checker's fit search stays cheap), and
+the master is taken both as a picture and as a landmark table — the
+interface the proportion gate itself consumes, so the loop inherits
+the landmark reader's accuracy as the reader improves (#1105)."""
+import unittest
+
+from PIL import Image, ImageDraw
+
+from tests.helpers import REPO  # noqa: F401  (sets DD_HOST_FILE)
+
+from depthdriver.drivers import keyset
+from depthdriver.imaging import keyreg
+
+BG = (24, 18, 32)
+SKIN = (200, 160, 120)
+COAT = (90, 40, 110)
+DARK = (50, 50, 60)
+SIZE = 256
+MASTER_H = 143   # 144 px with the inclusive sole row: 56.2% of the frame
+BAD_H = 127      # 128 px: 50.0% of the frame — 6.2 points off the master
+
+
+def _figure(height=MASTER_H, leg_share=0.40, size=SIZE):
+    """A standing figure on a fixed sole line (the test_keyreg
+    fixture): skin head, coat torso, dark legs. `height` and
+    `leg_share` plant the proportion defects."""
+    im = Image.new("RGB", (size, size), BG)
+    d = ImageDraw.Draw(im)
+    sole = size - 60
+    crown = sole - height
+    head_h = int(height * 0.19)
+    cx = size // 2
+    hw = int(height * 0.16)
+    d.ellipse([cx - hw // 2, crown, cx + hw // 2, crown + head_h], fill=SKIN)
+    d.rectangle([cx - hw, crown + head_h, cx + hw, sole - int(height * leg_share)], fill=COAT)
+    lw = int(hw * 0.55)
+    d.rectangle([cx - lw, sole - int(height * leg_share), cx - 4, sole], fill=DARK)
+    d.rectangle([cx + 4, sole - int(height * leg_share), cx + lw, sole], fill=DARK)
+    return im
+
+
+def _echo(guide, pose, seed):
+    """The faithful generator: the drawing is the conditioned guide
+    itself, restyled not at all."""
+    return guide.copy()
+
+
+def _poses(*guides):
+    return [{"name": f"pose {i + 1}", "guide": g} for i, g in enumerate(guides)]
+
+
+class Conditioning(unittest.TestCase):
+    def test_guides_land_on_the_master_skeleton(self):
+        # The raw guides disagree with the master and with each other;
+        # the set still passes, because each guide is conditioned on
+        # the master before any drawing happens.
+        master = _figure()
+        res = keyset.generate_keyset(
+            _poses(_figure(128, leg_share=0.50), _figure(152, leg_share=0.30)),
+            master=master, generate=_echo, seed=7)
+        self.assertTrue(res["ok"], res["message"])
+        mrow = keyreg.landmarks(master)
+        for guide in res["guides"]:
+            row = keyreg.landmarks(guide)
+            self.assertEqual(row["crown"], mrow["crown"])
+            self.assertEqual(row["sole"], mrow["sole"])
+            self.assertEqual(row["height_px"], mrow["height_px"])
+        self.assertEqual(res["set_check"]["ok"], True)
+        self.assertEqual([p["attempts"][0]["seed"] for p in res["poses"]], [7, 10007])
+
+
+class InLoopGate(unittest.TestCase):
+    def test_a_bad_drawing_is_redrawn_and_the_better_kept(self):
+        calls = []
+
+        def flaky(guide, pose, seed):
+            calls.append(seed)
+            return _figure(BAD_H) if len(calls) == 1 else guide.copy()
+
+        res = keyset.generate_keyset(_poses(_figure()), master=_figure(),
+                                     generate=flaky, seed=3)
+        self.assertTrue(res["ok"], res["message"])
+        pose = res["poses"][0]
+        self.assertEqual(len(pose["attempts"]), 2)
+        self.assertEqual(pose["kept_seed"], calls[1])
+        first = pose["attempts"][0]
+        self.assertTrue(first["problems"])
+        self.assertIn("share of the frame", " ".join(first["problems"]))
+
+    def test_an_unfixable_pose_is_named_with_its_numbers(self):
+        def always_bad(guide, pose, seed):
+            return _figure(BAD_H)
+
+        res = keyset.generate_keyset(_poses(_figure()), master=_figure(),
+                                     generate=always_bad, seed=3)
+        self.assertFalse(res["ok"])
+        pose = res["poses"][0]
+        self.assertFalse(pose["ok"])
+        self.assertEqual(len(pose["attempts"]), 3)
+        text = " ".join(res["problems"])
+        self.assertIn("pose 'pose 1'", text)
+        self.assertIn("does not sit on the master's", text)
+        self.assertIn("50.0%", text)
+        # The set gate alone cannot see a one-key set's deviation —
+        # the in-loop gate is what caught this, and the record says so.
+        self.assertTrue(res["set_check"]["ok"])
+
+    def test_the_set_gate_fails_what_each_key_passes_alone(self):
+        # Each drawing sits inside the band against the master
+        # (+2.7 / −2.7 points of frame share), so every pose passes
+        # its in-loop gate — but the two disagree with *each other*
+        # by 5.5 points, and the finished set must fail on its spread.
+        heights = {"pose 1": 150, "pose 2": 136}
+
+        def drifting(guide, pose, seed):
+            return _figure(heights[pose["name"]])
+
+        res = keyset.generate_keyset(_poses(_figure(), _figure()),
+                                     master=_figure(), generate=drifting, seed=5)
+        self.assertEqual([p["ok"] for p in res["poses"]], [True, True])
+        self.assertFalse(res["ok"])
+        self.assertFalse(res["set_check"]["ok"])
+        self.assertIn("not stable across the keys as generated",
+                      " ".join(res["problems"]))
+
+
+class MasterForms(unittest.TestCase):
+    def test_a_landmark_table_master_is_consumed_as_given(self):
+        # The #1105 interface: landmarks measured elsewhere, handed
+        # over as a table — the loop gates against the table, not
+        # against a re-read of a picture.
+        mrow = keyreg.landmarks(_figure())
+        table = {k: mrow[k] for k in ("crown", "shoulder", "hip", "sole", "sole_cx")}
+        res = keyset.generate_keyset(_poses(_figure(128), _figure(152)),
+                                     master=table, generate=_echo, seed=11)
+        self.assertTrue(res["ok"], res["message"])
+        self.assertEqual(res["master"]["crown"], table["crown"])
+        self.assertEqual(res["master"]["sole"], table["sole"])
+
+    def test_the_record_carries_what_was_not_proven(self):
+        res = keyset.generate_keyset(_poses(_figure()), master=_figure(),
+                                     generate=_echo, seed=1)
+        self.assertTrue(any("master skeleton itself is right" in line
+                            for line in res["notProven"]))
+
+
+class Refusals(unittest.TestCase):
+    def test_no_poses(self):
+        with self.assertRaises(ValueError):
+            keyset.generate_keyset([], master=_figure(), generate=_echo)
+
+    def test_guides_must_share_a_canvas(self):
+        small = Image.new("RGB", (64, 64), BG)
+        with self.assertRaises(ValueError):
+            keyset.generate_keyset(_poses(_figure(), small),
+                                   master=_figure(), generate=_echo)
+
+    def test_master_picture_must_share_the_canvas(self):
+        small = Image.new("RGB", (64, 64), BG)
+        with self.assertRaises(ValueError):
+            keyset.generate_keyset(_poses(_figure()), master=small, generate=_echo)
+
+    def test_landmark_master_missing_a_row(self):
+        with self.assertRaises(ValueError):
+            keyset.generate_keyset(_poses(_figure()),
+                                   master={"crown": 100, "shoulder": 130},
+                                   generate=_echo)
+
+    def test_a_generator_returning_no_picture_is_refused(self):
+        with self.assertRaises(ValueError):
+            keyset.generate_keyset(_poses(_figure()), master=_figure(),
+                                   generate=lambda guide, pose, seed: None)
+
+
+if __name__ == "__main__":
+    unittest.main()

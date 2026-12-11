@@ -531,6 +531,63 @@ def cmd_run(args) -> int:
     return 0
 
 
+# ---- keyset ---------------------------------------------------------------------------
+def cmd_keyset(args) -> int:
+    """Generate a subject's pose keys as one set against a master key's
+    skeleton (drivers/keyset.py): every pose's guide is conditioned on
+    the master, every drawing is measured inside the loop, and the set
+    is written out with its report whether it held or not — the exit
+    code carries the verdict, the report carries the numbers."""
+    from PIL import Image
+
+    from depthdriver.drivers import keyset
+
+    game, _how = _game(args)
+    try:
+        doc = Store(game, Layout.real(game)).load(args.subject)
+    except (FileNotFoundError, KeyError, ValueError) as exc:
+        raise SystemExit(f"{NAME}: {exc}") from None
+    data = ((doc.get("sections") or {}).get(args.step) or {}).get("data")
+    fields = data if isinstance(data, dict) else {}
+    try:
+        with Image.open(args.master) as im:
+            master = im.convert("RGBA")
+            master.load()
+        poses = []
+        for raw in args.guide or []:
+            name, _, path = raw.partition("=")
+            if not name.strip() or not path:
+                raise SystemExit(f"{NAME}: --guide wants name=path, got {raw!r}")
+            with Image.open(path) as im:
+                guide = im.convert("RGBA")
+                guide.load()
+            poses.append({"name": name.strip(), "guide": guide})
+    except OSError as exc:
+        print(f"{NAME}: {exc}")
+        return 1
+    out = Path(args.out) if args.out else (game.wip / "gen" / f"{args.subject}-{args.step}-keyset")
+    out.mkdir(parents=True, exist_ok=True)
+    generate = keyset.guide_redraw_generator(
+        game, folder=out / "runs", type_id=doc.get("type"), step=args.step,
+        subject=args.subject, fields=fields, store=Store(game, Layout.real(game)),
+        prompt=args.prompt, negative=args.negative)
+    try:
+        res = keyset.generate_keyset(poses, master=master, generate=generate,
+                                     attempts=args.attempts, seed=args.seed)
+    except ValueError as exc:
+        print(f"{NAME}: {exc}")
+        return 1
+    for pose, key in zip(res["poses"], res["keys"]):
+        key.save(out / f"{pose['name']}.png")
+    report = {k: res[k] for k in ("ok", "message", "problems", "band", "master",
+                                  "poses", "landmarks", "notProven")}
+    report["set_ok"] = res["set_check"]["ok"]
+    (out / "keyset-report.json").write_text(json.dumps(report, indent=1, default=str))
+    print(res["message"])
+    print(f"keys and keyset-report.json in {out}")
+    return 0 if res["ok"] else 1
+
+
 def cmd_telemetry(args) -> int:
     """Opt-in anonymous telemetry: status, preview what would be sent, send it, or drop it."""
     from depthdriver import telemetry
@@ -647,6 +704,18 @@ def build_parser() -> argparse.ArgumentParser:
     s.add_argument("--out", help="folder for the outputs (default <wip>/gen/<subject>-<step>)")
     s.add_argument("--dry-run", action="store_true", help="print the filled workflow; contacts nothing")
     s.set_defaults(fn=cmd_run)
+    s = sub.add_parser("keyset", help="generate a subject's pose keys as one set against a master key's skeleton (needs ComfyUI)")
+    s.add_argument("--game")
+    s.add_argument("--subject", required=True, help="subject id: its type and the step's fields drive the redraw runs")
+    s.add_argument("--step", required=True, help="the step whose recipe gives the prompt")
+    s.add_argument("--master", required=True, help="the master key picture: its skeleton conditions every guide and gates every drawing")
+    s.add_argument("--guide", action="append", required=True, help="one pose's guide render as name=path (repeat per pose); the guide carries the pose")
+    s.add_argument("--attempts", type=int, default=3, help="drawings tried per pose before the best is kept and the miss named (default 3)")
+    s.add_argument("--seed", type=int, help="base seed: the attempts' seeds derive from it, so a run can be repeated")
+    s.add_argument("--prompt", help="replace the recipe prompt for every pose")
+    s.add_argument("--negative", help="replace the recipe avoid-list")
+    s.add_argument("--out", help="folder for the keys and keyset-report.json (default <wip>/gen/<subject>-<step>-keyset)")
+    s.set_defaults(fn=cmd_keyset)
     from depthdriver.imaging.cli import add_parser as add_img_parser
     add_img_parser(sub)
     from depthdriver.clip.cli import add_parser as add_clip_parser
