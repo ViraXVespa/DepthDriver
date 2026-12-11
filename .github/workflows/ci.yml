@@ -56,8 +56,12 @@ jobs:
       # downloads the packages (and their dependencies) once, later runs
       # restore them. ffmpeg and Tesseract are optional programs; their
       # tests skip without them, and other tests cover them missing.
+      # The action is pinned to a commit (issue #975): it used to run
+      # on the moving `latest` tag, which failed a main push by
+      # changing under it; the pin names the v1.6.3 commit that tag
+      # points at, so the code CI runs can only change on purpose.
       - name: ffmpeg and Tesseract (cached system packages)
-        uses: awalsh128/cache-apt-pkgs-action@latest
+        uses: awalsh128/cache-apt-pkgs-action@553a35bb8ebd9fcabcb1c9451aa4c98e1b4ca8a9 # v1.6.3
         with:
           packages: ffmpeg tesseract-ocr
           version: 1.0
@@ -107,7 +111,7 @@ jobs:
       - name: Refresh the package lists (the cache step reads them)
         run: sudo apt-get update
       - name: ffmpeg and Tesseract (cached system packages)
-        uses: awalsh128/cache-apt-pkgs-action@latest
+        uses: awalsh128/cache-apt-pkgs-action@553a35bb8ebd9fcabcb1c9451aa4c98e1b4ca8a9 # v1.6.3
         with:
           packages: ffmpeg tesseract-ocr
           version: 1.0
