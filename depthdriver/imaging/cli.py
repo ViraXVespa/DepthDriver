@@ -349,6 +349,56 @@ def _setup_proportions(p):
     _a(p, "--band", type=float, default=0.0, help="the proportion band as a share (0 = the default, 0.03)")
 
 
+def t_markers(a):
+    import json as _json
+    from . import markergate
+    with open(a.markers, encoding="utf-8") as fh:
+        marks = markergate.load_spec(_json.load(fh))
+    staged = parse_size(a.staged) if a.staged else None
+    return markergate.markers_report(imgio.load(a.image), marks, staged=staged)
+
+
+def _setup_markers(p):
+    p.add_argument("image", help="the generated sprite to gate")
+    _a(p, "--markers", required=True,
+       help="JSON file holding the marker list: a {markers: [...]} spec, or a subject record carrying one")
+    _a(p, "--staged", help="the size the sprite will be staged at, WxH (default: the picture's own size)")
+
+
+def _colour_arg(text):
+    """A colour spec from the command line: JSON (a class name, a
+    list of names, or an HSV window) or a bare comma-separated list
+    of class names."""
+    import json as _json
+    if text is None:
+        return None
+    text = text.strip()
+    if text.startswith(("{", "[")):
+        return _json.loads(text)
+    names = [name.strip() for name in text.split(",") if name.strip()]
+    return names[0] if len(names) == 1 else names
+
+
+def t_anchors(a):
+    from . import anchors
+    frames = [imgio.load(p) for p in a.images]
+    report = anchors.anchors_report(frames, skin=_colour_arg(a.skin),
+                                    prop=_colour_arg(a.prop))
+    for key, path in zip(report["keys"], a.images):
+        key["file"] = path
+    return report
+
+
+def _setup_anchors(p):
+    p.add_argument("images", nargs="+", help="the sprite(s) to read anchors from")
+    _a(p, "--skin", help="the figure's hand colour, for the grip point: a colour "
+                         "class name (or several, comma-separated) or a JSON "
+                         "HSV window {hue, sat, val}")
+    _a(p, "--prop", help="the held prop's colour, for the contact point: a colour "
+                         "class name (or several, comma-separated) or a JSON "
+                         "HSV window {hue, sat, val}")
+
+
 def t_key_reg(a):
     from . import keyreg
     frames = [imgio.load(p) for p in a.images]
@@ -388,6 +438,88 @@ def _setup_prop_set(p):
     _a(p, "--shape-min", type=float, default=0.0, help="floor for pairwise silhouette distance (0 = the default, 0.25)")
     _a(p, "--area-band", type=float, default=0.0, help="band for a piece's share of the set's area (0 = the default, 0.10)")
     _a(p, "--station-band", type=float, default=0.0, help="band for a station in the assembled whole (0 = the default, 0.12)")
+
+
+def _colour_arg(text):
+    """One prop colour as an (r, g, b) tuple: '#rrggbb' or 'r,g,b'."""
+    text = str(text).strip()
+    if text.startswith("#"):
+        text = text[1:]
+        if len(text) != 6:
+            raise ValueError(f"colour {text!r}: use #rrggbb or r,g,b")
+        return tuple(int(text[i:i + 2], 16) for i in (0, 2, 4))
+    parts = [int(p) for p in text.split(",")]
+    if len(parts) != 3 or any(not 0 <= v <= 255 for v in parts):
+        raise ValueError(f"colour {text!r}: use #rrggbb or r,g,b")
+    return tuple(parts)
+
+
+def _prop_from_args(a, master):
+    """The prop naming from the CLI flags, or None when no prop
+    colours were given (the check then gates proportions only)."""
+    head = [_colour_arg(t) for t in a.prop_head or []]
+    for point in a.prop_sample or []:
+        x, _, y = str(point).partition(",")
+        head.append(tuple(master.convert("RGB").getpixel((int(x), int(y)))))
+    if not head:
+        return None
+    return {"name": a.prop_name or "prop", "head": head,
+            "handle": [_colour_arg(t) for t in a.prop_handle or []] or None,
+            "tol": a.prop_tol or 0}
+
+
+def t_pose_variant(a):
+    from . import posevar
+    master = imgio.load(a.images[0])
+    prop = _prop_from_args(a, master)
+    band = a.band if a.band else None
+    prop_band = a.prop_band if a.prop_band else None
+    if a.ask:
+        from depthdriver.config.find import find_game
+        from depthdriver.config.load import load_game
+        root, _how = find_game(a.game)
+        game = load_game(root)
+        if a.dry_run:
+            return {"dry_run": True,
+                    **posevar.edit_plan(game, a.images[0], a.ask,
+                                        workflow=a.workflow, seed=a.seed)}
+        out_dir = Path(a.out_dir) if a.out_dir else Path(OUT_DIR) / "pose-variant"
+        gen = posevar.edit_generator(game, a.images[0], workflow=a.workflow,
+                                     seed=a.seed, dest=out_dir)
+        res = posevar.pose_variant(master, a.ask, gen, tries=a.tries, prop=prop,
+                                   band=band, prop_band=prop_band)
+        saved = _save(res["image"], _out(a, a.images[0], "pose-variant"))
+        return {"ok": res["ok"], "chosen": res["chosen"], "attempts": res["attempts"],
+                "outputs": [saved], "notProven": res["notProven"]}
+    if len(a.images) < 2:
+        raise ValueError("give a variant picture to check, or --ask to generate one")
+    return posevar.variant_report(master, imgio.load(a.images[1]), prop=prop,
+                                  band=band, prop_band=prop_band)
+
+
+def _setup_pose_variant(p):
+    p.add_argument("images", nargs="+",
+                   help="the master key, then the variant to check (or only the master, with --ask)")
+    _a(p, "--ask", help="generate the variant: the pose ask for the edit route (needs --game)")
+    _a(p, "--game", help="the game store the edit route runs against (with --ask)")
+    _a(p, "--workflow", help="catalog id of the edit workflow (default: the game's pick)")
+    _a(p, "--seed", type=int, help="first attempt's seed; later attempts count up from it")
+    _a(p, "--tries", type=int, default=3, help="attempts before the loop returns its closest (default 3)")
+    _a(p, "--dry-run", action="store_true",
+       help="with --ask: compose the edit plan and print it; contacts nothing")
+    _a(p, "--out-dir", help=f"folder for the attempts (default ./{OUT_DIR}/pose-variant)")
+    _a(p, "--prop-name", help="the held prop's name, for the report's words (default 'prop')")
+    _a(p, "--prop-head", action="append",
+       help="a colour of the prop's head (#rrggbb or r,g,b; repeat for its shades)")
+    _a(p, "--prop-handle", action="append",
+       help="a colour of the prop's handle (#rrggbb or r,g,b; repeat for its shades)")
+    _a(p, "--prop-sample", action="append",
+       help="sample the master at X,Y as a head colour (repeat for more points)")
+    _a(p, "--prop-tol", type=int, default=0,
+       help="colour tolerance for the prop's classes (0 = the default, 48)")
+    _a(p, "--band", type=float, default=0.0, help="the proportion band as a share (0 = the default, 0.03)")
+    _a(p, "--prop-band", type=float, default=0.0,
+       help="the prop band as a share of the master's ratio (0 = the default, 0.20)")
 
 
 def t_filter(a):
@@ -1236,6 +1368,9 @@ tool("Compare", "anim-qa", "deterministic QA over a set of animation frames: foo
 tool("Compare", "proportions", "proportion stability of a character's pose keys against one skeleton: per-key landmarks (crown, shoulder, hip, sole), the spread of the figure's frame share and segment shares as generated, and the post-registration residuals — the gate a warped set cannot pass on its anchors alone. Not for frame-to-frame motion QA, use anim-qa; not for warping the keys onto the master, use key-reg", t_proportions, _setup_proportions)
 tool("Compare", "key-reg", "register a character's pose keys onto the master key's skeleton: landmarks read from each silhouette, each key warped segment by segment onto the master's rows, the landmark table published before and after with the proportion verdicts. Not for measuring stability without warping, use proportions", t_key_reg, _setup_key_reg)
 tool("Compare", "prop-set", "gate a prop set — the separate sprites of one tracked object (a weapon's pieces) — against its declared spec: each piece's silhouette and colour measured (its declared anchor, and every other piece's, so swapped colours fail), a declared accent's presence, every pair of silhouettes' shape distance, each piece's share of the set's area, and, with --assembled, the pieces' stations along the whole object's long axis. Not for one picture's own quality, use info/probe; not for a character's pose keys, use proportions", t_prop_set, _setup_prop_set)
+tool("Compare", "pose-variant", "a pose variant of a subject, gated against its master key: check a candidate on the figure's proportions (the key registration gate) and the held prop's scale (its head and length as ratios of the figure's height, the failure the edit route shipped at 1.76x), or generate one with --ask — the edit route in a loop, each failed attempt's measured deviations fed into the retry's ask. Not for measuring a whole key set's stability, use proportions; not for warping a variant onto the master, use key-reg", t_pose_variant, _setup_pose_variant)
+tool("Compare", "markers", "the marker gate: a generated subject sprite checked against its subject's locked markers (the features that must read, in priority order) at the size it will be staged — rendered at the staged size first, then each marker measured in its region of the figure (colour shares, colour masses, horizontal banding) with per-marker verdicts and their measured basis. The marker list is data, read from a spec file or a subject record carrying one. Not for proportion stability across a key set, use proportions; not for frame-to-frame motion QA, use anim-qa", t_markers, _setup_markers)
+tool("Compare", "anchors", "a generated sprite's staging anchors, read from the picture itself: the crown, shoulder, hip and sole lines from its key-registration landmarks (the same read the proportion gate uses), and — where the caller names the colours — a grip point (the hand colour's largest mass outside the torso's span) and a contact point (the held prop colour's largest mass beyond the torso, on the grip's side). An anchor the picture cannot support is reported absent with its reason, never invented; the read builds the anchors object a picture-registry entry carries. Not for proportion stability across a key set, use proportions; not for warping keys onto a master, use key-reg", t_anchors, _setup_anchors)
 tool("Key and tiles", "seam-proof", "prove a Wang or blob tile set in an atlas tiles exactly: every neighbourhood the set admits, assembled from the atlas and compared pixel for pixel with an independent global render, with seam-versus-interior counts. Not for checking one repeating picture's seam, use seams; not for making the tile set, use wang; not for laying tiles out, use wfc", t_seam_proof, _setup_seam_proof)
 tool("Key and tiles", "seamless", "make a picture tile without a seam. Not for checking a seam, use seams", t_seamless, _setup_seamless)
 tool("Key and tiles", "seams", "check how visible the seam is when a picture repeats. Not for fixing a seam, use seamless", t_seams, lambda p: _image(p))

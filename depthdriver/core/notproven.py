@@ -88,6 +88,34 @@ PROPSET_NOT_PROVEN = [
     "Which pixels of an assembled picture belong to which piece beyond the colour segmentation — pieces that share a declared colour, or touch in a third colour (an outline, a shadow), are segmented by nearest declared colour, and the boundary that assigns is an approximation.",
 ]
 
+# The pose-variant check and loop (imaging/posevar.py): a generated pose
+# variant gated against its master key on proportions and prop scale.
+POSEVAR_NOT_PROVEN = [
+    "Whether the variant's pose is the pose that was asked for, or reads well — the gates measure the figure's proportions and the prop's size against the master, never what the pose says.",
+    "Whether the prop is the right prop, drawn well — it is found by its colours, so a different object in the prop's colours at the prop's size passes, and the right prop redrawn off its colours is reported as lost.",
+    "Whether a prop whose head touches another object of the same colours (a hammer head resting on a steel anvil) was measured alone — the two read as one component, so the head's box overstates it and the variant fails loudly rather than passing wrong.",
+    "Whether the master's own prop and proportions are right — every variant is measured against the master, so a wrong master makes uniformly wrong variants that pass every gate.",
+    "Whether a proportion failure is the figure's or the prop's bulk — the landmark rows come from the silhouette's width profile (the key registration reader), so a bulky prop inside the torso band can move a shoulder or hip read; the failure is real either way, but its cause is the reader's, and a feature-aware landmark reader is a separate issue (#1105).",
+    "Whether identity holds beyond proportions — the face and costume are the edit route's to carry; no gate here reads them.",
+]
+
+# The marker gate (imaging/markergate.py): a generated subject sprite
+# checked against its subject's locked markers at its staged size.
+MARKERGATE_NOT_PROVEN = [
+    "Whether a marker that measures present actually reads as that feature to a person — the gate measures colour shares, colour masses and banding at the staged size; a red mass of the right size in the right region is evidence for an orb, not the experience of seeing one.",
+    "Whether the marker list itself is the right list — the gate checks the markers it is given, in the order it is given them; a feature nobody declared is a feature nobody checked.",
+    "Whether the sprite is the right subject overall — proportions, pose, and identity beyond the declared markers are other checks' business (the proportion check, anim-qa).",
+    "How the sprite reads in motion or composited into a scene — the gate judges the still at its staged size, not the staged frame in the film.",
+]
+
+# Sprite anchors (imaging/anchors.py): the named points a generated
+# sprite carries for staging, read from the picture itself.
+ANCHORS_NOT_PROVEN = [
+    "Whether a grip or contact point is where a hand or a prop truly acts — the points are the centroids of the named colours' largest masses outside the torso's span; they locate where those colours mass in this picture, not a joint, a grip, or a striking face the picture was checked for.",
+    "Whether the same anchor exists in another key, or sits in the same place there — each sprite's anchors are read from that sprite alone; agreement across a set is the proportion check's and anim-qa's business, not this read's.",
+    "Whether the colours the caller named are the figure's hand and prop colours — the read trusts the caller's naming; a wrong colour yields a confidently placed point on the wrong feature, which is why every point carries the colour and the mass it was measured from.",
+]
+
 # The strip grid check (imaging/stripgrid.py check_strip_grid): whether a
 # frames strip's drawn figures sit on the even grid it will be sliced by.
 STRIP_GRID_NOT_PROVEN = [

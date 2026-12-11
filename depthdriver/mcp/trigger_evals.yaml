@@ -162,6 +162,9 @@ prompts:
 - {prompt: "Measure whether this character's pose keys keep one set of proportions: the crown, shoulder, hip and sole landmarks of each key, and how far the figure's share of the frame spreads across the set", type: should, expect: ["img_proportions"]}
 - {prompt: "Warp these pose keys onto the master key's skeleton, segment by segment, and publish the landmark table before and after", type: should, expect: ["img_key-reg"]}
 - {prompt: "Gate this prop set — the separate sprites of one weapon — against its declared spec: each piece's silhouette and colour, how far apart every pair of silhouettes sits, and the pieces' stations in the assembled whole", type: should, expect: ["img_prop-set"]}
+- {prompt: "Check this pose variant against its master key: whether the figure's proportions hold, and whether the prop it holds is still the same size relative to the figure — the edit route keeps redrawing the hammer at its own scale instead of the master's", type: should, expect: ["img_pose-variant"]}
+- {prompt: "Check this generated character sprite against the subject's locked markers at the size it will actually be staged: render it at the staged size, then say per marker whether the skull, ribcage, orb and robe still read, with the numbers", type: should, expect: ["img_markers"]}
+- {prompt: "Read this generated sprite's staging anchors: its crown, shoulder, hip and sole lines, and — from the colours I name — where its hand grips and where the prop it holds makes contact, so staging can place it without measuring the picture by hand", type: should, expect: ["img_anchors"]}
 - {prompt: "Find the cell grid of art made of cells, and read or clean that grid", type: should, expect: [img_pixelgrid]}
 - {prompt: "Find where a small picture appears inside a bigger picture", type: should, expect: [img_find]}
 - {prompt: "Measure the edge density of a picture", type: should, expect: [img_edges]}
