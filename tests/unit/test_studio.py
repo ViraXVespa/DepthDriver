@@ -6897,10 +6897,20 @@ class ComfyTicker(unittest.TestCase):
         # The waiting carries its start (issue #1036): the ticker
         # ages it against the Smoke page's warning threshold, which
         # the old projection made impossible by dropping `since`.
+        # It carries its reason too (issue #1066) — the watch's own
+        # words for its blocker (issue #1039), None when the record
+        # names none — so the header indicator relaying the
+        # watcher's line can say what the wait is for.
         status = self.read_with_watch({"kind": "waiting",
                                        "since": "2026-12-09T23:20:00"})
         self.assertEqual(status["watcher"],
-                         {"kind": "waiting", "since": "2026-12-09T23:20:00"})
+                         {"kind": "waiting", "since": "2026-12-09T23:20:00",
+                          "reason": None})
+        status = self.read_with_watch(
+            {"kind": "waiting", "since": "2026-12-09T23:20:00",
+             "reason": "ComfyUI is busy (2 in the queue)"})
+        self.assertEqual(status["watcher"]["reason"],
+                         "ComfyUI is busy (2 in the queue)")
 
     def test_a_watch_with_no_recorded_activity_reads_as_live(self):
         status = self.read_with_watch(None)
