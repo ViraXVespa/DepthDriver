@@ -2852,10 +2852,9 @@ def real_mode_scenario(p, browser, game: Path, shots: Path, tag: str, runs: list
         # C stands in the Reviewed band on its proof alone: a
         # failure the checks prove needs no person's review to
         # rest there (the band's rule counts a proven failure as
-        # reviewed). Recording a person's review on a case from
-        # the ledger side is issue #941's path (the ledger has
-        # no record_review entry point); this step does not
-        # exercise it, and C's standing here does not need it.
+        # reviewed). A person's review is notes.record_review,
+        # through the studio review route, never a ledger method.
+        # The ledger has no record_review (issue #941).
         assert c["review"] is None
         labels = {cid: row["label"] for cid, row in rows.items()}
         by_label = {row["label"]: cid for cid, row in rows.items()}

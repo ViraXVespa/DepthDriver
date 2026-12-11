@@ -6177,6 +6177,25 @@ class SmokePage(unittest.TestCase):
         _, data = self.api.handle("GET", "/api/studio/smoke", {})
         self.assertTrue(self._row(data)["proof_failed"])
 
+    def test_a_persons_review_stays_out_of_the_ledger(self):
+        """A person's review is the notes store, not ledger.record_review
+        (issue #941). The ledger entry is the machine's run and is left
+        as it was. The review record lands beside it."""
+        from depthdriver.smoke import ledger as ledger_mod
+        from depthdriver.smoke import notes as notes_mod
+
+        before = ledger_mod.load(self.ledger_file)["cases"][self.CASE]
+        self.assertFalse(hasattr(ledger_mod, "record_review"))
+        status, out = self.api.handle("POST", "/api/studio/smoke/review",
+                                      {"case": self.CASE, "by": "Vira"})
+        self.assertEqual(status, 200, out)
+        after = ledger_mod.load(self.ledger_file)["cases"][self.CASE]
+        self.assertEqual(after, before)
+        notes = notes_mod.load(notes_mod.notes_path())
+        record = notes["reviews"][self.CASE]
+        self.assertEqual(record["by"], "Vira")
+        self.assertEqual(record["run"]["fingerprint"], before["fingerprint"])
+
     def test_known_issue_attach_park_unpark_detach_ride_the_payload(self):
         """The known-issue acts (issue #622): attach by number, park,
         un-park, detach — each landing as the case's record in the

@@ -27,6 +27,12 @@ under the same retention rule, each with its `role` in plain words.
 Entries from before input recording landed carry neither, and the Smoke
 page says so in plain words rather than reconstructing what a run ate.
 
+A person's review of a case is not a ledger entry. It lives in the
+notes store (`notes.record_review`, written by the studio review
+route). This module has no `record_review`. A VL review is different:
+it is machine output on the case entry, written by `review.record_review`
+through `ledger.record` (issue #941).
+
 The document also carries `generations` (issue #1111): the generation
 accounting — every gated attempt a generation loop made on this machine,
 in run order, each with its route, its ask, its place in the ask, and
