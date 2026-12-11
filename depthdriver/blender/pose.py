@@ -91,6 +91,10 @@ nodes = mat.node_tree.nodes
 links = mat.node_tree.links
 nodes.clear()
 bsdf = nodes.new("ShaderNodeBsdfPrincipled")
+# The posed blend wears the same lit clay as the capture render
+# (issue #486, Variant A): colour (0.72, 0.64, 0.55) and roughness
+# 0.92 are the prototype's, so the clip and the blend agree. The
+# capture script records why that clay replaced flat emission.
 bsdf.inputs["Base Color"].default_value = (0.72, 0.64, 0.55, 1.0)
 bsdf.inputs["Roughness"].default_value = 0.92
 socket = nodes.new("ShaderNodeOutputMaterial")
