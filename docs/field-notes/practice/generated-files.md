@@ -55,6 +55,7 @@ change — an unguarded copy is tomorrow's stale fact.
 | starter-type counts in prose | `depthdriver/templates/game/` type files | by hand | docs_check |
 | `docs/WORKFLOWS.md` title table | the inputs the catalog declares per workflow | by hand | docs_check (added by this sweep — the table had already lost `DD:lora` / `DD:lora_strength`) |
 | `docs/TELEMETRY.md` event list | the `telemetry.report(...)` call sites | by hand | docs_check (added by this sweep — the `test` kind was sent but unlisted) |
+| the minigame fixture's `depthdriver/style/checks.yaml` | the shipped template `depthdriver/templates/game/depthdriver/style/checks.yaml` | copy the template when the checklist changes | docs_check, byte-identical (issue #976) |
 | workflow MarkdownNotes | — (they must never carry run status) | — | docs_check's status-phrase guard |
 | field-notes `routes.yaml` + README index | the note files on disk | by hand | docs_check, three-way agreement |
 | `tests/fixtures/export-golden/` | the data exporter | refresh deliberately when the format changes (the procedure is in test_export_contract.py's docstring) | unit tests compare a full minigame export against the golden tree, timestamps aside |

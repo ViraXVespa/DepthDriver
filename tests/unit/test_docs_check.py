@@ -44,8 +44,29 @@ class DocsCopiesAgree(unittest.TestCase):
     def test_telemetry_event_list_matches_the_code(self):
         self.assertEqual(docs_check.check_telemetry(), [])
 
+    def test_the_shipped_checklist_matches_the_fixture(self):
+        self.assertEqual(docs_check.check_checks_copy(), [])
+
 
 class DocsGuardCatchesDrift(unittest.TestCase):
+    def test_a_drifted_checklist_copy_fails(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            template = root / "depthdriver/templates/game/depthdriver/style/checks.yaml"
+            fixture = root / "tests/fixtures/minigame/depthdriver/style/checks.yaml"
+            template.parent.mkdir(parents=True)
+            fixture.parent.mkdir(parents=True)
+            template.write_bytes(b"schema: dd.checks/1\nroles: {}\n")
+            fixture.write_bytes(b"schema: dd.checks/1\nroles:\n  extra: true\n")
+            saved = docs_check.REPO
+            docs_check.REPO = root
+            try:
+                problems = docs_check.check_checks_copy()
+            finally:
+                docs_check.REPO = saved
+        self.assertEqual(len(problems), 1)
+        self.assertIn("checks.yaml", problems[0])
+
     def test_a_status_phrase_in_a_note_fails(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
