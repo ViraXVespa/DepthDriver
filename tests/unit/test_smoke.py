@@ -6877,6 +6877,103 @@ class CheckoutHeadTests(unittest.TestCase):
         execv.assert_called_once_with(sys.executable, [sys.executable, *sys.argv])
 
 
+class CheckoutStateTests(unittest.TestCase):
+    """Issue #1116: the currency probe, against real git fixtures.
+
+    The probe never fetches: the origin comparison is against the
+    origin/main ref the checkout itself records, so the fixtures move
+    that ref the way a fetch would — by fetching — and the probe's
+    reads are taken from local state alone."""
+
+    def setUp(self):
+        self.td = tempfile.TemporaryDirectory()
+        self.base = Path(self.td.name)
+
+    def tearDown(self):
+        self.td.cleanup()
+
+    def _git_in(self, root: Path, *args: str) -> str:
+        done = subprocess.run(["git", "-C", str(root), *args],
+                              capture_output=True, text=True, check=True)
+        return done.stdout.strip()
+
+    def _commit(self, root: Path, text: str) -> None:
+        (root / "code.py").write_text(text, encoding="utf-8")
+        self._git_in(root, "add", ".")
+        self._git_in(root, "-c", "user.email=t@t", "-c", "user.name=t",
+                     "commit", "-q", "-m", text.strip())
+
+    def _source_and_clone(self) -> tuple[Path, Path]:
+        source = self.base / "source"
+        source.mkdir()
+        self._git_in(source, "init", "-q", "-b", "main")
+        self._commit(source, "one\n")
+        clone = self.base / "clone"
+        subprocess.run(["git", "clone", "-q", str(source), str(clone)],
+                       capture_output=True, text=True, check=True)
+        return source, clone
+
+    def test_a_current_checkout_reads_current(self):
+        _source, clone = self._source_and_clone()
+        state = watch_mod.checkout_state(clone)
+        self.assertIsNotNone(state)
+        self.assertEqual(state["head"], self._git_in(clone, "rev-parse", "HEAD"))
+        self.assertEqual(state["branch"], "main")
+        self.assertFalse(state["detached"])
+        self.assertFalse(state["dirty"])
+        self.assertEqual(state["changed"], 0)
+        self.assertEqual(state["origin_main"], state["head"])
+        self.assertEqual(state["behind"], 0)
+        self.assertEqual(state["ahead"], 0)
+
+    def test_a_lagging_checkout_counts_its_lag(self):
+        source, clone = self._source_and_clone()
+        self._commit(source, "two\n")
+        self._commit(source, "three\n")
+        # The recorded ref has not moved: without a fetch the lag is
+        # honestly invisible to the probe, and the counts say so.
+        state = watch_mod.checkout_state(clone)
+        self.assertEqual(state["behind"], 0)
+        self._git_in(clone, "fetch", "-q", "origin")
+        state = watch_mod.checkout_state(clone)
+        self.assertEqual(state["behind"], 2)
+        self.assertEqual(state["ahead"], 0)
+        self.assertEqual(state["origin_main"],
+                         self._git_in(source, "rev-parse", "HEAD"))
+
+    def test_a_dirty_checkout_counts_its_changes(self):
+        _source, clone = self._source_and_clone()
+        (clone / "code.py").write_text("edited\n", encoding="utf-8")
+        (clone / "new.py").write_text("new\n", encoding="utf-8")
+        state = watch_mod.checkout_state(clone)
+        self.assertTrue(state["dirty"])
+        self.assertEqual(state["changed"], 2)
+
+    def test_a_detached_checkout_names_no_branch(self):
+        _source, clone = self._source_and_clone()
+        head = self._git_in(clone, "rev-parse", "HEAD")
+        self._git_in(clone, "checkout", "-q", head)
+        state = watch_mod.checkout_state(clone)
+        self.assertTrue(state["detached"])
+        self.assertIsNone(state["branch"])
+        self.assertEqual(state["head"], head)
+
+    def test_a_checkout_without_origin_cannot_compare(self):
+        repo = self.base / "lonely"
+        repo.mkdir()
+        self._git_in(repo, "init", "-q", "-b", "main")
+        self._commit(repo, "one\n")
+        state = watch_mod.checkout_state(repo)
+        self.assertIsNotNone(state)
+        self.assertIsNone(state["origin_main"])
+        self.assertIsNone(state["behind"])
+        self.assertIsNone(state["ahead"])
+
+    def test_no_checkout_is_honest_ignorance(self):
+        self.assertIsNone(watch_mod.checkout_state(self.base))
+        self.assertIsNone(watch_mod.checkout_state(self.base / "missing"))
+
+
 class GuardTests(unittest.TestCase):
     """The yield guard's safety rule, without a whole case around it."""
 
