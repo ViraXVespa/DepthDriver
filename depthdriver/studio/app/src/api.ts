@@ -102,7 +102,13 @@ export function comfyWords(c: ComfyStatus): string {
   // width it cost the name itself — the words truncated to
   // "Running · Mak…" under the standing shed order. The popover
   // carries the full label, where there is room for it.
-  if (w?.kind === "reviewing") return `Reviewing · ${w.short_label ?? w.label ?? "a case"}`;
+  // The watcher's review pass is worded judging, not reviewing
+  // (issue #1052): "Reviewing · N to go" is the person's own queue
+  // banner on the Smoke page (issue #698, ruled), and the one verb
+  // was carrying two actors on one screen. The payload kind stays
+  // "reviewing"; only the display word changes — the same word the
+  // Smoke surface's watcher line and row markers use.
+  if (w?.kind === "reviewing") return `Judging · ${w.short_label ?? w.label ?? "a case"}`;
   if (w?.kind === "running") return `Running · ${w.short_label ?? w.label ?? "a case"}`;
   if (w?.kind === "live") return "Watching";
   if (c.state === "down") return "Not connected";

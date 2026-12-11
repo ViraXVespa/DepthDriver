@@ -132,7 +132,7 @@ function Ticker({ simulated }: { simulated: boolean }) {
                     k="Smoke watch"
                     v={
                       c.watcher.kind === "reviewing"
-                        ? `Reviewing ${c.watcher.label ?? "a case"}`
+                        ? `Judging ${c.watcher.label ?? "a case"}`
                         : c.watcher.kind === "running"
                           ? `Running ${c.watcher.label ?? "a case"}`
                           : c.watcher.kind === "waiting"

@@ -1010,9 +1010,11 @@ export function RowHead({
   // The running marker (issue #1042): the watcher line names the
   // case the watcher is on; the same resolution marks its row here,
   // so the named case is findable in the browse. The marker words
-  // follow the activity's own kind.
+  // follow the activity's own kind — worded as the watcher line
+  // words it (issue #1052): the machine's review pass is "judging",
+  // never "reviewing", which is the person's queue's word.
   const running = !!ui.runningCaseId && (row.case || row.id) === ui.runningCaseId;
-  const runningWords = ui.runningCaseKind === "reviewing" ? "Reviewing now" : "Running now";
+  const runningWords = ui.runningCaseKind === "reviewing" ? "Judging now" : "Running now";
   // On the review surface (reviewing) the age/duration meta does NOT
   // stand on the item's face: time and benchmark info are never
   // displayed by default at the top of the item (#583, carried in
