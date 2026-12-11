@@ -32,6 +32,11 @@
   --fail: #ef6157;
   --run: #6ea9ec;
   --unknown: #8d86a6;
+  /* The watcher-alive colour: muted magenta, reserved for the
+     living Smoke watcher's dot and nothing else (issue #1066 —
+     the dot moved from the Smoke banner to this shell's status
+     indicator, so its token lives here with the palette). */
+  --watcher-alive: #c65bd9;
   /* §2.3 spacing (4/8/12/16/24/32), shape, elevation, motion */
   --r: 14px;
   --r-ctl: 10px;
@@ -181,6 +186,18 @@
 * {
   box-sizing: border-box;
 }
+/* The watcher-alive dot (issue #1066): the shell header's status
+   indicator carries it in its Smoke watch relay — the surface's
+   one magenta element, shown only while a living watcher stands
+   behind the line (never on a warning line). It breathes slowly.
+   It lived in smoke.css while the watcher line stood on the
+   Smoke surface; the line's move to the shell moved the rule. */
+.smoke-watcher-dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%;
+  background: var(--watcher-alive); flex: none;
+  box-shadow: 0 0 8px rgba(198, 91, 217, .55);
+  animation: smoke-watcher-breathe 2.8s ease-in-out infinite; }
+@keyframes smoke-watcher-breathe { 0%, 100% { opacity: 1; } 50% { opacity: .4; } }
+
 html,
 body {
   margin: 0;

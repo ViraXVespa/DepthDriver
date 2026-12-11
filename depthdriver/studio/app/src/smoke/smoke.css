@@ -17,7 +17,9 @@
    forward action wears ember filled; a selected toggle is LIT, not
    painted — an ember edge on a deep ember-tinted surface with
    ember-tinted text. Muted magenta is reserved for exactly one
-   element: the watcher-alive dot in the watcher line. The state
+   element: the watcher-alive dot in the status indicator's
+   watcher relay (theme.css carries its token since issue #1066,
+   when the watcher line moved to the shell). The state
    colours (green/red/orange/blue/grey) are semantic data and do
    not move. Depth comes from light — the top area's glow, the
    review node's faint top light — not from added borders. */
@@ -26,14 +28,13 @@
   --ember: hsl(22, 85%, 58%);
   --ember-deep: hsl(15, 80%, 42%);
   --ember-text: hsl(26, 95%, 76%);
-  --watcher-alive: #c65bd9;
-  /* The sticky strip's height, as a fallback: the largest
-     collapsed height measured (round 7's running state, 260px).
-     The surface's script republishes the top area's measured
-     height under this name as it changes (issue #1050), and the
-     scroll-margins below read it — the fallback only covers the
-     page before that first publish. */
-  --smoke-strip-h: 260px;
+  /* The sticky strip's height, as a fallback: the single-line
+     header's resting height (issue #1066). The surface's script
+     republishes the header's measured height under this name as
+     it changes (issue #1050) — flyouts and panel included — and
+     the scroll-margins below read it; the fallback only covers
+     the page before that first publish. */
+  --smoke-strip-h: 72px;
 }
 
 /* Links on this surface (the artifact links around a run's kept
@@ -106,47 +107,55 @@
 .smoke-surface .smoke-chip-dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%;
   background: var(--ember); flex: none; }
 
-/* The top area (C2 + C6): the progress-and-view area — Status
-   (the watcher line at the top, the verdict, the one combined bar,
-   the filter chips) and the view controls (the solo/group toggle
-   and the global picture toggles) in one fully
-   collapsible/expandable area that follows the page as it scrolls.
-   Unboxed, lit from the forge — the ember glow at its head is one
-   of the design's sanctioned moments of light (§2.1). Being
-   sticky, its background is FULLY OPAQUE in both states (issue
-   #1027): an earlier dress mixed the ground at 88% over a blur, and
-   the case cards ghosted through the panel as they scrolled
-   underneath — the overlap read as noise, not layering. The glow
-   now lies over the solid ground colour, and nothing shows
-   through. Collapsed — by the button, or by scrolling into the
-   results, the same state — the area is the bar alone: the watcher
-   line, the verdict line and the one combined bar stand; the chips
-   and toggles fold away under it. */
+/* The header (issue #1066, Vira's specification — replacing the
+   C2 + C6 top area): a single modular line, sticky — far left the
+   status toggle button, middle the one combined bar, far right
+   the Filters and Settings toggles — with two flyouts beneath it
+   when summoned: the status button's verdict flyout, and the one
+   panel the two toggles share. Unboxed, lit from the forge — the
+   ember glow at its head is one of the design's sanctioned
+   moments of light (§2.1). Being sticky, its background is FULLY
+   OPAQUE in every state (issue #1027): an earlier dress mixed the
+   ground at 88% over a blur, and the case cards ghosted through
+   the panel as they scrolled underneath — the overlap read as
+   noise, not layering. The glow now lies over the solid ground
+   colour, and nothing shows through. The watcher line stands
+   nowhere here (issue #1066): the shell's page-top status
+   indicator relays it. */
 .smoke-surface .smoke-toparea { position: sticky; top: calc(var(--header-h) + var(--banner-h));
-  z-index: 6; padding: 10px 2px 12px; margin-bottom: 6px;
+  z-index: 6; padding: 8px 2px 10px; margin-bottom: 6px;
   background:
     radial-gradient(560px 190px at 18% -70px, rgba(239, 124, 57, .14), transparent 70%),
     var(--bg);
   border-bottom: 1px solid var(--line); }
-.smoke-surface .smoke-toparea-bar { min-height: var(--tap); justify-content: flex-end; }
-/* Collapsed, the verdict steps down from the Display step to a
-   status-strip step: the whole line stands, but the strip is a
-   glance while scrolling, not the headline — the headline's size
-   belongs to the expanded state at the top of the page. */
-.smoke-surface .smoke-toparea.collapsed .smoke-verdict { font-size: 17px; line-height: 1.3; }
+.smoke-surface .smoke-header-line { display: flex; align-items: center; gap: 10px; }
+.smoke-surface .smoke-status-btn { flex: none; font-weight: 650; white-space: nowrap; }
+/* An open toggle is lit, like a selected chip (the surface's one
+   selected dress): an ember edge on a deep ember-tinted surface. */
+.smoke-surface .smoke-header-line .btn.on { background: color-mix(in srgb, var(--ember) 17%, var(--panel-2));
+  border-color: var(--ember); color: var(--ember-text); font-weight: 600;
+  box-shadow: inset 0 1px 0 rgba(255, 190, 130, .22), 0 0 10px rgba(239, 124, 57, .16); }
+.smoke-surface .smoke-header-mid { position: relative; flex: 1; min-width: 0; }
+.smoke-surface .smoke-header-toggles { display: flex; gap: 6px; flex: none; }
+/* The bar's tooltip: floats below the bar, over whatever stands
+   beneath the header — it is an answer, not a layout state, so
+   it never moves the header's measured height. */
+.smoke-surface .smoke-bar-tip { position: absolute; top: calc(100% + 8px); left: 50%;
+  transform: translateX(-50%); z-index: 8; pointer-events: none; white-space: nowrap;
+  background: var(--panel-2); border: 1px solid var(--line); border-radius: var(--r-badge);
+  padding: 4px 10px; font-size: 12.5px; color: var(--ink); box-shadow: var(--sh1); }
+.smoke-surface .smoke-status-flyout { margin-top: 10px; }
+.smoke-surface .smoke-status-flyout .smoke-verdict { margin-top: 0; }
+.smoke-surface .smoke-flyout-panel { margin-top: 10px; }
+.smoke-surface .smoke-flyout-panel .smoke-filters,
+.smoke-surface .smoke-flyout-panel .smoke-view-controls { margin-top: 0; }
 .smoke-surface .smoke-eyebrow { margin: 0; font-size: 11.5px; font-weight: 600; text-transform: uppercase;
   letter-spacing: .05em; color: var(--ember); }
 .smoke-surface .smoke-watcher-line { margin: 2px 0 0; font-size: 13.5px; color: var(--ink-2); }
 .smoke-surface .smoke-watcher-line.warn { color: var(--warn); }
-/* The watcher-alive dot: the ONE magenta element on the surface —
-   muted magenta, reserved for the living watcher and nothing else.
-   It breathes slowly; it never appears when the watcher is absent
-   or the line is carrying a warning. */
-.smoke-surface .smoke-watcher-dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%;
-  background: var(--watcher-alive); margin-right: 7px; vertical-align: 1px;
-  box-shadow: 0 0 8px rgba(198, 91, 217, .55);
-  animation: smoke-watcher-breathe 2.8s ease-in-out infinite; }
-@keyframes smoke-watcher-breathe { 0%, 100% { opacity: 1; } 50% { opacity: .4; } }
+/* The watcher line's warning form. The line itself now stands
+   only in the status flyout, in practice mode (issue #1066);
+   its live forms are relayed by the shell's status indicator. */
 .smoke-surface .smoke-view-controls { margin-top: 10px; display: flex; flex-direction: column; gap: 8px; }
 .smoke-surface .smoke-top-controls { align-items: center; }
 
@@ -166,9 +175,11 @@
 .smoke-surface .smoke-verdict-link { background: none; border: none; padding: 0; margin: 0; font: inherit;
   color: inherit; cursor: pointer; text-decoration: underline;
   text-decoration-color: var(--ember); text-underline-offset: 4px; }
-.smoke-surface .aggbar { display: flex; height: 12px; background: var(--bg); border: 1px solid var(--line); border-radius: 999px; overflow: hidden; margin-top: 12px;
+.smoke-surface .aggbar { display: flex; height: 12px; background: var(--bg); border: 1px solid var(--line); border-radius: 999px; overflow: hidden;
   box-shadow: inset 0 1px 3px rgba(0, 0, 0, .5); }
-.smoke-surface .aggbar > div { height: 100%; transition: width var(--dur-bar) var(--ease-out); }
+.smoke-surface .aggbar > button { height: 100%; border: 0; padding: 0; margin: 0; cursor: pointer;
+  transition: width var(--dur-bar) var(--ease-out); }
+.smoke-surface .aggbar .seg-track { background: transparent; }
 .smoke-surface .aggbar .seg-ok { background: var(--ok); box-shadow: 0 0 8px rgba(69, 200, 124, .45); }
 .smoke-surface .aggbar .seg-warn { background: var(--warn); }
 .smoke-surface .aggbar .seg-fail { background: var(--fail); box-shadow: 0 0 8px rgba(239, 97, 87, .4); }
