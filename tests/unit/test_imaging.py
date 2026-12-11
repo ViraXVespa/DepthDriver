@@ -259,18 +259,89 @@ class Stack(unittest.TestCase):
             im = Image.new("RGBA", (10, 20), (0, 0, 0, 0))
             im.paste(solid((4, 6), (255, 0, 0)), (3, top))
             return im
-        out, shifts = stack.align([frame(2), frame(8)], "baseline")
-        self.assertEqual(shifts, [6, 0])
+        out, report = stack.align([frame(2), frame(8)], "baseline")
+        self.assertEqual(report["shifts"], [6, 0])
+        self.assertTrue(report["ok"])
         self.assertEqual({crop.bbox(f)[3] for f in out}, {14})
 
         def wide(x):
             im = Image.new("RGBA", (20, 10), (0, 0, 0, 0))
             im.paste(solid((4, 8), (255, 0, 0)), (x, 1))
             return im
-        out, shifts = stack.align([wide(2), wide(9)], "mass-x")
+        out, report = stack.align([wide(2), wide(9)], "mass-x")
         self.assertEqual(crop.bbox(out[0])[0], crop.bbox(out[1])[0])
         with self.assertRaises(ValueError):
             stack.align([wide(0)], "sideways")
+
+    def test_align_measured_zero_carries_its_basis(self):
+        def frame(top):
+            im = Image.new("RGBA", (10, 20), (0, 0, 0, 0))
+            im.paste(solid((4, 6), (255, 0, 0)), (3, top))
+            return im
+        out, report = stack.align([frame(4), frame(4)], "baseline")
+        self.assertTrue(report["ok"])
+        self.assertEqual(report["shifts"], [0, 0])
+        self.assertEqual(report["problems"], [])
+        self.assertEqual(report["target"], {"anchor": 10.0, "solid_px": 24})
+        for b in report["frames"]:
+            self.assertTrue(b["measured"])
+            self.assertEqual((b["anchor"], b["solid_px"], b["residual"]), (10.0, 24, 0.0))
+
+    def test_align_opaque_frames_are_named_not_zero(self):
+        # Fully opaque frames whose subjects sit in different places: the alpha
+        # channel holds no silhouette, so there is nothing to measure — the old
+        # align reported [0, 0], a perfect alignment read off the frames' edges.
+        def opaque(x):
+            im = Image.new("RGBA", (20, 10), (30, 30, 30, 255))
+            im.paste(solid((4, 6), (255, 0, 0)), (x, 2))
+            return im
+        frames = [opaque(2), opaque(12)]
+        out, report = stack.align(frames, "baseline")
+        self.assertFalse(report["ok"])
+        self.assertEqual(report["shifts"], [0, 0])
+        self.assertEqual([b["measured"] for b in report["frames"]], [False, False])
+        self.assertTrue(all("opaque" in b["problem"] for b in report["frames"]))
+        self.assertEqual(len(report["problems"]), 2)
+        self.assertIsNone(report["target"])
+        self.assertEqual(out, frames)
+
+    def test_align_transparent_frame_is_named_and_the_rest_still_line_up(self):
+        def frame(top):
+            im = Image.new("RGBA", (10, 20), (0, 0, 0, 0))
+            im.paste(solid((4, 6), (255, 0, 0)), (3, top))
+            return im
+        blank = Image.new("RGBA", (10, 20), (0, 0, 0, 0))
+        out, report = stack.align([frame(2), frame(8), blank], "baseline")
+        self.assertFalse(report["ok"])
+        self.assertEqual(report["shifts"], [6, 0, 0])
+        self.assertEqual([b["measured"] for b in report["frames"]], [True, True, False])
+        self.assertIn("no silhouette", report["frames"][2]["problem"])
+        self.assertEqual({crop.bbox(f)[3] for f in out[:2]}, {14})
+
+    def test_align_opaque_reference_is_named(self):
+        def frame(top):
+            im = Image.new("RGBA", (10, 20), (0, 0, 0, 0))
+            im.paste(solid((4, 6), (255, 0, 0)), (3, top))
+            return im
+        ref = Image.new("RGBA", (10, 20), (30, 30, 30, 255))
+        out, report = stack.align([frame(2), frame(8)], "baseline", ref=ref)
+        self.assertFalse(report["ok"])
+        self.assertEqual([b["measured"] for b in report["frames"]], [False, False])
+        self.assertTrue(any("reference picture" in p and "opaque" in p for p in report["problems"]))
+
+    def test_align_flat_colour_field_branches_on_its_alpha(self):
+        # A flat colour field filling the frame is opaque: refused by name.
+        flat = Image.new("RGBA", (10, 10), (200, 30, 30, 255))
+        out, report = stack.align([flat], "baseline")
+        self.assertFalse(report["frames"][0]["measured"])
+        self.assertIn("opaque", report["frames"][0]["problem"])
+        # The same flat colour as a bounded shape on transparency has a real
+        # silhouette and is measured like anything else.
+        shaped = Image.new("RGBA", (10, 10), (0, 0, 0, 0))
+        shaped.paste(solid((4, 4), (200, 30, 30)), (3, 3))
+        out, report = stack.align([shaped], "baseline")
+        self.assertTrue(report["frames"][0]["measured"])
+        self.assertEqual(report["frames"][0]["anchor"], 7.0)
 
 
 class Compare(unittest.TestCase):
@@ -540,6 +611,29 @@ class Cli(Files):
             self.assertEqual(doc["tool"], call[0])
             for path in doc.get("outputs", []):
                 self.assertTrue(Path(path).is_file(), (call, path))
+
+    def test_align_refuses_opaque_frames_and_reports_its_basis(self):
+        def opaque(name, x):
+            im = Image.new("RGBA", (20, 10), (30, 30, 30, 255))
+            im.paste(solid((4, 6), (255, 0, 0)), (x, 2))
+            return self.save(im, name)
+        a, b = opaque("op-a.png", 2), opaque("op-b.png", 12)
+        o, e = run_cli("align", a, b, "--out-dir", self.path("al-opaque"), "--json", expect=2)
+        doc = json.loads(o)
+        self.assertFalse(doc["ok"])
+        self.assertIn("opaque", doc["message"])
+        self.assertFalse(Path(self.path("al-opaque")).exists())
+        # A measured pair reports its shifts with the basis they were read from.
+        def framed(name, top):
+            im = Image.new("RGBA", (10, 20), (0, 0, 0, 0))
+            im.paste(solid((4, 6), (255, 0, 0)), (3, top))
+            return self.save(im, name)
+        o, _ = run_cli("align", framed("fr-a.png", 2), framed("fr-b.png", 8), "--out-dir", self.path("al-ok"), "--json")
+        doc = json.loads(o)
+        self.assertTrue(doc["ok"])
+        self.assertEqual(doc["shifts"], [6, 0])
+        self.assertEqual(doc["problems"], [])
+        self.assertTrue(all(b["measured"] and b["solid_px"] == 24 for b in doc["basis"]))
 
     def test_rotate_reports_the_turn(self):
         sprite = self.save(solid((20, 10), (200, 30, 30)), "wide.png")
