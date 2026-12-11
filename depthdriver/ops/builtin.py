@@ -543,6 +543,26 @@ def _markers(ctx, ims, markers, staged):
             "notProven": reports[0]["notProven"]}
 
 
+@op("style", "Gate a picture against its locked style profile", "Check a generated picture against a locked style profile — the grid the art must survive, the palette cap, the locked palette — on the picture as generated, before any finish touches it (never measured after the finish, which homogenises drifted and faithful art into one apparent style): effective colours against the cap, the share of the figure that does not survive the finish's own majority vote onto the locked grid, and the share off the locked palette, every verdict with its measured basis. The profile is data: the style setting is the profile as JSON (the same shape a subject record carries, or one derived by dd img style-profile). In a chain after a generate step — and under tune — this is the gate that makes drift a failed generation instead of a finished claim. No model is used.", G, [
+    P("style", "text", required=True, help="the locked style profile as JSON: {grid: [w, h], palette_cap: n, palette: [...], ...}")], takes="pictures", makes="data", cli="dd img style")
+def _style(ctx, ims, style):
+    import json as _json
+    from depthdriver.imaging import stylegate
+    try:
+        prof = stylegate.load_spec(_json.loads(style))
+        reports = [stylegate.style_report(im, prof) for im in ims]
+    except (ValueError, TypeError) as exc:
+        raise OpError(str(exc)) from None
+    if len(reports) == 1:
+        return reports[0]
+    ok = all(r["ok"] for r in reports)
+    return {"ok": ok, "fail": not ok,
+            "message": (f"{sum(r['ok'] for r in reports)} of {len(reports)} picture(s) "
+                        "hold the locked style as generated."),
+            "sprites": reports,
+            "notProven": reports[0]["notProven"]}
+
+
 @op("anchors", "Read a sprite's staging anchors", "Read the named points staging needs from a generated sprite itself: the crown, shoulder, hip and sole lines from its key-registration landmarks (the same read the proportion check uses, never re-derived), and — where the caller names the colours — a grip point (the hand colour's largest mass outside the torso's span at the hip line) and a contact point (the held prop colour's largest mass outside that span, on the grip's side). An anchor the picture cannot support is reported absent with the reason in plain words, never invented. The colours are data: the skin and prop settings are colour specs as JSON (a class name, a list of names, or an HSV window), in the marker gate's colour idiom. The facts carry each sprite's anchors — the object a picture-registry entry carries beside its file. No model is used.", G, [
     P("skin", "text", None, "the figure's hand colour as JSON, for the grip point (default: unnamed — the grip reads absent)"),
     P("prop", "text", None, "the held prop's colour as JSON, for the contact point (default: unnamed — the contact reads absent)")], takes="pictures", makes="data", cli="dd img anchors")
