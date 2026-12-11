@@ -159,6 +159,30 @@ class ShippedTestbedTests(unittest.TestCase):
         self.assertEqual([r["slot"] for r in hero["paperdoll"]], ["cape", "hair", "hat"])
         self.assertEqual([r["layer"] for r in hero["paperdoll"]], [-1, 2, 3])
 
+    def test_sample_export_matches_the_current_schema(self):
+        """The shipped sample is dated, and a version string alone
+        does not keep it on the export schema (issue #973). Every
+        document under sample/export has to validate against the
+        schema it names, so a schema change the sample missed fails
+        here."""
+        import json
+
+        from depthdriver.config.schema import validate
+
+        root = dv.SOURCE / "sample" / "export"
+        kind = {
+            "dd.export.index/1": "export-index",
+            "dd.export/1": "export",
+            "dd.data-export/1": "data-export",
+        }
+        files = sorted(p for p in root.rglob("*.json"))
+        self.assertGreaterEqual(len(files), 8)
+        for path in files:
+            doc = json.loads(path.read_text(encoding="utf-8"))
+            problems = validate(doc, kind[doc["schema"]], path.name)
+            rel = path.relative_to(root).as_posix()
+            self.assertEqual(problems, [], f"{rel}: {problems}")
+
     def test_delivery_of_the_real_testbed(self):
         with TemporaryDirectory() as tmp:
             into = Path(tmp)
