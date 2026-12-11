@@ -64,9 +64,15 @@ in the Verify shape with the numbers published.
   then warped vertically segment by segment — the band between each
   pair of landmarks is resized onto the band between the master's
   matching landmarks, so crown, shoulder, hip and sole land on the
-  master's rows exactly. The result carries the per-key landmark
-  table, before and after, and the check's verdicts on both: the
-  measures are the deliverable, not an adjective about them.
+  master's rows exactly. The warp's canvas starts from the picture's
+  own background, so a registered key is read on the same silhouette
+  basis as the key that went in — a warp that started from a
+  transparent blank used to hand edge-touching keys an alpha channel
+  they never had, and the re-measurement read the warp's own pasted
+  rectangle as the figure (issue #1147). The result carries the
+  per-key landmark table, before and after, and the check's verdicts
+  on both: the measures are the deliverable, not an adjective about
+  them.
 
 Registration normalises proportions; it does not redraw. A key drawn
 in the wrong pose keeps its pose at the master's proportions — the
@@ -79,7 +85,7 @@ from PIL import Image
 
 from depthdriver.core.notproven import KEYREG_NOT_PROVEN, not_proven
 
-from .guidecheck import _mask
+from .guidecheck import silhouette
 from .resize import resize_rgba
 
 # The proportion band: no measure (the figure's share of the frame, or
@@ -234,6 +240,44 @@ def _unmeasured_problem(gate_words: str, line: str, why: str, parts,
             f"route is used, the whole set must read the line by that one route")
 
 
+def _basis_family(basis) -> str | None:
+    """The family one silhouette basis belongs to: `alpha` is its
+    own — the silhouette is the picture's transparency. `plate` and
+    `plate-ring` are one family: both read the silhouette as colour
+    standing off the plate's background, the ring being the same
+    measurement with the background referenced to the border ring
+    instead of the corner pixel (the guide checker's #1141 read). A
+    row that states no basis makes no claim — None."""
+    if basis is None:
+        return None
+    return "alpha" if basis == "alpha" else "plate"
+
+
+def _basis_problem(line: str, parts, measure_words: list[str]) -> str:
+    """One residual line read on two silhouette bases, as a gate
+    problem: the bases named, no deviation computed, the remedy
+    stated. A residual subtracts a re-measurement from the master's
+    measurement, and a line read on a plate silhouette and a line
+    read on an alpha silhouette are two different measurements of
+    the figure even when both carry the same route label — the
+    subtraction would mint a deviation out of the bases, not the
+    drawings (issue #1147, where the warp itself manufactured the
+    second basis)."""
+    listing = "; ".join(f"{label} read it on "
+                        f"{'an' if basis[0] in 'aeiou' else 'a'} {basis} silhouette"
+                        for label, basis in parts if basis is not None)
+    measures = (", ".join(measure_words[:-1]) + " and " + measure_words[-1]
+                if len(measure_words) > 1 else measure_words[0])
+    return (f"the {line} line is unmeasured after registration: {listing} — "
+            f"a residual subtracts a re-measurement from the master's measurement, "
+            f"and readings of one line taken on different silhouette bases — one "
+            f"on the picture's transparency, the other on colour standing off a "
+            f"plate — are different measurements of the figure, so no deviation "
+            f"is computed for {measures}, the measures that hang on that line. "
+            f"To measure it, read the whole comparison on one basis — the master "
+            f"and the keys all on their plates, or all keyed to transparency")
+
+
 def _frames(frames) -> list[Image.Image]:
     out = [f.convert("RGBA") if isinstance(f, Image.Image)
            else Image.fromarray(np.asarray(f), "RGBA") for f in frames]
@@ -379,11 +423,16 @@ def landmarks(im: Image.Image, features=None) -> dict | None:
     landmark rows (crown, shoulder, hip, sole — sole is the bottom
     row itself), the figure's height in px and as a share of the
     frame, the three segment shares of that height, the sole's
-    centre x, and each fallible line's provenance (`shoulder_src`,
+    centre x, each fallible line's provenance (`shoulder_src`,
     `hip_src`: `feature:<name>`, `profile`, `profile-pinch` or
-    `fallback`). None when the picture holds no silhouette at all."""
+    `fallback`), and the silhouette basis the rows were read on
+    (`basis`: `alpha`, `plate` or `plate-ring`, the guide checker's
+    own names) — two readings of one line taken on different bases
+    are two different measurements of the figure, and the residual
+    gate treats them that way. None when the picture holds no
+    silhouette at all."""
     rgba = im.convert("RGBA")
-    mask = _mask(rgba)
+    mask, basis = silhouette(rgba)
     if not mask.any():
         return None
     frame_h = mask.shape[0]
@@ -463,7 +512,8 @@ def landmarks(im: Image.Image, features=None) -> dict | None:
     return {"crown": crown, "shoulder": crown + shoulder, "hip": crown + hip, "sole": sole,
             **_share_fields(crown, crown + shoulder, crown + hip, sole, frame_h),
             "sole_cx": round(sole_cx, 1),
-            "shoulder_src": shoulder_src, "hip_src": hip_src}
+            "shoulder_src": shoulder_src, "hip_src": hip_src,
+            "basis": basis["kind"]}
 
 
 def measure(frames, features=None) -> list[dict]:
@@ -490,6 +540,8 @@ def _master(frames: list[Image.Image], master, features=None) -> tuple[dict, int
         for line in ("shoulder", "hip"):
             if master.get(f"{line}_src") is not None:
                 row[f"{line}_src"] = master[f"{line}_src"]
+        if master.get("basis") is not None:
+            row["basis"] = master["basis"]
         return row, None
     if isinstance(master, Image.Image):
         row = landmarks(master, features)
@@ -556,7 +608,14 @@ def check_tables(before: list[dict], after: list[dict] | None, master_row: dict,
     deviation attached. An unmeasured line keeps the set from
     passing: it is a named blocker, distinct from a measured miss —
     a fixed share subtracted from a measurement would mint a
-    deviation no drawing could close (issue #1134).
+    deviation no drawing could close (issue #1134). The residual
+    gate adds one more consistency to the same rule: the master's
+    reading and the registered keys' re-readings must stand on one
+    silhouette basis family (`basis` on every landmark row) — a line
+    read on the picture's transparency and on colour standing off a
+    plate is two different measurements of the figure even at the
+    same route, and their difference is a property of the bases, not
+    of the drawings (issue #1147).
 
     Returns the per-check Verify piece {ok, measurements, problems,
     note}; a problem names its measure, its numbers, and every
@@ -615,6 +674,37 @@ def check_tables(before: list[dict], after: list[dict] | None, master_row: dict,
                     problems.append(_unmeasured_problem(
                         "after registration", line, why, parts,
                         [s[1] for s in _RESIDUALS if line in _RESIDUAL_LINES[s[0]]]))
+                else:
+                    # The residual subtracts re-measurements from the
+                    # master's measurement, so the readings must stand
+                    # on one silhouette basis family as well as one
+                    # route: a line read on the picture's transparency
+                    # and the same line read as colour standing off a
+                    # plate are two different measurements of the
+                    # figure, and their difference is a property of
+                    # the bases, not of the drawings. (The plate reads
+                    # — corner- and ring-referenced — are one family:
+                    # the same measurement with two references for the
+                    # background.) A row that states no basis makes no
+                    # claim and never by itself makes two readings
+                    # inconsistent.
+                    bases = ({_basis_family(master_row.get("basis"))}
+                             | {_basis_family(r.get("basis")) for r in live_after}) - {None}
+                    if len(bases) > 1:
+                        residual_state[line] = "unmeasured"
+                        parts = ([("the master", master_row.get(f"{line}_src"))]
+                                 + [(f"key {r['index'] + 1}", r.get(f"{line}_src"))
+                                    for r in live_after])
+                        bparts = ([("the master", master_row.get("basis"))]
+                                  + [(f"key {r['index'] + 1}", r.get("basis"))
+                                     for r in live_after])
+                        names = [s[0] for s in _RESIDUALS
+                                 if line in _RESIDUAL_LINES[s[0]]]
+                        unmeasured.append(_unmeasured_entry("residual", line,
+                                                            "routes", parts, names))
+                        problems.append(_basis_problem(
+                            line, bparts,
+                            [s[1] for s in _RESIDUALS if line in _RESIDUAL_LINES[s[0]]]))
         m_height = master_row["height_px"]
         for r in after:
             if r.get("empty"):
@@ -733,12 +823,31 @@ def _warp_vertical(im: Image.Image, src_pts: list[int], dst_pts: list[int]) -> I
     source anchor rows is resized onto the band between the matching
     destination anchors. The anchors include the frame's own edges, so
     the whole frame warps coherently — the ground a figure stands on
-    moves with its sole."""
-    out = Image.new(im.mode, im.size)
+    moves with its sole.
+
+    The canvas starts from the picture's own background — the
+    `_place_horizontal` convention: its corner colour, or clear only
+    where the picture itself carries transparency. A destination band
+    whose source band is empty (a figure standing on the frame's edge,
+    so there is no margin above its crown or below its sole to warp)
+    is never pasted; on a transparent blank those rows would stay
+    transparent, and an opaque plate picture would come out of
+    registration carrying an alpha channel it never had. Every read
+    standing on the result would then change its silhouette basis —
+    the alpha "silhouette" of such a key is the warp's own pasted
+    rectangle, full width at every row, and the shoulder reader
+    returns its floor on a constant profile: the residual gate
+    measured a constant phantom offset on every edge-touching key,
+    whatever the drawing (issue #1147)."""
+    rgba = im.convert("RGBA")
+    if np.asarray(rgba)[..., 3].min() < 255:
+        out = Image.new("RGBA", im.size, (0, 0, 0, 0))
+    else:
+        out = Image.new("RGBA", im.size, rgba.getpixel((0, 0)))
     for (s0, s1), (d0, d1) in zip(zip(src_pts, src_pts[1:]), zip(dst_pts, dst_pts[1:])):
         if s1 <= s0 or d1 <= d0:
             continue
-        band = im.crop((0, s0, im.width, s1))
+        band = rgba.crop((0, s0, im.width, s1))
         if d1 - d0 != s1 - s0:
             band = resize_rgba(band, (im.width, d1 - d0))
         out.paste(band, (0, d0))
