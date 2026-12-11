@@ -25,6 +25,19 @@ own helpers and the colour idiom the marker gate and anchors use:
   exterior (the #15 lesson), and whatever the border flood cannot
   reach is figure — holes inside the figure fill, the figure's own
   dark interior survives.
+* **Or the figure is enclosed, not discriminated (the enclosure
+  route, `enclose=True`).** A figure standing in scenery that wears
+  the figure's own colours defeats every palette discriminator: the
+  protected colour covers the ground too, or the not-ground seed
+  keys the whole scenery band with the figure inside it (#1140).
+  The enclosure route never asks a colour to separate figure from
+  ground. The declared colours are LOCATORS — masses that occur
+  only in the figure. Interior dark masses join the figure only
+  where the locators vouch for them; the gathered masses close into
+  the figure's outline-bounded region, and dark pixels enclosed in
+  that region are figure while the same colours outside it stay
+  scenery. Where no enclosure can be established, the route refuses
+  by name rather than keying the scenery and calling it the figure.
 * **Every extraction reports itself, and is checked.** The report
   carries the masses kept and dropped per component, and a
   completeness read against the source: how much of the protected
@@ -60,6 +73,7 @@ DEFAULT_TOL = 55.0          # Manhattan distance from the ground: not-ground abo
 DEFAULT_PROTECT_TOL = 30.0  # RGB distance for an exact-colour protection spec
 MIN_COVERAGE = 0.98         # the completeness floor: share of the protected palette an extraction must keep
 MIN_SEGMENT = 0.03          # each landmark segment's floor share of the figure's height
+ENCLOSE_DARK_CEILING = 46   # enclosure route: a pixel is "dark" when its brightest channel is at most this (0-255) — the staged frames' figure darks sit under it, the lit scenery band above it
 
 
 # ------------------------------------------------------------------ colours
@@ -132,17 +146,163 @@ def _box(lab: np.ndarray, i: int) -> tuple[int, int, int, int]:
     return (int(xs.min()), int(ys.min()), int(xs.max()) + 1, int(ys.max()) + 1)
 
 
+def _label(mask: np.ndarray):
+    """8-connected labels of a bool mask by run-length union-find:
+    (count, labels int32 H x W, areas, boxes) with areas and boxes
+    (x0, y0, x1, y1) exclusive-ended, indexed by label, slot 0 the
+    background. `_mask.components` falls back to a per-pixel Python
+    flood when OpenCV is absent; the enclosure route labels full
+    frames repeatedly, so it carries this vectorised labeller
+    instead of paying that flood per call."""
+    mask = mask.astype(bool)
+    h, w = mask.shape
+    left = np.zeros_like(mask)
+    left[:, 1:] = mask[:, :-1]
+    right = np.zeros_like(mask)
+    right[:, :-1] = mask[:, 1:]
+    starts = np.argwhere(mask & ~left)
+    ends = np.argwhere(mask & ~right)
+    n_runs = len(starts)
+    labels = np.zeros((h, w), dtype=np.int32)
+    if n_runs == 0:
+        return 0, labels, [0], [None]
+    run_y = starts[:, 0]
+    run_x0 = starts[:, 1]
+    run_x1 = ends[:, 1]
+    parent = list(range(n_runs))
+
+    def find(a: int) -> int:
+        while parent[a] != a:
+            parent[a] = parent[parent[a]]
+            a = parent[a]
+        return a
+
+    # union runs on adjacent rows whose spans meet or overlap (8-way)
+    row_first = {}
+    for idx, y in enumerate(run_y):
+        row_first.setdefault(int(y), idx)
+    for idx in range(n_runs):
+        y = int(run_y[idx])
+        if y == 0 or (y - 1) not in row_first:
+            continue
+        lo = int(run_x0[idx]) - 1
+        hi = int(run_x1[idx]) + 1
+        j = row_first[y - 1]
+        while j < n_runs and int(run_y[j]) == y - 1 and int(run_x0[j]) <= hi:
+            if int(run_x1[j]) >= lo:
+                pi, pj = find(idx), find(j)
+                if pi != pj:
+                    parent[pi] = pj
+            j += 1
+    roots = np.array([find(i) for i in range(n_runs)], dtype=np.int64)
+    uniq, remap = np.unique(roots, return_inverse=True)
+    run_lab = remap + 1
+    count = int(len(uniq))
+    for idx in range(n_runs):
+        labels[int(run_y[idx]), int(run_x0[idx]):int(run_x1[idx]) + 1] = run_lab[idx]
+    lengths = (run_x1 - run_x0 + 1).astype(np.int64)
+    areas = [0] + [int(v) for v in np.bincount(run_lab, weights=lengths, minlength=count + 1)[1:]]
+    boxes: list = [None] * (count + 1)
+    x0a = np.full(count + 1, w, dtype=np.int64)
+    y0a = np.full(count + 1, h, dtype=np.int64)
+    x1a = np.zeros(count + 1, dtype=np.int64)
+    y1a = np.zeros(count + 1, dtype=np.int64)
+    np.minimum.at(x0a, run_lab, run_x0)
+    np.minimum.at(y0a, run_lab, run_y)
+    np.maximum.at(x1a, run_lab, run_x1 + 1)
+    np.maximum.at(y1a, run_lab, run_y + 1)
+    for i in range(1, count + 1):
+        boxes[i] = (int(x0a[i]), int(y0a[i]), int(x1a[i]), int(y1a[i]))
+    return count, labels, areas, boxes
+
+
+def _fill_holes(mask: np.ndarray) -> np.ndarray:
+    """The mask plus every pocket of its complement that cannot
+    reach the border (the classic route's flood, on `_label`)."""
+    if not mask.any():
+        return mask
+    n, lab, _areas, _boxes = _label(~mask)
+    if n == 0:
+        return mask
+    edge = np.concatenate([lab[0], lab[-1], lab[:, 0], lab[:, -1]])
+    exterior = {int(v) for v in np.unique(edge) if v}
+    holes = ~mask & ~np.isin(lab, list(exterior)) if exterior else ~mask
+    return mask | holes
+
+
+def _dilate_sq(mask: np.ndarray, radius: int) -> np.ndarray:
+    """Square (Chebyshev) dilation by shift-and-OR: PIL's rank filter
+    (what `_mask.dilate` rides on) costs seconds at the enclosure
+    route's radii on a full frame; the separable shift form is the
+    same square, at numpy speed."""
+    if radius <= 0:
+        return mask.astype(bool)
+    out = mask.astype(bool)
+    for axis in (1, 0):
+        src = out
+        acc = src.copy()
+        for shift in range(1, radius + 1):
+            lo = [slice(None), slice(None)]
+            hi = [slice(None), slice(None)]
+            lo[axis] = slice(shift, None)
+            hi[axis] = slice(None, -shift)
+            acc[tuple(lo)] |= src[tuple(hi)]
+            acc[tuple(hi)] |= src[tuple(lo)]
+        out = acc
+    return out
+
+
+def _erode_sq(mask: np.ndarray, radius: int) -> np.ndarray:
+    """Square erosion, outside the picture counting as empty (the
+    `_mask.erode` contract), by shift-and-AND."""
+    if radius <= 0:
+        return mask.astype(bool)
+    out = mask.astype(bool)
+    for axis in (1, 0):
+        acc = out
+        for shift in range(1, radius + 1):
+            lo = [slice(None), slice(None)]
+            hi = [slice(None), slice(None)]
+            lo[axis] = slice(shift, None)
+            hi[axis] = slice(None, -shift)
+            nxt = acc.copy()
+            nxt[tuple(lo)] &= out[tuple(hi)]
+            nxt[tuple(hi)] &= out[tuple(lo)]
+            edge = [slice(None), slice(None)]
+            edge[axis] = slice(None, shift)
+            nxt[tuple(edge)] = False
+            edge[axis] = slice(-shift, None)
+            nxt[tuple(edge)] = False
+            acc = nxt
+        out = acc
+    return out
+
+
+def _close_sq(mask: np.ndarray, radius: int) -> np.ndarray:
+    if radius <= 0:
+        return mask.astype(bool)
+    return _erode_sq(_dilate_sq(mask, radius), radius)
+
+
 # ------------------------------------------------------------------ the completeness read
 
 def check_extraction(source: Image.Image, sprite: Image.Image, protect=(), *,
                      tol: float = DEFAULT_TOL, min_coverage: float = MIN_COVERAGE,
-                     min_segment: float = MIN_SEGMENT) -> dict:
+                     min_segment: float = MIN_SEGMENT,
+                     protect_px: np.ndarray | None = None) -> dict:
     """The completeness read: an extraction (same frame as the
     source) measured against the source it came from. Returns
     {ok, problems, measurements}: how much of the protected palette
     the extraction kept, whether its crown and sole cover the
     protected colours' extent, and whether its landmarks are
-    plausible. This is the check a fragment fails."""
+    plausible. This is the check a fragment fails.
+
+    `protect_px` grades against a caller-supplied protected-pixel
+    mask instead of the `protect` specs' mask — the enclosure route
+    grades against the locator pixels its winning cluster gathered,
+    since the declared colours may also occur in the scenery (a pale
+    brick wearing the skin spec is not figure, and an extraction
+    that rightly leaves it out must not fail for dropping it)."""
     src = source.convert("RGB")
     spr = sprite.convert("RGBA")
     alpha = np.asarray(spr)[:, :, 3]
@@ -150,7 +310,8 @@ def check_extraction(source: Image.Image, sprite: Image.Image, protect=(), *,
     h_frame = figure.shape[0]
     problems: list[str] = []
     meas: dict = {"figure_px": int(figure.sum())}
-    prot = protect_mask(src, protect)
+    prot = (np.asarray(protect_px, dtype=bool) if protect_px is not None
+            else protect_mask(src, protect))
     meas["protected_px"] = int(prot.sum())
     if prot.any():
         kept = int((figure & prot).sum())
@@ -194,11 +355,279 @@ def check_extraction(source: Image.Image, sprite: Image.Image, protect=(), *,
     return {"ok": not problems, "problems": problems, "measurements": meas}
 
 
+# ------------------------------------------------------------------ the enclosure route
+
+def _box_gap(a: tuple, b: tuple) -> int:
+    """The clear space between two exclusive-ended boxes (0 when
+    they touch or overlap), Chebyshev over the two axes."""
+    return max(max(0, a[0] - b[2], b[0] - a[2]), max(0, a[1] - b[3], b[1] - a[3]))
+
+
+def _enclosure_attempt(rgb: np.ndarray, loc: np.ndarray, *, dark_ceiling: int,
+                       bridge: int, close_r: int, with_dark: bool):
+    """One enclosure attempt over a frame. Returns (figure, cluster_loc,
+    kept, dropped, info): the carved figure mask, the winning cluster's
+    locator pixels (the completeness read grades against these), the
+    final figure's component rows and the carved-away rows, and the
+    enclosure diagnostics. Raises ValueError, naming the reason, where
+    no enclosure can be established.
+
+    The node set: locator masses (components of the declared colours),
+    interior masses of the dark-or-locator mask (a hat whose exact
+    colours run out to the border network still stands as one mass
+    here), and — on the full tier — interior masses of single dark
+    colours (a coat told from the scenery that shares its colour
+    class, because this colour's mass here is bounded). A non-locator
+    mass joins only where the locators vouch for it: locator pixels
+    inside it, or at least two locator masses gathered around it. An
+    unvouched dark mass is scenery, however close it sits."""
+    h, w = rgb.shape[:2]
+    frame_px = h * w
+    locator_min = max(8, round(0.000013 * frame_px))
+    mass_min = max(48, round(0.00033 * frame_px))
+    comp_min = max(24, round(0.00013 * frame_px))
+    locator_floor = max(24, round(0.0001 * frame_px))
+    dark = rgb.max(axis=2) <= dark_ceiling
+    body = dark | loc
+
+    nodes: list[dict] = []
+
+    def add_nodes(lab: np.ndarray, areas: list, boxes: list, kind: str, floor: int):
+        edge = np.concatenate([lab[0], lab[-1], lab[:, 0], lab[:, -1]])
+        touching = {int(v) for v in np.unique(edge) if v}
+        for i in range(1, len(areas)):
+            if areas[i] < floor or i in touching:
+                continue
+            box = boxes[i]
+            if (kind == "locator" and box[2] - box[0] > 0.62 * w
+                    and box[3] - box[1] < 0.05 * h):
+                continue  # a ruled line wearing a locator colour, not a mass
+            if kind == "locator":
+                loc_px = int(areas[i])
+            else:
+                crop = lab[box[1]:box[3], box[0]:box[2]] == i
+                loc_px = int((crop & loc[box[1]:box[3], box[0]:box[2]]).sum())
+            nodes.append({"lab": lab, "id": i, "box": box, "kind": kind,
+                          "px": int(areas[i]), "loc_px": loc_px})
+
+    _n, lab_loc, areas_loc, boxes_loc = _label(loc)
+    add_nodes(lab_loc, areas_loc, boxes_loc, "locator", locator_min)
+    locator_boxes = [boxes_loc[i] for i in range(1, len(areas_loc))
+                     if areas_loc[i] >= locator_min]
+    _n, lab_body, areas_body, boxes_body = _label(body)
+    add_nodes(lab_body, areas_body, boxes_body, "mass", mass_min)
+    if with_dark:
+        packed = (rgb[:, :, 0].astype(np.int64) << 16) | (rgb[:, :, 1].astype(np.int64) << 8) \
+            | rgb[:, :, 2].astype(np.int64)
+        ids, counts = np.unique(packed[dark], return_counts=True)
+        for colour in ids[counts >= comp_min]:
+            cmask = (packed == colour) & dark
+            ys, xs = np.nonzero(cmask)
+            y0, y1, x0, x1 = int(ys.min()), int(ys.max()), int(xs.min()), int(xs.max())
+            # a colour the locators nowhere vouch for cannot join the
+            # figure (the support rule below would drop its masses
+            # anyway) — skip its labelling entirely; a dithered scene
+            # carries hundreds of dark colours, few of them the figure's
+            cbox = (x0, y0, x1 + 1, y1 + 1)
+            if not (cmask & loc).any() and sum(
+                    1 for lb in locator_boxes if _box_gap(cbox, lb) <= bridge) < 2:
+                continue
+            _cn, clab, careas, cboxes = _label(cmask[y0:y1 + 1, x0:x1 + 1])
+            if _cn == 0:
+                continue
+            full = np.zeros((h, w), dtype=np.int32)
+            full[y0:y1 + 1, x0:x1 + 1] = clab
+            boxes_full = [None] + [(b[0] + x0, b[1] + y0, b[2] + x0, b[3] + y0)
+                                   for b in cboxes[1:]]
+            add_nodes(full, careas, boxes_full, "dark", comp_min)
+
+    locator_nodes = [nd for nd in nodes if nd["kind"] == "locator"]
+    if not locator_nodes:
+        raise ValueError(
+            "enclosure refused: the declared colours form no locator mass of "
+            f"{locator_min} px or more — nothing on the frame is declared-only-in-the-figure "
+            "at a size the route can anchor to; declare the figure's distinctive colours "
+            "(a colour class, an HSV window, or exact colours it alone wears)")
+
+    def vouched(nd: dict) -> bool:
+        if nd["kind"] == "locator" or nd["loc_px"] >= 1:
+            return True
+        near = sum(1 for ln in locator_nodes if _box_gap(nd["box"], ln["box"]) <= bridge)
+        return near >= 2
+
+    nodes = [nd for nd in nodes if vouched(nd)]
+
+    parent = list(range(len(nodes)))
+
+    def find(a: int) -> int:
+        while parent[a] != a:
+            parent[a] = parent[parent[a]]
+            a = parent[a]
+        return a
+
+    for i in range(len(nodes)):
+        for j in range(i + 1, len(nodes)):
+            if _box_gap(nodes[i]["box"], nodes[j]["box"]) <= bridge:
+                pi, pj = find(i), find(j)
+                if pi != pj:
+                    parent[pi] = pj
+    clusters: dict[int, list[int]] = {}
+    for i in range(len(nodes)):
+        clusters.setdefault(find(i), []).append(i)
+
+    def cluster_loc_px(idxs: list[int]) -> int:
+        return sum(nodes[i]["px"] for i in idxs if nodes[i]["kind"] == "locator")
+
+    best = max(clusters.values(), key=cluster_loc_px)
+    best_loc = cluster_loc_px(best)
+    if best_loc < locator_floor:
+        raise ValueError(
+            f"enclosure refused: the declared colours gather at most {best_loc} px into one "
+            f"place, under the {locator_floor} px an enclosure needs to anchor to — the "
+            "locators do not trace one figure on this frame (they may be scattered scenery "
+            "wearing the declared colours, or the figure's distinctive colours are other "
+            "than declared)")
+
+    region = np.zeros((h, w), dtype=bool)
+    cluster_loc = np.zeros((h, w), dtype=bool)
+    vouched_top = None
+    for i in best:
+        nd = nodes[i]
+        m = nd["lab"] == nd["id"]
+        region |= m
+        if nd["kind"] == "locator":
+            cluster_loc |= m
+        if nd["loc_px"] >= 1 or nd["kind"] == "locator":
+            vouched_top = nd["box"][1] if vouched_top is None else min(vouched_top, nd["box"][1])
+    blob = _fill_holes(_close_sq(region, close_r))
+    carved = _fill_holes(blob & body)
+    _n, flab, fareas, fboxes = _label(carved)
+    keep_ids = {int(v) for v in np.unique(flab[cluster_loc]) if v}
+    kept, dropped = [], []
+    figure = np.zeros((h, w), dtype=bool)
+    for i in range(1, len(fareas)):
+        row = {"px": int(fareas[i]), "box": list(fboxes[i])}
+        if i in keep_ids:
+            kept.append(row)
+            figure |= flab == i
+        else:
+            dropped.append(row)
+    info = {"nodes": len(nodes), "cluster_nodes": len(best),
+            "cluster_locator_px": int(best_loc),
+            "vouched_top": vouched_top, "tier": "full" if with_dark else "plain"}
+    return figure, cluster_loc, kept, dropped, info
+
+
+def _key_figure_enclosed(src: Image.Image, rgb: np.ndarray, protect, *,
+                         dark_ceiling: int, bridge: int | None,
+                         enclose_close: int | None) -> tuple[Image.Image, dict]:
+    """The enclosure route of `key_figure`: see its docstring."""
+    h, w = rgb.shape[:2]
+    if not _specs(protect):
+        raise ValueError(
+            "enclosure refused: no locator colours declared — the enclosure route keys by "
+            "the figure's distinctive colours used as locators; declare them in the "
+            "protect spec (a colour class, an HSV window, or exact colours the figure "
+            "alone wears)")
+    loc = protect_mask(src, protect)
+    if not loc.any():
+        raise ValueError(
+            "enclosure refused: the declared locator colours match no pixel of the frame — "
+            "they cannot locate a figure that is not wearing them")
+    if int(loc.sum()) > 0.5 * h * w:
+        raise ValueError(
+            f"enclosure refused: the declared locator colours cover "
+            f"{int(loc.sum()) / (h * w) * 100:.0f}% of the frame — a colour that is "
+            "everywhere locates nothing; declare colours the figure alone wears")
+    if bridge is None:
+        bridge = max(24, round(0.055 * min(h, w)))
+    if enclose_close is None:
+        enclose_close = max(2, round(0.022 * min(h, w)))
+    crown_limit = max(24, round(0.12 * h))
+
+    figure, cluster_loc, kept, dropped, info = _enclosure_attempt(
+        rgb, loc, dark_ceiling=dark_ceiling, bridge=bridge,
+        close_r=enclose_close, with_dark=True)
+    ys = np.nonzero(figure.any(axis=1))[0]
+    fig_top = int(ys.min()) if len(ys) else None
+    overshoot = (info["vouched_top"] - fig_top) if fig_top is not None \
+        and info["vouched_top"] is not None else 0
+    info["crown_overshoot_px"] = int(overshoot)
+    if overshoot > crown_limit:
+        # The full tier's dark masses reached far above the highest
+        # vouched mass: the closure has taken in scenery above the
+        # figure (a cave slab over the crown is the staged frames'
+        # case). Retry on the plain tier — locators and bounded
+        # masses only — and refuse if it reaches the same way.
+        try:
+            figure2, cluster_loc2, kept2, dropped2, info2 = _enclosure_attempt(
+                rgb, loc, dark_ceiling=dark_ceiling, bridge=bridge,
+                close_r=enclose_close, with_dark=False)
+        except ValueError:
+            figure2 = None
+        if figure2 is not None:
+            ys2 = np.nonzero(figure2.any(axis=1))[0]
+            top2 = int(ys2.min()) if len(ys2) else None
+            over2 = (info2["vouched_top"] - top2) if top2 is not None \
+                and info2["vouched_top"] is not None else 0
+            info2["crown_overshoot_px"] = int(over2)
+            if over2 <= crown_limit:
+                figure, cluster_loc, kept, dropped, info = figure2, cluster_loc2, kept2, dropped2, info2
+                overshoot = over2
+        if overshoot > crown_limit:
+            raise ValueError(
+                f"enclosure refused: the closure reaches {overshoot} px above the highest "
+                f"mass the locators vouch for (the allowance is {crown_limit} px) — it has "
+                "taken in scenery above the figure, and the plainer enclosure reaches the "
+                "same way; the route will not key scenery and call it the figure's crown")
+    if figure.any():
+        ys, xs = np.nonzero(figure)
+        box = (int(xs.min()), int(ys.min()), int(xs.max()) + 1, int(ys.max()) + 1)
+        if box[2] - box[0] > 0.85 * w or int(figure.sum()) > 0.5 * h * w:
+            raise ValueError(
+                f"enclosure refused: the closed region spans {box[2] - box[0]} of {w} px "
+                f"and {int(figure.sum())} px of the frame — the enclosure closed over the "
+                "scenery, not around a figure standing in it")
+    else:
+        box = None
+    arr = np.zeros((h, w, 4), dtype=np.uint8)
+    arr[:, :, :3] = rgb
+    arr[:, :, 3] = np.where(figure, 255, 0).astype(np.uint8)
+    arr[~figure] = 0
+    full = Image.fromarray(arr, "RGBA")
+    check = check_extraction(src, full, (), protect_px=cluster_loc)
+    sprite = full.crop(box) if box else full
+    ok = check["ok"]
+    stats = {"method": "figure-enclosed", "ground": None,
+             "protected_px": int(cluster_loc.sum()), "locator_px": int(loc.sum()),
+             "figure_px": int(figure.sum()), "box": list(box) if box else None,
+             "kept_components": kept, "dropped_components": dropped,
+             "completeness": check, "ok": ok, "fail": not ok,
+             "enclosure": {"tier": info["tier"], "nodes": info["nodes"],
+                           "cluster_nodes": info["cluster_nodes"],
+                           "cluster_locator_px": info["cluster_locator_px"],
+                           "vouched_top": info["vouched_top"],
+                           "crown_overshoot_px": info["crown_overshoot_px"],
+                           "dark_ceiling": dark_ceiling, "bridge": bridge,
+                           "close": enclose_close},
+             "checked": ["the gathered locators kept, against the source",
+                         "the extraction's crown and sole against the gathered locators' extent",
+                         "the extracted silhouette's landmarks (crown, shoulder, hip, sole)"],
+             "message": ("The figure keys whole by enclosure: " + check_message(check, int(figure.sum()))
+                         if ok else
+                         "The enclosure reads as a fragment: " + "; ".join(check["problems"]) + "."),
+             "notProven": not_proven(FIGURE_KEY_NOT_PROVEN)}
+    return sprite, stats
+
+
 # ------------------------------------------------------------------ the keyer
 
 def key_figure(im: Image.Image, ground=None, protect=(), *, tol: float = DEFAULT_TOL,
                pad: int | None = None, close: int | None = None,
-               keep_share: float = 0.02, keep_min: int = 16) -> tuple[Image.Image, dict]:
+               keep_share: float = 0.02, keep_min: int = 16,
+               enclose: bool = False, dark_ceiling: int = ENCLOSE_DARK_CEILING,
+               bridge: int | None = None,
+               enclose_close: int | None = None) -> tuple[Image.Image, dict]:
     """Key a figure off its ground by the figure's protected palette.
 
     ground: the ground colour (RGB); left out, the corners' median.
@@ -208,9 +637,26 @@ def key_figure(im: Image.Image, ground=None, protect=(), *, tol: float = DEFAULT
     sprite cropped to the figure's box, and the extraction report:
     masses kept and dropped per component, and the completeness
     read's verdict — the report's `ok` is the completeness verdict,
-    not the mere fact the keyer ran."""
+    not the mere fact the keyer ran.
+
+    With `enclose=True`, the enclosure route runs instead (the
+    ground and tol go unused): the declared colours are locators,
+    not discriminators — for a figure standing in scenery that wears
+    the figure's own colours, where no palette split exists. Dark
+    pixels (brightest channel at most `dark_ceiling`) enclosed
+    within the outline-bounded region the gathered locators trace
+    are figure; the same colours outside it stay ground. Where no
+    enclosure can be established the route raises ValueError naming
+    the reason — it never keys the scenery and calls it the figure.
+    `bridge` is the gap, in px, across which masses still gather
+    into one figure (default ~5.5% of the frame's smaller side);
+    `enclose_close` is the closing radius that knits the gathered
+    masses into the outline (default ~2.2%)."""
     src = im.convert("RGB")
     rgb = np.asarray(src)
+    if enclose:
+        return _key_figure_enclosed(src, rgb, protect, dark_ceiling=dark_ceiling,
+                                    bridge=bridge, enclose_close=enclose_close)
     if ground is None:
         ground = detect_ground(rgb)
     ground = tuple(int(x) for x in ground)
