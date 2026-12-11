@@ -1030,7 +1030,24 @@ export function RowHead({
         {flagAct}
       </div>
       {meta.length ? <p className="small muted smoke-face-meta">{meta.join(" · ")}</p> : null}
-      {row.purpose ? <p className="small smoke-purpose">{row.purpose}</p> : null}
+      {row.purpose ? (
+        reviewing ? (
+          // On the reviewing face the purpose clamps (issue
+          // #1048): unclamped it ran sixteen lines — over a
+          // third of the working item — before any picture
+          // stood. It takes the qualifier note's clamp idiom
+          // (#1042): the summary IS the purpose, clamped to two
+          // lines; opening the fold unclamps it, the words
+          // unchanged, one tap away. The browse faces keep the
+          // full paragraph — their economy is a different,
+          // settled surface.
+          <details className="smoke-qual-details smoke-purpose">
+            <summary className="small smoke-qual-clamp">{row.purpose}</summary>
+          </details>
+        ) : (
+          <p className="small smoke-purpose">{row.purpose}</p>
+        )
+      ) : null}
     </>
   );
 }
