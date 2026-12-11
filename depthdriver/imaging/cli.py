@@ -337,16 +337,42 @@ def _setup_anim_qa(p):
     _a(p, "--scene", action="store_true", help="the frames are composited scenes, not a lone figure — island and drift measurements are reported, not gated")
 
 
+def _features(a):
+    """The --feature-* flags as a keyreg feature list, or None when no
+    feature colour was named (the silhouette alone is read)."""
+    from . import keyreg
+    if not a.feature_color:
+        return None
+    return [keyreg.feature(a.feature_name, a.feature_color,
+                           landmark=a.feature_landmark,
+                           tolerance=a.feature_tolerance)]
+
+
+def _feature_args(p):
+    _a(p, "--feature-color", action="append", default=[], metavar="R,G,B",
+       help="a colour that marks a landmark feature — a subject's skin tones, say "
+            "(repeatable; the feature's band edge in the head zone reads the line)")
+    _a(p, "--feature-name", default="feature",
+       help="the feature's name, carried in the table's provenance (default feature)")
+    _a(p, "--feature-landmark", default="shoulder", choices=["shoulder", "hip"],
+       help="which line the feature's band edge reads (default shoulder)")
+    _a(p, "--feature-tolerance", type=int, default=0,
+       help="how far a pixel's colour may sit from a named colour, per channel "
+            "(default 0, exact)")
+
+
 def t_proportions(a):
     from . import keyreg
     return keyreg.proportions_report([imgio.load(p) for p in a.images], master=a.master,
-                                     max_spread=a.band if a.band else None)
+                                     max_spread=a.band if a.band else None,
+                                     features=_features(a))
 
 
 def _setup_proportions(p):
     p.add_argument("images", nargs="+", help="the character's pose keys in order, all the same size")
     _a(p, "--master", type=int, default=0, help="which key is the master skeleton (default 0, the first)")
     _a(p, "--band", type=float, default=0.0, help="the proportion band as a share (0 = the default, 0.03)")
+    _feature_args(p)
 
 
 def t_markers(a):
@@ -432,7 +458,7 @@ def _setup_anchors(p):
 def t_key_reg(a):
     from . import keyreg
     frames = [imgio.load(p) for p in a.images]
-    out, report = keyreg.register_keys(frames, master=a.master)
+    out, report = keyreg.register_keys(frames, master=a.master, features=_features(a))
     return {**report, "outputs": _seq_outs(a, a.images, out)}
 
 
@@ -440,6 +466,35 @@ def _setup_key_reg(p):
     p.add_argument("images", nargs="+", help="the character's pose keys in order, all the same size")
     _a(p, "--master", type=int, default=0, help="which key is the master skeleton (default 0, the first)")
     _a(p, "--out-dir", help=f"folder for the registered keys (default ./{OUT_DIR}/sequence)")
+    _feature_args(p)
+
+
+def t_prop_set(a):
+    import json
+    from . import propset
+    try:
+        spec = json.loads(Path(a.spec).read_text(encoding="utf-8"))
+    except (OSError, ValueError) as exc:
+        raise ValueError(f"the spec file {a.spec} could not be read as JSON: {exc}") from None
+    assembled = imgio.load(a.assembled) if a.assembled else None
+    return propset.prop_set_report([imgio.load(p) for p in a.images], spec,
+                                   assembled=assembled,
+                                   anchor_min=a.anchor_min or None,
+                                   shape_min=a.shape_min or None,
+                                   area_band=a.area_band or None,
+                                   station_band=a.station_band or None)
+
+
+def _setup_prop_set(p):
+    p.add_argument("images", nargs="+", help="the set's piece sprites, in the spec's order")
+    _a(p, "--spec", required=True, help="JSON file declaring the set: one entry per piece "
+                                        "(name, colour anchor, optional accent, area_share, station)")
+    _a(p, "--assembled", help="a picture of the whole object the pieces compose — gates "
+                              "the stations along its long axis as well")
+    _a(p, "--anchor-min", type=float, default=0.0, help="floor for a piece's share of pixels near its declared colour (0 = the default, 0.50)")
+    _a(p, "--shape-min", type=float, default=0.0, help="floor for pairwise silhouette distance (0 = the default, 0.25)")
+    _a(p, "--area-band", type=float, default=0.0, help="band for a piece's share of the set's area (0 = the default, 0.10)")
+    _a(p, "--station-band", type=float, default=0.0, help="band for a station in the assembled whole (0 = the default, 0.12)")
 
 
 def _colour_arg(text):
@@ -1370,6 +1425,7 @@ tool("Compare", "guide-check", "fit a generated frame back onto its guide render
 tool("Compare", "anim-qa", "deterministic QA over a set of animation frames: foot-slide, loop seam, palette and accent drift, stray islands, collage grids, and readability at game size (64/128 px). Not for raw frame-to-frame change counts, use motion; not for fitting a frame to its guide, use guide-check", t_anim_qa, _setup_anim_qa)
 tool("Compare", "proportions", "proportion stability of a character's pose keys against one skeleton: per-key landmarks (crown, shoulder, hip, sole), the spread of the figure's frame share and segment shares as generated, and the post-registration residuals — the gate a warped set cannot pass on its anchors alone. Not for frame-to-frame motion QA, use anim-qa; not for warping the keys onto the master, use key-reg", t_proportions, _setup_proportions)
 tool("Compare", "key-reg", "register a character's pose keys onto the master key's skeleton: landmarks read from each silhouette, each key warped segment by segment onto the master's rows, the landmark table published before and after with the proportion verdicts. Not for measuring stability without warping, use proportions", t_key_reg, _setup_key_reg)
+tool("Compare", "prop-set", "gate a prop set — the separate sprites of one tracked object (a weapon's pieces) — against its declared spec: each piece's silhouette and colour measured (its declared anchor, and every other piece's, so swapped colours fail), a declared accent's presence, every pair of silhouettes' shape distance, each piece's share of the set's area, and, with --assembled, the pieces' stations along the whole object's long axis. Not for one picture's own quality, use info/probe; not for a character's pose keys, use proportions", t_prop_set, _setup_prop_set)
 tool("Compare", "pose-variant", "a pose variant of a subject, gated against its master key: check a candidate on the figure's proportions (the key registration gate) and the held prop's scale (its head and length as ratios of the figure's height, the failure the edit route shipped at 1.76x), or generate one with --ask — the edit route in a loop, each failed attempt's measured deviations fed into the retry's ask. Not for measuring a whole key set's stability, use proportions; not for warping a variant onto the master, use key-reg", t_pose_variant, _setup_pose_variant)
 tool("Compare", "markers", "the marker gate: a generated subject sprite checked against its subject's locked markers (the features that must read, in priority order) at the size it will be staged — rendered at the staged size first, then each marker measured in its region of the figure (colour shares, colour masses, horizontal banding) with per-marker verdicts and their measured basis. The marker list is data, read from a spec file or a subject record carrying one. Not for proportion stability across a key set, use proportions; not for frame-to-frame motion QA, use anim-qa", t_markers, _setup_markers)
 tool("Compare", "colours", "the colour gate: a generated sprite checked against its subject's locked colour assignments — named features with the canon colour each must wear. Each assignment's selected pixels are measured (median hue read circularly around canon, saturation, value) and a delta outside the assignment's stated band fails it in plain words with both numbers; a locked colour not present to measure fails as absent. The assignment list is data, read from a spec file or a subject record carrying one. Not for repainting colours onto canon, use colour-fix; not for the features that must read, use markers", t_colours, _setup_colours)
