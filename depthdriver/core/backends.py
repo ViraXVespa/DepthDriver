@@ -233,10 +233,33 @@ class FilesBackend:
     def _path(self, type_name: str, subject_id: str) -> Path:
         return self.subjects / type_name / f"{subject_id}.json"
 
+    def _rows_from_records(self) -> list[dict]:
+        """Rows read from the record files when the index is not there.
+
+        A game can hold ``subjects/<type>/<id>.json`` before anyone has
+        written ``index.json`` (issue #926). Those records are the store.
+        The index, once written, stays the list a read uses.
+        """
+        rows = []
+        if not self.subjects.is_dir():
+            return rows
+        for path in sorted(self.subjects.glob("*/*.json")):
+            doc = _read(path)
+            if not isinstance(doc, dict):
+                continue
+            if doc.get("id") != path.stem or doc.get("type") != path.parent.name:
+                continue
+            if not isinstance(doc.get("name"), str) or not doc["name"]:
+                continue
+            updated = doc.get("updated") if isinstance(doc.get("updated"), str) else ""
+            rows.append({"id": doc["id"], "type": doc["type"], "name": doc["name"], "updated": updated})
+        rows.sort(key=lambda r: r["id"])
+        return rows
+
     def load_index(self) -> dict:
         path = self._index_path()
         if not path.is_file():
-            return {"schema": INDEX_SCHEMA, "subjects": []}
+            return {"schema": INDEX_SCHEMA, "subjects": self._rows_from_records()}
         doc = _read(path)
         if doc.get("schema") != INDEX_SCHEMA or not isinstance(doc.get("subjects"), list):
             raise ValueError(f"invalid subject index: {path}")

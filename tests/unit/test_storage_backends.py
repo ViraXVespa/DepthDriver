@@ -197,6 +197,40 @@ class BackendSelection(unittest.TestCase):
         finally:
             cleanup(root)
 
+    def test_records_are_readable_without_an_index(self):
+        """Record files with no subjects/index.json are still the file
+        store (issue #926). A missing index used to answer 'no subject'
+        for a record that was sitting on disk."""
+        root = game_with("files")
+        try:
+            game = load_game(root)
+            Store(game, Layout.real(game)).create("hero", "Hero", "hero")
+            index = Layout.real(game).subjects / "index.json"
+            self.assertTrue(index.is_file())
+            index.unlink()
+            store = Store(game, Layout.real(game))
+            self.assertEqual(store.backend.kind, "files")
+            self.assertEqual(store.load("hero")["name"], "Hero")
+            self.assertEqual([row["id"] for row in store.list_subjects()], ["hero"])
+        finally:
+            cleanup(root)
+
+    def test_a_written_index_stays_the_list(self):
+        """Once index.json exists it is the list, even when a record
+        file it does not name is still on disk (issue #926)."""
+        root = game_with("files")
+        try:
+            game = load_game(root)
+            Store(game, Layout.real(game)).create("hero", "Hero", "hero")
+            index = Layout.real(game).subjects / "index.json"
+            doc = json.loads(index.read_text(encoding="utf-8"))
+            doc["subjects"] = []
+            index.write_text(json.dumps(doc), encoding="utf-8")
+            with self.assertRaisesRegex(ValueError, "no subject hero"):
+                Store(game, Layout.real(game)).load("hero")
+        finally:
+            cleanup(root)
+
     def test_unknown_backend_is_refused_in_plain_words(self):
         root = game_with("files")
         try:
