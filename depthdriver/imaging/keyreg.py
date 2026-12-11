@@ -210,11 +210,23 @@ def _master(frames: list[Image.Image], master) -> tuple[dict, int | None]:
 # re-measured segments against the master's, in px. The hip line is
 # gated as its own measure because it is the line a viewer reads —
 # two segment residuals inside the band can still sum past it.
-_RESIDUALS = (("head", "shoulder line", lambda r: r["shoulder"] - r["crown"]),
-              ("torso", "torso segment", lambda r: r["hip"] - r["shoulder"]),
-              ("leg", "leg segment", lambda r: r["sole"] + 1 - r["hip"]),
-              ("hip", "hip line", lambda r: r["hip"] - r["crown"]),
-              ("height", "figure height", lambda r: r["sole"] + 1 - r["crown"]))
+# The gated post-registration measures, as data: (name, words, top row,
+# bottom row, count the bottom row itself). Each measure is the row
+# difference bottom - top (+1 when counted inclusively) of one key's
+# landmark row, compared against the master's. Data only, no callables:
+# this table is read by the smoke judges' identity closure, which
+# records constants by their text — a stored lambda would carry its
+# memory address into the identity and move it every process.
+_RESIDUALS = (("head", "shoulder line", "crown", "shoulder", 0),
+              ("torso", "torso segment", "shoulder", "hip", 0),
+              ("leg", "leg segment", "hip", "sole", 1),
+              ("hip", "hip line", "crown", "hip", 0),
+              ("height", "figure height", "crown", "sole", 1))
+
+
+def _measure(row: dict, spec: tuple) -> int:
+    _name, _words, top, bottom, inclusive = spec
+    return row[bottom] - row[top] + inclusive
 
 
 def check_tables(before: list[dict], after: list[dict] | None, master_row: dict, *,
@@ -262,10 +274,11 @@ def check_tables(before: list[dict], after: list[dict] | None, master_row: dict,
             if r.get("empty"):
                 continue
             entry = {"index": r["index"]}
-            for name, _words, seg in _RESIDUALS:
-                entry[name] = seg(r) - seg(master_row)
+            for spec in _RESIDUALS:
+                entry[spec[0]] = _measure(r, spec) - _measure(master_row, spec)
             residuals["per_key"].append(entry)
-        for name, words, _seg in _RESIDUALS:
+        for spec in _RESIDUALS:
+            name, words = spec[0], spec[1]
             offenders = [(e["index"], e[name]) for e in residuals["per_key"]
                          if abs(e[name]) / m_height > band]
             if not offenders:
