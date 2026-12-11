@@ -414,6 +414,11 @@
    #1048): the case's name in the media head's voice, standing
    where a scroll rest can never cover it — under the picture. */
 .smoke-surface .smoke-caption { margin: 4px 0 0; font-size: 13px; font-weight: 600; color: var(--ink); }
+/* The near-black label (issue #1055): a measured-dark picture's own
+   words, standing under it in the caption's position and register —
+   its own class, so the caption's exactly-once name census (issue
+   #1050) never counts it. */
+.smoke-surface .smoke-dark-note { margin: 4px 0 0; font-size: 13px; font-weight: 600; color: var(--ink); }
 .smoke-surface .compare-cell .smoke-img { width: 100%; max-height: 240px; object-fit: contain; }
 /* The landing screen's first case (issue #1042): its face is
    compacted so one complete case fits the first screen — tighter
