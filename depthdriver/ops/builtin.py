@@ -471,9 +471,9 @@ def _key_reg(ctx, ims, master):
 
 
 @op("pose-variant", "Check a pose variant", "Gate the second picture against the first (its master key) as a pose variant of the same character: the figure's proportions through the key registration gate, and — when the prop's colours are named — the held prop's scale: its head width, head height and length as ratios of the figure's height on both pictures, each deviation from the master's gated. The edit route's redraws lose prop scale silently (a head drawn at 1.76x the master's ratio passed as a pose); this check names it with both numbers. Generation itself is the dd img pose-variant loop's, not a chain step's. No model is used.", G, [
-    P("prop_name", "str", "", "the held prop's name, for the report's words"),
-    P("prop_head", "str", "", "the prop head's colours, comma-joined #rrggbb (several shades ;-joined)"),
-    P("prop_handle", "str", "", "the prop handle's colours, comma-joined #rrggbb (several shades ;-joined)"),
+    P("prop_name", "text", "", "the held prop's name, for the report's words"),
+    P("prop_head", "text", "", "the prop head's colours, comma-joined #rrggbb (several shades ;-joined)"),
+    P("prop_handle", "text", "", "the prop handle's colours, comma-joined #rrggbb (several shades ;-joined)"),
     P("prop_tol", "int", 0, "colour tolerance for the prop's classes (0 = the default, 48)"),
     P("band", "float", 0.0, "the proportion band as a share (0 = the default, 0.03)"),
     P("prop_band", "float", 0.0, "the prop band as a share of the master's ratio (0 = the default, 0.20)")], takes="pictures", makes="data", cli="dd img pose-variant")
