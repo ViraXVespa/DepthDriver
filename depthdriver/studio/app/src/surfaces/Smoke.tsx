@@ -590,9 +590,22 @@ export function Smoke() {
   const verdictClause = allClear
     ? `${counts.passed} of ${counts.total} cases passing`
     : `${counts.passed} of ${counts.total} passing`;
+  // The bar's colour key rides the verdict line's own words
+  // (issue #1048): the two warn-orange segments — needs a look
+  // solid, out of date woven — are told apart by weave alone, and
+  // the key's only other home is the results head's partition
+  // line, which C1's order puts a full screen below the bar
+  // whenever the review node stands. A separate legend line in
+  // Status would break C2; the verdict line is C2 furniture and
+  // its wording is free — the round-5 owed clause's precedent.
+  // The same condition the results head's own key sentence uses:
+  // both oranges standing.
+  const barKey = counts.look && counts.stale
+    ? " In the bar, solid orange is needs a look; woven orange is out of date."
+    : "";
   const verdictRest = allClear
-    ? `${counts.eyes ? ` · ${counts.eyes} need your eyes` : ""}.${practice}`
-    : `${counts.eyes ? ` · ${counts.eyes} need your eyes` : ""}${still ? ` · ${still} still to run` : ""}.${practice}`;
+    ? `${counts.eyes ? ` · ${counts.eyes} need your eyes` : ""}.${practice}${barKey}`
+    : `${counts.eyes ? ` · ${counts.eyes} need your eyes` : ""}${still ? ` · ${still} still to run` : ""}.${practice}${barKey}`;
   const lastRunAt = rows.reduce<string | null>(
     (last, r) => (r.entry?.at && (last === null || r.entry.at > last) ? r.entry.at : last),
     null,
