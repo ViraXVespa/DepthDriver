@@ -752,13 +752,16 @@ def _split(ctx, im, cols, rows, cell, gap, count):
     return list(stack.unpack_sheet(im, cols, rows, cell, gap, count))
 
 
-@op("align", "Align frames", "Line frames up on a baseline or centre so a loop does not wobble.", G, [
+@op("align", "Align frames", "Line frames up on a baseline or centre so a loop does not wobble. The result carries the measurement's basis per frame; a frame that cannot be measured (opaque, or no silhouette) is named in the problems and left where it was, and when nothing can be measured the op fails instead of passing zeros on.", G, [
     P("mode", "choice", "baseline", "what to hold still", ("baseline", "top", "center-x", "mass-x")), P("alpha_min", "int", 8, "alpha that counts as content")],
     takes="pictures")
 def _align(ctx, ims, mode, alpha_min):
     from depthdriver.imaging import stack
-    out, shifts = stack.align(ims, mode, None, alpha_min)
-    return OpResult(list(out), {"shifts": shifts})
+    out, report = stack.align(ims, mode, None, alpha_min)
+    if not any(b["measured"] for b in report["frames"]):
+        raise OpError(f"align: {report['message']} — " + "; ".join(report["problems"]))
+    return OpResult(list(out), {"shifts": report["shifts"], "basis": report["frames"], "target": report["target"],
+                                "problems": report["problems"], "message": report["message"]})
 
 
 @op("snap-seq", "Snap frames to a palette, steady over time", "Quantize a whole frame sequence to one shared palette with temporal hysteresis: a pixel keeps the previous frame's palette colour while its colour stays within a small OKLab margin of the best match, so colours at a palette boundary stop flickering. Loop mode seeds the first frame from the last, so a looping clip does not pop where it wraps. No model is used.", G, [
