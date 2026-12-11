@@ -78,6 +78,16 @@ KEYREG_NOT_PROVEN = [
     "Whether the keys' horizontal proportions agree — registration scales every key's width by its own height ratio and aligns the sole centres; it does not measure or correct a key drawn too wide or too narrow for its height.",
 ]
 
+# The face-hold check (imaging/facereg.py check_faces): whether a pose
+# key set's faces agree with the master key's face, and whether any of
+# them is the master's face copied rather than drawn.
+FACEREG_NOT_PROVEN = [
+    "Whether the master's own face is the right face — every key is measured against the master, so a wrong master makes uniformly wrong faces that pass every comparison.",
+    "Whether a face that passes is well drawn — the check measures agreement between the keys' faces (feature layout, palette, the normalised thumbnail), never the drawing's quality or appeal.",
+    "Whether a turned head carries the same face — a profile or back view has no face layout to read, so the check names it unreadable instead of judging it; a pose set that turns the head needs a person's eyes for those keys.",
+    "Whether an expression change is a failure — the check reads a pose set, whose faces share one expression by design; a set that deliberately varies expression (a laugh against a neutral master) moves its features legitimately and will be named as drift.",
+]
+
 # The key-set generation loop (drivers/keyset.py generate_keyset): pose
 # keys generated as one set against a master skeleton, every drawing
 # measured inside the loop, the finished set gated by the proportion
