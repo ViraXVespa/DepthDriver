@@ -12,8 +12,10 @@ Modules
     edit   the tools: info, trim, join, caption, sbs, wipe, pip, crop, zoom, fit, frames, export
     cli    ``dd clip <tool>``
 
-Clips are written as H.264 MP4 without audio (these tools are for silent captures of a game or a tool); an export
-for the web checks the result against the limits of the named target and says what is over.
+Clips are written as H.264 MP4. A source's soundtrack is carried through every op that produces a file —
+stream-copied where the container takes the codec as-is, re-encoded or mixed where it must be — and a join's
+manifest records the audio disposition of every part; an export for the web checks the result against the
+limits of the named target and says what is over.
 """
 from __future__ import annotations
 
@@ -79,7 +81,7 @@ def run(args: list[str]) -> None:
 
 def probe(path) -> dict:
     p = subprocess.run([ffprobe_path(), "-v", "error", "-show_entries",
-                        "stream=index,codec_type,codec_name,width,height,r_frame_rate:format=duration,size", "-of", "json", str(path)],
+                        "stream=index,codec_type,codec_name,width,height,r_frame_rate,duration:format=duration,size", "-of", "json", str(path)],
                        capture_output=True, text=True)
     if p.returncode != 0:
         raise ClipError(f"cannot read {path} as a video: {(p.stderr.strip().splitlines() or ['?'])[-1]}")

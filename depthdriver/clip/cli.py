@@ -7,6 +7,7 @@ drift), 2 a bad argument or unreadable clip, 3 ffmpeg is not installed.
 from __future__ import annotations
 
 import argparse
+import json
 from pathlib import Path
 
 from depthdriver.cli.runner import run_tool
@@ -32,7 +33,8 @@ def t_info(a):
 
 
 def t_trim(a):
-    return _done(edit.trim(a.clip, a.start, a.end, _out(a, "trim")))
+    out = edit.trim(a.clip, a.start, a.end, _out(a, "trim"))
+    return _done(out, audio=edit.audio_report(a.clip, out))
 
 
 def t_join(a):
@@ -41,6 +43,9 @@ def t_join(a):
     res = _done(out)
     res["manifest"] = str(manifest)
     res["outputs"] = [str(out), str(manifest)]
+    acct = json.loads(manifest.read_text(encoding="utf-8")).get("audio")
+    if acct:
+        res["audio"] = acct
     return res
 
 
@@ -101,7 +106,7 @@ def t_frames(a):
 def t_export(a):
     ext = ".gif" if a.to == "gif" else ".mp4"
     path, over = edit.export(a.clip, _out(a, f"export-{a.to}", ext), a.to, a.width)
-    res = _done(path, target=a.to, over_limits=over)
+    res = _done(path, target=a.to, over_limits=over, audio=edit.audio_report(a.clip, path))
     if over:
         res["fail"] = True
     return res
@@ -226,7 +231,7 @@ def _s_export(p):
 TOOLS = [
     ("info", "size, frame rate, length, file size and codec of a clip", t_info, _s_info),
     ("trim", "keep part of a clip", t_trim, _s_trim),
-    ("join", "join clips in order, with a plain cut or a crossfade; writes the join's interval manifest beside the output", t_join, _s_join),
+    ("join", "join clips in order, with a plain cut or a crossfade, soundtracks joined too; writes the join's interval manifest (with each part's audio disposition) beside the output", t_join, _s_join),
     ("verify", "check a joined clip against the interval manifest its join published", t_verify, _s_verify),
     ("caption", "write a caption, or timed captions, over a clip", t_caption, _s_caption),
     ("sbs", "two clips side by side (or stacked), with labels", t_sbs, _s_sbs),
@@ -242,7 +247,7 @@ TOOLS = [
 
 def _epilog() -> str:
     out = ["tools:"] + [f"    {n:9} {h}" for n, h, _r, _s in TOOLS]
-    out.append("\nClips are written as H.264 MP4 without audio. ffmpeg must be installed (it is optional; set DD_FFMPEG if it is not on PATH).")
+    out.append("\nClips are written as H.264 MP4; a source's audio is carried through, never silently dropped (a silent source is reported as silent). ffmpeg must be installed (it is optional; set DD_FFMPEG if it is not on PATH).")
     out.append("Every tool takes --json for machine-readable output. Run `dd clip TOOL --help` for its options.")
     return "\n".join(out)
 
