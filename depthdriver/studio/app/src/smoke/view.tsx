@@ -48,7 +48,7 @@ function CompareGroup({
         {rows.length} cases asked the same thing
         {runningMember ? <> · <span className="smoke-running-now">{runningWords}</span></> : null}
       </summary>
-      {allSuperseded ? <p className="small muted">{SUPERSEDED_NOTE}</p> : null}
+      {allSuperseded ? <p className="small muted smoke-group-note">{SUPERSEDED_NOTE}</p> : null}
       {ask || shared.inputs || shared.fedCount ? (
         <details className="details smoke-prompt-area">
           <summary>Input prompt</summary>
@@ -165,13 +165,10 @@ export function SmokeView({
           {counts.look && counts.stale
             ? " In the bar above, solid orange is needs a look; woven orange is out of date."
             : ""}
+          {checkout
+            ? ` Counted by the studio's code at checkout ${checkout} — the exact version of the studio that counted these.`
+            : ""}
         </p>
-        {checkout ? (
-          <p className="small muted">
-            Counted by the studio's code at checkout {checkout} — the exact version of the
-            studio that counted these.
-          </p>
-        ) : null}
         {selection ? (
           <p style={{ margin: "6px 0 0" }}>
             <button type="button" className="btn small-btn ghost" onClick={onClearSelection}>

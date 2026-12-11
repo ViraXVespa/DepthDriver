@@ -1032,21 +1032,18 @@ export function FaceNote({ row }: { row: SmokeRow }) {
 // and what happens next, instead of leaving the explanation two
 // folds deep in the record.
 export function QualifierNote({ row, compact = false }: { row: SmokeRow; compact?: boolean }) {
-  const [open, setOpen] = useState(false);
   const text = faceQualifierNote(row);
   if (!text) return null;
-  if (!compact || open) return <p className="small">{text}</p>;
+  if (!compact) return <p className="small">{text}</p>;
   // The landing-first case's note clamps to two lines behind its
   // own expansion (issue #1042): the full note is seven lines at
   // cell width and alone pushed the first case's results below
-  // the first screen. The words are unchanged, one tap away.
+  // the first screen. The summary IS the note, clamped; opening
+  // the fold unclamps it — the words are unchanged, one tap away.
   return (
-    <p className="small">
-      <span className="smoke-qual-clamp">{text}</span>{" "}
-      <button type="button" className="smoke-qual-more" onClick={() => setOpen(true)}>
-        Show the whole note
-      </button>
-    </p>
+    <details className="smoke-qual-details">
+      <summary className="small smoke-qual-clamp">{text}</summary>
+    </details>
   );
 }
 
