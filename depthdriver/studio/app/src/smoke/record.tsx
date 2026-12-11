@@ -608,14 +608,20 @@ export function PromptArea({ row }: { row: SmokeRow }) {
 // #1042): note=false suppresses the superseded-shape line where a
 // group head or the browse face already states it; compact marks
 // the landing screen's first case, whose face is tightened so one
-// complete case fits the first screen.
+// complete case fits the first screen. `caption` is the round-6
+// treatment (issue #1048): a comparison cell's case name standing
+// directly under its made picture — a cell named itself only
+// above its picture, so at any scroll rest that parked the head
+// under the sticky top area the picture stood anonymous beside a
+// labelled neighbour, inviting a false given/made reading.
 export function ResultsArea({
-  row, madeOnly = false, note = true, compact = false,
+  row, madeOnly = false, note = true, compact = false, caption,
 }: {
   row: SmokeRow;
   madeOnly?: boolean;
   note?: boolean;
   compact?: boolean;
+  caption?: string;
 }) {
   const e = row.entry;
   return (
@@ -635,6 +641,7 @@ export function ResultsArea({
       ) : (
         <p className="small muted">Nothing made yet — this case has not run.</p>
       )}
+      {caption && e ? <p className="smoke-caption">{caption}</p> : null}
       {e && ((e.fail_artifacts || []).length || (e.fail_inputs || []).length) ? (
         <FailPair row={row} />
       ) : null}
@@ -645,7 +652,10 @@ export function ResultsArea({
 // The Expandable actions area: the item's acts and its contingent
 // blocks (notes, known issue, the full record) live behind this one
 // expansion — none of them stands open on the item's face (#852
-// point 4).
+// point 4). One exception, by the same family's other ruling
+// (issue #1048): on the reviewing face the flag also stands
+// outside this fold, because "flag is one tap" governs the flag's
+// distance as point 4 governs the area's existence.
 export function ActionsArea({ children }: { children: ReactNode }) {
   return (
     <details className="details smoke-actions-area">
@@ -660,12 +670,13 @@ export function ActionsArea({ children }: { children: ReactNode }) {
 // working item carries (C4). The actions area stands only when the
 // item has anything to act on or to read.
 export function ItemAnatomy({
-  row, groupShared = false, note = true, compact = false,
+  row, groupShared = false, note = true, compact = false, caption,
 }: {
   row: SmokeRow;
   groupShared?: boolean;
   note?: boolean;
   compact?: boolean;
+  caption?: string;
 }) {
   const hasActions = !!(row.entry || (row.notes || []).length || row.known || needsEyes(row));
   return (
@@ -675,7 +686,7 @@ export function ItemAnatomy({
           directly above it carrying the same ask, and the cell's
           copy cost the first screen its one complete case. */}
       {compact ? null : <PromptArea row={row} />}
-      <ResultsArea row={row} madeOnly={groupShared} note={note} compact={compact} />
+      <ResultsArea row={row} madeOnly={groupShared} note={note} compact={compact} caption={caption} />
       {hasActions ? (
         <ActionsArea>
           <NotesBlock row={row} variant="judge" />
@@ -1004,6 +1015,17 @@ export function RowHead({
   const reviewAct = needsEyes(row) && !reviewing && ui.reviewingCaseId !== row.id ? (
     <button type="button" className="btn small-btn" onClick={() => ui.openInReview(row)}>Review</button>
   ) : null;
+  // The flag stands on the reviewing face (issue #1048): the
+  // standing ruling is "flag is one tap" (#852), and from the face
+  // the actions fold's copy was scroll + open + tap. This button
+  // and the fold's are one act with two entrances — both call
+  // ui.flagCase, the surface's one flag path; skip, mark-reviewed,
+  // the note and the known-issue form stay in the fold (C5).
+  const flagAct = reviewing ? (
+    <button type="button" className="btn small-btn" onClick={() => { void ui.flagCase(row); }}>
+      Flag for a look
+    </button>
+  ) : null;
   return (
     <>
       <div className="row between">
@@ -1013,9 +1035,27 @@ export function RowHead({
           {qual ? <> <span className="smoke-face-qual">{qual}</span></> : null}
         </span>
         {reviewAct}
+        {flagAct}
       </div>
       {meta.length ? <p className="small muted smoke-face-meta">{meta.join(" · ")}</p> : null}
-      {row.purpose ? <p className="small smoke-purpose">{row.purpose}</p> : null}
+      {row.purpose ? (
+        reviewing ? (
+          // On the reviewing face the purpose clamps (issue
+          // #1048): unclamped it ran sixteen lines — over a
+          // third of the working item — before any picture
+          // stood. It takes the qualifier note's clamp idiom
+          // (#1042): the summary IS the purpose, clamped to two
+          // lines; opening the fold unclamps it, the words
+          // unchanged, one tap away. The browse faces keep the
+          // full paragraph — their economy is a different,
+          // settled surface.
+          <details className="smoke-qual-details smoke-purpose">
+            <summary className="small smoke-qual-clamp">{row.purpose}</summary>
+          </details>
+        ) : (
+          <p className="small smoke-purpose">{row.purpose}</p>
+        )
+      ) : null}
     </>
   );
 }
@@ -1079,7 +1119,11 @@ export function CompareCell({
       <RowHead row={row} compact={compact} />
       <FaceNote row={row} />
       <QualifierNote row={row} compact={compact} />
-      <ItemAnatomy row={row} groupShared={groupShared} note={note} compact={compact} />
+      {/* The caption (issue #1048): the case's name — the same
+          words as this cell's heading — standing under its made
+          picture, so the picture names its case inside its own
+          cell at any scroll rest. */}
+      <ItemAnatomy row={row} groupShared={groupShared} note={note} compact={compact} caption={row.label} />
     </div>
   );
 }

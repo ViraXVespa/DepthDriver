@@ -175,8 +175,6 @@
 .smoke-surface .aggbar .seg-skip { background: var(--unknown); opacity: .55; }
 .smoke-surface .aggbar .seg-cant { background: var(--unknown); opacity: .3; }
 .smoke-surface .smoke-filters { margin-top: 10px; }
-.smoke-surface .chip.smoke-queued { cursor: default; border-style: dashed; }
-.smoke-surface .chip.smoke-queued:active { transform: none; }
 .smoke-surface { animation: dd-view-in var(--dur-2) var(--ease-out); }
 
 /* A case's face and record. */
@@ -289,6 +287,18 @@
 .smoke-surface .smoke-review-working { margin-top: 10px; }
 .smoke-surface .smoke-review-item .smoke-pair.eq .smoke-img { height: 300px; object-fit: cover; }
 .smoke-surface .smoke-review-item .smoke-img { max-height: 400px; }
+/* The given pictures on the reviewing face (issue #1048): under
+   the pair's equal-size dress the reference column split into
+   cover-cropped slivers — three references at 44px wide, in
+   which the pictures could not be made out. On this face alone,
+   and only under that dress, the inputs stand at a readable
+   shape instead: a width a person can read, wrapping in their
+   column, each picture whole (contain) at a standing height.
+   The made side keeps the shared frame; with same-size off the
+   references already stand at their own shapes and are not
+   touched. */
+.smoke-surface .smoke-review-item .smoke-pair.eq .smoke-input { flex: 1 1 72px; min-width: 72px; }
+.smoke-surface .smoke-review-item .smoke-pair.eq .smoke-input .smoke-img { width: 100%; height: 120px; max-height: 120px; object-fit: contain; }
 .smoke-surface .smoke-review-acts { margin-top: 10px; gap: 8px; flex-wrap: wrap; }
 .smoke-surface .smoke-review-record { margin-top: 12px; }
 .smoke-surface .smoke-review-record > summary { font-weight: 600; color: var(--ink); }
@@ -316,6 +326,7 @@
 .smoke-surface .smoke-review-shot { min-width: 0; }
 .smoke-surface .smoke-review-shot .smoke-img { width: 100%; height: 130px; object-fit: contain; }
 .smoke-surface .smoke-review-shot-name { margin: 4px 0 2px; font-size: 13px; }
+.smoke-surface .smoke-review-shot-flag { margin-top: 4px; }
 
 /* The pools: the page's closing section — bands divided by
    hairlines under one section head, their rows the same hairline
@@ -356,6 +367,10 @@
 .smoke-surface .compare-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(176px, 1fr)); gap: 10px; margin-top: 4px; }
 .smoke-surface .compare-cell { border-radius: 12px; padding: 10px; background: var(--panel-2); min-width: 0;
   box-shadow: inset 0 1px 0 rgba(244, 240, 250, .04); }
+/* The caption under a comparison cell's made picture (issue
+   #1048): the case's name in the media head's voice, standing
+   where a scroll rest can never cover it — under the picture. */
+.smoke-surface .smoke-caption { margin: 4px 0 0; font-size: 13px; font-weight: 600; color: var(--ink); }
 .smoke-surface .compare-cell .smoke-img { width: 100%; max-height: 240px; object-fit: contain; }
 /* The landing screen's first case (issue #1042): its face is
    compacted so one complete case fits the first screen — tighter
