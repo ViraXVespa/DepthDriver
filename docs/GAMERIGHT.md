@@ -56,7 +56,8 @@ was green on every push and nightly without examining anything, and
 the stored progress line froze at 65 of 114 while the board-derived
 truth was 88. The workflows now install
 `tools/requirements-gameright.txt` into `~/.venvs/gameright` before
-the check steps (`ci.yml`'s guards job, `nightly.yml`'s test job)
+the check steps (the guards job in each of `ci.yml` and
+`nightly.yml`)
 and set `ROADMAP_CHECK_REQUIRED=1` on those steps; with the flag
 set, the wrapper returns failure when it cannot run — no install,
 or an install that is not the pin. Local runs are unchanged. The
