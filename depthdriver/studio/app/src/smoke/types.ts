@@ -17,6 +17,11 @@ export interface ArtifactRef {
   /** A mesh's preview-grade copy (#708): the stage judges shape from
    * the light derivative; the true file stays at `url`. */
   preview_url?: string;
+  /** A picture's measured mean brightness (mean luma, 0–255 — the
+   * smoke verdicts' picture_stats measure), carried by the payload
+   * builder for every kept picture it serves, given or made (#1055).
+   * Absent when the file is gone or does not decode. */
+  brightness_mean?: number;
 }
 
 export interface RunSnapshot {

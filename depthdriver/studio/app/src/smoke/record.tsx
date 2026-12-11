@@ -45,6 +45,7 @@ const RECORD_NOTE_STATES = ["stale", "interrupted", "no-prompt", "workflow-only"
 // Measurement keys arrive from the checkers; the page speaks plainly.
 const MEASURE_WORDS: Record<string, string> = {
   width: "Width", height: "Height", saturation: "Saturation", brightness_std: "Brightness spread",
+  brightness_mean: "Mean brightness",
   seam_ratio_x: "Seam step, across", seam_ratio_y: "Seam step, down", seam_worst: "Worst seam step",
   seam_wrap_step_x: "Wrap step, across", seam_wrap_step_y: "Wrap step, down", seam_verdict: "Seam check",
   guide_iou: "Guide overlap", guide_box_iou: "Guide box overlap", guide_centroid_shift: "Guide shift",
