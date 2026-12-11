@@ -141,6 +141,7 @@ class Selector(unittest.TestCase):
             (["docs/FEATURES.md"], "showcase"),
             (["styles/nes/style.yaml"], "showcase"),
             (["tests/fixtures/minigame/depthdriver.toml"], "game_list"),
+            (["tests/fixtures/minigame/depthdriver/style/checks.yaml"], "docs"),
             (["tools/meshset/manifest.yaml"], "meshset"),
             (["depthdriver/mesh/corroborate.py"], "meshset"),
             (["depthdriver/studio/app/src/main.tsx"], "app_bundle"),
@@ -164,6 +165,10 @@ class Selector(unittest.TestCase):
         self.assertFalse(at.guard_needed("contracts", ["depthdriver/mcp/server.py"]))
         self.assertFalse(at.guard_needed("mcp_doc", ["depthdriver/cli/main.py"]))
         self.assertFalse(at.guard_needed("cli_doc", ["depthdriver/mcp/server.py"]))
+        # Only the checklist copy inside the minigame fixture is a docs
+        # input. The rest of that fixture must not pull the docs guard in.
+        self.assertFalse(at.guard_needed(
+            "docs", ["tests/fixtures/minigame/depthdriver.toml"]))
 
     def test_guard_machinery_runs_every_guard(self):
         for machinery in ("tools/affected_tests.py", "tools/check_pr.py",
