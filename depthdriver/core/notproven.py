@@ -129,6 +129,16 @@ MARKERGATE_NOT_PROVEN = [
     "How the sprite reads in motion or composited into a scene — the gate judges the still at its staged size, not the staged frame in the film.",
 ]
 
+# The style gate (imaging/stylegate.py): a generated picture checked
+# against a locked style profile — grid, palette cap, locked palette.
+STYLEGATE_NOT_PROVEN = [
+    "Whether the picture looks right, or is the right subject drawn well — the gate measures agreement with the locked profile (colour count, grid survival, palette distance), never the drawing's quality.",
+    "Whether the profile itself is the right style — every picture is measured against the profile it is given, so a wrong profile makes uniformly wrong art that passes every measure.",
+    "Whether a picture measured after a lossy step (a video codec, a re-encode, a resize through a smoothing filter) drifted at generation — the measures read the picture they are handed, so codec damage and smoothing read as drift; the gate belongs on the generation as the route delivered it.",
+    "Whether the detail the grid discards was detail that mattered — the detail-loss share counts pixels the locked grid cannot hold, not what those pixels meant.",
+    "Whether a picture that sits on the locked palette is drawn in the locked style's hand — palette distance is to the nearest locked colour; line, shading and form beyond the colour and grid measures are not read.",
+]
+
 # Sprite anchors (imaging/anchors.py): the named points a generated
 # sprite carries for staging, read from the picture itself.
 ANCHORS_NOT_PROVEN = [
