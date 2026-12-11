@@ -542,6 +542,32 @@ def _setup_prop_set(p):
     _a(p, "--station-band", type=float, default=0.0, help="band for a station in the assembled whole (0 = the default, 0.12)")
 
 
+def t_faces(a):
+    from . import facereg
+    return facereg.faces_report([imgio.load(p) for p in a.images], master=a.master)
+
+
+def _setup_faces(p):
+    p.add_argument("images", nargs="+", help="the character's pose keys in order, all the same size")
+    _a(p, "--master", type=int, default=0, help="which key carries the face to hold (default 0, the first)")
+
+
+def t_face_crop(a):
+    from . import facereg
+    crop = facereg.face_crop(imgio.load(a.image))
+    if crop is None:
+        return {"ok": False, "message": "no face could be read in the picture — "
+                                        "the crop is the face reference a pose variant is drawn under"}
+    out = imgio.save(crop, a.out or f"{OUT_DIR}/face-crop.png")
+    return {"ok": True, "outputs": [str(out)],
+            "message": "the face zone, cropped to be used as a generation reference"}
+
+
+def _setup_face_crop(p):
+    p.add_argument("image", help="a key of the subject whose face is the reference")
+    p.add_argument("--out", help=f"where to write the crop (default {OUT_DIR}/face-crop.png)")
+
+
 def _rgb_arg(text):
     """One prop colour as an (r, g, b) tuple: '#rrggbb' or 'r,g,b'."""
     text = str(text).strip()
@@ -1574,6 +1600,8 @@ tool("Compare", "guide-check", "fit a generated frame back onto its guide render
 tool("Compare", "anim-qa", "deterministic QA over a set of animation frames: foot-slide, loop seam, palette and accent drift, stray islands, collage grids, and readability at game size (64/128 px). Not for raw frame-to-frame change counts, use motion; not for fitting a frame to its guide, use guide-check", t_anim_qa, _setup_anim_qa)
 tool("Compare", "proportions", "proportion stability of a character's pose keys against one skeleton: per-key landmarks (crown, shoulder, hip, sole), the spread of the figure's frame share and segment shares as generated, and the post-registration residuals — the gate a warped set cannot pass on its anchors alone. Not for frame-to-frame motion QA, use anim-qa; not for warping the keys onto the master, use key-reg", t_proportions, _setup_proportions)
 tool("Compare", "key-reg", "register a character's pose keys onto the master key's skeleton: landmarks read from each silhouette, each key warped segment by segment onto the master's rows, the landmark table published before and after with the proportion verdicts. Not for measuring stability without warping, use proportions", t_key_reg, _setup_key_reg)
+tool("Compare", "faces", "face hold of a character's pose keys against the master key: per-key feature layout, palette and thumbnail distances from the master's face, and a copy gate — a key whose face is the master's pixels pasted fails as a copy, not a hold. Not for body proportions, use proportions; not for frame-to-frame motion QA, use anim-qa", t_faces, _setup_faces)
+tool("Compare", "face-crop", "crop one key's face zone: the reference picture a pose variant is generated under, so the face is drawn fresh per pose instead of pasted. Not for measuring a set, use faces", t_face_crop, _setup_face_crop)
 tool("Compare", "prop-set", "gate a prop set — the separate sprites of one tracked object (a weapon's pieces) — against its declared spec: each piece's silhouette and colour measured (its declared anchor, and every other piece's, so swapped colours fail), a declared accent's presence, every pair of silhouettes' shape distance, each piece's share of the set's area, and, with --assembled, the pieces' stations along the whole object's long axis. Not for one picture's own quality, use info/probe; not for a character's pose keys, use proportions", t_prop_set, _setup_prop_set)
 tool("Compare", "pose-variant", "a pose variant of a subject, gated against its master key: check a candidate on the figure's proportions (the key registration gate) and the held prop's scale (its head and length as ratios of the figure's height, the failure the edit route shipped at 1.76x), or generate one with --ask — the edit route in a loop, each failed attempt's measured deviations fed into the retry's ask. Not for measuring a whole key set's stability, use proportions; not for warping a variant onto the master, use key-reg", t_pose_variant, _setup_pose_variant)
 tool("Compare", "markers", "the marker gate: a generated subject sprite checked against its subject's locked markers (the features that must read, in priority order) at the size it will be staged — rendered at the staged size first, then each marker measured in its region of the figure (colour shares, colour masses, horizontal banding) with per-marker verdicts and their measured basis. The marker list is data, read from a spec file or a subject record carrying one. Not for proportion stability across a key set, use proportions; not for frame-to-frame motion QA, use anim-qa", t_markers, _setup_markers)
