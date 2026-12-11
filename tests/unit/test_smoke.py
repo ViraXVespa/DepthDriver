@@ -3099,7 +3099,7 @@ class TerritoryCaseTests(unittest.TestCase):
         'action:sound': '63086d32c2dbbd9e',
         'action:preview': '796930da7110584a',
         'action:smooth': 'be9cb434a1ffa3ff',
-        'action:flatanim': '9c79dfab93577469',
+        'action:flatanim': 'c8cc3ea0c5edf006',
         'action:cutout': '398193c9e88584c6',
         'action:i2v': '249e3b6ed846ac4b',
         'action:pixel': '4c0980de0295839f',
