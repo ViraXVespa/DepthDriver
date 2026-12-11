@@ -1162,12 +1162,8 @@ def scenario(p, browser, base: str, shots: Path, tag: str, game_root: Path, seed
     _page_holder = {}
     _page = staged(_page_holder, _page_setup)
 
-    def page_landing():
+    def page_header():
         ctx = _page()
-        data = ctx["data"]
-        counts = ctx["counts"]
-        total = ctx["total"]
-        eyes = ctx["eyes"]
         still = ctx["still"]
         spa_goto(pg, base)
         # The one-glance status stands at the very top (issue #581):
@@ -1216,6 +1212,10 @@ def scenario(p, browser, base: str, shots: Path, tag: str, game_root: Path, seed
         spa_open_panel(pg, "Filters")
         assert pg.locator(".smoke-filters").is_visible(), \
             "the filter chips do not stand once Filters is opened"
+
+    def page_landing_surface():
+        ctx = _page()
+        data = ctx["data"]
         # The landing carries the whole surface (C1): with nothing
         # run and nothing flagged, no review node stands — and the
         # population stands in the results area on the landing
@@ -1232,6 +1232,9 @@ def scenario(p, browser, base: str, shots: Path, tag: str, game_root: Path, seed
         assert pg.locator(".smoke-reviewers-line").count() == 0, \
             "a reviewer reliability line stands with no reviews on record"
         smoke_browse_all(pg)
+
+    def page_results_head():
+        ctx = _page()
         # The results area names itself and its selection in its
         # head: everything stands, grouped by method.
         head = pg.locator(".smoke-browse-head")
@@ -1245,6 +1248,10 @@ def scenario(p, browser, base: str, shots: Path, tag: str, game_root: Path, seed
         # Badges render in capitals (the studio's badge style), so compare loosely.
         assert "not run yet" in pg.locator(".smoke-surface").inner_text().lower(), \
             "practice smoke page does not show the not-run state"
+
+    def page_groups():
+        ctx = _page()
+        total = ctx["total"]
         # Cases that share one ask sit in a comparison group: every still
         # case under one group, its shared ask shown once for all of them,
         # one grid cell per member. A case whose ask is unique in its kind
@@ -1538,7 +1545,10 @@ def scenario(p, browser, base: str, shots: Path, tag: str, game_root: Path, seed
             "the setups page's can't-run state does not match the API's states"
         shot("53-build-setups-smoke", full=True)
 
-    r.step('smoke: the page lists every case with its state; practice shows none run', page_landing)
+    r.step('smoke: the header lands as one line, and the watcher line in its flyout counts what practice owes', page_header)
+    r.step('smoke: the landing carries the whole surface — no review node, every case standing, no reviewer line', page_landing_surface)
+    r.step('smoke: the results area names itself, stands grouped by method, and shows the not-run state', page_results_head)
+    r.step('smoke: cases that share one ask sit in a comparison group, and the partition accounts for every case once', page_groups)
     r.step('smoke: the header is one accounting — verdict, bar and toggles count the same partition', page_accounting)
     r.step('smoke: the toggles drive what is listed, and Show everything clears the selection', page_toggles)
     r.step('smoke: the setups page shows the states the API derives', page_setups_states)
