@@ -905,6 +905,7 @@ class PanelArt(unittest.TestCase):
         prompt = _queued_prompt(self.fake.queued[-1])
         self.assertIn("close two-shot", prompt)
         self.assertIn("silver-streaked dark hair", prompt)  # the cast subject's own words
+        self.assertNotIn("quest giver", prompt)             # a role choice is data, not prose
         self.assertIn("over a cast member's shoulder", prompt)
 
     def _cast_scene(self, w, panels, cast, sid="caught-at-the-bins"):

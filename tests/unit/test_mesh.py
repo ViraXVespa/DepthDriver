@@ -91,6 +91,32 @@ class Glb(unittest.TestCase):
             Path(d, "junk.glb").write_bytes(b"nope")
             cli("check", str(Path(d, "junk.glb")), expect=2)
 
+    def test_a_written_file_names_a_scene_and_a_node(self):
+        # Importers instantiate the default scene. A document that lists a
+        # mesh and nothing else imports as an empty file (issue #1034).
+        with tempfile.TemporaryDirectory() as d:
+            path = Path(d, "body.glb")
+            pts, faces = strip(0, 2)
+            glb.write_glb(path, pts, faces)
+            doc, _blob = glb.read_chunks(path)
+            self.assertEqual(doc["scene"], 0)
+            self.assertEqual(doc["scenes"], [{"nodes": [0]}])
+            self.assertEqual(doc["nodes"], [{"mesh": 0}])
+            acc = doc["accessors"][doc["meshes"][0]["primitives"][0]["attributes"]["POSITION"]]
+            self.assertEqual(len(acc["min"]), 3)
+            self.assertEqual(len(acc["max"]), 3)
+            self.assertLessEqual(acc["min"][1], 0.01)
+            self.assertGreater(acc["max"][1], 1.9)
+            loaded, loaded_faces = glb.load(path)
+            self.assertEqual(loaded.shape, (len(pts), 3))
+            self.assertEqual(len(loaded_faces), len(faces))
+
+            cloud = Path(d, "cloud.glb")
+            glb.write_glb(cloud, pts, None)
+            cloud_doc, _ = glb.read_chunks(cloud)
+            self.assertEqual(cloud_doc["nodes"], [{"mesh": 0}])
+            self.assertEqual(glb.load(cloud)[0].shape, (len(pts), 3))
+
 
 if __name__ == "__main__":
     unittest.main()

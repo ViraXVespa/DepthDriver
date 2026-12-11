@@ -2522,6 +2522,79 @@ class LedgerCoverageTests(unittest.TestCase):
         self.assertIn("awaiting judgement", reviews_line)
 
 
+class LedgerReviewWriteTests(unittest.TestCase):
+    """The ledger's review writes (issue #941): record_review and
+    record_review_error are the ledger's own entry points — the
+    review path delegates to them — and both guard on the entry
+    still being the run the review judged, by fingerprint."""
+
+    def setUp(self):
+        self.td = tempfile.TemporaryDirectory()
+        self.file = Path(self.td.name) / "smoke.json"
+        self.case = next(c for c in cases_mod.derive_cases()
+                         if c.id == "workflow:klein-base-4b")
+        self.entry = {"at": "2026-12-07T00:00:00-06:00", "machine": "testbox",
+                      "profile": "rtx3080-16gb", "verdict": "pass", "seconds": 12.5,
+                      "vram_mib": 8000, "fingerprint": self.case.fingerprint,
+                      "measurements": {}, "problems": [], "notProven": [],
+                      "request": {"prompt": "a brass compass", "negative": None,
+                                  "seed": 4242, "size": [512, 512],
+                                  "workflow": "klein-base-4b", "models": [],
+                                  "settings": {}}}
+        ledger_mod.record(self.case.id, self.entry, self.file)
+
+    def tearDown(self):
+        self.td.cleanup()
+
+    def _review(self, **over):
+        review = {"at": "2026-12-07T01:00:00-06:00",
+                  "fingerprint": self.case.fingerprint,
+                  "workflow": "qwen3-vl-int8", "model": "qwen3vl-int8.gguf",
+                  "outcome": "fail",
+                  "answers": {"performed": True, "looks_correct": False,
+                              "clear": True},
+                  "explanation": "The compass is square, not round."}
+        review.update(over)
+        return review
+
+    def test_record_review_writes_onto_the_entry(self):
+        saved = ledger_mod.record_review(self.case.id, self._review(), self.file)
+        self.assertIsNotNone(saved)
+        self.assertEqual(saved["review"]["outcome"], "fail")
+        doc = ledger_mod.load(self.file)
+        self.assertEqual(doc["cases"][self.case.id]["review"]["explanation"],
+                         "The compass is square, not round.")
+
+    def test_record_review_supersedes_a_review_error(self):
+        error = {"at": "2026-12-07T00:30:00-06:00",
+                 "fingerprint": self.case.fingerprint, "contract": 2,
+                 "problems": ["the review model did not answer"]}
+        self.assertIsNotNone(
+            ledger_mod.record_review_error(self.case.id, error, self.file))
+        saved = ledger_mod.record_review(self.case.id, self._review(), self.file)
+        self.assertNotIn("review_error", saved)
+        self.assertEqual(saved["review"]["outcome"], "fail")
+
+    def test_record_review_drops_a_stale_fingerprint(self):
+        stale = self._review(fingerprint="a run that is gone")
+        self.assertIsNone(ledger_mod.record_review(self.case.id, stale, self.file))
+        doc = ledger_mod.load(self.file)
+        self.assertNotIn("review", doc["cases"][self.case.id])
+
+    def test_record_review_drops_an_unknown_case(self):
+        self.assertIsNone(ledger_mod.record_review(
+            "workflow:no-such-case", self._review(), self.file))
+
+    def test_record_review_error_guards_the_same_way(self):
+        error = {"at": "2026-12-07T00:30:00-06:00",
+                 "fingerprint": "a run that is gone", "contract": 2,
+                 "problems": ["the review model did not answer"]}
+        self.assertIsNone(
+            ledger_mod.record_review_error(self.case.id, error, self.file))
+        doc = ledger_mod.load(self.file)
+        self.assertNotIn("review_error", doc["cases"][self.case.id])
+
+
 class TerritoryCaseTests(unittest.TestCase):
     """Territory cases (issue #353): an action may carry further cases on
     other types and steps, with ids of their own —
@@ -2956,6 +3029,25 @@ class TerritoryCaseTests(unittest.TestCase):
     as it now stands. The old value is kept below as
     PRE_1147_ACTION_FINGERPRINTS so that read is pinned too.
 
+    The twenty-fifth move is one case's, and it is the strip
+    judge's code that moved again: action:flatanim (issue
+    #1149). (Drafted as the twenty-fourth beside the #1147
+    move above and renumbered when that move landed first;
+    the moves are numbered here in the order they landed.)
+    The landmark reader the strip judge reads through
+    (imaging/keyreg) learned to match a feature's colours as
+    colour classes and hue windows beside exact tones — the
+    remedy the key-set loop's unmeasured text prescribes,
+    which a generated drawing's drifted tones had made
+    undeliverable as exact tones. The judge supplies no
+    features, so its reads are what they were; but a case's
+    judge part carries the judge's code, not only its
+    behaviour, so flatanim's fingerprint moved and no other
+    case's did — the strip judge reads no other baseline case.
+    The entry the laptop holds under the old one reads stale
+    and is owed one re-run under the judge as it now stands.
+    The old value is kept below as
+    PRE_1149_ACTION_FINGERPRINTS so that read is pinned too.
     """
 
     PIECE_ID = "action:generate@customization/piece"
@@ -3080,7 +3172,7 @@ class TerritoryCaseTests(unittest.TestCase):
         'action:sound': '63086d32c2dbbd9e',
         'action:preview': '796930da7110584a',
         'action:smooth': 'be9cb434a1ffa3ff',
-        'action:flatanim': '9c79dfab93577469',
+        'action:flatanim': 'c8cc3ea0c5edf006',
         'action:cutout': '398193c9e88584c6',
         'action:i2v': '249e3b6ed846ac4b',
         'action:pixel': '4c0980de0295839f',
@@ -3138,6 +3230,26 @@ class TerritoryCaseTests(unittest.TestCase):
     # value is kept here.
     PRE_1092_ACTION_FINGERPRINTS = {
         'action:flatanim': 'fa60ef726fb62258',
+    }
+
+    # The fingerprint action:flatanim carried until the #1149
+    # colour-class feature matching changed the strip judge's
+    # code (imaging/keyreg's feature read learned to match
+    # colour classes and hue windows beside exact tones; the
+    # judge supplies no features, so its verdicts are
+    # unchanged): an entry the laptop recorded under this
+    # reads stale under the new derivation and is owed one
+    # re-run under the judge as it now stands (see the class
+    # docstring). No other baseline case is read by the strip
+    # judge, so no other value is kept here. The value kept
+    # here is the one the case carried immediately before this
+    # move in landing order — the post-#1147 value; as drafted
+    # this dict held fb0ebdb822eb4ae5, the value from before
+    # the #1147 move landed first, and that value stays pinned
+    # below as PRE_1147_ACTION_FINGERPRINTS, so no read in the
+    # chain is lost.
+    PRE_1149_ACTION_FINGERPRINTS = {
+        'action:flatanim': '9c79dfab93577469',
     }
 
     # The fingerprint action:flatanim carried until the #1137
@@ -3718,6 +3830,23 @@ class TerritoryCaseTests(unittest.TestCase):
         that judge reads, even when the judge never turns the new
         gate on."""
         old = self.PRE_1137_ACTION_FINGERPRINTS
+        doc = {"schema": ledger_mod.SCHEMA, "cases": {
+            "action:flatanim": self._entry(old["action:flatanim"], "pass")}}
+        self.assertEqual(ledger_mod.validate_doc(doc), [])
+        cov = coverage_mod.coverage(doc)
+        self.assertEqual(cov["cases"]["action:flatanim"], "stale")
+
+    def test_the_flatanim_entry_recorded_before_the_1149_feature_classes_reads_stale(self):
+        """The same designed read for the twenty-fifth move: the
+        laptop's action:flatanim entry was recorded under the strip
+        judge before its landmark reader learned to match feature
+        colours as colour classes and hue windows, so under the new
+        derivation it reads stale and the case is owed one re-run
+        under the judge as it now stands — the fourteenth move's
+        rule, that a change to a judge's code re-proves the cases
+        that judge reads, even when the judge never supplies a
+        feature."""
+        old = self.PRE_1149_ACTION_FINGERPRINTS
         doc = {"schema": ledger_mod.SCHEMA, "cases": {
             "action:flatanim": self._entry(old["action:flatanim"], "pass")}}
         self.assertEqual(ledger_mod.validate_doc(doc), [])
