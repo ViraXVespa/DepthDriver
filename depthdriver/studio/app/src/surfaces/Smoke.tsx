@@ -717,7 +717,14 @@ export function Smoke() {
             <>
           <div className="smoke-filters">
             <div className="chips-pick">
-              {CATEGORIES.map((cat) => (
+              {/* A chip stands only while its category holds a
+                  case (issue #1048): the results head's partition
+                  line already applied the count > 0 rule, and the
+                  drawer applied the opposite one, so an empty
+                  category took a full filter button that filtered
+                  to nothing. One rule, both places — the chip
+                  returns the moment a case enters its category. */}
+              {CATEGORIES.filter((cat) => counts[cat.key] > 0).map((cat) => (
                 <button
                   type="button"
                   key={cat.key}
@@ -728,16 +735,13 @@ export function Smoke() {
                   {cat.word} · {counts[cat.key]}
                 </button>
               ))}
-              {/* The Queued figure is not a seventh category
-                  (issue #604): it counts the partition's out-of-date
-                  and not-run-yet cases AGAIN, as the still-to-run
-                  set — so its label says so (issue #1036). A reader
-                  who adds the chips otherwise gets more cases than
-                  there are, and nothing on the page said why. */}
-              <span className="chip smoke-queued">
-                <span className="fdot tone-run" />
-                Queued · {counts.queued} — out of date + not run yet, counted again
-              </span>
+              {/* No Queued figure stands here (issue #1048; it
+                  stood as a span, not a filter, #604): its set —
+                  the still-to-run cases — is stated on the watcher
+                  line, and a pill a reader could add to the chips
+                  double-counted it against the partition the chips
+                  themselves sum to. The chips a reader can add are
+                  now exactly the partition. */}
             </div>
           </div>
           <div className="smoke-view-controls">
@@ -761,13 +765,21 @@ export function Smoke() {
                   onClick={() => setItemView({ layout: "stack" })}>Top and bottom</button>
               </div>
               <div className="chips-pick">
+                {/* The two boolean toggles do not print their
+                    state in their labels (issue #1048): the lit
+                    .on class and the pressed state carry it, as
+                    the option-pair rows beside them already read —
+                    the word and the light said the same thing on
+                    the same pill. */}
                 <button type="button" className={`chip${itemView.refs ? " on" : ""}`}
+                  aria-pressed={itemView.refs}
                   onClick={() => setItemView({ refs: !itemView.refs })}>
-                  Reference pictures {itemView.refs ? "on" : "off"}
+                  Reference pictures
                 </button>
                 <button type="button" className={`chip${itemView.equalSize ? " on" : ""}`}
+                  aria-pressed={itemView.equalSize}
                   onClick={() => setItemView({ equalSize: !itemView.equalSize })}>
-                  Same size {itemView.equalSize ? "on" : "off"}
+                  Same size
                 </button>
               </div>
             </div>
