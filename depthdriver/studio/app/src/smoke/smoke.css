@@ -364,6 +364,10 @@
 .smoke-surface .compare-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(176px, 1fr)); gap: 10px; margin-top: 4px; }
 .smoke-surface .compare-cell { border-radius: 12px; padding: 10px; background: var(--panel-2); min-width: 0;
   box-shadow: inset 0 1px 0 rgba(244, 240, 250, .04); }
+/* The caption under a comparison cell's made picture (issue
+   #1048): the case's name in the media head's voice, standing
+   where a scroll rest can never cover it — under the picture. */
+.smoke-surface .smoke-caption { margin: 4px 0 0; font-size: 13px; font-weight: 600; color: var(--ink); }
 .smoke-surface .compare-cell .smoke-img { width: 100%; max-height: 240px; object-fit: contain; }
 /* The landing screen's first case (issue #1042): its face is
    compacted so one complete case fits the first screen — tighter
