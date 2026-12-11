@@ -58,6 +58,12 @@ jobs:
       - uses: actions/checkout@v4
         with:
           fetch-depth: 0
+      # Refresh the package lists before the cached-packages step,
+      # as in ci.yml: the action resolves the packages against the
+      # runner's local lists, which a fresh runner image sometimes
+      # ships empty, and the job then dies at setup (issue #1047).
+      - name: Refresh the package lists (the cache step reads them)
+        run: sudo apt-get update
       # The apt step is the one setup step independent of the Python
       # chain, so it goes first among them (issue #867, shortest-first
       # for free steps), as in ci.yml: if the package-cache action
@@ -106,7 +112,10 @@ jobs:
         with:
           fetch-depth: 0
       # Same free-step ordering as the test job (#867): the independent
-      # apt step first among the setup steps.
+      # apt step first among the setup steps. The package lists are
+      # refreshed first for the reason given in the test job (#1047).
+      - name: Refresh the package lists (the cache step reads them)
+        run: sudo apt-get update
       - name: ffmpeg and Tesseract (cached system packages)
         uses: awalsh128/cache-apt-pkgs-action@latest
         with:
