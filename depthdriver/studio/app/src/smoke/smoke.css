@@ -331,7 +331,12 @@
   scroll-margin-top: calc(var(--header-h) + var(--banner-h) + var(--smoke-strip-h) + 8px); }
 .smoke-surface .smoke-review-progress { margin: 8px 0 0; }
 .smoke-surface .smoke-review-working { margin-top: 10px; }
-.smoke-surface .smoke-review-item .smoke-pair.eq .smoke-img { height: 300px; object-fit: cover; }
+/* No base cover rule on the review pair (issue #1054). Under the
+   equal-size dress every picture the pair can render is already
+   governed by a later rule: the given side (#1048, inside
+   .smoke-input) and the made side (#1050, the pair's last media
+   block). Each of those sets contain and its own height, so a base
+   height and a base cover matched nothing. */
 .smoke-surface .smoke-review-item .smoke-img { max-height: 400px; }
 /* The given pictures on the reviewing face (issue #1048): under
    the pair's equal-size dress the reference column split into
