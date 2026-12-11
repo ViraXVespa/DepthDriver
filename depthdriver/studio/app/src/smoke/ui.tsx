@@ -98,7 +98,14 @@ export function faceQualifier(row: SmokeRow): string {
   }
   if (e && e.review && e.review.outcome === "fail") return "VL review failed";
   if (e && e.review && e.review.outcome === "unparseable") return "VL review couldn't judge this";
-  if ((row.flagged || 0) > 0) return "flagged";
+  // A flag's author, when the flags are one author's (issue #1058):
+  // every outstanding flag the review follow-up's names the machine
+  // ("VL review flagged" — the idiom already names that actor
+  // above); a person's flag among them keeps the bare word, whose
+  // natural reading is the person's act, and a person's objection
+  // must not hide behind the machine's name.
+  if ((row.flagged || 0) > 0)
+    return (row.vl_flagged || 0) >= (row.flagged || 0) ? "VL review flagged" : "flagged";
   if (row.state === "unjudged") return "unjudged";
   return "";
 }

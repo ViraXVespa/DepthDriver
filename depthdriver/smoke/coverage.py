@@ -394,6 +394,15 @@ def coverage(doc: dict | None = None, notes_doc: dict | None = None,
         row_notes = notes_mod.for_case(notes_doc, row["case"]) if row.get("case") else []
         row["notes"] = row_notes
         row["flagged"] = sum(1 for n in row_notes if notes_mod.is_outstanding(n))
+        # The row's own split of that count (issue #1058): how many of
+        # the outstanding flags are the review follow-up's — the same
+        # authors the headline vl_flagged total counts below — so the
+        # face's qualifier can name the author when a case's flags are
+        # all the machine's, instead of one word for two situations.
+        row["vl_flagged"] = sum(1 for n in row_notes
+                                if notes_mod.is_outstanding(n)
+                                and n.get("by") in (review_mod.AUTHOR,
+                                                    review_mod.CORROBORATION_AUTHOR))
         # The review standing of the row's current run, in the
         # accounting vocabulary (issue #811) — the same name on the
         # studio Smoke page and in the watcher's log.

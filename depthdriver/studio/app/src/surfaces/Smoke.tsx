@@ -207,6 +207,12 @@ export function Smoke() {
       ...r,
       notes,
       flagged: notes.filter((n) => n.flagged && !n.resolution).length,
+      vl_flagged: notes.filter(
+        (n) =>
+          n.flagged &&
+          !n.resolution &&
+          (n.by === "VL review" || n.by === "Mesh corroboration"),
+      ).length,
     }));
   const applyReview = (row: SmokeRow, review: QueueRecord) =>
     patchRow(caseId(row), (r) => ({ ...r, review, skip: null }));
