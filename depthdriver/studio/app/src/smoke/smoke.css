@@ -175,8 +175,6 @@
 .smoke-surface .aggbar .seg-skip { background: var(--unknown); opacity: .55; }
 .smoke-surface .aggbar .seg-cant { background: var(--unknown); opacity: .3; }
 .smoke-surface .smoke-filters { margin-top: 10px; }
-.smoke-surface .chip.smoke-queued { cursor: default; border-style: dashed; }
-.smoke-surface .chip.smoke-queued:active { transform: none; }
 .smoke-surface { animation: dd-view-in var(--dur-2) var(--ease-out); }
 
 /* A case's face and record. */
