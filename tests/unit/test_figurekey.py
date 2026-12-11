@@ -80,6 +80,17 @@ class KeyFigureTests(unittest.TestCase):
         self.assertEqual(len(stats["dropped_components"]), 1)
         self.assertEqual(stats["dropped_components"][0]["px"], 13 * 13)
 
+    def test_protecting_the_ground_itself_fails_loudly(self):
+        """A spec that matches the ground colour protects the ground
+        everywhere (the markergate black class covers the plum
+        ground's value): the extraction must refuse, not return the
+        whole frame wearing a pass."""
+        im = strike_figure()
+        sprite, stats = figurekey.key_figure(im, PLUM, "black")
+        self.assertFalse(stats["ok"])
+        self.assertTrue(stats["ground_protected"])
+        self.assertIn("itself matches the protected spec", stats["message"])
+
     def test_completeness_read_fails_a_fragment(self):
         """The #42c lesson as a test: take the whole extraction, cut
         everything below the hip away, and the read must fail —
