@@ -229,7 +229,11 @@ export function itemPair(row: SmokeRow): ReactNode {
   const ui = useSmokeUi();
   const entry = row.entry;
   if (!entry) return null;
-  const given = row.expects_inputs ? (entry.inputs || []).filter((r) => r.kind === "image") : [];
+  // Show the pictures the run recorded, even when the case definition
+  // declares no inputs. An auto-attached reference is still what the
+  // run was given (issue #919). expects_inputs only words a run that
+  // recorded nothing.
+  const given = (entry.inputs || []).filter((r) => r.kind === "image");
   const settings = ui.itemView;
   const pairCls =
     "smoke-pair" +
