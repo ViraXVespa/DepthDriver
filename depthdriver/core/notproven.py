@@ -88,6 +88,17 @@ FACEREG_NOT_PROVEN = [
     "Whether an expression change is a failure — the check reads a pose set, whose faces share one expression by design; a set that deliberately varies expression (a laugh against a neutral master) moves its features legitimately and will be named as drift.",
 ]
 
+# The key-set generation loop (drivers/keyset.py generate_keyset): pose
+# keys generated as one set against a master skeleton, every drawing
+# measured inside the loop, the finished set gated by the proportion
+# check.
+KEYSET_NOT_PROVEN = [
+    "Whether the master skeleton itself is right — every guide is conditioned on it and every drawing is measured against it, so a wrong master makes a uniformly wrong set that passes every gate in the loop.",
+    "Whether a kept drawing is the right drawing beyond the two measurements — the guide check scores silhouette agreement with the conditioned guide and the landmark gate reads four rows of the silhouette; identity, drawn detail and style inside those numbers are the vision review's and the person's to judge.",
+    "Whether the model actually drew over the conditioned guide's geometry in the places neither check reads — the gates measure the drawing's outline against the guide and its landmarks against the master, not every interior shape.",
+    "Whether the keys' horizontal proportions agree — the landmark gate reads vertical shares only; a key drawn too wide or too narrow for its height is not measured here (the same limit the proportion check states).",
+]
+
 # The prop-set gate (imaging/propset.py): the pieces of one tracked
 # object measured against the set's declared spec — silhouettes apart,
 # colours as declared, stations as declared, whole and split.
