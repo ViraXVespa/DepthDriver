@@ -6,6 +6,7 @@ Targets for ``export`` live in ``TARGETS``; add one there (or pass your own limi
 """
 from __future__ import annotations
 
+import json
 import tempfile
 from pathlib import Path
 
@@ -150,7 +151,88 @@ def join(srcs: list, out, fade: float = 0.0, transition: str = "fade") -> Path:
         parts.append("".join(f"[v{i}]" for i in range(len(srcs))) + f"concat=n={len(srcs)}:v=1:a=0[xo]")
         last = "xo"
     run([*inputs, "-filter_complex", ";".join(parts), "-map", f"[{last}]", "-an", *H264, str(_out(out))])
-    return Path(out)
+    out_path = Path(out)
+    plan = join_plan(srcs, infos, fade)
+    manifest = {"tool": "join", "version": 1, "output": out_path.name, "fade": fade, "transition": transition, **plan}
+    join_manifest_path(out_path).write_text(json.dumps(manifest, indent=2) + "\n", encoding="utf-8")
+    return out_path
+
+
+# ---------------------------------------------------------------- the join manifest
+# A join publishes the interval map of what it joined (issue #1115): any schedule built on a join — a finale's
+# segment timing, a morph's arithmetic — reads this instead of re-deriving it from probed durations and fade math.
+
+MANIFEST_SUFFIX = "-join.json"
+VERIFY_TOL = 0.25  # seconds; a boundary or a total further than this from the manifest is drift, not rounding
+
+
+def join_manifest_path(out) -> Path:
+    """Where the manifest of a joined clip lives: beside it, `<name>-join.json`."""
+    p = Path(out)
+    return p.with_name(p.stem + MANIFEST_SUFFIX)
+
+
+def join_plan(srcs: list, infos: list, fade: float) -> dict:
+    """The interval map of a join: each part's [start, end] in the output and the output's total. Part i starts
+    where part i-1 ends, less the crossfade the two share; with no fade the parts simply abut."""
+    parts, at = [], 0.0
+    for i, inf in enumerate(infos):
+        start, end = at, at + inf["sec"]
+        parts.append({"index": i + 1, "source": str(srcs[i]), "sec": inf["sec"],
+                      "start": round(start, 3), "end": round(end, 3),
+                      "fade_in": fade if i else 0.0, "fade_out": fade if i < len(infos) - 1 else 0.0})
+        at = end - fade
+    return {"total": round(parts[-1]["end"], 3), "parts": parts}
+
+
+def verify_join(path, manifest=None, tol: float = VERIFY_TOL) -> dict:
+    """Check a joined clip against the manifest its join published. Re-probes the clip: its total against the
+    manifest's, each part's span against its recorded length, each boundary against the recorded fade, the last
+    part's end against the total, and — where a part's source is still on disk — the source's length against the
+    span it was given. Returns a report dict; `ok` is False and `problems` names every part that moved."""
+    path = Path(path)
+    mpath = Path(manifest) if manifest else join_manifest_path(path)
+    if not mpath.is_file():
+        raise ClipError(f"no join manifest at {mpath} (a manifest is written beside a clip by `dd clip join`)")
+    try:
+        data = json.loads(mpath.read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError) as e:
+        raise ClipError(f"cannot read the join manifest at {mpath}: {e}") from None
+    parts = data.get("parts") or []
+    if not parts:
+        raise ClipError(f"the join manifest at {mpath} names no parts")
+    fade, total = float(data.get("fade") or 0.0), float(data.get("total") or 0.0)
+    got = info(path)
+    problems: list[str] = []
+    if abs(got["sec"] - total) > tol:
+        problems.append(f"the clip is {got['sec']} s long but the manifest's total is {total} s")
+    checked = []
+    for i, part in enumerate(parts):
+        name = f"part {part.get('index', i + 1)} ({Path(str(part.get('source', ''))).name})"
+        errs, note = [], ""
+        start, end, sec = float(part["start"]), float(part["end"]), float(part["sec"])
+        if i == 0 and abs(start) > tol:
+            errs.append(f"starts at {start} s, not at 0")
+        if abs((end - start) - sec) > tol:
+            errs.append(f"its span is {round(end - start, 3)} s, not its recorded length of {sec} s")
+        if i + 1 < len(parts):
+            overlap = end - float(parts[i + 1]["start"])
+            if abs(overlap - fade) > tol:
+                errs.append(f"it overlaps the next part by {round(overlap, 3)} s, not the {fade} s fade")
+        elif abs(end - total) > tol:
+            errs.append(f"it ends at {end} s, not at the manifest's total of {total} s")
+        src = Path(str(part.get("source", "")))
+        if src.is_file():
+            ssec = info(src)["sec"]
+            if abs(ssec - sec) > tol:
+                errs.append(f"its source is {ssec} s long now, not the {sec} s the manifest recorded")
+        else:
+            note = "source not on disk; its length is unchecked"
+        problems += [f"{name}: {e}" for e in errs]
+        checked.append({"index": part.get("index", i + 1), "source": part.get("source"), "start": part["start"],
+                        "end": part["end"], "problems": errs, **({"note": note} if note else {})})
+    return {"ok": not problems, "clip": str(path), "manifest": str(mpath), "tol": tol,
+            "probed_sec": got["sec"], "manifest_sec": total, "parts": checked, "problems": problems}
 
 
 def caption(src, out, text: str = "", start: float = 0.0, end: float = 0.0, pos: str = "bottom", font: str = "",

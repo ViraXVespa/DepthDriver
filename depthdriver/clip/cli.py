@@ -1,8 +1,8 @@
 """``dd clip <tool>``: the video clip tools on the command line (ffmpeg is an optional external program).
 
 Same conventions as ``dd img``: a short plain result, or JSON with ``--json``; new files go under ./dd-clip-out/ unless
-``--out`` says where. Exit codes: 0 done, 1 an export is over its target's limits, 2 a bad argument or unreadable clip,
-3 ffmpeg is not installed.
+``--out`` says where. Exit codes: 0 done, 1 a check failed (an export over its target's limits, a verify that found
+drift), 2 a bad argument or unreadable clip, 3 ffmpeg is not installed.
 """
 from __future__ import annotations
 
@@ -36,7 +36,19 @@ def t_trim(a):
 
 
 def t_join(a):
-    return _done(edit.join(a.clip, _out(a, "join"), a.fade, a.transition))
+    out = edit.join(a.clip, _out(a, "join"), a.fade, a.transition)
+    manifest = edit.join_manifest_path(out)
+    res = _done(out)
+    res["manifest"] = str(manifest)
+    res["outputs"] = [str(out), str(manifest)]
+    return res
+
+
+def t_verify(a):
+    res = edit.verify_join(a.clip, a.manifest or None, a.tol)
+    if not res["ok"]:
+        res["fail"] = True
+    return res
 
 
 def t_caption(a):
@@ -125,6 +137,12 @@ def _s_join(p):
     _out_flag(p)
 
 
+def _s_verify(p):
+    _clip(p)
+    p.add_argument("--manifest", help="the join manifest to check against (default: <clip name>-join.json beside the clip)")
+    p.add_argument("--tol", type=float, default=edit.VERIFY_TOL, help=f"seconds a boundary or total may differ before it counts as drift (default {edit.VERIFY_TOL})")
+
+
 def _s_caption(p):
     _clip(p)
     p.add_argument("--text", help="one caption")
@@ -208,7 +226,8 @@ def _s_export(p):
 TOOLS = [
     ("info", "size, frame rate, length, file size and codec of a clip", t_info, _s_info),
     ("trim", "keep part of a clip", t_trim, _s_trim),
-    ("join", "join clips in order, with a plain cut or a crossfade", t_join, _s_join),
+    ("join", "join clips in order, with a plain cut or a crossfade; writes the join's interval manifest beside the output", t_join, _s_join),
+    ("verify", "check a joined clip against the interval manifest its join published", t_verify, _s_verify),
     ("caption", "write a caption, or timed captions, over a clip", t_caption, _s_caption),
     ("sbs", "two clips side by side (or stacked), with labels", t_sbs, _s_sbs),
     ("wipe", "before/after slider: a line sweeps across and reveals the second clip", t_wipe, _s_wipe),
