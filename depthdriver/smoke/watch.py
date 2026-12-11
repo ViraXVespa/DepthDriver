@@ -403,6 +403,56 @@ def checkout_remote_head(root: Path | None = None) -> str | None:
     return head or None
 
 
+def _git_out(root: Path, *args: str) -> str | None:
+    """One read-only git command against a checkout: its trimmed output,
+    or None when the command fails for any reason — git missing, not a
+    checkout, the ref absent. The currency probes below are built of
+    these; a failed read is honest ignorance, never a zero."""
+    try:
+        done = subprocess.run(["git", "-C", str(root), *args],
+                              capture_output=True, text=True, timeout=15)
+    except (OSError, subprocess.SubprocessError):
+        return None
+    if done.returncode != 0:
+        return None
+    return done.stdout.strip()
+
+
+def checkout_state(root: Path | None = None) -> dict | None:
+    """The state of the checkout the running code came from (issue
+    #1116): its HEAD, the branch it stands on (or that it stands on no
+    branch — a detached HEAD), whether it carries uncommitted changes
+    and how many, and its distance from origin/main — how many commits
+    it stands behind and ahead of that ref. The whole account is read
+    from the checkout's own local git state; this probe never fetches,
+    so the origin comparison is against the origin/main ref recorded
+    in the checkout, as fresh as the last fetch made it. A checkout
+    with no origin/main recorded answers origin fields of None: the
+    distance is unknown, never zero. None overall when HEAD itself
+    cannot be read — the checkout_head rule: installed code, git
+    missing, the read failed; honest ignorance, never a clean bill."""
+    here = root or Path(__file__).resolve().parents[2]
+    head = checkout_head(here)
+    if head is None:
+        return None
+    branch = _git_out(here, "symbolic-ref", "--quiet", "--short", "HEAD")
+    status = _git_out(here, "status", "--porcelain")
+    changed = len([line for line in status.splitlines() if line.strip()]) \
+        if status is not None else None
+    origin = _git_out(here, "rev-parse", "--verify", "--quiet",
+                      "origin/main^{commit}")
+    behind = ahead = None
+    if origin is not None:
+        behind_raw = _git_out(here, "rev-list", "--count", "HEAD..origin/main")
+        ahead_raw = _git_out(here, "rev-list", "--count", "origin/main..HEAD")
+        behind = int(behind_raw) if behind_raw is not None else None
+        ahead = int(ahead_raw) if ahead_raw is not None else None
+    return {"head": head, "branch": branch, "detached": branch is None,
+            "dirty": bool(changed) if changed is not None else None,
+            "changed": changed, "origin_main": origin,
+            "behind": behind, "ahead": ahead}
+
+
 def reexec() -> None:
     """Replace this process with a fresh run of the same command — the
     only way a Python process picks up changed code. The replacement
