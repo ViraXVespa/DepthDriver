@@ -19,6 +19,12 @@
 # plain scalar YAML reads ` #` as the start of a comment — the command
 # was truncated at "issue", leaving an unterminated quote that failed
 # the step (and the job) on every PR that touched no surface input.
+# Deliberate drift (issue #1002): a not-touched job's green used to
+# read exactly like a pass in the checks list. The not-touched steps
+# now also emit the skip verdict — a SKIPPED section in the job
+# summary, a warning annotation, and a companion check run named
+# "<job> — SKIPPED (not run)" with the skipped conclusion — so the
+# list shows grey beside the green. The gating itself is unchanged.
 name: GameRight checks
 
 on:
@@ -58,6 +64,8 @@ jobs:
     permissions:
       contents: read
       issues: read
+      # checks: write is for the skip verdict's companion check run (issue #1002).
+      checks: write
     steps:
       - uses: actions/checkout@v4
         with:
@@ -72,8 +80,31 @@ jobs:
           fi
       - name: Surface not touched by this change
         if: steps.gate.outputs.run == 'false'
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
           echo "This change touches no roadmap input (tools/affected_tests.py GUARD_INPUTS, issue #894); the check runs in full on manual runs and the roadmap's own changes."
+          {
+            echo "## SKIPPED — the roadmap check did not run"
+            echo
+            echo "This change touches no roadmap input (tools/affected_tests.py GUARD_INPUTS, issue #894); the check runs in full on manual runs and the roadmap's own changes. This job's green check means \"not needed for this change\", not \"passed\" (issue #1002; the #894 gating is unchanged)."
+          } >> "$GITHUB_STEP_SUMMARY"
+          echo "::warning title=roadmap SKIPPED::The roadmap check did not run for this change (the #894 gate); this job's green check is a skip, not a pass (issue #1002)."
+          head_sha="${{ github.event.pull_request.head.sha }}"
+          if [ -z "$head_sha" ]; then head_sha="${{ github.sha }}"; fi
+          payload="$RUNNER_TEMP/skip-check-run-roadmap.json"
+          jq -n \
+            --arg name "roadmap — SKIPPED (not run)" \
+            --arg head_sha "$head_sha" \
+            --arg details_url "${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}/attempts/${{ github.run_attempt }}" \
+            --arg external_id "skip-${{ github.run_id }}-${{ github.run_attempt }}-roadmap" \
+            --arg title "SKIPPED — the roadmap check did not run" \
+            --arg summary "The #894 gate (tools/affected_tests.py GUARD_INPUTS) found no roadmap input in this change, so the roadmap job succeeded without running the check. Its green check is this skip, not a pass; the job summary carries the full verdict (issue #1002)." \
+            '{name: $name, head_sha: $head_sha, status: "completed", conclusion: "skipped", details_url: $details_url, external_id: $external_id, output: {title: $title, summary: $summary}}' \
+            > "$payload"
+          if ! gh api "repos/${{ github.repository }}/check-runs" --method POST --input "$payload" > /dev/null; then
+            echo "The companion SKIPPED check run could not be posted (the token may lack checks: write, e.g. on a fork PR); the job summary above still carries the verdict."
+          fi
       - uses: actions/setup-python@v5
         if: steps.gate.outputs.run == 'true'
         with:
@@ -89,6 +120,12 @@ jobs:
 
   code-map:
     runs-on: ubuntu-latest
+    # checks: write is for the skip verdict's companion check run
+    # (issue #1002); a job-level block replaces the workflow's
+    # permissions, so contents: read is restated.
+    permissions:
+      contents: read
+      checks: write
     steps:
       - uses: actions/checkout@v4
         with:
@@ -103,8 +140,31 @@ jobs:
           fi
       - name: Surface not touched by this change
         if: steps.gate.outputs.run == 'false'
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
           echo "This change touches no code_map input (tools/affected_tests.py GUARD_INPUTS, issue #894); the check runs in full on manual runs and the code map's own changes."
+          {
+            echo "## SKIPPED — the code map check did not run"
+            echo
+            echo "This change touches no code_map input (tools/affected_tests.py GUARD_INPUTS, issue #894); the check runs in full on manual runs and the code map's own changes. This job's green check means \"not needed for this change\", not \"passed\" (issue #1002; the #894 gating is unchanged)."
+          } >> "$GITHUB_STEP_SUMMARY"
+          echo "::warning title=code-map SKIPPED::The code map check did not run for this change (the #894 gate); this job's green check is a skip, not a pass (issue #1002)."
+          head_sha="${{ github.event.pull_request.head.sha }}"
+          if [ -z "$head_sha" ]; then head_sha="${{ github.sha }}"; fi
+          payload="$RUNNER_TEMP/skip-check-run-code-map.json"
+          jq -n \
+            --arg name "code-map — SKIPPED (not run)" \
+            --arg head_sha "$head_sha" \
+            --arg details_url "${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}/attempts/${{ github.run_attempt }}" \
+            --arg external_id "skip-${{ github.run_id }}-${{ github.run_attempt }}-code-map" \
+            --arg title "SKIPPED — the code map check did not run" \
+            --arg summary "The #894 gate (tools/affected_tests.py GUARD_INPUTS) found no code_map input in this change, so the code-map job succeeded without running the check. Its green check is this skip, not a pass; the job summary carries the full verdict (issue #1002)." \
+            '{name: $name, head_sha: $head_sha, status: "completed", conclusion: "skipped", details_url: $details_url, external_id: $external_id, output: {title: $title, summary: $summary}}' \
+            > "$payload"
+          if ! gh api "repos/${{ github.repository }}/check-runs" --method POST --input "$payload" > /dev/null; then
+            echo "The companion SKIPPED check run could not be posted (the token may lack checks: write, e.g. on a fork PR); the job summary above still carries the verdict."
+          fi
       - uses: actions/setup-python@v5
         if: steps.gate.outputs.run == 'true'
         with:
@@ -118,6 +178,12 @@ jobs:
 
   contracts:
     runs-on: ubuntu-latest
+    # checks: write is for the skip verdict's companion check run
+    # (issue #1002); a job-level block replaces the workflow's
+    # permissions, so contents: read is restated.
+    permissions:
+      contents: read
+      checks: write
     steps:
       - uses: actions/checkout@v4
         with:
@@ -132,8 +198,31 @@ jobs:
           fi
       - name: Surface not touched by this change
         if: steps.gate.outputs.run == 'false'
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
           echo "This change touches no contracts input (tools/affected_tests.py GUARD_INPUTS, issue #894); the proof's subject is the installed GameRight registry, so it runs when this wiring changes and on manual runs."
+          {
+            echo "## SKIPPED — the CLI contracts check did not run"
+            echo
+            echo "This change touches no contracts input (tools/affected_tests.py GUARD_INPUTS, issue #894); the proof's subject is the installed GameRight registry, so it runs when this wiring changes and on manual runs. This job's green check means \"not needed for this change\", not \"passed\" (issue #1002; the #894 gating is unchanged)."
+          } >> "$GITHUB_STEP_SUMMARY"
+          echo "::warning title=contracts SKIPPED::The CLI contracts check did not run for this change (the #894 gate); this job's green check is a skip, not a pass (issue #1002)."
+          head_sha="${{ github.event.pull_request.head.sha }}"
+          if [ -z "$head_sha" ]; then head_sha="${{ github.sha }}"; fi
+          payload="$RUNNER_TEMP/skip-check-run-contracts.json"
+          jq -n \
+            --arg name "contracts — SKIPPED (not run)" \
+            --arg head_sha "$head_sha" \
+            --arg details_url "${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}/attempts/${{ github.run_attempt }}" \
+            --arg external_id "skip-${{ github.run_id }}-${{ github.run_attempt }}-contracts" \
+            --arg title "SKIPPED — the CLI contracts check did not run" \
+            --arg summary "The #894 gate (tools/affected_tests.py GUARD_INPUTS) found no contracts input in this change, so the contracts job succeeded without running the check. Its green check is this skip, not a pass; the job summary carries the full verdict (issue #1002)." \
+            '{name: $name, head_sha: $head_sha, status: "completed", conclusion: "skipped", details_url: $details_url, external_id: $external_id, output: {title: $title, summary: $summary}}' \
+            > "$payload"
+          if ! gh api "repos/${{ github.repository }}/check-runs" --method POST --input "$payload" > /dev/null; then
+            echo "The companion SKIPPED check run could not be posted (the token may lack checks: write, e.g. on a fork PR); the job summary above still carries the verdict."
+          fi
       - uses: actions/setup-python@v5
         if: steps.gate.outputs.run == 'true'
         with:
@@ -147,6 +236,12 @@ jobs:
 
   load-graph:
     runs-on: ubuntu-latest
+    # checks: write is for the skip verdict's companion check run
+    # (issue #1002); a job-level block replaces the workflow's
+    # permissions, so contents: read is restated.
+    permissions:
+      contents: read
+      checks: write
     steps:
       - uses: actions/checkout@v4
         with:
@@ -161,8 +256,31 @@ jobs:
           fi
       - name: Surface not touched by this change
         if: steps.gate.outputs.run == 'false'
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
           echo "This change touches no load_graph input (tools/affected_tests.py GUARD_INPUTS, issue #894); the check runs in full on manual runs and the routing graph's own changes."
+          {
+            echo "## SKIPPED — the routing graph check did not run"
+            echo
+            echo "This change touches no load_graph input (tools/affected_tests.py GUARD_INPUTS, issue #894); the check runs in full on manual runs and the routing graph's own changes. This job's green check means \"not needed for this change\", not \"passed\" (issue #1002; the #894 gating is unchanged)."
+          } >> "$GITHUB_STEP_SUMMARY"
+          echo "::warning title=load-graph SKIPPED::The routing graph check did not run for this change (the #894 gate); this job's green check is a skip, not a pass (issue #1002)."
+          head_sha="${{ github.event.pull_request.head.sha }}"
+          if [ -z "$head_sha" ]; then head_sha="${{ github.sha }}"; fi
+          payload="$RUNNER_TEMP/skip-check-run-load-graph.json"
+          jq -n \
+            --arg name "load-graph — SKIPPED (not run)" \
+            --arg head_sha "$head_sha" \
+            --arg details_url "${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}/attempts/${{ github.run_attempt }}" \
+            --arg external_id "skip-${{ github.run_id }}-${{ github.run_attempt }}-load-graph" \
+            --arg title "SKIPPED — the routing graph check did not run" \
+            --arg summary "The #894 gate (tools/affected_tests.py GUARD_INPUTS) found no load_graph input in this change, so the load-graph job succeeded without running the check. Its green check is this skip, not a pass; the job summary carries the full verdict (issue #1002)." \
+            '{name: $name, head_sha: $head_sha, status: "completed", conclusion: "skipped", details_url: $details_url, external_id: $external_id, output: {title: $title, summary: $summary}}' \
+            > "$payload"
+          if ! gh api "repos/${{ github.repository }}/check-runs" --method POST --input "$payload" > /dev/null; then
+            echo "The companion SKIPPED check run could not be posted (the token may lack checks: write, e.g. on a fork PR); the job summary above still carries the verdict."
+          fi
       - uses: actions/setup-python@v5
         if: steps.gate.outputs.run == 'true'
         with:
@@ -176,6 +294,12 @@ jobs:
 
   file-cap:
     runs-on: ubuntu-latest
+    # checks: write is for the skip verdict's companion check run
+    # (issue #1002); a job-level block replaces the workflow's
+    # permissions, so contents: read is restated.
+    permissions:
+      contents: read
+      checks: write
     steps:
       - uses: actions/checkout@v4
         with:
@@ -190,8 +314,31 @@ jobs:
           fi
       - name: Surface not touched by this change
         if: steps.gate.outputs.run == 'false'
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
           echo "This change touches no file_cap input (tools/affected_tests.py GUARD_INPUTS, issue #894); only a change to a capped file or the limits can newly break the caps."
+          {
+            echo "## SKIPPED — the file caps check did not run"
+            echo
+            echo "This change touches no file_cap input (tools/affected_tests.py GUARD_INPUTS, issue #894); only a change to a capped file or the limits can newly break the caps. This job's green check means \"not needed for this change\", not \"passed\" (issue #1002; the #894 gating is unchanged)."
+          } >> "$GITHUB_STEP_SUMMARY"
+          echo "::warning title=file-cap SKIPPED::The file caps check did not run for this change (the #894 gate); this job's green check is a skip, not a pass (issue #1002)."
+          head_sha="${{ github.event.pull_request.head.sha }}"
+          if [ -z "$head_sha" ]; then head_sha="${{ github.sha }}"; fi
+          payload="$RUNNER_TEMP/skip-check-run-file-cap.json"
+          jq -n \
+            --arg name "file-cap — SKIPPED (not run)" \
+            --arg head_sha "$head_sha" \
+            --arg details_url "${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}/attempts/${{ github.run_attempt }}" \
+            --arg external_id "skip-${{ github.run_id }}-${{ github.run_attempt }}-file-cap" \
+            --arg title "SKIPPED — the file caps check did not run" \
+            --arg summary "The #894 gate (tools/affected_tests.py GUARD_INPUTS) found no file_cap input in this change, so the file-cap job succeeded without running the check. Its green check is this skip, not a pass; the job summary carries the full verdict (issue #1002)." \
+            '{name: $name, head_sha: $head_sha, status: "completed", conclusion: "skipped", details_url: $details_url, external_id: $external_id, output: {title: $title, summary: $summary}}' \
+            > "$payload"
+          if ! gh api "repos/${{ github.repository }}/check-runs" --method POST --input "$payload" > /dev/null; then
+            echo "The companion SKIPPED check run could not be posted (the token may lack checks: write, e.g. on a fork PR); the job summary above still carries the verdict."
+          fi
       - uses: actions/setup-python@v5
         if: steps.gate.outputs.run == 'true'
         with:
