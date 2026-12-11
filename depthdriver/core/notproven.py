@@ -89,6 +89,23 @@ POSEVAR_NOT_PROVEN = [
     "Whether identity holds beyond proportions — the face and costume are the edit route's to carry; no gate here reads them.",
 ]
 
+# The marker gate (imaging/markergate.py): a generated subject sprite
+# checked against its subject's locked markers at its staged size.
+MARKERGATE_NOT_PROVEN = [
+    "Whether a marker that measures present actually reads as that feature to a person — the gate measures colour shares, colour masses and banding at the staged size; a red mass of the right size in the right region is evidence for an orb, not the experience of seeing one.",
+    "Whether the marker list itself is the right list — the gate checks the markers it is given, in the order it is given them; a feature nobody declared is a feature nobody checked.",
+    "Whether the sprite is the right subject overall — proportions, pose, and identity beyond the declared markers are other checks' business (the proportion check, anim-qa).",
+    "How the sprite reads in motion or composited into a scene — the gate judges the still at its staged size, not the staged frame in the film.",
+]
+
+# Sprite anchors (imaging/anchors.py): the named points a generated
+# sprite carries for staging, read from the picture itself.
+ANCHORS_NOT_PROVEN = [
+    "Whether a grip or contact point is where a hand or a prop truly acts — the points are the centroids of the named colours' largest masses outside the torso's span; they locate where those colours mass in this picture, not a joint, a grip, or a striking face the picture was checked for.",
+    "Whether the same anchor exists in another key, or sits in the same place there — each sprite's anchors are read from that sprite alone; agreement across a set is the proportion check's and anim-qa's business, not this read's.",
+    "Whether the colours the caller named are the figure's hand and prop colours — the read trusts the caller's naming; a wrong colour yields a confidently placed point on the wrong feature, which is why every point carries the colour and the mass it was measured from.",
+]
+
 # The strip grid check (imaging/stripgrid.py check_strip_grid): whether a
 # frames strip's drawn figures sit on the even grid it will be sliced by.
 STRIP_GRID_NOT_PROVEN = [

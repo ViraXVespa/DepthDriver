@@ -496,6 +496,45 @@ def _pose_variant(ctx, ims, prop_name, prop_head, prop_handle, prop_tol, band, p
                                       prop_band=float(prop_band) or None)
     except ValueError as exc:
         raise OpError(str(exc)) from None
+@op("markers", "Gate a sprite against its locked markers", "Check a generated subject sprite against its subject's locked markers — the features that must read, in priority order — at the size it will be staged: the sprite is rendered at the staged size first (never measured at generation size), then each marker is measured in its region of the figure — colour shares, colour masses sized as shares of the figure, horizontal banding — and every verdict carries its measured basis, the first failing marker named in the declared order. The marker list is data: the markers setting is the list as JSON (the same shape a subject record carries). No model is used.", G, [
+    P("markers", "text", required=True, help="the locked marker list as JSON: [{name, region, probes}, ...] in priority order"),
+    P("staged", "size", None, "the size the sprite will be staged at (default: the picture's own size)")], takes="pictures", makes="data", cli="dd img markers")
+def _markers(ctx, ims, markers, staged):
+    import json as _json
+    from depthdriver.imaging import markergate
+    try:
+        marks = markergate.load_spec(_json.loads(markers))
+        reports = [markergate.markers_report(im, marks, staged=staged) for im in ims]
+    except (ValueError, TypeError) as exc:
+        raise OpError(str(exc)) from None
+    if len(reports) == 1:
+        return reports[0]
+    ok = all(r["ok"] for r in reports)
+    return {"ok": ok, "fail": not ok,
+            "message": (f"{sum(r['ok'] for r in reports)} of {len(reports)} sprite(s) "
+                        "carry every declared marker at the staged size."),
+            "sprites": reports,
+            "notProven": reports[0]["notProven"]}
+
+
+@op("anchors", "Read a sprite's staging anchors", "Read the named points staging needs from a generated sprite itself: the crown, shoulder, hip and sole lines from its key-registration landmarks (the same read the proportion check uses, never re-derived), and — where the caller names the colours — a grip point (the hand colour's largest mass outside the torso's span at the hip line) and a contact point (the held prop colour's largest mass outside that span, on the grip's side). An anchor the picture cannot support is reported absent with the reason in plain words, never invented. The colours are data: the skin and prop settings are colour specs as JSON (a class name, a list of names, or an HSV window), in the marker gate's colour idiom. The facts carry each sprite's anchors — the object a picture-registry entry carries beside its file. No model is used.", G, [
+    P("skin", "text", None, "the figure's hand colour as JSON, for the grip point (default: unnamed — the grip reads absent)"),
+    P("prop", "text", None, "the held prop's colour as JSON, for the contact point (default: unnamed — the contact reads absent)")], takes="pictures", makes="data", cli="dd img anchors")
+def _anchors(ctx, ims, skin, prop):
+    import json as _json
+    from depthdriver.core.notproven import ANCHORS_NOT_PROVEN, not_proven
+    from depthdriver.imaging import anchors
+    try:
+        skin_spec = _json.loads(skin) if skin else None
+        prop_spec = _json.loads(prop) if prop else None
+        reports = [anchors.sprite_anchors(im, skin=skin_spec, prop=prop_spec)
+                   for im in ims]
+    except (ValueError, TypeError) as exc:
+        raise OpError(str(exc)) from None
+    if len(reports) == 1:
+        return {**reports[0], "notProven": not_proven(ANCHORS_NOT_PROVEN)}
+    return {"sprites": reports,
+            "notProven": not_proven(ANCHORS_NOT_PROVEN)}
 
 
 # ---------------------------------------------------------------- frames and sheets (many pictures)
