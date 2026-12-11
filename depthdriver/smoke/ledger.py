@@ -27,6 +27,16 @@ under the same retention rule, each with its `role` in plain words.
 Entries from before input recording landed carry neither, and the Smoke
 page says so in plain words rather than reconstructing what a run ate.
 
+The document also carries `generations` (issue #1111): the generation
+accounting — every gated attempt a generation loop made on this machine,
+in run order, each with its route, its ask, its place in the ask, and
+the gates' verdicts on it (depthdriver.smoke.genacct builds and reads
+them). A case entry keeps only a run's latest word; an attempt is kept
+forever, because a spread's failures are the measurement — discarding
+them is how a picked key became a survivor instead of a rate. Ledgers
+written before accounting landed carry no `generations`; readers treat
+the absence as no attempts recorded, never as a zero rate.
+
 The shape is declared in schemas/smoke.schema.json and checked on both
 write and read through the one validator below. The schema is additive
 (entries may carry fields it does not name) and asks only for the fields
@@ -80,7 +90,7 @@ def validate_doc(doc: dict) -> list[str]:
 def load(path: Path | None = None) -> dict:
     path = path or ledger_path()
     if not path.is_file():
-        return {"schema": SCHEMA, "cases": {}}
+        return {"schema": SCHEMA, "cases": {}, "generations": []}
     doc = json.loads(path.read_text(encoding="utf-8"))
     if not isinstance(doc, dict) or not isinstance(doc.get("cases"), dict):
         raise ValueError(f"{path.name}: not a smoke ledger (schema {SCHEMA})")
@@ -88,7 +98,15 @@ def load(path: Path | None = None) -> dict:
     problems = validate_doc(doc)
     if problems:
         raise ValueError(f"{path.name}: " + "; ".join(problems[:3]))
+    doc.setdefault("generations", [])
     return doc
+
+
+def _save(doc: dict, path: Path) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    tmp = path.with_suffix(".tmp")
+    tmp.write_text(json.dumps(doc, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+    tmp.replace(path)
 
 
 def record(case_id: str, entry: dict, path: Path | None = None) -> dict:
@@ -101,8 +119,34 @@ def record(case_id: str, entry: dict, path: Path | None = None) -> dict:
     problems = validate_doc(doc)
     if problems:
         raise ValueError(f"smoke entry for {case_id}: " + "; ".join(problems[:3]))
-    path.parent.mkdir(parents=True, exist_ok=True)
-    tmp = path.with_suffix(".tmp")
-    tmp.write_text(json.dumps(doc, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
-    tmp.replace(path)
+    _save(doc, path)
     return entry
+
+
+def record_generation(attempt: dict, path: Path | None = None) -> dict:
+    """Append one generation attempt (issue #1111) and save. Returns the
+    saved attempt. The attempt is a genacct record: route, ask, index
+    within the ask, and the gates' verdicts. Machine, person and profile
+    are filled from this machine's label when the attempt does not carry
+    them, the way a case entry names who ran it — an attempt the caller
+    already labelled (an imported record) keeps its own words. The whole
+    document is checked against the schema before anything is written,
+    so a malformed attempt fails here, at the write, in plain words."""
+    path = path or ledger_path()
+    doc = load(path)
+    saved = dict(attempt)
+    label = machine_label()
+    for key in ("by", "machine", "profile"):
+        if saved.get(key) is None:
+            saved[key] = label[key]
+    doc["generations"].append(saved)
+    problems = validate_doc(doc)
+    if problems:
+        raise ValueError("generation attempt: " + "; ".join(problems[:3]))
+    _save(doc, path)
+    return saved
+
+
+def load_generations(path: Path | None = None) -> list[dict]:
+    """Every recorded generation attempt, in run order."""
+    return list(load(path)["generations"])
