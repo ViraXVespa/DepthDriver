@@ -108,7 +108,8 @@ class Selector(unittest.TestCase):
         # issue named (plus the GameRight workflow's own jobs).
         self.assertEqual(set(at.GUARD_INPUTS), {
             "roadmap", "vram", "mcp_doc", "cli_doc", "showcase", "docs",
-            "profiles", "game_list", "dd_check", "fresh_init", "app_bundle",
+            "profiles", "game_list", "dd_check", "meshset", "fresh_init",
+            "app_bundle",
             "wheel", "code_map", "load_graph", "file_cap", "contracts"})
         self.assertEqual(at.ALL_GUARDS, set(at.GUARD_INPUTS) | {"release"})
 
@@ -122,7 +123,8 @@ class Selector(unittest.TestCase):
         self.assertIn("docs", needed)       # the docs copies read docs/
         self.assertIn("release", needed)    # always
         for guard in ("roadmap", "vram", "mcp_doc", "cli_doc", "showcase",
-                      "profiles", "game_list", "dd_check", "fresh_init",
+                      "profiles", "game_list", "dd_check", "meshset",
+                      "fresh_init",
                       "app_bundle", "wheel", "code_map", "load_graph",
                       "file_cap", "contracts"):
             self.assertNotIn(guard, needed, guard)
@@ -139,6 +141,8 @@ class Selector(unittest.TestCase):
             (["docs/FEATURES.md"], "showcase"),
             (["styles/nes/style.yaml"], "showcase"),
             (["tests/fixtures/minigame/depthdriver.toml"], "game_list"),
+            (["tools/meshset/manifest.yaml"], "meshset"),
+            (["depthdriver/mesh/corroborate.py"], "meshset"),
             (["depthdriver/studio/app/src/main.tsx"], "app_bundle"),
             (["pyproject.toml"], "wheel"),
             (["design/code-map.md"], "code_map"),
