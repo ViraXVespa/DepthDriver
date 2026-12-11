@@ -599,10 +599,10 @@ def _prop_set(ctx, ims, spec, anchor_min, shape_min, area_band):
     P("prop_band", "float", 0.0, "the prop band as a share of the master's ratio (0 = the default, 0.20)")], takes="pictures", makes="data", cli="dd img pose-variant")
 def _pose_variant(ctx, ims, prop_name, prop_head, prop_handle, prop_tol, band, prop_band):
     from depthdriver.imaging import posevar
-    from depthdriver.imaging.cli import _colour_arg
+    from depthdriver.imaging.cli import _rgb_arg
 
     def colours(text):
-        return [_colour_arg(part) for part in str(text or "").split(";") if part.strip()]
+        return [_rgb_arg(part) for part in str(text or "").split(";") if part.strip()]
 
     prop = None
     if str(prop_head or "").strip():
