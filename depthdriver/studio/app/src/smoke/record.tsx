@@ -604,10 +604,22 @@ export function PromptArea({ row }: { row: SmokeRow }) {
 // the run's problems, and the failing run's kept evidence. Results
 // are never hidden. In a comparison group the shared given stands
 // at the group level, so a cell's results are its made side alone.
-export function ResultsArea({ row, madeOnly = false }: { row: SmokeRow; madeOnly?: boolean }) {
+// `note` and `compact` are the round-5 landing treatments (issue
+// #1042): note=false suppresses the superseded-shape line where a
+// group head or the browse face already states it; compact marks
+// the landing screen's first case, whose face is tightened so one
+// complete case fits the first screen.
+export function ResultsArea({
+  row, madeOnly = false, note = true, compact = false,
+}: {
+  row: SmokeRow;
+  madeOnly?: boolean;
+  note?: boolean;
+  compact?: boolean;
+}) {
   const e = row.entry;
   return (
-    <div className="smoke-results-area">
+    <div className={`smoke-results-area${compact ? " smoke-results-compact" : ""}`}>
       {e && (e.problems || []).length ? (
         <div>
           <p className="small"><b>What went wrong:</b></p>
@@ -618,7 +630,7 @@ export function ResultsArea({ row, madeOnly = false }: { row: SmokeRow; madeOnly
         madeOnly ? (
           <div className="smoke-media">{outputView(e)}</div>
         ) : (
-          <RecordPair row={row} />
+          <RecordPair row={row} note={note} />
         )
       ) : (
         <p className="small muted">Nothing made yet — this case has not run.</p>
@@ -647,12 +659,23 @@ export function ActionsArea({ children }: { children: ReactNode }) {
 // rows and comparison cells: the same sections the review node's
 // working item carries (C4). The actions area stands only when the
 // item has anything to act on or to read.
-export function ItemAnatomy({ row, groupShared = false }: { row: SmokeRow; groupShared?: boolean }) {
+export function ItemAnatomy({
+  row, groupShared = false, note = true, compact = false,
+}: {
+  row: SmokeRow;
+  groupShared?: boolean;
+  note?: boolean;
+  compact?: boolean;
+}) {
   const hasActions = !!(row.entry || (row.notes || []).length || row.known || needsEyes(row));
   return (
     <>
-      <PromptArea row={row} />
-      <ResultsArea row={row} madeOnly={groupShared} />
+      {/* The landing-first case in a comparison group drops its own
+          prompt fold (issue #1042): the group's prompt fold stands
+          directly above it carrying the same ask, and the cell's
+          copy cost the first screen its one complete case. */}
+      {compact ? null : <PromptArea row={row} />}
+      <ResultsArea row={row} madeOnly={groupShared} note={note} compact={compact} />
       {hasActions ? (
         <ActionsArea>
           <NotesBlock row={row} variant="judge" />
@@ -681,15 +704,25 @@ export function ItemPair({ row }: { row: SmokeRow }) {
 // stale-verdict line. And the Made head carries the case's label — a
 // picture scrolled under the sticky top area has neither its pair nor
 // its heading on screen, so the head itself names whose it is.
-function RecordPair({ row }: { row: SmokeRow }) {
+// The superseded-shape line (issue #1042): one sentence, stated
+// once per shared cause — at a comparison group's head when every
+// member is superseded, on a standalone case's face, and nowhere
+// else. The record fold and the pools suppress their copies
+// (RecordPair's note prop), so a reader meets the sentence once,
+// not once per rendering of the same case.
+export const SUPERSEDED_NOTE =
+  "Made under a different shape of this test — the inputs it kept aren't shown as this test's.";
+
+export function supersededNote(row: SmokeRow): boolean {
+  return !!row.entry && !row.entry_current && (row.entry.inputs || []).length > 0;
+}
+
+function RecordPair({ row, note = true }: { row: SmokeRow; note?: boolean }) {
   const e = row.entry!;
-  if (!row.entry_current && (e.inputs || []).length) {
+  if (supersededNote(row)) {
     return (
       <>
-        <p className="small muted">
-          Made under a different shape of this test — the inputs it kept aren't shown as this
-          test's.
-        </p>
+        {note ? <p className="small muted">{SUPERSEDED_NOTE}</p> : null}
         <div className="smoke-media">
           <p className="smoke-media-head">Made — {row.label}</p>
           {outputView(e)}
@@ -905,7 +938,10 @@ export function RecordKids({
         );
       }
     } else {
-      kids.push(<RecordPair key="pair" row={row} />);
+      // The fold does not repeat the superseded-shape line its own
+      // face already stated (issue #1042): the pair stands, the
+      // sentence does not render twice for one case.
+      kids.push(<RecordPair key="pair" row={row} note={false} />);
     }
   }
   if (e) kids.push(<RequestBlock key="request" row={row} />);
@@ -938,15 +974,22 @@ export function RecordFold({ row }: { row: SmokeRow }) {
 
 // ---- the face ---------------------------------------------------------------------
 export function RowHead({
-  row, reviewing = false,
+  row, reviewing = false, compact = false,
 }: {
   row: SmokeRow;
   reviewing?: boolean;
+  compact?: boolean;
 }) {
   const ui = useSmokeUi();
   const e = row.entry;
   const qual = faceQualifier(row);
   const meta: string[] = [];
+  // The running marker (issue #1042): the watcher line names the
+  // case the watcher is on; the same resolution marks its row here,
+  // so the named case is findable in the browse. The marker words
+  // follow the activity's own kind.
+  const running = !!ui.runningCaseId && (row.case || row.id) === ui.runningCaseId;
+  const runningWords = ui.runningCaseKind === "reviewing" ? "Reviewing now" : "Running now";
   // On the review surface (reviewing) the age/duration meta does NOT
   // stand on the item's face: time and benchmark info are never
   // displayed by default at the top of the item (#583, carried in
@@ -954,7 +997,7 @@ export function RowHead({
   // record instead — RunDetailsFold's run line carries the age and
   // the duration. The results area's rows keep their small print:
   // that is a separate, settled surface.
-  if (!reviewing) {
+  if (!reviewing && !compact) {
     if (e && e.at) meta.push(when(e.at));
     if (e && e.seconds) meta.push(duration(e.seconds));
   }
@@ -966,6 +1009,7 @@ export function RowHead({
       <div className="row between">
         <span>
           <b>{row.label}</b> <StateBadge row={row} />
+          {running ? <> <span className="smoke-running-now">{runningWords}</span></> : null}
           {qual ? <> <span className="smoke-face-qual">{qual}</span></> : null}
         </span>
         {reviewAct}
@@ -987,9 +1031,20 @@ export function FaceNote({ row }: { row: SmokeRow }) {
 // couldn't-judge review above all — the face carries what it means
 // and what happens next, instead of leaving the explanation two
 // folds deep in the record.
-export function QualifierNote({ row }: { row: SmokeRow }) {
+export function QualifierNote({ row, compact = false }: { row: SmokeRow; compact?: boolean }) {
   const text = faceQualifierNote(row);
-  return text ? <p className="small">{text}</p> : null;
+  if (!text) return null;
+  if (!compact) return <p className="small">{text}</p>;
+  // The landing-first case's note clamps to two lines behind its
+  // own expansion (issue #1042): the full note is seven lines at
+  // cell width and alone pushed the first case's results below
+  // the first screen. The summary IS the note, clamped; opening
+  // the fold unclamps it — the words are unchanged, one tap away.
+  return (
+    <details className="smoke-qual-details">
+      <summary className="small smoke-qual-clamp">{text}</summary>
+    </details>
+  );
 }
 
 // A case as it stands in the results area: its heading, its note,
@@ -997,13 +1052,13 @@ export function QualifierNote({ row }: { row: SmokeRow }) {
 // the results standing, the actions behind theirs. The record
 // furniture no longer leads the item (the spec-vs-build document's
 // V5/A1 contradiction): the made thing is what stands here.
-export function CaseRow({ row }: { row: SmokeRow }) {
+export function CaseRow({ row, note = true }: { row: SmokeRow; note?: boolean }) {
   return (
     <div className={`smoke-row edge-${edgeTone(row)}`}>
       <RowHead row={row} />
       <FaceNote row={row} />
       <QualifierNote row={row} />
-      <ItemAnatomy row={row} />
+      <ItemAnatomy row={row} note={note} />
     </div>
   );
 }
@@ -1012,17 +1067,19 @@ export function CaseRow({ row }: { row: SmokeRow }) {
 // group's shared given standing at the group level (its results
 // here are its made side alone).
 export function CompareCell({
-  row, groupShared,
+  row, groupShared, note = true, compact = false,
 }: {
   row: SmokeRow;
   groupShared: boolean;
+  note?: boolean;
+  compact?: boolean;
 }) {
   return (
-    <div className="compare-cell">
-      <RowHead row={row} />
+    <div className={`compare-cell${compact ? " landing-first" : ""}`}>
+      <RowHead row={row} compact={compact} />
       <FaceNote row={row} />
-      <QualifierNote row={row} />
-      <ItemAnatomy row={row} groupShared={groupShared} />
+      <QualifierNote row={row} compact={compact} />
+      <ItemAnatomy row={row} groupShared={groupShared} note={note} compact={compact} />
     </div>
   );
 }

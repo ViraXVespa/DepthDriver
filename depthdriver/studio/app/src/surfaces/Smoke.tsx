@@ -470,6 +470,16 @@ export function Smoke() {
     unparkKnown,
     openInReview,
     reviewingCaseId: reviewKind === "one" ? current?.id ?? null : null,
+    runningCaseId:
+      data?.watcher?.activity &&
+      (data.watcher.activity.kind === "running" || data.watcher.activity.kind === "reviewing")
+        ? data.watcher.activity.case ?? null
+        : null,
+    runningCaseKind:
+      data?.watcher?.activity &&
+      (data.watcher.activity.kind === "running" || data.watcher.activity.kind === "reviewing")
+        ? data.watcher.activity.kind
+        : null,
   };
 
   // ---- the selection ------------------------------------------------------------------
@@ -528,7 +538,32 @@ export function Smoke() {
   const activity = data.watcher?.activity ?? null;
   const actRow = activity?.case ? rows.find((r) => r.case === activity.case) : undefined;
   const actName = actRow?.label || activity?.label || activity?.case || "a case";
-  const owedWords = `${counts.owed} owed a run`;
+  // The owed figure and the verdict line's "still to run" count two
+  // different sets (issue #1042): owed is the watcher's working set
+  // (the OWED_STATES rows), still-to-run is the category partition's
+  // not-run + out-of-date. The difference is exactly the cases that
+  // failed and will be run again — owed minus still-to-run, counted
+  // from the same bucketing, never the failed category (a person's
+  // fail verdict on a passed run is in the category but owed
+  // nothing). The clause states the difference on the line itself,
+  // in every form the line takes (the status sentences below and
+  // the heartbeat forms all build on this one owedWords).
+  const stillToRun = counts.notrun + counts.stale;
+  const rerunCount = counts.owed - stillToRun;
+  const owedWords = rerunCount > 0
+    ? `${counts.owed} owed a run — the ${stillToRun} out of date or not run yet, and ${rerunCount} that failed and will be run again`
+    : `${counts.owed} owed a run`;
+  // The running case's plain-words purpose rides the watcher line
+  // (issue #1042): the case's name alone can be catalogue jargon
+  // ("Cut into a 2D rig"), and the row that explains it may sit in a
+  // closed fold screens away. The purpose is the payload row's own
+  // words — the catalog action's about, carried by coverage — and
+  // it stands as its own sentence after the owed words, only while
+  // the watcher is on the case.
+  const actPurpose = activity && (activity.kind === "running" || activity.kind === "reviewing")
+    ? actRow?.purpose
+    : null;
+  const purposeClause = actPurpose ? ` ${actPurpose}` : "";
   const status: { key: string; sentence: string; stuck?: string; noWatcher?: boolean } =
     !counts.owed
       ? { key: "complete", sentence: "Nothing is waiting to run — every case has a current result." }
@@ -537,11 +572,11 @@ export function Smoke() {
           ? {
               key: "blocked",
               stuck: actName,
-              sentence: `The watcher has been ${activity.kind} ${actName} since ${when(activity.since)} — it looks stuck.`,
+              sentence: `The watcher has been ${activity.kind} ${actName} since ${when(activity.since)} — it looks stuck.${purposeClause}`,
             }
           : {
               key: "running",
-              sentence: `The watcher is ${activity.kind} ${actName} now · ${owedWords}.`,
+              sentence: `The watcher is ${activity.kind} ${actName} now · ${owedWords}.${purposeClause}`,
             }
         : data.watcher
           ? { key: "waiting", sentence: `The watcher is waiting for a quiet moment · ${owedWords}.` }
@@ -549,7 +584,7 @@ export function Smoke() {
             ? { key: "waiting", sentence: `${owedWords}.` }
             : { key: "blocked", noWatcher: true, sentence: `${owedWords}, but no smoke watcher is running on this PC.` };
   const practice = data.simulated ? " Practice — nothing here ran on a PC." : "";
-  const still = counts.notrun + counts.stale;
+  const still = stillToRun;
   const allClear = !counts.eyes && !counts.failed && !still && !counts.cantrun;
   const verdictPrefix = allClear ? "All clear — " : "Not proven yet — ";
   const verdictClause = allClear
@@ -571,8 +606,8 @@ export function Smoke() {
       const verb = activity.kind === "running" ? "running" : "reviewing";
       const stuck = !!activity.since && Date.now() - Date.parse(activity.since) > STUCK_MS;
       text = stuck
-        ? `Watcher: ${verb} ${actName} — started ${when(activity.since)} · ${counts.owed} owed a run.`
-        : `Watcher: ${verb} ${actName} now · ${counts.owed} owed a run.`;
+        ? `Watcher: ${verb} ${actName} — started ${when(activity.since)} · ${owedWords}.${purposeClause}`
+        : `Watcher: ${verb} ${actName} now · ${owedWords}.${purposeClause}`;
       warn = stuck && counts.owed > 0;
     } else if (activity && activity.kind === "waiting") {
       // The wait names its cause when the record carries one (issue
@@ -582,13 +617,13 @@ export function Smoke() {
       // watch, or the gate counting down) reads exactly as before.
       const cause = activity.reason ? ` · ${activity.reason}` : "";
       text = lastRunAt
-        ? `Watcher: waiting for a quiet moment${cause} · last case ran ${when(lastRunAt)} · ${counts.owed} owed a run.`
-        : `Watcher: waiting for a quiet moment${cause} · no case has run yet · ${counts.owed} owed a run.`;
+        ? `Watcher: waiting for a quiet moment${cause} · last case ran ${when(lastRunAt)} · ${owedWords}.`
+        : `Watcher: waiting for a quiet moment${cause} · no case has run yet · ${owedWords}.`;
       warn = counts.owed > 0 && longAgo;
     } else {
       text = lastRunAt
-        ? `Watcher: last case ran ${when(lastRunAt)} · ${counts.owed} owed a run.`
-        : `Watcher: no case has run yet · ${counts.owed} owed a run.`;
+        ? `Watcher: last case ran ${when(lastRunAt)} · ${owedWords}.`
+        : `Watcher: no case has run yet · ${owedWords}.`;
       warn = counts.owed > 0 && longAgo;
     }
     // No checkout named on the watcher line (C2: the code line is

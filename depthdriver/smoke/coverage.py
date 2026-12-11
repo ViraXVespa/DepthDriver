@@ -350,7 +350,8 @@ def coverage(doc: dict | None = None, notes_doc: dict | None = None,
             state = "workflow-only" if peers and all(r["state"] == "pass" for r in peers) else "uncovered"
         entry = (doc.get("cases") or {}).get(case.id) if case else None
         actions.append({"id": aid, "label": spec.get("label", aid), "state": state,
-                        "case": case.id if case else None, "ask": None, "purpose": None,
+                        "case": case.id if case else None, "ask": None,
+                        "purpose": spec.get("about") or None,
                         "entry": entry, "entry_current": _entry_current(case, entry)})
     territory = []
     for case in territory_cases:
@@ -358,14 +359,14 @@ def coverage(doc: dict | None = None, notes_doc: dict | None = None,
         territory.append({"id": case.id, "label": case.label,
                           "action": case.run["action"], "type": case.run["type"],
                           "step": case.run["step"], "state": case_state(case, doc),
-                          "case": case.id, "ask": None, "purpose": None,
+                          "case": case.id, "ask": None, "purpose": case.purpose or None,
                           "entry": entry, "entry_current": _entry_current(case, entry)})
     ops = []
     for case in (c for c in all_cases if c.kind == "op"):
         entry = (doc.get("cases") or {}).get(case.id)
         ops.append({"id": case.id, "label": case.label, "op": case.run["op"],
                     "brick": case.run["brick"], "state": case_state(case, doc),
-                    "case": case.id, "ask": None, "purpose": None,
+                    "case": case.id, "ask": None, "purpose": case.purpose or None,
                     "entry": entry, "entry_current": _entry_current(case, entry)})
     models: dict[str, dict] = {}
     for row in workflows:
