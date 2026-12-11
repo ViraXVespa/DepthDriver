@@ -486,11 +486,18 @@ def scenario(p, browser, base: str, shots: Path, tag: str, game_root: Path, seed
         r.walk_to(sid, pic_step["id"])
         go(f"/s/{sid}/step/{pic_step['id']}")
         shot("09-picture-step-empty")
-        btn = pg.locator("button.primary").first
+        # Wait for the step screen's own primary button, and click inside
+        # #view only: the edit sheet keeps its primary Edit button in the
+        # document (hidden) after any long-press step, and an unscoped
+        # click issued before this screen renders binds to that button
+        # and waits on it until the timeout (issue #1047).
+        pg.wait_for_selector("#view button.primary")
+        btn = pg.locator("#view button.primary").first
         btn.click()
         if "/do/" in pg.url:
             shot("10-action-form", full=True)
-            pg.locator("button.primary").last.click()
+            pg.wait_for_selector("#view button.primary")
+            pg.locator("#view button.primary").last.click()
         pg.wait_for_url("**/#/job/**")
         shot("11-job-running")
         pg.wait_for_selector("text=Finished", timeout=30000)
