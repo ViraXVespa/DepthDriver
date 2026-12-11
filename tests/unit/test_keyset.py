@@ -210,6 +210,126 @@ class UnmeasuredLines(unittest.TestCase):
         self.assertEqual(pose["unmeasured"], [])
 
 
+def _full_frame(guide, pose, seed):
+    """The hammer-family generator (issue #1150): a wide figure
+    filling the whole frame, whatever the guide says — the seed
+    changes nothing, the conditioning never lands."""
+    im = Image.new("RGB", (SIZE, SIZE), BG)
+    d = ImageDraw.Draw(im)
+    d.rectangle([30, 0, SIZE - 30, 48], fill=SKIN)
+    d.rectangle([30, 48, SIZE - 30, 150], fill=COAT)
+    d.rectangle([30, 150, SIZE - 30, SIZE - 1], fill=DARK)
+    return im
+
+
+def _wide_same_share(guide, pose, seed):
+    """The winded shape: crown and sole on the master's lines, a
+    silhouette far wider than the guide's — the overlap can never
+    be high, but the guide's size in the frame demonstrably landed."""
+    im = Image.new("RGB", (SIZE, SIZE), BG)
+    d = ImageDraw.Draw(im)
+    sole = SIZE - 60
+    crown = sole - MASTER_H
+    d.rectangle([40, crown, SIZE - 40, crown + 27], fill=SKIN)
+    d.rectangle([40, crown + 27, SIZE - 40, sole - 57], fill=COAT)
+    d.rectangle([40, sole - 57, SIZE - 40, sole], fill=DARK)
+    return im
+
+
+class GuideCollapse(unittest.TestCase):
+    """Issue #1150: a pose whose generator is not following its
+    guide at all — same low overlap, same wrong size, every seed —
+    is named for that, in its record and in the set's problems,
+    instead of exhausting silently as a generic guide miss."""
+
+    def test_a_full_frame_generator_is_named_as_not_following(self):
+        res = keyset.generate_keyset(_poses(_figure()), master=_figure(),
+                                     generate=_full_frame, seed=3)
+        self.assertFalse(res["ok"])
+        pose = res["poses"][0]
+        collapse = pose["guide_collapse"]
+        self.assertIsNotNone(collapse, pose)
+        # The naming carries the runs, not an adjective.
+        self.assertEqual(len(collapse["ious"]), 3)
+        self.assertTrue(all(v < collapse["iou_floor"]
+                            for v in collapse["ious"]))
+        self.assertEqual(collapse["shares"], [1.0, 1.0, 1.0])
+        self.assertIn("the generator is not following this pose's guide",
+                      collapse["message"])
+        self.assertIn("pose 'pose 1': the generator is not following",
+                      " ".join(res["problems"]))
+        # The budget was still spent in full: the naming is the fix,
+        # not an early stop, and every recorded attempt was spent.
+        self.assertEqual(len(pose["attempts"]), 3)
+
+    def test_a_proportion_miss_is_not_a_collapse(self):
+        # The drawing overlaps its guide well and misses on the
+        # landmark lines — an ordinary miss, named by the deviation
+        # lines as before, never as an unfollowed guide.
+        res = keyset.generate_keyset(_poses(_figure()), master=_figure(),
+                                     generate=lambda g, p, s: _figure(BAD_H),
+                                     seed=3)
+        pose = res["poses"][0]
+        self.assertFalse(pose["ok"])
+        self.assertIsNone(pose["guide_collapse"], pose)
+        self.assertNotIn("not following", " ".join(res["problems"]))
+
+    def test_taking_the_guides_size_is_not_a_collapse(self):
+        # Low overlap on every try, but the figure's share of the
+        # frame sits on the guide's: the conditioning reached the
+        # drawing (the winded shape — a pose redrawn over a sibling
+        # pose's guide), so the name is not given.
+        res = keyset.generate_keyset(_poses(_figure()), master=_figure(),
+                                     generate=_wide_same_share, seed=3)
+        pose = res["poses"][0]
+        self.assertTrue(all(a["iou"] < 0.4 for a in pose["attempts"]))
+        self.assertIsNone(pose["guide_collapse"], pose)
+
+    def test_a_pose_that_lands_on_its_last_try_is_not_a_collapse(self):
+        # The hindsight point: two flat full-frame tries, then the
+        # guide lands. An early stop would have discarded this key;
+        # the read across the tries must clear the pose.
+        calls = []
+
+        def late(guide, pose, seed):
+            calls.append(seed)
+            return guide.copy() if len(calls) == 3 else _full_frame(guide, pose, seed)
+
+        res = keyset.generate_keyset(_poses(_figure()), master=_figure(),
+                                     generate=late, seed=3)
+        self.assertTrue(res["ok"], res["message"])
+        self.assertIsNone(res["poses"][0]["guide_collapse"])
+
+    def test_the_lane_final_pass_table_through_the_shipped_read(self):
+        # The Video B remake's final pass (RERUN2-REPORT §3 and
+        # keyset-report-final.json), replayed as data through the
+        # read the loop ships: the hammer family is named, the
+        # poses whose guides held are not, and walk-P4 — which the
+        # lane's own text records drawing full-frame — is named.
+        runs = {
+            "heft": ([0.1188, 0.119, 0.1152], [1.0, 1.0, 1.0]),
+            "apex": ([0.1334, 0.136, 0.1359], [1.0, 1.0, 1.0]),
+            "strike": ([0.3491, 0.3509, 0.3496], [1.0, 1.0, 1.0]),
+            "recovery": ([0.1179, 0.1181, 0.3162], [1.0, 1.0, 0.9961]),
+            "walk-P1": ([0.3261, 0.2251, 0.7011], [1.0, 1.0, 0.9688]),
+            "walk-P2": ([0.2154, 0.6725, 0.5627], [1.0, 0.9648, 0.959]),
+            "walk-P3": ([0.6673, 0.452, 0.4082], [0.96, 0.9795, 0.9639]),
+            "walk-P4": ([0.1979, 0.1926, 0.1997], [1.0, 1.0, 1.0]),
+            "frustration": ([0.1196, 0.1189, 0.1195], [1.0, 1.0, 1.0]),
+            "winded": ([0.119, 0.1921, 0.1195], [1.0, 0.9463, 1.0]),
+        }
+        named = {"heft", "apex", "strike", "recovery", "walk-P4", "frustration"}
+        for name, (ious, shares) in runs.items():
+            tries = [{"guide_ok": False, "iou": iou,
+                      "landmarks": {"height_share": share}}
+                     for iou, share in zip(ious, shares)]
+            collapse = keyset._guide_collapse(tries, 0.957, 0.03)
+            if name in named:
+                self.assertIsNotNone(collapse, name)
+            else:
+                self.assertIsNone(collapse, name)
+
+
 class Refusals(unittest.TestCase):
     def test_no_poses(self):
         with self.assertRaises(ValueError):
