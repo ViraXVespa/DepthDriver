@@ -7,9 +7,13 @@ whole picture changes at t=2 and t=4.
 """
 import io
 import json
+import tempfile
 import unittest
 from contextlib import redirect_stdout
 from pathlib import Path
+from unittest import mock
+
+from PIL import Image
 
 from depthdriver import clip
 from depthdriver.cli.main import main
@@ -20,6 +24,84 @@ from depthdriver.video_ingest import (citation, format_time, frame_at,
 from tests.helpers import cleanup, fresh_game
 
 needs_ffmpeg = unittest.skipUnless(clip.have_ffmpeg(), "ffmpeg not installed")
+
+
+def _png(path: Path, colour="red") -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    Image.new("RGB", (16, 16), colour).save(path)
+
+
+class ShortClipSampling(unittest.TestCase):
+    """A clip shorter than the sample step is readable; extraction keeps its
+    opening frame instead of reporting that the file produced nothing (#1046)."""
+
+    def test_shorter_than_the_step_keeps_the_opening_frame(self):
+        from depthdriver import video_ingest as vi
+        calls = {}
+
+        def fake_info(_path):
+            return {"sec": 0.19}
+
+        def fake_frames(_src, out, every=0.0, at=None, scale_w=0):
+            calls["every"] = every
+            calls["at"] = list(at) if at is not None else None
+            _png(Path(out) / "frame-0000.png")
+            return ["frame-0000.png"]
+
+        with tempfile.TemporaryDirectory() as d, \
+                mock.patch.object(vi._clip_edit, "info", fake_info), \
+                mock.patch.object(vi._clip_edit, "frames", fake_frames):
+            rows = vi.extract_frames(Path("blink.mp4"), Path(d),
+                                     interval=2.0, diff_threshold=None, sample_step=1.0)
+            kept = Path(d) / "frame-0001.png"
+            self.assertTrue(kept.is_file())
+        self.assertEqual(calls["at"], [0.0])
+        self.assertEqual(calls["every"], 0.0)
+        self.assertEqual([(r["t"], r["why"]) for r in rows], [(0.0, "first")])
+
+    def test_a_longer_clip_still_samples_on_the_step(self):
+        from depthdriver import video_ingest as vi
+        calls = {}
+
+        def fake_info(_path):
+            return {"sec": 6.0}
+
+        def fake_frames(_src, out, every=0.0, at=None, scale_w=0):
+            calls["every"] = every
+            calls["at"] = at
+            _png(Path(out) / "frame-0000.png", "red")
+            _png(Path(out) / "frame-0001.png", "blue")
+            return ["frame-0000.png", "frame-0001.png"]
+
+        with tempfile.TemporaryDirectory() as d, \
+                mock.patch.object(vi._clip_edit, "info", fake_info), \
+                mock.patch.object(vi._clip_edit, "frames", fake_frames):
+            rows = vi.extract_frames(Path("appeal.mp4"), Path(d),
+                                     interval=1.0, diff_threshold=None, sample_step=1.0)
+        self.assertEqual(calls["every"], 1.0)
+        self.assertIsNone(calls["at"])
+        self.assertEqual([r["t"] for r in rows], [0.0, 1.0])
+        self.assertEqual([r["why"] for r in rows], ["first", "interval"])
+
+    def test_an_unreadable_duration_keeps_the_ordinary_path(self):
+        from depthdriver.clip import ClipError
+        from depthdriver import video_ingest as vi
+
+        def fake_info(_path):
+            raise ClipError("no duration")
+
+        def fake_frames(_src, out, every=0.0, at=None, scale_w=0):
+            self.assertEqual(every, 1.0)
+            self.assertIsNone(at)
+            _png(Path(out) / "frame-0000.png")
+            return ["frame-0000.png"]
+
+        with tempfile.TemporaryDirectory() as d, \
+                mock.patch.object(vi._clip_edit, "info", fake_info), \
+                mock.patch.object(vi._clip_edit, "frames", fake_frames):
+            rows = vi.extract_frames(Path("mystery.mp4"), Path(d),
+                                     interval=2.0, diff_threshold=None, sample_step=1.0)
+        self.assertEqual(rows[0]["why"], "first")
 
 
 def make_segments(path: Path, segments=("red", "blue", "green"), sec=2) -> Path:
@@ -123,6 +205,20 @@ class VideoIngest(unittest.TestCase):
                          "appeal@00:02", "--json"])
         self.assertEqual(code, 0)
         self.assertEqual(json.loads(out.getvalue())["t"], 2.0)
+
+    def test_a_sub_second_file_ingests_at_the_default_step(self):
+        from depthdriver.clip import edit as clip_edit
+        short = self.root / "blink.mp4"
+        clip.run(["-f", "lavfi", "-i", "color=c=navy:size=160x90:rate=30:duration=0.19",
+                  "-pix_fmt", "yuv420p", "-c:v", "libx264", str(short)])
+        probed = clip_edit.info(short)["sec"]
+        self.assertLess(probed, 1.0, probed)
+        rec = ingest_video(self.game, short, video_id="blink")
+        self.assertEqual(len(rec["frames"]), 1)
+        self.assertEqual(rec["frames"][0]["t"], 0.0)
+        self.assertEqual(rec["frames"][0]["why"], "first")
+        self.assertTrue((self.root / "depthdriver" / "sources" / "video"
+                         / "blink" / "frames" / rec["frames"][0]["file"]).is_file())
 
 
 def make_talking(path: Path, sec=4) -> Path:
