@@ -2060,16 +2060,36 @@ class LedgerCoverageTests(unittest.TestCase):
         (issue #869), so every surface reading coverage — the Smoke
         page, the MCP read — can state the intent a result is judged
         against. A case that declares no purpose carries None, the
-        ask's own convention for an absent statement, and so do the
-        action rows."""
+        ask's own convention for an absent statement. Action and
+        territory rows carry their catalog action's plain-words
+        `about`, and op rows carry their op's `about` (issue #1042):
+        a name like "Cut into a 2D rig" explains itself nowhere else
+        on the case's face."""
+        from depthdriver.core import catalog
+
         cov = coverage_mod.coverage({"schema": ledger_mod.SCHEMA, "cases": {}})
         rows = {r["id"]: r for r in cov["workflows"]}
         self.assertEqual(rows["klein-base-4b"]["purpose"], self.case.purpose)
         krea = next(c for c in self.cases if c.id == "workflow:krea2-turbo")
         self.assertEqual(rows["krea2-turbo"]["purpose"], krea.purpose)
         self.assertIsNone(rows["qwen-int8"]["purpose"])
-        for row in cov["actions"] + cov["territory"] + cov["ops"]:
-            self.assertIsNone(row["purpose"], row["id"])
+        actions = {r["id"]: r for r in cov["actions"]}
+        for aid, spec in catalog.actions().items():
+            self.assertEqual(actions[aid]["purpose"], spec.get("about") or None, aid)
+        self.assertEqual(actions["cutout"]["purpose"],
+                         "Cuts the character's picture into the named parts as "
+                         "full-canvas layers, completing what other parts hid, "
+                         "with the parts data a 2D skeleton needs.")
+        case_by_id = {c.id: c for c in self.cases}
+        for row in cov["territory"] + cov["ops"]:
+            self.assertEqual(row["purpose"], case_by_id[row["case"]].purpose or None,
+                             row["id"])
+            self.assertTrue(row["purpose"], row["id"])
+        # The cutout case also carries a review scenario (issue
+        # #1042): without one its runs were judged against the
+        # generic scenario, which knows nothing of part layers.
+        self.assertIn("full-canvas layers", case_by_id["action:cutout"].scenario)
+        self.assertNotIn("purpose", case_by_id["action:cutout"].parts)
 
     def test_a_result_recorded_under_an_old_ask_reads_stale(self):
         """The prompt is part of a case's fingerprint, so a pass recorded

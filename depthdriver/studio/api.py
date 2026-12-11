@@ -41,8 +41,19 @@ def _ticker_watcher(watch: dict) -> dict:
     activity = watch.get("activity") or {}
     kind = activity.get("kind")
     if kind in ("running", "reviewing"):
+        label = activity.get("label") or activity.get("case")
+        # The ticker's short form of the same name (issue #1042):
+        # the case label's "(studio action…)" suffix distinguishes
+        # an action's own case from its territory cases in print,
+        # but at ticker width it cost the name itself — the running
+        # words truncated to a fraction under the header's shed
+        # order. The projection is the one place the ticker's form
+        # is decided, so the short label rides beside the full one;
+        # the popover keeps the full label.
+        short = label.split(" (studio action")[0] if label else label
         return {"kind": kind,
-                "label": activity.get("label") or activity.get("case"),
+                "label": label,
+                "short_label": short,
                 "since": activity.get("since")}
     if kind == "waiting":
         # The waiting carries its start too: the ticker reads it to
