@@ -161,6 +161,11 @@ export interface SmokeRow {
   expects_inputs: boolean;
   notes: SmokeNote[];
   flagged: number;
+  /** Of the row's outstanding flags, how many are the VL review
+   * follow-up's (its own flags and its mesh corroboration's) — the
+   * split the qualifier names when a case's flags are all the
+   * machine's (#1058). */
+  vl_flagged: number;
   review: QueueRecord | null;
   skip: QueueRecord | null;
   known: KnownRecord | null;

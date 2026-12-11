@@ -32,6 +32,15 @@ import { ageWords, comfyWords, comfyWorking, fetchComfy, fetchJobs, watcherStall
 // "(studio action…)" suffix — api.py's _ticker_watcher), which the
 // words use; the popover keeps the full label, where there is room
 // for it.
+//
+// The shed's floor is the title's own width (issue #1058): with the
+// floor at zero, the flex contest went to the ticker's min-content
+// and the h1's ellipsis cut the page's name itself ("S…", or off
+// the header entirely at the full label) — the guarantee above,
+// broken in exactly the states the exception covers. The block now
+// sheds its 40% guarantee to the title's max-content and no
+// further; the ticker, which has its own ellipsis and short label,
+// absorbs what is left.
 
 export interface HeaderInfo {
   title: string;
@@ -299,7 +308,7 @@ export function Header({
         </button>
       )}
       <div
-        className={`flex ${shed ? "min-w-0" : "min-w-[40%]"} flex-1 flex-col justify-center gap-px overflow-hidden`}
+        className={`flex ${shed ? "min-w-max" : "min-w-[40%]"} flex-1 flex-col justify-center gap-px overflow-hidden`}
       >
         {!shed && (
           <div className="t-micro overflow-hidden whitespace-nowrap text-ellipsis text-ink-2 max-[380px]:hidden">

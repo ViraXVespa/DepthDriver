@@ -29,7 +29,12 @@ export function artifactsOf(entry: SmokeEntry | null | undefined): ArtifactRef[]
 // mirrored here because the rendering decision is the page's. The
 // words state the measured fact only: darkness is not a defect, and
 // no badge or qualifier moves for it (the face's form is #661's;
-// the label rides the picture, in the caption position).
+// the label rides the picture, in the caption position). The verb
+// is "measures" (round 10): the label can only stand on a picture
+// that decoded and was measured — a broken picture carries no
+// number and no label — and the word carries that certification,
+// where "is" stated a bare property a stranger could read as the
+// display's failure. It is true of a given and a made alike.
 export const NEAR_BLACK_BRIGHTNESS_MEAN = 48;
 
 export function nearBlackNote(ref: ArtifactRef): ReactNode {
@@ -39,7 +44,7 @@ export function nearBlackNote(ref: ArtifactRef): ReactNode {
     ref.brightness_mean >= NEAR_BLACK_BRIGHTNESS_MEAN
   )
     return null;
-  return <p className="smoke-dark-note">This picture is near-black.</p>;
+  return <p className="smoke-dark-note">This picture measures near-black.</p>;
 }
 
 // One artifact's view, by kind: a picture stands as the picture; a
@@ -86,7 +91,10 @@ export function artifactView(ref: ArtifactRef): ReactNode {
 // A mesh's fold: opening it claims the shared stage for this mesh
 // (MeshStage.present) — standing in the queue loads no 3D payload,
 // and the viewer shows the model and nothing else; the measurements
-// the stage reports land in the run's Details.
+// the stage reports land in the run's Details. The summary names
+// the stage's gesture (round 10): the viewer turns by dragging,
+// and a closed fold is all a reader in the queue sees — the words
+// are the only place the capability can be discovered.
 function MeshFold({ ref_ }: { ref_: ArtifactRef }) {
   const hostRef = useRef<HTMLDivElement>(null);
   const [open, setOpen] = useState(false);
@@ -104,7 +112,7 @@ function MeshFold({ ref_ }: { ref_: ArtifactRef }) {
       className="smoke-mesh"
       onToggle={(e) => setOpen((e.target as HTMLDetailsElement).open)}
     >
-      <summary>Look at the mesh</summary>
+      <summary>Look at the mesh — drag to turn it</summary>
       <div ref={hostRef} />
       <p className="text-[13px]">
         <a href={ref_.url} download>
