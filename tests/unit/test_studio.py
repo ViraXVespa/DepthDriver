@@ -5760,6 +5760,53 @@ class SmokePage(unittest.TestCase):
             self.assertIn("state", row)
             self.assertFalse(row["expects_inputs"])
 
+    def test_payload_carries_picture_brightness(self):
+        """Issue #1055: every kept picture the payload serves carries its
+        measured mean brightness (picture_stats' brightness_mean) — the
+        judged outputs, whose number also rides the entry's measurements,
+        and the given pictures alike, which nobody judges: the payload
+        builder holds their files, so it takes the same measurement
+        there, and the page's near-black label reads one field on any
+        picture block, given or made."""
+        from PIL import Image
+
+        from depthdriver.smoke import artifacts as artifacts_mod
+        from depthdriver.smoke import verdicts
+
+        # The setUp's kept output is a bright red: its number stands
+        # above the near-black line.
+        status, data = self.api.handle("GET", "/api/studio/smoke", {})
+        self.assertEqual(status, 200)
+        ref = self._row(data)["entry"]["artifacts"][0]
+        self.assertAlmostEqual(ref["brightness_mean"], 87.8, delta=1.0, msg=str(ref))
+        self.assertGreater(ref["brightness_mean"], verdicts.NEAR_BLACK_BRIGHTNESS_MEAN)
+
+        # A near-black run: a dark made picture and a darker guide it
+        # was given — both references carry the number, under the line.
+        dark_made = Path(self.td) / "dark-made.png"
+        Image.new("RGB", (32, 32), (10, 10, 12)).save(dark_made)
+        dark_guide = Path(self.td) / "dark-guide.png"
+        Image.new("RGB", (32, 32), (6, 6, 6)).save(dark_guide)
+        fields = artifacts_mod.keep(self.CASE, [dark_made], "pass", None,
+                                    at="2026-12-07T06:00:00-06:00",
+                                    ledger_file=self.ledger_file)
+        fields.update(artifacts_mod.keep_inputs(
+            self.CASE, [("The guide it followed", dark_guide)], "pass", None,
+            ledger_file=self.ledger_file))
+        fields["request"] = self.fields["request"]
+        self.fields = fields
+        self._record("pass", self.case.fingerprint)
+
+        status, data = self.api.handle("GET", "/api/studio/smoke", {})
+        self.assertEqual(status, 200)
+        entry = self._row(data)["entry"]
+        made = entry["artifacts"][0]
+        self.assertAlmostEqual(made["brightness_mean"], 10.2, delta=1.0, msg=str(made))
+        self.assertLess(made["brightness_mean"], verdicts.NEAR_BLACK_BRIGHTNESS_MEAN)
+        given = entry["inputs"][0]
+        self.assertAlmostEqual(given["brightness_mean"], 6.0, delta=1.0, msg=str(given))
+        self.assertLess(given["brightness_mean"], verdicts.NEAR_BLACK_BRIGHTNESS_MEAN)
+
     def test_payload_carries_the_cases_purpose(self):
         """Issue #869: the case's purpose — what it proves, in plain
         words — rides the payload on its row, so the Smoke page can
