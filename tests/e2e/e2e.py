@@ -3232,6 +3232,8 @@ def real_mode_scenario(p, browser, game: Path, shots: Path, tag: str, runs: list
         ctx = _queue()
         labels = ctx["labels"]
         first = ctx["first"]
+        other = ("workflow:qwen-int8-edit" if first == "workflow:klein-base-4b"
+                 else "workflow:klein-base-4b")
         spa_open_panel(pg, "Settings")
         item = pg.locator(".smoke-review-item")
         pair = item.locator(".smoke-pair")
