@@ -36,7 +36,13 @@ The loop, per pose:
    drawing, named as its blocker with the remedy, and no deviation
    is computed from it (issue #1134: a pinch-measured master
    against fallback hips minted a phantom deviation that exhausted
-   every pose of the loop's first live run).
+   every pose of the loop's first live run). The remedy the loop's
+   own text prescribes — the figure's feature colours — is a
+   first-class input to the loop (`features`, issue #1149): the
+   same feature definitions the proportion gate takes, passed
+   through every read the loop makes, so a line the silhouette
+   cannot read can still be measured on both sides of the gate,
+   by the feature route, inside the loop where the redraws are.
 4. **Redraw on a miss** — a new seed on the same conditioned guide,
    the better drawing kept, the worse discarded — up to the attempt
    budget. A pose whose drawings all miss keeps its best drawing and
@@ -75,12 +81,15 @@ _MEASURES = (("height_share", "the figure's share of the frame"),
              ("leg_share", "the hip-to-sole share of the figure's height"))
 
 
-def _master_row(master, frame_height: int) -> dict:
+def _master_row(master, frame_height: int, features=None) -> dict:
     """Resolve the master skeleton to a landmark row in the keys'
-    frame coordinates: a master key picture (measured), or a landmark
+    frame coordinates: a master key picture (measured, with the
+    loop's features — the master must be read by the same reader
+    configuration as the drawings it gates), or a landmark
     dict — the four rows, as `keyreg.row` builds them or as a
     generation log recorded them (the landmark-table interface the
-    proportion gate itself consumes)."""
+    proportion gate itself consumes; a table is taken as given,
+    features and all, in its stated provenances)."""
     if isinstance(master, dict):
         missing = [k for k in ("crown", "shoulder", "hip", "sole") if k not in master]
         if missing:
@@ -94,7 +103,7 @@ def _master_row(master, frame_height: int) -> dict:
                 row[f"{line}_src"] = master[f"{line}_src"]
         return row
     if isinstance(master, Image.Image):
-        row = keyreg.landmarks(master)
+        row = keyreg.landmarks(master, features)
         if row is None:
             raise ValueError("the master picture shows no figure to take a skeleton from")
         return row
@@ -184,7 +193,8 @@ def _score(guide_check: dict, worst_dev: float, dev_problems: list[str],
 
 
 def generate_keyset(poses, *, master, generate, attempts: int = DEFAULT_ATTEMPTS,
-                    max_spread: float | None = None, seed: int | None = None) -> dict:
+                    max_spread: float | None = None, seed: int | None = None,
+                    features=None) -> dict:
     """Generate one character's pose keys as a set that holds the
     master skeleton, or say plainly — with the numbers — where it
     could not.
@@ -197,6 +207,15 @@ def generate_keyset(poses, *, master, generate, attempts: int = DEFAULT_ATTEMPTS
     guide picture, the pose dict and a seed, and returning the
     drawing — `guide_redraw_generator` below builds one on the
     guide-redraw workflow; tests and practice runs supply their own.
+    `features` is the figure's feature definitions (see
+    `keyreg.feature`) — the remedy the loop's own unmeasured text
+    prescribes, accepted as a first-class input and passed through
+    every read the loop makes: a picture master's landmarks, each
+    guide's registration, each drawing's landmarks, and the
+    finished set's proportion gate, so master and drawings are read
+    by the one reader configuration and a feature-anchored line is
+    measured on both sides of the gate. A landmark-dict master is
+    taken as given, as before.
 
     Returns the Verify-shaped record {ok, fail, checked, message}
     plus the kept keys and conditioned guides (in pose order), the
@@ -221,7 +240,7 @@ def generate_keyset(poses, *, master, generate, attempts: int = DEFAULT_ATTEMPTS
     if isinstance(master, Image.Image) and master.size != guides[0].size:
         raise ValueError("the master key must be drawn on the guides' canvas — its "
                          "landmarks are read in that frame")
-    mrow = _master_row(master, guides[0].height)
+    mrow = _master_row(master, guides[0].height, features)
     base_seed = random.randint(1, 2 ** 31 - 1) if seed is None else int(seed)
 
     records: list[dict] = []
@@ -230,7 +249,8 @@ def generate_keyset(poses, *, master, generate, attempts: int = DEFAULT_ATTEMPTS
     problems: list[str] = []
     for index, (pose, guide) in enumerate(zip(poses, guides)):
         name = str(pose.get("name") or f"pose {index + 1}")
-        warped, _report = keyreg.register_keys([guide], master=mrow)
+        warped, _report = keyreg.register_keys([guide], master=mrow,
+                                               features=features)
         guide_c = warped[0]
         conditioned.append(guide_c)
         tries: list[dict] = []
@@ -248,7 +268,7 @@ def generate_keyset(poses, *, master, generate, attempts: int = DEFAULT_ATTEMPTS
                 # drawing's shape is not changed to fit anything.
                 drawing = drawing.resize(guide_c.size, Image.LANCZOS)
             check = guidecheck.check_guide(guide_c, drawing)
-            row = keyreg.landmarks(drawing)
+            row = keyreg.landmarks(drawing, features)
             worst, dev_problems, unmeasured = _deviations(row, mrow, band)
             tries.append({"seed": attempt_seed, "guide_ok": bool(check["ok"]),
                           "iou": check.get("iou"), "guide_message": check["message"],
@@ -278,7 +298,8 @@ def generate_keyset(poses, *, master, generate, attempts: int = DEFAULT_ATTEMPTS
                         "unmeasured": kept["unmeasured"]})
         keys.append(best[1])
 
-    set_check = keyreg.check_proportions(keys, master=mrow, max_spread=band)
+    set_check = keyreg.check_proportions(keys, master=mrow, max_spread=band,
+                                         features=features)
     problems.extend(set_check["problems"])
     ok = not problems
     n = len(poses)
