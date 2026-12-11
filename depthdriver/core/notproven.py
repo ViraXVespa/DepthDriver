@@ -78,6 +78,16 @@ KEYREG_NOT_PROVEN = [
     "Whether the keys' horizontal proportions agree — registration scales every key's width by its own height ratio and aligns the sole centres; it does not measure or correct a key drawn too wide or too narrow for its height.",
 ]
 
+# The prop-set gate (imaging/propset.py): the pieces of one tracked
+# object measured against the set's declared spec — silhouettes apart,
+# colours as declared, stations as declared, whole and split.
+PROPSET_NOT_PROVEN = [
+    "Whether a viewer can actually track the pieces in motion — the gate measures the stills' silhouettes, colours and stations against the declared spec; tracking is a judgement a person makes on the assembled, moving object.",
+    "Whether the declared spec is the right design — the gate holds the sprites to the spec it is given, so a spec that declares the wrong colours or stations passes sprites that match it.",
+    "Whether a piece is drawn well, or in the set's style beyond its measured colour and silhouette — a crude drawing in the declared colour with a distinct outline passes.",
+    "Which pixels of an assembled picture belong to which piece beyond the colour segmentation — pieces that share a declared colour, or touch in a third colour (an outline, a shadow), are segmented by nearest declared colour, and the boundary that assigns is an approximation.",
+]
+
 # The pose-variant check and loop (imaging/posevar.py): a generated pose
 # variant gated against its master key on proportions and prop scale.
 POSEVAR_NOT_PROVEN = [
@@ -114,6 +124,15 @@ ANCHORS_NOT_PROVEN = [
     "Whether a grip or contact point is where a hand or a prop truly acts — the points are the centroids of the named colours' largest masses outside the torso's span; they locate where those colours mass in this picture, not a joint, a grip, or a striking face the picture was checked for.",
     "Whether the same anchor exists in another key, or sits in the same place there — each sprite's anchors are read from that sprite alone; agreement across a set is the proportion check's and anim-qa's business, not this read's.",
     "Whether the colours the caller named are the figure's hand and prop colours — the read trusts the caller's naming; a wrong colour yields a confidently placed point on the wrong feature, which is why every point carries the colour and the mass it was measured from.",
+]
+
+# Figure keying (imaging/figurekey.py): a figure keyed off a ground by
+# its own declared palette, set dressing painted out under a keep list,
+# and the completeness read every extraction carries.
+FIGURE_KEY_NOT_PROVEN = [
+    "Whether the protected set is the figure's true palette — protection is the caller's declaration; a colour the figure wears that nobody declared can still be keyed away where it sits inside the ground's distance.",
+    "Whether the extracted silhouette is the right drawing — the completeness read measures coverage of the declared colours, the extraction's extent against theirs, and landmark plausibility; it does not judge pose, identity or drawing quality.",
+    "Whether a kept component is truly held — paint-out's keep list and tabletop rule are colour and geometry declarations; a piece of set dressing that matches them is kept as if it were held.",
 ]
 
 # The strip grid check (imaging/stripgrid.py check_strip_grid): whether a
