@@ -436,7 +436,7 @@ def _setup_markers(p):
     _a(p, "--staged", help="the size the sprite will be staged at, WxH (default: the picture's own size)")
 
 
-def _colour_arg(text):
+def _colour_spec_arg(text):
     """A colour spec from the command line: JSON (a class name, a
     list of names, or an HSV window) or a bare comma-separated list
     of class names."""
@@ -453,8 +453,8 @@ def _colour_arg(text):
 def t_anchors(a):
     from . import anchors
     frames = [imgio.load(p) for p in a.images]
-    report = anchors.anchors_report(frames, skin=_colour_arg(a.skin),
-                                    prop=_colour_arg(a.prop))
+    report = anchors.anchors_report(frames, skin=_colour_spec_arg(a.skin),
+                                    prop=_colour_spec_arg(a.prop))
     for key, path in zip(report["keys"], a.images):
         key["file"] = path
     return report
@@ -484,7 +484,35 @@ def _setup_key_reg(p):
     _feature_args(p)
 
 
-def _colour_arg(text):
+def t_prop_set(a):
+    import json
+    from . import propset
+    try:
+        spec = json.loads(Path(a.spec).read_text(encoding="utf-8"))
+    except (OSError, ValueError) as exc:
+        raise ValueError(f"the spec file {a.spec} could not be read as JSON: {exc}") from None
+    assembled = imgio.load(a.assembled) if a.assembled else None
+    return propset.prop_set_report([imgio.load(p) for p in a.images], spec,
+                                   assembled=assembled,
+                                   anchor_min=a.anchor_min or None,
+                                   shape_min=a.shape_min or None,
+                                   area_band=a.area_band or None,
+                                   station_band=a.station_band or None)
+
+
+def _setup_prop_set(p):
+    p.add_argument("images", nargs="+", help="the set's piece sprites, in the spec's order")
+    _a(p, "--spec", required=True, help="JSON file declaring the set: one entry per piece "
+                                        "(name, colour anchor, optional accent, area_share, station)")
+    _a(p, "--assembled", help="a picture of the whole object the pieces compose — gates "
+                              "the stations along its long axis as well")
+    _a(p, "--anchor-min", type=float, default=0.0, help="floor for a piece's share of pixels near its declared colour (0 = the default, 0.50)")
+    _a(p, "--shape-min", type=float, default=0.0, help="floor for pairwise silhouette distance (0 = the default, 0.25)")
+    _a(p, "--area-band", type=float, default=0.0, help="band for a piece's share of the set's area (0 = the default, 0.10)")
+    _a(p, "--station-band", type=float, default=0.0, help="band for a station in the assembled whole (0 = the default, 0.12)")
+
+
+def _rgb_arg(text):
     """One prop colour as an (r, g, b) tuple: '#rrggbb' or 'r,g,b'."""
     text = str(text).strip()
     if text.startswith("#"):
@@ -501,14 +529,14 @@ def _colour_arg(text):
 def _prop_from_args(a, master):
     """The prop naming from the CLI flags, or None when no prop
     colours were given (the check then gates proportions only)."""
-    head = [_colour_arg(t) for t in a.prop_head or []]
+    head = [_rgb_arg(t) for t in a.prop_head or []]
     for point in a.prop_sample or []:
         x, _, y = str(point).partition(",")
         head.append(tuple(master.convert("RGB").getpixel((int(x), int(y)))))
     if not head:
         return None
     return {"name": a.prop_name or "prop", "head": head,
-            "handle": [_colour_arg(t) for t in a.prop_handle or []] or None,
+            "handle": [_rgb_arg(t) for t in a.prop_handle or []] or None,
             "tol": a.prop_tol or 0}
 
 
@@ -895,6 +923,80 @@ def t_plate(a):
     im = imgio.load(a.image)
     out = key.remap_plate(im, parse_color(a.colour) if a.colour else None, parse_color(a.to), a.tol)
     return {"to": hex_of(parse_color(a.to)), "outputs": [_save(out, _out(a, a.image, "plate"))]}
+
+
+def t_key_figure(a):
+    from . import figurekey
+    im = imgio.load(a.image)
+    out, stats = figurekey.key_figure(im, parse_color(a.ground) if a.ground else None,
+                                      _colour_arg(a.protect), tol=a.tol,
+                                      keep_share=a.keep_share)
+    stats["outputs"] = [_save(out, _out(a, a.image, "figure"))]
+    return stats
+
+
+def _setup_key_figure(p):
+    _image(p)
+    _a(p, "--ground", metavar="COLOR", help="the ground colour (default: the corners' median)")
+    _a(p, "--protect", help="the figure's colours, protected from the key: class names "
+                            "(comma-separated) or a JSON spec — a class name, a list of names, "
+                            "an HSV window {hue, sat, val}, or an exact colour "
+                            "{\"rgb\": [r, g, b], \"tol\": t}; a JSON list mixes specs")
+    _a(p, "--tol", type=float, default=55.0,
+       help="Manhattan distance from the ground above which a pixel seeds as not-ground")
+    _a(p, "--keep-share", type=float, default=0.02,
+       help="components at least this share of the largest component's size are kept")
+    _out_flag(p)
+
+
+def t_paint_out(a):
+    from . import figurekey
+    im = imgio.load(a.image)
+    out, stats = figurekey.paint_out(im, _colour_arg(a.remove), _colour_arg(a.keep),
+                                     parse_color(a.ground) if a.ground else None,
+                                     min_w=a.min_w, min_h=a.min_h, grounded=a.grounded,
+                                     keep_above_surface=a.keep_above_surface,
+                                     surface_min=a.surface_min)
+    stats["outputs"] = [_save(out, _out(a, a.image, "painted"))]
+    return stats
+
+
+def _setup_paint_out(p):
+    _image(p)
+    _a(p, "--remove", required=True,
+       help="the set dressing's colours: class names (comma-separated) or a JSON spec "
+            "(see key-figure's --protect for the shapes)")
+    _a(p, "--keep", help="colours that are never painted (the held prop's): same shapes as --remove")
+    _a(p, "--ground", metavar="COLOR", help="the colour to paint with (default: the corners' median)")
+    _a(p, "--min-w", type=int, default=0, help="only paint masses at least this wide, px")
+    _a(p, "--min-h", type=int, default=0, help="only paint masses at least this tall, px")
+    _a(p, "--grounded", type=float, default=0.0,
+       help="only paint masses whose bottom sits at or below this share of the frame height")
+    _a(p, "--keep-above-surface", action="store_true",
+       help="a prop resting on a painted mass is restored above the mass's tabletop row")
+    _a(p, "--surface-min", type=int, help="the tabletop row's minimum run, px (default: half the mass's width)")
+    _out_flag(p)
+
+
+def t_composite_back(a):
+    from . import figurekey
+    box = tuple(int(x) for x in a.box.split(","))
+    if len(box) != 4:
+        raise ValueError("--box is l,t,r,b")
+    out, stats = figurekey.composite_back(imgio.load(a.source), imgio.load(a.image), box,
+                                          _colour_arg(a.keep))
+    stats["outputs"] = [_save(out, _out(a, a.image, "composited"))]
+    return stats
+
+
+def _setup_composite_back(p):
+    p.add_argument("source", help="the original picture, before the repaint")
+    _image(p)
+    _a(p, "--box", required=True, help="the repainted box, l,t,r,b in px")
+    _a(p, "--keep", required=True,
+       help="the intended silhouette's colours: class names (comma-separated) or a JSON spec "
+            "(see key-figure's --protect for the shapes)")
+    _out_flag(p)
 
 
 def t_seamless(a):
@@ -1401,6 +1503,9 @@ tool("Stack and frames", "sheet", "pack frames into a sheet. Not for cutting a s
 tool("Stack and frames", "split", "cut a sheet into frames. Not for packing frames into a sheet, use sheet", t_split, _setup_split)
 tool("Stack and frames", "align", "line frames up on a baseline or centre so a loop does not wobble", t_align, _setup_align)
 tool("Key and tiles", "key", "remove a flat coloured background (chroma key, any colour)", t_key, _setup_key)
+tool("Key and tiles", "key-figure", "key a figure off a ground by the figure's own protected colours: colours the caller declares are figure even where they match the ground exactly (a black coat on a near-black ground; clothing within the ground's distance of a plum plate), the silhouette closed and the exterior flooded from the border, every dropped mass reported, and a completeness read (protected coverage, extent, landmarks) that fails a fragment in plain words. Not for a flat saturated plate the figure shares no colour with, use key", t_key_figure, _setup_key_figure)
+tool("Key and tiles", "paint-out", "paint set dressing out of a raw generated frame by colour class and grounding, under a keep list: masses the keep colours cover are never painted, and with the tabletop rule a prop resting on the removed piece is restored above its widest row instead of being swallowed with it. Every mass found is reported with what was done and why. Not for keying the figure itself, use key-figure", t_paint_out, _setup_paint_out)
+tool("Key and tiles", "composite-back", "restore a repainted region from the source except its intended silhouette: inside a box, only the keep colours' masses touching the box's bottom edge are taken from the edited picture and every other pixel comes from the source — the remedy for an inpaint seam and a repainted background that is not quite the source's colour. Not for painting dressing out of a raw frame, use paint-out", t_composite_back, _setup_composite_back)
 tool("Key and tiles", "plate", "repaint a flat background as one exact colour. Not for listing a picture's colours, use palette", t_plate, _setup_plate)
 tool("Key and tiles", "wang", "the tiles, masks and sheet of a Wang or blob tile set for two materials. Not for generating a layout of tiles, use wfc", t_wang, _setup_wang)
 tool("Key and tiles", "wfc", "collapse a seed-driven layout of Wang or blob tiles that all fit, from their peering bits. Not for making the tile set itself, use wang", t_wfc, _setup_wfc)
@@ -1411,6 +1516,7 @@ tool("Compare", "guide-check", "fit a generated frame back onto its guide render
 tool("Compare", "anim-qa", "deterministic QA over a set of animation frames: foot-slide, loop seam, palette and accent drift, stray islands, collage grids, and readability at game size (64/128 px). Not for raw frame-to-frame change counts, use motion; not for fitting a frame to its guide, use guide-check", t_anim_qa, _setup_anim_qa)
 tool("Compare", "proportions", "proportion stability of a character's pose keys against one skeleton: per-key landmarks (crown, shoulder, hip, sole), the spread of the figure's frame share and segment shares as generated, and the post-registration residuals — the gate a warped set cannot pass on its anchors alone. Not for frame-to-frame motion QA, use anim-qa; not for warping the keys onto the master, use key-reg", t_proportions, _setup_proportions)
 tool("Compare", "key-reg", "register a character's pose keys onto the master key's skeleton: landmarks read from each silhouette, each key warped segment by segment onto the master's rows, the landmark table published before and after with the proportion verdicts. Not for measuring stability without warping, use proportions", t_key_reg, _setup_key_reg)
+tool("Compare", "prop-set", "gate a prop set — the separate sprites of one tracked object (a weapon's pieces) — against its declared spec: each piece's silhouette and colour measured (its declared anchor, and every other piece's, so swapped colours fail), a declared accent's presence, every pair of silhouettes' shape distance, each piece's share of the set's area, and, with --assembled, the pieces' stations along the whole object's long axis. Not for one picture's own quality, use info/probe; not for a character's pose keys, use proportions", t_prop_set, _setup_prop_set)
 tool("Compare", "pose-variant", "a pose variant of a subject, gated against its master key: check a candidate on the figure's proportions (the key registration gate) and the held prop's scale (its head and length as ratios of the figure's height, the failure the edit route shipped at 1.76x), or generate one with --ask — the edit route in a loop, each failed attempt's measured deviations fed into the retry's ask. Not for measuring a whole key set's stability, use proportions; not for warping a variant onto the master, use key-reg", t_pose_variant, _setup_pose_variant)
 tool("Compare", "markers", "the marker gate: a generated subject sprite checked against its subject's locked markers (the features that must read, in priority order) at the size it will be staged — rendered at the staged size first, then each marker measured in its region of the figure (colour shares, colour masses, horizontal banding) with per-marker verdicts and their measured basis. The marker list is data, read from a spec file or a subject record carrying one. Not for proportion stability across a key set, use proportions; not for frame-to-frame motion QA, use anim-qa", t_markers, _setup_markers)
 tool("Compare", "style", "the style gate: a generated picture checked against a locked style profile (the grid the art must survive, the palette cap, the locked palette) on the picture as generated, before any finish — effective colours against the cap, the share of the figure that does not survive the finish's own majority vote onto the locked grid, and the share off the locked palette, each failing in plain words with its numbers when a generation drifts toward detailed illustration. The profile is data, read from a spec file or a subject record carrying one. Not for checking a finished picture's palette snap, use snap; not for the finish itself, use flat-finish", t_style, _setup_style)
