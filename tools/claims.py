@@ -56,6 +56,8 @@ def span(minutes: int) -> str:
     if minutes % 60 == 0:
         hours = minutes // 60
         return f"{hours} hour" + ("" if hours == 1 else "s")
+    if minutes % 60 == 30 and minutes > 60:
+        return f"{minutes // 60}½ hours"
     return f"{minutes} minutes"
 
 
