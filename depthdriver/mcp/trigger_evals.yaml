@@ -161,6 +161,7 @@ prompts:
 - {prompt: "Check this walk cycle for foot-slide, a popping loop seam, stray islands, and colours drifting between frames", type: should, expect: ["img_anim-qa"]}
 - {prompt: "Measure whether this character's pose keys keep one set of proportions: the crown, shoulder, hip and sole landmarks of each key, and how far the figure's share of the frame spreads across the set", type: should, expect: ["img_proportions"]}
 - {prompt: "Warp these pose keys onto the master key's skeleton, segment by segment, and publish the landmark table before and after", type: should, expect: ["img_key-reg"]}
+- {prompt: "Check this generated character sprite against the subject's locked markers at the size it will actually be staged: render it at the staged size, then say per marker whether the skull, ribcage, orb and robe still read, with the numbers", type: should, expect: ["img_markers"]}
 - {prompt: "Find the cell grid of art made of cells, and read or clean that grid", type: should, expect: [img_pixelgrid]}
 - {prompt: "Find where a small picture appears inside a bigger picture", type: should, expect: [img_find]}
 - {prompt: "Measure the edge density of a picture", type: should, expect: [img_edges]}
