@@ -2522,6 +2522,79 @@ class LedgerCoverageTests(unittest.TestCase):
         self.assertIn("awaiting judgement", reviews_line)
 
 
+class LedgerReviewWriteTests(unittest.TestCase):
+    """The ledger's review writes (issue #941): record_review and
+    record_review_error are the ledger's own entry points — the
+    review path delegates to them — and both guard on the entry
+    still being the run the review judged, by fingerprint."""
+
+    def setUp(self):
+        self.td = tempfile.TemporaryDirectory()
+        self.file = Path(self.td.name) / "smoke.json"
+        self.case = next(c for c in cases_mod.derive_cases()
+                         if c.id == "workflow:klein-base-4b")
+        self.entry = {"at": "2026-12-07T00:00:00-06:00", "machine": "testbox",
+                      "profile": "rtx3080-16gb", "verdict": "pass", "seconds": 12.5,
+                      "vram_mib": 8000, "fingerprint": self.case.fingerprint,
+                      "measurements": {}, "problems": [], "notProven": [],
+                      "request": {"prompt": "a brass compass", "negative": None,
+                                  "seed": 4242, "size": [512, 512],
+                                  "workflow": "klein-base-4b", "models": [],
+                                  "settings": {}}}
+        ledger_mod.record(self.case.id, self.entry, self.file)
+
+    def tearDown(self):
+        self.td.cleanup()
+
+    def _review(self, **over):
+        review = {"at": "2026-12-07T01:00:00-06:00",
+                  "fingerprint": self.case.fingerprint,
+                  "workflow": "qwen3-vl-int8", "model": "qwen3vl-int8.gguf",
+                  "outcome": "fail",
+                  "answers": {"performed": True, "looks_correct": False,
+                              "clear": True},
+                  "explanation": "The compass is square, not round."}
+        review.update(over)
+        return review
+
+    def test_record_review_writes_onto_the_entry(self):
+        saved = ledger_mod.record_review(self.case.id, self._review(), self.file)
+        self.assertIsNotNone(saved)
+        self.assertEqual(saved["review"]["outcome"], "fail")
+        doc = ledger_mod.load(self.file)
+        self.assertEqual(doc["cases"][self.case.id]["review"]["explanation"],
+                         "The compass is square, not round.")
+
+    def test_record_review_supersedes_a_review_error(self):
+        error = {"at": "2026-12-07T00:30:00-06:00",
+                 "fingerprint": self.case.fingerprint, "contract": 2,
+                 "problems": ["the review model did not answer"]}
+        self.assertIsNotNone(
+            ledger_mod.record_review_error(self.case.id, error, self.file))
+        saved = ledger_mod.record_review(self.case.id, self._review(), self.file)
+        self.assertNotIn("review_error", saved)
+        self.assertEqual(saved["review"]["outcome"], "fail")
+
+    def test_record_review_drops_a_stale_fingerprint(self):
+        stale = self._review(fingerprint="a run that is gone")
+        self.assertIsNone(ledger_mod.record_review(self.case.id, stale, self.file))
+        doc = ledger_mod.load(self.file)
+        self.assertNotIn("review", doc["cases"][self.case.id])
+
+    def test_record_review_drops_an_unknown_case(self):
+        self.assertIsNone(ledger_mod.record_review(
+            "workflow:no-such-case", self._review(), self.file))
+
+    def test_record_review_error_guards_the_same_way(self):
+        error = {"at": "2026-12-07T00:30:00-06:00",
+                 "fingerprint": "a run that is gone", "contract": 2,
+                 "problems": ["the review model did not answer"]}
+        self.assertIsNone(
+            ledger_mod.record_review_error(self.case.id, error, self.file))
+        doc = ledger_mod.load(self.file)
+        self.assertNotIn("review_error", doc["cases"][self.case.id])
+
+
 class TerritoryCaseTests(unittest.TestCase):
     """Territory cases (issue #353): an action may carry further cases on
     other types and steps, with ids of their own —

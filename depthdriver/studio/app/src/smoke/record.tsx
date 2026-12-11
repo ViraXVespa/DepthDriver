@@ -831,6 +831,9 @@ function runLine(e: SmokeEntry): string {
   const bits: string[] = [];
   if (e.at) bits.push(when(e.at));
   if (e.seconds) bits.push(duration(e.seconds));
+  // Truthy on purpose: a missing reading and a recorded 0 both stay
+  // off the line. The words match the old page (issue #916).
+  if (e.vram_mib) bits.push(`peak card memory ${Number(e.vram_mib).toLocaleString()} MB`);
   if (e.request?.workflow) bits.push(e.request.workflow);
   if (e.request?.models && e.request.models.length) bits.push(e.request.models.join(", "));
   if (e.machine) bits.push(`ran on ${e.machine}`);
