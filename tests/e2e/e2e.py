@@ -1269,6 +1269,15 @@ def scenario(p, browser, base: str, shots: Path, tag: str, game_root: Path, seed
         # adding the pills got more cases than there are; round 6
         # removed it — the subset is stated on the watcher line, and
         # the drawer's pills are the partition alone.
+        # The still-to-run clause names its frame (issue #1050):
+        # the figure is the owed set's not-run + out-of-date part,
+        # and the clause says so — the subset relation stands in
+        # the line instead of being reverse-engineered from the
+        # watcher line's list. Owed is counted from the rows' own
+        # states, the CLI's owed set (never, stale, fail,
+        # interrupted, no-prompt).
+        owed = sum(1 for rw in ctx["all_rows"]
+                   if rw["state"] in ("never", "stale", "fail", "interrupted", "no-prompt"))
         if not eyes and not counts["failed"] and not still and not counts["cantrun"]:
             want_verdict = f"All clear — {counts['passed']} of {total} cases passing."
         else:
@@ -1276,9 +1285,19 @@ def scenario(p, browser, base: str, shots: Path, tag: str, game_root: Path, seed
             if eyes:
                 parts.append(f"{eyes} need your eyes")
             if still:
-                parts.append(f"{still} still to run")
+                parts.append(f"{still} still to run of the {owed} owed")
             want_verdict = "Not proven yet — " + " · ".join(parts) + "."
         want_verdict += " Practice — nothing here ran on a PC."
+        # The verdict line keys the bar's colours in its own words
+        # (issues #1048, #1050): a clause for every segment that
+        # stands — green and red named with the two oranges — in
+        # the bar's own order, after the practice words.
+        key_clauses = [words for words, n in (
+            ("green is passed", counts["passed"]), ("red is failed", counts["failed"]),
+            ("solid orange is needs a look", counts["look"]),
+            ("woven orange is out of date", counts["stale"])) if n]
+        if key_clauses:
+            want_verdict += " In the bar, " + "; ".join(key_clauses) + "."
         verdict = pg.locator(".smoke-verdict").inner_text()
         assert verdict == want_verdict, (verdict, want_verdict)
         assert pg.locator(".smoke-toparea .bar").count() == 0, \
@@ -1333,6 +1352,37 @@ def scenario(p, browser, base: str, shots: Path, tag: str, game_root: Path, seed
         counts = ctx["counts"]
         spa_open_toparea(pg)
         head = pg.locator(".smoke-browse-head")
+        # The drawer's states are carried in the open (issue
+        # #1050): a boolean toggle that is on carries a filled
+        # dot — present or absent, never a state word (the word
+        # stays cut, issue #1048) — so its state can be read by
+        # someone who has never seen its off state, against no
+        # counterpart. Both booleans stand on here (nothing in
+        # this scenario touches them before this step); the Same
+        # size toggle is exercised off and back on, and restored.
+        def bool_chip(word):
+            return pg.locator(".smoke-toparea .smoke-view-controls button.chip",
+                              has_text=word)
+
+        for word in ("Reference pictures", "Same size"):
+            assert bool_chip(word).get_attribute("aria-pressed") == "true", word
+            assert bool_chip(word).locator(".smoke-chip-dot").count() == 1, \
+                f"the on {word} toggle carries no dot"
+        spa_tap(bool_chip("Same size"))
+        for _ in range(24):
+            if bool_chip("Same size").locator(".smoke-chip-dot").count() == 0:
+                break
+            pg.wait_for_timeout(250)
+        assert bool_chip("Same size").get_attribute("aria-pressed") == "false"
+        assert bool_chip("Same size").locator(".smoke-chip-dot").count() == 0, \
+            "the off Same size toggle still carries its dot"
+        spa_tap(bool_chip("Same size"))
+        for _ in range(24):
+            if bool_chip("Same size").locator(".smoke-chip-dot").count() == 1:
+                break
+            pg.wait_for_timeout(250)
+        assert bool_chip("Same size").get_attribute("aria-pressed") == "true", \
+            "the Same size toggle did not come back on"
         # The chips drive what is listed. A chip stands only for
         # a category that holds a case (issue #1048), and in
         # practice that is Not run yet alone — every case here is
@@ -1357,6 +1407,11 @@ def scenario(p, browser, base: str, shots: Path, tag: str, game_root: Path, seed
 
         assert chip("Failed").count() == 0 and chip("Passed").count() == 0, \
             "a zero-count category still takes a chip"
+        # A filter chip reports its pressed state like the
+        # boolean toggles do (issue #1050): unpressed while
+        # nothing is selected, pressed while its selection
+        # stands, unpressed again when the selection clears.
+        assert chip("Not run yet").get_attribute("aria-pressed") == "false"
         spa_tap(chip("Not run yet"))
         for _ in range(24):
             if head.locator("h3").inner_text() == "Not run yet":
@@ -1364,10 +1419,12 @@ def scenario(p, browser, base: str, shots: Path, tag: str, game_root: Path, seed
             pg.wait_for_timeout(250)
         assert head.locator("h3").inner_text() == "Not run yet", \
             "the Not run yet toggle did not name its selection in the head"
+        assert chip("Not run yet").get_attribute("aria-pressed") == "true"
         pg.locator("details.smoke-group", has_text="red glass potion bottle").wait_for()
         spa_tap(pg.locator(".smoke-browse-head button", has_text="Show everything"))
         pg.locator("details.smoke-group", has_text="red glass potion bottle").wait_for()
         assert head_is_everything(), "Show everything did not clear the selection"
+        assert chip("Not run yet").get_attribute("aria-pressed") == "false"
         spa_tap(chip("Not run yet"))
         spa_tap(chip("Not run yet"))
         assert head_is_everything(), "toggling the chip off did not return to everything"
@@ -2820,15 +2877,21 @@ def real_mode_scenario(p, browser, game: Path, shots: Path, tag: str) -> Run:
             return g, m
 
         g, m = pair_boxes()
-        # Same size stands on the made side — it fills the shared
-        # frame at the column's width — and no longer on the
-        # given side (issue #1048): on the reviewing face the
-        # references stand at a readable shape, whole at a
-        # standing height, never the cover-cropped slivers the
-        # shared frame made of several references in one column.
+        # Same size no longer fills a shared frame on the
+        # reviewing face (issues #1048, #1050): the given side
+        # stands whole at a standing height, never the
+        # cover-cropped slivers the shared frame made of several
+        # references in one column — and the made side stands
+        # contained whole too, its box following the picture's
+        # own shape (the seeded picture is 3:1) instead of the
+        # 300px cover frame, whose window showed only the middle
+        # of the picture at any scroll.
         assert abs(g["width"] - m["width"]) < 2, (g, m)
-        assert abs(m["height"] - 300) < 2, m
         assert abs(g["height"] - 120) < 2 and g["width"] >= 72, g
+        assert abs(m["width"] / m["height"] - 3.0) < 0.2, m
+        assert made_media.locator(".smoke-img").evaluate(
+            "i => getComputedStyle(i).objectFit") == "contain", \
+            "the reviewing face's made picture is not contained whole"
         # Same size off: each picture at its own shape. (The step
         # stands down at the pair, scrolled — the top area stands
         # collapsed to the bar, so open it before its chips.)
@@ -5162,20 +5225,62 @@ def real_mode_scenario(p, browser, game: Path, shots: Path, tag: str) -> Run:
             "el => [...el.querySelectorAll('.smoke-results-area img')]"
             ".every(i => i.complete && i.naturalWidth > 0)"), \
             "the group's pictures never finished loading"
-        # Each cell's made picture carries its case's name under
-        # it (issue #1048): the caption stands below the picture,
-        # so a picture met at any scroll rest names its case
-        # inside its own cell — never an anonymous picture beside
-        # a labelled one.
+        # Each cell's made picture is named exactly once (issues
+        # #1048, #1050). With the reference pictures on, the
+        # pair's own "Made — {label}" head above the picture is
+        # the naming, and no caption stands beneath it repeating
+        # the head's words around the one picture. With the
+        # references off the head vanishes (#698 point 3) and
+        # the caption under the picture becomes its only name —
+        # the caption's reads (its words, its place below the
+        # picture) run in that state. The step stands the
+        # references on itself first (the view settings persist
+        # across the scenario's steps) and restores them after.
+        refs_chip = pg.locator(".smoke-toparea button.chip",
+                               has_text="Reference pictures")
+
+        def refs_on():
+            return "on" in (refs_chip.get_attribute("class") or "").split()
+
+        spa_open_toparea(pg)
+        if not refs_on():
+            spa_tap(refs_chip)
+            for _ in range(8):
+                if refs_on():
+                    break
+                pg.wait_for_timeout(250)
+        assert refs_on(), refs_chip.inner_text()
+        for cell, wf in ((first_cell, stills[0].workflows[0]),
+                         (second_cell, stills[1].workflows[0])):
+            label = rows[wf]["label"]
+            heads = cell.locator(".smoke-results-area .smoke-media-head",
+                                 has_text=f"Made — {label}")
+            assert heads.count() == 1, \
+                "the cell's made picture lost its pair head"
+            assert cell.locator(".smoke-caption").count() == 0, \
+                "the caption repeats the pair head's naming"
+        spa_tap(refs_chip)
+        for _ in range(24):
+            if first_cell.locator(".smoke-caption").count() == 1:
+                break
+            pg.wait_for_timeout(250)
         for cell, wf in ((first_cell, stills[0].workflows[0]),
                          (second_cell, stills[1].workflows[0])):
             cap = cell.locator(".smoke-caption")
-            assert cap.count() == 1, "the cell's made picture carries no caption"
+            assert cap.count() == 1, \
+                "with the references off, the cell's made picture carries no caption"
             assert cap.inner_text() == rows[wf]["label"], cap.inner_text()
             img_box = cell.locator(".smoke-results-area img.smoke-img").first.bounding_box()
             cap_box = cap.bounding_box()
             assert img_box and cap_box and \
                 cap_box["y"] >= img_box["y"] + img_box["height"] - 2, (img_box, cap_box)
+        spa_tap(refs_chip)
+        for _ in range(24):
+            if first_cell.locator(".smoke-results-area .smoke-media-head",
+                                   has_text="Made — ").count() == 1:
+                break
+            pg.wait_for_timeout(250)
+        assert refs_on(), "the references did not come back on"
         # The shared ask stands once, at the group: open its prompt
         # fold and read it there.
         area = grp.locator(":scope > details.smoke-prompt-area")

@@ -116,6 +116,33 @@ export function Smoke() {
     topLatched.current = topOpen ? "shut" : "open";
     setTopOpen(!topOpen);
   };
+  // The strip's measured height, published for the scroll
+  // margins (issue #1050): the sticky top area's height is
+  // state-dependent — the watcher line's form and the verdict's
+  // wrap have moved it by tens of pixels between rounds — so a
+  // constant margin goes stale as the strip grows (the +188px
+  // calibration of #1042 measured a strip that no longer
+  // stands). The header reports its own height to the surface
+  // as --smoke-strip-h, and smoke.css's scroll-margins read it:
+  // a jump the page itself makes lands its target below the
+  // strip as the strip stands when the jump is issued —
+  // collapsed, expanded or hand-latched, the margin and the
+  // strip are the same measurement.
+  const stripObserver = useRef<ResizeObserver | null>(null);
+  const topAreaRef = (el: HTMLElement | null) => {
+    stripObserver.current?.disconnect();
+    stripObserver.current = null;
+    if (!el || typeof ResizeObserver === "undefined") return;
+    const surface = el.parentElement;
+    const publish = () => {
+      surface?.style.setProperty(
+        "--smoke-strip-h", `${Math.round(el.getBoundingClientRect().height)}px`);
+    };
+    publish();
+    const observer = new ResizeObserver(publish);
+    observer.observe(el);
+    stripObserver.current = observer;
+  };
   const [currentId, setCurrentId] = useState<string | null>(null);
   const [groupOpen, setGroupOpen] = useState<string | null>(null);
   const queueOrderRef = useRef<string[]>([]);
@@ -598,14 +625,30 @@ export function Smoke() {
   // whenever the review node stands. A separate legend line in
   // Status would break C2; the verdict line is C2 furniture and
   // its wording is free — the round-5 owed clause's precedent.
-  // The same condition the results head's own key sentence uses:
-  // both oranges standing.
-  const barKey = counts.look && counts.stale
-    ? " In the bar, solid orange is needs a look; woven orange is out of date."
+  // The key is completed (issue #1050): green and red stood keyed
+  // nowhere on the collapsed screen — the drawer's chips pair
+  // each category with its dot, but the chips are not rendered
+  // until the drawer opens. The sentence now names every segment
+  // that stands, each clause standing while its segment stands —
+  // the oranges' own condition, generalised — in the one sentence.
+  const barKeyClauses = [
+    counts.passed ? "green is passed" : null,
+    counts.failed ? "red is failed" : null,
+    counts.look ? "solid orange is needs a look" : null,
+    counts.stale ? "woven orange is out of date" : null,
+  ].filter((c): c is string => c !== null);
+  const barKey = barKeyClauses.length
+    ? ` In the bar, ${barKeyClauses.join("; ")}.`
     : "";
+  // The still-to-run clause names its frame (issue #1050): the
+  // figure is the owed set's not-run + out-of-date part, and the
+  // clause says so — "22 still to run of the 32 owed" — instead of
+  // standing as a second headline number a reader must reconcile
+  // against the watcher line's list by reverse-engineering it. The
+  // clause replaces the old segment in place; no line is added.
   const verdictRest = allClear
     ? `${counts.eyes ? ` · ${counts.eyes} need your eyes` : ""}.${practice}${barKey}`
-    : `${counts.eyes ? ` · ${counts.eyes} need your eyes` : ""}${still ? ` · ${still} still to run` : ""}.${practice}${barKey}`;
+    : `${counts.eyes ? ` · ${counts.eyes} need your eyes` : ""}${still ? ` · ${still} still to run of the ${counts.owed} owed` : ""}.${practice}${barKey}`;
   const lastRunAt = rows.reduce<string | null>(
     (last, r) => (r.entry?.at && (last === null || r.entry.at > last) ? r.entry.at : last),
     null,
@@ -656,7 +699,7 @@ export function Smoke() {
   return (
     <div className="smoke-surface">
       <SmokeUiContext.Provider value={ui}>
-        <header className={`smoke-toparea${topOpen ? "" : " collapsed"}`}>
+        <header ref={topAreaRef} className={`smoke-toparea${topOpen ? "" : " collapsed"}`}>
           <div className="row between smoke-toparea-bar">
             {/* No eyebrow here (issue #1039): the header title 40px
                 above already says "Smoke", and the locality claim the
@@ -742,6 +785,7 @@ export function Smoke() {
                   type="button"
                   key={cat.key}
                   className={`chip${selection?.has(cat.key) ? " on" : ""}`}
+                  aria-pressed={!!selection?.has(cat.key)}
                   onClick={() => toggleCategory(cat.key)}
                 >
                   <span className={`fdot tone-${cat.tone}`} />
@@ -779,19 +823,28 @@ export function Smoke() {
               </div>
               <div className="chips-pick">
                 {/* The two boolean toggles do not print their
-                    state in their labels (issue #1048): the lit
-                    .on class and the pressed state carry it, as
-                    the option-pair rows beside them already read —
-                    the word and the light said the same thing on
-                    the same pill. */}
+                    state in their labels (issue #1048): the word
+                    and the light said the same thing on the same
+                    pill. But the light alone did not teach itself
+                    (issue #1050): a lone boolean chip has no
+                    counterpart on screen to read its lit costume
+                    against, and the costume is shared with the
+                    selected filters and the shell's own current-
+                    place colour. The on state therefore carries a
+                    marker that is present or absent, never a word:
+                    a filled dot in the chip's own colour — the
+                    category chips on this same screen already
+                    teach that a dot names a state. */}
                 <button type="button" className={`chip${itemView.refs ? " on" : ""}`}
                   aria-pressed={itemView.refs}
                   onClick={() => setItemView({ refs: !itemView.refs })}>
+                  {itemView.refs ? <span className="smoke-chip-dot" aria-hidden="true" /> : null}
                   Reference pictures
                 </button>
                 <button type="button" className={`chip${itemView.equalSize ? " on" : ""}`}
                   aria-pressed={itemView.equalSize}
                   onClick={() => setItemView({ equalSize: !itemView.equalSize })}>
+                  {itemView.equalSize ? <span className="smoke-chip-dot" aria-hidden="true" /> : null}
                   Same size
                 </button>
               </div>
