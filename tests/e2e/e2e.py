@@ -209,8 +209,9 @@ class Run:
             print("FAIL", self.tag, name, repr(e)[:600])
 
 
-def scenario(p, browser, base: str, shots: Path, tag: str, game_root: Path, seed) -> Run:
+def scenario(p, browser, base: str, shots: Path, tag: str, game_root: Path, seed, runs: list) -> None:
     r = Run(base, shots, tag)
+    runs.append(r)
     info = r.api("/info")[1]
     types, steps = info["types"], info["steps"]
     label = lambda t: info["type_meta"][t]["label"]  # noqa: E731
@@ -2042,12 +2043,12 @@ def scenario(p, browser, base: str, shots: Path, tag: str, game_root: Path, seed
         assert any(l["rel"] == "carries" for l in made["links"]), made["links"]
     r.step("scenario: find, route card, preview sheet, apply stamps and links the subjects", scenario_route)
     ctx.close()
-    return r
 
 
-def pin_scenario(p, browser, game: Path, shots: Path, tag: str) -> Run:
+def pin_scenario(p, browser, game: Path, shots: Path, tag: str, runs: list) -> None:
     server, base = start(game, pin="2468")
     r = Run(base, shots, tag)
+    runs.append(r)
     ctx = browser.new_context(**p.devices["Pixel 7"])
     pg = ctx.new_page()
     pg.on("pageerror", lambda e: r.errs.append("pageerror: " + str(e)))
@@ -2067,10 +2068,9 @@ def pin_scenario(p, browser, game: Path, shots: Path, tag: str) -> Run:
     ctx.close()
     server.shutdown()
     server.server_close()
-    return r
 
 
-def name_scenario(p, browser, game: Path, shots: Path, tag: str) -> Run:
+def name_scenario(p, browser, game: Path, shots: Path, tag: str, runs: list) -> None:
     """Issue #577: with no [me] name in the host file, the first thing a
     person records asks for a name in a sheet. Saving writes the host file
     (through the shared writer) and the name lands on the record; the next
@@ -2078,13 +2078,13 @@ def name_scenario(p, browser, game: Path, shots: Path, tag: str) -> Run:
     says "no name" — and is not asked again that session either."""
     tmp = Path(tempfile.mkdtemp(prefix="dd-e2e-name-"))
     saved_env = os.environ.get("DD_HOST_FILE")
-    merged: Run | None = None
     try:
         for label, host_file, save_name in (("saved", tmp / "host-a.toml", True),
                                             ("dismissed", tmp / "host-b.toml", False)):
             os.environ["DD_HOST_FILE"] = str(host_file)
             server, base = start(game)
             r = Run(base, shots, f"{tag} {label}")
+            runs.append(r)
             ctx = browser.new_context(**p.devices["Pixel 7"])
             pg = ctx.new_page()
             pg.set_default_timeout(15000)
@@ -2141,20 +2141,12 @@ def name_scenario(p, browser, game: Path, shots: Path, tag: str) -> Run:
             ctx.close()
             server.shutdown()
             server.server_close()
-            if merged is None:
-                merged = r
-            else:
-                merged.passed += r.passed
-                merged.fails += r.fails
-                merged.errs += r.errs
     finally:
         if saved_env is None:
             os.environ.pop("DD_HOST_FILE", None)
         else:
             os.environ["DD_HOST_FILE"] = saved_env
         shutil.rmtree(tmp, ignore_errors=True)
-    assert merged is not None
-    return merged
 
 
 def _seed_smoke_ledger(root: Path) -> Path:
@@ -2380,7 +2372,7 @@ def _solid_png(rgb: tuple, size: int = 96) -> bytes:
             + chunk(b"IEND", b""))
 
 
-def real_mode_scenario(p, browser, game: Path, shots: Path, tag: str) -> Run:
+def real_mode_scenario(p, browser, game: Path, shots: Path, tag: str, runs: list) -> None:
     """The practice banner belongs to practice mode only. In real mode the
     server says simulated: false and the banner must not paint — its own
     display:flex rule once overrode the hidden attribute, so it showed on
@@ -2390,6 +2382,7 @@ def real_mode_scenario(p, browser, game: Path, shots: Path, tag: str) -> Run:
     os.environ["DD_SMOKE_FILE"] = str(_seed_smoke_ledger(seed_dir))
     server, base = start(game, simulate=False)
     r = Run(base, shots, tag)
+    runs.append(r)
     ctx = browser.new_context(**p.devices["Pixel 7"])
     pg = ctx.new_page()
     pg.on("pageerror", lambda e: r.errs.append("pageerror: " + str(e)))
@@ -5884,7 +5877,6 @@ def real_mode_scenario(p, browser, game: Path, shots: Path, tag: str) -> Run:
     server.server_close()
     os.environ.pop("DD_SMOKE_FILE", None)
     shutil.rmtree(seed_dir, ignore_errors=True)
-    return r
 
 
 def main() -> int:
@@ -5912,17 +5904,34 @@ def main() -> int:
     def seed_protected(sid: str, type_id: str) -> None:  # a protected id is also reserved, so it is made behind the API
         api.b.store.save(api.b.store.blank(type_id, sid, sid.capitalize()), propagate=False)
 
-    runs = []
+    runs: list[Run] = []
+
+    def collect(name: str, fn) -> None:
+        # The same catch-and-tally Run.step gives steps, one level up
+        # (issue #999): a scenario that raises outside a step call — server
+        # or browser setup, inter-step state code, teardown — is collected
+        # as a failure in the Run it registered when it was created, so the
+        # steps it did finish keep their tallies; the remaining scenarios
+        # still run and the tally below still prints.
+        before = len(runs)
+        try:
+            fn()
+        except Exception as e:  # noqa: BLE001
+            if len(runs) == before:
+                runs.append(Run(base, shots, name))
+            runs[-1].fails.append((f"{name}: scenario crashed outside a step", repr(e)[:600]))
+            print("FAIL", name, "scenario crashed outside a step", repr(e)[:600])
+
     try:
         with sync_playwright() as p:
             launch = {"args": ["--use-gl=swiftshader", "--enable-unsafe-swiftshader", "--ignore-gpu-blocklist"]}
             if args.chrome:
                 launch["executable_path"] = args.chrome
             browser = p.chromium.launch(**launch)
-            runs.append(scenario(p, browser, base, shots, src.name, game, seed_protected))
-            runs.append(pin_scenario(p, browser, game, shots, src.name + " pin"))
-            runs.append(real_mode_scenario(p, browser, game, shots, src.name + " real"))
-            runs.append(name_scenario(p, browser, game, shots, src.name + " name"))
+            collect(src.name, lambda: scenario(p, browser, base, shots, src.name, game, seed_protected, runs))
+            collect(src.name + " pin", lambda: pin_scenario(p, browser, game, shots, src.name + " pin", runs))
+            collect(src.name + " real", lambda: real_mode_scenario(p, browser, game, shots, src.name + " real", runs))
+            collect(src.name + " name", lambda: name_scenario(p, browser, game, shots, src.name + " name", runs))
             browser.close()
     finally:
         server.shutdown()
@@ -5930,12 +5939,15 @@ def main() -> int:
         shutil.rmtree(tmp, ignore_errors=True)
     errs = [e for r in runs for e in r.errs]
     fails = [f for r in runs for f in r.fails]
+    skipped = [s for r in runs for s in r.skipped]
     passed = sum(r.passed for r in runs)
-    print(f"\n{src.name}: {passed} passed, {len(fails)} failed, {len(errs)} page problems. Screenshots: {shots}")
+    print(f"\n{src.name}: {passed} passed, {len(fails)} failed, {len(skipped)} skipped, {len(errs)} page problems. Screenshots: {shots}")
     for e in errs:
         print("  ERROR", e)
     for name, why in fails:
         print("  FAIL ", name, why)
+    for name, why in skipped:
+        print("  SKIP ", name, why)
     return 1 if errs or fails else 0
 
 
