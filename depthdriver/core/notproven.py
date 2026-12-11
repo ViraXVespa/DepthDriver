@@ -126,6 +126,15 @@ ANCHORS_NOT_PROVEN = [
     "Whether the colours the caller named are the figure's hand and prop colours — the read trusts the caller's naming; a wrong colour yields a confidently placed point on the wrong feature, which is why every point carries the colour and the mass it was measured from.",
 ]
 
+# Figure keying (imaging/figurekey.py): a figure keyed off a ground by
+# its own declared palette, set dressing painted out under a keep list,
+# and the completeness read every extraction carries.
+FIGURE_KEY_NOT_PROVEN = [
+    "Whether the protected set is the figure's true palette — protection is the caller's declaration; a colour the figure wears that nobody declared can still be keyed away where it sits inside the ground's distance.",
+    "Whether the extracted silhouette is the right drawing — the completeness read measures coverage of the declared colours, the extraction's extent against theirs, and landmark plausibility; it does not judge pose, identity or drawing quality.",
+    "Whether a kept component is truly held — paint-out's keep list and tabletop rule are colour and geometry declarations; a piece of set dressing that matches them is kept as if it were held.",
+]
+
 # The strip grid check (imaging/stripgrid.py check_strip_grid): whether a
 # frames strip's drawn figures sit on the even grid it will be sliced by.
 STRIP_GRID_NOT_PROVEN = [
