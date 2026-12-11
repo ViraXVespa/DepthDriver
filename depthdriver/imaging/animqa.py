@@ -48,6 +48,20 @@ when a transformation covers it or the framing widens. ``scene=True`` on
 whose premises a scene violates; the defaults — and every other check —
 are exactly as strict as for a lone figure.
 
+The figure-masked mode answers the same finding from the other side:
+``figure_masks`` (one mask per frame, the caller's own read of where
+the figure is) or ``figure_protect`` (the figure's protected colours,
+in the figure keyer's spec shapes — each frame's mask derived by
+``figurekey.protect_mask``) narrows every check to the figure itself:
+islands are the figure's own detached pieces, drift reads the figure's
+pixels, the contact patch is the figure's feet. And where no mask is
+available, no scene is declared, and the frames are scene-shaped — the
+largest silhouette mass not even half of everything drawn — the
+aggregate refuses a whole-frame verdict outright, naming the measured
+masses and the remedies, rather than grading the set as if it were
+the figure. A lone figure is untouched by all of this: no mask, no
+refusal, the same verdicts as before.
+
 Techniques adapted from GameAssetStudio's `asset_qa` (MIT License,
 Copyright (c) 2026 JaySpiffy, https://github.com/JaySpiffy/GameAssetStudio)
 — the check list and the gameplay-scale idea are its; the implementations
@@ -102,6 +116,15 @@ GRID_MIN_CELL_SHARE = 0.01
 READ_SHARE_BAND = (0.35, 2.6)
 READ_MIN_CONTRAST = 0.30
 GAME_SIZES = (64, 128)
+# Scene-shaped: the pieces beside the largest silhouette mass total at
+# least this share of that mass — equivalently, the largest mass is not
+# even half of everything drawn. Whatever the largest component is at
+# that point, a lone-figure verdict over the whole frame would grade
+# the set, not the figure, so the aggregate refuses it (the canary
+# strip's counts ran 186–353% of the figure; ordinary strays beside a
+# lone figure sit far under this line and fail the island gate as
+# they always have).
+SCENE_SHAPE_ISLAND_SHARE = 1.0
 
 
 def _frames(frames) -> list[np.ndarray]:
@@ -116,6 +139,66 @@ def _frames(frames) -> list[np.ndarray]:
 
 def _mask_of(arr: np.ndarray) -> np.ndarray:
     return _mask(Image.fromarray(arr, "RGBA"))
+
+
+def _figure_mask_of(m) -> np.ndarray:
+    """A caller-supplied figure mask as a boolean array: a PIL image,
+    read by the silhouette idiom (alpha where it has any, else
+    luminance differing from its corner — a white figure on a black
+    ground reads as itself), or an array, where any nonzero pixel is
+    figure."""
+    if isinstance(m, Image.Image):
+        return _mask(m)
+    arr = np.asarray(m)
+    if arr.ndim == 3:
+        arr = arr[..., 0]
+    return arr > 0
+
+
+def _silhouettes(arrs, masks) -> list[np.ndarray]:
+    """The silhouette each check reads: the frame's own silhouette,
+    narrowed to the figure mask where one is in play; the frame's own
+    silhouette exactly as before when not."""
+    if masks is None:
+        return [_mask_of(a) for a in arrs]
+    return [_mask_of(a) & m for a, m in zip(arrs, masks)]
+
+
+def _resolve_figure_masks(arrs, figure_masks, figure_protect):
+    """check_animation's figure masks as boolean arrays, or None when
+    no masked mode was asked for. Supplied masks are read by
+    `_figure_mask_of`; protected colours are derived per frame by the
+    figure keyer's palette read (`figurekey.protect_mask`) — the mask
+    is every pixel wearing the figure's declared colours. A mask that
+    does not fit the frames, or that leaves a frame with no figure at
+    all, is refused in plain words: a masked read over nothing would
+    publish empty measurements wearing a verdict's shape."""
+    if figure_masks is not None and figure_protect is not None:
+        raise ValueError("give figure masks or the figure's protected "
+                         "colours, not both")
+    if figure_protect is not None:
+        from . import figurekey
+        out = [figurekey.protect_mask(Image.fromarray(a, "RGBA"), figure_protect)
+               for a in arrs]
+    elif figure_masks is not None:
+        if len(figure_masks) != len(arrs):
+            raise ValueError(f"{len(figure_masks)} figure mask(s) for "
+                             f"{len(arrs)} frame(s) — one mask per frame, "
+                             f"in order")
+        out = [_figure_mask_of(m) for m in figure_masks]
+    else:
+        return None
+    shape = arrs[0].shape[:2]
+    for i, m in enumerate(out):
+        if m.shape != shape:
+            raise ValueError(f"figure mask {i + 1} is {m.shape[1]}x{m.shape[0]} "
+                             f"against the frames' {shape[1]}x{shape[0]}")
+        if not m.any():
+            raise ValueError(f"the figure mask for frame {i + 1} is empty — "
+                             f"there is no figure to read in it (a supplied "
+                             f"mask with no figure pixels, or protected "
+                             f"colours no pixel wears)")
+    return out
 
 
 def _iou(a: np.ndarray, b: np.ndarray) -> float:
@@ -205,17 +288,19 @@ def _contact_intervals(mask: np.ndarray) -> list[tuple[float, float]]:
     return out
 
 
-def check_foot_slide(frames, *, max_slide: float | None = None) -> dict:
+def check_foot_slide(frames, *, max_slide: float | None = None, masks=None) -> dict:
     """Track the contact patch between neighbouring frames. A matched
     interval (one whose span overlaps the next frame's) that moves further
     than the cap in one step is a jump: the planted foot slid or teleported.
     Frames with no ground contact (an airborne pose, an effect) leave their
-    pairs unmeasured rather than failed."""
+    pairs unmeasured rather than failed. `masks` (per-frame figure masks,
+    as resolved by `check_animation`) narrows the read to the figure's own
+    contact patch."""
     arrs = _frames(frames)
     width = arrs[0].shape[1]
     cap = max(MIN_SLIDE_PX, MAX_SLIDE_SHARE * width) if max_slide is None else float(max_slide)
-    masks = [_mask_of(a) for a in arrs]
-    contacts = [_contact_intervals(m) for m in masks]
+    sils = _silhouettes(arrs, masks)
+    contacts = [_contact_intervals(m) for m in sils]
     drifts: list[float] = []
     problems: list[str] = []
     for i in range(len(arrs) - 1):
@@ -231,25 +316,29 @@ def check_foot_slide(frames, *, max_slide: float | None = None) -> dict:
                                 f"frames {i + 1} and {i + 2} — a planted foot does not move "
                                 f"like that; it slid or teleported")
     measured = len(drifts)
+    measurements = {"contact_steps": measured,
+                    "max_contact_drift_px": max((abs(d) for d in drifts), default=0.0),
+                    "contact_drifts_px": drifts,
+                    "slide_cap_px": round(cap, 1)}
+    if masks is not None:
+        measurements["figure_masked"] = True
     return {"ok": not problems,
-            "measurements": {"contact_steps": measured,
-                             "max_contact_drift_px": max((abs(d) for d in drifts), default=0.0),
-                             "contact_drifts_px": drifts,
-                             "slide_cap_px": round(cap, 1)},
+            "measurements": measurements,
             "problems": problems,
             "note": None if measured else "no frame pair shares a ground contact to track"}
 
 
 # ---------------------------------------------------------------- loop seam
 
-def check_loop_seam(frames, *, loop: bool = True) -> dict:
+def check_loop_seam(frames, *, loop: bool = True, masks=None) -> dict:
     """The wrap step against the clip's own steps. Silhouette change is
     1 - IoU between neighbours; the wrap is gated only for a declared loop
-    — an undeclared clip still gets the measurement."""
+    — an undeclared clip still gets the measurement. `masks` (per-frame
+    figure masks) narrows the silhouettes to the figure."""
     arrs = _frames(frames)
-    masks = [_mask_of(a) for a in arrs]
-    steps = [round(1.0 - _iou(masks[i], masks[i + 1]), 4) for i in range(len(masks) - 1)]
-    wrap = round(1.0 - _iou(masks[-1], masks[0]), 4) if len(masks) > 1 else 0.0
+    sils = _silhouettes(arrs, masks)
+    steps = [round(1.0 - _iou(sils[i], sils[i + 1]), 4) for i in range(len(sils) - 1)]
+    wrap = round(1.0 - _iou(sils[-1], sils[0]), 4) if len(sils) > 1 else 0.0
     problems: list[str] = []
     if loop and steps:
         median = float(np.median(steps))
@@ -258,9 +347,12 @@ def check_loop_seam(frames, *, loop: bool = True) -> dict:
             problems.append(f"the loop pops: the last frame differs from the first by "
                             f"{wrap:.0%} of the silhouette, against a typical step of "
                             f"{median:.0%} inside the clip")
+    measurements = {"step_changes": steps, "wrap_change": wrap,
+                    "median_step_change": round(float(np.median(steps)), 4) if steps else 0.0}
+    if masks is not None:
+        measurements["figure_masked"] = True
     return {"ok": not problems,
-            "measurements": {"step_changes": steps, "wrap_change": wrap,
-                             "median_step_change": round(float(np.median(steps)), 4) if steps else 0.0},
+            "measurements": measurements,
             "problems": problems,
             "note": None if loop else "the clip is not declared a loop; the wrap is measured, not gated"}
 
@@ -310,7 +402,7 @@ def _accent(centres: np.ndarray, shares: np.ndarray):
 
 
 def check_drift(frames, *, reference=None, gate_accent: bool = True,
-                gate_off_palette: bool = True) -> dict:
+                gate_off_palette: bool = True, masks=None) -> dict:
     """Every frame against the reference frame's design: palette drift
     (off-palette share), accent retention, and neighbour silhouette
     agreement. Colour words in problems come from imaging.color, the same
@@ -321,13 +413,20 @@ def check_drift(frames, *, reference=None, gate_accent: bool = True,
     departs from (the accent is covered, new stage colours arrive); either
     gate can be switched off — the measurement is reported either way.
     Neighbour agreement is always gated: frames that share almost no
-    silhouette are different drawings in any kind of clip."""
+    silhouette are different drawings in any kind of clip.
+
+    `masks` (per-frame figure masks) narrows every read to the figure:
+    the palette is the figure's colours, the shares are shares of the
+    figure, and neighbour agreement compares the figure's silhouettes.
+    The reference is the first frame (masked with it) unless one is
+    given separately, in which case the given frame is read by its own
+    silhouette."""
     from .color import colour_name
 
     arrs = _frames(frames)
     ref = arrs[0] if reference is None else _frames([reference])[0]
-    masks = [_mask_of(a) for a in arrs]
-    ref_mask = _mask_of(ref)
+    sils = _silhouettes(arrs, masks)
+    ref_mask = sils[0] if reference is None else _mask_of(ref)
     centres, shares = _palette(ref, ref_mask)
     centres_lab = rgb_to_oklab(centres.astype(np.uint8)).astype(np.float64) if len(centres) else None
     accent = _accent(centres, shares)
@@ -337,7 +436,7 @@ def check_drift(frames, *, reference=None, gate_accent: bool = True,
     accent_shares: list[float] = []
     step_ious: list[float] = []
     problems: list[str] = []
-    for i, (arr, mask) in enumerate(zip(arrs, masks)):
+    for i, (arr, mask) in enumerate(zip(arrs, sils)):
         px = arr[..., :3][mask]
         if not len(px) or centres_lab is None:
             off_shares.append(0.0)
@@ -363,8 +462,8 @@ def check_drift(frames, *, reference=None, gate_accent: bool = True,
                             f"{accent_shares[worst]:.0%} of frame {worst + 1}'s")
     else:
         retention = None
-    for i in range(len(masks) - 1):
-        step_ious.append(round(_iou(masks[i], masks[i + 1]), 4))
+    for i in range(len(sils) - 1):
+        step_ious.append(round(_iou(sils[i], sils[i + 1]), 4))
     if step_ious and min(step_ious) < MIN_STEP_IOU:
         worst = int(np.argmin(step_ious))
         problems.append(f"frames {worst + 1} and {worst + 2} share only "
@@ -380,34 +479,42 @@ def check_drift(frames, *, reference=None, gate_accent: bool = True,
     if not gate_off_palette:
         notes.append("off-palette share is measured, not gated — a scene under "
                      "transformation wears colours the reference frame did not")
+    measurements = {"palette_colours": int(len(centres)),
+                    "off_palette_shares": off_shares,
+                    "accent_colour": colour_name(accent[0]) if accent else None,
+                    "accent_retention": None if retention is None else round(retention, 4),
+                    "accent_shares": accent_shares,
+                    "step_ious": step_ious,
+                    "accent_gated": gate_accent,
+                    "off_palette_gated": gate_off_palette}
+    if masks is not None:
+        measurements["figure_masked"] = True
     return {"ok": not problems,
-            "measurements": {"palette_colours": int(len(centres)),
-                             "off_palette_shares": off_shares,
-                             "accent_colour": colour_name(accent[0]) if accent else None,
-                             "accent_retention": None if retention is None else round(retention, 4),
-                             "accent_shares": accent_shares,
-                             "step_ious": step_ious,
-                             "accent_gated": gate_accent,
-                             "off_palette_gated": gate_off_palette},
+            "measurements": measurements,
             "problems": problems,
             "note": "; ".join(notes) if notes else None}
 
 
 # ---------------------------------------------------------------- islands
 
-def check_islands(frames, *, max_share: float | None = None, gate: bool = True) -> dict:
+def check_islands(frames, *, max_share: float | None = None, gate: bool = True,
+                  masks=None) -> dict:
     """Per frame: silhouette components besides the main body. The gate is
     their total share of the body (ISLAND_MAX_SHARE, or `max_share` when
     given); the counts ride along either way. With `gate=False` the shares
     are measured, not gated — on a composited scene the pieces beside the
     figure (the anvil, the workpiece, the sparks) are set, not strays, and
-    their share is a fact to report rather than a defect to name."""
+    their share is a fact to report rather than a defect to name. With
+    `masks` (per-frame figure masks) the components are the figure's own:
+    set pieces outside the mask are not counted at all, and an island is
+    a piece of the figure that came detached."""
     cap = ISLAND_MAX_SHARE if max_share is None else float(max_share)
     arrs = _frames(frames)
+    sils = _silhouettes(arrs, masks)
     problems: list[str] = []
     per_frame: list[dict] = []
-    for i, arr in enumerate(arrs):
-        sizes = _components(_mask_of(arr))
+    for i, sil in enumerate(sils):
+        sizes = _components(sil)
         body = sizes[0] if sizes else 0
         islands = [s for s in sizes[1:] if s >= ISLAND_MIN_PX]
         share = float(sum(islands) / body) if body else 0.0
@@ -416,11 +523,14 @@ def check_islands(frames, *, max_share: float | None = None, gate: bool = True) 
             problems.append(f"frame {i + 1} has {len(islands)} stray piece(s) beside the "
                             f"figure, together {share:.0%} of its size — specks, a detached "
                             f"limb chunk, or a second figure the frame did not ask for")
+    measurements = {"frames": per_frame,
+                    "max_island_share": max((f["island_share"] for f in per_frame), default=0.0),
+                    "island_cap_share": cap,
+                    "gated": gate}
+    if masks is not None:
+        measurements["figure_masked"] = True
     return {"ok": not problems,
-            "measurements": {"frames": per_frame,
-                             "max_island_share": max((f["island_share"] for f in per_frame), default=0.0),
-                             "island_cap_share": cap,
-                             "gated": gate},
+            "measurements": measurements,
             "problems": problems,
             "note": None if gate else "island share is measured, not gated — the pieces "
                                       "beside the figure are read as part of the scene"}
@@ -517,10 +627,19 @@ def _contrast(arr: np.ndarray, mask: np.ndarray) -> float:
     return float(luma[inside].std())
 
 
-def check_readability(frames, *, sizes=GAME_SIZES) -> dict:
+def _shrink_mask(mask: np.ndarray, width: int, height: int) -> np.ndarray:
+    """A figure mask at a downscaled frame's size (nearest neighbour —
+    the mask is a region, not a picture, so no averaging)."""
+    im = Image.fromarray((mask * 255).astype(np.uint8))
+    return np.asarray(im.resize((width, height), Image.NEAREST)) > 0
+
+
+def check_readability(frames, *, sizes=GAME_SIZES, masks=None) -> dict:
     """Each frame downscaled to the sizes it will be played at: does the
     silhouette survive, and does the figure keep its contrast? Mush that
-    reads fine at full size collapses here."""
+    reads fine at full size collapses here. `masks` (per-frame figure
+    masks) narrows both reads to the figure: the share is the figure's
+    share, and the downscaled mask is the figure's, shrunk with it."""
     arrs = _frames(frames)
     problems: list[str] = []
     per_size: dict[str, dict] = {}
@@ -529,7 +648,7 @@ def check_readability(frames, *, sizes=GAME_SIZES) -> dict:
         contrast_ratios: list[float] = []
         for i, arr in enumerate(arrs):
             im = Image.fromarray(arr, "RGBA")
-            mask = _mask_of(arr)
+            mask = _mask_of(arr) if masks is None else _mask_of(arr) & masks[i]
             native_share = float(mask.mean())
             scale = size / max(arr.shape[:2])
             # BOX is the exact area average — what a pixel at game size
@@ -539,6 +658,8 @@ def check_readability(frames, *, sizes=GAME_SIZES) -> dict:
                                max(1, round(arr.shape[0] * scale))), Image.BOX)
             small_arr = np.asarray(small)
             small_mask = _mask_of(small_arr)
+            if masks is not None:
+                small_mask &= _shrink_mask(masks[i], small_arr.shape[1], small_arr.shape[0])
             small_share = float(small_mask.mean())
             share_ratios.append(round(small_share / native_share, 4) if native_share else 0.0)
             native_contrast = _contrast(arr, mask)
@@ -554,8 +675,12 @@ def check_readability(frames, *, sizes=GAME_SIZES) -> dict:
                                 f"{contrast_ratios[-1]:.0%} of its full-size value — "
                                 f"the figure turns to mush at game size")
         per_size[str(size)] = {"share_ratios": share_ratios, "contrast_ratios": contrast_ratios}
-    return {"ok": not problems, "measurements": {"sizes": per_size},
+    measurements = {"sizes": per_size}
+    if masks is not None:
+        measurements["figure_masked"] = True
+    return {"ok": not problems, "measurements": measurements,
             "problems": problems, "note": None}
+
 
 
 # ---------------------------------------------------------------- the whole check
@@ -566,7 +691,8 @@ CHECKED = ["foot-slide", "loop seam", "palette and accent drift", "neighbour agr
 
 def check_animation(frames, *, loop: bool = False, reference=None,
                     sizes=GAME_SIZES, max_slide: float | None = None,
-                    scene: bool = False, proportions: bool = False) -> dict:
+                    scene: bool = False, proportions: bool = False,
+                    figure_masks=None, figure_protect=None) -> dict:
     """Run every deterministic animation check over an ordered set of
     frames (PIL images or RGBA arrays). `loop` declares the clip loops —
     the wrap step is gated only then. `reference` is the frame the design
@@ -578,16 +704,33 @@ def check_animation(frames, *, loop: bool = False, reference=None,
     proportion-stability check (imaging/keyreg — landmark spread as
     generated, and post-registration residuals against the first frame's
     skeleton) joins the set and gates. It is opt-in so existing callers'
-    verdicts are unchanged. Returns the Verify shape: {ok, fail, checked,
-    message, checks, notProven}."""
+    verdicts are unchanged.
+
+    `figure_masks` (one mask per frame — a PIL mask image or a boolean
+    array) or `figure_protect` (the figure's protected colours, in the
+    figure keyer's spec shapes, derived per frame by
+    `figurekey.protect_mask`) puts the aggregate in the figure-masked
+    mode: every check computes over the figure only, so a composited
+    scene's set pieces are never counted as the figure's strays, colours
+    or contact. The collage check and the opt-in proportions check read
+    the frames as given — a grid is a property of the frame, and keyreg
+    reads its own silhouettes. With no mask in play and no scene
+    declared, frames that are scene-shaped (a frame's largest
+    silhouette mass not even half of everything drawn in it) get no
+    whole-frame verdict at all: the result is a refusal (`refused`
+    true, `ok` false) naming the measured masses and the remedies, with
+    the per-check measurements published as measured. Returns the
+    Verify shape: {ok, fail, checked, message, checks, notProven}."""
     arrs = _frames(frames)
-    checks = {"foot_slide": check_foot_slide(arrs, max_slide=max_slide),
-              "loop_seam": check_loop_seam(arrs, loop=loop),
+    fig = _resolve_figure_masks(arrs, figure_masks, figure_protect)
+    checks = {"foot_slide": check_foot_slide(arrs, max_slide=max_slide, masks=fig),
+              "loop_seam": check_loop_seam(arrs, loop=loop, masks=fig),
               "drift": check_drift(arrs, reference=reference,
-                                   gate_accent=not scene, gate_off_palette=not scene),
-              "islands": check_islands(arrs, gate=not scene),
+                                   gate_accent=not scene, gate_off_palette=not scene,
+                                   masks=fig),
+              "islands": check_islands(arrs, gate=not scene, masks=fig),
               "collage": check_collage(arrs),
-              "readability": check_readability(arrs, sizes=sizes)}
+              "readability": check_readability(arrs, sizes=sizes, masks=fig)}
     checked = list(CHECKED)
     declared = list(ANIM_QA_NOT_PROVEN)
     if proportions:
@@ -596,12 +739,36 @@ def check_animation(frames, *, loop: bool = False, reference=None,
         checked.append("proportion stability (landmark spread and "
                        "post-registration residuals)")
         declared += KEYREG_NOT_PROVEN
+    n = len(arrs)
+    if fig is None and not scene:
+        worst = max((f["island_share"] for f in
+                     checks["islands"]["measurements"]["frames"]), default=0.0)
+        if worst >= SCENE_SHAPE_ISLAND_SHARE:
+            message = (f"The aggregate refuses a lone-figure verdict on these "
+                       f"frames: in the worst frame the pieces beside the "
+                       f"largest silhouette mass total {worst:.0%} of that "
+                       f"mass, so the largest mass is not even half of "
+                       f"everything drawn — a whole-frame verdict would grade "
+                       f"the set, not the figure. The per-check measurements "
+                       f"are published as measured. For a verdict, supply the "
+                       f"figure's masks (figure_masks), name its protected "
+                       f"colours (figure_protect), or declare the frames "
+                       f"scenes (scene=True) to have them measured as scenes.")
+            return {"ok": False, "fail": True, "refused": True,
+                    "checked": checked, "message": message, "frames": n,
+                    "checks": checks, "notProven": not_proven(declared)}
     problems = [p for c in checks.values() for p in c["problems"]]
     ok = not problems
-    n = len(arrs)
     if ok:
         drift = checks["drift"]["measurements"]
-        if scene:
+        if fig is not None:
+            message = (f"The {n} frame(s) hold together, read over the figure only "
+                       f"(figure masks in play): no contact jumps, palette drift "
+                       f"within bounds (worst off-palette share "
+                       f"{max(drift['off_palette_shares'], default=0):.0%}), no stray "
+                       f"islands beside the figure, no grid frames, and the figure "
+                       f"survives at game size.")
+        elif scene:
             islands = checks["islands"]["measurements"]
             message = (f"The {n} frame(s) hold together as a scene: no contact jumps, "
                        f"neighbour agreement holds, no grid frames, and the scene "
@@ -620,6 +787,9 @@ def check_animation(frames, *, loop: bool = False, reference=None,
                             "post-registration residual sits inside the band.")
     else:
         message = "The animation does not hold together: " + "; ".join(problems) + "."
-    return {"ok": ok, "fail": not ok, "checked": checked, "message": message,
-            "frames": n, "checks": checks,
-            "notProven": not_proven(declared)}
+    result = {"ok": ok, "fail": not ok, "checked": checked, "message": message,
+              "frames": n, "checks": checks,
+              "notProven": not_proven(declared)}
+    if fig is not None:
+        result["figure_masked"] = True
+    return result
