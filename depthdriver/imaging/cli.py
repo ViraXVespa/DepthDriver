@@ -349,6 +349,22 @@ def _setup_proportions(p):
     _a(p, "--band", type=float, default=0.0, help="the proportion band as a share (0 = the default, 0.03)")
 
 
+def t_markers(a):
+    import json as _json
+    from . import markergate
+    with open(a.markers, encoding="utf-8") as fh:
+        marks = markergate.load_spec(_json.load(fh))
+    staged = parse_size(a.staged) if a.staged else None
+    return markergate.markers_report(imgio.load(a.image), marks, staged=staged)
+
+
+def _setup_markers(p):
+    p.add_argument("image", help="the generated sprite to gate")
+    _a(p, "--markers", required=True,
+       help="JSON file holding the marker list: a {markers: [...]} spec, or a subject record carrying one")
+    _a(p, "--staged", help="the size the sprite will be staged at, WxH (default: the picture's own size)")
+
+
 def t_key_reg(a):
     from . import keyreg
     frames = [imgio.load(p) for p in a.images]
@@ -1207,6 +1223,7 @@ tool("Compare", "guide-check", "fit a generated frame back onto its guide render
 tool("Compare", "anim-qa", "deterministic QA over a set of animation frames: foot-slide, loop seam, palette and accent drift, stray islands, collage grids, and readability at game size (64/128 px). Not for raw frame-to-frame change counts, use motion; not for fitting a frame to its guide, use guide-check", t_anim_qa, _setup_anim_qa)
 tool("Compare", "proportions", "proportion stability of a character's pose keys against one skeleton: per-key landmarks (crown, shoulder, hip, sole), the spread of the figure's frame share and segment shares as generated, and the post-registration residuals — the gate a warped set cannot pass on its anchors alone. Not for frame-to-frame motion QA, use anim-qa; not for warping the keys onto the master, use key-reg", t_proportions, _setup_proportions)
 tool("Compare", "key-reg", "register a character's pose keys onto the master key's skeleton: landmarks read from each silhouette, each key warped segment by segment onto the master's rows, the landmark table published before and after with the proportion verdicts. Not for measuring stability without warping, use proportions", t_key_reg, _setup_key_reg)
+tool("Compare", "markers", "the marker gate: a generated subject sprite checked against its subject's locked markers (the features that must read, in priority order) at the size it will be staged — rendered at the staged size first, then each marker measured in its region of the figure (colour shares, colour masses, horizontal banding) with per-marker verdicts and their measured basis. The marker list is data, read from a spec file or a subject record carrying one. Not for proportion stability across a key set, use proportions; not for frame-to-frame motion QA, use anim-qa", t_markers, _setup_markers)
 tool("Key and tiles", "seam-proof", "prove a Wang or blob tile set in an atlas tiles exactly: every neighbourhood the set admits, assembled from the atlas and compared pixel for pixel with an independent global render, with seam-versus-interior counts. Not for checking one repeating picture's seam, use seams; not for making the tile set, use wang; not for laying tiles out, use wfc", t_seam_proof, _setup_seam_proof)
 tool("Key and tiles", "seamless", "make a picture tile without a seam. Not for checking a seam, use seams", t_seamless, _setup_seamless)
 tool("Key and tiles", "seams", "check how visible the seam is when a picture repeats. Not for fixing a seam, use seamless", t_seams, lambda p: _image(p))
