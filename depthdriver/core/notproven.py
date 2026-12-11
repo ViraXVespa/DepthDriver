@@ -78,6 +78,16 @@ KEYREG_NOT_PROVEN = [
     "Whether the keys' horizontal proportions agree — registration scales every key's width by its own height ratio and aligns the sole centres; it does not measure or correct a key drawn too wide or too narrow for its height.",
 ]
 
+# The prop-set gate (imaging/propset.py): the pieces of one tracked
+# object measured against the set's declared spec — silhouettes apart,
+# colours as declared, stations as declared, whole and split.
+PROPSET_NOT_PROVEN = [
+    "Whether a viewer can actually track the pieces in motion — the gate measures the stills' silhouettes, colours and stations against the declared spec; tracking is a judgement a person makes on the assembled, moving object.",
+    "Whether the declared spec is the right design — the gate holds the sprites to the spec it is given, so a spec that declares the wrong colours or stations passes sprites that match it.",
+    "Whether a piece is drawn well, or in the set's style beyond its measured colour and silhouette — a crude drawing in the declared colour with a distinct outline passes.",
+    "Which pixels of an assembled picture belong to which piece beyond the colour segmentation — pieces that share a declared colour, or touch in a third colour (an outline, a shadow), are segmented by nearest declared colour, and the boundary that assigns is an approximation.",
+]
+
 # The pose-variant check and loop (imaging/posevar.py): a generated pose
 # variant gated against its master key on proportions and prop scale.
 POSEVAR_NOT_PROVEN = [
