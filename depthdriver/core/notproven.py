@@ -78,6 +78,15 @@ KEYREG_NOT_PROVEN = [
     "Whether the keys' horizontal proportions agree — registration scales every key's width by its own height ratio and aligns the sole centres; it does not measure or correct a key drawn too wide or too narrow for its height.",
 ]
 
+# The marker gate (imaging/markergate.py): a generated subject sprite
+# checked against its subject's locked markers at its staged size.
+MARKERGATE_NOT_PROVEN = [
+    "Whether a marker that measures present actually reads as that feature to a person — the gate measures colour shares, colour masses and banding at the staged size; a red mass of the right size in the right region is evidence for an orb, not the experience of seeing one.",
+    "Whether the marker list itself is the right list — the gate checks the markers it is given, in the order it is given them; a feature nobody declared is a feature nobody checked.",
+    "Whether the sprite is the right subject overall — proportions, pose, and identity beyond the declared markers are other checks' business (the proportion check, anim-qa).",
+    "How the sprite reads in motion or composited into a scene — the gate judges the still at its staged size, not the staged frame in the film.",
+]
+
 # The strip grid check (imaging/stripgrid.py check_strip_grid): whether a
 # frames strip's drawn figures sit on the even grid it will be sliced by.
 STRIP_GRID_NOT_PROVEN = [
