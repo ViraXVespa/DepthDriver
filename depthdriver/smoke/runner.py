@@ -170,6 +170,11 @@ class _VramPoll:
         return None if self._peak is None else round(self._peak / (1024 * 1024))
 
 
+# Bench calls this name. The smoke sweep keeps constructing
+# ``_VramPoll``. The two names are the same poll (issue #971).
+VramPoll = _VramPoll
+
+
 def wait_for_idle(client, wait_s: float, progress) -> bool:
     """True when the ComfyUI queue is empty (or cannot be read — the case run
     itself will surface a dead server). False when it stayed busy past wait_s."""
@@ -435,6 +440,16 @@ def _run_workflow_case(case, game, client, fixture_paths: dict, out_root: Path,
         return done({"verdict": "fail", "measurements": {}, "problems": ["the run saved no video file"],
                      "notProven": []}, [])
     return done(verdicts.judge_picture(out, expect_size=spec["size"], color=case.color), [out])
+
+
+def run_workflow_case(*args, **kwargs):
+    """The judged workflow-case run bench is allowed to call (issue #971).
+
+    The smoke sweep keeps using ``_run_workflow_case``. This looks
+    that function up when it is called, so a test that replaces the
+    private function still reaches a bench run.
+    """
+    return _run_workflow_case(*args, **kwargs)
 
 
 # ---- action cases (through the studio API, the way a person drives it) ---------------

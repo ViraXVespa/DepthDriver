@@ -97,8 +97,8 @@ def _one_run(case, game, client, fixture_paths: dict, out_root: Path, seed: int,
     runner's exceptions folded the way a sweep folds them — a broken run is
     a finding (a fail record), never a sunk batch. A cancel propagates."""
     try:
-        return smoke_runner._run_workflow_case(case, game, client, fixture_paths,
-                                               out_root, cancelled=cancelled, seed=seed)
+        return smoke_runner.run_workflow_case(case, game, client, fixture_paths,
+                                              out_root, cancelled=cancelled, seed=seed)
     except (smoke_runner.CaseInterrupted, ComfyCancelled):
         raise
     except Exception as exc:  # noqa: BLE001 — a broken run is a finding
@@ -153,7 +153,7 @@ def _picture_task(setup, task: str, game, client, fixture_paths, base: Path,
                          "problems": ["ComfyUI stayed busy; the run was not made"]})
             continue
         progress(f"run  {setup.id} {task} seed {seed}")
-        poll = smoke_runner._VramPoll(client)
+        poll = smoke_runner.VramPoll(client)
         poll.start()
         started = time.time()
         out_root = game.wip / "bench" / f"{setup.id}-{task}-{seed}"
@@ -207,7 +207,7 @@ def _tune_task(setup, game, client, base: Path, batch_id: str, store_file: Path,
     edit = tune_mod.comfy_editor(game, type_id="item", step="art", seed=suite.TUNE_SEED,
                                  workflow=setup.id, client=client, cancelled=cancelled)
     progress(f"run  {setup.id} tune (up to {suite.TUNE_TURNS} turns)")
-    poll = smoke_runner._VramPoll(client)
+    poll = smoke_runner.VramPoll(client)
     poll.start()
     started = time.time()
     try:
