@@ -940,6 +940,68 @@ class ServerSubstrate(unittest.TestCase):
         self.assertEqual(got["checkout"], "a" * 40)
         self.assertFalse(got["write"])
 
+    def _state(self, **over):
+        """A state probe's answer, current and clean unless overridden."""
+        state = {"head": "a" * 40, "branch": "main", "detached": False,
+                 "dirty": False, "changed": 0, "origin_main": "a" * 40,
+                 "behind": 0, "ahead": 0}
+        state.update(over)
+        return state
+
+    def test_server_info_reports_a_current_checkout(self):
+        server = Server(self.backend, stamp=lambda: "a" * 40,
+                        state=lambda: self._state())
+        got = self.call(server, "server_info")
+        self.assertEqual(got["branch"], "main")
+        self.assertFalse(got["detached"])
+        self.assertFalse(got["dirty"])
+        self.assertEqual(got["behind"], 0)
+        self.assertEqual(got["ahead"], 0)
+        self.assertTrue(got["current"])
+        self.assertIn("matches origin/main", got["words"])
+
+    def test_server_info_names_a_lagging_checkout_with_its_count(self):
+        server = Server(self.backend, stamp=lambda: "a" * 40,
+                        state=lambda: self._state(behind=3,
+                                                  origin_main="b" * 40))
+        got = self.call(server, "server_info")
+        self.assertEqual(got["behind"], 3)
+        self.assertFalse(got["current"])
+        self.assertIn("3 commits behind origin/main", got["words"])
+        self.assertIn("restart the server", got["words"])
+
+    def test_server_info_names_detached_and_dirty(self):
+        server = Server(self.backend, stamp=lambda: "a" * 40,
+                        state=lambda: self._state(branch=None, detached=True,
+                                                  dirty=True, changed=2))
+        got = self.call(server, "server_info")
+        self.assertTrue(got["detached"])
+        self.assertIsNone(got["branch"])
+        self.assertTrue(got["dirty"])
+        self.assertEqual(got["changed"], 2)
+        self.assertIn("no branch", got["words"])
+        self.assertIn("2 uncommitted changes", got["words"])
+
+    def test_server_info_is_honest_when_origin_cannot_be_compared(self):
+        server = Server(self.backend, stamp=lambda: "a" * 40,
+                        state=lambda: self._state(origin_main=None,
+                                                  behind=None, ahead=None))
+        got = self.call(server, "server_info")
+        self.assertIsNone(got["origin_main"])
+        self.assertIsNone(got["behind"])
+        self.assertIsNone(got["current"])
+        self.assertIn("cannot compare the checkout with origin", got["words"])
+
+    def test_serve_announces_a_lagging_checkout_on_stderr(self):
+        err = io.StringIO()
+        out = io.StringIO()
+        req = {"jsonrpc": "2.0", "id": 1, "method": "ping"}
+        code = serve(self.backend, inp=io.StringIO(json.dumps(req) + "\n"),
+                     out=out, err=err, stamp=lambda: "c" * 40,
+                     state=lambda: self._state(behind=5))
+        self.assertEqual(code, 0)
+        self.assertIn("5 behind origin/main", err.getvalue())
+
     def test_serve_announces_its_substrate_on_stderr(self):
         err = io.StringIO()
         out = io.StringIO()
