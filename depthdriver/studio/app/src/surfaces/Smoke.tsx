@@ -598,10 +598,20 @@ export function Smoke() {
   // whenever the review node stands. A separate legend line in
   // Status would break C2; the verdict line is C2 furniture and
   // its wording is free — the round-5 owed clause's precedent.
-  // The same condition the results head's own key sentence uses:
-  // both oranges standing.
-  const barKey = counts.look && counts.stale
-    ? " In the bar, solid orange is needs a look; woven orange is out of date."
+  // The key is completed (issue #1050): green and red stood keyed
+  // nowhere on the collapsed screen — the drawer's chips pair
+  // each category with its dot, but the chips are not rendered
+  // until the drawer opens. The sentence now names every segment
+  // that stands, each clause standing while its segment stands —
+  // the oranges' own condition, generalised — in the one sentence.
+  const barKeyClauses = [
+    counts.passed ? "green is passed" : null,
+    counts.failed ? "red is failed" : null,
+    counts.look ? "solid orange is needs a look" : null,
+    counts.stale ? "woven orange is out of date" : null,
+  ].filter((c): c is string => c !== null);
+  const barKey = barKeyClauses.length
+    ? ` In the bar, ${barKeyClauses.join("; ")}.`
     : "";
   // The still-to-run clause names its frame (issue #1050): the
   // figure is the owed set's not-run + out-of-date part, and the
