@@ -91,6 +91,13 @@
 .smoke-surface .fdot.tone-fail { --tone: var(--fail); }
 .smoke-surface .fdot.tone-run { --tone: var(--run); }
 .smoke-surface .fdot.tone-unknown { --tone: var(--unknown); }
+/* The boolean toggle's on-marker (issue #1050): a filled dot in
+   the chip's own lit colour, standing only while the toggle is
+   on — present or absent, never a state word (the word stays cut,
+   issue #1048). The category chips' dots teach the idiom on the
+   same screen: a dot names a state. */
+.smoke-surface .smoke-chip-dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%;
+  background: var(--ember); flex: none; }
 
 /* The top area (C2 + C6): the progress-and-view area — Status
    (the watcher line at the top, the verdict, the one combined bar,
