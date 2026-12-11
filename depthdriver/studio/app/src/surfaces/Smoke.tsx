@@ -603,9 +603,15 @@ export function Smoke() {
   const barKey = counts.look && counts.stale
     ? " In the bar, solid orange is needs a look; woven orange is out of date."
     : "";
+  // The still-to-run clause names its frame (issue #1050): the
+  // figure is the owed set's not-run + out-of-date part, and the
+  // clause says so — "22 still to run of the 32 owed" — instead of
+  // standing as a second headline number a reader must reconcile
+  // against the watcher line's list by reverse-engineering it. The
+  // clause replaces the old segment in place; no line is added.
   const verdictRest = allClear
     ? `${counts.eyes ? ` · ${counts.eyes} need your eyes` : ""}.${practice}${barKey}`
-    : `${counts.eyes ? ` · ${counts.eyes} need your eyes` : ""}${still ? ` · ${still} still to run` : ""}.${practice}${barKey}`;
+    : `${counts.eyes ? ` · ${counts.eyes} need your eyes` : ""}${still ? ` · ${still} still to run of the ${counts.owed} owed` : ""}.${practice}${barKey}`;
   const lastRunAt = rows.reduce<string | null>(
     (last, r) => (r.entry?.at && (last === null || r.entry.at > last) ? r.entry.at : last),
     null,
