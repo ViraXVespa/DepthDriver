@@ -575,10 +575,23 @@ export function Smoke() {
   // nothing). The clause states the difference on the line itself,
   // in every form the line takes (the status sentences below and
   // the heartbeat forms all build on this one owedWords).
+  // Each part of the decomposition stands exactly while its own
+  // count is non-zero (issue #1052): the first form gated the whole
+  // clause on the rerun part, so a zero still-to-run printed with
+  // equal billing ("the 0 out of date or not run yet, and 12 that
+  // failed…") while a zero rerun suppressed the clause entirely
+  // and left a standing still-to-run part unnamed. Every owed row
+  // lands in one part or the other (still-to-run, or the rerun
+  // difference), so while anything is owed at least one part
+  // stands; at zero owed the plain form stands alone.
   const stillToRun = counts.notrun + counts.stale;
   const rerunCount = counts.owed - stillToRun;
-  const owedWords = rerunCount > 0
-    ? `${counts.owed} owed a run — the ${stillToRun} out of date or not run yet, and ${rerunCount} that failed and will be run again`
+  const owedParts = [
+    stillToRun ? `the ${stillToRun} out of date or not run yet` : null,
+    rerunCount ? `${rerunCount} that failed and will be run again` : null,
+  ].filter((p): p is string => p !== null);
+  const owedWords = owedParts.length
+    ? `${counts.owed} owed a run — ${owedParts.join(", and ")}`
     : `${counts.owed} owed a run`;
   // The running case's plain-words purpose rides the watcher line
   // (issue #1042): the case's name alone can be catalogue jargon
