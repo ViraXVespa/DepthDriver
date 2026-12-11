@@ -3129,6 +3129,7 @@ class TerritoryCaseTests(unittest.TestCase):
         'action:smooth': 'edfebeebc9a0aebf',
         'action:cutout': '3689ac236b71f4f6',
         'action:i2v': 'f85922483fd1c800',
+    }
 
     # The fingerprint action:flatanim carried until the #1141
     # ring-referenced plate silhouette changed the strip judge's
