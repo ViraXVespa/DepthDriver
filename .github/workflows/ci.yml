@@ -143,6 +143,13 @@ jobs:
   # of one after the other; the wait is the slower suite, not both added.
   e2e-minigame:
     runs-on: ubuntu-latest
+    # The skip-verdict step below posts a companion check run
+    # (issue #1002), which takes checks: write; a job-level block
+    # replaces the workflow's permissions, so contents: read is
+    # restated.
+    permissions:
+      contents: read
+      checks: write
     steps:
       - uses: actions/checkout@v4
         with:
@@ -160,6 +167,42 @@ jobs:
             echo "run=true" >> "$GITHUB_OUTPUT"
           else
             echo "run=$(python tools/affected_tests.py --base ${{ github.event.pull_request.base.sha }} --e2e-needed)" >> "$GITHUB_OUTPUT"
+          fi
+      # The skip verdict, where a reviewer actually looks (issue
+      # #1002): when the suite does not run, this job still succeeds
+      # — that is the #894 gating, unchanged — but its green must
+      # not read as a pass. This step writes the verdict into the
+      # job summary (the tools/claims.py idiom), raises a warning
+      # annotation, and posts a companion check run named
+      # "e2e-minigame — SKIPPED (not run)" with the skipped conclusion,
+      # so the checks list itself shows a grey skipped entry beside
+      # this job's green. A job cannot rename itself at runtime,
+      # so the suffix rides on the companion run.
+      - name: Report the skip (the suite did not run)
+        if: steps.affected.outputs.run == 'false'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          {
+            echo "## SKIPPED — the e2e suite did not run"
+            echo
+            echo "This change touches neither the studio nor the e2e run itself (tools/affected_tests.py --e2e-needed, issue #894), so the suite was not run. This job's green check means \"not needed for this change\", not \"passed\". The suite runs in full on pushes to main, in the nightly, and on any change that touches its inputs."
+          } >> "$GITHUB_STEP_SUMMARY"
+          echo "::warning title=e2e-minigame SKIPPED::The e2e suite did not run for this change (the #894 gate); this job's green check is a skip, not a pass (issue #1002)."
+          head_sha="${{ github.event.pull_request.head.sha }}"
+          if [ -z "$head_sha" ]; then head_sha="${{ github.sha }}"; fi
+          payload="$RUNNER_TEMP/skip-check-run-e2e-minigame.json"
+          jq -n \
+            --arg name "e2e-minigame — SKIPPED (not run)" \
+            --arg head_sha "$head_sha" \
+            --arg details_url "${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}/attempts/${{ github.run_attempt }}" \
+            --arg external_id "skip-${{ github.run_id }}-${{ github.run_attempt }}-e2e-minigame" \
+            --arg title "SKIPPED — the e2e suite did not run" \
+            --arg summary "The #894 gate (tools/affected_tests.py --e2e-needed) found nothing in this change for the suite to run against, so the e2e-minigame job succeeded without running it. Its green check is this skip, not a pass; the job summary carries the full verdict (issue #1002)." \
+            '{name: $name, head_sha: $head_sha, status: "completed", conclusion: "skipped", details_url: $details_url, external_id: $external_id, output: {title: $title, summary: $summary}}' \
+            > "$payload"
+          if ! gh api "repos/${{ github.repository }}/check-runs" --method POST --input "$payload" > /dev/null; then
+            echo "The companion SKIPPED check run could not be posted (the token may lack checks: write, e.g. on a fork PR); the job summary above still carries the verdict."
           fi
       # A hand-rolled pip cache, not setup-python's: that one's save step
       # fails the job when a skipped suite means pip never ran and its
@@ -200,6 +243,13 @@ jobs:
 
   e2e-starter:
     runs-on: ubuntu-latest
+    # The skip-verdict step below posts a companion check run
+    # (issue #1002), which takes checks: write; a job-level block
+    # replaces the workflow's permissions, so contents: read is
+    # restated.
+    permissions:
+      contents: read
+      checks: write
     steps:
       - uses: actions/checkout@v4
         with:
@@ -214,6 +264,42 @@ jobs:
             echo "run=true" >> "$GITHUB_OUTPUT"
           else
             echo "run=$(python tools/affected_tests.py --base ${{ github.event.pull_request.base.sha }} --e2e-needed)" >> "$GITHUB_OUTPUT"
+          fi
+      # The skip verdict, where a reviewer actually looks (issue
+      # #1002): when the suite does not run, this job still succeeds
+      # — that is the #894 gating, unchanged — but its green must
+      # not read as a pass. This step writes the verdict into the
+      # job summary (the tools/claims.py idiom), raises a warning
+      # annotation, and posts a companion check run named
+      # "e2e-starter — SKIPPED (not run)" with the skipped conclusion,
+      # so the checks list itself shows a grey skipped entry beside
+      # this job's green. A job cannot rename itself at runtime,
+      # so the suffix rides on the companion run.
+      - name: Report the skip (the suite did not run)
+        if: steps.affected.outputs.run == 'false'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          {
+            echo "## SKIPPED — the e2e suite did not run"
+            echo
+            echo "This change touches neither the studio nor the e2e run itself (tools/affected_tests.py --e2e-needed, issue #894), so the suite was not run. This job's green check means \"not needed for this change\", not \"passed\". The suite runs in full on pushes to main, in the nightly, and on any change that touches its inputs."
+          } >> "$GITHUB_STEP_SUMMARY"
+          echo "::warning title=e2e-starter SKIPPED::The e2e suite did not run for this change (the #894 gate); this job's green check is a skip, not a pass (issue #1002)."
+          head_sha="${{ github.event.pull_request.head.sha }}"
+          if [ -z "$head_sha" ]; then head_sha="${{ github.sha }}"; fi
+          payload="$RUNNER_TEMP/skip-check-run-e2e-starter.json"
+          jq -n \
+            --arg name "e2e-starter — SKIPPED (not run)" \
+            --arg head_sha "$head_sha" \
+            --arg details_url "${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}/attempts/${{ github.run_attempt }}" \
+            --arg external_id "skip-${{ github.run_id }}-${{ github.run_attempt }}-e2e-starter" \
+            --arg title "SKIPPED — the e2e suite did not run" \
+            --arg summary "The #894 gate (tools/affected_tests.py --e2e-needed) found nothing in this change for the suite to run against, so the e2e-starter job succeeded without running it. Its green check is this skip, not a pass; the job summary carries the full verdict (issue #1002)." \
+            '{name: $name, head_sha: $head_sha, status: "completed", conclusion: "skipped", details_url: $details_url, external_id: $external_id, output: {title: $title, summary: $summary}}' \
+            > "$payload"
+          if ! gh api "repos/${{ github.repository }}/check-runs" --method POST --input "$payload" > /dev/null; then
+            echo "The companion SKIPPED check run could not be posted (the token may lack checks: write, e.g. on a fork PR); the job summary above still carries the verdict."
           fi
       # A hand-rolled pip cache, not setup-python's: that one's save step
       # fails the job when a skipped suite means pip never ran and its
