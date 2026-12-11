@@ -131,6 +131,12 @@ export interface SmokeEntry {
   fail_request?: SmokeRequest;
   review?: EntryReview;
   notProven?: string[];
+  /** The run's fingerprint parts, as the ledger recorded them
+   * (runner.py writes fingerprint_parts(case) onto the entry): the
+   * judge part is the judge's identity, whose `kind` names the
+   * judge that read the run — the key the near-black note's
+   * register keys on (#1060). */
+  parts?: { judge?: { kind?: string } };
 }
 
 export interface SmokeAsk {
