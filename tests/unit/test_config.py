@@ -108,6 +108,40 @@ class Loading(unittest.TestCase):
         finally:
             cleanup(game)
 
+    def test_starter_animation_steps_ship_their_own_recipes(self):
+        # An animation step with no recipe composes a packet of the style
+        # lock and the type line only (issue #1021). Every starter type
+        # that declares the step ships its own words: the shared negative
+        # and the flat magenta stage, and a pose that is not another
+        # type's pose.
+        game = fresh_game(TEMPLATE)
+        try:
+            cfg = game / "depthdriver.toml"
+            cfg.write_text(cfg.read_text().replace("{name}", "T"))
+            g = load_game(game)
+            types = ["character", "boss", "enemy", "sub-boss", "npc"]
+            prompts = {}
+            for type_id in types:
+                self.assertIn("animation", g.steps(type_id), type_id)
+                recipe = g.recipe(type_id, "animation")
+                self.assertIsNotNone(recipe, type_id)
+                self.assertEqual(validate(recipe, "recipe", type_id), [])
+                self.assertEqual(recipe["role"], "isolated")
+                self.assertIn("flat magenta background", recipe["prompt"])
+                self.assertIn("even light", recipe["prompt"])
+                self.assertEqual(
+                    recipe["negative"],
+                    "extra subject, crowd, collage, scenery, white background, "
+                    "text, letters, watermark, border, frame, blurry")
+                prompts[type_id] = recipe["prompt"]
+            self.assertEqual(len(set(prompts.values())), len(types))
+            self.assertIn("plain proportions", prompts["character"])
+            self.assertIn("ready stance", prompts["boss"])
+            self.assertIn("crouched", prompts["enemy"])
+            self.assertIn("Larger than a normal foe", prompts["sub-boss"])
+        finally:
+            cleanup(game)
+
     def test_template_smooth_steps_have_views(self):
         # smooth reads its per-view prompts from the step recipe's `views:`
         # block and refuses in plain words without one (drivers/views).

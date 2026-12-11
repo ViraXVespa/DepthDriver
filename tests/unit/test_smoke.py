@@ -2614,7 +2614,7 @@ class TerritoryCaseTests(unittest.TestCase):
     moves an action case's fingerprint, these tests fail, which is the
     moment to stop and think about the ledger, not to update the pins.
 
-    The pins have moved exactly twenty times since, deliberately, and
+    The pins have moved exactly twenty-seven times since, deliberately, and
     each move is recorded here rather than smoothed over. The first was the
     currency fix (issues #346/#347/#386, PR #389), which grew what an
     action case's fingerprint covers — the fixture material it feeds,
@@ -3059,6 +3059,18 @@ class TerritoryCaseTests(unittest.TestCase):
     stale and are owed one re-run. The old values are kept
     below as PRE_949_ACTION_FINGERPRINTS so that read is
     pinned too.
+
+    The twenty-seventh move is two cases', and it is the recipe
+    file that arrived: action:cutout and action:i2v (issue
+    #1021). Both run on the character type's animation step, and
+    that step had no recipe, so the fingerprint hashed the
+    missing file. The starter now ships the step's recipe, and
+    a recipe being written is part of what the case runs
+    through, so both fingerprints moved and no other baseline
+    case's did. Entries the laptop recorded under the old ones
+    read stale and are owed one re-run under the recipe as it
+    now stands. The old values are kept below as
+    PRE_1021_ACTION_FINGERPRINTS so that read is pinned too.
     """
 
     PIECE_ID = "action:generate@customization/piece"
@@ -3184,8 +3196,8 @@ class TerritoryCaseTests(unittest.TestCase):
         'action:preview': 'ebc2d741fa17e337',
         'action:smooth': '781524ef39bed364',
         'action:flatanim': 'c8cc3ea0c5edf006',
-        'action:cutout': '09f3be683b2d3354',
-        'action:i2v': 'cf3079563a1e50b9',
+        'action:cutout': 'ee33ac9e6fcbe40f',
+        'action:i2v': 'fcdc3fdd3a4acebc',
         'action:pixel': '4c0980de0295839f',
         'action:frame': '12cb5c6030b2f01c',
         'action:majority-vote': '3644946ef7e2ec3b',
@@ -3198,6 +3210,16 @@ class TerritoryCaseTests(unittest.TestCase):
         'action:material-maps': '35c0d2a0203b7b23',
         'action:correct': '67b846034bb073d2',
         'action:proportion': '1266df36a24cfcca',
+    }
+
+    # The fingerprints action:cutout and action:i2v carried until
+    # the character animation step gained its recipe (issue #1021).
+    # Both cases run through that file, which the fingerprint
+    # hashed as missing. Entries the laptop recorded under these
+    # read stale and are owed one re-run.
+    PRE_1021_ACTION_FINGERPRINTS = {
+        'action:cutout': '09f3be683b2d3354',
+        'action:i2v': 'cf3079563a1e50b9',
     }
 
     # The fingerprints the reviewed action cases carried until the
@@ -3622,6 +3644,18 @@ class TerritoryCaseTests(unittest.TestCase):
         (issue #949) read stale: the review's identity includes that
         reader, and the check judge reaches it too."""
         old = self.PRE_949_ACTION_FINGERPRINTS
+        doc = {"schema": ledger_mod.SCHEMA, "cases": {
+            case_id: self._entry(fp, "pass") for case_id, fp in old.items()}}
+        self.assertEqual(ledger_mod.validate_doc(doc), [])
+        cov = coverage_mod.coverage(doc)
+        for case_id in old:
+            self.assertEqual(cov["cases"][case_id], "stale", case_id)
+
+    def test_entries_recorded_before_the_1021_animation_recipe_read_stale(self):
+        """action:cutout and action:i2v entries from before the
+        character animation recipe (issue #1021) read stale: both
+        cases hash that recipe file, which was missing."""
+        old = self.PRE_1021_ACTION_FINGERPRINTS
         doc = {"schema": ledger_mod.SCHEMA, "cases": {
             case_id: self._entry(fp, "pass") for case_id, fp in old.items()}}
         self.assertEqual(ledger_mod.validate_doc(doc), [])
