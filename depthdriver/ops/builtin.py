@@ -447,24 +447,50 @@ def _anim_qa(ctx, im, frames, loop, scene):
     return animqa.check_animation(sliced, loop=bool(loop), scene=bool(scene))
 
 
-@op("proportions", "Check proportion stability", "Measure a character's pose keys against one skeleton: per-key landmarks (crown, shoulder, hip, sole) read from each key's silhouette, the spread of the figure's frame share and segment shares across the set as generated, and — the decisive gate — the post-registration residuals: every key re-measured after warping onto the master and compared with it, so a set whose shapes still wander after registration fails in plain words with the residual numbers. No model is used.", G, [
+def _keyreg_features(feature_colors, feature_name, feature_landmark, feature_tolerance):
+    """The feature params as a keyreg feature list, or None when no
+    feature colour was named (the silhouette alone is read)."""
+    from depthdriver.imaging import keyreg
+    if not feature_colors:
+        return None
+    return [keyreg.feature(feature_name or "feature",
+                           [c for c in str(feature_colors).split(";") if c.strip()],
+                           landmark=feature_landmark or "shoulder",
+                           tolerance=int(feature_tolerance or 0))]
+
+
+_FEATURE_PARAMS = [
+    P("feature_colors", "text", "", "colours marking a landmark feature, as R,G,B triples joined by ';' — a subject's skin tones, say (empty = read the silhouette only)"),
+    P("feature_name", "text", "feature", "the feature's name, carried in the landmark table's provenance"),
+    P("feature_landmark", "text", "shoulder", "which line the feature's band edge reads: shoulder or hip"),
+    P("feature_tolerance", "int", 0, "how far a pixel's colour may sit from a named colour, per channel (0 = exact)")]
+
+
+@op("proportions", "Check proportion stability", "Measure a character's pose keys against one skeleton: per-key landmarks (crown, shoulder, hip, sole) read from each key's silhouette — or from caller-named feature colours (a subject's skin tones) whose band edge is the line — the spread of the figure's frame share and segment shares across the set as generated, and — the decisive gate — the post-registration residuals: every key re-measured after warping onto the master and compared with it, so a set whose shapes still wander after registration fails in plain words with the residual numbers. Every shoulder and hip line carries its provenance, and a line that is only a fallback estimate is named as one. No model is used.", G, [
     P("master", "int", 0, "which key is the master skeleton (0 = the first)"),
-    P("band", "float", 0.0, "the proportion band as a share (0 = the default, 0.03)")], takes="pictures", makes="data", cli="dd img proportions")
-def _proportions(ctx, ims, master, band):
+    P("band", "float", 0.0, "the proportion band as a share (0 = the default, 0.03)")] + _FEATURE_PARAMS, takes="pictures", makes="data", cli="dd img proportions")
+def _proportions(ctx, ims, master, band, feature_colors, feature_name,
+                 feature_landmark, feature_tolerance):
     from depthdriver.imaging import keyreg
     try:
-        return keyreg.proportions_report(ims, master=int(master),
-                                         max_spread=float(band) or None)
+        return keyreg.proportions_report(
+            ims, master=int(master), max_spread=float(band) or None,
+            features=_keyreg_features(feature_colors, feature_name,
+                                      feature_landmark, feature_tolerance))
     except ValueError as exc:
         raise OpError(str(exc)) from None
 
 
-@op("key-reg", "Register keys to one skeleton", "Warp a character's pose keys onto the master key's skeleton: landmarks (crown, shoulder, hip, sole) are read from each key's silhouette, each key is scaled to the master's height and warped segment by segment onto the master's landmark rows. The facts carry the per-key landmark table before and after and the proportion check's verdicts on both sets — registration aligns proportions; a key whose shapes still wander after it is named by the check, not certified by the warp. No model is used.", G, [
-    P("master", "int", 0, "which key is the master skeleton (0 = the first)")], takes="pictures", cli="dd img key-reg")
-def _key_reg(ctx, ims, master):
+@op("key-reg", "Register keys to one skeleton", "Warp a character's pose keys onto the master key's skeleton: landmarks (crown, shoulder, hip, sole) are read from each key's silhouette — or from caller-named feature colours (a subject's skin tones) whose band edge is the line — each key is scaled to the master's height and warped segment by segment onto the master's landmark rows. The facts carry the per-key landmark table before and after and the proportion check's verdicts on both sets — registration aligns proportions; a key whose shapes still wander after it is named by the check, not certified by the warp. No model is used.", G, [
+    P("master", "int", 0, "which key is the master skeleton (0 = the first)")] + _FEATURE_PARAMS, takes="pictures", cli="dd img key-reg")
+def _key_reg(ctx, ims, master, feature_colors, feature_name,
+             feature_landmark, feature_tolerance):
     from depthdriver.imaging import keyreg
     try:
-        out, report = keyreg.register_keys(ims, master=int(master))
+        out, report = keyreg.register_keys(
+            ims, master=int(master),
+            features=_keyreg_features(feature_colors, feature_name,
+                                      feature_landmark, feature_tolerance))
     except ValueError as exc:
         raise OpError(str(exc)) from None
     return OpResult(list(out), report)
@@ -480,6 +506,25 @@ def _faces(ctx, ims, master):
         raise OpError(str(exc)) from None
 
 
+@op("prop-set", "Gate a prop set", "Measure the separate sprites of one tracked object (a weapon's pieces) against the set's declared spec, given as JSON in the spec setting: one entry per piece in the pictures' order — name, colour anchor, optional accent colour with its minimum share, expected share of the set's total area, station along the assembled object. Each piece's silhouette and colour are measured (against its own anchor and every other piece's, so swapped colours fail), every pair of silhouettes must clear a shape-distance floor, and each piece's area share must land inside its band. The gate a generated prop set answers to after generate + snap, in a recipe chain or under tune. No model is used.", G, [
+    P("spec", "text", "", "the set's declaration as JSON: {\"pieces\": [{name, colour, accent?, accent_min?, area_share, station}, ...]}"),
+    P("anchor_min", "float", 0.0, "floor for a piece's share of pixels near its declared colour (0 = the default, 0.50)"),
+    P("shape_min", "float", 0.0, "floor for pairwise silhouette distance (0 = the default, 0.25)"),
+    P("area_band", "float", 0.0, "band for a piece's share of the set's area (0 = the default, 0.10)")], takes="pictures", makes="data", cli="dd img prop-set")
+def _prop_set(ctx, ims, spec, anchor_min, shape_min, area_band):
+    import json
+    from depthdriver.imaging import propset
+    try:
+        declared = json.loads(spec) if spec else {}
+    except ValueError as exc:
+        raise OpError(f"the prop-set spec is not JSON: {exc}") from None
+    try:
+        return propset.prop_set_report(ims, declared,
+                                       anchor_min=float(anchor_min) or None,
+                                       shape_min=float(shape_min) or None,
+                                       area_band=float(area_band) or None)
+    except ValueError as exc:
+        raise OpError(str(exc)) from None
 @op("pose-variant", "Check a pose variant", "Gate the second picture against the first (its master key) as a pose variant of the same character: the figure's proportions through the key registration gate, and — when the prop's colours are named — the held prop's scale: its head width, head height and length as ratios of the figure's height on both pictures, each deviation from the master's gated. The edit route's redraws lose prop scale silently (a head drawn at 1.76x the master's ratio passed as a pose); this check names it with both numbers. Generation itself is the dd img pose-variant loop's, not a chain step's. No model is used.", G, [
     P("prop_name", "text", "", "the held prop's name, for the report's words"),
     P("prop_head", "text", "", "the prop head's colours, comma-joined #rrggbb (several shades ;-joined)"),
