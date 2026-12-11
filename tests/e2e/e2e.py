@@ -189,6 +189,13 @@ class Run:
                     self.make(sid, m["id"])
 
     def step(self, name: str, fn, needs: tuple[str, ...] = ()) -> None:
+        # The house shape for scenarios (issue #995): a check that stands
+        # on its own is its own step, so one run returns the scenario's
+        # full failure list with each check's own pass/fail in the tally,
+        # instead of the first broken thing per step. A check that
+        # genuinely builds on an earlier check's state stays sequenced —
+        # in one step with it, or as its own step declaring the dependency
+        # here — and the dependency is the exception, visible as such.
         # A step whose prerequisite step failed (or was itself skipped) is
         # marked skipped instead of running against the state the prerequisite
         # was to create and failing again with a secondary error (issue #999).
