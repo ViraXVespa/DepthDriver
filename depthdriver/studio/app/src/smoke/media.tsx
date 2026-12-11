@@ -35,16 +35,58 @@ export function artifactsOf(entry: SmokeEntry | null | undefined): ArtifactRef[]
 // number and no label — and the word carries that certification,
 // where "is" stated a bare property a stranger could read as the
 // display's failure. It is true of a given and a made alike.
+//
+// Round 11 (issue #1060) keys the note's register to the kind of
+// judge that read the run: the verification's census found every
+// measured OUTPUT under the line was a kind whose success shape
+// is mostly dark — a mask, a material map, an outline, a frame, a
+// normal map — and no picture-judged output stood there. A bare
+// measured fact standing alone in the caption position reads as
+// the picture's one salient property, and on those kinds the
+// property a stranger takes from it is failure. So on an output
+// of a dark-by-form kind the note names the kind's form beside
+// the measurement — a fact about the kind, true whether this
+// instance passed or failed. The note never grades the instance:
+// an empty mask is the same kind wearing a failure its own judge
+// names in words, and the case's badge carries the verdict.
+// Picture-judged outputs and every given picture keep the bare
+// sentence, where it does its round-9 work.
 export const NEAR_BLACK_BRIGHTNESS_MEAN = 48;
 
-export function nearBlackNote(ref: ArtifactRef): ReactNode {
+// The judge kind a run's entry records — the identity part its
+// fingerprint carries (judgeid.part: {"kind", ...}), riding the
+// payload on every entry.
+export function judgeKindOf(entry: SmokeEntry | null | undefined): string | undefined {
+  return entry?.parts?.judge?.kind || undefined;
+}
+
+// The dark-by-form kinds and the form each one's note names —
+// the census set of round 11's verification. Kinds outside the
+// set carry no form words: their darkness is not their shape.
+const DARK_FORM_WORDS: Record<string, string> = {
+  mask: "A mask is black wherever it found nothing.",
+  material:
+    "A material map is data about a surface — its shades are values, not a picture of it.",
+  outline: "An outline is a few lines on an empty ground — the ground is most of the picture.",
+  frame:
+    "A framed picture stands centred on its canvas — the empty canvas around it is most of the picture.",
+  normal:
+    "A normal map's colours name the directions a surface faces — dark there is a direction, not a shadow.",
+};
+
+export function nearBlackNote(ref: ArtifactRef, judgeKind?: string): ReactNode {
   if (
     ref.kind !== "image" ||
     typeof ref.brightness_mean !== "number" ||
     ref.brightness_mean >= NEAR_BLACK_BRIGHTNESS_MEAN
   )
     return null;
-  return <p className="smoke-dark-note">This picture measures near-black.</p>;
+  const form = judgeKind ? DARK_FORM_WORDS[judgeKind] : undefined;
+  return (
+    <p className="smoke-dark-note">
+      This picture measures near-black.{form ? ` ${form}` : ""}
+    </p>
+  );
 }
 
 // One artifact's view, by kind: a picture stands as the picture; a
@@ -53,8 +95,11 @@ export function nearBlackNote(ref: ArtifactRef): ReactNode {
 // video a player with a poster frame where the run kept one; a text
 // file is a download link — its content is never loaded by the page;
 // anything else is a named download. A file that is not there
-// anymore says so in words — never a broken image.
-export function artifactView(ref: ArtifactRef): ReactNode {
+// anymore says so in words — never a broken image. The judge kind
+// is passed only by the paths that render a run's OUTPUTS, so the
+// near-black note's kind register can never land on a given
+// picture: inputs render through inputView, which passes none.
+export function artifactView(ref: ArtifactRef, judgeKind?: string): ReactNode {
   if (!ref.exists) {
     return (
       <p className="smoke-shot-name text-[13px] text-ink-2">
@@ -68,7 +113,7 @@ export function artifactView(ref: ArtifactRef): ReactNode {
         <a href={ref.url} target="_blank" rel="noreferrer">
           <img className="smoke-img" src={ref.url} alt={ref.name} loading="lazy" />
         </a>
-        {nearBlackNote(ref)}
+        {nearBlackNote(ref, judgeKind)}
       </>
     );
   }
@@ -123,6 +168,24 @@ function MeshFold({ ref_ }: { ref_: ArtifactRef }) {
   );
 }
 
+// The Made head's words: the case's label, and — on a mask-judged
+// case — the ask's name after it (issue #1060): "Made — Find a
+// named part (SAM 3): the head". The named part is a field
+// (row.ask.prompt), and the mask is the one judge whose own
+// notProven states the placement is judged by the cutout built on
+// the mask, "or by eye" — the face that asks a person to judge
+// the mask does not withhold the one fact that makes the disc
+// readable. The scoping is the judge kind, never the prompt's
+// length: the other asks are descriptions or instructions, and
+// their heads stand as they are. The Input prompt fold keeps the
+// full ask either way; a mask case whose ask names nothing keeps
+// the plain head.
+export function madeHead(row: SmokeRow): string {
+  const ask = row.ask?.prompt;
+  if (ask && judgeKindOf(row.entry) === "mask") return `Made — ${row.label}: ${ask}`;
+  return `Made — ${row.label}`;
+}
+
 // The inputs a run was given, as pictures standing unlabelled — the
 // pictures are the record (issue #852, point 2: no line names the
 // fixture a picture came from). The empty state is one plain line.
@@ -144,10 +207,11 @@ export function inputView(refs: ArtifactRef[]): ReactNode {
 export function outputView(entry: SmokeEntry): ReactNode {
   const refs = artifactsOf(entry);
   if (!refs.length) return <p className="text-[13px] text-ink-2">No outputs kept.</p>;
+  const judgeKind = judgeKindOf(entry);
   return (
     <>
       {refs.map((ref, i) => (
-        <div key={i}>{artifactView(ref)}</div>
+        <div key={i}>{artifactView(ref, judgeKind)}</div>
       ))}
     </>
   );
@@ -180,7 +244,7 @@ export function itemPair(row: SmokeRow): ReactNode {
         </div>
       ) : null}
       <div className="smoke-media">
-        {settings.refs ? <p className="smoke-media-head">Made — {row.label}</p> : null}
+        {settings.refs ? <p className="smoke-media-head">{madeHead(row)}</p> : null}
         {outputView(entry)}
       </div>
     </div>
