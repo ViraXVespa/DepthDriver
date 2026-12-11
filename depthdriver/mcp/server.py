@@ -1266,6 +1266,12 @@ def _check_tools() -> list[_Tool]:
               _args(), _h_check),
         _Tool("smoke_coverage", "Live smoke coverage: which workflows, actions and models carry a fresh passing smoke run on this machine, and which are stale, failed or never run. Rows also carry a person's comments on the results, and a flagged count — a flag means someone looked at a result and objected to it, so flagged rows are triage input even when the run passed. The counts split outstanding flags by author: vl_flagged counts the flags the VL review follow-up raised when its model answered No on a result (each entry also carries its review record — the three answers and the explanation). A note that carries a resolution has been addressed and no longer counts as flagged. Not for running the smoke cases, use the dd smoke command; not for the game's own checks, use check.",
               _args(), _h_smoke_coverage),
+        _Tool("generation_report", "Generation accounting (issue #1111): this machine's recorded generation attempts read back as true success rates — attempts, judged and unjudged counts, first-attempt pass rate, passes by attempt index, and the failure-mode histogram in the gates' own failure classes. Optionally one route's or one subject's, or a time window (since/until as ISO dates or datetimes). Attempts no gate judged are counted as unjudged, never folded into a rate; an empty window is an absence of record, not a zero rate. Machine state, not game state, like smoke_coverage — the attempts live in this machine's smoke ledger. Not for running generation, use the dd commands; not for smoke rigging coverage, use smoke_coverage.",
+              _args(route=_opt(_str("only this route's attempts (a workflow or driver id)")),
+                    subject=_opt(_str("only this subject's attempts")),
+                    since=_opt(_str("only attempts at or after this ISO date or datetime")),
+                    until=_opt(_str("only attempts at or before this ISO date or datetime"))),
+              _h_generation_report),
         _Tool("smoke_note_resolve", "Mark one smoke note done: you addressed what it pointed at. Say what was done — the fix, or the verdict that it is answered and why; without that account the resolve is refused. The note stays on its case as history with the resolution on it, and stops counting as flagged. Needs --write. Not for reading the notes, use smoke_coverage; not for the game's marks, use mark.",
               _args("case", "note", "resolution",
                     case=_str("the smoke case the note is on, as smoke_coverage rows name it (for example workflow:klein-base-4b)"),
@@ -1299,6 +1305,22 @@ def _h_smoke_coverage(server: "Server", args: dict) -> dict:
     for row in cov["workflows"] + cov["actions"]:
         row.pop("entry", None)
     return cov
+
+
+def _h_generation_report(server: "Server", args: dict) -> dict:
+    """The generation accounting read (depthdriver.smoke.genacct) over
+    this machine's smoke ledger. Machine state, not game state, like
+    smoke_coverage — the game argument only locates the server."""
+    from depthdriver.smoke import genacct
+    from depthdriver.smoke import ledger as smoke_ledger
+
+    try:
+        attempts = smoke_ledger.load_generations()
+    except ValueError:
+        attempts = []
+    return genacct.report(attempts, route=args.get("route"),
+                          subject=args.get("subject"),
+                          since=args.get("since"), until=args.get("until"))
 
 
 def _h_bench_report(server: "Server", args: dict) -> dict:
