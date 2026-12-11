@@ -1263,13 +1263,12 @@ def scenario(p, browser, base: str, shots: Path, tag: str, game_root: Path, seed
         # in exactly one category, the counts summing to the total. The
         # old single-fill bar stays off the page (its two proportions
         # read as one scale and mapped to no decision — Vira had it
-        # removed, 2026-12-08). Queued is not a chip either (issue
-        # #604): after Vira's ruling that it "should just actually
-        # show things that are waiting to be run", it stands as a
-        # figure — the still-to-run subset of the partition (Not run
-        # yet + Out of date), counted from the same bucketing, never
-        # the watcher's wider owed set whose failed re-runs made the
-        # old chip read the same number as Failed.
+        # removed, 2026-12-08). Queued stands nowhere in the drawer
+        # (issue #1048): the figure #604 placed beside the chips
+        # counted the still-to-run subset a second time, so a reader
+        # adding the pills got more cases than there are; round 6
+        # removed it — the subset is stated on the watcher line, and
+        # the drawer's pills are the partition alone.
         if not eyes and not counts["failed"] and not still and not counts["cantrun"]:
             want_verdict = f"All clear — {counts['passed']} of {total} cases passing."
         else:
@@ -1302,22 +1301,30 @@ def scenario(p, browser, base: str, shots: Path, tag: str, game_root: Path, seed
         assert all(abs(w - 100.0 * n / total) < 0.6 for w, (_, n) in zip(widths, seg_want)), widths
         assert abs(sum(widths) - 100.0 * (total - counts["notrun"]) / total) < 0.6, \
             f"the bar's coloured share is not the resulted share: {widths}"
-        # The toggles carry the partition's counts, and the Queued
-        # figure reads the still-to-run subset — here the whole set,
-        # while Failed reads 0: the figure is not the failed set
-        # wearing a second name, and Failed does not absorb it
-        # (issue #604). The Completed and Everything select actions
-        # the legacy fields carried are gone under the corrected
-        # spec (C2) — the chips are the selection, exercised below.
+        # The chips carry the partition's counts — the ones that
+        # stand. A chip stands only while its category holds a
+        # case (issue #1048), so the assertion runs both ways:
+        # a held category's chip carries its count, an empty
+        # category takes no chip at all, and the standing chips'
+        # counts sum to the total — the drawer holds no second
+        # counting of any subset. The Completed and Everything
+        # select actions the legacy fields carried are gone under
+        # the corrected spec (C2) — the chips are the selection,
+        # exercised below.
         chips = pg.inner_text(".smoke-filters")
+        chip_sum = 0
         for word, k in (("Passed", "passed"), ("Failed", "failed"), ("Needs a look", "look"),
                         ("Out of date", "stale"), ("Not run yet", "notrun"),
                         ("Skipped", "skipped"), ("Can't run", "cantrun")):
-            assert f"{word} · {counts[k]}" in chips, f"the {word} toggle does not carry its count"
-        assert f"Queued · {still}" in chips, "the Queued figure does not read the still-to-run subset"
-        assert pg.locator(".smoke-queued").count() == 1, "the Queued figure is missing or doubled"
-        assert pg.locator(".smoke-filters button", has_text="Queued").count() == 0, \
-            "Queued is a toggle again — it is a figure, not a category"
+            if counts[k]:
+                assert f"{word} · {counts[k]}" in chips, f"the {word} toggle does not carry its count"
+                chip_sum += counts[k]
+            else:
+                assert pg.locator(".smoke-filters button", has_text=word).count() == 0, \
+                    f"the empty {word} category still takes a chip"
+        assert chip_sum == total, (chip_sum, total)
+        assert "Queued" not in chips, "the Queued figure stands in the drawer again"
+        assert pg.locator(".smoke-queued").count() == 0, "the Queued figure is back"
         pg.screenshot(path=str(shots / "52c-smoke-filters.png"), full_page=True)
 
     def page_toggles():
@@ -1326,13 +1333,18 @@ def scenario(p, browser, base: str, shots: Path, tag: str, game_root: Path, seed
         counts = ctx["counts"]
         spa_open_toparea(pg)
         head = pg.locator(".smoke-browse-head")
-        # The toggles drive what is listed: Failed alone shows none
-        # of practice's cases and says so in the surface's words;
-        # adding Not run yet brings the groups back; toggling both
-        # off returns to everything; Passed alone is likewise empty
-        # here, and "Show everything" clears the selection. (Left
-        # showing everything at the end: the selection is a page
-        # state, and the steps after this one read the full page.)
+        # The chips drive what is listed. A chip stands only for
+        # a category that holds a case (issue #1048), and in
+        # practice that is Not run yet alone — every case here is
+        # unrun — so the toggle exercise runs on that chip: on,
+        # the head names the selection; "Show everything" clears
+        # it; on and off again returns to everything the same way.
+        # The empty-list state this step used to reach through a
+        # zero-count chip is reached through the find box now —
+        # the route to it that remains — and reads the same words
+        # over the same empty page. (Left showing everything at
+        # the end: the selection is a page state, and the steps
+        # after this one read the full page.)
         def chip(word):
             return pg.locator(".smoke-filters button", has_text=word)
 
@@ -1343,20 +1355,30 @@ def scenario(p, browser, base: str, shots: Path, tag: str, game_root: Path, seed
                 pg.wait_for_timeout(250)
             return False
 
-        spa_tap(chip("Failed"))
+        assert chip("Failed").count() == 0 and chip("Passed").count() == 0, \
+            "a zero-count category still takes a chip"
+        spa_tap(chip("Not run yet"))
+        for _ in range(24):
+            if head.locator("h3").inner_text() == "Not run yet":
+                break
+            pg.wait_for_timeout(250)
+        assert head.locator("h3").inner_text() == "Not run yet", \
+            "the Not run yet toggle did not name its selection in the head"
+        pg.locator("details.smoke-group", has_text="red glass potion bottle").wait_for()
+        spa_tap(pg.locator(".smoke-browse-head button", has_text="Show everything"))
+        pg.locator("details.smoke-group", has_text="red glass potion bottle").wait_for()
+        assert head_is_everything(), "Show everything did not clear the selection"
+        spa_tap(chip("Not run yet"))
+        spa_tap(chip("Not run yet"))
+        assert head_is_everything(), "toggling the chip off did not return to everything"
+        find = pg.locator(".smoke-find input")
+        find.fill("words no case carries")
         pg.wait_for_selector("text=No case matches — loosen the find words or show everything.")
         assert pg.locator(".smoke-view details.smoke-group").count() == 0, \
-            "the Failed toggle left case groups on the page"
+            "the empty find left case groups on the page"
         assert pg.locator(".smoke-view .smoke-row").count() == 0, \
-            "the Failed toggle left case rows on the page"
-        spa_tap(chip("Not run yet"))
-        pg.locator("details.smoke-group", has_text="red glass potion bottle").wait_for()
-        spa_tap(chip("Failed"))
-        spa_tap(chip("Not run yet"))
-        assert head_is_everything(), "toggling the chips off did not return to everything"
-        spa_tap(chip("Passed"))
-        pg.wait_for_selector("text=No case matches — loosen the find words or show everything.")
-        spa_tap(pg.locator(".smoke-browse-head button", has_text="Show everything"))
+            "the empty find left case rows on the page"
+        find.fill("")
         pg.locator("details.smoke-group", has_text="red glass potion bottle").wait_for()
         assert head_is_everything()
 
@@ -2763,6 +2785,13 @@ def real_mode_scenario(p, browser, game: Path, shots: Path, tag: str) -> Run:
         item = pg.locator(".smoke-review-item")
         pair = item.locator(".smoke-pair")
         assert pair.count() == 1
+        # The flag stands on the item's face (issue #1048): one
+        # tap from the heading row with no fold opened — the
+        # actions fold keeps its own copy of the same act, deeper
+        # in the item, beside Skip and Mark reviewed.
+        face_flag = item.locator(":scope > .row.between > button", has_text="Flag for a look")
+        assert face_flag.count() == 1, "the flag does not stand on the review item's face"
+        assert face_flag.is_visible(), "the face flag is not visible on the standing item"
         # The pair's own heads, read off the pair (the item also
         # carries the notes and known-issue headings under the same
         # class), and polled: the pair's sides render on their own
@@ -2791,7 +2820,15 @@ def real_mode_scenario(p, browser, game: Path, shots: Path, tag: str) -> Run:
             return g, m
 
         g, m = pair_boxes()
-        assert abs(g["width"] - m["width"]) < 2 and abs(g["height"] - m["height"]) < 2, (g, m)
+        # Same size stands on the made side — it fills the shared
+        # frame at the column's width — and no longer on the
+        # given side (issue #1048): on the reviewing face the
+        # references stand at a readable shape, whole at a
+        # standing height, never the cover-cropped slivers the
+        # shared frame made of several references in one column.
+        assert abs(g["width"] - m["width"]) < 2, (g, m)
+        assert abs(m["height"] - 300) < 2, m
+        assert abs(g["height"] - 120) < 2 and g["width"] >= 72, g
         # Same size off: each picture at its own shape. (The step
         # stands down at the pair, scrolled — the top area stands
         # collapsed to the bar, so open it before its chips.)
@@ -2809,7 +2846,9 @@ def real_mode_scenario(p, browser, game: Path, shots: Path, tag: str) -> Run:
             assert abs(m2["width"] / m2["height"] - 3.0) < 0.2, m2
             assert abs(g2["width"] / g2["height"] - 1.0) < 0.2, g2
         finally:
-            if "Same size on" not in chip_eq.inner_text():
+            # The chip's state is its lit `on` class (issue
+            # #1048): the label no longer prints the word.
+            if "on" not in (chip_eq.get_attribute("class") or "").split():
                 spa_tap(chip_eq)
         for _ in range(8):
             if " eq" in (pair.get_attribute("class") or ""):
@@ -3004,8 +3043,16 @@ def real_mode_scenario(p, browser, game: Path, shots: Path, tag: str) -> Run:
         assert spa_current_label(pg) == labels[first], \
             "after the reload the node does not stand on the queue's head"
         assert "on" in (stack_chip.get_attribute("class") or "").split()
-        assert chip_eq.inner_text() == "Same size off", chip_eq.inner_text()
-        assert refs_chip.inner_text() == "Reference pictures off", refs_chip.inner_text()
+        # The chips' labels carry no state word (issue #1048):
+        # the exact label stands, and the off state reads off
+        # the unlit class — the same facts the "off" words
+        # carried, read from the element that carries them now.
+        assert chip_eq.inner_text() == "Same size", chip_eq.inner_text()
+        assert "on" not in (chip_eq.get_attribute("class") or "").split(), \
+            "same size stands chosen after the reload"
+        assert refs_chip.inner_text() == "Reference pictures", refs_chip.inner_text()
+        assert "on" not in (refs_chip.get_attribute("class") or "").split(), \
+            "the reference pictures stand chosen after the reload"
         browser = pg.locator("details.smoke-review-browser")
         if browser.evaluate("d => d.open") is False:
             spa_tap(browser.locator(":scope > summary"))
@@ -5096,6 +5143,20 @@ def real_mode_scenario(p, browser, game: Path, shots: Path, tag: str) -> Run:
             "el => [...el.querySelectorAll('.smoke-results-area img')]"
             ".every(i => i.complete && i.naturalWidth > 0)"), \
             "the group's pictures never finished loading"
+        # Each cell's made picture carries its case's name under
+        # it (issue #1048): the caption stands below the picture,
+        # so a picture met at any scroll rest names its case
+        # inside its own cell — never an anonymous picture beside
+        # a labelled one.
+        for cell, wf in ((first_cell, stills[0].workflows[0]),
+                         (second_cell, stills[1].workflows[0])):
+            cap = cell.locator(".smoke-caption")
+            assert cap.count() == 1, "the cell's made picture carries no caption"
+            assert cap.inner_text() == rows[wf]["label"], cap.inner_text()
+            img_box = cell.locator(".smoke-results-area img.smoke-img").first.bounding_box()
+            cap_box = cap.bounding_box()
+            assert img_box and cap_box and \
+                cap_box["y"] >= img_box["y"] + img_box["height"] - 2, (img_box, cap_box)
         # The shared ask stands once, at the group: open its prompt
         # fold and read it there.
         area = grp.locator(":scope > details.smoke-prompt-area")
