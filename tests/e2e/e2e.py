@@ -1167,7 +1167,12 @@ def scenario(p, browser, base: str, shots: Path, tag: str, game_root: Path, seed
         # practice owes every unrun case a run and no watcher ever
         # runs there, so the watcher line reads as the owed count —
         # the SPA's waiting form in practice — and no watcher-alive
-        # dot stands (there is no heartbeat in practice). The owed
+        # dot stands (there is no heartbeat in practice). In the
+        # single-line header (issue #1066) the practice owed
+        # sentence rides the status flyout: the ticker that relays
+        # the watcher line in a live studio is absent in practice
+        # by the shell's design, and the flyout is the one place
+        # practice carries the line. The owed
         # count decomposes on the line (issues #1042, #1052): each
         # part stands exactly while its own count is non-zero — the
         # out-of-date or not-run-yet part, the failed-and-will-be-
@@ -1186,21 +1191,24 @@ def scenario(p, browser, base: str, shots: Path, tag: str, game_root: Path, seed
         if owed_parts:
             want_watcher += " — " + ", and ".join(owed_parts)
         want_watcher += "."
-        watcher = pg.locator(".smoke-watcher-line").inner_text()
+        # The header lands as ONE line (issue #1066): the status
+        # button relaying the progress, the bar, the Filters and
+        # Settings toggles — no flyout open, no panel open, the
+        # filter chips nowhere until summoned, and the cases stand
+        # on the first screen.
+        assert pg.locator(".smoke-status-btn").get_attribute("aria-expanded") == "false"
+        assert pg.locator(".smoke-status-flyout").count() == 0, \
+            "the status flyout stands open on the landing"
+        assert pg.locator(".smoke-filters").count() == 0, \
+            "the filter chips stand on the landing, behind no toggle"
+        spa_open_status(pg)
+        watcher = pg.locator(".smoke-status-flyout .smoke-watcher-line").inner_text()
         assert watcher == want_watcher, watcher
         assert pg.locator(".smoke-watcher-dot").count() == 0, \
             "a watcher-alive dot stands in practice, where no watcher runs"
-        # The top area starts COLLAPSED at this (phone) width
-        # (issue #1036, reversing #1027's expanded-at-top on phone
-        # widths only): its button says so, the chips wait behind
-        # it, and the cases stand on the first screen. Opening the
-        # area by hand stands the chips — and latches, per #1027.
-        assert pg.locator(".smoke-toparea-bar button").get_attribute("aria-expanded") == "false"
-        assert pg.locator(".smoke-filters").count() == 0, \
-            "the filter chips stand on a collapsed phone landing"
-        spa_open_toparea(pg)
+        spa_open_panel(pg, "Filters")
         assert pg.locator(".smoke-filters").is_visible(), \
-            "the filter chips do not stand once the area is opened"
+            "the filter chips do not stand once Filters is opened"
         # The landing carries the whole surface (C1): with nothing
         # run and nothing flagged, no review node stands — and the
         # population stands in the results area on the landing
@@ -1292,10 +1300,11 @@ def scenario(p, browser, base: str, shots: Path, tag: str, game_root: Path, seed
         total = ctx["total"]
         eyes = ctx["eyes"]
         still = ctx["still"]
-        # The landing step scrolled the results, which collapses
-        # the top area to the bar (issue #1027); this step reads
-        # the whole standing header, so it opens the area first.
-        spa_open_toparea(pg)
+        # This step reads the whole standing header (issue
+        # #1066): the verdict in the status flyout, the chips in
+        # the Filters panel — open both first.
+        spa_open_status(pg)
+        spa_open_panel(pg, "Filters")
         # The header is one accounting (issue #581): the verdict line's
         # numbers, the combined bar's segments and the category toggles
         # all count the same rows through the one partition — every case
@@ -1327,42 +1336,59 @@ def scenario(p, browser, base: str, shots: Path, tag: str, game_root: Path, seed
                 parts.append(f"{still} still to run of the {owed} owed")
             want_verdict = "Not proven yet — " + " · ".join(parts) + "."
         want_verdict += " Practice — nothing here ran on a PC."
-        # The verdict line keys the bar's colours in its own words
-        # (issues #1048, #1050, #1052): a clause for every segment
-        # that stands — green and red named with the two oranges,
-        # and the two greys (skipped the fuller, can't run the
-        # paler, told apart on the bar by opacity alone) — in the
-        # bar's own order, after the practice words.
-        key_clauses = [words for words, n in (
-            ("green is passed", counts["passed"]), ("red is failed", counts["failed"]),
-            ("solid orange is needs a look", counts["look"]),
-            ("woven orange is out of date", counts["stale"]),
-            ("grey is skipped", counts["skipped"]),
-            ("pale grey is can't run", counts["cantrun"])) if n]
-        if key_clauses:
-            want_verdict += " In the bar, " + "; ".join(key_clauses) + "."
+        # The verdict line no longer keys the bar's colours in its
+        # own words (issues #1048, #1050, #1052 carried the key
+        # there): the key moved onto the bar itself (issue #1066) —
+        # each segment answers for its own colour, asserted with
+        # the segments below.
+        spa_open_status(pg)
         verdict = pg.locator(".smoke-verdict").inner_text()
         assert verdict == want_verdict, (verdict, want_verdict)
+        assert "In the bar" not in verdict, verdict
         assert pg.locator(".smoke-toparea .bar").count() == 0, \
             "a single-fill bar is encoding the header counts again"
         assert pg.locator(".aggbar").count() == 1, "the combined bar is missing from the header"
         # The bar follows the aggregate pattern (design §3, issue
         # #1039): a coloured segment for every category with a result,
         # standing always, in the categories' order — and the
-        # not-run-yet share as the empty track, no segment at all, so
-        # the coloured widths sum to the share that has run, not 100%.
-        seg_want = [(cls, counts[k]) for cls, k in
+        # not-run-yet share as the empty track, so the coloured
+        # widths sum to the share that has run, not 100%. Every
+        # segment is a button now (issue #1066), the track included
+        # (a transparent segment occupying its share, so the track
+        # can answer like every other part), and a segment stands
+        # exactly while its count stands — the colour key's own rule.
+        seg_want = [(cls, k, counts[k]) for cls, k in
                     (("seg-ok", "passed"), ("seg-fail", "failed"), ("seg-warn", "look"),
-                     ("seg-stale", "stale"), ("seg-skip", "skipped"),
-                     ("seg-cant", "cantrun"))]
-        segs = pg.locator(".aggbar > div").all()
-        assert [s.get_attribute("class") for s in segs] == [cls for cls, _ in seg_want], \
-            "the bar's segments are not the resulted categories in order"
+                     ("seg-stale", "stale"), ("seg-track", "notrun"),
+                     ("seg-skip", "skipped"), ("seg-cant", "cantrun")) if counts[k]]
+        segs = pg.locator(".aggbar > button").all()
+        assert [s.get_attribute("class") for s in segs] == [cls for cls, _, _ in seg_want], \
+            "the bar's segments are not the standing categories in order"
         widths = [float((s.get_attribute("style") or "width: 0%").split(":")[1].strip().rstrip("%;"))
                   for s in segs]
-        assert all(abs(w - 100.0 * n / total) < 0.6 for w, (_, n) in zip(widths, seg_want)), widths
-        assert abs(sum(widths) - 100.0 * (total - counts["notrun"]) / total) < 0.6, \
+        assert all(abs(w - 100.0 * n / total) < 0.6 for w, (_, _, n) in zip(widths, seg_want)), widths
+        coloured = sum(w for (cls, _, _), w in zip(seg_want, widths) if cls != "seg-track")
+        assert abs(coloured - 100.0 * (total - counts["notrun"]) / total) < 0.6, \
             f"the bar's coloured share is not the resulted share: {widths}"
+        # The colour key, per segment (issue #1066): every standing
+        # segment's tooltip is its key clause with its count — the
+        # sentence the verdict line used to carry (issues #1048,
+        # #1050, #1052), one clause at a time now, in the key's own
+        # phrasing — and hovering a segment shows its words.
+        tip_want = {"passed": "Green is passed", "failed": "Red is failed",
+                    "look": "Solid orange is needs a look",
+                    "stale": "Woven orange is out of date",
+                    "notrun": "Not run yet", "skipped": "Grey is skipped",
+                    "cantrun": "Pale grey is can't run"}
+        for seg, (_, k, n) in zip(segs, seg_want):
+            assert seg.get_attribute("aria-label") == f"{tip_want[k]} · {n}", \
+                (k, seg.get_attribute("aria-label"))
+        if segs:
+            segs[0].hover()
+            pg.wait_for_selector(".smoke-bar-tip")
+            _, k0, n0 = seg_want[0]
+            assert pg.locator(".smoke-bar-tip").inner_text() == f"{tip_want[k0]} · {n0}", \
+                pg.locator(".smoke-bar-tip").inner_text()
         # The chips carry the partition's counts — the ones that
         # stand. A chip stands only while its category holds a
         # case (issue #1048), so the assertion runs both ways:
@@ -1393,7 +1419,7 @@ def scenario(p, browser, base: str, shots: Path, tag: str, game_root: Path, seed
         ctx = _page()
         data = ctx["data"]
         counts = ctx["counts"]
-        spa_open_toparea(pg)
+        spa_open_panel(pg, "Settings")
         head = pg.locator(".smoke-browse-head")
         # The drawer's states are carried in the open (issue
         # #1050): a boolean toggle that is on carries a filled
@@ -1426,6 +1452,7 @@ def scenario(p, browser, base: str, shots: Path, tag: str, game_root: Path, seed
             pg.wait_for_timeout(250)
         assert bool_chip("Shared frame").get_attribute("aria-pressed") == "true", \
             "the Shared frame toggle did not come back on"
+        spa_open_panel(pg, "Filters")
         # The chips drive what is listed. A chip stands only for
         # a category that holds a case (issue #1048), and in
         # practice that is Not run yet alone — every case here is
@@ -2207,45 +2234,59 @@ def spa_tap(locator) -> None:
     }""")
 
 
-def spa_open_toparea(page) -> None:
-    """Stand the Smoke top area open AND held. Scrolling into the
-    results collapses it to the bar (issue #1027) — the watcher
-    line, the verdict and the one combined bar stand; the filter
-    chips and the view toggles fold away — so a step that reads or
-    works those fields opens the area first. Merely standing open
-    is not enough: an area nobody has touched still belongs to the
-    scroll and folds again at the step's first scroll down, taking
-    the fields away mid-step. The surface's own latch is its
-    button — a state the button sets is never moved by scrolling —
-    so the step takes the area in hand through the button: Expand
-    when it stands shut; Collapse then Expand when it already
-    stands open, which ends in the same held-open state a person
-    who pressed Expand is in. The taps are plain evaluate clicks:
-    the button stands in the sticky bar, already on screen, and
-    the page must not move for them."""
-    btn = page.locator(".smoke-toparea-bar button")
-
-    def wait_state(want: str) -> None:
-        for _ in range(12):
-            if btn.get_attribute("aria-expanded") == want:
-                return
-            page.wait_for_timeout(200)
-
-    if btn.get_attribute("aria-expanded") == "true":
+def spa_open_status(page) -> None:
+    """Stand the status flyout open (issue #1066): the verdict
+    line lives behind the header's status toggle button now —
+    the button relays the passing count at rest, and tapping it
+    transforms it into the flyout carrying the "Not proven yet"
+    info. A step that reads the verdict opens the flyout first.
+    The tap is a plain evaluate click: the button stands in the
+    sticky header line, already on screen, and the page must not
+    move for it."""
+    btn = page.locator(".smoke-status-btn")
+    btn.wait_for()
+    if page.locator(".smoke-status-flyout").count() == 0:
         btn.evaluate("el => el.click()")
-        wait_state("false")
-    btn.evaluate("el => el.click()")
-    wait_state("true")
-    assert btn.get_attribute("aria-expanded") == "true", \
-        "the top area did not open"
+    page.wait_for_selector(".smoke-status-flyout .smoke-verdict")
+
+
+def spa_open_panel(page, which: str) -> None:
+    """Open the header's shared flyout panel on one of its two
+    toggles (issue #1066): "Filters" stands the state chips,
+    "Settings" the view controls — one open at a time, opening
+    one closing the other, both in the same panel. A step opens
+    the panel on the toggle whose fields it works."""
+    content = ".smoke-filters" if which == "Filters" else ".smoke-view-controls"
+    if page.locator(f".smoke-flyout-panel {content}").count() == 0:
+        page.locator(".smoke-header-toggles button",
+                     has_text=which).evaluate("el => el.click()")
+    page.wait_for_selector(f".smoke-flyout-panel {content}")
+
+
+def spa_ticker_watch(page) -> str:
+    """The watcher line's live read (issue #1066): the line left
+    the Smoke banner for the shell's page-top status indicator —
+    open the ticker's popout and read the Smoke watch section's
+    relayed line. The popout fetches the Smoke payload as it
+    opens, so the line is waited for, not assumed."""
+    ticker = page.locator("button[aria-haspopup='true']:not([aria-label])")
+    ticker.wait_for(state="visible")
+    panel = ticker.locator("xpath=ancestor::span[1]").locator("span.rounded-card")
+    if panel.count() == 0:
+        ticker.click()
+    line = panel.locator(".smoke-watch-line")
+    line.wait_for()
+    return line.inner_text()
 
 
 def spa_goto(page, base_url) -> None:
     """Stand the SPA Smoke surface up at /app/smoke and wait for its
-    verdict line — the surface every migrated step drives (issue
-    #915)."""
+    header line — the status button stands once the payload has
+    landed (the verdict line itself lives in the button's flyout
+    since issue #1066) — the surface every migrated step drives
+    (issue #915)."""
     page.goto(base_url + "/app/smoke")
-    page.wait_for_selector(".smoke-surface .smoke-verdict")
+    page.wait_for_selector(".smoke-surface .smoke-status-btn")
 
 
 def spa_item(page, label):
@@ -2562,7 +2603,7 @@ def real_mode_scenario(p, browser, game: Path, shots: Path, tag: str, runs: list
         # script above would never run in it; a reload guarantees
         # a fresh document carrying the counter.
         pg.reload()
-        pg.wait_for_selector(".smoke-surface .smoke-verdict")
+        pg.wait_for_selector(".smoke-surface .smoke-status-btn")
         smoke_browse_all(pg)
         labels = {row["case"]: row["label"]
                   for row in r.api("/smoke")[1]["workflows"]}
@@ -2807,6 +2848,7 @@ def real_mode_scenario(p, browser, game: Path, shots: Path, tag: str, runs: list
         # The verdict counts the two cases needing eyes; the
         # reviewed one stands in the Reviewed band, not the
         # sentence.
+        spa_open_status(pg)
         verdict = pg.locator(".smoke-verdict").inner_text()
         assert "2 need your eyes" in verdict, verdict
         band = spa_pool(pg, "Reviewed")
@@ -2927,12 +2969,12 @@ def real_mode_scenario(p, browser, game: Path, shots: Path, tag: str, runs: list
         assert made_media.locator(".smoke-img").evaluate(
             "i => getComputedStyle(i).objectFit") == "contain", \
             "the reviewing face's made picture is not contained whole"
-        # Shared frame off: each picture at its own shape. (The step
-        # stands down at the pair, scrolled — the top area stands
-        # collapsed to the bar, so open it before its chips.)
+        # Shared frame off: each picture at its own shape. (The
+        # chip stands in the header's Settings panel — issue
+        # #1066 — so open the panel before its chips.)
         chip_eq = pg.locator(".smoke-toparea .smoke-view-controls button.chip",
                              has_text="Shared frame")
-        spa_open_toparea(pg)
+        spa_open_panel(pg, "Settings")
         try:
             spa_tap(chip_eq)
             for _ in range(8):
@@ -3004,10 +3046,10 @@ def real_mode_scenario(p, browser, game: Path, shots: Path, tag: str, runs: list
         ctx = _queue()
         labels = ctx["labels"]
         first = ctx["first"]
-        # The step works the top area's controls throughout; the
-        # steps before it scrolled, so the area stands collapsed —
-        # open it first (issue #1027).
-        spa_open_toparea(pg)
+        # The step works the header's view controls throughout;
+        # they stand in the Settings panel (issue #1066) — open
+        # it first.
+        spa_open_panel(pg, "Settings")
         item = pg.locator(".smoke-review-item")
         pair = item.locator(".smoke-pair")
         chip_eq = pg.locator(".smoke-toparea .smoke-view-controls button.chip",
@@ -3134,10 +3176,10 @@ def real_mode_scenario(p, browser, game: Path, shots: Path, tag: str, runs: list
         spa_tap(refs_chip)
         pg.reload()
         pg.wait_for_selector(".smoke-review-item")
-        # The reload can land scrolled, where the top area stands
-        # collapsed (issue #1027); open it before reading the
-        # chips' standing states back.
-        spa_open_toparea(pg)
+        # The chips stand in the header's Settings panel (issue
+        # #1066); open it before reading their standing states
+        # back.
+        spa_open_panel(pg, "Settings")
         assert spa_current_label(pg) == labels[first], \
             "after the reload the node does not stand on the queue's head"
         assert "on" in (stack_chip.get_attribute("class") or "").split()
@@ -3310,7 +3352,7 @@ def real_mode_scenario(p, browser, game: Path, shots: Path, tag: str, runs: list
             pg.wait_for_timeout(250)
         assert pg.locator(".smoke-review-node").count() == 0, \
             "the review node stands with an empty queue"
-        pg.locator(".smoke-verdict").wait_for()
+        spa_open_status(pg)
         assert "need your eyes" not in pg.locator(".smoke-verdict").inner_text()
         assert set(spa_pool_labels(pg, "Reviewed")) == {
             labels[cid] for cid in ("workflow:klein-base-4b", "workflow:qwen-int8-edit",
@@ -3449,9 +3491,9 @@ def real_mode_scenario(p, browser, game: Path, shots: Path, tag: str, runs: list
 
         # In groups, by method: the two edits stand together,
         # the still stands alone — two groups over the queue. (The
-        # chip stands in the top area, which starts collapsed at
-        # this phone width — issue #1036 — so open it first.)
-        spa_open_toparea(pg)
+        # chip stands in the header's Settings panel — issue
+        # #1066 — so open it first.)
+        spa_open_panel(pg, "Settings")
         spa_tap(pg.locator(".smoke-toparea button.chip", has_text="In groups"))
         pg.locator("details.smoke-review-group").first.wait_for()
         for _ in range(24):
@@ -3501,7 +3543,7 @@ def real_mode_scenario(p, browser, game: Path, shots: Path, tag: str, runs: list
         # reached the toggle it exists to exercise.
         refs_chip = pg.locator(".smoke-toparea button.chip",
                                has_text="Reference pictures")
-        spa_open_toparea(pg)
+        spa_open_panel(pg, "Settings")
         # The chip's state is its lit `on` class (issue #1048):
         # the label no longer prints the on/off word the read
         # used to suffix-match.
@@ -3689,7 +3731,7 @@ def real_mode_scenario(p, browser, game: Path, shots: Path, tag: str, runs: list
         # "skipped earlier" wording — the case's place at the
         # back of the queue is the skip's standing, read here
         # from the progress line and the payload together.)
-        spa_open_toparea(pg)
+        spa_open_panel(pg, "Settings")
         spa_tap(pg.locator(".smoke-toparea button.chip", has_text="One at a time"))
         item = pg.locator(".smoke-review-item")
         item.wait_for()
@@ -3706,7 +3748,7 @@ def real_mode_scenario(p, browser, game: Path, shots: Path, tag: str, runs: list
             pg.wait_for_timeout(250)
         assert pg.locator(".smoke-review-node").count() == 0, \
             "the review node stands with nothing to review"
-        pg.locator(".smoke-verdict").wait_for()
+        spa_open_status(pg)
         assert set(spa_pool_labels(pg, "Reviewed")) == {
             labels[cid] for cid in ("workflow:klein-base-4b", "workflow:qwen-int8-edit",
                                     "workflow:klein-base-4b-edit")}, \
@@ -3806,9 +3848,9 @@ def real_mode_scenario(p, browser, game: Path, shots: Path, tag: str, runs: list
         spa_goto(pg, base)
         pg.wait_for_selector(".smoke-review-head")
         assert "Reviewing · 4 to go" in pg.locator(".smoke-review-head").inner_text()
-        # The chip stands in the top area, which starts collapsed
-        # at this phone width (issue #1036) — open it first.
-        spa_open_toparea(pg)
+        # The chip stands in the header's Settings panel (issue
+        # #1066) — open it first.
+        spa_open_panel(pg, "Settings")
         spa_tap(pg.locator(".smoke-toparea button.chip", has_text="In groups"))
         pg.locator("details.smoke-review-group").first.wait_for()
         for _ in range(24):
@@ -3985,7 +4027,7 @@ def real_mode_scenario(p, browser, game: Path, shots: Path, tag: str, runs: list
         pg.screenshot(path=str(shots / "59-smoke-review-group-advance.png"), full_page=True)
         # Leave the arrangement as the steps after this one
         # find it on the main run: one at a time.
-        spa_open_toparea(pg)
+        spa_open_panel(pg, "Settings")
         spa_tap(pg.locator(".smoke-toparea button.chip", has_text="One at a time"))
         pg.locator(".smoke-review-item").wait_for()
         pg.goto(base + "/")
@@ -4152,6 +4194,7 @@ def real_mode_scenario(p, browser, game: Path, shots: Path, tag: str, runs: list
         # clause agrees, and the Known issues pool holds the
         # parked one.
         assert "Reviewing · 2 to go" in pg.locator(".smoke-review-head").inner_text()
+        spa_open_status(pg)
         verdict = pg.locator(".smoke-verdict").inner_text()
         assert "2 need your eyes" in verdict, verdict
         assert spa_pool_labels(pg, "Known issues") == [first_label], \
@@ -4203,7 +4246,7 @@ def real_mode_scenario(p, browser, game: Path, shots: Path, tag: str, runs: list
         # each member's own record — and the group leaves the
         # queue whole.
         pg.locator(".smoke-review-item").wait_for()
-        spa_open_toparea(pg)
+        spa_open_panel(pg, "Settings")
         spa_tap(pg.locator(".smoke-toparea button.chip", has_text="In groups"))
         pg.locator("details.smoke-review-group").first.wait_for()
         for _ in range(24):
@@ -4252,6 +4295,7 @@ def real_mode_scenario(p, browser, game: Path, shots: Path, tag: str, runs: list
             pg.wait_for_timeout(250)
         assert pg.locator("details.smoke-review-group").count() == 1, \
             "the parked group is still in the queue"
+        spa_open_status(pg)
         verdict = pg.locator(".smoke-verdict").inner_text()
         assert "1 need your eyes" in verdict, verdict
         assert set(spa_pool_labels(pg, "Known issues")) == {labels[c] for c in members}, \
@@ -4385,7 +4429,7 @@ def real_mode_scenario(p, browser, game: Path, shots: Path, tag: str, runs: list
                            "is in flight, and this case re-runs when it lands."})
         assert status == 200, status
         pg.reload()
-        pg.wait_for_selector(".smoke-verdict")
+        pg.wait_for_selector(".smoke-status-btn")
 
 
     def disp_stands_down():
@@ -4398,6 +4442,7 @@ def real_mode_scenario(p, browser, game: Path, shots: Path, tag: str, runs: list
         # A is out of the queue; the Dispositioned pool holds A
         # alone, and the eyes count drops to the two left.
         assert "Reviewing · 2 to go" in pg.locator(".smoke-review-head").inner_text()
+        spa_open_status(pg)
         verdict = pg.locator(".smoke-verdict").inner_text()
         assert "2 need your eyes" in verdict, verdict
         assert spa_pool_labels(pg, "Dispositioned") == [labels[A]], \
@@ -4417,7 +4462,7 @@ def real_mode_scenario(p, browser, game: Path, shots: Path, tag: str, runs: list
         # A stays in the results area under its category: tap
         # Needs a look in the top area's chips, and A's item
         # stands there; Show everything clears the selection.
-        spa_open_toparea(pg)
+        spa_open_panel(pg, "Filters")
         spa_tap(pg.locator(".smoke-filters .chip", has_text="Needs a look"))
         for _ in range(24):
             if spa_item(pg, labels[A]).count() == 1:
@@ -4443,7 +4488,7 @@ def real_mode_scenario(p, browser, game: Path, shots: Path, tag: str, runs: list
                            "Filed as issue #682 — same fault as the case above."})
         assert status == 200, status
         pg.reload()
-        pg.wait_for_selector(".smoke-verdict")
+        pg.wait_for_selector(".smoke-status-btn")
         assert "Reviewing · 2 to go" in pg.locator(".smoke-review-head").inner_text()
         assert spa_pool_labels(pg, "Dispositioned") == [labels[A]], \
             spa_pool_labels(pg, "Dispositioned")
@@ -4478,7 +4523,7 @@ def real_mode_scenario(p, browser, game: Path, shots: Path, tag: str, runs: list
                         flagged=True, by="VL review", entry=entry_a2)
         smoke_notes.save(notes_doc, td / "smoke-notes.json")
         pg.reload()
-        pg.wait_for_selector(".smoke-verdict")
+        pg.wait_for_selector(".smoke-status-btn")
         assert "Reviewing · 3 to go" in pg.locator(".smoke-review-head").inner_text()
         assert spa_pool(pg, "Dispositioned") is None, \
             "the Dispositioned pool stands with nothing dispositioned"
@@ -4508,9 +4553,8 @@ def real_mode_scenario(p, browser, game: Path, shots: Path, tag: str, runs: list
         # out.
         # On the SPA (issue #915) the pools are the bands below the
         # results area, named by their summary words, and the header
-        # counts stand in the top area, which starts collapsed at
-        # this phone width (issue #1036) and is opened before they
-        # are read. The
+        # counts stand in the header's Filters panel (issue
+        # #1066), opened before they are read. The
         # flag rides on the failed case only: on the SPA a person's
         # note on a case whose current run passed reads as her fail
         # verdict on that run, whatever run the note was written on
@@ -4580,6 +4624,7 @@ def real_mode_scenario(p, browser, game: Path, shots: Path, tag: str, runs: list
         d = ctx["d"]
         e = ctx["e"]
         spa_goto(pg, base)
+        spa_open_status(pg)
         verdict = pg.locator(".smoke-verdict").inner_text()
         assert "need your eyes" not in verdict, verdict
         assert pg.locator(".smoke-review-node").count() == 0, \
@@ -4590,10 +4635,10 @@ def real_mode_scenario(p, browser, game: Path, shots: Path, tag: str, runs: list
             "a stale case stands in a queue pool"
 
         # The header counts them as what they are: Out of date —
-        # not Needs a look. (The pool reads above scrolled the
-        # page, so the top area stands collapsed; open it before
-        # reading its chips.)
-        spa_open_toparea(pg)
+        # not Needs a look. (The chips stand in the header's
+        # Filters panel — issue #1066 — open it before reading
+        # them.)
+        spa_open_panel(pg, "Filters")
         chips = pg.inner_text(".smoke-filters")
         assert "Out of date · 2" in chips, chips
         # Not Needs a look: the category holds no case, so it
@@ -4621,6 +4666,7 @@ def real_mode_scenario(p, browser, game: Path, shots: Path, tag: str, runs: list
         spa_goto(pg, base)
         pg.wait_for_selector(".smoke-review-item")
         assert "Reviewing · 1 to go" in pg.locator(".smoke-review-head").inner_text()
+        spa_open_status(pg)
         verdict = pg.locator(".smoke-verdict").inner_text()
         assert "1 need your eyes" in verdict, verdict
         assert spa_current_label(pg) == d["label"]
@@ -4746,6 +4792,7 @@ def real_mode_scenario(p, browser, game: Path, shots: Path, tag: str, runs: list
         passed_rows = ctx["passed_rows"]
         bucket = ctx["bucket"]
         spa_goto(pg, base)
+        spa_open_status(pg)
         verdict = pg.locator(".smoke-verdict").inner_text()
         # The failure is machine-proven (it stands in Reviewed);
         # only the VL-failed pass needs eyes.
@@ -4920,8 +4967,14 @@ def real_mode_scenario(p, browser, game: Path, shots: Path, tag: str, runs: list
         all_cases = ctx["all_cases"]
         spa_goto(pg, base)
         # Blocked: owed work and no watcher on this PC — the line
-        # carries the remedy's words.
-        line = pg.locator(".smoke-watcher-line").inner_text()
+        # carries the remedy's words. The line stands nowhere on
+        # the Smoke page any more (issue #1066): the banner is
+        # gone, and the shell's page-top status indicator relays
+        # the line in its popout — read it there, and read its
+        # absence here.
+        assert pg.locator(".smoke-watcher-line").count() == 0, \
+            "the watcher line stands on the Smoke page again"
+        line = spa_ticker_watch(pg)
         assert "no smoke watcher is running on this PC" in line, line
         assert "dd smoke --watch" in line, line
         # One name names one number (issue #662): the watcher line
@@ -4942,8 +4995,8 @@ def real_mode_scenario(p, browser, game: Path, shots: Path, tag: str, runs: list
         now = ctx["now"]
         write_lock({"kind": "running", "case": one.id, "label": one.label, "since": now})
         pg.reload()
-        pg.wait_for_selector(".smoke-verdict")
-        line = pg.locator(".smoke-watcher-line").inner_text()
+        pg.wait_for_selector(".smoke-status-btn")
+        line = spa_ticker_watch(pg)
         assert one.label in line, line
         assert "now" in line, line
         assert "no smoke watcher is running" not in line, \
@@ -4951,8 +5004,8 @@ def real_mode_scenario(p, browser, game: Path, shots: Path, tag: str, runs: list
 
         write_lock({"kind": "waiting", "since": now})
         pg.reload()
-        pg.wait_for_selector(".smoke-verdict")
-        waiting_line = pg.locator(".smoke-watcher-line").inner_text()
+        pg.wait_for_selector(".smoke-status-btn")
+        waiting_line = spa_ticker_watch(pg)
         assert "waiting for a quiet moment" in waiting_line, waiting_line
         assert "owed a run" in waiting_line, waiting_line
         assert "still to run" not in waiting_line, waiting_line
@@ -4963,8 +5016,8 @@ def real_mode_scenario(p, browser, game: Path, shots: Path, tag: str, runs: list
         write_lock({"kind": "waiting", "since": now,
                     "reason": "ComfyUI is busy (2 in the queue)"})
         pg.reload()
-        pg.wait_for_selector(".smoke-verdict")
-        reasoned_line = pg.locator(".smoke-watcher-line").inner_text()
+        pg.wait_for_selector(".smoke-status-btn")
+        reasoned_line = spa_ticker_watch(pg)
         assert "waiting for a quiet moment" in reasoned_line, reasoned_line
         assert "ComfyUI is busy (2 in the queue)" in reasoned_line, reasoned_line
         assert "owed a run" in reasoned_line, reasoned_line
@@ -4977,11 +5030,11 @@ def real_mode_scenario(p, browser, game: Path, shots: Path, tag: str, runs: list
         all_cases = ctx["all_cases"]
         write_ledger({c.id: entry(c) for c in all_cases if not c.skip})
         pg.reload()
-        pg.wait_for_selector(".smoke-verdict")
+        pg.wait_for_selector(".smoke-status-btn")
+        spa_open_status(pg)
         verdict = pg.locator(".smoke-verdict").inner_text()
         assert verdict.startswith("All clear —"), verdict
         assert "cases passing." in verdict, verdict
-        assert "0 owed a run" in pg.locator(".smoke-watcher-line").inner_text()
         pg.screenshot(path=str(shots / "58b-smoke-status-complete.png"), full_page=True)
 
         # The ticker's popout: closed until tapped, carrying the
@@ -4997,6 +5050,12 @@ def real_mode_scenario(p, browser, game: Path, shots: Path, tag: str, runs: list
         assert panel.count() == 1 and panel.is_visible(), \
             "tapping the ticker did not open its popout"
         assert "prompts in the server's queue" in panel.inner_text(), panel.inner_text()
+        # The popout's Smoke watch section relays the watcher
+        # line itself (issue #1066): nothing owed, in the line's
+        # own words.
+        watch_line = panel.locator(".smoke-watch-line")
+        watch_line.wait_for()
+        assert "0 owed a run" in watch_line.inner_text(), watch_line.inner_text()
         assert ticker.get_attribute("aria-expanded") == "true"
         pg.screenshot(path=str(shots / "58c-ticker-popout.png"))
         ticker.locator("xpath=ancestor::span[1]").locator("> span[aria-hidden='true']").click()
@@ -5277,7 +5336,7 @@ def real_mode_scenario(p, browser, game: Path, shots: Path, tag: str, runs: list
         def refs_on():
             return "on" in (refs_chip.get_attribute("class") or "").split()
 
-        spa_open_toparea(pg)
+        spa_open_panel(pg, "Settings")
         if not refs_on():
             spa_tap(refs_chip)
             for _ in range(8):

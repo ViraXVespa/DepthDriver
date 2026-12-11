@@ -168,7 +168,7 @@ function Ticker({ simulated }: { simulated: boolean }) {
                   />
                 )}
                 {watch ? (
-                  <span className="block py-0.5">
+                  <span className="smoke-watch-relay block py-0.5">
                     <span className="text-ink-2">Smoke watch</span>
                     <span
                       className={`mt-0.5 flex items-start gap-1.5 ${watch.warn ? "text-fail" : ""}`}
@@ -176,7 +176,7 @@ function Ticker({ simulated }: { simulated: boolean }) {
                       {watch.alive ? (
                         <span className="smoke-watcher-dot mt-1" aria-hidden="true" />
                       ) : null}
-                      <span>{watch.text}</span>
+                      <span className="smoke-watch-line">{watch.text}</span>
                     </span>
                   </span>
                 ) : c.watcher ? (
