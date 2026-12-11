@@ -565,6 +565,17 @@ export function Smoke() {
   const activity = data.watcher?.activity ?? null;
   const actRow = activity?.case ? rows.find((r) => r.case === activity.case) : undefined;
   const actName = actRow?.label || activity?.label || activity?.case || "a case";
+  // The watcher's activity kind is worded for display (issue
+  // #1052): the payload kind stays "reviewing", but the word the
+  // line prints for the machine's review pass is "judging" —
+  // "Reviewing · N to go" is the person's own queue banner (issue
+  // #698, ruled), and one verb was carrying two actors on one
+  // screen. The surface already owns the machine's verb: its work
+  // is reported as judging wherever a cell reports it ("VL review
+  // couldn't judge this"). Every display of the kind — this
+  // surface's sentences, the header ticker, the row markers —
+  // maps through the same word.
+  const actVerb = activity?.kind === "reviewing" ? "judging" : activity?.kind;
   // The owed figure and the verdict line's "still to run" count two
   // different sets (issue #1042): owed is the watcher's working set
   // (the OWED_STATES rows), still-to-run is the category partition's
@@ -575,10 +586,23 @@ export function Smoke() {
   // nothing). The clause states the difference on the line itself,
   // in every form the line takes (the status sentences below and
   // the heartbeat forms all build on this one owedWords).
+  // Each part of the decomposition stands exactly while its own
+  // count is non-zero (issue #1052): the first form gated the whole
+  // clause on the rerun part, so a zero still-to-run printed with
+  // equal billing ("the 0 out of date or not run yet, and 12 that
+  // failed…") while a zero rerun suppressed the clause entirely
+  // and left a standing still-to-run part unnamed. Every owed row
+  // lands in one part or the other (still-to-run, or the rerun
+  // difference), so while anything is owed at least one part
+  // stands; at zero owed the plain form stands alone.
   const stillToRun = counts.notrun + counts.stale;
   const rerunCount = counts.owed - stillToRun;
-  const owedWords = rerunCount > 0
-    ? `${counts.owed} owed a run — the ${stillToRun} out of date or not run yet, and ${rerunCount} that failed and will be run again`
+  const owedParts = [
+    stillToRun ? `the ${stillToRun} out of date or not run yet` : null,
+    rerunCount ? `${rerunCount} that failed and will be run again` : null,
+  ].filter((p): p is string => p !== null);
+  const owedWords = owedParts.length
+    ? `${counts.owed} owed a run — ${owedParts.join(", and ")}`
     : `${counts.owed} owed a run`;
   // The running case's plain-words purpose rides the watcher line
   // (issue #1042): the case's name alone can be catalogue jargon
@@ -599,11 +623,11 @@ export function Smoke() {
           ? {
               key: "blocked",
               stuck: actName,
-              sentence: `The watcher has been ${activity.kind} ${actName} since ${when(activity.since)} — it looks stuck.${purposeClause}`,
+              sentence: `The watcher has been ${actVerb} ${actName} since ${when(activity.since)} — it looks stuck.${purposeClause}`,
             }
           : {
               key: "running",
-              sentence: `The watcher is ${activity.kind} ${actName} now · ${owedWords}.${purposeClause}`,
+              sentence: `The watcher is ${actVerb} ${actName} now · ${owedWords}.${purposeClause}`,
             }
         : data.watcher
           ? { key: "waiting", sentence: `The watcher is waiting for a quiet moment · ${owedWords}.` }
@@ -631,11 +655,23 @@ export function Smoke() {
   // until the drawer opens. The sentence now names every segment
   // that stands, each clause standing while its segment stands —
   // the oranges' own condition, generalised — in the one sentence.
+  // The greys complete it (issue #1052): skipped and can't-run
+  // render as segments told apart by opacity alone (the same grey
+  // at .55 and .3), and round 7's rule stopped one segment short
+  // of them — in a state where only skipped stood among the minor
+  // segments, no clause named the grey sliver at the bar's end,
+  // and had the four named counts all been zero the key sentence
+  // would have been empty under a standing segment. The clauses
+  // ride in bar order, under the same standing condition; the
+  // second grey's clause names the opacity difference the first
+  // one's words cannot.
   const barKeyClauses = [
     counts.passed ? "green is passed" : null,
     counts.failed ? "red is failed" : null,
     counts.look ? "solid orange is needs a look" : null,
     counts.stale ? "woven orange is out of date" : null,
+    counts.skipped ? "grey is skipped" : null,
+    counts.cantrun ? "pale grey is can't run" : null,
   ].filter((c): c is string => c !== null);
   const barKey = barKeyClauses.length
     ? ` In the bar, ${barKeyClauses.join("; ")}.`
@@ -659,7 +695,7 @@ export function Smoke() {
     let text: string;
     let warn = false;
     if (activity && (activity.kind === "running" || activity.kind === "reviewing")) {
-      const verb = activity.kind === "running" ? "running" : "reviewing";
+      const verb = activity.kind === "running" ? "running" : "judging";
       const stuck = !!activity.since && Date.now() - Date.parse(activity.since) > STUCK_MS;
       text = stuck
         ? `Watcher: ${verb} ${actName} — started ${when(activity.since)} · ${owedWords}.${purposeClause}`
@@ -845,7 +881,19 @@ export function Smoke() {
                   aria-pressed={itemView.equalSize}
                   onClick={() => setItemView({ equalSize: !itemView.equalSize })}>
                   {itemView.equalSize ? <span className="smoke-chip-dot" aria-hidden="true" /> : null}
-                  Same size
+                  {/* The dress's name (issue #1052): the toggle was
+                      "Same size" (#902's word for the shared frame),
+                      but on the judging face the dress has stood
+                      each picture whole at its own shape since
+                      rounds 6–7 — nothing there is the same size,
+                      and the label said it was. "Shared frame" names
+                      the treatment the toggle selects on both faces:
+                      exact on the browse (one shared frame), on the
+                      judging face the pair's shared arrangement
+                      rather than a shared box. No two-word label is
+                      exact on both faces; the old one was false on
+                      the face where verdicts are made. */}
+                  Shared frame
                 </button>
               </div>
             </div>
