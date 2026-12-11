@@ -1515,9 +1515,18 @@ def _checkout_head() -> str | None:
     return checkout_head()
 
 
+def _checkout_state() -> dict | None:
+    """The full state of the checkout the running code came from —
+    branch, dirt, distance from origin/main — read through the same
+    smoke-watcher probe family as the stamp (imported here for the
+    same reason). None when the checkout cannot be read at all."""
+    from depthdriver.smoke.watch import checkout_state
+    return checkout_state()
+
+
 def _server_tools() -> list[_Tool]:
     return [
-        _Tool("server_info", "What this server itself is: the DepthDriver version, the checkout its code loaded from, the interpreter it runs under, and whether that checkout has moved since the server started. Not for the game's status, use status; not for the game's data, use find or get.",
+        _Tool("server_info", "What this server itself is: the DepthDriver version, the checkout its code loaded from, the branch that checkout stands on, whether it has uncommitted changes, how far it stands behind or ahead of origin/main, the interpreter it runs under, and whether that checkout has moved since the server started. Not for the game's status, use status; not for the game's data, use find or get.",
               _args(),
               _h_server_info),
     ]
@@ -1533,7 +1542,7 @@ class Server:
     """One MCP session on one game: the tools, the read-only gate, the protocol."""
 
     def __init__(self, backend: Backend, write: bool = False, by: str | None = None,
-                 stamp=None) -> None:
+                 stamp=None, state=None) -> None:
         self.backend = backend
         self.write = bool(write)
         self.by = by
@@ -1545,6 +1554,12 @@ class Server:
         # it None and the probe reads git.
         self._stamp = stamp if stamp is not None else _checkout_head
         self.loaded_stamp: str | None = self._stamp()
+        # The checkout's currency (issue #1116): the same seam shape for
+        # the state probe — branch, dirt, distance from origin/main. It
+        # is read per substrate() call, never captured: currency is a
+        # fact about the checkout as it stands when asked, the way the
+        # stamp's "now" half is.
+        self._state = state if state is not None else _checkout_state
         # The job lifecycle is the studio's own: the same registry file the studio
         # server keeps, and the same Api that starts, watches and cancels its jobs.
         self.jobs = Registry(backend.layout.wip / "_studio" / "jobs.json")
@@ -1568,7 +1583,17 @@ class Server:
         leaves it serving the old code's surface, and this read names
         that instead of letting the old surface pass as current. The
         account comes as data and in plain words. Either stamp
-        unreadable is honest ignorance, never a match and never a move."""
+        unreadable is honest ignorance, never a match and never a move.
+
+        The checkout's currency rides along (issue #1116): the branch
+        it stands on or its detached state, its uncommitted changes,
+        and its distance from the origin/main ref the checkout itself
+        records — a checkout lagging origin serves an old surface
+        without having moved at all, and that lag is named here, with
+        its count, instead of surfacing later as tools silently
+        missing. The probe never fetches, so the comparison is as
+        fresh as the last fetch; no recorded ref is an unknown
+        distance, never a zero."""
         now = self._stamp()
         loaded = self.loaded_stamp
         moved = loaded is not None and now is not None and now != loaded
@@ -1589,8 +1614,53 @@ class Server:
         else:
             words = (f"This server runs code loaded from checkout {loaded[:12]}, "
                      "and the checkout still stands there.")
+        state = self._state()
+        branch = detached = dirty = changed = None
+        origin_main = behind = ahead = current = None
+        if state is not None:
+            branch, detached = state["branch"], state["detached"]
+            dirty, changed = state["dirty"], state["changed"]
+            origin_main, behind, ahead = (state["origin_main"],
+                                          state["behind"], state["ahead"])
+            if behind is not None:
+                current = behind == 0
+            extra = []
+            if origin_main is None:
+                extra.append("It cannot compare the checkout with origin: "
+                             "no origin/main ref is recorded in this "
+                             "checkout, and the server does not fetch, so "
+                             "whether its code is current is unknown.")
+            elif behind:
+                extra.append(f"The checkout stands {behind} "
+                             f"{'commit' if behind == 1 else 'commits'} "
+                             "behind origin/main (as recorded at the last "
+                             "fetch), so the newest tools and fixes may "
+                             "be missing from it; update the checkout and "
+                             "restart the server to serve current code.")
+            elif ahead:
+                extra.append(f"The checkout stands {ahead} "
+                             f"{'commit' if ahead == 1 else 'commits'} "
+                             "ahead of origin/main (as recorded at the "
+                             "last fetch) — work that is not on main yet.")
+            else:
+                extra.append("The checkout matches origin/main as "
+                             "recorded at the last fetch.")
+            if detached:
+                extra.append("The checkout stands on no branch "
+                             "(a detached HEAD).")
+            elif branch is not None:
+                extra.append(f"The checkout stands on branch {branch}.")
+            if dirty:
+                extra.append(f"The checkout has {changed} uncommitted "
+                             f"{'change' if changed == 1 else 'changes'}, "
+                             "so the code on disk is not exactly the "
+                             "named commit.")
+            words = words + " " + " ".join(extra)
         return {"server": "depthdriver", "version": __version__,
                 "checkout": loaded, "checkout_now": now, "moved": moved,
+                "branch": branch, "detached": detached, "dirty": dirty,
+                "changed": changed, "origin_main": origin_main,
+                "behind": behind, "ahead": ahead, "current": current,
                 "interpreter": sys.executable, "write": self.write,
                 "words": words}
 
@@ -1665,18 +1735,35 @@ class Server:
 
 
 def serve(backend: Backend, write: bool = False, by: str | None = None,
-          inp=None, out=None, err=None, stamp=None) -> int:
+          inp=None, out=None, err=None, stamp=None, state=None) -> int:
     """Run the server on the given streams (standard input/output by default)."""
-    server = Server(backend, write=write, by=by, stamp=stamp)
+    server = Server(backend, write=write, by=by, stamp=stamp, state=state)
     inp = sys.stdin if inp is None else inp
     out = sys.stdout if out is None else out
     err = sys.stderr if err is None else err
     # The startup announcement (issue #844): the substrate this process
     # loaded, said on standard error — never the protocol stream — so a
-    # resident server's log names what it is from its first line.
+    # resident server's log names what it is from its first line. The
+    # checkout's currency rides in the same line (issue #1116): a
+    # server that starts already lagging origin says so here, where
+    # its log is read, not only when someone thinks to ask.
     loaded = server.loaded_stamp
     where = f"checkout {loaded[:12]}" if loaded else "code with no readable checkout"
-    print(f"dd mcp: DepthDriver {__version__} from {where} "
+    standing = server._state()
+    note = ""
+    if standing is not None:
+        bits = []
+        if standing["detached"]:
+            bits.append("detached HEAD")
+        elif standing["branch"]:
+            bits.append(f"branch {standing['branch']}")
+        if standing["behind"]:
+            bits.append(f"{standing['behind']} behind origin/main")
+        if standing["dirty"]:
+            bits.append("uncommitted changes")
+        if bits:
+            note = " (" + ", ".join(bits) + ")"
+    print(f"dd mcp: DepthDriver {__version__} from {where}{note} "
           f"(interpreter {sys.executable}), "
           f"{'writes on' if write else 'read-only'}.",
           file=err, flush=True)
