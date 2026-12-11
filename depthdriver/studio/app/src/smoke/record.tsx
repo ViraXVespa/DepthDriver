@@ -608,14 +608,20 @@ export function PromptArea({ row }: { row: SmokeRow }) {
 // #1042): note=false suppresses the superseded-shape line where a
 // group head or the browse face already states it; compact marks
 // the landing screen's first case, whose face is tightened so one
-// complete case fits the first screen.
+// complete case fits the first screen. `caption` is the round-6
+// treatment (issue #1048): a comparison cell's case name standing
+// directly under its made picture — a cell named itself only
+// above its picture, so at any scroll rest that parked the head
+// under the sticky top area the picture stood anonymous beside a
+// labelled neighbour, inviting a false given/made reading.
 export function ResultsArea({
-  row, madeOnly = false, note = true, compact = false,
+  row, madeOnly = false, note = true, compact = false, caption,
 }: {
   row: SmokeRow;
   madeOnly?: boolean;
   note?: boolean;
   compact?: boolean;
+  caption?: string;
 }) {
   const e = row.entry;
   return (
@@ -635,6 +641,7 @@ export function ResultsArea({
       ) : (
         <p className="small muted">Nothing made yet — this case has not run.</p>
       )}
+      {caption && e ? <p className="smoke-caption">{caption}</p> : null}
       {e && ((e.fail_artifacts || []).length || (e.fail_inputs || []).length) ? (
         <FailPair row={row} />
       ) : null}
@@ -663,12 +670,13 @@ export function ActionsArea({ children }: { children: ReactNode }) {
 // working item carries (C4). The actions area stands only when the
 // item has anything to act on or to read.
 export function ItemAnatomy({
-  row, groupShared = false, note = true, compact = false,
+  row, groupShared = false, note = true, compact = false, caption,
 }: {
   row: SmokeRow;
   groupShared?: boolean;
   note?: boolean;
   compact?: boolean;
+  caption?: string;
 }) {
   const hasActions = !!(row.entry || (row.notes || []).length || row.known || needsEyes(row));
   return (
@@ -678,7 +686,7 @@ export function ItemAnatomy({
           directly above it carrying the same ask, and the cell's
           copy cost the first screen its one complete case. */}
       {compact ? null : <PromptArea row={row} />}
-      <ResultsArea row={row} madeOnly={groupShared} note={note} compact={compact} />
+      <ResultsArea row={row} madeOnly={groupShared} note={note} compact={compact} caption={caption} />
       {hasActions ? (
         <ActionsArea>
           <NotesBlock row={row} variant="judge" />
@@ -1111,7 +1119,11 @@ export function CompareCell({
       <RowHead row={row} compact={compact} />
       <FaceNote row={row} />
       <QualifierNote row={row} compact={compact} />
-      <ItemAnatomy row={row} groupShared={groupShared} note={note} compact={compact} />
+      {/* The caption (issue #1048): the case's name — the same
+          words as this cell's heading — standing under its made
+          picture, so the picture names its case inside its own
+          cell at any scroll rest. */}
+      <ItemAnatomy row={row} groupShared={groupShared} note={note} compact={compact} caption={row.label} />
     </div>
   );
 }
