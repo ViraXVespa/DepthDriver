@@ -358,6 +358,30 @@ class Surfaces(unittest.TestCase):
         self.assertEqual(reg.data["master"]["height_px"],
                          reg.data["keys"][0]["after"]["height_px"])
 
+    def test_cli_feature_color_reads_the_chin(self):
+        import io
+        import json
+        from contextlib import redirect_stderr, redirect_stdout
+        from depthdriver.cli.main import main
+        paths = self._save([_robe(), _robe()], "robe")
+        out = io.StringIO()
+        with redirect_stdout(out), redirect_stderr(io.StringIO()):
+            code = main(["img", "proportions", *paths,
+                         "--feature-color", "200,160,120",
+                         "--feature-name", "skin", "--json"])
+        res = json.loads(out.getvalue())
+        self.assertEqual(res["keys"][0]["shoulder"], res["keys"][0]["crown"] + 70)
+        self.assertEqual(res["keys"][0]["shoulder_src"], "feature:skin")
+
+    def test_ops_feature_params(self):
+        from depthdriver.ops import chains, core
+        ops = core.builtin_ops()
+        res = chains.run_op(ops["proportions"], [_robe(), _robe()], core.Context(),
+                            {"feature_colors": "200,160,120", "feature_name": "skin"})
+        self.assertTrue(res.ok, res)
+        self.assertEqual(res.data["keys"][0]["shoulder_src"], "feature:skin")
+        self.assertEqual(res.data["keys"][0]["hip_src"], "profile-pinch")
+
 
 if __name__ == "__main__":
     unittest.main()
