@@ -758,6 +758,7 @@ export function Smoke() {
                   type="button"
                   key={cat.key}
                   className={`chip${selection?.has(cat.key) ? " on" : ""}`}
+                  aria-pressed={!!selection?.has(cat.key)}
                   onClick={() => toggleCategory(cat.key)}
                 >
                   <span className={`fdot tone-${cat.tone}`} />
@@ -795,19 +796,28 @@ export function Smoke() {
               </div>
               <div className="chips-pick">
                 {/* The two boolean toggles do not print their
-                    state in their labels (issue #1048): the lit
-                    .on class and the pressed state carry it, as
-                    the option-pair rows beside them already read —
-                    the word and the light said the same thing on
-                    the same pill. */}
+                    state in their labels (issue #1048): the word
+                    and the light said the same thing on the same
+                    pill. But the light alone did not teach itself
+                    (issue #1050): a lone boolean chip has no
+                    counterpart on screen to read its lit costume
+                    against, and the costume is shared with the
+                    selected filters and the shell's own current-
+                    place colour. The on state therefore carries a
+                    marker that is present or absent, never a word:
+                    a filled dot in the chip's own colour — the
+                    category chips on this same screen already
+                    teach that a dot names a state. */}
                 <button type="button" className={`chip${itemView.refs ? " on" : ""}`}
                   aria-pressed={itemView.refs}
                   onClick={() => setItemView({ refs: !itemView.refs })}>
+                  {itemView.refs ? <span className="smoke-chip-dot" aria-hidden="true" /> : null}
                   Reference pictures
                 </button>
                 <button type="button" className={`chip${itemView.equalSize ? " on" : ""}`}
                   aria-pressed={itemView.equalSize}
                   onClick={() => setItemView({ equalSize: !itemView.equalSize })}>
+                  {itemView.equalSize ? <span className="smoke-chip-dot" aria-hidden="true" /> : null}
                   Same size
                 </button>
               </div>
