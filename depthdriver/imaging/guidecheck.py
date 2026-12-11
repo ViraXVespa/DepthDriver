@@ -60,6 +60,13 @@ _COLS = ("left", "centre", "right")
 # a pixel belongs to the figure when its colour stands off the
 # background by more than this (summed channel distance).
 PLATE_MIN_DIST = 24
+# The ring-referenced plate read (below) is taken only when the
+# border ring is itself plate-like: its own colours sit within this
+# spread (99th percentile of summed channel distance to the ring's
+# median colour). The measured plates sit at 7–21; a full-bleed
+# texture whose border spans its whole palette sits at ~165 and
+# has no background to reference — it keeps the corner read.
+PLATE_RING_MAX_SPREAD = 64
 
 
 def _border_ring(rgb: np.ndarray) -> np.ndarray:
@@ -94,7 +101,12 @@ def silhouette(im: Image.Image) -> tuple[np.ndarray, dict]:
       and spread are the reference instead, and the background is
       the border-connected mass of background-like pixels, so the
       shaded corner itself is background, never a spurious figure
-      blob at the frame's edge."""
+      blob at the frame's edge. Taken only when the ring is itself
+      plate-like (PLATE_RING_MAX_SPREAD): a picture whose border
+      spans a whole palette — a full-bleed texture — has no
+      background to reference and keeps the corner read, so the
+      ring read can never make a silhouette worse than the corner
+      read it replaces."""
     rgba = im.convert("RGBA")
     alpha = np.asarray(rgba)[:, :, 3]
     if int(alpha.min()) < 250:
@@ -104,13 +116,14 @@ def silhouette(im: Image.Image) -> tuple[np.ndarray, dict]:
     rgb = np.asarray(rgba.convert("RGB")).astype(int)
     corner = rgb[0, 0]
     ring = _border_ring(rgb)
-    if float(np.median(np.abs(ring - corner).sum(axis=1))) <= PLATE_MIN_DIST:
+    background = np.median(ring, axis=0)
+    ring_spread = float(np.percentile(np.abs(ring - background).sum(axis=1), 99))
+    if float(np.median(np.abs(ring - corner).sum(axis=1))) <= PLATE_MIN_DIST \
+            or ring_spread > PLATE_RING_MAX_SPREAD:
         mask = np.abs(rgb - corner).sum(axis=2) > PLATE_MIN_DIST
         return mask, {"kind": "plate",
                       "background": [int(c) for c in corner],
                       "mask_share": round(float(mask.mean()), 4)}
-    background = np.median(ring, axis=0)
-    ring_spread = float(np.percentile(np.abs(ring - background).sum(axis=1), 99))
     threshold = max(PLATE_MIN_DIST, int(ring_spread) + 18)
     like_background = (np.abs(rgb - background).sum(axis=2) <= threshold) \
         | (np.abs(rgb - corner).sum(axis=2) <= PLATE_MIN_DIST)
