@@ -421,7 +421,7 @@ def _setup_colour_fix(p):
     _out_flag(p)
 
 
-def _colour_arg(text):
+def _colour_spec_arg(text):
     """A colour spec from the command line: JSON (a class name, a
     list of names, or an HSV window) or a bare comma-separated list
     of class names."""
@@ -438,8 +438,8 @@ def _colour_arg(text):
 def t_anchors(a):
     from . import anchors
     frames = [imgio.load(p) for p in a.images]
-    report = anchors.anchors_report(frames, skin=_colour_arg(a.skin),
-                                    prop=_colour_arg(a.prop))
+    report = anchors.anchors_report(frames, skin=_colour_spec_arg(a.skin),
+                                    prop=_colour_spec_arg(a.prop))
     for key, path in zip(report["keys"], a.images):
         key["file"] = path
     return report
@@ -497,7 +497,7 @@ def _setup_prop_set(p):
     _a(p, "--station-band", type=float, default=0.0, help="band for a station in the assembled whole (0 = the default, 0.12)")
 
 
-def _colour_arg(text):
+def _rgb_arg(text):
     """One prop colour as an (r, g, b) tuple: '#rrggbb' or 'r,g,b'."""
     text = str(text).strip()
     if text.startswith("#"):
@@ -514,14 +514,14 @@ def _colour_arg(text):
 def _prop_from_args(a, master):
     """The prop naming from the CLI flags, or None when no prop
     colours were given (the check then gates proportions only)."""
-    head = [_colour_arg(t) for t in a.prop_head or []]
+    head = [_rgb_arg(t) for t in a.prop_head or []]
     for point in a.prop_sample or []:
         x, _, y = str(point).partition(",")
         head.append(tuple(master.convert("RGB").getpixel((int(x), int(y)))))
     if not head:
         return None
     return {"name": a.prop_name or "prop", "head": head,
-            "handle": [_colour_arg(t) for t in a.prop_handle or []] or None,
+            "handle": [_rgb_arg(t) for t in a.prop_handle or []] or None,
             "tol": a.prop_tol or 0}
 
 
@@ -914,7 +914,7 @@ def t_key_figure(a):
     from . import figurekey
     im = imgio.load(a.image)
     out, stats = figurekey.key_figure(im, parse_color(a.ground) if a.ground else None,
-                                      _colour_arg(a.protect), tol=a.tol,
+                                      _colour_spec_arg(a.protect), tol=a.tol,
                                       keep_share=a.keep_share)
     stats["outputs"] = [_save(out, _out(a, a.image, "figure"))]
     return stats
@@ -937,7 +937,7 @@ def _setup_key_figure(p):
 def t_paint_out(a):
     from . import figurekey
     im = imgio.load(a.image)
-    out, stats = figurekey.paint_out(im, _colour_arg(a.remove), _colour_arg(a.keep),
+    out, stats = figurekey.paint_out(im, _colour_spec_arg(a.remove), _colour_spec_arg(a.keep),
                                      parse_color(a.ground) if a.ground else None,
                                      min_w=a.min_w, min_h=a.min_h, grounded=a.grounded,
                                      keep_above_surface=a.keep_above_surface,
@@ -969,7 +969,7 @@ def t_composite_back(a):
     if len(box) != 4:
         raise ValueError("--box is l,t,r,b")
     out, stats = figurekey.composite_back(imgio.load(a.source), imgio.load(a.image), box,
-                                          _colour_arg(a.keep))
+                                          _colour_spec_arg(a.keep))
     stats["outputs"] = [_save(out, _out(a, a.image, "composited"))]
     return stats
 
