@@ -12,7 +12,12 @@
 // actions area. It carries no fixture caption (point 2), an empty
 // ask reads as one plain line (point 3), and the note / flag /
 // known-issue controls are contingent on the reader's acts
-// (point 4) — inside the expandable actions area.
+// (point 4) — inside the expandable actions area. The flag is
+// the one exception (issue #1048): the same family's ruling
+// "flag is one tap" puts a Flag button on the face as well —
+// the working item's heading row, and each picture in the
+// grouped grid — wired to the same ui.flagCase the fold's
+// copy calls.
 
 import { useState } from "react";
 import { CATEGORIES, categoryOf } from "./categories";
@@ -165,6 +170,7 @@ function ReviewGroupSection({
   open: boolean;
   onToggle: (open: boolean) => void;
 }) {
+  const ui = useSmokeUi();
   const rows = group.rows;
   const sharedAsk = sharedAskOf(rows);
   const shared = sharedInputsOf(rows);
@@ -211,6 +217,17 @@ function ReviewGroupSection({
                 <p className="smoke-review-shot-name">{row.label}</p>
                 <StateBadge row={row} />
                 {faceQualifier(row) ? <> <span className="smoke-face-qual">{faceQualifier(row)}</span></> : null}
+                {/* The flag on the grouped face (issue #1048):
+                    the grid is what group mode shows, so the
+                    one-tap flag stands under each picture — the
+                    same ui.flagCase the one-at-a-time face and
+                    the actions fold call. */}
+                <div>
+                  <button type="button" className="btn small-btn smoke-review-shot-flag"
+                    onClick={() => { void ui.flagCase(row); }}>
+                    Flag for a look
+                  </button>
+                </div>
               </div>
             ))}
           </div>
