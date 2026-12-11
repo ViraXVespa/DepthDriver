@@ -906,6 +906,80 @@ def t_plate(a):
     return {"to": hex_of(parse_color(a.to)), "outputs": [_save(out, _out(a, a.image, "plate"))]}
 
 
+def t_key_figure(a):
+    from . import figurekey
+    im = imgio.load(a.image)
+    out, stats = figurekey.key_figure(im, parse_color(a.ground) if a.ground else None,
+                                      _colour_arg(a.protect), tol=a.tol,
+                                      keep_share=a.keep_share)
+    stats["outputs"] = [_save(out, _out(a, a.image, "figure"))]
+    return stats
+
+
+def _setup_key_figure(p):
+    _image(p)
+    _a(p, "--ground", metavar="COLOR", help="the ground colour (default: the corners' median)")
+    _a(p, "--protect", help="the figure's colours, protected from the key: class names "
+                            "(comma-separated) or a JSON spec — a class name, a list of names, "
+                            "an HSV window {hue, sat, val}, or an exact colour "
+                            "{\"rgb\": [r, g, b], \"tol\": t}; a JSON list mixes specs")
+    _a(p, "--tol", type=float, default=55.0,
+       help="Manhattan distance from the ground above which a pixel seeds as not-ground")
+    _a(p, "--keep-share", type=float, default=0.02,
+       help="components at least this share of the largest component's size are kept")
+    _out_flag(p)
+
+
+def t_paint_out(a):
+    from . import figurekey
+    im = imgio.load(a.image)
+    out, stats = figurekey.paint_out(im, _colour_arg(a.remove), _colour_arg(a.keep),
+                                     parse_color(a.ground) if a.ground else None,
+                                     min_w=a.min_w, min_h=a.min_h, grounded=a.grounded,
+                                     keep_above_surface=a.keep_above_surface,
+                                     surface_min=a.surface_min)
+    stats["outputs"] = [_save(out, _out(a, a.image, "painted"))]
+    return stats
+
+
+def _setup_paint_out(p):
+    _image(p)
+    _a(p, "--remove", required=True,
+       help="the set dressing's colours: class names (comma-separated) or a JSON spec "
+            "(see key-figure's --protect for the shapes)")
+    _a(p, "--keep", help="colours that are never painted (the held prop's): same shapes as --remove")
+    _a(p, "--ground", metavar="COLOR", help="the colour to paint with (default: the corners' median)")
+    _a(p, "--min-w", type=int, default=0, help="only paint masses at least this wide, px")
+    _a(p, "--min-h", type=int, default=0, help="only paint masses at least this tall, px")
+    _a(p, "--grounded", type=float, default=0.0,
+       help="only paint masses whose bottom sits at or below this share of the frame height")
+    _a(p, "--keep-above-surface", action="store_true",
+       help="a prop resting on a painted mass is restored above the mass's tabletop row")
+    _a(p, "--surface-min", type=int, help="the tabletop row's minimum run, px (default: half the mass's width)")
+    _out_flag(p)
+
+
+def t_composite_back(a):
+    from . import figurekey
+    box = tuple(int(x) for x in a.box.split(","))
+    if len(box) != 4:
+        raise ValueError("--box is l,t,r,b")
+    out, stats = figurekey.composite_back(imgio.load(a.source), imgio.load(a.image), box,
+                                          _colour_arg(a.keep))
+    stats["outputs"] = [_save(out, _out(a, a.image, "composited"))]
+    return stats
+
+
+def _setup_composite_back(p):
+    p.add_argument("source", help="the original picture, before the repaint")
+    _image(p)
+    _a(p, "--box", required=True, help="the repainted box, l,t,r,b in px")
+    _a(p, "--keep", required=True,
+       help="the intended silhouette's colours: class names (comma-separated) or a JSON spec "
+            "(see key-figure's --protect for the shapes)")
+    _out_flag(p)
+
+
 def t_seamless(a):
     from . import tile
     im = imgio.load(a.image)
@@ -1410,6 +1484,9 @@ tool("Stack and frames", "sheet", "pack frames into a sheet. Not for cutting a s
 tool("Stack and frames", "split", "cut a sheet into frames. Not for packing frames into a sheet, use sheet", t_split, _setup_split)
 tool("Stack and frames", "align", "line frames up on a baseline or centre so a loop does not wobble", t_align, _setup_align)
 tool("Key and tiles", "key", "remove a flat coloured background (chroma key, any colour)", t_key, _setup_key)
+tool("Key and tiles", "key-figure", "key a figure off a ground by the figure's own protected colours: colours the caller declares are figure even where they match the ground exactly (a black coat on a near-black ground; clothing within the ground's distance of a plum plate), the silhouette closed and the exterior flooded from the border, every dropped mass reported, and a completeness read (protected coverage, extent, landmarks) that fails a fragment in plain words. Not for a flat saturated plate the figure shares no colour with, use key", t_key_figure, _setup_key_figure)
+tool("Key and tiles", "paint-out", "paint set dressing out of a raw generated frame by colour class and grounding, under a keep list: masses the keep colours cover are never painted, and with the tabletop rule a prop resting on the removed piece is restored above its widest row instead of being swallowed with it. Every mass found is reported with what was done and why. Not for keying the figure itself, use key-figure", t_paint_out, _setup_paint_out)
+tool("Key and tiles", "composite-back", "restore a repainted region from the source except its intended silhouette: inside a box, only the keep colours' masses touching the box's bottom edge are taken from the edited picture and every other pixel comes from the source — the remedy for an inpaint seam and a repainted background that is not quite the source's colour. Not for painting dressing out of a raw frame, use paint-out", t_composite_back, _setup_composite_back)
 tool("Key and tiles", "plate", "repaint a flat background as one exact colour. Not for listing a picture's colours, use palette", t_plate, _setup_plate)
 tool("Key and tiles", "wang", "the tiles, masks and sheet of a Wang or blob tile set for two materials. Not for generating a layout of tiles, use wfc", t_wang, _setup_wang)
 tool("Key and tiles", "wfc", "collapse a seed-driven layout of Wang or blob tiles that all fit, from their peering bits. Not for making the tile set itself, use wang", t_wfc, _setup_wfc)
