@@ -1,6 +1,9 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { ageWords, comfyWords, comfyWorking, fetchComfy, fetchJobs, watcherStalled, type JobRow } from "../api";
+import { ageWords, comfyWords, comfyWorking, fetchComfy, fetchJobs, get, watcherStalled, type JobRow } from "../api";
+import { smokeCounts } from "../smoke/categories";
+import { allRows, type SmokePayload } from "../smoke/types";
+import { watcherLine } from "../smoke/watcher";
 
 // The header — a fixed inventory, composed once (design §5.2), left to
 // right: menu button; back (drill-downs only); the title block
@@ -62,6 +65,34 @@ function Ticker({ simulated }: { simulated: boolean }) {
   useEffect(() => {
     if (query.data && query.dataUpdatedAt) setLastGoodAt(query.dataUpdatedAt);
   }, [query.data, query.dataUpdatedAt]);
+
+  // The Smoke watcher's relay (issue #1066): the watcher line
+  // left the Smoke page's banner for this indicator. The ticker's
+  // words already name Smoke as the current job when the watcher
+  // is the one working (api.ts's comfyWords); the popout carries
+  // the line itself — the owed count and its decomposition, the
+  // heartbeat, the blocked and no-watcher sentences with their
+  // remedies — computed by the one shared computation
+  // (smoke/watcher.ts) from the Smoke payload, the same rows and
+  // counts the surface reads. The payload is fetched while the
+  // popout stands open (the Smoke surface's own query keeps the
+  // same cache entry warm while that surface is mounted); with
+  // no payload read yet, the popout's Smoke watch row below
+  // stands on the ticker projection alone, as it did before the
+  // line moved here.
+  const smokeQuery = useQuery({
+    queryKey: ["smoke"],
+    queryFn: () => get<SmokePayload>("/smoke"),
+    enabled: open && !simulated,
+    staleTime: 10_000,
+    retry: false,
+  });
+  const watch = useMemo(() => {
+    const payload = smokeQuery.data;
+    if (!payload || payload.simulated) return null;
+    const rows = allRows(payload);
+    return watcherLine(payload, rows, smokeCounts(rows));
+  }, [smokeQuery.data]);
 
   // In practice mode the ticker is absent — the banner owns that fact.
   if (simulated) return null;
@@ -136,7 +167,19 @@ function Ticker({ simulated }: { simulated: boolean }) {
                     }
                   />
                 )}
-                {c.watcher && (
+                {watch ? (
+                  <span className="block py-0.5">
+                    <span className="text-ink-2">Smoke watch</span>
+                    <span
+                      className={`mt-0.5 flex items-start gap-1.5 ${watch.warn ? "text-fail" : ""}`}
+                    >
+                      {watch.alive ? (
+                        <span className="smoke-watcher-dot mt-1" aria-hidden="true" />
+                      ) : null}
+                      <span>{watch.text}</span>
+                    </span>
+                  </span>
+                ) : c.watcher ? (
                   <Row
                     k="Smoke watch"
                     v={
@@ -151,7 +194,7 @@ function Ticker({ simulated }: { simulated: boolean }) {
                             : "Running — its activity is not recorded"
                     }
                   />
-                )}
+                ) : null}
                 {!c.doing && c.state === "working" && (
                   <span className="t-small mb-1 block text-ink-2">
                     The server is running a prompt this studio didn't start — the smoke

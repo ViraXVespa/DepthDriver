@@ -4,14 +4,16 @@
 // second accounting is kept here), recomposed to the corrected spec
 // Vira ruled on #890 (2026-12-10, comment 7579076416; the
 // spec-vs-build document's §6, C1–C7): the page is, top to bottom,
-// the top area (Status: the watcher line at the top, the verdict
-// line, the one combined progress bar, the filter chips — and, as
-// the progress-and-view area, the global toggles and the solo/group
-// toggle; fully collapsible/expandable and sticky on scroll), then
-// the Review Node (one unified, self-contained item, hidden when
-// there is nothing to review), then the results area where the
-// smoke results are actually viewed (never labelled "View"), with
-// the pools below it. No stack of cards anywhere on the page.
+// the header — since issue #1066 (Vira's specification) a single
+// modular line: the status toggle button and its verdict flyout,
+// the one combined progress bar with per-segment tooltips, and the
+// Filters / Settings toggles sharing one flyout panel, sticky on
+// scroll, with the watcher line relayed by the shell's page-top
+// status indicator instead of standing here — then the Review Node
+// (one unified, self-contained item, hidden when there is nothing
+// to review), then the results area where the smoke results are
+// actually viewed (never labelled "View"), with the pools below
+// it. No stack of cards anywhere on the page.
 //
 // This component owns the surface's state and verbs (the SmokeUi
 // contract the records, node and View consume): the category
@@ -28,7 +30,7 @@ import { fetchInfo, get, post, PinRequired } from "../api";
 import { useToast } from "../shell/toast";
 import "../smoke/smoke.css";
 import {
-  CATEGORIES, reviewQueue, smokeCounts,
+  CATEGORIES, reviewQueue, smokeCounts, type CategoryKey,
 } from "../smoke/categories";
 import { methodOf, modelOf, type RegistryShape } from "../smoke/record";
 import {
@@ -44,6 +46,24 @@ import {
 import { watcherLine } from "../smoke/watcher";
 
 const ITEM_VIEW_KEY = "dd.studio.smoke.itemView";
+
+// The bar's colour key, one clause per segment (issues #1048,
+// #1050, #1052 — the key the verdict line used to carry in its
+// own words): the words a segment's tooltip answers with, in
+// the key sentence's own phrasing. Not run yet wears no segment
+// — it is the bar's empty track (issue #1039) — and its clause
+// is its category's own name. Every clause is keyed by the
+// category it names, and a segment stands (and answers) exactly
+// while its count stands.
+const BAR_TIPS: Record<CategoryKey, string> = {
+  passed: "green is passed",
+  failed: "red is failed",
+  look: "solid orange is needs a look",
+  stale: "woven orange is out of date",
+  notrun: "not run yet",
+  skipped: "grey is skipped",
+  cantrun: "pale grey is can't run",
+};
 const caseId = (row: SmokeRow): string => row.case || row.id;
 
 function loadItemView(): ItemViewSettings {
@@ -74,49 +94,25 @@ export function Smoke() {
   const [itemView, setItemViewState] = useState<ItemViewSettings>(loadItemView);
   const [reviewKind, setReviewKind] = useState<ReviewKind>("one");
   const [groupBy, setGroupBy] = useState<GroupBy>("method");
-  // The top area's home state follows the screen (issue #1036):
-  // on a desktop-width screen the untouched page starts expanded,
-  // as #1027 built it; on a phone-width screen it starts
-  // COLLAPSED, so the first cases stand on the first screen instead
-  // of below half a screen of Status — the round-3 circuit's
-  // charge, reversing #1027's expanded-at-top choice on phone
-  // widths only. The width test is the shell's own phone/desktop
-  // split (the tab bar stands below 1000px, the rail at it).
-  const [topOpen, setTopOpen] = useState<boolean>(
-    () => typeof window === "undefined"
-      || !window.matchMedia("(max-width: 999px)").matches,
-  );
-  const topHome = useRef(topOpen);
-  // Issue #1027: the scrolled state is the collapsed state — one
-  // state with two doors into it. Scrolling into the results
-  // collapses the top area to the bar (watcher line, verdict line,
-  // the one combined bar), and returning to the top of the page
-  // stands it back up TO ITS HOME STATE — expanded on desktop,
-  // collapsed on a phone (#1036); "back up" never meant "open" on
-  // a screen whose home is shut. The button is the same state
-  // worked by hand, and a hand-set state LATCHES: once the person
-  // has opened or closed the area themselves, scrolling never
-  // moves it again — the scroll-collapse serves the untouched
-  // page, and it must never fight a deliberate tap (a hand-opened
-  // area that a stray scroll shut again would take the view
-  // controls away mid-work).
-  const topLatched = useRef<"open" | "shut" | null>(null);
-  useEffect(() => {
-    const SHRINK_AT = 120; // scrolled into the results
-    const TOP_AT = 8; // back at the top of the page
-    const onScroll = () => {
-      if (topLatched.current !== null) return;
-      const y = window.scrollY;
-      if (y <= TOP_AT) setTopOpen(topHome.current);
-      else if (y > SHRINK_AT) setTopOpen(false);
-    };
-    window.addEventListener("scroll", onScroll, { passive: true });
-    return () => window.removeEventListener("scroll", onScroll);
-  }, []);
-  const toggleTop = () => {
-    topLatched.current = topOpen ? "shut" : "open";
-    setTopOpen(!topOpen);
-  };
+  // The header's moving parts (issue #1066): the single-line
+  // header Vira specified — a status toggle button, the one
+  // combined bar, and the Filters / Settings toggles — has no
+  // collapsed/expanded area state of the old kind: the line IS
+  // the resting state, at every width and every scroll position.
+  // What opens is a flyout or a panel, by hand: the status
+  // button's flyout (the "Not proven yet" info), and the one
+  // flyout panel the Filters and Settings toggles share — one
+  // open at a time, opening one closing the other, as she ruled.
+  // Scrolling never moves any of it: there is no taller state
+  // for a scroll to fold away, and a hand-opened panel is never
+  // taken away mid-work (the #1027 latch's lesson, kept).
+  const [statusOpen, setStatusOpen] = useState(false);
+  const [panel, setPanel] = useState<"filters" | "settings" | null>(null);
+  // The bar's tooltip: the segment under the pointer (or in
+  // focus) names itself; a tap pins it, so the words stand on a
+  // touch screen too, and tapping the segment again lets go.
+  const [barTip, setBarTip] = useState<string | null>(null);
+  const barTipPinned = useRef(false);
   // The strip's measured height, published for the scroll
   // margins (issue #1050): the sticky top area's height is
   // state-dependent — the watcher line's form and the verdict's
@@ -127,7 +123,8 @@ export function Smoke() {
   // as --smoke-strip-h, and smoke.css's scroll-margins read it:
   // a jump the page itself makes lands its target below the
   // strip as the strip stands when the jump is issued —
-  // collapsed, expanded or hand-latched, the margin and the
+  // the resting line, the status flyout open, or the filters /
+  // settings panel open (issue #1066), the margin and the
   // strip are the same measurement.
   const stripObserver = useRef<ResizeObserver | null>(null);
   const topAreaRef = (el: HTMLElement | null) => {
@@ -555,25 +552,25 @@ export function Smoke() {
     );
   }
 
-  // ---- the top area -------------------------------------------------------------------
-  // The corrected spec's Status (C2, as amended by C6): exactly the
-  // watcher line (at the top), the verdict line, the one combined
-  // bar and the filter chips — no watcher status sentence beside the
-  // watcher line, no checkout line, no reviewer readout, no
-  // stale-model line, no extra buttons. The verdict line wears the
-  // design's own forms (§7.11): "All clear — N of N cases passing."
-  // or "Not proven yet — N of N passing · N need your eyes · N
-  // still to run."; every other count lives on the chips and in the
-  // pools, nowhere else. The watcher line is ONE line: the blocked
-  // sentence when the watcher looks stuck or absent (it carries the
-  // remedy's words), otherwise the heartbeat's words, otherwise the
-  // status sentence.
+  // ---- the header -------------------------------------------------------------------
+  // The single-line modular header (issue #1066, Vira's
+  // specification, replacing the C2/C6 banner): one line — the
+  // status toggle button (the passing count at rest; its flyout
+  // carries the verdict line), the one combined bar (its segments
+  // answer with the colour key), and the Filters / Settings
+  // toggles sharing one flyout panel (the filter chips; the view
+  // controls). The verdict line wears the design's own forms
+  // (§7.11): "All clear — N of N cases passing." or "Not proven
+  // yet — N of N passing · N need your eyes · N still to run.";
+  // every other count lives on the chips and in the pools,
+  // nowhere else. The watcher line stands nowhere in this
+  // header: the shell's page-top status indicator relays it
+  // (smoke/watcher.ts is its one computation).
   // The watcher line's words are computed in smoke/watcher.ts
   // (issue #1066): the line has left this banner for the shell's
   // page-top status indicator, and the module is the one place
   // its sentences are built — from these same rows and counts.
   const watch = watcherLine(data, rows, counts);
-  const watcherWarn = watch.warn;
   const practice = data.simulated ? " Practice — nothing here ran on a PC." : "";
   const still = counts.notrun + counts.stale;
   const allClear = !counts.eyes && !counts.failed && !still && !counts.cantrun;
@@ -581,41 +578,13 @@ export function Smoke() {
   const verdictClause = allClear
     ? `${counts.passed} of ${counts.total} cases passing`
     : `${counts.passed} of ${counts.total} passing`;
-  // The bar's colour key rides the verdict line's own words
-  // (issue #1048): the two warn-orange segments — needs a look
-  // solid, out of date woven — are told apart by weave alone, and
-  // the key's only other home is the results head's partition
-  // line, which C1's order puts a full screen below the bar
-  // whenever the review node stands. A separate legend line in
-  // Status would break C2; the verdict line is C2 furniture and
-  // its wording is free — the round-5 owed clause's precedent.
-  // The key is completed (issue #1050): green and red stood keyed
-  // nowhere on the collapsed screen — the drawer's chips pair
-  // each category with its dot, but the chips are not rendered
-  // until the drawer opens. The sentence now names every segment
-  // that stands, each clause standing while its segment stands —
-  // the oranges' own condition, generalised — in the one sentence.
-  // The greys complete it (issue #1052): skipped and can't-run
-  // render as segments told apart by opacity alone (the same grey
-  // at .55 and .3), and round 7's rule stopped one segment short
-  // of them — in a state where only skipped stood among the minor
-  // segments, no clause named the grey sliver at the bar's end,
-  // and had the four named counts all been zero the key sentence
-  // would have been empty under a standing segment. The clauses
-  // ride in bar order, under the same standing condition; the
-  // second grey's clause names the opacity difference the first
-  // one's words cannot.
-  const barKeyClauses = [
-    counts.passed ? "green is passed" : null,
-    counts.failed ? "red is failed" : null,
-    counts.look ? "solid orange is needs a look" : null,
-    counts.stale ? "woven orange is out of date" : null,
-    counts.skipped ? "grey is skipped" : null,
-    counts.cantrun ? "pale grey is can't run" : null,
-  ].filter((c): c is string => c !== null);
-  const barKey = barKeyClauses.length
-    ? ` In the bar, ${barKeyClauses.join("; ")}.`
-    : "";
+  // The bar's colour key (issues #1048, #1050, #1052) rode this
+  // line's own words while the bar stood in the banner: every
+  // segment that stands named in one sentence, each clause
+  // standing while its segment stands. The key now lives on the
+  // bar itself (issue #1066): hovering or tapping a segment
+  // answers with its own clause (BAR_TIPS below), so the verdict
+  // line carries only its §7.11 clauses.
   // The still-to-run clause names its frame (issue #1050): the
   // figure is the owed set's not-run + out-of-date part, and the
   // clause says so — "22 still to run of the 32 owed" — instead of
@@ -623,178 +592,234 @@ export function Smoke() {
   // against the watcher line's list by reverse-engineering it. The
   // clause replaces the old segment in place; no line is added.
   const verdictRest = allClear
-    ? `${counts.eyes ? ` · ${counts.eyes} need your eyes` : ""}.${practice}${barKey}`
-    : `${counts.eyes ? ` · ${counts.eyes} need your eyes` : ""}${still ? ` · ${still} still to run of the ${counts.owed} owed` : ""}.${practice}${barKey}`;
+    ? `${counts.eyes ? ` · ${counts.eyes} need your eyes` : ""}.${practice}`
+    : `${counts.eyes ? ` · ${counts.eyes} need your eyes` : ""}${still ? ` · ${still} still to run of the ${counts.owed} owed` : ""}.${practice}`;
   const total = counts.total;
   const segWidth = (n: number) => (total ? `${(n / total) * 100}%` : "0%");
 
   return (
     <div className="smoke-surface">
       <SmokeUiContext.Provider value={ui}>
-        <header ref={topAreaRef} className={`smoke-toparea${topOpen ? "" : " collapsed"}`}>
-          <div className="row between smoke-toparea-bar">
-            {/* No eyebrow here (issue #1039): the header title 40px
-                above already says "Smoke", and the locality claim the
-                old "proof on this PC" eyebrow gestured at is carried
-                with real provenance by the results head's checkout
-                line. The row holds only the button C6 sanctions. */}
+        <header ref={topAreaRef} className="smoke-toparea">
+          {/* The single-line modular header (issue #1066, Vira's
+              specification): far left, the dynamic status toggle
+              button — it relays the progress in its resting state
+              (the passing count) and transforms into the flyout
+              carrying the "Not proven yet" info when tapped,
+              closing back into the button when tapped again;
+              middle, the one combined progress bar, whose segments
+              answer a hover or a tap with a tooltip naming what
+              their colour means; far right, the Filters and
+              Settings toggles — dependent, one open at a time,
+              both expanding into the same flyout panel below.
+              The watcher line stands nowhere here: it is relayed
+              by the shell's page-top status indicator (the header
+              ticker), from the same computation (smoke/watcher.ts).
+              In practice mode there is no indicator to relay it —
+              the ticker is absent by the shell's design — so the
+              owed sentence rides the status flyout there, the one
+              form of the line practice ever carried. */}
+          <div className="smoke-header-line">
             <button
               type="button"
-              className="btn small-btn ghost"
-              aria-expanded={topOpen}
-              onClick={toggleTop}
+              className="btn small-btn smoke-status-btn"
+              aria-expanded={statusOpen}
+              aria-haspopup="true"
+              title="How the cases stand"
+              onClick={() => setStatusOpen((v) => !v)}
             >
-              {topOpen ? "Collapse" : "Expand"}
+              {verdictClause}
             </button>
-          </div>
-          {/* The bar stands in both states (issue #1027): the
-              watcher line, the verdict line and the one combined
-              bar are the collapsed area's whole content — the
-              fields below them are what the collapse folds away. */}
-          <p className={`smoke-watcher-line${watcherWarn ? " warn" : ""}`}>
-            {watch.alive ? (
-              // The watcher-alive dot: the surface's one magenta
-              // element, shown only while a living watcher stands
-              // behind the line (never on a warning line, never in
-              // practice mode, where there is no heartbeat). The
-              // gate is watcherWarn itself (issue #1036): the line
-              // used to check only the blocked form, so the dot
-              // breathed on amber warning lines too — the line
-              // saying "alive" and "looks stalled" at once.
-              <span className="smoke-watcher-dot" aria-hidden="true" />
-            ) : null}
-            {watch.text}
-          </p>
-          <p className="smoke-verdict">
-            {verdictPrefix}
-            {counts.passed > 0 ? (
+            <div className="smoke-header-mid">
+              <div className="aggbar" role="group" aria-label="How the cases stand, in one bar">
+                {/* The aggregate bar pattern (design §3): coloured
+                    segments for the states with a result — passed,
+                    failed, needs a look, out of date — and the
+                    uncompleted remainder as the empty track. Not run
+                    yet is that remainder (issue #1039): it renders
+                    no segment of its own colour, so the track
+                    itself is its share — here a transparent segment
+                    occupying the share, so the track can answer a
+                    hover or tap like every other part. Skipped and
+                    can't-run keep their segments; they were not in
+                    the charge. Each segment is a button whose
+                    tooltip (and aria-label) is its colour-key
+                    clause with its count (BAR_TIPS): the key the
+                    verdict line used to carry in words, moved onto
+                    the bar by issue #1066. A segment stands exactly
+                    while its count stands — the key's own rule. */}
+                {CATEGORIES.filter((cat) => counts[cat.key] > 0).map((cat) => {
+                  const tip = `${BAR_TIPS[cat.key].charAt(0).toUpperCase()}${BAR_TIPS[cat.key].slice(1)} · ${counts[cat.key]}`;
+                  return (
+                    <button
+                      type="button"
+                      key={cat.key}
+                      className={cat.key === "notrun" ? "seg-track" : cat.seg}
+                      style={{ width: segWidth(counts[cat.key]) }}
+                      aria-label={tip}
+                      onMouseEnter={() => setBarTip(tip)}
+                      onMouseLeave={() => { if (!barTipPinned.current) setBarTip(null); }}
+                      onFocus={() => setBarTip(tip)}
+                      onBlur={() => { if (!barTipPinned.current) setBarTip(null); }}
+                      onClick={() => {
+                        if (barTipPinned.current && barTip === tip) {
+                          barTipPinned.current = false;
+                          setBarTip(null);
+                        } else {
+                          barTipPinned.current = true;
+                          setBarTip(tip);
+                        }
+                      }}
+                    />
+                  );
+                })}
+              </div>
+              {barTip ? (
+                <div className="smoke-bar-tip" role="status">{barTip}</div>
+              ) : null}
+            </div>
+            <div className="smoke-header-toggles">
               <button
                 type="button"
-                className="smoke-verdict-link"
-                title="Look at the cases that passed"
-                onClick={() => {
-                  selectCategories(["passed"]);
-                  scrollToView();
-                }}
+                className={`btn small-btn ghost${panel === "filters" ? " on" : ""}`}
+                aria-expanded={panel === "filters"}
+                onClick={() => setPanel((cur) => (cur === "filters" ? null : "filters"))}
               >
-                {verdictClause}
+                Filters
               </button>
-            ) : (
-              verdictClause
-            )}
-            {verdictRest}
-          </p>
-          <div className="aggbar" role="img" aria-label="How the cases stand, in one bar">
-            {/* The aggregate bar pattern (design §3): coloured
-                segments for the states with a result — passed,
-                failed, needs a look, out of date — and the
-                uncompleted remainder as the empty track. Not run
-                yet is that remainder (issue #1039): it renders no
-                segment, so the track itself is its share. Skipped
-                and can't-run keep their segments; they were not
-                in the charge. */}
-            {CATEGORIES.filter((cat) => cat.key !== "notrun").map((cat) => (
-              <div
+              <button
+                type="button"
+                className={`btn small-btn ghost${panel === "settings" ? " on" : ""}`}
+                aria-expanded={panel === "settings"}
+                onClick={() => setPanel((cur) => (cur === "settings" ? null : "settings"))}
+              >
+                Settings
+              </button>
+            </div>
+          </div>
+          {statusOpen ? (
+            <div className="smoke-status-flyout">
+              <p className="smoke-verdict">
+                {verdictPrefix}
+                {counts.passed > 0 ? (
+                  <button
+                    type="button"
+                    className="smoke-verdict-link"
+                    title="Look at the cases that passed"
+                    onClick={() => {
+                      selectCategories(["passed"]);
+                      scrollToView();
+                    }}
+                  >
+                    {verdictClause}
+                  </button>
+                ) : (
+                  verdictClause
+                )}
+                {verdictRest}
+              </p>
+              {data.simulated ? (
+                <p className="smoke-watcher-line">{watch.text}</p>
+              ) : null}
+            </div>
+          ) : null}
+          {panel ? (
+            <div className="smoke-flyout-panel">
+              {panel === "filters" ? (
+        <div className="smoke-filters">
+          <div className="chips-pick">
+            {/* A chip stands only while its category holds a
+                case (issue #1048): the results head's partition
+                line already applied the count > 0 rule, and the
+                drawer applied the opposite one, so an empty
+                category took a full filter button that filtered
+                to nothing. One rule, both places — the chip
+                returns the moment a case enters its category. */}
+            {CATEGORIES.filter((cat) => counts[cat.key] > 0).map((cat) => (
+              <button
+                type="button"
                 key={cat.key}
-                className={cat.seg}
-                style={{ width: segWidth(counts[cat.key]) }}
-              />
+                className={`chip${selection?.has(cat.key) ? " on" : ""}`}
+                aria-pressed={!!selection?.has(cat.key)}
+                onClick={() => toggleCategory(cat.key)}
+              >
+                <span className={`fdot tone-${cat.tone}`} />
+                {cat.word} · {counts[cat.key]}
+              </button>
             ))}
+            {/* No Queued figure stands here (issue #1048; it
+                stood as a span, not a filter, #604): its set —
+                the still-to-run cases — is stated on the watcher
+                line, and a pill a reader could add to the chips
+                double-counted it against the partition the chips
+                themselves sum to. The chips a reader can add are
+                now exactly the partition. */}
           </div>
-          {topOpen ? (
-            <>
-          <div className="smoke-filters">
-            <div className="chips-pick">
-              {/* A chip stands only while its category holds a
-                  case (issue #1048): the results head's partition
-                  line already applied the count > 0 rule, and the
-                  drawer applied the opposite one, so an empty
-                  category took a full filter button that filtered
-                  to nothing. One rule, both places — the chip
-                  returns the moment a case enters its category. */}
-              {CATEGORIES.filter((cat) => counts[cat.key] > 0).map((cat) => (
-                <button
-                  type="button"
-                  key={cat.key}
-                  className={`chip${selection?.has(cat.key) ? " on" : ""}`}
-                  aria-pressed={!!selection?.has(cat.key)}
-                  onClick={() => toggleCategory(cat.key)}
-                >
-                  <span className={`fdot tone-${cat.tone}`} />
-                  {cat.word} · {counts[cat.key]}
-                </button>
-              ))}
-              {/* No Queued figure stands here (issue #1048; it
-                  stood as a span, not a filter, #604): its set —
-                  the still-to-run cases — is stated on the watcher
-                  line, and a pill a reader could add to the chips
-                  double-counted it against the partition the chips
-                  themselves sum to. The chips a reader can add are
-                  now exactly the partition. */}
-            </div>
-          </div>
-          <div className="smoke-view-controls">
-            {queue.length ? (
-              <div className="row smoke-top-controls">
-                <span className="small muted">Review:</span>
-                <div className="chips-pick" role="group" aria-label="How to work the queue">
-                  <button type="button" className={`chip${reviewKind === "one" ? " on" : ""}`}
-                    onClick={() => setReviewKind("one")}>One at a time</button>
-                  <button type="button" className={`chip${reviewKind === "groups" ? " on" : ""}`}
-                    onClick={() => setReviewKind("groups")}>In groups</button>
-                </div>
-              </div>
-            ) : null}
+        </div>
+              ) : (
+        <div className="smoke-view-controls">
+          {queue.length ? (
             <div className="row smoke-top-controls">
-              <span className="small muted">Pictures:</span>
-              <div className="chips-pick" role="group" aria-label="Picture layout">
-                <button type="button" className={`chip${itemView.layout === "side" ? " on" : ""}`}
-                  onClick={() => setItemView({ layout: "side" })}>Side by side</button>
-                <button type="button" className={`chip${itemView.layout === "stack" ? " on" : ""}`}
-                  onClick={() => setItemView({ layout: "stack" })}>Top and bottom</button>
-              </div>
-              <div className="chips-pick">
-                {/* The two boolean toggles do not print their
-                    state in their labels (issue #1048): the word
-                    and the light said the same thing on the same
-                    pill. But the light alone did not teach itself
-                    (issue #1050): a lone boolean chip has no
-                    counterpart on screen to read its lit costume
-                    against, and the costume is shared with the
-                    selected filters and the shell's own current-
-                    place colour. The on state therefore carries a
-                    marker that is present or absent, never a word:
-                    a filled dot in the chip's own colour — the
-                    category chips on this same screen already
-                    teach that a dot names a state. */}
-                <button type="button" className={`chip${itemView.refs ? " on" : ""}`}
-                  aria-pressed={itemView.refs}
-                  onClick={() => setItemView({ refs: !itemView.refs })}>
-                  {itemView.refs ? <span className="smoke-chip-dot" aria-hidden="true" /> : null}
-                  Reference pictures
-                </button>
-                <button type="button" className={`chip${itemView.equalSize ? " on" : ""}`}
-                  aria-pressed={itemView.equalSize}
-                  onClick={() => setItemView({ equalSize: !itemView.equalSize })}>
-                  {itemView.equalSize ? <span className="smoke-chip-dot" aria-hidden="true" /> : null}
-                  {/* The dress's name (issue #1052): the toggle was
-                      "Same size" (#902's word for the shared frame),
-                      but on the judging face the dress has stood
-                      each picture whole at its own shape since
-                      rounds 6–7 — nothing there is the same size,
-                      and the label said it was. "Shared frame" names
-                      the treatment the toggle selects on both faces:
-                      exact on the browse (one shared frame), on the
-                      judging face the pair's shared arrangement
-                      rather than a shared box. No two-word label is
-                      exact on both faces; the old one was false on
-                      the face where verdicts are made. */}
-                  Shared frame
-                </button>
+              <span className="small muted">Review:</span>
+              <div className="chips-pick" role="group" aria-label="How to work the queue">
+                <button type="button" className={`chip${reviewKind === "one" ? " on" : ""}`}
+                  onClick={() => setReviewKind("one")}>One at a time</button>
+                <button type="button" className={`chip${reviewKind === "groups" ? " on" : ""}`}
+                  onClick={() => setReviewKind("groups")}>In groups</button>
               </div>
             </div>
+          ) : null}
+          <div className="row smoke-top-controls">
+            <span className="small muted">Pictures:</span>
+            <div className="chips-pick" role="group" aria-label="Picture layout">
+              <button type="button" className={`chip${itemView.layout === "side" ? " on" : ""}`}
+                onClick={() => setItemView({ layout: "side" })}>Side by side</button>
+              <button type="button" className={`chip${itemView.layout === "stack" ? " on" : ""}`}
+                onClick={() => setItemView({ layout: "stack" })}>Top and bottom</button>
+            </div>
+            <div className="chips-pick">
+              {/* The two boolean toggles do not print their
+                  state in their labels (issue #1048): the word
+                  and the light said the same thing on the same
+                  pill. But the light alone did not teach itself
+                  (issue #1050): a lone boolean chip has no
+                  counterpart on screen to read its lit costume
+                  against, and the costume is shared with the
+                  selected filters and the shell's own current-
+                  place colour. The on state therefore carries a
+                  marker that is present or absent, never a word:
+                  a filled dot in the chip's own colour — the
+                  category chips on this same screen already
+                  teach that a dot names a state. */}
+              <button type="button" className={`chip${itemView.refs ? " on" : ""}`}
+                aria-pressed={itemView.refs}
+                onClick={() => setItemView({ refs: !itemView.refs })}>
+                {itemView.refs ? <span className="smoke-chip-dot" aria-hidden="true" /> : null}
+                Reference pictures
+              </button>
+              <button type="button" className={`chip${itemView.equalSize ? " on" : ""}`}
+                aria-pressed={itemView.equalSize}
+                onClick={() => setItemView({ equalSize: !itemView.equalSize })}>
+                {itemView.equalSize ? <span className="smoke-chip-dot" aria-hidden="true" /> : null}
+                {/* The dress's name (issue #1052): the toggle was
+                    "Same size" (#902's word for the shared frame),
+                    but on the judging face the dress has stood
+                    each picture whole at its own shape since
+                    rounds 6–7 — nothing there is the same size,
+                    and the label said it was. "Shared frame" names
+                    the treatment the toggle selects on both faces:
+                    exact on the browse (one shared frame), on the
+                    judging face the pair's shared arrangement
+                    rather than a shared box. No two-word label is
+                    exact on both faces; the old one was false on
+                    the face where verdicts are made. */}
+                Shared frame
+              </button>
+            </div>
           </div>
-            </>
+        </div>
+              )}
+            </div>
           ) : null}
         </header>
 
