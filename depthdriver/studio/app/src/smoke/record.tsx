@@ -23,7 +23,7 @@ import {
   personFailNote,
   CORROBORATION_AUTHOR,
 } from "./categories";
-import { artifactView, inputView, itemPair, outputView } from "./media";
+import { artifactView, inputView, itemPair, judgeKindOf, outputView } from "./media";
 import type { ArtifactRef, SmokeEntry, SmokeNote, SmokeRow, Suspicion } from "./types";
 import { Badge, duration, faceQualifier, faceQualifierNote, human, useSmokeUi, when } from "./ui";
 
@@ -785,7 +785,7 @@ function FailPair({ row }: { row: SmokeRow }) {
       {made.length ? (
         <div className="smoke-media">
           <p className="smoke-media-head">Kept from the failing run ({when(e.fail_at)})</p>
-          <div>{made.map((ref) => artifactView(ref))}</div>
+          <div>{made.map((ref) => artifactView(ref, judgeKindOf(e)))}</div>
         </div>
       ) : null}
     </div>
@@ -862,7 +862,7 @@ function RunDetailsFold({ row }: { row: SmokeRow }) {
     kids.push(
       <div className="smoke-artifacts small" key="a">
         <p className="smoke-media-head">Files kept</p>
-        {e.artifacts.map((ref) => artifactView(ref))}
+        {e.artifacts.map((ref) => artifactView(ref, judgeKindOf(e)))}
       </div>,
     );
   }
@@ -957,7 +957,7 @@ export function RecordKids({
         kids.push(
           <div className="smoke-media" key="made">
             <p className="smoke-media-head">Made — {row.label}</p>
-            <div>{(e.artifacts || []).map((ref) => artifactView(ref))}</div>
+            <div>{(e.artifacts || []).map((ref) => artifactView(ref, judgeKindOf(e)))}</div>
           </div>,
         );
       }
