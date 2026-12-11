@@ -1143,12 +1143,29 @@ def scenario(p, browser, base: str, shots: Path, tag: str, game_root: Path, seed
         spa_goto(pg, base)
         # The one-glance status stands at the very top (issue #581):
         # practice owes every unrun case a run and no watcher ever
-        # runs there, so the watcher line reads as the bare owed
-        # count — the SPA's waiting form in practice — and no
-        # watcher-alive dot stands (there is no heartbeat in
-        # practice).
+        # runs there, so the watcher line reads as the owed count —
+        # the SPA's waiting form in practice — and no watcher-alive
+        # dot stands (there is no heartbeat in practice). The owed
+        # count decomposes on the line (issues #1042, #1052): each
+        # part stands exactly while its own count is non-zero — the
+        # out-of-date or not-run-yet part, the failed-and-will-be-
+        # run-again part — so the expected line is built by the
+        # same rule from the rows' own states, and the read stays
+        # exact in every mix this seed could stand in.
+        owed = sum(1 for rw in ctx["all_rows"]
+                   if rw["state"] in ("never", "stale", "fail", "interrupted", "no-prompt"))
+        rerun = owed - still
+        owed_parts = []
+        if still:
+            owed_parts.append(f"the {still} out of date or not run yet")
+        if rerun:
+            owed_parts.append(f"{rerun} that failed and will be run again")
+        want_watcher = f"{owed} owed a run"
+        if owed_parts:
+            want_watcher += " — " + ", and ".join(owed_parts)
+        want_watcher += "."
         watcher = pg.locator(".smoke-watcher-line").inner_text()
-        assert watcher == f"{still} owed a run.", watcher
+        assert watcher == want_watcher, watcher
         assert pg.locator(".smoke-watcher-dot").count() == 0, \
             "a watcher-alive dot stands in practice, where no watcher runs"
         # The top area starts COLLAPSED at this (phone) width
@@ -1289,13 +1306,17 @@ def scenario(p, browser, base: str, shots: Path, tag: str, game_root: Path, seed
             want_verdict = "Not proven yet — " + " · ".join(parts) + "."
         want_verdict += " Practice — nothing here ran on a PC."
         # The verdict line keys the bar's colours in its own words
-        # (issues #1048, #1050): a clause for every segment that
-        # stands — green and red named with the two oranges — in
-        # the bar's own order, after the practice words.
+        # (issues #1048, #1050, #1052): a clause for every segment
+        # that stands — green and red named with the two oranges,
+        # and the two greys (skipped the fuller, can't run the
+        # paler, told apart on the bar by opacity alone) — in the
+        # bar's own order, after the practice words.
         key_clauses = [words for words, n in (
             ("green is passed", counts["passed"]), ("red is failed", counts["failed"]),
             ("solid orange is needs a look", counts["look"]),
-            ("woven orange is out of date", counts["stale"])) if n]
+            ("woven orange is out of date", counts["stale"]),
+            ("grey is skipped", counts["skipped"]),
+            ("pale grey is can't run", counts["cantrun"])) if n]
         if key_clauses:
             want_verdict += " In the bar, " + "; ".join(key_clauses) + "."
         verdict = pg.locator(".smoke-verdict").inner_text()
@@ -1358,31 +1379,31 @@ def scenario(p, browser, base: str, shots: Path, tag: str, game_root: Path, seed
         # stays cut, issue #1048) — so its state can be read by
         # someone who has never seen its off state, against no
         # counterpart. Both booleans stand on here (nothing in
-        # this scenario touches them before this step); the Same
-        # size toggle is exercised off and back on, and restored.
+        # this scenario touches them before this step); the Shared
+        # frame toggle is exercised off and back on, and restored.
         def bool_chip(word):
             return pg.locator(".smoke-toparea .smoke-view-controls button.chip",
                               has_text=word)
 
-        for word in ("Reference pictures", "Same size"):
+        for word in ("Reference pictures", "Shared frame"):
             assert bool_chip(word).get_attribute("aria-pressed") == "true", word
             assert bool_chip(word).locator(".smoke-chip-dot").count() == 1, \
                 f"the on {word} toggle carries no dot"
-        spa_tap(bool_chip("Same size"))
+        spa_tap(bool_chip("Shared frame"))
         for _ in range(24):
-            if bool_chip("Same size").locator(".smoke-chip-dot").count() == 0:
+            if bool_chip("Shared frame").locator(".smoke-chip-dot").count() == 0:
                 break
             pg.wait_for_timeout(250)
-        assert bool_chip("Same size").get_attribute("aria-pressed") == "false"
-        assert bool_chip("Same size").locator(".smoke-chip-dot").count() == 0, \
-            "the off Same size toggle still carries its dot"
-        spa_tap(bool_chip("Same size"))
+        assert bool_chip("Shared frame").get_attribute("aria-pressed") == "false"
+        assert bool_chip("Shared frame").locator(".smoke-chip-dot").count() == 0, \
+            "the off Shared frame toggle still carries its dot"
+        spa_tap(bool_chip("Shared frame"))
         for _ in range(24):
-            if bool_chip("Same size").locator(".smoke-chip-dot").count() == 1:
+            if bool_chip("Shared frame").locator(".smoke-chip-dot").count() == 1:
                 break
             pg.wait_for_timeout(250)
-        assert bool_chip("Same size").get_attribute("aria-pressed") == "true", \
-            "the Same size toggle did not come back on"
+        assert bool_chip("Shared frame").get_attribute("aria-pressed") == "true", \
+            "the Shared frame toggle did not come back on"
         # The chips drive what is listed. A chip stands only for
         # a category that holds a case (issue #1048), and in
         # practice that is Not run yet alone — every case here is
@@ -2877,7 +2898,7 @@ def real_mode_scenario(p, browser, game: Path, shots: Path, tag: str) -> Run:
             return g, m
 
         g, m = pair_boxes()
-        # Same size no longer fills a shared frame on the
+        # Shared frame no longer fills a shared frame on the
         # reviewing face (issues #1048, #1050): the given side
         # stands whole at a standing height, never the
         # cover-cropped slivers the shared frame made of several
@@ -2892,11 +2913,11 @@ def real_mode_scenario(p, browser, game: Path, shots: Path, tag: str) -> Run:
         assert made_media.locator(".smoke-img").evaluate(
             "i => getComputedStyle(i).objectFit") == "contain", \
             "the reviewing face's made picture is not contained whole"
-        # Same size off: each picture at its own shape. (The step
+        # Shared frame off: each picture at its own shape. (The step
         # stands down at the pair, scrolled — the top area stands
         # collapsed to the bar, so open it before its chips.)
         chip_eq = pg.locator(".smoke-toparea .smoke-view-controls button.chip",
-                             has_text="Same size")
+                             has_text="Shared frame")
         spa_open_toparea(pg)
         try:
             spa_tap(chip_eq)
@@ -2976,7 +2997,7 @@ def real_mode_scenario(p, browser, game: Path, shots: Path, tag: str) -> Run:
         item = pg.locator(".smoke-review-item")
         pair = item.locator(".smoke-pair")
         chip_eq = pg.locator(".smoke-toparea .smoke-view-controls button.chip",
-                             has_text="Same size")
+                             has_text="Shared frame")
         browser = pg.locator("details.smoke-review-browser")
         if browser.evaluate("d => d.open") is False:
             spa_tap(browser.locator(":scope > summary"))
@@ -3110,7 +3131,7 @@ def real_mode_scenario(p, browser, game: Path, shots: Path, tag: str) -> Run:
         # the exact label stands, and the off state reads off
         # the unlit class — the same facts the "off" words
         # carried, read from the element that carries them now.
-        assert chip_eq.inner_text() == "Same size", chip_eq.inner_text()
+        assert chip_eq.inner_text() == "Shared frame", chip_eq.inner_text()
         assert "on" not in (chip_eq.get_attribute("class") or "").split(), \
             "same size stands chosen after the reload"
         assert refs_chip.inner_text() == "Reference pictures", refs_chip.inner_text()
