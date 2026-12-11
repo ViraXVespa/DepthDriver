@@ -6254,6 +6254,83 @@ class SmokePage(unittest.TestCase):
         doc = notes_mod.load()
         self.assertIsNotNone(doc["known"][self.CASE]["parked"])
 
+    def test_github_lookup_fails_soft_and_caches(self):
+        """The Smoke payload reads GitHub while it is built (issue #967).
+        Practice mode never calls the network. An outage is an unknown
+        state, never a failed page, and is remembered for the short miss
+        window. A read that lands is remembered for the long hit window.
+        A body that is not an open or closed issue is unknown too."""
+        from urllib.error import URLError
+
+        calls = []
+
+        def down(req, timeout=0):
+            calls.append(getattr(req, "full_url", str(req)))
+            raise URLError("down")
+
+        self.api.b.simulated = True
+        self.api.b.host = {**self.api.b.host, "github": {"repo": "some-owner/some-repo"}}
+        with mock.patch("urllib.request.urlopen", down):
+            self.assertIsNone(self.api.b._issue_lookup(607))
+        self.assertEqual(calls, [])
+
+        self.api.b.simulated = False
+        with mock.patch("urllib.request.urlopen", down):
+            status, out = self.api.handle(
+                "POST", "/api/studio/smoke/known/attach",
+                {"case": self.CASE, "number": 607})
+            self.assertEqual(status, 200, out)
+            self.assertEqual(len(calls), 1)
+            read_at, ttl, found = self.api.b._issue_cache[607]
+            self.assertIsNone(found)
+            self.assertEqual(ttl, 60.0)
+            self.assertIsInstance(read_at, float)
+            status, data = self.api.handle("GET", "/api/studio/smoke", {})
+            self.assertEqual(status, 200)
+            known = self._row(data)["known"]
+            self.assertIsNone(known["issues"][0]["state"])
+            self.assertFalse(known["resurfaced"])
+            self.assertEqual(len(calls), 1)
+
+        class Body:
+            def __init__(self, raw):
+                self.raw = raw
+
+            def read(self):
+                return self.raw
+
+            def __enter__(self):
+                return self
+
+            def __exit__(self, *args):
+                return False
+
+        def ok(req, timeout=0):
+            calls.append("ok")
+            return Body(b'{"state":"closed","title":"From GitHub"}')
+
+        self.api.handle("POST", "/api/studio/smoke/known/park", {"case": self.CASE})
+        self.api.b._issue_cache.clear()
+        with mock.patch("urllib.request.urlopen", ok):
+            status, data = self.api.handle("GET", "/api/studio/smoke", {})
+            self.assertEqual(status, 200)
+            known = self._row(data)["known"]
+            self.assertEqual(known["issues"][0]["state"], "closed")
+            self.assertTrue(known["resurfaced"])
+            _read_at, ttl, found = self.api.b._issue_cache[607]
+            self.assertEqual(ttl, 600.0)
+            self.assertEqual(found["state"], "closed")
+            before = len(calls)
+            self.api.handle("GET", "/api/studio/smoke", {})
+            self.assertEqual(len(calls), before)
+
+        def weird(req, timeout=0):
+            return Body(b'{"state":"weird"}')
+
+        self.api.b._issue_cache.clear()
+        with mock.patch("urllib.request.urlopen", weird):
+            self.assertIsNone(self.api.b._fetch_issue("some-owner/some-repo", 607))
+
     def _setup_smoke(self, api):
         _, info = api.handle("GET", "/api/studio/info", {})
         return info["registry"]["setups"]
