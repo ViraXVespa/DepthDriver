@@ -60,8 +60,13 @@ def _ticker_watcher(watch: dict) -> dict:
         # tell a watch that just paused between cases from one that
         # has waited past the Smoke page's own warning threshold
         # (issue #1036) — without it, a stalled watch and a fresh
-        # pause were the same record.
-        return {"kind": "waiting", "since": activity.get("since")}
+        # pause were the same record. It also carries its reason —
+        # the watch's own plain words for its blocker (issue
+        # #1039) — so the indicator that relays the watcher's
+        # information (issue #1066) can say what the wait is for,
+        # not only that it is waiting.
+        return {"kind": "waiting", "since": activity.get("since"),
+                "reason": activity.get("reason")}
     return {"kind": "live"}
 
 

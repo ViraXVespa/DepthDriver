@@ -67,6 +67,7 @@ export interface WatcherStatus {
   label?: string | null; // the case the watcher is on, in words
   short_label?: string | null; // the same name without its "(studio action…)" suffix — the ticker's form (issue #1042)
   since?: string | null; // ISO time the named work began (the watch's own record)
+  reason?: string | null; // a waiting watch's blocker, in the watch's own plain words (issue #1039)
 }
 
 export interface JobRow {
@@ -108,9 +109,14 @@ export function comfyWords(c: ComfyStatus): string {
   // was carrying two actors on one screen. The payload kind stays
   // "reviewing"; only the display word changes — the same word the
   // Smoke surface's watcher line and row markers use.
-  if (w?.kind === "reviewing") return `Judging · ${w.short_label ?? w.label ?? "a case"}`;
-  if (w?.kind === "running") return `Running · ${w.short_label ?? w.label ?? "a case"}`;
-  if (w?.kind === "live") return "Watching";
+  // The watcher's forms name the job (issue #1066): the watcher
+  // IS the Smoke job, and the indicator a person reads at the top
+  // of the page should say so at a glance — "Smoke judging ·
+  // <case>", not a bare verb whose owner has to be guessed. The
+  // verb itself is unchanged (judging, per issue #1052).
+  if (w?.kind === "reviewing") return `Smoke judging · ${w.short_label ?? w.label ?? "a case"}`;
+  if (w?.kind === "running") return `Smoke running · ${w.short_label ?? w.label ?? "a case"}`;
+  if (w?.kind === "live") return "Smoke watching";
   if (c.state === "down") return "Not connected";
   if (c.state === "working") return "Working";
   if (c.waiting) return `${c.waiting} waiting`;

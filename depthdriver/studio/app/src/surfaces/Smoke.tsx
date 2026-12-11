@@ -39,8 +39,9 @@ import {
   allRows, type KnownRecord, type QueueRecord, type SmokeNote, type SmokePayload, type SmokeRow,
 } from "../smoke/types";
 import {
-  SmokeUiContext, when, type ItemViewSettings, type SmokeUi,
+  SmokeUiContext, type ItemViewSettings, type SmokeUi,
 } from "../smoke/ui";
+import { watcherLine } from "../smoke/watcher";
 
 const ITEM_VIEW_KEY = "dd.studio.smoke.itemView";
 const caseId = (row: SmokeRow): string => row.case || row.id;
@@ -567,81 +568,14 @@ export function Smoke() {
   // sentence when the watcher looks stuck or absent (it carries the
   // remedy's words), otherwise the heartbeat's words, otherwise the
   // status sentence.
-  const STUCK_MS = 6 * 3600 * 1000;
-  const activity = data.watcher?.activity ?? null;
-  const actRow = activity?.case ? rows.find((r) => r.case === activity.case) : undefined;
-  const actName = actRow?.label || activity?.label || activity?.case || "a case";
-  // The watcher's activity kind is worded for display (issue
-  // #1052): the payload kind stays "reviewing", but the word the
-  // line prints for the machine's review pass is "judging" —
-  // "Reviewing · N to go" is the person's own queue banner (issue
-  // #698, ruled), and one verb was carrying two actors on one
-  // screen. The surface already owns the machine's verb: its work
-  // is reported as judging wherever a cell reports it ("VL review
-  // couldn't judge this"). Every display of the kind — this
-  // surface's sentences, the header ticker, the row markers —
-  // maps through the same word.
-  const actVerb = activity?.kind === "reviewing" ? "judging" : activity?.kind;
-  // The owed figure and the verdict line's "still to run" count two
-  // different sets (issue #1042): owed is the watcher's working set
-  // (the OWED_STATES rows), still-to-run is the category partition's
-  // not-run + out-of-date. The difference is exactly the cases that
-  // failed and will be run again — owed minus still-to-run, counted
-  // from the same bucketing, never the failed category (a person's
-  // fail verdict on a passed run is in the category but owed
-  // nothing). The clause states the difference on the line itself,
-  // in every form the line takes (the status sentences below and
-  // the heartbeat forms all build on this one owedWords).
-  // Each part of the decomposition stands exactly while its own
-  // count is non-zero (issue #1052): the first form gated the whole
-  // clause on the rerun part, so a zero still-to-run printed with
-  // equal billing ("the 0 out of date or not run yet, and 12 that
-  // failed…") while a zero rerun suppressed the clause entirely
-  // and left a standing still-to-run part unnamed. Every owed row
-  // lands in one part or the other (still-to-run, or the rerun
-  // difference), so while anything is owed at least one part
-  // stands; at zero owed the plain form stands alone.
-  const stillToRun = counts.notrun + counts.stale;
-  const rerunCount = counts.owed - stillToRun;
-  const owedParts = [
-    stillToRun ? `the ${stillToRun} out of date or not run yet` : null,
-    rerunCount ? `${rerunCount} that failed and will be run again` : null,
-  ].filter((p): p is string => p !== null);
-  const owedWords = owedParts.length
-    ? `${counts.owed} owed a run — ${owedParts.join(", and ")}`
-    : `${counts.owed} owed a run`;
-  // The running case's plain-words purpose rides the watcher line
-  // (issue #1042): the case's name alone can be catalogue jargon
-  // ("Cut into a 2D rig"), and the row that explains it may sit in a
-  // closed fold screens away. The purpose is the payload row's own
-  // words — the catalog action's about, carried by coverage — and
-  // it stands as its own sentence after the owed words, only while
-  // the watcher is on the case.
-  const actPurpose = activity && (activity.kind === "running" || activity.kind === "reviewing")
-    ? actRow?.purpose
-    : null;
-  const purposeClause = actPurpose ? ` ${actPurpose}` : "";
-  const status: { key: string; sentence: string; stuck?: string; noWatcher?: boolean } =
-    !counts.owed
-      ? { key: "complete", sentence: "Nothing is waiting to run — every case has a current result." }
-      : activity && (activity.kind === "running" || activity.kind === "reviewing")
-        ? activity.since && Date.now() - Date.parse(activity.since) > STUCK_MS
-          ? {
-              key: "blocked",
-              stuck: actName,
-              sentence: `The watcher has been ${actVerb} ${actName} since ${when(activity.since)} — it looks stuck.${purposeClause}`,
-            }
-          : {
-              key: "running",
-              sentence: `The watcher is ${actVerb} ${actName} now · ${owedWords}.${purposeClause}`,
-            }
-        : data.watcher
-          ? { key: "waiting", sentence: `The watcher is waiting for a quiet moment · ${owedWords}.` }
-          : data.simulated
-            ? { key: "waiting", sentence: `${owedWords}.` }
-            : { key: "blocked", noWatcher: true, sentence: `${owedWords}, but no smoke watcher is running on this PC.` };
+  // The watcher line's words are computed in smoke/watcher.ts
+  // (issue #1066): the line has left this banner for the shell's
+  // page-top status indicator, and the module is the one place
+  // its sentences are built — from these same rows and counts.
+  const watch = watcherLine(data, rows, counts);
+  const watcherWarn = watch.warn;
   const practice = data.simulated ? " Practice — nothing here ran on a PC." : "";
-  const still = stillToRun;
+  const still = counts.notrun + counts.stale;
   const allClear = !counts.eyes && !counts.failed && !still && !counts.cantrun;
   const verdictPrefix = allClear ? "All clear — " : "Not proven yet — ";
   const verdictClause = allClear
@@ -691,50 +625,6 @@ export function Smoke() {
   const verdictRest = allClear
     ? `${counts.eyes ? ` · ${counts.eyes} need your eyes` : ""}.${practice}${barKey}`
     : `${counts.eyes ? ` · ${counts.eyes} need your eyes` : ""}${still ? ` · ${still} still to run of the ${counts.owed} owed` : ""}.${practice}${barKey}`;
-  const lastRunAt = rows.reduce<string | null>(
-    (last, r) => (r.entry?.at && (last === null || r.entry.at > last) ? r.entry.at : last),
-    null,
-  );
-  const longAgo = !lastRunAt || Date.now() - Date.parse(lastRunAt) > STUCK_MS;
-  let heartbeat: { text: string; warn: boolean } | null = null;
-  if (!data.simulated) {
-    let text: string;
-    let warn = false;
-    if (activity && (activity.kind === "running" || activity.kind === "reviewing")) {
-      const verb = activity.kind === "running" ? "running" : "judging";
-      const stuck = !!activity.since && Date.now() - Date.parse(activity.since) > STUCK_MS;
-      text = stuck
-        ? `Watcher: ${verb} ${actName} — started ${when(activity.since)} · ${owedWords}.${purposeClause}`
-        : `Watcher: ${verb} ${actName} now · ${owedWords}.${purposeClause}`;
-      warn = stuck && counts.owed > 0;
-    } else if (activity && activity.kind === "waiting") {
-      // The wait names its cause when the record carries one (issue
-      // #1039): the watch's own plain words for its blocker, so a
-      // wait of hours says what kept resetting the gate instead of
-      // only naming the posture. A record without a reason (an older
-      // watch, or the gate counting down) reads exactly as before.
-      const cause = activity.reason ? ` · ${activity.reason}` : "";
-      text = lastRunAt
-        ? `Watcher: waiting for a quiet moment${cause} · last case ran ${when(lastRunAt)} · ${owedWords}.`
-        : `Watcher: waiting for a quiet moment${cause} · no case has run yet · ${owedWords}.`;
-      warn = counts.owed > 0 && longAgo;
-    } else {
-      text = lastRunAt
-        ? `Watcher: last case ran ${when(lastRunAt)} · ${owedWords}.`
-        : `Watcher: no case has run yet · ${owedWords}.`;
-      warn = counts.owed > 0 && longAgo;
-    }
-    // No checkout named on the watcher line (C2: the code line is
-    // out of Status) — the watcher's code stays in the record's
-    // watcher-lock details, where bookkeeping lives.
-    heartbeat = { text, warn };
-  }
-  const watcherLine = status.key === "blocked"
-    ? status.noWatcher
-      ? `${status.sentence} Start it with: dd smoke --watch`
-      : status.sentence
-    : heartbeat?.text ?? status.sentence;
-  const watcherWarn = status.key === "blocked" || !!heartbeat?.warn;
   const total = counts.total;
   const segWidth = (n: number) => (total ? `${(n / total) * 100}%` : "0%");
 
@@ -762,7 +652,7 @@ export function Smoke() {
               bar are the collapsed area's whole content — the
               fields below them are what the collapse folds away. */}
           <p className={`smoke-watcher-line${watcherWarn ? " warn" : ""}`}>
-            {heartbeat && !watcherWarn ? (
+            {watch.alive ? (
               // The watcher-alive dot: the surface's one magenta
               // element, shown only while a living watcher stands
               // behind the line (never on a warning line, never in
@@ -773,7 +663,7 @@ export function Smoke() {
               // saying "alive" and "looks stalled" at once.
               <span className="smoke-watcher-dot" aria-hidden="true" />
             ) : null}
-            {watcherLine}
+            {watch.text}
           </p>
           <p className="smoke-verdict">
             {verdictPrefix}
