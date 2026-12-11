@@ -24,17 +24,21 @@ INDEX_TYPES = {5121: np.dtype("<u1"), 5123: np.dtype("<u2"), 5125: np.dtype("<u4
 AXES = {"x": 0, "y": 1, "z": 2}
 
 
-def read_chunks(path) -> tuple[dict, bytes]:
-    """(the JSON document, the binary chunk) of a .glb."""
-    path = Path(path)
-    data = path.read_bytes()
-    if data[:4] != b"glTF":
-        raise ValueError(f"{path.name} is not a .glb (binary glTF) file")
-    if len(data) < 20:
-        raise ValueError(f"{path.name} is cut short")
+def parse_glb(data: bytes) -> tuple[dict, bytes]:
+    """(the JSON document, the binary chunk) of GLB bytes.
+
+    One container reader for the package. ``read_chunks`` and the mesh
+    preview both enter here, so a change to how a chunk is found lands
+    once (issue #949). The preview still applies node transforms,
+    materials and texture coordinates itself; this function only splits
+    the container. A file with no scene is still a valid document —
+    callers that walk scenes keep their own fallback.
+    """
+    if len(data) < 20 or data[:4] != b"glTF":
+        raise ValueError("not a .glb (binary glTF) file")
     n, kind = struct.unpack_from("<I4s", data, 12)
     if kind != b"JSON":
-        raise ValueError(f"{path.name} has no JSON chunk")
+        raise ValueError("GLB has no JSON chunk")
     doc = json.loads(data[20:20 + n])
     at = 20 + n
     at += (-at) % 4
@@ -44,6 +48,15 @@ def read_chunks(path) -> tuple[dict, bytes]:
         if bkind == b"BIN\x00":
             blob = data[at + 8:at + 8 + blen]
     return doc, blob
+
+
+def read_chunks(path) -> tuple[dict, bytes]:
+    """(the JSON document, the binary chunk) of a .glb."""
+    path = Path(path)
+    try:
+        return parse_glb(path.read_bytes())
+    except ValueError as exc:
+        raise ValueError(f"{path.name}: {exc}") from exc
 
 
 def _accessor(doc: dict, blob: bytes, index: int, dtype: np.dtype, comps: int) -> np.ndarray:

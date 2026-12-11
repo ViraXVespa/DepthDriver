@@ -148,7 +148,11 @@ GUARD_INPUTS: dict[str, tuple[str, ...]] = {
     # catalog's families/titles, the starter-type counts in the docs, the
     # field-notes routes, and the telemetry kinds the code sends.
     "docs": ("workflows/", "docs/", "README.md", "CONTRIBUTING.md",
-             "depthdriver/templates/", "depthdriver/", "tools/docs_check.py"),
+             "depthdriver/templates/", "depthdriver/", "tools/docs_check.py",
+             # The minigame fixture's checks.yaml is a byte copy of the
+             # shipped checklist (docs_check.check_checks_copy, issue #976).
+             # The rest of that fixture is not a docs-guard input.
+             "tests/fixtures/minigame/depthdriver/style/checks.yaml"),
     # The hardware profiles' validity against the catalog.
     "profiles": ("profiles/", "workflows/catalog.yaml", "depthdriver/catalog/",
                  "depthdriver/core/profiles.py", "depthdriver/core/catalog.py",
