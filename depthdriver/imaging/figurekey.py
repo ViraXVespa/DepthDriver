@@ -223,6 +223,13 @@ def key_figure(im: Image.Image, ground=None, protect=(), *, tol: float = DEFAULT
                               constant_values=ground[ch]) for ch in range(3)], axis=2)
     d = np.abs(padded.astype(int) - np.array(ground, dtype=int)).sum(axis=2)
     prot = protect_mask(Image.fromarray(padded), protect)
+    # A spec that matches the ground colour itself protects the
+    # ground everywhere (a pure-black ground has saturation 0, so a
+    # low-saturation dark window covers it): the declaration cannot
+    # separate figure from ground, and the extraction must fail
+    # loudly rather than return the whole frame wearing a pass.
+    ground_protected = bool(protect_mask(
+        Image.new("RGB", (1, 1), ground), protect).any())
     seed = (d > tol) | prot
     closed = _close(seed, close)
     figure = ~flood_border(~closed)
@@ -247,6 +254,12 @@ def key_figure(im: Image.Image, ground=None, protect=(), *, tol: float = DEFAULT
     arr[~alpha] = 0
     full = Image.fromarray(arr, "RGBA")
     check = check_extraction(src, full, protect, tol=tol)
+    if ground_protected:
+        check["problems"].insert(0,
+            f"the ground colour {hex_of(ground)} itself matches the protected spec — "
+            "protection cannot separate the figure from a ground wearing a protected "
+            "colour; narrow the spec (an exact colour, or a value floor above the ground's)")
+        check["ok"] = False
     if alpha.any():
         ys, xs = np.nonzero(alpha)
         box = (int(xs.min()), int(ys.min()), int(xs.max()) + 1, int(ys.max()) + 1)
@@ -255,6 +268,7 @@ def key_figure(im: Image.Image, ground=None, protect=(), *, tol: float = DEFAULT
         box, sprite = None, full
     ok = check["ok"]
     stats = {"method": "figure", "ground": hex_of(ground), "tol": tol,
+             "ground_protected": ground_protected,
              "protected_px": int(prot[pad:pad + h0, pad:pad + w0].sum()),
              "figure_px": int(alpha.sum()), "box": list(box) if box else None,
              "kept_components": kept, "dropped_components": dropped,
