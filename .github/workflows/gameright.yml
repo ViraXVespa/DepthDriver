@@ -25,11 +25,42 @@
 # summary, a warning annotation, and a companion check run named
 # "<job> — SKIPPED (not run)" with the skipped conclusion — so the
 # list shows grey beside the green. The gating itself is unchanged.
+#
+# Deliberate drift (issue #1000): the six jobs stay six — the #1002
+# skip verdicts are per job, and one merged job would merge their
+# checks in the list — but the shape around them changed. Pushes to
+# main trigger the workflow and, like manual runs, run every surface
+# in full (the gate steps answer run=true for any non-PR event), so
+# the checks are verified on main itself. A concurrency block in
+# ci.yml's idiom cancels a PR's superseded runs. Every job runs
+# Python 3.13, a version the suite tests, and setup-python caches
+# pip keyed on tools/requirements-gameright.txt, so the installs
+# restore from one cache that tracks the pin instead of six cold
+# installs. The surface jobs check out at depth 2: their checks read
+# the tree, and the gate's three-dot diff needs the merge commit and
+# its first parent, which depth 2 carries. (A PR with no merge
+# commit — conflicts — checks out its head instead; there the gate's
+# diff has no merge base in a depth-2 clone and the gate step fails
+# loudly rather than skipping silently, and such a PR is
+# unmergeable until rebased anyway.) The changelog job keeps
+# fetch-depth: 0 — its check IS a three-dot diff against
+# origin/<base ref>, a genuine read of git history — and stays
+# PR-only, its subject being a PR's change set. The pin (0.2.1) and
+# the #894 gating are unchanged.
 name: GameRight checks
 
 on:
+  push:
+    branches: [main]
   pull_request:
   workflow_dispatch:
+
+# A new push to a pull request cancels that PR's run still in progress —
+# only the newest code matters. Pushes to main are never cancelled: the
+# group is per ref, and cancel-in-progress is off for push events.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 permissions:
   contents: read
