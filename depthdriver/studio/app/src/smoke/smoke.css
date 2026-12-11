@@ -306,6 +306,19 @@
    touched. */
 .smoke-surface .smoke-review-item .smoke-pair.eq .smoke-input { flex: 1 1 72px; min-width: 72px; }
 .smoke-surface .smoke-review-item .smoke-pair.eq .smoke-input .smoke-img { width: 100%; height: 120px; max-height: 120px; object-fit: contain; }
+/* The made picture on the reviewing face (issue #1050): under
+   the same dress it stood cover-cropped in the shared 300px
+   frame — a square source showed only its central ~549 of 1024
+   px width at ANY scroll, a standing window no scrolling could
+   cure, against the design's own item-view rule (pictures sized
+   the same stand "each picture contained whole"). The made side
+   now stands as the given side does since #1048: contained
+   whole, its frame following the picture's own shape (height
+   auto), capped at the old frame's height — for a square
+   picture the frame is ~161px tall and the whole picture lifts
+   above the phone's tab bar at landing. The pair's made block
+   is always its last media block. */
+.smoke-surface .smoke-review-item .smoke-pair.eq > .smoke-media:last-child .smoke-img { height: auto; max-height: 300px; object-fit: contain; }
 .smoke-surface .smoke-review-acts { margin-top: 10px; gap: 8px; flex-wrap: wrap; }
 .smoke-surface .smoke-review-record { margin-top: 12px; }
 .smoke-surface .smoke-review-record > summary { font-weight: 600; color: var(--ink); }
