@@ -247,6 +247,97 @@ class FeatureLandmarks(unittest.TestCase):
             keyreg.feature("skin", [])
 
 
+DRIFTED_SKIN = (216, 178, 138)   # SKIN drifted the way a generated
+# drawing drifts it: 16–18 steps per channel from the measured tone —
+# far outside a ±3 tolerance, still plainly the same tan.
+
+
+def _robe_tone(tone, pinch=True):
+    """The #1105 robe with its face band in a caller-chosen tone (or
+    no band at all): the chin sits at crown + 70."""
+    im = Image.new("RGB", (720, 720), BG)
+    d = ImageDraw.Draw(im)
+    sole = 720 - 60
+    crown = sole - 380
+    cx = 720 // 2
+    d.rectangle([cx - 90, crown, cx + 90, sole], fill=COAT)
+    if tone is not None:
+        d.rectangle([cx - 30, crown, cx + 30, crown + 70], fill=tone)
+    if pinch:
+        for x0, x1 in ((cx - 90, cx - 51), (cx + 51, cx + 90)):
+            d.rectangle([x0, crown + 250, x1, crown + 257], fill=BG)
+    return im
+
+
+class ClassAndWindowFeatures(unittest.TestCase):
+    """Issue #1149: a feature's colours may be a colour class or an
+    HSV window, not only exact tones. The Video B remake's final
+    pass supplied the master's measured skin tones at tolerance 3
+    and no feature-route read fired on any generated key — the
+    drawings do not carry the master's exact tones. A class window
+    is what still catches them."""
+
+    def test_an_exact_tone_feature_misses_a_drifted_drawing(self):
+        row = keyreg.landmarks(
+            _robe_tone(DRIFTED_SKIN),
+            [keyreg.feature("skin", [SKIN], tolerance=3)])
+        self.assertNotEqual(row["shoulder_src"], "feature:skin")
+
+    def test_a_class_feature_reads_the_drifted_drawing(self):
+        row = keyreg.landmarks(
+            _robe_tone(DRIFTED_SKIN),
+            [keyreg.feature("skin", ["tan"], tolerance=3)])
+        self.assertEqual(row["shoulder_src"], "feature:skin")
+        self.assertEqual(row["shoulder"], row["crown"] + 70)
+
+    def test_a_window_feature_reads_the_drifted_drawing(self):
+        window = {"hue": [15, 55], "sat": [0.2, 0.8], "val": [0.3, 0.95]}
+        row = keyreg.landmarks(
+            _robe_tone(DRIFTED_SKIN),
+            [keyreg.feature("skin", [window], tolerance=3)])
+        self.assertEqual(row["shoulder_src"], "feature:skin")
+        self.assertEqual(row["shoulder"], row["crown"] + 70)
+
+    def test_a_tone_carrying_a_class_matches_either(self):
+        feat = keyreg.feature("skin", [{"rgb": SKIN, "class": "tan"}],
+                              tolerance=3)
+        # The declaration is stored as what it matches by: the tone
+        # and the class, either one sufficient.
+        self.assertEqual(feat["colors"], [SKIN, "tan"])
+        for robe in (_robe_tone(SKIN), _robe_tone(DRIFTED_SKIN)):
+            row = keyreg.landmarks(robe, [feat])
+            self.assertEqual(row["shoulder_src"], "feature:skin")
+            self.assertEqual(row["shoulder"], row["crown"] + 70)
+
+    def test_a_class_feature_with_too_little_in_the_zone_is_not_a_reading(self):
+        row = keyreg.landmarks(
+            _robe_tone(None), [keyreg.feature("skin", ["tan"])])
+        self.assertNotEqual(row["shoulder_src"], "feature:skin")
+
+    def test_the_report_reads_a_drifted_set_by_its_class_feature(self):
+        res = keyreg.proportions_report(
+            [_robe_tone(DRIFTED_SKIN), _robe_tone(DRIFTED_SKIN)],
+            features=[keyreg.feature("skin", ["tan"], tolerance=3)])
+        self.assertEqual(res["keys"][0]["shoulder_src"], "feature:skin")
+        self.assertEqual(res["keys"][1]["shoulder_src"], "feature:skin")
+        exact = keyreg.proportions_report(
+            [_robe_tone(DRIFTED_SKIN), _robe_tone(DRIFTED_SKIN)],
+            features=[keyreg.feature("skin", [SKIN], tolerance=3)])
+        self.assertNotEqual(exact["keys"][0]["shoulder_src"], "feature:skin")
+
+    def test_class_and_window_definitions_are_validated(self):
+        with self.assertRaises(ValueError):
+            keyreg.feature("skin", ["beige-ish"])
+        with self.assertRaises(ValueError):
+            keyreg.feature("skin", [{"hue": [400, 500]}])
+        with self.assertRaises(ValueError):
+            keyreg.feature("skin", [{"sat": [0.5, 0.2]}])
+        with self.assertRaises(ValueError):
+            keyreg.feature("skin", [{"rgb": (1, 2), "class": "tan"}])
+        with self.assertRaises(ValueError):
+            keyreg.feature("skin", [{"class": "tan", "bogus": 1}])
+
+
 class ProvenanceConsistency(unittest.TestCase):
     """Issue #1134: a set gate compares a landmark line only where
     the whole set read it the same measured way. A fallback estimate

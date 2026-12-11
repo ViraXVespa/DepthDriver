@@ -539,7 +539,7 @@ def _keyreg_features(feature_colors, feature_name, feature_landmark, feature_tol
 
 
 _FEATURE_PARAMS = [
-    P("feature_colors", "text", "", "colours marking a landmark feature, as R,G,B triples joined by ';' — a subject's skin tones, say (empty = read the silhouette only)"),
+    P("feature_colors", "text", "", "colours marking a landmark feature, joined by ';' — R,G,B triples (a subject's skin tones, say) or colour class names (bone, grey, magenta, ...) for drawings whose tones drift from the measured ones (empty = read the silhouette only)"),
     P("feature_name", "text", "feature", "the feature's name, carried in the landmark table's provenance"),
     P("feature_landmark", "text", "shoulder", "which line the feature's band edge reads: shoulder or hip"),
     P("feature_tolerance", "int", 0, "how far a pixel's colour may sit from a named colour, per channel (0 = exact)")]
