@@ -50,7 +50,7 @@ MAX_LIMIT = 200
 # writes a picture and needs --write, except the conditional ones in `_img_writes`.
 IMG_LOOK_ONLY = {"info", "probe", "count", "spans", "contrast", "ocr", "palette",
                  "seams", "seam-proof", "motion", "edges", "sharpness", "rim", "find",
-                 "proportions", "colours"}
+                 "proportions", "colours", "prop-set"}
 
 
 class _ParamsError(ValueError):

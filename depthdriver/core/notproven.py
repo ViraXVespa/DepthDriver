@@ -74,8 +74,18 @@ ANIM_QA_NOT_PROVEN = [
 KEYREG_NOT_PROVEN = [
     "Whether the master's own proportions are right — every key is measured and normalised against the master, so a wrong master makes uniformly wrong keys that pass every spread.",
     "Whether a registered key is the right drawing — registration forces each key's landmarks onto the master's rows; a key drawn in the wrong pose, or as the wrong character, keeps its drawing at the master's proportions.",
-    "Where the shoulder and hip lines sit inside a silhouette whose width profile has no feature to read them from (a robe, a dress, a torso merged with the legs) — those two landmarks are placed at fallback shares of the figure's height, while the crown and sole are always read exactly.",
+    "Where the shoulder and hip lines sit inside a silhouette whose width profile has no feature to read them from (a robe, a dress, a torso merged with the legs) and no feature colours were supplied to read them by — those two landmarks are placed at fallback shares of the figure's height, and the table says so (their provenance reads 'fallback'), while the crown and sole are always read exactly.",
     "Whether the keys' horizontal proportions agree — registration scales every key's width by its own height ratio and aligns the sole centres; it does not measure or correct a key drawn too wide or too narrow for its height.",
+]
+
+# The prop-set gate (imaging/propset.py): the pieces of one tracked
+# object measured against the set's declared spec — silhouettes apart,
+# colours as declared, stations as declared, whole and split.
+PROPSET_NOT_PROVEN = [
+    "Whether a viewer can actually track the pieces in motion — the gate measures the stills' silhouettes, colours and stations against the declared spec; tracking is a judgement a person makes on the assembled, moving object.",
+    "Whether the declared spec is the right design — the gate holds the sprites to the spec it is given, so a spec that declares the wrong colours or stations passes sprites that match it.",
+    "Whether a piece is drawn well, or in the set's style beyond its measured colour and silhouette — a crude drawing in the declared colour with a distinct outline passes.",
+    "Which pixels of an assembled picture belong to which piece beyond the colour segmentation — pieces that share a declared colour, or touch in a third colour (an outline, a shadow), are segmented by nearest declared colour, and the boundary that assigns is an approximation.",
 ]
 
 # The pose-variant check and loop (imaging/posevar.py): a generated pose
