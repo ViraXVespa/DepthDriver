@@ -1,1 +1,83 @@
-{"$id":"https://github.com/ViraXVespa/DepthDriver/schemas/ref-families.schema.json","$schema":"https://json-schema.org/draft/2020-12/schema","additionalProperties":false,"properties":{"families":{"items":{"additionalProperties":false,"properties":{"about":{"type":"string"},"id":{"pattern":"^[a-z0-9][a-z0-9_-]*$","type":"string"},"label":{"type":"string"},"slots":{"items":{"additionalProperties":false,"properties":{"core":{"type":"boolean"},"id":{"pattern":"^[a-z0-9][a-z0-9_-]*$","type":"string"},"label":{"type":"string"},"words":{"type":"string"}},"required":["id","label"],"type":"object"},"minItems":1,"type":"array"},"types":{"anyOf":[{"const":"all"},{"items":{"pattern":"^[a-z0-9][a-z0-9_-]*$","type":"string"},"minItems":1,"type":"array"}]}},"required":["id","label","types","slots"],"type":"object"},"type":"array"},"schema":{"const":"dd.ref-families/1"}},"required":["schema","families"],"title":"Reference families: the planned slots of a subject's ref tree (shipped catalog, or a game's depthdriver/ref-families.yaml)","type":"object"}
+{
+  "$id": "https://github.com/ViraXVespa/DepthDriver/schemas/ref-families.schema.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "properties": {
+    "families": {
+      "items": {
+        "additionalProperties": false,
+        "properties": {
+          "about": {
+            "type": "string"
+          },
+          "id": {
+            "pattern": "^[a-z0-9][a-z0-9_-]*$",
+            "type": "string"
+          },
+          "label": {
+            "type": "string"
+          },
+          "slots": {
+            "items": {
+              "additionalProperties": false,
+              "properties": {
+                "core": {
+                  "type": "boolean"
+                },
+                "id": {
+                  "pattern": "^[a-z0-9][a-z0-9_-]*$",
+                  "type": "string"
+                },
+                "label": {
+                  "type": "string"
+                },
+                "words": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "id",
+                "label"
+              ],
+              "type": "object"
+            },
+            "minItems": 1,
+            "type": "array"
+          },
+          "types": {
+            "anyOf": [
+              {
+                "const": "all"
+              },
+              {
+                "items": {
+                  "pattern": "^[a-z0-9][a-z0-9_-]*$",
+                  "type": "string"
+                },
+                "minItems": 1,
+                "type": "array"
+              }
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "label",
+          "types",
+          "slots"
+        ],
+        "type": "object"
+      },
+      "type": "array"
+    },
+    "schema": {
+      "const": "dd.ref-families/1"
+    }
+  },
+  "required": [
+    "schema",
+    "families"
+  ],
+  "title": "Reference families: the planned slots of a subject's ref tree (shipped catalog, or a game's depthdriver/ref-families.yaml)",
+  "type": "object"
+}
