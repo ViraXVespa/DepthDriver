@@ -15,9 +15,14 @@ in the Verify shape with the numbers published.
   silhouette's row-width profile — the neck pinch below the head for
   the shoulder, the drop from torso width to leg width or the waist
   pinch for the hip. A caller may also supply **features** — named
-  colours with a tolerance (a subject's skin tones, say) whose band
-  edge inside a search zone *is* a landmark: the chin is the lowest
-  skin row in the head zone. Where neither a supplied feature nor
+  colours (a subject's skin tones, say) whose band edge inside a
+  search zone *is* a landmark: the chin is the lowest skin row in
+  the head zone. A feature's colours may be exact tones, matched
+  within a tolerance, or a colour class / hue window from the
+  marker gate's table, matched in HSV — a generated drawing's tones
+  drift from the master's measured ones by more than any honest
+  tolerance, and the class window is what still catches them (issue
+  #1149). Where neither a supplied feature nor
   the profile reads a line (a robe, a merged torso) the landmark
   falls back to a fixed share of the figure's height; the crown and
   sole never do. Every shoulder and hip line carries its
@@ -79,6 +84,7 @@ from PIL import Image
 
 from depthdriver.core.notproven import KEYREG_NOT_PROVEN, not_proven
 
+from . import markergate
 from .guidecheck import _mask
 from .resize import resize_rgba
 
@@ -268,29 +274,146 @@ def row(index: int, crown: int, shoulder: int, hip: int, sole: int, frame_height
             **_share_fields(crown, shoulder, hip, sole, frame_height), "sole_cx": 0.0}
 
 
+def _tone(c) -> tuple:
+    """One exact feature colour, validated: an RGB triple (a tuple or
+    list of three channel values, or an "R,G,B" string)."""
+    try:
+        if isinstance(c, str):
+            c = tuple(int(p) for p in c.split(","))
+        else:
+            c = tuple(int(v) for v in c)
+    except (TypeError, ValueError):
+        raise ValueError(f"a feature colour is an RGB triple, got {c!r}") from None
+    if len(c) != 3 or any(v < 0 or v > 255 for v in c):
+        raise ValueError(f"a feature colour is an RGB triple, got {c!r}")
+    return c
+
+
+def _class(name) -> str:
+    """One colour class name, validated against the marker gate's
+    table — the classes are one idiom across the gates, so a feature
+    names the same `bone` / `grey` / `magenta` the marker gate and
+    the figure keyer match by."""
+    if not isinstance(name, str) or name not in markergate.COLOUR_CLASSES:
+        raise ValueError(f"unknown colour class {name!r} — a class name "
+                         f"({', '.join(sorted(markergate.COLOUR_CLASSES))}), "
+                         "an RGB triple, or a hue/sat/val window")
+    return name
+
+
+def _window(spec, what="a colour window") -> dict:
+    """One caller HSV window, validated and normalised — the marker
+    gate's shape {hue, sat, val}: hue is a [lo, hi] pair or a list of
+    pairs in degrees (or None for any hue), sat and val are [lo, hi]
+    shares. The stored dict carries only the given keys, the shape
+    `markergate._colour_mask` reads."""
+    if not isinstance(spec, dict):
+        raise ValueError(f"{what} is a dict of hue/sat/val ranges, got {spec!r}")
+    unknown = set(spec) - {"hue", "sat", "val"}
+    if unknown:
+        raise ValueError(f"{what} names {', '.join(sorted(unknown))} — a window "
+                         "carries hue, sat and val ranges only")
+    out: dict = {}
+    if "hue" in spec:
+        hue = spec["hue"]
+        if hue is None:
+            out["hue"] = None
+        else:
+            pairs = hue if hue and isinstance(hue[0], (list, tuple)) else [hue]
+            norm = []
+            for pair in pairs:
+                if (not isinstance(pair, (list, tuple)) or len(pair) != 2
+                        or not all(isinstance(x, (int, float)) for x in pair)):
+                    raise ValueError(f"{what} hue is a [lo, hi] pair or a list "
+                                     f"of pairs in degrees, got {pair!r}")
+                lo, hi = float(pair[0]), float(pair[1])
+                if not 0.0 <= lo <= hi <= 360.0:
+                    raise ValueError(f"{what} hue range {pair!r} is outside "
+                                     "0–360 degrees")
+                norm.append([lo, hi])
+            out["hue"] = norm
+    for key in ("sat", "val"):
+        if key in spec:
+            rng = spec[key]
+            if (not isinstance(rng, (list, tuple)) or len(rng) != 2
+                    or not all(isinstance(x, (int, float)) for x in rng)):
+                raise ValueError(f"{what} {key} is a [lo, hi] pair of shares, "
+                                 f"got {rng!r}")
+            lo, hi = float(rng[0]), float(rng[1])
+            if not 0.0 <= lo <= hi <= 1.0:
+                raise ValueError(f"{what} {key} range {rng!r} is outside 0–1")
+            out[key] = [lo, hi]
+    if not out:
+        raise ValueError(f"{what} carries no hue, sat or val range")
+    return out
+
+
+def _expand_entry(entry) -> list:
+    """One declared feature colour as the primitive specs it matches
+    by: an RGB tone (a tuple), a colour class name, or an HSV window
+    dict. A dict carrying a tone beside a class or window —
+    {"rgb": tone, "class": name} / {"rgb": tone, "window": {...}} —
+    expands to both: the colour matches *either*, the measured tone
+    where a drawing kept it and the class window where its tones
+    drifted past the tolerance. That union is the feature list's own
+    rule — several tones already match as any-of — extended to the
+    class a tone belongs to."""
+    if isinstance(entry, dict):
+        unknown = set(entry) - {"rgb", "class", "window", "hue", "sat", "val"}
+        if unknown:
+            raise ValueError(f"a feature colour dict names "
+                             f"{', '.join(sorted(unknown))} — it carries an rgb "
+                             "tone, a class, a window, or hue/sat/val ranges")
+        out = []
+        if "rgb" in entry:
+            out.append(_tone(entry["rgb"]))
+        if "class" in entry:
+            out.append(_class(entry["class"]))
+        if "window" in entry:
+            out.append(_window(entry["window"]))
+        if not out:
+            out.append(_window(entry))
+        return out
+    if isinstance(entry, str) and "," not in entry:
+        return [_class(entry)]
+    return [_tone(entry)]
+
+
+def _hsv(im: Image.Image) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
+    """(hue degrees, saturation share, value share) of an RGB image —
+    the marker gate's read, the space colour classes are described
+    in."""
+    hsv = np.asarray(im.convert("RGB").convert("HSV")).astype(np.float32)
+    return hsv[:, :, 0] * (360.0 / 255.0), hsv[:, :, 1] / 255.0, hsv[:, :, 2] / 255.0
+
+
 def feature(name, colors, *, landmark="shoulder", tolerance=0, edge="bottom",
             zone=(0.0, FEATURE_ZONE_BOTTOM_SHARE), zone_cols="head",
             zone_margin=FEATURE_ZONE_MARGIN, min_pixels=FEATURE_MIN_PIXELS) -> dict:
     """One feature definition for `landmarks`: a named set of colours
-    (RGB triples, or "R,G,B" strings) whose band edge inside a search
-    zone is a landmark. `landmark` is the line it anchors ("shoulder"
-    or "hip"); `edge` is which edge of the band — "bottom" (the
-    lowest matching row in the zone: a chin line from skin tones) or
-    "top". The zone is a row window as shares of the figure's height
-    from the crown; its columns are the silhouette's span over its
-    top rows widened by `zone_margin` px ("head", the default — a
-    face is narrower than the hat above it, and the hands share the
-    skin tones but stand outside the zone), the silhouette's whole
-    span ("figure"), or every column ("all"). A zone holding fewer
-    than `min_pixels` matches is not a reading."""
-    cols = []
+    whose band edge inside a search zone is a landmark. Each colour
+    is an exact tone (an RGB triple or "R,G,B" string, matched within
+    `tolerance` per channel), a colour class name from the marker
+    gate's table ("bone", "grey", "magenta", ...), a caller's own
+    HSV window {hue, sat, val}, or a tone carrying a class or window
+    ({"rgb": tone, "class": name}) that matches either — the tone
+    where a drawing kept it, the class window where its tones
+    drifted. A single colour may be given bare instead of in a list.
+    `landmark` is the line it anchors ("shoulder" or "hip"); `edge`
+    is which edge of the band — "bottom" (the lowest matching row in
+    the zone: a chin line from skin tones) or "top". The zone is a
+    row window as shares of the figure's height from the crown; its
+    columns are the silhouette's span over its top rows widened by
+    `zone_margin` px ("head", the default — a face is narrower than
+    the hat above it, and the hands share the skin tones but stand
+    outside the zone), the silhouette's whole span ("figure"), or
+    every column ("all"). A zone holding fewer than `min_pixels`
+    matches is not a reading."""
+    if isinstance(colors, (str, dict)):
+        colors = [colors]
+    cols: list = []
     for c in colors:
-        if isinstance(c, str):
-            c = tuple(int(p) for p in c.split(","))
-        c = tuple(int(v) for v in c)
-        if len(c) != 3 or any(v < 0 or v > 255 for v in c):
-            raise ValueError(f"a feature colour is an RGB triple, got {c!r}")
-        cols.append(c)
+        cols.extend(_expand_entry(c))
     if not cols:
         raise ValueError("a feature needs at least one colour")
     if landmark not in ("shoulder", "hip"):
@@ -303,15 +426,33 @@ def feature(name, colors, *, landmark="shoulder", tolerance=0, edge="bottom",
             "zone_margin": int(zone_margin), "min_pixels": int(min_pixels)}
 
 
+def _feature_hit(rgba: Image.Image, feat: dict) -> np.ndarray:
+    """Every pixel wearing one of a feature's colours: its exact
+    tones within the feature's tolerance, read in RGB, and its
+    colour classes and HSV windows, read in HSV by the marker gate's
+    own mask — the two reads are unioned, so a feature declared with
+    a class catches the drawings whose tones drifted past any exact
+    tolerance."""
+    rgb = np.asarray(rgba.convert("RGB")).astype(int)
+    hit = np.zeros(rgb.shape[:2], bool)
+    tol = int(feat.get("tolerance", 0))
+    hsv = None
+    for entry in feat["colors"]:
+        for spec in _expand_entry(entry):
+            if isinstance(spec, tuple):
+                hit |= (np.abs(rgb - np.array(spec)).max(axis=2) <= tol)
+            else:
+                if hsv is None:
+                    hsv = _hsv(rgba)
+                hit |= markergate._colour_mask(spec, *hsv)
+    return hit
+
+
 def _feature_row(rgba: Image.Image, mask: np.ndarray, feat: dict,
                  crown: int, height: int) -> int | None:
     """The absolute row one feature's band edge sits on, or None when
     its search zone holds too few of its colours to read."""
-    rgb = np.asarray(rgba.convert("RGB")).astype(int)
-    hit = np.zeros(mask.shape, bool)
-    tol = int(feat.get("tolerance", 0))
-    for col in feat["colors"]:
-        hit |= (np.abs(rgb - np.array([int(v) for v in col])).max(axis=2) <= tol)
+    hit = _feature_hit(rgba, feat)
     hit &= mask
     z0, z1 = feat.get("zone", (0.0, FEATURE_ZONE_BOTTOM_SHARE))
     top = crown + int(z0 * height)
