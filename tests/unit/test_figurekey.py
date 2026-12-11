@@ -189,5 +189,129 @@ class CompositeBackTests(unittest.TestCase):
         self.assertGreater(stats["restored_px"], stats["kept_px"])
 
 
+# ------------------------------------------------------- the enclosure route (#1140)
+
+DARK_GROUND = (17, 11, 22)   # the staged frames' near-black surround
+COAT2 = (12, 11, 15)         # the figure's coat — and a scenery pocket wears it too
+BAND = (52, 62, 84)          # the lit scenery band the figure stands in front of
+MAGENTA = (232, 40, 150)
+SKIN2 = (238, 205, 185)
+SKIN_SPEC = {"rgb": [238, 205, 185], "tol": 60}
+LOCATORS = ["magenta", SKIN_SPEC]
+
+
+def enclosed_scene(size=(320, 240)):
+    """The #1140 failure shape, drawn: a dark-coated figure with
+    magenta trim and skin face/hands stands in front of a lit band,
+    on a near-black ground. The traps, all measured on the staged
+    frames: a scenery pocket wearing the coat's exact colour, a dark
+    HUD box, and a pale patch on the band wearing the skin spec —
+    none of them vouched for by the figure's locators."""
+    w, h = size
+    im = Image.new("RGB", size, DARK_GROUND)
+    d = ImageDraw.Draw(im)
+    d.rectangle([0, 70, w - 1, 130], fill=BAND)              # the lit band
+    d.rectangle([8, 8, 70, 40], fill=(5, 4, 6))              # a dark HUD box
+    d.rectangle([230, 80, 258, 96], fill=SKIN2)              # the skin decoy on the band
+    d.rectangle([240, 160, 280, 200], fill=COAT2)            # the coat-coloured pocket
+    d.rectangle([140, 60, 180, 84], fill=COAT2)              # hat
+    d.rectangle([140, 78, 180, 84], fill=MAGENTA)            # hat band (locator)
+    d.rectangle([150, 86, 170, 102], fill=SKIN2)             # face (locator)
+    d.rectangle([136, 104, 184, 190], fill=COAT2)            # coat
+    for x, y in [(138, 120), (176, 120), (138, 150), (176, 150), (138, 180), (176, 180)]:
+        d.rectangle([x, y, x + 4, y + 4], fill=MAGENTA)      # trim (locators)
+    d.rectangle([128, 130, 136, 142], fill=SKIN2)            # hands (locators)
+    d.rectangle([184, 130, 192, 142], fill=SKIN2)
+    d.rectangle([142, 190, 158, 224], fill=COAT2)            # legs
+    d.rectangle([162, 190, 178, 224], fill=COAT2)
+    d.rectangle([140, 224, 160, 230], fill=COAT2)            # boots
+    d.rectangle([160, 224, 180, 230], fill=COAT2)
+    return im
+
+
+class EnclosureTests(unittest.TestCase):
+    def test_enclosure_extracts_the_figure_whole(self):
+        im = enclosed_scene()
+        sprite, stats = figurekey.key_figure(im, None, LOCATORS, enclose=True)
+        self.assertTrue(stats["ok"], stats["message"])
+        self.assertEqual(stats["method"], "figure-enclosed")
+        meas = stats["completeness"]["measurements"]
+        self.assertEqual(meas["protected_coverage"], 1.0)
+        # graded against the gathered locators only: the skin decoy on
+        # the band is protected-coloured but not figure, and the read
+        # must not count it
+        total_loc = int(figurekey.protect_mask(im, LOCATORS).sum())
+        self.assertLess(meas["protected_px"], total_loc)
+        box = stats["box"]
+        self.assertLessEqual(box[0], 136)                    # hands in
+        self.assertGreaterEqual(box[2], 185)
+        self.assertLessEqual(box[1], 66)                     # crown at the hat
+        self.assertGreaterEqual(box[3], 225)                 # sole at the boots
+        self.assertLess(box[2] - box[0], 100)                # and nothing like the band's span
+        alpha = np.zeros((240, 320), dtype=bool)
+        spr = np.asarray(sprite)[:, :, 3] >= 128
+        alpha[box[1]:box[3], box[0]:box[2]] = spr
+        self.assertTrue(alpha[150, 160])                     # the coat's centre is figure
+        self.assertFalse(alpha[180, 260])                    # the coat-coloured pocket is not
+        self.assertFalse(alpha[100, 60])                     # the band away from her is not
+        self.assertFalse(alpha[24, 39])                      # the HUD box is not
+
+    def test_classic_route_keys_the_band_on_the_same_scene(self):
+        """The broken twin: on this scene the palette route either
+        refuses itself (the black spec covers the ground) or, narrowed,
+        keys the band with the figure inside it."""
+        im = enclosed_scene()
+        _s, refused = figurekey.key_figure(
+            im, None, LOCATORS + [{"rgb": [15, 15, 20], "tol": 45}])
+        self.assertFalse(refused["ok"])
+        _s, banded = figurekey.key_figure(
+            im, None, LOCATORS + [{"rgb": [15, 15, 20], "tol": 3}])
+        self.assertGreater(banded["box"][2] - banded["box"][0], 300,
+                           "the narrowed classic route spans the band")
+
+    def test_enclosure_refuses_without_locators(self):
+        im = enclosed_scene()
+        with self.assertRaises(ValueError) as ctx:
+            figurekey.key_figure(im, None, (), enclose=True)
+        self.assertIn("no locator colours declared", str(ctx.exception))
+
+    def test_enclosure_refuses_when_locators_never_gather(self):
+        im = Image.new("RGB", (320, 240), DARK_GROUND)
+        d = ImageDraw.Draw(im)
+        for x, y in [(10, 10), (300, 10), (10, 220), (300, 220)]:
+            d.rectangle([x, y, x + 3, y + 3], fill=MAGENTA)  # four lone specks
+        with self.assertRaises(ValueError) as ctx:
+            figurekey.key_figure(im, None, LOCATORS, enclose=True)
+        self.assertIn("gather", str(ctx.exception))
+
+    def test_crown_slab_falls_to_the_plain_tier(self):
+        """A coat-coloured slab floats above the figure, vouched by
+        two trim specks on the hat's top edge: the full tier's closure
+        reaches far above the highest vouched mass, so the crown guard
+        retries plain — locators and bounded masses only — and the
+        slab stays scenery."""
+        im = Image.new("RGB", (480, 300), DARK_GROUND)
+        d = ImageDraw.Draw(im)
+        d.rectangle([0, 110, 479, 180], fill=BAND)
+        d.rectangle([200, 36, 260, 65], fill=COAT2)          # the slab
+        d.rectangle([200, 80, 260, 104], fill=COAT2)         # hat
+        d.rectangle([200, 92, 260, 100], fill=MAGENTA)       # hat band
+        d.rectangle([206, 80, 211, 85], fill=MAGENTA)        # trim on the hat's top edge
+        d.rectangle([240, 80, 245, 85], fill=MAGENTA)
+        d.rectangle([214, 106, 246, 126], fill=SKIN2)        # face
+        d.rectangle([196, 128, 264, 220], fill=COAT2)        # coat
+        for x, y in [(198, 150), (256, 150), (198, 185), (256, 185)]:
+            d.rectangle([x, y, x + 5, y + 5], fill=MAGENTA)  # trim
+        d.rectangle([206, 220, 224, 282], fill=COAT2)        # legs
+        d.rectangle([236, 220, 254, 282], fill=COAT2)
+        d.rectangle([204, 282, 226, 290], fill=COAT2)        # boots
+        d.rectangle([234, 282, 256, 290], fill=COAT2)
+        sprite, stats = figurekey.key_figure(im, None, LOCATORS, enclose=True)
+        self.assertTrue(stats["ok"], stats["message"])
+        self.assertEqual(stats["enclosure"]["tier"], "plain")
+        self.assertGreaterEqual(stats["box"][1], 74)         # the slab (top row 36) is out
+        self.assertLessEqual(stats["box"][1], 88)            # the hat (top row 80) is in
+
+
 if __name__ == "__main__":
     unittest.main()
