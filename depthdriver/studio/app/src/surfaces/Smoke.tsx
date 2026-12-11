@@ -881,7 +881,19 @@ export function Smoke() {
                   aria-pressed={itemView.equalSize}
                   onClick={() => setItemView({ equalSize: !itemView.equalSize })}>
                   {itemView.equalSize ? <span className="smoke-chip-dot" aria-hidden="true" /> : null}
-                  Same size
+                  {/* The dress's name (issue #1052): the toggle was
+                      "Same size" (#902's word for the shared frame),
+                      but on the judging face the dress has stood
+                      each picture whole at its own shape since
+                      rounds 6–7 — nothing there is the same size,
+                      and the label said it was. "Shared frame" names
+                      the treatment the toggle selects on both faces:
+                      exact on the browse (one shared frame), on the
+                      judging face the pair's shared arrangement
+                      rather than a shared box. No two-word label is
+                      exact on both faces; the old one was false on
+                      the face where verdicts are made. */}
+                  Shared frame
                 </button>
               </div>
             </div>
