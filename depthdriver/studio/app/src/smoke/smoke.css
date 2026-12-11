@@ -309,9 +309,14 @@
    surface now reads the strip's measured height
    (--smoke-strip-h, published by the surface's script from the
    top area itself), so the margin tracks the strip through its
-   states instead of naming a height that stops being true. */
+   states instead of naming a height that stops being true. The
+   pair and its media blocks join the list (issue #1060): a jump
+   targeted at the picture rather than the case is the same class
+   of jump, and without the margin it parked the pair's head at
+   the viewport's very top, sheared by the whole strip. */
 .smoke-surface .smoke-row, .smoke-surface .compare-cell,
-.smoke-surface .smoke-cat, .smoke-surface .smoke-group {
+.smoke-surface .smoke-cat, .smoke-surface .smoke-group,
+.smoke-surface .smoke-pair, .smoke-surface .smoke-media {
   scroll-margin-top: calc(var(--header-h) + var(--banner-h) + var(--smoke-strip-h) + 8px); }
 .smoke-surface .smoke-review-progress { margin: 8px 0 0; }
 .smoke-surface .smoke-review-working { margin-top: 10px; }
