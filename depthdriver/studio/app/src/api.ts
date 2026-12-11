@@ -4,8 +4,9 @@
 // here a thrown PinRequired the shell catches at its root). Data that
 // is not live is fetched through TanStack Query (SPA design §2.5);
 // nothing in the app polls on its own timers outside the chrome's
-// documented reads, and no component opens its own socket — the live
-// store lands with the Jobs step.
+// documented reads. The Jobs step owns the jobs socket. Smoke opens
+// its own socket to /api/studio/live so a finished run refreshes the
+// page without waiting for the refetch (surfaces/Smoke.tsx).
 
 export class PinRequired extends Error {
   constructor() {

@@ -18,6 +18,9 @@ Checks every file git would publish (tracked plus untracked-but-not-ignored):
                   (the roadmap's generated surfaces are guarded by the GameRight
                   roadmap check, tools/roadmap_check.py — the tooling renders them,
                   so no in-repo generator exists for this check to compare against)
+  dependencies    requirements.txt names the same packages, in the same
+                  order, as pyproject.toml [project].dependencies (the
+                  optional groups stay in pyproject only)
 
 A line that must keep a hit (for example a temporary alias) carries `release-check: allow` and is listed in the output.
 """
@@ -224,6 +227,36 @@ def stale_packages() -> list[str]:
     return out
 
 
+def dependency_lists() -> list[str]:
+    """requirements.txt and pyproject.toml [project].dependencies are one list.
+
+    A fresh environment installs from requirements.txt. The package
+    declares [project].dependencies. The optional groups (cv, e2e)
+    stay in pyproject only. A pin that moves in one list and not the
+    other installs a different DepthDriver than the package declares
+    (issue #933).
+    """
+    import tomllib
+
+    req = REPO / "requirements.txt"
+    proj = REPO / "pyproject.toml"
+    if not req.is_file() or not proj.is_file():
+        return ["requirements.txt and pyproject.toml must both exist"]
+    listed = []
+    for line in req.read_text(encoding="utf-8").splitlines():
+        line = line.split("#", 1)[0].strip()
+        if line:
+            listed.append(line)
+    declared = [str(item).strip() for item in tomllib.loads(
+        proj.read_text(encoding="utf-8"))["project"]["dependencies"]]
+    if listed != declared:
+        return [
+            "requirements.txt and pyproject.toml [project].dependencies disagree: "
+            f"requirements.txt has {listed}; pyproject.toml has {declared}. "
+            "They are one install list — change both."]
+    return []
+
+
 def media_problem(rel: str, size: int) -> list[str]:
     """Pictures go only in docs/media/ (README screenshots) or demo/files/ (the published demo's fixture pictures), each one small. Game art never goes in this repo.
 
@@ -290,6 +323,7 @@ def main() -> int:
     bad.extend(stale_generated())
     bad.extend(stale_demo())
     bad.extend(stale_packages())
+    bad.extend(dependency_lists())
     print(f"release_check: {len(paths)} files, {nwords} game words ({len(hashed)} hashed, {len(plain)} from {PLAIN.name if PLAIN.is_file() else 'no local list'})")
     for a in allowed:
         print("  allowed  ", a)
