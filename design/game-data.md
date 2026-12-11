@@ -407,6 +407,15 @@ mostly prose in `design/`.
   lists — a list of entries, each naming its file in words, the ref pool's rule — and a refusal
   writes nothing. Before this path existed, picture registrations were written into the record
   files by hand, around the data layer (issue #921).
+- The marker list rides in a built-in section the same way: `sections.markers.data.markers` is
+  the canonical home of a subject's locked marker list — the features that must read on a
+  generated sprite, in priority order, each a name, an optional region (as shares of the
+  figure's bounding box) and its probes — and the marker gate (`dd img markers`, issue #1109)
+  reads that home first. A record may also carry the list as a `markers` facet or a top-level
+  `markers` list; those older homes still read, but the section wins where both stand, so a
+  subject is born with one place to put the list and one list the gate answers to. Before the
+  home was named (issue #1123), the one production record that needed a list held its markers
+  as prose in a picture's provenance note, and no gate could read them from the record at all.
 - **Named datastreams, left out of a read by name (shipped).** A game may declare streams in
   `depthdriver/streams.yaml` (`dd.streams/1`): each stream names the homes its data lives in, per subject
   type — a whole step section (`sections.<step>`), a whole facet (`facets.<facet>`), one facet field
