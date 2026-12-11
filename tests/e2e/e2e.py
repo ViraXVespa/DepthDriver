@@ -111,6 +111,9 @@ class Run:
         self.base, self.shots, self.tag = base, shots, tag
         self.errs: list[str] = []
         self.fails: list[tuple[str, str]] = []
+        self.skipped: list[tuple[str, str]] = []
+        self._failed: set[str] = set()
+        self._skipped_names: set[str] = set()
         self.passed = 0
         shots.mkdir(parents=True, exist_ok=True)
 
@@ -185,13 +188,24 @@ class Run:
                 if m["status"] != "done":
                     self.make(sid, m["id"])
 
-    def step(self, name: str, fn) -> None:
+    def step(self, name: str, fn, needs: tuple[str, ...] = ()) -> None:
+        # A step whose prerequisite step failed (or was itself skipped) is
+        # marked skipped instead of running against the state the prerequisite
+        # was to create and failing again with a secondary error (issue #999).
+        unmet = [n for n in needs if n in self._failed or n in self._skipped_names]
+        if unmet:
+            why = f"prerequisite did not pass: {', '.join(unmet)}"
+            self.skipped.append((name, why))
+            self._skipped_names.add(name)
+            print("skip", self.tag, name, why)
+            return
         try:
             fn()
             self.passed += 1
             print("ok  ", self.tag, name)
         except Exception as e:  # noqa: BLE001
             self.fails.append((name, repr(e)[:600]))
+            self._failed.add(name)
             print("FAIL", self.tag, name, repr(e)[:600])
 
 
