@@ -21,7 +21,11 @@ a person (startup notes, errors about the game folder) goes to standard error, s
 sees it. The first of those notes is the substrate announcement (issue #844): the DepthDriver version, the
 checkout stamp of the code the process loaded, and the interpreter, so a resident server's log names what it
 is from its first line — and the `server_info` tool reports the same stamp on request, naming it when the
-checkout has since moved. `--write` turns writes on; without it the server is read-only (below). `--by NAME` signs writes;
+checkout has since moved. The announcement and the tool also carry the checkout's currency (issue #1116):
+the branch it stands on (or its detached state), its uncommitted changes, and how many commits it stands
+behind or ahead of the `origin/main` ref recorded in the checkout — the server never fetches, so the
+comparison is as fresh as the last fetch, and a checkout with no such ref recorded says it cannot compare
+rather than reporting itself current. `--write` turns writes on; without it the server is read-only (below). `--by NAME` signs writes;
 otherwise the host file's `[me]` name, like `dd data`.
 
 **Protocol.** JSON-RPC 2.0, one message per line on standard input/output.
@@ -147,7 +151,7 @@ carry the argument and return detail; this table is the complete name list.
 | `feedback` | The feedback reports, newest first. Not for filing a report, use feedback_report. |
 | `feedback_report` | File one feedback report: what is wrong, and where. Not for listing reports, use feedback; not for marking a report seen, use feedback_seen. |
 | `feedback_seen` | Mark one feedback report seen. Not for filing a report, use feedback_report. |
-| `server_info` | What this server itself is: the DepthDriver version, the checkout its code loaded from, the interpreter it runs under, and whether that checkout has moved since the server started. Not for the game's status, use status; not for the game's data, use find or get. |
+| `server_info` | What this server itself is: the DepthDriver version, the checkout its code loaded from, the branch that checkout stands on, whether it has uncommitted changes, how far it stands behind or ahead of origin/main, the interpreter it runs under, and whether that checkout has moved since the server started. Not for the game's status, use status; not for the game's data, use find or get. |
 | `img_info` | size, content box, margins, dominant colours. Not for colours alone, use palette |
 | `img_probe` | the colour of a pixel at given coordinates |
 | `img_count` | count pixels near a colour or darker than a limit. Not for the colour at one pixel, use probe |
@@ -345,13 +349,21 @@ Working or Broken is `mark`.
 | `feedback_seen` | `id`, `by?` | `{report}` — marks one report seen. |
 
 **Server tool.** `server_info` (no arguments) returns what the server itself is: `{server, version,
-checkout, checkout_now, moved, interpreter, write, words}` — the DepthDriver version, the checkout
+checkout, checkout_now, moved, branch, detached, dirty, changed, origin_main, behind, ahead, current,
+interpreter, write, words}` — the DepthDriver version, the checkout
 stamp of the code the process loaded (captured at startup; `null` when the code did not come from a
 readable checkout), the checkout as it stands at the moment of the call, whether the two differ, the
+checkout's branch (`null` when it stands on no branch, with `detached` saying so), whether it carries
+uncommitted changes and how many, the `origin/main` ref the checkout itself records, how many commits
+the checkout stands behind and ahead of that ref, whether it is current (`behind` is zero; `null` when
+no ref is recorded and the distance is honestly unknown), the
 interpreter, the write mode, and the same account in plain words. A resident server never reloads its
 code, so a checkout that moves under it leaves it serving the old code's surface; this read names that
 — stamp plus "the checkout has moved to …" — instead of letting the old surface pass as current
-(issue #844). It only looks, so it runs read-only.
+(issue #844). A checkout that has not moved but has fallen behind origin is the quieter failure of the
+same kind — the surface is old and nothing anywhere says so, which is how a production session once
+listed 136 tools with the newest ones silently absent — so the lag is named here with its count and
+its remedy (issue #1116). It only looks, so it runs read-only.
 
 **Read-only (default) vs `--write`.** Without `--write`, the server refuses before anything runs, in plain
 words — for example "read-only: start `dd mcp --write` to change anything" — and nothing is written. The
