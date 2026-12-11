@@ -111,6 +111,9 @@ class Run:
         self.base, self.shots, self.tag = base, shots, tag
         self.errs: list[str] = []
         self.fails: list[tuple[str, str]] = []
+        self.skipped: list[tuple[str, str]] = []
+        self._failed: set[str] = set()
+        self._skipped_names: set[str] = set()
         self.passed = 0
         shots.mkdir(parents=True, exist_ok=True)
 
@@ -185,18 +188,30 @@ class Run:
                 if m["status"] != "done":
                     self.make(sid, m["id"])
 
-    def step(self, name: str, fn) -> None:
+    def step(self, name: str, fn, needs: tuple[str, ...] = ()) -> None:
+        # A step whose prerequisite step failed (or was itself skipped) is
+        # marked skipped instead of running against the state the prerequisite
+        # was to create and failing again with a secondary error (issue #999).
+        unmet = [n for n in needs if n in self._failed or n in self._skipped_names]
+        if unmet:
+            why = f"prerequisite did not pass: {', '.join(unmet)}"
+            self.skipped.append((name, why))
+            self._skipped_names.add(name)
+            print("skip", self.tag, name, why)
+            return
         try:
             fn()
             self.passed += 1
             print("ok  ", self.tag, name)
         except Exception as e:  # noqa: BLE001
             self.fails.append((name, repr(e)[:600]))
+            self._failed.add(name)
             print("FAIL", self.tag, name, repr(e)[:600])
 
 
-def scenario(p, browser, base: str, shots: Path, tag: str, game_root: Path, seed) -> Run:
+def scenario(p, browser, base: str, shots: Path, tag: str, game_root: Path, seed, runs: list) -> None:
     r = Run(base, shots, tag)
+    runs.append(r)
     info = r.api("/info")[1]
     types, steps = info["types"], info["steps"]
     label = lambda t: info["type_meta"][t]["label"]  # noqa: E731
@@ -312,9 +327,16 @@ def scenario(p, browser, base: str, shots: Path, tag: str, game_root: Path, seed
         pg.wait_for_selector("text=Approve this step")
         state["sid"] = pg.url.split("#/s/")[1].split("/")[0]
         shot("04-start-step")
-    r.step(f"new {label(deep).lower()} lands on Start", create)
+    created = f"new {label(deep).lower()} lands on Start"
+    r.step(created, create)
     sid = state.get("sid", "test-subject")
     plan = steps[deep]
+
+    def subj_step(name: str, fn) -> None:
+        # Steps that walk the created subject: if creating it failed, they
+        # are marked skipped instead of running against a subject that is
+        # not there and failing again with secondary errors (issue #999).
+        r.step(name, fn, needs=(created,))
 
     def overview():
         go(f"/s/{sid}")
@@ -322,7 +344,7 @@ def scenario(p, browser, base: str, shots: Path, tag: str, game_root: Path, seed
         assert pg.locator(".step-row").count() == len(plan), pg.locator(".step-row").count()
         assert pg.locator(".step-row.locked").count() == len(plan) - 1
         shot("05-subject-steps", full=True)
-    r.step(f"overview: {len(plan)} steps, all but Start locked", overview)
+    subj_step(f"overview: {len(plan)} steps, all but Start locked", overview)
 
     def hold(locator):
         # Raw mouse events need viewport coordinates: scroll the target into view first,
@@ -368,7 +390,7 @@ def scenario(p, browser, base: str, shots: Path, tag: str, game_root: Path, seed
         shot("34-hold-link")
         pg.click("#sheet button:has-text('Edit')")
         pg.wait_for_url("**/s/linked-subject/step/start")
-    r.step("hold to edit: long-press a subject row, a step row and a linked subject, each offers Edit to its step", hold_to_edit)
+    subj_step("hold to edit: long-press a subject row, a step row and a linked subject, each offers Edit to its step", hold_to_edit)
 
     def link_props():
         # Relation-model slice 5 (#776): a link's stance and register read as
@@ -420,7 +442,7 @@ def scenario(p, browser, base: str, shots: Path, tag: str, game_root: Path, seed
         chips = made.locator(".chip.prop").all_inner_texts()
         assert chips == ["Stance: lethal", "Stance: fond", "short orders only"], chips
         shot("41-link-form", full=True)
-    r.step("link props: stance and register read as chips on the subject page; the Connect form picks stance from the declared scale", link_props)
+    subj_step("link props: stance and register read as chips on the subject page; the Connect form picks stance from the declared scale", link_props)
 
     def locked():
         third = plan[2]
@@ -430,7 +452,7 @@ def scenario(p, browser, base: str, shots: Path, tag: str, game_root: Path, seed
         if third["actions"]:
             st, out = r.api("/jobs", {"cmd": third["actions"][0], "subject": sid, "step": third["id"], "args": {}})
             assert st == 409 and out["gate"] == "steps", out
-    r.step("a later step says Finish Start first (page and server)", locked)
+    subj_step("a later step says Finish Start first (page and server)", locked)
 
     def start_and_fields():
         go(f"/s/{sid}/step/start")
@@ -447,7 +469,7 @@ def scenario(p, browser, base: str, shots: Path, tag: str, game_root: Path, seed
             shot("08-fields-filled", full=True)
             pg.click("button.primary:has-text('Approve this step')")
             pg.wait_for_url(f"**/step/{plan[2]['id']}")
-    r.step("Start, then a field step that asks for its fields first", start_and_fields)
+    subj_step("Start, then a field step that asks for its fields first", start_and_fields)
 
     mesh_step = next((s for s in plan if "mesh" in s["needs"]), None)
     pic_step = mesh_step or next((s for s in plan if s["kind"] == "pictures"), None)
@@ -469,7 +491,7 @@ def scenario(p, browser, base: str, shots: Path, tag: str, game_root: Path, seed
         pg.click("text=Back to the step")
         pg.wait_for_selector("button.primary:has-text('Review pictures')")
         shot("13-step-with-pictures", full=True)
-    r.step(f"make pictures from the {pic_step['label'] if pic_step else '?'} step", make_pictures)
+    subj_step(f"make pictures from the {pic_step['label'] if pic_step else '?'} step", make_pictures)
 
     def hold_picture():
         go(f"/s/{sid}/step/{pic_step['id']}")
@@ -480,7 +502,7 @@ def scenario(p, browser, base: str, shots: Path, tag: str, game_root: Path, seed
         pg.wait_for_timeout(500)
         assert "#sheet" and pg.locator("#sheet").is_hidden(), "Edit sheet stayed open"
         assert f"/step/{pic_step['id']}" in pg.url, pg.url
-    r.step("hold to edit: long-press a picture offers Edit to its step", hold_picture)
+    subj_step("hold to edit: long-press a picture offers Edit to its step", hold_picture)
 
     sim_root = game_root / load_game(game_root).wip.relative_to(game_root) / "_sim"
     broken_note = "Hands come out melted."
@@ -596,7 +618,7 @@ def scenario(p, browser, base: str, shots: Path, tag: str, game_root: Path, seed
         shot("17-step-ready")
         pg.click("button.primary:has-text('Approve this step')")
         pg.wait_for_timeout(600)
-    r.step("approve each picture, then the step", review)
+    subj_step("approve each picture, then the step", review)
 
     def sound_review():
         # The audio review surface, on whichever type/step holds the sound action
@@ -697,7 +719,7 @@ def scenario(p, browser, base: str, shots: Path, tag: str, game_root: Path, seed
         pg.click("#sheet button.primary:has-text('Done')")
         pg.wait_for_selector("#sheet", state="hidden")
     if prompt_step:
-        r.step("adjust sheet saves per-step settings as she types", adjust)
+        subj_step("adjust sheet saves per-step settings as she types", adjust)
 
     def lore_upload():
         # A markdown file uploaded on the Lore type page becomes a lore subject: its text is
@@ -777,7 +799,7 @@ def scenario(p, browser, base: str, shots: Path, tag: str, game_root: Path, seed
             pg.click("#sheet button.chip:has-text('ash')")
             assert "ash" in pg.locator("#sheet label.field:has-text('Describe what to make') textarea").input_value()
             shot("49-lore-tags", full=True)
-    r.step("lore: a markdown upload becomes a lore subject, links with a relation, tags show in adjust", lore_upload)
+    subj_step("lore: a markdown upload becomes a lore subject, links with a relation, tags show in adjust", lore_upload)
 
     # A pictures step with Make pictures, on any type: the "Did that work?" sheet for a run started from this phone.
     ask_type, ask_step = next(((t, st) for t in types for st in steps[t] if st["kind"] == "pictures" and "generate" in st["actions"]), (None, None))
@@ -856,7 +878,7 @@ def scenario(p, browser, base: str, shots: Path, tag: str, game_root: Path, seed
         st_code, out = r.api("/status", {"scope": "actions", "key": key, "state": "untested"})
         assert st_code == 200, out
         assert step_note in (sim_root / "BUILD.md").read_text(encoding="utf-8")
-    r.step("the step page lists its actions plainly — no mark chips, a broken action says so — and keeps notes", step_marks)
+    subj_step("the step page lists its actions plainly — no mark chips, a broken action says so — and keeps notes", step_marks)
 
     def export():
         away()
@@ -875,7 +897,7 @@ def scenario(p, browser, base: str, shots: Path, tag: str, game_root: Path, seed
         pg.wait_for_selector("text=Every step is done.")
         shot("21-all-done", full=True)
         assert (game_root / load_game(game_root).wip.relative_to(game_root) / "_sim" / "export" / deep / f"{sid}.json").is_file()
-    r.step("Send to the game opens after every step; a redo can be sent anyway", export)
+    subj_step("Send to the game opens after every step; a redo can be sent anyway", export)
 
     def guard():
         protected = info.get("protect") or {}
@@ -1836,7 +1858,7 @@ def scenario(p, browser, base: str, shots: Path, tag: str, game_root: Path, seed
         assert r.api("/verify")[1]["new_reports"] == 0, "Verify count did not drop after marking seen"
         go("/verify")
         pg.wait_for_selector("text=No new reports")
-    r.step("feedback: header sheet files a gap with the right location, list shows it, mark seen sticks", feedback)
+    subj_step("feedback: header sheet files a gap with the right location, list shows it, mark seen sticks", feedback)
 
     def checker_miss():
         msid = "miss-hero"
@@ -2021,12 +2043,12 @@ def scenario(p, browser, base: str, shots: Path, tag: str, game_root: Path, seed
         assert any(l["rel"] == "carries" for l in made["links"]), made["links"]
     r.step("scenario: find, route card, preview sheet, apply stamps and links the subjects", scenario_route)
     ctx.close()
-    return r
 
 
-def pin_scenario(p, browser, game: Path, shots: Path, tag: str) -> Run:
+def pin_scenario(p, browser, game: Path, shots: Path, tag: str, runs: list) -> None:
     server, base = start(game, pin="2468")
     r = Run(base, shots, tag)
+    runs.append(r)
     ctx = browser.new_context(**p.devices["Pixel 7"])
     pg = ctx.new_page()
     pg.on("pageerror", lambda e: r.errs.append("pageerror: " + str(e)))
@@ -2046,10 +2068,9 @@ def pin_scenario(p, browser, game: Path, shots: Path, tag: str) -> Run:
     ctx.close()
     server.shutdown()
     server.server_close()
-    return r
 
 
-def name_scenario(p, browser, game: Path, shots: Path, tag: str) -> Run:
+def name_scenario(p, browser, game: Path, shots: Path, tag: str, runs: list) -> None:
     """Issue #577: with no [me] name in the host file, the first thing a
     person records asks for a name in a sheet. Saving writes the host file
     (through the shared writer) and the name lands on the record; the next
@@ -2057,13 +2078,13 @@ def name_scenario(p, browser, game: Path, shots: Path, tag: str) -> Run:
     says "no name" — and is not asked again that session either."""
     tmp = Path(tempfile.mkdtemp(prefix="dd-e2e-name-"))
     saved_env = os.environ.get("DD_HOST_FILE")
-    merged: Run | None = None
     try:
         for label, host_file, save_name in (("saved", tmp / "host-a.toml", True),
                                             ("dismissed", tmp / "host-b.toml", False)):
             os.environ["DD_HOST_FILE"] = str(host_file)
             server, base = start(game)
             r = Run(base, shots, f"{tag} {label}")
+            runs.append(r)
             ctx = browser.new_context(**p.devices["Pixel 7"])
             pg = ctx.new_page()
             pg.set_default_timeout(15000)
@@ -2120,20 +2141,12 @@ def name_scenario(p, browser, game: Path, shots: Path, tag: str) -> Run:
             ctx.close()
             server.shutdown()
             server.server_close()
-            if merged is None:
-                merged = r
-            else:
-                merged.passed += r.passed
-                merged.fails += r.fails
-                merged.errs += r.errs
     finally:
         if saved_env is None:
             os.environ.pop("DD_HOST_FILE", None)
         else:
             os.environ["DD_HOST_FILE"] = saved_env
         shutil.rmtree(tmp, ignore_errors=True)
-    assert merged is not None
-    return merged
 
 
 def _seed_smoke_ledger(root: Path) -> Path:
@@ -2359,7 +2372,7 @@ def _solid_png(rgb: tuple, size: int = 96) -> bytes:
             + chunk(b"IEND", b""))
 
 
-def real_mode_scenario(p, browser, game: Path, shots: Path, tag: str) -> Run:
+def real_mode_scenario(p, browser, game: Path, shots: Path, tag: str, runs: list) -> None:
     """The practice banner belongs to practice mode only. In real mode the
     server says simulated: false and the banner must not paint — its own
     display:flex rule once overrode the hidden attribute, so it showed on
@@ -2369,6 +2382,7 @@ def real_mode_scenario(p, browser, game: Path, shots: Path, tag: str) -> Run:
     os.environ["DD_SMOKE_FILE"] = str(_seed_smoke_ledger(seed_dir))
     server, base = start(game, simulate=False)
     r = Run(base, shots, tag)
+    runs.append(r)
     ctx = browser.new_context(**p.devices["Pixel 7"])
     pg = ctx.new_page()
     pg.on("pageerror", lambda e: r.errs.append("pageerror: " + str(e)))
@@ -5863,7 +5877,6 @@ def real_mode_scenario(p, browser, game: Path, shots: Path, tag: str) -> Run:
     server.server_close()
     os.environ.pop("DD_SMOKE_FILE", None)
     shutil.rmtree(seed_dir, ignore_errors=True)
-    return r
 
 
 def main() -> int:
@@ -5891,17 +5904,34 @@ def main() -> int:
     def seed_protected(sid: str, type_id: str) -> None:  # a protected id is also reserved, so it is made behind the API
         api.b.store.save(api.b.store.blank(type_id, sid, sid.capitalize()), propagate=False)
 
-    runs = []
+    runs: list[Run] = []
+
+    def collect(name: str, fn) -> None:
+        # The same catch-and-tally Run.step gives steps, one level up
+        # (issue #999): a scenario that raises outside a step call — server
+        # or browser setup, inter-step state code, teardown — is collected
+        # as a failure in the Run it registered when it was created, so the
+        # steps it did finish keep their tallies; the remaining scenarios
+        # still run and the tally below still prints.
+        before = len(runs)
+        try:
+            fn()
+        except Exception as e:  # noqa: BLE001
+            if len(runs) == before:
+                runs.append(Run(base, shots, name))
+            runs[-1].fails.append((f"{name}: scenario crashed outside a step", repr(e)[:600]))
+            print("FAIL", name, "scenario crashed outside a step", repr(e)[:600])
+
     try:
         with sync_playwright() as p:
             launch = {"args": ["--use-gl=swiftshader", "--enable-unsafe-swiftshader", "--ignore-gpu-blocklist"]}
             if args.chrome:
                 launch["executable_path"] = args.chrome
             browser = p.chromium.launch(**launch)
-            runs.append(scenario(p, browser, base, shots, src.name, game, seed_protected))
-            runs.append(pin_scenario(p, browser, game, shots, src.name + " pin"))
-            runs.append(real_mode_scenario(p, browser, game, shots, src.name + " real"))
-            runs.append(name_scenario(p, browser, game, shots, src.name + " name"))
+            collect(src.name, lambda: scenario(p, browser, base, shots, src.name, game, seed_protected, runs))
+            collect(src.name + " pin", lambda: pin_scenario(p, browser, game, shots, src.name + " pin", runs))
+            collect(src.name + " real", lambda: real_mode_scenario(p, browser, game, shots, src.name + " real", runs))
+            collect(src.name + " name", lambda: name_scenario(p, browser, game, shots, src.name + " name", runs))
             browser.close()
     finally:
         server.shutdown()
@@ -5909,12 +5939,15 @@ def main() -> int:
         shutil.rmtree(tmp, ignore_errors=True)
     errs = [e for r in runs for e in r.errs]
     fails = [f for r in runs for f in r.fails]
+    skipped = [s for r in runs for s in r.skipped]
     passed = sum(r.passed for r in runs)
-    print(f"\n{src.name}: {passed} passed, {len(fails)} failed, {len(errs)} page problems. Screenshots: {shots}")
+    print(f"\n{src.name}: {passed} passed, {len(fails)} failed, {len(skipped)} skipped, {len(errs)} page problems. Screenshots: {shots}")
     for e in errs:
         print("  ERROR", e)
     for name, why in fails:
         print("  FAIL ", name, why)
+    for name, why in skipped:
+        print("  SKIP ", name, why)
     return 1 if errs or fails else 0
 
 
