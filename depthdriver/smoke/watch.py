@@ -801,9 +801,16 @@ class Watcher:
             # blocker, until now spoken only to its log — the studio's
             # watcher line says them, so a wait of hours names what
             # kept resetting the gate. A quiet poll (the window
-            # counting down) clears the reason: nothing is blocking,
-            # the gate is simply opening.
-            self._set_activity("waiting", reason=busy_note or None)
+            # counting down) names that posture instead (issue
+            # #1057): nothing is blocking and the gate is simply
+            # opening — said on the record, so the line can tell a
+            # watcher counting down its quiet window (at start-up,
+            # or after yielding to other work) from one stuck
+            # waiting for a cause it cannot name.
+            self._set_activity(
+                "waiting",
+                reason=busy_note or "nothing is blocking — the quiet "
+                                    "window is counting down")
             if busy_note:
                 idle_since = None
                 if busy_note != last_note:

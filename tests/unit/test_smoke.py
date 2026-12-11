@@ -6470,6 +6470,23 @@ class WatchTests(unittest.TestCase):
         self.assertEqual(waiting[-1].get("reason"),
                          "ComfyUI is busy (2 in the queue)")
 
+    def test_the_gate_records_its_countdown_as_the_waiting_reason(self):
+        """Issue #1057: a quiet gate is not a causeless wait. While
+        the window counts down — nothing in the queue, nothing new
+        in history — the waiting record names the posture in plain
+        words, so the studio's line can tell a watcher counting
+        down its quiet window from one stuck waiting for a cause it
+        cannot name; the gate still opens when the window
+        completes."""
+        records: list[dict] = []
+        watcher = self._make_watcher(activity=records.append, idle_seconds=10)
+        self.assertTrue(watcher._wait_for_idle_window("2 owed a run"))
+        waiting = [r for r in records if r["kind"] == "waiting"]
+        self.assertTrue(waiting)
+        self.assertEqual(waiting[-1].get("reason"),
+                         "nothing is blocking — the quiet window is "
+                         "counting down")
+
     def test_activity_names_the_case_while_it_runs(self):
         """End to end: the gate's wait is recorded first, then the case
         itself, named, while it runs — the record the studio's Smoke
