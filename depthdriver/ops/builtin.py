@@ -513,17 +513,34 @@ def _glb(ctx, path, up, bands, min_span, min_verts, min_share):
     return rep
 
 
+def _colour_spec_param(text):
+    """A colour spec from an op parameter, in the shapes dd img's
+    colour-spec flags take: JSON (a class name, a list of names, an
+    HSV window, an exact colour) or a bare comma-separated list of
+    class names. Empty means no spec was given."""
+    import json as _json
+    text = (text or "").strip()
+    if not text:
+        return None
+    if text.startswith(("{", "[")):
+        return _json.loads(text)
+    names = [n.strip() for n in text.split(",") if n.strip()]
+    return names[0] if len(names) == 1 else names
+
+
 @op("anim-qa", "Check animation frames", "Deterministic QA over a strip of animation frames: foot-slide (ground-contact jumps), loop seam, palette and accent drift against the first frame, neighbour agreement, stray islands, collage grids, and gameplay-scale readability at 64 and 128 px. The picture is one horizontal strip; frames says how many frames it slices into. No model is used.", G, [
     P("frames", "int", 4, "how many frames the strip holds"),
     P("loop", "bool", False, "the clip loops — gate the last-frame-to-first wrap as well"),
-    P("scene", "bool", False, "the frames are composited scenes, not a lone figure — island and drift measurements are reported, not gated")], makes="data", cli="dd img anim-qa")
-def _anim_qa(ctx, im, frames, loop, scene):
+    P("scene", "bool", False, "the frames are composited scenes, not a lone figure — island and drift measurements are reported, not gated"),
+    P("figure", "text", "", "the figure's protected colours (class names or a JSON spec, as key-figure's --protect): each frame's figure mask is derived from them and the checks read the figure only")], makes="data", cli="dd img anim-qa")
+def _anim_qa(ctx, im, frames, loop, scene, figure):
     from depthdriver.imaging import animqa
     try:
         sliced = animqa.split_strip(im, int(frames))
     except ValueError as exc:
         raise OpError(str(exc)) from None
-    return animqa.check_animation(sliced, loop=bool(loop), scene=bool(scene))
+    return animqa.check_animation(sliced, loop=bool(loop), scene=bool(scene),
+                                  figure_protect=_colour_spec_param(figure))
 
 
 def _keyreg_features(feature_colors, feature_name, feature_landmark, feature_tolerance):
