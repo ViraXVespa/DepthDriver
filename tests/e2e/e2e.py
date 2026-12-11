@@ -3404,13 +3404,18 @@ def real_mode_scenario(p, browser, game: Path, shots: Path, tag: str) -> Run:
         refs_chip = pg.locator(".smoke-toparea button.chip",
                                has_text="Reference pictures")
         spa_open_toparea(pg)
-        if refs_chip.inner_text().endswith("off"):
+        # The chip's state is its lit `on` class (issue #1048):
+        # the label no longer prints the on/off word the read
+        # used to suffix-match.
+        def refs_on():
+            return "on" in (refs_chip.get_attribute("class") or "").split()
+        if not refs_on():
             spa_tap(refs_chip)
             for _ in range(8):
-                if refs_chip.inner_text().endswith("on"):
+                if refs_on():
                     break
                 pg.wait_for_timeout(250)
-        assert refs_chip.inner_text().endswith("on"), refs_chip.inner_text()
+        assert refs_on(), refs_chip.inner_text()
         edit = open_group("2 cases")
         member = edit.locator(".smoke-group-member").first
         # The record fold can be re-shut by a refetch landing
@@ -3738,11 +3743,22 @@ def real_mode_scenario(p, browser, game: Path, shots: Path, tag: str) -> Run:
             # surface's own act (measured: after a group skip
             # the next group's summary lands in view on its
             # own), so a group the check has to scroll to is a
-            # group that was not presented.
+            # group that was not presented. The resting top is
+            # emergent — no scroll act exists; the surface
+            # re-renders and the browser's anchoring settles
+            # where it settles — and round 6's flag row grew
+            # the open groups, moving the rest a few px above
+            # the viewport's top edge (measured -4.5). The
+            # check's meaning is unchanged — open, with the
+            # summary in view — so the bound allows a quarter
+            # of the summary's height above the top, and no
+            # more: a group resting further up was not
+            # presented, it was scrolled past.
             for _ in range(24):
                 vh = pg.evaluate("window.innerHeight")
                 hit = [c for c in cards() if c["label"] == label]
-                if hit and hit[0]["open"] and hit[0]["top"] >= 0 \
+                if hit and hit[0]["open"] \
+                        and hit[0]["top"] >= -(hit[0]["bottom"] - hit[0]["top"]) / 4 \
                         and hit[0]["top"] < vh and hit[0]["bottom"] > 0:
                     return True
                 pg.wait_for_timeout(250)
@@ -4482,7 +4498,10 @@ def real_mode_scenario(p, browser, game: Path, shots: Path, tag: str) -> Run:
         spa_open_toparea(pg)
         chips = pg.inner_text(".smoke-filters")
         assert "Out of date · 2" in chips, chips
-        assert "Needs a look · 0" in chips, chips
+        # Not Needs a look: the category holds no case, so it
+        # takes no chip at all (issue #1048) — the zero the old
+        # chip printed is now read as the chip's absence.
+        assert pg.locator(".smoke-filters button", has_text="Needs a look").count() == 0, chips
 
 
     def stale_fresh_run():
