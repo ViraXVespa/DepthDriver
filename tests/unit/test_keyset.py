@@ -150,6 +150,66 @@ class MasterForms(unittest.TestCase):
                             for line in res["notProven"]))
 
 
+def _column(height=MASTER_H, size=SIZE):
+    """A uniform column on the master's sole line: a skin band on a
+    coat column, no neck pinch the reader can use and no torso-to-leg
+    transition at all — its hip line reads as a fallback estimate
+    while the master's reads measured (the lane A shape, #1134)."""
+    im = Image.new("RGB", (size, size), BG)
+    d = ImageDraw.Draw(im)
+    sole = size - 60
+    crown = sole - height
+    cx = size // 2
+    hw = int(height * 0.16)
+    d.rectangle([cx - hw, crown, cx + hw, sole], fill=COAT)
+    d.rectangle([cx - hw // 2, crown, cx + hw // 2, crown + int(height * 0.19)],
+                fill=SKIN)
+    return im
+
+
+class UnmeasuredLines(unittest.TestCase):
+    """Issue #1134: a drawing whose hip the reader could only place
+    at a fixed share is not compared against the master's measured
+    hip — the pose is named for the unmeasured line, never for a
+    deviation minted between routes."""
+
+    def test_a_fallback_hip_is_named_unmeasured_not_deviating(self):
+        res = keyset.generate_keyset(_poses(_figure()), master=_figure(),
+                                     generate=lambda guide, pose, seed: _column(),
+                                     seed=3)
+        self.assertFalse(res["ok"])
+        pose = res["poses"][0]
+        self.assertFalse(pose["ok"])
+        self.assertTrue(pose["unmeasured"], pose)
+        self.assertIn("the hip line is unmeasured", pose["unmeasured"][0])
+        self.assertIn("feature colours", pose["unmeasured"][0])
+        text = " ".join(res["problems"])
+        self.assertIn("could not be measured against the master's skeleton", text)
+        # No phantom deviation: the hip-dependent shares are never
+        # reported as missing the master.
+        self.assertNotIn("hip-to-sole share of the figure's height does not sit",
+                         text)
+        self.assertNotIn("shoulder-to-hip share of the figure's height does not sit",
+                         text)
+        for attempt in pose["attempts"]:
+            self.assertTrue(attempt["unmeasured"], attempt)
+
+    def test_a_later_measurable_drawing_recovers_the_pose(self):
+        calls = []
+
+        def recovering(guide, pose, seed):
+            calls.append(seed)
+            return _column() if len(calls) == 1 else guide.copy()
+
+        res = keyset.generate_keyset(_poses(_figure()), master=_figure(),
+                                     generate=recovering, seed=3)
+        self.assertTrue(res["ok"], res["message"])
+        pose = res["poses"][0]
+        self.assertEqual(len(pose["attempts"]), 2)
+        self.assertEqual(pose["kept_seed"], calls[1])
+        self.assertEqual(pose["unmeasured"], [])
+
+
 class Refusals(unittest.TestCase):
     def test_no_poses(self):
         with self.assertRaises(ValueError):
