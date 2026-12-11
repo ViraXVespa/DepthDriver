@@ -391,6 +391,36 @@ def _setup_markers(p):
     _a(p, "--staged", help="the size the sprite will be staged at, WxH (default: the picture's own size)")
 
 
+def t_colours(a):
+    import json as _json
+    from . import colourgate
+    with open(a.colours, encoding="utf-8") as fh:
+        cols = colourgate.load_spec(_json.load(fh))
+    return colourgate.colours_report(imgio.load(a.image), cols)
+
+
+def _setup_colours(p):
+    p.add_argument("image", help="the generated sprite to gate")
+    _a(p, "--colours", required=True,
+       help="JSON file holding the locked colour assignments: a {colours: [...]} spec, or a subject record carrying one")
+
+
+def t_colour_fix(a):
+    import json as _json
+    from . import colourgate
+    with open(a.colours, encoding="utf-8") as fh:
+        cols = colourgate.load_spec(_json.load(fh))
+    out, report = colourgate.correct_colours(imgio.load(a.image), cols)
+    return {**report, "outputs": [_save(out, _out(a, a.image, "colour-fix"))]}
+
+
+def _setup_colour_fix(p):
+    p.add_argument("image", help="the generated sprite to correct")
+    _a(p, "--colours", required=True,
+       help="JSON file holding the locked colour assignments: a {colours: [...]} spec, or a subject record carrying one")
+    _out_flag(p)
+
+
 def _colour_spec_arg(text):
     """A colour spec from the command line: JSON (a class name, a
     list of names, or an HSV window) or a bare comma-separated list
@@ -884,7 +914,7 @@ def t_key_figure(a):
     from . import figurekey
     im = imgio.load(a.image)
     out, stats = figurekey.key_figure(im, parse_color(a.ground) if a.ground else None,
-                                      _colour_arg(a.protect), tol=a.tol,
+                                      _colour_spec_arg(a.protect), tol=a.tol,
                                       keep_share=a.keep_share)
     stats["outputs"] = [_save(out, _out(a, a.image, "figure"))]
     return stats
@@ -907,7 +937,7 @@ def _setup_key_figure(p):
 def t_paint_out(a):
     from . import figurekey
     im = imgio.load(a.image)
-    out, stats = figurekey.paint_out(im, _colour_arg(a.remove), _colour_arg(a.keep),
+    out, stats = figurekey.paint_out(im, _colour_spec_arg(a.remove), _colour_spec_arg(a.keep),
                                      parse_color(a.ground) if a.ground else None,
                                      min_w=a.min_w, min_h=a.min_h, grounded=a.grounded,
                                      keep_above_surface=a.keep_above_surface,
@@ -939,7 +969,7 @@ def t_composite_back(a):
     if len(box) != 4:
         raise ValueError("--box is l,t,r,b")
     out, stats = figurekey.composite_back(imgio.load(a.source), imgio.load(a.image), box,
-                                          _colour_arg(a.keep))
+                                          _colour_spec_arg(a.keep))
     stats["outputs"] = [_save(out, _out(a, a.image, "composited"))]
     return stats
 
@@ -1440,6 +1470,7 @@ tool("Colour", "normal-map", "make a normal map from the picture itself (silhoue
 tool("Colour", "material-maps", "make the normal map's companions from the picture itself (height, roughness, emissive) plus a lit preview under a few point lights", t_material_maps, _setup_material_maps)
 tool("Colour", "snap-seq", "quantize a frame sequence to one shared palette, holding each pixel's previous colour within an OKLab margin so it does not flicker", t_snap_seq, _setup_snap_seq)
 tool("Colour", "colour-lock", "remove only the chroma drift between frames, banded by body height; lightness never changes", t_colour_lock, _setup_colour_lock)
+tool("Colour", "colour-fix", "correct a generated sprite's locked colours onto their canon: each failing colour assignment's selected pixels are rotated by their measured hue delta, shifted by their saturation delta and moved by their value ratio — scoped to the assignment's own colour window — and the corrected sprite is re-gated and carries its post-correction verdicts. The assignment list is data, read from a spec file or a subject record carrying one. Not for measuring without correcting, use colours; not for repainting to a palette, use snap", t_colour_fix, _setup_colour_fix)
 tool("Key and tiles", "unfake", "recover the real pixel grid of fake pixel art and rebuild it at its true native size", t_unfake, _setup_unfake)
 tool("Colour", "majority-vote", "shrink flat art by majority vote: each output cell takes the majority colour of its source block, never a blend. Not for resizing in general, use scale", t_majority_vote, _setup_majority_vote)
 tool("Colour", "clean-lone", "repaint lone pixels with the colour that surrounds them, sparing high-contrast pixels. Not for removing specks on clear ground, use despeckle", t_clean_lone, _setup_clean_lone)
@@ -1474,6 +1505,7 @@ tool("Compare", "key-reg", "register a character's pose keys onto the master key
 tool("Compare", "prop-set", "gate a prop set — the separate sprites of one tracked object (a weapon's pieces) — against its declared spec: each piece's silhouette and colour measured (its declared anchor, and every other piece's, so swapped colours fail), a declared accent's presence, every pair of silhouettes' shape distance, each piece's share of the set's area, and, with --assembled, the pieces' stations along the whole object's long axis. Not for one picture's own quality, use info/probe; not for a character's pose keys, use proportions", t_prop_set, _setup_prop_set)
 tool("Compare", "pose-variant", "a pose variant of a subject, gated against its master key: check a candidate on the figure's proportions (the key registration gate) and the held prop's scale (its head and length as ratios of the figure's height, the failure the edit route shipped at 1.76x), or generate one with --ask — the edit route in a loop, each failed attempt's measured deviations fed into the retry's ask. Not for measuring a whole key set's stability, use proportions; not for warping a variant onto the master, use key-reg", t_pose_variant, _setup_pose_variant)
 tool("Compare", "markers", "the marker gate: a generated subject sprite checked against its subject's locked markers (the features that must read, in priority order) at the size it will be staged — rendered at the staged size first, then each marker measured in its region of the figure (colour shares, colour masses, horizontal banding) with per-marker verdicts and their measured basis. The marker list is data, read from a spec file or a subject record carrying one. Not for proportion stability across a key set, use proportions; not for frame-to-frame motion QA, use anim-qa", t_markers, _setup_markers)
+tool("Compare", "colours", "the colour gate: a generated sprite checked against its subject's locked colour assignments — named features with the canon colour each must wear. Each assignment's selected pixels are measured (median hue read circularly around canon, saturation, value) and a delta outside the assignment's stated band fails it in plain words with both numbers; a locked colour not present to measure fails as absent. The assignment list is data, read from a spec file or a subject record carrying one. Not for repainting colours onto canon, use colour-fix; not for the features that must read, use markers", t_colours, _setup_colours)
 tool("Compare", "anchors", "a generated sprite's staging anchors, read from the picture itself: the crown, shoulder, hip and sole lines from its key-registration landmarks (the same read the proportion gate uses), and — where the caller names the colours — a grip point (the hand colour's largest mass outside the torso's span) and a contact point (the held prop colour's largest mass beyond the torso, on the grip's side). An anchor the picture cannot support is reported absent with its reason, never invented; the read builds the anchors object a picture-registry entry carries. Not for proportion stability across a key set, use proportions; not for warping keys onto a master, use key-reg", t_anchors, _setup_anchors)
 tool("Key and tiles", "seam-proof", "prove a Wang or blob tile set in an atlas tiles exactly: every neighbourhood the set admits, assembled from the atlas and compared pixel for pixel with an independent global render, with seam-versus-interior counts. Not for checking one repeating picture's seam, use seams; not for making the tile set, use wang; not for laying tiles out, use wfc", t_seam_proof, _setup_seam_proof)
 tool("Key and tiles", "seamless", "make a picture tile without a seam. Not for checking a seam, use seams", t_seamless, _setup_seamless)
