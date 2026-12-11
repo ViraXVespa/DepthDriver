@@ -624,7 +624,6 @@ export function Smoke() {
               type="button"
               className="btn small-btn smoke-status-btn"
               aria-expanded={statusOpen}
-              aria-haspopup="true"
               title="How the cases stand"
               onClick={() => setStatusOpen((v) => !v)}
             >
