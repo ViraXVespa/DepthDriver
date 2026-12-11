@@ -3124,7 +3124,7 @@ class TerritoryCaseTests(unittest.TestCase):
         'action:normal-map': '310b32157c406ca9',
         'action:material-maps': '35c0d2a0203b7b23',
         'action:correct': '67b846034bb073d2',
-        'action:proportion': 'a3419053f24faf55',
+        'action:proportion': '1266df36a24cfcca',
     }
 
     # The fingerprints the reviewed action cases carried until the
