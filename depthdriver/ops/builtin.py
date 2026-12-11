@@ -246,6 +246,58 @@ def _plate(ctx, im, colour, to, tol):
     return key.remap_plate(im, colour, to, tol)
 
 
+@op("key-figure", "Key a figure by its palette", "Key a figure off a ground by the figure's own protected colours: colours the caller declares (the protect setting, as JSON — a class name, a list of names, an HSV window, or an exact RGB colour with a tolerance) are figure even where they match the ground exactly, the silhouette is closed and the exterior flooded from the border, and every extraction carries a completeness read — protected coverage, crown/sole extent against the protected colours, landmark plausibility — whose verdict rides in the facts: a fragment extraction fails in plain words with the numbers. For a flat saturated plate the figure shares no colour with, the chroma key is the simpler tool.", G, [
+    P("ground", "color", None, "the ground colour (default: the corners' median)"),
+    P("protect", "text", None, "the figure's colours as JSON (default: none declared)"),
+    P("tol", "float", 55.0, "Manhattan distance from the ground above which a pixel seeds as not-ground")], cli="dd img key-figure")
+def _key_figure(ctx, im, ground, protect, tol):
+    import json as _json
+    from depthdriver.imaging import figurekey
+    try:
+        spec = _json.loads(protect) if protect else ()
+        out, stats = figurekey.key_figure(im, ground, spec, tol=float(tol))
+    except (ValueError, TypeError) as exc:
+        raise OpError(str(exc)) from None
+    return out, stats
+
+
+@op("paint-out", "Paint set dressing out", "Paint set dressing out of a raw generated frame: masses of the remove colours (JSON, the key-figure colour idiom) that pass the size gates and sit on the ground are repainted with the ground colour, under a keep list — a mass the keep colours cover is never painted (a held prop, not dressing), and with keep_above_surface a prop resting on a removed mass (one component, the same colour touching itself) is restored above the mass's widest (tabletop) row instead of being swallowed with it. The facts report every mass found, with what was done and why.", G, [
+    P("remove", "text", required=True, help="the dressing's colours as JSON"),
+    P("keep", "text", None, "the held prop's colours as JSON (default: none declared)"),
+    P("ground", "color", None, "the colour to paint with (default: the corners' median)"),
+    P("min_w", "int", 0, "only paint masses at least this wide, px"),
+    P("min_h", "int", 0, "only paint masses at least this tall, px"),
+    P("grounded", "float", 0.0, "only paint masses whose bottom sits at or below this share of the frame height"),
+    P("keep_above_surface", "bool", False, "restore a resting prop above the painted mass's tabletop row")], cli="dd img paint-out")
+def _paint_out(ctx, im, remove, keep, ground, min_w, min_h, grounded, keep_above_surface):
+    import json as _json
+    from depthdriver.imaging import figurekey
+    try:
+        out, stats = figurekey.paint_out(im, _json.loads(remove),
+                                         _json.loads(keep) if keep else (),
+                                         ground, min_w=int(min_w), min_h=int(min_h),
+                                         grounded=float(grounded),
+                                         keep_above_surface=bool(keep_above_surface))
+    except (ValueError, TypeError) as exc:
+        raise OpError(str(exc)) from None
+    return out, stats
+
+
+@op("composite-back", "Composite an edit back", "The inpaint seam remedy: inside the box, keep only the intended silhouette from the second picture (the keep colours' masses touching the box's bottom edge) and restore every other pixel from the first — a repainted background inside the box is never quite the source's colour, and this keeps the edit's subject with the source's everything else, byte-exact outside the silhouette. Takes two pictures: the source, then the edit.", G, [
+    P("box", "text", required=True, help="the repainted box as JSON [l, t, r, b] in px"),
+    P("keep", "text", required=True, help="the intended silhouette's colours as JSON")], takes="pictures", cli="dd img composite-back")
+def _composite_back(ctx, ims, box, keep):
+    import json as _json
+    from depthdriver.imaging import figurekey
+    if len(ims) != 2:
+        raise OpError("composite-back takes two pictures: the source, then the edit")
+    try:
+        out, stats = figurekey.composite_back(ims[0], ims[1], _json.loads(box), _json.loads(keep))
+    except (ValueError, TypeError) as exc:
+        raise OpError(str(exc)) from None
+    return out, stats
+
+
 @op("seamless", "Make seamless", "Make a picture tile without a visible seam.", G, [P("blend", "int", 10, "width of the cross-faded band, px")])
 def _seamless(ctx, im, blend):
     from depthdriver.imaging import tile
@@ -447,29 +499,74 @@ def _anim_qa(ctx, im, frames, loop, scene):
     return animqa.check_animation(sliced, loop=bool(loop), scene=bool(scene))
 
 
-@op("proportions", "Check proportion stability", "Measure a character's pose keys against one skeleton: per-key landmarks (crown, shoulder, hip, sole) read from each key's silhouette, the spread of the figure's frame share and segment shares across the set as generated, and — the decisive gate — the post-registration residuals: every key re-measured after warping onto the master and compared with it, so a set whose shapes still wander after registration fails in plain words with the residual numbers. No model is used.", G, [
+def _keyreg_features(feature_colors, feature_name, feature_landmark, feature_tolerance):
+    """The feature params as a keyreg feature list, or None when no
+    feature colour was named (the silhouette alone is read)."""
+    from depthdriver.imaging import keyreg
+    if not feature_colors:
+        return None
+    return [keyreg.feature(feature_name or "feature",
+                           [c for c in str(feature_colors).split(";") if c.strip()],
+                           landmark=feature_landmark or "shoulder",
+                           tolerance=int(feature_tolerance or 0))]
+
+
+_FEATURE_PARAMS = [
+    P("feature_colors", "text", "", "colours marking a landmark feature, as R,G,B triples joined by ';' — a subject's skin tones, say (empty = read the silhouette only)"),
+    P("feature_name", "text", "feature", "the feature's name, carried in the landmark table's provenance"),
+    P("feature_landmark", "text", "shoulder", "which line the feature's band edge reads: shoulder or hip"),
+    P("feature_tolerance", "int", 0, "how far a pixel's colour may sit from a named colour, per channel (0 = exact)")]
+
+
+@op("proportions", "Check proportion stability", "Measure a character's pose keys against one skeleton: per-key landmarks (crown, shoulder, hip, sole) read from each key's silhouette — or from caller-named feature colours (a subject's skin tones) whose band edge is the line — the spread of the figure's frame share and segment shares across the set as generated, and — the decisive gate — the post-registration residuals: every key re-measured after warping onto the master and compared with it, so a set whose shapes still wander after registration fails in plain words with the residual numbers. Every shoulder and hip line carries its provenance, and a line that is only a fallback estimate is named as one. No model is used.", G, [
     P("master", "int", 0, "which key is the master skeleton (0 = the first)"),
-    P("band", "float", 0.0, "the proportion band as a share (0 = the default, 0.03)")], takes="pictures", makes="data", cli="dd img proportions")
-def _proportions(ctx, ims, master, band):
+    P("band", "float", 0.0, "the proportion band as a share (0 = the default, 0.03)")] + _FEATURE_PARAMS, takes="pictures", makes="data", cli="dd img proportions")
+def _proportions(ctx, ims, master, band, feature_colors, feature_name,
+                 feature_landmark, feature_tolerance):
     from depthdriver.imaging import keyreg
     try:
-        return keyreg.proportions_report(ims, master=int(master),
-                                         max_spread=float(band) or None)
+        return keyreg.proportions_report(
+            ims, master=int(master), max_spread=float(band) or None,
+            features=_keyreg_features(feature_colors, feature_name,
+                                      feature_landmark, feature_tolerance))
     except ValueError as exc:
         raise OpError(str(exc)) from None
 
 
-@op("key-reg", "Register keys to one skeleton", "Warp a character's pose keys onto the master key's skeleton: landmarks (crown, shoulder, hip, sole) are read from each key's silhouette, each key is scaled to the master's height and warped segment by segment onto the master's landmark rows. The facts carry the per-key landmark table before and after and the proportion check's verdicts on both sets — registration aligns proportions; a key whose shapes still wander after it is named by the check, not certified by the warp. No model is used.", G, [
-    P("master", "int", 0, "which key is the master skeleton (0 = the first)")], takes="pictures", cli="dd img key-reg")
-def _key_reg(ctx, ims, master):
+@op("key-reg", "Register keys to one skeleton", "Warp a character's pose keys onto the master key's skeleton: landmarks (crown, shoulder, hip, sole) are read from each key's silhouette — or from caller-named feature colours (a subject's skin tones) whose band edge is the line — each key is scaled to the master's height and warped segment by segment onto the master's landmark rows. The facts carry the per-key landmark table before and after and the proportion check's verdicts on both sets — registration aligns proportions; a key whose shapes still wander after it is named by the check, not certified by the warp. No model is used.", G, [
+    P("master", "int", 0, "which key is the master skeleton (0 = the first)")] + _FEATURE_PARAMS, takes="pictures", cli="dd img key-reg")
+def _key_reg(ctx, ims, master, feature_colors, feature_name,
+             feature_landmark, feature_tolerance):
     from depthdriver.imaging import keyreg
     try:
-        out, report = keyreg.register_keys(ims, master=int(master))
+        out, report = keyreg.register_keys(
+            ims, master=int(master),
+            features=_keyreg_features(feature_colors, feature_name,
+                                      feature_landmark, feature_tolerance))
     except ValueError as exc:
         raise OpError(str(exc)) from None
     return OpResult(list(out), report)
 
 
+@op("prop-set", "Gate a prop set", "Measure the separate sprites of one tracked object (a weapon's pieces) against the set's declared spec, given as JSON in the spec setting: one entry per piece in the pictures' order — name, colour anchor, optional accent colour with its minimum share, expected share of the set's total area, station along the assembled object. Each piece's silhouette and colour are measured (against its own anchor and every other piece's, so swapped colours fail), every pair of silhouettes must clear a shape-distance floor, and each piece's area share must land inside its band. The gate a generated prop set answers to after generate + snap, in a recipe chain or under tune. No model is used.", G, [
+    P("spec", "text", "", "the set's declaration as JSON: {\"pieces\": [{name, colour, accent?, accent_min?, area_share, station}, ...]}"),
+    P("anchor_min", "float", 0.0, "floor for a piece's share of pixels near its declared colour (0 = the default, 0.50)"),
+    P("shape_min", "float", 0.0, "floor for pairwise silhouette distance (0 = the default, 0.25)"),
+    P("area_band", "float", 0.0, "band for a piece's share of the set's area (0 = the default, 0.10)")], takes="pictures", makes="data", cli="dd img prop-set")
+def _prop_set(ctx, ims, spec, anchor_min, shape_min, area_band):
+    import json
+    from depthdriver.imaging import propset
+    try:
+        declared = json.loads(spec) if spec else {}
+    except ValueError as exc:
+        raise OpError(f"the prop-set spec is not JSON: {exc}") from None
+    try:
+        return propset.prop_set_report(ims, declared,
+                                       anchor_min=float(anchor_min) or None,
+                                       shape_min=float(shape_min) or None,
+                                       area_band=float(area_band) or None)
+    except ValueError as exc:
+        raise OpError(str(exc)) from None
 @op("pose-variant", "Check a pose variant", "Gate the second picture against the first (its master key) as a pose variant of the same character: the figure's proportions through the key registration gate, and — when the prop's colours are named — the held prop's scale: its head width, head height and length as ratios of the figure's height on both pictures, each deviation from the master's gated. The edit route's redraws lose prop scale silently (a head drawn at 1.76x the master's ratio passed as a pose); this check names it with both numbers. Generation itself is the dd img pose-variant loop's, not a chain step's. No model is used.", G, [
     P("prop_name", "text", "", "the held prop's name, for the report's words"),
     P("prop_head", "text", "", "the prop head's colours, comma-joined #rrggbb (several shades ;-joined)"),
@@ -479,10 +576,10 @@ def _key_reg(ctx, ims, master):
     P("prop_band", "float", 0.0, "the prop band as a share of the master's ratio (0 = the default, 0.20)")], takes="pictures", makes="data", cli="dd img pose-variant")
 def _pose_variant(ctx, ims, prop_name, prop_head, prop_handle, prop_tol, band, prop_band):
     from depthdriver.imaging import posevar
-    from depthdriver.imaging.cli import _colour_arg
+    from depthdriver.imaging.cli import _rgb_arg
 
     def colours(text):
-        return [_colour_arg(part) for part in str(text or "").split(";") if part.strip()]
+        return [_rgb_arg(part) for part in str(text or "").split(";") if part.strip()]
 
     prop = None
     if str(prop_head or "").strip():
