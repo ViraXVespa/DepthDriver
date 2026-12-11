@@ -2994,7 +2994,7 @@ class Backend:
         A cast id with no subject behind it is refused in plain words:
         silently dropping a named person would make a panel of the wrong
         people."""
-        from depthdriver.style.compose import subject_words
+        from depthdriver.style.compose import spoken_keys, subject_words
 
         bits = []
         for cid in row.get("cast") or []:
@@ -3006,7 +3006,11 @@ class Backend:
                                     f"with that id. Fix the panel's cast list, or make the subject first.")
             cdoc = self.store.load(cid)
             details = ((cdoc.get("sections") or {}).get("details") or {}).get("data") or {}
-            words = subject_words(details)
+            # Speak the details step's prose only. A choice such as role
+            # ("quest giver") is data, and speaking it puts the pick into
+            # the panel prompt as if the person had written it (issue #1024).
+            keys = spoken_keys(self.game, str(cdoc.get("type") or ""), "details", details)
+            words = subject_words(details, keys)
             if words:
                 bits.append(words)
         return ". ".join(bits)
