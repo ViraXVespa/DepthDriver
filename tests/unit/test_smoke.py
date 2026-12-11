@@ -1439,6 +1439,32 @@ class VerdictTests(unittest.TestCase):
         self.assertEqual(got["verdict"], "fail")
         self.assertTrue(any("flat colour" in p for p in got["problems"]), got["problems"])
 
+    def test_picture_stats_records_mean_brightness(self):
+        """Issue #1055: the measures gain the mean brightness (mean luma,
+        0–255) beside the spread — the number the Smoke page's near-black
+        label reads. A dark drawn picture and a bright field must land on
+        opposite sides of the near-black line, and a saturated colour
+        reads its luma, not its brightest channel: the magenta field
+        below has a value-channel mean of 233 but stands mid-bright to
+        an eye, and its recorded mean says so."""
+        dark = self.dir / "dark.png"
+        im = Image.new("RGB", (64, 64), (8, 8, 10))
+        ImageDraw.Draw(im).ellipse([20, 16, 44, 48], fill=(40, 44, 52))
+        im.save(dark)
+        stats = verdicts.picture_stats(dark)
+        self.assertIn("brightness_mean", stats)
+        self.assertLess(stats["brightness_mean"], verdicts.NEAR_BLACK_BRIGHTNESS_MEAN, stats)
+        self.assertGreater(stats["brightness_mean"], 0, stats)
+
+        magenta = self.dir / "magenta.png"
+        Image.new("RGB", (64, 64), (233, 0, 184)).save(magenta)
+        stats = verdicts.picture_stats(magenta)
+        self.assertAlmostEqual(stats["brightness_mean"], 90.6, delta=1.0, msg=str(stats))
+        self.assertGreater(stats["brightness_mean"], verdicts.NEAR_BLACK_BRIGHTNESS_MEAN, stats)
+
+        got = verdicts.judge_picture(dark)
+        self.assertIn("brightness_mean", got["measurements"])
+
     def test_small_subject_on_a_plain_ground_passes(self):
         """The flat-colour line must not eat a real drawing for being
         mostly background: a subject covering a small share of the frame
@@ -2515,7 +2541,7 @@ class TerritoryCaseTests(unittest.TestCase):
     moves an action case's fingerprint, these tests fail, which is the
     moment to stop and think about the ledger, not to update the pins.
 
-    The pins have moved exactly sixteen times since, deliberately, and
+    The pins have moved exactly seventeen times since, deliberately, and
     each move is recorded here rather than smoothed over. The first was the
     currency fix (issues #346/#347/#386, PR #389), which grew what an
     action case's fingerprint covers — the fixture material it feeds,
@@ -2758,6 +2784,30 @@ class TerritoryCaseTests(unittest.TestCase):
     reads stale and is owed one re-run under the judge as it now
     stands. The old value is kept below as
     PRE_864_ACTION_FINGERPRINTS so that read is pinned too.
+
+    The seventeenth move is the picture measure's, and it is the
+    judge code that moved again, under the fourteenth move's own
+    rule (issue #1055): picture_stats — the one measure the
+    picture-reading judges' verdict paths reach, the picture judge
+    itself and the tile, wang, card, pixel, palette, majority,
+    lone, shades, unfake, preview and downsheet judges that
+    delegate to it — learned a number it had never taken, the
+    mean brightness (mean luma), recorded as brightness_mean so
+    a near-black picture can say so on the Smoke page. No
+    judge's verdicts change: the new number passes nothing and
+    fails nothing. But a case's judge part carries the judge's
+    code, not only its behaviour, so the fingerprints of the
+    fifteen baseline action cases those judges read moved —
+    generate, icon, variant, tile, wang, flatanim, cutout, i2v,
+    pixel, majority-vote, palette-snap, unfake, lone-cleanup,
+    shade-steps and preview — and with them the workflow and
+    territory cases the same judges read, whose fingerprints
+    are not pinned here. The entries the laptop holds under
+    the old fingerprints read stale and are owed one re-run
+    under the judge as it now stands — the re-run whose
+    measurements carry the new number. The old values are kept
+    below as PRE_1055_ACTION_FINGERPRINTS so that read is
+    pinned too.
     """
 
     PIECE_ID = "action:generate@customization/piece"
@@ -2873,30 +2923,60 @@ class TerritoryCaseTests(unittest.TestCase):
     # judge part carries): an entry the
     # laptop records under one of these reads fresh.
     BASELINE_ACTION_FINGERPRINTS = {
+        'action:generate': '7c4c253198e748bc',
+        'action:icon': '164cff211f6378cd',
+        'action:variant': 'd83b20d06f7fe2d5',
+        'action:tile': '701af66beda1f3a3',
+        'action:wang': 'b9eaa58670af7151',
+        'action:body': '68492bf95d9cfa61',
+        'action:sound': '6292d862176c3f04',
+        'action:preview': '29022d137c1b679d',
+        'action:smooth': 'edfebeebc9a0aebf',
+        'action:flatanim': 'fa60ef726fb62258',
+        'action:cutout': '3689ac236b71f4f6',
+        'action:i2v': 'f85922483fd1c800',
+        'action:pixel': '4c0980de0295839f',
+        'action:frame': '12cb5c6030b2f01c',
+        'action:majority-vote': '3644946ef7e2ec3b',
+        'action:palette-snap': 'd9a3435c4e0c6f5a',
+        'action:unfake': '4c6211161a0ac684',
+        'action:lone-cleanup': '378dc99380f8e9c7',
+        'action:outline': '738c43e87c73fc46',
+        'action:shade-steps': 'b7122920a2a862e6',
+        'action:normal-map': '310b32157c406ca9',
+        'action:material-maps': '35c0d2a0203b7b23',
+        'action:correct': '67b846034bb073d2',
+        'action:proportion': 'a3419053f24faf55',
+    }
+
+    # The fingerprints the fifteen baseline action cases carried
+    # until the picture measure learned the mean brightness (issue
+    # #1055): picture_stats gained brightness_mean, and every judge
+    # whose verdict path reaches that measure — the picture judge
+    # and the tile, wang, card, pixel, palette, majority, lone,
+    # shades, unfake, preview and downsheet judges delegating to
+    # it — carries the new code in its identity. Entries the laptop
+    # recorded under one of these read stale under the new
+    # derivation and are owed one re-run under the judge as it now
+    # stands, whose measurements carry the new number (see the
+    # class docstring). The nine baseline cases those judges never
+    # read did not move, so they are not kept here.
+    PRE_1055_ACTION_FINGERPRINTS = {
         'action:generate': 'fa3444a2cd65199b',
         'action:icon': '3fb4e021286182a7',
         'action:variant': '76f8e2778fc51b4c',
         'action:tile': '05616fd95ca53dc6',
         'action:wang': '6c7d234941b4874a',
-        'action:body': '68492bf95d9cfa61',
-        'action:sound': '6292d862176c3f04',
-        'action:preview': '08e251e4505b89bb',
-        'action:smooth': 'edfebeebc9a0aebf',
         'action:flatanim': 'd7056a67f0de359c',
         'action:cutout': '3ea663abf5934df5',
         'action:i2v': 'fc721d2a0323e654',
         'action:pixel': 'e0b0984a13a4c01b',
-        'action:frame': '12cb5c6030b2f01c',
         'action:majority-vote': '2cd2d78a05d875b8',
         'action:palette-snap': '8332f969eff42c82',
         'action:unfake': '148bfb397d2a10fa',
         'action:lone-cleanup': '02895863473d284a',
-        'action:outline': '738c43e87c73fc46',
         'action:shade-steps': '2c96506724701a64',
-        'action:normal-map': '310b32157c406ca9',
-        'action:material-maps': '35c0d2a0203b7b23',
-        'action:correct': '67b846034bb073d2',
-        'action:proportion': 'a3419053f24faf55',
+        'action:preview': '08e251e4505b89bb',
     }
 
     # The fingerprint action:flatanim carried until the #864
@@ -3291,6 +3371,22 @@ class TerritoryCaseTests(unittest.TestCase):
         self.assertEqual(ledger_mod.validate_doc(doc), [])
         cov = coverage_mod.coverage(doc)
         self.assertEqual(cov["cases"]["action:flatanim"], "stale")
+
+    def test_entries_recorded_before_the_1055_brightness_measure_read_stale(self):
+        """The same designed read for the seventeenth move: entries the
+        laptop recorded for the fifteen baseline action cases under
+        their pre-#1055 fingerprints — verdicts given before the
+        picture measure learned the mean brightness — read stale under
+        the new derivation, so each case is owed one re-run under the
+        judge as it now stands, the re-run whose measurements carry
+        brightness_mean."""
+        old = self.PRE_1055_ACTION_FINGERPRINTS
+        doc = {"schema": ledger_mod.SCHEMA, "cases": {
+            case_id: self._entry(fp, "pass") for case_id, fp in old.items()}}
+        self.assertEqual(ledger_mod.validate_doc(doc), [])
+        cov = coverage_mod.coverage(doc)
+        for case_id in old:
+            self.assertEqual(cov["cases"][case_id], "stale", case_id)
 
     def test_entries_recorded_before_the_628_lock_declaration_read_stale(self):
         """The same designed read for the ninth move: entries the

@@ -42,6 +42,24 @@ BLANK_STD = 2.0
 FLAT_TOLERANCE = 32
 FLAT_MIN_ELSEWHERE = 0.02
 
+# The near-black line for the Smoke page's darkness label (issue #1055):
+# a picture whose mean brightness — the mean luma picture_stats records
+# as brightness_mean, on the 0–255 scale — sits under this line is
+# near-black, and its block on the page says so in plain words. Cold, a
+# genuinely dark picture and a broken one are indistinguishable standing
+# black on a face; the broken half is already failed in words by the
+# checks above, and this line is what lets a reader tell "dark and
+# drawn" from "dark and broken" without opening the record. Darkness is
+# not a defect and no judge fails on it — the line names a fact, it
+# does not grade one. Measured on round 9's evidence: the dark
+# reference (a case's guide picture, 85% of its pixels at luma 16 or
+# under) reads a mean brightness of 10.6; the bright outputs measured
+# beside it read 110.1 and 113.9. The line sits in the empty band
+# between, nearer the dark end, so only genuinely near-black pictures
+# are named. The page mirrors this line where it renders the label
+# (studio/app/src/smoke/media.tsx).
+NEAR_BLACK_BRIGHTNESS_MEAN = 48.0
+
 PICTURE_NOT_PROVEN = [
     "Whether the picture looks right, reads at game size, or matches the subject it was meant to be.",
     "Whether the model's quality is good — the smoke proves the rigging runs and the output is sane, not that it is well made.",
@@ -153,11 +171,20 @@ def _out(verdict: str, measurements: dict, problems: list[str], declared) -> dic
 
 
 def picture_stats(path: Path) -> dict:
-    """Decode a picture and measure it: size, mean saturation, brightness spread.
+    """Decode a picture and measure it: size, mean saturation, brightness
+    spread, and mean brightness — the mean luma (PIL's "L" conversion, the
+    0–255 scale), recorded as brightness_mean. The value channel's own
+    mean is not the measure: a saturated colour's brightest channel
+    reads high while the picture stands mid-dark to an eye (round 9's
+    bright magenta output: value mean 241, luma mean 113.9), and the
+    label the number feeds — "this picture is near-black" — is an eye's
+    claim. The reference numbers the near-black line was drawn on
+    (10.6 dark, 110.1 and 113.9 bright) are luma means.
     Raises OSError/ValueError when the file is not a picture that decodes."""
     with Image.open(path) as im:
         im.load()
         rgb = np.asarray(im.convert("RGB"), dtype=np.uint8)
+        luma = np.asarray(im.convert("L"), dtype=np.float64)
         size = (im.size[0], im.size[1])
     from depthdriver.imaging.color import hsv
 
@@ -174,6 +201,7 @@ def picture_stats(path: Path) -> dict:
     return {"width": size[0], "height": size[1],
             "saturation": round(float(sat.mean()), 4),
             "brightness_std": round(float(val.std() * 255.0), 2),
+            "brightness_mean": round(float(luma.mean()), 2),
             "elsewhere_share": round(elsewhere, 4)}
 
 

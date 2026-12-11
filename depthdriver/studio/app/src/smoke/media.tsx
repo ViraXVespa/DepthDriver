@@ -17,6 +17,31 @@ export function artifactsOf(entry: SmokeEntry | null | undefined): ArtifactRef[]
   return entry && entry.artifacts ? entry.artifacts : [];
 }
 
+// The near-black line (issue #1055): a picture whose measured mean
+// brightness sits under this line says so on its own block, in plain
+// words under the picture. Cold, a genuinely dark picture and a
+// broken one are indistinguishable standing black on a face; the
+// words are what separate "dark and drawn" from "dark and broken"
+// without opening the record. The line is the smoke verdicts' own
+// NEAR_BLACK_BRIGHTNESS_MEAN (depthdriver/smoke/verdicts.py), drawn
+// on round 9's measured evidence — the dark reference at a mean
+// brightness of 10.6, the bright outputs at 110.1 and 113.9 —
+// mirrored here because the rendering decision is the page's. The
+// words state the measured fact only: darkness is not a defect, and
+// no badge or qualifier moves for it (the face's form is #661's;
+// the label rides the picture, in the caption position).
+export const NEAR_BLACK_BRIGHTNESS_MEAN = 48;
+
+export function nearBlackNote(ref: ArtifactRef): ReactNode {
+  if (
+    ref.kind !== "image" ||
+    typeof ref.brightness_mean !== "number" ||
+    ref.brightness_mean >= NEAR_BLACK_BRIGHTNESS_MEAN
+  )
+    return null;
+  return <p className="smoke-dark-note">This picture is near-black.</p>;
+}
+
 // One artifact's view, by kind: a picture stands as the picture; a
 // mesh stands as the shared stage's stand-in (see MeshStage) with
 // its measurements reported off the artwork; a sound is a player; a
@@ -34,9 +59,12 @@ export function artifactView(ref: ArtifactRef): ReactNode {
   }
   if (ref.kind === "image") {
     return (
-      <a href={ref.url} target="_blank" rel="noreferrer">
-        <img className="smoke-img" src={ref.url} alt={ref.name} loading="lazy" />
-      </a>
+      <>
+        <a href={ref.url} target="_blank" rel="noreferrer">
+          <img className="smoke-img" src={ref.url} alt={ref.name} loading="lazy" />
+        </a>
+        {nearBlackNote(ref)}
+      </>
     );
   }
   if (ref.kind === "mesh") return <MeshFold ref_={ref} />;
