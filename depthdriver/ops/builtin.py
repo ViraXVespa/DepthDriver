@@ -246,6 +246,58 @@ def _plate(ctx, im, colour, to, tol):
     return key.remap_plate(im, colour, to, tol)
 
 
+@op("key-figure", "Key a figure by its palette", "Key a figure off a ground by the figure's own protected colours: colours the caller declares (the protect setting, as JSON — a class name, a list of names, an HSV window, or an exact RGB colour with a tolerance) are figure even where they match the ground exactly, the silhouette is closed and the exterior flooded from the border, and every extraction carries a completeness read — protected coverage, crown/sole extent against the protected colours, landmark plausibility — whose verdict rides in the facts: a fragment extraction fails in plain words with the numbers. For a flat saturated plate the figure shares no colour with, the chroma key is the simpler tool.", G, [
+    P("ground", "color", None, "the ground colour (default: the corners' median)"),
+    P("protect", "text", None, "the figure's colours as JSON (default: none declared)"),
+    P("tol", "float", 55.0, "Manhattan distance from the ground above which a pixel seeds as not-ground")], cli="dd img key-figure")
+def _key_figure(ctx, im, ground, protect, tol):
+    import json as _json
+    from depthdriver.imaging import figurekey
+    try:
+        spec = _json.loads(protect) if protect else ()
+        out, stats = figurekey.key_figure(im, ground, spec, tol=float(tol))
+    except (ValueError, TypeError) as exc:
+        raise OpError(str(exc)) from None
+    return out, stats
+
+
+@op("paint-out", "Paint set dressing out", "Paint set dressing out of a raw generated frame: masses of the remove colours (JSON, the key-figure colour idiom) that pass the size gates and sit on the ground are repainted with the ground colour, under a keep list — a mass the keep colours cover is never painted (a held prop, not dressing), and with keep_above_surface a prop resting on a removed mass (one component, the same colour touching itself) is restored above the mass's widest (tabletop) row instead of being swallowed with it. The facts report every mass found, with what was done and why.", G, [
+    P("remove", "text", required=True, help="the dressing's colours as JSON"),
+    P("keep", "text", None, "the held prop's colours as JSON (default: none declared)"),
+    P("ground", "color", None, "the colour to paint with (default: the corners' median)"),
+    P("min_w", "int", 0, "only paint masses at least this wide, px"),
+    P("min_h", "int", 0, "only paint masses at least this tall, px"),
+    P("grounded", "float", 0.0, "only paint masses whose bottom sits at or below this share of the frame height"),
+    P("keep_above_surface", "bool", False, "restore a resting prop above the painted mass's tabletop row")], cli="dd img paint-out")
+def _paint_out(ctx, im, remove, keep, ground, min_w, min_h, grounded, keep_above_surface):
+    import json as _json
+    from depthdriver.imaging import figurekey
+    try:
+        out, stats = figurekey.paint_out(im, _json.loads(remove),
+                                         _json.loads(keep) if keep else (),
+                                         ground, min_w=int(min_w), min_h=int(min_h),
+                                         grounded=float(grounded),
+                                         keep_above_surface=bool(keep_above_surface))
+    except (ValueError, TypeError) as exc:
+        raise OpError(str(exc)) from None
+    return out, stats
+
+
+@op("composite-back", "Composite an edit back", "The inpaint seam remedy: inside the box, keep only the intended silhouette from the second picture (the keep colours' masses touching the box's bottom edge) and restore every other pixel from the first — a repainted background inside the box is never quite the source's colour, and this keeps the edit's subject with the source's everything else, byte-exact outside the silhouette. Takes two pictures: the source, then the edit.", G, [
+    P("box", "text", required=True, help="the repainted box as JSON [l, t, r, b] in px"),
+    P("keep", "text", required=True, help="the intended silhouette's colours as JSON")], takes="pictures", cli="dd img composite-back")
+def _composite_back(ctx, ims, box, keep):
+    import json as _json
+    from depthdriver.imaging import figurekey
+    if len(ims) != 2:
+        raise OpError("composite-back takes two pictures: the source, then the edit")
+    try:
+        out, stats = figurekey.composite_back(ims[0], ims[1], _json.loads(box), _json.loads(keep))
+    except (ValueError, TypeError) as exc:
+        raise OpError(str(exc)) from None
+    return out, stats
+
+
 @op("seamless", "Make seamless", "Make a picture tile without a visible seam.", G, [P("blend", "int", 10, "width of the cross-faded band, px")])
 def _seamless(ctx, im, blend):
     from depthdriver.imaging import tile
