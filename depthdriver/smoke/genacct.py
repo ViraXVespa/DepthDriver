@@ -181,9 +181,14 @@ def record_spread(route: str, ask: str, attempts: list[dict], *,
 # ------------------------------------------------------------------ the report
 
 def _when(text) -> datetime | None:
+    """An ISO date or datetime as an aware datetime: a naive value is
+    read as local time, so a date-only bound and the ledger's offset-
+    carrying stamps compare instead of raising."""
     if not text:
         return None
     when = datetime.fromisoformat(str(text))
+    if when.tzinfo is None:
+        when = when.astimezone()
     return when
 
 
@@ -212,8 +217,11 @@ def _core(attempts: list[dict]) -> dict:
                 first_passed += 1
     failures: dict[str, int] = {}
     for a in attempts:
-        for f in a.get("failures") or []:
-            failures[f["class"]] = failures.get(f["class"], 0) + 1
+        # Attempts per class, not problems per class: a gate that
+        # itemizes three measures of one defect must not outweigh a
+        # gate that names the same defect once.
+        for class_ in {f["class"] for f in a.get("failures") or []}:
+            failures[class_] = failures.get(class_, 0) + 1
     return {
         "attempts": len(attempts),
         "judged": len(judged),
@@ -291,8 +299,8 @@ def _core_lines(core: dict) -> list[str]:
         lines.append(f"Picks: {core['picks']} recorded.")
     if core["failures"]:
         parts = ", ".join(f"{k} {v}" for k, v in core["failures"].items())
-        lines.append(f"Failures by class (failure entries; one attempt can fail in "
-                     f"more than one class): {parts}.")
+        lines.append(f"Failures by class (attempts failing each class; one attempt "
+                     f"can fail in more than one class): {parts}.")
     return lines
 
 
