@@ -189,6 +189,13 @@ class Run:
                     self.make(sid, m["id"])
 
     def step(self, name: str, fn, needs: tuple[str, ...] = ()) -> None:
+        # The house shape for scenarios (issue #995): a check that stands
+        # on its own is its own step, so one run returns the scenario's
+        # full failure list with each check's own pass/fail in the tally,
+        # instead of the first broken thing per step. A check that
+        # genuinely builds on an earlier check's state stays sequenced —
+        # in one step with it, or as its own step declaring the dependency
+        # here — and the dependency is the exception, visible as such.
         # A step whose prerequisite step failed (or was itself skipped) is
         # marked skipped instead of running against the state the prerequisite
         # was to create and failing again with a secondary error (issue #999).
@@ -1155,12 +1162,8 @@ def scenario(p, browser, base: str, shots: Path, tag: str, game_root: Path, seed
     _page_holder = {}
     _page = staged(_page_holder, _page_setup)
 
-    def page_landing():
+    def page_header():
         ctx = _page()
-        data = ctx["data"]
-        counts = ctx["counts"]
-        total = ctx["total"]
-        eyes = ctx["eyes"]
         still = ctx["still"]
         spa_goto(pg, base)
         # The one-glance status stands at the very top (issue #581):
@@ -1209,6 +1212,10 @@ def scenario(p, browser, base: str, shots: Path, tag: str, game_root: Path, seed
         spa_open_panel(pg, "Filters")
         assert pg.locator(".smoke-filters").is_visible(), \
             "the filter chips do not stand once Filters is opened"
+
+    def page_landing_surface():
+        ctx = _page()
+        data = ctx["data"]
         # The landing carries the whole surface (C1): with nothing
         # run and nothing flagged, no review node stands — and the
         # population stands in the results area on the landing
@@ -1225,6 +1232,9 @@ def scenario(p, browser, base: str, shots: Path, tag: str, game_root: Path, seed
         assert pg.locator(".smoke-reviewers-line").count() == 0, \
             "a reviewer reliability line stands with no reviews on record"
         smoke_browse_all(pg)
+
+    def page_results_head():
+        ctx = _page()
         # The results area names itself and its selection in its
         # head: everything stands, grouped by method.
         head = pg.locator(".smoke-browse-head")
@@ -1238,6 +1248,10 @@ def scenario(p, browser, base: str, shots: Path, tag: str, game_root: Path, seed
         # Badges render in capitals (the studio's badge style), so compare loosely.
         assert "not run yet" in pg.locator(".smoke-surface").inner_text().lower(), \
             "practice smoke page does not show the not-run state"
+
+    def page_groups():
+        ctx = _page()
+        total = ctx["total"]
         # Cases that share one ask sit in a comparison group: every still
         # case under one group, its shared ask shown once for all of them,
         # one grid cell per member. A case whose ask is unique in its kind
@@ -1531,7 +1545,10 @@ def scenario(p, browser, base: str, shots: Path, tag: str, game_root: Path, seed
             "the setups page's can't-run state does not match the API's states"
         shot("53-build-setups-smoke", full=True)
 
-    r.step('smoke: the page lists every case with its state; practice shows none run', page_landing)
+    r.step('smoke: the header lands as one line, and the watcher line in its flyout counts what practice owes', page_header)
+    r.step('smoke: the landing carries the whole surface — no review node, every case standing, no reviewer line', page_landing_surface)
+    r.step('smoke: the results area names itself, stands grouped by method, and shows the not-run state', page_results_head)
+    r.step('smoke: cases that share one ask sit in a comparison group, and the partition accounts for every case once', page_groups)
     r.step('smoke: the header is one accounting — verdict, bar and toggles count the same partition', page_accounting)
     r.step('smoke: the toggles drive what is listed, and Show everything clears the selection', page_toggles)
     r.step('smoke: the setups page shows the states the API derives', page_setups_states)
@@ -2858,6 +2875,11 @@ def real_mode_scenario(p, browser, game: Path, shots: Path, tag: str, runs: list
         # contract) — the folded-shut read above is taken first,
         # off the band as the page landed.
         assert spa_pool_labels(pg, "Reviewed") == [labels["workflow:guide-redraw"]]
+
+    def queue_reviewed_row():
+        ctx = _queue()
+        labels = ctx["labels"]
+        band = spa_pool(pg, "Reviewed")
         crow = band.locator(".smoke-row",
                             has=pg.locator(f'b:text-is("{labels["workflow:guide-redraw"]}")'))
         assert crow.locator(":scope > .row.between .badge").count() == 1
@@ -2881,7 +2903,11 @@ def real_mode_scenario(p, browser, game: Path, shots: Path, tag: str, runs: list
         assert first in ("workflow:klein-base-4b", "workflow:qwen-int8-edit")
         progress = pg.locator(".smoke-review-progress").inner_text()
         assert "Case 1 of 2" in progress, progress
+        ctx["first"] = first
 
+    def queue_standing_shape():
+        ctx = _queue()
+        item = pg.locator(".smoke-review-item")
         # The standing surface's shape (spec §7.5 C5): the
         # prompt fold and the results stand open; the contingent
         # parts — the acts, the note form, the record — stand
@@ -2904,14 +2930,8 @@ def real_mode_scenario(p, browser, game: Path, shots: Path, tag: str, runs: list
         # words — they belong to the record, behind its fold.
         assert "The compass is square" not in item.inner_text()
 
-        ctx["first"] = first
-
-    def queue_pair_and_record():
+    def queue_pair():
         ctx = _queue()
-        labels = ctx["labels"]
-        first = ctx["first"]
-        other = ("workflow:qwen-int8-edit" if first == "workflow:klein-base-4b"
-                 else "workflow:klein-base-4b")
         # The standing case is the edit (the SPA's queue presents
         # it first: its VL failure outranks the still's unjudged
         # run), so its pair stands here: given and made at the
@@ -2996,6 +3016,9 @@ def real_mode_scenario(p, browser, game: Path, shots: Path, tag: str, runs: list
             pg.wait_for_timeout(250)
         assert " eq" in (pair.get_attribute("class") or "")
 
+    def queue_record():
+        ctx = _queue()
+        item = pg.locator(".smoke-review-item")
         # The bookkeeping (issue #650): the record fold stands
         # shut on the judging surface, and opening it shows the
         # exact request and the run's details — when it ran, on
@@ -3014,6 +3037,12 @@ def real_mode_scenario(p, browser, game: Path, shots: Path, tag: str, runs: list
         assert pg.get_by_text("ran on e2e", exact=False).first.is_visible()
         assert pg.get_by_text("Saturation", exact=False).first.is_visible()
 
+    def queue_jumps():
+        ctx = _queue()
+        labels = ctx["labels"]
+        first = ctx["first"]
+        other = ("workflow:qwen-int8-edit" if first == "workflow:klein-base-4b"
+                 else "workflow:klein-base-4b")
         # Jump to the other case through the browser: its groups
         # stand folded, one per category the queue holds — then
         # back, leaving the node standing on the edit for the
@@ -3042,32 +3071,12 @@ def real_mode_scenario(p, browser, game: Path, shots: Path, tag: str, runs: list
         assert spa_current_label(pg) == labels[first]
 
 
-    def queue_controls_and_choices():
+    def queue_controls_placement():
         ctx = _queue()
-        labels = ctx["labels"]
-        first = ctx["first"]
-        # The step works the header's view controls throughout;
-        # they stand in the Settings panel (issue #1066) — open
-        # it first.
+        # The view controls stand in the header's Settings panel
+        # (issue #1066) — open it first.
         spa_open_panel(pg, "Settings")
         item = pg.locator(".smoke-review-item")
-        pair = item.locator(".smoke-pair")
-        chip_eq = pg.locator(".smoke-toparea .smoke-view-controls button.chip",
-                             has_text="Shared frame")
-        browser = pg.locator("details.smoke-review-browser")
-        if browser.evaluate("d => d.open") is False:
-            spa_tap(browser.locator(":scope > summary"))
-        group_btn = browser.locator(".smoke-review-browser-group").first
-        # The category button carries no aria-expanded; its
-        # members render only while it stands open, so the
-        # members are the state read. (The aria read returned
-        # None, which read as "closed" — and the tap then shut
-        # a category the pair step had left open.)
-        if group_btn.locator("..").locator(".smoke-review-jump").count() == 0:
-            spa_tap(group_btn)
-        jumps = browser.locator(".smoke-review-jump")
-        other = ("workflow:qwen-int8-edit" if first == "workflow:klein-base-4b"
-                 else "workflow:klein-base-4b")
         # The pair's view controls are NOT on the item (issue
         # #691): they live in the top area (spec §7.5 C6), one
         # shared set governing every item view.
@@ -3084,11 +3093,32 @@ def real_mode_scenario(p, browser, game: Path, shots: Path, tag: str, runs: list
         assert order == ["smoke-review-head", "smoke-review-working",
                          "details"], order
 
+    def queue_controls_references():
+        ctx = _queue()
+        spa_open_panel(pg, "Settings")
+        item = pg.locator(".smoke-review-item")
+        pair = item.locator(".smoke-pair")
+        refs_chip = pg.locator(".smoke-toparea .smoke-view-controls button.chip",
+                               has_text="Reference pictures")
+        # The step's premise is the reference pictures standing
+        # ON: the view settings persist across the scenario's
+        # steps, so the step stands them on itself rather than
+        # inheriting whatever an earlier step left (the groups
+        # steps' idiom — a sibling's abort must not invert this
+        # step's taps). The chip's state is its lit `on` class
+        # (issue #1048).
+        def refs_on():
+            return "on" in (refs_chip.get_attribute("class") or "").split()
+        if not refs_on():
+            spa_tap(refs_chip)
+            for _ in range(8):
+                if refs_on():
+                    break
+                pg.wait_for_timeout(250)
+        assert refs_on()
         # The reference pictures off: the given picture and its
         # heading leave; the made picture and the prompt stay.
         # Back on, the given side returns.
-        refs_chip = pg.locator(".smoke-toparea .smoke-view-controls button.chip",
-                               has_text="Reference pictures")
         spa_tap(refs_chip)
         for _ in range(8):
             if pair.locator(".smoke-input").count() == 0:
@@ -3126,13 +3156,44 @@ def real_mode_scenario(p, browser, game: Path, shots: Path, tag: str, runs: list
             pg.wait_for_timeout(250)
         assert pair.locator(".smoke-media", has_text="Given").count() == 1
 
-        # The layout stands as chosen across cases, and the
-        # chosen state shows on the top area's chips (the SPA's
-        # `on` class carries what the legacy aria-pressed did).
+    def queue_controls_layout():
+        ctx = _queue()
+        labels = ctx["labels"]
+        first = ctx["first"]
+        other = ("workflow:qwen-int8-edit" if first == "workflow:klein-base-4b"
+                 else "workflow:klein-base-4b")
+        spa_open_panel(pg, "Settings")
+        item = pg.locator(".smoke-review-item")
+        pair = item.locator(".smoke-pair")
+        browser = pg.locator("details.smoke-review-browser")
+        if browser.evaluate("d => d.open") is False:
+            spa_tap(browser.locator(":scope > summary"))
+        group_btn = browser.locator(".smoke-review-browser-group").first
+        # The category button carries no aria-expanded; its
+        # members render only while it stands open, so the
+        # members are the state read. (The aria read returned
+        # None, which read as "closed" — and the tap then shut
+        # a category the pair step had left open.)
+        if group_btn.locator("..").locator(".smoke-review-jump").count() == 0:
+            spa_tap(group_btn)
+        jumps = browser.locator(".smoke-review-jump")
         stack_chip = pg.locator(".smoke-toparea .smoke-view-controls button.chip",
                                 has_text="Top and bottom")
         side_chip = pg.locator(".smoke-toparea .smoke-view-controls button.chip",
                                has_text="Side by side")
+        # The step's premise is the side-by-side layout standing
+        # on the pair — the state the steps before this one
+        # leave — stood here rather than inherited, so the
+        # stacked tap below is the tap that changes it.
+        if " stack" in (pair.get_attribute("class") or ""):
+            spa_tap(side_chip)
+            for _ in range(8):
+                if " side" in (pair.get_attribute("class") or ""):
+                    break
+                pg.wait_for_timeout(250)
+        # The layout stands as chosen across cases, and the
+        # chosen state shows on the top area's chips (the SPA's
+        # `on` class carries what the legacy aria-pressed did).
         spa_tap(stack_chip)
         for _ in range(8):
             if " stack" in (pair.get_attribute("class") or ""):
@@ -3167,13 +3228,72 @@ def real_mode_scenario(p, browser, game: Path, shots: Path, tag: str, runs: list
             pg.wait_for_timeout(250)
         assert " side" in (pair.get_attribute("class") or "")
 
+    def queue_controls_reload():
+        ctx = _queue()
+        labels = ctx["labels"]
+        first = ctx["first"]
+        other = ("workflow:qwen-int8-edit" if first == "workflow:klein-base-4b"
+                 else "workflow:klein-base-4b")
+        spa_open_panel(pg, "Settings")
+        item = pg.locator(".smoke-review-item")
+        pair = item.locator(".smoke-pair")
+        stack_chip = pg.locator(".smoke-toparea .smoke-view-controls button.chip",
+                                has_text="Top and bottom")
+        side_chip = pg.locator(".smoke-toparea .smoke-view-controls button.chip",
+                               has_text="Side by side")
+        chip_eq = pg.locator(".smoke-toparea .smoke-view-controls button.chip",
+                             has_text="Shared frame")
+        refs_chip = pg.locator(".smoke-toparea .smoke-view-controls button.chip",
+                               has_text="Reference pictures")
+        # Stand on the queue's head first: the parts before this
+        # one leave the node where their own reads ended, and
+        # the pair reads below are the head's pair (the acts
+        # chain's preamble makes the same stand for its acts).
+        browser = pg.locator("details.smoke-review-browser")
+        if browser.evaluate("d => d.open") is False:
+            spa_tap(browser.locator(":scope > summary"))
+        group_btn = browser.locator(".smoke-review-browser-group").first
+        # The category button carries no aria-expanded; its
+        # members render only while it stands open, so the
+        # members are the state read. (The aria read returned
+        # None, which read as "closed" — and the tap then shut
+        # a category the pair step had left open.)
+        if group_btn.locator("..").locator(".smoke-review-jump").count() == 0:
+            spa_tap(group_btn)
+        if spa_current_label(pg) != labels[first]:
+            spa_tap(browser.locator(".smoke-review-jump").filter(
+                has_text=labels[first]).first)
+            for _ in range(24):
+                if spa_current_label(pg) == labels[first]:
+                    break
+                pg.wait_for_timeout(250)
+        # The choices the reload must find standing are set
+        # standing, not toggled blind: stacked on, shared frame
+        # off, references off — each tapped only if it does not
+        # already stand so (the chips' state is the lit `on`
+        # class, issue #1048; the layout's is the pair's class).
+        if " stack" not in (pair.get_attribute("class") or ""):
+            spa_tap(stack_chip)
+            for _ in range(8):
+                if " stack" in (pair.get_attribute("class") or ""):
+                    break
+                pg.wait_for_timeout(250)
+        if "on" in (chip_eq.get_attribute("class") or "").split():
+            spa_tap(chip_eq)
+            for _ in range(8):
+                if "on" not in (chip_eq.get_attribute("class") or "").split():
+                    break
+                pg.wait_for_timeout(250)
+        if "on" in (refs_chip.get_attribute("class") or "").split():
+            spa_tap(refs_chip)
+            for _ in range(8):
+                if "on" not in (refs_chip.get_attribute("class") or "").split():
+                    break
+                pg.wait_for_timeout(250)
         # The choices survive a reload: the layout, the size
         # and the references all stand as left — read back on
         # the queue's head, because the position itself does not
         # persist on the SPA: the browser jumps back to the edit.
-        spa_tap(stack_chip)
-        spa_tap(chip_eq)
-        spa_tap(refs_chip)
         pg.reload()
         pg.wait_for_selector(".smoke-review-item")
         # The chips stand in the header's Settings panel (issue
@@ -3373,10 +3493,22 @@ def real_mode_scenario(p, browser, game: Path, shots: Path, tag: str, runs: list
     def queue_cleanup():
         unstaged(_queue_holder)
 
-    r.step('smoke review queue: reviewed pool, skip-to-bottom, standing given/made sections, proven failures bypass', queue_lands)
-    r.step("smoke review queue: the standing case's shape — folds shut, the ask standing, the review's words in the record", queue_standing_item)
-    r.step('smoke review queue: the browser jumps between cases; the pair stands given and made at the same size; the record carries the run', queue_pair_and_record)
-    r.step('smoke review queue: view controls live in the top area; references and layout choices stand across cases and a reload', queue_controls_and_choices)
+    r.step('smoke review queue: the verdict counts two needing eyes; the Reviewed band stands folded with the reviewed case in it', queue_lands)
+    r.step("smoke review queue: the reviewed case's row carries its failure badge and the proof's words", queue_reviewed_row)
+    # The steps after this one that read the standing case it names
+    # (through ctx["first"]) declare the dependency: if the node does
+    # not stand, they skip instead of failing on the missing name —
+    # the dependency is the exception, visible as such (issue #995).
+    standing = "smoke review queue: the node stands over the queue, one case standing for judging"
+    r.step(standing, queue_standing_item)
+    r.step("smoke review queue: the standing case's shape — folds shut, the ask standing, the review's words in the record", queue_standing_shape)
+    r.step("smoke review queue: the pair stands given and made at the same size, and the flag stands on the item's face", queue_pair, needs=(standing,))
+    r.step('smoke review queue: the record carries the run — the exact request and its details behind the fold', queue_record)
+    r.step('smoke review queue: the browser jumps between cases and back', queue_jumps, needs=(standing,))
+    r.step('smoke review queue: view controls live in the top area, and the node keeps its order', queue_controls_placement)
+    r.step('smoke review queue: the reference pictures leave and return from the top area', queue_controls_references)
+    r.step('smoke review queue: the layout choice stands across cases', queue_controls_layout, needs=(standing,))
+    r.step('smoke review queue: the view choices survive a reload and stand as left', queue_controls_reload, needs=(standing,))
     r.step('smoke review queue: a note is the review; an empty note is refused; skip holds the case; mark reviewed empties the queue', queue_acts_chain)
     r.step('smoke review queue: the ledger swap is restored', queue_cleanup)
 
