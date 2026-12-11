@@ -50,6 +50,33 @@ the GPU and cause constant model swapping. Submit and wait instead.
 - Studio deploys are the standard `deploy-studio` job kind, not
   ad-hoc restarts.
 
+## Live job logs (#1146)
+
+A job's output is a liveness surface, not just a record. While a job
+runs, its live output is `running\<id>.out.tmp` (the runner assembles
+`done\<id>.log` from it at exit), and anyone watching the job reads
+that file to tell a healthy long run from a hang. Python
+block-buffers stdout when it is redirected to a file, so a Python job
+that never flushes writes nothing until it exits (or a buffer
+fills): on 2026-12-11 the Video B keyset final pass ran healthily
+for over half an hour with an unmoving log, and proving it was alive
+took GPU forensics instead of a log read.
+
+The contract:
+
+- The runner sets `PYTHONUNBUFFERED=1` in the job process
+  environment for **every** job, whatever its kind — `command`,
+  `script`, `dd`, and the runner's own `deploy-studio` steps alike —
+  so any Python a job runs streams its output as it is produced.
+- Job scripts and wrappers that invoke Python directly use
+  `python -u` as belt-and-braces, in case a job scrubs its own
+  environment.
+
+State of the tooling: the `dd` job wrapper already sets the
+variable; the runner-level set that covers the other kinds is the
+#1146 runner update, made in `run-laptop-queue.ps1` in the agent
+workspace and installed on the laptop from there.
+
 ## The studio has its own checkout
 
 Since 2026-12-07 the studio no longer serves from the shared laptop
@@ -104,3 +131,7 @@ job therefore runs, in order:
   install into the studio checkout's own venv before the restart,
   success requires the studio answering HTTP, one start retry, and a
   rollback that restarts the old studio rather than leaving it down.
+- 2026-12-11 (#1146): job logs are live — the runner sets
+  `PYTHONUNBUFFERED=1` in the job process environment for every job
+  (see "Live job logs" above); a silent log must never again be
+  indistinguishable from a hang.
