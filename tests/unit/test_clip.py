@@ -58,6 +58,42 @@ class Clips(unittest.TestCase):
         big = make_clip(self.dir / "big.mp4", size="320x180")
         self.assertEqual(edit.info(edit.join([self.a, big], self.dir / "jm.mp4"))["w"], 160)    # sizes are matched to the first
 
+    def test_join_manifest_arithmetic_and_verify(self):
+        c = make_clip(self.dir / "c.mp4", sec=3)
+        out = edit.join([self.a, self.b, c], self.dir / "jm.mp4", fade=0.5, transition="fade")
+        mpath = edit.join_manifest_path(out)
+        self.assertTrue(mpath.is_file())
+        data = json.loads(mpath.read_text())
+        ia, ib, ic = (edit.info(p)["sec"] for p in (self.a, self.b, c))
+        # hand-computed from the probed lengths: each part starts where the one before ended, less the 0.5 s fade
+        exp = [(0.0, ia), (ia - 0.5, ia - 0.5 + ib), (ia + ib - 1.0, ia + ib + ic - 1.0)]
+        for part, (s, e) in zip(data["parts"], exp):
+            self.assertAlmostEqual(part["start"], s, places=3)
+            self.assertAlmostEqual(part["end"], e, places=3)
+        self.assertAlmostEqual(data["total"], exp[-1][1], places=3)
+        self.assertEqual([p["fade_in"] for p in data["parts"]], [0.0, 0.5, 0.5])
+        self.assertEqual([p["fade_out"] for p in data["parts"]], [0.5, 0.5, 0.0])
+        res = edit.verify_join(out)
+        self.assertTrue(res["ok"], res["problems"])
+        data["parts"][1]["end"] += 1.0    # tamper: part 2's end a full second late
+        mpath.write_text(json.dumps(data))
+        res = edit.verify_join(out)
+        self.assertFalse(res["ok"])
+        self.assertTrue(any(p.startswith("part 2") for p in res["problems"]), res["problems"])
+
+    def test_join_manifest_plain_cut_and_cli_verify(self):
+        out = edit.join([self.a, self.b], self.dir / "jp.mp4")
+        data = json.loads(edit.join_manifest_path(out).read_text())
+        ia, ib = edit.info(self.a)["sec"], edit.info(self.b)["sec"]
+        self.assertAlmostEqual(data["parts"][1]["start"], ia, places=3)
+        self.assertAlmostEqual(data["total"], ia + ib, places=3)
+        text, _ = cli("verify", str(out), "--json")
+        self.assertTrue(json.loads(text)["ok"])
+        data["total"] += 2.0
+        edit.join_manifest_path(out).write_text(json.dumps(data))
+        text, _ = cli("verify", str(out), "--json", expect=1)
+        self.assertFalse(json.loads(text)["ok"])
+
     def test_caption_changes_the_picture_only_while_shown(self):
         out = edit.caption(self.a, self.dir / "c.mp4", text="HELLO", start=1.0, end=2.0, pos="top")
         frames = edit.frames(out, self.dir / "fr", at=[0.2, 1.5])
