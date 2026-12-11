@@ -79,6 +79,64 @@ def _scene_clip(**kw):
             _scene(arm_dy=12, grown=True, **kw), _scene(arm_dy=6, grown=True, **kw)]
 
 
+SKY = (198, 214, 232)
+LEAF = (34, 139, 34)
+LEAF2 = (85, 160, 60)
+BARK = (110, 82, 50)
+
+
+def _canary_shapes(d, fill, arm_dy=0):
+    """The canary figure's shapes, drawn through `fill` (part -> colour)
+    so the same outline draws the coloured figure and its white mask."""
+    d.ellipse([36, 58, 56, 78], fill=fill("skin"))                    # head
+    d.rectangle([30, 78, 62, 122], fill=fill("torso"))                # torso
+    d.rectangle([30, 78, 62, 88], fill=fill("accent"))                # scarf
+    d.rectangle([62, 82 + arm_dy, 100, 94 + arm_dy], fill=fill("skin"))  # arm
+    d.rectangle([32, 122, 42, 158], fill=fill("legs"))                # leg
+    d.rectangle([50, 122, 60, 158], fill=fill("legs"))                # leg
+    d.rectangle([30, 158, 44, 168], fill=fill("feet"))                # foot
+    d.rectangle([48, 158, 62, 168], fill=fill("feet"))                # foot
+
+
+_CANARY_COLOURS = {"skin": SKIN, "torso": NAVY, "accent": RED,
+                   "legs": DARK, "feet": BLACK}
+
+
+def _canary_frame(arm_dy=0):
+    """A composited scene crop in the canary strip's shape (findings
+    #4/#41): the figure at the left; set pieces — foliage crowns, a
+    branch, a bench, a lamp — each its own silhouette component, each
+    smaller than the figure, together ~260% of the figure's mass."""
+    im = Image.new("RGB", (320, 180), SKY)
+    d = ImageDraw.Draw(im)
+    d.ellipse([124, 8, 186, 50], fill=LEAF)
+    d.ellipse([206, 10, 268, 54], fill=LEAF2)
+    d.ellipse([244, 66, 300, 100], fill=LEAF)
+    d.rectangle([140, 110, 214, 118], fill=BARK)    # branch
+    d.rectangle([244, 136, 308, 168], fill=BARK)    # bench
+    d.rectangle([286, 116, 298, 128], fill=BARK)    # lamp
+    _canary_shapes(d, _CANARY_COLOURS.get, arm_dy)
+    return im
+
+
+def _canary_mask(arm_dy=0):
+    im = Image.new("RGB", (320, 180), BLACK)
+    d = ImageDraw.Draw(im)
+    _canary_shapes(d, lambda part: (255, 255, 255), arm_dy)
+    return im
+
+
+def _canary_clip():
+    dys = (0, 4, 8, 4)
+    return ([_canary_frame(dy) for dy in dys], [_canary_mask(dy) for dy in dys])
+
+
+def _figure_protect():
+    """The test figures' colours as exact protected specs (the figure
+    keyer's shapes), for deriving masks from the palette."""
+    return [{"rgb": list(c), "tol": 0} for c in (SKIN, NAVY, RED, DARK, BLACK)]
+
+
 class FootSlide(unittest.TestCase):
     def test_planted_feet_pass(self):
         res = animqa.check_foot_slide(_clip())
@@ -322,6 +380,172 @@ class SceneMode(unittest.TestCase):
         self.assertTrue(res["checks"]["drift"]["measurements"]["accent_gated"])
 
 
+class FigureMasked(unittest.TestCase):
+    """Issue #1137: the aggregate over whole-frame mass grades the set
+    as if it were the figure — on the canary strip the island counts
+    ran 186–353% of the figure. The masked mode reads the figure only;
+    scene-shaped frames with no mask available get a named refusal
+    instead of a whole-frame verdict; a lone figure is untouched."""
+
+    def test_canary_set_mass_sits_in_the_findings_band(self):
+        frames, _ = _canary_clip()
+        share = animqa.check_islands(frames)["measurements"]["max_island_share"]
+        self.assertGreaterEqual(share, 1.86)
+        self.assertLessEqual(share, 3.53)
+
+    def test_scene_shaped_frames_are_refused_a_whole_frame_verdict(self):
+        frames, _ = _canary_clip()
+        res = animqa.check_animation(frames)
+        self.assertTrue(res["refused"])
+        self.assertFalse(res["ok"])
+        self.assertTrue(res["fail"])
+        self.assertIn("refuses a lone-figure verdict", res["message"])
+        self.assertIn("figure_masks", res["message"])
+        self.assertIn("scene=True", res["message"])
+        # the per-check measurements are published as measured
+        islands = res["checks"]["islands"]["measurements"]
+        self.assertGreaterEqual(islands["max_island_share"], 1.86)
+
+    def test_masked_aggregate_reads_the_figure_only(self):
+        frames, masks = _canary_clip()
+        res = animqa.check_animation(frames, figure_masks=masks)
+        self.assertTrue(res["ok"], res["message"])
+        self.assertTrue(res["figure_masked"])
+        self.assertIn("read over the figure only", res["message"])
+        islands = res["checks"]["islands"]["measurements"]
+        self.assertEqual(islands["max_island_share"], 0.0)
+        self.assertTrue(islands["figure_masked"])
+        drift = res["checks"]["drift"]["measurements"]
+        self.assertEqual(drift["off_palette_shares"], [0.0] * 4)
+        self.assertTrue(all(s > 0.85 for s in drift["step_ious"]))
+        self.assertTrue(drift["figure_masked"])
+        for name in ("foot_slide", "loop_seam", "readability"):
+            self.assertTrue(res["checks"][name]["measurements"]["figure_masked"],
+                            name)
+
+    def test_masks_derived_from_the_figures_protected_colours(self):
+        frames, _ = _canary_clip()
+        res = animqa.check_animation(frames, figure_protect=_figure_protect())
+        self.assertTrue(res["ok"], res["message"])
+        self.assertTrue(res["figure_masked"])
+        self.assertEqual(res["checks"]["islands"]["measurements"]["max_island_share"],
+                         0.0)
+
+    def test_scene_declaration_measures_instead_of_refusing(self):
+        frames, _ = _canary_clip()
+        res = animqa.check_animation(frames, scene=True)
+        self.assertNotIn("refused", res)
+        self.assertTrue(res["ok"], res["message"])
+        self.assertIn("measured, not gated", res["message"])
+
+    def test_masked_mode_keeps_the_gates_armed(self):
+        frames = [_figure(arm_dy=0), _figure(arm_dy=6),
+                  _figure(arm_dy=12, foot_dx=14), _figure(arm_dy=6, foot_dx=14)]
+        res = animqa.check_animation(frames, figure_protect=_figure_protect())
+        self.assertTrue(res["fail"])
+        self.assertIn("ground contact jumps", res["message"])
+
+    def test_a_detached_piece_inside_the_mask_still_fails(self):
+        frames, masks = _canary_clip()
+        d = ImageDraw.Draw(frames[1])
+        d.rectangle([36, 20, 48, 32], fill=SKIN)  # a piece of the figure, detached
+        dm = ImageDraw.Draw(masks[1])
+        dm.rectangle([36, 20, 48, 32], fill=(255, 255, 255))
+        res = animqa.check_animation(frames, figure_masks=masks)
+        self.assertTrue(res["fail"])
+        self.assertTrue(any("stray piece" in p
+                            for p in res["checks"]["islands"]["problems"]))
+
+    def test_bad_masks_are_refused_in_plain_words(self):
+        frames, masks = _canary_clip()
+        with self.assertRaises(ValueError):
+            animqa.check_animation(frames, figure_masks=masks[:2])
+        with self.assertRaises(ValueError):
+            animqa.check_animation(
+                frames, figure_masks=[Image.new("RGB", (320, 180), BLACK)] * 4)
+        with self.assertRaises(ValueError):
+            animqa.check_animation(
+                frames, figure_masks=[Image.new("RGB", (64, 64), (255, 255, 255))] * 4)
+        with self.assertRaises(ValueError):
+            animqa.check_animation(frames, figure_masks=masks, figure_protect="red")
+        with self.assertRaises(ValueError):
+            animqa.check_animation(frames, figure_protect=[{"rgb": [1, 2, 3], "tol": 0}])
+
+    def test_lone_figure_verdict_is_the_golden(self):
+        """Byte-identical means these exact measurements and this exact
+        message — the values origin/main produced for the clean clip
+        before the masked mode existed."""
+        res = animqa.check_animation(_clip())
+        self.assertTrue(res["ok"])
+        self.assertNotIn("refused", res)
+        self.assertNotIn("figure_masked", res)
+        self.assertEqual(res["message"],
+                         "The 4 frame(s) hold together: no contact jumps, palette "
+                         "drift within bounds (worst off-palette share 0%), no stray "
+                         "islands, no grid frames, and the figure survives at game size.")
+        self.assertEqual(res["checks"]["drift"]["measurements"],
+                         {"palette_colours": 5,
+                          "off_palette_shares": [0.0, 0.0, 0.0, 0.0],
+                          "accent_colour": "red", "accent_retention": 0.9996,
+                          "accent_shares": [0.1078, 0.1097, 0.11, 0.1097],
+                          "step_ious": [0.8708, 0.8708, 0.8708],
+                          "accent_gated": True, "off_palette_gated": True})
+        self.assertEqual(res["checks"]["foot_slide"]["measurements"],
+                         {"contact_steps": 6, "max_contact_drift_px": 0.0,
+                          "contact_drifts_px": [0.0] * 6, "slide_cap_px": 7.7})
+        self.assertEqual(res["checks"]["islands"]["measurements"],
+                         {"frames": [{"islands": 0, "island_share": 0.0}] * 4,
+                          "max_island_share": 0.0, "island_cap_share": 0.03,
+                          "gated": True})
+        self.assertEqual(res["checks"]["loop_seam"]["measurements"],
+                         {"step_changes": [0.1292] * 3, "wrap_change": 0.1292,
+                          "median_step_change": 0.1292})
+        self.assertEqual(res["checks"]["collage"]["measurements"],
+                         {"grids": [None] * 4})
+        self.assertEqual(res["checks"]["readability"]["measurements"],
+                         {"sizes": {"64": {"share_ratios": [1.0736] * 4,
+                                           "contrast_ratios": [0.9968] * 4},
+                                    "128": {"share_ratios": [1.0] * 4,
+                                            "contrast_ratios": [1.0] * 4}}})
+
+
+class CliSurface(unittest.TestCase):
+    """dd img anim-qa carries the masked mode through its own parser:
+    --figure-mask per frame, --figure-protect as a spec."""
+
+    def _run_cli(self, argv):
+        import argparse
+
+        from depthdriver.imaging.cli import add_parser
+        parser = argparse.ArgumentParser()
+        add_parser(parser.add_subparsers())
+        args = parser.parse_args(argv)
+        return args.img_run(args)
+
+    def test_cli_refusal_mask_and_protect(self):
+        import json
+        import tempfile
+        from pathlib import Path
+
+        frames, masks = _canary_clip()
+        with tempfile.TemporaryDirectory() as td:
+            td = Path(td)
+            argv = ["img", "anim-qa"]
+            for i, (f, m) in enumerate(zip(frames, masks)):
+                f.save(td / f"f{i}.png")
+                m.save(td / f"m{i}.png")
+                argv.append(str(td / f"f{i}.png"))
+            refused = self._run_cli(argv)
+            self.assertTrue(refused["refused"])
+            masked = self._run_cli(
+                argv + [flag for i in range(4)
+                        for flag in ("--figure-mask", str(td / f"m{i}.png"))])
+            self.assertTrue(masked["ok"], masked["message"])
+            derived = self._run_cli(argv + ["--figure-protect",
+                                            json.dumps(_figure_protect())])
+            self.assertTrue(derived["ok"], derived["message"])
+
+
 class OpSurface(unittest.TestCase):
     """The checker is reachable where checkers live: the anim-qa op
     (makes=data) over a strip picture, failing as a check on a defective
@@ -358,6 +582,27 @@ class OpSurface(unittest.TestCase):
         scene = chains.run_op(op, [strip], core.Context(), {"frames": 4, "scene": True})
         self.assertTrue(scene.ok, scene.data.get("message"))
         self.assertIn("measured, not gated", scene.data["message"])
+
+    def test_op_figure_parameter_derives_the_masks(self):
+        """The canary strip as one picture: unconfigured, the op's
+        verdict is the refusal; with the figure's colours named, the
+        derived masks let it read the figure only and pass."""
+        import json
+
+        from depthdriver.ops import chains, core
+
+        op = core.builtin_ops()["anim-qa"]
+        frames, _ = _canary_clip()
+        strip = Image.new("RGB", (320 * len(frames), 180), SKY)
+        for i, frame in enumerate(frames):
+            strip.paste(frame, (i * 320, 0))
+        refused = chains.run_op(op, [strip], core.Context(), {"frames": 4})
+        self.assertFalse(refused.ok)
+        self.assertTrue(refused.data["refused"])
+        masked = chains.run_op(op, [strip], core.Context(),
+                               {"frames": 4, "figure": json.dumps(_figure_protect())})
+        self.assertTrue(masked.ok, masked.data.get("message"))
+        self.assertTrue(masked.data["figure_masked"])
 
 
 class SplitStrip(unittest.TestCase):
