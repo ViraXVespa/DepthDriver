@@ -489,6 +489,71 @@ def _prop_set(ctx, ims, spec, anchor_min, shape_min, area_band):
                                        area_band=float(area_band) or None)
     except ValueError as exc:
         raise OpError(str(exc)) from None
+@op("pose-variant", "Check a pose variant", "Gate the second picture against the first (its master key) as a pose variant of the same character: the figure's proportions through the key registration gate, and — when the prop's colours are named — the held prop's scale: its head width, head height and length as ratios of the figure's height on both pictures, each deviation from the master's gated. The edit route's redraws lose prop scale silently (a head drawn at 1.76x the master's ratio passed as a pose); this check names it with both numbers. Generation itself is the dd img pose-variant loop's, not a chain step's. No model is used.", G, [
+    P("prop_name", "text", "", "the held prop's name, for the report's words"),
+    P("prop_head", "text", "", "the prop head's colours, comma-joined #rrggbb (several shades ;-joined)"),
+    P("prop_handle", "text", "", "the prop handle's colours, comma-joined #rrggbb (several shades ;-joined)"),
+    P("prop_tol", "int", 0, "colour tolerance for the prop's classes (0 = the default, 48)"),
+    P("band", "float", 0.0, "the proportion band as a share (0 = the default, 0.03)"),
+    P("prop_band", "float", 0.0, "the prop band as a share of the master's ratio (0 = the default, 0.20)")], takes="pictures", makes="data", cli="dd img pose-variant")
+def _pose_variant(ctx, ims, prop_name, prop_head, prop_handle, prop_tol, band, prop_band):
+    from depthdriver.imaging import posevar
+    from depthdriver.imaging.cli import _colour_arg
+
+    def colours(text):
+        return [_colour_arg(part) for part in str(text or "").split(";") if part.strip()]
+
+    prop = None
+    if str(prop_head or "").strip():
+        prop = {"name": prop_name or "prop", "head": colours(prop_head),
+                "handle": colours(prop_handle) or None, "tol": int(prop_tol) or 0}
+    if len(ims) < 2:
+        raise OpError("pose-variant takes the master key and the variant, in that order")
+    try:
+        return posevar.variant_report(ims[0], ims[1], prop=prop,
+                                      band=float(band) or None,
+                                      prop_band=float(prop_band) or None)
+    except ValueError as exc:
+        raise OpError(str(exc)) from None
+@op("markers", "Gate a sprite against its locked markers", "Check a generated subject sprite against its subject's locked markers — the features that must read, in priority order — at the size it will be staged: the sprite is rendered at the staged size first (never measured at generation size), then each marker is measured in its region of the figure — colour shares, colour masses sized as shares of the figure, horizontal banding — and every verdict carries its measured basis, the first failing marker named in the declared order. The marker list is data: the markers setting is the list as JSON (the same shape a subject record carries). No model is used.", G, [
+    P("markers", "text", required=True, help="the locked marker list as JSON: [{name, region, probes}, ...] in priority order"),
+    P("staged", "size", None, "the size the sprite will be staged at (default: the picture's own size)")], takes="pictures", makes="data", cli="dd img markers")
+def _markers(ctx, ims, markers, staged):
+    import json as _json
+    from depthdriver.imaging import markergate
+    try:
+        marks = markergate.load_spec(_json.loads(markers))
+        reports = [markergate.markers_report(im, marks, staged=staged) for im in ims]
+    except (ValueError, TypeError) as exc:
+        raise OpError(str(exc)) from None
+    if len(reports) == 1:
+        return reports[0]
+    ok = all(r["ok"] for r in reports)
+    return {"ok": ok, "fail": not ok,
+            "message": (f"{sum(r['ok'] for r in reports)} of {len(reports)} sprite(s) "
+                        "carry every declared marker at the staged size."),
+            "sprites": reports,
+            "notProven": reports[0]["notProven"]}
+
+
+@op("anchors", "Read a sprite's staging anchors", "Read the named points staging needs from a generated sprite itself: the crown, shoulder, hip and sole lines from its key-registration landmarks (the same read the proportion check uses, never re-derived), and — where the caller names the colours — a grip point (the hand colour's largest mass outside the torso's span at the hip line) and a contact point (the held prop colour's largest mass outside that span, on the grip's side). An anchor the picture cannot support is reported absent with the reason in plain words, never invented. The colours are data: the skin and prop settings are colour specs as JSON (a class name, a list of names, or an HSV window), in the marker gate's colour idiom. The facts carry each sprite's anchors — the object a picture-registry entry carries beside its file. No model is used.", G, [
+    P("skin", "text", None, "the figure's hand colour as JSON, for the grip point (default: unnamed — the grip reads absent)"),
+    P("prop", "text", None, "the held prop's colour as JSON, for the contact point (default: unnamed — the contact reads absent)")], takes="pictures", makes="data", cli="dd img anchors")
+def _anchors(ctx, ims, skin, prop):
+    import json as _json
+    from depthdriver.core.notproven import ANCHORS_NOT_PROVEN, not_proven
+    from depthdriver.imaging import anchors
+    try:
+        skin_spec = _json.loads(skin) if skin else None
+        prop_spec = _json.loads(prop) if prop else None
+        reports = [anchors.sprite_anchors(im, skin=skin_spec, prop=prop_spec)
+                   for im in ims]
+    except (ValueError, TypeError) as exc:
+        raise OpError(str(exc)) from None
+    if len(reports) == 1:
+        return {**reports[0], "notProven": not_proven(ANCHORS_NOT_PROVEN)}
+    return {"sprites": reports,
+            "notProven": not_proven(ANCHORS_NOT_PROVEN)}
 
 
 # ---------------------------------------------------------------- frames and sheets (many pictures)
