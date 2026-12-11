@@ -644,11 +644,23 @@ export function Smoke() {
   // until the drawer opens. The sentence now names every segment
   // that stands, each clause standing while its segment stands —
   // the oranges' own condition, generalised — in the one sentence.
+  // The greys complete it (issue #1052): skipped and can't-run
+  // render as segments told apart by opacity alone (the same grey
+  // at .55 and .3), and round 7's rule stopped one segment short
+  // of them — in a state where only skipped stood among the minor
+  // segments, no clause named the grey sliver at the bar's end,
+  // and had the four named counts all been zero the key sentence
+  // would have been empty under a standing segment. The clauses
+  // ride in bar order, under the same standing condition; the
+  // second grey's clause names the opacity difference the first
+  // one's words cannot.
   const barKeyClauses = [
     counts.passed ? "green is passed" : null,
     counts.failed ? "red is failed" : null,
     counts.look ? "solid orange is needs a look" : null,
     counts.stale ? "woven orange is out of date" : null,
+    counts.skipped ? "grey is skipped" : null,
+    counts.cantrun ? "pale grey is can't run" : null,
   ].filter((c): c is string => c !== null);
   const barKey = barKeyClauses.length
     ? ` In the bar, ${barKeyClauses.join("; ")}.`
