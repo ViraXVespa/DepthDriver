@@ -25,10 +25,11 @@ whose generation step is the caller's.
   the handle's pixels; the largest when no handle is named), and
   the prop's length is the diagonal of the box around head and
   handle together. Every measure is a ratio against the figure's
-  own height, read by the key registration module's landmarks, so
-  the numbers are the production screen's numbers: head width over
-  figure height, head height over figure height, prop length over
-  figure height.
+  own height, read by the key registration module's landmarks, in
+  the production screen's shape: the head's sides over figure
+  height (read as long and short, because a pose can turn the
+  head and swap which side is horizontal) and the prop's length
+  over figure height.
 * **The check** — `check_variant` gates one candidate against its
   master on both axes. Proportions: the key registration gate over
   the pair (spread as generated, and the post-registration
@@ -74,9 +75,42 @@ PROP_COLOUR_TOL = 48
 # Components smaller than this share of the picture are specks, not
 # a prop head — antialiasing dust in the prop's colours.
 _PROP_MIN_SHARE = 0.0002
+# How far (px) the handle's pixels may sit from a head component
+# for the component to count as the head the handle holds.
+HEAD_REACH = 24
 
-_PROP_MEASURES = (("head_w", "head width"), ("head_h", "head height"),
+_PROP_MEASURES = (("head_long", "head's long side"), ("head_short", "head's short side"),
                   ("length", "length"))
+# Head-colour components whose boxes come within this gap of the
+# growing head group are part of the same head — a drawn head is
+# stacked blocks, and a pose can turn it so its sides swap, which
+# is why the gate reads the head's long and short sides rather
+# than its drawn width and height.
+_HEAD_JOIN_GAP = 6
+# When no handle class is named, the prop's own colour class is
+# followed this far from the head to span the prop for the length
+# measure — a shaft drawn in the head's colours chains segment by
+# segment; another object of the same colours across the picture
+# does not.
+_PROP_CHAIN_GAP = 12
+
+
+def _grow(mask: np.ndarray, radius: int) -> np.ndarray:
+    """Square (Chebyshev) dilation by `radius` px, by shifted
+    maximums — the shared helper's PIL rank filter costs seconds
+    per call at the radii this module grows by."""
+    if radius <= 0:
+        return mask.astype(bool)
+    h, w = mask.shape
+    padded = np.pad(mask, ((0, 0), (radius, radius)))
+    wide = np.zeros_like(mask)
+    for i in range(2 * radius + 1):
+        wide |= padded[:, i:i + w]
+    padded = np.pad(wide, ((radius, radius), (0, 0)))
+    out = np.zeros_like(mask)
+    for i in range(2 * radius + 1):
+        out |= padded[i:i + h, :]
+    return out
 
 
 def _colour_mask(im: Image.Image, colours, tol: int) -> np.ndarray:
@@ -111,63 +145,122 @@ def measure_prop(im: Image.Image, *, head, handle=None, tol: int = PROP_COLOUR_T
     no head component of the named colours.
 
     The head is the largest head-colour component, unless a handle
-    is named: then it is the head component nearest the handle's
-    pixels, because a scene can hold other objects of the head's
+    is named: then it is the group of head components the handle
+    reaches, because a scene can hold other objects of the head's
     colours (an anvil of the same steel) and the held one is the
-    one the handle reaches. The length spans the box around the
-    chosen head and every handle component that touches it or
-    nearly — the handle's far pieces are not the prop."""
+    one the handle reaches — and because a drawn head is often
+    stacked blocks the colour class fragments, whose union is the
+    head. The length spans the box around the head group and every
+    handle component that touches it or nearly — the handle's far
+    pieces are not the prop."""
     row = keyreg.landmarks(im)
     if row is None:
         return None
     height = row["height_px"]
     arr = np.asarray(im.convert("RGBA"))
     total = arr.shape[0] * arr.shape[1]
+    min_area = max(8, _PROP_MIN_SHARE * total)
     head_mask = _colour_mask(im, head, tol)
     count, labels, areas, _touch = components(head_mask)
-    cands = [b for b in _boxes(labels, count, areas)
-             if b["area"] >= max(8, _PROP_MIN_SHARE * total)]
+    all_comps = [b for b in _boxes(labels, count, areas) if b["area"] >= 8]
+    cands = [b for b in all_comps if b["area"] >= min_area]
     if not cands:
         return {"found": False, "height_px": height}
     handle_mask = _colour_mask(im, handle, tol) if handle else None
-    chosen = max(cands, key=lambda b: b["area"])
-    prop_labels = {chosen["label"]}
+    handle_boxes: list = []
     if handle_mask is not None and handle_mask.any():
+        # The held handle: the handle-colour components that touch
+        # the figure — a handle starts at the hand. A scene can
+        # hold the handle's colours elsewhere (a pale anvil top is
+        # cream at a loose tolerance), and those pieces hold
+        # nothing. The held head is then the group of head
+        # components the held handle reaches: a drawn head is
+        # often stacked blocks the colour class fragments, and the
+        # group's box is the head's box.
+        from .guidecheck import _mask as _silhouette
+
         hcount, hlabels, hareas, _t = components(handle_mask)
-        hboxes = [b for b in _boxes(hlabels, hcount, hareas)
-                  if b["area"] >= max(8, _PROP_MIN_SHARE * total)]
-        if hboxes:
-            def _dist(b: dict) -> float:
-                return ((b["cx"] - chosen["cx"]) ** 2 + (b["cy"] - chosen["cy"]) ** 2) ** 0.5
-            chosen = min(cands, key=_dist)
-            prop_labels = {chosen["label"]}
-            # The handle pieces that belong to this prop: the ones
-            # whose box comes within a head-width of the head's box.
-            hx0, hy0, hx1, hy1 = chosen["box"]
-            reach = max(hx1 - hx0, hy1 - hy0, 8)
-            keep = []
+        hboxes = [b for b in _boxes(hlabels, hcount, hareas) if b["area"] >= min_area]
+        figure = _grow(_silhouette(im), 4)
+        held = [b for b in hboxes if (hlabels[figure] == b["label"]).any()]
+        # A handle can fragment where the hand crosses it: grow the
+        # held set through handle pieces that nearly touch a held
+        # one, so the far fragment still counts as the same handle.
+        grew = True
+        while grew:
+            grew = False
             for b in hboxes:
+                if b in held:
+                    continue
                 x0, y0, x1, y1 = b["box"]
-                gap = max(x0 - hx1, hx0 - x1, y0 - hy1, hy0 - y1, 0)
-                if gap <= reach:
-                    keep.append(b)
-            handle_boxes = [b["box"] for b in keep] or [min(hboxes, key=_dist)["box"]]
-        else:
-            handle_boxes = []
+                for h in held:
+                    hx0, hy0, hx1, hy1 = h["box"]
+                    if max(x0 - hx1, hx0 - x1, y0 - hy1, hy0 - y1, 0) <= HEAD_REACH:
+                        held.append(b)
+                        grew = True
+                        break
+        held_mask = np.isin(hlabels, [b["label"] for b in held]) if held else handle_mask
+        near = _grow(held_mask, HEAD_REACH)
+        group = [b for b in cands if (labels[near] == b["label"]).any()]
+        if not group:
+            group = [max(cands, key=lambda b: b["area"])]
+        # The prop's handle pieces for the length: the held ones,
+        # plus any piece the head group itself reaches.
+        head_labels = np.isin(labels, [b["label"] for b in group])
+        reach_mask = _grow(held_mask | head_labels, HEAD_REACH)
+        handle_boxes = [b["box"] for b in hboxes
+                        if (hlabels[reach_mask] == b["label"]).any()]
     else:
-        handle_boxes = []
-    x0, y0, x1, y1 = chosen["box"]
+        group = [max(cands, key=lambda b: b["area"])]
+    # Grow the head group through the head-colour components that
+    # nearly touch it: the stacked blocks of one drawn head.
+    grew = True
+    while grew:
+        grew = False
+        gx0 = min(b["box"][0] for b in group)
+        gy0 = min(b["box"][1] for b in group)
+        gx1 = max(b["box"][2] for b in group)
+        gy1 = max(b["box"][3] for b in group)
+        for b in cands:
+            if b in group:
+                continue
+            x0, y0, x1, y1 = b["box"]
+            if max(x0 - gx1, gx0 - x1, y0 - gy1, gy0 - y1, 0) <= _HEAD_JOIN_GAP:
+                group.append(b)
+                grew = True
+    head_box = (gx0, gy0, gx1, gy1)
+    x0, y0, x1, y1 = head_box
     head_w, head_h = x1 - x0, y1 - y0
-    boxes = [chosen["box"], *handle_boxes]
+    # The length's region: the head group and its handle pieces;
+    # with no handle named, the head's own colour class chains
+    # outward instead (a shaft drawn in the head's colours).
+    boxes = [head_box, *handle_boxes]
+    if not handle_boxes:
+        region = list(group)
+        grew = True
+        while grew:
+            grew = False
+            rx0 = min(b["box"][0] for b in region)
+            ry0 = min(b["box"][1] for b in region)
+            rx1 = max(b["box"][2] for b in region)
+            ry1 = max(b["box"][3] for b in region)
+            for b in all_comps:
+                if b in region:
+                    continue
+                bx0, by0, bx1, by1 = b["box"]
+                if max(bx0 - rx1, rx0 - bx1, by0 - ry1, ry0 - by1, 0) <= _PROP_CHAIN_GAP:
+                    region.append(b)
+                    grew = True
+        boxes = [b["box"] for b in region]
     ux0 = min(b[0] for b in boxes)
     uy0 = min(b[1] for b in boxes)
     ux1 = max(b[2] for b in boxes)
     uy1 = max(b[3] for b in boxes)
     length = ((ux1 - ux0) ** 2 + (uy1 - uy0) ** 2) ** 0.5
     return {"found": True, "height_px": height,
-            "head_box": chosen["box"], "head_w": head_w, "head_h": head_h,
-            "head_w_ratio": round(head_w / height, 4),
-            "head_h_ratio": round(head_h / height, 4),
+            "head_box": head_box, "head_w": head_w, "head_h": head_h,
+            "head_long_ratio": round(max(head_w, head_h) / height, 4),
+            "head_short_ratio": round(min(head_w, head_h) / height, 4),
             "length_ratio": round(length / height, 4)}
 
 
@@ -270,7 +363,7 @@ def variant_report(master: Image.Image, variant: Image.Image, *, prop=None,
             "checked": ["the figure's proportions against the master key "
                         "(the key registration gate: spread as generated, "
                         "post-registration residuals on a shared canvas)",
-                        "the held prop's head width, head height and length, each "
+                        "the held prop's head (its long and short sides) and its length, each "
                         "as a ratio of the figure's height, against the master's"],
             "message": message,
             "proportions": m["proportions"], "prop": m.get("prop"),
