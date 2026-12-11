@@ -27,6 +27,13 @@
   --ember-deep: hsl(15, 80%, 42%);
   --ember-text: hsl(26, 95%, 76%);
   --watcher-alive: #c65bd9;
+  /* The sticky strip's height, as a fallback: the largest
+     collapsed height measured (round 7's running state, 260px).
+     The surface's script republishes the top area's measured
+     height under this name as it changes (issue #1050), and the
+     scroll-margins below read it — the fallback only covers the
+     page before that first publish. */
+  --smoke-strip-h: 260px;
 }
 
 /* Links on this surface (the artifact links around a run's kept
@@ -274,22 +281,29 @@
    and none of them wears a card or a border of its own. */
 .smoke-surface .smoke-review-node { min-width: 0; padding: 12px 14px 10px; margin-bottom: 18px;
   border: 1px solid var(--line); border-radius: var(--r); box-shadow: var(--sh1);
-  scroll-margin-top: calc(var(--header-h) + var(--banner-h) + 60px);
+  scroll-margin-top: calc(var(--header-h) + var(--banner-h) + var(--smoke-strip-h) + 8px);
   /* The active surface is lit from above: a faint ember glow
      pooled at its head over the panel gradient — depth from light,
      not from another border. */
   background:
     radial-gradient(640px 210px at 50% -130px, rgba(239, 124, 57, .11), transparent 70%),
     linear-gradient(180deg, var(--panel-top), var(--panel) 220px); }
-.smoke-surface .smoke-view { scroll-margin-top: calc(var(--header-h) + var(--banner-h) + 60px); }
+.smoke-surface .smoke-view { scroll-margin-top: calc(var(--header-h) + var(--banner-h) + var(--smoke-strip-h) + 8px); }
 /* Rows, cells and grouping folds carry the same scroll-margin
    treatment (issue #1042): a programmatic jump to a case lands its
-   title below the collapsed sticky strip (which ends ~188px under
-   the header), never parked underneath it. Manual rests are the
-   reader's own; the page's own jumps are the page's fault. */
+   title below the sticky strip, never parked underneath it. Manual
+   rests are the reader's own; the page's own jumps are the page's
+   fault. The margin is re-derived from the strip it must clear
+   (issue #1050): the old +188px constant was calibrated to a strip
+   that has since grown by the rounds' own words, and the jumps
+   parked their titles behind it again. Every margin on the
+   surface now reads the strip's measured height
+   (--smoke-strip-h, published by the surface's script from the
+   top area itself), so the margin tracks the strip through its
+   states instead of naming a height that stops being true. */
 .smoke-surface .smoke-row, .smoke-surface .compare-cell,
 .smoke-surface .smoke-cat, .smoke-surface .smoke-group {
-  scroll-margin-top: calc(var(--header-h) + var(--banner-h) + 188px); }
+  scroll-margin-top: calc(var(--header-h) + var(--banner-h) + var(--smoke-strip-h) + 8px); }
 .smoke-surface .smoke-review-progress { margin: 8px 0 0; }
 .smoke-surface .smoke-review-working { margin-top: 10px; }
 .smoke-surface .smoke-review-item .smoke-pair.eq .smoke-img { height: 300px; object-fit: cover; }
@@ -337,7 +351,7 @@
 /* A group inside the node is a section of the working area, not a
    card: a rule above it, its summary in the node's voice. */
 .smoke-surface .smoke-review-group { border-top: 1px solid var(--line); margin-top: 10px; padding-top: 8px;
-  scroll-margin-top: calc(var(--header-h) + var(--banner-h) + 8px); }
+  scroll-margin-top: calc(var(--header-h) + var(--banner-h) + var(--smoke-strip-h) + 8px); }
 .smoke-surface .smoke-review-group > summary { font-weight: 600; color: var(--ink); cursor: pointer; }
 .smoke-surface .smoke-review-group-actions { margin-top: 10px; border-top: 1px solid var(--line); padding-top: 10px; }
 .smoke-surface .smoke-group-member { border-top: 1px solid var(--line); margin-top: 10px; padding-top: 8px; }
