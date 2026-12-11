@@ -4984,6 +4984,7 @@ def real_mode_scenario(p, browser, game: Path, shots: Path, tag: str, runs: list
         # screen.
         assert "owed a run" in line, line
         assert "still to run" not in line, line
+        spa_open_status(pg)
         assert "still to run" in pg.locator(".smoke-verdict").inner_text()
         pg.screenshot(path=str(shots / "58-smoke-status-blocked.png"), full_page=True)
 
