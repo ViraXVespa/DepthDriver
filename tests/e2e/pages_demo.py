@@ -38,18 +38,7 @@ except ImportError:
     )
     sys.exit(2)
 
-# Words that mean a screen leaked internals. Hidden "Details" panels are left out on purpose.
-TECH = re.compile(r"\.png\b|\.glb\b|\.json\b|\bwip/|\bhard\b|\bsoft\b|\bnot_wired\b|\bundefined\b|\bnull\b|\[object|[{}]")
-
-# The same action-id net as e2e.py: ids must reach screens as their labels.
-# Ids that are also ordinary words in the studio's own copy stay out — a
-# leaked list still trips on the ids around them.
-from depthdriver.core import catalog, chain  # noqa: E402
-
-_PLAIN_ID_WORDS = {"body", "edit", "export", "frame", "generate", "icon", "mesh", "outline", "pixel", "preview",
-                   "proportion", "reference", "review", "rig", "sheet", "smooth", "sound", "tile", "tune", "variant", "wang"}
-_ID_WORDS = sorted((set(catalog.actions()) | set(chain.kinds())) - _PLAIN_ID_WORDS)
-TECH_IDS = re.compile(r"\b(" + "|".join(re.escape(w) for w in _ID_WORDS) + r")\b")
+from tests.screen_scan import TECH, TECH_IDS, visible_text  # noqa: E402
 
 
 def retry(fn, *, attempts=3):
@@ -88,18 +77,7 @@ class Run:
 
     def check(self, pg, name: str) -> None:
         pg.wait_for_timeout(250)
-        # The pruned clone is attached off-screen before its innerText is
-        # read: a detached clone has no layout, so its innerText glues
-        # block neighbours together and \\b-bounded tech words (null,
-        # .png at an edge) slip past the scan (#529).
-        plain = pg.evaluate("""() => { const src = document.querySelector('#view');
-            const v = src.cloneNode(true);
-            v.querySelectorAll('details.details, details.card.details').forEach(d => d.remove());
-            v.style.cssText = 'position:absolute; left:-99999px; top:0; opacity:0; pointer-events:none; width:' + src.clientWidth + 'px;';
-            document.body.appendChild(v);
-            const t = v.innerText;
-            v.remove();
-            const s = document.querySelector('#sheet'); return [t, s.hidden ? '' : s.innerText, document.querySelector('#title').innerText].join('\\n'); }""")
+        plain = visible_text(pg)
         bad = TECH.findall(plain)
         if bad:
             raise AssertionError(f"technical words on {name}: {sorted(set(bad))}")
