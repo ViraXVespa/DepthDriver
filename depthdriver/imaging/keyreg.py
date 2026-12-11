@@ -240,6 +240,19 @@ def _unmeasured_problem(gate_words: str, line: str, why: str, parts,
             f"route is used, the whole set must read the line by that one route")
 
 
+def _basis_family(basis) -> str | None:
+    """The family one silhouette basis belongs to: `alpha` is its
+    own — the silhouette is the picture's transparency. `plate` and
+    `plate-ring` are one family: both read the silhouette as colour
+    standing off the plate's background, the ring being the same
+    measurement with the background referenced to the border ring
+    instead of the corner pixel (the guide checker's #1141 read). A
+    row that states no basis makes no claim — None."""
+    if basis is None:
+        return None
+    return "alpha" if basis == "alpha" else "plate"
+
+
 def _basis_problem(line: str, parts, measure_words: list[str]) -> str:
     """One residual line read on two silhouette bases, as a gate
     problem: the bases named, no deviation computed, the remedy
@@ -257,11 +270,12 @@ def _basis_problem(line: str, parts, measure_words: list[str]) -> str:
                 if len(measure_words) > 1 else measure_words[0])
     return (f"the {line} line is unmeasured after registration: {listing} — "
             f"a residual subtracts a re-measurement from the master's measurement, "
-            f"and readings of one line taken on different silhouette bases are "
-            f"different measurements of the figure, so no deviation is computed "
-            f"for {measures}, the measures that hang on that line. To measure it, "
-            f"read the whole comparison on one basis — the master and the keys "
-            f"all on their plates, or all keyed to transparency")
+            f"and readings of one line taken on different silhouette bases — one "
+            f"on the picture's transparency, the other on colour standing off a "
+            f"plate — are different measurements of the figure, so no deviation "
+            f"is computed for {measures}, the measures that hang on that line. "
+            f"To measure it, read the whole comparison on one basis — the master "
+            f"and the keys all on their plates, or all keyed to transparency")
 
 
 def _frames(frames) -> list[Image.Image]:
@@ -597,11 +611,11 @@ def check_tables(before: list[dict], after: list[dict] | None, master_row: dict,
     deviation no drawing could close (issue #1134). The residual
     gate adds one more consistency to the same rule: the master's
     reading and the registered keys' re-readings must stand on one
-    silhouette basis (`basis` on every landmark row) — a line read
-    on a plate silhouette and on an alpha silhouette is two
-    different measurements of the figure even at the same route,
-    and their difference is a property of the bases, not of the
-    drawings (issue #1147).
+    silhouette basis family (`basis` on every landmark row) — a line
+    read on the picture's transparency and on colour standing off a
+    plate is two different measurements of the figure even at the
+    same route, and their difference is a property of the bases, not
+    of the drawings (issue #1147).
 
     Returns the per-check Verify piece {ok, measurements, problems,
     note}; a problem names its measure, its numbers, and every
@@ -663,15 +677,19 @@ def check_tables(before: list[dict], after: list[dict] | None, master_row: dict,
                 else:
                     # The residual subtracts re-measurements from the
                     # master's measurement, so the readings must stand
-                    # on one silhouette basis as well as one route: a
-                    # line read on a plate silhouette and the same line
-                    # read on an alpha silhouette are two different
-                    # measurements of the figure, and their difference
-                    # is a property of the bases, not of the drawings.
-                    # A row that states no basis makes no claim and
-                    # never by itself makes two readings inconsistent.
-                    bases = ({master_row.get("basis")}
-                             | {r.get("basis") for r in live_after}) - {None}
+                    # on one silhouette basis family as well as one
+                    # route: a line read on the picture's transparency
+                    # and the same line read as colour standing off a
+                    # plate are two different measurements of the
+                    # figure, and their difference is a property of
+                    # the bases, not of the drawings. (The plate reads
+                    # — corner- and ring-referenced — are one family:
+                    # the same measurement with two references for the
+                    # background.) A row that states no basis makes no
+                    # claim and never by itself makes two readings
+                    # inconsistent.
+                    bases = ({_basis_family(master_row.get("basis"))}
+                             | {_basis_family(r.get("basis")) for r in live_after}) - {None}
                     if len(bases) > 1:
                         residual_state[line] = "unmeasured"
                         parts = ([("the master", master_row.get(f"{line}_src"))]
