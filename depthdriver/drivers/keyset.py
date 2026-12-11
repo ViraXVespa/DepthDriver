@@ -28,11 +28,21 @@ The loop, per pose:
    through keyreg's landmark-table interface (`keyreg.landmarks` /
    `keyreg.row` — the same rows `check_tables` gates), so the gate
    inherits the landmark reader's accuracy as the reader improves
-   (issue #1105) without this loop changing.
+   (issue #1105) without this loop changing. The comparison itself
+   follows the provenance rule both gates share: a measure is
+   compared only where the two keys read its lines the same
+   measured way — a line either key read as a fallback estimate,
+   or the two read by different routes, is *unmeasured* for that
+   drawing, named as its blocker with the remedy, and no deviation
+   is computed from it (issue #1134: a pinch-measured master
+   against fallback hips minted a phantom deviation that exhausted
+   every pose of the loop's first live run).
 4. **Redraw on a miss** — a new seed on the same conditioned guide,
    the better drawing kept, the worse discarded — up to the attempt
    budget. A pose whose drawings all miss keeps its best drawing and
-   is *named* in the result; it is never quietly passed.
+   is *named* in the result; it is never quietly passed. A pose
+   blocked on an unmeasured line is named for that, not for a
+   deviation its drawings never had.
 
 When every pose is drawn, the finished set faces the proportion gate
 itself (`keyreg.check_proportions`: the spread of the set as
@@ -79,6 +89,9 @@ def _master_row(master, frame_height: int) -> dict:
         row = keyreg.row(0, int(master["crown"]), int(master["shoulder"]),
                          int(master["hip"]), int(master["sole"]), frame_height)
         row["sole_cx"] = master.get("sole_cx")
+        for line in ("shoulder", "hip"):
+            if master.get(f"{line}_src") is not None:
+                row[f"{line}_src"] = master[f"{line}_src"]
         return row
     if isinstance(master, Image.Image):
         row = keyreg.landmarks(master)
@@ -89,15 +102,64 @@ def _master_row(master, frame_height: int) -> dict:
                      "(crown, shoulder, hip, sole)")
 
 
-def _deviations(row: dict | None, mrow: dict, band: float) -> tuple[float, list[str]]:
+def _unmeasured_words(line: str, drawing_src, master_src, why: str) -> str:
+    """One line a drawing cannot be compared on, in plain words: the
+    line named as the pose's blocker, the two routes named, no
+    deviation computed, the remedy stated."""
+    if why == "fallback":
+        if drawing_src == "fallback":
+            return (f"the {line} line is unmeasured for this drawing: the drawing's "
+                    f"{line} line is a fallback estimate — a fixed share of the "
+                    f"figure's height, not a measurement — while the master's was "
+                    f"measured (by {master_src}), so no deviation is computed for "
+                    f"the measures that hang on it. Supply the figure's feature "
+                    f"colours for the {line} line, or a drawing whose silhouette "
+                    f"lets the width profile read the {line}, and the line will "
+                    f"be measured on both")
+        return (f"the {line} line is unmeasured for this drawing: the master's "
+                f"{line} line is a fallback estimate — a fixed share of the "
+                f"figure's height, not a measurement — while the drawing's was "
+                f"measured (by {drawing_src}), so no deviation is computed for "
+                f"the measures that hang on it. Take the master from a key whose "
+                f"{line} line is measured, or supply the figure's feature "
+                f"colours for the {line} line, and the line will be measured "
+                f"on both")
+    return (f"the {line} line is unmeasured for this drawing: the master read it "
+            f"by {master_src} and the drawing by {drawing_src}, and readings "
+            f"from different routes are not subtracted from each other, so no "
+            f"deviation is computed for the measures that hang on it. Supply "
+            f"the figure's feature colours for the {line} line so both keys "
+            f"read it by that route, or neither, and the line will be compared")
+
+
+def _deviations(row: dict | None, mrow: dict,
+                band: float) -> tuple[float, list[str], list[str]]:
     """One drawing's landmark row against the master's: the worst
-    deviation across the four shares, and a plain-words problem per
-    measure past the band. A drawing with no figure deviates fully."""
+    deviation across the comparable shares, a plain-words problem
+    per measure past the band, and the lines that cannot be compared
+    at all. A measure is compared only where the two keys read its
+    lines the same measured way (`keyreg.line_state`) — a fallback
+    estimate on either side, or two different measured routes, makes
+    the line unmeasured for this drawing: named as the blocker,
+    never as a deviation, so a pose cannot exhaust its attempts
+    chasing a difference between routes (issue #1134). A drawing
+    with no figure deviates fully."""
     if row is None:
-        return 1.0, ["the drawing shows no figure to measure"]
+        return 1.0, ["the drawing shows no figure to measure"], []
+    blocked: set[str] = set()
+    unmeasured: list[str] = []
+    for line in ("shoulder", "hip"):
+        state, why = keyreg.line_state([row.get(f"{line}_src"),
+                                        mrow.get(f"{line}_src")])
+        if state == "unmeasured":
+            blocked.add(line)
+            unmeasured.append(_unmeasured_words(line, row.get(f"{line}_src"),
+                                                mrow.get(f"{line}_src"), why))
     worst = 0.0
     problems: list[str] = []
     for key, words in _MEASURES:
+        if any(line in blocked for line in keyreg.MEASURE_LINES[key]):
+            continue
         dev = abs(row[key] - mrow[key])
         worst = max(worst, dev)
         if dev > band:
@@ -105,14 +167,19 @@ def _deviations(row: dict | None, mrow: dict, band: float) -> tuple[float, list[
                             f"{row[key]:.1%} against the master's {mrow[key]:.1%} — a "
                             f"deviation of {dev * 100:.1f} points against a band of "
                             f"{band * 100:.1f} points")
-    return worst, problems
+    return worst, problems, unmeasured
 
 
-def _score(guide_check: dict, worst_dev: float, dev_problems: list[str]) -> tuple:
-    """How drawings of one pose rank: proportion-true first, then
-    guide-true, then the guide agreement, then the smaller landmark
-    deviation. Deterministic, so a tie keeps the earlier drawing."""
-    return (0 if dev_problems else 1, 1 if guide_check["ok"] else 0,
+def _score(guide_check: dict, worst_dev: float, dev_problems: list[str],
+           unmeasured: list[str]) -> tuple:
+    """How drawings of one pose rank: a drawing measured and true
+    first, then one measured and missing (its numbers are real),
+    then one that could not be measured on a line at all; within a
+    state, guide-true first, then the guide agreement, then the
+    smaller landmark deviation. Deterministic, so a tie keeps the
+    earlier drawing."""
+    state = 0 if unmeasured else (1 if dev_problems else 2)
+    return (state, 1 if guide_check["ok"] else 0,
             float(guide_check.get("iou") or 0.0), -worst_dev)
 
 
@@ -182,19 +249,24 @@ def generate_keyset(poses, *, master, generate, attempts: int = DEFAULT_ATTEMPTS
                 drawing = drawing.resize(guide_c.size, Image.LANCZOS)
             check = guidecheck.check_guide(guide_c, drawing)
             row = keyreg.landmarks(drawing)
-            worst, dev_problems = _deviations(row, mrow, band)
+            worst, dev_problems, unmeasured = _deviations(row, mrow, band)
             tries.append({"seed": attempt_seed, "guide_ok": bool(check["ok"]),
                           "iou": check.get("iou"), "guide_message": check["message"],
                           "landmarks": row, "deviation": round(worst, 4),
-                          "problems": dev_problems})
-            score = _score(check, worst, dev_problems)
+                          "problems": dev_problems, "unmeasured": unmeasured})
+            score = _score(check, worst, dev_problems, unmeasured)
             if best is None or score > best[0]:
                 best = (score, drawing, tries[-1])
-            if not dev_problems and check["ok"]:
+            if not dev_problems and not unmeasured and check["ok"]:
                 break
         kept = best[2]
-        pose_ok = not kept["problems"] and kept["guide_ok"]
-        if not pose_ok:
+        pose_ok = not kept["problems"] and not kept["unmeasured"] and kept["guide_ok"]
+        if kept["unmeasured"]:
+            problems.append(f"pose {name!r} could not be measured against the "
+                            f"master's skeleton in {len(tries)} "
+                            f"{'try' if len(tries) == 1 else 'tries'}: "
+                            + "; ".join(kept["unmeasured"] + kept["problems"]))
+        elif not pose_ok:
             why = kept["problems"] or [f"the drawing does not keep its guide: "
                                        f"{kept['guide_message']}"]
             problems.append(f"pose {name!r} could not be drawn on the master's "
@@ -202,7 +274,8 @@ def generate_keyset(poses, *, master, generate, attempts: int = DEFAULT_ATTEMPTS
                             f"{'try' if len(tries) == 1 else 'tries'}: "
                             + "; ".join(why))
         records.append({"name": name, "ok": pose_ok, "attempts": tries,
-                        "kept_seed": kept["seed"], "landmarks": kept["landmarks"]})
+                        "kept_seed": kept["seed"], "landmarks": kept["landmarks"],
+                        "unmeasured": kept["unmeasured"]})
         keys.append(best[1])
 
     set_check = keyreg.check_proportions(keys, master=mrow, max_spread=band)
@@ -224,7 +297,11 @@ def generate_keyset(poses, *, master, generate, attempts: int = DEFAULT_ATTEMPTS
                         "every drawing fitted back onto its conditioned guide "
                         "(silhouette, bounding box, centroid)",
                         "every drawing's landmarks (crown, shoulder, hip, sole) "
-                        "against the master's, measured inside the loop",
+                        "against the master's, measured inside the loop — a line "
+                        "compared only where both keys read it the same measured "
+                        "way; a line either key read as a fallback estimate, or "
+                        "by a different route, is reported unmeasured, never as "
+                        "a deviation",
                         "the finished set through the proportion gate: the spread "
                         "as generated and the post-registration residuals"],
             "message": message, "problems": problems,
