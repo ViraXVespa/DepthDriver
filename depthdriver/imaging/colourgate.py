@@ -371,7 +371,7 @@ def correct_colours(im: Image.Image, colours) -> tuple[Image.Image, dict]:
     out = Image.fromarray(np.dstack([rgb, alpha]).astype(np.uint8), "RGBA")
     after = check_colours(out, assigns)
     bm, am = before["measurements"], after["measurements"]
-    fixed = [r["name"] for b, a in zip(bm["assignments"], am["assignments"])
+    fixed = [b["name"] for b, a in zip(bm["assignments"], am["assignments"])
              if not b["ok"] and a["ok"]]
     standing = [r["name"] for r in am["assignments"] if not r["ok"]]
     if after["ok"]:
