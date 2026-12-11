@@ -2931,6 +2931,23 @@ class TerritoryCaseTests(unittest.TestCase):
     under the judge as it now stands. The old value is kept
     below as PRE_1137_ACTION_FINGERPRINTS so that read is
     pinned too.
+
+    The twenty-fourth move is one case's, and it is the strip
+    judge's code that moved again: action:flatanim (issue
+    #1149). The landmark reader the strip judge reads through
+    (imaging/keyreg) learned to match a feature's colours as
+    colour classes and hue windows beside exact tones — the
+    remedy the key-set loop's unmeasured text prescribes,
+    which a generated drawing's drifted tones had made
+    undeliverable as exact tones. The judge supplies no
+    features, so its reads are what they were; but a case's
+    judge part carries the judge's code, not only its
+    behaviour, so flatanim's fingerprint moved and no other
+    case's did — the strip judge reads no other baseline case.
+    The entry the laptop holds under the old one reads stale
+    and is owed one re-run under the judge as it now stands.
+    The old value is kept below as
+    PRE_1149_ACTION_FINGERPRINTS so that read is pinned too.
     """
 
     PIECE_ID = "action:generate@customization/piece"
@@ -3055,7 +3072,7 @@ class TerritoryCaseTests(unittest.TestCase):
         'action:sound': '63086d32c2dbbd9e',
         'action:preview': '796930da7110584a',
         'action:smooth': 'be9cb434a1ffa3ff',
-        'action:flatanim': 'fb0ebdb822eb4ae5',
+        'action:flatanim': '47aaf01e623fe44a',
         'action:cutout': '398193c9e88584c6',
         'action:i2v': '249e3b6ed846ac4b',
         'action:pixel': '4c0980de0295839f',
@@ -3113,6 +3130,20 @@ class TerritoryCaseTests(unittest.TestCase):
     # value is kept here.
     PRE_1092_ACTION_FINGERPRINTS = {
         'action:flatanim': 'fa60ef726fb62258',
+    }
+
+    # The fingerprint action:flatanim carried until the #1149
+    # colour-class feature matching changed the strip judge's
+    # code (imaging/keyreg's feature read learned to match
+    # colour classes and hue windows beside exact tones; the
+    # judge supplies no features, so its verdicts are
+    # unchanged): an entry the laptop recorded under this
+    # reads stale under the new derivation and is owed one
+    # re-run under the judge as it now stands (see the class
+    # docstring). No other baseline case is read by the strip
+    # judge, so no other value is kept here.
+    PRE_1149_ACTION_FINGERPRINTS = {
+        'action:flatanim': 'fb0ebdb822eb4ae5',
     }
 
     # The fingerprint action:flatanim carried until the #1137
@@ -3660,6 +3691,23 @@ class TerritoryCaseTests(unittest.TestCase):
         that judge reads, even when the judge never turns the new
         gate on."""
         old = self.PRE_1137_ACTION_FINGERPRINTS
+        doc = {"schema": ledger_mod.SCHEMA, "cases": {
+            "action:flatanim": self._entry(old["action:flatanim"], "pass")}}
+        self.assertEqual(ledger_mod.validate_doc(doc), [])
+        cov = coverage_mod.coverage(doc)
+        self.assertEqual(cov["cases"]["action:flatanim"], "stale")
+
+    def test_the_flatanim_entry_recorded_before_the_1149_feature_classes_reads_stale(self):
+        """The same designed read for the twenty-fourth move: the
+        laptop's action:flatanim entry was recorded under the strip
+        judge before its landmark reader learned to match feature
+        colours as colour classes and hue windows, so under the new
+        derivation it reads stale and the case is owed one re-run
+        under the judge as it now stands — the fourteenth move's
+        rule, that a change to a judge's code re-proves the cases
+        that judge reads, even when the judge never supplies a
+        feature."""
+        old = self.PRE_1149_ACTION_FINGERPRINTS
         doc = {"schema": ledger_mod.SCHEMA, "cases": {
             "action:flatanim": self._entry(old["action:flatanim"], "pass")}}
         self.assertEqual(ledger_mod.validate_doc(doc), [])
