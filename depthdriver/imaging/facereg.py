@@ -38,6 +38,17 @@ shape with the numbers published.
   derivation the pose-variant generation path uses for a subject's
   face reference when the subject's pool holds no face close of its
   own.
+* **The basis** — every read publishes the silhouette basis it
+  stands on (`guidecheck.silhouette`: `alpha`, `plate` or
+  `plate-ring`, the reference colour, the silhouette's share of
+  the frame), and the check records the master's basis and each
+  key's, flagging any comparison that crosses bases. A basis is
+  part of the verdict, never a silent property of the file: the
+  read this module replaced rested an opaque plate's whole
+  silhouette on one corner pixel, so the same character read 11
+  features on the master plate and 1 on a key whose corner pixel
+  sat atypically far from its own near-flat background — the
+  collapse looked like a property of the drawing (issue #1141).
 
 The check reads front-ish faces in pixel-drawn keys; a turned head
 has no layout to read and is named unreadable, not judged — the
@@ -52,7 +63,7 @@ from depthdriver.core.notproven import FACEREG_NOT_PROVEN, not_proven
 
 from . import keyreg
 from ._mask import components, flood_border
-from .guidecheck import _mask
+from .guidecheck import _mask, silhouette
 
 # The face's own rows inside the head band: from this share of the
 # head's height (below the hair mass's crown) to the band's bottom,
@@ -230,9 +241,12 @@ def _features(zone_rgb: np.ndarray, zone_mask: np.ndarray) -> list[dict]:
 
 def face_read(im: Image.Image) -> dict | None:
     """One key's face, read: the zone box and its shares of the
-    figure, the feature layout, the palette signature, and the
-    normalised thumbnail (a THUMB_SIDE² list of 0..1 greys). None
-    when the picture holds no figure to read a face from."""
+    figure, the feature layout, the palette signature, the
+    normalised thumbnail (a THUMB_SIDE² list of 0..1 greys), and
+    the `basis` the read stands on — the silhouette's kind
+    (`alpha`, `plate` or `plate-ring`), the background colour it
+    was referenced to, and the silhouette's share of the frame.
+    None when the picture holds no figure to read a face from."""
     rgba = im.convert("RGBA")
     row = keyreg.landmarks(rgba)
     if row is None:
@@ -240,6 +254,7 @@ def face_read(im: Image.Image) -> dict | None:
     box = _zone(rgba, row)
     if box is None:
         return None
+    _silhouette, basis = silhouette(rgba)
     x0, y0, x1, y1 = box
     zone = rgba.crop(box)
     zone_rgb = np.asarray(zone.convert("RGB")).astype(int)
@@ -251,6 +266,7 @@ def face_read(im: Image.Image) -> dict | None:
     grey = _thumb_array(zone)
     height = row["height_px"]
     return {"box": [x0, y0, x1, y1],
+            "basis": basis,
             "box_w_share": round((x1 - x0) / height, 4),
             "box_h_share": round((y1 - y0) / height, 4),
             "features": _features(zone_rgb, zone_mask),
@@ -325,6 +341,12 @@ def check_faces(frames, *, master=None, max_move: float | None = None,
       was pasted, not drawn: it is named as copied, because a copied
       face certifies nothing about the generation holding a face.
 
+    Every read names its silhouette basis in the measurements; a
+    key read on a different basis than the master's is marked
+    `cross_basis` in its comparison, and the verdict's `note`
+    names the crossing — flagged, never silent, and not a failure
+    on its own: both bases are valid reads of the same face.
+
     Returns the per-check Verify piece {ok, measurements, problems,
     note}; a problem names its key and its numbers."""
     ims = keyreg._frames(frames)
@@ -342,11 +364,13 @@ def check_faces(frames, *, master=None, max_move: float | None = None,
             "palette": PALETTE_MAX_DIST if max_palette is None else float(max_palette),
             "thumb": THUMB_MAX_DIFF if max_thumb is None else float(max_thumb)}
     reads = measure(ims)
+    master_basis = mread["basis"]
     mbox = tuple(mread["box"])
     mthumb = _thumb_array(ims[midx].convert("RGBA").crop(mbox)) if midx is not None \
         else _thumb_array(master.convert("RGBA").crop(mbox))
     problems: list[str] = []
     comparisons: list[dict] = []
+    crossed: list[str] = []
     for read in reads:
         i = read["index"]
         if read.get("empty"):
@@ -362,7 +386,11 @@ def check_faces(frames, *, master=None, max_move: float | None = None,
         copy_stats = (round(float(d.mean()), 4),
                       round(float((d <= 2 / 255).mean()), 4))
         cmp = _compare(read, mread, copy_stats)
-        comparisons.append({"index": i, **cmp})
+        cross_basis = read["basis"]["kind"] != master_basis["kind"]
+        comparisons.append({"index": i, "basis": read["basis"]["kind"],
+                            "cross_basis": cross_basis, **cmp})
+        if cross_basis:
+            crossed.append(f"key {i + 1} (a {read['basis']['kind']} silhouette)")
         if cmp["copied"]:
             problems.append(
                 f"key {i + 1}'s face is the master's face copied pixel for pixel "
@@ -400,12 +428,20 @@ def check_faces(frames, *, master=None, max_move: float | None = None,
                 f"stands {read['box_h_share']:.2f} of the figure's height against "
                 f"the master's {mread['box_h_share']:.2f} (a shift of "
                 f"{cmp['box_h_shift']:.0%}; the band is {FACE_BOX_MAX_SHIFT:.0%})")
+    note = None
+    if crossed:
+        note = ("This verdict crosses silhouette bases: "
+                + ", ".join(crossed)
+                + f" against the master's {master_basis['kind']} silhouette. "
+                "Each read's basis is named in its measurements; a comparison "
+                "across bases is flagged here rather than passed over silently.")
     return {"ok": not problems,
             "measurements": {"keys": reads, "comparisons": comparisons,
                              "band": band, "master_index": midx,
+                             "master_basis": master_basis,
                              "master": {k: v for k, v in mread.items() if k != "thumb"}},
             "problems": problems,
-            "note": None}
+            "note": note}
 
 
 def faces_report(frames, *, master=None, max_move: float | None = None,
@@ -424,13 +460,19 @@ def faces_report(frames, *, master=None, max_move: float | None = None,
     else:
         message = ("The keys do not hold one drawn face: "
                    + "; ".join(check["problems"]) + ".")
+    if check["note"]:
+        message += " " + check["note"]
     return {"ok": check["ok"], "fail": not check["ok"],
             "checked": ["each key's face read from its head band: feature layout, "
                         "palette signature, normalised thumbnail",
                         "feature layout, palette and likeness of every key's face "
                         "against the master's, each gated on its band",
                         "pixel identity of every key's face against the master's — "
-                        "a copied face fails as a copy, not as a hold"],
+                        "a copied face fails as a copy, not as a hold",
+                        "the silhouette basis of the master's read and of every "
+                        "key's — a comparison across bases is flagged in the "
+                        "verdict, never silent"],
             "message": message, "keys": m["keys"], "comparisons": m["comparisons"],
             "band": m["band"], "master_index": m["master_index"],
+            "master_basis": m["master_basis"], "note": check["note"],
             "notProven": not_proven(FACEREG_NOT_PROVEN)}

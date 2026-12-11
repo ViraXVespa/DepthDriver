@@ -1023,7 +1023,8 @@ def t_key_figure(a):
     im = imgio.load(a.image)
     out, stats = figurekey.key_figure(im, parse_color(a.ground) if a.ground else None,
                                       _colour_spec_arg(a.protect), tol=a.tol,
-                                      keep_share=a.keep_share)
+                                      keep_share=a.keep_share,
+                                      enclose=a.enclose, dark_ceiling=a.dark_ceiling)
     stats["outputs"] = [_save(out, _out(a, a.image, "figure"))]
     return stats
 
@@ -1039,6 +1040,13 @@ def _setup_key_figure(p):
        help="Manhattan distance from the ground above which a pixel seeds as not-ground")
     _a(p, "--keep-share", type=float, default=0.02,
        help="components at least this share of the largest component's size are kept")
+    _a(p, "--enclose", action="store_true",
+       help="the enclosure route: the --protect colours are locators, not discriminators — "
+            "for a figure standing in scenery wearing its own colours; dark pixels enclosed "
+            "in the region the locators trace are figure, the same colours outside stay "
+            "ground, and where no enclosure can be established the route refuses by name")
+    _a(p, "--dark-ceiling", type=int, default=46,
+       help="enclosure route: a pixel is dark when its brightest channel is at most this (0-255)")
     _out_flag(p)
 
 
