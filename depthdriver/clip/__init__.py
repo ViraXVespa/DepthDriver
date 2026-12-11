@@ -1,4 +1,5 @@
 """Video clip tools (ffmpeg): trim, join, caption, before/after, framing, and export sized for posting.
+A join also publishes its interval manifest beside the output, and `verify` checks a joined clip against it.
 
 ffmpeg is an optional external program, not a Python package. Nothing else in DepthDriver needs it; a clip tool that
 runs without it raises ``NeedsFFmpeg`` (``dd clip`` prints the message and exits 3). Point DepthDriver at a copy that

@@ -99,6 +99,16 @@ POSEVAR_NOT_PROVEN = [
     "Whether identity holds beyond proportions — the face and costume are the edit route's to carry; no gate here reads them.",
 ]
 
+# The colour gate and correction (imaging/colourgate.py): a generated
+# sprite's locked colours measured against canon, and moved by their
+# measured delta.
+COLOURGATE_NOT_PROVEN = [
+    "Whether the canon colour itself is right — the gate measures the sprite against the canon it is given; a wrong canon makes a faithfully corrected sprite wrong in canon's image.",
+    "Whether the selected pixels are the feature the assignment names — the selection is a colour window, so another feature wearing the same window is measured and corrected with it, and the named feature redrawn outside the window is reported absent.",
+    "Whether a colour that lands inside its band reads as the locked colour on the staged frame, beside the sprite's other colours and the scene's light — the gate measures the sprite's own pixels, in isolation, at the size it is given.",
+    "Whether the median is the colour a person sees — a selection split between two clusters (a feature and its shading, or two features in one window) medians between them; the share and the pixel count are published so a split selection can be spotted, but the gate does not split it.",
+]
+
 # The marker gate (imaging/markergate.py): a generated subject sprite
 # checked against its subject's locked markers at its staged size.
 MARKERGATE_NOT_PROVEN = [
