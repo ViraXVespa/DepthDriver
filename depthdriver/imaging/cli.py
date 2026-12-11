@@ -391,7 +391,7 @@ def _setup_markers(p):
     _a(p, "--staged", help="the size the sprite will be staged at, WxH (default: the picture's own size)")
 
 
-def _colour_arg(text):
+def _colour_spec_arg(text):
     """A colour spec from the command line: JSON (a class name, a
     list of names, or an HSV window) or a bare comma-separated list
     of class names."""
@@ -408,8 +408,8 @@ def _colour_arg(text):
 def t_anchors(a):
     from . import anchors
     frames = [imgio.load(p) for p in a.images]
-    report = anchors.anchors_report(frames, skin=_colour_arg(a.skin),
-                                    prop=_colour_arg(a.prop))
+    report = anchors.anchors_report(frames, skin=_colour_spec_arg(a.skin),
+                                    prop=_colour_spec_arg(a.prop))
     for key, path in zip(report["keys"], a.images):
         key["file"] = path
     return report
@@ -467,7 +467,7 @@ def _setup_prop_set(p):
     _a(p, "--station-band", type=float, default=0.0, help="band for a station in the assembled whole (0 = the default, 0.12)")
 
 
-def _colour_arg(text):
+def _rgb_arg(text):
     """One prop colour as an (r, g, b) tuple: '#rrggbb' or 'r,g,b'."""
     text = str(text).strip()
     if text.startswith("#"):
@@ -484,14 +484,14 @@ def _colour_arg(text):
 def _prop_from_args(a, master):
     """The prop naming from the CLI flags, or None when no prop
     colours were given (the check then gates proportions only)."""
-    head = [_colour_arg(t) for t in a.prop_head or []]
+    head = [_rgb_arg(t) for t in a.prop_head or []]
     for point in a.prop_sample or []:
         x, _, y = str(point).partition(",")
         head.append(tuple(master.convert("RGB").getpixel((int(x), int(y)))))
     if not head:
         return None
     return {"name": a.prop_name or "prop", "head": head,
-            "handle": [_colour_arg(t) for t in a.prop_handle or []] or None,
+            "handle": [_rgb_arg(t) for t in a.prop_handle or []] or None,
             "tol": a.prop_tol or 0}
 
 
