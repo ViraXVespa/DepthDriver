@@ -225,6 +225,29 @@ def _palette(ctx, im, colors):
     return {"colors_used": pal.count_colors(im), "dominant": [{"color": imgio.hex_of(c), "percent": p} for c, p in pal.dominant(im, colors)]}
 
 
+@op("colour-fix", "Correct a sprite's locked colours", "Move a generated sprite's locked colours onto their canon: each failing colour assignment's selected pixels are rotated by their measured hue delta, shifted by their saturation delta and scaled by their value ratio — scoped to the assignment's own colour window, the production hand-remap as an operation — and the corrected picture is re-gated, so it carries its post-correction verdicts as facts. An assignment whose colour is absent is reported uncorrected, never invented. The assignment list is data: the colours setting is the list as JSON (the same shape a subject record carries). No model is used.", G, [
+    P("colours", "text", required=True, help="the locked colour assignments as JSON: [{name, select, canon, band?}, ...]")], takes="pictures", cli="dd img colour-fix")
+def _colour_fix(ctx, ims, colours):
+    import json as _json
+    from depthdriver.imaging import colourgate
+    try:
+        cols = colourgate.load_spec(_json.loads(colours))
+        fixed = [colourgate.correct_colours(im, cols) for im in ims]
+    except (ValueError, TypeError) as exc:
+        raise OpError(str(exc)) from None
+    out = [im for im, _report in fixed]
+    reports = [report for _im, report in fixed]
+    if len(reports) == 1:
+        return OpResult(out, reports[0], reports[0]["ok"])
+    ok = all(r["ok"] for r in reports)
+    return OpResult(out, {"ok": ok, "fail": not ok,
+                          "message": (f"{sum(r['ok'] for r in reports)} of "
+                                      f"{len(reports)} sprite(s) land every "
+                                      "locked colour after correction."),
+                          "sprites": reports,
+                          "notProven": reports[0]["notProven"]}, ok)
+
+
 # ---------------------------------------------------------------- key and tiles
 G = "Key and tiles"
 
@@ -610,6 +633,26 @@ def _markers(ctx, ims, markers, staged):
     return {"ok": ok, "fail": not ok,
             "message": (f"{sum(r['ok'] for r in reports)} of {len(reports)} sprite(s) "
                         "carry every declared marker at the staged size."),
+            "sprites": reports,
+            "notProven": reports[0]["notProven"]}
+
+
+@op("colours", "Gate a sprite's locked colours", "Check a generated sprite against its subject's locked colour assignments — named features with the canon colour each must wear: the median hue (circular, around canon), saturation and value of each assignment's selected pixels are measured against canon, and a delta outside the assignment's stated band fails it in plain words with both numbers; a locked colour not present to measure fails as absent. The assignment list is data: the colours setting is the list as JSON (the same shape a subject record carries). The correction is the colour-fix op. No model is used.", G, [
+    P("colours", "text", required=True, help="the locked colour assignments as JSON: [{name, select, canon, band?}, ...]")], takes="pictures", makes="data", cli="dd img colours")
+def _colours(ctx, ims, colours):
+    import json as _json
+    from depthdriver.imaging import colourgate
+    try:
+        cols = colourgate.load_spec(_json.loads(colours))
+        reports = [colourgate.colours_report(im, cols) for im in ims]
+    except (ValueError, TypeError) as exc:
+        raise OpError(str(exc)) from None
+    if len(reports) == 1:
+        return reports[0]
+    ok = all(r["ok"] for r in reports)
+    return {"ok": ok, "fail": not ok,
+            "message": (f"{sum(r['ok'] for r in reports)} of {len(reports)} sprite(s) "
+                        "land every locked colour inside its band."),
             "sprites": reports,
             "notProven": reports[0]["notProven"]}
 
