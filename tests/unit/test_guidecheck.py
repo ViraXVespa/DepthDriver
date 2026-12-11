@@ -60,6 +60,23 @@ class SilhouetteBasis(unittest.TestCase):
         self.assertFalse(mask[1, 1])       # the shaded corner is background too
         self.assertAlmostEqual(basis["mask_share"], 0.21, delta=0.02)
 
+    def test_a_wide_palette_border_keeps_the_corner_read(self):
+        # No plate background exists to reference: the border spans
+        # two distant colours, so the ring read is declined and the
+        # corner read stands — a full-bleed texture must not be
+        # erased by a "background" invented from its own median.
+        im = Image.new("RGB", (200, 200), (200, 60, 140))
+        d = ImageDraw.Draw(im)
+        for y in range(0, 200, 16):
+            for x in range(0, 200, 16):
+                if (x // 16 + y // 16) % 2:
+                    d.rectangle([x, y, x + 15, y + 15], fill=(120, 30, 80))
+        d.rectangle([70, 40, 130, 180], fill=(30, 24, 36))
+        mask, basis = guidecheck.silhouette(im)
+        self.assertEqual(basis["kind"], "plate")
+        self.assertTrue(mask[100, 100])
+        self.assertGreater(basis["mask_share"], 0.4)
+
     def test_transparency_is_the_basis_where_present(self):
         mask, basis = guidecheck.silhouette(_figure())
         self.assertEqual(basis["kind"], "alpha")
