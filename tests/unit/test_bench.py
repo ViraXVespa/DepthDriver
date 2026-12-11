@@ -186,6 +186,30 @@ def _fake_case_run(case, game, client, fixture_paths, out_root, cancelled=None, 
 
 
 class RunnerTests(unittest.TestCase):
+    def test_bench_calls_the_public_smoke_seam(self):
+        """Bench must not name the smoke runner's private case run or
+        VRAM poll (issue #971). The public names are the seam, and
+        the case-run wrapper still honours a test replacement of the
+        private function."""
+        src = Path(runner.__file__).read_text(encoding="utf-8")
+        self.assertNotIn("_run_workflow_case", src)
+        self.assertNotIn("_VramPoll", src)
+        self.assertIs(smoke_runner.VramPoll, smoke_runner._VramPoll)
+        seen = {}
+
+        def marker(*_args, **_kwargs):
+            seen["hit"] = True
+            return {"verdict": "fail"}, []
+
+        original = smoke_runner._run_workflow_case
+        smoke_runner._run_workflow_case = marker
+        try:
+            got = smoke_runner.run_workflow_case()
+        finally:
+            smoke_runner._run_workflow_case = original
+        self.assertTrue(seen.get("hit"))
+        self.assertEqual(got[0]["verdict"], "fail")
+
     def test_a_batch_records_scores_and_keeps_every_picture(self):
         original = smoke_runner._run_workflow_case
         smoke_runner._run_workflow_case = _fake_case_run
