@@ -3042,6 +3042,10 @@ def real_mode_scenario(p, browser, game: Path, shots: Path, tag: str, runs: list
         assert pg.get_by_text("Saturation", exact=False).first.is_hidden()
         spa_tap(rund.locator(":scope > summary"))
         assert pg.get_by_text("ran on e2e", exact=False).first.is_visible()
+        # The run line carries the run's peak card memory too
+        # (issue #916), in the legacy page's words — the payload
+        # carried vram_mib all along; the fold now says it.
+        assert pg.get_by_text("peak card memory 8,000 MB", exact=False).first.is_visible()
         assert pg.get_by_text("Saturation", exact=False).first.is_visible()
 
     def queue_jumps():

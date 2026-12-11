@@ -831,6 +831,10 @@ function runLine(e: SmokeEntry): string {
   const bits: string[] = [];
   if (e.at) bits.push(when(e.at));
   if (e.seconds) bits.push(duration(e.seconds));
+  // The run's peak card memory, in the legacy page's words (issue
+  // #916): the payload has carried vram_mib all along — the fold's
+  // run line is where the record says it.
+  if (e.vram_mib) bits.push(`peak card memory ${Number(e.vram_mib).toLocaleString()} MB`);
   if (e.request?.workflow) bits.push(e.request.workflow);
   if (e.request?.models && e.request.models.length) bits.push(e.request.models.join(", "));
   if (e.machine) bits.push(`ran on ${e.machine}`);
