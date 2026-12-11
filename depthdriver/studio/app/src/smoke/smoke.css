@@ -34,7 +34,7 @@
      it changes (issue #1050) — flyouts and panel included — and
      the scroll-margins below read it; the fallback only covers
      the page before that first publish. */
-  --smoke-strip-h: 72px;
+  --smoke-strip-h: 59px;
 }
 
 /* Links on this surface (the artifact links around a run's kept
