@@ -361,6 +361,51 @@ def _feature_args(p):
             "(default 0, exact)")
 
 
+def t_style(a):
+    import json as _json
+    from . import stylegate
+    with open(a.style, encoding="utf-8") as fh:
+        prof = stylegate.load_spec(_json.load(fh))
+    return stylegate.style_report(imgio.load(a.image), prof)
+
+
+def _setup_style(p):
+    p.add_argument("image", help="the generated picture to gate, as generated (before any finish)")
+    _a(p, "--style", required=True,
+       help="JSON file holding the locked style profile: a {grid, palette_cap, ...} spec, or a subject record carrying one")
+
+
+def t_style_profile(a):
+    from . import stylegate
+    grid = parse_size(a.grid)
+    bands = {}
+    if a.max_detail_loss:
+        bands["max_detail_loss"] = a.max_detail_loss
+    if a.max_off_palette:
+        bands["max_off_palette"] = a.max_off_palette
+    report = stylegate.profile_report([imgio.load(p) for p in a.images], grid=grid,
+                                      palette_cap=a.cap or None,
+                                      ref_share=a.ref_share or stylegate.DEFAULT_REF_SHARE,
+                                      **bands)
+    if a.out:
+        import json as _json
+        with open(a.out, "w", encoding="utf-8") as fh:
+            _json.dump(report["profile"], fh, indent=1)
+        report["written"] = a.out
+    return report
+
+
+def _setup_style_profile(p):
+    p.add_argument("images", nargs="+", help="the reference frames the style is derived from")
+    _a(p, "--grid", required=True, help="the locked grid the art must survive, WxH in cells (e.g. 256x144)")
+    _a(p, "--cap", type=int, default=0, help="the palette cap (default: the most effective colours any reference uses)")
+    _a(p, "--ref-share", type=float, default=0.0,
+       help="a colour must cover this share of its own frame to enter the derived palette (default 0.005)")
+    _a(p, "--max-detail-loss", type=float, default=0.0, help="the detail-loss band as a share (default 0.20)")
+    _a(p, "--max-off-palette", type=float, default=0.0, help="the off-palette band as a share (default 0.10)")
+    _a(p, "--out", help="also write the derived profile to this JSON file, ready to gate with dd img style")
+
+
 def t_proportions(a):
     from . import keyreg
     return keyreg.proportions_report([imgio.load(p) for p in a.images], master=a.master,
@@ -1505,6 +1550,8 @@ tool("Compare", "key-reg", "register a character's pose keys onto the master key
 tool("Compare", "prop-set", "gate a prop set — the separate sprites of one tracked object (a weapon's pieces) — against its declared spec: each piece's silhouette and colour measured (its declared anchor, and every other piece's, so swapped colours fail), a declared accent's presence, every pair of silhouettes' shape distance, each piece's share of the set's area, and, with --assembled, the pieces' stations along the whole object's long axis. Not for one picture's own quality, use info/probe; not for a character's pose keys, use proportions", t_prop_set, _setup_prop_set)
 tool("Compare", "pose-variant", "a pose variant of a subject, gated against its master key: check a candidate on the figure's proportions (the key registration gate) and the held prop's scale (its head and length as ratios of the figure's height, the failure the edit route shipped at 1.76x), or generate one with --ask — the edit route in a loop, each failed attempt's measured deviations fed into the retry's ask. Not for measuring a whole key set's stability, use proportions; not for warping a variant onto the master, use key-reg", t_pose_variant, _setup_pose_variant)
 tool("Compare", "markers", "the marker gate: a generated subject sprite checked against its subject's locked markers (the features that must read, in priority order) at the size it will be staged — rendered at the staged size first, then each marker measured in its region of the figure (colour shares, colour masses, horizontal banding) with per-marker verdicts and their measured basis. The marker list is data, read from a spec file or a subject record carrying one. Not for proportion stability across a key set, use proportions; not for frame-to-frame motion QA, use anim-qa", t_markers, _setup_markers)
+tool("Compare", "style", "the style gate: a generated picture checked against a locked style profile (the grid the art must survive, the palette cap, the locked palette) on the picture as generated, before any finish — effective colours against the cap, the share of the figure that does not survive the finish's own majority vote onto the locked grid, and the share off the locked palette, each failing in plain words with its numbers when a generation drifts toward detailed illustration. The profile is data, read from a spec file or a subject record carrying one. Not for checking a finished picture's palette snap, use snap; not for the finish itself, use flat-finish", t_style, _setup_style)
+tool("Compare", "style-profile", "derive a locked style profile from reference frames: the palette the references actually use (a colour must cover a stated share of its own frame to count), a cap set to the most effective colours any reference uses, on the grid the caller names — plus the conditioning terms (the prompt and avoid words) the profile hands a generation ask, so a generation is conditioned by the same data it will be gated against. Not for gating a picture, use style", t_style_profile, _setup_style_profile)
 tool("Compare", "colours", "the colour gate: a generated sprite checked against its subject's locked colour assignments — named features with the canon colour each must wear. Each assignment's selected pixels are measured (median hue read circularly around canon, saturation, value) and a delta outside the assignment's stated band fails it in plain words with both numbers; a locked colour not present to measure fails as absent. The assignment list is data, read from a spec file or a subject record carrying one. Not for repainting colours onto canon, use colour-fix; not for the features that must read, use markers", t_colours, _setup_colours)
 tool("Compare", "anchors", "a generated sprite's staging anchors, read from the picture itself: the crown, shoulder, hip and sole lines from its key-registration landmarks (the same read the proportion gate uses), and — where the caller names the colours — a grip point (the hand colour's largest mass outside the torso's span) and a contact point (the held prop colour's largest mass beyond the torso, on the grip's side). An anchor the picture cannot support is reported absent with its reason, never invented; the read builds the anchors object a picture-registry entry carries. Not for proportion stability across a key set, use proportions; not for warping keys onto a master, use key-reg", t_anchors, _setup_anchors)
 tool("Key and tiles", "seam-proof", "prove a Wang or blob tile set in an atlas tiles exactly: every neighbourhood the set admits, assembled from the atlas and compared pixel for pixel with an independent global render, with seam-versus-interior counts. Not for checking one repeating picture's seam, use seams; not for making the tile set, use wang; not for laying tiles out, use wfc", t_seam_proof, _setup_seam_proof)
