@@ -349,6 +349,56 @@ def _setup_proportions(p):
     _a(p, "--band", type=float, default=0.0, help="the proportion band as a share (0 = the default, 0.03)")
 
 
+def t_markers(a):
+    import json as _json
+    from . import markergate
+    with open(a.markers, encoding="utf-8") as fh:
+        marks = markergate.load_spec(_json.load(fh))
+    staged = parse_size(a.staged) if a.staged else None
+    return markergate.markers_report(imgio.load(a.image), marks, staged=staged)
+
+
+def _setup_markers(p):
+    p.add_argument("image", help="the generated sprite to gate")
+    _a(p, "--markers", required=True,
+       help="JSON file holding the marker list: a {markers: [...]} spec, or a subject record carrying one")
+    _a(p, "--staged", help="the size the sprite will be staged at, WxH (default: the picture's own size)")
+
+
+def _colour_arg(text):
+    """A colour spec from the command line: JSON (a class name, a
+    list of names, or an HSV window) or a bare comma-separated list
+    of class names."""
+    import json as _json
+    if text is None:
+        return None
+    text = text.strip()
+    if text.startswith(("{", "[")):
+        return _json.loads(text)
+    names = [name.strip() for name in text.split(",") if name.strip()]
+    return names[0] if len(names) == 1 else names
+
+
+def t_anchors(a):
+    from . import anchors
+    frames = [imgio.load(p) for p in a.images]
+    report = anchors.anchors_report(frames, skin=_colour_arg(a.skin),
+                                    prop=_colour_arg(a.prop))
+    for key, path in zip(report["keys"], a.images):
+        key["file"] = path
+    return report
+
+
+def _setup_anchors(p):
+    p.add_argument("images", nargs="+", help="the sprite(s) to read anchors from")
+    _a(p, "--skin", help="the figure's hand colour, for the grip point: a colour "
+                         "class name (or several, comma-separated) or a JSON "
+                         "HSV window {hue, sat, val}")
+    _a(p, "--prop", help="the held prop's colour, for the contact point: a colour "
+                         "class name (or several, comma-separated) or a JSON "
+                         "HSV window {hue, sat, val}")
+
+
 def t_key_reg(a):
     from . import keyreg
     frames = [imgio.load(p) for p in a.images]
@@ -1290,6 +1340,8 @@ tool("Compare", "anim-qa", "deterministic QA over a set of animation frames: foo
 tool("Compare", "proportions", "proportion stability of a character's pose keys against one skeleton: per-key landmarks (crown, shoulder, hip, sole), the spread of the figure's frame share and segment shares as generated, and the post-registration residuals — the gate a warped set cannot pass on its anchors alone. Not for frame-to-frame motion QA, use anim-qa; not for warping the keys onto the master, use key-reg", t_proportions, _setup_proportions)
 tool("Compare", "key-reg", "register a character's pose keys onto the master key's skeleton: landmarks read from each silhouette, each key warped segment by segment onto the master's rows, the landmark table published before and after with the proportion verdicts. Not for measuring stability without warping, use proportions", t_key_reg, _setup_key_reg)
 tool("Compare", "pose-variant", "a pose variant of a subject, gated against its master key: check a candidate on the figure's proportions (the key registration gate) and the held prop's scale (its head and length as ratios of the figure's height, the failure the edit route shipped at 1.76x), or generate one with --ask — the edit route in a loop, each failed attempt's measured deviations fed into the next ask. Not for measuring a whole key set's stability, use proportions; not for warping a variant onto the master, use key-reg", t_pose_variant, _setup_pose_variant)
+tool("Compare", "markers", "the marker gate: a generated subject sprite checked against its subject's locked markers (the features that must read, in priority order) at the size it will be staged — rendered at the staged size first, then each marker measured in its region of the figure (colour shares, colour masses, horizontal banding) with per-marker verdicts and their measured basis. The marker list is data, read from a spec file or a subject record carrying one. Not for proportion stability across a key set, use proportions; not for frame-to-frame motion QA, use anim-qa", t_markers, _setup_markers)
+tool("Compare", "anchors", "a generated sprite's staging anchors, read from the picture itself: the crown, shoulder, hip and sole lines from its key-registration landmarks (the same read the proportion gate uses), and — where the caller names the colours — a grip point (the hand colour's largest mass outside the torso's span) and a contact point (the held prop colour's largest mass beyond the torso, on the grip's side). An anchor the picture cannot support is reported absent with its reason, never invented; the read builds the anchors object a picture-registry entry carries. Not for proportion stability across a key set, use proportions; not for warping keys onto a master, use key-reg", t_anchors, _setup_anchors)
 tool("Key and tiles", "seam-proof", "prove a Wang or blob tile set in an atlas tiles exactly: every neighbourhood the set admits, assembled from the atlas and compared pixel for pixel with an independent global render, with seam-versus-interior counts. Not for checking one repeating picture's seam, use seams; not for making the tile set, use wang; not for laying tiles out, use wfc", t_seam_proof, _setup_seam_proof)
 tool("Key and tiles", "seamless", "make a picture tile without a seam. Not for checking a seam, use seams", t_seamless, _setup_seamless)
 tool("Key and tiles", "seams", "check how visible the seam is when a picture repeats. Not for fixing a seam, use seamless", t_seams, lambda p: _image(p))
