@@ -470,6 +470,27 @@ def _key_reg(ctx, ims, master):
     return OpResult(list(out), report)
 
 
+@op("markers", "Gate a sprite against its locked markers", "Check a generated subject sprite against its subject's locked markers — the features that must read, in priority order — at the size it will be staged: the sprite is rendered at the staged size first (never measured at generation size), then each marker is measured in its region of the figure — colour shares, colour masses sized as shares of the figure, horizontal banding — and every verdict carries its measured basis, the first failing marker named in the declared order. The marker list is data: the markers setting is the list as JSON (the same shape a subject record carries). No model is used.", G, [
+    P("markers", "text", required=True, help="the locked marker list as JSON: [{name, region, probes}, ...] in priority order"),
+    P("staged", "size", None, "the size the sprite will be staged at (default: the picture's own size)")], takes="pictures", makes="data", cli="dd img markers")
+def _markers(ctx, ims, markers, staged):
+    import json as _json
+    from depthdriver.imaging import markergate
+    try:
+        marks = markergate.load_spec(_json.loads(markers))
+        reports = [markergate.markers_report(im, marks, staged=staged) for im in ims]
+    except (ValueError, TypeError) as exc:
+        raise OpError(str(exc)) from None
+    if len(reports) == 1:
+        return reports[0]
+    ok = all(r["ok"] for r in reports)
+    return {"ok": ok, "fail": not ok,
+            "message": (f"{sum(r['ok'] for r in reports)} of {len(reports)} sprite(s) "
+                        "carry every declared marker at the staged size."),
+            "sprites": reports,
+            "notProven": reports[0]["notProven"]}
+
+
 # ---------------------------------------------------------------- frames and sheets (many pictures)
 G = "Stack and frames"
 
