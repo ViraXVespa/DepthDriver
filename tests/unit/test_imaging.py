@@ -8,6 +8,7 @@ import tempfile
 import unittest
 from contextlib import redirect_stderr, redirect_stdout
 from pathlib import Path
+from unittest.mock import patch
 
 import numpy as np
 from PIL import Image, ImageDraw
@@ -711,6 +712,41 @@ class Cli(Files):
         self.assertEqual(r.returncode, 3)
         r = dd("diff", sprite, sprite)
         self.assertEqual(r.returncode, 0, r.stderr)
+
+
+class TesseractThreadLimit(unittest.TestCase):
+    """The OCR child caps OpenMP unless the caller already did (issue #1044)."""
+
+    _HEADER = ("level\tpage_num\tblock_num\tpar_num\tline_num\tword_num\t"
+               "left\ttop\twidth\theight\tconf\ttext\n")
+
+    def _read(self, extra):
+        from depthdriver.imaging import ocr
+        im = Image.new("RGB", (32, 32), "white")
+        fake = mock_completed()
+        base = os.environ.copy()
+        base.pop("OMP_THREAD_LIMIT", None)
+        base.update(extra)
+        with patch.dict(os.environ, base, clear=True), \
+                patch("depthdriver.imaging.ocr.tesseract_exe", return_value="tesseract"), \
+                patch("depthdriver.imaging.ocr.subprocess.run", return_value=fake) as run:
+            ocr.read_words(im)
+        return run.call_args.kwargs["env"]
+
+    def test_unset_limit_is_one_thread(self):
+        env = self._read({})
+        self.assertEqual(env["OMP_THREAD_LIMIT"], "1")
+
+    def test_a_callers_limit_is_kept(self):
+        env = self._read({"OMP_THREAD_LIMIT": "4"})
+        self.assertEqual(env["OMP_THREAD_LIMIT"], "4")
+
+
+def mock_completed():
+    import subprocess
+    return subprocess.CompletedProcess(
+        args=["tesseract"], returncode=0,
+        stdout=TesseractThreadLimit._HEADER.encode(), stderr=b"")
 
 
 class ErrorsAreTyped(unittest.TestCase):
