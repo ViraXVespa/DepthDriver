@@ -13,12 +13,21 @@ in the Verify shape with the numbers published.
   the crown is the silhouette's top row and the sole its bottom row
   (both exact); the shoulder and hip lines are read from the
   silhouette's row-width profile — the neck pinch below the head for
-  the shoulder, the drop from torso width to leg width for the hip.
-  Where a profile has no such feature (a robe, a merged torso) the
-  landmark falls back to a fixed share of the figure's height; the
-  crown and sole never do. `landmarks` returns the rows, the figure's
-  share of the frame, and the three segment shares (crown-to-shoulder,
-  shoulder-to-hip, hip-to-sole) of the figure's height.
+  the shoulder, the drop from torso width to leg width or the waist
+  pinch for the hip. A caller may also supply **features** — named
+  colours with a tolerance (a subject's skin tones, say) whose band
+  edge inside a search zone *is* a landmark: the chin is the lowest
+  skin row in the head zone. Where neither a supplied feature nor
+  the profile reads a line (a robe, a merged torso) the landmark
+  falls back to a fixed share of the figure's height; the crown and
+  sole never do. Every shoulder and hip line carries its
+  **provenance** (`shoulder_src` / `hip_src`): `feature:<name>`,
+  `profile`, `profile-pinch` or `fallback` — a fallback-grade table
+  never reads as a measured one, and the proportions report names
+  the fallback landmarks in plain words. `landmarks` returns the
+  rows, the figure's share of the frame, and the three segment
+  shares (crown-to-shoulder, shoulder-to-hip, hip-to-sole) of the
+  figure's height.
 * **The check** — `check_proportions` takes two measurements of a
   key set. The first is the *spread*: every key's landmarks are read
   and each measure's range across the set is gated against a band
@@ -78,6 +87,20 @@ HIP_WIDTH_SHARE = 0.78
 # shoulder and hip lines sit at these shares of the figure's height.
 SHOULDER_FALLBACK_SHARE = 0.22
 HIP_FALLBACK_SHARE = 0.55
+# A feature reading's search zone: rows from the crown to this share
+# of the figure's height (the head zone a chin line lives in), with
+# the zone's columns taken from the silhouette's span over its top
+# rows, widened by a margin — a face is narrower than the hat above
+# it, and the hands share the skin tones but stand outside the zone.
+FEATURE_ZONE_BOTTOM_SHARE = 0.42
+FEATURE_HEAD_SPAN_SHARE = 0.15
+FEATURE_ZONE_MARGIN = 35
+FEATURE_MIN_PIXELS = 25
+# The waist pinch: the narrowest row of the torso band inside this
+# window of the shoulder-to-sole span. The band's columns are taken
+# at the shoulder line, so an extended arm cannot hold the width up.
+PINCH_WINDOW_LO_SHARE = 0.45
+PINCH_WINDOW_HI_SHARE = 0.78
 
 _MEASURES = (("height_share", "the figure's share of the frame"),
              ("head_share", "the crown-to-shoulder share of the figure's height"),
@@ -119,12 +142,120 @@ def row(index: int, crown: int, shoulder: int, hip: int, sole: int, frame_height
             **_share_fields(crown, shoulder, hip, sole, frame_height), "sole_cx": 0.0}
 
 
-def landmarks(im: Image.Image) -> dict | None:
-    """One key's skeleton, read from its silhouette. Returns the
+def feature(name, colors, *, landmark="shoulder", tolerance=0, edge="bottom",
+            zone=(0.0, FEATURE_ZONE_BOTTOM_SHARE), zone_cols="head",
+            zone_margin=FEATURE_ZONE_MARGIN, min_pixels=FEATURE_MIN_PIXELS) -> dict:
+    """One feature definition for `landmarks`: a named set of colours
+    (RGB triples, or "R,G,B" strings) whose band edge inside a search
+    zone is a landmark. `landmark` is the line it anchors ("shoulder"
+    or "hip"); `edge` is which edge of the band — "bottom" (the
+    lowest matching row in the zone: a chin line from skin tones) or
+    "top". The zone is a row window as shares of the figure's height
+    from the crown; its columns are the silhouette's span over its
+    top rows widened by `zone_margin` px ("head", the default — a
+    face is narrower than the hat above it, and the hands share the
+    skin tones but stand outside the zone), the silhouette's whole
+    span ("figure"), or every column ("all"). A zone holding fewer
+    than `min_pixels` matches is not a reading."""
+    cols = []
+    for c in colors:
+        if isinstance(c, str):
+            c = tuple(int(p) for p in c.split(","))
+        c = tuple(int(v) for v in c)
+        if len(c) != 3 or any(v < 0 or v > 255 for v in c):
+            raise ValueError(f"a feature colour is an RGB triple, got {c!r}")
+        cols.append(c)
+    if not cols:
+        raise ValueError("a feature needs at least one colour")
+    if landmark not in ("shoulder", "hip"):
+        raise ValueError(f"a feature anchors the shoulder or the hip, not {landmark!r}")
+    if edge not in ("bottom", "top"):
+        raise ValueError(f"a feature's edge is \"bottom\" or \"top\", not {edge!r}")
+    return {"name": str(name), "colors": cols, "landmark": landmark,
+            "tolerance": int(tolerance), "edge": edge,
+            "zone": (float(zone[0]), float(zone[1])), "zone_cols": zone_cols,
+            "zone_margin": int(zone_margin), "min_pixels": int(min_pixels)}
+
+
+def _feature_row(rgba: Image.Image, mask: np.ndarray, feat: dict,
+                 crown: int, height: int) -> int | None:
+    """The absolute row one feature's band edge sits on, or None when
+    its search zone holds too few of its colours to read."""
+    rgb = np.asarray(rgba.convert("RGB")).astype(int)
+    hit = np.zeros(mask.shape, bool)
+    tol = int(feat.get("tolerance", 0))
+    for col in feat["colors"]:
+        hit |= (np.abs(rgb - np.array([int(v) for v in col])).max(axis=2) <= tol)
+    hit &= mask
+    z0, z1 = feat.get("zone", (0.0, FEATURE_ZONE_BOTTOM_SHARE))
+    top = crown + int(z0 * height)
+    bottom = crown + int(z1 * height)
+    cols = feat.get("zone_cols", "head")
+    if cols == "head":
+        span = mask[crown:crown + max(1, int(FEATURE_HEAD_SPAN_SHARE * height))]
+        xs = np.flatnonzero(span.any(axis=0))
+        if not len(xs):
+            return None
+        margin = int(feat.get("zone_margin", FEATURE_ZONE_MARGIN))
+        lo = max(0, int(xs.min()) - margin)
+        hi = min(mask.shape[1], int(xs.max()) + margin + 1)
+    elif cols == "figure":
+        xs = np.flatnonzero(mask.any(axis=0))
+        lo, hi = int(xs.min()), int(xs.max()) + 1
+    else:
+        lo, hi = 0, mask.shape[1]
+    zone = hit[top:bottom + 1, lo:hi]
+    if int(zone.sum()) < int(feat.get("min_pixels", FEATURE_MIN_PIXELS)):
+        return None
+    rows = np.flatnonzero(zone.any(axis=1))
+    return top + (int(rows.max()) if feat.get("edge", "bottom") == "bottom"
+                  else int(rows.min()))
+
+
+def _pinch_hip(mask: np.ndarray, crown: int, shoulder: int, sole: int,
+               height: int) -> int | None:
+    """The waist pinch, as a row relative to the crown: within the
+    torso's column band (the silhouette's left edge to its right edge
+    at the shoulder line, so an extended arm cannot hold the width
+    up), the narrowest smoothed row in the lower-torso window. None
+    when the band does not genuinely narrow there — a pinch no
+    narrower than the torso above it is not a reading."""
+    span = sole - (crown + shoulder)
+    if span < 8:
+        return None
+    win_rows = max(2, round(0.04 * height))
+    at_shoulder = mask[max(0, crown + shoulder - win_rows):
+                       crown + shoulder + win_rows + 1]
+    xs = np.flatnonzero(at_shoulder.any(axis=0))
+    if not len(xs):
+        return None
+    x0 = int(np.flatnonzero(mask.any(axis=0)).min())
+    x1 = int(xs.max())
+    widths = mask[:, x0:x1 + 1].sum(axis=1).astype(np.float64)
+    sm = _smooth(widths, max(1, round(0.01 * height)))
+    lo = crown + shoulder + int(PINCH_WINDOW_LO_SHARE * span)
+    hi = crown + shoulder + int(PINCH_WINDOW_HI_SHARE * span)
+    hip = lo + int(np.argmin(sm[lo:hi + 1]))
+    # The pinch must be a waist: genuinely narrower than the torso at
+    # its own top (the band's width around the shoulder line). A
+    # uniform column's narrowest row is noise at the window's edge
+    # and fails this; a coat that tapers to a waist passes it.
+    top = sm[crown + shoulder:crown + shoulder + max(1, int(0.10 * span))]
+    ref = float(np.median(top)) if len(top) else 0.0
+    if not ref or sm[hip] >= HIP_WIDTH_SHARE * ref:
+        return None
+    return hip - crown
+
+
+def landmarks(im: Image.Image, features=None) -> dict | None:
+    """One key's skeleton, read from its silhouette and from any
+    features the caller supplies (see `feature`). Returns the
     landmark rows (crown, shoulder, hip, sole — sole is the bottom
     row itself), the figure's height in px and as a share of the
-    frame, the three segment shares of that height, and the sole's
-    centre x. None when the picture holds no silhouette at all."""
+    frame, the three segment shares of that height, the sole's
+    centre x, and each fallible line's provenance (`shoulder_src`,
+    `hip_src`: `feature:<name>`, `profile`, `profile-pinch` or
+    `fallback`). None when the picture holds no silhouette at all."""
     rgba = im.convert("RGBA")
     mask = _mask(rgba)
     if not mask.any():
@@ -137,48 +268,89 @@ def landmarks(im: Image.Image) -> dict | None:
     sm = _smooth(counts, max(1, round(0.02 * height)))
     mid = sm[int(0.35 * height):max(int(0.35 * height) + 1, int(0.60 * height))]
     torso_ref = float(np.median(mid)) or float(sm.max())
-    # The shoulder: the head's widest row, then the neck pinch below
-    # it, then the first row back at torso width.
-    head_peak = int(np.argmax(sm[:max(1, int(0.30 * height))]))
-    neck_hi = max(head_peak + 1, int(0.45 * height))
-    neck = head_peak + int(np.argmin(sm[head_peak:neck_hi]))
-    shoulder = None
-    for y in range(neck, height):
-        if sm[y] >= SHOULDER_WIDTH_SHARE * torso_ref:
-            shoulder = y
-            break
-    if shoulder is None:
-        shoulder = round(SHOULDER_FALLBACK_SHARE * height)
-    # The hip: below the shoulder, the first row where the width drops
-    # under the leg line and stays under for a short window.
-    hip = None
-    win = max(2, round(0.05 * height))
-    for y in range(shoulder + max(1, round(0.10 * height)), height - win + 1):
-        if sm[y] < HIP_WIDTH_SHARE * torso_ref and sm[y:y + win].mean() < HIP_WIDTH_SHARE * torso_ref:
-            hip = y
-            break
-    if hip is None:
-        hip = round(HIP_FALLBACK_SHARE * height)
+    anchored: dict[str, tuple[int, str]] = {}
+    for feat in features or ():
+        found = _feature_row(rgba, mask, feat, crown, height)
+        if found is not None:
+            anchored[feat.get("landmark", "shoulder")] = (
+                found, f"feature:{feat.get('name', 'feature')}")
+    # The shoulder: a supplied feature's band edge when one anchors
+    # it; else the head's widest row, then the neck pinch below it,
+    # then the first row back at torso width.
+    if "shoulder" in anchored:
+        shoulder, shoulder_src = anchored["shoulder"][0] - crown, anchored["shoulder"][1]
+    else:
+        head_peak = int(np.argmax(sm[:max(1, int(0.30 * height))]))
+        neck_hi = max(head_peak + 1, int(0.45 * height))
+        neck = head_peak + int(np.argmin(sm[head_peak:neck_hi]))
+        shoulder = None
+        for y in range(neck, height):
+            if sm[y] >= SHOULDER_WIDTH_SHARE * torso_ref:
+                shoulder = y
+                break
+        if shoulder is None:
+            shoulder, shoulder_src = round(SHOULDER_FALLBACK_SHARE * height), "fallback"
+        else:
+            shoulder_src = "profile"
+    # The hip: a supplied feature's band edge when one anchors it;
+    # else the silhouette's two readings, reconciled. The drop (the
+    # first row where the width falls under the leg line and *stays*
+    # under — a drop the figure widens out of again inside a quarter
+    # of the span is a notch, an arm gap or a coat slit, not the hip)
+    # and the waist pinch (the torso band's narrowest row). A drop
+    # above the pinch window is the leg transition itself; at or
+    # below it, the pinch is the line a viewer reads, because a coat
+    # crosses the drop threshold on its taper, rows before its waist.
+    if "hip" in anchored:
+        hip, hip_src = anchored["hip"][0] - crown, anchored["hip"][1]
+    else:
+        drop = None
+        win = max(2, round(0.05 * height))
+        span = sole - (crown + shoulder)
+        hold = max(win, int(0.25 * span))
+        for y in range(shoulder + max(1, round(0.10 * height)), height - win + 1):
+            if sm[y] < HIP_WIDTH_SHARE * torso_ref and \
+                    sm[y:y + win].mean() < HIP_WIDTH_SHARE * torso_ref:
+                rest = sm[y + win:min(height, y + hold)]
+                if not len(rest) or float(np.median(rest)) < HIP_WIDTH_SHARE * torso_ref:
+                    drop = y
+                    break
+        pinch = _pinch_hip(mask, crown, shoulder, sole, height)
+        pinch_lo = shoulder + int(PINCH_WINDOW_LO_SHARE * span)
+        if drop is not None and (pinch is None or drop < pinch_lo):
+            # The width transition is the line — either the pinch
+            # never narrows, or it sits above the pinch window
+            # entirely (long legs: the window would clamp it late).
+            hip, hip_src = drop, "profile"
+        elif pinch is not None:
+            # At or below the drop, the narrowest row of the torso
+            # band is the line a viewer reads as the leg top: a coat
+            # crosses the drop threshold on its taper, rows before
+            # its waist.
+            hip, hip_src = pinch, "profile-pinch"
+        else:
+            hip, hip_src = round(HIP_FALLBACK_SHARE * height), "fallback"
     shoulder = min(max(shoulder, 1), height - 2)
     hip = min(max(hip, shoulder + 1), height - 1)
     band = mask[max(crown, sole - 2):sole + 1].sum(axis=0).astype(np.float64)
     sole_cx = float((band * np.arange(len(band))).sum() / band.sum()) if band.sum() else 0.0
     return {"crown": crown, "shoulder": crown + shoulder, "hip": crown + hip, "sole": sole,
             **_share_fields(crown, crown + shoulder, crown + hip, sole, frame_h),
-            "sole_cx": round(sole_cx, 1)}
+            "sole_cx": round(sole_cx, 1),
+            "shoulder_src": shoulder_src, "hip_src": hip_src}
 
 
-def measure(frames) -> list[dict]:
+def measure(frames, features=None) -> list[dict]:
     """The per-key landmark table: one row per key, in order. A key
     with no silhouette gets an `empty` row instead of landmarks."""
     out = []
     for i, im in enumerate(_frames(frames)):
-        row = landmarks(im)
+        row = landmarks(im, features)
         out.append({"index": i, "empty": True} if row is None else {"index": i, **row})
     return out
 
 
-def _master(frames: list[Image.Image], master) -> tuple[dict, int | None]:
+def _master(frames: list[Image.Image], master, features=None) -> tuple[dict, int | None]:
     """Resolve the master: None or an index picks that key (the first
     by default), a picture is measured, a landmark dict is taken as
     given (its rows are in the keys' frame coordinates)."""
@@ -191,12 +363,12 @@ def _master(frames: list[Image.Image], master) -> tuple[dict, int | None]:
         row["sole_cx"] = master.get("sole_cx")
         return row, None
     if isinstance(master, Image.Image):
-        row = landmarks(master)
+        row = landmarks(master, features)
         if row is None:
             raise ValueError("the master picture shows no figure to register against")
         return row, None
     idx = int(master)
-    row = landmarks(frames[idx])
+    row = landmarks(frames[idx], features)
     if row is None:
         raise ValueError(f"key {idx + 1} shows no figure — it cannot be the master")
     return row, idx
@@ -300,7 +472,8 @@ def check_tables(before: list[dict], after: list[dict] | None, master_row: dict,
                     "no residual could be measured — a key with no figure cannot be registered"}
 
 
-def check_proportions(frames, *, master=None, max_spread: float | None = None) -> dict:
+def check_proportions(frames, *, master=None, max_spread: float | None = None,
+                      features=None) -> dict:
     """The proportion-stability check over a set of key pictures:
     measure the raw set, register it onto its master (the first key
     unless `master` says otherwise — an index, a picture, or a
@@ -308,20 +481,39 @@ def check_proportions(frames, *, master=None, max_spread: float | None = None) -
     the spread and the residual (see `check_tables`). Returns the
     per-check Verify piece {ok, measurements, problems, note}."""
     ims = _frames(frames)
-    mrow, midx = _master(ims, 0 if master is None else master)
-    before = measure(ims)
+    mrow, midx = _master(ims, 0 if master is None else master, features)
+    before = measure(ims, features)
     after = None
     if not any(r.get("empty") for r in before):
-        after = measure(_register(ims, mrow))
+        after = measure(_register(ims, mrow, features), features)
     res = check_tables(before, after, mrow, max_spread=max_spread)
     res["measurements"]["master_index"] = midx
     return res
 
 
-def proportions_report(frames, *, master=None, max_spread: float | None = None) -> dict:
+def _fallbacks(rows: list[dict]) -> list[str]:
+    """The landmarks in a table that are fallback estimates — fixed
+    shares of the figure's height, not measurements — named in plain
+    words ("key 2's shoulder line")."""
+    out = []
+    for r in rows:
+        if r.get("empty"):
+            continue
+        for line in ("shoulder", "hip"):
+            if r.get(f"{line}_src") == "fallback":
+                out.append(f"key {r['index'] + 1}'s {line} line")
+    return out
+
+
+def proportions_report(frames, *, master=None, max_spread: float | None = None,
+                       features=None) -> dict:
     """The proportion-stability check as a standalone Verify result:
-    {ok, fail, checked, message, keys, spreads, residuals, notProven}."""
-    check = check_proportions(frames, master=master, max_spread=max_spread)
+    {ok, fail, checked, message, keys, spreads, residuals, notProven}.
+    The keys carry each line's provenance, and any landmark that is
+    only a fallback estimate is named in the message and under
+    `fallbacks` — a fallback-grade table never reads as measured."""
+    check = check_proportions(frames, master=master, max_spread=max_spread,
+                              features=features)
     m = check["measurements"]
     n = len(m["keys"])
     if check["ok"]:
@@ -332,8 +524,20 @@ def proportions_report(frames, *, master=None, max_spread: float | None = None) 
     else:
         message = ("The keys do not share one set of proportions: "
                    + "; ".join(check["problems"]) + ".")
+    fallbacks = _fallbacks(m["keys"])
+    if fallbacks:
+        listing = ", ".join(fallbacks)
+        if len(fallbacks) > 1:
+            message += (f" {listing} are fallback estimates — fixed shares of the "
+                        f"figure's height, not measurements; supply the figure's "
+                        f"feature colours to measure them.")
+        else:
+            message += (f" {listing} is a fallback estimate — a fixed share of the "
+                        f"figure's height, not a measurement; supply the figure's "
+                        f"feature colours to measure it.")
     return {"ok": check["ok"], "fail": not check["ok"],
-            "checked": ["per-key landmarks (crown, shoulder, hip, sole)",
+            "checked": ["per-key landmarks (crown, shoulder, hip, sole) and each "
+                        "fallible line's provenance",
                         "the spread of the figure's share of the frame and of the "
                         "segment shares, across the keys as generated",
                         "the post-registration residuals: every key's re-measured "
@@ -341,6 +545,7 @@ def proportions_report(frames, *, master=None, max_spread: float | None = None) 
             "message": message, "keys": m["keys"], "after": m["after"],
             "spreads": m["spreads"], "residuals": m["residuals"],
             "band": m["band"], "master_index": m["master_index"],
+            "fallbacks": fallbacks,
             "notProven": not_proven(KEYREG_NOT_PROVEN)}
 
 
@@ -383,13 +588,13 @@ def _place_horizontal(im: Image.Image, scale: float, src_cx: float, dst_cx: floa
     return wide.crop((pad, 0, pad + width, im.height))
 
 
-def _register(ims: list[Image.Image], mrow: dict) -> list[Image.Image]:
+def _register(ims: list[Image.Image], mrow: dict, features=None) -> list[Image.Image]:
     """The warp itself, onto an already-resolved master row. Raises in
     plain words on a key with no figure."""
     dst = [0, mrow["crown"], mrow["shoulder"], mrow["hip"], mrow["sole"] + 1, ims[0].height]
     out: list[Image.Image] = []
     for i, im in enumerate(ims):
-        row = landmarks(im)
+        row = landmarks(im, features)
         if row is None:
             raise ValueError(f"key {i + 1} shows no figure to register")
         src = [0, row["crown"], row["shoulder"], row["hip"], row["sole"] + 1, im.height]
@@ -400,7 +605,7 @@ def _register(ims: list[Image.Image], mrow: dict) -> list[Image.Image]:
     return out
 
 
-def register_keys(frames, *, master=None) -> tuple[list[Image.Image], dict]:
+def register_keys(frames, *, master=None, features=None) -> tuple[list[Image.Image], dict]:
     """Warp every key onto the master key's skeleton. Returns the
     registered keys (same size, same order) and a report carrying the
     master landmarks, the per-key landmark table before and after,
@@ -410,10 +615,10 @@ def register_keys(frames, *, master=None) -> tuple[list[Image.Image], dict]:
     Nothing is assumed from the warp's anchors: every number in the
     report was measured on the pictures."""
     ims = _frames(frames)
-    mrow, midx = _master(ims, 0 if master is None else master)
-    before = measure(ims)
-    out = _register(ims, mrow)
-    after = measure(out)
+    mrow, midx = _master(ims, 0 if master is None else master, features)
+    before = measure(ims, features)
+    out = _register(ims, mrow, features)
+    after = measure(out, features)
     report = {"master_index": midx, "master": mrow,
               "keys": [{"index": i, "before": before[i], "after": after[i]}
                        for i in range(len(ims))],

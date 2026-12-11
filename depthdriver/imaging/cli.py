@@ -337,16 +337,42 @@ def _setup_anim_qa(p):
     _a(p, "--scene", action="store_true", help="the frames are composited scenes, not a lone figure — island and drift measurements are reported, not gated")
 
 
+def _features(a):
+    """The --feature-* flags as a keyreg feature list, or None when no
+    feature colour was named (the silhouette alone is read)."""
+    from . import keyreg
+    if not a.feature_color:
+        return None
+    return [keyreg.feature(a.feature_name, a.feature_color,
+                           landmark=a.feature_landmark,
+                           tolerance=a.feature_tolerance)]
+
+
+def _feature_args(p):
+    _a(p, "--feature-color", action="append", default=[], metavar="R,G,B",
+       help="a colour that marks a landmark feature — a subject's skin tones, say "
+            "(repeatable; the feature's band edge in the head zone reads the line)")
+    _a(p, "--feature-name", default="feature",
+       help="the feature's name, carried in the table's provenance (default feature)")
+    _a(p, "--feature-landmark", default="shoulder", choices=["shoulder", "hip"],
+       help="which line the feature's band edge reads (default shoulder)")
+    _a(p, "--feature-tolerance", type=int, default=0,
+       help="how far a pixel's colour may sit from a named colour, per channel "
+            "(default 0, exact)")
+
+
 def t_proportions(a):
     from . import keyreg
     return keyreg.proportions_report([imgio.load(p) for p in a.images], master=a.master,
-                                     max_spread=a.band if a.band else None)
+                                     max_spread=a.band if a.band else None,
+                                     features=_features(a))
 
 
 def _setup_proportions(p):
     p.add_argument("images", nargs="+", help="the character's pose keys in order, all the same size")
     _a(p, "--master", type=int, default=0, help="which key is the master skeleton (default 0, the first)")
     _a(p, "--band", type=float, default=0.0, help="the proportion band as a share (0 = the default, 0.03)")
+    _feature_args(p)
 
 
 def t_markers(a):
@@ -402,7 +428,7 @@ def _setup_anchors(p):
 def t_key_reg(a):
     from . import keyreg
     frames = [imgio.load(p) for p in a.images]
-    out, report = keyreg.register_keys(frames, master=a.master)
+    out, report = keyreg.register_keys(frames, master=a.master, features=_features(a))
     return {**report, "outputs": _seq_outs(a, a.images, out)}
 
 
@@ -410,6 +436,7 @@ def _setup_key_reg(p):
     p.add_argument("images", nargs="+", help="the character's pose keys in order, all the same size")
     _a(p, "--master", type=int, default=0, help="which key is the master skeleton (default 0, the first)")
     _a(p, "--out-dir", help=f"folder for the registered keys (default ./{OUT_DIR}/sequence)")
+    _feature_args(p)
 
 
 def _colour_arg(text):

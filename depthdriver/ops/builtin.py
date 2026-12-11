@@ -447,24 +447,50 @@ def _anim_qa(ctx, im, frames, loop, scene):
     return animqa.check_animation(sliced, loop=bool(loop), scene=bool(scene))
 
 
-@op("proportions", "Check proportion stability", "Measure a character's pose keys against one skeleton: per-key landmarks (crown, shoulder, hip, sole) read from each key's silhouette, the spread of the figure's frame share and segment shares across the set as generated, and — the decisive gate — the post-registration residuals: every key re-measured after warping onto the master and compared with it, so a set whose shapes still wander after registration fails in plain words with the residual numbers. No model is used.", G, [
+def _keyreg_features(feature_colors, feature_name, feature_landmark, feature_tolerance):
+    """The feature params as a keyreg feature list, or None when no
+    feature colour was named (the silhouette alone is read)."""
+    from depthdriver.imaging import keyreg
+    if not feature_colors:
+        return None
+    return [keyreg.feature(feature_name or "feature",
+                           [c for c in str(feature_colors).split(";") if c.strip()],
+                           landmark=feature_landmark or "shoulder",
+                           tolerance=int(feature_tolerance or 0))]
+
+
+_FEATURE_PARAMS = [
+    P("feature_colors", "text", "", "colours marking a landmark feature, as R,G,B triples joined by ';' — a subject's skin tones, say (empty = read the silhouette only)"),
+    P("feature_name", "text", "feature", "the feature's name, carried in the landmark table's provenance"),
+    P("feature_landmark", "text", "shoulder", "which line the feature's band edge reads: shoulder or hip"),
+    P("feature_tolerance", "int", 0, "how far a pixel's colour may sit from a named colour, per channel (0 = exact)")]
+
+
+@op("proportions", "Check proportion stability", "Measure a character's pose keys against one skeleton: per-key landmarks (crown, shoulder, hip, sole) read from each key's silhouette — or from caller-named feature colours (a subject's skin tones) whose band edge is the line — the spread of the figure's frame share and segment shares across the set as generated, and — the decisive gate — the post-registration residuals: every key re-measured after warping onto the master and compared with it, so a set whose shapes still wander after registration fails in plain words with the residual numbers. Every shoulder and hip line carries its provenance, and a line that is only a fallback estimate is named as one. No model is used.", G, [
     P("master", "int", 0, "which key is the master skeleton (0 = the first)"),
-    P("band", "float", 0.0, "the proportion band as a share (0 = the default, 0.03)")], takes="pictures", makes="data", cli="dd img proportions")
-def _proportions(ctx, ims, master, band):
+    P("band", "float", 0.0, "the proportion band as a share (0 = the default, 0.03)")] + _FEATURE_PARAMS, takes="pictures", makes="data", cli="dd img proportions")
+def _proportions(ctx, ims, master, band, feature_colors, feature_name,
+                 feature_landmark, feature_tolerance):
     from depthdriver.imaging import keyreg
     try:
-        return keyreg.proportions_report(ims, master=int(master),
-                                         max_spread=float(band) or None)
+        return keyreg.proportions_report(
+            ims, master=int(master), max_spread=float(band) or None,
+            features=_keyreg_features(feature_colors, feature_name,
+                                      feature_landmark, feature_tolerance))
     except ValueError as exc:
         raise OpError(str(exc)) from None
 
 
-@op("key-reg", "Register keys to one skeleton", "Warp a character's pose keys onto the master key's skeleton: landmarks (crown, shoulder, hip, sole) are read from each key's silhouette, each key is scaled to the master's height and warped segment by segment onto the master's landmark rows. The facts carry the per-key landmark table before and after and the proportion check's verdicts on both sets — registration aligns proportions; a key whose shapes still wander after it is named by the check, not certified by the warp. No model is used.", G, [
-    P("master", "int", 0, "which key is the master skeleton (0 = the first)")], takes="pictures", cli="dd img key-reg")
-def _key_reg(ctx, ims, master):
+@op("key-reg", "Register keys to one skeleton", "Warp a character's pose keys onto the master key's skeleton: landmarks (crown, shoulder, hip, sole) are read from each key's silhouette — or from caller-named feature colours (a subject's skin tones) whose band edge is the line — each key is scaled to the master's height and warped segment by segment onto the master's landmark rows. The facts carry the per-key landmark table before and after and the proportion check's verdicts on both sets — registration aligns proportions; a key whose shapes still wander after it is named by the check, not certified by the warp. No model is used.", G, [
+    P("master", "int", 0, "which key is the master skeleton (0 = the first)")] + _FEATURE_PARAMS, takes="pictures", cli="dd img key-reg")
+def _key_reg(ctx, ims, master, feature_colors, feature_name,
+             feature_landmark, feature_tolerance):
     from depthdriver.imaging import keyreg
     try:
-        out, report = keyreg.register_keys(ims, master=int(master))
+        out, report = keyreg.register_keys(
+            ims, master=int(master),
+            features=_keyreg_features(feature_colors, feature_name,
+                                      feature_landmark, feature_tolerance))
     except ValueError as exc:
         raise OpError(str(exc)) from None
     return OpResult(list(out), report)
