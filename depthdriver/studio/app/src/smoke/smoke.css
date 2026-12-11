@@ -246,12 +246,21 @@
 .smoke-surface .smoke-pair { display: grid; gap: 6px 14px; margin-top: 8px; }
 .smoke-surface .smoke-pair.side { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 .smoke-surface .smoke-pair > .smoke-media { margin-top: 0; }
-/* Same size (issue #902): the pair's pictures fill one shared frame
-   at exactly the same size — cover, never contain: contain left the
+/* Shared frame (issue #902, renamed #1052): the pair's pictures
+   stand in one shared frame at one height — contained whole since
+   issue #1052. The dress began as cover (#902: contain left the
    narrower-aspect picture letterboxed inside black bars, visibly
-   shorter than its pair, which is the opposite of what the toggle
-   says. The full picture is one tap away on the picture itself. */
-.smoke-surface .smoke-pair.eq .smoke-img { width: 100%; height: 230px; object-fit: cover; }
+   shorter than its pair), but the crop cost more than the
+   letterbox: a cell's picture stood windowed to as little as a
+   quarter of itself, the whole picture stood nowhere on the
+   browse except the tap-through viewer, and a comparison grid —
+   whose whole job is telling outputs apart — could not be
+   verified from its cells. The design's pair rule accepts the
+   letterbox ("one height, each picture contained whole"), and
+   rounds 6–7 re-accepted it on the judging face; the frame is
+   unchanged, so the page's height does not move. This was the
+   last cover on the surface. */
+.smoke-surface .smoke-pair.eq .smoke-img { width: 100%; height: 230px; object-fit: contain; }
 .smoke-surface .smoke-pair.eq .smoke-input { max-width: none; flex: 1 1 0; }
 .smoke-surface .smoke-pair.eq .smoke-input .smoke-img { max-height: none; }
 .smoke-surface .viewer { position: relative; width: 100%; aspect-ratio: 1; max-height: 62vh; border-radius: 10px; overflow: hidden; background: var(--bg); touch-action: none;
