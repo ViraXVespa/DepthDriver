@@ -269,6 +269,141 @@ def key_figure(im: Image.Image, ground=None, protect=(), *, tol: float = DEFAULT
     return sprite, stats
 
 
+# ------------------------------------------------------------------ scene operations
+
+def paint_out(im: Image.Image, remove, keep=(), ground=None, *, min_w: int = 0,
+              min_h: int = 0, grounded: float = 0.0, keep_share: float = 0.5,
+              keep_above_surface: bool = False, surface_min: int | None = None,
+              close: int | None = None) -> tuple[Image.Image, dict]:
+    """Paint set dressing out of a raw frame, under a keep list.
+
+    remove: the dressing's colour spec(s) (the colour idiom of
+    `colour_mask`). Every substantial mass of it that passes the
+    size gates (`min_w`, `min_h` in px) and sits on the ground
+    (its bottom at or below `grounded` as a share of the frame
+    height) is repainted with the ground colour. Two keeps, checked
+    per component:
+
+    * **the keep colours** — a component the `keep` colours cover
+      (at least `keep_share` of its pixels) is never painted: it is
+      the held prop, not dressing, whatever class it also matches.
+    * **the tabletop rule** (`keep_above_surface`) — a prop resting
+      ON the dressing is the same colour touching the same colour:
+      one component, and painting the component swallows the prop
+      (#46). With the rule on, the component's widest rows are
+      found (a run at least `surface_min` px, default half the
+      component's width); the highest is the tabletop, and the
+      component's pixels above surface+2 are restored from the
+      original — the prop survives, the 2 contact rows stay
+      painted (the production remedy's exact shape).
+
+    Returns the painted picture and the per-component report:
+    every mass found, its box and size, and what was done with it
+    and why."""
+    src = im.convert("RGB")
+    rgb = np.asarray(src)
+    if ground is None:
+        ground = detect_ground(rgb)
+    ground = tuple(int(x) for x in ground)
+    h_frame, w_frame = rgb.shape[:2]
+    if close is None:
+        close = max(1, round(0.004 * min(h_frame, w_frame)))
+    h, s, v = _hsv(src)
+    mask = np.zeros((h_frame, w_frame), dtype=bool)
+    for spec in _specs(remove):
+        mask |= colour_mask(spec, rgb, h, s, v)
+    mask = _close(mask, close)
+    keep_masked = protect_mask(src, keep)
+    n, lab, areas, _touch = components(mask)
+    out = rgb.copy()
+    rows = []
+    painted_px = restored_px = 0
+    for i in range(1, n + 1):
+        comp = lab == i
+        x0, y0, x1, y1 = _box(lab, i)
+        w, hh = x1 - x0, y1 - y0
+        row = {"px": int(areas[i]), "box": [x0, y0, x1, y1], "restored_px": 0}
+        if w < min_w or hh < min_h:
+            row.update(action="kept", reason=f"under the size gates ({w}x{hh} against {min_w}x{min_h})")
+        elif y1 < grounded * h_frame:
+            row.update(action="kept", reason=f"not grounded (bottom row {y1} above "
+                                             f"{grounded:.2f} of the frame height)")
+        else:
+            cover = int((comp & keep_masked).sum()) / max(int(areas[i]), 1)
+            if keep and cover >= keep_share:
+                row.update(action="kept",
+                           reason=f"the keep colours cover {cover * 100:.0f}% of it — held, not dressing")
+            else:
+                out[comp] = np.array(ground, dtype=np.uint8)
+                painted_px += int(areas[i])
+                row.update(action="painted", reason="dressing by colour, size and ground")
+                if keep_above_surface:
+                    widths = comp.sum(axis=1)
+                    need = surface_min if surface_min is not None else max(8, w // 2)
+                    wide = np.nonzero(widths >= need)[0]
+                    if len(wide):
+                        surface = int(wide.min())
+                        restore = comp & (np.arange(h_frame)[:, None] < surface + 2)
+                        out[restore] = rgb[restore]
+                        row["restored_px"] = int(restore.sum())
+                        restored_px += int(restore.sum())
+                        row["surface_row"] = surface
+                        row["reason"] += (f"; the tabletop rule restored {int(restore.sum())} px "
+                                          f"above row {surface + 2} (a prop resting on it)")
+        rows.append(row)
+    stats = {"method": "paint-out", "ground": hex_of(ground),
+             "painted_px": painted_px, "restored_px": restored_px,
+             "components": rows,
+             "message": (f"{sum(1 for r in rows if r['action'] == 'painted')} component(s) painted "
+                         f"out ({painted_px} px), {sum(1 for r in rows if r['action'] == 'kept')} kept, "
+                         f"{restored_px} px restored above tabletops.")}
+    return Image.fromarray(out, "RGB"), stats
+
+
+def composite_back(source: Image.Image, edited: Image.Image, box, keep, *,
+                   close: int = 0) -> tuple[Image.Image, dict]:
+    """The inpaint seam remedy (#45): inside the repainted `box`,
+    keep only the intended silhouette from `edited` — the masses of
+    the `keep` colours that touch the box's bottom edge — and
+    restore every other pixel inside the box from `source`. The
+    repainted background inside a mask rectangle is never quite the
+    source's colour and its seam shows; this keeps the edit's
+    subject and the source's everything else, byte-exact outside
+    the silhouette.
+
+    Returns the composited picture and the report {box, kept_px,
+    restored_px}."""
+    src = source.convert("RGB")
+    ed = edited.convert("RGB")
+    if src.size != ed.size:
+        raise ValueError("source and edited must be the same size")
+    rgb_s, rgb_e = np.asarray(src), np.asarray(ed)
+    h_frame, w_frame = rgb_s.shape[:2]
+    x0, y0, x1, y1 = (max(0, int(box[0])), max(0, int(box[1])),
+                      min(w_frame, int(box[2])), min(h_frame, int(box[3])))
+    if x1 <= x0 or y1 <= y0:
+        raise ValueError("the box is empty")
+    h, s, v = _hsv(ed)
+    kmask = np.zeros((h_frame, w_frame), dtype=bool)
+    for spec in _specs(keep):
+        kmask |= colour_mask(spec, rgb_e, h, s, v)
+    kmask[:y0] = kmask[y1:] = False
+    kmask[:, :x0] = kmask[:, x1:] = False
+    kmask = _close(kmask, close) if close else kmask
+    n, lab, areas, _touch = components(kmask)
+    bottom = {int(x) for x in np.unique(lab[y1 - 1]) if x}
+    kept = np.isin(lab, list(bottom)) if bottom else np.zeros_like(kmask)
+    out = rgb_s.copy()
+    out[kept] = rgb_e[kept]
+    box_area = (x1 - x0) * (y1 - y0)
+    stats = {"method": "composite-back", "box": [x0, y0, x1, y1],
+             "kept_px": int(kept.sum()), "restored_px": int(box_area - kept.sum()),
+             "message": (f"Inside the box, {int(kept.sum())} px of the edit's silhouette "
+                         f"are kept and {int(box_area - kept.sum())} px are restored "
+                         "from the source.")}
+    return Image.fromarray(out, "RGB"), stats
+
+
 def check_message(check: dict, figure_px: int) -> str:
     m = check["measurements"]
     parts = [f"{figure_px} px kept"]
