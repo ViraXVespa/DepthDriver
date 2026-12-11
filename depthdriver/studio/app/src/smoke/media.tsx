@@ -229,7 +229,13 @@ export function itemPair(row: SmokeRow): ReactNode {
   const ui = useSmokeUi();
   const entry = row.entry;
   if (!entry) return null;
-  const given = row.expects_inputs ? (entry.inputs || []).filter((r) => r.kind === "image") : [];
+  // The given side stands on what the run was actually fed — the
+  // entry's kept inputs — never on what the case's definition
+  // expected (issue #919): a run whose setup auto-attached a
+  // reference the definition declares nothing about still shows
+  // it. The definition's expectation governs only the
+  // missing-record wording (record.tsx), not this showing.
+  const given = (entry.inputs || []).filter((r) => r.kind === "image");
   const settings = ui.itemView;
   const pairCls =
     "smoke-pair" +
