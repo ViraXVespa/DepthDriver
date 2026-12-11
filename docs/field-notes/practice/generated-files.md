@@ -55,6 +55,7 @@ change — an unguarded copy is tomorrow's stale fact.
 | starter-type counts in prose | `depthdriver/templates/game/` type files | by hand | docs_check |
 | `docs/WORKFLOWS.md` title table | the inputs the catalog declares per workflow | by hand | docs_check (added by this sweep — the table had already lost `DD:lora` / `DD:lora_strength`) |
 | `docs/TELEMETRY.md` event list | the `telemetry.report(...)` call sites | by hand | docs_check (added by this sweep — the `test` kind was sent but unlisted) |
+| `requirements.txt` | `pyproject.toml` `[project].dependencies` | edit both lists together (optional groups stay in pyproject only) | release_check, same packages in the same order (issue #933) |
 | the minigame fixture's `depthdriver/style/checks.yaml` | the shipped template `depthdriver/templates/game/depthdriver/style/checks.yaml` | copy the template when the checklist changes | docs_check, byte-identical (issue #976) |
 | workflow MarkdownNotes | — (they must never carry run status) | — | docs_check's status-phrase guard |
 | field-notes `routes.yaml` + README index | the note files on disk | by hand | docs_check, three-way agreement |

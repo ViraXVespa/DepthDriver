@@ -1035,14 +1035,10 @@ def record_review(case_id: str, review: dict, ledger_file: Path | None = None) -
     the review was in flight, the review is about a run that is no
     longer the freshest, and it is dropped rather than misfiled. A
     recorded review supersedes any review-failure record on the run:
-    the review ran, so the failure is history, not the state."""
-    doc = ledger_mod.load(ledger_file)
-    entry = (doc.get("cases") or {}).get(case_id)
-    if entry is None or entry.get("fingerprint") != review.get("fingerprint"):
-        return None
-    entry.pop("review_error", None)
-    entry["review"] = review
-    return ledger_mod.record(case_id, entry, ledger_file)
+    the review ran, so the failure is history, not the state. The
+    write itself is the ledger's (smoke.ledger.record_review, issue
+    #941); this is the review path's name for it."""
+    return ledger_mod.record_review(case_id, review, ledger_file)
 
 
 def record_review_error(case_id: str, fingerprint: str | None, problems: list[str],
@@ -1054,15 +1050,13 @@ def record_review_error(case_id: str, fingerprint: str | None, problems: list[st
     stays owed — this record is the failure's trace where the state is
     read (the entry the Smoke page and coverage read), not a verdict:
     without it a failed review vanished into the watcher log and the
-    entry went on reading as merely unjudged."""
-    doc = ledger_mod.load(ledger_file)
-    entry = (doc.get("cases") or {}).get(case_id)
-    if entry is None or entry.get("fingerprint") != fingerprint:
-        return None
-    entry["review_error"] = {"at": ledger_mod.now_iso(), "fingerprint": fingerprint,
-                             "contract": CONTRACT_VERSION,
-                             "problems": list(problems)}
-    return ledger_mod.record(case_id, entry, ledger_file)
+    entry went on reading as merely unjudged. The write itself is the
+    ledger's (smoke.ledger.record_review_error, issue #941); this
+    builds the record, in the review contract's terms."""
+    error = {"at": ledger_mod.now_iso(), "fingerprint": fingerprint,
+             "contract": CONTRACT_VERSION,
+             "problems": list(problems)}
+    return ledger_mod.record_review_error(case_id, error, ledger_file)
 
 
 # The three answers' short names in a flag note: the split is worth
