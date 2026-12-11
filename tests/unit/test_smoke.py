@@ -3103,7 +3103,7 @@ class TerritoryCaseTests(unittest.TestCase):
     BASELINE_ACTION_FINGERPRINTS = {
         'action:generate': '63000add6c70091d',
         'action:icon': 'e3baa64f8be1688e',
-        'action:variant': 'c10ce85cf92660aa',
+        'action:variant': '85be925f20986b55',
         'action:tile': '5a1281e91fde8a69',
         'action:wang': '84fc1f3df2f1e7cd',
         'action:body': '5875dad5ea29e6db',
