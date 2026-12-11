@@ -47,6 +47,17 @@ in the Verify shape with the numbers published.
   with the residual numbers in the text. Proportion stability, the
   evidence concludes, has to exist at generation — the check's job
   is to say so with numbers when it does not.
+  Both measurements gate under one provenance rule: a measure is
+  computed only from landmark lines the whole comparison read the
+  same measured way. Where any reading of a line is a fallback
+  estimate, or the measured readings came by different routes, the
+  measures that hang on that line are not computed at all — the
+  gate reports the line *unmeasured*, with the routes it saw and
+  the remedy, and the set does not pass on it. A fixed share
+  subtracted from a measurement is not a deviation; it is a
+  property of the routes, and on the key-set loop's first live run
+  it exhausted every pose against a master no drawing could match
+  (issue #1134).
 * **Registration** — `register_keys` warps every key onto the master
   key's skeleton: each key is scaled horizontally by the master's
   height ratio (aspect kept), centred on the master's sole centre,
@@ -106,6 +117,121 @@ _MEASURES = (("height_share", "the figure's share of the frame"),
              ("head_share", "the crown-to-shoulder share of the figure's height"),
              ("torso_share", "the shoulder-to-hip share of the figure's height"),
              ("leg_share", "the hip-to-sole share of the figure's height"))
+
+# Which fallible lines each gated measure hangs on. The crown and the
+# sole are read exactly off the silhouette, so the height measures
+# hang on no fallible line; the head measures hang on the shoulder
+# line, the leg measures on the hip line, and the torso measures —
+# the span between the two — on both. A measure is only ever computed
+# from lines the whole comparison read the same measured way (see
+# `line_state`): a fixed-share estimate subtracted from a measurement
+# is a deviation no drawing can close.
+MEASURE_LINES = {"height_share": (), "head_share": ("shoulder",),
+                  "torso_share": ("shoulder", "hip"), "leg_share": ("hip",)}
+_RESIDUAL_LINES = {"head": ("shoulder",), "torso": ("shoulder", "hip"),
+                   "leg": ("hip",), "hip": ("hip",), "height": ()}
+
+# The remedy each fallible line's unmeasured verdict names, in plain
+# words: the two ways a line becomes a measurement — a supplied
+# feature's band edge, or a silhouette the width profile can read.
+_LINE_REMEDY = {
+    "shoulder": ("supply the figure's feature colours for the shoulder line "
+                 "(a chin line read from skin tones), or keys whose silhouettes "
+                 "let the width profile read the shoulder — a neck pinch below "
+                 "the head, then the first row back at torso width"),
+    "hip": ("supply the figure's feature colours for the hip line, or keys "
+            "whose silhouettes let the width profile read the hip — a waist "
+            "pinch, or the width drop where the torso gives way to the legs")}
+
+
+def _route_family(src) -> str | None:
+    """The family one line's provenance belongs to: `fallback` is an
+    estimate, not a reading; `profile` and `profile-pinch` are the
+    silhouette's width-profile readings; `feature:<name>` is a
+    colour-band reading. A row that states no provenance (a
+    hand-built landmark table) makes no claim — None — and so never
+    by itself makes two readings inconsistent."""
+    if src is None:
+        return None
+    if src == "fallback":
+        return "fallback"
+    if src.startswith("feature:"):
+        return "feature"
+    return "profile"
+
+
+def line_state(srcs) -> tuple[str, str | None]:
+    """Whether one landmark line may be compared across a set of
+    readings — the provenance-consistency rule the set gates and the
+    key-set loop both gate through. Returns ("measured", None) when
+    every reading that states a provenance *measured* the line and
+    all measured readings share one route family; ("unmeasured",
+    why) otherwise, where `why` is "fallback" when any reading is
+    only a fallback estimate — a fixed share of a figure's height,
+    not a measurement of it — and "routes" when measured readings
+    disagree about how the line was read. Readings from different
+    routes are never subtracted from each other: the difference
+    between a waist pinch and a fixed share is a property of the
+    routes, not of the drawings."""
+    fams = {_route_family(s) for s in srcs}
+    if "fallback" in fams:
+        return "unmeasured", "fallback"
+    if len(fams - {None}) > 1:
+        return "unmeasured", "routes"
+    return "measured", None
+
+
+def _route_listing(parts) -> str:
+    """A set of (label, provenance) readings as one phrase — "the
+    master read it by profile-pinch; keys 2, 3 read it as fallback
+    estimates" — grouped by route, in the order first seen."""
+    groups: dict = {}
+    for label, src in parts:
+        groups.setdefault(src, []).append(label)
+    out = []
+    for src, labels in groups.items():
+        who = ", ".join(labels)
+        if src == "fallback":
+            out.append(f"{who} read it as "
+                       f"{'a fallback estimate' if len(labels) == 1 else 'fallback estimates'}")
+        elif src is None:
+            out.append(f"{who} read it by an unstated route")
+        else:
+            out.append(f"{who} read it by {src}")
+    return "; ".join(out)
+
+
+def _unmeasured_entry(gate: str, line: str, why: str, parts, measures) -> dict:
+    """One unmeasured line's record in a gate's measurements: the
+    line, why it could not be compared, the readings it saw, and the
+    measures that hang on it and so were not computed."""
+    return {"gate": gate, "line": line, "why": why,
+            "routes": {label: src for label, src in parts},
+            "measures": list(measures)}
+
+
+def _unmeasured_problem(gate_words: str, line: str, why: str, parts,
+                        measure_words: list[str]) -> str:
+    """One unmeasured line as a gate problem, in plain words: the
+    line named, the routes named, no deviation computed, the remedy
+    stated. An unmeasured line is a problem — a set does not pass on
+    a line nobody measured — but it is a distinct outcome from a
+    measured miss, and the text keeps it one."""
+    listing = _route_listing(parts)
+    measures = (", ".join(measure_words[:-1]) + " and " + measure_words[-1]
+                if len(measure_words) > 1 else measure_words[0])
+    if why == "fallback":
+        return (f"the {line} line is unmeasured {gate_words}: {listing} — "
+                f"a fallback estimate is a fixed share of a figure's height, not a "
+                f"measurement of it, so no deviation is computed for {measures}, "
+                f"the measures that hang on that line. To measure it, "
+                f"{_LINE_REMEDY[line]}, and the line will be read the same way on "
+                f"every key")
+    return (f"the {line} line is unmeasured {gate_words}: {listing} — "
+            f"readings from different routes are not subtracted from each other, "
+            f"so no deviation is computed for {measures}, the measures that hang "
+            f"on that line. To measure it, {_LINE_REMEDY[line]} — whichever "
+            f"route is used, the whole set must read the line by that one route")
 
 
 def _frames(frames) -> list[Image.Image]:
@@ -361,6 +487,9 @@ def _master(frames: list[Image.Image], master, features=None) -> tuple[dict, int
         row.update(_share_fields(row["crown"], row["shoulder"], row["hip"], row["sole"],
                                  frames[0].height))
         row["sole_cx"] = master.get("sole_cx")
+        for line in ("shoulder", "hip"):
+            if master.get(f"{line}_src") is not None:
+                row[f"{line}_src"] = master[f"{line}_src"]
         return row, None
     if isinstance(master, Image.Image):
         row = landmarks(master, features)
@@ -417,19 +546,47 @@ def check_tables(before: list[dict], after: list[dict] | None, master_row: dict,
       inside them, so a set can register to a perfect anchor table
       while its shapes still wander.
 
+    Both measurements gate under the provenance rule (`line_state`):
+    a measure is computed only from lines the whole comparison read
+    the same measured way. Where any reading of a line is a fallback
+    estimate, or the measured readings of it came by different
+    routes, the measures that hang on that line are not computed —
+    the line is reported in `measurements["unmeasured"]` and as a
+    problem that names the line, the routes and the remedy, with no
+    deviation attached. An unmeasured line keeps the set from
+    passing: it is a named blocker, distinct from a measured miss —
+    a fixed share subtracted from a measurement would mint a
+    deviation no drawing could close (issue #1134).
+
     Returns the per-check Verify piece {ok, measurements, problems,
     note}; a problem names its measure, its numbers, and every
     offending key."""
     band = PROPORTION_MAX_SPREAD if max_spread is None else float(max_spread)
     problems: list[str] = []
+    unmeasured: list[dict] = []
     live = [r for r in before if not r.get("empty")]
     for r in before:
         if r.get("empty"):
             problems.append(f"key {r['index'] + 1} shows no figure to measure")
-    spreads: dict[str, float] = {}
+    spread_state: dict[str, str] = {}
+    if len(live) >= 2:
+        for line in ("shoulder", "hip"):
+            state, why = line_state([r.get(f"{line}_src") for r in live])
+            spread_state[line] = state
+            if state == "unmeasured":
+                parts = [(f"key {r['index'] + 1}", r.get(f"{line}_src")) for r in live]
+                names = [k for k, _w in _MEASURES if line in MEASURE_LINES[k]]
+                unmeasured.append(_unmeasured_entry("spread", line, why, parts, names))
+                problems.append(_unmeasured_problem(
+                    "across the keys as generated", line, why, parts,
+                    [w for k, w in _MEASURES if line in MEASURE_LINES[k]]))
+    spreads: dict[str, float | None] = {}
     for key, words in _MEASURES:
         if len(live) < 2:
             spreads[key] = 0.0
+            continue
+        if any(spread_state.get(line) == "unmeasured" for line in MEASURE_LINES[key]):
+            spreads[key] = None
             continue
         values = [r[key] for r in live]
         spreads[key] = round(max(values) - min(values), 4)
@@ -441,6 +598,23 @@ def check_tables(before: list[dict], after: list[dict] | None, master_row: dict,
                             f"so the character changes proportions in motion")
     residuals: dict = {"per_key": [], "max_share": 0.0}
     if after is not None:
+        live_after = [r for r in after if not r.get("empty")]
+        residual_state: dict[str, str] = {}
+        if live_after:
+            for line in ("shoulder", "hip"):
+                state, why = line_state([master_row.get(f"{line}_src")]
+                                        + [r.get(f"{line}_src") for r in live_after])
+                residual_state[line] = state
+                if state == "unmeasured":
+                    parts = ([("the master", master_row.get(f"{line}_src"))]
+                             + [(f"key {r['index'] + 1}", r.get(f"{line}_src"))
+                                for r in live_after])
+                    names = [s[0] for s in _RESIDUALS if line in _RESIDUAL_LINES[s[0]]]
+                    unmeasured.append(_unmeasured_entry("residual", line, why,
+                                                        parts, names))
+                    problems.append(_unmeasured_problem(
+                        "after registration", line, why, parts,
+                        [s[1] for s in _RESIDUALS if line in _RESIDUAL_LINES[s[0]]]))
         m_height = master_row["height_px"]
         for r in after:
             if r.get("empty"):
@@ -451,6 +625,9 @@ def check_tables(before: list[dict], after: list[dict] | None, master_row: dict,
             residuals["per_key"].append(entry)
         for spec in _RESIDUALS:
             name, words = spec[0], spec[1]
+            if any(residual_state.get(line) == "unmeasured"
+                   for line in _RESIDUAL_LINES[name]):
+                continue
             offenders = [(e["index"], e[name]) for e in residuals["per_key"]
                          if abs(e[name]) / m_height > band]
             if not offenders:
@@ -466,7 +643,7 @@ def check_tables(before: list[dict], after: list[dict] | None, master_row: dict,
     return {"ok": not problems,
             "measurements": {"keys": before, "after": after, "spreads": spreads,
                              "residuals": residuals, "band": band,
-                             "master": master_row},
+                             "master": master_row, "unmeasured": unmeasured},
             "problems": problems,
             "note": None if after is not None else
                     "no residual could be measured — a key with no figure cannot be registered"}
