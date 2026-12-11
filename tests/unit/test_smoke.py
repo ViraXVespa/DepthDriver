@@ -1439,6 +1439,32 @@ class VerdictTests(unittest.TestCase):
         self.assertEqual(got["verdict"], "fail")
         self.assertTrue(any("flat colour" in p for p in got["problems"]), got["problems"])
 
+    def test_picture_stats_records_mean_brightness(self):
+        """Issue #1055: the measures gain the mean brightness (mean luma,
+        0–255) beside the spread — the number the Smoke page's near-black
+        label reads. A dark drawn picture and a bright field must land on
+        opposite sides of the near-black line, and a saturated colour
+        reads its luma, not its brightest channel: the magenta field
+        below has a value-channel mean of 233 but stands mid-bright to
+        an eye, and its recorded mean says so."""
+        dark = self.dir / "dark.png"
+        im = Image.new("RGB", (64, 64), (8, 8, 10))
+        ImageDraw.Draw(im).ellipse([20, 16, 44, 48], fill=(40, 44, 52))
+        im.save(dark)
+        stats = verdicts.picture_stats(dark)
+        self.assertIn("brightness_mean", stats)
+        self.assertLess(stats["brightness_mean"], verdicts.NEAR_BLACK_BRIGHTNESS_MEAN, stats)
+        self.assertGreater(stats["brightness_mean"], 0, stats)
+
+        magenta = self.dir / "magenta.png"
+        Image.new("RGB", (64, 64), (233, 0, 184)).save(magenta)
+        stats = verdicts.picture_stats(magenta)
+        self.assertAlmostEqual(stats["brightness_mean"], 90.6, delta=1.0, msg=str(stats))
+        self.assertGreater(stats["brightness_mean"], verdicts.NEAR_BLACK_BRIGHTNESS_MEAN, stats)
+
+        got = verdicts.judge_picture(dark)
+        self.assertIn("brightness_mean", got["measurements"])
+
     def test_small_subject_on_a_plain_ground_passes(self):
         """The flat-colour line must not eat a real drawing for being
         mostly background: a subject covering a small share of the frame

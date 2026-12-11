@@ -45,6 +45,32 @@ from depthdriver.style import packs as packs_mod
 
 UI_KEY = "studio"
 
+_BRIGHTNESS_MEAN_CACHE: dict[tuple[str, int, int], float] = {}
+
+
+def _kept_picture_brightness_mean(path: Path) -> float | None:
+    """A kept smoke picture's measured mean brightness (issue #1055), or
+    None when the file does not decode — a corrupt kept file is a note
+    on the page, never a failed payload. Cached on the file's own stamp
+    (path, mtime, size): a kept slot is replaced wholesale when a new
+    run lands, so a changed picture is a changed key and a stale number
+    is never served for its successor."""
+    try:
+        stamp = path.stat()
+    except OSError:
+        return None
+    key = (str(path), stamp.st_mtime_ns, stamp.st_size)
+    if key in _BRIGHTNESS_MEAN_CACHE:
+        return _BRIGHTNESS_MEAN_CACHE[key]
+    from depthdriver.smoke.verdicts import picture_stats
+
+    try:
+        mean = float(picture_stats(path)["brightness_mean"])
+    except (OSError, ValueError, KeyError):
+        return None
+    _BRIGHTNESS_MEAN_CACHE[key] = mean
+    return mean
+
 
 def _as_sentence(text: str) -> str:
     """One prompt part as a whole sentence: the words exactly as written, with a
@@ -1066,8 +1092,22 @@ class Backend:
         removed by hand is a note on the page, never a broken picture."""
         from depthdriver.smoke import artifacts as smoke_artifacts
 
-        out = {**ref, "exists": smoke_artifacts.locate(ref) is not None,
+        path = smoke_artifacts.locate(ref)
+        out = {**ref, "exists": path is not None,
                "url": smoke_artifacts.file_url(ref)}
+        # A picture also carries its measured mean brightness (issue
+        # #1055). A judged output's number already rides its entry's
+        # measurements, but a run's GIVEN pictures are judged by nobody,
+        # and the payload builder is the one place that holds every kept
+        # picture's file — so it takes the same measurement here, on the
+        # same instrument (smoke verdicts' picture_stats), and the page's
+        # near-black label reads one field on any picture block, given
+        # or made. A file that does not decode carries no number: the
+        # page words the file itself, never a guessed brightness.
+        if path is not None and ref.get("kind") == "image":
+            mean = _kept_picture_brightness_mean(path)
+            if mean is not None:
+                out["brightness_mean"] = mean
         # A mesh also names its preview-grade copy: the viewer judges
         # shape from the light derivative, and the true file stays one
         # tap away at `url` (issue #708).
