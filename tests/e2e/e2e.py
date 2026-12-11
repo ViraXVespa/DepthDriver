@@ -326,9 +326,16 @@ def scenario(p, browser, base: str, shots: Path, tag: str, game_root: Path, seed
         pg.wait_for_selector("text=Approve this step")
         state["sid"] = pg.url.split("#/s/")[1].split("/")[0]
         shot("04-start-step")
-    r.step(f"new {label(deep).lower()} lands on Start", create)
+    created = f"new {label(deep).lower()} lands on Start"
+    r.step(created, create)
     sid = state.get("sid", "test-subject")
     plan = steps[deep]
+
+    def subj_step(name: str, fn) -> None:
+        # Steps that walk the created subject: if creating it failed, they
+        # are marked skipped instead of running against a subject that is
+        # not there and failing again with secondary errors (issue #999).
+        r.step(name, fn, needs=(created,))
 
     def overview():
         go(f"/s/{sid}")
@@ -336,7 +343,7 @@ def scenario(p, browser, base: str, shots: Path, tag: str, game_root: Path, seed
         assert pg.locator(".step-row").count() == len(plan), pg.locator(".step-row").count()
         assert pg.locator(".step-row.locked").count() == len(plan) - 1
         shot("05-subject-steps", full=True)
-    r.step(f"overview: {len(plan)} steps, all but Start locked", overview)
+    subj_step(f"overview: {len(plan)} steps, all but Start locked", overview)
 
     def hold(locator):
         # Raw mouse events need viewport coordinates: scroll the target into view first,
@@ -382,7 +389,7 @@ def scenario(p, browser, base: str, shots: Path, tag: str, game_root: Path, seed
         shot("34-hold-link")
         pg.click("#sheet button:has-text('Edit')")
         pg.wait_for_url("**/s/linked-subject/step/start")
-    r.step("hold to edit: long-press a subject row, a step row and a linked subject, each offers Edit to its step", hold_to_edit)
+    subj_step("hold to edit: long-press a subject row, a step row and a linked subject, each offers Edit to its step", hold_to_edit)
 
     def link_props():
         # Relation-model slice 5 (#776): a link's stance and register read as
@@ -434,7 +441,7 @@ def scenario(p, browser, base: str, shots: Path, tag: str, game_root: Path, seed
         chips = made.locator(".chip.prop").all_inner_texts()
         assert chips == ["Stance: lethal", "Stance: fond", "short orders only"], chips
         shot("41-link-form", full=True)
-    r.step("link props: stance and register read as chips on the subject page; the Connect form picks stance from the declared scale", link_props)
+    subj_step("link props: stance and register read as chips on the subject page; the Connect form picks stance from the declared scale", link_props)
 
     def locked():
         third = plan[2]
@@ -444,7 +451,7 @@ def scenario(p, browser, base: str, shots: Path, tag: str, game_root: Path, seed
         if third["actions"]:
             st, out = r.api("/jobs", {"cmd": third["actions"][0], "subject": sid, "step": third["id"], "args": {}})
             assert st == 409 and out["gate"] == "steps", out
-    r.step("a later step says Finish Start first (page and server)", locked)
+    subj_step("a later step says Finish Start first (page and server)", locked)
 
     def start_and_fields():
         go(f"/s/{sid}/step/start")
@@ -461,7 +468,7 @@ def scenario(p, browser, base: str, shots: Path, tag: str, game_root: Path, seed
             shot("08-fields-filled", full=True)
             pg.click("button.primary:has-text('Approve this step')")
             pg.wait_for_url(f"**/step/{plan[2]['id']}")
-    r.step("Start, then a field step that asks for its fields first", start_and_fields)
+    subj_step("Start, then a field step that asks for its fields first", start_and_fields)
 
     mesh_step = next((s for s in plan if "mesh" in s["needs"]), None)
     pic_step = mesh_step or next((s for s in plan if s["kind"] == "pictures"), None)
@@ -483,7 +490,7 @@ def scenario(p, browser, base: str, shots: Path, tag: str, game_root: Path, seed
         pg.click("text=Back to the step")
         pg.wait_for_selector("button.primary:has-text('Review pictures')")
         shot("13-step-with-pictures", full=True)
-    r.step(f"make pictures from the {pic_step['label'] if pic_step else '?'} step", make_pictures)
+    subj_step(f"make pictures from the {pic_step['label'] if pic_step else '?'} step", make_pictures)
 
     def hold_picture():
         go(f"/s/{sid}/step/{pic_step['id']}")
@@ -494,7 +501,7 @@ def scenario(p, browser, base: str, shots: Path, tag: str, game_root: Path, seed
         pg.wait_for_timeout(500)
         assert "#sheet" and pg.locator("#sheet").is_hidden(), "Edit sheet stayed open"
         assert f"/step/{pic_step['id']}" in pg.url, pg.url
-    r.step("hold to edit: long-press a picture offers Edit to its step", hold_picture)
+    subj_step("hold to edit: long-press a picture offers Edit to its step", hold_picture)
 
     sim_root = game_root / load_game(game_root).wip.relative_to(game_root) / "_sim"
     broken_note = "Hands come out melted."
@@ -610,7 +617,7 @@ def scenario(p, browser, base: str, shots: Path, tag: str, game_root: Path, seed
         shot("17-step-ready")
         pg.click("button.primary:has-text('Approve this step')")
         pg.wait_for_timeout(600)
-    r.step("approve each picture, then the step", review)
+    subj_step("approve each picture, then the step", review)
 
     def sound_review():
         # The audio review surface, on whichever type/step holds the sound action
@@ -711,7 +718,7 @@ def scenario(p, browser, base: str, shots: Path, tag: str, game_root: Path, seed
         pg.click("#sheet button.primary:has-text('Done')")
         pg.wait_for_selector("#sheet", state="hidden")
     if prompt_step:
-        r.step("adjust sheet saves per-step settings as she types", adjust)
+        subj_step("adjust sheet saves per-step settings as she types", adjust)
 
     def lore_upload():
         # A markdown file uploaded on the Lore type page becomes a lore subject: its text is
@@ -791,7 +798,7 @@ def scenario(p, browser, base: str, shots: Path, tag: str, game_root: Path, seed
             pg.click("#sheet button.chip:has-text('ash')")
             assert "ash" in pg.locator("#sheet label.field:has-text('Describe what to make') textarea").input_value()
             shot("49-lore-tags", full=True)
-    r.step("lore: a markdown upload becomes a lore subject, links with a relation, tags show in adjust", lore_upload)
+    subj_step("lore: a markdown upload becomes a lore subject, links with a relation, tags show in adjust", lore_upload)
 
     # A pictures step with Make pictures, on any type: the "Did that work?" sheet for a run started from this phone.
     ask_type, ask_step = next(((t, st) for t in types for st in steps[t] if st["kind"] == "pictures" and "generate" in st["actions"]), (None, None))
@@ -870,7 +877,7 @@ def scenario(p, browser, base: str, shots: Path, tag: str, game_root: Path, seed
         st_code, out = r.api("/status", {"scope": "actions", "key": key, "state": "untested"})
         assert st_code == 200, out
         assert step_note in (sim_root / "BUILD.md").read_text(encoding="utf-8")
-    r.step("the step page lists its actions plainly — no mark chips, a broken action says so — and keeps notes", step_marks)
+    subj_step("the step page lists its actions plainly — no mark chips, a broken action says so — and keeps notes", step_marks)
 
     def export():
         away()
@@ -889,7 +896,7 @@ def scenario(p, browser, base: str, shots: Path, tag: str, game_root: Path, seed
         pg.wait_for_selector("text=Every step is done.")
         shot("21-all-done", full=True)
         assert (game_root / load_game(game_root).wip.relative_to(game_root) / "_sim" / "export" / deep / f"{sid}.json").is_file()
-    r.step("Send to the game opens after every step; a redo can be sent anyway", export)
+    subj_step("Send to the game opens after every step; a redo can be sent anyway", export)
 
     def guard():
         protected = info.get("protect") or {}
@@ -1850,7 +1857,7 @@ def scenario(p, browser, base: str, shots: Path, tag: str, game_root: Path, seed
         assert r.api("/verify")[1]["new_reports"] == 0, "Verify count did not drop after marking seen"
         go("/verify")
         pg.wait_for_selector("text=No new reports")
-    r.step("feedback: header sheet files a gap with the right location, list shows it, mark seen sticks", feedback)
+    subj_step("feedback: header sheet files a gap with the right location, list shows it, mark seen sticks", feedback)
 
     def checker_miss():
         msid = "miss-hero"
