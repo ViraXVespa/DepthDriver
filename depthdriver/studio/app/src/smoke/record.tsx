@@ -645,7 +645,10 @@ export function ResultsArea({
 // The Expandable actions area: the item's acts and its contingent
 // blocks (notes, known issue, the full record) live behind this one
 // expansion — none of them stands open on the item's face (#852
-// point 4).
+// point 4). One exception, by the same family's other ruling
+// (issue #1048): on the reviewing face the flag also stands
+// outside this fold, because "flag is one tap" governs the flag's
+// distance as point 4 governs the area's existence.
 export function ActionsArea({ children }: { children: ReactNode }) {
   return (
     <details className="details smoke-actions-area">
@@ -1004,6 +1007,17 @@ export function RowHead({
   const reviewAct = needsEyes(row) && !reviewing && ui.reviewingCaseId !== row.id ? (
     <button type="button" className="btn small-btn" onClick={() => ui.openInReview(row)}>Review</button>
   ) : null;
+  // The flag stands on the reviewing face (issue #1048): the
+  // standing ruling is "flag is one tap" (#852), and from the face
+  // the actions fold's copy was scroll + open + tap. This button
+  // and the fold's are one act with two entrances — both call
+  // ui.flagCase, the surface's one flag path; skip, mark-reviewed,
+  // the note and the known-issue form stay in the fold (C5).
+  const flagAct = reviewing ? (
+    <button type="button" className="btn small-btn" onClick={() => { void ui.flagCase(row); }}>
+      Flag for a look
+    </button>
+  ) : null;
   return (
     <>
       <div className="row between">
@@ -1013,6 +1027,7 @@ export function RowHead({
           {qual ? <> <span className="smoke-face-qual">{qual}</span></> : null}
         </span>
         {reviewAct}
+        {flagAct}
       </div>
       {meta.length ? <p className="small muted smoke-face-meta">{meta.join(" · ")}</p> : null}
       {row.purpose ? <p className="small smoke-purpose">{row.purpose}</p> : null}
