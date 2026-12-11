@@ -165,6 +165,14 @@ export function SmokeView({
           {counts.look && counts.stale
             ? " In the bar above, solid orange is needs a look; woven orange is out of date."
             : ""}
+          {/* The counts' currency (issue #1060): they are counted
+              from the ledger each time the page updates — a poll,
+              not a stream — and they move as cases finish. Nothing
+              else on the face said so, and a reader comparing two
+              views met two different sets of numbers with no word
+              for why. The clause names the cadence's nature rather
+              than claiming instantaneity. */}
+          {" The counts are counted from the ledger as this page updates, so they change as cases finish."}
           {checkout
             ? ` Counted by the studio's code at checkout ${checkout} — the exact version of the studio that counted these.`
             : ""}
