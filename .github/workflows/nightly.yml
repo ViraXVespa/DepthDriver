@@ -5,7 +5,19 @@ name: Nightly
 # (tools/check_pr.py), so this is the backstop that catches cross-cutting
 # breakage. A failure opens a tracking issue (label ci-nightly) so the
 # morning starts with a visible broken main, not a silent one.
-# The test and e2e jobs mirror .github/workflows/ci.yml; keep them in sync.
+#
+# The test, guards and e2e jobs are .github/workflows/ci.yml's jobs, in
+# ci.yml's shape; keep them in sync (issue #1001 found them drifted:
+# the apt step after the installs, no fail-fast: false, no sharding,
+# no guards/units split, no concurrency group). The differences from
+# ci.yml are the nightly's own, and they are these, only:
+#   - the triggers are the schedule and a hand dispatch — no push, no
+#     pull_request, so nothing here is event-conditional;
+#   - every job runs the full, unscoped suite: ci.yml's push-to-main
+#     shape, on both Pythons, every night;
+#   - the e2e jobs carry no affected-gate — the nightly always runs
+#     both suites, which is what a backstop is for;
+#   - the report job below is nightly-only.
 
 on:
   schedule:
@@ -13,26 +25,96 @@ on:
     - cron: "0 7 * * *"
   workflow_dispatch:
 
+# A scheduled run and a hand-dispatched one never cancel each other:
+# the group is per ref (always main here) and cancel-in-progress is
+# off, so a second run queues behind the first instead of killing the
+# backstop mid-flight. (ci.yml cancels superseded PR runs; the nightly
+# has no PR runs to supersede.)
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: false
+
 permissions:
   contents: read
 
 jobs:
+  # The unit phase is split four ways (issue #860), as in ci.yml:
+  # check_pr's --shard partitions the suite deterministically, so the
+  # eight jobs together run exactly what one serial job ran — each
+  # module in exactly one shard, the always-run cross-cutting set
+  # whole in shard 0 — and the gate's wall time is the slowest shard,
+  # not the whole suite. fail-fast is off: one shard's failure must
+  # not cancel the others, whose results are still evidence (and the
+  # cancelled ones would have to be re-run anyway). Both Pythons run
+  # every night — ci.yml's push-to-main shape, not its PR shape.
   test:
     runs-on: ubuntu-latest
-    # issues: read is for the roadmap guard's board read (issue
-    # #898), as in ci.yml's guards job; the two files mirror each
-    # other.
-    permissions:
-      contents: read
-      issues: read
     strategy:
+      fail-fast: false
       matrix:
         python: ["3.11", "3.13"]
+        shard: [0, 1, 2, 3]
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      # The apt step is the one setup step independent of the Python
+      # chain, so it goes first among them (issue #867, shortest-first
+      # for free steps), as in ci.yml: if the package-cache action
+      # breaks, the job fails before the installs are paid for. Cached
+      # between runs: the first run downloads the packages (and their
+      # dependencies) once, later runs restore them. ffmpeg and
+      # Tesseract are optional programs; their tests skip without
+      # them, and other tests cover them missing.
+      - name: ffmpeg and Tesseract (cached system packages)
+        uses: awalsh128/cache-apt-pkgs-action@latest
+        with:
+          packages: ffmpeg tesseract-ocr
+          version: 1.0
       - uses: actions/setup-python@v5
         with:
           python-version: ${{ matrix.python }}
+          cache: pip
+          cache-dependency-path: |
+            requirements.txt
+            pyproject.toml
+      - run: pip install -r requirements.txt
+      - name: OpenCV extra (the image tools that need it; a test also covers it missing)
+        run: pip install "opencv-python-headless>=4.8"
+      - name: Unit tests, shard ${{ matrix.shard }}/4 (full suite)
+        run: python tools/check_pr.py --full --only units --shard ${{ matrix.shard }}/4
+
+  # The never-skipped guards + wheel smoke, as their own job in
+  # parallel with the unit shards (issue #860), as in ci.yml: they
+  # cost ~45s together, and as a separate job a cheap red (file cap,
+  # docs, roadmap) surfaces in about a minute instead of after the
+  # whole unit phase. The guards are not Python-version-sensitive, so
+  # one 3.13 job serves the whole run.
+  guards:
+    runs-on: ubuntu-latest
+    # The roadmap guard derives from the board under the 0.2.1 pin
+    # (issue #898): its check reads the cited issues' live states
+    # through `gh`, so this job carries issues: read and the check
+    # step hands over the run's token. Without them the deriving
+    # check cannot read the board, and #996's fail-closed flag
+    # turns that into a red job.
+    permissions:
+      contents: read
+      issues: read
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      # Same free-step ordering as the test job (#867): the independent
+      # apt step first among the setup steps.
+      - name: ffmpeg and Tesseract (cached system packages)
+        uses: awalsh128/cache-apt-pkgs-action@latest
+        with:
+          packages: ffmpeg tesseract-ocr
+          version: 1.0
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
           cache: pip
           cache-dependency-path: |
             requirements.txt
@@ -41,43 +123,48 @@ jobs:
       - run: pip install -r requirements.txt
       - name: OpenCV extra (the image tools that need it; a test also covers it missing)
         run: pip install "opencv-python-headless>=4.8"
-      - name: ffmpeg and Tesseract (cached system packages)
-        uses: awalsh128/cache-apt-pkgs-action@latest
-        with:
-          packages: ffmpeg tesseract-ocr
-          version: 1.0
-      # The roadmap guard's tooling, as in ci.yml's guards job (the two
-      # files mirror each other): without the pinned install the guard
-      # passes without examining anything (issue #996), and the flag
-      # makes "cannot run here" a failure in CI.
+      # The roadmap guard (tools/roadmap_check.py, the guards' first
+      # step) judges with the pinned GameRight tooling, installed in its
+      # own prescribed venv (~/.venvs/gameright — docs/GAMERIGHT.md).
+      # Without the install the guard cannot run and passes without
+      # examining anything (issue #996), so the check step below also
+      # carries ROADMAP_CHECK_REQUIRED=1: in CI, "cannot run here" fails.
       - name: Install the pinned GameRight tooling (for the roadmap guard)
         run: |
           python -m venv ~/.venvs/gameright
           ~/.venvs/gameright/bin/pip install -r tools/requirements-gameright.txt
-      - name: Full checks
+      # The nightly runs every guard, unscoped — ci.yml's push-to-main
+      # step, every night.
+      - name: Guards + wheel smoke
         env:
           ROADMAP_CHECK_REQUIRED: "1"
-          # The roadmap guard derives from the board under the
-          # 0.2.1 pin (issue #898) and reads it through `gh`; the
-          # job's permissions below grant the read.
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: python tools/check_pr.py --full
+          GH_TOKEN: ${{ github.token }}
+        run: python tools/check_pr.py --full --only guards
 
-  # The two e2e suites run as separate jobs, side by side (as in ci.yml).
+  # The two e2e suites run as separate jobs, side by side (as in
+  # ci.yml). Unlike ci.yml they carry no affected-gate: the nightly
+  # always runs both suites.
   e2e-minigame:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
       - uses: actions/setup-python@v5
         with:
           python-version: "3.13"
+      # A hand-rolled pip cache, not setup-python's: that one's save
+      # step fails the job when pip never ran and its cache folder was
+      # never created (ci.yml gates this behind its affected check;
+      # the nightly always runs, and keeps the same hand-rolled shape).
       - name: Cache pip downloads
         uses: actions/cache@v4
         with:
           path: ~/.cache/pip
           key: pip-${{ runner.os }}-3.13-${{ hashFiles('requirements.txt', 'pyproject.toml') }}
           restore-keys: pip-${{ runner.os }}-3.13-
-      - run: pip install -r requirements.txt -e ".[e2e]"
+      - name: Install Python packages
+        run: pip install -r requirements.txt -e ".[e2e]"
       # Both e2e jobs cache the browser under this key. It hashes
       # pyproject.toml, which pins the Playwright version (the e2e extra
       # the install step above uses), so a version bump changes the key
@@ -102,6 +189,8 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
       - uses: actions/setup-python@v5
         with:
           python-version: "3.13"
@@ -111,7 +200,8 @@ jobs:
           path: ~/.cache/pip
           key: pip-${{ runner.os }}-3.13-${{ hashFiles('requirements.txt', 'pyproject.toml') }}
           restore-keys: pip-${{ runner.os }}-3.13-
-      - run: pip install -r requirements.txt -e ".[e2e]"
+      - name: Install Python packages
+        run: pip install -r requirements.txt -e ".[e2e]"
       - name: Cache Playwright Chromium
         uses: actions/cache@v4
         with:
@@ -130,9 +220,10 @@ jobs:
           name: e2e-shots-starter
           path: e2e-shots/starter
 
+  # Nightly-only: a red night becomes a tracking issue, not a silent one.
   report:
-    needs: [test, e2e-minigame, e2e-starter]
-    if: always() && (needs.test.result != 'success' || needs.e2e-minigame.result != 'success' || needs.e2e-starter.result != 'success')
+    needs: [test, guards, e2e-minigame, e2e-starter]
+    if: always() && (needs.test.result != 'success' || needs.guards.result != 'success' || needs.e2e-minigame.result != 'success' || needs.e2e-starter.result != 'success')
     runs-on: ubuntu-latest
     permissions:
       issues: write
@@ -148,4 +239,4 @@ jobs:
           fi
           gh issue create --repo "$GITHUB_REPOSITORY" --label ci-nightly \
             --title "Nightly CI failed on $(date -u +%F)" \
-            --body "The nightly run failed: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}. Job results — test: ${{ needs.test.result }}, e2e-minigame: ${{ needs.e2e-minigame.result }}, e2e-starter: ${{ needs.e2e-starter.result }}. Every phase of the test job ran: check_pr tallies all its steps instead of stopping at the first failure (issue #997), so that job's log ends with a summary naming every failed step — a guard failure can no longer hide whether the unit suite passed. Fix the named steps, or the next PRs start from a broken main."
+            --body "The nightly run failed: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}. Job results — test: ${{ needs.test.result }}, guards: ${{ needs.guards.result }}, e2e-minigame: ${{ needs.e2e-minigame.result }}, e2e-starter: ${{ needs.e2e-starter.result }}. Every phase ran: the unit suite runs as four shards per Python and the guards as their own job, and check_pr tallies all its steps within each instead of stopping at the first failure (issue #997), so each job's log ends with a summary naming every failed step — a guard failure can no longer hide whether the unit suite passed. Fix the named steps, or the next PRs start from a broken main."
