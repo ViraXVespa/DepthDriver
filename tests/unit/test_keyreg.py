@@ -451,5 +451,98 @@ class Surfaces(unittest.TestCase):
         self.assertEqual(res.data["keys"][0]["hip_src"], "profile-pinch")
 
 
+def _edge_figure(size=720):
+    """A figure on an opaque plate (RGBA, no transparency anywhere)
+    whose crown touches the frame's top edge and whose sole stands
+    on its bottom edge, with a neck pinch the width profile reads:
+    head rows 0-150, pinch 150-180, torso 180-450, legs 450-719."""
+    im = Image.new("RGBA", (size, size), BG + (255,))
+    d = ImageDraw.Draw(im)
+    cx = size // 2
+    d.ellipse([cx - 60, 0, cx + 60, 150], fill=SKIN + (255,))
+    d.rectangle([cx - 20, 150, cx + 20, 180], fill=SKIN + (255,))
+    d.rectangle([cx - 100, 180, cx + 100, 450], fill=COAT + (255,))
+    d.rectangle([cx - 55, 450, cx - 5, size - 1], fill=DARK + (255,))
+    d.rectangle([cx + 5, 450, cx + 55, size - 1], fill=DARK + (255,))
+    return im
+
+
+class WarpBasis(unittest.TestCase):
+    """Issue #1147: the warp built its output on a transparent canvas,
+    so a key whose figure touches a frame edge came out of
+    registration with transparent margins it never had; the
+    re-measurement flipped to the alpha basis, read the warp's own
+    pasted rectangle as the silhouette (full width at every row), and
+    the shoulder reader returned its floor — a constant phantom
+    residual of -(the master's head segment - 1) on every such key."""
+
+    def test_an_edge_touching_key_keeps_its_basis_through_the_warp(self):
+        row = keyreg.landmarks(_edge_figure())
+        self.assertEqual(row["basis"], "plate")
+        self.assertEqual(row["crown"], 0)
+        self.assertEqual(row["sole"], 719)
+
+    def test_a_transparent_key_reads_on_the_alpha_basis(self):
+        im = Image.new("RGBA", (720, 720), (0, 0, 0, 0))
+        d = ImageDraw.Draw(im)
+        d.rectangle([300, 200, 420, 660], fill=COAT + (255,))
+        row = keyreg.landmarks(im)
+        self.assertEqual(row["basis"], "alpha")
+
+    def test_registration_of_an_edge_touching_key_mints_no_constant(self):
+        master = _figure(380)
+        mrow = keyreg.landmarks(master)
+        out, report = keyreg.register_keys([_edge_figure()], master=master)
+        after = report["keys"][0]["after"]
+        self.assertEqual(after["basis"], "plate")
+        self.assertEqual(after["crown"], mrow["crown"])
+        self.assertEqual(after["sole"], mrow["sole"])
+        # The phantom: the shoulder re-read at the clamp floor, one
+        # row below the crown, whatever the drawing.
+        self.assertNotEqual(after["shoulder"], after["crown"] + 1)
+        head = (after["shoulder"] - after["crown"]) - (mrow["shoulder"] - mrow["crown"])
+        self.assertLess(abs(head), 60, report["proportions_before"]["problems"])
+        self.assertNotEqual(head, -(mrow["shoulder"] - mrow["crown"]) + 1)
+
+
+class ResidualBasis(unittest.TestCase):
+    """The residual gate's basis rule: a line read on two silhouette
+    bases is two different measurements, so the measures that hang on
+    it are unmeasured — the routes may agree and it still does not
+    subtract."""
+
+    def _tables(self, after_basis):
+        before = [_staged_row(i, s, h)
+                  for i, (s, h) in enumerate(zip(_EVIDENCE_BEFORE, _EVIDENCE_HEIGHTS))]
+        after = [_staged_row(i, s, 395) for i, s in enumerate(_EVIDENCE_AFTER)]
+        master = _staged_row(2, _EVIDENCE_BEFORE[2], 395)
+        for row in before + after + [master]:
+            row["shoulder_src"] = "profile"
+            row["hip_src"] = "profile-pinch"
+        master["basis"] = "plate"
+        for row in after:
+            row["basis"] = after_basis
+        return keyreg.check_tables(before, after, master)
+
+    def test_a_basis_crossing_makes_the_residual_lines_unmeasured(self):
+        res = self._tables("alpha")
+        text = " ".join(res["problems"])
+        self.assertIn("the shoulder line is unmeasured after registration", text)
+        self.assertIn("on an alpha silhouette", text)
+        self.assertIn("on a plate silhouette", text)
+        # The +27px hip residual of the evidence set is NOT computed
+        # across the basis crossing.
+        self.assertNotIn("key 5 +27px", text)
+        unmeasured = {(u["gate"], u["line"]) for u in res["measurements"]["unmeasured"]}
+        self.assertIn(("residual", "shoulder"), unmeasured)
+        self.assertIn(("residual", "hip"), unmeasured)
+
+    def test_one_basis_gates_the_residual_numerically(self):
+        res = self._tables("plate")
+        text = " ".join(res["problems"])
+        self.assertIn("key 5 +27px", text)
+        self.assertNotIn("different silhouette bases", text)
+
+
 if __name__ == "__main__":
     unittest.main()
