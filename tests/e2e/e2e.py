@@ -2852,11 +2852,27 @@ def real_mode_scenario(p, browser, game: Path, shots: Path, tag: str, runs: list
         # C stands in the Reviewed band on its proof alone: a
         # failure the checks prove needs no person's review to
         # rest there (the band's rule counts a proven failure as
-        # reviewed). Recording a person's review on a case from
-        # the ledger side is issue #941's path (the ledger has
-        # no record_review entry point); this step does not
-        # exercise it, and C's standing here does not need it.
-        assert c["review"] is None
+        # reviewed) — and no review is on its entry yet, so its
+        # review standing reads awaiting.
+        assert c["review"] is None and c["review_state"] == "awaiting"
+        # Recording a review on a case from the ledger side (issue
+        # #941): the ledger's record_review writes it onto C's
+        # entry, and C's review standing in the payload moves to
+        # judged. A review addressed to a run that is no longer
+        # the freshest is dropped, never misfiled.
+        saved = smoke_ledger.record_review(
+            "workflow:guide-redraw",
+            vl_review("workflow:guide-redraw", "The guide was not followed."),
+            ledger_file)
+        assert saved is not None and saved["review"]["outcome"] == "fail"
+        stale = dict(vl_review("workflow:guide-redraw", "A stale review."),
+                     fingerprint="a run that is gone")
+        assert smoke_ledger.record_review(
+            "workflow:guide-redraw", stale, ledger_file) is None
+        rows = {row["case"]: row for row in r.api("/smoke")[1]["workflows"]}
+        c = rows["workflow:guide-redraw"]
+        assert c["review_state"] == "judged", c["review_state"]
+        assert c["review"] is None  # the notes side is untouched by it
         labels = {cid: row["label"] for cid, row in rows.items()}
         by_label = {row["label"]: cid for cid, row in rows.items()}
 
