@@ -613,7 +613,17 @@ export function PromptArea({ row }: { row: SmokeRow }) {
 // directly under its made picture — a cell named itself only
 // above its picture, so at any scroll rest that parked the head
 // under the sticky top area the picture stood anonymous beside a
-// labelled neighbour, inviting a false given/made reading.
+// labelled neighbour, inviting a false given/made reading. The
+// caption stands only where the pair does not already name the
+// picture (issue #1050): the pair's own "Made — {label}" head
+// stands above the picture whenever the record pair renders it —
+// always on RecordPair's superseded branch, and on the current
+// branch while the reference pictures stand (media.tsx's
+// itemPair) — and there the caption beneath repeated the head's
+// words around one picture. Where the head does not stand —
+// references off, or a shared given at the group level (madeOnly
+// renders no head at all) — the caption is the picture's only
+// name and stands.
 export function ResultsArea({
   row, madeOnly = false, note = true, compact = false, caption,
 }: {
@@ -623,7 +633,9 @@ export function ResultsArea({
   compact?: boolean;
   caption?: string;
 }) {
+  const ui = useSmokeUi();
   const e = row.entry;
+  const pairHeadStands = !madeOnly && !!e && (supersededNote(row) || ui.itemView.refs);
   return (
     <div className={`smoke-results-area${compact ? " smoke-results-compact" : ""}`}>
       {e && (e.problems || []).length ? (
@@ -641,7 +653,7 @@ export function ResultsArea({
       ) : (
         <p className="small muted">Nothing made yet — this case has not run.</p>
       )}
-      {caption && e ? <p className="smoke-caption">{caption}</p> : null}
+      {caption && e && !pairHeadStands ? <p className="smoke-caption">{caption}</p> : null}
       {e && ((e.fail_artifacts || []).length || (e.fail_inputs || []).length) ? (
         <FailPair row={row} />
       ) : null}
@@ -1122,7 +1134,9 @@ export function CompareCell({
       {/* The caption (issue #1048): the case's name — the same
           words as this cell's heading — standing under its made
           picture, so the picture names its case inside its own
-          cell at any scroll rest. */}
+          cell at any scroll rest. It stands only where the
+          pair's own Made head does not already name the picture
+          (issue #1050; ResultsArea holds the condition). */}
       <ItemAnatomy row={row} groupShared={groupShared} note={note} compact={compact} caption={row.label} />
     </div>
   );
