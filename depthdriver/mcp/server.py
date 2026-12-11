@@ -249,6 +249,8 @@ def _img_writes(name: str, ns: argparse.Namespace) -> bool:
         return False
     if name == "diff":
         return bool(ns.heatmap)
+    if name == "pose-variant":
+        return bool(ns.ask and not ns.dry_run)
     if name == "regions":
         return bool(ns.annotate or ns.out)
     if name == "pixelgrid":

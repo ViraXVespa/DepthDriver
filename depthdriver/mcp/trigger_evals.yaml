@@ -163,6 +163,9 @@ prompts:
 - {prompt: "Warp these pose keys onto the master key's skeleton, segment by segment, and publish the landmark table before and after", type: should, expect: ["img_key-reg"]}
 - {prompt: "Measure whether this character's pose keys hold the master key's face: each key's face layout, colours and thumbnail against the master's, and whether any key's face is the master's pixels pasted in rather than drawn", type: should, expect: ["img_faces"]}
 - {prompt: "Crop the face zone out of this subject's key, to ride as the face reference her pose variants are generated under", type: should, expect: ["img_face-crop"]}
+- {prompt: "Check this pose variant against its master key: whether the figure's proportions hold, and whether the prop it holds is still the same size relative to the figure — the edit route keeps redrawing the hammer at its own scale instead of the master's", type: should, expect: ["img_pose-variant"]}
+- {prompt: "Check this generated character sprite against the subject's locked markers at the size it will actually be staged: render it at the staged size, then say per marker whether the skull, ribcage, orb and robe still read, with the numbers", type: should, expect: ["img_markers"]}
+- {prompt: "Read this generated sprite's staging anchors: its crown, shoulder, hip and sole lines, and — from the colours I name — where its hand grips and where the prop it holds makes contact, so staging can place it without measuring the picture by hand", type: should, expect: ["img_anchors"]}
 - {prompt: "Find the cell grid of art made of cells, and read or clean that grid", type: should, expect: [img_pixelgrid]}
 - {prompt: "Find where a small picture appears inside a bigger picture", type: should, expect: [img_find]}
 - {prompt: "Measure the edge density of a picture", type: should, expect: [img_edges]}
