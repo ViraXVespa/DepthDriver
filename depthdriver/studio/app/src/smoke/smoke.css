@@ -314,6 +314,7 @@
 .smoke-surface .smoke-review-shot { min-width: 0; }
 .smoke-surface .smoke-review-shot .smoke-img { width: 100%; height: 130px; object-fit: contain; }
 .smoke-surface .smoke-review-shot-name { margin: 4px 0 2px; font-size: 13px; }
+.smoke-surface .smoke-review-shot-flag { margin-top: 4px; }
 
 /* The pools: the page's closing section — bands divided by
    hairlines under one section head, their rows the same hairline
