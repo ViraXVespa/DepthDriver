@@ -2975,6 +2975,17 @@ class TerritoryCaseTests(unittest.TestCase):
     and is owed one re-run under the judge as it now stands.
     The old value is kept below as
     PRE_1149_ACTION_FINGERPRINTS so that read is pinned too.
+
+    The twenty-sixth move is the reviewed cases', and it is the
+    review's identity that moved: the GLB container reader now
+    lives in one function (issue #949). The review closure
+    reaches that chunk split, so the review identity every
+    reviewed case carries moved with it. The check judge
+    reaches the same reader, so action:proportion moved too.
+    Entries the laptop recorded under the old fingerprints read
+    stale and are owed one re-run. The old values are kept
+    below as PRE_949_ACTION_FINGERPRINTS so that read is
+    pinned too.
     """
 
     PIECE_ID = "action:generate@customization/piece"
@@ -3090,18 +3101,18 @@ class TerritoryCaseTests(unittest.TestCase):
     # judge part carries): an entry the
     # laptop records under one of these reads fresh.
     BASELINE_ACTION_FINGERPRINTS = {
-        'action:generate': 'ea1afd877e65364b',
-        'action:icon': 'ad7ef8e039ed26a6',
+        'action:generate': '63000add6c70091d',
+        'action:icon': 'e3baa64f8be1688e',
         'action:variant': 'c10ce85cf92660aa',
-        'action:tile': '870ca6c9dc5c1be9',
-        'action:wang': '8d26e8b4482dd4e2',
-        'action:body': 'a6a2303693580c57',
-        'action:sound': '63086d32c2dbbd9e',
-        'action:preview': '796930da7110584a',
-        'action:smooth': 'be9cb434a1ffa3ff',
+        'action:tile': '5a1281e91fde8a69',
+        'action:wang': '84fc1f3df2f1e7cd',
+        'action:body': '5875dad5ea29e6db',
+        'action:sound': '44c6f0c0dc728540',
+        'action:preview': 'ebc2d741fa17e337',
+        'action:smooth': '781524ef39bed364',
         'action:flatanim': 'c8cc3ea0c5edf006',
-        'action:cutout': '398193c9e88584c6',
-        'action:i2v': '249e3b6ed846ac4b',
+        'action:cutout': '09f3be683b2d3354',
+        'action:i2v': 'cf3079563a1e50b9',
         'action:pixel': '4c0980de0295839f',
         'action:frame': '12cb5c6030b2f01c',
         'action:majority-vote': '3644946ef7e2ec3b',
@@ -3113,6 +3124,27 @@ class TerritoryCaseTests(unittest.TestCase):
         'action:normal-map': '310b32157c406ca9',
         'action:material-maps': '35c0d2a0203b7b23',
         'action:correct': '67b846034bb073d2',
+        'action:proportion': 'a3419053f24faf55',
+    }
+
+    # The fingerprints the reviewed action cases carried until the
+    # GLB container reader became the one chunk split the review
+    # closure reaches (issue #949). The check judge reaches that
+    # reader too, so action:proportion is here as well. Entries
+    # the laptop recorded under one of these read stale and are
+    # owed one re-run under the reader as it now stands.
+    PRE_949_ACTION_FINGERPRINTS = {
+        'action:generate': 'ea1afd877e65364b',
+        'action:icon': 'ad7ef8e039ed26a6',
+        'action:variant': 'c10ce85cf92660aa',
+        'action:tile': '870ca6c9dc5c1be9',
+        'action:wang': '8d26e8b4482dd4e2',
+        'action:body': 'a6a2303693580c57',
+        'action:sound': '63086d32c2dbbd9e',
+        'action:preview': '796930da7110584a',
+        'action:smooth': 'be9cb434a1ffa3ff',
+        'action:cutout': '398193c9e88584c6',
+        'action:i2v': '249e3b6ed846ac4b',
         'action:proportion': 'a3419053f24faf55',
     }
 
@@ -3511,6 +3543,18 @@ class TerritoryCaseTests(unittest.TestCase):
         self.assertIs(cases_mod.case_by_id(self.cases, "generate"), own)
         self.assertIs(cases_mod.case_by_id(self.cases, "generate@customization/piece"), piece)
         self.assertIs(cases_mod.case_by_id(self.cases, self.PIECE_ID), piece)
+
+    def test_entries_recorded_before_the_949_glb_reader_read_stale(self):
+        """The reviewed cases' entries from before the one GLB reader
+        (issue #949) read stale: the review's identity includes that
+        reader, and the check judge reaches it too."""
+        old = self.PRE_949_ACTION_FINGERPRINTS
+        doc = {"schema": ledger_mod.SCHEMA, "cases": {
+            case_id: self._entry(fp, "pass") for case_id, fp in old.items()}}
+        self.assertEqual(ledger_mod.validate_doc(doc), [])
+        cov = coverage_mod.coverage(doc)
+        for case_id in old:
+            self.assertEqual(cov["cases"][case_id], "stale", case_id)
 
     def test_existing_ids_and_action_fingerprints_are_unchanged(self):
         """The migration pin: every pre-extension case still derives,
