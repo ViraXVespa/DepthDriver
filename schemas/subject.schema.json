@@ -65,6 +65,7 @@
     },
     "sections": {
       "type": "object",
+      "description": "The record's sections, each an object holding a `data` object. A type's steps declare their own sections; two sections are built in and ride on any subject: `pictures` (data.pictures: the pictures the subject has had made) and `markers` (data.markers: the subject's locked marker list for the marker gate — the features that must read on a generated sprite, in priority order, each a name, an optional region as shares of the figure's bounding box, and its probes; see depthdriver/imaging/markergate.py). The markers section is the list's canonical home: a record that also carries a markers facet or a top-level markers list is gated on the section's list.",
       "additionalProperties": {
         "type": "object",
         "properties": {

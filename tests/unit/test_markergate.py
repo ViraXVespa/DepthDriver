@@ -162,6 +162,25 @@ class SpecLoading(unittest.TestCase):
         self.assertEqual(markergate.markers_from_subject(doc)[0]["name"], "skull")
         self.assertIsNone(markergate.markers_from_subject({"id": "x"}))
 
+    def test_the_canonical_home_wins(self):
+        """Issue #1123: the markers section is the list's canonical
+        home — a record carrying it beside the older homes is gated
+        on the section's list, and the facet outranks the top-level
+        list when the section is absent."""
+        other = [{"name": "other", "probes": [
+            {"kind": "share", "colour": "red", "min": 0.1}]}]
+        doc = {"markers": other, "facets": {"markers": other},
+               "sections": {"markers": {"data": {"markers": SPEC}}}}
+        self.assertEqual(markergate.markers_from_subject(doc)[0]["name"],
+                         "skull")
+        doc = {"markers": other, "facets": {"markers": SPEC}}
+        self.assertEqual(markergate.markers_from_subject(doc)[0]["name"],
+                         "skull")
+        doc = {"markers": SPEC,
+               "sections": {"markers": {"data": {"markers": other}}}}
+        self.assertEqual(markergate.markers_from_subject(doc)[0]["name"],
+                         "other")
+
     def test_load_spec_shapes(self):
         self.assertEqual(markergate.load_spec(SPEC)[1]["name"],
                          "ribcage and chest orb")

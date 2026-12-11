@@ -29,8 +29,10 @@ the Verify shape with the numbers published.
   read as repeated light bands over shadow). Colours are named
   classes (bone, red, purple, gold, tan, ...) or a caller's own
   hue/saturation/value window. The list rides on the subject record
-  (`markers_from_subject` reads a `markers` list, a `markers` facet,
-  or a markers section's data) or in a spec file.
+  — canonically in its `markers` section
+  (`sections.markers.data.markers`, the home `markers_from_subject`
+  prefers; a `markers` facet or a top-level `markers` list still
+  reads) — or in a spec file.
 * **Verdicts carry their basis** — every probe reports what it
   measured against what the marker needs, and the report names the
   first failing marker in the declared priority order. A gate that
@@ -263,16 +265,18 @@ def validate_markers(markers) -> list[dict]:
 
 
 def markers_from_subject(doc) -> list[dict] | None:
-    """The locked marker list a subject record carries, or None: a
-    top-level `markers` list, a `markers` facet (the list itself, or
-    an object holding it), or a markers section's data — the store's
-    own shapes, read in that order."""
+    """The locked marker list a subject record carries, or None. The
+    list's canonical home is the record's `markers` section —
+    `sections.markers.data.markers`, a built-in section beside
+    `sections.pictures` (issue #1123; the subject schema and
+    design/game-data.md name it there) — and that home is read
+    first, so a record carrying both the section and an older home
+    is gated on the section's list. The older homes still read when
+    the section is absent: a `markers` facet (the list itself, or an
+    object holding it), then a top-level `markers` list."""
     if not isinstance(doc, dict):
         return None
-    candidates = [doc.get("markers")]
-    facets = doc.get("facets")
-    if isinstance(facets, dict):
-        candidates.append(facets.get("markers"))
+    candidates = []
     sections = doc.get("sections")
     if isinstance(sections, dict):
         section = sections.get("markers")
@@ -280,6 +284,10 @@ def markers_from_subject(doc) -> list[dict] | None:
             data = section.get("data")
             if isinstance(data, dict):
                 candidates.append(data.get("markers"))
+    facets = doc.get("facets")
+    if isinstance(facets, dict):
+        candidates.append(facets.get("markers"))
+    candidates.append(doc.get("markers"))
     for cand in candidates:
         if isinstance(cand, dict):
             cand = cand.get("markers")
