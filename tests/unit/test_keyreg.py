@@ -247,6 +247,74 @@ class FeatureLandmarks(unittest.TestCase):
             keyreg.feature("skin", [])
 
 
+class ProvenanceConsistency(unittest.TestCase):
+    """Issue #1134: a set gate compares a landmark line only where
+    the whole set read it the same measured way. A fallback estimate
+    subtracted from a measurement minted the phantom deviation that
+    exhausted every pose of the key-set loop's first live run — the
+    master read by the waist pinch, every drawing a fixed share."""
+
+    def test_line_state_rules(self):
+        self.assertEqual(keyreg.line_state(["profile-pinch", "profile"]),
+                         ("measured", None))
+        self.assertEqual(keyreg.line_state(["profile-pinch", "fallback"]),
+                         ("unmeasured", "fallback"))
+        self.assertEqual(keyreg.line_state(["feature:skin", "profile"]),
+                         ("unmeasured", "routes"))
+        self.assertEqual(keyreg.line_state([None, "profile"]),
+                         ("measured", None))
+        self.assertEqual(keyreg.line_state([None, None]), ("measured", None))
+
+    def test_a_fallback_hip_in_the_set_makes_the_hip_line_unmeasured(self):
+        # Key 1 is the pinch robe (hip measured), key 2 the plain
+        # column (hip a fallback estimate). The hip-dependent shares
+        # must not be computed at all — before this fix the plain
+        # column's fixed share was subtracted from the pinch reading
+        # and reported as the set's deviation.
+        res = keyreg.check_proportions([_robe(), _robe(pinch=False)])
+        self.assertFalse(res["ok"])
+        unmeasured = res["measurements"]["unmeasured"]
+        hip = [u for u in unmeasured if u["line"] == "hip"]
+        self.assertTrue(hip, unmeasured)
+        self.assertTrue(all(u["why"] == "fallback" for u in hip))
+        self.assertEqual(res["measurements"]["spreads"]["leg_share"], None)
+        self.assertEqual(res["measurements"]["spreads"]["torso_share"], None)
+        self.assertEqual(res["measurements"]["spreads"]["height_share"], 0.0)
+        text = " ".join(res["problems"])
+        self.assertIn("the hip line is unmeasured", text)
+        self.assertIn("feature colours", text)  # the remedy is named
+        self.assertNotIn("hip-to-sole share of the figure's height is not stable",
+                         text)
+        self.assertNotIn("the hip line still does not sit", text)
+
+    def test_mixed_measured_routes_are_unmeasured_too(self):
+        # Both lines measured, but by different routes on different
+        # rows: readings from different routes are not subtracted.
+        before = [dict(keyreg.landmarks(_robe()), index=0),
+                  dict(keyreg.landmarks(_robe()), index=1)]
+        before[1]["hip_src"] = "feature:skin"
+        master = dict(before[0])
+        res = keyreg.check_tables(before, None, master)
+        self.assertFalse(res["ok"])
+        hip = [u for u in res["measurements"]["unmeasured"] if u["line"] == "hip"]
+        self.assertTrue(hip, res["measurements"]["unmeasured"])
+        self.assertEqual(hip[0]["why"], "routes")
+        self.assertEqual(res["measurements"]["spreads"]["leg_share"], None)
+
+    def test_the_same_measured_route_gates_numerically(self):
+        res = keyreg.check_proportions([_robe(), _robe()])
+        self.assertTrue(res["ok"], res["problems"])
+        self.assertEqual(res["measurements"]["unmeasured"], [])
+
+    def test_a_deviating_measured_hip_still_fails_with_its_number(self):
+        keys = [_figure(380, 0.40), _figure(380, 0.40), _figure(380, 0.50)]
+        res = keyreg.check_proportions(keys)
+        self.assertFalse(res["ok"])
+        self.assertEqual(res["measurements"]["unmeasured"], [])
+        self.assertTrue(any("hip-to-sole" in p and "spread of" in p
+                            for p in res["problems"]), res["problems"])
+
+
 class ReportShape(unittest.TestCase):
     def test_the_report_is_the_verify_shape(self):
         res = keyreg.proportions_report(_stable())
