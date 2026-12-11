@@ -5703,15 +5703,12 @@ def real_mode_scenario(p, browser, game: Path, shots: Path, tag: str, runs: list
         # On the SPA (issue #915) the group's shared area is its prompt
         # fold, and its wording is the SPA's own: "They were not all
         # fed the same thing — each case shows what it was given." The
-        # fed member's own showing is where the SPA currently breaks
-        # that promise: its item gates the given side on the case
-        # definition's expectations, and this definition declares no
-        # inputs, so the recorded input renders nowhere (issue #919).
-        # The member-level assertions that stood on the legacy row's
-        # "What this one was given" return when #919 lands; the
-        # group-level and payload assertions below stand at full
-        # strength, and the unfed members' showing is asserted as
-        # before.
+        # fed member's own showing keeps that promise since issue
+        # #919: the item's given side stands on what the run was
+        # actually fed (the entry's kept inputs), not on the case
+        # definition's expectations — this definition declares no
+        # inputs, and the recorded input renders on the member's own
+        # item, asserted in mixed_members below.
         from depthdriver.smoke import cases as smoke_cases
 
         stills = [c for c in smoke_cases.derive_cases()
@@ -5789,23 +5786,35 @@ def real_mode_scenario(p, browser, game: Path, shots: Path, tag: str, runs: list
         stills = ctx["stills"]
         fed_wid = ctx["fed_wid"]
         grp = ctx["grp"]
-        # The fed member stands in the group (its own showing of
-        # what it was given is issue #919's, above).
+        # The fed member stands in the group, and its own item
+        # shows what it was given (issue #919): the recorded input
+        # renders on the member's item under its Given head, even
+        # though its case definition declares no inputs.
         fed_cell = grp.locator(".compare-cell",
                                has=pg.locator(f'b:text-is("{rows[fed_wid]["label"]}")'))
         assert fed_cell.count() == 1, "the fed member is not in the group"
+        # The counts read the cell's results area — where the
+        # pair stands — the same scoping the shared-inputs steps
+        # use (".compare-cell .smoke-results-area .smoke-input"):
+        # a whole-cell count also reads whatever else the item
+        # carries, and the first form of this assertion failed on
+        # that wider count, not on the pair.
+        assert fed_cell.locator(".smoke-results-area .smoke-input").count() == 1, \
+            "the fed member's recorded input does not render in its results area"
+        assert "Given" in fed_cell.locator(".smoke-results-area").inner_text(), \
+            "the fed member's item carries no Given side"
         for c in stills[:2]:
             cell = grp.locator(".compare-cell",
                                has=pg.locator(f'b:text-is("{rows[c.workflows[0]]["label"]}")'))
             assert cell.count() == 1, "an unfed member is not in the group"
-            assert cell.locator(".smoke-input").count() == 0, \
+            assert cell.locator(".smoke-results-area .smoke-input").count() == 0, \
                 "an input picture renders on an unfed member's item"
             assert "What this one was given" not in cell.inner_text(), \
                 "an unfed member's item claims an input"
         pg.screenshot(path=str(shots / "46-real-smoke-mixed-inputs.png"))
 
     r.step("real mode: one member's auto-attached input is that member's, never the group's", mixed_group)
-    r.step('real mode: the fed member stands in the group; the unfed members claim no input', mixed_members)
+    r.step('real mode: the fed member shows what it was given; the unfed members claim no input', mixed_members)
     def mixed_cleanup():
         os.environ.pop("DD_SMOKE_FILE", None)
     r.step('real mode mixed inputs: the ledger override is lifted', mixed_cleanup)
