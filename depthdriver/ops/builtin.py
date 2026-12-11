@@ -447,6 +447,29 @@ def _anim_qa(ctx, im, frames, loop, scene):
     return animqa.check_animation(sliced, loop=bool(loop), scene=bool(scene))
 
 
+@op("proportions", "Check proportion stability", "Measure a character's pose keys against one skeleton: per-key landmarks (crown, shoulder, hip, sole) read from each key's silhouette, the spread of the figure's frame share and segment shares across the set as generated, and — the decisive gate — the post-registration residuals: every key re-measured after warping onto the master and compared with it, so a set whose shapes still wander after registration fails in plain words with the residual numbers. No model is used.", G, [
+    P("master", "int", 0, "which key is the master skeleton (0 = the first)"),
+    P("band", "float", 0.0, "the proportion band as a share (0 = the default, 0.03)")], takes="pictures", makes="data", cli="dd img proportions")
+def _proportions(ctx, ims, master, band):
+    from depthdriver.imaging import keyreg
+    try:
+        return keyreg.proportions_report(ims, master=int(master),
+                                         max_spread=float(band) or None)
+    except ValueError as exc:
+        raise OpError(str(exc)) from None
+
+
+@op("key-reg", "Register keys to one skeleton", "Warp a character's pose keys onto the master key's skeleton: landmarks (crown, shoulder, hip, sole) are read from each key's silhouette, each key is scaled to the master's height and warped segment by segment onto the master's landmark rows. The facts carry the per-key landmark table before and after and the proportion check's verdicts on both sets — registration aligns proportions; a key whose shapes still wander after it is named by the check, not certified by the warp. No model is used.", G, [
+    P("master", "int", 0, "which key is the master skeleton (0 = the first)")], takes="pictures", cli="dd img key-reg")
+def _key_reg(ctx, ims, master):
+    from depthdriver.imaging import keyreg
+    try:
+        out, report = keyreg.register_keys(ims, master=int(master))
+    except ValueError as exc:
+        raise OpError(str(exc)) from None
+    return OpResult(list(out), report)
+
+
 # ---------------------------------------------------------------- frames and sheets (many pictures)
 G = "Stack and frames"
 

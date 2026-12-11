@@ -62,7 +62,7 @@ from __future__ import annotations
 import numpy as np
 from PIL import Image
 
-from depthdriver.core.notproven import ANIM_QA_NOT_PROVEN, not_proven
+from depthdriver.core.notproven import ANIM_QA_NOT_PROVEN, KEYREG_NOT_PROVEN, not_proven
 
 from .color import rgb_to_oklab
 from .guidecheck import _mask
@@ -566,7 +566,7 @@ CHECKED = ["foot-slide", "loop seam", "palette and accent drift", "neighbour agr
 
 def check_animation(frames, *, loop: bool = False, reference=None,
                     sizes=GAME_SIZES, max_slide: float | None = None,
-                    scene: bool = False) -> dict:
+                    scene: bool = False, proportions: bool = False) -> dict:
     """Run every deterministic animation check over an ordered set of
     frames (PIL images or RGBA arrays). `loop` declares the clip loops —
     the wrap step is gated only then. `reference` is the frame the design
@@ -574,8 +574,12 @@ def check_animation(frames, *, loop: bool = False, reference=None,
     frames composited scenes rather than a lone figure: the island and
     drift gates whose premises a scene breaks are measured, not gated,
     and every other check gates exactly as strictly as for a lone figure.
-    Returns the Verify shape: {ok, fail, checked, message, checks,
-    notProven}."""
+    `proportions` declares the frames pose keys of one character: the
+    proportion-stability check (imaging/keyreg — landmark spread as
+    generated, and post-registration residuals against the first frame's
+    skeleton) joins the set and gates. It is opt-in so existing callers'
+    verdicts are unchanged. Returns the Verify shape: {ok, fail, checked,
+    message, checks, notProven}."""
     arrs = _frames(frames)
     checks = {"foot_slide": check_foot_slide(arrs, max_slide=max_slide),
               "loop_seam": check_loop_seam(arrs, loop=loop),
@@ -584,6 +588,14 @@ def check_animation(frames, *, loop: bool = False, reference=None,
               "islands": check_islands(arrs, gate=not scene),
               "collage": check_collage(arrs),
               "readability": check_readability(arrs, sizes=sizes)}
+    checked = list(CHECKED)
+    declared = list(ANIM_QA_NOT_PROVEN)
+    if proportions:
+        from . import keyreg
+        checks["proportions"] = keyreg.check_proportions(arrs)
+        checked.append("proportion stability (landmark spread and "
+                       "post-registration residuals)")
+        declared += KEYREG_NOT_PROVEN
     problems = [p for c in checks.values() for p in c["problems"]]
     ok = not problems
     n = len(arrs)
@@ -603,8 +615,11 @@ def check_animation(frames, *, loop: bool = False, reference=None,
                        f"bounds (worst off-palette share "
                        f"{max(drift['off_palette_shares'], default=0):.0%}), no stray islands, "
                        f"no grid frames, and the figure survives at game size.")
+            if proportions:
+                message += (" The keys' proportions hold: every landmark spread and "
+                            "post-registration residual sits inside the band.")
     else:
         message = "The animation does not hold together: " + "; ".join(problems) + "."
-    return {"ok": ok, "fail": not ok, "checked": CHECKED, "message": message,
+    return {"ok": ok, "fail": not ok, "checked": checked, "message": message,
             "frames": n, "checks": checks,
-            "notProven": not_proven(ANIM_QA_NOT_PROVEN)}
+            "notProven": not_proven(declared)}
