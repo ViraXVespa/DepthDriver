@@ -30,7 +30,8 @@ telemetry event list), the generated CLI table and the
 generated MCP tool inventory, the studio app bundle's freshness when the
 change touches the app (tools/build_app.py --check), dd check on the
 fake game and a fresh dd
-init, and the wheel build + install smoke. Every step runs even when
+init, the mesh set's manifest contract (tools/meshset_check.py), and the
+wheel build + install smoke. Every step runs even when
 an earlier step fails: the run tallies every failure and reports them
 together at the end, exiting non-zero if any step failed (issue #997),
 so one run names every broken step instead of only the first. The one
@@ -268,7 +269,10 @@ def guard_steps(files: list[str], tmp_path: Path, scoped: bool = False
     48464440096 (the #859 audit's sample): roadmap 0.03s, VRAM 0.2s, MCP
     doc 0.3s, CLI doc 0.5s, showcase 0.5s, docs copies 0.6s, hardware
     profiles 0.6s, generated game list 0.6s, dd check on the fake game
-    0.7s, the fresh-init chain 0.8-0.9s per step, release check 8.4s. The
+    0.7s, the mesh-set manifest check ~1s (the interpreter and the
+    corroborate imports dominate; the validation itself is
+    milliseconds), the fresh-init chain 0.8-0.9s per step, release
+    check 8.4s. The
     fresh-init chain's three steps are order-dependent (init, then check,
     then build-list) and keep their order as one block. The SPA bundle
     guard, when the change touches the app, is the longest guard of all
@@ -299,6 +303,8 @@ def guard_steps(files: list[str], tmp_path: Path, scoped: bool = False
          [VENV, "dd.py", "build-list", "--game", "tests/fixtures/minigame", "--check"], None),
         ("dd_check", "dd check on the fake game",
          [VENV, "dd.py", "check", "--game", "tests/fixtures/minigame"], None),
+        ("meshset", "mesh set manifest holds its contract",
+         [VENV, "tools/meshset_check.py"], None),
     ]
     host = tmp_path / "host.toml"
     newgame = tmp_path / "newgame"
