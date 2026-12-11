@@ -2906,6 +2906,30 @@ class TerritoryCaseTests(unittest.TestCase):
     and is owed one re-run under the judge as it now stands.
     The old value is kept below as
     PRE_1141_ACTION_FINGERPRINTS so that read is pinned too.
+
+    The twenty-third move is one case's, and it is the strip
+    judge's code that moved again: action:flatanim (issue
+    #1147). The proportion gate inside anim-qa reads through
+    imaging/keyreg, whose registration warp learned to start
+    its canvas from the picture's own background instead of a
+    transparent blank — an opaque key whose figure touches a
+    frame edge used to come out of the warp carrying
+    transparent margins it never had, be re-measured on the
+    alpha basis over the warp's own pasted rectangle, and
+    report the same phantom shoulder residual (-373 px)
+    whatever the drawing — and whose landmark rows now publish
+    the silhouette basis they were read on, the residual gate
+    refusing to subtract readings taken on different bases. A
+    picture with real transparency warps exactly as it did,
+    and an opaque key's registered landmarks are read on the
+    basis the key went in on, so the judge's verdicts are what
+    they were; but a case's judge part carries the judge's
+    code, not only its behaviour, so flatanim's fingerprint
+    moved and no other case's did — the strip judge reads no
+    other baseline case. The entry the laptop holds under the
+    old one reads stale and is owed one re-run under the judge
+    as it now stands. The old value is kept below as
+    PRE_1147_ACTION_FINGERPRINTS so that read is pinned too.
     """
 
     PIECE_ID = "action:generate@customization/piece"
@@ -3030,7 +3054,7 @@ class TerritoryCaseTests(unittest.TestCase):
         'action:sound': '63086d32c2dbbd9e',
         'action:preview': '796930da7110584a',
         'action:smooth': 'be9cb434a1ffa3ff',
-        'action:flatanim': '1780a608e1be3732',
+        'action:flatanim': 'a579765cbcfbe7e0',
         'action:cutout': '398193c9e88584c6',
         'action:i2v': '249e3b6ed846ac4b',
         'action:pixel': '4c0980de0295839f',
@@ -3129,6 +3153,22 @@ class TerritoryCaseTests(unittest.TestCase):
         'action:smooth': 'edfebeebc9a0aebf',
         'action:cutout': '3689ac236b71f4f6',
         'action:i2v': 'f85922483fd1c800',
+    }
+
+    # The fingerprint action:flatanim carried until the #1147
+    # warp-basis fix changed the strip judge's code
+    # (imaging/keyreg's registration warp starts its canvas from
+    # the picture's own background instead of a transparent
+    # blank, and its landmark rows publish their silhouette
+    # basis; a picture with real transparency warps exactly as
+    # it did, so the judge's verdicts are unchanged): an entry
+    # the laptop recorded under this reads stale under the new
+    # derivation and is owed one re-run under the judge as it
+    # now stands (see the class docstring). No other baseline
+    # case is read by the strip judge, so no other value is
+    # kept here.
+    PRE_1147_ACTION_FINGERPRINTS = {
+        'action:flatanim': '1780a608e1be3732',
     }
 
     # The fingerprint action:flatanim carried until the #1141
@@ -3581,6 +3621,23 @@ class TerritoryCaseTests(unittest.TestCase):
         re-proves the cases that judge reads, even when the
         judge never turns the new gate on."""
         old = self.PRE_1134_ACTION_FINGERPRINTS
+        doc = {"schema": ledger_mod.SCHEMA, "cases": {
+            "action:flatanim": self._entry(old["action:flatanim"], "pass")}}
+        self.assertEqual(ledger_mod.validate_doc(doc), [])
+        cov = coverage_mod.coverage(doc)
+        self.assertEqual(cov["cases"]["action:flatanim"], "stale")
+
+    def test_the_flatanim_entry_recorded_before_the_1147_warp_basis_fix_reads_stale(self):
+        """The same designed read for the twenty-third move: the
+        laptop's action:flatanim entry was recorded under the strip
+        judge before its proportion gate's warp learned to keep a
+        key's silhouette basis (and its landmark rows learned to
+        publish that basis), so under the new derivation it reads
+        stale and the case is owed one re-run under the judge as
+        it now stands — the fourteenth move's rule, that a change
+        to a judge's code re-proves the cases that judge reads,
+        even when the judge never turns the new gate on."""
+        old = self.PRE_1147_ACTION_FINGERPRINTS
         doc = {"schema": ledger_mod.SCHEMA, "cases": {
             "action:flatanim": self._entry(old["action:flatanim"], "pass")}}
         self.assertEqual(ledger_mod.validate_doc(doc), [])
