@@ -470,6 +470,16 @@ def _key_reg(ctx, ims, master):
     return OpResult(list(out), report)
 
 
+@op("faces", "Check face hold", "Measure whether a character's pose keys hold the master key's face: per key, the face zone's feature layout (features that stand off the face's ground colour, matched by position), its palette distance and its thumbnail distance from the master's face — and a copy gate that fails a key whose face is the master's pixels pasted at the same place, because a pasted face is not a drawn one. A set whose faces drift fails in plain words with the numbers. No model is used.", G, [
+    P("master", "int", 0, "which key carries the face to hold (0 = the first)")], takes="pictures", makes="data", cli="dd img faces")
+def _faces(ctx, ims, master):
+    from depthdriver.imaging import facereg
+    try:
+        return facereg.faces_report(ims, master=int(master))
+    except ValueError as exc:
+        raise OpError(str(exc)) from None
+
+
 # ---------------------------------------------------------------- frames and sheets (many pictures)
 G = "Stack and frames"
 
