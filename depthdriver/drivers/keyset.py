@@ -1,0 +1,283 @@
+"""Generate a character's pose keys as one set, against one skeleton.
+
+A pose key set used to be generated one key at a time: each key was
+redrawn over its own guide render and checked against that guide, and
+nothing in the chain asked whether the keys still described *one*
+character. The Video B smith's keys stood between 51% and 55% of the
+frame from key to key, the record filed that as a pass, and in motion
+the character changed size and proportions every frame (issues #1092,
+#1104). The proportion check (#1092) measures a finished set after the
+fact and says, in its own words, that proportion stability has to
+exist at generation. This driver is that existence: the set is
+generated as one job, and the measurement lives *inside* the loop.
+
+The loop, per pose:
+
+1. **Condition the guide on the master skeleton.** The pose's guide
+   render is registered onto the master key's landmarks with
+   `imaging/keyreg.py`'s warp — the guide is a deterministic render,
+   so warping it is legitimate. A *drawing* is still never warped,
+   squeezed or stretched to fit anything; that rule is the
+   guide-redraw design's, and this loop keeps it.
+2. **Redraw over the conditioned guide** through the existing
+   guide-redraw workflow boundary (the generator below is the only
+   place a model runs; the loop itself is plain measurement).
+3. **Measure the drawing inside the loop**, two ways: fitted back
+   onto its conditioned guide (the guide checker — silhouette, box,
+   centroid), and its landmarks read and compared with the master's
+   through keyreg's landmark-table interface (`keyreg.landmarks` /
+   `keyreg.row` — the same rows `check_tables` gates), so the gate
+   inherits the landmark reader's accuracy as the reader improves
+   (issue #1105) without this loop changing.
+4. **Redraw on a miss** — a new seed on the same conditioned guide,
+   the better drawing kept, the worse discarded — up to the attempt
+   budget. A pose whose drawings all miss keeps its best drawing and
+   is *named* in the result; it is never quietly passed.
+
+When every pose is drawn, the finished set faces the proportion gate
+itself (`keyreg.check_proportions`: the spread of the set as
+generated, and the post-registration residuals — the decisive
+measurement a warp cannot fake). The set is reported as holding its
+skeleton only when that gate passes. The per-pose records (the guide
+check, the landmark row, every attempt's seed and numbers) and the
+set's landmark table are published with the result: the measures are
+the deliverable, not an adjective about them.
+"""
+from __future__ import annotations
+
+import random
+from pathlib import Path
+
+from PIL import Image
+
+from depthdriver.core.notproven import KEYSET_NOT_PROVEN, not_proven
+from depthdriver.imaging import guidecheck, keyreg
+
+# How many drawings one pose gets before the loop keeps the best and
+# names the miss — the guide-redraw loop's budget, kept: three tries
+# distinguish a stubborn pose from an unlucky seed without turning a
+# failing set into an afternoon.
+DEFAULT_ATTEMPTS = 3
+
+_MEASURES = (("height_share", "the figure's share of the frame"),
+             ("head_share", "the crown-to-shoulder share of the figure's height"),
+             ("torso_share", "the shoulder-to-hip share of the figure's height"),
+             ("leg_share", "the hip-to-sole share of the figure's height"))
+
+
+def _master_row(master, frame_height: int) -> dict:
+    """Resolve the master skeleton to a landmark row in the keys'
+    frame coordinates: a master key picture (measured), or a landmark
+    dict — the four rows, as `keyreg.row` builds them or as a
+    generation log recorded them (the landmark-table interface the
+    proportion gate itself consumes)."""
+    if isinstance(master, dict):
+        missing = [k for k in ("crown", "shoulder", "hip", "sole") if k not in master]
+        if missing:
+            raise ValueError("the master landmark set is missing its "
+                             + ", ".join(missing) + " row(s)")
+        row = keyreg.row(0, int(master["crown"]), int(master["shoulder"]),
+                         int(master["hip"]), int(master["sole"]), frame_height)
+        row["sole_cx"] = master.get("sole_cx")
+        return row
+    if isinstance(master, Image.Image):
+        row = keyreg.landmarks(master)
+        if row is None:
+            raise ValueError("the master picture shows no figure to take a skeleton from")
+        return row
+    raise ValueError("the master must be a key picture or a landmark set "
+                     "(crown, shoulder, hip, sole)")
+
+
+def _deviations(row: dict | None, mrow: dict, band: float) -> tuple[float, list[str]]:
+    """One drawing's landmark row against the master's: the worst
+    deviation across the four shares, and a plain-words problem per
+    measure past the band. A drawing with no figure deviates fully."""
+    if row is None:
+        return 1.0, ["the drawing shows no figure to measure"]
+    worst = 0.0
+    problems: list[str] = []
+    for key, words in _MEASURES:
+        dev = abs(row[key] - mrow[key])
+        worst = max(worst, dev)
+        if dev > band:
+            problems.append(f"{words} does not sit on the master's: the drawing reads "
+                            f"{row[key]:.1%} against the master's {mrow[key]:.1%} — a "
+                            f"deviation of {dev * 100:.1f} points against a band of "
+                            f"{band * 100:.1f} points")
+    return worst, problems
+
+
+def _score(guide_check: dict, worst_dev: float, dev_problems: list[str]) -> tuple:
+    """How drawings of one pose rank: proportion-true first, then
+    guide-true, then the guide agreement, then the smaller landmark
+    deviation. Deterministic, so a tie keeps the earlier drawing."""
+    return (0 if dev_problems else 1, 1 if guide_check["ok"] else 0,
+            float(guide_check.get("iou") or 0.0), -worst_dev)
+
+
+def generate_keyset(poses, *, master, generate, attempts: int = DEFAULT_ATTEMPTS,
+                    max_spread: float | None = None, seed: int | None = None) -> dict:
+    """Generate one character's pose keys as a set that holds the
+    master skeleton, or say plainly — with the numbers — where it
+    could not.
+
+    `poses` is a list of {name, guide} dicts (a pose may also carry
+    `prompt` words for the generator); every guide is a picture on
+    one shared canvas. `master` is the master key picture or a
+    landmark dict in the guides' frame coordinates. `generate` is
+    the generation boundary: a callable taking the *conditioned*
+    guide picture, the pose dict and a seed, and returning the
+    drawing — `guide_redraw_generator` below builds one on the
+    guide-redraw workflow; tests and practice runs supply their own.
+
+    Returns the Verify-shaped record {ok, fail, checked, message}
+    plus the kept keys and conditioned guides (in pose order), the
+    per-pose records, the master row, the band, the finished set's
+    landmark table and its proportion-gate verdict, and a
+    `notProven` list."""
+    band = keyreg.PROPORTION_MAX_SPREAD if max_spread is None else float(max_spread)
+    if attempts < 1:
+        raise ValueError("a key set needs at least one attempt per pose")
+    poses = list(poses)
+    if not poses:
+        raise ValueError("a key set needs at least one pose")
+    guides: list[Image.Image] = []
+    for pose in poses:
+        guide = pose.get("guide")
+        if not isinstance(guide, Image.Image):
+            raise ValueError(f"pose {pose.get('name')!r} carries no guide picture")
+        guides.append(guide.convert("RGBA"))
+    if any(g.size != guides[0].size for g in guides):
+        raise ValueError("all pose guides of a set must share one canvas — the keys "
+                         "are measured against each other on it")
+    if isinstance(master, Image.Image) and master.size != guides[0].size:
+        raise ValueError("the master key must be drawn on the guides' canvas — its "
+                         "landmarks are read in that frame")
+    mrow = _master_row(master, guides[0].height)
+    base_seed = random.randint(1, 2 ** 31 - 1) if seed is None else int(seed)
+
+    records: list[dict] = []
+    keys: list[Image.Image] = []
+    conditioned: list[Image.Image] = []
+    problems: list[str] = []
+    for index, (pose, guide) in enumerate(zip(poses, guides)):
+        name = str(pose.get("name") or f"pose {index + 1}")
+        warped, _report = keyreg.register_keys([guide], master=mrow)
+        guide_c = warped[0]
+        conditioned.append(guide_c)
+        tries: list[dict] = []
+        best: tuple[tuple, Image.Image, dict] | None = None
+        for n in range(attempts):
+            attempt_seed = base_seed + index * 10000 + n
+            drawing = generate(guide_c, pose, attempt_seed)
+            if not isinstance(drawing, Image.Image):
+                raise ValueError(f"the generator returned no picture for pose {name!r}")
+            drawing = drawing.convert("RGBA")
+            if drawing.size != guide_c.size:
+                # Read back on the guide's canvas, the guide-redraw
+                # sizing rule: the guide decides the frame, never the
+                # drawing's own say-so. A resize to the canvas — the
+                # drawing's shape is not changed to fit anything.
+                drawing = drawing.resize(guide_c.size, Image.LANCZOS)
+            check = guidecheck.check_guide(guide_c, drawing)
+            row = keyreg.landmarks(drawing)
+            worst, dev_problems = _deviations(row, mrow, band)
+            tries.append({"seed": attempt_seed, "guide_ok": bool(check["ok"]),
+                          "iou": check.get("iou"), "guide_message": check["message"],
+                          "landmarks": row, "deviation": round(worst, 4),
+                          "problems": dev_problems})
+            score = _score(check, worst, dev_problems)
+            if best is None or score > best[0]:
+                best = (score, drawing, tries[-1])
+            if not dev_problems and check["ok"]:
+                break
+        kept = best[2]
+        pose_ok = not kept["problems"] and kept["guide_ok"]
+        if not pose_ok:
+            why = kept["problems"] or [f"the drawing does not keep its guide: "
+                                       f"{kept['guide_message']}"]
+            problems.append(f"pose {name!r} could not be drawn on the master's "
+                            f"skeleton in {len(tries)} "
+                            f"{'try' if len(tries) == 1 else 'tries'}: "
+                            + "; ".join(why))
+        records.append({"name": name, "ok": pose_ok, "attempts": tries,
+                        "kept_seed": kept["seed"], "landmarks": kept["landmarks"]})
+        keys.append(best[1])
+
+    set_check = keyreg.check_proportions(keys, master=mrow, max_spread=band)
+    problems.extend(set_check["problems"])
+    ok = not problems
+    n = len(poses)
+    if ok:
+        message = (f"The {n} pose key(s) were generated against one skeleton and hold "
+                   f"it: every drawing kept its conditioned guide and sat within the "
+                   f"{band * 100:.1f}-point band of the master's landmarks, and the "
+                   f"finished set passes the proportion gate — its figure share "
+                   f"spreads {set_check['measurements']['spreads']['height_share'] * 100:.1f} "
+                   f"points as generated, with every post-registration residual inside "
+                   f"the band.")
+    else:
+        message = ("The key set does not hold one skeleton: " + "; ".join(problems) + ".")
+    return {"ok": ok, "fail": not ok,
+            "checked": ["each pose's guide registered onto the master skeleton",
+                        "every drawing fitted back onto its conditioned guide "
+                        "(silhouette, bounding box, centroid)",
+                        "every drawing's landmarks (crown, shoulder, hip, sole) "
+                        "against the master's, measured inside the loop",
+                        "the finished set through the proportion gate: the spread "
+                        "as generated and the post-registration residuals"],
+            "message": message, "problems": problems,
+            "keys": keys, "guides": conditioned, "poses": records,
+            "master": mrow, "band": band,
+            "landmarks": set_check["measurements"]["keys"],
+            "set_check": set_check,
+            "notProven": not_proven(KEYSET_NOT_PROVEN)}
+
+
+def guide_redraw_generator(game, *, folder, type_id: str, step: str,
+                           subject: str | None = None, fields: dict | None = None,
+                           store=None, client=None, prompt: str | None = None,
+                           negative: str | None = None, adjust: str = "",
+                           settings: dict | None = None,
+                           exclude_streams=None, cancelled=None):
+    """The production generator for `generate_keyset`: a callable that
+    redraws one conditioned guide through the saved guide-redraw
+    workflow — the same `runner.run` call the studio's guide-redraw
+    action makes (kind `frames`, workflow `guide-redraw`, the guide
+    as the run's picture), with the attempt's seed in the run
+    settings. The pose's own `prompt` words win over the factory's;
+    composing a subject's words stays the caller's work, exactly as
+    it is for the action. Each run's drawing is read back as a
+    picture; the run's plan is not the loop's business."""
+    from depthdriver.drivers import run as runner
+
+    folder = Path(folder)
+    folder.mkdir(parents=True, exist_ok=True)
+
+    def generate(guide: Image.Image, pose: dict, seed: int) -> Image.Image:
+        name = str(pose.get("name") or "pose")
+        guide_path = folder / f"guide-{name}.png"
+        if not guide_path.is_file():
+            guide.convert("RGBA").save(guide_path)
+        before = {p.name for p in folder.iterdir()} if folder.is_dir() else set()
+        run_settings = dict(settings or {})
+        run_settings["seed"] = seed
+        plan = runner.run(game, "frames", workflow="guide-redraw", client=client,
+                          dest=folder, type_id=type_id, step=step, subject=subject,
+                          fields=fields or {}, images=[guide_path],
+                          prompt=pose.get("prompt", prompt), negative=negative,
+                          adjust=adjust, settings=run_settings, store=store,
+                          exclude_streams=exclude_streams, cancelled=cancelled)
+        made = plan.dest
+        if made is None or not Path(made).is_file():
+            new = sorted(p for p in folder.iterdir()
+                         if p.is_file() and p.name not in before)
+            if not new:
+                raise ValueError("the guide-redraw workflow finished without "
+                                 "saving a picture")
+            made = new[-1]
+        with Image.open(made) as im:
+            return im.convert("RGBA").copy()
+
+    return generate
