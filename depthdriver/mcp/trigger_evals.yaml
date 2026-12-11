@@ -166,6 +166,7 @@ prompts:
 - {prompt: "Read this generated sprite's staging anchors: its crown, shoulder, hip and sole lines, and — from the colours I name — where its hand grips and where the prop it holds makes contact, so staging can place it without measuring the picture by hand", type: should, expect: ["img_anchors"]}
 - {prompt: "Key this character off its background by the character's own colours: the coat is near-black like the ground, so protect the figure's palette, and prove the extraction is the whole figure and not a fragment", type: should, expect: ["img_key-figure"]}
 - {prompt: "Paint the anvil prop out of this raw generated frame, but keep the hammer resting on it and never touch the character holding it", type: should, expect: ["img_paint-out"]}
+- {prompt: "This picture was repainted inside one rectangle and the seam shows: keep the redrawn figure from the edited version, but restore every other pixel inside the rectangle from the original", type: should, expect: ["img_composite-back"]}
 - {prompt: "Find the cell grid of art made of cells, and read or clean that grid", type: should, expect: [img_pixelgrid]}
 - {prompt: "Find where a small picture appears inside a bigger picture", type: should, expect: [img_find]}
 - {prompt: "Measure the edge density of a picture", type: should, expect: [img_edges]}
