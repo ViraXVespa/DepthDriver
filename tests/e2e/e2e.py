@@ -5777,15 +5777,21 @@ def real_mode_scenario(p, browser, game: Path, shots: Path, tag: str, runs: list
         fed_cell = grp.locator(".compare-cell",
                                has=pg.locator(f'b:text-is("{rows[fed_wid]["label"]}")'))
         assert fed_cell.count() == 1, "the fed member is not in the group"
-        assert fed_cell.locator(".smoke-input").count() == 1, \
-            "the fed member's recorded input does not render on its own item"
-        assert "Given" in fed_cell.inner_text(), \
+        # The counts read the cell's results area — where the
+        # pair stands — the same scoping the shared-inputs steps
+        # use (".compare-cell .smoke-results-area .smoke-input"):
+        # a whole-cell count also reads whatever else the item
+        # carries, and the first form of this assertion failed on
+        # that wider count, not on the pair.
+        assert fed_cell.locator(".smoke-results-area .smoke-input").count() == 1, \
+            "the fed member's recorded input does not render in its results area"
+        assert "Given" in fed_cell.locator(".smoke-results-area").inner_text(), \
             "the fed member's item carries no Given side"
         for c in stills[:2]:
             cell = grp.locator(".compare-cell",
                                has=pg.locator(f'b:text-is("{rows[c.workflows[0]]["label"]}")'))
             assert cell.count() == 1, "an unfed member is not in the group"
-            assert cell.locator(".smoke-input").count() == 0, \
+            assert cell.locator(".smoke-results-area .smoke-input").count() == 0, \
                 "an input picture renders on an unfed member's item"
             assert "What this one was given" not in cell.inner_text(), \
                 "an unfed member's item claims an input"
