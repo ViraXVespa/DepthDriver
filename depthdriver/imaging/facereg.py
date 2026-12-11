@@ -1,0 +1,363 @@
+"""Face hold: whether a pose key set's faces are one face, drawn fresh.
+
+A character's pose keys are generated one at a time, and until now
+nothing in the chain asked whether the keys still carry *one face* —
+the Video B production held its character's identity by copying the
+master key's face pixels verbatim into every pose, so the finished
+film evidenced nothing about generation holding a face while looking
+exactly like the proof that it does (issue #1106, workaround audit
+A3). This module is the missing measurement, in the key registration
+tradition: pure image work, no model, no GPU, results in the Verify
+shape with the numbers published.
+
+* **The face read** — a key's face zone is read from its head band:
+  the crown-to-shoulder rows the keyreg landmarks already read from
+  the silhouette, the face's own rows inside them (below the hair
+  mass, down to the chin the shoulder line starts under). Inside the
+  zone the read publishes three things: a *feature layout* — the
+  clusters of pixels that stand off the face's ground colour (eyes,
+  mouth, hairline, markings), each as a centroid in shares of the
+  zone and a share of its area; a *palette signature* — the zone's
+  quantised colour histogram; and a *thumbnail* — the zone normalised
+  to a fixed grid, the pixel-level comparison.
+* **The check** — `check_faces` gates a set against its master (the
+  first key unless `master` says otherwise) on *both* ways a face
+  hold can be false. A face that **drifted** fails: its features
+  moved past the layout band, its palette shifted past the palette
+  band, or its thumbnail is unlike the master's past the likeness
+  band — each problem in plain words with the key's numbers in it.
+  And a face that was **copied** fails as its own kind of problem: a
+  key whose face zone is the master's pixel for pixel (the identity
+  threshold is strict — at least 99.9% of pixels within a hair of
+  equal and a near-zero mean difference) was not drawn, so it
+  certifies nothing about the generation holding anything. A real
+  hold sits between the two failures: alike enough to be the same
+  face, different enough to be a fresh drawing of it.
+* **The crop** — `face_crop` cuts one picture's face zone out, the
+  derivation the pose-variant generation path uses for a subject's
+  face reference when the subject's pool holds no face close of its
+  own.
+
+The check reads front-ish faces in pixel-drawn keys; a turned head
+has no layout to read and is named unreadable, not judged — the
+`notProven` on every result says what else it does not settle.
+"""
+from __future__ import annotations
+
+import numpy as np
+from PIL import Image
+
+from depthdriver.core.notproven import FACEREG_NOT_PROVEN, not_proven
+
+from . import keyreg
+from ._mask import components
+from .guidecheck import _mask
+
+# The face's own rows inside the head band: from this share of the
+# crown-to-shoulder height (below the hair mass's crown) to the
+# shoulder line itself, under which the chin sits.
+FACE_TOP_SHARE = 0.30
+# A pixel is a feature pixel when its colour stands off the face's
+# ground colour by more than this (summed channel distance): eyes,
+# mouth and hairline against skin sit far past it; shading steps of
+# the same hue sit under it.
+FEATURE_MIN_DIST = 110
+# A feature cluster smaller than this share of the face zone is
+# texture, not a feature.
+FEATURE_MIN_SHARE = 0.0015
+# At most this many feature clusters are published, largest first —
+# a face's layout is a handful of marks, not a point cloud.
+FEATURE_MAX = 12
+# The thumbnail the pixel comparison reads: the face zone resampled
+# to this grid, greyscale, 0..1.
+THUMB_SIDE = 24
+# The gates. Calibrated against the check's own planted fixtures
+# (tests/unit/test_facereg.py): a fresh drawing of the same face at
+# sprite scale jitters its features by hundredths of the zone and its
+# thumbnail by ~0.05; the planted swap moves features by tenths and
+# its thumbnail by ~0.4.
+FEATURE_MAX_MOVE = 0.20      # a matched feature's centroid, shares of the zone
+PALETTE_MAX_DIST = 0.35      # histogram distance, 0 (same) .. 1 (nothing shared)
+THUMB_MAX_DIFF = 0.22        # mean absolute thumbnail difference, 0..1
+FACE_BOX_MAX_SHIFT = 0.25    # the face box's height share, relative to the master's
+# The copy threshold: a face zone at least this identical to the
+# master's, with a mean difference under COPY_MAX_MEAN, was pasted,
+# not drawn. Strict on purpose — a fresh drawing that happens to land
+# pixel-for-pixel on its master at sprite scale is not a coincidence
+# this gate will certify as one.
+COPY_MIN_IDENTICAL = 0.999
+COPY_MAX_MEAN = 0.01
+
+
+def _zone(rgba: Image.Image, row: dict) -> tuple[int, int, int, int] | None:
+    """The face zone's box (x0, y0, x1, y1, x1/y1 exclusive) from a
+    keyreg landmark row: the head band's face rows, the silhouette's
+    span inside them. None when the band holds no silhouette."""
+    crown, shoulder = row["crown"], row["shoulder"]
+    head_h = shoulder - crown
+    if head_h < 4:
+        return None
+    mask = _mask(rgba)
+    y0 = crown + round(FACE_TOP_SHARE * head_h)
+    y1 = shoulder + 1
+    band = mask[y0:y1]
+    if not band.any():
+        return None
+    cols = np.flatnonzero(band.any(axis=0))
+    return (int(cols[0]), y0, int(cols[-1]) + 1, y1)
+
+
+def face_box(im: Image.Image) -> tuple[int, int, int, int] | None:
+    """One picture's face zone box, or None when the picture holds no
+    figure (or no head band) to read a face from."""
+    rgba = im.convert("RGBA")
+    row = keyreg.landmarks(rgba)
+    if row is None:
+        return None
+    return _zone(rgba, row)
+
+
+def face_crop(im: Image.Image) -> Image.Image | None:
+    """One picture's face zone, cut out — the face reference the
+    pose-variant path derives from a subject's identity front or
+    master key. None when there is no face to cut."""
+    rgba = im.convert("RGBA")
+    box = face_box(rgba)
+    if box is None:
+        return None
+    return rgba.crop(box)
+
+
+def _palette(zone_rgb: np.ndarray, zone_mask: np.ndarray) -> dict:
+    """The face zone's quantised colour histogram over its silhouette
+    pixels: {\"r,g,b\" (32-step bins): share}, full distribution, so
+    two reads compare by histogram distance."""
+    px = zone_rgb[zone_mask]
+    if not len(px):
+        return {}
+    q = (px // 32) * 32
+    colours, counts = np.unique(q, axis=0, return_counts=True)
+    return {f"{int(r)},{int(g)},{int(b)}": round(float(c) / len(px), 4)
+            for (r, g, b), c in zip(colours, counts)}
+
+
+def _features(zone_rgb: np.ndarray, zone_mask: np.ndarray) -> list[dict]:
+    """The face's feature layout: clusters of pixels standing off the
+    zone's ground colour (its modal colour), largest first, each a
+    centroid in shares of the zone plus its share of the zone's area."""
+    px = zone_rgb[zone_mask]
+    if not len(px):
+        return []
+    q = (px // 16) * 16
+    colours, counts = np.unique(q, axis=0, return_counts=True)
+    ground = colours[int(np.argmax(counts))].astype(int)
+    dist = np.abs(zone_rgb.astype(int) - ground).sum(axis=2)
+    feat = zone_mask & (dist > FEATURE_MIN_DIST)
+    if not feat.any():
+        return []
+    n, labels, areas = components(feat)
+    h, w = feat.shape
+    zone_area = float(zone_mask.sum())
+    out = []
+    for label in range(1, n + 1):
+        area = float(areas[label - 1])
+        if area / zone_area < FEATURE_MIN_SHARE:
+            continue
+        ys, xs = np.nonzero(labels == label)
+        out.append({"cx": round(float(xs.mean()) / w, 4),
+                    "cy": round(float(ys.mean()) / h, 4),
+                    "share": round(area / zone_area, 4)})
+    out.sort(key=lambda f: -f["share"])
+    return out[:FEATURE_MAX]
+
+
+def face_read(im: Image.Image) -> dict | None:
+    """One key's face, read: the zone box and its shares of the
+    figure, the feature layout, the palette signature, and the
+    normalised thumbnail (a THUMB_SIDE² list of 0..1 greys). None
+    when the picture holds no figure to read a face from."""
+    rgba = im.convert("RGBA")
+    row = keyreg.landmarks(rgba)
+    if row is None:
+        return None
+    box = _zone(rgba, row)
+    if box is None:
+        return None
+    x0, y0, x1, y1 = box
+    zone = rgba.crop(box)
+    zone_rgb = np.asarray(zone.convert("RGB")).astype(int)
+    zone_mask = _mask(zone)
+    grey = np.asarray(zone.convert("L").resize((THUMB_SIDE, THUMB_SIDE),
+                                               Image.BOX)).astype(np.float64) / 255.0
+    height = row["height_px"]
+    return {"box": [x0, y0, x1, y1],
+            "box_w_share": round((x1 - x0) / height, 4),
+            "box_h_share": round((y1 - y0) / height, 4),
+            "features": _features(zone_rgb, zone_mask),
+            "palette": _palette(zone_rgb, zone_mask),
+            "thumb": [round(float(v), 4) for v in grey.ravel()]}
+
+
+def measure(frames) -> list[dict]:
+    """The per-key face table: one row per key, in order. A key with
+    no figure (or no face zone) gets an `empty` row instead of a read."""
+    out = []
+    for i, im in enumerate(keyreg._frames(frames)):
+        read = face_read(im)
+        out.append({"index": i, "empty": True} if read is None else {"index": i, **read})
+    return out
+
+
+# ---------------------------------------------------------------- the check
+
+def _palette_dist(a: dict, b: dict) -> float:
+    keys = set(a) | set(b)
+    return round(0.5 * sum(abs(a.get(k, 0.0) - b.get(k, 0.0)) for k in keys), 4)
+
+
+def _thumb_stats(a: list[float], b: list[float]) -> tuple[float, float]:
+    """(mean absolute difference, share of pixels within a hair of
+    equal) between two thumbnails."""
+    x = np.asarray(a)
+    y = np.asarray(b)
+    d = np.abs(x - y)
+    return round(float(d.mean()), 4), round(float((d <= 2 / 255).mean()), 4)
+
+
+def _compare(read: dict, master: dict) -> dict:
+    """One key's face against the master's: the numbers the gate
+    reads, published whether or not they pass."""
+    feats, mfeats = read["features"], master["features"]
+    ordered = sorted(feats, key=lambda f: (round(f["cy"], 1), f["cx"]))
+    mordered = sorted(mfeats, key=lambda f: (round(f["cy"], 1), f["cx"]))
+    moves = []
+    for f, mf in zip(ordered, mordered):
+        moves.append(round(float(np.hypot(f["cx"] - mf["cx"], f["cy"] - mf["cy"])), 4))
+    mean, identical = _thumb_stats(read["thumb"], master["thumb"])
+    return {"feature_count": len(feats), "master_feature_count": len(mfeats),
+            "feature_moves": moves,
+            "max_feature_move": max(moves) if moves else 0.0,
+            "palette_dist": _palette_dist(read["palette"], master["palette"]),
+            "thumb_mean_diff": mean, "thumb_identical_share": identical,
+            "copied": bool(identical >= COPY_MIN_IDENTICAL and mean <= COPY_MAX_MEAN),
+            "box_h_shift": round(abs(read["box_h_share"] - master["box_h_share"])
+                                 / master["box_h_share"], 4) if master["box_h_share"] else 0.0}
+
+
+def check_faces(frames, *, master=None, max_move: float | None = None,
+                max_palette: float | None = None, max_thumb: float | None = None) -> dict:
+    """The face-hold check over a set of key pictures: every key's
+    face read and compared with the master's (the first key unless
+    `master` says otherwise — an index or a picture). Two gates, both
+    decisive:
+
+    * **Drift** — a key whose features moved past the layout band,
+      whose palette shifted past the palette band, whose thumbnail is
+      unlike the master's past the likeness band, or whose face box
+      changed size past its band, is not the master's face any more.
+    * **Copy** — a key whose face is the master's pixel for pixel
+      was pasted, not drawn: it is named as copied, because a copied
+      face certifies nothing about the generation holding a face.
+
+    Returns the per-check Verify piece {ok, measurements, problems,
+    note}; a problem names its key and its numbers."""
+    ims = keyreg._frames(frames)
+    if isinstance(master, Image.Image):
+        mread = face_read(master)
+        if mread is None:
+            raise ValueError("the master picture shows no face to hold against")
+        midx = None
+    else:
+        midx = 0 if master is None else int(master)
+        mread = face_read(ims[midx])
+        if mread is None:
+            raise ValueError(f"key {midx + 1} shows no face — it cannot be the master")
+    band = {"move": FEATURE_MAX_MOVE if max_move is None else float(max_move),
+            "palette": PALETTE_MAX_DIST if max_palette is None else float(max_palette),
+            "thumb": THUMB_MAX_DIFF if max_thumb is None else float(max_thumb)}
+    reads = measure(ims)
+    problems: list[str] = []
+    comparisons: list[dict] = []
+    for read in reads:
+        i = read["index"]
+        if read.get("empty"):
+            problems.append(f"key {i + 1} shows no face to measure — a pose key in this "
+                            f"set must show the face it is meant to hold")
+            comparisons.append({"index": i, "empty": True})
+            continue
+        if i == midx:
+            comparisons.append({"index": i, "master": True})
+            continue
+        cmp = _compare(read, mread)
+        comparisons.append({"index": i, **cmp})
+        if cmp["copied"]:
+            problems.append(
+                f"key {i + 1}'s face is the master's face copied pixel for pixel "
+                f"({cmp['thumb_identical_share']:.1%} of its pixels identical, a mean "
+                f"difference of {cmp['thumb_mean_diff']:.3f}) — a pasted face is not a "
+                f"drawn one, and it certifies nothing about the generation holding "
+                f"the face; the pose must be generated with the face drawn fresh")
+            continue
+        if cmp["feature_count"] != cmp["master_feature_count"]:
+            problems.append(
+                f"key {i + 1}'s face has {cmp['feature_count']} features where the "
+                f"master's has {cmp['master_feature_count']} — the face's layout has "
+                f"changed, not just moved")
+        elif cmp["max_feature_move"] > band["move"]:
+            worst = cmp["feature_moves"].index(cmp["max_feature_move"])
+            problems.append(
+                f"key {i + 1}'s face has drifted from the master's: a feature sits "
+                f"{cmp['max_feature_move']:.2f} of the face away from where the "
+                f"master's matching feature sits (feature {worst + 1} of "
+                f"{cmp['feature_count']}; the band is {band['move']:.2f}) — in motion "
+                f"the face changes shape between these keys")
+        if cmp["palette_dist"] > band["palette"]:
+            problems.append(
+                f"key {i + 1}'s face colours have shifted from the master's: a "
+                f"palette distance of {cmp['palette_dist']:.2f} against a band of "
+                f"{band['palette']:.2f} — the face is painted in different colours")
+        if cmp["thumb_mean_diff"] > band["thumb"]:
+            problems.append(
+                f"key {i + 1}'s face is unlike the master's at the pixel level: a "
+                f"mean thumbnail difference of {cmp['thumb_mean_diff']:.2f} against "
+                f"a band of {band['thumb']:.2f}")
+        if cmp["box_h_shift"] > FACE_BOX_MAX_SHIFT:
+            problems.append(
+                f"key {i + 1}'s face is drawn at a different size: its face box "
+                f"stands {read['box_h_share']:.2f} of the figure's height against "
+                f"the master's {mread['box_h_share']:.2f} (a shift of "
+                f"{cmp['box_h_shift']:.0%}; the band is {FACE_BOX_MAX_SHIFT:.0%})")
+    return {"ok": not problems,
+            "measurements": {"keys": reads, "comparisons": comparisons,
+                             "band": band, "master_index": midx,
+                             "master": {k: v for k, v in mread.items() if k != "thumb"}},
+            "problems": problems,
+            "note": None}
+
+
+def faces_report(frames, *, master=None, max_move: float | None = None,
+                 max_palette: float | None = None, max_thumb: float | None = None) -> dict:
+    """The face-hold check as a standalone Verify result:
+    {ok, fail, checked, message, keys, comparisons, notProven}."""
+    check = check_faces(frames, master=master, max_move=max_move,
+                        max_palette=max_palette, max_thumb=max_thumb)
+    m = check["measurements"]
+    n = len(m["keys"])
+    if check["ok"]:
+        message = (f"The {n} key(s) hold one face, drawn fresh in each: every key's "
+                   f"features sit within {m['band']['move']:.2f} of the face of the "
+                   f"master's matching features, no palette shifted past "
+                   f"{m['band']['palette']:.2f}, and no face is a copy of the master's.")
+    else:
+        message = ("The keys do not hold one drawn face: "
+                   + "; ".join(check["problems"]) + ".")
+    return {"ok": check["ok"], "fail": not check["ok"],
+            "checked": ["each key's face read from its head band: feature layout, "
+                        "palette signature, normalised thumbnail",
+                        "feature layout, palette and likeness of every key's face "
+                        "against the master's, each gated on its band",
+                        "pixel identity of every key's face against the master's — "
+                        "a copied face fails as a copy, not as a hold"],
+            "message": message, "keys": m["keys"], "comparisons": m["comparisons"],
+            "band": m["band"], "master_index": m["master_index"],
+            "notProven": not_proven(FACEREG_NOT_PROVEN)}
