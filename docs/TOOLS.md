@@ -175,6 +175,7 @@ a TrueType file).
 ```
 dd clip trim demo.mp4 --start 1.5 --end 6
 dd clip join a.mp4 b.mp4 c.mp4 --fade 0.5 --transition wipeleft
+dd clip verify dd-clip-out/a-join.mp4                       # check the joined clip against the manifest its join published
 dd clip caption demo.mp4 --cue 0,2,"Before" --cue 2,4,"After" --pos bottom
 dd clip wipe before.mp4 after.mp4 --labels Before,After     # a line sweeps across and reveals the second clip
 dd clip export demo.mp4 --to x                              # inside 1280x720, 140 s, 512 MB, 60 fps
@@ -184,7 +185,8 @@ dd clip export demo.mp4 --to x                              # inside 1280x720, 1
 |---|---|
 | `info` | size, frame rate, length, file size, codec |
 | `trim` | keep `--start` to `--end` |
-| `join` | clips in order; a plain cut, or `--fade` seconds of crossfade with any ffmpeg `--transition`. Later clips are fitted to the first one's size |
+| `join` | clips in order; a plain cut, or `--fade` seconds of crossfade with any ffmpeg `--transition`. Later clips are fitted to the first one's size. Also writes the join's interval manifest beside the output (`<name>-join.json`): each part's source, length, start/end in the output, the fade at each end, and the total |
+| `verify` | check a joined clip against its join manifest: re-probes the clip and fails (exit 1, naming the part) if a boundary, a span or the total has drifted from the manifest by more than `--tol` seconds (default 0.25) |
 | `caption` | one caption (`--text --start --end`) or timed `--cue START,END,TEXT` captions; `--pos` top, bottom, top-left, top-right |
 | `sbs` | two clips side by side (`--stack v`: one over the other) with labels |
 | `wipe` | before/after slider with labels; `--hold`, `--sweep`, `--once` |
