@@ -87,6 +87,14 @@ MARKERGATE_NOT_PROVEN = [
     "How the sprite reads in motion or composited into a scene — the gate judges the still at its staged size, not the staged frame in the film.",
 ]
 
+# Sprite anchors (imaging/anchors.py): the named points a generated
+# sprite carries for staging, read from the picture itself.
+ANCHORS_NOT_PROVEN = [
+    "Whether a grip or contact point is where a hand or a prop truly acts — the points are the centroids of the named colours' largest masses outside the torso's span; they locate where those colours mass in this picture, not a joint, a grip, or a striking face the picture was checked for.",
+    "Whether the same anchor exists in another key, or sits in the same place there — each sprite's anchors are read from that sprite alone; agreement across a set is the proportion check's and anim-qa's business, not this read's.",
+    "Whether the colours the caller named are the figure's hand and prop colours — the read trusts the caller's naming; a wrong colour yields a confidently placed point on the wrong feature, which is why every point carries the colour and the mass it was measured from.",
+]
+
 # The strip grid check (imaging/stripgrid.py check_strip_grid): whether a
 # frames strip's drawn figures sit on the even grid it will be sliced by.
 STRIP_GRID_NOT_PROVEN = [
