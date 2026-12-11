@@ -7,12 +7,13 @@ Targets for ``export`` live in ``TARGETS``; add one there (or pass your own limi
 from __future__ import annotations
 
 import json
+import subprocess
 import tempfile
 from pathlib import Path
 
 from PIL import Image, ImageDraw, ImageFont
 
-from . import ClipError, probe, run
+from . import ClipError, ffmpeg_path, ffprobe_path, probe, run
 
 H264 = ["-c:v", "libx264", "-preset", "medium", "-crf", "20", "-pix_fmt", "yuv420p", "-movflags", "+faststart"]
 
@@ -67,6 +68,78 @@ def info(path) -> dict:
             "codec": vid.get("codec_name", ""), "audio": any(s.get("codec_type") == "audio" for s in streams)}
 
 
+def frame_count(path) -> int:
+    """Decoded video frames in a clip, counted frame by frame (ffprobe ``-count_frames``) — never the
+    container's own frame claim, which is exactly what misleads on joined files."""
+    p = subprocess.run([ffprobe_path(), "-v", "error", "-count_frames", "-select_streams", "v:0",
+                        "-show_entries", "stream=nb_read_frames", "-of", "json", str(path)],
+                       capture_output=True, text=True)
+    if p.returncode != 0:
+        raise ClipError(f"cannot count frames in {path}: {(p.stderr.strip().splitlines() or ['?'])[-1]}")
+    n = (json.loads(p.stdout).get("streams") or [{}])[0].get("nb_read_frames")
+    if n is None:
+        raise ClipError(f"cannot count frames in {path}: ffprobe reported no frame count")
+    return int(n)
+
+
+# ---------------------------------------------------------------- audio
+# Every op that produces a file carries the source's soundtrack (issue #1083: the tools used to encode with
+# -an throughout, so exporting a finished film silently dropped its audio). The carry is a stream copy where
+# the MP4 container takes the codec as-is — the route the Video B export proved by hand — and an AAC
+# re-encode where it does not. A source with no audio is reported as silent, never quietly turned into one.
+
+AUDIO_COPY_CODECS = {"aac", "mp3", "ac3", "eac3", "alac"}  # audio codecs an MP4 takes as a stream copy
+AUDIO_RATE = 48000  # a join normalises every part's audio to this rate and a stereo layout before mixing
+
+
+def audio_info(path) -> dict:
+    """{present, codec, sec} of the first audio stream (present False when the clip has none)."""
+    d = probe(path)
+    aud = next((s for s in d.get("streams", []) if s.get("codec_type") == "audio"), None)
+    if aud is None:
+        return {"present": False, "codec": "", "sec": 0.0}
+    sec = aud.get("duration") or d.get("format", {}).get("duration") or 0
+    return {"present": True, "codec": aud.get("codec_name", ""), "sec": round(float(sec), 3)}
+
+
+def _carry(src, amap: str | None = None) -> list[str]:
+    """What an op puts where `-an` used to be: the audio map (filter ops name their stream) and the codec
+    args that carry src's soundtrack into the output — or `-an` itself when src has no audio to carry."""
+    a = audio_info(src)
+    if not a["present"]:
+        return ["-an"]
+    args = ["-map", amap] if amap else []
+    return args + (["-c:a", "copy"] if a["codec"] in AUDIO_COPY_CODECS else ["-c:a", "aac", "-b:a", "160k"])
+
+
+def audio_report(src, out) -> dict:
+    """The soundtrack account of an op, for its result: what the source carried, what the output holds."""
+    s, o = audio_info(src), audio_info(out)
+    word = lambda a: f"present ({a['codec']})" if a["present"] else "absent"  # noqa: E731
+    return {"source": word(s), "output": word(o)}
+
+
+def decode_check(path) -> dict:
+    """Decode every stream of a clip end to end — the sequential-decode verification the Video B export was
+    proved with — and report each stream's length. `ok` is False when ffmpeg reports any decode error."""
+    path = Path(path)
+    d = probe(path)
+    streams = d.get("streams", [])
+    vid = next((s for s in streams if s.get("codec_type") == "video"), None)
+    aud = next((s for s in streams if s.get("codec_type") == "audio"), None)
+    p = subprocess.run([ffmpeg_path(), "-hide_banner", "-v", "error", "-i", str(path), "-f", "null", "-"],
+                       capture_output=True, text=True)
+    problems = []
+    if p.returncode != 0 or p.stderr.strip():
+        problems.append(f"decoding reported: {(p.stderr.strip().splitlines() or ['ffmpeg failed'])[0]}")
+
+    def sec(s):
+        return round(float(s.get("duration") or d.get("format", {}).get("duration") or 0), 3) if s else 0.0
+
+    return {"ok": not problems, "path": str(path), "sec": sec(vid), "audio": aud is not None,
+            "audio_sec": sec(aud), "problems": problems}
+
+
 def _out(out) -> Path:
     p = Path(out)
     p.parent.mkdir(parents=True, exist_ok=True)
@@ -117,27 +190,42 @@ def _pos_xy(pos: str, frame_h: int) -> str:
 # ---------------------------------------------------------------- tools
 
 def trim(src, start: float, end: float, out) -> Path:
-    """Keep [start, end] seconds (end 0 = to the end)."""
+    """Keep [start, end] seconds (end 0 = to the end). The soundtrack is carried, trimmed with the picture."""
     if start < 0 or (end and end <= start):
         raise ValueError("start must be 0 or more and end must come after start")
-    run(["-i", str(src), "-ss", f"{start:.3f}", *(["-to", f"{end:.3f}"] if end > 0 else []), "-an", *H264, str(_out(out))])
+    run(["-i", str(src), "-ss", f"{start:.3f}", *(["-to", f"{end:.3f}"] if end > 0 else []), *_carry(src), *H264, str(_out(out))])
     return Path(out)
 
 
 def join(srcs: list, out, fade: float = 0.0, transition: str = "fade") -> Path:
     """Join clips in order. With `fade` > 0 each cut is a `transition` of that many seconds. Every clip is fitted to the
-    first one's size and frame rate."""
+    first one's size and frame rate. The soundtrack is joined with the picture: every part's audio is normalised
+    to one rate and layout, crossfaded where the picture is, and a part with no audio is padded with silence so
+    the track runs the full length — in a mixed set the padding is named in the manifest (see join_plan), never
+    normalised away quietly. When no part carries audio the output is silent, and the manifest says why."""
     if len(srcs) < 2:
         raise ValueError("join needs at least two clips")
     if transition not in TRANSITIONS:
         raise ValueError(f"transition is one of: {', '.join(TRANSITIONS)}")
     infos = [info(s) for s in srcs]
+    auds = [audio_info(s) for s in srcs]
+    any_audio = any(a["present"] for a in auds)
     first = infos[0]
     w, h = _even(first["w"]), _even(first["h"])
     norm = (f"scale={w}:{h}:force_original_aspect_ratio=decrease,pad={w}:{h}:(ow-iw)/2:(oh-ih)/2,setsar=1,"
             f"fps={first['fps']},format=yuv420p,settb=AVTB")
     parts = [f"[{i}:v]{norm}[v{i}]" for i in range(len(srcs))]
     inputs = [a for s in srcs for a in ("-i", str(s))]
+    if any_audio:
+        anorm = f"aresample={AUDIO_RATE},aformat=sample_fmts=fltp:channel_layouts=stereo"
+        silent_at = {}
+        for i, au in enumerate(auds):
+            if not au["present"]:
+                silent_at[i] = len(srcs) + len(silent_at)
+                inputs += ["-f", "lavfi", "-i", f"anullsrc=r={AUDIO_RATE}:cl=stereo"]
+        for i, (inf, au) in enumerate(zip(infos, auds)):
+            src_leg = f"{i}:a" if au["present"] else f"{silent_at[i]}:a"
+            parts.append(f"[{src_leg}]{anorm},atrim=0:{inf['sec']:.3f},asetpts=PTS-STARTPTS[a{i}]")
     if fade > 0:
         for i, inf in enumerate(infos[:-1]):
             if fade >= inf["sec"]:
@@ -147,12 +235,25 @@ def join(srcs: list, out, fade: float = 0.0, transition: str = "fade") -> Path:
             at += infos[i - 1]["sec"] - fade
             parts.append(f"[{last}][v{i}]xfade=transition={transition}:duration={fade:.3f}:offset={at:.3f}[x{i}]")
             last = f"x{i}"
+        alast = "a0"
+        if any_audio:
+            for i in range(1, len(srcs)):
+                parts.append(f"[{alast}][a{i}]acrossfade=d={fade:.3f}:c1=tri:c2=tri[xa{i}]")
+                alast = f"xa{i}"
+    elif any_audio:
+        parts.append("".join(f"[v{i}][a{i}]" for i in range(len(srcs))) + f"concat=n={len(srcs)}:v=1:a=1[xo][ao]")
+        last, alast = "xo", "ao"
     else:
         parts.append("".join(f"[v{i}]" for i in range(len(srcs))) + f"concat=n={len(srcs)}:v=1:a=0[xo]")
         last = "xo"
-    run([*inputs, "-filter_complex", ";".join(parts), "-map", f"[{last}]", "-an", *H264, str(_out(out))])
+    maps = ["-map", f"[{last}]"]
+    aargs = ["-an"]
+    if any_audio:
+        maps += ["-map", f"[{alast}]"]
+        aargs = ["-c:a", "aac", "-b:a", "160k"]  # the chain resamples and mixes, so the join re-encodes its audio
+    run([*inputs, "-filter_complex", ";".join(parts), *maps, *aargs, *H264, str(_out(out))])
     out_path = Path(out)
-    plan = join_plan(srcs, infos, fade)
+    plan = join_plan(srcs, infos, fade, auds)
     manifest = {"tool": "join", "version": 1, "output": out_path.name, "fade": fade, "transition": transition, **plan}
     join_manifest_path(out_path).write_text(json.dumps(manifest, indent=2) + "\n", encoding="utf-8")
     return out_path
@@ -161,6 +262,8 @@ def join(srcs: list, out, fade: float = 0.0, transition: str = "fade") -> Path:
 # ---------------------------------------------------------------- the join manifest
 # A join publishes the interval map of what it joined (issue #1115): any schedule built on a join — a finale's
 # segment timing, a morph's arithmetic — reads this instead of re-deriving it from probed durations and fade math.
+# The manifest also carries the join's audio account (issue #1083): each part's disposition and the plain-words
+# state of the whole soundtrack, so a film's sound state is part of the join's own record.
 
 MANIFEST_SUFFIX = "-join.json"
 VERIFY_TOL = 0.25  # seconds; a boundary or a total further than this from the manifest is drift, not rounding
@@ -172,24 +275,53 @@ def join_manifest_path(out) -> Path:
     return p.with_name(p.stem + MANIFEST_SUFFIX)
 
 
-def join_plan(srcs: list, infos: list, fade: float) -> dict:
+def audio_account(auds: list) -> dict:
+    """The plain-words audio account of a join, from each part's audio_info: {state, note}. The state is
+    'all-present', 'none' or 'mixed'; a mixed set is named here — which parts are silent, and that their
+    slots are padded with silence — never normalised away quietly."""
+    n, k = len(auds), sum(1 for a in auds if a["present"])
+    if k == 0:
+        return {"state": "none", "note": "no part carries audio; the joined clip is silent because its parts are"}
+    if k == n:
+        return {"state": "all-present",
+                "note": "every part carries audio; the soundtrack runs the full length of the joined clip"}
+    silent = [f"part {i + 1}" for i, a in enumerate(auds) if not a["present"]]
+    names = " and ".join(silent) if len(silent) == 2 else ", ".join(silent)
+    return {"state": "mixed",
+            "note": f"{k} of {n} parts carry audio; {names} {'is' if len(silent) == 1 else 'are'} silent, "
+                    f"padded with silence so the soundtrack runs the full length — "
+                    f"the mix is recorded here, not normalised away"}
+
+
+def join_plan(srcs: list, infos: list, fade: float, auds: list | None = None) -> dict:
     """The interval map of a join: each part's [start, end] in the output and the output's total. Part i starts
-    where part i-1 ends, less the crossfade the two share; with no fade the parts simply abut."""
+    where part i-1 ends, less the crossfade the two share; with no fade the parts simply abut. When `auds`
+    (each part's audio_info) is given, each part also records its audio disposition — 'present-copied' when
+    its soundtrack is in the output, 'absent' when it has none — and the plan carries the join's audio
+    account (see audio_account)."""
     parts, at = [], 0.0
     for i, inf in enumerate(infos):
         start, end = at, at + inf["sec"]
-        parts.append({"index": i + 1, "source": str(srcs[i]), "sec": inf["sec"],
-                      "start": round(start, 3), "end": round(end, 3),
-                      "fade_in": fade if i else 0.0, "fade_out": fade if i < len(infos) - 1 else 0.0})
+        part = {"index": i + 1, "source": str(srcs[i]), "sec": inf["sec"],
+                "start": round(start, 3), "end": round(end, 3),
+                "fade_in": fade if i else 0.0, "fade_out": fade if i < len(infos) - 1 else 0.0}
+        if auds is not None:
+            part["audio"] = "present-copied" if auds[i]["present"] else "absent"
+        parts.append(part)
         at = end - fade
-    return {"total": round(parts[-1]["end"], 3), "parts": parts}
+    plan = {"total": round(parts[-1]["end"], 3), "parts": parts}
+    if auds is not None:
+        plan["audio"] = audio_account(auds)
+    return plan
 
 
 def verify_join(path, manifest=None, tol: float = VERIFY_TOL) -> dict:
     """Check a joined clip against the manifest its join published. Re-probes the clip: its total against the
     manifest's, each part's span against its recorded length, each boundary against the recorded fade, the last
     part's end against the total, and — where a part's source is still on disk — the source's length against the
-    span it was given. Returns a report dict; `ok` is False and `problems` names every part that moved."""
+    span it was given. The soundtrack is checked too: a manifest that records audio fails a clip whose audio
+    stream is gone or does not run the full length (decode-verified), and a manifest that records none fails
+    a clip that has gained one. Returns a report dict; `ok` is False and `problems` names every part that moved."""
     path = Path(path)
     mpath = Path(manifest) if manifest else join_manifest_path(path)
     if not mpath.is_file():
@@ -226,13 +358,43 @@ def verify_join(path, manifest=None, tol: float = VERIFY_TOL) -> dict:
             ssec = info(src)["sec"]
             if abs(ssec - sec) > tol:
                 errs.append(f"its source is {ssec} s long now, not the {sec} s the manifest recorded")
+            if part.get("audio") in ("present-copied", "absent"):
+                snow = audio_info(src)["present"]
+                if part["audio"] == "present-copied" and not snow:
+                    errs.append("the manifest recorded its audio as present-copied but its source has no audio stream now")
+                elif part["audio"] == "absent" and snow:
+                    errs.append("the manifest recorded it as silent but its source carries audio now")
         else:
             note = "source not on disk; its length is unchecked"
         problems += [f"{name}: {e}" for e in errs]
         checked.append({"index": part.get("index", i + 1), "source": part.get("source"), "start": part["start"],
                         "end": part["end"], "problems": errs, **({"note": note} if note else {})})
+    acct = data.get("audio")
+    if acct is None:
+        audio_res = {"state": "unrecorded",
+                     "note": "the manifest predates audio accounting; the soundtrack is unchecked"}
+    else:
+        aerrs = []
+        state = acct.get("state")
+        if state in ("all-present", "mixed"):
+            if not got["audio"]:
+                aerrs.append("the manifest records a soundtrack but the clip has no audio stream — "
+                             "the audio was stripped after the join")
+            else:
+                chk = decode_check(path)
+                if not chk["ok"]:
+                    aerrs += chk["problems"]
+                elif abs(chk["audio_sec"] - total) > tol:
+                    aerrs.append(f"the soundtrack runs {chk['audio_sec']} s but the joined clip is {total} s — "
+                                 f"it does not run the full length")
+        elif state == "none" and got["audio"]:
+            aerrs.append("the manifest records no audio in any part but the clip has an audio stream — "
+                         "it was added after the join")
+        problems += aerrs
+        audio_res = {**acct, "problems": aerrs}
     return {"ok": not problems, "clip": str(path), "manifest": str(mpath), "tol": tol,
-            "probed_sec": got["sec"], "manifest_sec": total, "parts": checked, "problems": problems}
+            "probed_sec": got["sec"], "manifest_sec": total, "parts": checked, "audio": audio_res,
+            "problems": problems}
 
 
 def caption(src, out, text: str = "", start: float = 0.0, end: float = 0.0, pos: str = "bottom", font: str = "",
@@ -253,12 +415,13 @@ def caption(src, out, text: str = "", start: float = 0.0, end: float = 0.0, pos:
             en = f":enable='between(t,{s:.3f},{e:.3f})'" if e > 0 else (f":enable='gte(t,{s:.3f})'" if s > 0 else "")
             chain.append(f"[{last}][{n + 1}:v]overlay={_pos_xy(pos, i['h'])}{en}[c{n}]")
             last = f"c{n}"
-        run([*inputs, "-filter_complex", ";".join(chain), "-map", f"[{last}]", "-an", *H264, str(_out(out))])
+        run([*inputs, "-filter_complex", ";".join(chain), "-map", f"[{last}]", *_carry(src, "0:a?"), *H264, str(_out(out))])
     return Path(out)
 
 
 def sbs(before, after, out, labels: tuple[str, str] = ("Before", "After"), font: str = "", stack: str = "h") -> Path:
-    """Before beside after (stack v: before over after) at the before clip's size; the shorter clip holds its last frame."""
+    """Before beside after (stack v: before over after) at the before clip's size; the shorter clip holds its last
+    frame. The before clip's soundtrack is carried (a comparison has one voice: the original's)."""
     if stack not in ("h", "v"):
         raise ValueError("stack is h or v")
     a, b = info(before), info(after)
@@ -282,7 +445,7 @@ def sbs(before, after, out, labels: tuple[str, str] = ("Before", "After"), font:
             else:
                 parts.append(f"{base}[s{k}]")
         run([*inputs, "-filter_complex", ";".join(parts) + f";[s0][s1]{'vstack' if stack == 'v' else 'hstack'}=inputs=2[o]",
-             "-map", "[o]", "-an", *H264, str(_out(out))])
+             "-map", "[o]", *_carry(before, "0:a?"), *H264, str(_out(out))])
     return Path(out)
 
 
@@ -294,7 +457,8 @@ def _ease(start: float, dur: float) -> str:
 def wipe(before, after, out, labels: tuple[str, str] = ("Before", "After"), hold: float = 0.6, sweep: float = 1.6,
          back: bool = True, line: int = 3, font: str = "") -> Path:
     """Slider reveal: a white line sweeps left to right; left of it shows `after`, right of it `before`. Holds `hold` s on
-    before, sweeps over `sweep` s, holds, and (back) sweeps back. Both are fitted to the before clip's size and fps."""
+    before, sweeps over `sweep` s, holds, and (back) sweeps back. Both are fitted to the before clip's size and fps.
+    The before clip's soundtrack is carried."""
     if hold < 0 or sweep <= 0:
         raise ValueError("hold must be 0 or more and sweep above 0")
     a, b = info(before), info(after)
@@ -324,12 +488,13 @@ def wipe(before, after, out, labels: tuple[str, str] = ("Before", "After"), hold
         for n, pos in enumerate(pngs):
             parts.append(f"[{last}][{2 + n}:v]overlay={_pos_xy(pos, h)}[w{n + 1}]")
             last = f"w{n + 1}"
-        run([*inputs, "-filter_complex", ";".join(parts), "-map", f"[{last}]", "-an", *H264, str(_out(out))])
+        run([*inputs, "-filter_complex", ";".join(parts), "-map", f"[{last}]", *_carry(before, "0:a?"), *H264, str(_out(out))])
     return Path(out)
 
 
 def pip(main, inset, out, corner: str = "tr", scale: float = 0.33, start: float = 0.0, end: float = 0.0, border: int = 4) -> Path:
-    """Picture-in-picture: `inset` in a corner (tl, tr, bl, br) of `main`, optionally only from `start` to `end`."""
+    """Picture-in-picture: `inset` in a corner (tl, tr, bl, br) of `main`, optionally only from `start` to `end`.
+    The main clip's soundtrack is carried; the inset is picture only."""
     if corner not in ("tl", "tr", "bl", "br"):
         raise ValueError("corner is tl, tr, bl or br")
     if not 0 < scale < 1:
@@ -342,7 +507,7 @@ def pip(main, inset, out, corner: str = "tr", scale: float = 0.33, start: float 
     en = f":enable='between(t,{start:.3f},{end:.3f})'" if end > 0 else ""
     fc = (f"[1:v]scale={w}:-2,pad=iw+{2 * border}:ih+{2 * border}:{border}:{border}:white[p];"
           f"[0:v][p]overlay={x}:{y}:eof_action=pass{en},format=yuv420p[o]")
-    run(["-i", str(main), "-i", str(inset), "-filter_complex", fc, "-map", "[o]", "-an", *H264, str(_out(out))])
+    run(["-i", str(main), "-i", str(inset), "-filter_complex", fc, "-map", "[o]", *_carry(main, "0:a?"), *H264, str(_out(out))])
     return Path(out)
 
 
@@ -362,7 +527,7 @@ def crop(src, box, out, size: tuple[int, int] = (0, 0)) -> Path:
     ow, oh = size if size[0] else (_even(i["w"]), _even(i["h"]))
     x, y, bw, bh = aspect_box(parse_box(box, i["w"], i["h"]), ow / oh, i["w"], i["h"])
     run(["-i", str(src), "-vf", f"crop={int(bw)}:{int(bh)}:{int(x)}:{int(y)},scale={ow}:{oh}:flags=lanczos,setsar=1",
-         "-an", *H264, str(_out(out))])
+         *_carry(src), *H264, str(_out(out))])
     return Path(out)
 
 
@@ -378,7 +543,7 @@ def zoom(src, box_from, box_to, out, size: tuple[int, int] = (0, 0), start: floa
     s = f"({2 * ow}/{lerp(2)})"
     vf = (f"scale=w='trunc({i['w']}*{s}/2)*2':h='trunc({i['h']}*{s}/2)*2':eval=frame:flags=bicubic,"
           f"crop={2 * ow}:{2 * oh}:'{lerp(0)}*{s}':'{lerp(1)}*{s}',scale={ow}:{oh}:flags=lanczos,setsar=1")
-    run(["-i", str(src), "-vf", vf, "-an", *H264, str(_out(out))])
+    run(["-i", str(src), "-vf", vf, *_carry(src), *H264, str(_out(out))])
     return Path(out)
 
 
@@ -394,7 +559,7 @@ def fit(src, size: tuple[int, int], out, fill: str = "pad") -> Path:
         fc = f"[0:v]scale={w}:{h}:force_original_aspect_ratio=decrease:flags=lanczos,pad={w}:{h}:(ow-iw)/2:(oh-ih)/2,setsar=1[o]"
     else:
         raise ValueError("fill is pad, crop or blur")
-    run(["-i", str(src), "-filter_complex", fc, "-map", "[o]", "-an", *H264, str(_out(out))])
+    run(["-i", str(src), "-filter_complex", fc, "-map", "[o]", *_carry(src, "0:a?"), *H264, str(_out(out))])
     return Path(out)
 
 
@@ -432,17 +597,48 @@ def check_limits(got: dict, target: dict) -> list[str]:
     return bad
 
 
+def _rate_term(src_fps: float, cap: float) -> str:
+    """The fps filter term for an export, or "" when the source is already inside the cap. A rate filter
+    over a stream already at (or under) the target rate converts nothing, but it still resamples the
+    stream onto its own timestamp grid — and dropped a frame off a 6727-frame joined file that way
+    (issue #1084). Inside the cap there is no term at all; over it, a plain `fps=<cap>`."""
+    return "" if src_fps <= cap else f"fps={cap:g}"
+
+
+def _frame_account(src, out, src_fps: float, cap: float) -> str | None:
+    """What the export did to the frame count, in plain words, or None when it is exactly as expected.
+    With no rate conversion the decoded count must be identical; with one it must match the conversion's
+    arithmetic (in × cap / source rate) within one frame of grid rounding. Any other difference is
+    named here with both numbers, so a lost frame can never ship silently."""
+    n_in, n_out = frame_count(src), frame_count(out)
+    if src_fps <= cap:
+        if n_out == n_in:
+            return None
+        return (f"{n_in} frames in, {n_out} out — no rate conversion was needed (the source is "
+                f"{src_fps:g} fps, inside the {cap:g} fps cap), so the frame count should not have changed")
+    expected = round(n_in * cap / src_fps)
+    if abs(n_out - expected) <= 1:
+        return None
+    return (f"{n_in} frames in, {n_out} out — converting {src_fps:g} fps to {cap:g} fps should give "
+            f"about {expected} frames, so {abs(n_out - expected)} frames are unaccounted for")
+
+
 def export(src, out, target: str = "x", width: int = 0) -> tuple[Path, list[str]]:
-    """A copy sized for posting. `x`: H.264 MP4 inside 1280x720 (720x1280 for a tall source), at most 60 fps. `gif`: a
-    palette GIF at 15 fps, at most 640 px wide. Returns (path, what is over the target's limits)."""
+    """A copy sized for posting. `x`: H.264 MP4 inside 1280x720 (720x1280 for a tall source), at most 60 fps, with the
+    soundtrack carried through. `gif`: a palette GIF at 15 fps, at most 640 px wide (a GIF carries no audio).
+    A source already inside the target's frame-rate cap gets no rate filter at all (issue #1084), and the
+    output's frame count is verified against the input's: any change the rate conversion cannot explain is
+    reported in the returned list, beside what is over the target's limits.
+    Returns (path, what is over the target's limits or otherwise wrong)."""
     if target not in TARGETS:
         raise ValueError(f"target is one of: {', '.join(TARGETS)}")
     t = TARGETS[target]
     i = info(src)
     limits = dict(t)
+    rate = _rate_term(i["fps"], t["max_fps"])
     if t["kind"] == "gif":
         w = width or min(t["max_w"], i["w"])
-        run(["-i", str(src), "-vf", f"fps={t['max_fps']},scale={w}:-2:flags=lanczos,split[a][b];[a]palettegen=stats_mode=diff[p];"
+        run(["-i", str(src), "-vf", f"{rate + ',' if rate else ''}scale={w}:-2:flags=lanczos,split[a][b];[a]palettegen=stats_mode=diff[p];"
              "[b][p]paletteuse=dither=bayer:bayer_scale=5", str(_out(out))])
         got = {**info(out), "mb": round(Path(out).stat().st_size / 1048576, 2)}
     else:
@@ -450,6 +646,10 @@ def export(src, out, target: str = "x", width: int = 0) -> tuple[Path, list[str]
         limits.update(max_w=box_w, max_h=box_h)
         w = min(width or box_w, box_w)
         run(["-i", str(src), "-vf", f"scale='min({w},iw)':'min({box_h},ih)':force_original_aspect_ratio=decrease,"
-             f"pad=ceil(iw/2)*2:ceil(ih/2)*2,fps='min({t['max_fps']},source_fps)'", "-an", *H264, str(_out(out))])
+             f"pad=ceil(iw/2)*2:ceil(ih/2)*2{',' + rate if rate else ''}", *_carry(src), *H264, str(_out(out))])
         got = info(out)
-    return Path(out), check_limits(got, limits)
+    over = check_limits(got, limits)
+    account = _frame_account(src, out, i["fps"], t["max_fps"])
+    if account:
+        over.append(account)
+    return Path(out), over
