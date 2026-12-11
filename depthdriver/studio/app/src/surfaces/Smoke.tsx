@@ -565,6 +565,17 @@ export function Smoke() {
   const activity = data.watcher?.activity ?? null;
   const actRow = activity?.case ? rows.find((r) => r.case === activity.case) : undefined;
   const actName = actRow?.label || activity?.label || activity?.case || "a case";
+  // The watcher's activity kind is worded for display (issue
+  // #1052): the payload kind stays "reviewing", but the word the
+  // line prints for the machine's review pass is "judging" —
+  // "Reviewing · N to go" is the person's own queue banner (issue
+  // #698, ruled), and one verb was carrying two actors on one
+  // screen. The surface already owns the machine's verb: its work
+  // is reported as judging wherever a cell reports it ("VL review
+  // couldn't judge this"). Every display of the kind — this
+  // surface's sentences, the header ticker, the row markers —
+  // maps through the same word.
+  const actVerb = activity?.kind === "reviewing" ? "judging" : activity?.kind;
   // The owed figure and the verdict line's "still to run" count two
   // different sets (issue #1042): owed is the watcher's working set
   // (the OWED_STATES rows), still-to-run is the category partition's
@@ -612,11 +623,11 @@ export function Smoke() {
           ? {
               key: "blocked",
               stuck: actName,
-              sentence: `The watcher has been ${activity.kind} ${actName} since ${when(activity.since)} — it looks stuck.${purposeClause}`,
+              sentence: `The watcher has been ${actVerb} ${actName} since ${when(activity.since)} — it looks stuck.${purposeClause}`,
             }
           : {
               key: "running",
-              sentence: `The watcher is ${activity.kind} ${actName} now · ${owedWords}.${purposeClause}`,
+              sentence: `The watcher is ${actVerb} ${actName} now · ${owedWords}.${purposeClause}`,
             }
         : data.watcher
           ? { key: "waiting", sentence: `The watcher is waiting for a quiet moment · ${owedWords}.` }
@@ -684,7 +695,7 @@ export function Smoke() {
     let text: string;
     let warn = false;
     if (activity && (activity.kind === "running" || activity.kind === "reviewing")) {
-      const verb = activity.kind === "running" ? "running" : "reviewing";
+      const verb = activity.kind === "running" ? "running" : "judging";
       const stuck = !!activity.since && Date.now() - Date.parse(activity.since) > STUCK_MS;
       text = stuck
         ? `Watcher: ${verb} ${actName} — started ${when(activity.since)} · ${owedWords}.${purposeClause}`

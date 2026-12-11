@@ -41,7 +41,7 @@ function CompareGroup({
   const allSuperseded = rows.length > 0 && rows.every(supersededNote);
   const runningMember = !!ui.runningCaseId
     && rows.some((r) => (r.case || r.id) === ui.runningCaseId);
-  const runningWords = ui.runningCaseKind === "reviewing" ? "Reviewing now" : "Running now";
+  const runningWords = ui.runningCaseKind === "reviewing" ? "Judging now" : "Running now";
   return (
     <details className="details smoke-group" open>
       <summary>
@@ -214,7 +214,7 @@ export function SmokeView({
           const open = foldOverrides[foldKey] ?? openDefault(index);
           const runningMember = !!ui.runningCaseId
             && members.some((r) => (r.case || r.id) === ui.runningCaseId);
-          const runningWords = ui.runningCaseKind === "reviewing" ? "Reviewing now" : "Running now";
+          const runningWords = ui.runningCaseKind === "reviewing" ? "Judging now" : "Running now";
           return (
             <details className="details smoke-cat" key={foldKey} open={open}
               onToggle={(ev) => setFoldOverrides((prev) => ({
