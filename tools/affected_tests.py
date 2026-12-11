@@ -196,6 +196,10 @@ GUARD_MACHINERY = (
     "tools/check_pr.py",
     ".github/workflows/ci.yml",
     ".github/workflows/gameright.yml",
+    # The nightly runs the whole guard set unscoped (check_pr --full),
+    # so a change to its invocation is a change to what runs the guards
+    # exactly as ci.yml's is (issue #1009).
+    ".github/workflows/nightly.yml",
 )
 
 ALL_GUARDS = frozenset(GUARD_INPUTS) | {"release"}

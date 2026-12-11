@@ -164,7 +164,8 @@ class Selector(unittest.TestCase):
     def test_guard_machinery_runs_every_guard(self):
         for machinery in ("tools/affected_tests.py", "tools/check_pr.py",
                           ".github/workflows/ci.yml",
-                          ".github/workflows/gameright.yml"):
+                          ".github/workflows/gameright.yml",
+                          ".github/workflows/nightly.yml"):
             self.assertEqual(at.needed_guards([machinery]), set(at.ALL_GUARDS),
                              machinery)
 
