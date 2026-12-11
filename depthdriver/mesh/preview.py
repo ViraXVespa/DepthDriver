@@ -27,26 +27,20 @@ from pathlib import Path
 
 import numpy as np
 
+from depthdriver.mesh import glb
+
 MAX_TRIS = 30_000
 MAX_TEXTURE = 512
 
 
 def _chunks(data: bytes) -> tuple[dict, bytes]:
-    """(the JSON document, the binary chunk) of GLB bytes."""
-    if data[:4] != b"glTF" or len(data) < 20:
-        raise ValueError("not a .glb (binary glTF) file")
-    n, kind = struct.unpack_from("<I4s", data, 12)
-    if kind != b"JSON":
-        raise ValueError("GLB has no JSON chunk")
-    doc = json.loads(data[20:20 + n])
-    at = 20 + n
-    at += (-at) % 4
-    blob = b""
-    if at + 8 <= len(data):
-        blen, bkind = struct.unpack_from("<I4s", data, at)
-        if bkind == b"BIN\x00":
-            blob = data[at + 8:at + 8 + blen]
-    return doc, blob
+    """(the JSON document, the binary chunk) of GLB bytes.
+
+    The container split lives in ``depthdriver.mesh.glb.parse_glb`` so
+    the package has one GLB reader (issue #949). Node transforms,
+    materials and texture coordinates stay in this module.
+    """
+    return glb.parse_glb(data)
 
 _DTYPES = {5120: np.dtype("<i1"), 5121: np.dtype("<u1"), 5122: np.dtype("<i2"),
            5123: np.dtype("<u2"), 5125: np.dtype("<u4"), 5126: np.dtype("<f4")}

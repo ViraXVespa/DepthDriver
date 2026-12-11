@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Fail when a hand-written copy of a fact drifts from the place that owns it.
 
-Six copies are guarded here (the VRAM figures have their own guard,
+Seven copies are guarded here (the VRAM figures have their own guard,
 tools/vram_check.py, and the CLI table its generator, tools/cli_doc.py):
 
 - **Workflow notes.** The MarkdownNote inside a saved workflow cannot be kept
@@ -41,6 +41,11 @@ tools/vram_check.py, and the CLI table its generator, tools/cli_doc.py):
   kinds themselves live at the `telemetry.report(...)` call sites. A kind
   added in code with no row in the doc is a report the privacy record never
   mentions, so the two lists must name exactly the same kinds.
+- **Picture checklists.** The checklist a new game ships
+  (`depthdriver/templates/game/depthdriver/style/checks.yaml`) is copied
+  into the minigame fixture so tests judge against what ships. The two
+  files are one fact. A fixture that drifts teaches the tests a checklist
+  the template no longer ships, so the bytes must stay identical.
 
 Run by tools/check_pr.py; run it by hand with `python tools/docs_check.py`.
 """
@@ -272,9 +277,32 @@ def check_telemetry() -> list[str]:
     return problems
 
 
+# The checklist a new game ships, and the minigame fixture's copy of it.
+# The fixture is how tests judge the shipped checklist, so the two files
+# are one fact and must stay byte-identical (issue #976).
+CHECKS_TEMPLATE = "depthdriver/templates/game/depthdriver/style/checks.yaml"
+CHECKS_FIXTURE = "tests/fixtures/minigame/depthdriver/style/checks.yaml"
+
+
+def check_checks_copy() -> list[str]:
+    """The shipped checklist and the minigame fixture's copy, as bytes."""
+    template = REPO / CHECKS_TEMPLATE
+    fixture = REPO / CHECKS_FIXTURE
+    if not template.is_file():
+        return [f"{CHECKS_TEMPLATE}: the shipped checklist is missing"]
+    if not fixture.is_file():
+        return [f"{CHECKS_FIXTURE}: the fixture copy of the shipped checklist is missing"]
+    if template.read_bytes() != fixture.read_bytes():
+        return [
+            f"{CHECKS_FIXTURE} has drifted from {CHECKS_TEMPLATE}; the fixture is a "
+            "copy of the checklist a new game ships, so the two files must stay "
+            "byte-identical — change one and copy it over the other"]
+    return []
+
+
 def main() -> int:
     problems = (check_notes() + check_models() + check_starters() + check_field_notes()
-                + check_workflow_titles() + check_telemetry())
+                + check_workflow_titles() + check_telemetry() + check_checks_copy())
     for problem in problems:
         print(f"docs_check: {problem}")
     if problems:
@@ -285,7 +313,8 @@ def main() -> int:
           f"license row, the starter-type counts agree with the templates "
           f"({total} types, pixel in {with_pixel}), the field-notes routes, index, "
           f"and folder agree, the WORKFLOWS.md title table matches the catalog's "
-          f"declared inputs, and the TELEMETRY.md event list matches the code")
+          f"declared inputs, the TELEMETRY.md event list matches the code, and "
+          f"the shipped checks.yaml matches the minigame fixture's copy")
     return 0
 
 
