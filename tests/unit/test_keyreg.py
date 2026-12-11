@@ -198,5 +198,101 @@ class ReportShape(unittest.TestCase):
         self.assertIn("as generated", res["message"])
 
 
+class AnimQaWiring(unittest.TestCase):
+    """The check joins anim-qa only when asked: the default verdict set
+    is the set existing callers (and the smoke judge) already know."""
+
+    def test_off_by_default(self):
+        from depthdriver.imaging import animqa
+        res = animqa.check_animation(_stable())
+        self.assertNotIn("proportions", res["checks"])
+        self.assertEqual(res["checked"], animqa.CHECKED)
+        self.assertFalse(any("proportion" in c for c in res["checked"]))
+
+    def test_on_when_asked_and_it_gates(self):
+        from depthdriver.imaging import animqa
+        res = animqa.check_animation(_varying(), proportions=True)
+        self.assertIn("proportions", res["checks"])
+        self.assertFalse(res["ok"])
+        self.assertIn("51.5%", res["message"])
+        self.assertTrue(any("proportion" in c for c in res["checked"]))
+        self.assertTrue(any("normalised against the master" in n for n in res["notProven"]))
+
+    def test_on_when_asked_and_a_stable_set_passes(self):
+        from depthdriver.imaging import animqa
+        res = animqa.check_animation(_stable(), proportions=True)
+        self.assertTrue(res["ok"], res["message"])
+        self.assertIn("proportions hold", res["message"])
+
+
+class Surfaces(unittest.TestCase):
+    """The same step and check on the dd img CLI (and with it the MCP
+    img_ tools, which are built from the same registry) and as chain
+    ops."""
+
+    def setUp(self):
+        import tempfile
+        from pathlib import Path
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        self.dir = Path(self.tmp.name)
+
+    def _save(self, ims, prefix):
+        paths = []
+        for i, im in enumerate(ims):
+            p = self.dir / f"{prefix}-{i}.png"
+            im.save(p)
+            paths.append(str(p))
+        return paths
+
+    def test_cli_proportions_fails_a_varying_set_with_exit_1(self):
+        import io
+        import json
+        from contextlib import redirect_stderr, redirect_stdout
+        from depthdriver.cli.main import main
+        paths = self._save(_varying(), "key")
+        out = io.StringIO()
+        with redirect_stdout(out), redirect_stderr(io.StringIO()):
+            code = main(["img", "proportions", *paths, "--json"])
+        self.assertEqual(code, 1)
+        res = json.loads(out.getvalue())
+        self.assertFalse(res["ok"])
+        self.assertIn("51.5%", res["message"])
+
+    def test_cli_key_reg_writes_registered_keys_and_the_table(self):
+        import io
+        import json
+        from contextlib import redirect_stderr, redirect_stdout
+        from depthdriver.cli.main import main
+        paths = self._save(_varying(), "key")
+        out = io.StringIO()
+        with redirect_stdout(out), redirect_stderr(io.StringIO()):
+            code = main(["img", "key-reg", *paths, "--out-dir", str(self.dir / "reg"), "--json"])
+        self.assertEqual(code, 0)
+        res = json.loads(out.getvalue())
+        self.assertEqual(len(res["outputs"]), 3)
+        self.assertFalse(res["proportions_before"]["ok"])
+        self.assertTrue(res["proportions_after"]["ok"])
+        for p in res["outputs"]:
+            self.assertTrue((self.dir / "reg" / p.split("/")[-1]).exists() or
+                            __import__("pathlib").Path(p).exists(), p)
+
+    def test_ops(self):
+        from depthdriver.ops import chains, core
+        ops = core.builtin_ops()
+        self.assertEqual(ops["proportions"].makes, "data")
+        bad = chains.run_op(ops["proportions"], _varying(), core.Context(), {})
+        self.assertFalse(bad.ok, bad)
+        self.assertFalse(bad.data["ok"])
+        self.assertIn("51.5%", bad.data["message"])
+        good = chains.run_op(ops["proportions"], _stable(), core.Context(), {})
+        self.assertTrue(good.ok, good)
+        reg = chains.run_op(ops["key-reg"], _varying(), core.Context(), {})
+        self.assertTrue(reg.ok, reg)
+        self.assertEqual(len(reg.items), 3)
+        self.assertEqual(reg.data["master"]["height_px"],
+                         reg.data["keys"][0]["after"]["height_px"])
+
+
 if __name__ == "__main__":
     unittest.main()
