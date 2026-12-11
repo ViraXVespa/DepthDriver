@@ -233,5 +233,34 @@ class Harness(unittest.TestCase):
                          ["good-figure", "defect-headless-figure"])
 
 
+class GuardTool(unittest.TestCase):
+    """The check_pr guard (issue #944): the committed manifest is
+    judged by the set's own validation, in the gate."""
+
+    def test_the_committed_manifest_holds(self):
+        from tools import meshset_check
+        self.assertEqual(meshset_check.main([]), 0)
+
+    def test_a_broken_manifest_is_named(self):
+        import io
+        from contextlib import redirect_stdout
+        from tools import meshset_check
+        with tempfile.TemporaryDirectory() as tmp:
+            bad = Path(tmp) / "manifest.yaml"
+            bad.write_text(
+                "schema: dd.mesh-set/1\nentries:\n"
+                "- id: good-x\n  kind: good\n"
+                "  source: {case: 'workflow:figure'}\n"
+                "  mesh: meshes/good-x.glb\n  sha256: '00'\n"
+                "  expected: {verdict: flagged, claims: []}\n"
+                "  enrolment: {verts: 8, faces: 12, pieces: 1,"
+                " largest_share: 1.0}\n", encoding="utf-8")
+            out = io.StringIO()
+            with redirect_stdout(out):
+                rc = meshset_check.main(["--manifest", str(bad)])
+            self.assertEqual(rc, 1)
+            self.assertIn("a good entry must expect clean", out.getvalue())
+
+
 if __name__ == "__main__":
     unittest.main()

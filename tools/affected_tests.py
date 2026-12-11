@@ -164,6 +164,14 @@ GUARD_INPUTS: dict[str, tuple[str, ...]] = {
     "dd_check": ("depthdriver/", "tests/fixtures/minigame/", "workflows/",
                  "schemas/", "bricks/", "profiles/", "scenarios/", "styles/",
                  "glyphs/", "dd.py"),
+    # The mesh set's manifest contract (tools/meshset_check.py over
+    # setlib.validate_manifest): the committed manifest itself, the
+    # library that judges it, and the corroborate module the judgement
+    # reads its claim classes and parts from. (The set home the entries
+    # enrol — the GLBs and their measurements — is not in the repo and
+    # no PR can stale it; verify_entry stays a laptop-side check.)
+    "meshset": ("tools/meshset/manifest.yaml", "tools/meshset/setlib.py",
+                "tools/meshset_check.py", "depthdriver/mesh/corroborate.py"),
     # A fresh dd init, checked and build-listed: the templates and the
     # code that stamps, checks and lists a new game.
     "fresh_init": ("depthdriver/", "schemas/", "workflows/catalog.yaml", "dd.py"),
