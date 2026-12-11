@@ -13,7 +13,7 @@ from pathlib import Path
 
 from PIL import Image, ImageDraw, ImageFont
 
-from . import ClipError, ffmpeg_path, probe, run
+from . import ClipError, ffmpeg_path, ffprobe_path, probe, run
 
 H264 = ["-c:v", "libx264", "-preset", "medium", "-crf", "20", "-pix_fmt", "yuv420p", "-movflags", "+faststart"]
 
@@ -66,6 +66,20 @@ def info(path) -> dict:
     return {"w": int(vid["width"]), "h": int(vid["height"]), "fps": round(int(num) / max(1, int(den)), 2),
             "sec": round(float(fmt.get("duration") or 0), 2), "mb": round(int(fmt.get("size") or 0) / 1048576, 2),
             "codec": vid.get("codec_name", ""), "audio": any(s.get("codec_type") == "audio" for s in streams)}
+
+
+def frame_count(path) -> int:
+    """Decoded video frames in a clip, counted frame by frame (ffprobe ``-count_frames``) — never the
+    container's own frame claim, which is exactly what misleads on joined files."""
+    p = subprocess.run([ffprobe_path(), "-v", "error", "-count_frames", "-select_streams", "v:0",
+                        "-show_entries", "stream=nb_read_frames", "-of", "json", str(path)],
+                       capture_output=True, text=True)
+    if p.returncode != 0:
+        raise ClipError(f"cannot count frames in {path}: {(p.stderr.strip().splitlines() or ['?'])[-1]}")
+    n = (json.loads(p.stdout).get("streams") or [{}])[0].get("nb_read_frames")
+    if n is None:
+        raise ClipError(f"cannot count frames in {path}: ffprobe reported no frame count")
+    return int(n)
 
 
 # ---------------------------------------------------------------- audio
@@ -583,18 +597,48 @@ def check_limits(got: dict, target: dict) -> list[str]:
     return bad
 
 
+def _rate_term(src_fps: float, cap: float) -> str:
+    """The fps filter term for an export, or "" when the source is already inside the cap. A rate filter
+    over a stream already at (or under) the target rate converts nothing, but it still resamples the
+    stream onto its own timestamp grid — and dropped a frame off a 6727-frame joined file that way
+    (issue #1084). Inside the cap there is no term at all; over it, a plain `fps=<cap>`."""
+    return "" if src_fps <= cap else f"fps={cap:g}"
+
+
+def _frame_account(src, out, src_fps: float, cap: float) -> str | None:
+    """What the export did to the frame count, in plain words, or None when it is exactly as expected.
+    With no rate conversion the decoded count must be identical; with one it must match the conversion's
+    arithmetic (in × cap / source rate) within one frame of grid rounding. Any other difference is
+    named here with both numbers, so a lost frame can never ship silently."""
+    n_in, n_out = frame_count(src), frame_count(out)
+    if src_fps <= cap:
+        if n_out == n_in:
+            return None
+        return (f"{n_in} frames in, {n_out} out — no rate conversion was needed (the source is "
+                f"{src_fps:g} fps, inside the {cap:g} fps cap), so the frame count should not have changed")
+    expected = round(n_in * cap / src_fps)
+    if abs(n_out - expected) <= 1:
+        return None
+    return (f"{n_in} frames in, {n_out} out — converting {src_fps:g} fps to {cap:g} fps should give "
+            f"about {expected} frames, so {abs(n_out - expected)} frames are unaccounted for")
+
+
 def export(src, out, target: str = "x", width: int = 0) -> tuple[Path, list[str]]:
     """A copy sized for posting. `x`: H.264 MP4 inside 1280x720 (720x1280 for a tall source), at most 60 fps, with the
     soundtrack carried through. `gif`: a palette GIF at 15 fps, at most 640 px wide (a GIF carries no audio).
-    Returns (path, what is over the target's limits)."""
+    A source already inside the target's frame-rate cap gets no rate filter at all (issue #1084), and the
+    output's frame count is verified against the input's: any change the rate conversion cannot explain is
+    reported in the returned list, beside what is over the target's limits.
+    Returns (path, what is over the target's limits or otherwise wrong)."""
     if target not in TARGETS:
         raise ValueError(f"target is one of: {', '.join(TARGETS)}")
     t = TARGETS[target]
     i = info(src)
     limits = dict(t)
+    rate = _rate_term(i["fps"], t["max_fps"])
     if t["kind"] == "gif":
         w = width or min(t["max_w"], i["w"])
-        run(["-i", str(src), "-vf", f"fps={t['max_fps']},scale={w}:-2:flags=lanczos,split[a][b];[a]palettegen=stats_mode=diff[p];"
+        run(["-i", str(src), "-vf", f"{rate + ',' if rate else ''}scale={w}:-2:flags=lanczos,split[a][b];[a]palettegen=stats_mode=diff[p];"
              "[b][p]paletteuse=dither=bayer:bayer_scale=5", str(_out(out))])
         got = {**info(out), "mb": round(Path(out).stat().st_size / 1048576, 2)}
     else:
@@ -602,6 +646,10 @@ def export(src, out, target: str = "x", width: int = 0) -> tuple[Path, list[str]
         limits.update(max_w=box_w, max_h=box_h)
         w = min(width or box_w, box_w)
         run(["-i", str(src), "-vf", f"scale='min({w},iw)':'min({box_h},ih)':force_original_aspect_ratio=decrease,"
-             f"pad=ceil(iw/2)*2:ceil(ih/2)*2,fps='min({t['max_fps']},source_fps)'", *_carry(src), *H264, str(_out(out))])
+             f"pad=ceil(iw/2)*2:ceil(ih/2)*2{',' + rate if rate else ''}", *_carry(src), *H264, str(_out(out))])
         got = info(out)
-    return Path(out), check_limits(got, limits)
+    over = check_limits(got, limits)
+    account = _frame_account(src, out, i["fps"], t["max_fps"])
+    if account:
+        over.append(account)
+    return Path(out), over
