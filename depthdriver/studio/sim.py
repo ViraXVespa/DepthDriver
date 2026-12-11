@@ -420,7 +420,10 @@ class SimBackend(Backend):
     def _sim_mesh(self, job: Job, sid: str | None, args: dict) -> dict:
         self._step(job, "Reading the 3D model", 40)
         self._step(job, "Checking height bands", 80, 0.5)
-        return {**fakes.mesh_report(self._seed_of(job)), "glb": args.get("glb")}
+        report = fakes.mesh_report(self._seed_of(job))
+        # The real mesh job always names a proportion sentence, empty when the
+        # asset listed no measures. Practice used to omit the key.
+        return {**report, "glb": args.get("glb"), "proportion": ""}
 
     # ---- 3D --------------------------------------------------------------------------------------
     def _sim_smooth(self, job: Job, sid: str | None, args: dict) -> dict:

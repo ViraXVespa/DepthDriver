@@ -83,12 +83,13 @@ def _practice_generate(*, source, prompt, adjust, dest, seed, step):
 def _practice_ask(picture, text):
     """Practice mode's reviewer: every check the ask names is answered
     as a pass, in the reply shape the real reviewer reads — the checks
-    machinery itself (the merge, the verdict) runs for real."""
-    match = _CHECK_ID.search(text or "")
-    cid = match.group(1) if match else "?"
-    return json.dumps({"verdict": "pass",
-                       "checks": [{"id": cid, "pass": True,
-                                   "reason": "practice mode — no model ran"}]})
+    machinery itself (the merge, the verdict) runs for real.
+
+    One search used to answer only the first id, so the rest stayed
+    unjudged and a practice fill could not pass a role with two checks."""
+    checks = [{"id": cid, "pass": True, "reason": "practice mode — no model ran"}
+              for cid in _CHECK_ID.findall(text or "")]
+    return json.dumps({"verdict": "pass", "checks": checks})
 
 
 def start_fill_run(backend, subject_id: str, body: dict) -> dict:
