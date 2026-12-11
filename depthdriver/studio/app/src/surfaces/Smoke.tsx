@@ -116,6 +116,33 @@ export function Smoke() {
     topLatched.current = topOpen ? "shut" : "open";
     setTopOpen(!topOpen);
   };
+  // The strip's measured height, published for the scroll
+  // margins (issue #1050): the sticky top area's height is
+  // state-dependent — the watcher line's form and the verdict's
+  // wrap have moved it by tens of pixels between rounds — so a
+  // constant margin goes stale as the strip grows (the +188px
+  // calibration of #1042 measured a strip that no longer
+  // stands). The header reports its own height to the surface
+  // as --smoke-strip-h, and smoke.css's scroll-margins read it:
+  // a jump the page itself makes lands its target below the
+  // strip as the strip stands when the jump is issued —
+  // collapsed, expanded or hand-latched, the margin and the
+  // strip are the same measurement.
+  const stripObserver = useRef<ResizeObserver | null>(null);
+  const topAreaRef = (el: HTMLElement | null) => {
+    stripObserver.current?.disconnect();
+    stripObserver.current = null;
+    if (!el || typeof ResizeObserver === "undefined") return;
+    const surface = el.parentElement;
+    const publish = () => {
+      surface?.style.setProperty(
+        "--smoke-strip-h", `${Math.round(el.getBoundingClientRect().height)}px`);
+    };
+    publish();
+    const observer = new ResizeObserver(publish);
+    observer.observe(el);
+    stripObserver.current = observer;
+  };
   const [currentId, setCurrentId] = useState<string | null>(null);
   const [groupOpen, setGroupOpen] = useState<string | null>(null);
   const queueOrderRef = useRef<string[]>([]);
@@ -672,7 +699,7 @@ export function Smoke() {
   return (
     <div className="smoke-surface">
       <SmokeUiContext.Provider value={ui}>
-        <header className={`smoke-toparea${topOpen ? "" : " collapsed"}`}>
+        <header ref={topAreaRef} className={`smoke-toparea${topOpen ? "" : " collapsed"}`}>
           <div className="row between smoke-toparea-bar">
             {/* No eyebrow here (issue #1039): the header title 40px
                 above already says "Smoke", and the locality claim the
