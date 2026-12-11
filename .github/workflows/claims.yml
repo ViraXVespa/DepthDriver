@@ -1,7 +1,7 @@
 name: Claims
 
 # Claim before you start. Comment `/claim` on an open issue to take it, `/checkin` to show you are still on it, `/release` to give it up.
-# A sweep every 30 minutes warns and then frees claims where nothing has happened. Settings: .github/claims.yml.
+# An hourly sweep warns and then frees claims where nothing has happened. Settings: .github/claims.yml.
 # Uses only the built-in GITHUB_TOKEN. The script runs from the default branch and never checks out or runs
 # code from a pull request; the comment text is read from the event file, not put into a shell command.
 
@@ -11,7 +11,7 @@ on:
   issues:
     types: [closed]
   schedule:
-    - cron: "*/30 * * * *"
+    - cron: "0 * * * *"
   workflow_dispatch:
     inputs:
       dry_run:
