@@ -188,7 +188,11 @@ def extract_frames(src: Path, out_dir: Path, *, interval: float = DEFAULT_INTERV
     # ordinary source material). Take the opening frame instead of refusing
     # them (issue #1046).
     first_only = _shorter_than_step(src, sample_step)
-    with tempfile.TemporaryDirectory(prefix="dd-video-candidates-") as tmp:
+    # Candidates are staged on the same disk as the kept frames, and removed
+    # once the selection is copied out. The system temp directory is often a
+    # small tmpfs; a multi-minute video's full candidate set overflows it
+    # before a single kept frame is chosen (issue #1045).
+    with tempfile.TemporaryDirectory(prefix="dd-video-candidates-", dir=out_dir) as tmp:
         if first_only:
             names = _clip_edit.frames(src, Path(tmp), at=[0.0])
         else:

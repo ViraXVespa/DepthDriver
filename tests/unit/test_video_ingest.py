@@ -31,6 +31,41 @@ def _png(path: Path, colour="red") -> None:
     Image.new("RGB", (16, 16), colour).save(path)
 
 
+class CandidateStaging(unittest.TestCase):
+    """Candidate frames are staged beside the kept frames, not on the system
+    temp disk (issue #1045)."""
+
+    def test_candidates_are_staged_in_the_destination_directory(self):
+        from depthdriver import video_ingest as vi
+        recorded = {}
+        real = vi.tempfile.TemporaryDirectory
+
+        def wrapped(*args, **kwargs):
+            recorded["dir"] = kwargs.get("dir")
+            recorded["prefix"] = kwargs.get("prefix")
+            return real(*args, **kwargs)
+
+        def fake_info(_path):
+            return {"sec": 6.0}
+
+        def fake_frames(_src, out, every=0.0, at=None, scale_w=0):
+            dest = Path(out)
+            self.assertEqual(dest.parent, Path(recorded["dir"]))
+            _png(dest / "frame-0000.png")
+            return ["frame-0000.png"]
+
+        with tempfile.TemporaryDirectory() as d, \
+                mock.patch.object(vi.tempfile, "TemporaryDirectory", wrapped), \
+                mock.patch.object(vi._clip_edit, "info", fake_info), \
+                mock.patch.object(vi._clip_edit, "frames", fake_frames):
+            rows = vi.extract_frames(Path("appeal.mp4"), Path(d),
+                                     interval=2.0, diff_threshold=None, sample_step=1.0)
+            self.assertEqual(list(Path(d).glob("dd-video-candidates-*")), [])
+        self.assertEqual(Path(recorded["dir"]), Path(d))
+        self.assertEqual(recorded["prefix"], "dd-video-candidates-")
+        self.assertEqual(rows[0]["why"], "first")
+
+
 class ShortClipSampling(unittest.TestCase):
     """A clip shorter than the sample step is readable; extraction keeps its
     opening frame instead of reporting that the file produced nothing (#1046)."""
