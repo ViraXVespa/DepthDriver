@@ -6,6 +6,7 @@ import subprocess
 import sys
 import tempfile
 import unittest
+from unittest import mock
 from contextlib import redirect_stderr, redirect_stdout
 from pathlib import Path
 
@@ -21,6 +22,13 @@ needs_ffmpeg = unittest.skipUnless(clip.have_ffmpeg(), "ffmpeg not installed")
 
 def make_clip(path: Path, size="160x90", sec=2, rate=12, src="testsrc2") -> Path:
     clip.run(["-f", "lavfi", "-i", f"{src}=size={size}:rate={rate}:duration={sec}", "-pix_fmt", "yuv420p", "-c:v", "libx264", str(path)])
+    return path
+
+
+def make_tone_clip(path: Path, sec=2, freq=440, codec="aac", size="160x90", rate=12) -> Path:
+    clip.run(["-f", "lavfi", "-i", f"testsrc2=size={size}:rate={rate}:duration={sec}",
+              "-f", "lavfi", "-i", f"sine=frequency={freq}:duration={sec}",
+              "-pix_fmt", "yuv420p", "-c:v", "libx264", "-c:a", codec, str(path)])
     return path
 
 
@@ -160,6 +168,159 @@ class Clips(unittest.TestCase):
         cli("info", str(junk), expect=2)
         with redirect_stderr(io.StringIO()), self.assertRaises(SystemExit):
             main(["clip", "trim"])                       # a clip is required
+
+
+@needs_ffmpeg
+class ClipsFrames(unittest.TestCase):
+    """Issue #1084: an export inside the rate cap applies no fps filter at all, and the frame count is
+    verified against the input — a changed count is reported with both numbers, never shipped silently."""
+
+    def setUp(self):
+        self._tmp = tempfile.TemporaryDirectory()
+        self.dir = Path(self._tmp.name)
+
+    def tearDown(self):
+        self._tmp.cleanup()
+
+    def _export_spying(self, src, out, target="x"):
+        seen = []
+        real = edit.run
+
+        def spy(args):
+            seen.append(args)
+            return real(args)
+
+        with mock.patch.object(edit, "run", spy):
+            path, over = edit.export(src, out, target)
+        vf = next(a for args in seen for a in args if "scale=" in a)
+        return path, over, vf
+
+    def test_frame_count_counts_decoded_frames(self):
+        a = make_clip(self.dir / "a.mp4", sec=2, rate=12)
+        self.assertEqual(edit.frame_count(a), 24)
+
+    def test_own_rate_export_keeps_every_frame_and_composes_no_fps_term(self):
+        a = make_clip(self.dir / "a.mp4", sec=2, rate=30)
+        out, over, vf = self._export_spying(a, self.dir / "x.mp4")
+        self.assertNotIn("fps=", vf)
+        self.assertEqual(edit.frame_count(out), 60)
+        self.assertEqual(over, [])
+
+    def test_a_rounding_rate_inside_the_cap_is_not_resampled(self):
+        # 30000/1001 fps — a rate that lands between grid points; inside the 60 fps cap, so no filter.
+        a = self.dir / "ntsc.mp4"
+        clip.run(["-f", "lavfi", "-i", "testsrc2=size=160x90:rate=30000/1001:duration=2",
+                  "-pix_fmt", "yuv420p", "-c:v", "libx264", str(a)])
+        n = edit.frame_count(a)
+        out, over, vf = self._export_spying(a, self.dir / "x.mp4")
+        self.assertNotIn("fps=", vf)
+        self.assertEqual(edit.frame_count(out), n)
+        self.assertEqual(over, [])
+
+    def test_over_the_cap_converts_to_the_expected_count(self):
+        a = make_clip(self.dir / "a.mp4", sec=1, rate=120)
+        out, over, vf = self._export_spying(a, self.dir / "x.mp4")
+        self.assertIn("fps=60", vf)
+        self.assertEqual(edit.frame_count(out), 60)  # round(120 frames * 60 / 120)
+        self.assertEqual(over, [])
+
+    def test_the_account_names_a_loss_with_both_numbers(self):
+        with mock.patch.object(edit, "frame_count", side_effect=[6727, 6726]):
+            said = edit._frame_account("in.mp4", "out.mp4", 30.0, 60)
+        self.assertIn("6727", said)
+        self.assertIn("6726", said)
+
+    def test_the_account_names_an_unexplained_conversion(self):
+        with mock.patch.object(edit, "frame_count", side_effect=[6727, 3000]):
+            said = edit._frame_account("in.mp4", "out.mp4", 120.0, 60)
+        self.assertIn("6727", said)
+        self.assertIn("3000", said)
+        self.assertIn("3364", said)  # round(6727 * 60 / 120)
+
+
+@needs_ffmpeg
+class ClipsAudio(unittest.TestCase):
+    """Issue #1083: a clip op carries the source's soundtrack; a join's manifest accounts for every part's."""
+
+    def setUp(self):
+        self._tmp = tempfile.TemporaryDirectory()
+        self.dir = Path(self._tmp.name)
+        self.tone = make_tone_clip(self.dir / "tone.mp4", sec=3, freq=440)
+        self.tone2 = make_tone_clip(self.dir / "tone2.mp4", sec=2, freq=660)
+        self.silent = make_clip(self.dir / "silent.mp4", sec=2)
+
+    def tearDown(self):
+        self._tmp.cleanup()
+
+    def test_audio_info_and_the_carry_in_single_source_ops(self):
+        self.assertEqual(edit.audio_info(self.tone), {"present": True, "codec": "aac", "sec": 3.0})
+        self.assertFalse(edit.audio_info(self.silent)["present"])
+        for out in (edit.trim(self.tone, 0.5, 2.0, self.dir / "t.mp4"),
+                    edit.caption(self.tone, self.dir / "c.mp4", text="HI", start=0.0, end=1.0),
+                    edit.fit(self.tone, (320, 180), self.dir / "f.mp4"),
+                    edit.crop(self.tone, (0, 0, 80, 45), self.dir / "cr.mp4", (160, 90))):
+            self.assertTrue(edit.audio_info(out)["present"], out)
+        rep = edit.audio_report(self.silent, edit.trim(self.silent, 0, 1, self.dir / "ts.mp4"))
+        self.assertEqual(rep, {"source": "absent", "output": "absent"})   # a silent source is reported as silent
+
+    def test_export_copies_a_copyable_codec_and_reports(self):
+        out, over = edit.export(self.tone, self.dir / "x.mp4", "x")
+        self.assertEqual(over, [])
+        self.assertEqual(edit.audio_report(self.tone, out), {"source": "present (aac)", "output": "present (aac)"})
+        mp3 = make_tone_clip(self.dir / "mp3.mp4", sec=2, codec="libmp3lame")
+        out = edit.export(mp3, self.dir / "xm.mp4", "x")[0]
+        self.assertEqual(edit.audio_info(out)["codec"], "mp3")   # still mp3: stream-copied, not re-encoded
+        chk = edit.decode_check(out)
+        self.assertTrue(chk["ok"], chk["problems"])
+        self.assertAlmostEqual(chk["audio_sec"], chk["sec"], delta=0.25)
+
+    def test_join_all_present_plain_and_crossfade(self):
+        for fade in (0.0, 0.5):
+            out = edit.join([self.tone, self.tone2], self.dir / f"j{fade}.mp4", fade=fade)
+            data = json.loads(edit.join_manifest_path(out).read_text())
+            self.assertEqual([p["audio"] for p in data["parts"]], ["present-copied", "present-copied"])
+            self.assertEqual(data["audio"]["state"], "all-present")
+            chk = edit.decode_check(out)
+            self.assertTrue(chk["ok"], chk["problems"])
+            self.assertAlmostEqual(chk["audio_sec"], edit.info(out)["sec"], delta=0.25)
+            res = edit.verify_join(out)
+            self.assertTrue(res["ok"], res["problems"])
+            self.assertEqual(res["audio"]["state"], "all-present")
+
+    def test_join_mixed_names_the_mix(self):
+        out = edit.join([self.tone, self.silent], self.dir / "jm.mp4")
+        data = json.loads(edit.join_manifest_path(out).read_text())
+        self.assertEqual([p["audio"] for p in data["parts"]], ["present-copied", "absent"])
+        self.assertEqual(data["audio"]["state"], "mixed")
+        self.assertIn("part 2", data["audio"]["note"])   # the silent part is named, not normalised away
+        chk = edit.decode_check(out)
+        self.assertTrue(chk["audio"])
+        self.assertAlmostEqual(chk["audio_sec"], edit.info(out)["sec"], delta=0.25)   # padded to full length
+        self.assertTrue(edit.verify_join(out)["ok"])
+
+    def test_join_all_silent(self):
+        out = edit.join([self.silent, self.silent], self.dir / "js.mp4")
+        data = json.loads(edit.join_manifest_path(out).read_text())
+        self.assertEqual(data["audio"]["state"], "none")
+        self.assertFalse(edit.info(out)["audio"])
+        self.assertTrue(edit.verify_join(out)["ok"])
+
+    def test_verify_catches_a_stripped_soundtrack(self):
+        out = edit.join([self.tone, self.tone2], self.dir / "j.mp4")
+        stripped = self.dir / "stripped.mp4"
+        clip.run(["-i", str(out), "-an", "-c:v", "copy", str(stripped)])
+        edit.join_manifest_path(stripped).write_text(edit.join_manifest_path(out).read_text())
+        res = edit.verify_join(stripped)
+        self.assertFalse(res["ok"])
+        self.assertTrue(any("stripped" in p for p in res["problems"]), res["problems"])
+
+    def test_cli_join_and_export_surface_the_audio_account(self):
+        o, _ = cli("join", str(self.tone), str(self.silent), "--out", str(self.dir / "cj.mp4"), "--json")
+        res = json.loads(o)
+        self.assertEqual(res["audio"]["state"], "mixed")
+        self.assertTrue(res["result"]["audio"])
+        o, _ = cli("export", str(self.tone), "--to", "x", "--out", str(self.dir / "cx.mp4"), "--json")
+        self.assertEqual(json.loads(o)["audio"], {"source": "present (aac)", "output": "present (aac)"})
 
 
 class WithoutFFmpeg(unittest.TestCase):

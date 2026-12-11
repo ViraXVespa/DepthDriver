@@ -269,16 +269,20 @@ def _plate(ctx, im, colour, to, tol):
     return key.remap_plate(im, colour, to, tol)
 
 
-@op("key-figure", "Key a figure by its palette", "Key a figure off a ground by the figure's own protected colours: colours the caller declares (the protect setting, as JSON — a class name, a list of names, an HSV window, or an exact RGB colour with a tolerance) are figure even where they match the ground exactly, the silhouette is closed and the exterior flooded from the border, and every extraction carries a completeness read — protected coverage, crown/sole extent against the protected colours, landmark plausibility — whose verdict rides in the facts: a fragment extraction fails in plain words with the numbers. For a flat saturated plate the figure shares no colour with, the chroma key is the simpler tool.", G, [
+@op("key-figure", "Key a figure by its palette", "Key a figure off a ground by the figure's own protected colours: colours the caller declares (the protect setting, as JSON — a class name, a list of names, an HSV window, or an exact RGB colour with a tolerance) are figure even where they match the ground exactly, the silhouette is closed and the exterior flooded from the border, and every extraction carries a completeness read — protected coverage, crown/sole extent against the protected colours, landmark plausibility — whose verdict rides in the facts: a fragment extraction fails in plain words with the numbers. With the enclose setting, the enclosure route runs instead: the declared colours are locators for a figure standing in scenery that wears its own colours — dark pixels enclosed in the region the locators trace are figure, the same colours outside stay ground, and where no enclosure can be established the route refuses by name rather than keying the scenery. For a flat saturated plate the figure shares no colour with, the chroma key is the simpler tool.", G, [
     P("ground", "color", None, "the ground colour (default: the corners' median)"),
     P("protect", "text", None, "the figure's colours as JSON (default: none declared)"),
-    P("tol", "float", 55.0, "Manhattan distance from the ground above which a pixel seeds as not-ground")], cli="dd img key-figure")
-def _key_figure(ctx, im, ground, protect, tol):
+    P("tol", "float", 55.0, "Manhattan distance from the ground above which a pixel seeds as not-ground"),
+    P("enclose", "bool", False, "the enclosure route: the protect colours locate the figure instead of discriminating it from the ground"),
+    P("dark_ceiling", "int", 46, "enclosure route: a pixel is dark when its brightest channel is at most this (0-255)")], cli="dd img key-figure")
+def _key_figure(ctx, im, ground, protect, tol, enclose, dark_ceiling):
     import json as _json
     from depthdriver.imaging import figurekey
     try:
         spec = _json.loads(protect) if protect else ()
-        out, stats = figurekey.key_figure(im, ground, spec, tol=float(tol))
+        out, stats = figurekey.key_figure(im, ground, spec, tol=float(tol),
+                                          enclose=bool(enclose),
+                                          dark_ceiling=int(dark_ceiling))
     except (ValueError, TypeError) as exc:
         raise OpError(str(exc)) from None
     return out, stats
@@ -735,13 +739,16 @@ def _split(ctx, im, cols, rows, cell, gap, count):
     return list(stack.unpack_sheet(im, cols, rows, cell, gap, count))
 
 
-@op("align", "Align frames", "Line frames up on a baseline or centre so a loop does not wobble.", G, [
+@op("align", "Align frames", "Line frames up on a baseline or centre so a loop does not wobble. The result carries the measurement's basis per frame; a frame that cannot be measured (opaque, or no silhouette) is named in the problems and left where it was, and when nothing can be measured the op fails instead of passing zeros on.", G, [
     P("mode", "choice", "baseline", "what to hold still", ("baseline", "top", "center-x", "mass-x")), P("alpha_min", "int", 8, "alpha that counts as content")],
     takes="pictures")
 def _align(ctx, ims, mode, alpha_min):
     from depthdriver.imaging import stack
-    out, shifts = stack.align(ims, mode, None, alpha_min)
-    return OpResult(list(out), {"shifts": shifts})
+    out, report = stack.align(ims, mode, None, alpha_min)
+    if not any(b["measured"] for b in report["frames"]):
+        raise OpError(f"align: {report['message']} — " + "; ".join(report["problems"]))
+    return OpResult(list(out), {"shifts": report["shifts"], "basis": report["frames"], "target": report["target"],
+                                "problems": report["problems"], "message": report["message"]})
 
 
 @op("snap-seq", "Snap frames to a palette, steady over time", "Quantize a whole frame sequence to one shared palette with temporal hysteresis: a pixel keeps the previous frame's palette colour while its colour stays within a small OKLab margin of the best match, so colours at a palette boundary stop flickering. Loop mode seeds the first frame from the last, so a looping clip does not pop where it wraps. No model is used.", G, [
