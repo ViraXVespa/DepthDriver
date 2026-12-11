@@ -356,9 +356,11 @@ def _features(a):
 
 
 def _feature_args(p):
-    _a(p, "--feature-color", action="append", default=[], metavar="R,G,B",
-       help="a colour that marks a landmark feature — a subject's skin tones, say "
-            "(repeatable; the feature's band edge in the head zone reads the line)")
+    _a(p, "--feature-color", action="append", default=[], metavar="R,G,B|CLASS",
+       help="a colour that marks a landmark feature — a subject's skin tones, say, "
+            "as an R,G,B triple or a colour class name (bone, grey, magenta, ...) "
+            "for drawings whose tones drift from the measured ones (repeatable; "
+            "the feature's band edge in the head zone reads the line)")
     _a(p, "--feature-name", default="feature",
        help="the feature's name, carried in the table's provenance (default feature)")
     _a(p, "--feature-landmark", default="shoulder", choices=["shoulder", "hip"],

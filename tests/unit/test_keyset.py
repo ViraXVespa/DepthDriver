@@ -210,6 +210,78 @@ class UnmeasuredLines(unittest.TestCase):
         self.assertEqual(pose["unmeasured"], [])
 
 
+def _belted_column(height=MASTER_H, size=SIZE):
+    """A uniform-width column on the master's sole line whose lines
+    only colours can read: a skin band at the top (its lower edge on
+    the master's chin row) and a dark band whose top edge is the
+    master's hip row. The silhouette never narrows and never drops,
+    so the hip is a fallback estimate to the profile reader however
+    the column is warped — the lane A shape, with a belt."""
+    im = Image.new("RGB", (size, size), BG)
+    d = ImageDraw.Draw(im)
+    sole = size - 60
+    crown = sole - height
+    cx = size // 2
+    hw = int(height * 0.16)
+    d.rectangle([cx - hw, crown, cx + hw, sole], fill=COAT)
+    d.rectangle([cx - hw // 2, crown, cx + hw // 2,
+                 crown + int(height * 0.19)], fill=SKIN)
+    d.rectangle([cx - hw, sole - int(height * 0.40), cx + hw, sole], fill=DARK)
+    return im
+
+
+_FEATURES = [keyreg.feature("skin", [SKIN]),
+             keyreg.feature("waist", [DARK], landmark="hip", edge="top",
+                            zone=(0.35, 0.95), zone_cols="figure")]
+
+
+class FeaturesInTheLoop(unittest.TestCase):
+    """Issue #1149: the feature colours the loop's own unmeasured
+    text prescribes are a first-class input to `generate_keyset`,
+    read on the master, the guides and the drawings alike — the
+    lane could only supply them out-of-band, after the loop, and
+    the poses exhausted themselves against lines nobody could
+    measure in-loop."""
+
+    def test_unconfigured_the_belted_column_is_unmeasured(self):
+        res = keyset.generate_keyset(_poses(_belted_column()), master=_figure(),
+                                     generate=_echo, seed=3)
+        self.assertFalse(res["ok"])
+        pose = res["poses"][0]
+        self.assertTrue(pose["unmeasured"], pose)
+        self.assertIn("the hip line is unmeasured", pose["unmeasured"][0])
+        attempt = pose["attempts"][0]
+        self.assertEqual(attempt["landmarks"]["hip_src"], "fallback")
+        self.assertNotIn("feature:", attempt["landmarks"]["shoulder_src"])
+        self.assertNotIn("feature:", res["master"]["hip_src"])
+
+    def test_configured_the_feature_route_measures_both_sides(self):
+        res = keyset.generate_keyset(_poses(_belted_column()), master=_figure(),
+                                     generate=_echo, seed=3, features=_FEATURES)
+        self.assertTrue(res["ok"], res["message"])
+        self.assertEqual(res["master"]["shoulder_src"], "feature:skin")
+        self.assertEqual(res["master"]["hip_src"], "feature:waist")
+        pose = res["poses"][0]
+        self.assertTrue(pose["ok"])
+        self.assertEqual(pose["unmeasured"], [])
+        attempt = pose["attempts"][0]
+        self.assertEqual(attempt["landmarks"]["shoulder_src"], "feature:skin")
+        self.assertEqual(attempt["landmarks"]["hip_src"], "feature:waist")
+        for row in res["landmarks"]:
+            self.assertEqual(row["shoulder_src"], "feature:skin")
+            self.assertEqual(row["hip_src"], "feature:waist")
+        self.assertTrue(res["set_check"]["ok"])
+
+    def test_features_none_is_the_unconfigured_path(self):
+        bare = keyset.generate_keyset(_poses(_figure()), master=_figure(),
+                                      generate=_echo, seed=5)
+        named = keyset.generate_keyset(_poses(_figure()), master=_figure(),
+                                       generate=_echo, seed=5, features=None)
+        for key in ("ok", "message", "problems", "master", "landmarks",
+                    "poses", "band"):
+            self.assertEqual(bare[key], named[key])
+
+
 def _full_frame(guide, pose, seed):
     """The hammer-family generator (issue #1150): a wide figure
     filling the whole frame, whatever the guide says — the seed

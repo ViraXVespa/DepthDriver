@@ -28,7 +28,7 @@ feature itself is in.
 | 🔊 | Sound, Godot export, Preview | works: Preview shows before/after, and a preview run packs the change into a copy of the game, runs it, and films it |
 | 🗃️ | One source of truth: lore, dialog, typed links between things, export into the game | works |
 | 📊 | Benchmarks: scored model setups, side-by-side gallery, batch runs from the studio | works |
-| 🎨 | Art style packs: pixel art, painted, low-poly... as contributable presets | works |
+| 🎨 | Art style packs: two packs ship (pixel art and flat finish); the format is contributable | works |
 | 🧭 | Scenario routing: combine contributed types, bricks and workflows for what you ask for | works |
 
 <table>

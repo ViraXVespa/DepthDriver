@@ -193,17 +193,32 @@ def check(path, **kw) -> dict:
 
 def write_glb(path, points: np.ndarray, faces: np.ndarray | None = None) -> Path:
     """Write positions (and triangles) as a minimal .glb. For tests and for building small fixtures in code."""
-    pos = np.asarray(points, "<f4").tobytes()
+    pos = np.asarray(points, "<f4")
+    pos_bytes = pos.tobytes()
     idx = np.asarray(faces, "<u4").tobytes() if faces is not None and len(faces) else b""
-    blob = pos + idx
-    views = [{"buffer": 0, "byteOffset": 0, "byteLength": len(pos)}]
-    accs = [{"bufferView": 0, "componentType": FLOAT, "count": len(points), "type": "VEC3"}]
+    blob = pos_bytes + idx
+    views = [{"buffer": 0, "byteOffset": 0, "byteLength": len(pos_bytes)}]
+    pos_acc: dict = {"bufferView": 0, "componentType": FLOAT, "count": len(points), "type": "VEC3"}
+    if len(pos):
+        # Importers use the accessor bounds; a POSITION with no min/max is
+        # legal glTF but several of them warn or skip the primitive.
+        lo = pos.min(axis=0)
+        hi = pos.max(axis=0)
+        pos_acc["min"] = [float(v) for v in lo]
+        pos_acc["max"] = [float(v) for v in hi]
+    accs = [pos_acc]
     prim: dict = {"attributes": {"POSITION": 0}}
     if idx:
-        views.append({"buffer": 0, "byteOffset": len(pos), "byteLength": len(idx)})
+        views.append({"buffer": 0, "byteOffset": len(pos_bytes), "byteLength": len(idx)})
         accs.append({"bufferView": 1, "componentType": 5125, "count": int(np.asarray(faces).size), "type": "SCALAR"})
         prim["indices"] = 1
-    doc = {"asset": {"version": "2.0"}, "buffers": [{"byteLength": len(blob)}], "bufferViews": views, "accessors": accs,
+    # A mesh with no scene and no node is invisible to an importer: Blender
+    # (and any glTF loader that instantiates the default scene) creates no
+    # object. DepthDriver's own load() reads meshes directly, so the missing
+    # scene never showed up in DD's tests (issue #1034).
+    doc = {"asset": {"version": "2.0"}, "scene": 0, "scenes": [{"nodes": [0]}],
+           "nodes": [{"mesh": 0}],
+           "buffers": [{"byteLength": len(blob)}], "bufferViews": views, "accessors": accs,
            "meshes": [{"primitives": [prim]}]}
     raw = json.dumps(doc, separators=(",", ":")).encode("utf-8")
     raw += b" " * (-len(raw) % 4)
