@@ -69,6 +69,15 @@ ANIM_QA_NOT_PROVEN = [
     "Whether the art reads at game size beyond contrast and silhouette survival — the readability check measures those two at the downscaled size, not whether a player can tell what the sprite is.",
 ]
 
+# The key registration and proportion-stability check (imaging/keyreg.py):
+# pose keys measured and warped onto one master skeleton.
+KEYREG_NOT_PROVEN = [
+    "Whether the master's own proportions are right — every key is measured and normalised against the master, so a wrong master makes uniformly wrong keys that pass every spread.",
+    "Whether a registered key is the right drawing — registration forces each key's landmarks onto the master's rows; a key drawn in the wrong pose, or as the wrong character, keeps its drawing at the master's proportions.",
+    "Where the shoulder and hip lines sit inside a silhouette whose width profile has no feature to read them from (a robe, a dress, a torso merged with the legs) — those two landmarks are placed at fallback shares of the figure's height, while the crown and sole are always read exactly.",
+    "Whether the keys' horizontal proportions agree — registration scales every key's width by its own height ratio and aligns the sole centres; it does not measure or correct a key drawn too wide or too narrow for its height.",
+]
+
 # The strip grid check (imaging/stripgrid.py check_strip_grid): whether a
 # frames strip's drawn figures sit on the even grid it will be sliced by.
 STRIP_GRID_NOT_PROVEN = [
