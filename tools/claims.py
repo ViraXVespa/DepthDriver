@@ -4,7 +4,7 @@
 Run by .github/workflows/claims.yml with the built-in GITHUB_TOKEN only (standard library, no other service).
 
     python tools/claims.py event      handle one comment (/claim, /release, /checkin) or issues(closed) event
-    python tools/claims.py sweep      warn and release idle claims (every 30 minutes; --dry-run only prints)
+    python tools/claims.py sweep      warn and release idle claims (hourly; --dry-run only prints)
     python tools/claims.py check-pr   soft check: warn when a PR is not linked to an issue its author claimed
 
 Settings live in .github/claims.yml. State lives on the issue itself: the `claimed` label, the assignee and
@@ -30,7 +30,7 @@ MARK = "dd-claims"
 DEFAULTS = {
     "label": "claimed",
     "warn_minutes": 90,
-    "release_minutes": 120,
+    "release_minutes": 150,
     "max_active_claims": 10,
     "maintainer_associations": ["OWNER", "MEMBER", "COLLABORATOR"],
 }
@@ -56,6 +56,8 @@ def span(minutes: int) -> str:
     if minutes % 60 == 0:
         hours = minutes // 60
         return f"{hours} hour" + ("" if hours == 1 else "s")
+    if minutes % 60 == 30 and minutes > 60:
+        return f"{minutes // 60}½ hours"
     return f"{minutes} minutes"
 
 
@@ -279,7 +281,7 @@ class Claims:
             return "label-removed"
         return "nothing"
 
-    # -- sweep (every 30 minutes)
+    # -- sweep (hourly)
     def sweep(self, dry_run: bool = False) -> list[tuple[int, str]]:
         done = []
         for number in self.gh.claimed_issues():

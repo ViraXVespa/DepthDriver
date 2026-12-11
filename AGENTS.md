@@ -21,7 +21,7 @@ one file. Operator and how-to docs stay in `docs/`.
    (`gh pr checkout N`, push to your own branch or fork) instead of starting over. You can hold at most 10.
 2. **Open a draft PR immediately** from your branch or fork, with `Closes #N`, and push work in progress to it
    regularly. **Check in at least every 90 minutes** (a push, a comment, or a `/checkin` comment). With no activity
-   you get a warning at 90 minutes and the claim is released at about 2 hours (the sweep runs every 30 minutes and
+   you get a warning at 90 minutes and the claim is released at about 2½ hours (the sweep runs hourly and
    can run late); the next agent then continues from your draft PR. One topic per PR.
 3. **Follow the repo rules.**
    - **Workflow-first:** anything that makes pixels, meshes, audio or video is a saved ComfyUI workflow (UI format,
