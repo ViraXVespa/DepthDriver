@@ -182,6 +182,71 @@ class EvidenceSet(unittest.TestCase):
                            keyreg.PROPORTION_MAX_SPREAD)
 
 
+def _robe(pinch=True, skin=True, height=380, size=720):
+    """A column figure — the shape the silhouette reader could not
+    read (issue #1105): a face band on a uniform coat column. No neck
+    pinch, no leg transition; optionally a planted waist narrowing.
+    The chin sits at crown + 70, the pinch at crown + 250."""
+    im = Image.new("RGB", (size, size), BG)
+    d = ImageDraw.Draw(im)
+    sole = size - 60
+    crown = sole - height
+    cx = size // 2
+    d.rectangle([cx - 90, crown, cx + 90, sole], fill=COAT)
+    if skin:
+        d.rectangle([cx - 30, crown, cx + 30, crown + 70], fill=SKIN)
+    if pinch:
+        for x0, x1 in ((cx - 90, cx - 51), (cx + 51, cx + 90)):
+            d.rectangle([x0, crown + 250, x1, crown + 257], fill=BG)
+    return im
+
+
+class FeatureLandmarks(unittest.TestCase):
+    """Issue #1105: landmarks read from caller-supplied features, and
+    every fallible line labelled with how it was read."""
+
+    def test_the_chin_is_the_skin_bands_lower_edge(self):
+        row = keyreg.landmarks(_robe(), [keyreg.feature("skin", [SKIN])])
+        self.assertEqual(row["shoulder"], row["crown"] + 70)
+        self.assertEqual(row["shoulder_src"], "feature:skin")
+
+    def test_the_waist_pinch_reads_the_hip(self):
+        row = keyreg.landmarks(_robe())
+        self.assertEqual(row["hip_src"], "profile-pinch")
+        self.assertAlmostEqual(row["hip"], row["crown"] + 250, delta=6)
+
+    def test_a_column_with_nothing_to_read_falls_back_and_says_so(self):
+        row = keyreg.landmarks(_robe(pinch=False))
+        self.assertEqual(row["hip_src"], "fallback")
+        self.assertEqual(row["hip"],
+                         row["crown"] + round(keyreg.HIP_FALLBACK_SHARE * row["height_px"]))
+
+    def test_the_report_names_fallback_landmarks(self):
+        res = keyreg.proportions_report([_robe(pinch=False), _robe(pinch=False)])
+        self.assertTrue(any("hip" in f for f in res["fallbacks"]), res["fallbacks"])
+        self.assertIn("fallback estimate", res["message"])
+
+    def test_the_report_is_quiet_when_every_line_is_measured(self):
+        res = keyreg.proportions_report(
+            [_robe(), _robe()], features=[keyreg.feature("skin", [SKIN])])
+        self.assertEqual(res["fallbacks"], [])
+        self.assertNotIn("fallback estimate", res["message"])
+        self.assertEqual(res["keys"][0]["shoulder_src"], "feature:skin")
+
+    def test_a_feature_with_too_little_in_the_zone_is_not_a_reading(self):
+        row = keyreg.landmarks(_robe(skin=False),
+                               [keyreg.feature("skin", [SKIN])])
+        self.assertNotEqual(row["shoulder_src"], "feature:skin")
+
+    def test_feature_definitions_are_validated(self):
+        with self.assertRaises(ValueError):
+            keyreg.feature("skin", [SKIN], landmark="elbow")
+        with self.assertRaises(ValueError):
+            keyreg.feature("skin", [(1, 2)])
+        with self.assertRaises(ValueError):
+            keyreg.feature("skin", [])
+
+
 class ReportShape(unittest.TestCase):
     def test_the_report_is_the_verify_shape(self):
         res = keyreg.proportions_report(_stable())
