@@ -233,7 +233,7 @@
   },
   {
     "path": "depthdriver/imaging/sequence.py",
-    "bytes": 22636
+    "bytes": 24824
   },
   {
     "path": "depthdriver/imaging/stageqa.py",
