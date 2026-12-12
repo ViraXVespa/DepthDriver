@@ -117,6 +117,10 @@ def _scan(root: Path, source: str, prefix: str, seen: set, packs: list, broken: 
             pack = load_pack(path)
         except (OSError, ValueError) as exc:
             broken.append({"path": rel, "problem": str(exc)})
+            # The folder named this id. Leaving it unclaimed let the builtin
+            # of the same id answer in its place, and the game looked healthy
+            # (issue #1329).
+            seen.add(folder.name)
             continue
         pid = str(pack.get("id") or folder.name)
         if pid in seen:
@@ -132,7 +136,9 @@ def list_packs(game_root: str | Path) -> dict:
 
     The game's own packs (`depthdriver/styles/<id>/style.yaml`) come first; in-repo packs
     (`styles/<id>/style.yaml`) fill in the ids the game does not name. A pack file that will
-    not load is listed under `broken` with the reason in plain words, and never breaks the list.
+    not load is listed under `broken` with the reason in plain words, and never breaks the
+    list. That broken file keeps its folder's id, so a builtin of the same id does not
+    fill in.
     """
     game_root = Path(game_root)
     packs: list[dict] = []
@@ -149,8 +155,9 @@ def resolve_pack(game_root: str | Path, ref: object) -> dict | None:
 
     A reference without a version takes the first pack with the id (the game's own first);
     a reference with a version takes the first whose version the reference accepts (`@1`
-    accepts 1.0.0 and 1.2.0). A pack file that will not load is skipped, never an error here:
-    `list_packs` is where broken packs are reported."""
+    accepts 1.0.0 and 1.2.0). A pack file that will not load does not answer, and it keeps
+    its id so a builtin of the same id cannot stand in for it. `list_packs` is where the
+    break is reported; this function returns None."""
     pid, version = parse_ref(ref)
     game_root = Path(game_root)
     packs: list[dict] = []

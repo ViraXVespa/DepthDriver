@@ -91,6 +91,23 @@ class TestPackFiles(unittest.TestCase):
             self.assertIn("style.yaml", found["broken"][0]["path"])
             self.assertIn("must be 'dd.style/1'", found["broken"][0]["problem"])
 
+    def test_a_broken_game_pack_does_not_fall_through_to_the_builtin(self):
+        # The folder is the shipped pack's id, and the file will not load.
+        # The builtin must not answer in its place: the list omits that id,
+        # and resolve returns nothing for it.
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            game_dir = root / "depthdriver" / "styles" / "pixel-art"
+            game_dir.mkdir(parents=True)
+            (game_dir / "style.yaml").write_text(
+                "schema: dd.type/1\nid: pixel-art\n", encoding="utf-8")
+            found = packs.list_packs(root)
+            self.assertNotIn("pixel-art", [p["id"] for p in found["packs"]])
+            self.assertIn("flat-finish", [p["id"] for p in found["packs"]])
+            self.assertEqual(found["broken"][0]["path"], "depthdriver/styles/pixel-art/style.yaml")
+            self.assertIsNone(packs.resolve_pack(root, "pixel-art"))
+            self.assertIsNotNone(packs.resolve_pack(root, "flat-finish"))
+
     def test_validate_pack_catches_unknown_stage_kind_workflow_ref_and_size(self):
         pack = packs.normalize_pack({**PIXEL_ART, "chain": {"nowhere": [{"step": "pixelate"}]}})
         self.assertTrue(any("unknown stage" in p for p in packs.validate_pack(pack)))
@@ -169,6 +186,18 @@ class TestPackGameIntegration(unittest.TestCase):
         game = load_game(self.root)
         self.assertTrue(any("no pack 'no-such-pack'" in p for p in game.problems))
         self.assertIsNone(game.pack)
+
+    def test_a_broken_game_pack_is_a_problem_not_the_builtin(self):
+        pack_dir = self.root / "depthdriver" / "styles" / "pixel-art"
+        pack_dir.mkdir(parents=True)
+        (pack_dir / "style.yaml").write_text(
+            "schema: dd.type/1\nid: pixel-art\n", encoding="utf-8")
+        (self.root / "depthdriver.toml").write_text(
+            (self.root / "depthdriver.toml").read_text(encoding="utf-8")
+            .replace('[style]\n', '[style]\npack = "pixel-art"\n'), encoding="utf-8")
+        game = load_game(self.root)
+        self.assertIsNone(game.pack)
+        self.assertTrue(any("no pack 'pixel-art'" in p for p in game.problems))
 
     def test_chain_steps_resolve_params_and_dedup(self):
         set_style_pack(self.root, "pixel-art@1")
