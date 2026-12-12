@@ -27,7 +27,7 @@ from . import ledger as ledger_mod
 
 # The order parts are reported in: the case's own words first, then what
 # it loads, then what is derived from those.
-PART_ORDER = ("decl", "file", "row", "run", "workflows", "models", "inputs",
+PART_ORDER = ("decl", "scenario", "file", "row", "run", "workflows", "models", "inputs",
               "input_files", "fixtures", "action", "recipe_file", "type_file", "expect",
               "dataset", "judge")
 
@@ -51,6 +51,11 @@ def _part_info(case, key: str) -> tuple[str, list[str]]:
     if key == "decl":
         return ("its declaration in smoke.yaml (size, model steer and the rest of "
                 "what the declaration says)", list(_DECL_PATHS))
+    if key == "scenario":
+        return ("the scenario — the plain words the VL review judges the kept "
+                "result against; a rewording re-proves the cases the review "
+                "reads, because the standing review was rendered against the "
+                "old words (issue #935)", ["depthdriver/smoke/cases.py"])
     if key == "file":
         row = (case.parts.get("row") or {})
         path = f"workflows/{row.get('file')}" if row.get("file") else None
