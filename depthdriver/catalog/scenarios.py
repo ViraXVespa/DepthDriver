@@ -29,7 +29,6 @@ from depthdriver.style import packs as packs_mod
 
 SCHEMA = "dd.scenario/1"
 UNTESTED_LABEL = "Built from parts, untested together"
-_ID = re.compile(r"^[a-z0-9][a-z0-9-]*$")
 _PIN = re.compile(r"^[a-z0-9][a-z0-9_-]*@[0-9]+$")
 
 
