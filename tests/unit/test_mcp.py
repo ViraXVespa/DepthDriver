@@ -379,6 +379,27 @@ class McpCase(unittest.TestCase):
         self.assertIn("facets are addressed without the prefix: lore.description", got["text"])
         self.assertEqual(self.store.load("hero")["facets"].get("lore", {}), {})
 
+    def test_set_refuses_the_prompts_block_and_writes_nothing(self):
+        """Issue #1023: prompts.detail and prompts.steps are stored and shown,
+        not a facet a run reads. set says so and writes nothing."""
+        before = self.store.load("hero")
+        for path in ("prompts", "prompts.detail", "prompts.steps"):
+            got = self.call("set", {"type": "hero", "id": "hero", "path": path,
+                                    "value": "a tall keeper"}, write=True)
+            self.assertTrue(got.get("isError"), path)
+            self.assertIn("prompts is not a facet", got["text"])
+            self.assertIn("a run does not read", got["text"])
+        self.assertEqual(self.store.load("hero"), before)
+        from depthdriver.mcp.server import _data_tools
+        described = {tool.name: tool.description for tool in _data_tools()}
+        self.assertIn("set does not write that block", described["set"])
+        self.assertIn("set does not write that block", described["set_many"])
+        self.assertNotIn("|", described["set"])
+        out = self.call("set_many", {"path": "prompts.detail", "value": "a tall keeper"}, write=True)
+        self.assertEqual(out["applied"], [])
+        self.assertIn("prompts is not a facet", out["refused"]["reason"])
+        self.assertEqual(self.store.load("hero"), before)
+
     def test_set_section_field(self):
         doc = self.call("set", {"type": "hero", "id": "hero", "path": "sections.animation.clips",
                                 "value": ["idle", "jump"]}, write=True)
@@ -1080,6 +1101,63 @@ class McpCase(unittest.TestCase):
 
 
 
+class OrientationCase(McpCase):
+    """Issue #1210: the surface is large and flat, and a cold caller had
+    no cheap way to learn what families of tools exist before
+    enumerating everything — the smith-test failure, where a workflow
+    hand-rolled sheet-slicing the imaging suite already did. The
+    server now describes itself: an orient tool returns the family
+    map, and the initialize answer carries the same map as its
+    instructions, both composed from the live registry so the map
+    cannot drift from the territory."""
+
+    def _listed(self):
+        req = {"jsonrpc": "2.0", "id": 7, "method": "tools/list"}
+        got = self.drive(req)
+        return [t["name"] for t in got[7]["result"]["tools"]]
+
+    def test_orient_partitions_the_whole_surface(self):
+        answer = self.call("orient")
+        families = answer["families"]
+        members = [name for fam in families for name in fam["tools"]]
+        # Every served tool is on the map exactly once, and the counts
+        # the map claims are the counts it lists.
+        self.assertEqual(sorted(members), sorted(self._listed()))
+        self.assertEqual(len(members), len(set(members)))
+        self.assertEqual(answer["total"], len(members))
+        for fam in families:
+            self.assertEqual(fam["count"], len(fam["tools"]), fam["family"])
+            self.assertTrue(fam["purpose"].strip(), fam["family"])
+
+    def test_orient_names_the_imaging_family(self):
+        # The family the smith test never found: the imaging suite is
+        # on the map under its own name, img_split and all.
+        answer = self.call("orient")
+        imaging = [f for f in answer["families"] if f["family"] == "imaging"]
+        self.assertEqual(len(imaging), 1)
+        self.assertIn("img_split", imaging[0]["tools"])
+        self.assertIn("img_snap", imaging[0]["tools"])
+
+    def test_orient_words_point_a_cold_caller_at_find(self):
+        # The Critic desk's evidence on #1210: get demands the exact
+        # type up front and nothing said so. The map's words say it:
+        # find first, then get with the type find returned.
+        answer = self.call("orient")
+        self.assertIn("find", answer["words"])
+        self.assertIn("type", answer["words"])
+
+    def test_initialize_instructions_carry_the_map(self):
+        req = {"jsonrpc": "2.0", "id": 3, "method": "initialize", "params": {}}
+        got = self.drive(req)
+        instructions = got[3]["result"]["instructions"]
+        answer = self.call("orient")
+        for fam in answer["families"]:
+            self.assertIn(fam["family"], instructions)
+            self.assertIn(str(fam["count"]), instructions)
+        self.assertIn("orient", instructions)
+
+
+
 class ServerSubstrate(unittest.TestCase):
     """Issue #844: the server names its substrate, and names a move.
 
@@ -1190,6 +1268,54 @@ class ServerSubstrate(unittest.TestCase):
         self.assertIsNone(got["behind"])
         self.assertIsNone(got["current"])
         self.assertIn("cannot compare the checkout with origin", got["words"])
+
+    def test_the_first_reply_does_not_wait_for_the_state_probe(self):
+        # Issue #1214: the announcement's checkout-state probe runs on
+        # its own thread; a caller gets its first answer while the
+        # probe is still running, and the line still lands before
+        # serve() returns.
+        import threading as _threading
+
+        gate = _threading.Event()
+        out = io.StringIO()
+        err = io.StringIO()
+        req = {"jsonrpc": "2.0", "id": 1, "method": "ping"}
+        done = []
+
+        def state():
+            gate.wait(30)
+            return self._state(behind=5)
+
+        def run():
+            done.append(serve(self.backend, inp=io.StringIO(json.dumps(req) + "\n"),
+                              out=out, err=err, stamp=lambda: "c" * 40,
+                              state=state))
+
+        worker = _threading.Thread(target=run)
+        worker.start()
+        try:
+            for _ in range(300):
+                if out.getvalue():
+                    break
+                _threading.Event().wait(0.01)
+            self.assertIn('"id": 1', out.getvalue())
+            self.assertEqual(done, [])  # serve() still waits on the probe
+        finally:
+            gate.set()
+            worker.join(30)
+        self.assertEqual(done, [0])
+        self.assertIn("5 behind origin/main", err.getvalue())
+
+    def test_the_job_api_is_built_on_first_use_with_the_loaded_stamp(self):
+        # Issue #1214: Server construction does not build the studio
+        # Api; the first job call builds it, stamped with the stamp
+        # the server itself loaded under — one probe, not two.
+        server = Server(self.backend, stamp=lambda: "d" * 40,
+                        state=lambda: self._state())
+        self.assertIsNone(server._api)
+        api = server.api
+        self.assertIs(api, server.api)
+        self.assertEqual(api.substrate.checkout, "d" * 40)
 
     def test_serve_announces_a_lagging_checkout_on_stderr(self):
         err = io.StringIO()

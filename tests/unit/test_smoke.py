@@ -2413,6 +2413,39 @@ class LedgerCoverageTests(unittest.TestCase):
         text = coverage_mod.render_text(cov, {})
         self.assertIn("did not come from a readable git checkout", text)
 
+    def test_coverage_names_judge_identities_under_two_cases(self):
+        """Issue #1081: the report names a judge identity one case
+        exercises, and stays quiet about one many cases exercise.
+        A skipped case does not count, and two cases lift the floor."""
+        cov = coverage_mod.coverage({"schema": ledger_mod.SCHEMA, "cases": {}},
+                                    stamp=lambda: None)
+        by_name = {name: row for row in cov["thin_judges"] for name in row["judges"]}
+        self.assertEqual(by_name["pixel"]["cases"], 1)
+        self.assertEqual(len(by_name["pixel"]["identity"]), 16)
+        self.assertNotIn("picture", by_name)
+        text = coverage_mod.render_text(cov, {})
+        self.assertIn("Judge identities exercised by fewer than two cases:", text)
+        self.assertIn(f"pixel — exercised by 1 case ({by_name['pixel']['identity']})", text)
+        self.assertNotIn("picture — exercised by", text)
+
+        class _Case:
+            def __init__(self, judge, skip=None):
+                self.judge = judge
+                self.skip = skip
+
+        from depthdriver.smoke import judgeid
+        doubled = [_Case(key) for key in judgeid.known_judges() for _i in range(2)]
+        self.assertEqual(coverage_mod.thin_judges(doubled), [])
+        skipped = [_Case("pixel"), _Case("pixel", skip="declared out")]
+        names = {name for row in coverage_mod.thin_judges(skipped) for name in row["judges"]}
+        self.assertIn("pixel", names)
+        self.assertEqual(next(row["cases"] for row in coverage_mod.thin_judges(skipped)
+                              if "pixel" in row["judges"]), 1)
+        empty = coverage_mod.render_text(
+            {"workflows": [], "actions": [], "models": [], "counts": {},
+             "code": {"checkout": None}, "thin_judges": []}, {})
+        self.assertIn("Judge identities exercised by fewer than two cases:\n  none", empty)
+
     def test_coverage_with_cases_handed_in_never_derives(self):
         """A caller that already holds the case definitions (the studio
         backend, which derives once for several reads — issue #647) can
