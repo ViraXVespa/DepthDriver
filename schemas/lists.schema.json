@@ -12,9 +12,9 @@
     }
   },
   "additionalProperties": {
-    "type": [
-      "array",
-      "object"
-    ]
+    "type": "array",
+    "items": {
+      "type": "string"
+    }
   }
 }
