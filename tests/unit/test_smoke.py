@@ -1761,6 +1761,126 @@ class VerdictTests(unittest.TestCase):
         self.assertTrue(any("pieces" in p for p in got["problems"]), got["problems"])
         self.assertEqual(verdicts.judge_mesh(frag)["verdict"], "pass")
 
+    # The fed figure's parts, as fixtures.figure_mesh builds them:
+    # (centre, size) per box — head, torso, raised arm, lowered arm,
+    # two legs.
+    _FIGURE_BOXES = [
+        ((0.0, 1.78, 0.0), (0.34, 0.34, 0.34)), ((0.0, 1.22, 0.0), (0.44, 0.78, 0.24)),
+        ((0.48, 1.52, 0.0), (0.42, 0.12, 0.12)), ((-0.33, 1.28, 0.0), (0.12, 0.48, 0.12)),
+        ((-0.11, 0.42, 0.0), (0.15, 0.84, 0.15)), ((0.11, 0.42, 0.0), (0.15, 0.84, 0.15)),
+    ]
+
+    def _bridged_boxes(self, name: str):
+        """The fixture figure with a joining triangle from the torso
+        to every other part, so the boxes read as one piece — the
+        shape of a real fed body, which is one surface."""
+        import numpy as np
+
+        from depthdriver.mesh import glb
+
+        made = fixtures.build(self.dir / "fx-bridge")
+        pts, faces = glb.load(made["figure_mesh"])
+        extra = [(8, 8 * part, 9) for part in (0, 2, 3, 4, 5)]
+        return glb.write_glb(self.dir / name, pts,
+                             np.concatenate([faces, np.array(extra)]))
+
+    def _rounded_figure(self, name: str):
+        """The fed figure refined the least a real refine refines it:
+        every box part rounded to an ellipsoid of the same centre and
+        size, the parts joined into one piece."""
+        import math
+
+        import numpy as np
+
+        from depthdriver.mesh import glb
+
+        pts: list = []
+        faces: list = []
+        for (cx, cy, cz), (sx, sy, sz) in self._FIGURE_BOXES:
+            base = len(pts)
+            nu, nv = 10, 8
+            for i in range(nu + 1):
+                th = math.pi * i / nu
+                for j in range(nv):
+                    ph = 2 * math.pi * j / nv
+                    pts.append((cx + sx / 2 * math.sin(th) * math.cos(ph),
+                                cy + sy / 2 * math.cos(th),
+                                cz + sz / 2 * math.sin(th) * math.sin(ph)))
+            for i in range(nu):
+                for j in range(nv):
+                    a = base + i * nv + j
+                    b = base + i * nv + (j + 1) % nv
+                    c = base + (i + 1) * nv + j
+                    d = base + (i + 1) * nv + (j + 1) % nv
+                    faces += [(a, c, b), (b, c, d)]
+            if base:
+                faces.append((88, base, 89))
+        return glb.write_glb(self.dir / name, np.array(pts), np.array(faces))
+
+    def test_refine_verdicts(self):
+        """Issue #1071: a refine's claim is the change, and neither
+        layer measured it — the mesh judge read only the output, the
+        review never saw the input body — so a refine returning its
+        input byte-for-byte passed in full. With the fed body read
+        against the return: an untouched return fails as unchanged,
+        a one-cell nudge fails under the same line, a different-sized
+        body fails on its extents, and the least real refinement of
+        the box figure (its parts rounded) passes. Without a fed
+        body the mesh reading is exactly what it was."""
+        import shutil
+
+        import numpy as np
+
+        from depthdriver.mesh import glb
+
+        made = fixtures.build(self.dir / "fx")
+        before = made["figure_mesh"]
+
+        untouched = self.dir / "untouched.glb"
+        shutil.copyfile(before, untouched)
+        got = verdicts.judge_mesh(untouched, before=before)
+        self.assertEqual(got["verdict"], "fail", got)
+        self.assertTrue(any("came back unchanged" in p for p in got["problems"]), got["problems"])
+        self.assertEqual(got["measurements"]["silhouette_delta"], 0)
+        self.assertEqual(got["measurements"]["fed_verts"], 48)
+        # The plain mesh reading — every other mesh case's — is
+        # untouched by the new leg: the same file passes it.
+        self.assertEqual(verdicts.judge_mesh(untouched)["verdict"], "pass")
+
+        pts, faces = glb.load(before)
+        nudged = [(x + (0.01 if x > 0 else -0.01 if x < 0 else 0.0), y, z)
+                  for x, y, z in pts.tolist()]
+        got = verdicts.judge_mesh(
+            glb.write_glb(self.dir / "nudged.glb", np.array(nudged), faces), before=before)
+        self.assertEqual(got["verdict"], "fail", got)
+        self.assertTrue(any("came back unchanged" in p for p in got["problems"]), got["problems"])
+
+        stretched = [(0.15 + (x - 0.15) * 1.6, y, z) for x, y, z in pts.tolist()]
+        got = verdicts.judge_mesh(
+            glb.write_glb(self.dir / "stretched.glb", np.array(stretched), faces), before=before)
+        self.assertEqual(got["verdict"], "fail", got)
+        self.assertTrue(any("extent" in p for p in got["problems"]), got["problems"])
+
+        rounded = self._rounded_figure("rounded.glb")
+        got = verdicts.judge_mesh(rounded, before=before)
+        self.assertEqual(got["verdict"], "pass", got)
+        self.assertGreater(got["measurements"]["silhouette_delta"],
+                           verdicts.REFINE_MIN_SILHOUETTE_DELTA)
+
+        # The workflow shape of the same proof: one connected fed
+        # body, returned untouched — the one-body check passes it,
+        # so the change read is the leg that must catch it; and the
+        # rounded refinement passes the strict reading whole.
+        connected = self._bridged_boxes("connected.glb")
+        copy = self.dir / "connected-copy.glb"
+        shutil.copyfile(connected, copy)
+        got = verdicts.judge_mesh(copy, one_body=True, before=connected)
+        self.assertEqual(got["verdict"], "fail", got)
+        self.assertTrue(any("came back unchanged" in p for p in got["problems"]), got["problems"])
+        self.assertFalse(any("pieces" in p for p in got["problems"]), got["problems"])
+        got = verdicts.judge_mesh(rounded, one_body=True, before=connected)
+        self.assertEqual(got["verdict"], "pass", got)
+
     def test_review_and_audio_verdicts(self):
         self.assertEqual(verdicts.judge_review("")["verdict"], "fail")
         self.assertEqual(verdicts.judge_review("a red square on green")["verdict"], "pass")
