@@ -62,8 +62,10 @@ def expand_table(base=BASE_TABLE) -> dict:
     {filled-corner tuple: dressed tile mask} for all 16 neighbourhoods.
 
     Every authored entry is checked against the corner bits (its tile must
-    be the mask of exactly its corners), and its rotations are generated;
-    two entries that disagree about a neighbourhood are refused."""
+    be the mask of exactly its corners), and its rotations are generated.
+    That check is also what makes disagreement impossible: a neighbourhood
+    dresses to the tile of exactly its corners, so two entries reaching
+    the same neighbourhood necessarily dress it identically."""
     table: dict = {}
     for corners, tile in base:
         corners = tuple(corners)
@@ -73,8 +75,6 @@ def expand_table(base=BASE_TABLE) -> dict:
         current = corners
         for _ in range(4):
             mask = _mask_of(current)
-            if mask in table and table[mask] != mask:
-                raise ValueError(f"the marching table disagrees about neighbourhood {mask}")
             table[mask] = mask  # a neighbourhood dresses to the tile of exactly its corners
             current = _rotate_corners(current)
     if len(table) != 16:
