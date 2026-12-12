@@ -396,6 +396,24 @@ class OpsCommand(GameCase):
         self.assertEqual(doc["send"][0]["file"], str(src))
         self.assertEqual([x["name"] for x in doc["send"][1:]], ["edges", "silhouette"])
 
+    def test_a_broken_chain_is_bad_input(self):
+        src = self.root / "fig.png"
+        figure().save(src)
+        empty = self.write("empty.yaml", "")
+        cli("ops", "chain", str(src), "--file", str(empty), expect=2)
+        no_ops = self.write("no-ops.yaml", "name: demo\n")
+        cli("ops", "chain", str(src), "--file", str(no_ops), expect=2)
+        broken = self.write("broken.yaml", "ops: [\n")
+        cli("ops", "chain", str(src), "--file", str(broken), expect=2)
+        cli("ops", "chain", str(src), "--ops", "ops: [", expect=2)
+        cli("ops", "chain", str(src), "--ops", "name: demo", expect=2)
+        cli("ops", "chain", str(src), "--ops", "just text", expect=2)
+        # A real list still runs.
+        out = self.root / "out"
+        doc = json.loads(cli("ops", "chain", str(src), "--ops", "[{op: trim}]",
+                             "--out-dir", str(out), "--json"))
+        self.assertTrue(doc["ok"])
+
 
 if __name__ == "__main__":
     unittest.main()
