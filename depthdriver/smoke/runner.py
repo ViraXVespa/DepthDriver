@@ -445,8 +445,7 @@ def _run_workflow_case(case, game, client, fixture_paths: dict, out_root: Path,
         if made:
             return done({"verdict": "unjudged", "measurements": {"bytes": made[0].stat().st_size},
                          "problems": [], "notProven": ["Whether the clip's motion is smooth, well timed or holds together between sampled moments — no machine check judges video; the VL review that follows sees still frames sampled to span the movement, never the motion itself, and hears no sound."]}, made)
-        return done({"verdict": "fail", "measurements": {}, "problems": ["the run saved no video file"],
-                     "notProven": []}, [])
+        return done(_fail("the run saved no video file"), [])
     return done(verdicts.judge_picture(out, expect_size=spec["size"], color=case.color), [out])
 
 
@@ -658,6 +657,12 @@ def _judge_picture_spread(case, kept: list[Path], outs: list) -> dict:
     return verdict
 
 
+def _fail(problem: str) -> dict:
+    """A bare fail verdict — the run produced nothing to judge."""
+    return {"verdict": "fail", "measurements": {}, "problems": [problem],
+            "notProven": []}
+
+
 def _action_verdict(case, studio: _Studio, result: dict,
                     seeded: dict | None = None) -> tuple[dict, list[Path]]:
     """Judge an action case's result; returns the verdict and the output
@@ -669,26 +674,27 @@ def _action_verdict(case, studio: _Studio, result: dict,
     action = case.run["action"]
     seeded = seeded or {}
     if not result.get("ok"):
-        return {"verdict": "fail", "measurements": {},
-                "problems": [f"the action reported not-ok: {result.get('reason') or 'no reason given'}"],
-                "notProven": []}, []
+        return _fail(f"the action reported not-ok: {result.get('reason') or 'no reason given'}"), []
     if case.judge == "check":
-        # A check action (proportion): the handler's ok above is the gate;
-        # the verdict records the measurements it made.
-        return verdicts.judge_check(result), []
+        # A check action (proportion): the handler's ok above is the
+        # first gate; the judge measures the seeded picture itself and
+        # holds the report to its own reading (issue #1073).
+        source = seeded.get("image")
+        if source is None:
+            return _fail("the case fed no picture to measure the check against"), []
+        return verdicts.judge_check(result, image=source,
+                                    data=case.run.get("data") or {}), []
     if case.judge == "correct":
         out = result.get("out")
         if not out:
-            return {"verdict": "fail", "measurements": {},
-                    "problems": ["the action saved no patched workflow"], "notProven": []}, []
+            return _fail("the action saved no patched workflow"), []
         expect = case.run.get("expect") or {}
         return verdicts.judge_correct(root / out, gain=str(expect.get("gain") or ""),
                                       negative_gain=str(expect.get("negative_gain") or "")), [root / out]
     if case.judge == "preview":
         out = result.get("out")
         if not out:
-            return {"verdict": "fail", "measurements": {},
-                    "problems": ["the action saved no preview sheet"], "notProven": []}, []
+            return _fail("the action saved no preview sheet"), []
         before = root / result["before"] if result.get("before") else None
         after = root / result["after"] if result.get("after") else None
         return verdicts.judge_preview(before, after, root / out), [root / out]
@@ -713,13 +719,12 @@ def _action_verdict(case, studio: _Studio, result: dict,
     if case.judge == "export":
         out = result.get("export")
         if not out:
-            return {"verdict": "fail", "measurements": {},
-                    "problems": ["the action wrote no export"], "notProven": []}, []
+            return _fail("the action wrote no export"), []
         return verdicts.judge_export(root / out), [root / out]
     if case.judge == "mesh":
         glb = result.get("glb")
         if not glb:
-            return {"verdict": "fail", "measurements": {}, "problems": ["the action kept no mesh"], "notProven": []}, []
+            return _fail("the action kept no mesh"), []
         # The edit action's result names the body it refined (source);
         # its verdict reads the kept copy against that body, the way
         # the workflow refine cases are read against their fixture
@@ -733,7 +738,7 @@ def _action_verdict(case, studio: _Studio, result: dict,
     outs = result.get("outs") or [a["path"] for a in result.get("added") or [] if a.get("path")]
     if not outs:
         what = "sound" if case.judge == "audio" else "picture"
-        return {"verdict": "fail", "measurements": {}, "problems": [f"the action saved no {what}"], "notProven": []}, []
+        return _fail(f"the action saved no {what}"), []
     kept = [root / o for o in outs]
     first = kept[0]
     if case.judge == "audio":
@@ -791,10 +796,15 @@ def _action_verdict(case, studio: _Studio, result: dict,
                                       f"the input plants exactly {expect.get('cleaned')} strays")
         return judged, kept
     if case.judge == "outline":
-        return verdicts.judge_outline(source, first, outline_hex=str(result.get("outline") or ""),
-                                      pixels=int(result.get("pixels") or 0)), kept
+        # The expectation is the case's, declared in its expect —
+        # never the run's own reported facts (issue #1073).
+        return verdicts.judge_outline(source, first,
+                                      outline_hex=str(expect.get("outline") or ""),
+                                      pixels=int(expect.get("pixels") or 0)), kept
     if case.judge == "shades":
-        return verdicts.judge_shades(source, first, shades=result.get("shades") or {}), kept
+        # The judge repaints by the case's table, the run's report held to it (issue #1073).
+        return verdicts.judge_shades(source, first, steps=expect.get("steps") or {},
+                                     reported=result.get("shades") or {}), kept
     if case.judge == "normal":
         return verdicts.judge_normal(source, first), kept
     if case.judge == "material":
@@ -804,9 +814,7 @@ def _action_verdict(case, studio: _Studio, result: dict,
         # A guide redraw is judged against the guide it was fed — the
         # seeded input — the way its workflow case is.
         if source is None:
-            return {"verdict": "fail", "measurements": {},
-                    "problems": ["the case fed no guide to judge the drawing against"],
-                    "notProven": []}, kept
+            return _fail("the case fed no guide to judge the drawing against"), kept
         return verdicts.judge_guide(source, first, color=case.color), kept
     if case.run.get("pick") == "best":
         # A pick case runs a spread of variants in one pass and is
@@ -1054,8 +1062,7 @@ def _run_action_case(case, studio: _Studio, fixture_paths: dict) -> tuple[dict, 
             failed_glb = result.get("failed_glb")
             if case.judge != "mesh" or not failed_glb or not (game.root / failed_glb).is_file():
                 raise
-            verdict = {"verdict": "fail", "measurements": {}, "notProven": [],
-                       "problems": [str(exc)]}
+            verdict = _fail(str(exc))
             outs = [game.root / failed_glb]
         if spec.get("pick") and verdict.get("picked"):
             # The pick is a real pick, not only a judging choice: the
@@ -1162,8 +1169,7 @@ def run_cases(selected: list, *, client=None, ledger_file: Path | None = None,
                        "problems": ["the run was interrupted before it finished; "
                                     "nothing was judged and the case stays owed"]}
         except Exception as exc:  # a broken case is a finding; it must not sink the sweep
-            verdict = {"verdict": "fail", "measurements": {}, "notProven": [],
-                       "problems": [f"{type(exc).__name__}: {exc}"]}
+            verdict = _fail(f"{type(exc).__name__}: {exc}")
         poll.stop()
         at = ledger_mod.now_iso()
         entry = {"at": at, **machine, "verdict": verdict["verdict"],
