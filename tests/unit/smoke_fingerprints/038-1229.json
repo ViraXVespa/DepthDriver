@@ -1,0 +1,14 @@
+{
+  "issues": [
+    "#1229"
+  ],
+  "note": "The fingerprint action:flatanim carried until the landmark\nreader's routes were extracted for calibration and the leg\nsegment was defined once in the reader (issue #1229). keyreg's\nprofile routes became helpers every route is scored through,\nroute_reads publishes each route's own reading before any\nreconciliation, and the leg segment is stated in terms of\nplaced anatomy. No reading changed \u2014 the calibration suite\n(test_keycal) pins the routes' errors against placed rows, and\ntest_keyreg's planted values stand \u2014 but the strip judge\nreaches that reader. Entries the laptop recorded under this\nread stale and are owed one re-run under the reader as it now\nstands.",
+  "pin": "PRE_1229_ACTION_FINGERPRINTS",
+  "seq": 38,
+  "supersedes": {
+    "action:flatanim": "2c2fc07bcba02bc4"
+  },
+  "values": {
+    "action:flatanim": "96b68339930da10c"
+  }
+}

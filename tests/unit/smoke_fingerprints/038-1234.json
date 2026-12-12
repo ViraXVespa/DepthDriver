@@ -1,0 +1,16 @@
+{
+  "issues": [
+    "#1234"
+  ],
+  "note": "The fingerprints action:normal-map and action:material-maps\ncarried until their judges learned the flatness census\n(issue #1234): inside each region the source picture holds\nflat, the derived map's deviation from the value it should\nhold there is measured per map and named when it mottles \u2014\nwhere before, the normal judge counted the map's overall\nflat share, most of which is the clear ground, while claiming\nthe flat areas were proved. Both judges' code is part of\nthe fingerprint. Entries the laptop recorded under these\nread stale and are owed one re-run under the judges as they\nnow stand.",
+  "pin": "PRE_1234_ACTION_FINGERPRINTS",
+  "seq": 38,
+  "supersedes": {
+    "action:material-maps": "df9c889d79430729",
+    "action:normal-map": "310b32157c406ca9"
+  },
+  "values": {
+    "action:material-maps": "baf321f9e6953cc1",
+    "action:normal-map": "2c2f9a5f216cc72d"
+  }
+}
