@@ -552,6 +552,21 @@ class AttemptFeedback(unittest.TestCase):
         sil = keyset._silhouette_form(res["guides"][0])
         self.assertEqual(guides_seen[3].tobytes(), sil.tobytes())
 
+    def test_a_miss_at_the_top_of_the_ladder_says_only_the_seed_changes(self):
+        def never_lands(guide, pose, seed):
+            return _full_frame(guide, pose, seed)
+
+        res = keyset.generate_keyset(_poses(_figure()), master=_figure(),
+                                     generate=never_lands, attempts=5, seed=3)
+        attempts = res["poses"][0]["attempts"]
+        self.assertEqual(attempts[4]["conditioning"],
+                         {"guide_form": "silhouette", "strength": 1.5})
+        note = attempts[4]["feedback"]
+        self.assertIn("top state", note)
+        self.assertIn("only the seed changes", note)
+        self.assertFalse(note.rstrip().endswith("so"))
+        self.assertIn("silhouette form", attempts[3]["feedback"])
+
     def test_a_proportion_miss_alone_does_not_climb(self):
         # The drawing kept its guide (overlap 0.81) and missed the
         # master's proportions: conditioning is not that failure,

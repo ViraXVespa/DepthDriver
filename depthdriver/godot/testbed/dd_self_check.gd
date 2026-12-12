@@ -75,6 +75,15 @@ func _ready() -> void:
 	_check("the round-trip re-derives the identical assembly",
 			problems.is_empty() and doll2.describe() == desc)
 
+	# A subject in the index whose document did not load is absent from
+	# subjects. Cycling a slot must skip that id and keep the rest.
+	var whole := loader.layer_candidates(data, "cape")
+	var damaged := data.duplicate(true)
+	(damaged["order"] as Array).insert(0, "missing-document")
+	var candidates := loader.layer_candidates(damaged, "cape")
+	_check("a missing subject document is skipped and the other layer candidates stay",
+			candidates == whole)
+
 	# Failing loud: a record picking a subject that does not exist.
 	var bogus := record.duplicate(true)
 	(bogus["choices"] as Dictionary)["hair"] = "no-such-subject"
