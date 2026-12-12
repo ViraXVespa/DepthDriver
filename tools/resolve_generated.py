@@ -78,6 +78,15 @@ GENERATED = [
         "stage": ["demo"],
     },
     {
+        "name": "the studio app bundle (depthdriver/studio/app/dist/)",
+        "patterns": ["depthdriver/studio/app/dist/"],
+        "command": ["tools/build_app.py"],
+        "display": "python tools/build_app.py",
+        "sources": ["depthdriver/studio/app/", "tools/build_app.py"],
+        "kind": "whole",
+        "stage": ["depthdriver/studio/app/dist"],
+    },
+    {
         "name": "the workflow API variants (workflows/api/)",
         "patterns": ["workflows/api/"],
         "command": ["-m", "depthdriver.comfy.variants"],
