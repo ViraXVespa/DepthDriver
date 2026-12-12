@@ -1,6 +1,6 @@
+from tests.helpers import TempDirCase
 """Sprite normal maps: the model-free normal-map action (pillow + relief)."""
 import shutil
-import tempfile
 import unittest
 from pathlib import Path
 
@@ -119,7 +119,7 @@ class TestNormalMapMath(unittest.TestCase):
         self.assertGreater(unbounded[192, 192], unbounded[192, 60])
 
 
-class TestNormalMapWiring(unittest.TestCase):
+class TestNormalMapWiring(TempDirCase):
     def test_catalog_entry_and_op(self):
         spec = catalog.actions()["normal-map"]
         self.assertTrue(spec["wired"])
@@ -134,13 +134,10 @@ class TestNormalMapWiring(unittest.TestCase):
         self.assertIn("normal-map", builtin_ops())
 
     def setUp(self):
-        self.tmp = tempfile.TemporaryDirectory()
-        self.root = Path(self.tmp.name) / "game"
+        super().setUp()
+        self.root = Path(self.td.name) / "game"
         shutil.copytree(FIXTURE, self.root)
         self.game = load_game(self.root)
-
-    def tearDown(self):
-        self.tmp.cleanup()
 
     def _picture(self, backend) -> Path:
         src = backend.wip() / "gen" / "src.png"

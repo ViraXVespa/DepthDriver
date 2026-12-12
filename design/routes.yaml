@@ -20,19 +20,28 @@ code_roots: [depthdriver, tools]
 # 10,000 bytes each) wholesale, so both of this tree's types are
 # declared to keep the coverage the defaults gave.
 #
-# The python limit is a ratchet, set just above the largest module
-# the tree carries today — depthdriver/studio/backend.py at 282,991
-# bytes when this was declared (2026-12-09, issue #677), and at
-# 300,107 bytes when the ratchet last moved (2026-12-09, riding
-# issue #811's merge: the cutover-era growth on main had crossed
-# the 300,000 line without moving the ratchet, and #811's payload
-# line added the last 43 bytes). DD's
-# pipeline and studio modules are not 10 KB files and never were;
-# the cap's honest job here is to stop any file growing past the
-# biggest one the tree already tolerates. The backend split scoped
-# on #677 is expected to bring that maximum — and this limit with
-# it — down. gdscript keeps the prescribed 10,000-byte default:
-# the testbed scripts are small and pass it as they stand.
+# The python limit is the prescribed 10,000-byte floor — the size
+# an agent can ingest whole for a small fix (Vira's ruling on issue
+# #913, 2026-12-11: "Set a real cap and enforce it."). It replaces
+# the 301,000-byte ratchet this declaration carried from 2026-12-09
+# (issue #677, moved once on #811): a limit parked just above the
+# largest file is a measurement, not a cap. The tree stands over
+# the floor today — 112 files — and that debt is recorded,
+# not forgiven: design/file-cap-baseline.json names every over-cap
+# file at its size on the day the cap landed, and the prove
+# ratchets against it. Recorded debt stands; a baselined file that
+# GROWS fails; a new file over the floor fails; a baselined file
+# that shrinks fails until the baseline is re-saved at its smaller
+# size. The baseline only ever moves down, one cut at a time,
+# biggest offenders first (depthdriver/studio/backend.py,
+# 297,074 bytes, stands first in that queue). One entry carries a
+# release-check note on its own line: the smoke package's media
+# module's filename hashes onto the release check's game-word
+# list, and a re-save regenerates the file without the note —
+# re-add it when re-saving; the release check names the line
+# when it is missing. gdscript keeps the
+# same 10,000-byte floor: the testbed scripts are small and pass
+# it as they stand.
 #
 # No dupe scope is declared: the pinned tooling's grammar knows
 # only extensions + limit, and the release that learns per-type
@@ -42,7 +51,7 @@ code_roots: [depthdriver, tools]
 file_types:
   python:
     extensions: [.py]
-    limit: 301000
+    limit: 10000
   gdscript:
     extensions: [.gd]
     limit: 10000

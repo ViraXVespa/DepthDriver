@@ -1,14 +1,22 @@
 # DepthDriver extension points, game data and benchmarks: design draft (Part B)
 
-Status: **DRAFT. Design only: nothing here is built.** First written 2026-12-05; revised the same day with
-Vira's answers to the 40 design questions (see "Decisions (2026-12-05)" in design-questions.md). Items still waiting on her are marked **PENDING**. Nothing marked PENDING is decided.
+Status: **SETTLED — this draft's work is done, and nothing in it is pending.**
+The seven parts below are designed, decided and built; the roadmap is
+complete (docs/ROADMAP.md), and the last item this draft left open was
+decided on 2026-12-08 (design-questions.md: "Still open (PENDING)" —
+none). This page is the index it became in the 2026-12-06 split; the
+current truth for anything it describes is docs/decisions.md,
+docs/STORAGE.md and docs/ROADMAP.md.
 
-> **Superseded (2026-12-08):** the status above is history. The seven parts are designed, decided
-> and built — the roadmap is complete (docs/ROADMAP.md) — and nothing this draft left PENDING is
-> still open (design-questions.md). Where the ground rules below describe the early store (one JSON
-> record per subject, links mirrored on both records), the current truth is docs/decisions.md and
-> docs/STORAGE.md: links are stored once, and records live behind the store seam (files or SQLite).
-> This page stays as the index it became in the 2026-12-06 split.
+> **History (the status as first written, 2026-12-05):** "DRAFT. Design
+> only: nothing here is built. Items still waiting on Vira are marked
+> PENDING; nothing marked PENDING is decided." That framing governed
+> the draft while the questions were open; it is kept here as the
+> record, fenced so a skim cannot read it as the current state
+> (issue #981). The ground rules below likewise describe the early
+> store (one JSON record per subject, links mirrored on both
+> records); links are now stored once, and records live behind the
+> store seam (files or SQLite).
 
 Scope: seven parts, each its own doc.
 

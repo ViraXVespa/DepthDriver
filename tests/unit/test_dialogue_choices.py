@@ -22,9 +22,8 @@ from depthdriver.config.load import load_game
 from depthdriver.core.check import run_check
 from depthdriver.core.store import Layout, Store
 from depthdriver.data import check_value, dialog_problems, export_data
-from tests.helpers import REPO, cleanup, fresh_game
+from tests.helpers import GameCase, RootCase, cleanup, template_game
 
-TEMPLATE = REPO / "depthdriver" / "templates" / "game"
 
 LINES = [
     {"key": "pitch", "text": "The guild needs delvers. Interested?", "once": False, "when": ""},
@@ -44,17 +43,6 @@ OPTIONS = [
 DIALOG = {"lines": LINES, "decisions": DECISIONS, "options": OPTIONS}
 
 
-def template_game(backend: str = "sqlite"):
-    """A fresh copy of the shipped template game on the given backend."""
-    root = fresh_game(TEMPLATE)
-    cfg = root / "depthdriver.toml"
-    text = cfg.read_text(encoding="utf-8").replace("{name}", "Decisions")
-    if backend != "sqlite":
-        text = text.replace('backend = "sqlite"', f'backend = "{backend}"')
-    cfg.write_text(text, encoding="utf-8")
-    return root
-
-
 def filled_store(root, dialog=None) -> Store:
     """A store holding one npc with authored dialog and its icon subject."""
     game = load_game(root)
@@ -72,13 +60,10 @@ def dialog_field(game, key):
     return next(f for f in step["fields"] if f.get("key") == key)
 
 
-class TemplateShape(unittest.TestCase):
+class TemplateShape(RootCase):
     def setUp(self):
-        self.root = template_game()
+        self.root = template_game("Decisions")
         self.game = load_game(self.root)
-
-    def tearDown(self):
-        cleanup(self.root)
 
     def test_template_loads_clean(self):
         self.assertEqual(self.game.problems, [])
@@ -109,15 +94,12 @@ class TemplateShape(unittest.TestCase):
         self.assertEqual(by_key["icon"]["of"], ["ui"])
 
 
-class WriteTime(unittest.TestCase):
+class WriteTime(RootCase):
     """The table machinery's own refusals, against the shipped columns."""
 
     def setUp(self):
-        self.root = template_game()
+        self.root = template_game("Decisions")
         self.game = load_game(self.root)
-
-    def tearDown(self):
-        cleanup(self.root)
 
     def test_well_formed_rows_pass(self):
         check_value(dialog_field(self.game, "decisions"), DECISIONS, "decisions")
@@ -140,14 +122,11 @@ class WriteTime(unittest.TestCase):
             check_value(dialog_field(self.game, "options"), bad, "options")
 
 
-class Validation(unittest.TestCase):
+class Validation(RootCase):
     """dialog_problems: the dd check sweep over the authored shape."""
 
     def setUp(self):
-        self.root = template_game()
-
-    def tearDown(self):
-        cleanup(self.root)
+        self.root = template_game("Decisions")
 
     def problems(self, dialog):
         return dialog_problems(filled_store(self.root, dialog))
@@ -285,18 +264,15 @@ class Validation(unittest.TestCase):
         self.assertFalse(any("dialog:" in p for p in result["problems"]))
 
 
-class FacetDialog(unittest.TestCase):
+class FacetDialog(GameCase):
     """A dialog facet (the hero shape) carrying the tables is judged too,
     and data.json carries its tables as authored."""
 
     def setUp(self):
-        self.root = fresh_game()
+        super().setUp()
         self.game = load_game(self.root)
         self.store = Store(self.game, Layout.real(self.game))
         self.store.create("hero", "Hero", "hero")
-
-    def tearDown(self):
-        cleanup(self.root)
 
     def fill(self, dialog):
         doc = self.store.load("hero")
@@ -322,7 +298,7 @@ class ExportPins(unittest.TestCase):
     exactly as authored; the lifted `dialog` key stays the lines list."""
 
     def run_export(self, backend):
-        root = template_game(backend)
+        root = template_game("Decisions", backend)
         try:
             store = filled_store(root)
             return store.export("mara")
