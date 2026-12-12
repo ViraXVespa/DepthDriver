@@ -36,6 +36,40 @@ class PollGpu(unittest.TestCase):
         with mock.patch.object(core.shutil, "which", return_value=None):
             self.assertIsNone(core.poll_gpu())
 
+    def test_a_single_card_has_no_others(self):
+        with mock.patch.object(core.shutil, "which", return_value="/usr/bin/nvidia-smi"):
+            gpu = core.poll_gpu(runner=_runner("NVIDIA GeForce RTX 3080 Laptop GPU, 16384 MiB\n"))
+        self.assertEqual(gpu["others"], [])
+
+    def test_multiple_cards_profile_for_the_largest_and_name_the_rest(self):
+        # #1362: nvidia-smi answers one line per card. A small display card
+        # listed first must not win over the larger compute card — and the
+        # smaller card is named in `others`, not silently dropped.
+        out = ("NVIDIA GeForce GTX 1650, 4096 MiB\n"
+               "NVIDIA GeForce RTX 4090, 24576 MiB\n")
+        with mock.patch.object(core.shutil, "which", return_value="/usr/bin/nvidia-smi"):
+            gpu = core.poll_gpu(runner=_runner(out))
+        self.assertEqual(gpu["name"], "NVIDIA GeForce RTX 4090")
+        self.assertEqual(gpu["vram_mib"], 24576)
+        self.assertEqual(gpu["vram_gb"], 24.0)
+        self.assertEqual([o["name"] for o in gpu["others"]], ["NVIDIA GeForce GTX 1650"])
+        self.assertEqual(gpu["others"][0]["vram_mib"], 4096)
+
+    def test_multiple_cards_largest_first_still_names_the_rest(self):
+        out = ("NVIDIA GeForce RTX 4090, 24576 MiB\n"
+               "NVIDIA GeForce GTX 1650, 4096 MiB\n")
+        with mock.patch.object(core.shutil, "which", return_value="/usr/bin/nvidia-smi"):
+            gpu = core.poll_gpu(runner=_runner(out))
+        self.assertEqual(gpu["name"], "NVIDIA GeForce RTX 4090")
+        self.assertEqual([o["name"] for o in gpu["others"]], ["NVIDIA GeForce GTX 1650"])
+
+    def test_equal_cards_take_the_first_and_name_the_other(self):
+        out = "Card A, 16384 MiB\nCard B, 16384 MiB\n"
+        with mock.patch.object(core.shutil, "which", return_value="/usr/bin/nvidia-smi"):
+            gpu = core.poll_gpu(runner=_runner(out))
+        self.assertEqual(gpu["name"], "Card A")
+        self.assertEqual([o["name"] for o in gpu["others"]], ["Card B"])
+
 
 class Assess(unittest.TestCase):
     def test_reference_card_takes_the_tested_profile(self):
@@ -248,7 +282,8 @@ def _fake_fetch(source, dest, token=None):
 
 
 class SetupCli(unittest.TestCase):
-    def run_setup(self, argv, gpu_gb, answers=(), comfy_root=True, preplace=()):
+    def run_setup(self, argv, gpu_gb, answers=(), comfy_root=True, preplace=(), gpu_others=(),
+                  machine_code=0, doctor_code=0, in_game=False):
         tmp = tempfile.TemporaryDirectory()
         self.addCleanup(tmp.cleanup)
         root = Path(tmp.name)
@@ -261,21 +296,36 @@ class SetupCli(unittest.TestCase):
         host = root / "host.toml"
         # as_posix: a Windows temp path's backslashes are not legal TOML.
         host.write_text(f'[comfy]\nroot = "{root.as_posix()}"\n' if comfy_root else "", encoding="utf-8")
+        if in_game:
+            (root / "depthdriver.toml").write_text("", encoding="utf-8")
         out = io.StringIO()
         fetches = []
+        self.doctor_calls = {"machine": 0, "full": 0}
+        def fake_machine():
+            self.doctor_calls["machine"] += 1
+            return machine_code
+        def fake_doctor(args):
+            self.doctor_calls["full"] += 1
+            return doctor_code
         def fetch(source, dest, token=None):
             fetches.append(dest.name)
             return _fake_fetch(source, dest, token)
-        # Setup runs the doctor when find_game can see a game. The suite's
-        # cwd is not part of this test; run from the temp dir, which has
-        # no depthdriver.toml, so the exit code is the download's own.
+        # Setup finishes with the doctor's checks: the full doctor when
+        # find_game can see a game, the machine half alone outside one
+        # (issue #1361). Both are faked here and record their calls; run
+        # from the temp dir, which has a depthdriver.toml only when the
+        # test plants one, so the exit code is the downloads' and the
+        # faked check's own.
         old = os.getcwd()
         os.chdir(root)
         try:
             with mock.patch.dict("os.environ", {"DD_HOST_FILE": str(host), "DD_GAME": ""}), \
-                 mock.patch.object(core, "poll_gpu", return_value={"name": "Fake", "vram_mib": int(gpu_gb * 1024), "vram_gb": float(gpu_gb)}), \
+                 mock.patch.object(core, "poll_gpu", return_value={"name": "Fake", "vram_mib": int(gpu_gb * 1024), "vram_gb": float(gpu_gb),
+                                                                   "others": [{"name": n, "vram_mib": int(g * 1024), "vram_gb": float(g)} for n, g in gpu_others]}), \
                  mock.patch.object(core, "fetch", side_effect=fetch), \
                  mock.patch.object(core, "comfy_up", return_value=True), \
+                 mock.patch("depthdriver.cli.main.doctor_machine", side_effect=fake_machine), \
+                 mock.patch("depthdriver.cli.main.cmd_doctor", side_effect=fake_doctor), \
                  mock.patch("builtins.input", side_effect=list(answers)) as ask:
                 with redirect_stdout(out):
                     code = main(["setup", *argv])
@@ -295,6 +345,25 @@ class SetupCli(unittest.TestCase):
         self.assertNotIn("no download source is recorded", out)
         self.assertEqual(code, 0, out)
         self.assertEqual(load_host({"DD_HOST_FILE": str(host)})["gpu"]["profile"], "16gb")
+
+    def test_setup_outside_a_game_still_runs_the_machine_check(self):
+        # Issue #1361: outside a game folder the doctor never ran, yet
+        # setup could exit 0 — "downloaded and checked" with nothing
+        # checked. A failing machine half must now carry the exit code.
+        code, out, host, fetches = self.run_setup([], 16, machine_code=1)
+        self.assertEqual(self.doctor_calls, {"machine": 1, "full": 0})
+        self.assertIn("machine half of the check", out)
+        self.assertEqual(code, 1, out)
+
+    def test_setup_outside_a_game_clean_machine_check_keeps_zero(self):
+        code, out, host, fetches = self.run_setup([], 16, machine_code=0)
+        self.assertEqual(self.doctor_calls, {"machine": 1, "full": 0})
+        self.assertEqual(code, 0, out)
+
+    def test_setup_inside_a_game_runs_the_full_doctor(self):
+        code, out, host, fetches = self.run_setup([], 16, doctor_code=1, in_game=True)
+        self.assertEqual(self.doctor_calls, {"machine": 0, "full": 1})
+        self.assertEqual(code, 1, out)
 
     def test_16gb_with_everything_present_is_zero(self):
         names = set()
@@ -326,6 +395,16 @@ class SetupCli(unittest.TestCase):
         self.assertEqual(code, 1)
         self.assertIn("Studio", out)
         self.assertEqual(fetches, [])
+
+    def test_a_second_card_is_named_not_silently_ignored(self):
+        # #1362: the poll profiled for the 16 GB card and saw a second,
+        # smaller card. Setup says so in the open, and the host file still
+        # records the card that was profiled for.
+        code, out, host, fetches = self.run_setup([], 16, gpu_others=(("Little Display Card", 4),))
+        self.assertEqual(code, 0, out)
+        self.assertIn("Little Display Card", out)
+        self.assertIn("also in this machine", out)
+        self.assertEqual(load_host({"DD_HOST_FILE": str(host)})["gpu"]["vram_gb"], 16)
 
     def test_missing_comfyui_is_plain_and_installs_nothing(self):
         code, out, host, fetches = self.run_setup([], 16, comfy_root=False)
