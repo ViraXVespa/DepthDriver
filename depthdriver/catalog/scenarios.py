@@ -509,15 +509,22 @@ def provenance(scenario: dict) -> str:
     return f"{scenario.get('id')}@{scenario.get('version')}"
 
 
-def plan_apply(game, scenario: dict, name: str, keep_mine: bool = False) -> dict:
+def plan_apply(game, scenario: dict, name: str, keep_mine: bool = False,
+               report: dict | None = None) -> dict:
     """What Apply would do, without doing it: the preview sheet's data.
 
     Lists every file it would add or change and every subject it would
     create. A would-add type is not one of those files: Apply copies bricks
     only, and an outline whose type the game does not have is not a subject
     the preview names. Conflicts (§5.7) ride along as choices: keeping yours
-    leaves the differing feature out and relabels the route untested."""
-    report = resolve_scenario(game, scenario)
+    leaves the differing feature out and relabels the route untested.
+
+    `report` is a resolve report the caller already computed for this same
+    game and scenario (Apply does, for its would-add bricks): resolving is
+    a pure read, so sharing it changes no answer — it only stops Apply
+    paying for the same full resolve twice."""
+    if report is None:
+        report = resolve_scenario(game, scenario)
     files: list[dict] = []
     for feature in report["would_add"]:
         # A would-add starter type stays in the resolve report. Apply does
@@ -561,10 +568,11 @@ def apply_scenario(game, store, scenario: dict, name: str, keep_mine: bool = Fal
     fatal = [p for p in problems if "links to" in p or "does not pin" in p or "is empty" in p]
     if fatal:
         raise ValueError(f"this scenario cannot be applied: {fatal[0]}")
-    plan = plan_apply(game, scenario, name, keep_mine=keep_mine)
+    report = resolve_scenario(game, scenario)
+    plan = plan_apply(game, scenario, name, keep_mine=keep_mine, report=report)
     # Add would-add bricks whose file can be copied whole from the shipped tier.
     copied: list[str] = []
-    for feature in resolve_scenario(game, scenario)["would_add"]:
+    for feature in report["would_add"]:
         if feature["kind"] != "brick":
             continue
         src = shared("bricks") / feature["id"] / "brick.yaml"
