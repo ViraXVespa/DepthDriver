@@ -73,6 +73,7 @@ class GuardSteps(unittest.TestCase):
         for expected in ("roadmap is current (GameRight check on design/roadmap.yaml)",
                          "MCP doc inventory matches the registry",
                          "CLI reference matches the parser",
+                         "what-it-does index matches its sources",
                          "showcase page is current",
                          "mesh set manifest holds its contract",
                          "release check"):
@@ -87,6 +88,7 @@ class GuardSteps(unittest.TestCase):
                         "VRAM figures agree with the catalog",
                         "MCP doc inventory matches the registry",
                         "CLI reference matches the parser",
+                        "what-it-does index matches its sources",
                         "showcase page is current",
                         "hardware profiles are valid",
                         "generated game list is current",

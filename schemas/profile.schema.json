@@ -24,7 +24,7 @@
     "models": {
       "type": "object",
       "description": "Default workflow id per kind. Kinds left out use the first catalog workflow of that kind.",
-      "propertyNames": {"enum": ["still", "edit", "multi-ref-still", "inpaint", "review", "mesh", "refine", "tile", "wang-tile", "frames", "audio", "video"]},
+      "propertyNames": {"enum": ["still", "edit", "multi-ref-still", "inpaint", "denoise", "review", "mesh", "refine", "tile", "wang-tile", "frames", "audio", "video", "segment"]},
       "additionalProperties": {"type": "string"}
     },
     "why": {

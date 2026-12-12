@@ -466,6 +466,13 @@ the failed count, with the person as its source — while the run state
 itself stays pass, so the run-state accounting still sums to the case
 total.
 
+The same report names judge identities that fewer than two cases
+exercise (issue #1081). An identity is the hash of the verdict code
+(`judgeid`). A skipped case does not count: it does not run the judge.
+A judge that one case exercises, or none, is a line in the report, with
+its identity, so retiring or skipping that case cannot leave the judge
+shipping unrun with nothing to show it.
+
 The ledger's peaks have a landing step, too: `dd smoke --vram` prints, per
 workflow, what the catalog says (`vram_mib`, or the estimate while nothing is
 measured) next to what this machine's smoke runs measured, and flags where

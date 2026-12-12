@@ -26,6 +26,13 @@
     "name": {
       "type": "string"
     },
+    "project": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "description": "The project this record's design belongs to (#1244). A store can hold one character's records for several projects; the field states whose design this record is, so resolving the character by name binds within the caller's project or names the crossing instead of choosing silently. A new record is stamped with the store's own project (the game's name); a record written before the field existed carries none — unstated, never an error."
+    },
     "template_of": {
       "type": [
         "string",
@@ -33,10 +40,12 @@
       ]
     },
     "draw_scale": {
-      "type": "integer"
+      "type": "integer",
+      "minimum": 1
     },
     "prompts": {
-      "type": "object"
+      "type": "object",
+      "description": "Stored on the record and shown by dd data get (detail and steps). Not a facet, and not read by a run: the words a run sends are the style lock and the step recipe. dd data set and the MCP set tool refuse a path that starts with prompts and write nothing. A stream may name prompts as a home to leave out of a read."
     },
     "links": {
       "type": "array",

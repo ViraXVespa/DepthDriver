@@ -107,7 +107,7 @@ class Selector(unittest.TestCase):
         # and the registry must not silently grow past the surfaces the
         # issue named (plus the GameRight workflow's own jobs).
         self.assertEqual(set(at.GUARD_INPUTS), {
-            "roadmap", "vram", "mcp_doc", "cli_doc", "showcase", "docs",
+            "roadmap", "vram", "mcp_doc", "cli_doc", "index_doc", "showcase", "docs",
             "profiles", "game_list", "dd_check", "meshset", "fresh_init",
             "app_bundle",
             "wheel", "code_map", "load_graph", "file_cap", "contracts"})
@@ -122,7 +122,7 @@ class Selector(unittest.TestCase):
         needed = at.needed_guards(["docs/SMOKE.md"])
         self.assertIn("docs", needed)       # the docs copies read docs/
         self.assertIn("release", needed)    # always
-        for guard in ("roadmap", "vram", "mcp_doc", "cli_doc", "showcase",
+        for guard in ("roadmap", "vram", "mcp_doc", "cli_doc", "index_doc", "showcase",
                       "profiles", "game_list", "dd_check", "meshset",
                       "fresh_init",
                       "app_bundle", "wheel", "code_map", "load_graph",
@@ -138,6 +138,7 @@ class Selector(unittest.TestCase):
             (["depthdriver/mcp/server.py"], "mcp_doc"),
             (["depthdriver/imaging/cli.py"], "mcp_doc"),
             (["depthdriver/cli/main.py"], "cli_doc"),
+            (["docs/INDEX.md"], "index_doc"),
             (["docs/FEATURES.md"], "showcase"),
             (["styles/nes/style.yaml"], "showcase"),
             (["tests/fixtures/minigame/depthdriver.toml"], "game_list"),
@@ -165,6 +166,9 @@ class Selector(unittest.TestCase):
         self.assertFalse(at.guard_needed("contracts", ["depthdriver/mcp/server.py"]))
         self.assertFalse(at.guard_needed("mcp_doc", ["depthdriver/cli/main.py"]))
         self.assertFalse(at.guard_needed("cli_doc", ["depthdriver/mcp/server.py"]))
+        self.assertTrue(at.guard_needed("index_doc", ["docs/FEATURES.md"]))
+        self.assertTrue(at.guard_needed("index_doc", ["depthdriver/mcp/server.py"]))
+        self.assertFalse(at.guard_needed("index_doc", ["docs/SMOKE.md"]))
         # Only the checklist copy inside the minigame fixture is a docs
         # input. The rest of that fixture must not pull the docs guard in.
         self.assertFalse(at.guard_needed(
