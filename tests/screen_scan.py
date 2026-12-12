@@ -36,11 +36,14 @@ TECH = re.compile(
 # "outline": the outline action's own label is "Add a derived
 # outline" — the ordinary noun again; the strengthened scan (#529)
 # reads block boundaries the old glued scan could not, and this label
-# is one of the words that surfaced.
+# is one of the words that surfaced. And "turnaround": the turnaround
+# action's own label is "Make the turnaround sheet" — the ordinary
+# noun for the thing it makes, on screen since the action was wired
+# (issue #924).
 PLAIN_ID_WORDS = frozenset({
     "body", "edit", "export", "frame", "generate", "icon", "mesh", "outline",
     "pixel", "preview", "proportion", "reference", "review", "rig", "sheet",
-    "smooth", "sound", "tile", "tune", "variant", "wang",
+    "smooth", "sound", "tile", "tune", "turnaround", "variant", "wang",
 })
 _ID_WORDS = sorted((set(catalog.actions()) | set(chain.kinds())) - PLAIN_ID_WORDS)
 TECH_IDS = re.compile(r"\b(" + "|".join(re.escape(w) for w in _ID_WORDS) + r")\b")
