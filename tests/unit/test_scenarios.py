@@ -172,5 +172,31 @@ class TestApply(unittest.TestCase):
         self.assertEqual(coin["scenario"], "hero-and-coin@1.0.0")
 
 
+class TestDamagedMarks(unittest.TestCase):
+    """A damaged marks file must not take down the Scenarios door (issue #1330)."""
+
+    def setUp(self):
+        self.root = fresh_game()
+        self.game = load_game(self.root)
+
+    def tearDown(self):
+        cleanup(self.root)
+
+    def test_damaged_marks_degrade_to_no_marks(self):
+        from depthdriver.studio.backend import ApiError, Backend
+
+        backend = Backend(self.game)
+        path = backend.status.store.backend.marks_path
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(
+            '{"schema": "dd.status/1", "workflows": {"qwen-int8": {"state": "fine"}}}\n',
+            encoding="utf-8")
+        with self.assertRaises(ApiError):
+            backend.marks()
+        self.assertEqual(backend._scenario_marks(), {})
+        found = backend.find_scenarios("hero")
+        self.assertIn("matches", found)
+
+
 if __name__ == "__main__":
     unittest.main()
