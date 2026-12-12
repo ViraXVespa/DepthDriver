@@ -1,0 +1,14 @@
+{
+  "issues": [
+    "#986"
+  ],
+  "note": "The fingerprint action:proportion carried until the clone\ndeduplication (issue #986, the value audit's F-019) folded the\nproportion driver's ratio-gate filter — the one read bound_map\nmade twice and _ref_holds once — into the single _ratio_items\ngenerator all three now share. The proportion driver is part of\nthis case's identity, so its fingerprint carries the new code;\nthe measure itself is unchanged (the filter yields the same\ngates in the same order, pinned by the driver's own tests), and\nno other case moved: the dedup's seven other extractions sit in\ncode no case's fingerprint reaches. Entries the laptop recorded\nunder the old fingerprint read stale and are owed one re-run\nunder the driver as it now stands.",
+  "pin": "PRE_986_ACTION_FINGERPRINTS",
+  "seq": 41,
+  "supersedes": {
+    "action:proportion": "0c0016642935baae"
+  },
+  "values": {
+    "action:proportion": "a3913df26cf9afa0"
+  }
+}
