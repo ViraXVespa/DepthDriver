@@ -975,6 +975,36 @@ class RefRulesTypeSchema(unittest.TestCase):
 
     def test_an_empty_when_is_accepted_until_1268(self):
         self.assertEqual(validate(self.doc([{"when": {}, "use": ["hero"]}]), "type"), [])
+
+
+class FacetKindSchema(unittest.TestCase):
+    """#1415: a facet is a list of words or an object of fields. The
+    store builds a list only when kind is "list" and an object
+    otherwise, and the studio names that default "object". The type
+    schema has to accept the word the studio already shows."""
+
+    def doc(self, facet):
+        return {"schema": "dd.type/1", "id": "hero",
+                "steps": [{"id": "look", "fields": []}],
+                "facets": [facet]}
+
+    def test_list_and_object_are_the_facet_kinds(self):
+        self.assertEqual(validate(self.doc({"id": "tags", "kind": "list"}), "type"), [])
+        self.assertEqual(validate(self.doc({
+            "id": "about", "kind": "object",
+            "fields": [{"key": "description", "label": "Description", "kind": "long"}],
+        }), "type"), [])
+        # Shipped types omit kind on an object facet. That stays valid.
+        self.assertEqual(validate(self.doc({
+            "id": "about",
+            "fields": [{"key": "description", "label": "Description", "kind": "long"}],
+        }), "type"), [])
+
+    def test_a_third_facet_kind_is_refused(self):
+        problems = validate(self.doc({"id": "about", "kind": "map"}), "type")
+        self.assertTrue(any("kind" in p and "map" in p for p in problems), problems)
+
+
 class ShippedSchemaKeywords(unittest.TestCase):
     def test_no_shipped_schema_uses_the_removed_conditional_keywords(self):
         # The validator's if/then/else engine came out (issue #1420): no
@@ -997,6 +1027,36 @@ class ShippedSchemaKeywords(unittest.TestCase):
         for path in sorted(SCHEMAS.glob("*.schema.json")):
             used = set(keys(json.loads(path.read_text(encoding="utf-8"))))
             self.assertTrue(used.isdisjoint({"if", "then", "else"}), path.name)
+
+
+class LoraEntrySchema(unittest.TestCase):
+    """#1409: the LoRA entry shape, through the real validate() entry
+    at all three sites it is declared: config's style block, config's
+    per-type style layer (both now $ref config's $defs/loras), and
+    the style pack schema (whose copy the parity test pins)."""
+
+    GOOD = [{"name": "hero.safetensors", "strength": 0.5}, {"name": "x"}]
+    BAD = [{"name": "a/b"}, {"name": "x", "strength": 1.5},
+           {"name": "x", "zzz": 1}]
+
+    def docs(self, loras):
+        return {
+            "config style": ({"schema": "dd.config/1", "name": "g",
+                              "style": {"loras": loras}}, "config"),
+            "config type layer": ({"schema": "dd.config/1", "name": "g",
+                                   "style": {"types": {"hero": {"loras": loras}}}}, "config"),
+            "style pack": ({"schema": "dd.style/1", "id": "p",
+                            "loras": loras}, "style"),
+        }
+
+    def test_good_entries_accepted_at_every_site(self):
+        for site, (doc, name) in self.docs(self.GOOD).items():
+            self.assertEqual(validate(doc, name), [], site)
+
+    def test_bad_entries_refused_at_every_site(self):
+        for entry in self.BAD:
+            for site, (doc, name) in self.docs([entry]).items():
+                self.assertTrue(validate(doc, name), f"{site}: {entry}")
 
 
 if __name__ == "__main__":
