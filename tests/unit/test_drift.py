@@ -6,8 +6,10 @@ same figure drawn fresh passes; the garment repainted plaid (the
 issue's own evidence: a plaid sheet against a locked solid) is named
 as a palette departure with the moved words; detail the grid cannot
 hold is named as a style departure; eyes drawn wider apart are named
-as an identity departure. Accessories are named unmeasured on every
-row — the class no read in the repo can score.
+as an identity departure. Accessories (#1679) are measured where the
+subject declares its regions — the belt repainted is named for the
+belt, the belt's window emptied is named as the belt gone — and stay
+named unmeasured, with the reason, where no regions are declared.
 """
 import io
 import json
@@ -21,6 +23,7 @@ from depthdriver.cli.main import main
 from depthdriver.config.load import load_game
 from depthdriver.core.store import Layout, Store
 from depthdriver.data import add_ref, ref_drift, seed_ref
+from depthdriver.data.driftacc import accessory_regions
 from tests.helpers import GameCase
 
 BG = (24, 18, 32)
@@ -29,14 +32,18 @@ HAIR = (52, 34, 44)
 COAT = (200, 30, 30)
 DARK = (40, 36, 48)
 FEATURE = (30, 22, 26)
+BELT = (200, 160, 40)
+BELT_BOX = [0.22, 0.51, 0.78, 0.585]   # fractions of the frame, on the belt
 
 
-def figure(plaid=False, eye_gap=13, detail=False, size=360):
+def figure(plaid=False, eye_gap=13, detail=False, belt=True,
+           belt_colour=BELT, size=360):
     """A standing figure with a drawn face and a solid red coat —
     the locked design. The knobs plant the departures: `plaid`
     repaints the coat in white checks, `detail` lays a one-pixel
     checker the grid cannot hold over the whole frame, `eye_gap`
-    draws the eyes wider apart."""
+    draws the eyes wider apart, `belt` and `belt_colour` take the
+    gold belt off or repaint it."""
     im = Image.new("RGB", (size, size), BG)
     d = ImageDraw.Draw(im)
     height = 320
@@ -47,6 +54,9 @@ def figure(plaid=False, eye_gap=13, detail=False, size=360):
     hw = int(height * 0.30)
     hem = sole - int(height * 0.40)
     d.rectangle([cx - hw, crown + head_h, cx + hw, hem], fill=COAT)
+    if belt:
+        d.rectangle([cx - hw, hem - 29, cx + hw, hem - 11],
+                    fill=belt_colour)
     if plaid:
         for x in range(cx - hw, cx + hw, 13):
             d.rectangle([x, crown + head_h, x + 6, hem], fill=(240, 240, 240))
@@ -138,6 +148,8 @@ class LockedBasis(DriftBase):
         for row in report["rows"]:
             self.assertTrue(any(n.startswith("accessories")
                                 for n in row["unmeasured"]), row)
+            self.assertTrue(any("no accessory regions are declared" in n
+                                for n in row["unmeasured"]), row)
 
 
 class PlantedDrift(DriftBase):
@@ -193,6 +205,98 @@ class PlantedDrift(DriftBase):
         row = self.row(report, "plaid.png")
         self.assertEqual(len(row["evidence"]), 1)
         self.assertTrue(Path(row["evidence"][0]).is_file())
+
+
+class DeclaredAccessories(DriftBase):
+    """The belt declared on the record: the accessories class is
+    measured, and its planted departures name the belt."""
+
+    def declare_belt(self):
+        doc = self.store.load("hero")
+        doc["accessories"] = [{"name": "belt", "box": BELT_BOX}]
+        self.store.save(doc)
+
+    def setUp(self):
+        super().setUp()
+        self.locked_pool()
+        self.declare_belt()
+
+    def acc_words(self, row):
+        return [d for d in row["departures"] if d.startswith("accessories:")]
+
+    def test_a_clean_candidate_is_measured_and_holds(self):
+        cand = self.pic("candidate.png")
+        report = ref_drift(self.store, "hero", "hero", candidates=[cand])
+        row = self.row(report, "candidate.png")
+        self.assertFalse(row["drift"], row["departures"])
+        self.assertIn("belt", row["measures"]["accessories"])
+        self.assertFalse(any(n.startswith("accessories")
+                             for n in row["unmeasured"]), row["unmeasured"])
+        self.assertTrue(any(c.startswith("accessories: declared")
+                            for c in report["checked"]), report["checked"])
+
+    def test_a_repainted_belt_is_named_for_the_belt(self):
+        cand = self.pic("purple.png", belt_colour=(150, 40, 160))
+        report = ref_drift(self.store, "hero", "hero", candidates=[cand])
+        row = self.row(report, "purple.png")
+        self.assertTrue(row["drift"])
+        words = self.acc_words(row)
+        self.assertTrue(words, row["departures"])
+        self.assertTrue(all("belt" in w for w in words), words)
+        self.assertTrue(any("changed colour" in w for w in words), words)
+        self.assertGreater(row["measures"]["accessories"]["belt"]
+                           ["chroma_distance"],
+                           row["measures"]["accessories"]["belt"]
+                           ["chroma_band"])
+
+    def test_a_missing_belt_is_named_for_the_belt(self):
+        cand = self.pic("nobelt.png", belt=False)
+        report = ref_drift(self.store, "hero", "hero", candidates=[cand])
+        row = self.row(report, "nobelt.png")
+        self.assertTrue(row["drift"])
+        words = self.acc_words(row)
+        self.assertTrue(words, row["departures"])
+        self.assertTrue(all("belt" in w for w in words), words)
+
+    def test_an_emptied_belt_window_reads_as_the_belt_gone(self):
+        im = figure().convert("RGBA")
+        d = ImageDraw.Draw(im)
+        l, t, r, b = (int(v * 360) for v in
+                      (BELT_BOX[0], BELT_BOX[1], BELT_BOX[2], BELT_BOX[3]))
+        d.rectangle([l, t, r, b], fill=(0, 0, 0, 0))
+        gone = self.outside / "gone.png"
+        im.save(gone)
+        report = ref_drift(self.store, "hero", "hero", candidates=[gone])
+        row = self.row(report, "gone.png")
+        words = self.acc_words(row)
+        self.assertTrue(any("belt is gone" in w for w in words), words)
+        self.assertEqual(row["measures"]["accessories"]["belt"]["fill"],
+                         0.0)
+
+
+class AccessoryDeclarations(unittest.TestCase):
+    def test_the_declaration_homes(self):
+        want = [{"name": "belt", "box": (0.22, 0.51, 0.78, 0.585)}]
+        self.assertEqual(accessory_regions({"accessories": [
+            {"name": "belt", "box": BELT_BOX}]}), want)
+        self.assertEqual(accessory_regions({"facets": {"accessories": [
+            {"name": "belt", "box": BELT_BOX}]}}), want)
+        self.assertEqual(accessory_regions({"sections": {"accessories":
+            {"data": {"accessories": [
+                {"name": "belt", "box": BELT_BOX}]}}}}), want)
+        self.assertIsNone(accessory_regions({}))
+        self.assertIsNone(accessory_regions({"refs": {}}))
+
+    def test_a_malformed_declaration_refuses_in_plain_words(self):
+        with self.assertRaises(ValueError):
+            accessory_regions({"accessories": [
+                {"name": "belt", "box": [0.7, 0.5, 0.3, 0.6]}]})
+        with self.assertRaises(ValueError):
+            accessory_regions({"accessories": [
+                {"name": "belt", "box": BELT_BOX},
+                {"name": "belt", "box": BELT_BOX}]})
+        with self.assertRaises(ValueError):
+            accessory_regions({"accessories": [{"box": BELT_BOX}]})
 
 
 class UnmeasuredAndConsensus(DriftBase):
