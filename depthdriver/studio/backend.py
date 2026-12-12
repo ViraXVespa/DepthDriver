@@ -2802,12 +2802,19 @@ class Backend:
                 return []
         return ["front"]
 
+    def _missing_mesh(self, stills: list[dict]) -> list[str]:
+        for row in stills:
+            if row.get("kind") == "mesh" and row.get("state") == "approved":
+                return []
+        return ["mesh"]
+
     def gates(self, doc: dict, stills: list[dict] | None = None) -> dict:
         stills = stills if stills is not None else self.stills(doc)
         front = self._missing_front(stills)
+        mesh = self._missing_mesh(stills)
         open_steps = [s["label"] for s in flow.states(self.game, doc, stills) if s["id"] != "export" and s["status"] != "done"]
         return {"body": {"ok": not front, "needed": ["front"], "missing": front},
-                "mesh": {"ok": True, "needed": [], "missing": []},
+                "mesh": {"ok": not mesh, "needed": ["mesh"], "missing": mesh},
                 "export": {"ok": not open_steps, "missing": open_steps}}
 
     def _require_body_pictures(self, subject_id: str, args: dict) -> None:
