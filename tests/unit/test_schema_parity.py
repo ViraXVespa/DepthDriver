@@ -62,5 +62,35 @@ class LoraParity(unittest.TestCase):
         self.assertEqual(types["loras"], {"$ref": "#/$defs/loras"})
 
 
+class FieldAlignmentParity(unittest.TestCase):
+    """#1414: draw_scale, version, and canvas_px/source_px are one
+    field each declared in several schemas. draw_scale is
+    {integer, minimum 1} in type, subject, and export (the exporter
+    emits the record's int — store.py builds it with int(...));
+    version carries the same pattern in scenario, style, and
+    glyphs; canvas_px/source_px carry the same floor in config's
+    export block and style's sizes (see the PR for the shipped-pack
+    inventory behind the floor of 8)."""
+
+    def test_draw_scale_is_identical_in_type_subject_and_export(self):
+        want = {"type": "integer", "minimum": 1}
+        for name in ("type", "subject", "export"):
+            self.assertEqual(schema(name)["properties"]["draw_scale"], want, name)
+
+    def test_version_is_identical_in_scenario_style_and_glyphs(self):
+        versions = [schema(name)["properties"]["version"]
+                    for name in ("scenario", "style", "glyphs")]
+        self.assertEqual(versions[0], versions[1])
+        self.assertEqual(versions[1], versions[2])
+        self.assertEqual(versions[0]["pattern"], r"^[0-9]+(\.[0-9]+)*$")
+
+    def test_canvas_and_source_px_match_between_config_and_style(self):
+        config = schema("config")["properties"]["export"]["properties"]
+        style = schema("style")["properties"]["sizes"]["properties"]
+        for field in ("canvas_px", "source_px"):
+            self.assertEqual(config[field], style[field], field)
+            self.assertEqual(config[field], {"type": "integer", "minimum": 8}, field)
+
+
 if __name__ == "__main__":
     unittest.main()
