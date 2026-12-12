@@ -273,6 +273,9 @@ jobs:
         with:
           name: e2e-shots-minigame
           path: e2e-shots/minigame
+          # The visual record's retention, chosen and pinned (issue #978):
+          # measured 2026-12-12 at 90 days on GitHub's default, now explicit.
+          retention-days: 90
 
   e2e-starter:
     runs-on: ubuntu-latest
@@ -368,3 +371,6 @@ jobs:
         with:
           name: e2e-shots-starter
           path: e2e-shots/starter
+          # The visual record's retention, chosen and pinned (issue #978):
+          # measured 2026-12-12 at 90 days on GitHub's default, now explicit.
+          retention-days: 90
