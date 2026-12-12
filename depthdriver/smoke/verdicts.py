@@ -1331,9 +1331,4 @@ def judge_grid(got, expect, *, planted=None) -> dict:
                 GRID_NOT_PROVEN)
 
 
-JUDGES = {"picture": judge_picture, "tile": judge_tile, "guide": judge_guide,
-          "anim": judge_anim, "mesh": judge_mesh, "inpaint": judge_inpaint,
-          "wangmask": judge_wangmask, "downsheet": judge_sheet,
-          "review": judge_review, "audio": judge_audio, "card": judge_card,
-          "grid": judge_grid}
 GENERIC_NOT_PROVEN = [GENERIC]

@@ -48,7 +48,7 @@ STYLE_PALETTE: tuple[str, ...] = ("#a33b2e", "#c97b2d", "#d9a441", "#7a8450",
                                   "#4f6152", "#5b7a99", "#e8dcc3", "#3a3230")
 
 # The judges whose output is a single comparable picture — the benchmark's
-# unit of comparison. Mirrors the picture family of verdicts.JUDGES.
+# unit of comparison. The picture family of judgeid's judge keyspace.
 PICTURE_JUDGES = ("picture", "tile", "card", "guide", "anim", "denoise")
 
 TASKS = ("make", "style", "tune")
