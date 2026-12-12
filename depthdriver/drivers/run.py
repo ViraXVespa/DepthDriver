@@ -128,7 +128,11 @@ def _ref_record(entry: dict, game) -> dict:
     it (`chose`), with the family and slot for a pool entry, and `via` for
     a rule's (the level whose Situation chose it: "subject" or "type") or
     an association's (the workflow or brick that declared it:
-    "workflow:<id>", "brick:<id>", "brick:<id>/<step>")."""
+    "workflow:<id>", "brick:<id>", "brick:<id>/<step>"). A frame derived
+    from a pooled video (#1213) also carries `derived_from` (the video
+    entry's record path) and `at` (its moment in the video), so the
+    record shows it as what it is — a frame of the named video, not an
+    independent picture."""
     path = str(entry["path"])
     if entry.get("chose") == "style" and Path(path).is_absolute():
         try:
@@ -139,6 +143,9 @@ def _ref_record(entry: dict, game) -> dict:
            "family": entry.get("family"), "slot": entry.get("slot")}
     if entry.get("via"):
         out["via"] = entry["via"]
+    if entry.get("derived_from"):
+        out["derived_from"] = entry["derived_from"]
+        out["at"] = entry.get("at")
     return out
 
 
