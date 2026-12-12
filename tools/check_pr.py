@@ -19,6 +19,12 @@
             selection. The always-run cross-cutting set is pinned to slice
             0, whole and exactly once — see shard_partition.
 
+The unit phase runs one module at a time and prints, for every module,
+its test count and duration, next to the run's selected-vs-full module
+counts — the measurement log issue #859's finding 3 (and the pricing
+requirement on it) asks for, so the affected selection's price, and the
+full suite's on main, are read off the log instead of estimated.
+
 Runs the affected unit tests plus the always-run cross-cutting set
 (tools/affected_tests.py ALWAYS_RUN: the tests whose verdict depends on the
 tree as a whole, which the import-based selection cannot be trusted to
@@ -64,9 +70,11 @@ from __future__ import annotations
 
 import argparse
 import os
+import re
 import subprocess
 import sys
 import tempfile
+import time
 from pathlib import Path
 
 REPO = Path(__file__).resolve().parents[1]
@@ -114,6 +122,39 @@ def wheel_smoke(tmp: Path) -> int:
 
 E2E_NOTICE = ("check_pr: e2e: needed for this change but not run — "
               "pass --e2e to run it locally, or CI will run it")
+
+
+def run_units(modules: list[str]) -> list[str]:
+    """Run the unit phase one module at a time, timing each, and return
+    the failing modules' names.
+
+    Per-module runs are the measurement instrument issue #859's
+    finding 3 (and Vira's pricing requirement on it) asked for: the
+    job log carries every module's duration and test count next to
+    the selected-vs-full counts main() prints, so the price of the
+    selection — and of the full suite on main — is read off the log
+    instead of estimated. A module's failure does not stop the phase
+    (the #997 tally rule): the remaining modules still run, and the
+    caller reports every failing module together at the end."""
+    failures: list[str] = []
+    for module in modules:
+        print(f"== unit module {module}", flush=True)
+        started = time.monotonic()
+        proc = subprocess.run([VENV, "-m", "unittest", module, "-v"],
+                              cwd=REPO, capture_output=True, text=True)
+        elapsed = time.monotonic() - started
+        if proc.stdout:
+            print(proc.stdout, end="", flush=True)
+        if proc.stderr:
+            print(proc.stderr, end="", flush=True)
+        ran = re.search(r"Ran (\d+) tests", proc.stderr or "")
+        count = f"{ran.group(1)} tests, " if ran else ""
+        verdict = "ok" if proc.returncode == 0 else "FAILED"
+        print(f"check_pr: module {module} — {count}{elapsed:.2f}s — {verdict}",
+              flush=True)
+        if proc.returncode != 0:
+            failures.append(module)
+    return failures
 
 
 def _module_weight(module: str) -> int:
@@ -402,9 +443,14 @@ def main(argv: list[str] | None = None) -> int:
         print(f"check_pr: {exc}", file=sys.stderr)
         return 2
     modules = affected_tests.all_test_modules() if args.full else affected_tests.pr_modules(files)
-    unit_step: tuple[str, list[str], dict[str, str] | None] | None = None
+    label = "full suite" if args.full else "affected + always-run cross-cutting"
+    # The selection's size against the whole suite, in every run's log:
+    # half of the measurement issue #859's finding 3 requires (the
+    # other half is run_units' per-module durations).
+    print(f"check_pr: unit selection: {len(modules)} of "
+          f"{len(affected_tests.all_test_modules())} modules ({label})", flush=True)
+    unit_modules: list[str] | None = None
     if modules:
-        label = "full suite" if args.full else "affected + always-run cross-cutting"
         if args.shard is not None:
             index, count = args.shard
             selected = shard_partition(modules, affected_tests.ALWAYS_RUN, count)[index]
@@ -412,18 +458,11 @@ def main(argv: list[str] | None = None) -> int:
                   f"unit modules ({label}); the {count} shards partition the selection, "
                   f"always-run cross-cutting set pinned to shard 0", flush=True)
             if selected:
-                unit_step = (f"unit tests ({label})",
-                             [VENV, "-m", "unittest", *selected, "-v"], None)
+                unit_modules = selected
             else:
                 print("check_pr: this shard holds no unit modules; skipping the unit step")
-        elif args.full:
-            # Unsharded full mode keeps the exact discover invocation it
-            # has always used; sharding is the only path that names modules.
-            unit_step = (f"unit tests ({label})",
-                         [VENV, "-m", "unittest", "discover", "-s", "tests/unit", "-t", ".", "-v"], None)
         else:
-            unit_step = (f"unit tests ({label})",
-                         [VENV, "-m", "unittest", *sorted(modules), "-v"], None)
+            unit_modules = sorted(modules)
     else:
         print("check_pr: no unit tests touch this change; skipping the unit step")
     failures: list[str] = []
@@ -467,12 +506,12 @@ def main(argv: list[str] | None = None) -> int:
                     failures.append("wheel build + install smoke")
                     print("check_pr: FAILED at: wheel build + install smoke",
                           flush=True)
-        if args.only in ("all", "units") and unit_step is not None:
-            name, cmd, env = unit_step
-            print(f"== {name}", flush=True)
-            if run(cmd, env=env):
-                failures.append(name)
-                print(f"check_pr: FAILED at: {name}", flush=True)
+        if args.only in ("all", "units") and unit_modules is not None:
+            print(f"== unit tests ({label})", flush=True)
+            for module in run_units(unit_modules):
+                failures.append(f"unit tests ({label}): {module}")
+                print(f"check_pr: FAILED at: unit tests ({label}): {module}",
+                      flush=True)
         if args.only == "all":
             e2e_chains, e2e_notice = plan_e2e(files, args.e2e,
                                               tmp_path / "starter", tmp_path / "starter-host.toml")

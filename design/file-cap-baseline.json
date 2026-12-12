@@ -430,7 +430,7 @@
   },
   {
     "path": "tools/affected_tests.py",
-    "bytes": 21337
+    "bytes": 24258
   },
   {
     "path": "tools/build_pages_demo.py",
@@ -442,7 +442,7 @@
   },
   {
     "path": "tools/check_pr.py",
-    "bytes": 26512
+    "bytes": 28301
   },
   {
     "path": "tools/claims.py",
