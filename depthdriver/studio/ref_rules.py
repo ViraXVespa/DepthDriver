@@ -13,8 +13,8 @@ from __future__ import annotations
 
 from depthdriver.core import catalog
 from depthdriver.data import (rule_feed, rule_words, set_ref_rules,
-                              subject_ref_rules, type_ref_rules, use_words,
-                              validate_rule)
+                              subject_ref_rules, subject_signatures,
+                              type_ref_rules, use_words, validate_rule)
 from depthdriver.style.compose import PICTURE_KINDS
 
 
@@ -23,7 +23,8 @@ def _shown(backend, doc: dict, rule: dict) -> dict:
     pictures it would feed from this subject's pool right now."""
     feed = rule_feed(backend.store, doc["type"], doc["id"], rule)
     return {"rule": rule,
-            "words": rule_words(backend.game, doc["type"], rule),
+            "words": rule_words(backend.game, doc["type"], rule,
+                                subject_signatures(doc)),
             "fed": [entry["name"] for entry in feed["fed"]],
             "empty": feed["empty"], "missing": feed["missing"]}
 
@@ -77,7 +78,8 @@ def preview_rule(backend, subject_id: str, body: dict) -> dict:
     """
     doc = backend._load(subject_id)
     try:
-        rule = validate_rule(backend.game, doc["type"], body.get("rule"))
+        rule = validate_rule(backend.game, doc["type"], body.get("rule"),
+                             subject_signatures(doc))
     except ValueError as exc:
         return {"error": str(exc)}
     shown = _shown(backend, doc, rule)

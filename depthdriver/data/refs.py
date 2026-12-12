@@ -54,6 +54,14 @@ design prose rewritten, or a primary (identity) reference superseded or
 replaced — stamps every other current entry as predating it, so the
 tree, the needs map and the fill sweep can all say which pictures the
 design has moved past.
+
+Signature expressions (#1215) are the subject-level counterpart of the
+game's families: under Vira's ruling — "core enum plus free-form
+signatures" — the expressions family's slots stay the closed core
+vocabulary, and a subject may declare signature expressions of its own
+in `refs.slots`, free-form names the vocabulary cannot hold. A declared
+signature is a slot of that subject's expressions family for every
+purpose here: filing, the tree, Situations, fills.
 """
 from __future__ import annotations
 
@@ -370,9 +378,13 @@ def _find_entry(doc: dict, name: str) -> dict:
     raise ValueError(f"no ref {name!r} in {doc['id']}'s pool — add it first")
 
 
-def _check_placement(game: Game, type_id: str, family: str | None, slot: str | None) -> None:
+def _check_placement(game: Game, type_id: str, family: str | None, slot: str | None,
+                     signatures: list[dict] | tuple = ()) -> None:
     """A placement must name a real family and slot of the subject's plan:
-    both or neither, the family plans for this type, the slot is in it."""
+    both or neither, the family plans for this type, the slot is in it.
+    A slot of the expressions family may also be one of the subject's own
+    declared signatures (subject_signatures) — free-form by design, where
+    the family's own slots are the closed core the check enforces."""
     if family is None and slot is None:
         return
     if family is None:
@@ -386,9 +398,118 @@ def _check_placement(game: Game, type_id: str, family: str | None, slot: str | N
         raise ValueError(f"no reference family {family!r} — the families are: {known}")
     if fam not in families_for_type(families, type_id):
         raise ValueError(f"the {family} family does not plan for a {type_id}")
-    if slot not in [s["id"] for s in fam.get("slots") or []]:
-        known = ", ".join(s["id"] for s in fam.get("slots") or [])
-        raise ValueError(f"the {family} family has no slot {slot!r} — its slots are: {known}")
+    if slot in [s["id"] for s in fam.get("slots") or []]:
+        return
+    if family == SIGNATURE_FAMILY and slot in [s["id"] for s in signatures]:
+        return
+    known = ", ".join(s["id"] for s in fam.get("slots") or [])
+    raise ValueError(f"the {family} family has no slot {slot!r} — its slots are: {known}")
+
+
+# ---- signature expressions: the subject's own slots (#1215) ---------------------
+#
+# Vira's ruling (on #1215, 2026-12-11): "Core enum plus free-form
+# signatures." The expressions family's declared slots are the core
+# vocabulary — closed, and checked as they always were. Beside them, a
+# subject declares signature expressions of its own: the faces that are
+# *hers* and no one else's, which the core vocabulary cannot name. A
+# signature is free-form by design — its name is checked for shape only,
+# never against the vocabulary — and once declared it is a slot like any
+# other for that subject: portraits file into it, the tree shows it, a
+# Situation can name it. The declaration lives on the record, in
+# `refs.slots` — the block the subject schema has always described as
+# "its own added slots". Only the expressions family takes signatures;
+# every other family's vocabulary stays exactly as its declaration
+# leaves it.
+
+SIGNATURE_FAMILY = "expressions"
+_SLOT_ID = re.compile(r"^[a-z0-9][a-z0-9_-]*$")
+
+
+def subject_signatures(doc: dict) -> list[dict]:
+    """One subject's declared signature expressions, in declaration
+    order: each {family, id, label, words}, family always the
+    expressions family. Read from the record's `refs.slots`; entries of
+    any other shape are not signatures and are left alone."""
+    out = []
+    for entry in _refs_of(doc).get("slots") or []:
+        if not isinstance(entry, dict) or entry.get("family") != SIGNATURE_FAMILY:
+            continue
+        if not isinstance(entry.get("id"), str):
+            continue
+        out.append({"family": SIGNATURE_FAMILY, "id": entry["id"],
+                    "label": str(entry.get("label") or entry["id"]),
+                    "words": str(entry.get("words") or "")})
+    return out
+
+
+def _check_signature(game: Game, type_id: str, slot_id, taken: list[dict]) -> dict:
+    """One signature declaration, judged, or refused in plain words:
+    the name is a slot-shaped word, it is not one of the expressions
+    family's own slots (those are the core, already there), and the
+    subject has not declared it already. The name's *meaning* is never
+    judged — free-form is the point."""
+    if not isinstance(slot_id, str) or not _SLOT_ID.match(slot_id):
+        raise ValueError(f"a signature's name is a word like 'work-mode' or 'kek-laugh' "
+                         f"— got {slot_id!r}")
+    families = load_families(game)
+    fam = family_for(families, SIGNATURE_FAMILY)
+    if fam is None or fam not in families_for_type(families, type_id):
+        raise ValueError(f"the {SIGNATURE_FAMILY} family does not plan for a {type_id}, "
+                         f"so a {type_id} holds no signatures")
+    if slot_id in [s["id"] for s in fam.get("slots") or []]:
+        raise ValueError(f"{slot_id!r} is already one of the {SIGNATURE_FAMILY} family's "
+                         f"own slots — a signature is a name beyond the family's vocabulary")
+    if slot_id in [s["id"] for s in taken]:
+        raise ValueError(f"that signature is already declared — {slot_id!r}")
+    return {"family": SIGNATURE_FAMILY, "id": slot_id}
+
+
+def add_signature(store: Store, type_id: str, subject_id: str, slot_id: str,
+                  label: str | None = None, words: str | None = None,
+                  by: str | None = None) -> dict:
+    """Declare one signature expression of a subject's own: a free-form
+    name beyond the expressions family's core vocabulary, under which
+    the subject's portraits can then be filed like any other slot.
+    Nothing is written on a refusal."""
+    doc = _doc(store, type_id, subject_id)
+    entry = _check_signature(store.game, type_id, slot_id, subject_signatures(doc))
+    if label is not None:
+        if not isinstance(label, str) or not label.strip():
+            raise ValueError("a signature's label is words, or left off")
+        entry["label"] = label.strip()
+    if words is not None:
+        if not isinstance(words, str) or not words.strip():
+            raise ValueError("a signature's words are the fill words, or left off")
+        entry["words"] = words.strip()
+    refs = _refs_of(doc)
+    slots = refs.get("slots")
+    if not isinstance(slots, list):
+        slots = refs["slots"] = []
+    slots.append(entry)
+    _sign(doc, by)
+    return store.save(doc, propagate=False)
+
+
+def remove_signature(store: Store, type_id: str, subject_id: str, slot_id: str,
+                     by: str | None = None) -> dict:
+    """Take one of a subject's signature declarations away. Pictures
+    filed under it stay in the pool; with the declaration gone the plan
+    no longer knows their place, so the tree reads them with the loose
+    pool until they are placed again."""
+    doc = _doc(store, type_id, subject_id)
+    refs = _refs_of(doc)
+    slots = refs.get("slots") or []
+    kept = [e for e in slots if not (isinstance(e, dict)
+                                     and e.get("family") == SIGNATURE_FAMILY
+                                     and e.get("id") == slot_id)]
+    if len(kept) == len(slots):
+        raise ValueError(f"{subject_id} has no signature {slot_id!r} — "
+                         f"its signatures are: "
+                         f"{', '.join(s['id'] for s in subject_signatures(doc)) or 'none'}")
+    refs["slots"] = kept
+    _sign(doc, by)
+    return store.save(doc, propagate=False)
 
 
 def _sign(doc: dict, by: str | None) -> None:
@@ -514,8 +635,12 @@ def ref_tree(store: Store, type_id: str, subject_id: str) -> dict:
     latest settled attempt (from the record's fill history) and its `stale`
     list — the current entries that predate the latest design change, with
     the change's stamp. Each entry says whether its file is there.
-    Emptiness is computed here, never stored, so the tree cannot drift
-    from the pool it describes.
+    The expressions family also carries the subject's own signature
+    slots (#1215), after the family's declared slots and marked as
+    signatures: a signature is the subject's own, so it is never a gap —
+    filled, or proposed like any optional slot. Emptiness is computed
+    here, never stored, so the tree cannot drift from the pool it
+    describes.
     """
     doc = _doc(store, type_id, subject_id)
     refs = _refs_of(doc)
@@ -550,9 +675,14 @@ def ref_tree(store: Store, type_id: str, subject_id: str) -> dict:
     families = []
     counts = {"pool": len(entries), "filled": 0, "gaps": 0, "proposed": 0, "awaiting": 0,
               "stale": 0}
+    signatures = subject_signatures(doc)
     for fam in families_for_type(load_families(store.game), type_id):
         slots = []
-        for slot in fam.get("slots") or []:
+        plan = [dict(s) for s in fam.get("slots") or []]
+        if fam["id"] == SIGNATURE_FAMILY:
+            plan += [{"id": s["id"], "label": s["label"], "words": s["words"],
+                      "signature": True} for s in signatures]
+        for slot in plan:
             held = placed.pop((fam["id"], slot["id"]), [])
             current = [e for e in held if is_current(e)]
             stale = [{"path": e["path"], "since": e["predates_design"]}
@@ -571,10 +701,13 @@ def ref_tree(store: Store, type_id: str, subject_id: str) -> dict:
             else:
                 state = "proposed"
                 counts["proposed"] += 1
-            slots.append({"id": slot["id"], "label": slot.get("label") or slot["id"],
-                          "words": slot.get("words") or "", "core": bool(slot.get("core")),
-                          "state": state, "entries": held, "stale": stale,
-                          "fills": waiting.get(key, []), "attempt": attempts.get(key)})
+            row = {"id": slot["id"], "label": slot.get("label") or slot["id"],
+                   "words": slot.get("words") or "", "core": bool(slot.get("core")),
+                   "state": state, "entries": held, "stale": stale,
+                   "fills": waiting.get(key, []), "attempt": attempts.get(key)}
+            if slot.get("signature"):
+                row["signature"] = True
+            slots.append(row)
         families.append({"id": fam["id"], "label": fam.get("label") or fam["id"],
                          "about": fam.get("about") or "", "slots": slots})
     # Placements the current plan no longer knows (a family file changed
@@ -614,11 +747,13 @@ def run_pool(store: Store, type_id: str, subject_id: str) -> list[dict]:
     return out
 
 
-def _family_entries(pool: list[dict], fam: dict) -> list[dict]:
+def _family_entries(pool: list[dict], fam: dict, extra: list[dict] | tuple = ()) -> list[dict]:
     """One family's entries from a read pool, in the plan's own order: the
-    family's slots in declaration order, pool order within a slot."""
+    family's slots in declaration order, pool order within a slot — then
+    any extra slots the subject's own declarations add (its signature
+    expressions, for the expressions family), in declaration order."""
     out = []
-    for slot in fam.get("slots") or []:
+    for slot in list(fam.get("slots") or []) + list(extra):
         out.extend(e for e in pool if e["family"] == fam["id"] and e["slot"] == slot["id"])
     return out
 
@@ -659,9 +794,15 @@ def _named(pool: list[dict], name: str) -> dict | None:
 WHEN_KEYS = ("step", "kind", "workflow")
 
 
-def _check_use_name(game: Game, type_id: str, name: str) -> None:
+def _check_use_name(game: Game, type_id: str, name: str,
+                    signatures: list[dict] | tuple = ()) -> None:
     """One `use` name must be a family that plans for this type, or a slot
-    of one, written `family` or `family/slot`. Plain-words refusals."""
+    of one, written `family` or `family/slot`. Plain-words refusals.
+    A slot of the expressions family may also be one of the subject's own
+    declared signatures, when the subject is in hand (its own rules);
+    a type's rules are judged without a subject, so a signature name is
+    refused there — a type rule speaks for every subject of the type,
+    and a signature belongs to one."""
     if not isinstance(name, str) or not name.strip() or name.strip() != name:
         raise ValueError(f"a Situation's use names are words like 'expressions' or "
                          f"'expressions/laughing' — got {name!r}")
@@ -674,18 +815,23 @@ def _check_use_name(game: Game, type_id: str, name: str) -> None:
     if fam not in families_for_type(families, type_id):
         raise ValueError(f"the {family} family does not plan for a {type_id}")
     if slot and slot not in [s["id"] for s in fam.get("slots") or []]:
+        if family == SIGNATURE_FAMILY and slot in [s["id"] for s in signatures]:
+            return
         known = ", ".join(s["id"] for s in fam.get("slots") or [])
         raise ValueError(f"the {family} family has no slot {slot!r} — its slots are: {known}")
 
 
-def validate_rule(game: Game, type_id: str, rule) -> dict:
+def validate_rule(game: Game, type_id: str, rule,
+                  signatures: list[dict] | tuple = ()) -> dict:
     """One selection rule, checked and normalised, or refused in plain words.
 
     The shape: {"when": {...}, "use": [...]}. The `when` names at least one
     of a step of the type, a kind of run, or a workflow — a Situation with
     no when would fire on every run, and the game default already speaks
     for every run. The `use` names at least one family or slot of the
-    subject's plan. Nothing else rides on a rule.
+    subject's plan. Nothing else rides on a rule. `signatures` is the
+    subject's declared signature expressions, when the rule is the
+    subject's own; a type's rules are validated without them.
     """
     if not isinstance(rule, dict):
         raise ValueError("a Situation is an object with a when and a use")
@@ -722,7 +868,7 @@ def validate_rule(game: Game, type_id: str, rule) -> dict:
         raise ValueError("a Situation needs a use — name at least one family or slot of the pool "
                          "it feeds, like 'expressions' or 'expressions/laughing'")
     for name in use:
-        _check_use_name(game, type_id, name)
+        _check_use_name(game, type_id, name, signatures)
     return {"when": out_when, "use": [str(n) for n in use]}
 
 
@@ -753,24 +899,32 @@ def rule_matches(rule: dict, situation: dict | None) -> bool:
     return all(situation.get(key) == value for key, value in when.items())
 
 
-def _resolve_use(pool: list[dict], families: dict, type_id: str, name: str):
+def _resolve_use(pool: list[dict], families: dict, type_id: str, name: str,
+                 signatures: list[dict] | tuple = ()):
     """One `use` name against a read pool: (entries, problem). A family
     resolves to its entries in plan order; a slot to its entries in pool
     order. A name the plan no longer knows resolves to nothing with the
     problem in words — assembly warns and carries on, because a game edit
-    that renamed a family must not break every run the rule touches."""
+    that renamed a family must not break every run the rule touches.
+    The subject's declared signatures are part of its plan here: a
+    signature slot resolves to its entries, and the expressions family
+    whole includes them, after the family's own slots."""
     family, _, slot = str(name).partition("/")
     fam = family_for(families, family)
     if fam is None or fam not in families_for_type(families, type_id):
         return [], f"the {family} family, which the plan no longer has for a {type_id}"
     if slot:
-        if slot not in [s["id"] for s in fam.get("slots") or []]:
+        if slot not in [s["id"] for s in fam.get("slots") or []] \
+                and not (family == SIGNATURE_FAMILY
+                         and slot in [s["id"] for s in signatures]):
             return [], f"the {family}/{slot} slot, which the plan no longer has"
         return [e for e in pool if e["family"] == family and e["slot"] == slot], None
-    return _family_entries(pool, fam), None
+    extra = signatures if family == SIGNATURE_FAMILY else ()
+    return _family_entries(pool, fam, extra), None
 
 
-def rule_entries(pool: list[dict], families: dict, type_id: str, rule: dict):
+def rule_entries(pool: list[dict], families: dict, type_id: str, rule: dict,
+                 signatures: list[dict] | tuple = ()):
     """What one matching rule feeds, in its `use` order: (entries, warnings).
 
     An entry whose file is not there is skipped with a warning, as the
@@ -780,7 +934,7 @@ def rule_entries(pool: list[dict], families: dict, type_id: str, rule: dict):
     out: list[dict] = []
     warnings: list[str] = []
     for name in rule.get("use") or []:
-        entries, problem = _resolve_use(pool, families, type_id, name)
+        entries, problem = _resolve_use(pool, families, type_id, name, signatures)
         if problem:
             warnings.append(f"a Situation names {problem}, so that part fed nothing")
             continue
@@ -802,12 +956,13 @@ def rule_feed(store: Store, type_id: str, subject_id: str, rule: dict) -> dict:
     itself, never promised from the rule's shape alone."""
     pool = run_pool(store, type_id, subject_id)
     families = load_families(store.game)
+    signatures = subject_signatures(_doc(store, type_id, subject_id))
     fed: list[dict] = []
     seen: set[str] = set()
     empty: list[str] = []
     missing: list[str] = []
     for name in rule.get("use") or []:
-        entries, problem = _resolve_use(pool, families, type_id, name)
+        entries, problem = _resolve_use(pool, families, type_id, name, signatures)
         if problem:
             empty.append(str(name))
             continue
@@ -840,8 +995,11 @@ def _kind_words(kind: str) -> str:
     return words
 
 
-def use_words(game: Game, type_id: str, name: str) -> str:
-    """One `use` name in words: the family's label, or family — slot."""
+def use_words(game: Game, type_id: str, name: str,
+              signatures: list[dict] | tuple = ()) -> str:
+    """One `use` name in words: the family's label, or family — slot.
+    A signature slot reads with the label the subject declared for it,
+    when the subject's declarations are in hand."""
     family, _, slot = str(name).partition("/")
     families = load_families(game)
     fam = family_for(families, family)
@@ -853,10 +1011,15 @@ def use_words(game: Game, type_id: str, name: str) -> str:
     for s in fam.get("slots") or []:
         if s["id"] == slot:
             return f"{label} — {s.get('label') or slot}"
+    if family == SIGNATURE_FAMILY:
+        for s in signatures:
+            if s["id"] == slot:
+                return f"{label} — {s['label']}"
     return f"{label} — {slot}"
 
 
-def rule_words(game: Game, type_id: str, rule: dict) -> str:
+def rule_words(game: Game, type_id: str, rule: dict,
+               signatures: list[dict] | tuple = ()) -> str:
     """One rule read in plain words, the sentence the studio shows and the
     CLI prints: "When the run is the Portrait step, use Expressions, then
     Identity." Total — a rule whose names the plan no longer knows still
@@ -870,7 +1033,8 @@ def rule_words(game: Game, type_id: str, rule: dict) -> str:
     if when.get("workflow"):
         wf = catalog.workflow(str(when["workflow"]))
         parts.append(f"the run uses the {(wf or {}).get('label') or when['workflow']} workflow")
-    uses = ", then ".join(use_words(game, type_id, n) for n in rule.get("use") or [])
+    uses = ", then ".join(use_words(game, type_id, n, signatures)
+                          for n in rule.get("use") or [])
     return f"When {' and '.join(parts)}, use {uses}."
 
 
@@ -1092,12 +1256,13 @@ def _resolve_association(store: Store, type_id: str, subject_id: str, assoc: dic
     name = assoc.get("name") or "an association"
     pool = run_pool(store, type_id, subject_id)
     families = load_families(game)
+    signatures = subject_signatures(_doc(store, type_id, subject_id))
     entries: list[dict] = []
     empty: list[str] = []
     missing: list[str] = []
     warnings: list[str] = []
     for use in decl.get("families") or []:
-        resolved, problem = _resolve_use(pool, families, type_id, str(use))
+        resolved, problem = _resolve_use(pool, families, type_id, str(use), signatures)
         if problem:
             warnings.append(f"{name} names {problem}, so that part fed nothing")
             empty.append(str(use))
@@ -1308,12 +1473,13 @@ def assemble_refs(store: Store, type_id: str, subject_id: str, style_refs,
     rule_warnings: list[str] = []
     if situation:
         families = load_families(store.game)
+        signatures = subject_signatures(_doc(store, type_id, subject_id))
         for via, rules in (("subject", subject_ref_rules(store, type_id, subject_id)),
                            ("type", type_ref_rules(store.game, type_id))):
             for rule in rules:
                 if not rule_matches(rule, situation):
                     continue
-                entries, warnings = rule_entries(pool, families, type_id, rule)
+                entries, warnings = rule_entries(pool, families, type_id, rule, signatures)
                 rule_warnings += warnings
                 ruled += [(entry, via) for entry in entries]
 
@@ -1446,7 +1612,7 @@ def add_ref(store: Store, type_id: str, subject_id: str, source,
     doc = _doc(store, type_id, subject_id)
     if source_kind not in SOURCES:
         raise ValueError(f"a ref's source is one of {', '.join(SOURCES)}")
-    _check_placement(store.game, type_id, family, slot)
+    _check_placement(store.game, type_id, family, slot, subject_signatures(doc))
     src = Path(source)
     if not src.is_file():
         raise ValueError(f"no picture at {source}")
@@ -1548,7 +1714,7 @@ def place_ref(store: Store, type_id: str, subject_id: str, name: str,
     superseded out of is current again.
     """
     doc = _doc(store, type_id, subject_id)
-    _check_placement(store.game, type_id, family, slot)
+    _check_placement(store.game, type_id, family, slot, subject_signatures(doc))
     entry = _find_entry(doc, name)
     if family is None:
         entry.pop("family", None)
@@ -1603,13 +1769,14 @@ def set_ref_rules(store: Store, type_id: str, subject_id: str, rules,
     doc = _doc(store, type_id, subject_id)
     if not isinstance(rules, list):
         raise ValueError("Situations are a list of rules")
-    checked = [validate_rule(store.game, type_id, rule) for rule in rules]
+    signatures = subject_signatures(doc)
+    checked = [validate_rule(store.game, type_id, rule, signatures) for rule in rules]
     seen: set[str] = set()
     for rule in checked:
         key = repr(sorted(rule["when"].items())) + "|" + ",".join(rule["use"])
         if key in seen:
             raise ValueError(f"that Situation is already in the list — "
-                             f"{rule_words(store.game, type_id, rule)}")
+                             f"{rule_words(store.game, type_id, rule, signatures)}")
         seen.add(key)
     refs = _refs_of(doc)
     refs["ref_rules"] = checked
@@ -1975,7 +2142,7 @@ def fill_targets(store: Store, type_id: str, subject_id: str,
 
     if only:
         for name in only:
-            _check_use_name(store.game, type_id, str(name))
+            _check_use_name(store.game, type_id, str(name), subject_signatures(doc))
             family, _, slot = str(name).partition("/")
             if slot:
                 offer(family, slot, "you named it for this run", explicit=True)
@@ -1991,7 +2158,7 @@ def fill_targets(store: Store, type_id: str, subject_id: str,
     for _via, rules in (("subject", subject_ref_rules(store, type_id, subject_id)),
                         ("type", type_ref_rules(store.game, type_id))):
         for rule in rules:
-            words = rule_words(store.game, type_id, rule)
+            words = rule_words(store.game, type_id, rule, subject_signatures(doc))
             for name in rule.get("use") or []:
                 family, _, slot = str(name).partition("/")
                 if slot:
@@ -2033,7 +2200,7 @@ def record_fill(store: Store, type_id: str, subject_id: str, fill: dict,
     judged like any placement; nothing is written on a refusal."""
     doc = _doc(store, type_id, subject_id)
     family, slot, state = fill.get("family"), fill.get("slot"), fill.get("state")
-    _check_placement(store.game, type_id, family, slot)
+    _check_placement(store.game, type_id, family, slot, subject_signatures(doc))
     if state not in FILL_STATES:
         raise ValueError(f"a fill stands as one of {', '.join(FILL_STATES)} — got {state!r}")
     entry: dict = {"family": family, "slot": slot, "state": state, "at": now()}
@@ -2087,7 +2254,8 @@ def approve_fill(store: Store, type_id: str, subject_id: str, name: str,
     replacement."""
     doc = _doc(store, type_id, subject_id)
     fill = _find_proposed_fill(doc, name)
-    _check_placement(store.game, type_id, fill["family"], fill["slot"])
+    _check_placement(store.game, type_id, fill["family"], fill["slot"],
+                     subject_signatures(doc))
     path = str(fill.get("path") or "")
     if not path or not _abs(store, path).is_file():
         raise ValueError(f"the fill for {fill['family']}/{fill['slot']} names a picture "

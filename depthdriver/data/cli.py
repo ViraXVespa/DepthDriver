@@ -21,14 +21,17 @@ from depthdriver.config.host import load_host
 from depthdriver.catalog.bricks import resolve_brick
 from depthdriver.core import catalog
 from depthdriver.data import (LORE_EXTS, SOURCES, add_link, add_pair_record, add_ref,
-                              add_ref_rule, all_associations, approve_fill, association_feed,
+                              add_ref_rule, add_signature, all_associations, approve_fill,
+                              association_feed,
                               association_words, brick_ref_declaration, create_subject,
                               families_with_origin, find,
                               find_links, find_pair_records, get, graph, lift_facet_refs,
                               linked_flags, place_ref, ref_tree, reject_fill, remove_family,
-                              remove_pair_record, remove_ref, remove_ref_rule, rule_feed,
+                              remove_pair_record, remove_ref, remove_ref_rule,
+                              remove_signature, rule_feed,
                               rule_words, seed_ref, set_family, set_field,
-                              subject_fills, subject_ref_rules, tag_pool, type_ref_rules,
+                              subject_fills, subject_ref_rules, subject_signatures,
+                              tag_pool, type_ref_rules,
                               update_link, upload_lore, use_words,
                               workflow_ref_declaration, write_data_export)
 from depthdriver.data.progression import load_progression
@@ -494,10 +497,11 @@ def _show_tree(tree: dict) -> None:
     for fam in tree["families"]:
         print(f"  {fam['label']}")
         for slot in fam["slots"]:
+            label = slot["label"] + (" (signature)" if slot.get("signature") else "")
             if slot["state"] == "filled":
                 current = [e for e in slot["entries"] if not e.get("superseded")]
                 names = ", ".join(Path(e["path"]).name for e in current)
-                print(f"    {slot['label']}: {names}")
+                print(f"    {label}: {names}")
                 for e in current:
                     if e.get("predates_design"):
                         print(f"      ({Path(e['path']).name} predates the design "
@@ -505,11 +509,11 @@ def _show_tree(tree: dict) -> None:
             elif slot["state"] == "awaiting":
                 waiting = slot["fills"][0]
                 name = Path(waiting["path"]).name if waiting.get("path") else "a fill"
-                print(f"    {slot['label']}: a generated fill waits for your word ({name})")
+                print(f"    {label}: a generated fill waits for your word ({name})")
             elif slot["state"] == "gap":
-                print(f"    {slot['label']}: gap — nothing there yet")
+                print(f"    {label}: gap — nothing there yet")
             else:
-                print(f"    {slot['label']}: proposed")
+                print(f"    {label}: proposed")
             for e in slot["entries"]:
                 if e.get("superseded"):
                     print(f"      (superseded: {Path(e['path']).name} — replaced by "
@@ -604,6 +608,39 @@ def cmd_refs_seed(args) -> int:
         print(json.dumps(doc["refs"], indent=1))
         return 0
     print(f"{type_id}/{subject_id}'s sample source is now {doc['refs']['sample']}")
+    return 0
+
+
+def cmd_refs_signature_add(args) -> int:
+    try:
+        type_id, subject_id = _split(args.subject)
+        doc = add_signature(_store(args), type_id, subject_id, args.name,
+                            label=args.label, words=args.words, by=args.by)
+    except ValueError as exc:
+        print(f"{NAME}: {exc}")
+        return 1
+    if args.json:
+        print(json.dumps(doc["refs"], indent=1))
+        return 0
+    declared = subject_signatures(doc)[-1]
+    print(f"{type_id}/{subject_id} now has the signature expression "
+          f"{declared['id']!r} ({declared['label']}) — file its portraits with "
+          f"refs-add --family expressions --slot {declared['id']}")
+    return 0
+
+
+def cmd_refs_signature_remove(args) -> int:
+    try:
+        type_id, subject_id = _split(args.subject)
+        doc = remove_signature(_store(args), type_id, subject_id, args.name, by=args.by)
+    except ValueError as exc:
+        print(f"{NAME}: {exc}")
+        return 1
+    if args.json:
+        print(json.dumps(doc["refs"], indent=1))
+        return 0
+    print(f"removed the signature expression {args.name!r} from {type_id}/{subject_id} — "
+          f"pictures filed under it read with the loose pool now")
     return 0
 
 
@@ -1341,6 +1378,22 @@ def add_parser(sub) -> None:
     rs.add_argument("--by", help="who wrote it (default: [me] name in the host file)")
     rs.add_argument("--json", action="store_true", help="print the record's refs")
     rs.set_defaults(fn=cmd_refs_seed)
+    rsg = d.add_parser("refs-signature-add", help="declare one signature expression of a subject's own: a free-form name beyond the expressions family's core vocabulary, under which its portraits can then be filed (refs-add --family expressions --slot <name>)")
+    rsg.add_argument("subject", help="the subject, as type/id")
+    rsg.add_argument("name", help="the signature's name, a word like work-mode or kek-laugh")
+    rsg.add_argument("--label", help="the signature's label, as the tree shows it (default: the name)")
+    rsg.add_argument("--words", help="the fill words a generated fill for the signature is made from")
+    rsg.add_argument("--game", default=argparse.SUPPRESS)
+    rsg.add_argument("--by", help="who wrote it (default: [me] name in the host file)")
+    rsg.add_argument("--json", action="store_true", help="print the record's refs")
+    rsg.set_defaults(fn=cmd_refs_signature_add)
+    rsr = d.add_parser("refs-signature-remove", help="take one of a subject's signature declarations away (pictures filed under it stay in the pool and read with the loose pool)")
+    rsr.add_argument("subject", help="the subject, as type/id")
+    rsr.add_argument("name", help="the signature's name")
+    rsr.add_argument("--game", default=argparse.SUPPRESS)
+    rsr.add_argument("--by", help="who wrote it (default: [me] name in the host file)")
+    rsr.add_argument("--json", action="store_true", help="print the record's refs")
+    rsr.set_defaults(fn=cmd_refs_signature_remove)
     rfs = d.add_parser("refs-families", help="show the reference families in force: the shipped set and this game's own declarations, each with where it comes from")
     rfs.add_argument("--game", default=argparse.SUPPRESS)
     rfs.add_argument("--json", action="store_true", help="print the families as data")
