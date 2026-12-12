@@ -275,6 +275,13 @@ class SetupCli(unittest.TestCase):
         self.assertEqual(set(fetches), {"krea2_turbo_fp8_scaled.safetensors", "qwen3vl_4b_fp8_scaled.safetensors", "qwen_image_vae.safetensors"})
         self.assertEqual(code, 0, out)
 
+    def test_zero_and_negative_picks_download_nothing(self):
+        for answer in ("0", "-1", "1,-2"):
+            code, out, host, fetches = self.run_setup(["--interactive"], 16, answers=["3", answer])
+            self.assertEqual(fetches, [], answer)
+            self.assertIn("That list does not parse", out)
+            self.assertEqual(code, 1, answer)
+
 
 if __name__ == "__main__":
     unittest.main()
