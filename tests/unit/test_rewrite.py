@@ -207,6 +207,24 @@ class TestToolsAndOps(unittest.TestCase):
             self.assertEqual(res["kind"], "wang-corner-16")
             self.assertTrue(res["check"]["ok"])
 
+    def test_a_refused_map_is_a_failed_check(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            src = Path(tmp) / "dot.png"
+            Image.new("RGB", (1, 1), (0, 0, 0)).save(src)
+            text, err = cli("marching", str(src), "--json", expect=1)
+            res = json.loads(text)
+            self.assertFalse(res["ok"])
+            self.assertIn("at least 2", res["message"])
+            self.assertNotIn("Traceback", err)
+            from unittest.mock import patch
+            with patch("depthdriver.imaging.rewrite.apply_brick",
+                       side_effect=ValueError("the brick cannot run on this map")):
+                text, err = cli("rewrite", str(src), "--brick", "layout-connect", "--json", expect=1)
+            res = json.loads(text)
+            self.assertFalse(res["ok"])
+            self.assertIn("cannot run", res["message"])
+            self.assertNotIn("Traceback", err)
+
     def test_the_ops_are_registered(self):
         from depthdriver.ops.core import builtin_ops
         ops = builtin_ops()
