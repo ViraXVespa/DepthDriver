@@ -103,11 +103,20 @@ MESH_ONE_BODY_NOT_PROVEN = [
     "Whether the one piece is shaped like the subject — the check counts connected pieces and their sizes, not the body's proportions.",
 ]
 # The one-body line for workflow mesh cases: the largest connected piece
-# must hold at least this share of the vertices the faces use — the same
-# line mesh/glb.analyse draws (its min_share default). A body with a
-# small detached speck above the line passes, the way the checker reads
-# it; a mesh split into comparable pieces fails.
-ONE_BODY_MIN_SHARE = 0.6
+# must hold at least this share of the vertices the faces use. The
+# scenarios promise "no extra bodies", and a detached piece holding more
+# than a tenth of the body is a body, not the "small detached speck" the
+# old 0.6 line's comment claimed to tolerate — at 0.6 a second piece of
+# 39% passed (issue #1077). The line now sits at nine-tenths: the honest
+# outputs the suite measures (its fake mesh outputs) read 1.0, and the
+# two-piece report the mesh-check judge pins as honest (issue #1072)
+# reads 0.97, so the line passes real one-body output with margin while
+# a comparable second piece fails by name. This is the smoke verdict's
+# own line, deliberately stricter than mesh/glb.analyse's min_share
+# default: that default is the meshset analysis's bar, a different
+# consumer with its own claim, and the two no longer pretend to be one
+# line.
+ONE_BODY_MIN_SHARE = 0.9
 # What a refine verdict still does not prove, on top of the mesh
 # lists: the before/after read measures that the shape moved and
 # stayed the fed body's size, never that it moved toward the
