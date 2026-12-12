@@ -145,6 +145,25 @@ class TestBrickRegistry(unittest.TestCase):
             self.assertEqual(found["bricks"][0]["source"], "game")
             self.assertEqual(found["bricks"][0]["version"], "2.0.0")
 
+    def test_a_document_id_that_differs_from_the_folder_is_broken(self):
+        # Listing the document id would offer a brick resolve_brick cannot
+        # load: it looks the brick up by the folder name, then refuses the
+        # mismatch. The builtin of that id still fills in.
+        with tempfile.TemporaryDirectory() as tmp, tempfile.TemporaryDirectory() as builtin:
+            self._brick(builtin, "paperdoll/brick.yaml",
+                        {"schema": NEW_SCHEMA, "id": "paperdoll", "version": "1.0.0", "label": "Built-in"})
+            self._brick(tmp, "depthdriver/bricks/renamed/brick.yaml",
+                        {"schema": NEW_SCHEMA, "id": "paperdoll", "version": "2.0.0", "label": "Mislabeled"})
+            with mock.patch.object(bricks, "shared", return_value=Path(builtin)):
+                found = bricks.list_bricks(tmp)
+                got = bricks.resolve_brick(tmp, "paperdoll")
+            self.assertEqual([b["id"] for b in found["bricks"]], ["paperdoll"])
+            self.assertEqual(found["bricks"][0]["source"], "builtin")
+            self.assertEqual(found["broken"][0]["path"], "depthdriver/bricks/renamed/brick.yaml")
+            self.assertIn("paperdoll", found["broken"][0]["problem"])
+            self.assertIn("renamed", found["broken"][0]["problem"])
+            self.assertEqual(got["_source"], "builtin")
+
 
 class TestIncludeExpansion(unittest.TestCase):
     """A type's `include:` lines expand into steps at load (bricks.md §1.3)."""
