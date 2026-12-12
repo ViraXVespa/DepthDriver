@@ -114,6 +114,15 @@ prompts:
 - {prompt: "Transcribe this ingested audio source: run its transcript step so its speech lands on the record as timestamped, citable segments", type: should, expect: [audio_transcribe]}
 - {prompt: "Take the voice embedding of this ingested audio source: run its embedding step so a speaker embedding of its speech lands on the record, with the embedder that produced it named", type: should, expect: [audio_embed]}
 - {prompt: "Check whether this take is the same voice as the profile built from these enrolment spans: publish its cosine to the centroid and to the least-similar enrolment span", type: should, expect: [audio_voicecheck]}
+# ---- should: a subject's voice block --------------------------------------
+- {prompt: "Show me this subject's voice block: its voice references and their seats, the ones predating a design change, and its voice profile", type: should, expect: [voice]}
+- {prompt: "Seat this cited span of ingested audio as a voice reference on the subject, in its enrolment anchor slot", type: should, expect: [voice_add]}
+- {prompt: "Build this subject's voice profile from its current enrolment references and store it proposed, with the embedder named", type: should, expect: [voice_profile]}
+- {prompt: "Confirm this subject's proposed voice profile as its enrolment anchor, under my name", type: should, expect: [voice_confirm]}
+- {prompt: "Record a recast on this subject's voice: the voice has been recast, so its references predate the change and its profile stands proposed again", type: should, expect: [voice_recast]}
+- {prompt: "Show this subject's voice Situations: each rule in words, with the voice references it would feed right now", type: should, expect: [voice_rules]}
+- {prompt: "Add a voice Situation to this subject: when the run matches, feed it the enrolment references", type: should, expect: [voice_rule_add]}
+- {prompt: "Take this voice Situation off the subject, by the number the rule list shows", type: should, expect: [voice_rule_remove]}
 # ---- should: the server itself --------------------------------------------
 - {prompt: "Which checkout is this MCP server running from, and has the checkout moved since the server started?", type: should, expect: [server_info]}
 - {prompt: "What version of DepthDriver is this server process, and which Python interpreter is it running under?", type: should, expect: [server_info]}
