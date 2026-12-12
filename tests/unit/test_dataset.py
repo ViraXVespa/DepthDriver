@@ -153,6 +153,48 @@ class DatasetExport(unittest.TestCase):
         self.assertEqual((folder / "manifest.json").read_bytes(), first)
         self.assertTrue(stray.is_file())
 
+    def test_rerun_still_cleans_its_own_stale_files(self):
+        # The cleanup's legitimate shapes: a bare file and a mask under
+        # masks/ — both are still replaced on a rerun.
+        folder, _ = write_dataset(self.store)
+        stale_pic = folder / "stale-old.png"
+        stale_pic.write_bytes(b"old")
+        stale_mask = folder / "masks" / "stale-old.png"
+        stale_mask.write_bytes(b"old")
+        manifest = json.loads((folder / "manifest.json").read_text(encoding="utf-8"))
+        manifest["entries"].append({"file": "stale-old.png", "caption_file": "stale-old.txt",
+                                    "mask": "masks/stale-old.png"})
+        (folder / "manifest.json").write_text(json.dumps(manifest), encoding="utf-8")
+        write_dataset(self.store)
+        self.assertFalse(stale_pic.exists())
+        self.assertFalse(stale_mask.exists())
+
+    def test_rerun_refuses_a_manifest_naming_a_file_outside_the_folder(self):
+        # Issue #1353: the stale-file cleanup unlinked whatever the
+        # previous manifest named — folder / "../../x" escapes the
+        # folder, so a manifest DepthDriver did not write could delete
+        # files anywhere. It refuses in plain words now, and the named
+        # file is untouched.
+        folder, _ = write_dataset(self.store)
+        victim = folder.parent / "victim.txt"
+        victim.write_text("not the dataset's", encoding="utf-8")
+        manifest = json.loads((folder / "manifest.json").read_text(encoding="utf-8"))
+        manifest["entries"] = [{"file": "../victim.txt"}]
+        (folder / "manifest.json").write_text(json.dumps(manifest), encoding="utf-8")
+        with self.assertRaisesRegex(ValueError, "refusing to delete outside"):
+            write_dataset(self.store)
+        self.assertTrue(victim.is_file())
+
+    def test_rerun_refuses_a_manifest_with_a_malformed_entry(self):
+        # Issue #1353: a non-object entry crashed with AttributeError,
+        # which the CLI let traceback; it refuses in plain words now.
+        folder, _ = write_dataset(self.store)
+        manifest = json.loads((folder / "manifest.json").read_text(encoding="utf-8"))
+        manifest["entries"] = ["not-an-object"]
+        (folder / "manifest.json").write_text(json.dumps(manifest), encoding="utf-8")
+        with self.assertRaisesRegex(ValueError, "not an object"):
+            write_dataset(self.store)
+
     def test_no_trigger_and_resolution_cap(self):
         folder, doc = write_dataset(self.store, resolution=512, no_trigger=True)
         self.assertIsNone(doc["trigger"])
