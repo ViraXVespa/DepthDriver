@@ -3538,6 +3538,19 @@ class TerritoryCaseTests(unittest.TestCase):
     the preview and judge as they now stand. The old value is
     kept below as PRE_1235_ACTION_FINGERPRINTS so that read is
     pinned too.
+
+    Another move is two cases', and it is the mesh judge's new
+    appendage read that moved (issue #1007). The judge now reads
+    a mesh's mid-height width against its upper body whether or
+    not the asset lists measures — a sheet or train fused to a
+    body is one piece with it and passed every gate that ran,
+    and a subject listing no measures had no silhouette read of
+    any kind standing between it and a keep. The mesh judge
+    reaches that read, so action:body and action:smooth moved
+    and no other baseline case did. Entries the laptop recorded
+    under the old ones read stale and are owed one re-run under
+    the judge as it now stands. The old values are kept below
+    as PRE_1007_ACTION_FINGERPRINTS so that read is pinned too.
     """
 
     PIECE_ID = "action:generate@customization/piece"
@@ -3669,10 +3682,10 @@ class TerritoryCaseTests(unittest.TestCase):
         'action:variant': 'e5f2c7930c9cc961',
         'action:tile': 'd0047ae3035fe20a',
         'action:wang': '5da59e07e65444bb',
-        'action:body': '16f5dee214fdb195',
+        'action:body': 'fe96d108408b6e63',
         'action:sound': '102106fbe3a9135e',
         'action:preview': '98979b19f2aa43f7',
-        'action:smooth': '0782ea0e616e424f',
+        'action:smooth': '90248a0b87f5079b',
         'action:flatanim': '2c2fc07bcba02bc4',
         'action:cutout': '48cadd9e042fc294',
         'action:i2v': '4b522dc2b150d2be',
@@ -4190,6 +4203,17 @@ class TerritoryCaseTests(unittest.TestCase):
         'action:material-maps': '35c0d2a0203b7b23',
     }
 
+    # The fingerprints action:body and action:smooth carried until
+    # the mesh judge learned to read a mesh's mid-height flare
+    # whether or not the asset lists measures (issue #1007). The
+    # mesh judge reaches that read. Entries the laptop recorded
+    # under these read stale and are owed one re-run under the
+    # judge as it now stands.
+    PRE_1007_ACTION_FINGERPRINTS = {
+        'action:body': '16f5dee214fdb195',
+        'action:smooth': '0782ea0e616e424f',
+    }
+
     def setUp(self):
         self.cases = cases_mod.derive_cases()
         self.by_id = {c.id: c for c in self.cases}
@@ -4329,6 +4353,20 @@ class TerritoryCaseTests(unittest.TestCase):
         (issue #1230) read stale: the card judge's code is part of
         the fingerprint, and that code moved."""
         old = self.PRE_1230_ACTION_FINGERPRINTS
+        doc = {"schema": ledger_mod.SCHEMA, "cases": {
+            case_id: self._entry(fp, "pass") for case_id, fp in old.items()}}
+        self.assertEqual(ledger_mod.validate_doc(doc), [])
+        cov = coverage_mod.coverage(doc)
+        for case_id in old:
+            self.assertEqual(cov["cases"][case_id], "stale", case_id)
+
+    def test_entries_recorded_before_the_1007_appendage_read_stale(self):
+        """action:body and action:smooth entries from before the
+        mesh judge learned to read a mesh's mid-height flare
+        whether or not the asset lists measures (issue #1007)
+        read stale: the mesh judge's code is part of the
+        fingerprint, and that code moved."""
+        old = self.PRE_1007_ACTION_FINGERPRINTS
         doc = {"schema": ledger_mod.SCHEMA, "cases": {
             case_id: self._entry(fp, "pass") for case_id, fp in old.items()}}
         self.assertEqual(ledger_mod.validate_doc(doc), [])
