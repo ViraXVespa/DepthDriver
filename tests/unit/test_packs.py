@@ -1,3 +1,4 @@
+from tests.helpers import TempDirCase
 """Style packs: contributable presets the style lock builds on (dd.style/1)."""
 import json
 import shutil
@@ -123,14 +124,11 @@ class TestPackFiles(unittest.TestCase):
         self.assertTrue(any("not in the pack's folder" in p for p in packs.validate_pack(pack)))
 
 
-class TestPackGameIntegration(unittest.TestCase):
+class TestPackGameIntegration(TempDirCase):
     def setUp(self):
-        self.tmp = tempfile.TemporaryDirectory()
-        self.root = Path(self.tmp.name) / "game"
+        super().setUp()
+        self.root = Path(self.td.name) / "game"
         shutil.copytree(FIXTURE, self.root)
-
-    def tearDown(self):
-        self.tmp.cleanup()
 
     def test_pack_merges_into_style_and_export(self):
         set_style_pack(self.root, "pixel-art@1")
@@ -256,19 +254,16 @@ class TestPackGameIntegration(unittest.TestCase):
         self.assertEqual(chain.check_chains(game), [])
 
 
-class TestPackStepsInThePlan(unittest.TestCase):
+class TestPackStepsInThePlan(TempDirCase):
     """Pack steps are steps in flow.plan and the subject step list: they gate like
     any step, and a subject's own edits can name them."""
 
     def setUp(self):
-        self.tmp = tempfile.TemporaryDirectory()
-        self.root = Path(self.tmp.name) / "game"
+        super().setUp()
+        self.root = Path(self.td.name) / "game"
         shutil.copytree(FIXTURE, self.root)
         set_style_pack(self.root, "pixel-art@1")
         self.game = load_game(self.root)
-
-    def tearDown(self):
-        self.tmp.cleanup()
 
     def test_plan_rows_include_pack_steps(self):
         from depthdriver.core import flow
@@ -324,15 +319,12 @@ class TestPackStepsInThePlan(unittest.TestCase):
         self.assertLess(ids.index("pack:finish:pixelate"), ids.index("big"))
 
 
-class TestPackStudio(unittest.TestCase):
+class TestPackStudio(TempDirCase):
     def setUp(self):
-        self.tmp = tempfile.TemporaryDirectory()
-        self.root = Path(self.tmp.name) / "game"
+        super().setUp()
+        self.root = Path(self.td.name) / "game"
         shutil.copytree(FIXTURE, self.root)
         self.backend = SimBackend(load_game(self.root))
-
-    def tearDown(self):
-        self.tmp.cleanup()
 
     def test_registry_lists_packs_and_no_active_pack(self):
         reg = self.backend.registry()

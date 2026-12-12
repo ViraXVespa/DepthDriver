@@ -5498,6 +5498,7 @@
       "turnaround": {
         "about": "Makes the four body pictures in one request instead of four. The recipe's sheet words ask for a single square picture split into four cells, and the sheet is cut into its views \u2014 front, back, left, right \u2014 each registered as the subject's picture for that view. The recipes that declare a sheet can run it; smooth makes the same pictures as separate stills.",
         "family": "image",
+        "fields": [],
         "gpu": true,
         "id": "required",
         "inputs": "the subject's body measures",
@@ -15773,7 +15774,7 @@
       },
       {
         "ask": null,
-        "case": null,
+        "case": "action:turnaround",
         "entry": null,
         "entry_current": false,
         "expects_inputs": false,
@@ -15788,7 +15789,7 @@
         "review": null,
         "review_state": null,
         "skip": null,
-        "state": "uncovered",
+        "state": "never",
         "vl_flagged": 0
       },
       {
@@ -15907,6 +15908,7 @@
       "action:sound": "never",
       "action:tile": "never",
       "action:tune": "never",
+      "action:turnaround": "never",
       "action:unfake": "never",
       "action:variant": "never",
       "action:wang": "never",
@@ -15959,9 +15961,8 @@
       "checkout": null
     },
     "counts": {
-      "never": 73,
-      "skipped": 1,
-      "uncovered": 1
+      "never": 74,
+      "skipped": 1
     },
     "covered": 0,
     "flagged": 0,
@@ -16695,6 +16696,10 @@
       {
         "case": "action:smooth@sub-boss/model",
         "label": "Make the four body pictures (studio action, sub-boss / model)"
+      },
+      {
+        "case": "action:turnaround",
+        "label": "Make the turnaround sheet (studio action)"
       },
       {
         "case": "action:sound",
@@ -17487,7 +17492,7 @@
             "card",
             "guide"
           ],
-          "prompt": "The standing figure from the first reference picture, with the four flat shapes from the second reference picture arranged around it \u2014 a red square, a blue circle, a yellow triangle and a purple rectangle \u2014 on a plain magenta background, flat colours, simple shapes, clean edges, no text."
+          "prompt": "The standing figure from the first reference picture, with the four flat shapes from the second reference picture arranged around it \u2014 a red square, a blue circle, a yellow triangle and a purple rectangle \u2014 the figure keeping the outline and pose of the third reference picture, on a plain magenta background, flat colours, simple shapes, clean edges, no text."
         },
         "case": "workflow:klein-base-4b",
         "entry": null,
@@ -17501,7 +17506,7 @@
         "notes": [],
         "person_fail": null,
         "proof_failed": false,
-        "purpose": "This case proves that the Flux 2 Klein workflow's reference pictures genuinely steer what it generates. It takes in three reference pictures \u2014 a standing figure, a card of four flat shapes (a red square, a blue circle, a yellow triangle and a purple rectangle), and the figure's guide drawing \u2014 and asks for that figure with the four shapes arranged around it. The result is right when it is visibly built from those references: the references' figure, with the named shapes around it. It is wrong when the picture could have come from the words alone \u2014 a figure that is not the references' figure, the shapes missing or invented \u2014 or when a reference slot was dropped on the way in and the run quietly became text-only. That drop is the failure this case was rebuilt to catch: it once ran labelled multi-reference while feeding no references at all.",
+        "purpose": "This case proves that the Flux 2 Klein workflow's reference pictures genuinely steer what it generates. It takes in three reference pictures \u2014 the silhouette (a solid standing figure on a magenta ground), the card of four flat shapes (a red square, a blue circle, a yellow triangle and a purple rectangle), and the guide (the same figure drawn dark on a clear ground) \u2014 and asks for that figure with the four shapes arranged around it, the figure keeping the guide's outline and pose. The result is right when it is visibly built from those references: the references' figure, keeping the guide's outline and pose, with the named shapes around it. It is wrong when the picture could have come from the words alone \u2014 a figure that is not the references' figure, the shapes missing or invented \u2014 or when a reference slot was dropped on the way in and the run quietly became text-only. That drop is the failure this case was rebuilt to catch: it once ran labelled multi-reference while feeding no references at all.",
         "review": null,
         "review_state": null,
         "skip": null,
@@ -17661,7 +17666,7 @@
             "card",
             "guide"
           ],
-          "prompt": "The standing figure from the first reference picture, with the four flat shapes from the second reference picture arranged around it \u2014 a red square, a blue circle, a yellow triangle and a purple rectangle \u2014 on a plain magenta background, flat colours, simple shapes, clean edges, no text."
+          "prompt": "The standing figure from the first reference picture, with the four flat shapes from the second reference picture arranged around it \u2014 a red square, a blue circle, a yellow triangle and a purple rectangle \u2014 the figure keeping the outline and pose of the third reference picture, on a plain magenta background, flat colours, simple shapes, clean edges, no text."
         },
         "case": "workflow:krea2-turbo",
         "entry": null,
@@ -17675,7 +17680,7 @@
         "notes": [],
         "person_fail": null,
         "proof_failed": false,
-        "purpose": "This case proves that the Krea 2 Turbo workflow's reference pictures genuinely steer what it generates. It takes in three reference pictures \u2014 a standing figure, a card of four flat shapes (a red square, a blue circle, a yellow triangle and a purple rectangle), and the figure's guide drawing \u2014 and asks for that figure with the four shapes arranged around it. The result is right when it is visibly built from those references: the references' figure, with the named shapes around it. It is wrong when the picture could have come from the words alone \u2014 a figure that is not the references' figure, the shapes missing or invented \u2014 or when a reference slot was dropped on the way in and the run quietly became text-only. That drop is the failure this case was rebuilt to catch: it once ran labelled multi-reference while feeding no references at all.",
+        "purpose": "This case proves that the Krea 2 Turbo workflow's reference pictures genuinely steer what it generates. It takes in three reference pictures \u2014 the silhouette (a solid standing figure on a magenta ground), the card of four flat shapes (a red square, a blue circle, a yellow triangle and a purple rectangle), and the guide (the same figure drawn dark on a clear ground) \u2014 and asks for that figure with the four shapes arranged around it, the figure keeping the guide's outline and pose. The result is right when it is visibly built from those references: the references' figure, keeping the guide's outline and pose, with the named shapes around it. It is wrong when the picture could have come from the words alone \u2014 a figure that is not the references' figure, the shapes missing or invented \u2014 or when a reference slot was dropped on the way in and the run quietly became text-only. That drop is the failure this case was rebuilt to catch: it once ran labelled multi-reference while feeding no references at all.",
         "review": null,
         "review_state": null,
         "skip": null,

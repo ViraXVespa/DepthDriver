@@ -21,7 +21,7 @@ from depthdriver.config.load import load_game
 from depthdriver.video_ingest import (citation, format_time, frame_at,
                                       ingest_video, list_videos, load_video,
                                       parse_citation, parse_time, remove_video)
-from tests.helpers import MINIGAME, cleanup, fresh_game
+from tests.helpers import GameCase, LoadedGameCase, MINIGAME, cleanup
 
 needs_ffmpeg = unittest.skipUnless(clip.have_ffmpeg(), "ffmpeg not installed")
 
@@ -180,14 +180,11 @@ def make_segments(path: Path, segments=("red", "blue", "green"), sec=2) -> Path:
 
 
 @needs_ffmpeg
-class VideoIngest(unittest.TestCase):
+class VideoIngest(GameCase):
     def setUp(self):
-        self.root = fresh_game()
+        super().setUp()
         self.game = load_game(self.root)
         self.src = make_segments(self.root / "appeal.mp4")
-
-    def tearDown(self):
-        cleanup(self.root)
 
     def test_interval_floor_only(self):
         rec = ingest_video(self.game, self.src, video_id="appeal",
@@ -328,16 +325,13 @@ def make_talking(path: Path, sec=4) -> Path:
 
 
 @needs_ffmpeg
-class VideoTranscribe(unittest.TestCase):
+class VideoTranscribe(GameCase):
     def setUp(self):
-        self.root = fresh_game()
+        super().setUp()
         self.game = load_game(self.root)
         self.src = make_talking(self.root / "appeal.mp4")
         ingest_video(self.game, self.src, video_id="appeal",
                      interval=2.0, diff_threshold=None, sample_step=0.5)
-
-    def tearDown(self):
-        cleanup(self.root)
 
     def test_fixture_provider_segments_land_on_the_record(self):
         from depthdriver.video_transcribe import FixtureTranscriber, transcribe_video
@@ -382,18 +376,15 @@ class VideoTranscribe(unittest.TestCase):
 
 
 @needs_ffmpeg
-class VideoMcp(unittest.TestCase):
+class VideoMcp(GameCase):
     """The read-back through the MCP server — the way agents drive DD."""
 
     def setUp(self):
-        self.root = fresh_game()
+        super().setUp()
         self.game = load_game(self.root)
         self.src = make_segments(self.root / "appeal.mp4")
         ingest_video(self.game, self.src, video_id="appeal",
                      interval=2.0, diff_threshold=None, sample_step=0.5)
-
-    def tearDown(self):
-        cleanup(self.root)
 
     def call(self, name, args=None, write=False):
         from depthdriver.mcp.server import serve
@@ -428,16 +419,13 @@ class VideoMcp(unittest.TestCase):
 
 
 @needs_ffmpeg
-class VideoScreenText(unittest.TestCase):
+class VideoScreenText(GameCase):
     def setUp(self):
-        self.root = fresh_game()
+        super().setUp()
         self.game = load_game(self.root)
         self.src = make_segments(self.root / "appeal.mp4")
         ingest_video(self.game, self.src, video_id="appeal",
                      interval=2.0, diff_threshold=None, sample_step=0.5)
-
-    def tearDown(self):
-        cleanup(self.root)
 
     def test_fixture_reader_entries_carry_citations(self):
         from depthdriver.video_text import FixtureTextReader, read_screen_text
@@ -491,16 +479,9 @@ class Times(unittest.TestCase):
         self.assertIn("appeal", text)
 
 
-class TornRecord(unittest.TestCase):
+class TornRecord(LoadedGameCase):
     """A torn record.json is named in plain words and does not hide the
     other videos (issue #1257)."""
-
-    def setUp(self):
-        self.root = fresh_game()
-        self.game = load_game(self.root)
-
-    def tearDown(self):
-        cleanup(self.root)
 
     def _write(self, video_id, text):
         from depthdriver.video_ingest import record_path

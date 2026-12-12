@@ -9,7 +9,7 @@ from depthdriver.config.find import GameNotFound, find_game
 from depthdriver.config.load import load_game
 from depthdriver.core import catalog
 from depthdriver.config.schema import validate
-from tests.helpers import MINIGAME, REPO, cleanup, fresh_game
+from tests.helpers import MINIGAME, REPO, cleanup, fresh_game, template_game
 
 TEMPLATE = REPO / "depthdriver" / "templates" / "game"
 
@@ -311,14 +311,9 @@ class StarterFacets(unittest.TestCase):
     # blocks were hand-added per type.
     CAST = ["character", "npc", "boss", "enemy", "sub-boss"]
 
-    def template_game(self):
-        game = fresh_game(TEMPLATE)
-        cfg = game / "depthdriver.toml"
-        cfg.write_text(cfg.read_text().replace("{name}", "T"))
-        return game
 
     def test_cast_types_declare_the_writing_facets(self):
-        game = self.template_game()
+        game = template_game("T")
         try:
             g = load_game(game)
             self.assertEqual(g.problems, [])
@@ -338,7 +333,7 @@ class StarterFacets(unittest.TestCase):
     def test_fresh_starter_cast_subjects_round_trip_facets(self):
         from depthdriver.core.store import Layout, Store
         from depthdriver.data import set_field
-        game = self.template_game()
+        game = template_game("T")
         try:
             g = load_game(game)
             store = Store(g, Layout.real(g))
@@ -367,7 +362,7 @@ class StarterFacets(unittest.TestCase):
         # has no facet 'tags'" for most types. The baseline every
         # starter type declares is lore + tags, in the same shape the
         # cast's lore and the lore type's tags already use.
-        game = self.template_game()
+        game = template_game("T")
         try:
             g = load_game(game)
             self.assertEqual(g.problems, [])
@@ -387,7 +382,7 @@ class StarterFacets(unittest.TestCase):
         # starter type accepts the standard writes from its first day.
         from depthdriver.core.store import Layout, Store
         from depthdriver.data import set_field
-        game = self.template_game()
+        game = template_game("T")
         try:
             g = load_game(game)
             store = Store(g, Layout.real(g))
@@ -412,7 +407,7 @@ class StarterFacets(unittest.TestCase):
         # had no facet home while the other cast types' lines did. Any
         # starter step named after a facet the starter itself uses must
         # find that facet declared on its own type.
-        game = self.template_game()
+        game = template_game("T")
         try:
             g = load_game(game)
             facet_ids = {fid for t in g.type_ids() for fid in g.facets(t)}
@@ -433,14 +428,9 @@ class StarterShapes(unittest.TestCase):
     # needed dispatcher, officer and roommate, hand-added). The
     # declarations below are the shape-neutral starter these tests pin.
 
-    def template_game(self):
-        game = fresh_game(TEMPLATE)
-        cfg = game / "depthdriver.toml"
-        cfg.write_text(cfg.read_text().replace("{name}", "T"))
-        return game
 
     def test_character_portrait_crop_offers_the_whole_subject(self):
-        game = self.template_game()
+        game = template_game("T")
         try:
             g = load_game(game)
             self.assertEqual(g.problems, [])
@@ -458,7 +448,7 @@ class StarterShapes(unittest.TestCase):
         # character may be a vehicle, and the npc clips field never
         # carried a requirement. A `must` on any clips field puts the
         # presumption back, so the pin covers every starter type.
-        game = self.template_game()
+        game = template_game("T")
         try:
             g = load_game(game)
             offenders = []
@@ -472,7 +462,7 @@ class StarterShapes(unittest.TestCase):
             cleanup(game)
 
     def test_npc_roles_cover_the_audit_cast(self):
-        game = self.template_game()
+        game = template_game("T")
         try:
             g = load_game(game)
             details = g.step_spec("npc", "details")
@@ -490,7 +480,7 @@ class StarterShapes(unittest.TestCase):
         from depthdriver.core import flow
         from depthdriver.core.store import Layout, Store
         from depthdriver.data import set_field
-        game = self.template_game()
+        game = template_game("T")
         try:
             g = load_game(game)
             store = Store(g, Layout.real(g))
@@ -523,14 +513,9 @@ class StarterOptionalStats(unittest.TestCase):
     # (the equipment hooks step included) — with the subject's chain
     # bypass as the route when a step does not apply at all.
 
-    def template_game(self):
-        game = fresh_game(TEMPLATE)
-        cfg = game / "depthdriver.toml"
-        cfg.write_text(cfg.read_text().replace("{name}", "T"))
-        return game
 
     def test_stats_steps_declare_their_numbers_optional(self):
-        game = self.template_game()
+        game = template_game("T")
         try:
             g = load_game(game)
             self.assertEqual(g.problems, [])
@@ -577,7 +562,7 @@ class StarterOptionalStats(unittest.TestCase):
     def test_narrative_boss_finishes_and_exports_with_no_stats(self):
         from depthdriver.core import flow
         from depthdriver.core.store import Layout, Store
-        game = self.template_game()
+        game = template_game("T")
         try:
             g = load_game(game)
             store = Store(g, Layout.real(g))
@@ -610,7 +595,7 @@ class StarterOptionalStats(unittest.TestCase):
         from depthdriver.core import flow
         from depthdriver.core.store import Layout, Store
         from depthdriver.data import set_section_field
-        game = self.template_game()
+        game = template_game("T")
         try:
             g = load_game(game)
             store = Store(g, Layout.real(g))
@@ -633,7 +618,7 @@ class StarterOptionalStats(unittest.TestCase):
     def test_narrative_equipment_needs_no_main_stat(self):
         from depthdriver.core import flow
         from depthdriver.core.store import Layout, Store
-        game = self.template_game()
+        game = template_game("T")
         try:
             g = load_game(game)
             store = Store(g, Layout.real(g))

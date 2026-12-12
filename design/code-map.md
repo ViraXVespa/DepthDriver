@@ -30,7 +30,7 @@ Two recorded calls (issue #590):
 
 | System | Live files |
 | --- | --- |
-| Package shell | `depthdriver/__init__.py` + `__main__.py`, `glyphs.py`, `ingest.py`, `telemetry.py`, `video_ingest.py`, `video_text.py`, `video_transcribe.py`, `yamlio.py` — the package root: version and entry point, plus the loose shared modules (glyph art, sheet ingest, video ingest as citable source material, telemetry client, YAML in/out) |
+| Package shell | `depthdriver/__init__.py` + `__main__.py`, `glyphs.py`, `ingest.py`, `telemetry.py`, `video_ingest.py`, `video_text.py`, `video_transcribe.py`, `yamlio.py`, `audio_ingest.py`, `audio_measures.py` — the package root: version and entry point, plus the loose shared modules (glyph art, sheet ingest, video ingest as citable source material, telemetry client, YAML in/out) |
 | Core store & flow | `depthdriver/core/__init__.py` + `backends.py`, `buildlist.py`, `catalog.py`, `chain.py`, `check.py`, `flow.py`, `jobs.py`, `notproven.py`, `profiles.py`, `status.py`, `store.py`, `roadmap.py` — subjects, links, flags and export in the store; step gates; the job registry; the action/workflow catalog; Working/Broken marks; the Build list; hardware profiles |
 | Config & host | `depthdriver/config/__init__.py` + `find.py`, `host.py`, `load.py`, `schema.py` — which game, this machine, the loaded Game, the config validator |
 | Catalog | `depthdriver/catalog/__init__.py` + `bricks.py`, `scenarios.py` — the catalog data files' Python side: bricks naming and scenario routing |

@@ -3,17 +3,14 @@ import unittest
 from depthdriver.config.load import load_game
 from depthdriver.core import flow
 from depthdriver.core.store import Layout, Store
-from tests.helpers import cleanup, fresh_game
+from tests.helpers import GameCase
 
 
-class StoreTests(unittest.TestCase):
+class StoreTests(GameCase):
     def setUp(self):
-        self.root = fresh_game()
+        super().setUp()
         self.game = load_game(self.root)
         self.store = Store(self.game, Layout.real(self.game))
-
-    def tearDown(self):
-        cleanup(self.root)
 
     def test_create_and_index(self):
         doc = self.store.create("slime", "Green Slime")
@@ -119,14 +116,11 @@ class StoreTests(unittest.TestCase):
         self.store.acquire_lock("mesh", "b")
 
 
-class FlowTests(unittest.TestCase):
+class FlowTests(GameCase):
     def setUp(self):
-        self.root = fresh_game()
+        super().setUp()
         self.game = load_game(self.root)
         self.store = Store(self.game, Layout.real(self.game))
-
-    def tearDown(self):
-        cleanup(self.root)
 
     def mark(self, doc, *steps, at="2026-01-01T00:00:00"):
         for s in steps:
@@ -198,16 +192,13 @@ class FlowTests(unittest.TestCase):
         self.assertEqual(flow.available(self.game, "export", "coin", "export", False), (True, None))
 
 
-class ProjectFieldTests(unittest.TestCase):
+class ProjectFieldTests(GameCase):
     """#1244 at the store: the stamp, the template copy, the validation."""
 
     def setUp(self):
-        self.root = fresh_game()
+        super().setUp()
         self.game = load_game(self.root)
         self.store = Store(self.game, Layout.real(self.game))
-
-    def tearDown(self):
-        cleanup(self.root)
 
     def test_blank_stamps_the_games_name(self):
         self.assertEqual(self.store.blank("hero", "new-hero", "New Hero")["project"], "Minigame")

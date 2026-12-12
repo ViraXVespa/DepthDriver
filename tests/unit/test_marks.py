@@ -10,19 +10,16 @@ from depthdriver.core import buildlist
 from depthdriver.core.status import Status
 from depthdriver.core.store import Layout, Store
 from depthdriver.studio.server import make_api
-from tests.helpers import MINIGAME, cleanup, fresh_game
+from tests.helpers import GameCase, MINIGAME, cleanup, fresh_game
 from tests.unit.test_cli import run
 from tests.walk import Walk
 
 
-class Marks(unittest.TestCase):
+class Marks(GameCase):
     def setUp(self):
-        self.root = fresh_game()
+        super().setUp()
         self.game = load_game(self.root)
         self.status = Status(self.game, Store(self.game, Layout.real(self.game)))
-
-    def tearDown(self):
-        cleanup(self.root)
 
     def test_missing_means_untested(self):
         self.assertEqual(self.status.state("workflows", "qwen-int8"), "untested")
@@ -296,14 +293,11 @@ class Marks(unittest.TestCase):
         self.assertNotIn("hero/body/retired", [r.get("key") for r in notes])
 
 
-class DidThatWork(unittest.TestCase):
+class DidThatWork(GameCase):
     def setUp(self):
-        self.root = fresh_game()
+        super().setUp()
         self.w = Walk(make_api(load_game(self.root), True), "marks")
         self.sim = self.root / "depthdriver" / "wip" / "_sim"
-
-    def tearDown(self):
-        cleanup(self.root)
 
     def make_art(self) -> dict:
         self.w.finish("sim-coin", "start")
@@ -429,14 +423,11 @@ class MyName(unittest.TestCase):
         self.assertFalse(self.host_file.exists())
 
 
-class KeptPictures(unittest.TestCase):
+class KeptPictures(GameCase):
     def setUp(self):
-        self.root = fresh_game()
+        super().setUp()
         self.w = Walk(make_api(load_game(self.root), True), "kept")
         self.sim = self.root / "depthdriver" / "wip" / "_sim"
-
-    def tearDown(self):
-        cleanup(self.root)
 
     def test_approve_keeps_a_copy_in_the_store(self):
         sid = "sim-coin"

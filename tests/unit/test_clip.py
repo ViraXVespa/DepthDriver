@@ -16,7 +16,7 @@ from PIL import Image
 from depthdriver import clip
 from depthdriver.cli.main import main
 from depthdriver.clip import edit
-from tests.helpers import REPO
+from tests.helpers import REPO, TempDirCase
 
 needs_ffmpeg = unittest.skipUnless(clip.have_ffmpeg(), "ffmpeg not installed")
 
@@ -104,15 +104,12 @@ def cli(*argv, expect=0):
 
 
 @needs_ffmpeg
-class Clips(unittest.TestCase):
+class Clips(TempDirCase):
     def setUp(self):
-        self._tmp = tempfile.TemporaryDirectory()
-        self.dir = Path(self._tmp.name)
+        super().setUp()
+        self.dir = Path(self.td.name)
         self.a = make_clip(self.dir / "a.mp4")
         self.b = make_clip(self.dir / "b.mp4", src="smptebars", sec=2)
-
-    def tearDown(self):
-        self._tmp.cleanup()
 
     def test_info_and_trim(self):
         i = edit.info(self.a)
@@ -356,16 +353,13 @@ class Clips(unittest.TestCase):
 
 
 @needs_ffmpeg
-class ClipsFrames(unittest.TestCase):
+class ClipsFrames(TempDirCase):
     """Issue #1084: an export inside the rate cap applies no fps filter at all, and the frame count is
     verified against the input — a changed count is reported with both numbers, never shipped silently."""
 
     def setUp(self):
-        self._tmp = tempfile.TemporaryDirectory()
-        self.dir = Path(self._tmp.name)
-
-    def tearDown(self):
-        self._tmp.cleanup()
+        super().setUp()
+        self.dir = Path(self.td.name)
 
     def _export_spying(self, src, out, target="x"):
         seen = []
@@ -424,18 +418,15 @@ class ClipsFrames(unittest.TestCase):
 
 
 @needs_ffmpeg
-class ClipsAudio(unittest.TestCase):
+class ClipsAudio(TempDirCase):
     """Issue #1083: a clip op carries the source's soundtrack; a join's manifest accounts for every part's."""
 
     def setUp(self):
-        self._tmp = tempfile.TemporaryDirectory()
-        self.dir = Path(self._tmp.name)
+        super().setUp()
+        self.dir = Path(self.td.name)
         self.tone = make_tone_clip(self.dir / "tone.mp4", sec=3, freq=440)
         self.tone2 = make_tone_clip(self.dir / "tone2.mp4", sec=2, freq=660)
         self.silent = make_clip(self.dir / "silent.mp4", sec=2)
-
-    def tearDown(self):
-        self._tmp.cleanup()
 
     def test_audio_info_and_the_carry_in_single_source_ops(self):
         self.assertEqual(edit.audio_info(self.tone), {"present": True, "codec": "aac", "sec": 3.0})
@@ -509,17 +500,14 @@ class ClipsAudio(unittest.TestCase):
 
 
 @needs_ffmpeg
-class ClipsDecodeCheck(unittest.TestCase):
+class ClipsDecodeCheck(TempDirCase):
     """Issue #1378: decode_check measures the decode itself — every stream decoded and
     reported, each length counted from the decoded frames/samples, never the
     container's own duration claim."""
 
     def setUp(self):
-        self._tmp = tempfile.TemporaryDirectory()
-        self.dir = Path(self._tmp.name)
-
-    def tearDown(self):
-        self._tmp.cleanup()
+        super().setUp()
+        self.dir = Path(self.td.name)
 
     def test_every_stream_is_reported_with_its_decoded_length(self):
         out = self.dir / "two.mp4"
@@ -728,15 +716,12 @@ class mock_env:
 
 
 @needs_ffmpeg
-class SeqExtract(unittest.TestCase):
+class SeqExtract(TempDirCase):
     """dd clip seqextract (issue #1090): frames by index, counted by a sequential decode."""
 
     def setUp(self):
-        self._tmp = tempfile.TemporaryDirectory()
-        self.dir = Path(self._tmp.name)
-
-    def tearDown(self):
-        self._tmp.cleanup()
+        super().setUp()
+        self.dir = Path(self.td.name)
 
     def _joined_size(self) -> Path:
         """The hazard fixture: two 24-frame parts joined by stream copy, the second taller than
@@ -856,17 +841,14 @@ def make_signature_clip(path: Path, frames_dir: Path, total: int, present=(), st
 
 
 @needs_ffmpeg
-class SigScan(unittest.TestCase):
+class SigScan(TempDirCase):
     """dd clip sigscan (issue #1088): a colour signature counted in every frame — the Video B
     method from FIX-RECORD.md, where the banner was bounded to session frames 549-613 and the
     shipped trailer's proof was a maximum of 0 across every frame."""
 
     def setUp(self):
-        self._tmp = tempfile.TemporaryDirectory()
-        self.dir = Path(self._tmp.name)
-
-    def tearDown(self):
-        self._tmp.cleanup()
+        super().setUp()
+        self.dir = Path(self.td.name)
 
     def test_a_signature_in_a_known_range_reports_exactly_that_range(self):
         src = make_signature_clip(self.dir / "sig.mp4", self.dir / "fs", 30, present=range(10, 20))
@@ -951,7 +933,7 @@ def make_solid_segment(path: Path, frames_dir: Path, colour, count=24, size="160
 
 
 @needs_ffmpeg
-class ClipsJoinFrames(unittest.TestCase):
+class ClipsJoinFrames(TempDirCase):
     """Issue #1091: verify_join measures the frames at a join against their sources — the boundary
     classification, the source diffs, and the exit-frame contract ported from the Video B
     production's join verification. Before the port, verify_join (issue #1377) measured where a
@@ -959,13 +941,10 @@ class ClipsJoinFrames(unittest.TestCase):
     for different content of the same length verified green."""
 
     def setUp(self):
-        self._tmp = tempfile.TemporaryDirectory()
-        self.dir = Path(self._tmp.name)
+        super().setUp()
+        self.dir = Path(self.td.name)
         self.a = make_scene(self.dir / "a.mp4", colour="red")
         self.b = make_scene(self.dir / "b.mp4", colour="blue", move="x=70:y='5+t*30'")
-
-    def tearDown(self):
-        self._tmp.cleanup()
 
     def test_a_clean_join_passes_all_three_frame_measures(self):
         out = edit.join([self.a, self.b], self.dir / "j.mp4")

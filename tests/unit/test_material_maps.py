@@ -1,6 +1,6 @@
+from tests.helpers import TempDirCase
 """Material-map companions: height, roughness, emissive + the lit preview."""
 import shutil
-import tempfile
 import unittest
 from pathlib import Path
 
@@ -168,7 +168,7 @@ class TestLitPreview(unittest.TestCase):
         self.assertLess(max(centres) - min(centres), 30)
 
 
-class TestMaterialMapsWiring(unittest.TestCase):
+class TestMaterialMapsWiring(TempDirCase):
     def test_catalog_entry_ops_and_chain(self):
         spec = catalog.actions()["material-maps"]
         self.assertTrue(spec["wired"])
@@ -182,13 +182,10 @@ class TestMaterialMapsWiring(unittest.TestCase):
             self.assertIn(op, builtin_ops())
 
     def setUp(self):
-        self.tmp = tempfile.TemporaryDirectory()
-        self.root = Path(self.tmp.name) / "game"
+        super().setUp()
+        self.root = Path(self.td.name) / "game"
         shutil.copytree(FIXTURE, self.root)
         self.game = load_game(self.root)
-
-    def tearDown(self):
-        self.tmp.cleanup()
 
     def _picture(self, backend) -> Path:
         src = backend.wip() / "gen" / "src.png"

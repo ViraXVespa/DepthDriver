@@ -11,7 +11,7 @@ from depthdriver.config.load import load_game
 from depthdriver.core.store import Layout, Store
 from depthdriver.data import set_field
 from depthdriver.data.dataset import write_dataset
-from tests.helpers import cleanup, fresh_game
+from tests.helpers import GameCase, cleanup
 
 
 def run(*argv):
@@ -21,14 +21,14 @@ def run(*argv):
     return code, out.getvalue()
 
 
-class DatasetExport(unittest.TestCase):
+class DatasetExport(GameCase):
     """The LoRA dataset holds a game's approved pictures only: seed a subject
     with a picture in every review state and check the dataset takes exactly
     the approved ones, with captions from the record and a manifest that
     names what was left out and why."""
 
     def setUp(self):
-        self.root = fresh_game()
+        super().setUp()
         self.game = load_game(self.root)
         self.store = Store(self.game, Layout.real(self.game))
         self.store.create("hero", "Hero", "hero")
@@ -36,9 +36,6 @@ class DatasetExport(unittest.TestCase):
         set_field(self.store, "hero", "hero", "lore.description", "A brave keeper of the gate.")
         set_field(self.store, "hero", "hero", "tags", "brave, keeper")
         self._seed_hero()
-
-    def tearDown(self):
-        cleanup(self.root)
 
     # ---- seeding ---------------------------------------------------------------
 

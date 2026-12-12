@@ -11,6 +11,8 @@ generated placeholder files.
 
 The demo is generated output: never edit the output dir by hand, and never
 copy the shim into depthdriver/studio/web/ — the real studio must not change.
+Why the generated tree is committed at all is a recorded decision:
+docs/decisions.md, 2026-12-12 (issue #957).
 The build also rewrites fileUrl in the *copied* api.js so pictures load as
 plain static files (a <img> src is not a fetch call, so the shim cannot
 intercept it); the real api.js is untouched.
