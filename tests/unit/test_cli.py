@@ -1,3 +1,4 @@
+import argparse
 import io
 import tempfile
 import unittest
@@ -5,7 +6,7 @@ from contextlib import redirect_stdout
 from pathlib import Path
 from unittest import mock
 
-from depthdriver.cli.main import main
+from depthdriver.cli.main import build_parser, main
 from depthdriver.config.load import load_game
 from tests.helpers import MINIGAME
 
@@ -18,6 +19,11 @@ def run(*argv):
 
 
 class Cli(unittest.TestCase):
+    def test_telemetry_help_names_the_test_action(self):
+        sub = next(a for a in build_parser()._actions if isinstance(a, argparse._SubParsersAction))
+        action = next(a for a in sub._choices_actions if a.dest == "telemetry")
+        self.assertIn("test", action.help)
+
     def test_version(self):
         code, out = run("version")
         self.assertEqual(code, 0)
