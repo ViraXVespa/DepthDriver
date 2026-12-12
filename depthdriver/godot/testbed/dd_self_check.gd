@@ -31,6 +31,14 @@ func _ready() -> void:
 	_check("the stage shows the slime", stage_problems.is_empty())
 	_check("the stage applies the slime's draw_scale (3)", float(stage.describe()["draw_scale"]) == 3.0)
 	_check("the stage reads the slime's stats (hp 3)", int((stage.current().get("stats", {}) as Dictionary).get("hp", 0)) == 3)
+	var missing := stage.show_subject(loader, data, "no-such-subject")
+	_check("a subject that is not in the export is a problem", not missing.is_empty())
+	_check("a failed show clears the previous subject",
+			stage.current().is_empty() and str(stage.describe()["art"]) == "")
+	var missing_art := stage.show_subject(loader, data, "sample-slime", "no-such-view")
+	_check("missing art is a problem", not missing_art.is_empty())
+	_check("missing art does not keep the previous picture",
+			stage.current().is_empty() and str(stage.describe()["art"]) == "")
 
 	# Paperdoll: layer ordering and placement come from the export.
 	var doll := DDPaperdoll.new()
