@@ -28,6 +28,22 @@ class Marks(unittest.TestCase):
         self.assertEqual(self.status.state("workflows", "qwen-int8"), "untested")
         self.assertFalse(self.status.path.exists())
 
+    def test_scopes_are_the_status_schemas_own_property_set(self):
+        # #1421: SCOPES used to be a hand-kept copy of the schema's
+        # properties, and the two could diverge in both directions — a
+        # schema-only scope the loader never defaulted, or a code-only
+        # scope whose saved documents the schema then refused. SCOPES is
+        # now read from the schema; this pins that it stays read, not
+        # copied, and that a fresh document carries every scope.
+        from depthdriver.config.schema import schema as schema_doc
+        from depthdriver.core import status as status_mod
+
+        self.assertEqual(status_mod.SCOPES,
+                         tuple(k for k in schema_doc("status")["properties"] if k != "schema"))
+        doc = self.status.load()
+        for scope in status_mod.SCOPES:
+            self.assertEqual(doc[scope], {}, scope)
+
     def test_a_remark_without_a_name_drops_the_previous_author(self):
         self.status.mark("workflows", "qwen-int8", state="broken", by="Vira")
         row = self.status.mark("workflows", "qwen-int8", state="working")
