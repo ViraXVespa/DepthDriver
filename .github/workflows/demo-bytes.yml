@@ -4,11 +4,12 @@
 name: demo-bytes
 
 on:
+  push:
+    branches: [dd-928-practice-shapes]
   pull_request:
 
 permissions:
   contents: read
-  actions: write
 
 jobs:
   sheet:
@@ -20,13 +21,10 @@ jobs:
           python-version: "3.13"
       - run: pip install -r requirements.txt
       - name: Empty host file
-        run: : > /tmp/empty-host.toml
+        run: printf '' > /tmp/empty-host.toml
       - name: Rebuild the demo
         run: python tools/build_pages_demo.py --out /tmp/demo
         env:
           DD_HOST_FILE: /tmp/empty-host.toml
-      - uses: actions/upload-artifact@v4
-        with:
-          name: wang-sheet
-          path: /tmp/demo/files/wang-sheet.png
-          if-no-files-found: error
+      - name: Encode the sheet
+        run: base64 -w 0 /tmp/demo/files/wang-sheet.png
