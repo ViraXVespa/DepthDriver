@@ -382,5 +382,20 @@ class StudioTests(unittest.TestCase):
             backend.resolve_bench_file("bench-practice", "klein-base-4b", "make", "seed-101.png")
 
 
+class ExitTests(unittest.TestCase):
+    def test_an_error_verdict_fails_the_batch(self):
+        from depthdriver.bench.cli import batch_failed
+
+        ok = {"setups": {"a": {"make": {"runs": [{"verdict": "pass"}]}}}}
+        self.assertFalse(batch_failed(ok))
+        crashed = {"setups": {"a": {"tune": {"runs": [{"verdict": "error"}]}}}}
+        self.assertTrue(batch_failed(crashed))
+        failed = {"setups": {"a": {"make": {"runs": [{"verdict": "fail"}]}}}}
+        self.assertTrue(batch_failed(failed))
+        mixed = {"setups": {"a": {"make": {"runs": [{"verdict": "pass"}]},
+                                  "tune": {"runs": [{"verdict": "error"}]}}}}
+        self.assertTrue(batch_failed(mixed))
+
+
 if __name__ == "__main__":
     unittest.main()
