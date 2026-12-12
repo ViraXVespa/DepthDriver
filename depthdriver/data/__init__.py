@@ -52,6 +52,15 @@ from depthdriver.data.refs import (  # noqa: F401  (the data layer's refs surfac
     type_ref_rules, use_words, validate_family,
     validate_ref_declaration, validate_rule, workflow_ref_declaration,
 )
+from depthdriver.data.voice import (  # noqa: F401  (the data layer's voice surface)
+    BASIS_FAMILY, FAMILIES as VOICE_FAMILIES, SOURCES as VOICE_SOURCES,
+    add_voice_ref_rule, build_subject_profile, citation_of,
+    confirm_subject_profile, current_refs, find_voice_ref,
+    note_voice_design_change, profile_view, recast_subject_voice,
+    remove_voice_ref_rule, rule_matches as voice_rule_matches, seat_voice_ref,
+    set_voice_ref_rules, subject_voice_rules, validate_voice_rule, voice_feed,
+    voice_rule_feed, voice_rule_words, voice_use_words, voice_view,
+)
 from depthdriver import yamlio
 
 # Facet fields that carry a subject's words about itself: a change to one of
@@ -678,6 +687,8 @@ def set_section_field(store: Store, type_id: str, subject_id: str, step: str,
     _sign(doc, by)
     if design_changed:
         note_design_change(doc, "prose", f"sections.{step}.{field_key} was rewritten", by)
+        note_voice_design_change(doc, "prose",
+                                 f"sections.{step}.{field_key} was rewritten", by)
     return store.save(doc, propagate=False)
 
 
@@ -760,6 +771,8 @@ def set_field(store: Store, type_id: str, subject_id: str, path: str,
     _sign(doc, by)
     if design_changed:
         note_design_change(doc, "prose", f"{facet_id}.{field_key} was rewritten", by)
+        note_voice_design_change(doc, "prose",
+                                 f"{facet_id}.{field_key} was rewritten", by)
     saved = store.save(doc, propagate=False)
     if words_changed and store.game.flag_linked(type_id):
         # The type opted in (game-data.md §3.6): the subjects linked to this

@@ -91,6 +91,27 @@ def empty_refs() -> dict:
             "design_changes": []}
 
 
+def empty_voice() -> dict:
+    """A record's voice block before anything is in it: no voice
+    references, no selection rules, no design changes, no profile, no
+    profile history.
+
+    The block is the subject's voice as data (issue #1586, slice 4;
+    depthdriver.data.voice): references are spans of ingested audio
+    seated in named slots under families, with the pool's supersession
+    marks; the profile is the voice's measured identity — centroid,
+    scatter, the citations it was built from, the embedder that
+    produced them — standing proposed until a person confirms it, and
+    replaced profiles rest in `profile_history` with their
+    supersession stamps. `design_changes` is the record of the voice's
+    own design changes (a recast, a basis supersession, the design
+    prose moving), against which current references carry their
+    predates_design stamps. A fresh dict each call — records never
+    share the lists."""
+    return {"refs": [], "ref_rules": [], "design_changes": [], "profile": None,
+            "profile_history": []}
+
+
 class ProjectedRecord(dict):
     """A subject record with named streams left out — the data layer's
     read-time projection (`depthdriver.data.project_record`).
@@ -217,8 +238,44 @@ class Store:
             "facets": {f["id"]: ([] if f.get("kind") == "list" else {})
                        for f in spec.get("facets") or []},
             "refs": empty_refs(),
+            "voice": empty_voice(),
             "review": {}, "exported_at": None, "updated": now(),
         }
+
+    @staticmethod
+    def _validate_voice_profile(profile, where: str) -> None:
+        """One stored voice profile's shape: its state, the embedder
+        that produced it, a centroid of the stated dimension, its
+        scatter, and the citations it was built from. A profile whose
+        numbers cannot be read is refused here rather than measured
+        against later."""
+        if not isinstance(profile, dict):
+            raise ValueError(f"{where} must be an object")
+        if profile.get("state") not in ("proposed", "confirmed"):
+            raise ValueError(f"{where} stands proposed or confirmed, "
+                             f"not {profile.get('state')!r}")
+        if not isinstance(profile.get("embedder"), str) \
+                or not profile["embedder"].strip():
+            raise ValueError(f"{where} needs the embedder that produced it")
+        dim = profile.get("dim")
+        centroid = profile.get("centroid")
+        if not isinstance(dim, int) or isinstance(dim, bool) or dim < 1 \
+                or not isinstance(centroid, list) or len(centroid) != dim \
+                or any(not isinstance(x, (int, float)) or isinstance(x, bool)
+                       for x in centroid):
+            raise ValueError(f"{where} needs a centroid of its stated dimension")
+        spread = profile.get("spread")
+        if not isinstance(spread, dict) \
+                or not isinstance(spread.get("n_spans"), int) \
+                or not isinstance(spread.get("mean_pairwise_cos"), (int, float)) \
+                or not isinstance(spread.get("min_cos_to_centroid"), (int, float)):
+            raise ValueError(f"{where} needs its scatter (spread: how many spans, "
+                             f"and how they sit against each other and the centroid)")
+        if not isinstance(profile.get("built_from"), list) \
+                or any(not isinstance(c, str) for c in profile["built_from"]):
+            raise ValueError(f"{where} needs the citations it was built from")
+        if not isinstance(profile.get("built_at"), str):
+            raise ValueError(f"{where} needs its built stamp (built_at)")
 
     def validate(self, doc: dict) -> None:
         if not isinstance(doc, dict):
@@ -341,6 +398,61 @@ class Store:
                     raise ValueError(f"a Situation's when {key} must be a name")
         if refs.get("sample") is not None and not isinstance(refs.get("sample"), str):
             raise ValueError("refs.sample must be a path or nothing")
+        voice = doc.get("voice")
+        if voice is None:  # a record written before the voice block existed starts empty
+            voice = doc["voice"] = empty_voice()
+        if not isinstance(voice, dict):
+            raise ValueError("voice must be an object")
+        for key in ("refs", "ref_rules", "design_changes", "profile_history"):
+            if voice.get(key) is None:
+                voice[key] = []
+            if not isinstance(voice[key], list):
+                raise ValueError(f"voice.{key} must be a list")
+        for change in voice["design_changes"]:
+            if not isinstance(change, dict) or not isinstance(change.get("at"), str) \
+                    or not isinstance(change.get("what"), str):
+                raise ValueError("each voice design change needs its stamp (at) "
+                                 "and what moved")
+        for entry in voice["refs"]:
+            if not isinstance(entry, dict) or not isinstance(entry.get("audio"), str) \
+                    or not entry["audio"].strip():
+                raise ValueError("each voice reference needs the audio it cites")
+            span = entry.get("span")
+            if not isinstance(span, dict) \
+                    or not isinstance(span.get("start"), (int, float)) \
+                    or not isinstance(span.get("end"), (int, float)) \
+                    or span["end"] <= span["start"]:
+                raise ValueError("each voice reference needs its span — the stretch "
+                                 "of the audio it cites, start before end")
+            for key in ("family", "slot", "source", "from", "predates_design"):
+                if key in entry and not isinstance(entry[key], str):
+                    raise ValueError(f"a voice reference's {key} must be words")
+            if "superseded" in entry:
+                sup = entry["superseded"]
+                if not isinstance(sup, dict) or not isinstance(sup.get("at"), str) \
+                        or not isinstance(sup.get("replaced_by"), str):
+                    raise ValueError("a voice reference's superseded mark needs its "
+                                     "stamp (at) and the citation that replaced it "
+                                     "(replaced_by)")
+        for rule in voice["ref_rules"]:
+            if not isinstance(rule, dict) or not isinstance(rule.get("when"), dict) \
+                    or not isinstance(rule.get("use"), list) \
+                    or any(not isinstance(name, str) for name in rule.get("use") or []):
+                raise ValueError("each voice Situation (voice.ref_rules) needs a when "
+                                 "and a use — an object naming the run it is for, and "
+                                 "a list of the families or slots it feeds")
+            for key, value in rule["when"].items():
+                if not isinstance(value, str):
+                    raise ValueError(f"a voice Situation's when {key} must be a name")
+        if voice.get("profile") is not None:
+            self._validate_voice_profile(voice["profile"], "voice.profile")
+        for old in voice["profile_history"]:
+            self._validate_voice_profile(old, "a past voice profile")
+            sup = old.get("superseded") if isinstance(old, dict) else None
+            if not isinstance(sup, dict) or not isinstance(sup.get("at"), str) \
+                    or not isinstance(sup.get("replaced_by"), str):
+                raise ValueError("a past voice profile needs its supersession stamp "
+                                 "(at) and what replaced it (replaced_by)")
 
     def load(self, subject_id: str) -> dict:
         doc = self.backend.read(subject_id)
