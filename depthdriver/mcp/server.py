@@ -481,7 +481,7 @@ def _data_tools() -> list[_Tool]:
               _args("id", id=_str("the ingested video's id"),
                     by=_opt(_str("who is running the step"))),
               _h_video_screen_text),
-        _Tool("refs_add", "Add a picture — or a video, a motion reference, which files with kind: video on its entry and is never fed to a run — to a subject's reference pool: a path on this machine, copied into the subject's pool folder unless it already lives in the subject's folder; placed in a family slot when family and slot say so, else loose. A different file with the same file name is filed beside the one already there, unless replace is set, which writes the new bytes over that file. Needs --write. Not for moving a file already in the pool, use refs_place.",
+        _Tool("refs_add", "Add a picture — or a video, a motion reference, which files with kind: video on its entry: the video itself is never fed to a run, but frames derived from it are — to a subject's reference pool: a path on this machine, copied into the subject's pool folder unless it already lives in the subject's folder; placed in a family slot when family and slot say so, else loose. A different file with the same file name is filed beside the one already there, unless replace is set, which writes the new bytes over that file. Needs --write. Not for moving a file already in the pool, use refs_place.",
               _args("type", "id", "file", type=_str("the subject type"), id=_str("the subject id"),
                     file=_str("the picture's path on this machine"),
                     family=_opt(_str("the reference family, for example identity (with slot)")),
