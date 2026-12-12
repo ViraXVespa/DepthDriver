@@ -3,7 +3,8 @@ name: Pages demo
 # The public demo of the studio in practice mode. GitHub Pages serves this repo
 # from main (/), so the demo lives in demo/ at the repo root and this workflow
 # rebuilds it there whenever anything the demo is built from changes. The demo
-# is generated output: never edit demo/ by hand.
+# is generated output: never edit demo/ by hand. Why the generated tree stays
+# committed is a recorded decision: docs/decisions.md, 2026-12-12 (issue #957).
 #
 # The trigger paths are the snapshot's inputs, traced from
 # tools/build_pages_demo.py: the studio frontend and the practice-mode backend
