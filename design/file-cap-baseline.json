@@ -1,7 +1,7 @@
 [
   {
     "path": "depthdriver/audio_ingest.py",
-    "bytes": 20965
+    "bytes": 20687
   },
   {
     "path": "depthdriver/bench/runner.py",
@@ -73,7 +73,7 @@
   },
   {
     "path": "depthdriver/data/__init__.py",
-    "bytes": 160705
+    "bytes": 160364
   },
   {
     "path": "depthdriver/data/cli.py",
@@ -89,7 +89,7 @@
   },
   {
     "path": "depthdriver/data/refs.py",
-    "bytes": 135464
+    "bytes": 135048
   },
   {
     "path": "depthdriver/drivers/animate.py",
@@ -109,7 +109,7 @@
   },
   {
     "path": "depthdriver/drivers/proportion.py",
-    "bytes": 47895
+    "bytes": 47692
   },
   {
     "path": "depthdriver/drivers/ref_fill.py",
@@ -327,7 +327,11 @@
     "path": "depthdriver/smoke/ledger.py",
     "bytes": 10645
   },
-  {"path": "depthdriver/smoke/media.py", "bytes": 17885, "note": "release-check: allow"},
+  {
+    "path": "depthdriver/smoke/media.py",
+    "bytes": 17885,
+    "note": "release-check: allow"
+  },
   {
     "path": "depthdriver/smoke/notes.py",
     "bytes": 17115
@@ -358,7 +362,7 @@
   },
   {
     "path": "depthdriver/studio/backend.py",
-    "bytes": 303453
+    "bytes": 302590
   },
   {
     "path": "depthdriver/studio/fakes.py",
@@ -374,7 +378,7 @@
   },
   {
     "path": "depthdriver/studio/sim.py",
-    "bytes": 46778
+    "bytes": 46333
   },
   {
     "path": "depthdriver/style/packs.py",
