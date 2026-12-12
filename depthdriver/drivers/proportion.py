@@ -979,6 +979,50 @@ def panel_verdict(path: Path) -> dict | None:
     return {**reading, "reason": _panel_reason(reading)}
 
 
+def refine_reading(before: Path, after: Path) -> dict:
+    """The before/after read of one refine: the fed body's and the
+    returned body's vertex and face counts, how far the returned
+    body's silhouette moved from the fed body's (front and side
+    projections; the differing share of the two silhouettes' union,
+    and the two views combined), and each axis's extent in the
+    returned body as a ratio of the fed body's.
+
+    Each projection is drawn in its own mesh's frame (see _raster),
+    so the silhouette share reads shape change only: a moved or
+    uniformly rescaled copy of the fed body reads as no change,
+    and the extent ratios are what catch the rescale. Raises
+    whatever glb.load raises on an unreadable file."""
+    from depthdriver.mesh import glb
+
+    def load(path: Path):
+        pts, tris = glb.load(Path(path))
+        return ([tuple(float(v) for v in p) for p in pts.tolist()],
+                [tuple(int(v) for v in f) for f in tris.tolist()])
+
+    bp, bf = load(before)
+    ap, af = load(after)
+    per_view: dict[str, float] = {}
+    diff = union = 0
+    for axis, name in ((0, "front"), (2, "side")):
+        a = _raster(bp, bf, axis)
+        b = _raster(ap, af, axis)
+        d = sum(1 for x, y in zip(a, b) if x != y)
+        u = sum(1 for x, y in zip(a, b) if x or y)
+        per_view[name] = round(d / u, 4) if u else 0.0
+        diff += d
+        union += u
+    extents: dict[str, float] = {}
+    for axis, name in ((0, "x"), (1, "y"), (2, "z")):
+        fed = (max(p[axis] for p in bp) - min(p[axis] for p in bp)) if bp else 0.0
+        got = (max(p[axis] for p in ap) - min(p[axis] for p in ap)) if ap else 0.0
+        extents[name] = round(got / fed, 3) if fed > 0 else 0.0
+    return {"verts_before": len(bp), "verts_after": len(ap),
+            "faces_before": len(bf), "faces_after": len(af),
+            "silhouette_front": per_view["front"], "silhouette_side": per_view["side"],
+            "silhouette_delta": round(diff / union, 4) if union else 0.0,
+            "extent_x": extents["x"], "extent_y": extents["y"], "extent_z": extents["z"]}
+
+
 # How much wider than its own upper body a mesh may run at mid-height
 # before the width is an attached sheet rather than the figure, and
 # how much of the height that width must span before it counts

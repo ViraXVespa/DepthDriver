@@ -271,8 +271,9 @@ def guard_steps(files: list[str], tmp_path: Path, scoped: bool = False
     profiles 0.6s, generated game list 0.6s, dd check on the fake game
     0.7s, the mesh-set manifest check ~1s (the interpreter and the
     corroborate imports dominate; the validation itself is
-    milliseconds), the fresh-init chain 0.8-0.9s per step, release
-    check 8.4s. The
+    milliseconds), the fresh-init chain 0.8-0.9s per step, the verb
+    registration check ~6s (measured locally; building a live studio
+    Api over the fixture game dominates), release check 8.4s. The
     fresh-init chain's three steps are order-dependent (init, then check,
     then build-list) and keep their order as one block. The SPA bundle
     guard, when the change touches the app, is the longest guard of all
@@ -316,6 +317,9 @@ def guard_steps(files: list[str], tmp_path: Path, scoped: bool = False
                    [VENV, "dd.py", "check", "--game", str(newgame)], None))
     tagged.append(("fresh_init", "build-list on the fresh game",
                    [VENV, "dd.py", "build-list", "--game", str(newgame), "--check"], None))
+    tagged.append(("verb_registration",
+                   "verb registrations agree across CLI, MCP and studio",
+                   [VENV, "tools/verb_registration.py"], None))
     tagged.append(("release", "release check", [VENV, "tools/release_check.py"], None))
     if affected_tests.guard_needed("app_bundle", files):
         # The SPA freshness guard (SPA design §3.2): the committed bundle
