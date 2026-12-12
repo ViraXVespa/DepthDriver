@@ -4135,6 +4135,7 @@ class TerritoryCaseTests(unittest.TestCase):
     PRE_1071_ACTION_FINGERPRINTS = _PRE_PINS["PRE_1071_ACTION_FINGERPRINTS"]
     PRE_1579_ACTION_FINGERPRINTS = _PRE_PINS["PRE_1579_ACTION_FINGERPRINTS"]
     PRE_924_ACTION_FINGERPRINTS = _PRE_PINS["PRE_924_ACTION_FINGERPRINTS"]
+    PRE_935_ACTION_FINGERPRINTS = _PRE_PINS["PRE_935_ACTION_FINGERPRINTS"]
 
     # The fingerprint action:variant carried until the card judge
     # learned to read each region's colour as a number beside the
@@ -4400,6 +4401,22 @@ class TerritoryCaseTests(unittest.TestCase):
         recipe those cases run through are part of their
         fingerprints, and both gained the turnaround surface."""
         old = self.PRE_924_ACTION_FINGERPRINTS
+        doc = {"schema": ledger_mod.SCHEMA, "cases": {
+            case_id: self._entry(fp, "pass") for case_id, fp in old.items()}}
+        self.assertEqual(ledger_mod.validate_doc(doc), [])
+        cov = coverage_mod.coverage(doc)
+        for case_id in old:
+            self.assertEqual(cov["cases"][case_id], "stale", case_id)
+
+    def test_entries_recorded_before_the_935_scenario_fingerprint_read_stale(self):
+        """The eleven reviewed action cases' entries from before the
+        scenario joined the fingerprint (issue #935) read stale: the
+        words the VL review judges a kept result against are part of
+        those cases' fingerprints now, and the entries were recorded
+        under fingerprints that carried no scenario at all — a
+        reworded scenario would have left them reading fresh under
+        judging they were never rendered against."""
+        old = self.PRE_935_ACTION_FINGERPRINTS
         doc = {"schema": ledger_mod.SCHEMA, "cases": {
             case_id: self._entry(fp, "pass") for case_id, fp in old.items()}}
         self.assertEqual(ledger_mod.validate_doc(doc), [])
@@ -5275,8 +5292,12 @@ class FingerprintPrincipleTests(unittest.TestCase):
     A fourth — the judge's identity, not only its name — was found by
     the post-#688 re-run wave (issue #717): the fingerprint carried
     which judge, never which version of it, so a measure fix left the
-    old judge's verdicts standing. The missing components' pins are the
-    last tests in this class."""
+    old judge's verdicts standing. A fifth — the scenario the VL
+    review judges against — was found by the value audit (issue
+    #935, F-046): the words stood under a header declaring them
+    deliberately unfingerprinted, so rewording one changed the
+    judging without staling any run. The missing components' pins
+    are the last tests in this class."""
 
     def setUp(self):
         from depthdriver.core import catalog
@@ -5346,13 +5367,16 @@ class FingerprintPrincipleTests(unittest.TestCase):
         self.assertEqual(reordered_decl.fingerprint, sized.fingerprint)
         self.assertNotEqual(sized.fingerprint, self.base.fingerprint)
 
-    def test_the_ask_is_fingerprinted_but_the_scenario_is_not(self):
+    def test_the_ask_and_the_scenario_are_both_fingerprinted(self):
         """The prompt is run material — the model works from it, so a new
         ask re-proves the case. The scenario is review material — the
-        words the VL review judges a kept result against, kept beside the
-        asks in cases.py under a header saying they are deliberately not
-        fingerprinted — so rewording one leaves every run it describes
-        exactly as fresh as it was."""
+        words the VL review judges a kept result against — and since
+        issue #935 it is fingerprinted too: the review renders its
+        verdict against those words, so rewording one stales every run
+        whose review was rendered against the old words, instead of
+        changing the judging invisibly under identical-looking state.
+        (This test pinned the opposite until #935; the exclusion it
+        recorded is reversed, here and in the header over the tables.)"""
         from unittest import mock
         prompt, negative = cases_mod._KIND_ASK["multi-ref-still"]
         with mock.patch.dict(cases_mod._KIND_ASK,
@@ -5361,8 +5385,40 @@ class FingerprintPrincipleTests(unittest.TestCase):
                                 self.base.fingerprint)
         with mock.patch.dict(cases_mod._KIND_SCENARIO,
                              {"multi-ref-still": "Entirely reworded review words."}):
-            self.assertEqual(cases_mod._workflow_case(self.row, {}).fingerprint,
-                             self.base.fingerprint)
+            self.assertNotEqual(cases_mod._workflow_case(self.row, {}).fingerprint,
+                                self.base.fingerprint)
+
+    def test_a_scenario_reword_stales_nothing_the_review_never_reads(self):
+        """The scenario component belongs only to the cases the VL review
+        reads. The review case itself is never reviewed — the review is
+        its judge — so its words ride outside its fingerprint, and
+        rewording them leaves the case exactly as fresh as it was; the
+        op and command cases, which the review never reads either,
+        carry no scenario component at all (issue #935)."""
+        from unittest import mock
+        row = next(w for w in self.catalog.workflows() if w["id"] == "qwen3-vl-int8")
+        base = cases_mod._workflow_case(row, {})
+        self.assertNotIn("scenario", base.parts)
+        with mock.patch.dict(cases_mod._WORKFLOW_SCENARIO,
+                             {"qwen3-vl-int8": "Entirely reworded review words."}):
+            reworded = cases_mod._workflow_case(row, {})
+        self.assertNotEqual(reworded.scenario, base.scenario)
+        self.assertEqual(reworded.fingerprint, base.fingerprint)
+
+    def test_a_territory_scenario_reword_stales_its_case(self):
+        """A territory case is judged against its territory's own
+        scenario (issue #1076), and that text rides the territory
+        case's fingerprint on the same rule (issue #935): rewording
+        the territory's words stales the territory case, whose
+        standing reviews were rendered against them."""
+        from unittest import mock
+        case_id = "action:generate@biome/art"
+        before = {c.id: c for c in cases_mod.derive_cases()}[case_id]
+        self.assertIn("scenario", before.parts)
+        with mock.patch.dict(cases_mod._TERRITORY_SCENARIO,
+                             {case_id: "Entirely reworded territory words."}):
+            after = {c.id: c for c in cases_mod.derive_cases()}[case_id]
+        self.assertNotEqual(after.fingerprint, before.fingerprint)
 
     def test_fixture_constants_the_judges_hold_are_fingerprinted(self):
         """Where a judge's expectation is derived from a fixture, the
@@ -11172,8 +11228,12 @@ class FingerprintPrincipleTests(unittest.TestCase):
     A fourth — the judge's identity, not only its name — was found by
     the post-#688 re-run wave (issue #717): the fingerprint carried
     which judge, never which version of it, so a measure fix left the
-    old judge's verdicts standing. The missing components' pins are the
-    last tests in this class."""
+    old judge's verdicts standing. A fifth — the scenario the VL
+    review judges against — was found by the value audit (issue
+    #935, F-046): the words stood under a header declaring them
+    deliberately unfingerprinted, so rewording one changed the
+    judging without staling any run. The missing components' pins
+    are the last tests in this class."""
 
     def setUp(self):
         from depthdriver.core import catalog
@@ -11243,13 +11303,16 @@ class FingerprintPrincipleTests(unittest.TestCase):
         self.assertEqual(reordered_decl.fingerprint, sized.fingerprint)
         self.assertNotEqual(sized.fingerprint, self.base.fingerprint)
 
-    def test_the_ask_is_fingerprinted_but_the_scenario_is_not(self):
+    def test_the_ask_and_the_scenario_are_both_fingerprinted(self):
         """The prompt is run material — the model works from it, so a new
         ask re-proves the case. The scenario is review material — the
-        words the VL review judges a kept result against, kept beside the
-        asks in cases.py under a header saying they are deliberately not
-        fingerprinted — so rewording one leaves every run it describes
-        exactly as fresh as it was."""
+        words the VL review judges a kept result against — and since
+        issue #935 it is fingerprinted too: the review renders its
+        verdict against those words, so rewording one stales every run
+        whose review was rendered against the old words, instead of
+        changing the judging invisibly under identical-looking state.
+        (This test pinned the opposite until #935; the exclusion it
+        recorded is reversed, here and in the header over the tables.)"""
         from unittest import mock
         prompt, negative = cases_mod._KIND_ASK["multi-ref-still"]
         with mock.patch.dict(cases_mod._KIND_ASK,
@@ -11258,8 +11321,40 @@ class FingerprintPrincipleTests(unittest.TestCase):
                                 self.base.fingerprint)
         with mock.patch.dict(cases_mod._KIND_SCENARIO,
                              {"multi-ref-still": "Entirely reworded review words."}):
-            self.assertEqual(cases_mod._workflow_case(self.row, {}).fingerprint,
-                             self.base.fingerprint)
+            self.assertNotEqual(cases_mod._workflow_case(self.row, {}).fingerprint,
+                                self.base.fingerprint)
+
+    def test_a_scenario_reword_stales_nothing_the_review_never_reads(self):
+        """The scenario component belongs only to the cases the VL review
+        reads. The review case itself is never reviewed — the review is
+        its judge — so its words ride outside its fingerprint, and
+        rewording them leaves the case exactly as fresh as it was; the
+        op and command cases, which the review never reads either,
+        carry no scenario component at all (issue #935)."""
+        from unittest import mock
+        row = next(w for w in self.catalog.workflows() if w["id"] == "qwen3-vl-int8")
+        base = cases_mod._workflow_case(row, {})
+        self.assertNotIn("scenario", base.parts)
+        with mock.patch.dict(cases_mod._WORKFLOW_SCENARIO,
+                             {"qwen3-vl-int8": "Entirely reworded review words."}):
+            reworded = cases_mod._workflow_case(row, {})
+        self.assertNotEqual(reworded.scenario, base.scenario)
+        self.assertEqual(reworded.fingerprint, base.fingerprint)
+
+    def test_a_territory_scenario_reword_stales_its_case(self):
+        """A territory case is judged against its territory's own
+        scenario (issue #1076), and that text rides the territory
+        case's fingerprint on the same rule (issue #935): rewording
+        the territory's words stales the territory case, whose
+        standing reviews were rendered against them."""
+        from unittest import mock
+        case_id = "action:generate@biome/art"
+        before = {c.id: c for c in cases_mod.derive_cases()}[case_id]
+        self.assertIn("scenario", before.parts)
+        with mock.patch.dict(cases_mod._TERRITORY_SCENARIO,
+                             {case_id: "Entirely reworded territory words."}):
+            after = {c.id: c for c in cases_mod.derive_cases()}[case_id]
+        self.assertNotEqual(after.fingerprint, before.fingerprint)
 
     def test_fixture_constants_the_judges_hold_are_fingerprinted(self):
         """Where a judge's expectation is derived from a fixture, the
