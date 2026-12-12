@@ -209,6 +209,15 @@ actions:
         side_head_max: 2.2
         side_thigh_max: 1.1
         side_calf_max: 0.9
+  # The turnaround action's own case (issue #924): the sheet machinery's
+  # production caller, on the same step smooth runs on — one sheet run
+  # composed from the body recipe's sheet block, split into the four
+  # views it registers. No setup: the views read falls back to the
+  # recipe's seed base when the step has no approved pictures yet.
+  - action: turnaround
+    type: character
+    step: body
+    args: {}
   # The flatanim handler's own case: its strip ask (the Batch 6 prompt
   # shape) is exercised here, on the step that carries both the key
   # picture's generate and the action. The subject's Look names the effect

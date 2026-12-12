@@ -435,6 +435,17 @@ class SimBackend(Backend):
         glb = fakes.tpose_glb(self._gen(f"{sid}-sim-body-{job.id[:6]}.glb"))
         return {"ok": True, "glb": self.rel(glb), "added": self.register(sid, made + [glb], job), "simulated": True}
 
+    def _sim_turnaround(self, job: Job, sid: str | None, args: dict) -> dict:
+        self._step(job, "Making the turnaround sheet", 20)
+        sheet = self._still(job, sid, "front", "sheet")
+        self._step(job, "Splitting the sheet into its views", 70)
+        made = [self._still(job, sid, view, "tpose") for view in fakes.VIEWS]
+        return {"ok": True, "sheet": self.rel(sheet),
+                "views": {view: self.rel(path) for view, path in zip(fakes.VIEWS, made)},
+                "added": self.register(sid, made, job,
+                                       extras=[{"view": view} for view in fakes.VIEWS]),
+                "simulated": True}
+
     def _sim_body(self, job: Job, sid: str | None, args: dict) -> dict:
         spec = mesh_layout(args.get("mesh"))
         self._step(job, f"Loading {spec['label']}", 15)
