@@ -189,6 +189,9 @@ url = "http://127.0.0.1:11434"
 [whisper]
 command = ""     # optional: the transcription command for video ingest; {audio} and {out} are replaced (whisper-class tool)
 
+[embedder]
+command = ""     # optional: the speaker-embedding command for the voice steps; {audio} and {out} are replaced (the command writes the embedding and its embedder's identity)
+
 [gpu]
 vram_gb = 16
 profile = "16gb"   # profiles/16gb.toml; see "Hardware profiles" below

@@ -214,7 +214,7 @@ def ingest_audio(game, file=None, *, name: str | None = None, audio_id: str | No
                                "problem": "transcription has not been run for this audio yet"},
                 "turns": {"provider": None, "turns": [],
                           "problem": "speaker turns have not been read for this audio yet"},
-                "voice": {"provider": None, "embedding": None,
+                "voice": {"provider": None, "embedder": None, "embedding": None,
                           "problem": "no voice embedding has been taken for this audio yet"},
             }
             _save(game, record)
@@ -380,6 +380,13 @@ def _cmd_show(args) -> int:
           if tr["provider"] else f"  transcript: {tr['problem']}")
     for seg in tr["segments"]:
         print(f"    {citation(rec['id'], seg['start'], seg['end'])} {seg['text']}")
+    v = rec["voice"]
+    if v["provider"]:
+        print(f"  voice: embedded via {v['provider']}"
+              + (f" ({v['embedder']}, {len(v['embedding'])}-dim)"
+                 if v.get("embedder") and v["embedding"] else ""))
+    else:
+        print(f"  voice: {v['problem']}")
     return 0
 
 
@@ -424,6 +431,50 @@ def _cmd_transcribe(args) -> int:
     for row in transcript_rows(rec):
         print(f"  {row['citation']} {row['text']}")
     return 0
+
+
+def _cmd_embed(args) -> int:
+    game = _game_or_none(args)
+    if game is None:
+        return 1
+    from depthdriver.voice_embed import CommandEmbedder, EmbeddingError, embed_audio
+    provider = CommandEmbedder(args.command) if args.command else None
+    try:
+        rec = embed_audio(game, args.id, embedder=provider)
+    except (ValueError, EmbeddingError) as exc:
+        print(str(exc))
+        return 1
+    v = rec["voice"]
+    if v["provider"] is None:
+        print(f"{rec['id']}: {v['problem']}")
+        return 0
+    print(f"{rec['id']}: embedded via {v['provider']} "
+          f"({v['embedder']}, {len(v['embedding'])}-dim)")
+    return 0
+
+
+def _cmd_voicecheck(args) -> int:
+    game = _game_or_none(args)
+    if game is None:
+        return 1
+    from depthdriver.voice_embed import CommandEmbedder, EmbeddingError, voicecheck
+    provider = CommandEmbedder(args.command) if args.command else None
+    try:
+        result = voicecheck(game, args.take, enrol=args.enrol or [], embedder=provider,
+                            by=args.by or "")
+    except (ValueError, EmbeddingError) as exc:
+        print(str(exc))
+        return 1
+    if args.json:
+        print(json.dumps(result, indent=1))
+        return 0 if result["ok"] else 1
+    print(result["message"])
+    if not result["unmeasured"]:
+        print(f"  cos {result['cos']:g} to the centroid, "
+              f"{result['cos_min_profile_span']:g} to the least-similar enrolment span "
+              f"({result['least_span']}); band: {result['band']}; "
+              f"judge voicecheck {result['judge']['code']}")
+    return 0 if result["ok"] else 1
 
 
 def _cmd_remove(args) -> int:
@@ -481,6 +532,21 @@ def add_parser(sub) -> None:
     s.add_argument("--command", default=None, help="the transcription command template for this run ({audio} and {out} are replaced); default: the host file's [whisper] command")
     s.add_argument("--language", default=None, help="the spoken language, when the provider takes one")
     s.set_defaults(fn=_cmd_transcribe)
+
+    s = vs.add_parser("embed", help="run the voice embedding step for one ingested audio source: its speech's speaker embedding lands on the record, with the embedder named (needs an embedding provider: the host file's [embedder] command, or --command)")
+    s.add_argument("--game", default=None, help="the game folder (default: search upward from here)")
+    s.add_argument("id", help="the audio's stored id")
+    s.add_argument("--command", default=None, help="the embedding command template for this run ({audio} and {out} are replaced); default: the host file's [embedder] command")
+    s.set_defaults(fn=_cmd_embed)
+
+    s = vs.add_parser("voicecheck", help="the voice consistency read: score a take's span against a profile built from enrolment spans of one voice, both cosines published (needs an embedding provider: the host file's [embedder] command, or --command)")
+    s.add_argument("--game", default=None, help="the game folder (default: search upward from here)")
+    s.add_argument("take", help="the take's span citation (audio-id@MM:SS-MM:SS)")
+    s.add_argument("--enrol", action="append", default=None, help="an enrolment span citation of the voice to build the profile from (repeatable; at least two)")
+    s.add_argument("--command", default=None, help="the embedding command template for this run ({audio} and {out} are replaced); default: the host file's [embedder] command")
+    s.add_argument("--by", default=None, help="who is building the profile, written on it")
+    s.add_argument("--json", action="store_true", help="print the whole read as JSON")
+    s.set_defaults(fn=_cmd_voicecheck)
 
     s = vs.add_parser("remove", help="take one ingested audio source out of the store")
     s.add_argument("--game", default=None, help="the game folder (default: search upward from here)")
