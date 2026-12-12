@@ -196,6 +196,9 @@ class Store:
     # ---- records ------------------------------------------------------------------
     def blank(self, type_name: str, subject_id: str, name: str) -> dict:
         spec = self.game.types[type_name]
+        # A type may declare the scale exemption itself ("exempt"): a
+        # blank subject inherits it as data, never as an int() crash.
+        declared_scale = spec.get("draw_scale")
         return {
             "schema": SCHEMA, "id": subject_id, "type": type_name, "name": name, "template_of": None,
             # The project this record's design belongs to (#1244): a store
@@ -207,7 +210,8 @@ class Store:
             # `project` set path. A record written before the field existed
             # carries none: unstated, never an error (see validate).
             "project": self.game.name,
-            "draw_scale": int(spec.get("draw_scale") or 1), "prompts": {"detail": "", "steps": {}},
+            "draw_scale": declared_scale if declared_scale == "exempt" else int(declared_scale or 1),
+            "prompts": {"detail": "", "steps": {}},
             "links": [], "pair_records": [], "dirty": {"hard": [], "soft": []},
             "sections": {s: {"data": {}} for s in self.game.steps(type_name)},
             "facets": {f["id"]: ([] if f.get("kind") == "list" else {})
