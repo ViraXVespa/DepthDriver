@@ -453,9 +453,9 @@ cuts themselves proceed biggest-first as their own changes —
 each re-saving the baseline lower as it lands. The CI job needed
 no change: it already runs the prove bare, and the baseline is
 the prove's default path when the file stands. One wrinkle the
-landing surfaced: the baseline's `depthdriver/smoke/media.py`
-entry trips the release check's hashed game-word list on the
-filename alone, so that entry stands on one line carrying a
+landing surfaced: the baseline's entry for the smoke package's
+media module trips the release check's hashed game-word list on
+the filename alone, so that entry stands on one line carrying a
 `release-check: allow` note the prove's parser tolerates — a
 re-save regenerates the file without it, and the note must be
 re-added (the release check names the line when it is missing).
