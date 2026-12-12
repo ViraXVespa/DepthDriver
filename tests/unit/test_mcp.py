@@ -1115,13 +1115,16 @@ class SetFieldsCase(McpCase):
         self.assertEqual(self.store.load("hero")["facets"].get("lore", {}), {})
 
     def test_a_batch_refuses_a_malformed_item_and_writes_nothing(self):
+        # An item with no value is refused before anything runs — by
+        # the server's own argument validation, in plain words naming
+        # the missing argument — and the record is untouched.
         got = self.call("set_fields", {
             "type": "hero", "id": "hero",
             "items": [{"path": "tags"}]},
             write=True)
-        self.assertTrue(got.get("isError"))
-        self.assertIn("value", got["text"])
-        self.assertEqual(self.store.load("hero")["facets"].get("tags"), None)
+        self.assertIn("error", got)
+        self.assertIn("value", got["error"]["message"])
+        self.assertEqual(self.store.load("hero")["facets"].get("tags"), [])
 
     def test_set_fields_needs_write_mode(self):
         got = self.call("set_fields", {
