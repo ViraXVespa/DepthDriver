@@ -10075,6 +10075,7 @@
         "links": [],
         "name": "Sim Coin",
         "pair_records": [],
+        "project": "Minigame",
         "prompts": {
           "detail": "",
           "steps": {}
@@ -11856,6 +11857,7 @@
         ],
         "name": "Sim Hero",
         "pair_records": [],
+        "project": "Minigame",
         "prompts": {
           "detail": "",
           "steps": {}
@@ -13290,6 +13292,7 @@
         "links": [],
         "name": "Demo Lore",
         "pair_records": [],
+        "project": "Minigame",
         "prompts": {
           "detail": "",
           "steps": {}
@@ -14951,6 +14954,7 @@
         "links": [],
         "name": "Sim Slime",
         "pair_records": [],
+        "project": "Minigame",
         "prompts": {
           "detail": "",
           "steps": {}

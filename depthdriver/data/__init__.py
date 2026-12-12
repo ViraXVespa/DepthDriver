@@ -294,8 +294,17 @@ def stream_for(streams: dict, stream_id: str) -> dict | None:
 # ---- reading -----------------------------------------------------------------
 
 def row(doc: dict) -> dict:
-    """The public summary of a record: id, type, name and tags."""
+    """The public summary of a record: id, type, name, project and tags.
+
+    The project rides along (#1244) so a name search states whose design
+    each match is: two records for one character in two projects come
+    back with their projects named, not as two indistinguishable rows a
+    consumer picks between silently. A record with no project stated
+    says None — unstated, the state of every record written before the
+    field existed.
+    """
     return {"id": doc["id"], "type": doc["type"], "name": doc["name"],
+            "project": doc.get("project"),
             "tags": list((doc.get("facets") or {}).get("tags") or [])}
 
 
@@ -411,6 +420,80 @@ def find(store: Store, type_id: str | None = None, tag: str | None = None,
             continue
         out.append(row(doc))
     return out
+
+
+def _project_words(doc: dict) -> str:
+    """A record's stated project, in words for a sentence: its name, or
+    "no stated project" when the record carries none (#1244)."""
+    project = doc.get("project")
+    return f"project {project}" if isinstance(project, str) and project.strip() else "no stated project"
+
+
+def resolve_subject(store: Store, name: str, type_id: str | None = None,
+                    project: str | None = None) -> dict:
+    """Bind one name to one record, with the binding stated — never silent.
+
+    A store can hold one character's records for several projects (#1244):
+    each record states its project, and a step that resolves the character
+    by name must bind the caller's project's record, or say plainly what
+    it bound instead. `project` is the caller's project; left out, it is
+    the store's own (the game's name). Matching is the whole name, case
+    aside — a search for words in names is `find`'s job; this is the
+    binding a generation or anchoring step acts on.
+
+    The answer is {"record": the bound record, "project": its stated
+    project or None, "note": the binding in plain words}. The rules:
+
+    - A candidate in the caller's project binds. When same-name records
+      in other projects (or with none stated) were passed over, the note
+      names them — the crossing existed and the answer says so.
+    - No candidate in the caller's project, but exactly one candidate:
+      it binds, and the note names the crossing — another project's
+      record, or one with no project stated, serving the caller.
+    - Candidates spanning projects with none in the caller's, or several
+      in the caller's own project: refused, every candidate named with
+      its project. Choosing would be a guess, and a guess is how the
+      wrong project's design ships.
+    - No candidate at all: refused, in plain words.
+    """
+    if type_id is not None and type_id not in store.game.types:
+        raise ValueError(f"unknown type {type_id!r}")
+    if not isinstance(name, str) or not name.strip():
+        raise ValueError("name is required")
+    caller = project if isinstance(project, str) and project.strip() else store.game.name
+    wanted = name.strip().lower()
+    candidates: list[dict] = []
+    for entry in store.list_subjects():
+        if type_id is not None and entry["type"] != type_id:
+            continue
+        doc = store.load(entry["id"])
+        if doc["name"].strip().lower() == wanted:
+            candidates.append(doc)
+    if not candidates:
+        raise ValueError(f"no subject named {name.strip()!r}")
+    mine = [d for d in candidates if d.get("project") == caller]
+    others = [d for d in candidates if d.get("project") != caller]
+    if len(mine) > 1:
+        named = ", ".join(f"{d['type']}/{d['id']}" for d in mine)
+        raise ValueError(f"{name.strip()!r} names {len(mine)} records in project {caller} "
+                         f"({named}) — say which one by id")
+    if mine:
+        bound = mine[0]
+        note = f"bound {bound['type']}/{bound['id']} — project {caller}, the caller's project"
+        if others:
+            passed = ", ".join(f"{d['type']}/{d['id']} ({_project_words(d)})" for d in others)
+            note += f"; passed over same-name records outside it: {passed}"
+        return {"record": bound, "project": bound.get("project"), "note": note}
+    if len(candidates) == 1:
+        bound = candidates[0]
+        note = (f"bound {bound['type']}/{bound['id']} — {_project_words(bound)}, not the "
+                f"caller's project {caller}: the only record named {name.strip()!r}, "
+                f"bound across the project line and named here so the crossing is visible")
+        return {"record": bound, "project": bound.get("project"), "note": note}
+    named = ", ".join(f"{d['type']}/{d['id']} ({_project_words(d)})" for d in candidates)
+    raise ValueError(f"{name.strip()!r} names records in more than one project and none in "
+                     f"project {caller} ({named}) — refusing to choose silently; "
+                     f"say which one by id")
 
 
 # ---- creating ----------------------------------------------------------------
@@ -606,7 +689,8 @@ def set_field(store: Store, type_id: str, subject_id: str, path: str,
     `facets.` prefix (`lore.description`, not `facets.lore.description`);
     a path that starts with that prefix is refused with the path written
     the accepted way. The path `chain.edits` sets the subject's chain edits
-    instead (a list of changes; see `set_chain_edits`),
+    instead (a list of changes; see `set_chain_edits`), the path `project`
+    sets the project the record's design belongs to (see `set_project`),
     `sections.<step>.<field>` sets one field of a step's section (see
     `set_section_field`), and `sections.pictures.pictures` sets the
     subject's picture registry (see `set_pictures`). The record's
@@ -618,6 +702,8 @@ def set_field(store: Store, type_id: str, subject_id: str, path: str,
     """
     if path and path.strip() == "chain.edits":
         return set_chain_edits(store, type_id, subject_id, value, by=by)
+    if path and path.strip() == "project":
+        return set_project(store, type_id, subject_id, value, by=by)
     if not path or not path.strip():
         raise ValueError("say which facet field to set, for example lore.description")
     parts = path.strip().split(".")
@@ -683,6 +769,26 @@ def set_field(store: Store, type_id: str, subject_id: str, path: str,
         # way they never did; the store's own saves still flag as before.
         store.flag_linked(subject_id)
     return saved
+
+
+def set_project(store: Store, type_id: str, subject_id: str, value: object,
+                by: str | None = None) -> dict:
+    """State the project a record's design belongs to (#1244).
+
+    A new record is stamped with the store's own project at creation;
+    this is how a record filed for another project says so — the contest
+    store holding a game's character, a design kept for a second project.
+    The value is the project's name as words; nothing (None or empty)
+    clears the statement back to unstated, the state of every record
+    written before the field existed. Anything that is not words is
+    refused and nothing is written.
+    """
+    if value is not None and not isinstance(value, str):
+        raise ValueError("project must be the name of the project the record belongs to, or nothing")
+    doc = get(store, type_id, subject_id)
+    doc["project"] = value.strip() if isinstance(value, str) and value.strip() else None
+    _sign(doc, by)
+    return store.save(doc, propagate=False)
 
 
 def linked_flags(store: Store, subject_id: str) -> list[dict]:
