@@ -41,7 +41,12 @@ def candidate_for(make_scores: dict | None) -> str | None:
 
 def rows(batch: dict) -> list[dict]:
     """One row per setup in the batch: its task scores, its catalog peak,
-    the profile its measured peak fits, and its mark candidate."""
+    the profile its measured peak fits, and its mark candidate.
+
+    No batch (the store is empty, so latest() is None) is no rows. The
+    MCP bench_report tool asks for rows of that None."""
+    if not isinstance(batch, dict):
+        return []
     out: list[dict] = []
     for setup_id, tasks in (batch.get("setups") or {}).items():
         row = catalog.workflow(setup_id) or {}
