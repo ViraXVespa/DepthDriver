@@ -254,17 +254,68 @@ carry the argument and return detail; this table is the complete name list.
 | `get_many` | `subjects: [{type, id}]`, `exclude?` | `{subjects: [{type, id, subject} or {type, id, error}]}` — one entry per subject asked for, in order. A subject that is not there reports its error in its entry instead of failing the whole call. One `exclude` list applies to every subject in the call; each entry then also carries its `excluded` and `absent` stream notes. |
 | `find` | `type?`, `tag?`, `name?`, `limit?`, `offset?` | `{subjects: [{id, type, name, tags}], total, limit, offset}` — the public summary rows. |
 | `create` | `type`, `name`, `id?`, `template?` | the whole new record. Blank, or copied from the `template` subject (which must be of the same type). The id comes from the name as a slug unless `id` says otherwise. Refused in plain words — and nothing is written — when the type is unknown, the id is reserved or taken, or the record does not fit the subject schema. Needs `--write`. |
-| `set` | `type`, `id`, `path`, `value`, `by?` | the whole updated record. `path` is `facet.field`, a list facet such as `tags`, `sections.<step>.<field>` for one field of a step's own data, or `sections.pictures.pictures` for the subject's picture registry (the list of the pictures it has had made, each entry naming its file); `value` is words, a number, true/false, a list or an object — the same rule as `dd data set`. Refused in plain words when the value does not fit the field the type (or the step) declares. A path that starts with `prompts` is refused the same way and writes nothing: `prompts.detail` and `prompts.steps` are stored and shown by `get`, and a run does not read them (the words a run sends are the style lock and the step recipe). |
+| `set` | `type`, `id`, `path`, `value`, `by?` | the whole updated record. `path` is `facet.field`, a list facet such as `tags`, `chain.edits` for the subject's step changes, `project` for the project the record's design belongs to, `sections.<step>.<field>` for one field of a step's own data, or `sections.pictures.pictures` for the subject's picture registry (the list of the pictures it has had made, each entry naming its file); `value` is words, a number, true/false, a list or an object — the same rule as `dd data set`. Refused in plain words when the value does not fit the field the type (or the step) declares. A path that starts with `prompts` is refused the same way and writes nothing: `prompts.detail` and `prompts.steps` are stored and shown by `get`, and a run does not read them (the words a run sends are the style lock and the step recipe). |
 | `set_many` | `type?`, `tag?`, `name?`, `path`, `value`, `by?` | `{applied: [{type, id}], refused: {type, id, reason} or null, skipped: [{type, id}]}`. This is the bulk form game-data.md §3.5 left undesigned: one change applied to everything a `find` matches, through the same `set_field` validation per subject. It applies in order and stops at the first refusal, so the answer says exactly what changed, what was refused and why, and what was never attempted. No matches means nothing applied and no refusal. |
+| `set_fields` | `type`, `id`, `items`, `by?` | `{subject: {type, id}, applied: [...]}` — several fields on one subject in one call, all-or-nothing: each item is a `{path, value}` pair set with `set`'s own validation, and if any item is refused the record is restored to what it was before the batch, so there are no partial writes. The answer names the applied paths, or the refused item with its reason and what was rolled back. Needs `--write`. |
 | `link` | `type`, `id`, `rel`, `target`, `props?`, `by?` | the whole updated record. `target` is `type/id`; `props` is an object of plain values. Refused in plain words when the link does not fit the relation the game declares. |
+| `update_link` | `type`, `id`, `rel`, `target`, `props?`, `about?`, `phase?`, `by?` | the whole updated record. `props` states the link's full set of values, checked against the relation's declared props before anything is stored, so a refused correction leaves the link untouched; the link must already exist. `about` / `phase` name which link is meant when a pair carries several; an update never changes what a link is about or which phase it is. Needs `--write`. |
+| `pair` | `type`, `id`, `target`, `claim`, `about_rel?`, `scope?`, `note?`, `source?`, `by?` | the whole updated record. Records a checked pair (game-data.md §3.5): `claim` is one of `absent`, `unattested`, `distinct`, `co-present`; the target must exist and not be the subject itself, and an `about_rel` must name a declared relation. A pair record is not a link and asserts no relation. Needs `--write`. |
+| `pair_remove` | `type`, `id`, `target`, `claim?`, `about_rel?`, `by?` | the whole updated record. Removes a pair record between two subjects, from whichever side it is named; `claim` and `about_rel` narrow which record goes when the pair holds several. Needs `--write`. |
+| `pairs` | `claim?`, `about_rel?`, `pair?`, `from?`, `with?`, `limit?`, `offset?` | `{pairs: [...], total, limit, offset}` — pair records across the whole game matching every filter given; `pair` (the two subjects as `type/id,type/id`) answers everything checked about one pair, either direction. Each row names the holder, the other subject, the claim and the record's fields. Read-only. |
 | `graph` | `type`, `id` | `{subject: {id, type, name, tags}, neighbours: [{rel, id, type, name, direction, props}]}`. Links in read under the inverse relation when the game declares one. |
+| `links` | `rel?`, `from?`, `to?`, `from_type?`, `to_type?`, `prop?`, `value?`, `about?`, `phase?`, `endpoint_kind?`, `participation?`, `limit?`, `offset?` | `{links: [...], total, limit, offset}` — every stored link matching all the filters given (the data layer's `find_links`, game-data.md §3.5): a prop alone asks that links carry it, with a value it must equal it or hold it in a list; `about` is a mention query, never a connection; `phase` reads a pair's sequence (`phased`, a seq, or `current`); each row names the from-subject, the relation, the target, the qualifiers the link carries and its whole props. Read-only. |
 | `upload_lore` | `filename`, `text`, `name?`, `by?` | the whole new record. `filename` ends `.md`; `text` is the markdown. The name comes from the file's first heading, or its file name. Refused in plain words when the file is not markdown, empty, or over 1 MB. |
 | `suggest_tags` | `type`, `id` | `{suggestions: [...], tags: [...]}` — the tags a local model proposes for the subject, alongside the tags it already has. Read-only: nothing is saved; a person accepts by keeping some with `set` on the tags facet. |
 | `tag_pool` | `type`, `id` | `{tags: [{tag, from, name, rel}]}` — the subject's own tags first, then the tags of everything it links to in either direction, each named once with the subject it came from. |
 | `prompt` | `type`, `id`, `step`, `kind`, `seed?`, `workflow?`, `adjust?`, `prompt?`, `negative?`, `size?`, `pick?`, `drop?`, `exclude?` | `{subject, step, kind, workflow, prompt, negative, uploads, api, refs?, refs_dropped?, streams_excluded?, warnings?}` — the packet `dd run KIND --subject ID --step STEP --dry-run` prints, from the run driver's own dry plan: the workflow pick, the composed prompt and negative (the sent values, read back out of the filled workflow), the uploads (the reference pictures the run would be fed, as paths), the filled workflow with its housekeeping stripped, and — when references were assembled — `refs` naming each fed picture's pool family and slot and who chose it. The plan's warnings ride in `warnings` (the CLI prints them to standard error, which this surface has nowhere to put). Read-only: the plan contacts nothing and writes nothing. |
 | `art_needs` | `type`, `id` | `{subject: {type, id, name}, steps: [...], refs: {...}, counts: {...}}` — the subject's art-needs map. Each step row (the type's steps between Start and Send to the game) carries its step-flow `status`, a map `state` — `filled` (nothing art-wise is owed), `gap` (a generatable artifact is missing) or `blocked` (generation cannot close it) — its declared `needs`, the artifact kind still owed (`needs_kind`: picture, clip, mesh or sound, or null), the flow's `finish_blocker` code and `missing` list, and for a `gap` the `prompt` packet for the step (kind `still`), composed the same way the `prompt` tool composes it; a step whose packet cannot be composed carries `packet_problem` in plain words instead of failing the map. A `blocked` step carries `blocker`: why no generated picture closes it — a mesh need, pictures waiting on a person's approval, fields that need words, unplaced panel slots, missing animation clips. The `refs` half is the `refs` tool's tree, restated for the worklist: each family's slots with their state (filled, gap, proposed, awaiting), `needs_kind` picture on the empty ones, each empty slot's fill `words`, its entries, and a `blocker` on an awaiting slot (a generated fill waits for a person's approval). `counts` totals the map: steps filled/gap/blocked and ref slots filled/gap/proposed/awaiting. Read-only. |
+| `flags` | — | `{flags: [...]}` — the game's progression flag definitions from `progression.yaml` (game-data.md §3.8): plain flags and stage flags with their stages in order. Definitions only; which flags a playthrough has set is the game's save state. Read-only. |
+| `conditions` | — | `{conditions: [...]}` — the game's named compound conditions from `progression.yaml`: the check trees (all/any/not over flag, history, picked and game-key checks) that content names by key and the game evaluates at runtime. Read-only. |
 | `export_data` | — | `{path, subjects}` — regenerates the game's data export (subjects, facets, links and pair records) in the export folder and reports where it landed and how many subjects it holds. Needs `--write`. |
 | `export_dataset` | `name?`, `out?`, `resolution?`, `trigger?`, `no_trigger?` | `{path, pictures, left_out, trigger}` — builds a LoRA training dataset from the game's approved pictures only (rejected and unapproved pictures never enter it): matte squares at native buckets, a caption file per picture from its subject's record, alpha masks, and a manifest naming what was left out and why. The same call as `dd data export-dataset`. Needs `--write`. |
+
+**Reference tools.** A subject's reference pool against its planned tree (game-data.md §3.9): the
+same `depthdriver.data.refs` verbs as `dd data refs…`, on the same store.
+
+| tool | arguments | returns |
+|---|---|---|
+| `refs` | `type`, `id` | the subject's pool against its plan: each family's slots with their state (filled, gap, proposed, awaiting) and entries, the loose pool, and the sample source. The plan is computed from the reference families, never stored. Read-only. |
+| `refs_add` | `type`, `id`, `file`, `family?`, `slot?`, `source?`, `replace?`, `by?` | the whole updated record. Adds a picture — or a video, a motion reference, filed with `kind: video` on its entry — to the pool: copied into the subject's pool folder unless it already lives in the subject's folder; placed in a family slot when `family` and `slot` say so, else loose. A different file with the same file name is filed beside the one already there, unless `replace` is set. Needs `--write`. |
+| `refs_place` | `type`, `id`, `name`, `family?`, `slot?`, `by?` | the whole updated record. Moves one pool picture into a family slot, or back into the loose pool (no `family`). The picture is named by its record path or its file name. Needs `--write`. |
+| `refs_remove` | `type`, `id`, `name`, `by?` | the whole updated record. Takes one picture out of the pool; a copy the pool folder holds goes with it, a picture elsewhere in the subject's folder stays. Removing the sample source clears the sample. Needs `--write`. |
+| `refs_seed` | `type`, `id`, `name`, `slot?`, `by?` | the whole updated record. Names one pool picture as the subject's sample source; a loose sample is also filed under identity, in the slot it depicts (`front` by default). Needs `--write`. |
+| `refs_signature_add` | `type`, `id`, `name`, `label?`, `words?`, `by?` | the whole updated record. Declares one signature expression of the subject's own — a free-form name beyond the expressions family's core vocabulary, under which its portraits can then be filed. The name's shape is checked; its meaning never is. Needs `--write`. |
+| `refs_signature_remove` | `type`, `id`, `name`, `by?` | the whole updated record. Takes one signature declaration away; pictures filed under it stay in the pool and read with the loose pool. Needs `--write`. |
+| `refs_families` | — | `{families: [...]}` — the reference families in force: the shipped set and the game's own declarations, each with its origin (`shipped`, `game`, or `game-replaces`), the types it plans for, and its slots. Read-only. |
+| `refs_family_set` | `family` | the family as declared, with its origin. Declares one family in the game's own `ref-families.yaml`: a new id adds a family, a shipped family's id replaces the shipped one whole. The shipped catalog is never written. Needs `--write`. |
+| `refs_family_remove` | `family` | `{id, restored}` — takes one family out of the game's own file; when the game was replacing a shipped family, the shipped one stands again. A shipped family itself can only be replaced, never removed. Needs `--write`. |
+| `refs_lift_facet` | `type`, `id`, `by?` | the lift report: what was taken from the subject's hand-written references note into real pool entries (the primary picture becomes the identity front and the sample source), what was already there, and what was skipped with its reason. The facet itself is left as written. Needs `--write`. |
+| `refs_ingest` | `type`, `catalog`, `by?` | the ingest report: every cell of a harvested cell catalog (a CSV whose rows name a subject of the type, a cell picture file, and the cell's provenance) filed loose in its subject's pool through the same path as `refs_add`, marked `external` with its provenance on the entry — each cell named as landed, already there, or refused with its reason. One refused cell never stops the batch. Needs `--write`. |
+| `refs_rules` | `type`, `id` | `{subject: [...], type: [...]}` — the subject's Situations (selection rules), its own and its type's, each read in words with the pictures it would feed from the pool right now. Read-only. |
+| `refs_rule_add` | `type`, `id`, `when`, `use`, `by?` | the subject's rules as they now stand. Adds one Situation: `when` names the run it is for (a `step`, a `kind` of run, and/or a `workflow`, at least one), `use` the families or single slots to feed, in the order written. Every name is checked and a refusal says in words what does not exist. Needs `--write`. |
+| `refs_rule_remove` | `type`, `id`, `number`, `by?` | the subject's rules as they now stand. Takes one Situation off, by the number `refs_rules` shows (the first is 1). Needs `--write`. |
+| `refs_associations` | `type?`, `id?`, `workflow?`, `brick?`, `step?` | the ref associations: the `refs:` declarations workflows and bricks carry, each read in words; with a subject (`type` and `id`), also what each would feed from that subject's pool right now. Read-only: a declaration is edited in the workflow's catalog entry or the brick file itself. |
+| `refs_fills` | `type`, `id` | the subject's fill history, in the order the fills were made: the ones waiting for the user's word, the ones approved into the pool, and the attempts (rejected with their reason, failed, or unjudged by the checks), each with the picture it made. Read-only. |
+| `refs_fill` | `type`, `id`, `only?`, `turns?`, `by?` | the fill run's report. Grows the subject's planned tree from its sample source: every gap worth filling is generated (identity through the views machinery from the sample, other families as variants from the identity front), judged by the shipped ref-fill checks with the tune repair chance, and lands as a proposed fill; `only` names the families or slots to fill. Only families the game's config sets to auto-accept land straight in the pool, and identity never auto-accepts. Runs real generation against ComfyUI and can take a while. Needs `--write`. |
+| `refs_fill_approve` | `type`, `id`, `name`, `by?` | the fill, approved into the pool at the family slot it was made for. The fill is named by its record path, its file name, or family/slot. Needs `--write`. |
+| `refs_fill_reject` | `type`, `id`, `name`, `reason`, `by?` | the fill, recorded as rejected: the reason is kept on the slot, the picture stays in the subject's refs folder as the attempt record and never joins the pool, and the slot is filled again only when a later fill run names it. Needs `--write`. |
+
+**Video and audio source tools.** The citable source material a game has ingested (`dd video` /
+`dd audio`): the records live with the game, and a moment is cited as `video-id@MM:SS` or
+`audio-id@MM:SS` (an audio stretch as `audio-id@MM:SS-MM:SS`).
+
+| tool | arguments | returns |
+|---|---|---|
+| `video_sources` | `limit?`, `offset?` | `{videos: [...], total, limit, offset}` — each ingested video's id, name, length, extracted frame count, where it was published, and whether its transcript and on-screen text have been read. Read-only. |
+| `video_source` | `id` | one video's whole record: its provenance, the video's facts, the extraction settings, every extracted frame with its timestamp, and the transcript's segments and the on-screen text, when those steps have run. Read-only. |
+| `video_frame` | `id`, `at` | the extracted frame standing nearest the cited time: its timestamp, which extraction control took it, and its file path. Read-only. |
+| `video_ingest` | `file`, `id?`, `name?`, `url?`, `post_id?`, `date?`, `interval?`, `diff?`, `sample_step?`, `by?` | `{id, name, sec, ...}` — the video stored under `sources/video` with its provenance, its frames extracted under the composed controls (a base interval, and a diff threshold: a frame whenever the picture changes by more than that share). Needs `--write`. |
+| `video_transcribe` | `id`, `language?`, `by?` | `{id, transcript}` — the transcript step run for one video: its speech as timestamped segments, written on the video's record. The step uses the transcription provider the host file configures; with none configured, the record says so and no words are invented. Needs `--write`. |
+| `video_screen_text` | `id`, `by?` | `{id, screen_text}` — the on-screen text step run for one video: the words its extracted frames show, read through the imaging OCR and written on the record with each frame's timestamp. Needs Tesseract on this machine; without it the record says so and nothing is read. Needs `--write`. |
+| `audio_sources` | `limit?`, `offset?` | `{audios: [...], total, limit, offset}` — each ingested audio source's id, name, length, kind, the subject it is a take of when it is one, its integrated loudness, and whether its transcript has been read. A damaged record lists with its problem named. Read-only. |
+| `audio_source` | `id` | one audio source's whole record: its provenance, the audio's facts, the measures taken at ingest (integrated loudness, true peak, loudness range, the silence map and the speech spans, with the measuring commands named), and the later legs (transcript, speaker turns, voice embedding), each stated as not run yet until its step has run. Read-only. |
+| `audio_span` | `id`, `at`, `end?` | the cited stretch of one audio source: its times, its citation written back, the stored file's path, and the speech and silence spans the record's measures hold inside it. Read-only. |
+| `audio_ingest` | `file?`, `from_video?`, `id?`, `name?`, `url?`, `post_id?`, `date?`, `subject?`, `kind?`, `by?` | `{id, name, sec, ...}` — one audio file stored under `sources/audio` with its provenance, measured as it lands (integrated loudness, true peak, loudness range and silence map published on the record). A video file's audio leg is stored instead of the file; an already-ingested video's soundtrack is promoted by naming its id as `from_video`. Needs `--write`. |
 
 **Driving DepthDriver without the local AI system (issue #1018).** DepthDriver's primary layer is
 organizing data and maintaining resilient prompts; the local AI system (ComfyUI on a GPU) is the
@@ -323,6 +374,20 @@ files are never returned whole.
 data: `{game, root, found_by, counts: {types, recipes, roles}, problems, notes, ok}`. The
 composition lives in one shared function (`depthdriver/core/check.py`), so the CLI and the server
 never hold two copies of it. It only looks.
+
+**Generation report tool.** `generation_report` (`route?`, `subject?`, `since?`, `until?`) returns
+this machine's generation accounting (issue #1111): the recorded generation attempts read back as
+true success rates — attempts, judged and unjudged counts, first-attempt pass rate, passes by
+attempt index, and the failure-mode histogram in the gates' own failure classes — over the smoke
+ledger, narrowed by the filters given. Attempts no gate judged are counted as unjudged, never
+folded into a rate. Machine state, not game state, like `smoke_coverage`. It only looks.
+
+**Bench report tool.** `bench_report` (no arguments) returns the latest benchmark batch's scores
+per model setup, as `{batch, rows}`: the batch (id, time, machine, profile, seeds) and one row per
+setup — accuracy, median seconds, peak VRAM, consistency and style-lock adherence, tune turns to
+approval for editors, the smallest hardware profile each measured peak fits, and the
+Working/Broken mark each setup is a candidate for (`depthdriver.bench`). Machine state, not game
+state. It only looks; running a batch is the `dd bench` command, which the server does not offer.
 
 **Smoke coverage tool.** `smoke_coverage` (no arguments) returns this machine's live smoke
 coverage: which workflows, actions and models carry a fresh passing smoke run, and which are
@@ -388,16 +453,36 @@ same kind — the surface is old and nothing anywhere says so, which is how a pr
 listed 136 tools with the newest ones silently absent — so the lag is named here with its count and
 its remedy (issue #1116). It only looks, so it runs read-only.
 
+**Orient tool.** `orient` (no arguments) returns the map of this server's tools: the families they
+fall into, how many tools each family holds, what each family is for, and every member's name —
+composed from the live registry at the moment of the call, so the map is the territory as served,
+never a written list gone stale (issue #1210). The words carry the two things a cold caller cannot
+guess: that reading a subject starts with `find` (`get` needs the exact type, and the type taxonomy
+is the store's, not the caller's), and that the imaging family already does the sheet work callers
+kept hand-rolling. It only looks.
+
 **Read-only (default) vs `--write`.** Without `--write`, the server refuses before anything runs, in plain
 words — for example "read-only: start `dd mcp --write` to change anything" — and nothing is written. The
-writes are: `create`, `set`, `set_many`, `link`, `upload_lore`, `export_data`, `export_dataset`, `apply_scenario`, `set_pack`,
-`mark`, `mark_note_delete`, `feedback_report`, `feedback_seen`, `job_start`, `job_cancel`, and
-every picture tool that writes a file. These tools only look, so they run read-only: `check`, `bricks`, `job`,
-`jobs`, `server_info`, `info`, `probe`,
-`count`, `spans`, `contrast`, `ocr`, `palette`, `seams`, `motion`, `edges`, `sharpness`, `rim`, `find` — plus
-`diff` without `--heatmap`, `regions` without `--annotate` or `--out`, `pixelgrid` without `--sample` or
-`--fill`, and `filter --list`. Everything else under `img_` writes a picture and needs `--write`. With
-`--write`, all tools run; data writes record `by` like the CLI.
+writes are: `apply_scenario`, `audio_ingest`, `create`, `export_data`, `export_dataset`,
+`feedback_report`, `feedback_seen`, `job_cancel`, `job_start`, `link`, `mark`, `mark_note_delete`,
+`pair`, `pair_remove`, `refs_add`, `refs_family_remove`, `refs_family_set`, `refs_fill`,
+`refs_fill_approve`, `refs_fill_reject`, `refs_ingest`, `refs_lift_facet`, `refs_place`,
+`refs_remove`, `refs_rule_add`, `refs_rule_remove`, `refs_seed`, `refs_signature_add`,
+`refs_signature_remove`, `set`, `set_fields`, `set_many`, `set_pack`, `smoke_note_resolve`,
+`update_link`, `upload_lore`, `video_ingest`, `video_screen_text`, `video_transcribe`, and
+every picture tool that writes a file. Every other hand-registered tool only looks, so it runs
+read-only. Among the picture tools, these only look: `anchors`, `anim-qa`, `census`, `classes`,
+`colours`, `contrast`, `count`, `edges`, `faces`, `find`, `guide-check`, `info`, `markers`,
+`motion`, `ocr`, `palette`, `probe`, `prop-set`, `proportions`, `rim`, `seam-proof`, `seams`,
+`sharpness`, `spans`, `stage-qa`, `style` — plus the conditional ones, which write only when
+their arguments ask for an output: `diff` with `--heatmap`, `pose-variant` with `--ask` and not
+`--dry-run`, `regions` with `--annotate` or `--out`, `pixelgrid` with `--sample` or `--fill`,
+`filter` without `--list`, and `style-profile` with `--out`. Everything else under `img_` writes
+a picture and needs `--write`. With `--write`, all tools run; data writes record `by` like the
+CLI. (`tools/mcp_doc.py` holds the lists in this section against the server: the writes against
+the handlers' own `_need_write` gate, the picture lists against `IMG_LOOK_ONLY` and the
+`_img_writes` conditionals — a tool that changes sides without the prose following fails the
+check.)
 
 **Not exposed.** `run` (runs a saved ComfyUI workflow directly: runs go through actions instead, via
 `job_start` or the studio), `studio` (starts the phone studio itself), `init` (scaffolds a game),
