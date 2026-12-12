@@ -1255,6 +1255,9 @@ def assemble_refs(store: Store, type_id: str, subject_id: str, style_refs,
     def dropped_by_name(entry: dict) -> bool:
         return entry["path"] in drop_names or entry["name"] in drop_names
 
+    def is_named(entry: dict, name: str) -> bool:
+        return entry["path"] == name or entry["name"] == name
+
     # The Situations that speak for this run, subject's first, then the
     # type's — each matching rule's entries in its own use order.
     ruled: list[tuple[dict, str]] = []
@@ -1286,9 +1289,12 @@ def assemble_refs(store: Store, type_id: str, subject_id: str, style_refs,
         if named is not None and named in picked:
             raise ValueError(f"ref {name!r} is named both to use and to leave out of this run — "
                              f"name it once")
-        if not (any(dropped_by_name(e) for e in picked + [e for e, _ in assoc_fed]
-                    + [e for e, _ in ruled] + default)
-                or any(dropped_by_name(e) for e in style_in)):
+        # Match this name only. dropped_by_name asks whether an entry is in
+        # the whole drop list, which is right for the filter below and wrong
+        # here: one real name would satisfy it for every other name too.
+        going_in = (picked + [e for e, _ in assoc_fed] + [e for e, _ in ruled]
+                    + default + style_in)
+        if not any(is_named(e, name) for e in going_in):
             raise ValueError(f"no ref {name!r} is going into this run, so there is nothing "
                              f"to leave out")
 
