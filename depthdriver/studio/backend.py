@@ -4703,13 +4703,15 @@ class Backend:
         unkept = None if kept else self._unkept_mesh(report)
         job.emit("log", f"edit: drew {edited.name}; refine {'kept ' + report['glb'] if kept else 'did not pass'}")
         return {"ok": kept is not None, "still": self.rel(edited), "glb": self.rel(kept) if kept else None,
+                "source": self.rel(source),
                 "failed_glb": self.rel(unkept) if unkept else None,
                 "text": text, "reason": "" if kept else str(last.get("reason") or last.get("error") or ""),
                 "added": self.register(subject_id, made, job)}
 
     def _smooth(self, job: Job, subject_id: str, args: dict) -> dict:
-        """Make the four body pictures from the recipe's views, tune each against its
-        checklist role (the subject's measures ride along as proportion gates), then build
+        """Make the body pictures from the recipe's views (one per view its set names —
+        the four, or five with the three-quarter), tune each against its checklist role
+        (the subject's measures ride along as proportion gates), then build
         the 3D body from the front picture."""
         from depthdriver.comfy.client import ComfyCancelled
         from depthdriver.drivers import review as vision
