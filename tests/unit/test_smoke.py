@@ -7882,6 +7882,31 @@ class ReviewTests(unittest.TestCase):
         self._record(case.id, request={"prompt": None, "workflow": "scunet-denoise"})
         self.assertTrue(review_mod.review_owed(case, ledger_mod.load(self.ledger_file)))
 
+    def test_review_owed_includes_inpaint_and_wangmask(self):
+        """Issue #1070: the masked workflow cases' checkers prove the
+        mask was honoured and the materials landed, and they name what
+        they do not prove. A fresh judged run is owed the VL review of
+        that half, and coverage reads the same set, so the gap is
+        visible as a review still owed."""
+        from depthdriver.smoke import coverage as coverage_mod
+
+        inpaint = self.cases["workflow:proportion-fix"]
+        self.assertEqual(inpaint.judge, "inpaint")
+        self.assertIn("inpaint", review_mod.REVIEWABLE_JUDGES)
+        self.assertIn("plain green", inpaint.scenario)
+        self._record(inpaint.id)
+        doc = ledger_mod.load(self.ledger_file)
+        self.assertTrue(review_mod.review_owed(inpaint, doc))
+        self.assertEqual(coverage_mod.review_state(inpaint, doc), "awaiting")
+        wang = self.cases["workflow:wang-masked-edit"]
+        self.assertEqual(wang.judge, "wangmask")
+        self.assertIn("wangmask", review_mod.REVIEWABLE_JUDGES)
+        self.assertIn("soft, gradual join", wang.scenario)
+        self._record(wang.id)
+        doc = ledger_mod.load(self.ledger_file)
+        self.assertTrue(review_mod.review_owed(wang, doc))
+        self.assertEqual(coverage_mod.review_state(wang, doc), "awaiting")
+
     # -- the media judges: meshes, video and audio are owed, and are
     # reviewed through the pictures the review step makes of them
     def test_review_owed_includes_the_media_judges(self):
