@@ -212,7 +212,41 @@ def cmd_init(args) -> int:
 
 
 # ---- check -------------------------------------------------------------------------
+def _cmd_pin_compat(args) -> int:
+    """`dd check --stores`: the pin-compat read (issue #1672) — the
+    shipped schemas run over the stores on this machine, so a schema
+    pin is checked against the stores it can break before it is called
+    landed. With no store paths, the read covers the game this command
+    finds — the store the studio would serve from here."""
+    from depthdriver.core.compat import run_pin_compat
+
+    roots: list[Path] = []
+    for raw in args.stores:
+        path = Path(raw).expanduser()
+        if path.is_file() and path.name == CONFIG_NAME:
+            path = path.parent
+        roots.append(path)
+    if not roots:
+        try:
+            root, _how = find_game(getattr(args, "game", None))
+        except GameNotFound as exc:
+            raise SystemExit(f"{NAME}: {exc}") from None
+        roots.append(root)
+    result = run_pin_compat(roots)
+    for store in result["stores"]:
+        print(f"{store['name']}: {store['root']}")
+        for p in store["problems"]:
+            print(f"  problem: {p}")
+        print("  OK" if store["ok"] else f"  {len(store['problems'])} problem(s)")
+    bad = sum(1 for s in result["stores"] if not s["ok"])
+    print("OK" if not bad else
+          f"{bad} of {len(result['stores'])} store(s) no longer fit the shipped schemas")
+    return 0 if result["ok"] else 1
+
+
 def cmd_check(args) -> int:
+    if getattr(args, "stores", None) is not None:
+        return _cmd_pin_compat(args)
     game, how = _game(args)
     result = run_check(game, how)
     print(f"{result['game']}: {result['root']} (found by {result['found_by']})")
@@ -503,9 +537,13 @@ def cmd_studio(args) -> int:
         return _studio_status(args)
     game, how = _game(args)
     if game.problems:
+        # A startup refusal goes to stderr, never stdout (issue #1672):
+        # the launcher redirects the two streams to separate logs and
+        # reads the error log for the cause, so a refusal printed to
+        # stdout left a failed deploy with no readable cause anywhere.
         for p in game.problems:
-            print("problem:", p)
-        print("Fix these first (dd check lists them).")
+            print("problem:", p, file=sys.stderr)
+        print("Fix these first (dd check lists them).", file=sys.stderr)
         return 1
     host = load_host()
     simulate = bool(args.simulate) or simulate_on()
@@ -602,9 +640,11 @@ def cmd_status(args) -> int:
 
 def cmd_migrate(args) -> int:
     """Move a pre-unification status.json's marks into the store, move old
-    type/step/pixel action marks to the pixelate kind mark (S3), and remove
+    type/step/pixel action marks to the pixelate kind mark (S3), remove
     the mirrored link copies the old store wrote (the data layer stores a
-    link once and computes the inverse when reading)."""
+    link once and computes the inverse when reading), and rewrite
+    map-shaped lists as key arrays (the #1417 pin's old shape, #1672)."""
+    from depthdriver.core.compat import rewrite_dict_lists
     from depthdriver.core.status import migrate_pixel_marks
     from depthdriver.data import migrate_mirrored_links
 
@@ -613,8 +653,9 @@ def cmd_migrate(args) -> int:
     moved = store.migrate_marks()
     moved += migrate_pixel_marks(game, store)
     moved += migrate_mirrored_links(store)
+    moved += rewrite_dict_lists(game)
     if not moved:
-        print("Nothing to migrate: no marks to move into the store, no type/step/pixel marks and no mirrored links left.")
+        print("Nothing to migrate: no marks to move into the store, no type/step/pixel marks, no mirrored links and no map-shaped lists left.")
         return 0
     for line in moved:
         print(line)
@@ -844,9 +885,16 @@ def build_parser() -> argparse.ArgumentParser:
     s.add_argument("--force", action="store_true", help="add missing starter files and checklist roles to an existing setup")
     s.add_argument("--no-host", action="store_true", help="do not write this machine's host file")
     s.set_defaults(fn=cmd_init)
-    for name, fn, text in (("check", cmd_check, "validate the game's config, types, recipes and lists (offline)"),
-                           ("doctor", cmd_doctor, "check this machine and the game; runs nothing"),
-                           ("migrate", cmd_migrate, "move pre-unification marks into the store, move old marks to their new homes and remove mirrored link copies")):
+    s = sub.add_parser("check", help="validate the game's config, types, recipes and lists (offline)")
+    s.add_argument("--game")
+    s.add_argument("--stores", nargs="*", metavar="STORE", default=None,
+                   help="pin-compat mode: run the shipped schemas over these game folders "
+                        "(with no folders, the game this command finds) and fail if a store "
+                        "no longer fits them — the read a schema pin owes the stores on "
+                        "this machine (issue #1672)")
+    s.set_defaults(fn=cmd_check)
+    for name, fn, text in (("doctor", cmd_doctor, "check this machine and the game; runs nothing"),
+                           ("migrate", cmd_migrate, "move pre-unification marks into the store, move old marks to their new homes, remove mirrored link copies and rewrite map-shaped lists as key arrays")):
         s = sub.add_parser(name, help=text)
         s.add_argument("--game")
         s.set_defaults(fn=fn)
