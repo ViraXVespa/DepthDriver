@@ -203,7 +203,6 @@ def enrol_case(ledger_file: Path, home: Path, manifest_path: Path, *, case_id: s
         "declared_source": ("the case's own measures" if case_declared and not enrolment_declared
                             else "enrolment" if enrolment_declared else "none"),
         "gates": gates,
-        "one_body": case_id.startswith("workflow:"),
         "enrolment": enrolment,
         "note": note,
     }
@@ -272,7 +271,6 @@ def enrol_construction(home: Path, manifest_path: Path, *, base_id: str, recipe:
         "declared_parts": base.get("declared_parts") or [],
         "declared_source": base.get("declared_source"),
         "gates": base.get("gates"),
-        "one_body": base.get("one_body", True),
         "enrolment": enrolment,
         "construction_check": {"class": settled["class"], "outcome": settled["outcome"],
                                "reason": settled["reason"],

@@ -38,7 +38,7 @@ def _entry(entry_id="good-figure", **overrides):
              "expected": {"verdict": "clean", "claims": []},
              "declared_parts": ["head", "arm", "leg"],
              "declared_source": "the case's own measures",
-             "gates": None, "one_body": True,
+             "gates": None,
              "enrolment": {"verts": 8, "faces": 12, "pieces": 1, "largest_share": 1.0},
              "note": "test entry"}
     entry.update(overrides)

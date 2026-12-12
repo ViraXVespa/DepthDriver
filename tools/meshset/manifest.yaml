@@ -66,7 +66,6 @@ entries:
       high: calf_thick
       low: null
     deltas: {}
-  one_body: false
   enrolment:
     verts: 55112
     faces: 110602
@@ -144,7 +143,6 @@ entries:
       high: calf_thick
       low: null
     deltas: {}
-  one_body: false
   enrolment:
     verts: 56776
     faces: 116476
@@ -175,7 +173,6 @@ entries:
   - leg
   declared_source: enrolment
   gates: null
-  one_body: true
   enrolment:
     verts: 45494
     faces: 91401
@@ -212,7 +209,6 @@ entries:
   declared_parts: *id001
   declared_source: the case's own measures
   gates: *id002
-  one_body: false
   enrolment:
     verts: 42366
     faces: 84850
@@ -250,7 +246,6 @@ entries:
   declared_parts: *id003
   declared_source: enrolment
   gates: null
-  one_body: true
   enrolment:
     verts: 41559
     faces: 83049
@@ -288,7 +283,6 @@ entries:
   declared_parts: *id003
   declared_source: enrolment
   gates: null
-  one_body: true
   enrolment:
     verts: 84192
     faces: 116298
@@ -323,7 +317,6 @@ entries:
   declared_parts: *id001
   declared_source: the case's own measures
   gates: *id002
-  one_body: false
   enrolment:
     verts: 55112
     faces: 110602
@@ -362,7 +355,6 @@ entries:
   declared_parts: *id004
   declared_source: the case's own measures
   gates: *id005
-  one_body: false
   enrolment:
     verts: 56776
     faces: 116476
@@ -400,7 +392,6 @@ entries:
   declared_parts: *id003
   declared_source: enrolment
   gates: null
-  one_body: true
   enrolment:
     verts: 72682
     faces: 146042
@@ -436,7 +427,6 @@ entries:
   declared_parts: *id003
   declared_source: enrolment
   gates: null
-  one_body: true
   enrolment:
     verts: 57888
     faces: 116310
@@ -475,7 +465,6 @@ entries:
   - leg
   declared_source: enrolment
   gates: null
-  one_body: true
   enrolment:
     verts: 57880
     faces: 116298
@@ -505,7 +494,6 @@ entries:
   declared_parts: []
   declared_source: none
   gates: null
-  one_body: true
   enrolment:
     verts: 2035065
     faces: 4070258
@@ -538,7 +526,6 @@ entries:
   declared_parts: []
   declared_source: none
   gates: null
-  one_body: true
   enrolment:
     verts: 3551421
     faces: 7064224
@@ -567,7 +554,6 @@ entries:
   declared_parts: []
   declared_source: none
   gates: null
-  one_body: true
   enrolment:
     verts: 59454
     faces: 133630
@@ -595,7 +581,6 @@ entries:
   declared_parts: []
   declared_source: none
   gates: null
-  one_body: true
   enrolment:
     verts: 60360
     faces: 134416
@@ -623,7 +608,6 @@ entries:
   declared_parts: []
   declared_source: none
   gates: null
-  one_body: true
   enrolment:
     verts: 2736964
     faces: 5476556

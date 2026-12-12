@@ -319,7 +319,7 @@ def _result(outcome: str, reason: str, **measurements) -> dict:
 # The checks — one per claim class
 # ---------------------------------------------------------------------------
 
-def check_detachment(claim: dict, ctx: dict, *, one_body: bool = False) -> dict:
+def check_detachment(claim: dict, ctx: dict) -> dict:
     faces, points = ctx["faces"], ctx["points"]
     if not len(faces):
         return _result(INDETERMINATE, "the mesh has no triangles to read pieces from")
@@ -688,15 +688,14 @@ _CHECKS = {
 }
 
 
-def check_claim(claim: dict, ctx: dict, *, declared_parts=None, gates: dict | None = None,
-                one_body: bool = False) -> dict:
+def check_claim(claim: dict, ctx: dict, *, declared_parts=None, gates: dict | None = None) -> dict:
     """Settle one claim. Returns the claim plus {outcome, reason, measurements}."""
     cls = claim.get("class")
     fn = _CHECKS.get(cls)
     if fn is None:
         return {**claim, **_result(INDETERMINATE, f"no check settles a {cls!r} claim")}
     if cls == "detachment":
-        out = fn(claim, ctx, one_body=one_body)
+        out = fn(claim, ctx)
     elif cls in ("missing_part", "duplicated_part"):
         out = fn(claim, ctx, declared_parts=declared_parts)
     elif cls == "proportion":
