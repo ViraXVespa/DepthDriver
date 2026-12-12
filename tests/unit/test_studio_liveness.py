@@ -16,7 +16,7 @@ from pathlib import Path
 from types import SimpleNamespace
 from unittest import mock
 
-from depthdriver.studio import liveness
+from depthdriver.studio import liveness, liveness_read
 
 START = {"pid": 4242, "command": ["dd", "studio"], "checkout": "a" * 40,
          "interpreter": "/usr/bin/python", "version": "0.3.0",
@@ -162,7 +162,7 @@ class StatusTests(unittest.TestCase):
         def opener(req, timeout=None):
             return _Resp(_info_payload())
 
-        read = liveness.status(path=path, host="127.0.0.1", port=8189,
+        read = liveness_read.status(path=path, host="127.0.0.1", port=8189,
                                opener=opener)
         self.assertEqual(read["state"], "serving")
         self.assertTrue(read["answering"])
@@ -182,7 +182,7 @@ class StatusTests(unittest.TestCase):
                 return _Resp(_info_payload())
             raise urllib.error.HTTPError(req.full_url, 401, "no", {}, None)
 
-        read = liveness.status(path=path, host="127.0.0.1", port=8189,
+        read = liveness_read.status(path=path, host="127.0.0.1", port=8189,
                                pin="2468", opener=opener)
         self.assertEqual(read["state"], "serving")
         self.assertEqual(len(seen), 3)
@@ -190,21 +190,21 @@ class StatusTests(unittest.TestCase):
     def test_down_with_a_recorded_cause(self):
         path = self._record(code=1, kind="exception",
                             detail="RuntimeError: kaput")
-        read = liveness.status(path=path, host="127.0.0.1", port=8189,
+        read = liveness_read.status(path=path, host="127.0.0.1", port=8189,
                                opener=_refusing)
         self.assertEqual(read["state"], "down-recorded")
         self.assertIn("RuntimeError: kaput", read["words"])
 
     def test_down_with_no_exit_record_names_exactly_that(self):
         path = self._record()
-        read = liveness.status(path=path, host="127.0.0.1", port=8189,
+        read = liveness_read.status(path=path, host="127.0.0.1", port=8189,
                                opener=_refusing)
         self.assertEqual(read["state"], "down-unrecorded")
         self.assertIn("left no exit record", read["words"])
         self.assertIn("4242", read["words"])
 
     def test_no_record_at_all(self):
-        read = liveness.status(path=Path(self.td.name) / "none.json",
+        read = liveness_read.status(path=Path(self.td.name) / "none.json",
                                host="127.0.0.1", port=8189, opener=_refusing)
         self.assertEqual(read["state"], "no-record")
 
