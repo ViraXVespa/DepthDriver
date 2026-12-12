@@ -301,13 +301,13 @@ snapped = palette.snap(small, palette.load_palette("#1a1c2c,#5d275d,#b13e53"))
 
 | Module | Holds |
 |---|---|
-| `imgio` | `load`, `save`, `to_np`, `from_np`, `parse_color`, `parse_box`, `parse_size`, `parse_point` |
+| `imgio` | `load`, `save`, `parse_color`, `parse_box`, `parse_size`, `parse_point` |
 | `color` | `dist`, `rgb_to_lab`, `hsv`, `hue_gap`, `delta_e`, `background_refs`, `contrast_ratio` |
-| `crop` | `bbox`, `core_box`, `crop`, `trim`, `pad`, `pad_to`, `fit`, `fit_axis`, `fit_like`, `geometry`, `flip`, `split_grid` |
+| `crop` | `bbox`, `core_box`, `crop`, `trim`, `pad`, `pad_to`, `fit`, `fit_like`, `geometry`, `flip`, `split_grid` |
 | `clean` | `keep_largest`, `drop_specks` |
 | `resize` | `resize_rgba`, `scale_nearest`, `scale_to`, `shrink`, `shrink_detail`, `alpha_policy` |
 | `palette` | `dominant`, `count_colors`, `quantize`, `load_palette`, `snap` |
-| `stack` | `restack`, `pack_sheet`, `unpack_sheet`, `align`, `content_box` |
+| `stack` | `restack`, `pack_sheet`, `unpack_sheet`, `align` |
 | `compare` | `diff`, `heatmap`, `place` (+ `edge_rows`), `overlap`, `onion`, `montage`, `compose_group`, `diff_folders`, `checker`, `motion` |
 | `key` | `key`, `key_simple`, `key_staged`, `detect_colour`, `remap_plate` |
 | `look` | `describe`, `probe`, `count_matching`, `spans`, `regions`, `layout`, `annotate`, `contrast`, `grid_overlay`, `zoom` |
