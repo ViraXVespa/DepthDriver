@@ -513,6 +513,129 @@ def _near_grey(rgb: np.ndarray) -> np.ndarray:
 WANG_INSIDE_MIN = 0.5
 WANG_OUTSIDE_MIN = 0.5
 
+# The blend verdict's lines (issue #1232). Placement says the materials
+# are on the right sides; these say the join between them is a blend and
+# the inset surface is still itself. All four are shares of a scale the
+# case's own pictures set, measured on composites built from the Wang
+# fixtures (a hard stencil paste, and alpha ramps of 3, 6 and the full
+# band width of 10px at the fixtures' 256px):
+# - the colour step across the mask's edge line, net of the materials'
+#   own texture step and as a share of the full step between the cores:
+#   the stencil reads 1.01, the ramps 0.35 / 0.19 / 0.13. A line a
+#   viewer can trace sits at the stencil's end of that scale.
+WANG_EDGE_STEP_MAX = 0.5
+# - the share of the band inside the mask that still reads as the first
+#   material's family — the intermix the blend band carries: the
+#   stencil reads 0.000, the ramps 0.108 / 0.235 / 0.451. (The mirror
+#   read on the outside band is blind for these families: a grass/stone
+#   mix keeps reading green-dominant until it is nearly all stone, so
+#   the outside band's grey share is 0.000 on every composite, stencil
+#   included — the intermix is judged where it can be seen.)
+WANG_BAND_GREEN_MIN = 0.15
+# - the masked core's luminance spread as a share of the second
+#   fixture's own: an honest inset reads 0.94; a flattened, lifted
+#   repaint of the same stone (0.4x contrast, +42 luma) reads 0.38.
+WANG_CONTRAST_MIN = 0.6
+# - the masked core's mean colour distance from the second fixture's,
+#   in units of the fixture's own luminance spread: the honest inset
+#   reads 0.36, the flattened/lifted one 1.16.
+WANG_COLOUR_SHIFT_MAX = 0.75
+
+
+def _straddle_step(out: np.ndarray, region: np.ndarray) -> float:
+    """The mean per-channel colour step across a region's edge line:
+    for every pixel pair the edge separates (a pixel in the region, its
+    right or lower neighbour outside it), the mean absolute channel
+    difference, averaged over all such pairs."""
+    diffs = []
+    m = region[:, :-1] & ~region[:, 1:]
+    if m.any():
+        diffs.append(np.abs(out[:, :-1].astype(np.int16) - out[:, 1:].astype(np.int16))[m])
+    m = region[:-1, :] & ~region[1:, :]
+    if m.any():
+        diffs.append(np.abs(out[:-1].astype(np.int16) - out[1:].astype(np.int16))[m])
+    if not diffs:
+        return 0.0
+    return float(np.concatenate(diffs).mean())
+
+
+def _blend_problems(out: np.ndarray, mat2: np.ndarray, inside: np.ndarray,
+                    core_in: np.ndarray, core_out: np.ndarray, margin: int,
+                    result: dict) -> None:
+    """The transition and character reads of a Wang blend (issue
+    #1232), over a placement that already passed: the edge line, the
+    intermix in the band inside the mask, and the second material's
+    survival in the masked core. Appends measurements and, for each
+    failed read, a problem."""
+    from depthdriver.imaging._mask import erode
+
+    outf = out.astype(np.float64)
+    cin = outf[core_in].mean(axis=0)
+    cout = outf[core_out].mean(axis=0)
+    full_step = float(np.abs(cin - cout).mean())
+    if full_step <= 0:
+        return
+    # The texture baseline: the same straddle read across boundaries
+    # drawn deep inside each side, where no join exists — what the
+    # materials' own grain contributes to an edge step.
+    edge = _straddle_step(out, inside)
+    controls = []
+    deep_in = erode(inside, margin + 2)
+    if deep_in.any() and (~deep_in & inside).any():
+        controls.append(_straddle_step(out, deep_in))
+    deep_out = erode(~inside, margin + 2)
+    if deep_out.any() and (~deep_out & ~inside).any():
+        controls.append(_straddle_step(out, deep_out))
+    texture = float(np.mean(controls)) if controls else 0.0
+    edge_share = max(0.0, edge - texture) / full_step
+
+    band_in = inside & ~core_in
+    green_in_band = float(_green_dominant(out[band_in]).mean()) if band_in.any() else 0.0
+    axis = cin - cout
+    proj = ((outf - cout) @ axis) / float(axis @ axis)
+    mix_in_band = float(((proj > 0.2) & (proj < 0.8))[band_in].mean()) if band_in.any() else 0.0
+
+    lum = outf @ np.array([0.299, 0.587, 0.114])
+    lum2 = mat2.astype(np.float64) @ np.array([0.299, 0.587, 0.114])
+    spread2 = float(lum2.std())
+    contrast = float(lum[core_in].std()) / spread2 if spread2 > 0 else 1.0
+    shift = float(np.abs(cin - mat2.astype(np.float64).reshape(-1, 3).mean(axis=0)).mean()) / spread2 \
+        if spread2 > 0 else 0.0
+
+    result["measurements"].update({
+        "edge_step_share": round(edge_share, 4),
+        "inside_band_green_share": round(green_in_band, 4),
+        "inside_band_mix_share": round(mix_in_band, 4),
+        "inside_contrast_ratio": round(contrast, 4),
+        "inside_colour_shift": round(shift, 4)})
+    if edge_share > WANG_EDGE_STEP_MAX:
+        result["verdict"] = "fail"
+        result["problems"].append(f"the mask's edge is still a line in the output: the colour "
+                                  f"step across it is {edge_share:.1%} of the full step between "
+                                  f"the two materials (at most {WANG_EDGE_STEP_MAX:.0%} can "
+                                  f"pass) — the second surface sits in the first as a patch "
+                                  f"with a traceable outline, not a blend")
+    if green_in_band < WANG_BAND_GREEN_MIN:
+        result["verdict"] = "fail"
+        result["problems"].append(f"the two surfaces do not intermingle across the join: only "
+                                  f"{green_in_band:.1%} of the band inside the mask reads as "
+                                  f"the first material mixed in (at least "
+                                  f"{WANG_BAND_GREEN_MIN:.0%} must) — the materials meet as a "
+                                  f"wall at the edge, not as a gradient")
+    if contrast < WANG_CONTRAST_MIN:
+        result["verdict"] = "fail"
+        result["problems"].append(f"the second material's character did not survive: the masked "
+                                  f"core's contrast is {contrast:.1%} of the stone fixture's "
+                                  f"own (at least {WANG_CONTRAST_MIN:.0%} must) — the inset "
+                                  f"reads washed flat against its Given")
+    if shift > WANG_COLOUR_SHIFT_MAX:
+        result["verdict"] = "fail"
+        result["problems"].append(f"the second material's colour did not survive: the masked "
+                                  f"core's average colour sits {shift:.2f} of the stone "
+                                  f"fixture's own variation away from the fixture's (at most "
+                                  f"{WANG_COLOUR_SHIFT_MAX:.2f} can pass) — the inset is a "
+                                  f"different, paler surface than its Given")
+
 
 def judge_wangmask(first: Path, second: Path, mask_path: Path, after: Path, *,
                    expect_size: tuple[int, int] | None = None) -> dict:
@@ -521,7 +644,17 @@ def judge_wangmask(first: Path, second: Path, mask_path: Path, after: Path, *,
     fixture, near-grey) present inside the mask, the first (the grass,
     green-dominant) holding outside it. The band around the mask's edge
     is left out of both samples: the workflow blends across the edge, so
-    placement is judged on the cores on each side of it."""
+    placement is judged on the cores on each side of it.
+
+    Placement is not transition (issue #1232): a stencil paste of the
+    stone into the grass passes every placement leg while the join the
+    case asks for — a soft, gradual blend — never happens. So a placed
+    output is read further, in `_blend_problems`: the colour step
+    across the mask's edge line (a traceable outline fails), the first
+    material's share intermixed in the band inside the mask (a wall
+    fails), and the second material's character in the masked core —
+    its contrast and its average colour against its Given (a washed,
+    paler inset fails)."""
     result = judge_picture(after, expect_size=expect_size, declared=WANGMASK_NOT_PROVEN)
     if result["verdict"] == "fail":
         return result
@@ -574,6 +707,10 @@ def judge_wangmask(first: Path, second: Path, mask_path: Path, after: Path, *,
                                   f"{green_out:.1%} of the outside core reads as its "
                                   f"green-dominant family (the grass fixture itself reads "
                                   f"{grass_share:.1%}; at least {WANG_OUTSIDE_MIN:.0%} must)")
+    if grey_in >= WANG_INSIDE_MIN and green_out >= WANG_OUTSIDE_MIN:
+        # The transition reads are only meaningful over a true
+        # placement: their scales are the two cores' own colours.
+        _blend_problems(out, mat2, inside, core_in, core_out, margin, result)
     return result
 
 
