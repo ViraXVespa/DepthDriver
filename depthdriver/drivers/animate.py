@@ -24,6 +24,7 @@ from pathlib import Path
 
 from PIL import Image, ImageChops
 
+from depthdriver.blender import rig_math
 from depthdriver.drivers import finish, stage
 from depthdriver.drivers.turnaround import FACINGS, facings_for, yaw_for
 
@@ -113,6 +114,7 @@ def pose_spec(subject_id: str, dest: str, record: dict) -> dict:
             {"at": [sign * 0.30, 0.0, 1.12], "size": [0.16, 0.16, 0.42], "group": f"upper_arm.{side}"},
         ))
     return {"dest": dest, "mesh": subject_id, "bones": list(WALK_BONES), "skeleton": skeleton, "parts": parts,
+            "figure_height": rig_math.figure_span(parts),
             "ortho_scale": camera["ortho_scale"], "cam_x": camera["location"][0], "cam_y": camera["location"][1],
             "cam_z": camera["location"][2], "cam_rx": camera["euler_x"]}
 
