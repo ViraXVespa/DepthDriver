@@ -26,19 +26,31 @@ func show_subject(loader: DDExportLoader, data: Dictionary, subject_id: String, 
 	var subjects: Dictionary = data.get("subjects", {})
 	if not subjects.has(subject_id):
 		problems.append("'%s' is not in the export." % subject_id)
+		# A failure must not leave the previous subject on stage.
+		# current() and describe() would otherwise report it as this show.
+		_clear_stage()
 		return problems
-	_doc = subjects[subject_id]
-	var path := loader.subject_art_path(_doc, view)
+	var doc: Dictionary = subjects[subject_id]
+	var path := loader.subject_art_path(doc, view)
 	var tex := loader.load_texture(path)
 	if tex == null:
 		problems.append("Missing art for %s's %s picture (looked for %s)." % [subject_id, view, path])
-		_sprite.texture = null
+		_clear_stage()
 		return problems
+	_doc = doc
 	_sprite.texture = tex
 	var draw := float(_doc.get("draw_scale", 1))
 	_sprite.scale = Vector2(draw, draw)
 	_sprite.set_meta("art", path)
 	return problems
+
+
+func _clear_stage() -> void:
+	_doc = {}
+	_sprite.texture = null
+	_sprite.scale = Vector2.ONE
+	if _sprite.has_meta("art"):
+		_sprite.remove_meta("art")
 
 
 ## The subject document on stage, exactly as exported.
