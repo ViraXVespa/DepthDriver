@@ -99,6 +99,22 @@ class Smoke(unittest.TestCase):
         self.assertTrue(_js_object_keys("views_smoke.js", "const STATE_NOTES = {") <= set(coverage.STATES))
 
 
+class Kinds(unittest.TestCase):
+    """Issue #1268: the legal workflow kinds live in profiles.KINDS,
+    the catalog's KIND_WORDS, and the profile schema's propertyNames
+    enum — which the studio reads as data to build its profile form.
+    The schema had drifted two kinds behind (denoise, segment), so
+    the form could never offer kinds the runtime accepts."""
+
+    def test_profile_schema_kinds_are_the_code_kinds(self):
+        from depthdriver.core import catalog, profiles
+
+        enum = (load_schema("profile")["properties"]["models"]
+                ["propertyNames"]["enum"])
+        self.assertEqual(set(enum), set(profiles.KINDS))
+        self.assertEqual(set(enum), set(catalog.KIND_WORDS))
+
+
 class Jobs(unittest.TestCase):
     def test_api_ask_states_are_finished_job_states(self):
         from depthdriver.studio.api import Api

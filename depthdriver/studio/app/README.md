@@ -13,11 +13,21 @@ Ember Forge theme, a placeholder home.
 - **The finished `dist/` is committed beside the source.** Build with
   `python tools/build_app.py` from the repo root (it runs
   `npm ci` when needed, then `npm run build`: type-check + Vite) and
-  commit `dist/` with your source change, in the same PR.
-- **Never edit `dist/` by hand.** The PR checks rebuild from source
-  and fail when the committed bundle differs (`tools/build_app.py
-  --check`). The build is byte-deterministic — if the check fails,
-  the bundle is stale; rebuild and commit.
+  commit `dist/` with your source change, in the same PR. Committed
+  stays the decision (issue #1209): the laptop deploy pull and the
+  wheel both carry the bundle, and the laptop never runs Node, so
+  there is no build step at deploy time to fall back on.
+- **Never edit `dist/` by hand — and never merge it as text.** The
+  PR checks rebuild from source and fail when the committed bundle
+  differs (`tools/build_app.py --check`). The build is
+  byte-deterministic — if the check fails, the bundle is stale;
+  rebuild and commit. `dist/` is a generated file under the repo's
+  merge-driver regime (`.gitattributes`, like the Pages demo): a
+  merge that touches it stops instead of text-merging two bundles,
+  and `python tools/resolve_generated.py` finishes the merge by
+  rebuilding the bundle from the merged sources. Parallel SPA PRs
+  therefore no longer collide on the bundle itself — only a real
+  source conflict needs a person's hand.
 - **One component system:** Tailwind v4 themed by the Ember Forge
   tokens in `src/theme.css` (hex values live only there), with
   shadcn/ui components copied into `src/` as surfaces need them —

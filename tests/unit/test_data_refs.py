@@ -1588,10 +1588,9 @@ class RefRulesSubjectSchema(unittest.TestCase):
     """#1408: a subject record's refs.ref_rules, through the real
     validate() entry. The item shape is the twin of a type
     declaration's ref_rules (parity pinned in test_schema_parity.py).
-    A `when: {}` rule is ACCEPTED today on purpose: the schema says
-    minProperties: 1, but the validator never enforces minProperties —
-    that is #1268's fix, and this case pins current behaviour until
-    it lands."""
+    A `when: {}` rule was accepted while the validator never enforced
+    minProperties; #1268's fix landed that enforcement, and the case
+    below pins the refused behaviour now."""
 
     RULE = {"when": {"kind": "look"}, "use": ["hero"]}
 
@@ -1615,11 +1614,31 @@ class RefRulesSubjectSchema(unittest.TestCase):
     def test_a_rule_missing_use_is_refused(self):
         self.assertTrue(validate_schema(self.doc([{"when": {"kind": "look"}}]), "subject"))
 
-    def test_an_empty_when_is_accepted_until_1268(self):
+    def test_an_empty_when_is_refused(self):
         doc = self.doc([{"when": {}, "use": ["hero"]}])
-        self.assertEqual(validate_schema(doc, "subject"), [])
+        problems = validate_schema(doc, "subject")
+        self.assertTrue(any("needs at least 1" in p for p in problems), problems)
 
 
+class SubjectDrawScaleSchema(unittest.TestCase):
+    """#1414: draw_scale is {integer, minimum 1} in the type schema,
+    the subject schema, and the export schema (parity pinned in
+    test_schema_parity.py). The subject copy carried no floor, so
+    draw_scale: 0 validated against the record's own schema."""
+
+    def doc(self, draw_scale):
+        return {"schema": "dd.subject/1", "id": "hero", "type": "hero",
+                "name": "Hero", "links": [], "draw_scale": draw_scale,
+                "dirty": {"hard": [], "soft": []}, "sections": {}}
+
+    def test_a_valid_draw_scale_is_accepted(self):
+        self.assertEqual(validate_schema(self.doc(2), "subject"), [])
+
+    def test_a_zero_draw_scale_is_refused(self):
+        self.assertTrue(validate_schema(self.doc(0), "subject"))
+
+    def test_a_fractional_draw_scale_is_refused(self):
+        self.assertTrue(validate_schema(self.doc(1.5), "subject"))
 class SubjectLinkSchema(unittest.TestCase):
     """#1413: a stored link's rel and id are strings, the same types the
     export schema already requires. Qualifier keys stay allowed."""
