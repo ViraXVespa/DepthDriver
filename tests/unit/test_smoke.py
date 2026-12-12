@@ -398,7 +398,7 @@ class DerivationTests(unittest.TestCase):
         on the flat card at any strength). Krea's edit generates from a
         reference instead, so its case feeds a subject picture and
         describes the target picture. The instruction editors keep the
-        instruction and the picture judge."""
+        instruction, judged on the card they edit (issue #1068)."""
         for cid, pic in (("workflow:sdxl-edit", "card1024"),
                          ("workflow:sd3-edit", "card1024"),
                          ("workflow:sd15-edit", "card512")):
@@ -413,13 +413,18 @@ class DerivationTests(unittest.TestCase):
         krea = self.by_id["workflow:krea2-turbo-edit"]
         self.assertEqual(krea.run["prompt"], cases_mod.KREA_REF_PROMPT)
         self.assertEqual(krea.run["pictures"], ["silhouette"])
-        self.assertEqual(krea.judge, "picture")
+        self.assertEqual(krea.judge, "figure")
         self.assertNotIn("negative", krea.run)
-        for cid in ("workflow:qwen-int8-edit", "workflow:klein-base-4b-edit",
+        for cid in ("workflow:qwen-int8-edit", "workflow:qwen-bf16-edit",
+                    "workflow:klein-base-4b-edit",
                     "workflow:flux3-klein-edit", "workflow:zimage-turbo-edit"):
             case = self.by_id[cid]
             self.assertEqual(case.run["prompt"], cases_mod.EDIT_PROMPT, cid)
-            self.assertEqual(case.judge, "picture", cid)
+            self.assertEqual(case.judge, "card", cid)
+            self.assertEqual(case.run["expect"]["changed"], "circle", cid)
+            self.assertEqual(case.run["expect"]["regions"],
+                             {**fixtures.CARD_REGION_COLOURS, "circle": "yellow"},
+                             cid)
         # The instruction editors all feed the card at the family's
         # working size (1024), so a result can come back the size it
         # was fed (issue #694) — the latent-sized editors (the Klein
@@ -1827,6 +1832,43 @@ class VerdictTests(unittest.TestCase):
         path = self.dir / name
         im.save(path)
         return path
+
+    def test_figure_verdicts(self):
+        """The figure judge (issue #1068): the reference redrawn with
+        its cloak passes; the reference returned untouched fails on
+        the missing cloak; the mirrored figure fails on the raised
+        arm's side; an empty ground fails for want of a figure."""
+        import numpy as np
+
+        made = fixtures.build(self.dir / "fx-figure")
+        plain = Image.open(made["silhouette"]).convert("RGB")
+
+        def saved(im, name, cloak=False):
+            out = im.copy()
+            if cloak:
+                # The cloak recolours the figure's own lower body —
+                # the silhouette itself does not move.
+                arr = np.asarray(out).copy()
+                figure = (np.abs(arr.astype(np.int32)
+                                 - np.array([255, 0, 255])).max(axis=2) > 60)
+                arr[figure & (np.indices(arr.shape[:2])[0] >= 95)] = (200, 30, 30)
+                out = Image.fromarray(arr)
+            path = self.dir / name
+            out.save(path)
+            return path
+
+        got = verdicts.judge_figure(saved(plain, "cloaked.png", cloak=True))
+        self.assertEqual(got["verdict"], "pass", got)
+        got = verdicts.judge_figure(saved(plain, "untouched.png"))
+        self.assertEqual(got["verdict"], "fail")
+        self.assertTrue(any("cloak" in p for p in got["problems"]), got["problems"])
+        flipped = plain.transpose(Image.FLIP_LEFT_RIGHT)
+        got = verdicts.judge_figure(saved(flipped, "mirrored.png", cloak=True))
+        self.assertEqual(got["verdict"], "fail")
+        self.assertTrue(any("raised arm" in p for p in got["problems"]), got["problems"])
+        blank = Image.new("RGB", (256, 256), (255, 0, 255))
+        got = verdicts.judge_figure(saved(blank, "blank.png"))
+        self.assertEqual(got["verdict"], "fail")
 
     def test_card_verdicts(self):
         """The card judge: the target card passes at either drawn size;
