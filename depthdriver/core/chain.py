@@ -252,6 +252,11 @@ def _walk(game: Game, type_id: str, instances: list[dict] | None = None) -> list
     last: tuple[str, str, set[str]] | None = None  # (step id, label, gives) of the last step that made anything
 
     def check_step(inst: dict, pool: set[str]) -> set[str]:
+        # A switched-off step does not run, so it makes nothing and its own
+        # actions are not problems (issue #1263). The studio already refuses
+        # to run one.
+        if inst.get("bypassed"):
+            return pool
         mine = {g for g in inst["gives"]}
         for action in inst["actions"]:
             own_other = {gives_of(a) for a in inst["actions"] if a != action and gives_of(a)}
@@ -276,13 +281,13 @@ def _walk(game: Game, type_id: str, instances: list[dict] | None = None) -> list
             side = set(available)
             while i < len(instances) and instances[i]["stage"] == "extras" and instances[i]["id"] not in ("start", "export"):
                 side = check_step(instances[i], side)
-                if instances[i]["gives"]:
+                if instances[i]["gives"] and not instances[i].get("bypassed"):
                     last = (instances[i]["id"], instances[i]["label"], set(instances[i]["gives"]))
                 i += 1
             available |= side  # the side chain's result is mixed back in
             continue
         available = check_step(inst, available)
-        if inst["gives"]:
+        if inst["gives"] and not inst.get("bypassed"):
             last = (inst["id"], inst["label"], set(inst["gives"]))
         i += 1
     return problems
