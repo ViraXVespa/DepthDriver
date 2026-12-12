@@ -58,6 +58,21 @@ def t_verify(a):
     return res
 
 
+def t_audiocheck(a):
+    parts = (a.template or "").split(",")
+    if len(parts) != 2:
+        raise ValueError("--template is START,END: the window of the source to find in the clip")
+    try:
+        template = (float(parts[0]), float(parts[1]))
+    except ValueError:
+        raise ValueError(f"--template is START,END in seconds, not {a.template!r}") from None
+    res = edit.audiocheck(a.clip, a.source, template, expect=a.expect, search=a.search,
+                          frame=a.frame, at=a.at, tol=a.tol, fade=a.fade)
+    if not res["ok"]:
+        res["fail"] = True
+    return res
+
+
 def t_continuity(a):
     res = edit.continuity(a.clip)
     if not res["ok"]:
@@ -180,6 +195,18 @@ def _s_verify(p):
     p.add_argument("--tol", type=float, default=edit.VERIFY_TOL, help=f"seconds a boundary or total may differ before it counts as drift (default {edit.VERIFY_TOL})")
 
 
+def _s_audiocheck(p):
+    _clip(p)
+    p.add_argument("source", help="the file the soundtrack was laid from; the template is taken from it")
+    p.add_argument("--template", required=True, help="START,END: the window of the source (seconds) to find in the clip; its start is where it belongs in the clip")
+    p.add_argument("--expect", type=float, help="where the template belongs in the clip, in seconds (default: the template's start in the source)")
+    p.add_argument("--search", type=float, default=0.3, help="seconds either side of the expected start to search (default 0.3)")
+    p.add_argument("--frame", type=int, help="the frame the attack must land in (the coincidence claim)")
+    p.add_argument("--at", type=float, help="the time (seconds) the attack must land at, instead of --frame")
+    p.add_argument("--tol", type=float, help="seconds the offset may differ by (default: one frame at the clip's rate)")
+    p.add_argument("--fade", type=float, default=0.0, help="seconds of closing fade the clip is claimed to have (default 0: no fade claimed)")
+
+
 def _s_continuity(p):
     _clip(p)
 
@@ -283,6 +310,7 @@ TOOLS = [
     ("trim", "keep part of a clip", t_trim, _s_trim),
     ("join", "join clips in order, with a plain cut or a crossfade, soundtracks joined too; writes the join's interval manifest (with each part's audio disposition) beside the output", t_join, _s_join),
     ("verify", "check a joined clip against the interval manifest its join published", t_verify, _s_verify),
+    ("audiocheck", "prove a clip's soundtrack sits where its picture says: a source template's offset in the delivered audio, the attack peak against a claimed frame, RMS continuity and the closing fade", t_audiocheck, _s_audiocheck),
     ("continuity", "read a clip's internal continuity: the scene cuts, blends and palette shifts inside it, each with its time, and the palette of each scene", t_continuity, _s_continuity),
     ("sigscan", "count a colour signature in every frame of a clip: the per-frame counts, the frames it is present in, the highest count in any frame, and whether the clip is clean of it", t_sigscan, _s_sigscan),
     ("caption", "write a caption, or timed captions, over a clip", t_caption, _s_caption),

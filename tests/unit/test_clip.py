@@ -578,6 +578,118 @@ class ClipsDecodeCheck(unittest.TestCase):
         self.assertAlmostEqual(chk["audio_sec"], 2.0, delta=0.25)
 
 
+def make_score(path: Path, *, shift=0.0, hole=None, fade=True, alien=False) -> Path:
+    """A score as a WAV: a low continuous tone (so RMS continuity has something continuous to
+    read), a chirp sweeping across the template window 3.2–4.1 s, and a sharp attack burst
+    peaking at 3.4525 s — inside frame 103 at 30 fps (3.4333–3.4667 s). The last 2 s fall
+    away linearly when `fade` is set. `shift` delays the whole track by that many seconds,
+    `hole` (start, end) silences a stretch, `alien` replaces the score with plain noise."""
+    sr = 44100
+    t = np.arange(6 * sr) / sr
+    if alien:
+        sig = np.random.default_rng(1089).normal(0, 0.2, len(t))
+    else:
+        sig = 0.15 * np.sin(2 * np.pi * 100 * t)  # 100 Hz: a whole number of periods in every window, so a steady stretch's RMS is identical window to window
+        tau = t - 3.2
+        chirp = (tau >= 0) & (tau <= 0.9)
+        sig[chirp] += 0.3 * np.sin(2 * np.pi * (300 * tau[chirp] + (1000 / 3) * tau[chirp] ** 2))
+        sig += 0.9 * np.exp(-0.5 * ((t - 3.4525) / 0.005) ** 2) * np.sin(2 * np.pi * 1200 * (t - 3.4525))
+        if hole:
+            sig[(t >= hole[0]) & (t < hole[1])] = 0.0
+        if fade:
+            sig[t >= 4.0] *= (6.0 - t[t >= 4.0]) / 2.0
+        if shift:
+            sig = np.concatenate([np.zeros(int(shift * sr)), sig])[:len(t)]
+    subprocess.run([clip.ffmpeg_path(), "-v", "error", "-y", "-f", "f32le", "-ar", str(sr), "-ac", "1",
+                    "-i", "-", "-c:a", "pcm_s16le", str(path)],
+                   input=sig.astype(np.float32).tobytes(), check=True)
+    return path
+
+
+def mux_score(path: Path, wav: Path, sec=6, rate=30) -> Path:
+    """A delivered file: plain video with the score muxed in losslessly (PCM in MKV), so the
+    delivered samples are the source's own samples and a true offset measures as itself."""
+    clip.run(["-f", "lavfi", "-i", f"testsrc2=size=160x90:rate={rate}:duration={sec}",
+              "-i", str(wav), "-map", "0:v", "-map", "1:a",
+              "-pix_fmt", "yuv420p", "-c:v", "libx264", "-c:a", "pcm_s16le", str(path)])
+    return path
+
+
+@needs_ffmpeg
+class ClipsAudiocheck(unittest.TestCase):
+    """Issue #1089: the Video B audiocheck, ported — a delivered file's soundtrack measured
+    against the source it was laid from, on the delivered file itself."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls._tmp = tempfile.TemporaryDirectory()
+        d = Path(cls._tmp.name)
+        cls.dir = d
+        cls.source = make_score(d / "source.wav")
+        cls.good = mux_score(d / "good.mkv", cls.source)
+        cls.shifted = mux_score(d / "shifted.mkv", make_score(d / "shifted.wav", shift=0.120))
+        cls.hole = mux_score(d / "hole.mkv", make_score(d / "hole.wav", hole=(1.0, 1.5)))
+        cls.nofade = mux_score(d / "nofade.mkv", make_score(d / "nofade.wav", fade=False))
+        cls.alien = mux_score(d / "alien.mkv", make_score(d / "alien.wav", alien=True))
+
+    @classmethod
+    def tearDownClass(cls):
+        cls._tmp.cleanup()
+
+    def test_a_correctly_muxed_file_passes_at_zero_offset(self):
+        res = edit.audiocheck(self.good, self.source, (3.2, 4.1), frame=103, fade=2.0)
+        self.assertTrue(res["ok"], res["problems"])
+        self.assertAlmostEqual(res["offset"]["ms"], 0.0, delta=2.0)
+        self.assertGreater(res["offset"]["ncc"], 0.9)
+        self.assertEqual(res["attack"]["peak_frame"], 103)
+        self.assertEqual(res["rms"]["dropouts"], [])
+        self.assertLess(res["fade"]["slope_per_sec"], 0)
+
+    def test_the_coincidence_can_be_claimed_by_time(self):
+        res = edit.audiocheck(self.good, self.source, (3.2, 4.1), at=3.45)
+        self.assertTrue(res["ok"], res["problems"])
+        self.assertEqual(res["attack"]["claimed_frame"], 103)
+
+    def test_a_planted_offset_is_measured_and_fails_the_claim(self):
+        res = edit.audiocheck(self.shifted, self.source, (3.2, 4.1), fade=2.0)
+        self.assertFalse(res["ok"])
+        self.assertAlmostEqual(res["offset"]["ms"], 120.0, delta=4.0)
+        self.assertTrue(any("from where the template says it belongs" in p for p in res["problems"]), res["problems"])
+
+    def test_a_dropout_is_named(self):
+        res = edit.audiocheck(self.hole, self.source, (3.2, 4.1), frame=103, fade=2.0)
+        self.assertFalse(res["ok"])
+        self.assertEqual(res["rms"]["dropouts"], [1.0])
+        self.assertTrue(any("dropout" in p for p in res["problems"]), res["problems"])
+
+    def test_an_unfallen_fade_is_named(self):
+        # The claimed fade spans 4.5–6.0 s, where the score is the plain tone throughout:
+        # a fade claim over a stretch that never falls must fail.
+        res = edit.audiocheck(self.nofade, self.source, (3.2, 4.1), fade=1.5)
+        self.assertFalse(res["ok"])
+        self.assertTrue(any("do not fade" in p for p in res["problems"]), res["problems"])
+
+    def test_a_template_that_is_not_there_is_named_not_measured(self):
+        res = edit.audiocheck(self.alien, self.source, (3.2, 4.1))
+        self.assertFalse(res["ok"])
+        self.assertTrue(any("was not found" in p for p in res["problems"]), res["problems"])
+
+    def test_a_file_with_no_audio_is_refused_by_name(self):
+        silent = make_clip(self.dir / "silent.mp4")
+        with self.assertRaises(clip.ClipError) as cm:
+            edit.audiocheck(silent, self.source, (3.2, 4.1))
+        self.assertIn("no audio stream", str(cm.exception))
+
+    def test_the_cli_surfaces_it(self):
+        o, _ = cli("audiocheck", str(self.good), str(self.source), "--template", "3.2,4.1",
+                   "--frame", "103", "--fade", "2", "--json")
+        self.assertTrue(json.loads(o)["ok"])
+        cli("audiocheck", str(self.shifted), str(self.source), "--template", "3.2,4.1",
+            "--fade", "2", "--json", expect=1)
+        cli("audiocheck", str(make_clip(self.dir / "silent2.mp4")), str(self.source),
+            "--template", "3.2,4.1", "--json", expect=2)
+
+
 class WithoutFFmpeg(unittest.TestCase):
     def test_a_plain_message_and_exit_3(self):
         code = "import sys\nfrom depthdriver.cli.main import main\nsys.exit(main(sys.argv[1:]))\n"
