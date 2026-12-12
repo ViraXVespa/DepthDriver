@@ -26,6 +26,9 @@ practice mode in your browser, made-up data, nothing to install.</p>
 <p align="center"><b>Browse the showroom: <a href="https://viraxvespa.github.io/DepthDriver/showcase/">the feature showcase</a></b> —
 what DepthDriver does, organised by the problem it solves, every feature with its proof status in plain words.</p>
 
+<p align="center"><b>The index: <a href="docs/INDEX.md">every command, feature, and MCP tool</a></b> —
+generated from the tool, so the list cannot drift from what it actually does.</p>
+
 <p align="center">
   <a href="https://github.com/ViraXVespa/DepthDriver/actions/workflows/ci.yml"><img alt="CI" src="https://github.com/ViraXVespa/DepthDriver/actions/workflows/ci.yml/badge.svg?branch=main"></a>
   <a href="LICENSE"><img alt="License: Apache-2.0" src="https://img.shields.io/badge/license-Apache--2.0-blue.svg"></a>
@@ -251,7 +254,8 @@ How the pieces fit together is diagrammed in [docs/ARCHITECTURE.md](docs/ARCHITE
 ## Feature tour
 
 What works today and what each milestone brings — the full tour, with screenshots, lives in
-[docs/FEATURES.md](docs/FEATURES.md).
+[docs/FEATURES.md](docs/FEATURES.md). The single index of commands, that tour, and the MCP tools
+is [docs/INDEX.md](docs/INDEX.md).
 
 ## Roadmap
 

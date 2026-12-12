@@ -15,8 +15,11 @@ The rules, per generated file:
 - If one of its sources is itself conflicted, the file is refused: resolve
   the source by hand first, then run this again. (Regenerating from a
   half-merged source would bake the conflict markers into the output.)
-- If one side of the merge deleted the file, it is refused: whether the
-  file should exist is a person's decision, not the generator's.
+- If one side of the merge deleted a file the other side changed, it
+  is refused: whether the file should exist is a person's decision,
+  not the generator's. (A file both sides deleted — or renamed away,
+  like the studio bundle's hashed assets when both sides rebuilt — is
+  not that case: the generator settles what exists.)
 - Two files are generated only in part — the command table in docs/CLI.md
   and the tool inventory in design/mcp-server.md; the rest of each is
   hand-written prose. Those resolve only when every conflict hunk sits
@@ -76,6 +79,15 @@ GENERATED = [
                     "tests/fixtures/minigame/"],
         "kind": "whole",
         "stage": ["demo"],
+    },
+    {
+        "name": "the studio app bundle (depthdriver/studio/app/dist/)",
+        "patterns": ["depthdriver/studio/app/dist/"],
+        "command": ["tools/build_app.py"],
+        "display": "python tools/build_app.py",
+        "sources": ["depthdriver/studio/app/", "tools/build_app.py"],
+        "kind": "whole",
+        "stage": ["depthdriver/studio/app/dist"],
     },
     {
         "name": "the workflow API variants (workflows/api/)",
@@ -211,12 +223,22 @@ def command_argv(entry: dict) -> list[str]:
                                for a in entry["command"]]
 
 
+def deleted_by_one_side(stages: set[int]) -> bool:
+    """True when exactly one side of the merge deleted a file the other
+    side changed — index stages {1, 2} or {1, 3} (the base plus one
+    side). The other shapes are the generator's to settle: {1} alone
+    is a file both sides deleted, or renamed away (the studio bundle's
+    hashed assets, when both sides rebuilt); {2} or {3} alone is one
+    side's new output under a name the other side never had."""
+    return stages in ({1, 2}, {1, 3})
+
+
 def resolve_whole(root: Path, entry: dict, files: list[str],
                   stages: dict[str, set[int]]) -> list[str]:
     """Regenerate a whole-file entry and stage it. Returns problem lines
     (empty when resolved)."""
     for path in files:
-        if not {2, 3} <= stages[path]:
+        if deleted_by_one_side(stages[path]):
             return [f"{path}: one side of the merge deleted it — whether it "
                     "should exist is a person's call, not the generator's"]
     run = subprocess.run(command_argv(entry),
