@@ -8,6 +8,7 @@
 
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { present, viewer } from "./glb";
+import type { ArtifactRef, SmokeEntry, SmokeRow } from "./types";
 
 import { useSmokeUi } from "./ui";
 
