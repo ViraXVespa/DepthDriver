@@ -37,7 +37,7 @@ schemas/                         JSON Schema for every file DepthDriver reads or
 docs/design/part-b.md             index of the design docs (DRAFT; not built)
 docs/design/*.md                  one doc per area: bricks, nodes-and-ops, game-data, mcp-server, benchmarks, scenarios, style-packs, signal-chain, design-questions, inspirations
 tools/release_check.py           run before every push
-tools/claims.py                  /claim, /checkin, /release and the hourly idle sweep (run by .github/workflows/claims.yml; settings in .github/claims.yml)
+tools/claims.py                  /claim, /checkin, /release, the hourly idle sweep, and a close-out worklist of open issues a merged pull request is linked to — it never closes them (run by .github/workflows/claims.yml; settings in .github/claims.yml)
 tools/readme_shots.py            retakes the README screenshots in docs/media/
 tests/                           unit (stdlib unittest), e2e (Playwright), fixtures/minigame
 ```
