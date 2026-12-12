@@ -5,6 +5,7 @@ Run by .github/workflows/claims.yml with the built-in GITHUB_TOKEN only (standar
 
     python tools/claims.py event      handle one comment (/claim, /release, /checkin) or issues(closed) event
     python tools/claims.py sweep      warn and release idle claims (hourly; --dry-run only prints)
+    python tools/claims.py closeout   list open issues a merged pull request is linked to; change nothing
     python tools/claims.py check-pr   soft check: warn when a PR is not linked to an issue its author claimed
 
 Settings live in .github/claims.yml. State lives on the issue itself: the `claimed` label, the assignee and
@@ -282,6 +283,26 @@ class Claims:
         return "nothing"
 
     # -- sweep (hourly)
+    def closeout(self) -> list[str]:
+        """Open issues a merged pull request is linked to (issue #1240).
+
+        A link is GitHub's own cross-reference: the pull request names
+        the issue. The lines are a worklist. Nothing is closed, labelled
+        or commented on, so a pull request that deliberately left its
+        issue open stays open until a person checks the evidence and
+        closes it.
+        """
+        found = []
+        for number in self.gh.open_issues():
+            for pr in self.gh.linked_prs(number):
+                merged = pr.get("merged_at")
+                if not merged:
+                    continue
+                found.append((number, pr["number"], merged))
+        found.sort()
+        return [f"#{number} is still open; pull request #{pr} merged at {merged}"
+                for number, pr, merged in found]
+
     def sweep(self, dry_run: bool = False) -> list[tuple[int, str]]:
         done = []
         for number in self.gh.claimed_issues():
@@ -397,6 +418,9 @@ class Gh:
         label = self._label
         return [i["number"] for i in self._pages(f"/repos/{self.repo}/issues", {"labels": label, "state": "open"}) if "pull_request" not in i]
 
+    def open_issues(self) -> list[int]:
+        return [i["number"] for i in self._pages(f"/repos/{self.repo}/issues", {"state": "open"}) if "pull_request" not in i]
+
     _label = "claimed"
 
     def linked_prs(self, n: int) -> list[dict]:
@@ -404,7 +428,9 @@ class Gh:
         for ev in self._pages(f"/repos/{self.repo}/issues/{n}/timeline"):
             src = (ev.get("source") or {}).get("issue") if ev.get("event") == "cross-referenced" else None
             if src and "pull_request" in src:
-                out.append({"number": src["number"], "author": src["user"]["login"], "created_at": src["created_at"], "state": src.get("state", "open")})
+                out.append({"number": src["number"], "author": src["user"]["login"],
+                            "created_at": src["created_at"], "state": src.get("state", "open"),
+                            "merged_at": (src.get("pull_request") or {}).get("merged_at")})
         return out
 
     def pr_events(self, n: int) -> list[dict]:
@@ -455,7 +481,7 @@ def run_event(claims: Claims, event_name: str, event: dict) -> str:
 
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("mode", choices=["event", "sweep", "check-pr"])
+    ap.add_argument("mode", choices=["event", "sweep", "check-pr", "closeout"])
     ap.add_argument("--dry-run", action="store_true", help="sweep: print what would happen, change nothing")
     args = ap.parse_args(argv)
     cfg = load_config()
@@ -468,6 +494,18 @@ def main(argv: list[str] | None = None) -> int:
     elif args.mode == "sweep":
         for number, what in claims.sweep(dry_run=args.dry_run or event.get("inputs", {}).get("dry_run") == "true"):
             print(f"#{number}: {what}")
+    elif args.mode == "closeout":
+        lines = claims.closeout()
+        summary = os.environ.get("GITHUB_STEP_SUMMARY")
+        if summary:
+            body = "\n".join(f"- {line}" for line in lines) if lines else "No open issue is linked to a merged pull request."
+            with open(summary, "a", encoding="utf-8") as fh:
+                fh.write("### Close-out worklist (surfaces only, never closes)\n\n" + body + "\n")
+        if lines:
+            for line in lines:
+                print(line)
+        else:
+            print("closeout: none")
     else:
         pr = event["pull_request"]
         problems = claims.check_pr({"author": pr["user"]["login"], "body": pr.get("body") or ""})
