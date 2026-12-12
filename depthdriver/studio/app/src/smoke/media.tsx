@@ -8,7 +8,7 @@
 
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { present, viewer } from "./glb";
-import type { ArtifactRef, SmokeAsk, SmokeEntry, SmokeRow } from "./types";
+
 import { useSmokeUi } from "./ui";
 
 // The artifacts a run kept, in the order the entry carries them
@@ -251,35 +251,6 @@ export function itemPair(row: SmokeRow): ReactNode {
         {settings.refs ? <p className="smoke-media-head">{madeHead(row)}</p> : null}
         {outputView(entry)}
       </div>
-    </div>
-  );
-}
-
-// The ask, in words: what the case asked the run to do, standing
-// wherever the case's evidence stands. A run asked nothing in text
-// is ONE plain line — "No text prompt sent." — with no heading over
-// it (issue #852, point 3): the old page's "What it was asked"
-// section, standing open over an empty ask, is exactly what she
-// called out. Given pictures, a mask or a mesh are named as the
-// files they are.
-export function askBlock(ask: SmokeAsk | null | undefined): ReactNode {
-  const a = ask || {};
-  if (!a.prompt) return <p className="text-[13.5px]">No text prompt sent.</p>;
-  return (
-    <div>
-      <p className="smoke-prompt whitespace-pre-wrap">{a.prompt}</p>
-      {a.negative ? (
-        <p className="text-[13px] text-ink-2">
-          <span className="font-semibold text-ink">Avoid:</span> {a.negative}
-        </p>
-      ) : null}
-      {(a.pictures || []).length ? (
-        <p className="text-[13px] text-ink-2">
-          Given pictures: {(a.pictures || []).join(", ")}
-        </p>
-      ) : null}
-      {a.mask ? <p className="text-[13px] text-ink-2">Mask: {a.mask}</p> : null}
-      {a.mesh ? <p className="text-[13px] text-ink-2">Mesh: {a.mesh}</p> : null}
     </div>
   );
 }
