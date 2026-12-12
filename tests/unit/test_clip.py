@@ -95,6 +95,12 @@ class Clips(unittest.TestCase):
         big = make_clip(self.dir / "big.mp4", size="320x180")
         self.assertEqual(edit.info(edit.join([self.a, big], self.dir / "jm.mp4"))["w"], 160)    # sizes are matched to the first
 
+    def test_a_last_clip_shorter_than_the_fade_refuses(self):
+        short = make_clip(self.dir / "short.mp4", sec=0.3)
+        with self.assertRaisesRegex(ValueError, "shorter than clip 2"):
+            edit.join([self.a, short], self.dir / "bad.mp4", fade=1.0)
+        self.assertFalse((self.dir / "bad.mp4").exists())
+
     def test_join_manifest_arithmetic_and_verify(self):
         c = make_clip(self.dir / "c.mp4", sec=3)
         out = edit.join([self.a, self.b, c], self.dir / "jm.mp4", fade=0.5, transition="fade")

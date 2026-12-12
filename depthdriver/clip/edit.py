@@ -227,7 +227,7 @@ def join(srcs: list, out, fade: float = 0.0, transition: str = "fade") -> Path:
             src_leg = f"{i}:a" if au["present"] else f"{silent_at[i]}:a"
             parts.append(f"[{src_leg}]{anorm},atrim=0:{inf['sec']:.3f},asetpts=PTS-STARTPTS[a{i}]")
     if fade > 0:
-        for i, inf in enumerate(infos[:-1]):
+        for i, inf in enumerate(infos):
             if fade >= inf["sec"]:
                 raise ValueError(f"the fade ({fade} s) must be shorter than clip {i + 1} ({inf['sec']} s)")
         last, at = "v0", 0.0
