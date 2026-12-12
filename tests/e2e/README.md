@@ -1,5 +1,18 @@
 # End-to-end walks and the visual record
 
+## The rule for surface replacements (issue #859, design-lock item 1)
+
+The walks walk the studio that exists. When a PR replaces a surface
+(the SPA rebuild is the standing case), **that PR ports or retires
+its surface's e2e steps in the same PR** — a later cleanup PR is not
+the plan, because until it lands the gate is red for everyone or,
+worse, green against a surface nobody ships. And the steps assert
+**behaviour** — what can be done and seen on the surface — not the
+outgoing surface's DOM shape or wording where the redesign
+intentionally changes them: a step that pins the old surface's
+structure is a design lock, and it gates the redesign it should be
+verifying.
+
 `e2e.py` walks the studio's phone surfaces in practice mode over a
 fake game (the minigame) and, in the second job, over a fresh starter
 game from `dd init`. Every walk writes its screenshots to the
