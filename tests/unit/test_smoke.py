@@ -2762,12 +2762,12 @@ class LedgerCoverageTests(TempDirCase):
         """A workflow row carries its case's purpose beside its ask
         (issue #869), so every surface reading coverage — the Smoke
         page, the MCP read — can state the intent a result is judged
-        against. A case that declares no purpose carries None, the
-        ask's own convention for an absent statement. Action and
-        territory rows carry their catalog action's plain-words
-        `about`, and op rows carry their op's `about` (issue #1042):
-        a name like "Cut into a 2D rig" explains itself nowhere else
-        on the case's face."""
+        against. Every case carries a purpose now (issue #1076), so
+        every row carries its case's own statement: action rows read
+        the action case's purpose — what the case proves — and no
+        longer the catalog's `about` for the action, the feature
+        description issue #1042's rows carried before the purpose
+        pass gave the cases statements of their own."""
         from depthdriver.core import catalog
 
         cov = coverage_mod.coverage({"schema": ledger_mod.SCHEMA, "cases": {}})
@@ -2775,14 +2775,16 @@ class LedgerCoverageTests(TempDirCase):
         self.assertEqual(rows["klein-base-4b"]["purpose"], self.case.purpose)
         krea = next(c for c in self.cases if c.id == "workflow:krea2-turbo")
         self.assertEqual(rows["krea2-turbo"]["purpose"], krea.purpose)
-        self.assertIsNone(rows["qwen-int8"]["purpose"])
+        qwen = next(c for c in self.cases if c.id == "workflow:qwen-int8")
+        self.assertEqual(rows["qwen-int8"]["purpose"], qwen.purpose)
+        self.assertTrue(rows["qwen-int8"]["purpose"])
         actions = {r["id"]: r for r in cov["actions"]}
+        case_by_id = {c.id: c for c in self.cases}
         for aid, spec in catalog.actions().items():
-            self.assertEqual(actions[aid]["purpose"], spec.get("about") or None, aid)
-        self.assertEqual(actions["cutout"]["purpose"],
-                         "Cuts the character's picture into the named parts as "
-                         "full-canvas layers, completing what other parts hid, "
-                         "with the parts data a 2D skeleton needs.")
+            self.assertEqual(actions[aid]["purpose"],
+                             case_by_id[f"action:{aid}"].purpose, aid)
+            self.assertNotEqual(actions[aid]["purpose"], spec.get("about"), aid)
+        self.assertIn("full-canvas layers", actions["cutout"]["purpose"])
         case_by_id = {c.id: c for c in self.cases}
         for row in cov["territory"] + cov["ops"]:
             self.assertEqual(row["purpose"], case_by_id[row["case"]].purpose or None,
