@@ -94,6 +94,22 @@ skeleton only when that gate passes. The per-pose records (the guide
 check, the landmark row, every attempt's seed and numbers) and the
 set's landmark table are published with the result: the measures are
 the deliverable, not an adjective about them.
+
+Before any of that, the guides themselves face an intake read
+(issue #1237). The loop's first live run was handed guides that were
+production frames, not figure-only extractions — a brick wall and
+bench band rode across the lower third — and nothing in the loop
+looked at what it had been handed: the redraw reproduced the band,
+every drawing's silhouette spanned the full frame, and its landmarks
+were read off a figure-plus-set-dressing mass, so the run burned
+itself out naming all eleven poses exhausted over a defect that was
+in the inputs, not the drawings. Set dressing betrays itself
+mechanically — a silhouette spanning the frame's full height, or a
+horizontal band filled across nearly the whole width for a sustained
+run of rows, is mass a lone figure does not have — so each guide's
+silhouette signature is measured at intake, and a guide that fails
+it refuses the set in plain words before a single generation is
+spent being measured against a scenery mass.
 """
 from __future__ import annotations
 
@@ -118,6 +134,18 @@ DEFAULT_ATTEMPTS = 3
 # named as a guide the generator is not following only when every
 # leg reads wrong on every try.
 GUIDE_COLLAPSE_MAX_IOU = guidecheck.MIN_IOU / 2
+
+# The guide intake read (issue #1237): a guide is supposed to hold
+# one figure and nothing else, and set dressing betrays itself
+# mechanically. A horizontal band counts as scenery when rows
+# filled to at least this share of the frame's width run unbroken
+# for at least 1% of the frame's height (and never fewer than two
+# rows): a lone figure's widest extent — an outstretched arm, a
+# coat hem — is a row or two at that width, not a slab. The other
+# leg needs no constant: a silhouette whose crown is the frame's
+# top row and whose sole is its bottom row spans the full frame
+# height, which a figure placed on a shared canvas does not.
+GUIDE_BAND_WIDTH_SHARE = 0.90
 
 # A second figure stands in the crown band (issue #1195): the top
 # quarter of the figure's height, where a figure's head is. Two
@@ -265,6 +293,61 @@ def _score(guide_check: dict, worst_dev: float, dev_problems: list[str],
     return (0 if second is not None else 1, state,
             1 if guide_check["ok"] else 0,
             float(guide_check.get("iou") or 0.0), -worst_dev)
+
+
+def _guide_intake(name: str, guide: Image.Image) -> str | None:
+    """One guide's intake read (issue #1237): is this picture a
+    figure-only extraction, or does it carry scenery? Measured off
+    the guide's own silhouette — the read every landmark in the
+    loop stands on — before the guide is conditioned or a single
+    generation is spent against it. Two signatures name set
+    dressing: the silhouette spanning the frame's full height
+    (crown on the top row, sole on the bottom row), and a
+    horizontal band filled across nearly the whole frame width for
+    a sustained run of rows — a wall, a bench, a floor slab. Either
+    one means the landmarks read from this guide would be read off
+    figure-plus-scenery, so the guide is named in plain words, with
+    its numbers and the remedy. None is a guide the loop can use.
+    A guide with no silhouette at all is not this read's call —
+    the loop's existing reads name that in their own words."""
+    mask, _basis = guidecheck.silhouette(guide)
+    if not mask.any():
+        return None
+    height, width = mask.shape
+    rows = np.flatnonzero(mask.any(axis=1))
+    crown, sole = int(rows[0]), int(rows[-1])
+    findings: list[str] = []
+    if crown == 0 and sole == height - 1:
+        findings.append(
+            f"its silhouette spans the full frame height — the crown is "
+            f"the frame's top row and the sole its bottom row, a height "
+            f"share of {(sole - crown + 1) / height:.1%} of the canvas")
+    widths = mask.sum(axis=1)
+    wide = widths >= GUIDE_BAND_WIDTH_SHARE * width
+    best_start, best_len, run_start = 0, 0, None
+    for y in range(height + 1):
+        if y < height and wide[y]:
+            run_start = y if run_start is None else run_start
+        else:
+            if run_start is not None and y - run_start > best_len:
+                best_start, best_len = run_start, y - run_start
+            run_start = None
+    if best_len >= max(2, round(0.01 * height)):
+        band_share = float(widths[best_start:best_start + best_len].min()) / width
+        findings.append(
+            f"it carries a horizontal band across rows {best_start}–"
+            f"{best_start + best_len - 1}, filled to at least "
+            f"{band_share:.0%} of the frame's width on every one of those "
+            f"rows — a wall, bench or floor mass, not part of a lone figure")
+    if not findings:
+        return None
+    return (f"pose {name!r}: the guide is not a figure-only extraction — "
+            + " and ".join(findings)
+            + ". Every landmark the loop would read from this guide would "
+              "be read off figure-plus-scenery, so the set is refused at "
+              "intake, before any generation is spent on it. Re-extract "
+              "the guide so it holds the figure only, and the set can be "
+              "generated")
 
 
 def _ground_mask(drawing: Image.Image) -> np.ndarray:
@@ -439,8 +522,13 @@ def generate_keyset(poses, *, master, generate, attempts: int = DEFAULT_ATTEMPTS
 
     `poses` is a list of {name, guide} dicts (a pose may also carry
     `prompt` words for the generator); every guide is a picture on
-    one shared canvas. `master` is the master key picture or a
-    landmark dict in the guides' frame coordinates. `generate` is
+    one shared canvas. Each guide faces an intake read before
+    anything is conditioned or generated (issue #1237): a guide
+    whose silhouette spans the frame's full height or carries a
+    horizontal band mass is not a figure-only extraction, and the
+    set is refused with the guide named — the loop validates what
+    it is handed, not only what it makes. `master` is the master
+    key picture or a landmark dict in the guides' frame coordinates. `generate` is
     the generation boundary: a callable taking the *conditioned*
     guide picture, the pose dict and a seed, and returning the
     drawing — `guide_redraw_generator` below builds one on the
@@ -493,6 +581,11 @@ def generate_keyset(poses, *, master, generate, attempts: int = DEFAULT_ATTEMPTS
     if isinstance(master, Image.Image) and master.size != guides[0].size:
         raise ValueError("the master key must be drawn on the guides' canvas — its "
                          "landmarks are read in that frame")
+    intake = [_guide_intake(str(pose.get("name") or f"pose {i + 1}"), guide)
+              for i, (pose, guide) in enumerate(zip(poses, guides))]
+    refused = [problem for problem in intake if problem is not None]
+    if refused:
+        raise ValueError(" ".join(refused))
     mrow = _master_row(master, guides[0].height, features)
     base_seed = random.randint(1, 2 ** 31 - 1) if seed is None else int(seed)
 
