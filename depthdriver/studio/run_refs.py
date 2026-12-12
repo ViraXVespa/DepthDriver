@@ -15,14 +15,16 @@ def run_refs(backend, doc: dict, step: str, w: dict,
     """The assembly for one run-plan read: the fed refs with who chose
     each, the refs selected but not fed, and the subject's pool (so the
     card can offer the rest for this run). None when the workflow takes
-    no reference pictures at all. The style layer is composed the way
-    plan() composes it; a composition that refuses (a tag name with no
-    pool behind it) lends no style refs here — the run itself will say
-    so in its own words when it is planned. A pick the assembly refuses
-    is carried as the result's `error`, in the assembly's own plain
-    words, for the card to show. `working` is how many of the workflow's
-    picture slots the run's own pictures take; the assembly's room is
-    what is left."""
+    no reference pictures at all. A workflow whose file cannot be read
+    is NOT that: it returns the `error` shape, in the loader's own plain
+    words, so the card can warn instead of showing nothing wrong. The
+    style layer is composed the way plan() composes it; a composition
+    that refuses (a tag name with no pool behind it) lends no style refs
+    here — the run itself will say so in its own words when it is
+    planned. A pick the assembly refuses is carried as the result's
+    `error`, in the assembly's own plain words, for the card to show.
+    `working` is how many of the workflow's picture slots the run's own
+    pictures take; the assembly's room is what is left."""
     from depthdriver import shared
     from depthdriver.comfy import workflows as W
     from depthdriver.data.refs import assemble_refs, associations_for_run, run_pool
@@ -32,18 +34,6 @@ def run_refs(backend, doc: dict, step: str, w: dict,
     if w["kind"] not in PICTURE_KINDS:
         return None
     try:
-        ui = W.load(shared("workflows") / w["file"])
-        slots = len(W.picture_slots(ui))
-    except Exception:
-        return None
-    fields = ((doc.get("sections") or {}).get(step) or {}).get("data") or {}
-    try:
-        style_paths = [Path(r) for r in compose_mod.compose(
-            backend.game, doc["type"], step, kind=w["kind"], fields=fields)["refs"]
-            if Path(r).is_file()]
-    except Exception:
-        style_paths = []
-    try:
         pool = run_pool(backend.store, doc["type"], doc["id"])
     except ValueError:
         pool = []
@@ -51,6 +41,22 @@ def run_refs(backend, doc: dict, step: str, w: dict,
                    "slot": e["slot"], "source": e["source"], "exists": e["exists"],
                    "file": backend.rel(e["file"]) if e["exists"] else None}
                   for e in pool]
+    if not w.get("file"):
+        return {"error": "What this run would be shown cannot be worked out — "
+                         "the workflow has no file saved yet.", "pool": shown_pool}
+    try:
+        ui = W.load(shared("workflows") / w["file"])
+        slots = len(W.picture_slots(ui))
+    except Exception as exc:
+        return {"error": f"What this run would be shown cannot be worked out — {exc}.",
+                "pool": shown_pool}
+    fields = ((doc.get("sections") or {}).get(step) or {}).get("data") or {}
+    try:
+        style_paths = [Path(r) for r in compose_mod.compose(
+            backend.game, doc["type"], step, kind=w["kind"], fields=fields)["refs"]
+            if Path(r).is_file()]
+    except Exception:
+        style_paths = []
     try:
         assembly = assemble_refs(backend.store, doc["type"], doc["id"], style_paths,
                                  pick=pick, drop=drop,

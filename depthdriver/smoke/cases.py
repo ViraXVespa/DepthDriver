@@ -788,7 +788,7 @@ class Case:
     label: str
     workflows: tuple[str, ...]   # catalog workflow ids the case exercises
     models: tuple[str, ...]      # weight files the case loads
-    judge: str                   # a key of verdicts.JUDGES ("video" = existence only, unjudged)
+    judge: str                   # a judge key judgeid knows ("video" = existence only, unjudged)
     color: bool = True           # colour expected in the output (the saturation floor applies)
     skip: str | None = None      # declared untested, with the reason coverage shows
     run: dict = field(default_factory=dict)

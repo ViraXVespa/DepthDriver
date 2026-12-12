@@ -19,6 +19,7 @@ from PIL import Image, ImageDraw
 
 from tests.helpers import MINIGAME, REPO  # noqa: F401  (sets DD_HOST_FILE)
 
+from depthdriver.comfy.client import ComfyCancelled, ComfyError
 from depthdriver.drivers import keyset
 from depthdriver.imaging import keyreg
 
@@ -551,6 +552,21 @@ class AttemptFeedback(unittest.TestCase):
         sil = keyset._silhouette_form(res["guides"][0])
         self.assertEqual(guides_seen[3].tobytes(), sil.tobytes())
 
+    def test_a_miss_at_the_top_of_the_ladder_says_only_the_seed_changes(self):
+        def never_lands(guide, pose, seed):
+            return _full_frame(guide, pose, seed)
+
+        res = keyset.generate_keyset(_poses(_figure()), master=_figure(),
+                                     generate=never_lands, attempts=5, seed=3)
+        attempts = res["poses"][0]["attempts"]
+        self.assertEqual(attempts[4]["conditioning"],
+                         {"guide_form": "silhouette", "strength": 1.5})
+        note = attempts[4]["feedback"]
+        self.assertIn("top state", note)
+        self.assertIn("only the seed changes", note)
+        self.assertFalse(note.rstrip().endswith("so"))
+        self.assertIn("silhouette form", attempts[3]["feedback"])
+
     def test_a_proportion_miss_alone_does_not_climb(self):
         # The drawing kept its guide (overlap 0.81) and missed the
         # master's proportions: conditioning is not that failure,
@@ -587,6 +603,64 @@ class AttemptFeedback(unittest.TestCase):
             self.assertEqual(attempt["conditioning"],
                              {"guide_form": "sprite", "strength": None})
             self.assertIsNone(attempt["feedback"])
+
+
+def _scenery_guide(size=SIZE):
+    """A production frame, not an extraction (Lane A, #1237): the
+    figure stands the canvas's full height in front of a bench band
+    that runs the whole width across the lower third — the
+    silhouette spans the frame top to bottom and carries a
+    horizontal band mass a lone figure does not have."""
+    im = Image.new("RGB", (size, size), BG)
+    d = ImageDraw.Draw(im)
+    d.rectangle([0, size - 86, size - 1, size - 1], fill=(110, 95, 80))
+    cx = size // 2
+    hw = 23
+    d.ellipse([cx - hw // 2, 0, cx + hw // 2, 48], fill=SKIN)
+    d.rectangle([cx - hw, 48, cx + hw, size - 103], fill=COAT)
+    lw = int(hw * 0.55)
+    d.rectangle([cx - lw, size - 103, cx - 4, size - 1], fill=DARK)
+    d.rectangle([cx + 4, size - 103, cx + lw, size - 1], fill=DARK)
+    return im
+
+
+class GuideIntake(unittest.TestCase):
+    """Issue #1237: the loop validates what it is handed, not only
+    what it makes — a guide carrying scenery is named at intake,
+    before a single generation is spent being measured against a
+    figure-plus-set-dressing mass."""
+
+    def test_a_scenery_guide_is_named_at_intake(self):
+        calls = []
+
+        def counting(guide, pose, seed):
+            calls.append(seed)
+            return guide.copy()
+
+        with self.assertRaises(ValueError) as caught:
+            keyset.generate_keyset(_poses(_scenery_guide()), master=_figure(),
+                                   generate=counting, seed=3)
+        text = str(caught.exception)
+        self.assertIn("pose 'pose 1'", text)
+        self.assertIn("not a figure-only extraction", text)
+        self.assertIn("spans the full frame height", text)
+        self.assertIn("horizontal band", text)
+        # Intake precedes generation: the boundary was never called,
+        # so no generation was spent on the scenery mass.
+        self.assertEqual(calls, [])
+
+    def test_every_scenery_guide_is_named_in_one_refusal(self):
+        with self.assertRaises(ValueError) as caught:
+            keyset.generate_keyset(_poses(_figure(), _scenery_guide()),
+                                   master=_figure(), generate=_echo, seed=3)
+        text = str(caught.exception)
+        self.assertIn("pose 'pose 2'", text)
+        self.assertNotIn("pose 'pose 1':", text)
+
+    def test_a_clean_guide_passes_intake_in_silence(self):
+        res = keyset.generate_keyset(_poses(_figure()), master=_figure(),
+                                     generate=_echo, seed=1)
+        self.assertTrue(res["ok"], res["message"])
 
 
 class Refusals(unittest.TestCase):
@@ -719,7 +793,7 @@ class KeysetCliFeatures(unittest.TestCase):
             return {"ok": True, "message": "the set held", "problems": [],
                     "band": 3.0, "master": {}, "poses": poses,
                     "keys": [_figure().convert("RGBA") for _ in poses],
-                    "landmarks": [], "notProven": [],
+                    "landmarks": [], "notProven": [], "checkpoint": None,
                     "set_check": {"ok": True}}
 
         with mock.patch("depthdriver.cli.main.Store") as store, \
@@ -742,12 +816,332 @@ class KeysetCliFeatures(unittest.TestCase):
         self.assertEqual(captured["features"],
                          [keyreg.feature("skin", ["200,160,120", "bone"],
                                          landmark="hip", tolerance=3)])
+        # Issue #1227: the command hands the loop its output folder
+        # as the checkpoint, so a resubmission of the same command
+        # resumes the run it interrupted.
+        self.assertEqual(captured["checkpoint"], out)
 
     def test_cmd_keyset_without_feature_flags_passes_none(self):
         with tempfile.TemporaryDirectory() as tmp:
             code, captured, _out = self._run_cmd_keyset(tmp)
         self.assertEqual(code, 0)
         self.assertIsNone(captured["features"])
+
+
+def _interruption():
+    """The error the comfy client's wait raises when ComfyUI
+    interrupts a run: a `ComfyError` carrying the run's status
+    messages, `execution_interrupted` among them — the shape
+    `Client.wait` builds from the server's own answer."""
+    return ComfyError('ComfyUI run failed: [["execution_interrupted", '
+                      '{"prompt_id": "abc", "node_id": "7", '
+                      '"node_type": "TextEncodeZImageOmni"}]]')
+
+
+class InterruptionRetry(unittest.TestCase):
+    """Issue #1227, the retry half: a generation call the service
+    interrupts is retried — bounded, with backoff — before the
+    attempt is scored as failed. The production run that filed the
+    issue died 13 seconds into a 40–50 minute run on exactly this
+    error and was resubmitted by hand from zero."""
+
+    def test_an_interrupted_call_is_retried_within_the_attempt(self):
+        calls = []
+
+        def flaky(guide, pose, seed):
+            calls.append(seed)
+            if len(calls) == 1:
+                raise _interruption()
+            return guide.copy()
+
+        with mock.patch("time.sleep") as slept:
+            res = keyset.generate_keyset(_poses(_figure()), master=_figure(),
+                                         generate=flaky, seed=3)
+        self.assertTrue(res["ok"], res["message"])
+        self.assertEqual(len(calls), 2)        # the call, plus one retry
+        self.assertEqual(calls[0], calls[1])   # the retry is of the call: same seed
+        pose = res["poses"][0]
+        self.assertEqual(len(pose["attempts"]), 1)   # no extra scored attempt
+        self.assertEqual(pose["attempts"][0]["interruptions"], 1)
+        self.assertEqual([c.args[0] for c in slept.call_args_list],
+                         [keyset.DEFAULT_RETRY_BACKOFF])
+
+    def test_the_backoff_doubles_per_retry(self):
+        calls = []
+
+        def twice(guide, pose, seed):
+            calls.append(seed)
+            if len(calls) <= 2:
+                raise _interruption()
+            return guide.copy()
+
+        with mock.patch("time.sleep") as slept:
+            res = keyset.generate_keyset(_poses(_figure()), master=_figure(),
+                                         generate=twice, seed=3)
+        self.assertTrue(res["ok"], res["message"])
+        self.assertEqual([c.args[0] for c in slept.call_args_list],
+                         [keyset.DEFAULT_RETRY_BACKOFF,
+                          2 * keyset.DEFAULT_RETRY_BACKOFF])
+        self.assertEqual(res["poses"][0]["attempts"][0]["interruptions"], 2)
+
+    def test_a_spent_retry_scores_the_attempt_and_the_next_attempt_runs(self):
+        calls = []
+
+        def dead_first_attempt(guide, pose, seed):
+            calls.append(seed)
+            if seed == 3:   # attempt 1's seed: the service stays down for it
+                raise _interruption()
+            return guide.copy()
+
+        with mock.patch("time.sleep"):
+            res = keyset.generate_keyset(_poses(_figure()), master=_figure(),
+                                         generate=dead_first_attempt, seed=3)
+        self.assertTrue(res["ok"], res["message"])
+        pose = res["poses"][0]
+        self.assertEqual(len(pose["attempts"]), 2)
+        first = pose["attempts"][0]
+        self.assertEqual(first["interruptions"], keyset.DEFAULT_GEN_RETRIES + 1)
+        self.assertIn("execution_interrupted", " ".join(first["problems"]))
+        self.assertIsNone(first["landmarks"])
+        self.assertEqual(pose["kept_seed"], calls[-1])
+
+    def test_a_pose_no_attempt_could_draw_ends_the_run_named(self):
+        def always_dead(guide, pose, seed):
+            raise _interruption()
+
+        with mock.patch("time.sleep"), self.assertRaises(ValueError) as caught:
+            keyset.generate_keyset(_poses(_figure(), _figure()), master=_figure(),
+                                   generate=always_dead, seed=3)
+        text = str(caught.exception)
+        self.assertIn("execution_interrupted", text)
+        self.assertIn("'pose 1'", text)
+        self.assertIn("'pose 2'", text)
+
+    def test_the_sleep_clock_is_injectable(self):
+        # The backoff's clock is a parameter so callers (and the
+        # suite) never wait on a real backoff: a recording fake
+        # stands in for time.sleep and sees the exact delay.
+        calls, sleeps = [], []
+
+        def flaky(guide, pose, seed):
+            calls.append(seed)
+            if len(calls) == 1:
+                raise _interruption()
+            return guide.copy()
+
+        res = keyset.generate_keyset(_poses(_figure()), master=_figure(),
+                                     generate=flaky, seed=3, retry_backoff=0.25,
+                                     sleep=sleeps.append)
+        self.assertTrue(res["ok"], res["message"])
+        self.assertEqual(sleeps, [0.25])
+
+    def test_a_cancel_is_never_retried(self):
+        calls = []
+
+        def cancelling(guide, pose, seed):
+            calls.append(seed)
+            raise ComfyCancelled("Cancelled")
+
+        with mock.patch("time.sleep"), self.assertRaises(ComfyCancelled):
+            keyset.generate_keyset(_poses(_figure()), master=_figure(),
+                                   generate=cancelling, seed=3)
+        self.assertEqual(len(calls), 1)
+
+    def test_an_ordinary_run_failure_is_not_retried(self):
+        calls = []
+
+        def failing(guide, pose, seed):
+            calls.append(seed)
+            raise ComfyError('ComfyUI run failed: [["execution_error", {}]]')
+
+        with mock.patch("time.sleep"), self.assertRaises(ComfyError):
+            keyset.generate_keyset(_poses(_figure()), master=_figure(),
+                                   generate=failing, seed=3)
+        self.assertEqual(len(calls), 1)
+
+
+class CheckpointResume(unittest.TestCase):
+    """Issue #1227, the resume half: kept poses persist with their
+    verdicts in the run's output folder, and a resumed run skips
+    them — a resubmission is a continuation, not a restart. A
+    checkpoint that does not validate is named and ignored, never
+    silently trusted."""
+
+    def test_a_resumed_run_regenerates_nothing_and_reports_every_pose(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            folder = Path(tmp)
+            poses = _poses(_figure(), _figure())
+            first = keyset.generate_keyset(poses, master=_figure(),
+                                           generate=_echo, seed=7,
+                                           checkpoint=folder)
+            self.assertTrue(first["ok"], first["message"])
+            self.assertEqual(first["checkpoint"]["resumed"], [])
+            self.assertTrue((folder / "pose 1.png").is_file())
+            self.assertTrue((folder / keyset.CHECKPOINT_NAME).is_file())
+
+            calls = []
+
+            def counting_bad(guide, pose, seed):
+                calls.append(pose["name"])
+                return _figure(BAD_H)   # would fail the gate if ever drawn
+
+            second = keyset.generate_keyset(poses, master=_figure(),
+                                            generate=counting_bad, seed=7,
+                                            checkpoint=folder)
+            self.assertEqual(calls, [])   # nothing was regenerated
+            self.assertTrue(second["ok"], second["message"])
+            self.assertEqual(second["checkpoint"]["resumed"],
+                             ["pose 1", "pose 2"])
+            self.assertEqual([p["kept_seed"] for p in second["poses"]],
+                             [p["kept_seed"] for p in first["poses"]])
+            self.assertEqual([p["attempts"] for p in second["poses"]],
+                             [p["attempts"] for p in first["poses"]])
+            self.assertEqual(len(second["keys"]), 2)
+
+    def test_a_run_that_dies_mid_set_resumes_where_it_stopped(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            folder = Path(tmp)
+            poses = _poses(_figure(), _figure())
+
+            def dying(guide, pose, seed):
+                if pose["name"] == "pose 2":
+                    raise ComfyError("ComfyUI is not answering at http://host")
+                return guide.copy()
+
+            with self.assertRaises(ComfyError):
+                keyset.generate_keyset(poses, master=_figure(), generate=dying,
+                                       seed=7, checkpoint=folder)
+
+            calls = []
+
+            def healthy(guide, pose, seed):
+                calls.append(pose["name"])
+                return guide.copy()
+
+            res = keyset.generate_keyset(poses, master=_figure(),
+                                         generate=healthy, seed=7,
+                                         checkpoint=folder)
+            self.assertTrue(res["ok"], res["message"])
+            self.assertEqual(calls, ["pose 2"])   # pose 1 was not regenerated
+            self.assertEqual(res["checkpoint"]["resumed"], ["pose 1"])
+            self.assertEqual([p["name"] for p in res["poses"]],
+                             ["pose 1", "pose 2"])
+
+    def test_an_undrawn_pose_leaves_a_checkpoint_the_resume_completes(self):
+        # The two halves together: pose 2's service stays down past
+        # the retry bound, the run refuses naming it, and the
+        # resubmission — service back — completes the set standing
+        # on pose 1's checkpoint.
+        with tempfile.TemporaryDirectory() as tmp:
+            folder = Path(tmp)
+            poses = _poses(_figure(), _figure())
+
+            def down_for_two(guide, pose, seed):
+                if pose["name"] == "pose 2":
+                    raise _interruption()
+                return guide.copy()
+
+            with self.assertRaises(ValueError) as caught:
+                keyset.generate_keyset(poses, master=_figure(),
+                                       generate=down_for_two, seed=7,
+                                       sleep=lambda seconds: None,
+                                       checkpoint=folder)
+            self.assertIn("'pose 2'", str(caught.exception))
+
+            calls = []
+
+            def healthy(guide, pose, seed):
+                calls.append(pose["name"])
+                return guide.copy()
+
+            res = keyset.generate_keyset(poses, master=_figure(),
+                                         generate=healthy, seed=7,
+                                         checkpoint=folder)
+            self.assertTrue(res["ok"], res["message"])
+            self.assertEqual(calls, ["pose 2"])
+            self.assertEqual(res["checkpoint"]["resumed"], ["pose 1"])
+
+    def test_a_different_seed_ignores_the_checkpoint_and_names_why(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            folder = Path(tmp)
+            poses = _poses(_figure())
+            keyset.generate_keyset(poses, master=_figure(), generate=_echo,
+                                   seed=7, checkpoint=folder)
+            calls = []
+
+            def counting(guide, pose, seed):
+                calls.append(seed)
+                return guide.copy()
+
+            res = keyset.generate_keyset(poses, master=_figure(),
+                                         generate=counting, seed=8,
+                                         checkpoint=folder)
+            self.assertTrue(res["ok"], res["message"])
+            self.assertEqual(len(calls), 1)   # regenerated, not carried
+            self.assertEqual(res["checkpoint"]["resumed"], [])
+            ignored = res["checkpoint"]["ignored"]
+            self.assertEqual(len(ignored), 1)
+            self.assertIn("different run", ignored[0]["why"])
+            self.assertIn("seed", ignored[0]["why"])
+
+    def test_a_different_master_ignores_the_checkpoint(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            folder = Path(tmp)
+            poses = _poses(_figure())
+            keyset.generate_keyset(poses, master=_figure(), generate=_echo,
+                                   seed=7, checkpoint=folder)
+            res = keyset.generate_keyset(poses, master=_figure(BAD_H),
+                                         generate=_echo, seed=7,
+                                         checkpoint=folder)
+            self.assertEqual(res["checkpoint"]["resumed"], [])
+            self.assertIn("master skeleton",
+                          res["checkpoint"]["ignored"][0]["why"])
+
+    def test_a_corrupt_manifest_is_named_and_ignored(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            folder = Path(tmp)
+            poses = _poses(_figure())
+            keyset.generate_keyset(poses, master=_figure(), generate=_echo,
+                                   seed=7, checkpoint=folder)
+            (folder / keyset.CHECKPOINT_NAME).write_text("{not json")
+            calls = []
+
+            def counting(guide, pose, seed):
+                calls.append(seed)
+                return guide.copy()
+
+            res = keyset.generate_keyset(poses, master=_figure(),
+                                         generate=counting, seed=7,
+                                         checkpoint=folder)
+            self.assertTrue(res["ok"], res["message"])
+            self.assertEqual(len(calls), 1)
+            self.assertEqual(res["checkpoint"]["resumed"], [])
+            self.assertIn("could not be read",
+                          res["checkpoint"]["ignored"][0]["why"])
+
+    def test_a_missing_kept_key_is_named_and_regenerated(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            folder = Path(tmp)
+            poses = _poses(_figure(), _figure())
+            keyset.generate_keyset(poses, master=_figure(), generate=_echo,
+                                   seed=7, checkpoint=folder)
+            (folder / "pose 2.png").unlink()
+            calls = []
+
+            def counting(guide, pose, seed):
+                calls.append(pose["name"])
+                return guide.copy()
+
+            res = keyset.generate_keyset(poses, master=_figure(),
+                                         generate=counting, seed=7,
+                                         checkpoint=folder)
+            self.assertTrue(res["ok"], res["message"])
+            self.assertEqual(calls, ["pose 2"])
+            self.assertEqual(res["checkpoint"]["resumed"], ["pose 1"])
+            ignored = res["checkpoint"]["ignored"]
+            self.assertEqual(len(ignored), 1)
+            self.assertEqual(ignored[0]["pose"], "pose 2")
+            self.assertIn("could not be read back", ignored[0]["why"])
 
 
 if __name__ == "__main__":
