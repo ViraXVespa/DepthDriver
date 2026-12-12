@@ -578,6 +578,10 @@ def frames(src, out_dir, every: float = 0.0, at: list | None = None, scale_w: in
             if p.is_file():
                 written.append(p.name)
     else:
+        # ffmpeg numbers from frame-0001 and leaves any higher file a
+        # previous, denser run wrote. Those are not this run's frames.
+        for old in out_dir.glob("frame-*.png"):
+            old.unlink()
         run(["-i", str(src), "-vf", f"fps=1/{every}{sc}", str(out_dir / "frame-%04d.png")])
         written = sorted(p.name for p in out_dir.glob("frame-*.png"))
     return written
