@@ -715,6 +715,45 @@ def set_many(store: Store, type_id: str | None = None, tag: str | None = None,
     return {"applied": applied, "refused": None, "skipped": skipped}
 
 
+def set_fields(store: Store, type_id: str, subject_id: str, items: object,
+               by: str | None = None) -> dict:
+    """Set several fields on ONE subject, all-or-nothing (issue #1211).
+
+    Writing a subject used to be a create plus one set per field — a
+    long chain of independent calls, so an interrupted writer left a
+    partial record the next writer had to inventory and resume field
+    by field. A batch takes the whole list of {"path", "value"} items
+    for one subject: each item goes through `set_field`, so every
+    refusal is set_field's own words, and if any item refuses, the
+    record is restored to the doc as it stood before the batch —
+    the batch leaves nothing behind. The answer names the applied
+    paths in order, or the refused item with its reason and the
+    paths that were rolled back. (A restore cannot un-raise a soft
+    "might need a look" flag a mid-batch save raised on a linked
+    subject; the record itself is exact.)
+    """
+    if not isinstance(items, list) or not items:
+        raise ValueError("a batch is a list of items, each {\"path\": ..., \"value\": ...}")
+    for i, item in enumerate(items):
+        if not isinstance(item, dict) or not isinstance(item.get("path"), str) \
+                or "value" not in item:
+            raise ValueError(f"batch item {i + 1} must be an object with a path and a value")
+    before = copy.deepcopy(get(store, type_id, subject_id))
+    applied: list[str] = []
+    for item in items:
+        try:
+            set_field(store, type_id, subject_id, item["path"], item["value"], by=by)
+        except ValueError as exc:
+            store.save(before, propagate=False)
+            return {"subject": {"type": type_id, "id": subject_id},
+                    "applied": [],
+                    "refused": {"path": item["path"], "reason": str(exc)},
+                    "rolled_back": applied}
+        applied.append(item["path"])
+    return {"subject": {"type": type_id, "id": subject_id},
+            "applied": applied, "refused": None, "rolled_back": []}
+
+
 def _sign(doc: dict, by: str | None) -> None:
     """Record who wrote, from --by or the host file's [me] name; skip when unknown."""
     name = (by or "").strip() or who()
