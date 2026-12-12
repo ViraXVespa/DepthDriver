@@ -182,6 +182,18 @@ GUARD_INPUTS: dict[str, tuple[str, ...]] = {
     # no PR can stale it; verify_entry stays a laptop-side check.)
     "meshset": ("tools/meshset/manifest.yaml", "tools/meshset/setlib.py",
                 "tools/meshset_check.py", "depthdriver/mesh/corroborate.py"),
+    # The verb-registration guard (tools/verb_registration.py, issue
+    # #922): the three registrations it diffs (the data CLI tree, the
+    # MCP _data_tools list, the studio /data routes), the parser that
+    # mounts the data tree, the backend two /data routes delegate
+    # through, the data layer the studio decode reads its function
+    # names from, and the fixture game the live Api is built over.
+    "verb_registration": ("depthdriver/data/", "depthdriver/cli/main.py",
+                          "depthdriver/mcp/server.py",
+                          "depthdriver/studio/api.py",
+                          "depthdriver/studio/backend.py",
+                          "tools/verb_registration.py",
+                          "tests/fixtures/minigame/"),
     # A fresh dd init, checked and build-listed: the templates and the
     # code that stamps, checks and lists a new game.
     "fresh_init": ("depthdriver/", "schemas/", "workflows/catalog.yaml", "dd.py"),
