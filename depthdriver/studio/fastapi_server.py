@@ -62,7 +62,6 @@ import posixpath
 import re
 import secrets
 import sys
-import threading
 import time
 from datetime import datetime, timezone
 from http.server import BaseHTTPRequestHandler
@@ -709,8 +708,3 @@ def make_fastapi_server(game: Game, *, host: str, port: int, simulate: bool,
     return FastAPIServer(make_fastapi_app(game, simulate=simulate, pin=pin),
                          host=host, port=port)
 
-
-def start_background(server: FastAPIServer) -> threading.Thread:
-    t = threading.Thread(target=server.serve_forever, daemon=True)
-    t.start()
-    return t

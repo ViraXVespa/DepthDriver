@@ -3,7 +3,6 @@ from __future__ import annotations
 
 from pathlib import Path
 
-import numpy as np
 from PIL import Image
 
 
@@ -19,17 +18,6 @@ def save(im: Image.Image, path) -> Path:
     p.parent.mkdir(parents=True, exist_ok=True)
     im.save(p)
     return p
-
-
-def to_np(im: Image.Image, mode: str = "RGBA") -> np.ndarray:
-    """A writable uint8 H x W x C copy."""
-    return np.array(im.convert(mode), dtype=np.uint8, copy=True)
-
-
-def from_np(arr: np.ndarray) -> Image.Image:
-    channels = 1 if arr.ndim == 2 else arr.shape[2]
-    mode = {1: "L", 3: "RGB", 4: "RGBA"}[channels]
-    return Image.fromarray(np.asarray(arr).astype(np.uint8, copy=False), mode)
 
 
 def hex_of(rgb) -> str:

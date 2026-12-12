@@ -303,10 +303,10 @@ class DerivationTests(unittest.TestCase):
             for word in ("extra subject", "crowd", "collage"):
                 self.assertNotIn(word, sd.run["negative"], wid)
 
-    def test_multi_ref_case_feeds_both_references(self):
+    def test_multi_ref_case_feeds_all_three_references(self):
         """The multi-ref still's case feeds the references its ask
-        needs, in slot order — the figure first, the card second, the
-        guide third — so a dropped reference visibly changes the result.
+        needs, in slot order — the silhouette first, the card second,
+        the guide third — so a dropped reference visibly changes the result.
         (Before this, the case fed none and the saved graph had no
         reference inputs: the label was the only multi-reference thing
         about it. The third slot was wired from the start and fed from
@@ -351,6 +351,35 @@ class DerivationTests(unittest.TestCase):
         for case in self.cases:
             if case.kind == "workflow" and case.workflows[0] not in cases_mod._WORKFLOW_PURPOSE:
                 self.assertEqual(case.purpose, "", case.id)
+
+    def test_multi_ref_texts_agree_on_the_three_slots(self):
+        """The multi-ref cases' texts speak one slot vocabulary
+        (issue #1075, the Cutter smoke sweep's S8): the slots are the
+        silhouette, the card and the guide, in the order the case
+        feeds them, and every text that names the slots uses those
+        names — the ask, the kind scenario and each case's purpose.
+        The ask names all three references it feeds, and what the
+        third contributes (the figure keeping its outline and pose)
+        is the same term the scenario's success definition uses. The
+        sweep found the texts in three different accounts — the ask
+        silent on the third reference, the scenario calling it a
+        dark silhouette, the purposes calling it a guide drawing —
+        in the two cases rebuilt to catch reference mishandling, so
+        the agreement is pinned here, not just performed."""
+        ask = cases_mod.MULTI_REF_PROMPT
+        for ordinal in ("first reference", "second reference", "third reference"):
+            self.assertIn(ordinal, ask)
+        self.assertIn("outline and pose", ask)
+        for wid in ("klein-base-4b", "krea2-turbo"):
+            case = self.by_id[f"workflow:{wid}"]
+            # The fed slot order is the vocabulary's order.
+            self.assertEqual(case.run["pictures"], ["silhouette", "card", "guide"], wid)
+            for text in (case.scenario, case.purpose):
+                for name in ("silhouette", "card", "guide"):
+                    self.assertIn(name, text, wid)
+            # The scenario grades on the term the ask requests.
+            self.assertIn("outline and pose", case.scenario, wid)
+            self.assertIn("outline and pose", case.purpose, wid)
 
     def test_no_case_carries_the_retired_strip_judge(self):
         """The `strip` judge key is retired (issue #387): judge_strip

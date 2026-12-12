@@ -57,11 +57,6 @@ def weights_of(graph: dict) -> str:
     return "|".join(sorted(set(found)))
 
 
-def should_unload(current: str, nxt: str) -> bool:
-    """True only when a weight is resident and the next run asks for a different one."""
-    return bool(current) and bool(nxt) and current != nxt
-
-
 # ---- resident notes --------------------------------------------------------------------------------
 
 class Notes:

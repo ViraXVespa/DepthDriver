@@ -228,10 +228,6 @@ def chain_for(game: Game, type_id: str) -> dict:
     return {"type": type_id, "stages": stages}
 
 
-def _flat_instances(game: Game, type_id: str) -> list[dict]:
-    return base_instances(game, type_id)
-
-
 def _runnable(action: str, available: set[str], own_other: set[str]) -> bool:
     """An action can run when it takes nothing, or when what it takes is in the signal before
     the step or made by another action on the same step. It cannot feed itself: pixelate
@@ -247,7 +243,7 @@ def _walk(game: Game, type_id: str, instances: list[dict] | None = None) -> list
     Walks the type's chain, or the instance list given (a subject's own chain)."""
     problems: list[str] = []
     label = game.types[type_id]["label"]
-    instances = _flat_instances(game, type_id) if instances is None else instances
+    instances = base_instances(game, type_id) if instances is None else instances
     available: set[str] = {"picture"}  # Start's input: the reference picture and the text going in
     last: tuple[str, str, set[str]] | None = None  # (step id, label, gives) of the last step that made anything
 
@@ -501,7 +497,7 @@ def signal_before(game: Game, type_id: str, step_id: str) -> set[str]:
     """The signal available before one step: what Start and the earlier steps made, with an
     Extras side chain mixed back in where it ends."""
     available: set[str] = {"picture"}
-    for inst in _flat_instances(game, type_id):
+    for inst in base_instances(game, type_id):
         if inst["id"] == step_id:
             return available
         if inst["id"] in ("start", "export"):
@@ -518,7 +514,7 @@ def signal_before(game: Game, type_id: str, step_id: str) -> set[str]:
 def action_block(game: Game, type_id: str, step_id: str, action: str) -> str | None:
     """Why one action cannot run on one step, in plain words (None when it can). The static
     form: the signal before the step, plus what the step's other actions make."""
-    inst = next((s for s in _flat_instances(game, type_id) if s["id"] == step_id), None)
+    inst = next((s for s in base_instances(game, type_id) if s["id"] == step_id), None)
     if inst is None:
         return f"no step {step_id} on {type_id}"
     available = signal_before(game, type_id, step_id)
