@@ -115,6 +115,28 @@ class MeshFakeComfy(FakeComfy):
         return super().save_all(item, folder, keys)
 
 
+class SheetComfy(FakeComfy):
+    """FakeComfy whose still save is a 2x2 turnaround sheet: four flat
+    quadrant colours in SHEET_GRID order (front top-left, back top-right,
+    left bottom-left, right bottom-right), so a split can be checked
+    cell by cell."""
+
+    QUADRANTS = {(0, 0): (220, 40, 40), (1, 0): (40, 200, 80),
+                 (0, 1): (50, 80, 230), (1, 1): (240, 200, 40)}
+
+    def save_all(self, item, folder, keys=("images",)):
+        from PIL import Image
+
+        folder.mkdir(parents=True, exist_ok=True)
+        self.runs += 1
+        path = folder / f"fake-{self.runs}.png"
+        im = Image.new("RGB", (64, 64))
+        for (col, row), colour in self.QUADRANTS.items():
+            im.paste(colour, (col * 32, row * 32, col * 32 + 32, row * 32 + 32))
+        im.save(path)
+        return [path]
+
+
 class AudioFakeComfy(FakeComfy):
     """FakeComfy plus the audio runs: an audio save writes a real WAV (a low
     sine tone), so the sound action can run end to end without a GPU."""
@@ -3360,6 +3382,86 @@ class GuideRedraw(unittest.TestCase):
         text = self._graph_text(fake.queued[0])
         self.assertIn("Redraw the guide render as the finished subject, seen from behind",
                       text)
+
+
+class TurnaroundSheet(unittest.TestCase):
+    """Issue #924: the turnaround action wires the sheet machinery
+    (sheet_prompt + split_sheet) into a production caller — one still
+    run asks for the 2x2 sheet, the sheet is split, and each cell is
+    registered as the subject's picture for its view. Driven through
+    body_for with a real Job, like the guide-redraw tests."""
+
+    def setUp(self):
+        self.root = fresh_game()
+        self.game = load_game(self.root)
+
+    def tearDown(self):
+        cleanup(self.root)
+
+    def _backend(self):
+        # The hero body recipe the action runs on, written into the game
+        # the way the smooth test writes its own: views plus the sheet
+        # block the turnaround composes from.
+        recipe = self.root / "depthdriver" / "recipes" / "hero"
+        recipe.mkdir(parents=True, exist_ok=True)
+        (recipe / "body.yaml").write_text(
+            "schema: dd.recipe/1\nrole: isolated\nprompt: A hero in a plain stance.\nnegative: extra people\n"
+            "views:\n"
+            "  front: {prompt: 'Facing the camera.'}\n"
+            "  left: {prompt: 'The left side.'}\n"
+            "  right: {prompt: 'The right side.'}\n"
+            "  back: {prompt: 'Back to the camera.'}\n"
+            "sheet:\n"
+            "  lead: One square image split into four equal cells. No border, no gutter, and no text.\n"
+            "  cells: {front: 'Top-left cell, the front.', back: 'Top-right cell, the back.',"
+            " left: 'Bottom-left cell, the left side.', right: 'Bottom-right cell, the right side.'}\n",
+            encoding="utf-8")
+        api = make_api(load_game(self.root), False)
+        api.b.create({"type": "hero", "name": "Hero"})
+        return api.b
+
+    def _run(self, backend, step="body"):
+        from depthdriver.core.jobs import Job
+
+        job = Job("turnaround", "hero", {}, gpu=True, simulated=False)
+        job.step = step
+        return backend.body_for("turnaround", "hero", {})(job)
+
+    def test_the_sheet_is_made_split_and_registered_by_view(self):
+        from PIL import Image
+
+        backend = self._backend()
+        fake = SheetComfy()
+        backend.comfy_client = fake
+        res = self._run(backend)
+        self.assertTrue(res["ok"], res)
+        self.assertEqual(sorted(res["views"]), ["back", "front", "left", "right"])
+        # The ask that reached the workflow is the recipe's sheet prompt:
+        # the lead and a cell line, composed by sheet_prompt itself.
+        text = json.dumps(fake.queued)
+        self.assertIn("One square image split into four equal cells", text)
+        self.assertIn("Top-left cell, the front", text)
+        # Each registered still is its own cell of the sheet, recorded
+        # under its view, in the grid's quadrants.
+        doc = backend.store.load("hero")
+        stills = [s for s in doc["studio"]["stills"] if s["cmd"] == "turnaround"]
+        self.assertEqual(len(stills), 4, stills)
+        want = {"front": (220, 40, 40), "back": (40, 200, 80),
+                "left": (50, 80, 230), "right": (240, 200, 40)}
+        for row in stills:
+            path = Path(backend.root) / row["path"]
+            with Image.open(path) as im:
+                self.assertEqual(im.size, (32, 32), row)
+                self.assertEqual(im.convert("RGB").getpixel((16, 16)), want[row["view"]], row)
+
+    def test_a_step_whose_recipe_has_no_sheet_is_refused_in_plain_words(self):
+        from depthdriver.studio.backend import ApiError
+
+        backend = self._backend()
+        backend.comfy_client = SheetComfy()
+        with self.assertRaises(ApiError) as caught:
+            self._run(backend, step="details")
+        self.assertIn("no sheet", str(caught.exception))
 
 
 class AnimationActions(unittest.TestCase):

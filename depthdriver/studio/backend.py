@@ -2912,6 +2912,8 @@ class Backend:
             return lambda job: self._edit(job, subject_id, args)
         if cmd == "smooth":
             return lambda job: self._smooth(job, subject_id, args)
+        if cmd == "turnaround":
+            return lambda job: self._turnaround(job, subject_id, args)
         if cmd == "keyframes":
             return lambda job: self._keyframes(job, subject_id, args)
         if cmd == "rig":
@@ -4792,6 +4794,61 @@ class Backend:
                 "failed_glb": self.rel(unkept) if unkept else None, "turns": report.get("turns"),
                 "reason": "" if kept else str(last.get("reason") or last.get("error") or ""),
                 "tuned": tuned, "used": used, "added": self.register(subject_id, paths, job)}
+
+    def _turnaround(self, job: Job, subject_id: str, args: dict) -> dict:
+        """Make the body pictures in one request: the recipe's sheet prompt
+        asks for a single 2x2 turnaround sheet, the sheet is split into its
+        four views, and each cell is registered as the subject's picture
+        for that view. The sheet machinery's production caller (issue
+        #924); smooth makes the same pictures as separate stills."""
+        from PIL import Image
+
+        from depthdriver.comfy.client import ComfyCancelled
+        from depthdriver.drivers import run as runner
+        from depthdriver.drivers import views
+
+        doc = self._load(subject_id)
+        step = job.step or ""
+        recipe = self.game.recipe(doc["type"], step) or {}
+        try:
+            prompt = views.sheet_prompt(recipe, 0)
+            rows = views.view_rows(recipe)
+        except ValueError as exc:
+            raise ApiError(400, str(exc)) from None
+        fields = ((doc.get("sections") or {}).get(step) or {}).get("data") or {}
+        over = self.overrides_for(subject_id, step)
+        folder = self.wip() / "gen" / f"{subject_id}-{step}"
+        job.emit("stage", "Making the turnaround sheet", 20)
+        try:
+            plan = runner.run(self.game, "still", client=self.comfy_client, dest=folder,
+                              type_id=doc["type"], step=step, subject=subject_id, fields=fields,
+                              prompt=prompt, negative=str(recipe.get("negative") or ""),
+                              seed=rows[0]["seed"], size=(1024, 1024),
+                              settings=over.get("settings"), store=self.store,
+                              cancelled=lambda: job.cancel_requested)
+        except ComfyCancelled:
+            raise Cancelled() from None
+        except ValueError as exc:
+            raise ApiError(400, str(exc)) from None
+        sheet = Path(plan.dest)
+        job.emit("stage", "Splitting the sheet into its views", 70)
+        try:
+            with Image.open(sheet) as im:
+                cells = views.split_sheet(im.convert("RGB"))
+        except ValueError as exc:
+            raise ApiError(400, str(exc)) from None
+        made: list[Path] = []
+        extras: list[dict] = []
+        for slot, cell in cells.items():
+            path = folder / f"{sheet.stem}-{slot}.png"
+            cell.save(path)
+            made.append(path)
+            extras.append({"view": slot})
+        job.emit("log", f"turnaround: the sheet split into {', '.join(cells)}")
+        return {"ok": True, "sheet": self.rel(sheet),
+                "views": {slot: self.rel(path) for slot, path in zip(cells, made)},
+                "used": [self._used_entry(plan, sheet)],
+                "added": self.register(subject_id, made, job, extras=extras)}
 
     def _clip_frames(self, subject_id: str, clip: str) -> list[Path]:
         """A clip's rendered frames on disk: <wip>/review/<subject>-<clip>/down-<nn>.png,

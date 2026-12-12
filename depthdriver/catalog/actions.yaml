@@ -205,6 +205,20 @@ actions:
       label: Turns per still
       ask: How many tries
       default: 4
+  turnaround:
+    label: Make the turnaround sheet
+    about: Makes the four body pictures in one request instead of four. The recipe's sheet words ask for a single square picture split into four cells, and the sheet is cut into its views — front, back, left, right — each registered as the subject's picture for that view. The recipes that declare a sheet can run it; smooth makes the same pictures as separate stills.
+    makes: still
+    takes: none
+    gpu: true
+    subject: required
+    recipe: false
+    prompt: true
+    workflow_kind: still
+    family: image
+    wired: true
+    port: M5
+    inputs: the subject's body measures
   body:
     label: Build the 3D body
     about: Builds the 3D body from approved pictures. The standard way uses one front picture.
