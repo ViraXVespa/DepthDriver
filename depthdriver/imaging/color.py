@@ -151,11 +151,6 @@ def hue_gap(h, ref: float):
     return np.minimum(d, 360.0 - d)
 
 
-def hue_of(rgb) -> float:
-    h, _s, _v = hsv(np.array(rgb, dtype=np.uint8).reshape(1, 1, 3))
-    return float(h[0, 0])
-
-
 def delta_e(rgb: np.ndarray, refs) -> np.ndarray:
     """Lab distance of every pixel to the nearest of `refs` (RGB tuples). H x W float32."""
     lab = rgb_to_lab(rgb)
