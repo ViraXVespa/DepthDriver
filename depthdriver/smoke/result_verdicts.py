@@ -75,14 +75,53 @@ def judge_check(result: dict, *, image: Path, data: dict) -> dict:
 
 
 def judge_mesh_check(result: dict) -> dict:
-    """The mesh check action's verdict: the handler's own ok is the gate
-    (a model that is not one clean piece, or is out of its measures,
-    reports not-ok and _action_verdict fails it before this is called),
-    so a pass here records the checker's numbers — pieces, the largest
-    piece's share, the vertex count."""
+    """The mesh check action's verdict: the handler's own ok is the
+    first gate (a model that is not one clean piece, or is out of its
+    measures, reports not-ok and _action_verdict fails it before this
+    is called) — but a pass here must still read the numbers the check
+    recorded (issue #1072: the old judge passed every completed
+    report, so a checker that approved everything — an ok carrying no
+    numbers at all, or numbers that contradict the check they rode in
+    on — passed its own case). The numbers must be there, and they
+    must agree with the ok:
+
+    - verts, share and pieces are all recorded as numbers — a report
+      carrying none of them has not answered the check's question.
+    - The piece count is at least one and the largest piece's share
+      sits in (0, 1]: a count of zero is a file with no triangles,
+      which the analysis itself refuses as no body at all, and a
+      share outside that range is not a share.
+    - One piece holds every vertex the triangles use, so a report of
+      one piece whose share falls short of the whole contradicts
+      itself.
+
+    How far above the floor a multi-piece model's largest share must
+    sit is the checker's own bar (its minimum share), not this
+    judge's; the verdict records the numbers, the way it always has."""
     measurements = {k: result[k] for k in ("verts", "share", "pieces")
                     if isinstance(result.get(k), (int, float))}
-    return _out("pass", measurements, [], MESH_CHECK_NOT_PROVEN)
+    problems = []
+    for key in ("verts", "share", "pieces"):
+        if key not in measurements:
+            problems.append(f"the check reports no {key} — a passed check "
+                            "records the numbers it read")
+    if not problems:
+        verts, share, pieces = (measurements[k] for k in ("verts", "share", "pieces"))
+        if verts < 1:
+            problems.append(f"the check reports {verts} vertices — no body "
+                            "stands on none")
+        if pieces < 1:
+            problems.append(f"the check reports {pieces} pieces — a file with "
+                            "no triangles is no body at all")
+        if not 0 < share <= 1:
+            problems.append(f"the check reports a largest-piece share of "
+                            f"{share} — a share sits above none and at most "
+                            "the whole")
+        elif pieces == 1 and share != 1:
+            problems.append(f"the check reports one piece holding a {share} "
+                            "share of the vertices — one piece holds them all")
+    return _out("fail" if problems else "pass", measurements, problems,
+                MESH_CHECK_NOT_PROVEN)
 
 
 def judge_report(result: dict) -> dict:
@@ -169,21 +208,61 @@ def judge_report(result: dict) -> dict:
 
 
 def judge_tune(result: dict) -> dict:
-    """The tune action's verdict: the handler's ok is the gate — it is
-    true only when the loop's own reading ended in a pass — so a pass
-    here records how the loop ended and how many edits it took."""
+    """The tune action's verdict: the handler's ok is the first gate —
+    it is true only when the loop's own reading ended in a pass — and
+    this judge holds the report to that ending (issue #1072: the old
+    judge passed every completed report, so a loop whose own status
+    read limit or hold passed its case on the strength of the ok
+    alone). The status the loop ended in must be the pass the ok
+    claims, and the turns it took must be on record; a report naming
+    any other ending, or none, contradicts the gate it rode in on.
+    The verdict records how the loop ended and how many edits it
+    took, the way it always has."""
     measurements = {"status": str(result.get("status") or ""),
                     "turns": int(result.get("turns") or 0)}
-    return _out("pass", measurements, [], TUNE_NOT_PROVEN)
+    problems = []
+    if not measurements["status"]:
+        problems.append("the report does not say how the loop ended — "
+                        "no status stands against its ok")
+    elif measurements["status"] != "pass":
+        problems.append(f"the loop ended {measurements['status']!r}, not in "
+                        "the pass its ok claims — a tune that did not pass "
+                        "does not pass its case")
+    if not isinstance(result.get("turns"), int):
+        problems.append("the report does not record how many turns the "
+                        "loop took")
+    return _out("fail" if problems else "pass", measurements, problems,
+                TUNE_NOT_PROVEN)
 
 
 def judge_reviewed(result: dict) -> dict:
     """The picture check action's verdict: the handler's ok is the
-    gate — it is true only when the checklist review itself passed —
-    so a pass here records that the review ran and was answered."""
+    first gate — it is true only when the checklist review itself
+    passed — and this judge holds the report to that verdict (issue
+    #1072: the old judge passed every completed report, so a review
+    whose own verdict read fail, or whose failed list still named
+    checks, passed its case on the strength of the ok alone). The
+    review's own verdict must be the pass the ok claims, with no
+    failed check standing against it — the review driver itself
+    reads pass only when nothing failed. The verdict records that
+    the review ran and was answered, the way it always has."""
     measurements = {"verdict": str(result.get("verdict") or ""),
                     "failed": len(result.get("failed") or [])}
-    return _out("pass", measurements, [], REVIEWED_NOT_PROVEN)
+    problems = []
+    if not measurements["verdict"]:
+        problems.append("the report carries no verdict — the review did "
+                        "not answer")
+    elif measurements["verdict"] != "pass":
+        problems.append(f"the review's own verdict reads "
+                        f"{measurements['verdict']!r}, not the pass its "
+                        "ok claims")
+    elif measurements["failed"]:
+        n = measurements["failed"]
+        problems.append(f"the review claims a pass with {n} failed "
+                        f"{'check' if n == 1 else 'checks'} standing against "
+                        "it — a pass the review's own record contradicts")
+    return _out("fail" if problems else "pass", measurements, problems,
+                REVIEWED_NOT_PROVEN)
 
 
 def judge_describe(result: dict) -> dict:
