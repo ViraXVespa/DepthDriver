@@ -2,7 +2,8 @@
 per-class measures, the departures in plain words, and the
 unmeasured classes, for `data.drift`'s report rows. Split out of
 drift.py along the seam (the file-cap ratchet): the report assembly
-there, the per-picture measurement here.
+there, the per-picture measurement here. Accessories are measured
+by `data.driftacc` where the subject declares regions (#1679).
 """
 from __future__ import annotations
 
@@ -12,10 +13,13 @@ from PIL import Image
 
 from depthdriver.imaging import compare, facereg, palette, stylegate
 
+from .driftacc import measure_accessories
+
 WORD_EPS = 0.02         # a colour word's move worth naming, as a share
 
-ACCESSORIES_UNMEASURED = ("accessories: nothing in the repo reads them "
-                          "as such, so this class is not scored")
+ACCESSORIES_UNMEASURED = ("accessories: no accessory regions are "
+                          "declared for this subject, so this class "
+                          "is not scored")
 
 
 def measure_row(name: str, im: Image.Image, ctx: dict, *, anchor: bool,
@@ -41,7 +45,14 @@ def measure_row(name: str, im: Image.Image, ctx: dict, *, anchor: bool,
     measures["style"] = style["measurements"]
     if not style["ok"]:
         departures.extend(f"style register: {p}" for p in style["problems"])
-    unmeasured = [ACCESSORIES_UNMEASURED]
+    unmeasured = []
+    if ctx.get("accessories") is None:
+        unmeasured.append(ACCESSORIES_UNMEASURED)
+    else:
+        acc_words, acc_measures = measure_accessories(
+            im, ctx["regions"], ctx["accessories"])
+        measures["accessories"] = acc_measures
+        departures.extend(acc_words)
     if ctx["master_read"] is None:
         unmeasured.append("identity (face): no locked reference shows a "
                           "face a read can be taken from")
