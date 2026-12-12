@@ -168,7 +168,7 @@ def pack_instances(game: Game, type_id: str) -> list[dict]:
     if not pack:
         return []
     out: list[dict] = []
-    for step in packs_mod.chain_steps(pack, game):
+    for step in packs_mod.chain_steps(pack, game, type_id):
         info = kinds().get(step["step"])
         if info is None:
             continue
