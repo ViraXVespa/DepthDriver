@@ -1,0 +1,14 @@
+{
+  "issues": [
+    "#1141"
+  ],
+  "note": "The fingerprint action:flatanim carried until the #1141\nring-referenced plate silhouette changed the strip judge's\ncode (imaging/guidecheck's plate read learned to reference\nthe border ring when the corner pixel misrepresents the\nplate, and face reads publish their basis; corner-served\nplates read bit-identically and a border with no plate\nbackground keeps the corner read, so the judge's verdicts\nare unchanged): an entry the laptop recorded under this\nreads stale under the new derivation and is owed one\nre-run under the judge as it now stands (see the class\ndocstring). No other baseline case is read by the strip\njudge, so no other value is kept here.",
+  "pin": "PRE_1141_ACTION_FINGERPRINTS",
+  "seq": 22,
+  "supersedes": {
+    "action:flatanim": "df48672dc01afd3e"
+  },
+  "values": {
+    "action:flatanim": "1780a608e1be3732"
+  }
+}

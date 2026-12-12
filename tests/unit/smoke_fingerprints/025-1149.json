@@ -1,0 +1,14 @@
+{
+  "issues": [
+    "#1149"
+  ],
+  "note": "The fingerprint action:flatanim carried until the #1149\ncolour-class feature matching changed the strip judge's\ncode (imaging/keyreg's feature read learned to match\ncolour classes and hue windows beside exact tones; the\njudge supplies no features, so its verdicts are\nunchanged): an entry the laptop recorded under this\nreads stale under the new derivation and is owed one\nre-run under the judge as it now stands (see the class\ndocstring). No other baseline case is read by the strip\njudge, so no other value is kept here. The value kept\nhere is the one the case carried immediately before this\nmove in landing order \u2014 the post-#1147 value; as drafted\nthis dict held fb0ebdb822eb4ae5, the value from before\nthe #1147 move landed first, and that value stays pinned\nbelow as PRE_1147_ACTION_FINGERPRINTS, so no read in the\nchain is lost.",
+  "pin": "PRE_1149_ACTION_FINGERPRINTS",
+  "seq": 25,
+  "supersedes": {
+    "action:flatanim": "9c79dfab93577469"
+  },
+  "values": {
+    "action:flatanim": "c8cc3ea0c5edf006"
+  }
+}

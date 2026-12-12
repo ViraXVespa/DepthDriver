@@ -1,0 +1,36 @@
+{
+  "issues": [
+    "#949"
+  ],
+  "note": "The fingerprints the reviewed action cases carried until the\nGLB container reader became the one chunk split the review\nclosure reaches (issue #949). The check judge reaches that\nreader too, so action:proportion is here as well. Entries\nthe laptop recorded under one of these read stale and are\nowed one re-run under the reader as it now stands.",
+  "pin": "PRE_949_ACTION_FINGERPRINTS",
+  "seq": 26,
+  "supersedes": {
+    "action:body": "a6a2303693580c57",
+    "action:cutout": "398193c9e88584c6",
+    "action:generate": "ea1afd877e65364b",
+    "action:i2v": "249e3b6ed846ac4b",
+    "action:icon": "ad7ef8e039ed26a6",
+    "action:preview": "796930da7110584a",
+    "action:proportion": "a3419053f24faf55",
+    "action:smooth": "be9cb434a1ffa3ff",
+    "action:sound": "63086d32c2dbbd9e",
+    "action:tile": "870ca6c9dc5c1be9",
+    "action:variant": "c10ce85cf92660aa",
+    "action:wang": "8d26e8b4482dd4e2"
+  },
+  "values": {
+    "action:body": "5875dad5ea29e6db",
+    "action:cutout": "09f3be683b2d3354",
+    "action:generate": "63000add6c70091d",
+    "action:i2v": "cf3079563a1e50b9",
+    "action:icon": "e3baa64f8be1688e",
+    "action:preview": "ebc2d741fa17e337",
+    "action:proportion": "1266df36a24cfcca",
+    "action:smooth": "781524ef39bed364",
+    "action:sound": "44c6f0c0dc728540",
+    "action:tile": "5a1281e91fde8a69",
+    "action:variant": "85be925f20986b55",
+    "action:wang": "84fc1f3df2f1e7cd"
+  }
+}

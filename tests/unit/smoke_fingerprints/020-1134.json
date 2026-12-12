@@ -1,0 +1,14 @@
+{
+  "issues": [
+    "#1134"
+  ],
+  "note": "The fingerprint action:flatanim carried until the #1134\nprovenance-consistent gating changed the strip judge's\ncode (imaging/keyreg's set gate learned to compare a\nlandmark line only where the whole set read it the same\nmeasured way, reporting the line unmeasured instead of\nsubtracting a fallback estimate from a measurement; the\njudge does not turn the gate on, so its verdicts are\nunchanged): an entry the laptop recorded under this\nreads stale under the new derivation and is owed one\nre-run under the judge as it now stands (see the class\ndocstring). No other baseline case is read by the strip\njudge, so no other value is kept here.",
+  "pin": "PRE_1134_ACTION_FINGERPRINTS",
+  "seq": 20,
+  "supersedes": {
+    "action:flatanim": "5347574800784e31"
+  },
+  "values": {
+    "action:flatanim": "df48672dc01afd3e"
+  }
+}
