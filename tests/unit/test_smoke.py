@@ -1755,8 +1755,9 @@ class VerdictTests(unittest.TestCase):
         """The inpaint judge: an honest masked edit passes (the disc
         filled with the card's green, everything outside untouched,
         re-encode-level noise outside tolerated); a repaint that leaks
-        outside the mask fails naming the leak, and the input handed
-        straight back fails naming the covered content it kept."""
+        outside the mask fails naming the leak, the input handed
+        straight back fails naming the covered content it kept, and a
+        fill in a different green fails naming the field it missed."""
         import numpy as np
 
         made = fixtures.build(self.dir / "fx-inpaint")
@@ -1776,6 +1777,7 @@ class VerdictTests(unittest.TestCase):
         self.assertEqual(got["verdict"], "pass", got)
         self.assertEqual(got["measurements"]["outside_changed_share"], 0.0)
         self.assertGreater(got["measurements"]["content_changed_share"], 0.9)
+        self.assertGreater(got["measurements"]["field_match_share"], 0.9)
         leaked = base.copy()
         leaked[region] = (24, 120, 60)
         leaked[30:70, 30:70] = (30, 80, 235)   # the red square, outside the mask
@@ -1787,6 +1789,16 @@ class VerdictTests(unittest.TestCase):
         got = verdicts.judge_inpaint(card, mask, card)
         self.assertEqual(got["verdict"], "fail")
         self.assertTrue(any("still holds what it covered" in p for p in got["problems"]),
+                        got["problems"])
+        # Issue #1231: a glowing disc replaces the covered content and
+        # stays inside the mask, and still is not the field's green.
+        glow = base.copy()
+        glow[region] = (0, 198, 79)
+        disc = self.dir / "inpaint-glow.png"
+        Image.fromarray(glow, "RGB").save(disc)
+        got = verdicts.judge_inpaint(card, mask, disc)
+        self.assertEqual(got["verdict"], "fail")
+        self.assertTrue(any("does not match the field" in p for p in got["problems"]),
                         got["problems"])
 
     def test_wangmask_verdicts(self):
