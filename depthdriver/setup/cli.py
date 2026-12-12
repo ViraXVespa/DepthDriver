@@ -188,11 +188,17 @@ def _pick_workflows_interactive(profile: dict) -> list[str] | None:
         return core.profile_workflows(profile)
     if answer.lower() == "all":
         return [w["id"] for w in rows]
-    try:
-        chosen = [rows[int(p) - 1]["id"] for p in answer.split(",") if p.strip()]
-    except (ValueError, IndexError):
-        print("That list does not parse. Nothing was downloaded.")
-        return None
+    chosen = []
+    for part in answer.split(","):
+        part = part.strip()
+        if not part:
+            continue
+        # '0' and negatives are real indexes in Python (the end of the
+        # list). Only the numbers the list printed are a choice.
+        if not part.isdigit() or not 1 <= int(part) <= len(rows):
+            print("That list does not parse. Nothing was downloaded.")
+            return None
+        chosen.append(rows[int(part) - 1]["id"])
     return chosen or None
 
 
