@@ -57,11 +57,12 @@ from __future__ import annotations
 import json
 import os
 import socket
+import sys
 from datetime import datetime
 from pathlib import Path
 
 from depthdriver.config.host import host_path, load_host
-from depthdriver.config.schema import validate
+from depthdriver.config.schema import schema, validate
 
 SCHEMA = "dd.smoke/1"
 
@@ -94,6 +95,30 @@ def validate_doc(doc: dict) -> list[str]:
     return validate(doc, "smoke")
 
 
+def unknown_sections(doc: dict) -> list[str]:
+    """The document's top-level sections this build's schema does not
+    know — written by a newer build. The watcher advances to current
+    main on its own clock while a deployed reader (the studio) advances
+    only when a human deploys it, so a schema addition lands in the
+    ledger before an older reader's schema knows its name (issue
+    #1517). The sections are live accounting data, not damage: readers
+    pass them by and name them, and writers keep them untouched."""
+    known = schema("smoke").get("properties") or {}
+    return sorted(key for key in doc if key not in known)
+
+
+def _known_problems(doc: dict) -> list[str]:
+    """Problems with the sections this build knows. A newer build's
+    sections are not this build's to judge; everything the schema
+    does know — including the entry a writer is saving — is checked
+    in full, exactly as validate_doc checks it."""
+    unknown = set(unknown_sections(doc))
+    if not unknown:
+        return validate_doc(doc)
+    return validate_doc({key: value for key, value in doc.items()
+                         if key not in unknown})
+
+
 def load(path: Path | None = None) -> dict:
     path = path or ledger_path()
     if not path.is_file():
@@ -102,9 +127,15 @@ def load(path: Path | None = None) -> dict:
     if not isinstance(doc, dict) or not isinstance(doc.get("cases"), dict):
         raise ValueError(f"{path.name}: not a smoke ledger (schema {SCHEMA})")
     doc.setdefault("schema", SCHEMA)
-    problems = validate_doc(doc)
+    problems = _known_problems(doc)
     if problems:
         raise ValueError(f"{path.name}: " + "; ".join(problems[:3]))
+    unknown = unknown_sections(doc)
+    if unknown:
+        print(f"{path.name}: sections this build does not know "
+              f"({', '.join(unknown)}) were written by a newer build — "
+              "reading the rest; they are kept untouched",
+              file=sys.stderr)
     doc.setdefault("generations", [])
     return doc
 
@@ -123,7 +154,7 @@ def record(case_id: str, entry: dict, path: Path | None = None) -> dict:
     path = path or ledger_path()
     doc = load(path)
     doc["cases"][case_id] = entry
-    problems = validate_doc(doc)
+    problems = _known_problems(doc)
     if problems:
         raise ValueError(f"smoke entry for {case_id}: " + "; ".join(problems[:3]))
     _save(doc, path)
@@ -147,7 +178,7 @@ def record_generation(attempt: dict, path: Path | None = None) -> dict:
         if saved.get(key) is None:
             saved[key] = label[key]
     doc["generations"].append(saved)
-    problems = validate_doc(doc)
+    problems = _known_problems(doc)
     if problems:
         raise ValueError("generation attempt: " + "; ".join(problems[:3]))
     _save(doc, path)
