@@ -228,9 +228,56 @@ class Harness(unittest.TestCase):
             '{"case": "constructed:figure-headless", "model": "m",'
             ' "rep": "old", "reading": 1, "outcome": "pass",'
             ' "explanation": ""}\n', encoding="utf-8")
-        rows = run.load_recorded(recorded, [construction, self.entry])
+        rows, unmatched = run.load_recorded(recorded, [construction, self.entry])
         self.assertEqual([r["entry"] for r in rows],
                          ["good-figure", "defect-headless-figure"])
+        self.assertEqual(unmatched, [])
+
+    def test_an_unmatched_recorded_row_is_named(self):
+        recorded = Path(self.dir.name) / "unmatched.jsonl"
+        recorded.write_text(
+            '{"entry": "no-such-entry", "model": "m", "rep": "old",'
+            ' "reading": 1, "outcome": "pass", "explanation": ""}\n',
+            encoding="utf-8")
+        rows, unmatched = run.load_recorded(recorded, [self.entry])
+        self.assertEqual(rows, [])
+        self.assertEqual(unmatched, ["no-such-entry"])
+
+    def test_unmatched_or_empty_recorded_files_fail_the_run(self):
+        import io
+        from contextlib import redirect_stdout
+        from unittest import mock
+        d = Path(self.dir.name)
+        manifest = d / "manifest-unmatched.yaml"
+        manifest.write_text(
+            f"schema: {setlib.SCHEMA}\nentries:\n- id: good-figure\n",
+            encoding="utf-8")
+        recorded = d / "unmatched-run.jsonl"
+        recorded.write_text(
+            '{"entry": "no-such", "model": "m", "rep": "old", "reading": 1}\n',
+            encoding="utf-8")
+        out = io.StringIO()
+        with mock.patch.object(setlib, "verify_manifest", return_value=[]):
+            with redirect_stdout(out):
+                code = run.main([
+                    "--home", str(self.home),
+                    "--manifest", str(manifest),
+                    "--recorded", str(recorded),
+                ])
+        self.assertEqual(code, 1)
+        self.assertIn("no-such", out.getvalue())
+        empty = d / "empty-run.jsonl"
+        empty.write_text("", encoding="utf-8")
+        out = io.StringIO()
+        with mock.patch.object(setlib, "verify_manifest", return_value=[]):
+            with redirect_stdout(out):
+                code = run.main([
+                    "--home", str(self.home),
+                    "--manifest", str(manifest),
+                    "--recorded", str(empty),
+                ])
+        self.assertEqual(code, 1)
+        self.assertIn("no readings", out.getvalue())
 
 
 class GuardTool(unittest.TestCase):

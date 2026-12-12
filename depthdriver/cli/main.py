@@ -176,6 +176,8 @@ def _doctor_machine(host) -> dict | None:
     Returns the active hardware profile (the game half reads it)."""
     print("This machine")
     _line(host["_exists"], f"host file: {host['_path']}" + ("" if host["_exists"] else "  (dd init writes one, or copy docs/CONFIG.md's example)"))
+    for problem in host.get("_problems") or []:
+        _line(False, problem)
     if host["_exists"]:
         clean = {k: v for k, v in host.items() if not k.startswith("_")}
         for p in validate(clean, "host", "host file"):
@@ -601,17 +603,23 @@ def cmd_keyset(args) -> int:
     try:
         res = keyset.generate_keyset(poses, master=master, generate=generate,
                                      attempts=args.attempts, seed=args.seed,
-                                     features=_features(args))
+                                     features=_features(args), checkpoint=out)
     except ValueError as exc:
         print(f"{NAME}: {exc}")
         return 1
     for pose, key in zip(res["poses"], res["keys"]):
         key.save(out / f"{pose['name']}.png")
     report = {k: res[k] for k in ("ok", "message", "problems", "band", "master",
-                                  "poses", "landmarks", "notProven")}
+                                  "poses", "landmarks", "notProven", "checkpoint")}
     report["set_ok"] = res["set_check"]["ok"]
     (out / "keyset-report.json").write_text(json.dumps(report, indent=1, default=str))
     print(res["message"])
+    carried = (res.get("checkpoint") or {}).get("resumed") or []
+    if carried:
+        print(f"resumed {len(carried)} kept pose(s) from the checkpoint in "
+              f"{out}: {', '.join(carried)}")
+    for ignored in (res.get("checkpoint") or {}).get("ignored") or []:
+        print(f"checkpoint not carried: {ignored['why']}")
     print(f"keys and keyset-report.json in {out}")
     return 0 if res["ok"] else 1
 

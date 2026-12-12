@@ -86,6 +86,31 @@ hindsight, and a pose can land on its last try from a low overlap —
 the naming is the deliverable, and the attempt record stays exactly
 the attempts that were spent.
 
+Two service realities ride on top of the loop (issue #1227). A run
+is 40–50 minutes of generation across its poses, and the generation
+service can interrupt a call mid-pose: ComfyUI reports an
+`execution_interrupted` event, which the comfy client's wait
+surfaces as a `ComfyError` carrying the run's status messages. One
+interruption used to kill the whole run in seconds — the production
+run that filed the issue died 13 seconds in and was resubmitted
+manually from zero. So a generation call that dies of an
+interruption is retried, bounded, with backoff, *before* the
+attempt is scored: the interruption is a property of the service,
+not of a drawing that never happened. Only when the retries are
+spent is the attempt scored as failed, with the interruption named
+in its record; a pose no attempt could draw at all ends the run
+with that named, its kept neighbours already safe. And when the
+caller names a checkpoint folder, every kept pose is persisted
+there as it lands — the kept key in the run's own `<name>.png`
+form, its record in a manifest — and a later run over the same
+folder carries the kept poses instead of regenerating them, so a
+resubmission is a continuation, not a restart. A checkpoint is
+trusted only as far as it is validated: the manifest must name
+this run (same master skeleton, same seed, same canvas, same pose
+set, same band, same reader configuration) and each kept key must
+still read back on the shared canvas; anything else is named in
+the result and ignored, never silently trusted.
+
 When every pose is drawn, the finished set faces the proportion gate
 itself (`keyreg.check_proportions`: the spread of the set as
 generated, and the post-registration residuals — the decisive
@@ -113,12 +138,16 @@ spent being measured against a scenery mass.
 """
 from __future__ import annotations
 
+import json
+import os
 import random
+import time
 from pathlib import Path
 
 import numpy as np
 from PIL import Image
 
+from depthdriver.comfy.client import ComfyCancelled, ComfyError
 from depthdriver.core.notproven import KEYSET_NOT_PROVEN, not_proven
 from depthdriver.imaging import guidecheck, keyreg
 
@@ -127,6 +156,20 @@ from depthdriver.imaging import guidecheck, keyreg
 # distinguish a stubborn pose from an unlucky seed without turning a
 # failing set into an afternoon.
 DEFAULT_ATTEMPTS = 3
+
+# How many times one generation call is retried when the service
+# interrupts it, before the attempt is scored as failed (issue
+# #1227): an interruption is transient by nature — the run that
+# filed the issue died 13 seconds in and its manual resubmission
+# ran clean — so a small bound with doubling backoff rides out a
+# service hiccup without turning a dead service into an afternoon
+# either.
+DEFAULT_GEN_RETRIES = 2
+DEFAULT_RETRY_BACKOFF = 5.0
+
+# The checkpoint manifest's name in a run's output folder — beside
+# the keyset-report.json the CLI writes when the run ends.
+CHECKPOINT_NAME = "keyset-checkpoint.json"
 
 # The silhouette overlap under which a drawing counts as not even
 # roughly on its guide: half the agreement the guide checker asks
@@ -479,6 +522,14 @@ def _guide_collapse(tries: list[dict], guide_share: float,
     seed changes nothing — same low overlap, same wrong size, every
     time — is the honest sentence that the generator is not
     following this guide. Returns the naming record, or None."""
+    # Tries the service interrupted past their retry bound produced
+    # no drawing at all (issue #1227): they are not evidence about
+    # the guide's conditioning — their overlap was never measured,
+    # not measured at zero — so the read stands on the tries that
+    # drew.
+    tries = [t for t in tries if not (t.get("iou") is None
+                                      and t.get("landmarks") is None
+                                      and t.get("interruptions"))]
     if not tries or any(t["guide_ok"] for t in tries):
         return None
     ious = [float(t.get("iou") or 0.0) for t in tries]
@@ -513,9 +564,190 @@ def _guide_collapse(tries: list[dict], guide_share: float,
             "message": message}
 
 
+def _interrupted(exc: BaseException) -> bool:
+    """Whether a generation call died of a service interruption
+    (issue #1227). The shape is the codebase's own, not a taxonomy
+    invented here: ComfyUI answers an interrupted run with an
+    `execution_interrupted` event in its status messages, and the
+    comfy client's wait raises that as a `ComfyError` carrying the
+    messages ("ComfyUI run failed: ..."). A `ComfyCancelled` is a
+    deliberate stop — every driver re-raises it untouched — and
+    any other failure is a failure, not an interruption."""
+    return (isinstance(exc, ComfyError)
+            and not isinstance(exc, ComfyCancelled)
+            and "execution_interrupted" in str(exc))
+
+
+def _draw(generate, guide, pose, seed: int, *, retries: int, backoff: float,
+          sleep) -> tuple[Image.Image | None, int, BaseException | None]:
+    """One attempt's generation call, with the interruption retry
+    (issue #1227). Returns the drawing and the number of
+    interrupted calls it survived; when the retry bound is spent
+    it returns no drawing, the count, and the last interruption, so
+    the caller can score the attempt as failed with the
+    interruption named. The same seed is retried — the retry is of
+    the call, not of the attempt. Any other error, a cancel above
+    all, propagates at once: only an interruption is the service's
+    to retry."""
+    interruptions = 0
+    while True:
+        try:
+            return generate(guide, pose, seed), interruptions, None
+        except Exception as exc:
+            if not _interrupted(exc):
+                raise
+            interruptions += 1
+            if interruptions > retries:
+                return None, interruptions, exc
+            sleep(backoff * 2 ** (interruptions - 1))
+
+
+def _jsonable(value):
+    """A record value made safe for the checkpoint manifest: plain
+    JSON types throughout (the loop's records are built from them,
+    bar the odd numpy scalar a measure can carry)."""
+    if isinstance(value, dict):
+        return {str(k): _jsonable(v) for k, v in value.items()}
+    if isinstance(value, (list, tuple)):
+        return [_jsonable(v) for v in value]
+    if isinstance(value, np.integer):
+        return int(value)
+    if isinstance(value, np.floating):
+        return float(value)
+    if value is None or isinstance(value, (str, int, float, bool)):
+        return value
+    return str(value)
+
+
+def _checkpoint_identity(base_seed: int, mrow: dict, size, band: float,
+                         names: list[str], features, feedback: bool) -> dict:
+    """What makes a checkpoint *this* run's: the seed the attempts
+    are derived from, the master skeleton the poses are gated
+    against, the shared canvas, the pose set in order, the band the
+    verdicts were computed under, and the reader configuration
+    (feature definitions, feedback) the records were produced by.
+    A checkpoint that differs on any of these belongs to a
+    different run, however similar it looks."""
+    return {"seed": base_seed, "band": band, "canvas": [size[0], size[1]],
+            "master": {"crown": mrow["crown"], "shoulder": mrow["shoulder"],
+                       "hip": mrow["hip"], "sole": mrow["sole"],
+                       "shoulder_src": mrow.get("shoulder_src"),
+                       "hip_src": mrow.get("hip_src")},
+            "poses": list(names),
+            "features": (None if features is None else
+                         json.dumps(features, default=str, sort_keys=True)),
+            "feedback": bool(feedback)}
+
+
+_IDENTITY_WORDS = {"seed": "the seed", "band": "the proportion band",
+                   "canvas": "the canvas", "master": "the master skeleton",
+                   "poses": "the pose set", "features": "the feature definitions",
+                   "feedback": "the feedback setting"}
+
+
+def _load_checkpoint(folder: Path, identity: dict):
+    """Read a run folder's checkpoint manifest against this run's
+    identity (issue #1227). Returns the resumable poses — name →
+    (record, problem lines, kept key) — and the named ignores:
+    every entry the run did not carry, with its reason in plain
+    words. A manifest that cannot be read, or whose identity
+    differs from this run's, is ignored whole; an entry whose
+    record is malformed or whose kept key no longer reads back on
+    the shared canvas is ignored on its own. Nothing here is
+    trusted silently — what was not carried is named, so the
+    result can say exactly what the resubmission stood on."""
+    ignored: list[dict] = []
+    path = folder / CHECKPOINT_NAME
+    if not path.is_file():
+        return {}, ignored
+    try:
+        manifest = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, ValueError) as exc:
+        ignored.append({"pose": None, "why": f"the checkpoint manifest in "
+                        f"{folder} could not be read ({exc}); it was ignored "
+                        f"and every pose was generated"})
+        return {}, ignored
+    if not isinstance(manifest, dict) or manifest.get("kind") != "keyset-checkpoint":
+        ignored.append({"pose": None, "why": f"the checkpoint manifest in "
+                        f"{folder} is not a keyset checkpoint; it was ignored "
+                        f"and every pose was generated"})
+        return {}, ignored
+    stored = manifest.get("identity")
+    if not isinstance(stored, dict):
+        ignored.append({"pose": None, "why": f"the checkpoint manifest in "
+                        f"{folder} names no run identity; it was ignored and "
+                        f"every pose was generated"})
+        return {}, ignored
+    differs = []
+    for key, words in _IDENTITY_WORDS.items():
+        if stored.get(key) != identity.get(key):
+            if key in ("seed", "band"):
+                differs.append(f"{words} differs (the checkpoint's "
+                               f"{stored.get(key)}, this run's {identity.get(key)})")
+            else:
+                differs.append(f"{words} differs")
+    if differs:
+        ignored.append({"pose": None, "why": "the checkpoint in " + str(folder)
+                        + " belongs to a different run — " + "; ".join(differs)
+                        + " — so it was ignored and every pose was generated"})
+        return {}, ignored
+    canvas = tuple(identity["canvas"])
+    resumed: dict[str, tuple[dict, list, Image.Image]] = {}
+    for entry in manifest.get("poses") or []:
+        if not isinstance(entry, dict) or not isinstance(entry.get("name"), str):
+            ignored.append({"pose": None, "why": "a checkpoint entry names no "
+                            "pose; it was ignored"})
+            continue
+        name = entry["name"]
+        record, problems = entry.get("record"), entry.get("problems")
+        if (not isinstance(record, dict) or "attempts" not in record
+                or "kept_seed" not in record or not isinstance(problems, list)
+                or not all(isinstance(p, str) for p in problems)):
+            ignored.append({"pose": name, "why": f"the checkpoint entry for "
+                            f"pose {name!r} does not carry a whole pose record; "
+                            f"it was ignored and the pose was generated"})
+            continue
+        try:
+            with Image.open(folder / str(entry.get("key") or "")) as im:
+                image = im.convert("RGBA")
+                image.load()
+        except (OSError, ValueError) as exc:
+            ignored.append({"pose": name, "why": f"the kept key for pose "
+                            f"{name!r} could not be read back from the "
+                            f"checkpoint ({exc}); it was ignored and the pose "
+                            f"was generated"})
+            continue
+        if image.size != canvas:
+            ignored.append({"pose": name, "why": f"the kept key for pose "
+                            f"{name!r} reads back at {image.size[0]}×"
+                            f"{image.size[1]}, not this run's shared canvas "
+                            f"{canvas[0]}×{canvas[1]}; it was ignored and the "
+                            f"pose was generated"})
+            continue
+        resumed[name] = (record, list(problems), image)
+    return resumed, ignored
+
+
+def _store_checkpoint(folder: Path, identity: dict, entries: list[dict]) -> None:
+    """Persist the run's kept poses so far (issue #1227): the
+    manifest rewritten whole after each pose lands, through a
+    temporary file replaced in one move, so a crash leaves either
+    the previous whole manifest or the new one — never half of
+    either. The kept keys themselves are written by the caller
+    before the manifest that indexes them."""
+    manifest = {"kind": "keyset-checkpoint", "identity": identity,
+                "poses": _jsonable(entries)}
+    tmp = folder / (CHECKPOINT_NAME + ".tmp")
+    tmp.write_text(json.dumps(manifest, indent=1), encoding="utf-8")
+    os.replace(tmp, folder / CHECKPOINT_NAME)
+
+
 def generate_keyset(poses, *, master, generate, attempts: int = DEFAULT_ATTEMPTS,
                     max_spread: float | None = None, seed: int | None = None,
-                    features=None, feedback: bool = True) -> dict:
+                    features=None, feedback: bool = True,
+                    gen_retries: int = DEFAULT_GEN_RETRIES,
+                    retry_backoff: float = DEFAULT_RETRY_BACKOFF, sleep=None,
+                    checkpoint=None) -> dict:
     """Generate one character's pose keys as a set that holds the
     master skeleton, or say plainly — with the numbers — where it
     could not.
@@ -558,6 +790,29 @@ def generate_keyset(poses, *, master, generate, attempts: int = DEFAULT_ATTEMPTS
     that failure. With `feedback=False` the loop is the loop as it
     was: same guide picture, same settings, a new seed per try.
 
+    `gen_retries` and `retry_backoff` (issue #1227): a generation
+    call the service interrupts (`execution_interrupted`, surfaced
+    as the comfy client's run-failure error) is retried on the same
+    seed up to `gen_retries` times, with a doubling backoff from
+    `retry_backoff` seconds, before the attempt is scored as
+    failed; `sleep` is the backoff's clock (real time by default; a
+    test passes its own so the suite never waits). An attempt whose
+    retries are spent is scored with the interruption named; a pose
+    no attempt could draw ends the run with a refusal naming it,
+    after every other pose has had its chance — a set record
+    cannot be published for a pose with no drawing in it.
+
+    `checkpoint` (issue #1227): a folder the run persists its kept
+    poses into as they land, and resumes from on a later call —
+    the kept keys as `<name>.png`, the records in a manifest
+    (`keyset-checkpoint.json`). The checkpoint is validated against
+    the run's identity before anything is carried (see
+    `_checkpoint_identity` / `_load_checkpoint`); what was carried
+    and what was ignored, with the reasons, is published in the
+    result's `checkpoint` field. The resumed poses' records enter
+    the result exactly as a fresh run's would, and the finished
+    set's gate re-measures every key, carried or not.
+
     Returns the Verify-shaped record {ok, fail, checked, message}
     plus the kept keys and conditioned guides (in pose order), the
     per-pose records, the master row, the band, the finished set's
@@ -566,6 +821,9 @@ def generate_keyset(poses, *, master, generate, attempts: int = DEFAULT_ATTEMPTS
     band = keyreg.PROPORTION_MAX_SPREAD if max_spread is None else float(max_spread)
     if attempts < 1:
         raise ValueError("a key set needs at least one attempt per pose")
+    if gen_retries < 0:
+        raise ValueError("the generation retry bound cannot be negative")
+    _sleep = time.sleep if sleep is None else sleep
     poses = list(poses)
     if not poses:
         raise ValueError("a key set needs at least one pose")
@@ -588,17 +846,45 @@ def generate_keyset(poses, *, master, generate, attempts: int = DEFAULT_ATTEMPTS
         raise ValueError(" ".join(refused))
     mrow = _master_row(master, guides[0].height, features)
     base_seed = random.randint(1, 2 ** 31 - 1) if seed is None else int(seed)
+    names = [str(pose.get("name") or f"pose {i + 1}")
+             for i, pose in enumerate(poses)]
+
+    checkpoint_dir = Path(checkpoint) if checkpoint is not None else None
+    identity = None
+    resumed: dict[str, tuple[dict, list, Image.Image]] = {}
+    ignored: list[dict] = []
+    resumed_names: list[str] = []
+    entries: list[dict] = []
+    if checkpoint_dir is not None:
+        checkpoint_dir.mkdir(parents=True, exist_ok=True)
+        identity = _checkpoint_identity(base_seed, mrow, guides[0].size, band,
+                                        names, features, feedback)
+        resumed, ignored = _load_checkpoint(checkpoint_dir, identity)
 
     records: list[dict] = []
     keys: list[Image.Image] = []
     conditioned: list[Image.Image] = []
     problems: list[str] = []
+    undrawn: list[str] = []
     for index, (pose, guide) in enumerate(zip(poses, guides)):
-        name = str(pose.get("name") or f"pose {index + 1}")
+        name = names[index]
         warped, _report = keyreg.register_keys([guide], master=mrow,
                                                features=features)
         guide_c = warped[0]
         conditioned.append(guide_c)
+        if name in resumed:
+            # A kept pose from an earlier submission of this run:
+            # carried with its verdict, not regenerated. The set
+            # gate below still re-measures its key.
+            record, pose_problems, key_image = resumed.pop(name)
+            records.append(record)
+            keys.append(key_image)
+            problems.extend(pose_problems)
+            resumed_names.append(name)
+            entries.append({"name": name, "key": f"{name}.png",
+                            "record": record, "problems": pose_problems})
+            continue
+        pose_problem_at = len(problems)
         guide_row = keyreg.landmarks(guide_c)
         guide_share = (guide_row["height_share"] if guide_row
                        else mrow["height_share"])
@@ -622,7 +908,30 @@ def generate_keyset(poses, *, master, generate, attempts: int = DEFAULT_ATTEMPTS
                 attempt_pose["attempt_guide_form"] = conditioning["guide_form"]
             else:
                 attempt_guide, attempt_pose = guide_c, pose
-            drawing = generate(attempt_guide, attempt_pose, attempt_seed)
+            drawing, interruptions, interrupt_exc = _draw(
+                generate, attempt_guide, attempt_pose, attempt_seed,
+                retries=gen_retries, backoff=retry_backoff, sleep=_sleep)
+            if drawing is None:
+                # The service interrupted this attempt past its
+                # retry bound: scored as failed, with the
+                # interruption named — it is not a drawing that
+                # missed, and it changes no conditioning (an
+                # interruption says nothing about adherence).
+                words = (f"the generation service interrupted this attempt "
+                         f"{interruptions} "
+                         f"{'time' if interruptions == 1 else 'times'} "
+                         f"(execution_interrupted) and the retry bound of "
+                         f"{gen_retries} was spent, so no drawing came back "
+                         f"to measure (the service's answer: {interrupt_exc})")
+                tries.append({"seed": attempt_seed, "guide_ok": False,
+                              "iou": None, "guide_message": words,
+                              "landmarks": None, "deviation": 1.0,
+                              "problems": [words], "unmeasured": [],
+                              "second_figure": None,
+                              "conditioning": dict(conditioning),
+                              "feedback": feedback_note,
+                              "interruptions": interruptions})
+                continue
             if not isinstance(drawing, Image.Image):
                 raise ValueError(f"the generator returned no picture for pose {name!r}")
             drawing = drawing.convert("RGBA")
@@ -648,7 +957,8 @@ def generate_keyset(poses, *, master, generate, attempts: int = DEFAULT_ATTEMPTS
                           "problems": dev_problems, "unmeasured": unmeasured,
                           "second_figure": second,
                           "conditioning": dict(conditioning),
-                          "feedback": feedback_note})
+                          "feedback": feedback_note,
+                          "interruptions": interruptions})
             score = _score(check, worst, dev_problems, unmeasured, second)
             if best is None or score > best[0]:
                 best = (score, drawing, tries[-1])
@@ -682,6 +992,14 @@ def generate_keyset(poses, *, master, generate, attempts: int = DEFAULT_ATTEMPTS
                         f"its top state ({nxt['guide_form']}, strength "
                         f"{nxt['strength']:g}), so only the seed changes")
                 conditioning = nxt
+        if best is None:
+            # Every attempt of this pose died at the generation
+            # boundary (issue #1227): there is no drawing to keep,
+            # so there is nothing to record or gate for this pose.
+            # The run refuses at the end, after the other poses
+            # have had their chance and the kept ones are safe.
+            undrawn.append(name)
+            continue
         kept = best[2]
         pose_ok = not kept["problems"] and not kept["unmeasured"] and kept["guide_ok"]
         collapse = _guide_collapse(tries, guide_share, band)
@@ -699,11 +1017,36 @@ def generate_keyset(poses, *, master, generate, attempts: int = DEFAULT_ATTEMPTS
                             f"skeleton in {len(tries)} "
                             f"{'try' if len(tries) == 1 else 'tries'}: "
                             + "; ".join(why))
-        records.append({"name": name, "ok": pose_ok, "attempts": tries,
-                        "kept_seed": kept["seed"], "landmarks": kept["landmarks"],
-                        "unmeasured": kept["unmeasured"],
-                        "guide_collapse": collapse})
+        record = {"name": name, "ok": pose_ok, "attempts": tries,
+                  "kept_seed": kept["seed"], "landmarks": kept["landmarks"],
+                  "unmeasured": kept["unmeasured"],
+                  "guide_collapse": collapse}
+        records.append(record)
         keys.append(best[1])
+        if checkpoint_dir is not None:
+            # Persist the kept pose the moment it lands (issue
+            # #1227): key first, then the manifest that indexes it,
+            # so a later death — the service's or the run's own
+            # refusal below — leaves a checkpoint a resubmission
+            # can honestly resume from.
+            best[1].save(checkpoint_dir / f"{name}.png")
+            entries.append({"name": name, "key": f"{name}.png",
+                            "record": record,
+                            "problems": problems[pose_problem_at:]})
+            _store_checkpoint(checkpoint_dir, identity, entries)
+
+    if undrawn:
+        named = ", ".join(repr(n) for n in undrawn)
+        raise ValueError(
+            f"the generation service interrupted every attempt of "
+            f"{'pose' if len(undrawn) == 1 else 'poses'} {named} "
+            f"(execution_interrupted, past the retry bound of {gen_retries} "
+            f"per attempt), so no drawing exists to keep and no set can be "
+            f"reported"
+            + (f"; the poses already kept are checkpointed in "
+               f"{checkpoint_dir}, and a resubmission of the same run "
+               f"resumes from them" if checkpoint_dir is not None else
+               "; a resubmission starts the set over"))
 
     set_check = keyreg.check_proportions(keys, master=mrow, max_spread=band,
                                          features=features)
@@ -720,6 +1063,18 @@ def generate_keyset(poses, *, master, generate, attempts: int = DEFAULT_ATTEMPTS
                    f"the band.")
     else:
         message = ("The key set does not hold one skeleton: " + "; ".join(problems) + ".")
+    checkpoint_info = None
+    extra_checked: list[str] = []
+    if checkpoint_dir is not None:
+        checkpoint_info = {"folder": str(checkpoint_dir),
+                           "resumed": resumed_names, "ignored": ignored}
+        extra_checked = ["kept poses already checkpointed in the run's folder "
+                         "were carried with their verdicts, not regenerated — "
+                         "a checkpoint is carried only when its manifest names "
+                         "this run (master skeleton, seed, canvas, pose set, "
+                         "band, reader configuration) and the kept key still "
+                         "reads back on the shared canvas; anything else is "
+                         "named in the result's checkpoint record and ignored"]
     return {"ok": ok, "fail": not ok,
             "checked": ["each pose's guide registered onto the master skeleton",
                         "every drawing fitted back onto its conditioned guide "
@@ -743,12 +1098,14 @@ def generate_keyset(poses, *, master, generate, attempts: int = DEFAULT_ATTEMPTS
                         "by a different route, is reported unmeasured, never as "
                         "a deviation",
                         "the finished set through the proportion gate: the spread "
-                        "as generated and the post-registration residuals"],
+                        "as generated and the post-registration residuals"]
+                       + extra_checked,
             "message": message, "problems": problems,
             "keys": keys, "guides": conditioned, "poses": records,
             "master": mrow, "band": band,
             "landmarks": set_check["measurements"]["keys"],
             "set_check": set_check,
+            "checkpoint": checkpoint_info,
             "notProven": not_proven(KEYSET_NOT_PROVEN)}
 
 

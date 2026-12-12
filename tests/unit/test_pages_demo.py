@@ -9,6 +9,7 @@ including a build on a named host, whose builder name must not leak in either.
 """
 from __future__ import annotations
 
+import importlib.util
 import json
 import os
 import subprocess
@@ -21,6 +22,10 @@ REPO = Path(__file__).resolve().parents[2]
 BUILD = REPO / "tools" / "build_pages_demo.py"
 SHIM = REPO / "tools" / "pages_demo" / "demo-api.js"
 GAME = REPO / "tests" / "fixtures" / "minigame"
+
+_spec = importlib.util.spec_from_file_location("build_pages_demo", BUILD)
+builder = importlib.util.module_from_spec(_spec)
+_spec.loader.exec_module(builder)
 
 
 class PagesDemoTest(unittest.TestCase):
@@ -125,6 +130,60 @@ class PagesDemoTest(unittest.TestCase):
                 (other / "files" / name).read_bytes(),
                 f"files/{name} differs between builds",
             )
+
+
+class DemoFilesTest(unittest.TestCase):
+    """The snapshot's picture copy: one output name per source picture.
+
+    Two different pictures that share a file name must not silently become
+    one in the published demo (issue #1403) — the basename collapse this
+    class pins against."""
+
+    def setUp(self) -> None:
+        self.tmp = tempfile.TemporaryDirectory(prefix="demo-files-")
+        root = Path(self.tmp.name)
+        self.game = root / "game"
+        self.files = root / "out" / "files"
+        self.files.mkdir(parents=True)
+        self.sink = builder.DemoFiles(self.game, self.files)
+
+    def tearDown(self) -> None:
+        self.tmp.cleanup()
+
+    def plant(self, rel: str, data: bytes) -> None:
+        path = self.game / rel
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_bytes(data)
+
+    def test_same_basename_distinct_sources_get_distinct_names(self) -> None:
+        self.plant("hero/pic.png", b"hero picture")
+        self.plant("slime/pic.png", b"slime picture")
+        first = self.sink.put("hero/pic.png")
+        second = self.sink.put("slime/pic.png")
+        self.assertEqual(first, "files/pic.png")
+        self.assertEqual(second, "files/pic-2.png")
+        self.assertEqual((self.files / "pic.png").read_bytes(), b"hero picture")
+        self.assertEqual((self.files / "pic-2.png").read_bytes(), b"slime picture")
+
+    def test_same_source_twice_keeps_one_name(self) -> None:
+        self.plant("hero/pic.png", b"hero picture")
+        self.assertEqual(self.sink.put("hero/pic.png"), "files/pic.png")
+        self.assertEqual(self.sink.put("hero/pic.png"), "files/pic.png")
+        self.assertEqual([p.name for p in self.files.iterdir()], ["pic.png"])
+
+    def test_numbered_name_never_clobbers_a_real_file_of_that_name(self) -> None:
+        self.plant("hero/pic.png", b"hero picture")
+        self.plant("props/pic-2.png", b"the real pic-2")
+        self.plant("slime/pic.png", b"slime picture")
+        self.assertEqual(self.sink.put("hero/pic.png"), "files/pic.png")
+        self.assertEqual(self.sink.put("props/pic-2.png"), "files/pic-2.png")
+        self.assertEqual(self.sink.put("slime/pic.png"), "files/pic-3.png")
+        self.assertEqual((self.files / "pic-2.png").read_bytes(), b"the real pic-2")
+        self.assertEqual((self.files / "pic-3.png").read_bytes(), b"slime picture")
+
+    def test_missing_source_is_none_and_copies_nothing(self) -> None:
+        self.assertIsNone(self.sink.put("hero/absent.png"))
+        self.assertEqual(list(self.files.iterdir()), [])
 
 
 if __name__ == "__main__":

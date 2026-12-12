@@ -213,6 +213,33 @@ class Loading(unittest.TestCase):
         finally:
             cleanup(game)
 
+    def test_unreadable_content_is_a_problem_not_a_crash(self):
+        game = fresh_game()
+        try:
+            (game / "depthdriver" / "lists.yaml").write_text("[\n")
+            (game / "depthdriver" / "types" / "_fields.yaml").write_text("- not-a-mapping\n")
+            (game / "depthdriver" / "types" / "broken.yaml").write_text("schema: [\n")
+            g = load_game(game)
+            text = "\n".join(g.problems)
+            self.assertIn("lists.yaml", text)
+            self.assertIn("_fields.yaml", text)
+            self.assertIn("broken.yaml", text)
+            self.assertIsInstance(g.lists, dict)
+        finally:
+            cleanup(game)
+
+    def test_a_non_map_lists_file_is_a_problem_not_a_crash(self):
+        game = fresh_game()
+        try:
+            (game / "depthdriver" / "lists.yaml").write_text("- just-a-list\n")
+            g = load_game(game)
+            text = "\n".join(g.problems)
+            self.assertIn("lists.yaml", text)
+            self.assertIsInstance(g.lists, dict)
+            self.assertNotIn("just-a-list", g.lists)
+        finally:
+            cleanup(game)
+
     @unittest.skipUnless(os.environ.get("DD_EXTRA_GAME"), "set DD_EXTRA_GAME to also load a real game's config")
     def test_extra_game_clean(self):
         self.assertEqual(load_game(Path(os.environ["DD_EXTRA_GAME"])).problems, [])

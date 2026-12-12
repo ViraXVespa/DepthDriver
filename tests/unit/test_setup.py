@@ -134,6 +134,75 @@ class PlanFiles(unittest.TestCase):
         self.assertTrue(all(r["source"]["gated"] for r in rows))
         self.assertTrue(all("krea" in r["source"]["page"] for r in rows))
 
+    def test_recorded_source_beats_an_unrecorded_one_in_either_order(self):
+        # #1360: tile-seamless lists the three Qwen Image files with no
+        # download entry at all; qwen-int8 records full sources for the
+        # identical files. Whichever the plan visits first, the recorded
+        # source governs — a source-less listing never flips a downloadable
+        # file to "get it by hand".
+        for ids in (["tile-seamless", "qwen-int8"], ["qwen-int8", "tile-seamless"]):
+            rows = {r["file"]: r for r in core.plan_files(ids, self.models)}
+            row = rows["qwen_image_2.1_vae_bf16.safetensors"]
+            self.assertIsNotNone(row["source"], ids)
+            self.assertEqual(row["source"]["repo"], "Comfy-Org/Qwen-Image-2.1")
+            self.assertEqual(row["dest"], self.models / "vae" / "qwen_image_2.1_vae_bf16.safetensors")
+            self.assertEqual(row["source_conflicts"], [])
+
+    def test_agreeing_sources_are_not_a_conflict(self):
+        # qwen-int8 and qwen-int8-edit record identical download entries for
+        # the shared files: one source, recorded twice — not a conflict.
+        rows = {r["file"]: r for r in core.plan_files(["qwen-int8", "qwen-int8-edit"], self.models)}
+        row = rows["qwen_image_2.1_vae_bf16.safetensors"]
+        self.assertEqual(row["source"]["repo"], "Comfy-Org/Qwen-Image-2.1")
+        self.assertEqual(row["source_conflicts"], [])
+        self.assertEqual(set(row["workflows"]), {"qwen-int8", "qwen-int8-edit"})
+
+    def test_differing_sources_are_a_named_conflict(self):
+        # #1360: flux2-vae.safetensors is recorded from two repos under two
+        # licenses — Comfy-Org/Flux-2-Klein-4B (Apache-2.0, not gated) by the
+        # Klein workflows, black-forest-labs/flux-3-image-klein-comfy (FLUX
+        # Kommunity License, gated) by the Flux 3 ones. The row names both,
+        # with the workflows that recorded each; the first in plan order
+        # governs, in either order.
+        for ids, governing in ((["klein-base-4b", "flux3-klein"], "Comfy-Org/Flux-2-Klein-4B"),
+                               (["flux3-klein", "klein-base-4b"], "black-forest-labs/flux-3-image-klein-comfy")):
+            rows = {r["file"]: r for r in core.plan_files(ids, self.models)}
+            row = rows["flux2-vae.safetensors"]
+            self.assertEqual(row["source"]["repo"], governing, ids)
+            by_repo = {e["source"]["repo"]: e for e in row["source_conflicts"]}
+            self.assertEqual(set(by_repo), {"Comfy-Org/Flux-2-Klein-4B",
+                                            "black-forest-labs/flux-3-image-klein-comfy"})
+            self.assertEqual(by_repo["Comfy-Org/Flux-2-Klein-4B"]["workflows"], ["klein-base-4b"])
+            self.assertEqual(by_repo["black-forest-labs/flux-3-image-klein-comfy"]["workflows"], ["flux3-klein"])
+            self.assertFalse(by_repo["Comfy-Org/Flux-2-Klein-4B"]["source"]["gated"])
+            self.assertTrue(by_repo["black-forest-labs/flux-3-image-klein-comfy"]["source"]["gated"])
+
+
+class SourceConflictNote(unittest.TestCase):
+    def test_the_cli_note_names_both_sources_and_the_governing_rule(self):
+        from depthdriver.setup import cli
+        with tempfile.TemporaryDirectory() as tmp:
+            rows = core.plan_files(["klein-base-4b", "flux3-klein"], Path(tmp))
+            out = io.StringIO()
+            with redirect_stdout(out):
+                cli._print_source_conflicts(rows)
+        text = out.getvalue()
+        self.assertIn("flux2-vae.safetensors", text)
+        self.assertIn("Comfy-Org/Flux-2-Klein-4B", text)
+        self.assertIn("black-forest-labs/flux-3-image-klein-comfy", text)
+        self.assertIn("Apache-2.0", text)
+        self.assertIn("FLUX Kommunity License", text)
+        self.assertIn("Setup uses the first source listed", text)
+
+    def test_no_conflict_prints_no_note(self):
+        from depthdriver.setup import cli
+        with tempfile.TemporaryDirectory() as tmp:
+            rows = core.plan_files(["klein-base-4b"], Path(tmp))
+            out = io.StringIO()
+            with redirect_stdout(out):
+                cli._print_source_conflicts(rows)
+        self.assertEqual(out.getvalue(), "")
+
 
 class Fetch(unittest.TestCase):
     def test_fetch_writes_and_checks_size(self):
