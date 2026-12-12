@@ -3,6 +3,21 @@
 Short, dated, final. State lives in the game's marks, not here. When a later entry replaces an
 earlier one, the earlier entry says so in place — see "Superseded docs say so" in CONTRIBUTING.md.
 
+- 2026-12-12: The Pages demo tree (`demo/`) stays committed, copied frontend and all (issue #957,
+  closing the value audit's F-004). Measured today: 47 files, about 1.36 MB — 29 of them
+  byte-identical to their `depthdriver/studio/web/` source, 2 carrying the build's own documented
+  edits (the shim tag in index.html, the fileUrl line in js/api.js), the rest the snapshot, the
+  shim and the fixture picture pool; 595 `function` tokens in demo/js against the audit's 598.
+  It stays because GitHub Pages serves this repo from the main branch root (legacy branch
+  serving, read from the repo's Pages settings today): the committed tree is the deployment, and
+  the live demo the README links to is served from it. Nobody keeps it in step by hand —
+  `tools/build_pages_demo.py` generates it, the Pages workflow rebuilds and commits it whenever
+  an input changes, `tools/release_check.py` fails any change whose committed demo differs from
+  a fresh build, and merge conflicts in it resolve by regeneration
+  (`tools/resolve_generated.py`). The mass is therefore inert: it cannot drift, only be rebuilt.
+  Exit condition: if Pages moves to workflow-based deployment (a repo-settings change), `demo/`
+  leaves the tree in the same change, and the staleness guard and the generated-files registry
+  entry retire with it.
 - 2026-12-08: Default sizes without a pack (Q34) are settled: keep 128/256. Decided by Muse under
   Vira's delegation, on the sizes suite's first live batch (`sizes-20261208-011830`): no failures at
   either pair, 128/256 kept more contrast and detail at draw size on every ask, the tile seam was
