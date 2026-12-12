@@ -153,7 +153,9 @@ def compare_shape(flow: str, golden: dict, replay: dict) -> list[str]:
     (a mismatch is reported by the caller as a stale capture, not
     here), the request, the result contract (ok + keys), and the
     outputs' kinds, formats, counts — and a film's length, which the
-    preview driver itself fixes. Recorded-not-compared: output pixel
+    preview driver itself fixes. A golden film whose length was never
+    recorded (the capture could not probe it) is named as such: the
+    comparison it disables is not skipped in silence. Recorded-not-compared: output pixel
     sizes (the setup's or the game's, not the flow's), the timing
     band (a practice run's clock is theatrical), and the used
     entries' keys — a run's diary, whose live form carries the
@@ -195,4 +197,9 @@ def compare_shape(flow: str, golden: dict, replay: dict) -> list[str]:
         elif g.get("seconds") is not None and r.get("seconds") is None:
             problems.append(f"{label}: the live run recorded a length "
                             f"({g['seconds']}s); the practice run records none")
+        elif g.get("kind") == "clip" and g.get("seconds") is None:
+            problems.append(f"{label}: the live film's length was never "
+                            f"recorded (the capture could not probe it), so "
+                            f"film lengths cannot be compared — capture a "
+                            f"fresh golden run")
     return problems

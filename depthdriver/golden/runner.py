@@ -292,6 +292,13 @@ def run_capture(base: Path, *, host: dict | None = None, progress=print,
 
     host = host if host is not None else load_host()
     shapes = run_flows("live", base, host=host, progress=progress, wait_s=wait_s)
+    for out in shapes["preview"].get("outputs") or []:
+        if out.get("kind") == "clip" and out.get("seconds") is None:
+            raise GoldenError(
+                "the capture's preview film could not be probed, so its length "
+                "is unknown — an archive made now would never compare film "
+                "lengths. Check that the film can be probed on this machine "
+                "(ffprobe), then capture again")
     return {"schema": store_mod.SCHEMA,
             "captured": {"at": ledger_mod.now_iso(), **ledger_mod.machine_label(host)},
             "flows": shapes}
