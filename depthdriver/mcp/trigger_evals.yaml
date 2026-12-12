@@ -147,6 +147,8 @@ prompts:
 - {prompt: "Make one review sheet for a group of pictures, all fitted to one cell size", type: should, expect: [img_group]}
 - {prompt: "Put several pictures side by side with captions under each", type: should, expect: [img_montage]}
 - {prompt: "How much changes from frame to frame in this sequence?", type: should, expect: [img_motion]}
+- {prompt: "Measure the material-class fractions of each frame in this sequence: how much of the object is gold, steel or plum, frame by frame", type: should, expect: [img_classes]}
+- {prompt: "Census the stations on this staged frame: the mean colour of the bright pixels in each named seat window, and whether the stations' colours differ", type: should, expect: [img_census]}
 - {prompt: "Stack these picture layers into a single picture", type: should, expect: [img_stack]}
 - {prompt: "Pack these separate frames into one sheet", type: should, expect: [img_sheet]}
 - {prompt: "Cut this sheet back into its separate frames", type: should, expect: [img_split]}
