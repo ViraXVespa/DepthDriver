@@ -1517,6 +1517,65 @@ class OpCaseTests(unittest.TestCase):
         self.assertEqual(verdicts.judge_grid(None, expect)["verdict"], "fail")
         self.assertEqual(verdicts.judge_grid([[1, 0]], expect)["verdict"], "fail")
 
+    def test_grid_judge_reads_the_tileset(self):
+        """The marching-squares case's TileSet leg (issue #1077): the
+        scenario claims the wang TileSet file is written, so the judge
+        reads the very text the runner writes — the honest export
+        passes and records its tile count; an export missing a tile
+        entry, carrying the wrong tile size, missing a terrain name or
+        not a TileSet resource at all fails by name, where the grid's
+        word alone once passed all four."""
+        from depthdriver.imaging import marching
+
+        case = self.cases["op:marching-squares"]
+        text = marching.tileset_for(case.run["expect"], "res://smoke/marching-tileset.png",
+                                    32, "first", "second")
+        leg = {"text": text, "size": 32, "tiles": 16, "terrains": ("first", "second")}
+        got = verdicts.judge_grid(case.run["expect"], case.run["expect"], tileset=leg)
+        self.assertEqual(got["verdict"], "pass", got)
+        self.assertEqual(got["measurements"]["tileset_tiles"], 16)
+
+        def fails(broken_text: str, needle: str):
+            bad = verdicts.judge_grid(case.run["expect"], case.run["expect"],
+                                      tileset={**leg, "text": broken_text})
+            self.assertEqual(bad["verdict"], "fail", bad)
+            self.assertTrue(any(needle in p for p in bad["problems"]), bad["problems"])
+
+        fails(text.replace("3:3/0 = 0\n", ""), "15 tile entries")
+        fails(text.replace("Vector2i(32, 32)", "Vector2i(16, 16)"), "tile size")
+        fails(text.replace('"second"', '"other"'), "'second' terrain")
+        fails("not a tileset at all", "not a TileSet resource")
+
+    def test_marching_case_fails_on_a_broken_tileset_export(self):
+        """The negative control through the runner (issue #1077): with
+        the TileSet export broken — one tile entry dropped — the
+        marching case's verdict fails on the TileSet leg even though
+        the dressed grid is exactly right, and the file it kept is the
+        broken text the judge read."""
+        from unittest import mock
+
+        from depthdriver.imaging import marching
+
+        case = self.cases["op:marching-squares"]
+        real = marching.tileset_for
+
+        def broken(grid, path, size, first, second):
+            return real(grid, path, size, first, second).replace("3:3/0 = 0\n", "")
+
+        td = tempfile.TemporaryDirectory()
+        self.addCleanup(td.cleanup)
+        base = Path(td.name)
+        made = fixtures.build(base / "fx")
+        with mock.patch.object(marching, "tileset_for", broken):
+            outcome = runner_mod.run_cases([case], client=FakeComfy(made["mesh"]),
+                                           ledger_file=base / "smoke.json", wait_s=0,
+                                           progress=lambda s: None, scratch_base=base / "run")
+        row = outcome["results"][0]
+        self.assertEqual(row["verdict"], "fail", row)
+        self.assertTrue(any("TileSet" in p for p in row["problems"]), row["problems"])
+        kept = [a["name"] for a in row["artifacts"]]
+        self.assertIn("tileset.tres", kept)
+
     def test_op_cases_run_through_the_runner_and_ledger(self):
         """Whole op cases through the runner against the fake: every one
         passes, the ledger entry carries a request (so coverage reads the

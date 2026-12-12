@@ -1938,13 +1938,54 @@ GRID_NOT_PROVEN = ["Whether the resulting layout is good art — the check prove
                    "layouts a person would want."]
 
 
-def judge_grid(got, expect, *, planted=None) -> dict:
+TILESET_NOT_PROVEN = ("Whether Godot loads the TileSet or a game lays it out — "
+                      "the check proves the file the case wrote is the wang "
+                      "TileSet in form: a TileSet resource at the case's tile "
+                      "size, naming both terrains, with a tile entry for every "
+                      "mask of the set.")
+
+
+def _tileset_problems(tileset: dict, measurements: dict) -> list[str]:
+    """The TileSet leg of the marching-squares verdict: the case's
+    scenario claims the wang TileSet file is written, so the text the
+    runner wrote is read here — a TileSet resource, at the case's tile
+    size, naming both terrains, carrying one tile entry per mask of the
+    wang-corner-16 set. Until issue #1077 the runner wrote the file and
+    counted its entries into the measurements, but no verdict read it:
+    a broken export passed on the grid's word alone."""
+    text = tileset["text"]
+    problems = []
+    entries = text.count("/0 = 0")
+    measurements["tileset_tiles"] = entries
+    if not text.startswith('[gd_resource type="TileSet" format=3]'):
+        problems.append("the TileSet file the case wrote is not a TileSet resource "
+                        "— its first line does not name one")
+    if entries != tileset["tiles"]:
+        problems.append(f"the TileSet file carries {entries} tile entries, not the "
+                        f"{tileset['tiles']} of the wang set it exports")
+    size = tileset["size"]
+    if f"tile_size = Vector2i({size}, {size})" not in text:
+        problems.append(f"the TileSet file does not carry the case's tile size "
+                        f"({size}px) — it would load at Godot's default instead")
+    for i, name in enumerate(tileset["terrains"]):
+        if f'terrain_{i}/name = "{name}"' not in text:
+            problems.append(f"the TileSet file does not name the {name!r} terrain "
+                            "— the wang set's two materials are part of the export")
+    return problems
+
+
+def judge_grid(got, expect, *, planted=None, tileset=None) -> dict:
     """Exact grid equality, for the op cases: the layout bricks and the
     marching-squares dressing are deterministic from their recorded seed,
     so the honest bar is cell for cell against the grid the case's
     definition records — no tolerance, no sampling. A mismatch names the
     differing cells in plain words, first few by coordinate, so a failure
-    reads as a finding about the rules, not a score."""
+    reads as a finding about the rules, not a score.
+
+    With `tileset` — the marching-squares case — the wang TileSet text
+    the runner wrote from the dressed grid is judged too (see
+    _tileset_problems): the scenario claims the file, so the judge
+    reads it."""
     measurements: dict = {}
     if planted is not None:
         measurements["cells"] = sum(len(row) for row in planted)
@@ -1965,14 +2006,19 @@ def judge_grid(got, expect, *, planted=None) -> dict:
                  for y in range(len(expect)) for x in range(len(expect[0]))
                  if got[y][x] != expect[y][x]]
     measurements["differing"] = len(differing)
-    if not differing:
-        return _out("pass", measurements, [], GRID_NOT_PROVEN)
-    named = ", ".join(f"({x}, {y}) is {g}, expected {e}" for x, y, g, e in differing[:6])
-    more = f", and {len(differing) - 6} more" if len(differing) > 6 else ""
-    return _out("fail", measurements,
-                [f"{len(differing)} cell{'s' if len(differing) != 1 else ''} differ "
-                 f"from the expected grid: {named}{more}"],
-                GRID_NOT_PROVEN)
+    problems = []
+    if differing:
+        named = ", ".join(f"({x}, {y}) is {g}, expected {e}" for x, y, g, e in differing[:6])
+        more = f", and {len(differing) - 6} more" if len(differing) > 6 else ""
+        problems.append(f"{len(differing)} cell{'s' if len(differing) != 1 else ''} differ "
+                        f"from the expected grid: {named}{more}")
+    declared = GRID_NOT_PROVEN
+    if tileset is not None:
+        declared = GRID_NOT_PROVEN + [TILESET_NOT_PROVEN]
+        problems += _tileset_problems(tileset, measurements)
+    if problems:
+        return _out("fail", measurements, problems, declared)
+    return _out("pass", measurements, [], declared)
 
 
 DATASET_NOT_PROVEN = [
