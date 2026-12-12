@@ -152,6 +152,20 @@ class SingleSource(unittest.TestCase):
         self.assertEqual(DEFAULT_URL, DEFAULTS["comfy"]["url"])
         self.assertEqual(DEFAULT_OLLAMA, DEFAULTS["ollama"]["url"])
 
+    def test_schema_pins_the_defaults_and_refuses_a_bad_host(self):
+        # The schema is the one mirror of DEFAULTS that doctor checks.
+        # A string where a bool belongs, a misspelled key, a wrong-typed
+        # repo, and an unknown section are all named (issue #1271).
+        self.assertEqual(validate(DEFAULTS, "host", "host file"), [])
+        problems = validate({"telemetry": {"enabled": "yes"}}, "host", "host file")
+        self.assertTrue(any("enabled" in p and "boolean" in p for p in problems), problems)
+        problems = validate({"studio": {"prot": 1234}}, "host", "host file")
+        self.assertTrue(any("unknown key prot" in p for p in problems), problems)
+        problems = validate({"github": {"repo": 12}}, "host", "host file")
+        self.assertTrue(any("repo" in p and "string" in p for p in problems), problems)
+        problems = validate({"rigging": {}}, "host", "host file")
+        self.assertTrue(any("unknown key rigging" in p for p in problems), problems)
+
     def test_no_other_module_restates_the_service_addresses(self):
         from depthdriver import PKG_DIR
         from depthdriver.config import host as host_mod
