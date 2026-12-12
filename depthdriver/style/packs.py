@@ -117,6 +117,10 @@ def _scan(root: Path, source: str, prefix: str, seen: set, packs: list, broken: 
             pack = load_pack(path)
         except (OSError, ValueError) as exc:
             broken.append({"path": rel, "problem": str(exc)})
+            # The folder named this id. Leaving it unclaimed let the builtin
+            # of the same id answer in its place, and the game looked healthy
+            # (issue #1329).
+            seen.add(folder.name)
             continue
         pid = str(pack.get("id") or folder.name)
         if pid in seen:
@@ -132,7 +136,9 @@ def list_packs(game_root: str | Path) -> dict:
 
     The game's own packs (`depthdriver/styles/<id>/style.yaml`) come first; in-repo packs
     (`styles/<id>/style.yaml`) fill in the ids the game does not name. A pack file that will
-    not load is listed under `broken` with the reason in plain words, and never breaks the list.
+    not load is listed under `broken` with the reason in plain words, and never breaks the
+    list. That broken file keeps its folder's id, so a builtin of the same id does not
+    fill in.
     """
     game_root = Path(game_root)
     packs: list[dict] = []
@@ -149,8 +155,9 @@ def resolve_pack(game_root: str | Path, ref: object) -> dict | None:
 
     A reference without a version takes the first pack with the id (the game's own first);
     a reference with a version takes the first whose version the reference accepts (`@1`
-    accepts 1.0.0 and 1.2.0). A pack file that will not load is skipped, never an error here:
-    `list_packs` is where broken packs are reported."""
+    accepts 1.0.0 and 1.2.0). A pack file that will not load does not answer, and it keeps
+    its id so a builtin of the same id cannot stand in for it. `list_packs` is where the
+    break is reported; this function returns None."""
     pid, version = parse_ref(ref)
     game_root = Path(game_root)
     packs: list[dict] = []
@@ -201,29 +208,30 @@ def validate_pack(pack: dict, where: str = "pack") -> list[str]:
     return out
 
 
-def resolve_symbols(value: object, game, pack: dict) -> object:
+def resolve_symbols(value: object, game, pack: dict, type_id: str) -> object:
     """A chain step param with the pack's sizes and palette filled in.
 
     `canvas_px` / `source_px` become the game's export sizes; `from_style_or_game` becomes
-    the palette the style lock resolves to (the pack's own palette, else the game's). Anything
-    else comes back as written."""
+    the palette the style lock resolves to for the type whose chain is being built — asked
+    of `style_for` itself (type, then game, then pack; a pack palette naming a file in the
+    pack folder resolves to that file's path), never restated here. Anything else comes
+    back as written."""
     if value == "canvas_px":
         return int(game.export.get("canvas_px") or 128)
     if value == "source_px":
         return int(game.export.get("source_px") or 256)
     if value == "from_style_or_game":
-        style = game.config.get("style") or {}
-        return pack.get("palette") or style.get("palette") or ""
+        return game.style_for(type_id, pack=pack).get("palette") or ""
     return value
 
 
-def chain_steps(pack: dict, game) -> list[dict]:
-    """The pack's default chain steps, in order, with their params resolved: {stage, step, params}."""
+def chain_steps(pack: dict, game, type_id: str) -> list[dict]:
+    """The pack's default chain steps for a type, in order, with their params resolved: {stage, step, params}."""
     out: list[dict] = []
     for stage, steps in (pack.get("chain") or {}).items():
         for step in steps:
             if not isinstance(step, dict) or not step.get("step"):
                 continue
             out.append({"stage": stage, "step": step["step"],
-                        "params": {k: resolve_symbols(v, game, pack) for k, v in step.items() if k != "step"}})
+                        "params": {k: resolve_symbols(v, game, pack, type_id) for k, v in step.items() if k != "step"}})
     return out

@@ -21,7 +21,7 @@ from depthdriver.comfy.client import ComfyCancelled
 from depthdriver.smoke import artifacts as artifacts_mod
 from depthdriver.smoke import cases as cases_mod
 from depthdriver.smoke import coverage as coverage_mod
-from depthdriver.smoke import fixtures, ledger as ledger_mod
+from depthdriver.smoke import fixtures, judgeid, ledger as ledger_mod
 from depthdriver.smoke import media as media_mod
 from depthdriver.smoke import notes as notes_mod
 from depthdriver.smoke import review as review_mod
@@ -327,7 +327,7 @@ class DerivationTests(unittest.TestCase):
         exercises rots in place, so the retirement is pinned, not just
         performed."""
         self.assertNotIn("strip", {case.judge for case in self.cases})
-        self.assertNotIn("strip", verdicts.JUDGES)
+        self.assertNotIn("strip", judgeid.known_judges())
         self.assertNotIn("strip", review_mod.REVIEWABLE_JUDGES)
 
     def test_zimage_still_case_feeds_its_control_picture(self):
@@ -3112,6 +3112,16 @@ class TerritoryCaseTests(unittest.TestCase):
     kept below as PRE_1301_ACTION_FINGERPRINTS so that read is
     pinned too.
 
+    The thirtieth move is the eleven reviewed cases', and it is the
+    frame sampler that moved (issue #1375). frames() drops pngs a
+    previous run left in the folder before it samples, and the
+    review identity reaches that function through video_frames, so
+    those eleven moved and action:flatanim did not. Entries the
+    laptop recorded under the old ones read stale and are owed one
+    re-run under the sampler as it now stands. The old values are
+    kept below as PRE_1375_ACTION_FINGERPRINTS so that read is
+    pinned too.
+
     Another move is two cases', and it is the mesh check that moved
     (issue #1372). A height failure that still has triangles no longer
     publishes a piece count and a share it never measured. The mesh
@@ -3120,6 +3130,17 @@ class TerritoryCaseTests(unittest.TestCase):
     under the old ones read stale and are owed one re-run under the
     check as it now stands. The old values are kept below as
     PRE_1372_ACTION_FINGERPRINTS so that read is pinned too.
+
+    Another move is three cases', and it is the proportion measure's
+    no-silhouette path that moved (issue #1306). A blank plate
+    measured under a forced back view now fails as a back view
+    instead of being relabelled front. The proportion measure is
+    part of the body, smooth and proportion cases' fingerprints, and
+    that code moved, so all three moved and no other baseline case
+    did. Entries the laptop recorded under the old ones read stale
+    and are owed one re-run under the measure as it now stands. The
+    old values are kept below as PRE_1306_ACTION_FINGERPRINTS so
+    that read is pinned too.
     """
 
     PIECE_ID = "action:generate@customization/piece"
@@ -3235,23 +3256,27 @@ class TerritoryCaseTests(unittest.TestCase):
     # judge part carries; and action:body and action:smooth were
     # re-recorded once more for the #1301 ear-lobe read, which
     # changed the proportion measure the mesh judge and the check
-    # judge both reach; and action:body and action:smooth were
+    # judge both reach; and the eleven reviewed cases were
+    # re-recorded once more for the #1375 frame sampler, which
+    # drops leftover pngs before it samples — video_frames reaches
+    # that function, so the review identity those cases carry
+    # moved; and action:body and action:smooth were
     # re-recorded once more for the #1372 mesh check, which leaves
     # an unmeasured piece count absent): an entry the
     # laptop records under one of these reads fresh.
     BASELINE_ACTION_FINGERPRINTS = {
-        'action:generate': '63000add6c70091d',
-        'action:icon': 'e3baa64f8be1688e',
-        'action:variant': '85be925f20986b55',
-        'action:tile': '5a1281e91fde8a69',
-        'action:wang': '84fc1f3df2f1e7cd',
-        'action:body': '70bd64e548f679e2',
-        'action:sound': '44c6f0c0dc728540',
-        'action:preview': 'ebc2d741fa17e337',
-        'action:smooth': '3846a1be3433ac4e',
+        'action:generate': '102570635ee08e0d',
+        'action:icon': '119452af15208247',
+        'action:variant': '6d9a1e1e906770f8',
+        'action:tile': 'd0047ae3035fe20a',
+        'action:wang': '5da59e07e65444bb',
+        'action:body': '7eb41aaa07f53731',
+        'action:sound': '102106fbe3a9135e',
+        'action:preview': '98979b19f2aa43f7',
+        'action:smooth': '8a33696ca001e682',
         'action:flatanim': '2c2fc07bcba02bc4',
-        'action:cutout': 'ee33ac9e6fcbe40f',
-        'action:i2v': 'fcdc3fdd3a4acebc',
+        'action:cutout': '48cadd9e042fc294',
+        'action:i2v': '4b522dc2b150d2be',
         'action:pixel': '4c0980de0295839f',
         'action:frame': '12cb5c6030b2f01c',
         'action:majority-vote': '3644946ef7e2ec3b',
@@ -3263,7 +3288,7 @@ class TerritoryCaseTests(unittest.TestCase):
         'action:normal-map': '310b32157c406ca9',
         'action:material-maps': '35c0d2a0203b7b23',
         'action:correct': '67b846034bb073d2',
-        'action:proportion': 'fe40df54d551ef98',
+        'action:proportion': '6e581d54b68a0d13',
     }
 
     # The fingerprints action:cutout and action:i2v carried until
@@ -3683,6 +3708,27 @@ class TerritoryCaseTests(unittest.TestCase):
         'action:proportion': '1266df36a24cfcca',
     }
 
+    # The fingerprints the eleven reviewed action cases carried until
+    # the frame sampler dropped pngs a previous run left behind
+    # (issue #1375). The review identity reaches frames() through
+    # video_frames. Entries the laptop recorded under these read
+    # stale and are owed one re-run under the sampler as it now
+    # stands. action:flatanim is not reviewed through that path, so
+    # its value is not kept here.
+    PRE_1375_ACTION_FINGERPRINTS = {
+        'action:generate': '63000add6c70091d',
+        'action:icon': 'e3baa64f8be1688e',
+        'action:variant': '85be925f20986b55',
+        'action:tile': '5a1281e91fde8a69',
+        'action:wang': '84fc1f3df2f1e7cd',
+        'action:body': '6ab06686430647fb',
+        'action:sound': '44c6f0c0dc728540',
+        'action:preview': 'ebc2d741fa17e337',
+        'action:smooth': '23c62c32e549cf82',
+        'action:cutout': 'ee33ac9e6fcbe40f',
+        'action:i2v': 'fcdc3fdd3a4acebc',
+    }
+
     # The fingerprints action:body and action:smooth carried until a
     # height failure stopped publishing a piece count it had not
     # measured (issue #1372). The mesh judge reaches that function.
@@ -3691,6 +3737,18 @@ class TerritoryCaseTests(unittest.TestCase):
     PRE_1372_ACTION_FINGERPRINTS = {
         'action:body': '6ab06686430647fb',
         'action:smooth': '23c62c32e549cf82',
+    }
+
+    # The fingerprints action:body, action:smooth and
+    # action:proportion carried until a blank plate under a forced
+    # back view stopped failing as a front view (issue #1306). The
+    # proportion measure is part of those cases' fingerprints.
+    # Entries the laptop recorded under these read stale and are
+    # owed one re-run under the measure as it now stands.
+    PRE_1306_ACTION_FINGERPRINTS = {
+        'action:body': 'a334829fe21a8748',
+        'action:smooth': 'f1b6ee9272573cc4',
+        'action:proportion': 'fe40df54d551ef98',
     }
 
     def setUp(self):
@@ -3763,11 +3821,36 @@ class TerritoryCaseTests(unittest.TestCase):
         for case_id in old:
             self.assertEqual(cov["cases"][case_id], "stale", case_id)
 
+    def test_entries_recorded_before_the_1375_frame_sampler_read_stale(self):
+        """The reviewed cases' entries from before the frame sampler
+        dropped leftover pngs (issue #1375) read stale: the review
+        identity reaches that sampler through video_frames."""
+        old = self.PRE_1375_ACTION_FINGERPRINTS
+        doc = {"schema": ledger_mod.SCHEMA, "cases": {
+            case_id: self._entry(fp, "pass") for case_id, fp in old.items()}}
+        self.assertEqual(ledger_mod.validate_doc(doc), [])
+        cov = coverage_mod.coverage(doc)
+        for case_id in old:
+            self.assertEqual(cov["cases"][case_id], "stale", case_id)
+
     def test_entries_recorded_before_the_1372_mesh_check_read_stale(self):
         """action:body and action:smooth entries from before an
         unmeasured piece count was left absent (issue #1372) read
         stale: the mesh judge's code is part of the fingerprint."""
         old = self.PRE_1372_ACTION_FINGERPRINTS
+        doc = {"schema": ledger_mod.SCHEMA, "cases": {
+            case_id: self._entry(fp, "pass") for case_id, fp in old.items()}}
+        self.assertEqual(ledger_mod.validate_doc(doc), [])
+        cov = coverage_mod.coverage(doc)
+        for case_id in old:
+            self.assertEqual(cov["cases"][case_id], "stale", case_id)
+
+    def test_entries_recorded_before_the_1306_back_view_read_stale(self):
+        """action:body, action:smooth and action:proportion entries
+        from before a blank back-view plate stopped failing as front
+        (issue #1306) read stale: those cases' fingerprints carry
+        the proportion measure, and that code moved."""
+        old = self.PRE_1306_ACTION_FINGERPRINTS
         doc = {"schema": ledger_mod.SCHEMA, "cases": {
             case_id: self._entry(fp, "pass") for case_id, fp in old.items()}}
         self.assertEqual(ledger_mod.validate_doc(doc), [])

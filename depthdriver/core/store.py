@@ -488,7 +488,9 @@ class Store:
         problems = validate_schema(exported, "export", f"export of {doc['id']}")
         if problems:
             raise ValueError("the export does not fit the export contract: " + "; ".join(problems[:3]))
-        _write(self.lay.export / doc["type"] / f"{doc['id']}.json", exported)
+        # The index is checked before either file is written. A bad index used
+        # to leave the subject's export on disk with nothing pointing at it
+        # (issue #1265).
         index_path = self._export_index_path()
         index = _read(index_path) if index_path.is_file() else {"schema": EXPORT_INDEX_SCHEMA, "subjects": []}
         if index.get("schema") != EXPORT_INDEX_SCHEMA:
@@ -498,6 +500,7 @@ class Store:
         problems = validate_schema(index, "export-index", "export index")
         if problems:
             raise ValueError("the export index does not fit the export contract: " + "; ".join(problems[:3]))
+        _write(self.lay.export / doc["type"] / f"{doc['id']}.json", exported)
         _write(index_path, index)
         doc["exported_at"] = stamp
         self.save(doc, propagate=False)

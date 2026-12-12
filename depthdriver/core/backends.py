@@ -239,20 +239,36 @@ class FilesBackend:
         A game can hold ``subjects/<type>/<id>.json`` before anyone has
         written ``index.json`` (issue #926). Those records are the store.
         The index, once written, stays the list a read uses.
+
+        A file that is not a subject record, or whose id, type, or name
+        does not match the path it sits at, is named and refused. Skipping
+        it would let the next save write an index that never mentions the
+        file, and every later read would trust that index (issue #1264).
         """
         rows = []
+        problems = []
         if not self.subjects.is_dir():
             return rows
         for path in sorted(self.subjects.glob("*/*.json")):
             doc = _read(path)
+            rel = f"{path.parent.name}/{path.name}"
             if not isinstance(doc, dict):
+                problems.append(f"{rel} is not a subject record")
                 continue
             if doc.get("id") != path.stem or doc.get("type") != path.parent.name:
+                problems.append(
+                    f"{rel} says id {doc.get('id')!r} and type {doc.get('type')!r}, "
+                    f"but it sits at {path.parent.name}/{path.stem}")
                 continue
             if not isinstance(doc.get("name"), str) or not doc["name"]:
+                problems.append(f"{rel} has no name")
                 continue
             updated = doc.get("updated") if isinstance(doc.get("updated"), str) else ""
             rows.append({"id": doc["id"], "type": doc["type"], "name": doc["name"], "updated": updated})
+        if problems:
+            raise ValueError(
+                "these subject files do not match their paths, so no index was written: "
+                + "; ".join(problems))
         rows.sort(key=lambda r: r["id"])
         return rows
 
