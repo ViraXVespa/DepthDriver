@@ -116,6 +116,22 @@ class CompareCase(unittest.TestCase):
         problems = suite.compare_shape("preview", golden, replay)
         self.assertTrue(any("length differs" in p for p in problems), problems)
 
+    def test_an_unrecorded_golden_film_length_is_named(self):
+        # #1345: a golden film whose probe failed at capture carries
+        # seconds: None — the same None a still legitimately carries.
+        # The comparison must name that, not skip the length check in
+        # silence, whatever the practice run produced.
+        golden = {"request": {}, "result": {"ok": True, "keys": ["ok"]},
+                  "outputs": [{"kind": "clip", "format": "mp4", "width": None,
+                               "height": None, "seconds": None}]}
+        for replay_seconds in (5.0, None):
+            replay = copy.deepcopy(golden)
+            replay["outputs"][0]["seconds"] = replay_seconds
+            problems = suite.compare_shape("preview", golden, replay)
+            self.assertTrue(any("never" in p and "recorded" in p
+                                and "length" in p for p in problems),
+                            (replay_seconds, problems))
+
     def test_recorded_not_compared_facts_may_differ(self):
         replay = copy.deepcopy(self.golden)
         replay["outputs"][0]["width"] = 512   # the setup's size, not the flow's
@@ -123,6 +139,34 @@ class CompareCase(unittest.TestCase):
         replay["seconds_band"] = "under 10 seconds"  # a practice clock is theatrical
         replay["used_keys"] = ["path", "seed"]        # the diary is thinner in practice
         self.assertEqual(suite.compare_shape("generate", self.golden, replay), [])
+
+
+class CaptureCase(unittest.TestCase):
+    """#1345: the capture refuses a film it could not probe — the one
+    moment (reference PC, human watching) where the failure can be
+    caught, instead of archiving a shape whose length comparison is
+    silently disabled for the archive's whole life."""
+
+    def _capture_with(self, preview_outputs):
+        shapes = {"generate": _doc()["flows"]["generate"],
+                  "preview": {"flow": "preview", "outputs": preview_outputs}}
+        with mock.patch.object(runner_mod, "run_flows", return_value=shapes):
+            with tempfile.TemporaryDirectory() as tmp:
+                return runner_mod.run_capture(Path(tmp), host={})
+
+    def test_capture_refuses_an_unprobeable_film(self):
+        film = {"kind": "clip", "format": "mp4", "width": None,
+                "height": None, "seconds": None}
+        with self.assertRaises(runner_mod.GoldenError) as caught:
+            self._capture_with([film])
+        self.assertIn("could not be probed", str(caught.exception))
+        self.assertIn("never compare film lengths", str(caught.exception))
+
+    def test_capture_archives_a_probeable_film(self):
+        film = {"kind": "clip", "format": "mp4", "width": 1152,
+                "height": 648, "seconds": 5.0}
+        doc = self._capture_with([film])
+        self.assertEqual(doc["flows"]["preview"]["outputs"], [film])
 
 
 class ArchiveCase(unittest.TestCase):
