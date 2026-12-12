@@ -62,6 +62,11 @@ class TestScenarioFiles(unittest.TestCase):
         with self.assertRaises(ValueError):
             sc.normalize_scenario(doc)
 
+    def test_a_bad_id_is_refused_by_the_schema(self):
+        with self.assertRaises(ValueError) as cm:
+            sc.normalize_scenario({**BASE, "id": "Bad_Id"})
+        self.assertIn("does not match ^[a-z0-9][a-z0-9-]*$", str(cm.exception))
+
 
 class TestValidate(unittest.TestCase):
     def setUp(self):
