@@ -41,7 +41,10 @@ CORROBORATED = "corroborated"
 REFUTED = "refuted"
 INDETERMINATE = "indeterminate"
 
-# The one-body line in force, shared with glb.analyse / verdicts.judge_mesh.
+# The one-body line in force for corroboration, shared with glb.analyse's
+# min_share default. (verdicts.judge_mesh draws a stricter line of its
+# own since issue #1077 — the smoke scenarios promise "no extra bodies";
+# the two lines are separate facts now, not one line in two homes.)
 ONE_BODY_MIN_SHARE = 0.6
 
 BANDS = 10
