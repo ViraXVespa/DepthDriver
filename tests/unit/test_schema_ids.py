@@ -32,7 +32,7 @@ class SchemaIds(unittest.TestCase):
             "dataset.schema.json": "712d31b5cebe81d27a05e0bc387e65a7dddf00297fa7372d7a5aa7fdb60966b7",
             "glyphs.schema.json": "09616b86167b04b6a915d8f70ad3981cb00915fe44a4675a35c32d0383abfade",
             "golden.schema.json": "f8c74f9ab4cb3d8d9226c0006ce3f64d5da416b2d2aee7187423419b7eaa69f0",
-            "progression.schema.json": "96ff26543c51f4add851b673e111d835a0ba6bf6d4586aa01b149f12333a7ad2",
+            "progression.schema.json": "4b059f01a3ae379274086f30c56022e0cd82fb0093e35928e4576efe8bd9a68f",
             "ref-families.schema.json": "6cb28c9185ac1b8f0a9b0a629fd161adb5b1863f6c80588a430c560404ba83f9",
             "scenario.schema.json": "013e2454405d0e7b6f5da9923d27692160e37a26935e31b78f1c00aa58b8965d",
             "sizes.schema.json": "f0fd8998d5408d2521daea50e247f54cead4e7e8d8e9e4a8cb1ca76e66692654",

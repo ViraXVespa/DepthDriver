@@ -1,0 +1,39 @@
+"""Cross-file schema parity: definitions two schemas share must stay identical.
+
+Several schemas carry copies of one definition (the condition grammar in
+progression and data-export, ref_rules in subject and type, ...). The
+validator's $ref is file-internal only (depthdriver/config/schema.py), so
+there is no cross-file reference mechanism: the copies are aligned
+textually and this file is the pin that fails CI when they drift apart
+again. Each section names the issue that aligned its pair.
+"""
+import unittest
+
+from depthdriver.config.schema import schema
+
+
+class ConditionGrammarParity(unittest.TestCase):
+    """#1407: the condition grammar (history/node/picked + conditions +
+    flags) is one grammar in progression.schema.json and
+    data-export.schema.json."""
+
+    def setUp(self):
+        self.progression = schema("progression")
+        self.export = schema("data-export")
+
+    def test_defs_are_identical(self):
+        for name in ("history", "node", "picked"):
+            self.assertEqual(self.progression["$defs"][name],
+                             self.export["$defs"][name], name)
+
+    def test_conditions_are_identical(self):
+        self.assertEqual(self.progression["properties"]["conditions"],
+                         self.export["properties"]["conditions"])
+
+    def test_flags_are_identical(self):
+        self.assertEqual(self.progression["properties"]["flags"],
+                         self.export["properties"]["flags"])
+
+
+if __name__ == "__main__":
+    unittest.main()
