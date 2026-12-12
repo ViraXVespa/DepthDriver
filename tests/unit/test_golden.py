@@ -144,6 +144,45 @@ class CompareCase(unittest.TestCase):
         self.assertEqual(suite.compare_shape("generate", self.golden, replay), [])
 
 
+class PreviewShapeCase(unittest.TestCase):
+    """#1346: the preview flow owes a film. _preview_shape used to
+    record zero outputs in silence when the run named no video or
+    the named file was not on disk — and an output count of 0
+    compares equal to 0 forever, so the archived preview could
+    never fail on outputs again. Both silences are refusals now,
+    each naming its own cause; a film that is on disk is recorded."""
+
+    def _api(self, root: Path):
+        from types import SimpleNamespace
+
+        return SimpleNamespace(api=SimpleNamespace(
+            b=SimpleNamespace(root=root)))
+
+    def test_a_preview_that_names_no_video_is_refused(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            with self.assertRaises(runner_mod.GoldenError) as caught:
+                runner_mod._preview_shape(self._api(Path(tmp)), {"ok": True}, 1.0)
+        self.assertIn("named no video", str(caught.exception))
+
+    def test_a_preview_whose_film_is_not_on_disk_is_refused(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            result = {"ok": True, "video": "wip/preview.mp4"}
+            with self.assertRaises(runner_mod.GoldenError) as caught:
+                runner_mod._preview_shape(self._api(Path(tmp)), result, 1.0)
+        self.assertIn("wip/preview.mp4", str(caught.exception))
+        self.assertIn("not on disk", str(caught.exception))
+
+    def test_a_preview_with_its_film_on_disk_records_it(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            film = Path(tmp) / "wip" / "preview.mp4"
+            film.parent.mkdir(parents=True)
+            film.write_bytes(b"not a real film; the shape records its presence")
+            result = {"ok": True, "video": "wip/preview.mp4"}
+            shape = runner_mod._preview_shape(self._api(Path(tmp)), result, 1.0)
+        self.assertEqual(len(shape["outputs"]), 1)
+        self.assertEqual(shape["outputs"][0]["kind"], "clip")
+
+
 class CaptureCase(unittest.TestCase):
     """#1345: the capture refuses a film it could not probe — the one
     moment (reference PC, human watching) where the failure can be
