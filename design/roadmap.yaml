@@ -403,6 +403,7 @@ items:
     title: "Pin move support: fixture regeneration against current main"
     milestone: M12
     issue: 544
+    status: done
     group: pin-move-support
     want: >-
       Issue #544, audit child of #502. This repo's half of the fixture half
@@ -414,6 +415,7 @@ items:
     title: "Pin move support: string-ingest re-run against current main"
     milestone: M12
     issue: 545
+    status: done
     group: pin-move-support
     want: >-
       Issue #545, audit child of #502. This repo's half of the string half
@@ -792,6 +794,7 @@ items:
   - id: features-md-style-pack-correction
     title: "FEATURES.md correction: art style packs overstate what ships"
     issue: 531
+    status: done
     want: >-
       Issue #531, found by the feature inventory audit (#530):
       docs/FEATURES.md's art style packs row implies packs like painted and
@@ -849,25 +852,25 @@ items:
     title: VL review recorded all-Yes with a prompt-fragment explanation on a machine-failed blank result (generate@biome/art)
     milestone: M11
     issue: 684
-    status: planned
+    status: done
     group: second-clear-readiness
   - id: code-map-two-roadmap-era-files-never-listed-roadmap-py-roadm
     title: "Code map: two roadmap-era files never listed (roadmap.py, roadmap_check.py)"
     milestone: M15
     issue: 703
-    status: planned
+    status: done
     group: gameright-adoption
   - id: smoke-fingerprints-ignore-judge-code-a-measure-fix-leaves-ol
     title: "Smoke fingerprints ignore judge code: a measure fix leaves old verdicts standing as 'covered'"
     milestone: M11
     issue: 717
-    status: planned
+    status: done
     group: second-clear-readiness
   - id: design-index-lifecycle-format-adopt-gameright-s-prescribed-s
     title: "Design index lifecycle format: adopt GameRight's prescribed status-key shape (tree currently degrades to not-judged)"
     milestone: M15
     issue: 719
-    status: planned
+    status: done
     group: gameright-adoption
   - id: action-wang-fails-flat-material-setups-generate-desaturated
     title: "action:wang fails flat: material setups generate desaturated, indistinguishable materials under the current tile ask"
@@ -889,7 +892,7 @@ items:
     title: "Serving migration slice 2: the JSON API surfaces move to FastAPI"
     milestone: M16
     issue: 754
-    status: planned
+    status: done
     group: serving-migration
     want: >-
       Issue #754, slice 2 of the #712 umbrella. The /api/studio/* surfaces
@@ -899,7 +902,7 @@ items:
     title: "Serving migration slice 3: live push (websockets) replaces polling"
     milestone: M16
     issue: 755
-    status: planned
+    status: done
     group: serving-migration
     want: >-
       Issue #755, slice 3 of the #712 umbrella. Jobs and watcher state push
@@ -909,7 +912,7 @@ items:
     title: "Serving migration slice 4: cutover — the stdlib server retires"
     milestone: M16
     issue: 756
-    status: planned
+    status: done
     group: serving-migration
     want: >-
       Issue #756, final slice of the #712 umbrella. StudioServer runs uvicorn
@@ -919,7 +922,7 @@ items:
     title: "SPA rebuild step 0: the application shell (React 19 + Vite + TypeScript)"
     milestone: M17
     issue: 757
-    status: planned
+    status: done
     group: spa-rebuild
     want: >-
       Issue #757, step 0 of the #714 rebuild per the SPA design: shell,
@@ -929,7 +932,7 @@ items:
     title: "SPA rebuild step 1: Home surface"
     milestone: M17
     issue: 758
-    status: planned
+    status: done
     group: spa-rebuild
     want: >-
       Issue #758. Home rebuilt in the SPA, deployed and usability-walked
@@ -982,7 +985,7 @@ items:
     title: "SPA rebuild step 7: Smoke surface"
     milestone: M17
     issue: 764
-    status: planned
+    status: done
     group: spa-rebuild
     want: >-
       Issue #764, landed (PR #857). Smoke rebuilt in the SPA — pulled
@@ -1000,7 +1003,9 @@ items:
   - id: agent-subject-creation
     title: Agent-facing subject creation (MCP + dd data)
     milestone: M18
-    issue: 720
+    manual: >-
+      Tracker issue #720 was deleted in the 2026-12-11 Stankyverse purge, so
+      this item keeps its stored status by hand (issues #956 and #1310).
     status: done
     group: contest-findings
     want: >-
@@ -1010,7 +1015,9 @@ items:
   - id: starter-types-facets
     title: Starter types ship with their facet blocks
     milestone: M18
-    issue: 721
+    manual: >-
+      Tracker issue #721 was deleted in the 2026-12-11 Stankyverse purge, so
+      this item keeps its stored status by hand (issues #956 and #1310).
     status: done
     group: contest-findings
     want: >-
@@ -1019,7 +1026,9 @@ items:
   - id: section-write-path
     title: Step section data has an agent write path
     milestone: M18
-    issue: 722
+    manual: >-
+      Tracker issue #722 was deleted in the 2026-12-11 Stankyverse purge, so
+      this item keeps its stored status by hand (issues #956 and #1310).
     status: done
     group: contest-findings
     want: >-
@@ -1029,7 +1038,9 @@ items:
   - id: symmetric-relations-store
     title: Symmetric relations stored once, read both ways
     milestone: M18
-    issue: 723
+    manual: >-
+      Tracker issue #723 was deleted in the 2026-12-11 Stankyverse purge, so
+      this item keeps its stored status by hand (issues #956 and #1310).
     status: done
     group: contest-findings
     want: >-
@@ -1038,7 +1049,9 @@ items:
   - id: starter-person-rpg-assumptions
     title: Starter assumptions are person/RPG-shaped
     milestone: M18
-    issue: 724
+    manual: >-
+      Tracker issue #724 was deleted in the 2026-12-11 Stankyverse purge, so
+      this item keeps its stored status by hand (issues #956 and #1310).
     status: planned
     group: contest-findings
     want: >-
@@ -1048,7 +1061,9 @@ items:
   - id: narrative-stats-optional
     title: Boss/enemy/equipment types force numeric stats on narrative subjects
     milestone: M18
-    issue: 725
+    manual: >-
+      Tracker issue #725 was deleted in the 2026-12-11 Stankyverse purge, so
+      this item keeps its stored status by hand (issues #956 and #1310).
     status: planned
     group: contest-findings
     want: >-
@@ -1057,7 +1072,9 @@ items:
   - id: mcp-malformed-args-hang
     title: MCP get hangs on malformed arguments instead of failing fast
     milestone: M18
-    issue: 732
+    manual: >-
+      Tracker issue #732 was deleted in the 2026-12-11 Stankyverse purge, so
+      this item keeps its stored status by hand (issues #956 and #1310).
     status: done
     group: contest-findings
     want: >-
@@ -1066,7 +1083,9 @@ items:
   - id: flag-linked-propagation
     title: "Observation: flag_linked soft-flags propagate across concurrent editors"
     milestone: M18
-    issue: 733
+    manual: >-
+      Tracker issue #733 was deleted in the 2026-12-11 Stankyverse purge, so
+      this item keeps its stored status by hand (issues #956 and #1310).
     status: planned
     group: contest-findings
     want: >-
@@ -1077,7 +1096,9 @@ items:
   - id: npc-dialog-facet-asymmetry
     title: "Starter facet asymmetry: npc's dialog STEP had no dialog FACET"
     milestone: M18
-    issue: 735
+    manual: >-
+      Tracker issue #735 was deleted in the 2026-12-11 Stankyverse purge, so
+      this item keeps its stored status by hand (issues #956 and #1310).
     status: done
     group: contest-findings
     want: >-
@@ -1086,7 +1107,9 @@ items:
   - id: cli-mcp-read-parity
     title: "CLI/MCP read-surface divergence: dd data get prints facets only"
     milestone: M18
-    issue: 736
+    manual: >-
+      Tracker issue #736 was deleted in the 2026-12-11 Stankyverse purge, so
+      this item keeps its stored status by hand (issues #956 and #1310).
     status: done
     group: contest-findings
     want: >-
@@ -1095,7 +1118,9 @@ items:
   - id: ref-pool-drift-invisible
     title: Reference-pool drift is invisible to the store
     milestone: M18
-    issue: 737
+    manual: >-
+      Tracker issue #737 was deleted in the 2026-12-11 Stankyverse purge, so
+      this item keeps its stored status by hand (issues #956 and #1310).
     status: planned
     group: contest-findings
     want: >-
@@ -1104,7 +1129,9 @@ items:
   - id: refs-vision-design
     title: "The refs system: Vira's vision and the v2 design (pools, planned trees, rules)"
     milestone: M19
-    issue: 726
+    manual: >-
+      Tracker issue #726 was deleted in the 2026-12-11 Stankyverse purge, so
+      this item keeps its stored status by hand (issues #956 and #1310).
     status: in-progress
     group: refs-system
     want: >-
@@ -1118,7 +1145,7 @@ items:
     title: "Refs slice 1: the pool worked by hand (record refs, data verbs, studio Refs page)"
     milestone: M19
     issue: 746
-    status: in-progress
+    status: done
     group: refs-system
     want: >-
       Issue #746, landed (PR #795). The record's refs, the data-layer
@@ -1128,7 +1155,7 @@ items:
     title: "Refs slice 2: selection that does something (plan() assembles; per-request pick)"
     milestone: M19
     issue: 766
-    status: planned
+    status: done
     group: refs-system
     want: >-
       Issue #766. plan() assembles refs from the pool — game default plus the
@@ -1138,7 +1165,7 @@ items:
     title: "Refs slice 3: selection rules as data, with the studio rule editor"
     milestone: M19
     issue: 767
-    status: planned
+    status: done
     group: refs-system
     want: >-
       Issue #767. Subject and type scenario rules as data; the editor previews
@@ -1147,7 +1174,7 @@ items:
     title: "Refs slice 4: gap generation — DD fills the ref tree from a sample source"
     milestone: M19
     issue: 768
-    status: planned
+    status: done
     group: refs-system
     want: >-
       Issue #768. Fill runs land as proposed fills through the ref-fill checks
@@ -1157,7 +1184,7 @@ items:
     title: "Refs slice 5: workflow/brick ref associations (autoconfigure)"
     milestone: M19
     issue: 769
-    status: planned
+    status: done
     group: refs-system
     want: >-
       Issue #769. The refs: declaration on workflow and brick entries;
@@ -1166,7 +1193,7 @@ items:
     title: "Refs slice 6: extensibility completed (custom families, image field kind, facet lift)"
     milestone: M19
     issue: 770
-    status: planned
+    status: done
     group: refs-system
     want: >-
       Issue #770. Project-specific families declared by the user, the image
@@ -1175,7 +1202,7 @@ items:
     title: "Refs companion: remove the orphaned assets dict"
     milestone: M19
     issue: 771
-    status: planned
+    status: done
     group: refs-system
     want: >-
       Issue #771. blank() writes assets, nothing reads it, the schema never
@@ -1183,7 +1210,9 @@ items:
   - id: stream-exclusion-design
     title: "Stream exclusion: the design (streams.yaml, read-time projection)"
     milestone: M20
-    issue: 738
+    manual: >-
+      Tracker issue #738 was deleted in the 2026-12-11 Stankyverse purge, so
+      this item keeps its stored status by hand (issues #956 and #1310).
     status: in-progress
     group: stream-exclusion
     want: >-
@@ -1215,7 +1244,7 @@ items:
     title: Starter ships an example streams.yaml
     milestone: M20
     issue: 745
-    status: planned
+    status: done
     group: stream-exclusion
     want: >-
       Issue #745 (Vira ruled the starter ships one, 2026-12-09): an example
@@ -1223,33 +1252,43 @@ items:
   - id: relation-slice-1-vocabulary
     title: "Relation slice 1: the starter vocabulary (employs, describes repair, cast/world family)"
     milestone: M21
-    issue: 772
+    manual: >-
+      Slice issue #772 is closed. Further issue #728 was deleted in the
+      2026-12-11 Stankyverse purge, and this item's want says that carried
+      scope is not discharged by the slice close, so the item keeps its stored
+      status by hand (issues #956 and #1310).
     status: planned
     group: relation-model
     want: >-
-      Issue #772; also cites #728. Template-only: carries #731 (employs),
-      the #727 repair and the widened related — the widening discharges
-      #728's named cast↔cast gap under #728's own design thread (Vira's
-      "One generic" ruling); #728's remaining scope rides the relation
-      extension slices (#838-#841, post-re-cut work with no roadmap
-      items), so #728 stands open past this item. Acceptance is the
-      design's audit table accepted with no declaration edits.
+      Issue #772 is closed. Further issue 728 was deleted in the 2026-12-11
+      Stankyverse purge. Template-only: carries #731 (employs), the #727
+      repair and the widened related — the widening discharges #728's named
+      cast↔cast gap under #728's own design thread (Vira's "One generic"
+      ruling); #728's remaining scope rides the relation extension slices
+      (#838-#841, post-re-cut work with no roadmap items), so #728 stands open
+      past this item. Acceptance is the design's audit table accepted with no
+      declaration edits.
   - id: relation-slice-2-prop-grammar
     title: "Relation slice 2: the prop grammar — stance becomes validated data"
     milestone: M21
-    issue: 773
+    manual: >-
+      Slice issue #773 is closed. Further issues #729 and #730 were deleted in
+      the 2026-12-11 Stankyverse purge, and this item's want says that carried
+      scope is not discharged by the slice close, so the item keeps its stored
+      status by hand (issues #956 and #1310).
     status: planned
     group: relation-model
     want: >-
-      Issue #773; also cites #729 and #730. Carries #729 (dual valence)
-      and the grammar half of #730: choice/many/required prop
-      declarations, validated at write. #729 and #730 stand open, so the
-      carried work is not discharged by #773's close.
+      Issue #773 is closed. Further issues 729 and 730 were deleted in the
+      2026-12-11 Stankyverse purge. Carries #729 (dual valence) and the
+      grammar half of #730: choice/many/required prop declarations, validated
+      at write. #729 and #730 stand open, so the carried work is not
+      discharged by #773's close.
   - id: relation-slice-3-link-sweep
     title: "Relation slice 3: the dd check stored-link sweep"
     milestone: M21
     issue: 774
-    status: planned
+    status: done
     group: relation-model
     want: >-
       Issue #774. Stored links that their declarations refuse are named by dd
@@ -1257,19 +1296,23 @@ items:
   - id: relation-slice-4-link-query
     title: "Relation slice 4: querying links and props (find_links)"
     milestone: M21
-    issue: 775
+    manual: >-
+      Slice issue #775 is closed. Further issue #730 was deleted in the
+      2026-12-11 Stankyverse purge, and this item's want says that carried
+      scope is not discharged by the slice close, so the item keeps its stored
+      status by hand (issues #956 and #1310).
     status: planned
     group: relation-model
     want: >-
-      Issue #775; also cites #730. Carries the queryable half of #730:
-      find_links in the data layer, the MCP read tool, dd data links.
-      #730 stands open, so the carried work is not discharged by #775's
-      close.
+      Issue #775 is closed. Further issue 730 was deleted in the 2026-12-11
+      Stankyverse purge. Carries the queryable half of #730: find_links in the
+      data layer, the MCP read tool, dd data links. #730 stands open, so the
+      carried work is not discharged by #775's close.
   - id: relation-slice-5-studio-chips
     title: "Relation slice 5 (optional polish): link props as readable chips in the studio"
     milestone: M21
     issue: 776
-    status: planned
+    status: done
     group: relation-model
     want: >-
       Issue #776. Optional and last: stance/register as chips on the subject
@@ -1292,7 +1335,7 @@ items:
     title: "Focused test set: the generated characters standing in the game engine"
     milestone: M22
     issue: 778
-    status: planned
+    status: done
     group: focused-test-set
     want: >-
       Issue #778. DD's half of the engine implementation with the game rebuild
@@ -1311,3 +1354,7 @@ items:
       proven against the pinned hunyuan case, never asserted. Interim rule
       stands meanwhile: mesh VL flags are advisory, machine gates + Vira's
       review carry mesh cases.
+  - id: e2e-starter-fails-on-main-steps-editor-more-click-never-stab
+    title: "e2e-starter fails on main: steps editor 'More' click never stabilises"
+    issue: 788
+    status: done

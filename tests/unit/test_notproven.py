@@ -83,6 +83,17 @@ class VerifyShapedCheckers(unittest.TestCase):
         layout = wfc.check_layout("wang-corner-16", [[0, 0], [0, 0]])
         self.assertTrue(layout["notProven"])
 
+    def test_the_same_limits_are_in_the_tool_help(self):
+        from depthdriver.imaging.cli import TOOLS
+
+        help_of = {name: text for _group, name, text, _setup, _run in TOOLS}
+        self.assertIn("no backtracking", help_of["wfc"])
+        self.assertIn("no backtracking", help_of["wfc-sample"])
+        self.assertIn("no near-match", help_of["seam-proof"])
+        self.assertNotIn("|", help_of["wfc"])
+        self.assertNotIn("|", help_of["wfc-sample"])
+        self.assertNotIn("|", help_of["seam-proof"])
+
 
 class StudioSurfaces(unittest.TestCase):
     def setUp(self):

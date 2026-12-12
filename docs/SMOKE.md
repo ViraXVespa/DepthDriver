@@ -225,6 +225,19 @@ Cases come from the catalogs, so coverage is automatic:
   TileSet file the dressed grid feeds. Coverage reports op cases as
   their own rows in their own section, with their own covered count,
   under the headline counts' rule for territory cases.
+- **A data command no workflow, action or op reaches gets a command case.**
+  `dd data export-dataset` is that command (issue #1080): it writes a
+  dataset from a game's approved pictures, and nothing in the smoke
+  system touched it. The case is declared in the same file's `commands:`
+  list, with the id `command:export-dataset`. It runs in-process on the
+  scratch game (no model, no ComfyUI job): the runner plants one approved
+  picture and one rejected picture, writes the dataset, and the judge
+  checks the manifest — the approved picture went in, the rejected one
+  is named with its reason, every left-out row has a reason, and the
+  manifest is schema `dd.dataset/1`. Coverage reports command cases as
+  their own rows in their own section, with their own covered count,
+  and they do not move the headline. This is a case, not a decision
+  that dataset export sits outside smoke.
 - **The programmatic picture operations get cases of their own** — pixel,
   frame, majority-vote, palette-snap, unfake, lone-cleanup, outline,
   shade-steps, normal-map, correct and proportion. Each feeds a picture
@@ -465,6 +478,13 @@ fail verdict on that run — in the Failed band, the Reviewed pool, and
 the failed count, with the person as its source — while the run state
 itself stays pass, so the run-state accounting still sums to the case
 total.
+
+The same report names judge identities that fewer than two cases
+exercise (issue #1081). An identity is the hash of the verdict code
+(`judgeid`). A skipped case does not count: it does not run the judge.
+A judge that one case exercises, or none, is a line in the report, with
+its identity, so retiring or skipping that case cannot leave the judge
+shipping unrun with nothing to show it.
 
 The ledger's peaks have a landing step, too: `dd smoke --vram` prints, per
 workflow, what the catalog says (`vram_mib`, or the estimate while nothing is

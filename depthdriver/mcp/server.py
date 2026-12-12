@@ -12,6 +12,7 @@ from __future__ import annotations
 import argparse
 import json
 import sys
+import threading
 import traceback
 
 from depthdriver import __version__
@@ -26,20 +27,19 @@ from depthdriver.data import (add_link, add_pair_record, add_ref, add_ref_rule,
                               all_associations, approve_fill, association_feed,
                               association_words, brick_ref_declaration, create_subject,
                               families_with_origin, find, find_links, find_pair_records,
-                              get, graph, lift_facet_refs, place_ref,
-                              ref_tree, reject_fill, remove_family, remove_pair_record,
+                              get, graph, ingest_cell_catalog, lift_facet_refs, place_ref,
+                              read_cell_catalog, ref_tree, reject_fill, remove_family, remove_pair_record,
                               remove_ref, remove_ref_rule, rule_feed, rule_words,
-                              seed_ref, set_family, set_field,
+                              seed_ref, set_family, set_field, set_fields,
                               set_many, subject_fills, subject_ref_rules, tag_pool,
                               type_ref_rules, update_link, upload_lore,
                               workflow_ref_declaration, write_data_export)
 from depthdriver.data.progression import load_progression
-from depthdriver.video_ingest import frame_at as video_frame_at
-from depthdriver.video_ingest import list_videos, load_video
 from depthdriver.imaging import NeedsOpenCV, NeedsTesseract
 from depthdriver.imaging.cli import TOOLS as IMG_TOOLS
 from depthdriver.studio.api import Api
 from depthdriver.studio.backend import ApiError, Backend
+from depthdriver.studio.substrate import Substrate
 
 PROTOCOL_VERSION = "2024-11-05"
 READ_ONLY_MESSAGE = "read-only: start `dd mcp --write` to change anything"
@@ -329,19 +329,26 @@ def _data_tools() -> list[_Tool]:
                      id=_opt(_str("the new subject's id (default: the name as a slug)")),
                      template=_opt(_str("the id of a subject of the same type to copy"))),
               _h_create),
-        _Tool("set", "Set one facet field on one subject, for example lore.description or the tags facet; or one field of a step's own data as sections.<step>.<field>, for example sections.dialog.lines; or the subject's picture registry — the pictures it has had made, each entry naming its file — as sections.pictures.pictures. Not for changing everything a search matches, use set_many; not for the reference pool, use refs_add.",
+        _Tool("set", "Set one facet field on one subject, for example lore.description or the tags facet; or one field of a step's own data as sections.<step>.<field>, for example sections.dialog.lines; or the subject's picture registry — the pictures it has had made, each entry naming its file — as sections.pictures.pictures. The prompts block stays on the record and get shows it; set does not write that block. Not for changing everything a search matches, use set_many; not for the reference pool, use refs_add.",
               _args("type", "id", "path", "value", type=_str("the subject type"), id=_str("the subject id"),
-                     path=_str("facet.field, a list facet such as tags, sections.<step>.<field>, or sections.pictures.pictures"),
+                     path=_str("facet.field, a list facet such as tags, sections.<step>.<field>, or sections.pictures.pictures. Not prompts.detail or prompts.steps: those are stored and shown, and a run does not read them"),
                      value=_any("the new value: words, a number, true/false, a list or an object"),
                      by=_opt(_str("who wrote it"))),
               _h_set),
-        _Tool("set_many", "Set one facet field on every subject a find matches (by type, tag or name), in order; stops at the first refusal. Not for one subject only, use set.",
+        _Tool("set_many", "Set one facet field on every subject a find matches (by type, tag or name), in order; stops at the first refusal. The prompts block stays on the record and get shows it; set does not write that block. Not for one subject only, use set.",
               _args("path", "value", type=_opt(_str("only this type")), tag=_opt(_str("only subjects with this tag")),
                      name=_opt(_str("only subjects whose name holds these words")),
-                     path=_str("facet.field, a list facet such as tags, sections.<step>.<field>, or sections.pictures.pictures"),
+                     path=_str("facet.field, a list facet such as tags, sections.<step>.<field>, or sections.pictures.pictures. Not prompts.detail or prompts.steps: those are stored and shown, and a run does not read them"),
                      value=_any("the new value: words, a number, true/false, a list or an object"),
                      by=_opt(_str("who wrote it"))),
               _h_set_many),
+        _Tool("set_fields", "Set several fields on ONE subject in one call, all-or-nothing: items is a list of {path, value} pairs, each set with set's own validation, and if any item is refused the record is restored to what it was before the batch — no partial writes. The answer names the applied paths, or the refused item with its reason and what was rolled back. Needs --write. Not for one field only, use set; not for every subject a search matches, use set_many.",
+              _args("type", "id", "items", type=_str("the subject type"), id=_str("the subject id"),
+                    items={"type": "array", "description": "the fields to set, in order: each {path, value}",
+                           "items": _args("path", "value", path=_str("facet.field, a list facet such as tags, or sections.<step>.<field>"),
+                                          value=_any("the new value: words, a number, true/false, a list or an object"))},
+                    by=_opt(_str("who wrote it"))),
+              _h_set_fields),
         _Tool("link", "Record a link between one subject and another, creating a named relation between them. The link may be about a third subject (about, as type/id): its subject matter, never an end of the link — a report to a recipient about someone is a link to the recipient, about that someone. The link may also be one phase of the pair's sequence (phase, as {seq, scope}): a state that held for a span and was then replaced by a later phase; a pair shares one sequence across all its relations. Either end may name a kind rather than the individual (from_kind / to_kind, true): the claim is then of members of that subject's kind. And participation may be 'partial': the claim this link makes is only part of a whole, holding only partly for the named end — the rest is elsewhere and unstated — a share in words, never a percentage. Not for viewing a subject's existing links and neighbours, use graph.",
               _args("type", "id", "rel", "target", type=_str("the subject type"), id=_str("the subject id"),
                      rel=_str("the relation, for example drops"), target=_str("the other subject, as type/id"),
@@ -471,7 +478,7 @@ def _data_tools() -> list[_Tool]:
               _args("id", id=_str("the ingested video's id"),
                     by=_opt(_str("who is running the step"))),
               _h_video_screen_text),
-        _Tool("refs_add", "Add a picture to a subject's reference pool: a path on this machine, copied into the subject's pool folder unless it already lives in the subject's folder; placed in a family slot when family and slot say so, else loose. A different picture with the same file name is filed beside the one already there, unless replace is set, which writes the new bytes over that file. Needs --write. Not for moving a picture already in the pool, use refs_place.",
+        _Tool("refs_add", "Add a picture — or a video, a motion reference, which files with kind: video on its entry and is never fed to a run — to a subject's reference pool: a path on this machine, copied into the subject's pool folder unless it already lives in the subject's folder; placed in a family slot when family and slot say so, else loose. A different file with the same file name is filed beside the one already there, unless replace is set, which writes the new bytes over that file. Needs --write. Not for moving a file already in the pool, use refs_place.",
               _args("type", "id", "file", type=_str("the subject type"), id=_str("the subject id"),
                     file=_str("the picture's path on this machine"),
                     family=_opt(_str("the reference family, for example identity (with slot)")),
@@ -511,6 +518,11 @@ def _data_tools() -> list[_Tool]:
               _args("type", "id", type=_str("the subject type"), id=_str("the subject id"),
                     by=_opt(_str("who wrote it"))),
               _h_refs_lift_facet),
+        _Tool("refs_ingest", "File a harvested cell catalog into the subjects' reference pools in bulk: the catalog is a CSV whose rows name a subject of the given type, a cell picture file, and the cell's provenance; every cell is filed loose in its subject's pool through the same path as refs_add, marked external with its provenance on the entry, and reported as landed, already there (the same picture, never filed twice), or refused with the reason in plain words (no such subject, no picture at the path, a row naming no subject or no cell). One refused cell never stops the batch. Needs --write. Not for adding one known picture, use refs_add.",
+              _args("type", "catalog", type=_str("the type the catalog's subjects belong to, for example character"),
+                    catalog=_str("the cell catalog CSV's path on this machine"),
+                    by=_opt(_str("who wrote it"))),
+              _h_refs_ingest),
         _Tool("refs_rules", "A subject's Situations (selection rules): its own and its type's, each read in words with the pictures it would feed from the subject's pool right now. Not for the pool itself, use refs; not for changing the rules, use refs_rule_add or refs_rule_remove.",
               _args("type", "id", type=_str("the subject type"), id=_str("the subject id")),
               _h_refs_rules),
@@ -642,6 +654,12 @@ def _h_set(server: "Server", args: dict) -> dict:
                      by=args.get("by") or server.by)
 
 
+def _h_set_fields(server: "Server", args: dict) -> dict:
+    server._need_write()
+    return set_fields(server.backend.store, args["type"], args["id"], args["items"],
+                      by=args.get("by") or server.by)
+
+
 def _h_set_many(server: "Server", args: dict) -> dict:
     server._need_write()
     return set_many(server.backend.store, args.get("type"), args.get("tag"), args.get("name"),
@@ -712,6 +730,16 @@ def _h_refs_lift_facet(server: "Server", args: dict) -> dict:
     server._need_write()
     return lift_facet_refs(server.backend.store, args["type"], args["id"],
                            by=args.get("by") or server.by)
+
+
+def _h_refs_ingest(server: "Server", args: dict) -> dict:
+    server._need_write()
+    from pathlib import Path
+
+    catalog = Path(args["catalog"])
+    rows = read_cell_catalog(catalog)
+    return ingest_cell_catalog(server.backend.store, args["type"], rows,
+                               catalog.parent, by=args.get("by") or server.by)
 
 
 def _h_refs_rules(server: "Server", args: dict) -> dict:
@@ -1016,16 +1044,26 @@ def _h_art_needs(server: "Server", args: dict) -> dict:
 
 
 def _h_video_sources(server: "Server", args: dict) -> dict:
+    # video_ingest is imported here, not at module level: it pulls the
+    # clip stack (and numpy with it), and every server spawn — most of
+    # them one-shot reads that never touch a video tool — paid that
+    # import as cold-start latency (issue #1214).
+    from depthdriver.video_ingest import list_videos
+
     rows = list_videos(server.backend.store.game)
     page, total, limit, offset = _page(rows, args)
     return {"videos": page, "total": total, "limit": limit, "offset": offset}
 
 
 def _h_video_source(server: "Server", args: dict) -> dict:
+    from depthdriver.video_ingest import load_video
+
     return load_video(server.backend.store.game, args["id"])
 
 
 def _h_video_frame(server: "Server", args: dict) -> dict:
+    from depthdriver.video_ingest import frame_at as video_frame_at
+
     return video_frame_at(server.backend.store.game, args["id"], args["at"])
 
 
@@ -1580,11 +1618,54 @@ def _server_tools() -> list[_Tool]:
         _Tool("server_info", "What this server itself is: the DepthDriver version, the checkout its code loaded from, the branch that checkout stands on, whether it has uncommitted changes, how far it stands behind or ahead of origin/main, the interpreter it runs under, and whether that checkout has moved since the server started. Not for the game's status, use status; not for the game's data, use find or get.",
               _args(),
               _h_server_info),
+        _Tool("orient", "The map of this server's tools: the families they fall into, how many tools each family holds, what each family is for, and every member's name — composed from the live registry, so it cannot drift from the tools actually served. Call it first when the surface is new to you. Not for the game's data, use find; not for what this server is, use server_info.",
+              _args(),
+              lambda s, a: s.orientation()),
     ]
 
 
 def _h_server_info(server: "Server", args: dict) -> dict:
     return server.substrate()
+
+
+# The tool families (issue #1210): the surface is large and flat, and a
+# cold caller had no cheap way to learn what families of tools exist
+# before enumerating everything — so callers hand-rolled operations
+# the server already provides (the imaging suite went unfound for a
+# full production round). The families are the builders' own grouping,
+# recorded as the tools register, and both orientation surfaces — the
+# orient tool and the initialize instructions — compose from this
+# table and the live registry, so the map cannot drift from the
+# territory.
+_FAMILIES = (
+    ("subjects", _data_tools,
+     "Subject records and their references: find, read, create and edit "
+     "the game's subjects, their facets, links and reference pictures."),
+    ("catalog", _catalog_tools,
+     "The catalogs: step actions, saved workflows, subject types, "
+     "bricks and art style packs."),
+    ("build", _build_tools,
+     "Building: run a subject's build steps, and read the roadmap."),
+    ("checks", _check_tools,
+     "Validation and proof: check a subject or the game, smoke "
+     "coverage, generation and bench reports."),
+    ("jobs", _job_tools,
+     "Long-running jobs: start, watch and cancel the studio's jobs."),
+    ("status", _status_tools,
+     "Marks and verification state: the game's status, its marks and "
+     "the verify reads."),
+    ("feedback", _feedback_tools,
+     "The feedback ledger: record and read what play and review found."),
+    ("server", _server_tools,
+     "The server itself: what it is, what code it loaded from, and "
+     "the map of its tools."),
+)
+
+_IMAGING_PURPOSE = (
+    "Image files, worked directly: split, snap, key, stack, trim and "
+    "measure pictures and sheets. Check here before hand-rolling an "
+    "image operation in another tool — the operation is probably "
+    "already one of these.")
 
 
 # ---- the server --------------------------------------------------------------
@@ -1627,14 +1708,39 @@ class Server:
         # The job lifecycle is the studio's own: the same registry file the studio
         # server keeps, and the same Api that starts, watches and cancels its jobs.
         self.jobs = Registry(backend.layout.wip / "_studio" / "jobs.json")
-        self.api = Api(backend, self.jobs)
+        self._api: Api | None = None
         self._tools: dict[str, _Tool] = {}
-        for tool in (_data_tools() + _catalog_tools() + _build_tools() + _check_tools()
-                     + _job_tools() + _status_tools() + _feedback_tools() + _server_tools()):
-            self._tools[tool.name] = tool
+        # The family each tool registered under (issue #1210), recorded
+        # as the tools register so orientation() can compose the map
+        # from the live registry.
+        self._families: list[dict] = []
+        for family, builder, purpose in _FAMILIES:
+            tools = builder()
+            self._families.append({"family": family, "purpose": purpose,
+                                   "tools": [t.name for t in tools]})
+            for tool in tools:
+                self._tools[tool.name] = tool
+        imaging: list[str] = []
         for _group, name, help_, setup, run in IMG_TOOLS:
             schema, handler = _make_img_handler(name, setup, run)
             self._tools[f"img_{name}"] = _Tool(f"img_{name}", help_, schema, handler)
+            imaging.append(f"img_{name}")
+        self._families.append({"family": "imaging", "purpose": _IMAGING_PURPOSE,
+                               "tools": imaging})
+
+    @property
+    def api(self) -> Api:
+        """The studio Api, built on first use: only the job tools need
+        it, and building it at startup made every spawn — most of them
+        one-shot reads — pay for the whole job surface before its
+        first answer (issue #1214). Its substrate stamp is this
+        server's own loaded stamp, handed in through its seam: the
+        stamp is one fact about the process, captured once at start,
+        however late the Api itself is built."""
+        if self._api is None:
+            self._api = Api(self.backend, self.jobs,
+                            substrate=Substrate(stamp=lambda: self.loaded_stamp))
+        return self._api
 
     def _need_write(self) -> None:
         if not self.write:
@@ -1728,6 +1834,48 @@ class Server:
                 "interpreter": sys.executable, "write": self.write,
                 "words": words}
 
+    def orientation(self) -> dict:
+        """The map of this server's tools (issue #1210): the families
+        they fall into, what each family is for, how many tools it
+        holds and every member's name — composed from the live
+        registry at the moment of the call, so the map is the
+        territory as served, never a written list gone stale. The
+        words carry the two things a cold caller cannot guess: that
+        reading a subject starts with find (get needs the exact type,
+        and the type taxonomy is the store's, not the caller's), and
+        that the imaging family already does the sheet work callers
+        kept hand-rolling."""
+        families = [{"family": fam["family"], "purpose": fam["purpose"],
+                     "count": len(fam["tools"]), "tools": list(fam["tools"])}
+                    for fam in self._families]
+        total = sum(fam["count"] for fam in families)
+        listing = "; ".join(f"{fam['family']} ({fam['count']})" for fam in families)
+        words = (f"This server holds {total} tools in {len(families)} families: "
+                 f"{listing}. To read a subject, call find first: find returns "
+                 "the subject's type and id, and get needs that exact type — "
+                 "a get under the wrong type is refused and names the right "
+                 "one, but the round trip is the expensive unit, so find "
+                 "first. Before hand-rolling an image operation, check the "
+                 "imaging family: splitting, snapping, keying, stacking and "
+                 "trimming sheets are already tools there.")
+        return {"families": families, "total": total, "words": words}
+
+    def _instructions(self) -> str:
+        """The initialize answer's orientation (issue #1210): the same
+        map as orientation(), compressed to the handshake — family
+        names and counts, the find-first rule, and the imaging
+        pointer — so a caller's first exchange buys the map instead
+        of the territory."""
+        listing = "; ".join(f"{fam['family']} ({len(fam['tools'])})"
+                            for fam in self._families)
+        total = sum(len(fam["tools"]) for fam in self._families)
+        return (f"DepthDriver's tools: {total} in {len(self._families)} "
+                f"families — {listing}. Call the orient tool for what each "
+                "family is for and every tool's name. To read a subject, "
+                "use find first to learn its type and id; get needs the "
+                "exact type. Before hand-rolling an image operation, "
+                "check the imaging family (img_*).")
+
     def _error(self, mid: object, code: int, message: str) -> str:
         return json.dumps({"jsonrpc": "2.0", "id": mid, "error": {"code": code, "message": message}})
 
@@ -1735,7 +1883,8 @@ class Server:
         """One request's result (raises _ParamsError for argument problems)."""
         if method == "initialize":
             return {"protocolVersion": PROTOCOL_VERSION, "capabilities": {"tools": {}},
-                    "serverInfo": {"name": "depthdriver", "version": __version__}}
+                    "serverInfo": {"name": "depthdriver", "version": __version__},
+                    "instructions": self._instructions()}
         if method == "ping":
             return {}
         if method == "tools/list":
@@ -1810,27 +1959,43 @@ def serve(backend: Backend, write: bool = False, by: str | None = None,
     # resident server's log names what it is from its first line. The
     # checkout's currency rides in the same line (issue #1116): a
     # server that starts already lagging origin says so here, where
-    # its log is read, not only when someone thinks to ask.
+    # its log is read, not only when someone thinks to ask. The line is
+    # composed and printed by announce() below, on its own thread
+    # (issue #1214).
     loaded = server.loaded_stamp
     where = f"checkout {loaded[:12]}" if loaded else "code with no readable checkout"
-    standing = server._state()
-    note = ""
-    if standing is not None:
-        bits = []
-        if standing["detached"]:
-            bits.append("detached HEAD")
-        elif standing["branch"]:
-            bits.append(f"branch {standing['branch']}")
-        if standing["behind"]:
-            bits.append(f"{standing['behind']} behind origin/main")
-        if standing["dirty"]:
-            bits.append("uncommitted changes")
-        if bits:
-            note = " (" + ", ".join(bits) + ")"
-    print(f"dd mcp: DepthDriver {__version__} from {where}{note} "
-          f"(interpreter {sys.executable}), "
-          f"{'writes on' if write else 'read-only'}.",
-          file=err, flush=True)
+
+    def announce() -> None:
+        # The currency half of the line costs a full checkout-state
+        # probe (half a dozen git reads), so it runs on its own thread
+        # while the request loop serves: a one-shot spawn's caller
+        # never waits on it, and a resident server's log still carries
+        # the line from startup (issue #1214). A probe that fails
+        # outright loses only the currency note, never the line.
+        try:
+            standing = server._state()
+        except Exception:
+            standing = None
+        note = ""
+        if standing is not None:
+            bits = []
+            if standing["detached"]:
+                bits.append("detached HEAD")
+            elif standing["branch"]:
+                bits.append(f"branch {standing['branch']}")
+            if standing["behind"]:
+                bits.append(f"{standing['behind']} behind origin/main")
+            if standing["dirty"]:
+                bits.append("uncommitted changes")
+            if bits:
+                note = " (" + ", ".join(bits) + ")"
+        print(f"dd mcp: DepthDriver {__version__} from {where}{note} "
+              f"(interpreter {sys.executable}), "
+              f"{'writes on' if write else 'read-only'}.",
+              file=err, flush=True)
+
+    announcer = threading.Thread(target=announce, daemon=True)
+    announcer.start()
     for line in inp:
         if not line.strip():
             continue
@@ -1842,4 +2007,5 @@ def serve(backend: Backend, write: bool = False, by: str | None = None,
         if response is not None:
             out.write(response + "\n")
             out.flush()
+    announcer.join()
     return 0

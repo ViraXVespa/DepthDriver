@@ -57,6 +57,7 @@ design has moved past.
 """
 from __future__ import annotations
 
+import csv
 import hashlib
 import re
 import shutil
@@ -74,6 +75,13 @@ FAMILIES_FILE = "ref-families.yaml"
 POOL_DIR = "pool"
 FILLS_DIR = "refs"
 PIC_EXTS = {".png", ".jpg", ".jpeg", ".webp"}
+# Motion references (issue #1213): a subject's idle loops and walk
+# cycles are references too, filed in the same pool with kind: video
+# on their entries. Runs are fed pictures, so the assembly never sees
+# them (run_pool leaves them out); the pool, the tree and the sweep
+# treat them as first-class files.
+VID_EXTS = {".mp4"}
+REF_EXTS = PIC_EXTS | VID_EXTS
 SOURCES = ("provided", "generated", "kept", "external")
 FILL_STATES = ("proposed", "approved", "rejected", "failed", "unjudged")
 
@@ -588,11 +596,15 @@ def run_pool(store: Store, type_id: str, subject_id: str) -> list[dict]:
     (absolute) and whether it is there. Pool order is the record's order.
     A superseded entry is pool history (#1100): it is left out here, so no
     layer of the assembly — pick, association, Situation, default — can
-    feed a picture the subject has replaced."""
+    feed a picture the subject has replaced. A video entry (#1213) is
+    left out the same way: motion references are filed for the record
+    and the needs map, and a run's references are pictures."""
     doc = _doc(store, type_id, subject_id)
     out = []
     for entry in _refs_of(doc)["pool"]:
         if not is_current(entry):
+            continue
+        if Path(str(entry.get("path") or "")).suffix.lower() in VID_EXTS:
             continue
         path = str(entry.get("path") or "")
         file = _abs(store, path)
@@ -1411,10 +1423,11 @@ def _style_record_path(store: Store, path: Path) -> str:
 def add_ref(store: Store, type_id: str, subject_id: str, source,
             family: str | None = None, slot: str | None = None,
             source_kind: str = "provided", by: str | None = None,
-            replace: bool = False) -> dict:
-    """Add one picture to a subject's pool, placed in a slot when named.
+            replace: bool = False, provenance: str | None = None) -> dict:
+    """Add one picture — or one video, a motion reference (#1213) — to a
+    subject's pool, placed in a slot when named.
 
-    `source` is a picture's path on this machine. A picture already inside
+    `source` is the file's path on this machine. A file already inside
     the subject's folder is named where it sits; any other is copied into
     the pool folder (`subjects/<type>/<id>/pool/`) — one canonical home,
     committed with the game. Adding the same picture again changes nothing
@@ -1424,6 +1437,11 @@ def add_ref(store: Store, type_id: str, subject_id: str, source,
     so the old bytes stay. `replace` writes the new bytes over that file
     instead and keeps the same pool entry (issue #1212). Nothing is
     written on a refusal.
+
+    `provenance`, when given, is recorded on a NEW entry as its `from` —
+    where this picture came from, the way an approved fill records the
+    picture it was made from. An entry already in the pool keeps the
+    provenance it was filed with.
 
     A picture filed into an occupied slot takes the slot over (#1100):
     the slot's previous current entry is marked superseded, and when the
@@ -1438,8 +1456,8 @@ def add_ref(store: Store, type_id: str, subject_id: str, source,
     src = Path(source)
     if not src.is_file():
         raise ValueError(f"no picture at {source}")
-    if src.suffix.lower() not in PIC_EXTS:
-        raise ValueError("references are pictures: add a png, jpg or webp")
+    if src.suffix.lower() not in REF_EXTS:
+        raise ValueError("references are pictures or videos: add a png, jpg, webp or mp4")
     folder = subject_folder(store, type_id, subject_id)
     if folder.resolve() in src.resolve().parents or src.resolve().parent == folder.resolve():
         entry_path = _rel(store, src)
@@ -1505,6 +1523,10 @@ def add_ref(store: Store, type_id: str, subject_id: str, source,
             raise ValueError(f"that picture is already in {subject_id}'s pool ({where}) — "
                              f"place it instead of adding it again")
     entry = {"path": entry_path, "source": source_kind}
+    if provenance:
+        entry["from"] = provenance
+    if src.suffix.lower() in VID_EXTS:
+        entry["kind"] = "video"
     if family is not None:
         entry["family"] = family
         entry["slot"] = slot
@@ -1824,6 +1846,177 @@ def lift_facet_refs(store: Store, type_id: str, subject_id: str,
     report["sample"] = _refs_of(doc).get("sample")
     if not report["lifted"] and not report["already"]:
         report["note"] = "the note names no pictures on disk — nothing to lift"
+    return report
+
+
+# ---- bulk ingest: a harvested cell catalog into the pools (issue #1246) --------
+#
+# Production harvests can catalog hundreds of cells across a handful of
+# subjects long before anyone files them. This is the bulk door onto the
+# same single filing path (add_ref) the manual route uses — no second
+# filing implementation — with the honesty a batch needs: every cell is
+# reported as landed, already there, or refused with its reason, and one
+# refusal never stops the rest.
+
+_CELL_SUBJECT_COLUMNS = ("subject", "character")
+_CELL_FILE_COLUMNS = ("file_path", "cell", "path")
+_CELL_ID_COLUMNS = ("cell_id", "id")
+_CELL_PROVENANCE_COLUMNS = ("provenance",)
+
+
+def _catalog_value(row: dict, columns: tuple[str, ...]) -> str:
+    for column in columns:
+        value = row.get(column)
+        if value is not None and str(value).strip():
+            return str(value).strip()
+    return ""
+
+
+def read_cell_catalog(path) -> list[dict]:
+    """The rows of a harvested cell catalog: {subject, cell, name, provenance}.
+
+    A catalog is a CSV whose every row is one harvested cell: the subject
+    it belongs to (a `subject` or `character` column), the cell's picture
+    file (a `file_path`, `cell` or `path` column), and the cell's
+    provenance — an explicit `provenance` column when the catalog carries
+    one, else the row's remaining descriptive columns read together, with
+    the `cell_id` (or `id`) column, when present, leading. `name` is how a
+    report names the cell: its cell id, else its file's name.
+
+    A row missing its subject or its cell file is kept as a row with the
+    gap standing, so the ingest can refuse it by name instead of the
+    reader dropping it silently. A file that is not a catalog at all —
+    no subject column, or no cell column — is refused here, in plain
+    words, as is a file that is not there.
+    """
+    catalog = Path(path)
+    if not catalog.is_file():
+        raise ValueError(f"no catalog at {path}")
+    with catalog.open(newline="", encoding="utf-8-sig") as handle:
+        reader = csv.DictReader(handle)
+        fields = [str(f or "").strip() for f in reader.fieldnames or []]
+        if not any(f in fields for f in _CELL_SUBJECT_COLUMNS):
+            raise ValueError(f"{catalog.name} has no subject column (one of "
+                             f"{', '.join(_CELL_SUBJECT_COLUMNS)}) — it does not "
+                             f"read as a cell catalog")
+        if not any(f in fields for f in _CELL_FILE_COLUMNS):
+            raise ValueError(f"{catalog.name} has no cell column (one of "
+                             f"{', '.join(_CELL_FILE_COLUMNS)}) — it does not "
+                             f"read as a cell catalog")
+        rows = []
+        for raw in reader:
+            row = {str(k or "").strip(): ("" if v is None else str(v).strip())
+                   for k, v in raw.items()}
+            if not any(row.values()):
+                continue  # a blank line in the file is not a cell
+            subject = _catalog_value(row, _CELL_SUBJECT_COLUMNS)
+            cell = _catalog_value(row, _CELL_FILE_COLUMNS)
+            cell_id = _catalog_value(row, _CELL_ID_COLUMNS)
+            provenance = _catalog_value(row, _CELL_PROVENANCE_COLUMNS)
+            if not provenance:
+                known = set(_CELL_SUBJECT_COLUMNS + _CELL_FILE_COLUMNS
+                            + _CELL_ID_COLUMNS + _CELL_PROVENANCE_COLUMNS)
+                described = [row[f] for f in fields
+                             if f not in known and row.get(f)]
+                provenance = ", ".join(part for part in [cell_id, *described] if part)
+            rows.append({"subject": subject, "cell": cell,
+                         "name": cell_id or Path(cell).name or "an unnamed cell",
+                         "provenance": provenance or cell})
+    return rows
+
+
+def ingest_cell_catalog(store: Store, type_id: str, rows: list[dict], base,
+                        by: str | None = None) -> dict:
+    """File a harvested cell catalog into its subjects' ref pools.
+
+    Every row files through `add_ref` — the same path one picture filed
+    by hand takes — loose in the pool, marked `external`, with the row's
+    provenance on the entry. A relative cell path is read as written
+    (against the working folder), then against `base` (the catalog's
+    folder). Returns a
+    report in `lift_facet_refs`' shape: `landed` (subject, cell, the
+    entry's record path), `already` (the same picture, by its bytes —
+    a re-run over the same catalog lands nothing twice, and a cell the
+    pool already holds under any placement is already, never a second
+    entry), and `refused` (subject, cell, the reason in plain words: no
+    such subject, no picture at the path, a row naming no subject or no
+    cell). One refused cell never stops the batch, and nothing refused
+    is filed.
+    """
+    if type_id not in store.game.types:
+        raise ValueError(f"unknown type {type_id!r}")
+    base = Path(base)
+    report: dict = {"type": type_id, "landed": [], "already": [], "refused": []}
+    pooled: dict[str, dict[str, dict]] = {}
+
+    def pool_digests(subject_id: str) -> dict[str, dict] | None:
+        """The subject's pooled pictures by content digest, or None when
+        the store holds no such subject."""
+        if subject_id in pooled:
+            return pooled[subject_id]
+        try:
+            doc = _doc(store, type_id, subject_id)
+        except ValueError:
+            return None
+        by_digest: dict[str, dict] = {}
+        for entry in _refs_of(doc)["pool"]:
+            file = _abs(store, str(entry.get("path") or ""))
+            if file.is_file():
+                by_digest.setdefault(
+                    hashlib.sha256(file.read_bytes()).hexdigest(), entry)
+        pooled[subject_id] = by_digest
+        return by_digest
+
+    for row in rows:
+        subject = str(row.get("subject") or "").strip()
+        cell = str(row.get("cell") or "").strip()
+        name = str(row.get("name") or "").strip() or Path(cell).name or "an unnamed cell"
+
+        def refused(why: str) -> None:
+            report["refused"].append({"subject": subject, "cell": name, "why": why})
+
+        if not subject:
+            refused("the catalog row names no subject")
+            continue
+        if not cell:
+            refused("the catalog row names no cell file")
+            continue
+        digests = pool_digests(subject)
+        if digests is None:
+            refused(f"no subject {subject}")
+            continue
+        source = Path(cell)
+        if not source.is_absolute() and not source.is_file():
+            beside = base / source
+            if beside.is_file():
+                source = beside
+        if not source.is_file():
+            refused(f"no picture at {cell}")
+            continue
+        digest = hashlib.sha256(source.read_bytes()).hexdigest()
+        if digest in digests:
+            report["already"].append({"subject": subject, "cell": name,
+                                      "path": digests[digest]["path"]})
+            continue
+        try:
+            add_ref(store, type_id, subject, str(source), source_kind="external",
+                    provenance=str(row.get("provenance") or "") or None, by=by)
+        except ValueError as exc:
+            refused(str(exc))
+            continue
+        doc = _doc(store, type_id, subject)
+        landed = None
+        for entry in _refs_of(doc)["pool"]:
+            file = _abs(store, str(entry.get("path") or ""))
+            if file.is_file() and hashlib.sha256(file.read_bytes()).hexdigest() == digest:
+                landed = entry
+                break
+        if landed is None:
+            raise ValueError(f"{name} was added but does not read back in "
+                             f"{subject}'s pool")
+        digests[digest] = landed
+        report["landed"].append({"subject": subject, "cell": name,
+                                 "path": landed["path"]})
     return report
 
 
@@ -2180,7 +2373,7 @@ def ref_pool_notes(store: Store) -> list[str]:
         if not pool_dir.is_dir():
             continue
         for path in sorted(pool_dir.iterdir()):
-            if path.is_file() and path.suffix.lower() in PIC_EXTS and _rel(store, path) not in named:
+            if path.is_file() and path.suffix.lower() in REF_EXTS and _rel(store, path) not in named:
                 out.append(f"{doc['type']}/{doc['id']}: {path.name} sits in the pool folder "
                            f"but no ref names it — add it or take it out")
     return out
