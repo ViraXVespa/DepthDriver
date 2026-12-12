@@ -288,10 +288,12 @@ def coverage(doc: dict | None = None, notes_doc: dict | None = None,
     Each row also carries `review_state` — the review standing
     of its current run in the accounting vocabulary (issue #811) —
     and the report carries the `reviews` counts those standings sum
-    to over the headline rows. A workflow row also carries its case's
-    `purpose` — what the case proves, in plain words, where the case
-    declares one (issue #869) — beside its `ask`, so every surface
-    that shows a result can state the intent it is judged against."""
+    to over the headline rows. Every row also carries its case's
+    `purpose` — what the case proves, in plain words (issue #869;
+    every case declares one since issue #1076) — so every surface
+    that shows a result can state the intent it is judged against.
+    An action with no case of its own falls back to its catalog
+    `about`, the only plain-words statement it has."""
     doc = doc if doc is not None else ledger_mod.load()
     notes_doc = notes_doc if notes_doc is not None else {}
     # The code these figures are computed with (issue #833): the
@@ -358,7 +360,8 @@ def coverage(doc: dict | None = None, notes_doc: dict | None = None,
         entry = (doc.get("cases") or {}).get(case.id) if case else None
         actions.append({"id": aid, "label": spec.get("label", aid), "state": state,
                         "case": case.id if case else None, "ask": None,
-                        "purpose": spec.get("about") or None,
+                        "purpose": (case.purpose or None) if case
+                                   else spec.get("about") or None,
                         "entry": entry, "entry_current": _entry_current(case, entry)})
     territory = []
     for case in territory_cases:

@@ -348,11 +348,13 @@ class DerivationTests(unittest.TestCase):
             self.assertNotIn("purpose", case.parts, wid)
         self.assertNotEqual(self.by_id["workflow:klein-base-4b"].purpose,
                             self.by_id["workflow:krea2-turbo"].purpose)
-        # No other workflow case declares one yet: the field exists for
-        # the cases whose point is not plain from their label.
+        # Every workflow case states its purpose from the table now
+        # (issue #1076 completed the pass this test began): no
+        # workflow case is left with the field empty.
         for case in self.cases:
-            if case.kind == "workflow" and case.workflows[0] not in cases_mod._WORKFLOW_PURPOSE:
-                self.assertEqual(case.purpose, "", case.id)
+            if case.kind == "workflow":
+                self.assertIn(case.workflows[0], cases_mod._WORKFLOW_PURPOSE, case.id)
+                self.assertTrue(case.purpose, case.id)
 
     def test_multi_ref_texts_agree_on_the_three_slots(self):
         """The multi-ref cases' texts speak one slot vocabulary
@@ -382,6 +384,71 @@ class DerivationTests(unittest.TestCase):
             # The scenario grades on the term the ask requests.
             self.assertIn("outline and pose", case.scenario, wid)
             self.assertIn("outline and pose", case.purpose, wid)
+
+    def test_every_case_states_what_it_proves(self):
+        """Every derived case carries a plain-words purpose (issue
+        #1076, the Cutter smoke sweep's S9): what the case proves, in
+        the register of the two multi-reference cases whose purposes
+        began the pass. An action case's purpose is the case's own
+        statement, never the catalog's `about` for the action — that
+        text describes the feature, and the sweep caught it standing
+        in for intent (smooth's describes a pipeline that has never
+        run live, while its cases declare proportion gates)."""
+        from depthdriver.core import catalog
+        for case in self.cases:
+            self.assertTrue(case.purpose, case.id)
+            if case.kind == "action":
+                action = case.run["action"]
+                spec = catalog.actions()[action]
+                self.assertNotEqual(case.purpose, spec.get("about") or "", case.id)
+
+    def test_territory_cases_carry_their_own_scenarios(self):
+        """A territory case carries its territory's own scenario and
+        purpose (issue #1076): the action tables are keyed by action
+        alone, so before the fix every territory case read its
+        action's own-case scenario verbatim — generate's scenario
+        asked for the item's potion bottle on territories whose
+        subject and Look name other objects, and biome's asked for a
+        named object where the territory's recipe asks for a seamless
+        texture. A leak of the own-case scenario into a territory
+        case fails here, by name."""
+        for case in self.cases:
+            if case.kind != "action" or "@" not in case.id:
+                continue
+            own = self.by_id[f"action:{case.run['action']}"]
+            self.assertTrue(case.scenario, case.id)
+            self.assertEqual(case.scenario,
+                             cases_mod._TERRITORY_SCENARIO[case.id], case.id)
+            self.assertNotEqual(case.scenario, own.scenario, case.id)
+            self.assertEqual(case.purpose,
+                             cases_mod._TERRITORY_PURPOSE[case.id], case.id)
+            self.assertNotEqual(case.purpose, own.purpose, case.id)
+            territory = case.id.split("@", 1)[1].split("/", 1)[0]
+            self.assertIn(territory, case.scenario, case.id)
+
+    def test_judged_cases_carry_a_scenario(self):
+        """Every case a judge reads carries a written scenario of its
+        own (issue #1076): the report-family actions (review,
+        reference, export, tune, mesh, rig) and the judged workflow
+        cases that lacked one (qwen3-vl-int8, sam3-segment) are named
+        here, and the general rule covers the rest — a judged case
+        with no scenario falls back to the generic scene description
+        in the review pass, which says nothing about what its own
+        result must show."""
+        reviewable = {"picture", "tile", "wang", "guide", "anim", "card",
+                      "mask", "preview", "denoise", "inpaint", "wangmask",
+                      "mesh", "video", "audio", "figure"}
+        report_family = {"report", "describe", "export", "tune",
+                         "mesh-check", "reviewed", "review"}
+        for case in self.cases:
+            if case.judge in reviewable or case.judge in report_family:
+                self.assertTrue(case.scenario, case.id)
+        for case_id in ("action:review", "action:reference", "action:export",
+                        "action:tune", "action:mesh", "action:rig",
+                        "workflow:qwen3-vl-int8", "workflow:sam3-segment"):
+            self.assertTrue(self.by_id[case_id].scenario, case_id)
+            self.assertNotIn("A generated scene", self.by_id[case_id].scenario,
+                             case_id)
 
     def test_no_case_carries_the_retired_strip_judge(self):
         """The `strip` judge key is retired (issue #387): judge_strip
@@ -2695,12 +2762,12 @@ class LedgerCoverageTests(TempDirCase):
         """A workflow row carries its case's purpose beside its ask
         (issue #869), so every surface reading coverage — the Smoke
         page, the MCP read — can state the intent a result is judged
-        against. A case that declares no purpose carries None, the
-        ask's own convention for an absent statement. Action and
-        territory rows carry their catalog action's plain-words
-        `about`, and op rows carry their op's `about` (issue #1042):
-        a name like "Cut into a 2D rig" explains itself nowhere else
-        on the case's face."""
+        against. Every case carries a purpose now (issue #1076), so
+        every row carries its case's own statement: action rows read
+        the action case's purpose — what the case proves — and no
+        longer the catalog's `about` for the action, the feature
+        description issue #1042's rows carried before the purpose
+        pass gave the cases statements of their own."""
         from depthdriver.core import catalog
 
         cov = coverage_mod.coverage({"schema": ledger_mod.SCHEMA, "cases": {}})
@@ -2708,14 +2775,16 @@ class LedgerCoverageTests(TempDirCase):
         self.assertEqual(rows["klein-base-4b"]["purpose"], self.case.purpose)
         krea = next(c for c in self.cases if c.id == "workflow:krea2-turbo")
         self.assertEqual(rows["krea2-turbo"]["purpose"], krea.purpose)
-        self.assertIsNone(rows["qwen-int8"]["purpose"])
+        qwen = next(c for c in self.cases if c.id == "workflow:qwen-int8")
+        self.assertEqual(rows["qwen-int8"]["purpose"], qwen.purpose)
+        self.assertTrue(rows["qwen-int8"]["purpose"])
         actions = {r["id"]: r for r in cov["actions"]}
+        case_by_id = {c.id: c for c in self.cases}
         for aid, spec in catalog.actions().items():
-            self.assertEqual(actions[aid]["purpose"], spec.get("about") or None, aid)
-        self.assertEqual(actions["cutout"]["purpose"],
-                         "Cuts the character's picture into the named parts as "
-                         "full-canvas layers, completing what other parts hid, "
-                         "with the parts data a 2D skeleton needs.")
+            self.assertEqual(actions[aid]["purpose"],
+                             case_by_id[f"action:{aid}"].purpose, aid)
+            self.assertNotEqual(actions[aid]["purpose"], spec.get("about"), aid)
+        self.assertIn("full-canvas layers", actions["cutout"]["purpose"])
         case_by_id = {c.id: c for c in self.cases}
         for row in cov["territory"] + cov["ops"]:
             self.assertEqual(row["purpose"], case_by_id[row["case"]].purpose or None,

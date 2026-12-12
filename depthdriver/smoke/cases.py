@@ -618,11 +618,41 @@ _WORKFLOW_SCENARIO = {
                   "4 frames of the same figure, as the prompt below says. A successful result "
                   "is that strip: the same figure at the same size and in the same position "
                   "in every frame, evenly spaced, on a plain background."),
+    # The review workflow's own case (issue #1076): its judge reads the
+    # model's text answer, so the standard the answer is held to is
+    # stated here, case-facing — the sweep found it stated nowhere.
+    "qwen3-vl-int8": ("A picture-reading test: the setup was given the attached test "
+                      "card — a red square, a blue circle, a yellow triangle and a "
+                      "purple rectangle on a green background — and asked, in the "
+                      "prompt below, which shapes and colours it shows. The result "
+                      "is the model's one-sentence answer. A successful result is "
+                      "an answer that names the four shapes each with its own "
+                      "colour — the red square, the blue circle, the yellow "
+                      "triangle, the purple rectangle — pairing every shape with "
+                      "the colour it actually has; an answer that names shapes "
+                      "and colours without pairing them, or pairs any shape with "
+                      "another shape's colour, has not read the card."),
+    # The segmentation foundation case (issue #1076): the sweep found
+    # it reviewed against the generic scenario instead of a written
+    # standard of its own.
+    "sam3-segment": ("A segmentation test: the setup was given the attached silhouette "
+                     "— a solid standing figure on a plain magenta background — and "
+                     "the words below, naming the part to cut out: the head. A "
+                     "successful result is a mask covering exactly that part of "
+                     "the figure — its head, the topmost part — and nothing else: "
+                     "not the whole figure, not the ground, and not a different "
+                     "part."),
 }
 
-# The action cases' scenarios, by action. Only the actions whose judged
+# The action cases' scenarios, by action. The actions whose judged
 # output the review step judges need one (a picture, or a mesh or sound
-# it shows the model as a picture); the rest are skipped by the step.
+# it shows the model as a picture); the report-judged actions (rig,
+# tune, review, reference, export, mesh) carry one too, so the report
+# their judge reads is held to a stated standard (issue #1076 — the
+# sweep found those cases judged against nothing stated). The rest
+# are skipped by the step and judged exactly, so they need none.
+# A territory case never reads from this table: it carries its own
+# scenario from _TERRITORY_SCENARIO below.
 _ACTION_SCENARIO = {
     "generate": ("A studio generation test: the generate action was asked, through a "
                  "subject's recipe, for the picture the prompt below describes. A "
@@ -758,6 +788,297 @@ _ACTION_SCENARIO = {
                "part present as its own complete layer — including what other parts "
                "hid — with the layers together making the whole character again, "
                "nothing extra and nothing missing."),
+    "turnaround": ("A turnaround-sheet test: the turnaround action asked for one "
+                   "square picture of the subject split into four cells — the same "
+                   "figure from the front, the back, the left and the right — and "
+                   "cut the sheet into the four views, registering each as the "
+                   "subject's picture for that view. A successful result is that "
+                   "sheet: one figure, the same in every cell, whole in each, the "
+                   "four views telling the four sides apart, with no cell empty, "
+                   "doubled or cut off."),
+    # The declared-but-deferred case: it never runs (its declaration
+    # carries the skip and its reason), so this scenario is the
+    # standard its live proof will be judged against when it lands.
+    "preview-run": ("A preview-run test: the preview-run action packs what changed "
+                    "into a copy of the game, runs the copy, and films the changed "
+                    "thing on stage; the person's own game is never touched. A "
+                    "successful result is that film: the changed subject on the "
+                    "game's stage, the change visible in play, and nothing "
+                    "outside the copy altered."),
+    "review": ("A checklist-check test: the review action was given the attached "
+               "picture — a flat silhouette of a standing figure — and the "
+               "isolated checklist: one subject, alone, on a plain ground, with "
+               "nothing else in the picture. The result is the model's own "
+               "verdict. A successful result is a verdict that passes this "
+               "picture: the silhouette is drawn to satisfy the isolated "
+               "checklist, so a verdict that fails it — or that faults the "
+               "picture for things it does not show — is the check misreading "
+               "its subject."),
+    "reference": ("A reference-reading test: the reference action was given the "
+                  "attached picture — a flat silhouette of a standing figure — "
+                  "and asked to write down what it shows; the description is "
+                  "kept on the subject's record. A successful result is a "
+                  "description of what is actually in the picture — one standing "
+                  "figure, its pose and its plain ground — with nothing invented "
+                  "that the picture does not show, and the description stored "
+                  "where the subject's record keeps it."),
+    "export": ("A send-to-the-game test: the export action wrote the subject's "
+               "document for the game, and the result is judged on the file it "
+               "wrote. A successful result is that document, complete: it "
+               "carries the subject's approved work and its record, written "
+               "where the game reads it — nothing approved left out, and "
+               "nothing unapproved written in."),
+    "tune": ("An auto-tune test: the tune action reviewed the attached picture — "
+             "a flat silhouette of a standing figure — against the isolated "
+             "checklist and was to edit it until the checklist passed, within "
+             "two turns. The silhouette is drawn to pass that checklist, so a "
+             "successful result is the loop settling on a pass for this picture "
+             "— on the first review, or after an edit that answers a named "
+             "miss — with the picture still the same subject at the end, not "
+             "a different one tuned into compliance."),
+    "mesh": ("A model-check test: the mesh action was given one built body — the "
+             "strip fixture, a mesh built to pass the mesh checks — on a step "
+             "that lists no proportion measures. The result is the checker's "
+             "own report. A successful result is a report that finds the body "
+             "sound — one clean piece, of the right height — and raises no "
+             "proportion verdict, because this step declares no measures to "
+             "judge proportions against."),
+    "rig": ("A rig-report test: the rig action reported on this machine and this "
+            "subject. The subject here has no kept body, so a successful result "
+            "is a report that says so plainly — there is nothing to rig — and "
+            "states whether an external auto-rigger could run on this machine. "
+            "A report that claims a rig was built, or that fails to answer "
+            "either question, is a wrong result."),
+}
+
+# The territory cases' scenarios, by case id. A territory case runs
+# its action on another type's recipe and step, and what it proves is
+# that territory's own flow — so it carries a scenario written for its
+# territory, never the action's own-case scenario above (issue #1076,
+# the Cutter sweep's S9: keyed by action alone, the own-case scenario
+# was inherited verbatim, and generate's contradicted two of its
+# territories outright — a hall built from an approved view is not "the
+# named object on a plain background", and a seamless texture is not a
+# named object at all — while smooth's said only half of what its
+# cases declare). Every territory case in smoke.yaml has an entry
+# here; the derivation reads this table for a territory id and the
+# tests pin that no territory case falls back to the own-case text.
+_TERRITORY_SCENARIO = {
+    "action:generate@customization/piece": (
+        "A studio generation test on the customization type's piece step: the "
+        "generate action was asked, through the piece recipe, for a spread of "
+        "four variants of the piece the step's notes describe — a straight "
+        "nose, medium bridge, drawn to sit on the face's front view — and the "
+        "best variant is picked and approved. A successful result is a spread "
+        "in which at least one variant clearly draws that piece as described, "
+        "and the picked variant is that drawing — not a blank field or an "
+        "unrelated picture carried through the pick."),
+    "action:generate@building/views": (
+        "A building-views test: the setup first made the building's outside "
+        "view — a timber gatehouse with a steep shingled roof and a stone "
+        "step, seen straight on from the lane — and approved its picture. The "
+        "judged run made the hall from that approved picture, through the "
+        "views table's declared link, so the case proves the link, not two "
+        "separate pictures. A successful result is the hall the outside view "
+        "promises: the same gatehouse's inside — timber walls, a long bench, "
+        "a lantern on a hook by the door — recognisably the interior of the "
+        "building the setup drew, not a different building's room."),
+    "action:generate@story-scene/panels": (
+        "A story-scene panels test: the setup made the plain establishing "
+        "panel — a stone gatehouse at dawn, the road empty, mist on the "
+        "fields — and the judged run made the threshold panel's behind layer: "
+        "the gatehouse doorway from inside, lamplight spilling out onto the "
+        "step. The behind layer is the scene art the game places the "
+        "character into, and the panel declares the character's slot. A "
+        "successful result is that behind layer as described, with the "
+        "slot's place in the frame left clear — no figure drawn into the "
+        "slot, and nothing in the scene the panel does not name."),
+    "action:generate@decoration/art": (
+        "A studio generation test on the decoration type's art step: the "
+        "generate action was asked, through the decoration type's own "
+        "recipe, for the picture the prompt below describes — a wooden "
+        "barrel bound with two iron hoops. A successful result is one clear "
+        "picture of exactly that object, on a plain background, with "
+        "nothing extra in the picture."),
+    "action:generate@projectile/art": (
+        "A studio generation test on the projectile type's art step: the "
+        "generate action was asked, through the projectile type's own "
+        "recipe, for the picture the prompt below describes — a glowing "
+        "blue energy bolt with a bright core and a short sparkling trail. A "
+        "successful result is one clear picture of exactly that object, on "
+        "a plain background, with nothing extra in the picture."),
+    "action:generate@resource/art": (
+        "A studio generation test on the resource type's art step: the "
+        "generate action was asked, through the resource type's own "
+        "recipe, for the picture the prompt below describes — a rocky "
+        "outcrop veined with copper ore. A successful result is one clear "
+        "picture of exactly that object, on a plain background, with "
+        "nothing extra in the picture."),
+    "action:generate@ui/art": (
+        "A studio generation test on the ui type's art step: the generate "
+        "action was asked, through the ui type's own recipe, for the "
+        "picture the prompt below describes — a rectangular wooden panel "
+        "with carved corners and a small brass name plate. A successful "
+        "result is one clear picture of exactly that object, on a plain "
+        "background, with nothing extra in the picture."),
+    "action:generate@biome/art": (
+        "A studio generation test on the biome type's art step: the "
+        "generate action was asked, through the biome type's own recipe, "
+        "for one seamless texture — the floor tile the case pins the "
+        "step's tiles field to; the step carries no Look naming an object. "
+        "A successful result is that material filling the whole picture, "
+        "edge to edge, even and clean — no object, no border, and no "
+        "visible seam, streak or defect. A picture of a named object on a "
+        "plain background is the wrong result here, however well drawn."),
+    "action:rig@character/animation": (
+        "A rig test in the rig action's pipeline home, the character type's "
+        "animation step: the walk there built the subject's body the way a "
+        "person does — a still generated and approved as the front view, "
+        "the body built and its mesh approved — and the rig action rigged "
+        "that kept body into the posed blend the animate action renders "
+        "from. The result is the rig's report. A successful result is a "
+        "report of a real rigging: the walk skeleton fitted to the body and "
+        "skinned, by whichever weights the report names, the mesh proven "
+        "to follow the bones, and the build's measurements recorded beside "
+        "the machine probe — not the bare probe the action's own case "
+        "settles for."),
+    "action:edit@character/model": (
+        "A studio mesh-edit test on the character type's model step: the "
+        "edit action drew the change the prompt below names on the "
+        "subject's whole-body picture, then refined a copy of its "
+        "three-dimensional body with the direct3d refiner — the refiner "
+        "this case names, not the default — to match. The attached results "
+        "are that refined body drawn in plain grey clay from the front "
+        "three-quarter and from four sides — front, left, back and above "
+        "— with no colour or texture, because what is being judged is the "
+        "body's shape. "
+        + _CLAY_VIEWS_NOTE +
+        " A successful result is one coherent solid body, the same figure "
+        "the picture showed, complete, with no missing parts, no extra "
+        "bodies, and no collapsed or melted geometry."),
+    "action:body@npc/body": (
+        "A studio body-building test on the npc type's body step: the body "
+        "action built a three-dimensional body for an npc subject from its "
+        "approved picture, the attached reference. The attached results are "
+        "that body drawn in plain grey clay from the front three-quarter "
+        "and from four sides — front, left, back and above — with no colour "
+        "or texture, because what is being judged is the body's shape. "
+        + _CLAY_VIEWS_NOTE +
+        " A successful result is one coherent solid body matching the "
+        "reference subject's form and proportions, complete, with no "
+        "missing parts, no extra bodies, and no collapsed or melted "
+        "geometry — carried by the npc type's own recipe and step wiring, "
+        "which is what this case exists to prove."),
+    "action:body@enemy/model": (
+        "A studio body-building test on the enemy type's model step: the "
+        "body action built a three-dimensional body for an enemy subject "
+        "from its approved picture, the attached reference. The attached "
+        "results are that body drawn in plain grey clay from the front "
+        "three-quarter and from four sides — front, left, back and above — "
+        "with no colour or texture, because what is being judged is the "
+        "body's shape. "
+        + _CLAY_VIEWS_NOTE +
+        " A successful result is one coherent solid body matching the "
+        "reference subject's form and proportions, complete, with no "
+        "missing parts, no extra bodies, and no collapsed or melted "
+        "geometry — carried by the enemy type's own recipe and step "
+        "wiring, which is what this case exists to prove."),
+    "action:body@sub-boss/model": (
+        "A studio body-building test on the sub-boss type's model step: "
+        "the body action built a three-dimensional body for a sub-boss "
+        "subject from its approved picture, the attached reference. The "
+        "attached results are that body drawn in plain grey clay from the "
+        "front three-quarter and from four sides — front, left, back and "
+        "above — with no colour or texture, because what is being judged "
+        "is the body's shape. "
+        + _CLAY_VIEWS_NOTE +
+        " A successful result is one coherent solid body matching the "
+        "reference subject's form and proportions, complete, with no "
+        "missing parts, no extra bodies, and no collapsed or melted "
+        "geometry — carried by the sub-boss type's own recipe and step "
+        "wiring, which is what this case exists to prove."),
+    "action:body@boss/model": (
+        "A studio body-building test on the boss type's model step: the "
+        "body action built a three-dimensional body for a boss subject "
+        "from its approved picture, the attached reference. The attached "
+        "results are that body drawn in plain grey clay from the front "
+        "three-quarter and from four sides — front, left, back and above — "
+        "with no colour or texture, because what is being judged is the "
+        "body's shape. "
+        + _CLAY_VIEWS_NOTE +
+        " A successful result is one coherent solid body matching the "
+        "reference subject's form and proportions, complete, with no "
+        "missing parts, no extra bodies, and no collapsed or melted "
+        "geometry — carried by the boss type's own recipe and step "
+        "wiring, which is what this case exists to prove."),
+    "action:body@character/model": (
+        "A studio body-building test on the character type's model step, "
+        "on the body action's multi-view axis: the body action built a "
+        "three-dimensional body from four pictures of one figure — front, "
+        "left, back and right, the attached references — wired into the "
+        "multi-view workflow, where every other body case builds from the "
+        "single front picture. The attached results are that body drawn "
+        "in plain grey clay from the front three-quarter and from four "
+        "sides — front, left, back and above — with no colour or texture, "
+        "because what is being judged is the body's shape. "
+        + _CLAY_VIEWS_NOTE +
+        " A successful result is one coherent solid body matching the "
+        "figure the four views show, the same body from every side, "
+        "complete, with no missing parts, no extra bodies, and no "
+        "collapsed or melted geometry."),
+    "action:smooth@npc/body": (
+        "A studio mesh-smoothing test on the npc type's body step: the "
+        "smooth action tuned its view pictures against the subject's "
+        "declared proportion gates and smoothed the subject's existing "
+        "three-dimensional body. The attached results are the smoothed "
+        "body drawn in plain grey clay from the front three-quarter and "
+        "from four sides — front, left, back and above — with no colour or "
+        "texture, because what is being judged is the body's shape. "
+        + _CLAY_VIEWS_NOTE +
+        " A successful result is the same body with a cleaner, more even "
+        "shape — its form and proportions kept inside the declared bands, "
+        "nothing melted away, pinched or collapsed — carried by the npc "
+        "type's own recipe, whose views block this case exists to run."),
+    "action:smooth@enemy/model": (
+        "A studio mesh-smoothing test on the enemy type's model step: the "
+        "smooth action tuned its view pictures against the subject's "
+        "declared proportion gates and smoothed the subject's existing "
+        "three-dimensional body. The attached results are the smoothed "
+        "body drawn in plain grey clay from the front three-quarter and "
+        "from four sides — front, left, back and above — with no colour or "
+        "texture, because what is being judged is the body's shape. "
+        + _CLAY_VIEWS_NOTE +
+        " A successful result is the same body with a cleaner, more even "
+        "shape — its form and proportions kept inside the declared bands, "
+        "nothing melted away, pinched or collapsed — carried by the enemy "
+        "type's own recipe, whose views block this case exists to run."),
+    "action:smooth@sub-boss/model": (
+        "A studio mesh-smoothing test on the sub-boss type's model step: "
+        "the smooth action tuned its view pictures against the subject's "
+        "declared proportion gates and smoothed the subject's existing "
+        "three-dimensional body. The attached results are the smoothed "
+        "body drawn in plain grey clay from the front three-quarter and "
+        "from four sides — front, left, back and above — with no colour or "
+        "texture, because what is being judged is the body's shape. "
+        + _CLAY_VIEWS_NOTE +
+        " A successful result is the same body with a cleaner, more even "
+        "shape — its form and proportions kept inside the declared bands, "
+        "nothing melted away, pinched or collapsed — carried by the "
+        "sub-boss type's own recipe, whose views block this case exists "
+        "to run."),
+    "action:smooth@boss/model": (
+        "A studio mesh-smoothing test on the boss type's model step: the "
+        "smooth action tuned its view pictures against the subject's "
+        "declared proportion gates and smoothed the subject's existing "
+        "three-dimensional body. The attached results are the smoothed "
+        "body drawn in plain grey clay from the front three-quarter and "
+        "from four sides — front, left, back and above — with no colour or "
+        "texture, because what is being judged is the body's shape. "
+        + _CLAY_VIEWS_NOTE +
+        " A successful result is the same body with a cleaner, more even "
+        "shape — its form and proportions kept inside the declared bands, "
+        "nothing melted away, pinched or collapsed — carried by the boss "
+        "type's own recipe, whose views block this case exists to run."),
 }
 
 # ---- what a case proves, in plain words -----------------------------------------
@@ -769,13 +1090,18 @@ _ACTION_SCENARIO = {
 # labels alone do not state one (Vira's flag, 2026-12-09, on the two
 # multi-reference cases: "I'm not sure what this test is supposed to
 # accomplish/check by giving a model unrelated images and no
-# discernable info…"). So a case whose point is not plain from its
-# label carries a purpose here, as data, beside the scenarios. It is
-# reader material, not run material — like the scenario, it is
-# deliberately NOT part of a case's fingerprint: rewording a purpose
-# does not stale a run. Coverage carries it on the case's row, and the
-# Smoke page shows it on the case's face, so the statement stands
-# wherever the result is reviewed.
+# discernable info…"). Every case carries a purpose here, as data,
+# beside the scenarios (issue #1076: the pass that began with the two
+# multi-reference cases is complete — a case's purpose states what
+# the case proves, never what its feature does, so the action cases
+# read theirs from _ACTION_PURPOSE below, not from the catalog's
+# `about`, which describes the feature and was the substitute the
+# sweep caught standing in for intent). It is reader material, not
+# run material — like the scenario, it is deliberately NOT part of a
+# case's fingerprint: rewording a purpose does not stale a run.
+# Coverage carries it on the case's row, and the Smoke page shows it
+# on the case's face, so the statement stands wherever the result is
+# reviewed.
 
 _WORKFLOW_PURPOSE = {
     "klein-base-4b": ("This case proves that the Flux 2 Klein workflow's reference "
@@ -812,6 +1138,585 @@ _WORKFLOW_PURPOSE = {
                     "in and the run quietly became text-only. That drop is the "
                     "failure this case was rebuilt to catch: it once ran labelled "
                     "multi-reference while feeding no references at all."),
+    "qwen-int8": ("This case proves the Qwen int8 still workflow draws the named "
+                  "object from words alone. It takes in the bottle prompt — a single "
+                  "red glass potion bottle with a round body and a cork stopper, "
+                  "centred, on a plain white background — and the result is right "
+                  "when the picture is that bottle and nothing else. It is wrong "
+                  "when the object is a different one, is missing, or the picture "
+                  "carries the extras the ask's negative names."),
+    "qwen-bf16": ("This case proves the Qwen bf16 still workflow — the same "
+                  "workflow at full precision — draws the named object from words "
+                  "alone. It takes in the bottle prompt, and the result is right "
+                  "when the picture is that bottle, centred on a plain white "
+                  "background, and nothing else. It is wrong when the object is a "
+                  "different one, is missing, or the picture carries extras."),
+    "qwen-int8-edit": ("This case proves the Qwen int8 edit workflow makes exactly "
+                       "the one named change to the test card: the blue circle "
+                       "becomes yellow, and the red square, the yellow triangle, "
+                       "the purple rectangle and the green background stay exactly "
+                       "as they were. It is wrong when the named change is missing, "
+                       "or when anything else on the card moves, changes colour or "
+                       "is redrawn."),
+    "qwen-bf16-edit": ("This case proves the Qwen bf16 edit workflow — the same "
+                       "edit at full precision — makes exactly the one named change "
+                       "to the test card: the blue circle becomes yellow, and "
+                       "everything else on the card stays exactly as it was. It is "
+                       "wrong when the named change is missing, or when anything "
+                       "else moves, changes colour or is redrawn."),
+    "klein-base-4b-edit": ("This case proves the Flux 2 Klein edit workflow makes "
+                           "exactly the one named change to the test card: the blue "
+                           "circle becomes yellow, and everything else on the card "
+                           "stays exactly as it was. It is wrong when the named "
+                           "change is missing, or when anything else moves, changes "
+                           "colour or is redrawn."),
+    "flux3-klein": ("This case proves the Flux 3 Klein still workflow produces the "
+                    "picture its prompt names, prompt upsampler and all. It takes "
+                    "in the bottle prompt, which the workflow's own upsampler "
+                    "expands before generation; the result is right when the "
+                    "picture shows that bottle — the upsampler's added detail "
+                    "filling the scene out — and wrong when the named object is "
+                    "absent or anything in the picture contradicts it."),
+    "flux3-klein-edit": ("This case proves the Flux 3 Klein edit workflow makes the "
+                         "one named change to the test card — the blue circle "
+                         "becomes yellow — through a redraw: the setup redraws "
+                         "from the card as a reference, with its upsampler "
+                         "expanding the instruction first. The result is right "
+                         "when the card comes back recognisably the same card "
+                         "with exactly that change; it is wrong when the change "
+                         "is missing or the rest of the card is no longer itself."),
+    "zimage-turbo": ("This case proves the Z-Image Turbo workflow's composition "
+                     "control holds a generation to its control picture. It takes "
+                     "in the silhouette as the control and a description of the "
+                     "figure it draws; the result is right when the finished "
+                     "drawing keeps the control's pose and placement, and wrong "
+                     "when the figure's pose drifts from the control or the "
+                     "control is ignored."),
+    "zimage-turbo-edit": ("This case proves the Z-Image Turbo edit workflow makes "
+                          "exactly the one named change to the test card: the blue "
+                          "circle becomes yellow, and everything else on the card "
+                          "stays exactly as it was. It is wrong when the named "
+                          "change is missing, or when anything else moves, changes "
+                          "colour or is redrawn."),
+    "krea2-turbo-edit": ("This case proves Krea 2 Turbo's reference generation "
+                         "preserves the figure it is given while dressing it. It "
+                         "takes in the silhouette — one arm raised, the other "
+                         "lowered — and asks for that same figure wearing a long "
+                         "red cloak. The result is right when the figure is "
+                         "unchanged in pose, proportions and placement under the "
+                         "cloak; it is wrong when the pose or proportions change, "
+                         "or the cloak is missing."),
+    "sdxl": ("This case proves the SDXL still workflow follows the reference it is "
+             "steered by. It takes in the test card through IPAdapter and a prompt "
+             "naming the card's four shapes; the result is right when the picture "
+             "is those shapes in their colours on the green background, in the "
+             "reference's flat, bold manner. It is wrong when the reference is "
+             "ignored — a free invention in another manner — or the shapes or "
+             "colours differ from the card's."),
+    "sdxl-turbo": ("This case proves the SDXL Turbo still workflow follows the "
+                   "reference it is steered by, at turbo speed. It takes in the "
+                   "test card through IPAdapter and a prompt naming the card's "
+                   "four shapes; the result is right when the picture is those "
+                   "shapes in their colours, in the reference's flat, bold manner, "
+                   "and wrong when the reference is ignored or the shapes or "
+                   "colours differ from the card's."),
+    "sd15": ("This case proves the SD 1.5 still workflow follows the reference it "
+             "is steered by. It takes in the test card through IPAdapter and a "
+             "prompt naming the card's four shapes; the result is right when the "
+             "picture is those shapes in their colours on the green background, "
+             "in the reference's flat, bold manner. It is wrong when the reference "
+             "is ignored or the shapes or colours differ from the card's."),
+    "sdxl-edit": ("This case proves the SDXL edit workflow repaints the test card "
+                  "from a description of the card itself — these workflows "
+                  "describe their target instead of following an edit instruction. "
+                  "The result is right when the picture is the described card: the "
+                  "four named shapes in their named colours on the green "
+                  "background, flat and clean. It is wrong when a shape, a colour "
+                  "or the background differs, or anything extra appears."),
+    "sd15-edit": ("This case proves the SD 1.5 edit workflow repaints the test "
+                  "card from a description of the card itself, at the size that "
+                  "model works at. The result is right when the picture is the "
+                  "described card — the four named shapes in their named colours "
+                  "on the green background — and wrong when a shape, a colour or "
+                  "the background differs, or anything extra appears."),
+    "sd3-edit": ("This case proves the SD3 edit workflow repaints the test card "
+                 "from a description of the card itself. The result is right when "
+                 "the picture is the described card: the four named shapes in "
+                 "their named colours on the green background, flat and clean. It "
+                 "is wrong when a shape, a colour or the background differs, or "
+                 "anything extra appears."),
+    "sd3": ("This case proves the SD3 still workflow draws the named object from "
+            "words alone. It takes in the bottle prompt, and the result is right "
+            "when the picture is that bottle, centred on a plain white "
+            "background, and nothing else. It is wrong when the object is a "
+            "different one, is missing, or the picture carries extras."),
+    "proportion-fix": ("This case proves the proportion-fix workflow fills a "
+                       "masked centre with the plain background around it and "
+                       "nothing else. It takes in the test card with its centre "
+                       "masked out; the result is right when the card is whole "
+                       "again — the centre plain green, the four shapes "
+                       "untouched — and wrong when the fill invents content or "
+                       "disturbs a shape."),
+    "qwen3-vl-int8": ("This case proves the Qwen3 VL workflow can read a picture "
+                      "it is shown. It takes in the test card and the question "
+                      "below — which shapes and colours does it show — and the "
+                      "result is right when its one-sentence answer names the "
+                      "four shapes each with its own colour. It is wrong when it "
+                      "misnames a shape or a colour, pairs a shape with another "
+                      "shape's colour, or answers about a picture it was not "
+                      "shown."),
+    "hunyuan-2.1": ("This case proves the Hunyuan 2.1 mesh workflow builds a "
+                    "coherent body from one reference picture. It takes in the "
+                    "silhouette, and the result is right when the clay views show "
+                    "one solid body of that figure's form and proportions. It is "
+                    "wrong when the body is incomplete, doubled, or collapsed or "
+                    "melted in any view."),
+    "hunyuan-2.0-mv": ("This case proves the Hunyuan 2.0 multi-view mesh workflow "
+                       "builds one body from four views of the same figure — "
+                       "front, left, back and right. The result is right when the "
+                       "clay views show one coherent body, the same body from "
+                       "every side; it is wrong when the views are stitched into "
+                       "a doubled, twisted or collapsed body."),
+    "hunyuan-2.0-mv-turbo": ("This case proves the Hunyuan 2.0 multi-view turbo "
+                             "workflow builds one body from four views of the same "
+                             "figure — front, left, back and right — at its "
+                             "turbo setting. The result is right when the clay "
+                             "views show one coherent body, the same from every "
+                             "side; it is wrong when the body comes back doubled, "
+                             "twisted or collapsed."),
+    "pixal3d-mv": ("This case proves the Pixal3D multi-view mesh workflow builds "
+                   "one body from four views of the same figure — front, left, "
+                   "back and right. The result is right when the clay views show "
+                   "one coherent body, the same body from every side; it is "
+                   "wrong when the views are stitched into a doubled, twisted or "
+                   "collapsed body."),
+    "hi3d-int8": ("This case proves the Hi3D int8 mesh workflow builds a coherent "
+                  "body from one reference picture. It takes in the silhouette, "
+                  "and the result is right when the clay views show one solid "
+                  "body of that figure's form and proportions. It is wrong when "
+                  "the body is incomplete, doubled, or collapsed or melted in "
+                  "any view."),
+    "direct3d-v3-1536": ("This case proves the Direct3D mesh workflow, at its "
+                         "1536 size, builds a coherent body from one reference "
+                         "picture. It takes in the silhouette, and the result is "
+                         "right when the clay views show one solid body of that "
+                         "figure's form and proportions. It is wrong when the "
+                         "body is incomplete, doubled, or collapsed or melted in "
+                         "any view."),
+    "scunet-denoise": ("This case proves the SCUNet denoise workflow cleans a "
+                       "noised picture without redrawing it. It takes in the "
+                       "noised test card — the workflow takes no text prompt — "
+                       "and the result is right when the same card comes back "
+                       "clean and sharp, its shapes, colours and places "
+                       "unchanged. It is wrong when anything is redrawn, moved "
+                       "or recoloured under the cleaning."),
+    "tile-seamless": ("This case proves the tile workflow makes a genuinely "
+                      "seamless texture. It takes in the ask for a seamless "
+                      "grass texture filling the whole frame; the result is "
+                      "right when the material runs edge to edge, even and "
+                      "clean, with no seam, streak or defect that would show "
+                      "when the texture repeats. It is wrong when an object or "
+                      "a border appears, or the join would show."),
+    "wang-masked-edit": ("This case proves the wang masked-edit workflow blends "
+                         "two materials into one seamless transition. It takes "
+                         "in the grass and stone pictures and a mask; the "
+                         "result is right when the two surfaces meet in a soft, "
+                         "gradual join with no hard edge and no leftover mask "
+                         "shape. It is wrong when the join is a hard line, or "
+                         "one material swallows the other."),
+    "frames-2d": ("This case proves the frames-2d workflow draws an animation "
+                  "strip that holds together as one figure in motion. It takes "
+                  "in the guide and asks for one horizontal strip of four "
+                  "frames; the result is right when every frame shows the same "
+                  "figure at the same size and in the same position, evenly "
+                  "spaced. It is wrong when the figure changes size, drifts, "
+                  "or is a different figure in any frame."),
+    "guide-redraw": ("This case proves the guide-redraw workflow turns a guide "
+                     "into a finished drawing that keeps the guide. It takes in "
+                     "the flat silhouette guide and the description below; the "
+                     "result is right when the drawing is that figure in that "
+                     "pose, keeping the guide's outline and proportions. It is "
+                     "wrong when the pose or proportions leave the guide."),
+    "wan2.2-ti2v-5b": ("This case proves the Wan 2.2 video workflow animates the "
+                       "first frame's subject without breaking it. It takes in "
+                       "the silhouette as the first frame and the walk-in-place "
+                       "ask; the result is right when the sampled frames show "
+                       "that subject walking in place, centred and whole in "
+                       "every one. It is wrong when the subject morphs into a "
+                       "different one, melts, or frames come back blank."),
+    "stable-audio-3": ("This case proves the Stable Audio workflow makes the "
+                       "sound it is asked for. It takes in the door ask — a "
+                       "short wooden door creak, then a soft thud — and the "
+                       "result is judged on the drawn sound, since it cannot be "
+                       "listened to here: right when a sound is really there "
+                       "with a shape plausible for that cue, beginning, "
+                       "sounding and ending within its length. It is wrong "
+                       "when the result is silence, a flat clipped block of "
+                       "noise, or a stub."),
+    "ace-step-1.5-turbo": ("This case proves the ACE-Step workflow makes the "
+                           "piece of music it is asked for. It takes in the "
+                           "ambient ask in the tags words that model reads, "
+                           "at a musical length; the result is right when the "
+                           "drawn sound is a filled, even piece that begins, "
+                           "sounds and ends within its length. It is wrong "
+                           "when it is silence, a stub, or a flat clipped "
+                           "block."),
+    "sam3-segment": ("This case proves the SAM3 segmentation workflow cuts out "
+                     "the part it is named. It takes in the silhouette and the "
+                     "words 'the head'; the result is right when the mask "
+                     "covers exactly the figure's head — the topmost part — "
+                     "and wrong when the mask covers the whole figure, the "
+                     "ground, or a different part. This is the cutout "
+                     "pipeline's foundation case: every later cut stands on "
+                     "the mask meaning what it names."),
+}
+
+# The action cases' purposes, by action: what each action's own case
+# proves. (The catalog's `about` for the action is not read here any
+# more: it describes what the feature does, and the sweep found it
+# standing in for what the case proves — smooth's `about` describes
+# the make-pictures-then-build pipeline and confesses it has never
+# run live, while its cases declare proportion gates and are judged
+# on a smoothed body.)
+_ACTION_PURPOSE = {
+    "generate": ("This case proves the generate action, driven through a "
+                 "subject's recipe, produces the picture the step's description "
+                 "asks for: the item's red glass potion bottle with a round body "
+                 "and a cork stopper, named in the subject's Look so the "
+                 "composed prompt a run records names a concrete thing. It is "
+                 "wrong when the picture is a different object, or the recipe "
+                 "path fails to compose the ask at all."),
+    "icon": ("This case proves the icon action makes the subject's inventory "
+             "icon: the red glass potion bottle, centred and readable at small "
+             "size. It is wrong when the icon is unreadable at the size it "
+             "will be used at, or shows a different object."),
+    "variant": ("This case proves the variant action makes exactly the named "
+                "change on an approved picture: the test card's blue circle "
+                "becomes yellow, made exactly by the SD repaint's colour "
+                "mechanism, and nothing else on the card changes. It is wrong "
+                "when any other region of the card moves or changes colour."),
+    "tile": ("This case proves the tile action generates a step's materials "
+             "and makes them seamless: the smoke grass floor and the smoke "
+             "stone path, each declared seamless. It is wrong when a seam "
+             "shows in either material, or a material is not what its tile "
+             "names."),
+    "wang": ("This case proves the wang action builds a corner tileset "
+             "joining two materials — the smoke grass and the smoke stone "
+             "the setup's tile runs made and approved first. It is wrong "
+             "when the transitions where the materials meet blur, mix the "
+             "patches up, or break a tile."),
+    "body": ("This case proves the body action builds a three-dimensional "
+             "body from an approved front picture, on the character type, "
+             "under the proportion gates the case itself declares. It is "
+             "wrong when the build falls outside the declared bands, or the "
+             "mesh keep rules drop or double the body."),
+    "sound": ("This case proves the sound action makes the named cue through "
+              "a subject's recipe: a short wooden door creak, then a soft "
+              "thud, for the heavy wooden door in the subject's Look. The "
+              "audio judge is existence and size by design, so the case "
+              "proves the cue comes back as a real sound file of a plausible "
+              "length — it is wrong when nothing, or a stub, comes back."),
+    "preview": ("This case proves the preview action pairs a subject's two "
+                "newest approved pictures into the one before-and-after sheet: "
+                "the older captioned Before on the left, the newer captioned "
+                "After on the right. It is wrong when the sheet is not exactly "
+                "that pair under their captions."),
+    "smooth": ("This case proves the smooth action takes a subject's "
+               "existing three-dimensional body and returns the same body "
+               "cleaner: its view pictures tuned against the proportion "
+               "gates the case declares, its form and proportions kept "
+               "inside those bands. It is wrong when the smoothed body "
+               "drifts out of band, or smoothing melts, pinches or "
+               "collapses part of it away."),
+    "turnaround": ("This case proves the turnaround action makes the four "
+                   "body pictures in one sheet run — the body recipe's "
+                   "sheet composition — and registers each cut view as the "
+                   "subject's picture for that view. It is wrong when a "
+                   "view is missing, doubled, cut off, or not the same "
+                   "figure as the other three."),
+    "flatanim": ("This case proves the flatanim action makes a strip of "
+                 "frames of the named effect — a burst of glowing blue "
+                 "sparks, from the subject's approved picture of it — "
+                 "consistent from frame to frame. It is wrong when the "
+                 "frames disagree with each other, or the strip animates a "
+                 "different effect."),
+    "cutout": ("This case proves the cutout action cuts a character's "
+               "approved picture into the named parts — back arm, torso, "
+               "head, front arm — as full-canvas layers, completing what "
+               "other parts hid, with the parts data a 2D skeleton needs. "
+               "It is wrong when a named part is missing or incomplete, or "
+               "the stacked layers do not make the whole character again."),
+    "i2v": ("This case proves the i2v action prepares a video seed from the "
+            "body step's approved front still — the picture and description "
+            "for the walk clip — without changing the subject. It is wrong "
+            "when the seed's subject or pose differs from the approved "
+            "still it was prepared from."),
+    "pixel": ("This case proves the pixel operation shrinks a picture to "
+              "game size and keeps its colours clean: it feeds the "
+              "silhouette fixture and is judged on the operation's own "
+              "effect. It is wrong when the shrunk picture blends colours "
+              "the source does not have, or loses the figure."),
+    "frame": ("This case proves the frame operation centres a picture and "
+              "trims its empty edges, writing the named output: it feeds "
+              "the guide fixture. It is wrong when the figure is off-centre "
+              "in the result, or the trim cuts into the figure or leaves "
+              "the empty edges on."),
+    "majority-vote": ("This case proves majority-vote downscales flat art "
+                      "with no blended colours: each output cell takes the "
+                      "majority colour of its supersampled source block. It "
+                      "feeds the blocks fixture, and the speckle the judge "
+                      "expects is derived from that fixture — it is wrong "
+                      "when a cell takes a colour its block does not "
+                      "majority-hold."),
+    "palette-snap": ("This case proves palette-snap repaints a picture "
+                     "using only the style-lock palette the case sets: it "
+                     "feeds the test card against a seven-colour lock. It "
+                     "is wrong when the result carries a colour outside the "
+                     "lock, or the card's shapes are lost in the repaint."),
+    "unfake": ("This case proves unfake recovers fake pixel art's true "
+               "native grid — one real pixel per cell — from the fake "
+               "fixture the case feeds. It is wrong when the rebuilt "
+               "picture's grid is not the fixture's true grid, or cells "
+               "blend across it."),
+    "lone-cleanup": ("This case proves lone-cleanup repaints exactly the "
+                     "lone pixels and spares the high-contrast detail: it "
+                     "feeds the speckled fixture, whose planted strays and "
+                     "spared pixels the judge counts by name. It is wrong "
+                     "when a planted stray survives, or a spared detail "
+                     "pixel is repainted."),
+    "outline": ("This case proves the outline operation draws its derived "
+                "outline ring — the picture's dominant saturated hue, made "
+                "very dark — around the guide fixture's figure. It is "
+                "wrong when the ring's colour is not the derived one, or "
+                "the ring is missing or broken."),
+    "shade-steps": ("This case proves shade-steps emits one darker and one "
+                    "lighter step per colour the picture uses, and makes "
+                    "the lighter-step picture: it feeds the tones fixture. "
+                    "It is wrong when a colour's step is missing, or a "
+                    "step is not a step of its colour."),
+    "normal-map": ("This case proves normal-map derives a normal map from "
+                   "the picture itself — the guide fixture — so 2D lights "
+                   "can shade it. It is wrong when the map does not follow "
+                   "the picture's own shapes, or is not a normal map of "
+                   "this picture at all."),
+    "material-maps": ("This case proves material-maps derives the normal "
+                      "map's companions from the picture itself — a height "
+                      "map, a roughness map and an emissive map — plus a "
+                      "lit preview of the sprite, from the guide fixture. "
+                      "It is wrong when a companion does not follow the "
+                      "picture, or the preview does not light it."),
+    "correct": ("This case proves correct turns what a check missed into "
+                "prompt changes: the seeded review names the starter "
+                "checks' magenta miss on the isolated role, and the case "
+                "holds the patched copy of the saved workflow to the "
+                "gains — the flat magenta background in the prompt, the "
+                "scenery words in the negative. It is wrong when either "
+                "gain is missing from the patched copy."),
+    "proportion": ("This case proves proportion measures a picture against "
+                   "the gates the case itself declares — the silhouette "
+                   "fixture against the head and aspect ranges in its "
+                   "data — and reports the measures faithfully. It is "
+                   "wrong when the reported measures are not the "
+                   "silhouette's, or a gate is applied that the case did "
+                   "not declare."),
+    "animate": ("This case proves animate renders the walk clip of the "
+                "block mannequin — the plain clay figure a subject without "
+                "a posed model is animated with — for every facing. It is "
+                "wrong when a facing's figure breaks, changes between "
+                "frames, or a facing is missing."),
+    "keyframes": ("This case proves keyframes picks the three reference "
+                  "frames it promises from a walk clip — the first, a "
+                  "middle one, and the one most different from the first — "
+                  "reading the clip the setup's animate run of the same "
+                  "name left on disk. It is wrong when a picked frame is "
+                  "not from that clip, or the three are not the spread "
+                  "named."),
+    "sheet": ("This case proves sheet packs an approved walk clip's frames "
+              "into one sheet for the game: every cell holding the whole "
+              "figure at the same size, in order. It is wrong when a cell "
+              "is empty, doubled or cut off, or a frame is missing."),
+    "rig": ("This case proves the rig action's report path: the report "
+            "comes back, and answers both of its questions — whether an "
+            "external auto-rigger can run on this machine, and, this "
+            "subject having no kept body, that there is nothing to rig. A "
+            "blocked rigger is a report, not an error; the case is wrong "
+            "when the report claims a build, or fails to answer."),
+    "overlay": ("This case proves overlay fits a subject's approved "
+                "picture to the game canvas and places it for the four "
+                "facings, the way a worn item sits. It is wrong when a "
+                "facing's placement is off the canvas, or the four "
+                "facings do not show the same one object."),
+    "mesh": ("This case proves the mesh checker judges a known-good body "
+             "sound: the strip fixture — a mesh built to pass the mesh "
+             "checks — fed on a step that lists no measures, so the "
+             "verdict is the checker's own: one clean piece, the right "
+             "height, no proportion verdict. It is wrong when the checker "
+             "faults the sound mesh, or invents a proportion reading."),
+    "edit": ("This case proves edit carries a named change from a "
+             "whole-body picture into a refined copy of a real kept mesh "
+             "— the suite's real-mesh refine, judged by the body case's "
+             "gates: the figure gains the long red cloak the ask names. "
+             "It is wrong when the refine mangles the real geometry, or "
+             "the refined body falls outside the gates."),
+    "guide-redraw": ("This case proves the guide-redraw action redraws "
+                     "the guide fixture — the same guide the workflow "
+                     "case is judged against — and keeps the drawing that "
+                     "holds the guide best. It is wrong when the kept "
+                     "drawing's pose or proportions leave the guide."),
+    "tune": ("This case proves the tune loop's wiring end to end: it "
+             "reviews the silhouette against the isolated role and edits "
+             "until the checklist passes or the two turns run out. The "
+             "silhouette is drawn to pass, so the case proves the job "
+             "runs and settles on the verdict the picture earns — whether "
+             "the loop can fix a failing picture is the benchmarks' "
+             "measure, not this case's."),
+    "review": ("This case proves the review check job runs and is "
+               "answered: the silhouette against the isolated role, a "
+               "picture drawn to pass it. It is wrong when the job "
+               "returns no verdict, or a verdict on a picture it was not "
+               "given."),
+    "reference": ("This case proves reference reads the subject's "
+                  "reference picture with the vision model and keeps what "
+                  "it shows on the subject's record: the case uploads the "
+                  "silhouette as the reference, the way a person adds one. "
+                  "It is wrong when no description comes back, or nothing "
+                  "is stored."),
+    "ingest": ("This case proves ingest brings outside art in without "
+               "redrawing it: the test card, sliced 2 by 2 and brought "
+               "in as a clip, its frames landing in the clip layout "
+               "behind the one registered sheet. It is wrong when the "
+               "brought-in card is redrawn, moved or recoloured, or the "
+               "sheet is not registered."),
+    "export": ("This case proves export writes the subject's document "
+               "for the game: the walk to the export step finishes every "
+               "earlier step, which is the export's own gate, so the "
+               "case runs the real send. It is wrong when the written "
+               "file is missing, or does not carry the subject's "
+               "approved work."),
+    "preview-run": ("This declaration names a hole on purpose: "
+                    "preview-run's live proof — filming a change inside a "
+                    "copy of the game — is deferred until after the "
+                    "game's content checklist, by Vira's decision, and a "
+                    "smoke case would run exactly that proof on every "
+                    "sweep. The declaration exists so coverage shows the "
+                    "deferral and its reason, instead of the action "
+                    "reading uncovered forever."),
+}
+
+# The territory cases' purposes, by case id: what the case proves on
+# its territory — the type's own recipe, prompt layers and step
+# fields running live, which the action's own case on another type
+# cannot see.
+_TERRITORY_PURPOSE = {
+    "action:generate@customization/piece": (
+        "This case proves the generate action runs the customization "
+        "type's piece step on its own recipe: a spread of four variants "
+        "of the piece the step's notes name, with the best picked and "
+        "approved the way a person's pick is. The item case cannot see "
+        "this flow — the piece step's own field is its notes, and the "
+        "spread-and-pick shape is the piece route's own."),
+    "action:generate@building/views": (
+        "This case proves the building type's linked view set: the hall "
+        "is generated from the approved outside view of the same "
+        "building, through the views step's declared link — the case "
+        "proves the link, not two separate pictures. It is wrong when "
+        "the hall is not the outside view's building inside."),
+    "action:generate@story-scene/panels": (
+        "This case proves the story-scene type's panel flow: the "
+        "panels step's table drives two panels, and the judged run "
+        "makes the character-slot panel's behind layer with the slot "
+        "left empty for the character the game places into it. The "
+        "whole type had no case before this one."),
+    "action:generate@decoration/art": (
+        "This case proves the generate action runs on the decoration "
+        "type's own recipe and step fields, its Look naming the barrel "
+        "the picture is checked against. A type with no case never "
+        "runs its own recipes live; this is the decoration type's."),
+    "action:generate@projectile/art": (
+        "This case proves the generate action runs on the projectile "
+        "type's own recipe and step fields, its Look naming the energy "
+        "bolt the picture is checked against. A type with no case "
+        "never runs its own recipes live; this is the projectile "
+        "type's."),
+    "action:generate@resource/art": (
+        "This case proves the generate action runs on the resource "
+        "type's own recipe and step fields, its Look naming the copper "
+        "outcrop the picture is checked against. A type with no case "
+        "never runs its own recipes live; this is the resource type's."),
+    "action:generate@ui/art": (
+        "This case proves the generate action runs on the ui type's "
+        "own recipe and step fields, its Look naming the wooden panel "
+        "the picture is checked against. A type with no case never "
+        "runs its own recipes live; this is the ui type's."),
+    "action:generate@biome/art": (
+        "This case proves the generate action runs the biome type's "
+        "art recipe, which asks for one seamless texture and carries "
+        "no Look: the case pins the step's required tiles field to "
+        "the floor tile, the material the run makes. It is wrong when "
+        "the run returns an object picture instead of the seamless "
+        "texture."),
+    "action:body@npc/body": (
+        "This case proves the body pipeline runs on the npc type: its "
+        "own recipe and body step wiring, under the same declared "
+        "gates as the character case. A broken npc-specific flow is "
+        "exactly what it exists to catch; the character's cases "
+        "cannot see it."),
+    "action:body@enemy/model": (
+        "This case proves the body pipeline runs on the enemy type: "
+        "its own recipe and model step wiring, under the same declared "
+        "gates as the character case. A broken enemy-specific flow is "
+        "exactly what it exists to catch."),
+    "action:body@sub-boss/model": (
+        "This case proves the body pipeline runs on the sub-boss "
+        "type: its own recipe and model step wiring, under the same "
+        "declared gates as the character case. A broken "
+        "sub-boss-specific flow is exactly what it exists to catch."),
+    "action:body@boss/model": (
+        "This case proves the body pipeline runs on the boss type: "
+        "its own recipe and model step wiring, under the same "
+        "declared gates as the character case. A broken boss-specific "
+        "flow is exactly what it exists to catch."),
+    "action:body@character/model": (
+        "This case proves the body action's multi-view axis: four "
+        "view pictures wired into the multi-view workflow — a "
+        "different saved workflow from the single-front-picture "
+        "builds — on the character type's model step, which no case "
+        "walked before. It is wrong when the wiring drops a view, or "
+        "the build falls outside the declared gates."),
+    "action:smooth@npc/body": (
+        "This case proves smooth runs on the npc type: its recipe "
+        "carries the views block smooth reads, and this case is that "
+        "block's recurring run on the npc body step, under the body "
+        "cases' gates."),
+    "action:smooth@enemy/model": (
+        "This case proves smooth runs on the enemy type: its recipe "
+        "carries the views block smooth reads, and this case is that "
+        "block's recurring run on the enemy model step, under the "
+        "body cases' gates."),
+    "action:smooth@sub-boss/model": (
+        "This case proves smooth runs on the sub-boss type: its "
+        "recipe carries the views block smooth reads, and this case "
+        "is that block's recurring run on the sub-boss model step, "
+        "under the body cases' gates."),
+    "action:smooth@boss/model": (
+        "This case proves smooth runs on the boss type: its recipe "
+        "carries the views block smooth reads, and this case is that "
+        "block's recurring run on the boss model step, under the body "
+        "cases' gates."),
+    "action:rig@character/animation": (
+        "This case proves rig in its pipeline home: the character's "
+        "animation step, where the walk has built a real kept body, "
+        "rigged into the posed blend animate renders from — with the "
+        "build's measurements in the report beside the probe's. The "
+        "action's own case proves only the report path on a subject "
+        "with nothing to rig."),
+    "action:edit@character/model": (
+        "This case proves edit's refiner axis: the named direct3d "
+        "choice routes the kept mesh through the Direct3D workflow "
+        "instead of the default refiner, on the character type's "
+        "model step — a second walk of that step. It is wrong when "
+        "the refine runs through the default refiner, or the refined "
+        "body falls outside the gates."),
 }
 
 
@@ -1384,8 +2289,18 @@ def _action_case(decl: dict, case_id: str | None = None,
                 color=bool(decl.get("color", True)),
                 skip=(str(decl["skip"]) if decl.get("skip") else None),
                 fingerprint=_hash(payload), parts=payload,
-                scenario=_ACTION_SCENARIO.get(action, ""),
-                purpose=str(spec.get("about") or ""))
+                # A territory case carries its territory's own scenario
+                # and purpose (issue #1076); the action's own case reads
+                # the action tables. The catalog `about` survives only
+                # as the fallback for an action the tables have not
+                # reached — the derived cases are pinned to the tables
+                # by the tests, so the fallback never fires on them.
+                scenario=(_TERRITORY_SCENARIO.get(case_id, "")
+                          if case_id != f"action:{action}"
+                          else _ACTION_SCENARIO.get(action, "")),
+                purpose=(_TERRITORY_PURPOSE.get(case_id)
+                         or _ACTION_PURPOSE.get(action)
+                         or str(spec.get("about") or "")))
 
 
 # What each op case tests, in plain words — the grid fixtures carry the
@@ -1419,6 +2334,39 @@ _OP_SCENARIO = {
                          "sixteen marching-squares masks, each once: every tile comes "
                          "back as the mask of its corners, and the wang TileSet file "
                          "is written."),
+}
+
+# What each op case proves, in plain words — by brick id, or by op id
+# for the brickless case. (The op's `about` described the op for all
+# its brick cases alike; each brick's case proves its own brick's
+# distinctive behaviour, which is the statement its reviewer needs.)
+_OP_PURPOSE = {
+    "layout-connect": ("This case proves the connect brick bridges one-cell gaps — "
+                       "vertical, horizontal and diagonal — in the planted layout, "
+                       "and changes nothing else in the grid."),
+    "layout-grow": ("This case proves the grow brick fills exactly the cells its "
+                    "neighbour rules name — the cell with three filled neighbours "
+                    "and the one with a filled opposite pair — and leaves every "
+                    "other cell as planted."),
+    "layout-retract": ("This case proves the retract brick prunes one-cell-wide "
+                       "spurs tip-first — east, north and south — and leaves the "
+                       "solid body they pointed from untouched."),
+    "layout-smooth": ("This case proves the smooth brick removes the lone cell "
+                      "and the tip, fills the one-cell hole and the notch, and "
+                      "changes nothing else in the planted layout."),
+    "layout-sprinkle": ("This case proves the sprinkle brick deals exactly the "
+                        "cells the recorded seed deals — two beside a planted "
+                        "cell, one alone in open field — and leaves the rest of "
+                        "the field empty."),
+    "layout-cleanup": ("This case proves the cleanup recipe's stages each do work "
+                       "in sequence under one shared seed — connect, sprinkle, "
+                       "grow, smooth, retract — the pass-through failure a "
+                       "single-brick case cannot see, where one stage silently "
+                       "hands the next an unchanged grid."),
+    "marching-squares": ("This case proves the marching-squares dressing reads "
+                         "every one of the sixteen 2x2 neighbourhoods in the "
+                         "planted point grid back as its own mask, each once, "
+                         "and writes the wang TileSet file."),
 }
 
 
@@ -1480,7 +2428,7 @@ def _op_case(decl: dict) -> Case:
                 judge="grid", color=False, run=run,
                 skip=(str(decl["skip"]) if decl.get("skip") else None),
                 fingerprint=_hash(payload), parts=payload, scenario=scenario,
-                purpose=op.about or "")
+                purpose=_OP_PURPOSE.get(brick_id or op_id) or op.about or "")
 
 
 def _game_rel(raw: object, key: str) -> str:
