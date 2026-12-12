@@ -223,6 +223,11 @@ export interface SmokePayload {
   models: { file: string; workflows: string[]; state: string }[];
   cases: Record<string, string>;
   skip_reasons: Record<string, string>;
+  /** Cases the watcher will run, in the order it will run them
+   * (#861). The rows do not carry a case's model footprint, so
+   * this order is computed with the watcher's own schedule and
+   * carried here. Absent on a payload from before the field. */
+  owed_next?: { case: string; label: string }[];
 }
 
 export const allRows = (d: SmokePayload): SmokeRow[] => [
