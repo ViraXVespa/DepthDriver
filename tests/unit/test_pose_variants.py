@@ -18,7 +18,7 @@ from depthdriver.core.store import Layout, Store
 from depthdriver.data import add_ref
 from depthdriver.drivers import pose_variant
 from depthdriver.imaging import facereg
-from tests.helpers import cleanup, fresh_game
+from tests.helpers import RootCase, fresh_game
 from tests.unit.test_facereg import _figure, _master, _pasted
 
 
@@ -37,7 +37,7 @@ def _writing(figure, calls):
 TEMPLATE = Path(__file__).resolve().parents[2] / "depthdriver" / "templates" / "game"
 
 
-class PoseVariants(unittest.TestCase):
+class PoseVariants(RootCase):
     """The shipped template game: a character plans the full shipped
     tree (identity, expressions, reactions, actions, detail) and its
     steps have recipes — the game a pose run actually runs against."""
@@ -53,9 +53,6 @@ class PoseVariants(unittest.TestCase):
         self.outside.mkdir()
         self.master = self.outside / "master.png"
         _master().save(self.master)
-
-    def tearDown(self):
-        cleanup(self.root)
 
     def run_it(self, figure, poses=None, **kw):
         calls = []

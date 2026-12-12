@@ -2,9 +2,10 @@
 from __future__ import annotations
 
 import json
-import tempfile
 import unittest
 from pathlib import Path
+
+from tests.helpers import TempDirCase
 
 from PIL import Image
 
@@ -21,16 +22,13 @@ def fake(failed):
             "checks": [{"id": "no_nose", "pass": not failed, "reason": "nose" if failed else ""}]}
 
 
-class Tune(unittest.TestCase):
+class Tune(TempDirCase):
     def setUp(self):
-        self.tmp = tempfile.TemporaryDirectory()
-        self.root = Path(self.tmp.name)
+        super().setUp()
+        self.root = Path(self.td.name)
         self.pic = self.root / "still.png"
         Image.new("RGB", (8, 8), (255, 0, 255)).save(self.pic)
         self.edits = []
-
-    def tearDown(self):
-        self.tmp.cleanup()
 
     def edit(self, prompt, negatives, turn, current, target):
         self.edits.append((prompt, negatives, turn, current.name))
@@ -138,20 +136,17 @@ class Tune(unittest.TestCase):
         self.assertIn("0.60", self.edits[0][0])
 
 
-class SourceMatch(unittest.TestCase):
+class SourceMatch(TempDirCase):
     """The tune-source-match addition: a turn that drifted from the starting
     picture's silhouette earns one match sentence, said once per run."""
 
     def setUp(self):
-        self.tmp = tempfile.TemporaryDirectory()
-        self.root = Path(self.tmp.name)
+        super().setUp()
+        self.root = Path(self.td.name)
         from tests.unit.test_studio import figure
 
         self.pic = figure(self.root / "source.png")
         self.edits = []
-
-    def tearDown(self):
-        self.tmp.cleanup()
 
     def edit(self, prompt, negatives, turn, current, target):
         from tests.unit.test_studio import figure
@@ -177,19 +172,16 @@ class SourceMatch(unittest.TestCase):
         self.assertFalse(any(s.get("match") for s in rep["steps"]))
 
 
-class Cancel(unittest.TestCase):
+class Cancel(TempDirCase):
     """The cancel seam: run_tune checks the callback between turns, and a ComfyCancelled out of
     an edit propagates as a cancel — never as an 'error' report, and no report is written."""
 
     def setUp(self):
-        self.tmp = tempfile.TemporaryDirectory()
-        self.root = Path(self.tmp.name)
+        super().setUp()
+        self.root = Path(self.td.name)
         self.pic = self.root / "still.png"
         Image.new("RGB", (8, 8), (255, 0, 255)).save(self.pic)
         self.edits = []
-
-    def tearDown(self):
-        self.tmp.cleanup()
 
     def edit(self, prompt, negatives, turn, current, target):
         self.edits.append(turn)
@@ -268,7 +260,6 @@ class Cancel(unittest.TestCase):
             self.assertTrue(all(c is not None for c in seen), "the editor never passed its callback to the run")
         finally:
             cleanup(root)
-
 
 
 if __name__ == "__main__":
