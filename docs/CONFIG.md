@@ -192,6 +192,9 @@ command = ""     # optional: the transcription command for video ingest; {audio}
 [embedder]
 command = ""     # optional: the speaker-embedding command for the voice steps; {audio} and {out} are replaced (the command writes the embedding and its embedder's identity)
 
+[diarizer]
+command = ""     # optional: the diarization command for the voice steps; {audio} and {out} are replaced (the command writes the speaker turns and its diarizer's identity)
+
 [gpu]
 vram_gb = 16
 profile = "16gb"   # profiles/16gb.toml; see "Hardware profiles" below
