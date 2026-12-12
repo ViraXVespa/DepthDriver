@@ -208,29 +208,30 @@ def validate_pack(pack: dict, where: str = "pack") -> list[str]:
     return out
 
 
-def resolve_symbols(value: object, game, pack: dict) -> object:
+def resolve_symbols(value: object, game, pack: dict, type_id: str) -> object:
     """A chain step param with the pack's sizes and palette filled in.
 
     `canvas_px` / `source_px` become the game's export sizes; `from_style_or_game` becomes
-    the palette the style lock resolves to (the pack's own palette, else the game's). Anything
-    else comes back as written."""
+    the palette the style lock resolves to for the type whose chain is being built — asked
+    of `style_for` itself (type, then game, then pack; a pack palette naming a file in the
+    pack folder resolves to that file's path), never restated here. Anything else comes
+    back as written."""
     if value == "canvas_px":
         return int(game.export.get("canvas_px") or 128)
     if value == "source_px":
         return int(game.export.get("source_px") or 256)
     if value == "from_style_or_game":
-        style = game.config.get("style") or {}
-        return pack.get("palette") or style.get("palette") or ""
+        return game.style_for(type_id, pack=pack).get("palette") or ""
     return value
 
 
-def chain_steps(pack: dict, game) -> list[dict]:
-    """The pack's default chain steps, in order, with their params resolved: {stage, step, params}."""
+def chain_steps(pack: dict, game, type_id: str) -> list[dict]:
+    """The pack's default chain steps for a type, in order, with their params resolved: {stage, step, params}."""
     out: list[dict] = []
     for stage, steps in (pack.get("chain") or {}).items():
         for step in steps:
             if not isinstance(step, dict) or not step.get("step"):
                 continue
             out.append({"stage": stage, "step": step["step"],
-                        "params": {k: resolve_symbols(v, game, pack) for k, v in step.items() if k != "step"}})
+                        "params": {k: resolve_symbols(v, game, pack, type_id) for k, v in step.items() if k != "step"}})
     return out

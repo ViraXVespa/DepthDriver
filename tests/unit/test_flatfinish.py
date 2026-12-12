@@ -193,7 +193,7 @@ class TestFlatFinishPack(unittest.TestCase):
             set_style_pack(root, "flat-finish@1")
             game = load_game(root)
             self.assertEqual(game.problems, [])
-            steps = packs.chain_steps(game.pack, game)
+            steps = packs.chain_steps(game.pack, game, "slime")
             self.assertEqual([(s["stage"], s["step"]) for s in steps],
                              [("finish", "palette-snap"), ("finish", "majority-vote"),
                               ("finish", "lone-cleanup"), ("finish", "outline"), ("finish", "shade-steps")])
