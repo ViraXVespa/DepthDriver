@@ -119,6 +119,23 @@ class CheckGuide(unittest.TestCase):
         self.assertEqual(idx, 1)
         self.assertTrue(kept["ok"])
 
+    def test_better_of_an_empty_drawing_loses_without_crashing(self):
+        blank = Image.new("RGBA", (128, 128), (0, 0, 0, 0))
+        idx, kept, other = guidecheck.better_of(_figure(), blank, _figure())
+        self.assertEqual(idx, 1)
+        self.assertTrue(kept["ok"])
+        self.assertTrue(other["fail"])
+        idx, kept, other = guidecheck.better_of(_figure(), _figure(), blank)
+        self.assertEqual(idx, 0)
+        self.assertTrue(kept["ok"])
+        self.assertTrue(other["fail"])
+        idx, kept, other = guidecheck.better_of(_figure(), blank, blank)
+        self.assertEqual(idx, 0)
+        self.assertTrue(kept["fail"])
+        self.assertTrue(other["fail"])
+        # An empty guide is the same failure for both drawings.
+        guidecheck.better_of(blank, _figure(), _figure())
+
     def test_empty_frame_fails_in_plain_words(self):
         res = guidecheck.check_guide(_figure(), Image.new("RGBA", (128, 128), (0, 0, 0, 0)))
         self.assertTrue(res["fail"])

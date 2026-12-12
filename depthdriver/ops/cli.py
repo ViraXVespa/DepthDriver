@@ -120,6 +120,28 @@ def t_run(a):
     return res
 
 
+def _chain_doc(text: str, where: str):
+    """Parse a chain. A syntax error is bad input, in plain words, not a traceback."""
+    try:
+        return yaml.safe_load(text)
+    except yaml.YAMLError as exc:
+        raise ValueError(f"the chain {where} is not valid YAML: {exc}") from None
+
+
+def _chain_ops(doc, where: str) -> list:
+    """The op list inside a chain document. An empty file, a mapping with no
+    `ops` key, and anything that is not a list are refused in plain words."""
+    if isinstance(doc, dict):
+        if "ops" not in doc or doc.get("ops") is None:
+            raise ValueError(f"the chain {where} has no ops list")
+        doc = doc.get("ops")
+    if doc is None:
+        raise ValueError(f"the chain {where} is empty")
+    if not isinstance(doc, list):
+        raise ValueError(f"the chain {where} is not a list of ops")
+    return list(doc)
+
+
 def _chain_from(a, game) -> list:
     if a.recipe:
         if game is None:
@@ -134,11 +156,9 @@ def _chain_from(a, game) -> list:
             step["set"] = _settings(a.set)
         return [step]
     if a.file:
-        doc = yaml.safe_load(Path(a.file).read_text(encoding="utf-8"))
-        return list(doc.get("ops") if isinstance(doc, dict) else doc)
+        return _chain_ops(_chain_doc(Path(a.file).read_text(encoding="utf-8"), "file"), "file")
     if a.ops:
-        doc = yaml.safe_load(a.ops)
-        return list(doc.get("ops") if isinstance(doc, dict) else doc)
+        return _chain_ops(_chain_doc(a.ops, "text"), "text")
     raise ValueError("give --recipe TYPE/STEP, --preset NAME, --file CHAIN.yaml or --ops '[{op: trim}]'")
 
 

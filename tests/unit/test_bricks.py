@@ -104,6 +104,18 @@ class TestBrickRegistry(unittest.TestCase):
             self.assertEqual(found["broken"][0]["path"], "depthdriver/bricks/broken/brick.yaml")
             self.assertIn("unknown brick schema", found["broken"][0]["problem"])
 
+    def test_a_yaml_syntax_error_is_listed_not_fatal(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "depthdriver" / "bricks" / "broken" / "brick.yaml"
+            path.parent.mkdir(parents=True)
+            path.write_text("schema: [\n", encoding="utf-8")
+            found = bricks.list_bricks(tmp)
+            game = [b for b in found["bricks"] if b["source"] == "game"]
+            self.assertEqual(game, [])
+            self.assertEqual(len(found["broken"]), 1)
+            self.assertEqual(found["broken"][0]["path"], "depthdriver/bricks/broken/brick.yaml")
+            self.assertIn("not valid YAML", found["broken"][0]["problem"])
+
     def test_no_bricks_dir_lists_only_the_builtin_bricks(self):
         # the shipped layout cleanup bricks (the first real bricks) are
         # always listed; a game with no bricks of its own adds none
@@ -222,6 +234,15 @@ steps:
             self.assertEqual(spec["label"], "Bits and pieces")
             self.assertEqual([f["key"] for f in spec["fields"]], ["parts", "extra"])
             self.assertTrue(spec["fields"][0]["required"])
+        finally:
+            cleanup(root)
+
+    def test_a_yaml_syntax_error_in_an_include_is_a_load_problem(self):
+        root = self._game('- include: gadget@1\n  as: gad\n  with: {must_have: x}\n',
+                          brick="schema: [\n")
+        try:
+            game = load_game(root)
+            self.assertTrue(any("not valid YAML" in p for p in game.problems), game.problems)
         finally:
             cleanup(root)
 
