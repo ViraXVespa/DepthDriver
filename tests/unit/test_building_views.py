@@ -22,11 +22,10 @@ from depthdriver.config.load import load_game
 from depthdriver.core import catalog, flow
 from depthdriver.core.store import Layout, Store
 from depthdriver.studio.server import make_api
-from tests.helpers import REPO, cleanup, fresh_game
+from tests.helpers import REPO, RootCase, cleanup, template_game
 from tests.unit.test_studio import FakeComfy
 from tests.walk import Walk
 
-TEMPLATE = REPO / "depthdriver" / "templates" / "game"
 PLAN_JS = REPO / "depthdriver" / "studio" / "web" / "js" / "form_plan.js"
 
 VIEWS = [
@@ -44,17 +43,6 @@ ENTRIES = [
     {"name": "front door", "at": "the street face", "view": "hall"},
     {"name": "back door", "at": "the roof, north side", "view": "error-room"},
 ]
-
-
-def template_game(backend: str):
-    """A fresh copy of the shipped template game on the given storage backend."""
-    root = fresh_game(TEMPLATE)
-    cfg = root / "depthdriver.toml"
-    text = cfg.read_text(encoding="utf-8").replace("{name}", "Views")
-    if backend != "sqlite":
-        text = text.replace('backend = "sqlite"', f'backend = "{backend}"')
-    cfg.write_text(text, encoding="utf-8")
-    return root
 
 
 def filled_store(root, backend_doc: bool = True) -> Store:
@@ -80,13 +68,10 @@ def filled_store(root, backend_doc: bool = True) -> Store:
     return store
 
 
-class TemplateShape(unittest.TestCase):
+class TemplateShape(RootCase):
     def setUp(self):
-        self.root = template_game("sqlite")
+        self.root = template_game("Views")
         self.game = load_game(self.root)
-
-    def tearDown(self):
-        cleanup(self.root)
 
     def test_template_loads_clean(self):
         self.assertEqual(self.game.problems, [])
@@ -116,19 +101,16 @@ class TemplateShape(unittest.TestCase):
         self.assertIn("DD:image", w["inputs"])
 
 
-class ViewSetFlow(unittest.TestCase):
+class ViewSetFlow(RootCase):
     """The completeness story: declared views without an approved picture
     made for them block the step's finish, named one by one."""
 
     def setUp(self):
-        self.root = template_game("sqlite")
+        self.root = template_game("Views")
         self.game = load_game(self.root)
         self.store = Store(self.game, Layout.real(self.game))
         self.doc = self.store.create("building", "Guild Hall", "guild-hall")
         self.doc["sections"]["views"]["data"] = {"views": VIEWS, "entries": ENTRIES}
-
-    def tearDown(self):
-        cleanup(self.root)
 
     def row(self, stills):
         return {r["id"]: r for r in flow.states(self.game, self.doc, stills)}["views"]
@@ -162,7 +144,7 @@ class ViewSetExport(unittest.TestCase):
     approved pictures' file names, and the doors' routing."""
 
     def check_backend(self, backend):
-        root = template_game(backend)
+        root = template_game("Views", backend)
         try:
             store = filled_store(root)
             out = store.export("guild-hall")
@@ -189,7 +171,7 @@ class ViewSetExport(unittest.TestCase):
         self.check_backend("files")
 
     def test_no_declaration_no_views_key(self):
-        root = template_game("sqlite")
+        root = template_game("Views")
         try:
             game = load_game(root)
             store = Store(game, Layout.real(game))
@@ -200,13 +182,13 @@ class ViewSetExport(unittest.TestCase):
             cleanup(root)
 
 
-class ViewGeneration(unittest.TestCase):
+class ViewGeneration(RootCase):
     """Generation through the real backend with a fake ComfyUI: a view's own
     words reach the prompt, a based-on view lends its approved picture, and
     the refusals speak plainly."""
 
     def setUp(self):
-        self.root = template_game("sqlite")
+        self.root = template_game("Views")
         self.game = load_game(self.root)
         self.api = make_api(self.game, False)
         self.fake = FakeComfy()
@@ -233,9 +215,6 @@ class ViewGeneration(unittest.TestCase):
         code, out = self.w.call("POST", "/subjects/guild-hall/sections/views",
                                 {"data": {"views": VIEWS, "entries": ENTRIES}})
         self.assertEqual(code, 200, out)
-
-    def tearDown(self):
-        cleanup(self.root)
 
     def run_job(self, args):
         code, job = self.w.call("POST", "/jobs", {"cmd": "generate", "subject": "guild-hall",

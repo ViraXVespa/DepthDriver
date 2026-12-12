@@ -20,18 +20,8 @@ from depthdriver.config.load import load_game
 from depthdriver.core.check import run_check
 from depthdriver.core.store import Layout, Store
 from depthdriver.data import dialog_problems, subject_reference_problems, write_data_export
-from tests.helpers import REPO, cleanup, fresh_game
+from tests.helpers import RootCase, template_game
 
-TEMPLATE = REPO / "depthdriver" / "templates" / "game"
-
-
-def template_game() -> object:
-    """A fresh copy of the shipped template game."""
-    root = fresh_game(TEMPLATE)
-    cfg = root / "depthdriver.toml"
-    cfg.write_text(cfg.read_text(encoding="utf-8").replace("{name}", "References"),
-                   encoding="utf-8")
-    return root
 
 
 def traits_row(subject: str) -> dict:
@@ -39,17 +29,14 @@ def traits_row(subject: str) -> dict:
             "subject": subject, "on": True, "x": 0.5, "y": 0.4}
 
 
-class SubjectReferences(unittest.TestCase):
+class SubjectReferences(RootCase):
     def setUp(self):
-        self.root = template_game()
+        self.root = template_game("References")
         self.game = load_game(self.root)
         self.store = Store(self.game, Layout.real(self.game))
         self.store.create("customization", "Proof Nose", "proof-nose")
         self.store.create("equipment", "Proof Boots", "proof-boots")
         self.store.create("item", "Proof Sword", "proof-sword")
-
-    def tearDown(self):
-        cleanup(self.root)
 
     def hero(self, rows: list[dict]) -> None:
         hero = self.store.create("character", "Proof Hero", "proof-hero")

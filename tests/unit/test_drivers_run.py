@@ -8,7 +8,7 @@ from pathlib import Path
 
 from PIL import Image
 
-from tests.helpers import REPO, cleanup, fresh_game
+from tests.helpers import LoadedGameCase, REPO, RootCase, fresh_game
 
 from depthdriver.cli.main import main
 from depthdriver.comfy import workflows as W
@@ -18,13 +18,8 @@ from depthdriver.drivers import run as R
 from depthdriver.style.compose import compose
 
 
-class Base(unittest.TestCase):
-    def setUp(self):
-        self.root = fresh_game()
-        self.game = load_game(self.root)
-
-    def tearDown(self):
-        cleanup(self.root)
+class Base(LoadedGameCase):
+    pass
 
 
 class Choose(Base):
@@ -147,7 +142,7 @@ class Compose(Base):
 TEMPLATE = REPO / "depthdriver" / "templates" / "game"
 
 
-class TemplateCompose(unittest.TestCase):
+class TemplateCompose(RootCase):
     """The shipped starter game, where the #1020 stress test landed: the
     npc animation step's packet, composed from the template's own types,
     style and recipes."""
@@ -158,9 +153,6 @@ class TemplateCompose(unittest.TestCase):
         cfg.write_text(cfg.read_text(encoding="utf-8").replace("{name}", "Compose"),
                        encoding="utf-8")
         self.game = load_game(self.root)
-
-    def tearDown(self):
-        cleanup(self.root)
 
     def test_animation_prompt_has_no_directions_enum_and_carries_the_recipe(self):
         # Before the fix this packet ended in a bare "1" — the animation

@@ -1,7 +1,7 @@
+from tests.helpers import TempDirCase
 """Grid recovery (unfake): the model-free op that rebuilds fake pixel art at its true native size."""
 import io
 import shutil
-import tempfile
 import unittest
 from pathlib import Path
 
@@ -143,7 +143,7 @@ class TestGridRecoveryMath(unittest.TestCase):
         self.assertLessEqual(gridfix._adaptive_k(noisy), 48)
 
 
-class TestGridRecoveryWiring(unittest.TestCase):
+class TestGridRecoveryWiring(TempDirCase):
     def test_catalog_entry_and_op(self):
         spec = catalog.actions()["unfake"]
         self.assertTrue(spec["wired"])
@@ -158,13 +158,10 @@ class TestGridRecoveryWiring(unittest.TestCase):
         self.assertIn("unfake", builtin_ops())
 
     def setUp(self):
-        self.tmp = tempfile.TemporaryDirectory()
-        self.root = Path(self.tmp.name) / "game"
+        super().setUp()
+        self.root = Path(self.td.name) / "game"
         shutil.copytree(FIXTURE, self.root)
         self.game = load_game(self.root)
-
-    def tearDown(self):
-        self.tmp.cleanup()
 
     def _picture(self, backend) -> Path:
         src = backend.wip() / "gen" / "src.png"

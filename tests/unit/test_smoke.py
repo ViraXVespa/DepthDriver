@@ -18,6 +18,8 @@ from unittest import mock
 
 from PIL import Image, ImageDraw
 
+from tests.helpers import TempDirCase
+
 from depthdriver.comfy.client import ComfyCancelled
 from depthdriver.smoke import arbitrate as arbitrate_mod
 from depthdriver.smoke import artifacts as artifacts_mod
@@ -1529,13 +1531,10 @@ class CommandCaseTests(unittest.TestCase):
                          len(cov["workflows"]) + len(cov["actions"]))
 
 
-class VerdictTests(unittest.TestCase):
+class VerdictTests(TempDirCase):
     def setUp(self):
-        self.td = tempfile.TemporaryDirectory()
+        super().setUp()
         self.dir = Path(self.td.name)
-
-    def tearDown(self):
-        self.td.cleanup()
 
     def test_vivid_picture_passes(self):
         got = verdicts.judge_picture(_checker(self.dir / "a.png"), expect_size=(256, 256))
@@ -2528,15 +2527,12 @@ class VerdictTests(unittest.TestCase):
                                                negative_gain="scenery")["verdict"], "fail")
 
 
-class LedgerCoverageTests(unittest.TestCase):
+class LedgerCoverageTests(TempDirCase):
     def setUp(self):
-        self.td = tempfile.TemporaryDirectory()
+        super().setUp()
         self.file = Path(self.td.name) / "smoke.json"
         self.cases = cases_mod.derive_cases()
         self.case = next(c for c in self.cases if c.id == "workflow:klein-base-4b")
-
-    def tearDown(self):
-        self.td.cleanup()
 
     def _entry(self, case, verdict="pass"):
         return {"at": "2026-12-07T00:00:00-06:00", "machine": "testbox", "profile": "rtx3080-16gb",
@@ -3020,14 +3016,14 @@ class LedgerCoverageTests(unittest.TestCase):
         self.assertIn("awaiting judgement", reviews_line)
 
 
-class LedgerReviewWriteTests(unittest.TestCase):
+class LedgerReviewWriteTests(TempDirCase):
     """The ledger's review writes (issue #941): record_review and
     record_review_error are the ledger's own entry points — the
     review path delegates to them — and both guard on the entry
     still being the run the review judged, by fingerprint."""
 
     def setUp(self):
-        self.td = tempfile.TemporaryDirectory()
+        super().setUp()
         self.file = Path(self.td.name) / "smoke.json"
         self.case = next(c for c in cases_mod.derive_cases()
                          if c.id == "workflow:klein-base-4b")
@@ -3040,9 +3036,6 @@ class LedgerReviewWriteTests(unittest.TestCase):
                                   "workflow": "klein-base-4b", "models": [],
                                   "settings": {}}}
         ledger_mod.record(self.case.id, self.entry, self.file)
-
-    def tearDown(self):
-        self.td.cleanup()
 
     def _review(self, **over):
         review = {"at": "2026-12-07T01:00:00-06:00",
@@ -3213,8 +3206,6 @@ def _fingerprint_pins(records_dir=FINGERPRINT_RECORDS_DIR):
     set: the baseline is the fold of every move's recorded values, and
     each PRE_* view is its move's superseded values."""
     return _fold_fingerprint_records(_load_fingerprint_records(records_dir))
-
-
 
 
 class TerritoryCaseTests(unittest.TestCase):
@@ -5495,14 +5486,14 @@ class FingerprintPrincipleTests(unittest.TestCase):
             self.assertEqual(coverage_mod.case_state(case, doc), "stale", case.id)
 
 
-class NotesTests(unittest.TestCase):
+class NotesTests(TempDirCase):
     """Smoke notes: a person's comments and flags on smoke results. Their
     own store beside the ledger — the ledger is machine proof and is never
     written by a note; a note snapshots the run it was made on, so a flag
     stays attached to that run when the case runs again."""
 
     def setUp(self):
-        self.td = tempfile.TemporaryDirectory()
+        super().setUp()
         self.file = Path(self.td.name) / "smoke-notes.json"
         self.cases = cases_mod.derive_cases()
         self.case = next(c for c in self.cases if c.id == "workflow:klein-base-4b")
@@ -5511,9 +5502,6 @@ class NotesTests(unittest.TestCase):
                       "request": {"prompt": "a brass compass", "negative": None, "seed": 4242,
                                   "size": [512, 512], "workflow": "klein-base-4b",
                                   "models": [], "settings": {}}}
-
-    def tearDown(self):
-        self.td.cleanup()
 
     def test_notes_live_beside_the_ledger(self):
         import os
@@ -6162,21 +6150,18 @@ class SelectTests(unittest.TestCase):
         self.assertIsNone(select(self.cases, self.doc, names=("nope",)))
 
 
-class RunnerFakeTests(unittest.TestCase):
+class RunnerFakeTests(TempDirCase):
     """Whole cases through the runner against the fake: the ledger gains real
     entries, VRAM is recorded from the poll, and the founding path — the tile
     action — passes on a seamless, saturated fake tile."""
 
     def setUp(self):
-        self.td = tempfile.TemporaryDirectory()
+        super().setUp()
         self.base = Path(self.td.name)
         made = fixtures.build(self.base / "fx")
         self.fake = FakeComfy(made["mesh"])
         self.ledger_file = self.base / "smoke.json"
         self.cases = {c.id: c for c in cases_mod.derive_cases()}
-
-    def tearDown(self):
-        self.td.cleanup()
 
     def _run(self, *ids):
         return runner_mod.run_cases([self.cases[i] for i in ids], client=self.fake,
@@ -6506,7 +6491,6 @@ class RunnerFakeTests(unittest.TestCase):
                                        progress=lambda s: None, scratch_base=self.base / "run")
         for row in outcome["results"]:
             self.assertEqual(row["verdict"], "pass", row)
-
 
     def test_variant_action_case_recolours_the_card(self):
         """The variant case end to end: steered to the SD repaint
@@ -7068,20 +7052,17 @@ class RunnerFakeTests(unittest.TestCase):
         text = " ".join(row.get("problems") or [])
         self.assertNotIn("pick the guide render", text, row)
 
-class ArtifactTests(unittest.TestCase):
+class ArtifactTests(TempDirCase):
     """The kept store's retention rule: latest is replaced by every run that
     made something; a failing run's outputs are kept until a pass supersedes
     them; a run that made nothing replaces nothing."""
 
     def setUp(self):
-        self.td = tempfile.TemporaryDirectory()
+        super().setUp()
         self.dir = Path(self.td.name)
         self.ledger_file = self.dir / "smoke.json"
         self.src = self.dir / "src"
         self.src.mkdir()
-
-    def tearDown(self):
-        self.td.cleanup()
 
     def _made(self, name: str, text: str = "x") -> Path:
         p = self.src / name
@@ -7331,9 +7312,9 @@ class FakeClock:
             fn()
 
 
-class WatchTests(unittest.TestCase):
+class WatchTests(TempDirCase):
     def setUp(self):
-        self.td = tempfile.TemporaryDirectory()
+        super().setUp()
         self.base = Path(self.td.name)
         made = fixtures.build(self.base / "fx")
         self.fake = WatchFakeComfy(made["mesh"])
@@ -7342,9 +7323,6 @@ class WatchTests(unittest.TestCase):
         self.ledger_file = self.base / "smoke.json"
         self.lines: list[str] = []
         self.watcher = None
-
-    def tearDown(self):
-        self.td.cleanup()
 
     def _progress(self, line: str) -> None:
         self.lines.append(line)
@@ -7966,15 +7944,12 @@ class WatchTests(unittest.TestCase):
         self.assertEqual(recorded, ["f" * 40])
 
 
-class CheckoutHeadTests(unittest.TestCase):
+class CheckoutHeadTests(TempDirCase):
     """The code-currency probe and the re-exec, against real git."""
 
     def setUp(self):
-        self.td = tempfile.TemporaryDirectory()
+        super().setUp()
         self.base = Path(self.td.name)
-
-    def tearDown(self):
-        self.td.cleanup()
 
     def _git(self, *args: str) -> str:
         done = subprocess.run(["git", "-C", str(self.base), *args],
@@ -8046,7 +8021,7 @@ class CheckoutHeadTests(unittest.TestCase):
         execv.assert_called_once_with(sys.executable, [sys.executable, *sys.argv])
 
 
-class CheckoutStateTests(unittest.TestCase):
+class CheckoutStateTests(TempDirCase):
     """Issue #1116: the currency probe, against real git fixtures.
 
     The probe never fetches: the origin comparison is against the
@@ -8055,11 +8030,8 @@ class CheckoutStateTests(unittest.TestCase):
     reads are taken from local state alone."""
 
     def setUp(self):
-        self.td = tempfile.TemporaryDirectory()
+        super().setUp()
         self.base = Path(self.td.name)
-
-    def tearDown(self):
-        self.td.cleanup()
 
     def _git_in(self, root: Path, *args: str) -> str:
         done = subprocess.run(["git", "-C", str(root), *args],
@@ -8143,18 +8115,15 @@ class CheckoutStateTests(unittest.TestCase):
         self.assertIsNone(watch_mod.checkout_state(self.base / "missing"))
 
 
-class GuardTests(unittest.TestCase):
+class GuardTests(TempDirCase):
     """The yield guard's safety rule, without a whole case around it."""
 
     def setUp(self):
-        self.td = tempfile.TemporaryDirectory()
+        super().setUp()
         made = fixtures.build(Path(self.td.name) / "fx")
         self.fake = WatchFakeComfy(made["mesh"])
         self.tracked = watch_mod.TrackedClient(self.fake)
         self.guard = watch_mod.YieldGuard(self.tracked, clock=FakeClock())
-
-    def tearDown(self):
-        self.td.cleanup()
 
     def test_never_fires_while_a_foreign_prompt_is_running(self):
         own = self.tracked.queue({})
@@ -8178,13 +8147,10 @@ class GuardTests(unittest.TestCase):
         self.assertEqual(self.fake.running_own, own)
 
 
-class LockTests(unittest.TestCase):
+class LockTests(TempDirCase):
     def setUp(self):
-        self.td = tempfile.TemporaryDirectory()
+        super().setUp()
         self.path = Path(self.td.name) / "smoke-watch.lock"
-
-    def tearDown(self):
-        self.td.cleanup()
 
     def test_second_watch_refused_while_holder_lives(self):
         first = watch_mod.WatchLock(self.path)
@@ -8299,7 +8265,7 @@ class LockTests(unittest.TestCase):
         self.assertIsNone(watch_mod.status(Path(self.td.name) / "smoke.json"))
 
 
-class ReviewTests(unittest.TestCase):
+class ReviewTests(TempDirCase):
     """The VL review follow-up, offline: the template assembled with and
     without its reference section, the reply parsing (clean, messy,
     unparseable), the owed-ness rules, and whole review phases against a
@@ -8312,16 +8278,13 @@ class ReviewTests(unittest.TestCase):
               "and the edges are smeared.")
 
     def setUp(self):
-        self.td = tempfile.TemporaryDirectory()
+        super().setUp()
         self.base = Path(self.td.name)
         self.made = fixtures.build(self.base / "fx")
         self.fake = FakeComfy(self.made["mesh"])
         self.ledger_file = self.base / "smoke.json"
         self.notes_file = self.base / "smoke-notes.json"
         self.cases = {c.id: c for c in cases_mod.derive_cases()}
-
-    def tearDown(self):
-        self.td.cleanup()
 
     # -- a kept run on the ledger, in the runner's own shape
     def _record(self, case_id: str, *, verdict: str = "pass", request="default",
@@ -9877,17 +9840,14 @@ Explanation:
         self.assertEqual(notes_mod.for_case(notes_mod.load(self.notes_file), case.id), [])
 
 
-class MediaTests(unittest.TestCase):
+class MediaTests(TempDirCase):
     """The pictures the review step makes of non-picture results
     (the smoke media module): clay renders of a known body, the frame-diff
     sampler's picking, the drawn sound of a tone and of silence."""
 
     def setUp(self):
-        self.td = tempfile.TemporaryDirectory()
+        super().setUp()
         self.base = Path(self.td.name)
-
-    def tearDown(self):
-        self.td.cleanup()
 
     def _two_box_glb(self) -> Path:
         """A tall body with a smaller block stuck on its right side:
@@ -10166,7 +10126,7 @@ class MediaTests(unittest.TestCase):
             self.assertTrue(path.is_file())
 
 
-class LedgerForwardCompatTests(unittest.TestCase):
+class LedgerForwardCompatTests(TempDirCase):
     """Forward-compatible ledger reads (issue #1517): the watcher
     advances on its own clock, a deployed reader on a human's, so a
     schema addition lands in the ledger before an older reader's
@@ -10175,11 +10135,8 @@ class LedgerForwardCompatTests(unittest.TestCase):
     whole document the way the pre-generations studio did."""
 
     def setUp(self):
-        self.td = tempfile.TemporaryDirectory()
+        super().setUp()
         self.file = Path(self.td.name) / "smoke.json"
-
-    def tearDown(self):
-        self.td.cleanup()
 
     def _write_ahead(self, **over):
         """A ledger as a newer build writes it: the sections this
@@ -10232,7 +10189,6 @@ class LedgerForwardCompatTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
-
 
     def test_the_flatanim_entry_recorded_before_the_1194_derivation_reads_stale(self):
         """action:flatanim entries from before the landmark reader
@@ -11427,14 +11383,14 @@ class FingerprintPrincipleTests(unittest.TestCase):
             self.assertEqual(coverage_mod.case_state(case, doc), "stale", case.id)
 
 
-class NotesTests(unittest.TestCase):
+class NotesTests(TempDirCase):
     """Smoke notes: a person's comments and flags on smoke results. Their
     own store beside the ledger — the ledger is machine proof and is never
     written by a note; a note snapshots the run it was made on, so a flag
     stays attached to that run when the case runs again."""
 
     def setUp(self):
-        self.td = tempfile.TemporaryDirectory()
+        super().setUp()
         self.file = Path(self.td.name) / "smoke-notes.json"
         self.cases = cases_mod.derive_cases()
         self.case = next(c for c in self.cases if c.id == "workflow:klein-base-4b")
@@ -11443,9 +11399,6 @@ class NotesTests(unittest.TestCase):
                       "request": {"prompt": "a brass compass", "negative": None, "seed": 4242,
                                   "size": [512, 512], "workflow": "klein-base-4b",
                                   "models": [], "settings": {}}}
-
-    def tearDown(self):
-        self.td.cleanup()
 
     def test_notes_live_beside_the_ledger(self):
         import os
@@ -12094,21 +12047,18 @@ class SelectTests(unittest.TestCase):
         self.assertIsNone(select(self.cases, self.doc, names=("nope",)))
 
 
-class RunnerFakeTests(unittest.TestCase):
+class RunnerFakeTests(TempDirCase):
     """Whole cases through the runner against the fake: the ledger gains real
     entries, VRAM is recorded from the poll, and the founding path — the tile
     action — passes on a seamless, saturated fake tile."""
 
     def setUp(self):
-        self.td = tempfile.TemporaryDirectory()
+        super().setUp()
         self.base = Path(self.td.name)
         made = fixtures.build(self.base / "fx")
         self.fake = FakeComfy(made["mesh"])
         self.ledger_file = self.base / "smoke.json"
         self.cases = {c.id: c for c in cases_mod.derive_cases()}
-
-    def tearDown(self):
-        self.td.cleanup()
 
     def _run(self, *ids):
         return runner_mod.run_cases([self.cases[i] for i in ids], client=self.fake,
@@ -12438,7 +12388,6 @@ class RunnerFakeTests(unittest.TestCase):
                                        progress=lambda s: None, scratch_base=self.base / "run")
         for row in outcome["results"]:
             self.assertEqual(row["verdict"], "pass", row)
-
 
     def test_variant_action_case_recolours_the_card(self):
         """The variant case end to end: steered to the SD repaint
@@ -13000,20 +12949,17 @@ class RunnerFakeTests(unittest.TestCase):
         text = " ".join(row.get("problems") or [])
         self.assertNotIn("pick the guide render", text, row)
 
-class ArtifactTests(unittest.TestCase):
+class ArtifactTests(TempDirCase):
     """The kept store's retention rule: latest is replaced by every run that
     made something; a failing run's outputs are kept until a pass supersedes
     them; a run that made nothing replaces nothing."""
 
     def setUp(self):
-        self.td = tempfile.TemporaryDirectory()
+        super().setUp()
         self.dir = Path(self.td.name)
         self.ledger_file = self.dir / "smoke.json"
         self.src = self.dir / "src"
         self.src.mkdir()
-
-    def tearDown(self):
-        self.td.cleanup()
 
     def _made(self, name: str, text: str = "x") -> Path:
         p = self.src / name
@@ -13263,9 +13209,9 @@ class FakeClock:
             fn()
 
 
-class WatchTests(unittest.TestCase):
+class WatchTests(TempDirCase):
     def setUp(self):
-        self.td = tempfile.TemporaryDirectory()
+        super().setUp()
         self.base = Path(self.td.name)
         made = fixtures.build(self.base / "fx")
         self.fake = WatchFakeComfy(made["mesh"])
@@ -13274,9 +13220,6 @@ class WatchTests(unittest.TestCase):
         self.ledger_file = self.base / "smoke.json"
         self.lines: list[str] = []
         self.watcher = None
-
-    def tearDown(self):
-        self.td.cleanup()
 
     def _progress(self, line: str) -> None:
         self.lines.append(line)
@@ -13898,15 +13841,12 @@ class WatchTests(unittest.TestCase):
         self.assertEqual(recorded, ["f" * 40])
 
 
-class CheckoutHeadTests(unittest.TestCase):
+class CheckoutHeadTests(TempDirCase):
     """The code-currency probe and the re-exec, against real git."""
 
     def setUp(self):
-        self.td = tempfile.TemporaryDirectory()
+        super().setUp()
         self.base = Path(self.td.name)
-
-    def tearDown(self):
-        self.td.cleanup()
 
     def _git(self, *args: str) -> str:
         done = subprocess.run(["git", "-C", str(self.base), *args],
@@ -13978,7 +13918,7 @@ class CheckoutHeadTests(unittest.TestCase):
         execv.assert_called_once_with(sys.executable, [sys.executable, *sys.argv])
 
 
-class CheckoutStateTests(unittest.TestCase):
+class CheckoutStateTests(TempDirCase):
     """Issue #1116: the currency probe, against real git fixtures.
 
     The probe never fetches: the origin comparison is against the
@@ -13987,11 +13927,8 @@ class CheckoutStateTests(unittest.TestCase):
     reads are taken from local state alone."""
 
     def setUp(self):
-        self.td = tempfile.TemporaryDirectory()
+        super().setUp()
         self.base = Path(self.td.name)
-
-    def tearDown(self):
-        self.td.cleanup()
 
     def _git_in(self, root: Path, *args: str) -> str:
         done = subprocess.run(["git", "-C", str(root), *args],
@@ -14075,18 +14012,15 @@ class CheckoutStateTests(unittest.TestCase):
         self.assertIsNone(watch_mod.checkout_state(self.base / "missing"))
 
 
-class GuardTests(unittest.TestCase):
+class GuardTests(TempDirCase):
     """The yield guard's safety rule, without a whole case around it."""
 
     def setUp(self):
-        self.td = tempfile.TemporaryDirectory()
+        super().setUp()
         made = fixtures.build(Path(self.td.name) / "fx")
         self.fake = WatchFakeComfy(made["mesh"])
         self.tracked = watch_mod.TrackedClient(self.fake)
         self.guard = watch_mod.YieldGuard(self.tracked, clock=FakeClock())
-
-    def tearDown(self):
-        self.td.cleanup()
 
     def test_never_fires_while_a_foreign_prompt_is_running(self):
         own = self.tracked.queue({})
@@ -14110,13 +14044,10 @@ class GuardTests(unittest.TestCase):
         self.assertEqual(self.fake.running_own, own)
 
 
-class LockTests(unittest.TestCase):
+class LockTests(TempDirCase):
     def setUp(self):
-        self.td = tempfile.TemporaryDirectory()
+        super().setUp()
         self.path = Path(self.td.name) / "smoke-watch.lock"
-
-    def tearDown(self):
-        self.td.cleanup()
 
     def test_second_watch_refused_while_holder_lives(self):
         first = watch_mod.WatchLock(self.path)
@@ -14231,7 +14162,7 @@ class LockTests(unittest.TestCase):
         self.assertIsNone(watch_mod.status(Path(self.td.name) / "smoke.json"))
 
 
-class ReviewTests(unittest.TestCase):
+class ReviewTests(TempDirCase):
     """The VL review follow-up, offline: the template assembled with and
     without its reference section, the reply parsing (clean, messy,
     unparseable), the owed-ness rules, and whole review phases against a
@@ -14244,16 +14175,13 @@ class ReviewTests(unittest.TestCase):
               "and the edges are smeared.")
 
     def setUp(self):
-        self.td = tempfile.TemporaryDirectory()
+        super().setUp()
         self.base = Path(self.td.name)
         self.made = fixtures.build(self.base / "fx")
         self.fake = FakeComfy(self.made["mesh"])
         self.ledger_file = self.base / "smoke.json"
         self.notes_file = self.base / "smoke-notes.json"
         self.cases = {c.id: c for c in cases_mod.derive_cases()}
-
-    def tearDown(self):
-        self.td.cleanup()
 
     # -- a kept run on the ledger, in the runner's own shape
     def _record(self, case_id: str, *, verdict: str = "pass", request="default",
@@ -15809,17 +15737,14 @@ Explanation:
         self.assertEqual(notes_mod.for_case(notes_mod.load(self.notes_file), case.id), [])
 
 
-class MediaTests(unittest.TestCase):
+class MediaTests(TempDirCase):
     """The pictures the review step makes of non-picture results
     (the smoke media module): clay renders of a known body, the frame-diff
     sampler's picking, the drawn sound of a tone and of silence."""
 
     def setUp(self):
-        self.td = tempfile.TemporaryDirectory()
+        super().setUp()
         self.base = Path(self.td.name)
-
-    def tearDown(self):
-        self.td.cleanup()
 
     def _two_box_glb(self) -> Path:
         """A tall body with a smaller block stuck on its right side:
@@ -16098,7 +16023,7 @@ class MediaTests(unittest.TestCase):
             self.assertTrue(path.is_file())
 
 
-class LedgerForwardCompatTests(unittest.TestCase):
+class LedgerForwardCompatTests(TempDirCase):
     """Forward-compatible ledger reads (issue #1517): the watcher
     advances on its own clock, a deployed reader on a human's, so a
     schema addition lands in the ledger before an older reader's
@@ -16107,11 +16032,8 @@ class LedgerForwardCompatTests(unittest.TestCase):
     whole document the way the pre-generations studio did."""
 
     def setUp(self):
-        self.td = tempfile.TemporaryDirectory()
+        super().setUp()
         self.file = Path(self.td.name) / "smoke.json"
-
-    def tearDown(self):
-        self.td.cleanup()
 
     def _write_ahead(self, **over):
         """A ledger as a newer build writes it: the sections this
