@@ -16,16 +16,28 @@ A recipe may carry
 The recipe's own ``prompt`` is the shared body text; each view puts its own words first. ``replace`` swaps a
 sentence of the shared text for that view only (a back cannot show the front). ``negative_drop``/``negative_add``
 change the shared negative per view. All words live in the game's recipes; nothing here knows a body.
+
+A recipe picks which set of views it works in with ``view_set``: ``four`` (the default — front, left,
+right, back) or ``five`` (the same four plus a ``three-quarter`` slot after the front). The choice is the
+recipe's own — per type and step, in the game's data — so one game's characters can carry the
+three-quarter while another's stay with the turnaround four; neither set is a mandate (issue #925).
+The three-quarter rides the view rows like any other view, with its own prompt, seed and role; which way
+it turns is its prompt's to say, so FACING keeps only the cardinal views. The sheet stays the four
+cardinal views under either set — a 2x2 turnaround has no fifth cell, and the three-quarter is made as
+its own still through the rows.
 """
 from __future__ import annotations
 
 from PIL import Image
 
-VIEWS = ("front", "left", "right", "back")
+FOUR_VIEWS = ("front", "left", "right", "back")
+FIVE_VIEWS = ("front", "three-quarter", "left", "right", "back")
+VIEW_SETS = {"four": FOUR_VIEWS, "five": FIVE_VIEWS}
+VIEWS = FOUR_VIEWS
 # Row-major 2x2 grid: (slot, column, row).
 SHEET_GRID = (("front", 0, 0), ("back", 1, 0), ("left", 0, 1), ("right", 1, 1))
 SHEET_REFERENCES = ("front", "left", "back", "right")
-_SEEDS = {"front": 21, "left": 31, "right": 41, "back": 51}
+_SEEDS = {"front": 21, "three-quarter": 26, "left": 31, "right": 41, "back": 51}
 FACING = {"front": "down", "back": "up", "left": "right", "right": "left"}  # where the nose points on the plate
 
 
@@ -40,15 +52,40 @@ def view_negative(negative: str, view: dict) -> str:
     return ", ".join(kept)
 
 
+def _view_slots(recipe: dict) -> tuple[str, tuple[str, ...]]:
+    """The (name, slots) of the view set the recipe chose: ``view_set``
+    names it, "four" when the recipe does not say. A name that is not a
+    set is refused in plain words — the schema refuses it too, but a
+    recipe composed in memory meets this first."""
+    name = recipe.get("view_set") or "four"
+    if not isinstance(name, str) or name not in VIEW_SETS:
+        raise ValueError(f"view_set is {name!r} — a recipe's view set is 'four' or 'five'")
+    return name, VIEW_SETS[name]
+
+
+def _unknown_views(name: str, unknown: list[str]) -> str:
+    """The plain-words refusal for views named outside the recipe's set:
+    a slot that lives in the other set is told where it lives, so the
+    fix is one word; anything else is simply unknown."""
+    elsewhere = [s for s in unknown if s in FOUR_VIEWS or s in FIVE_VIEWS]
+    if elsewhere:
+        other = "five" if elsewhere[0] in FIVE_VIEWS else "four"
+        return (f"view(s) {', '.join(unknown)} are not in the {name}-view set — "
+                f"{', '.join(elsewhere)} belong to the {other}-view set; "
+                f"set view_set: {other} to use them")
+    return f"unknown view(s): {', '.join(unknown)}"
+
+
 def view_rows(recipe: dict, *, shared: str | None = None, negative: str | None = None, seeds: dict | None = None) -> list[dict]:
-    """[{slot, role, seed, prompt, negative}] for every view the recipe names, in VIEWS order."""
+    """[{slot, role, seed, prompt, negative}] for every view the recipe names, in its view set's order."""
     views = recipe.get("views")
     if not isinstance(views, dict) or not views:
         raise ValueError("this recipe has no views")
+    name, slots = _view_slots(recipe)
     body = " ".join(str(recipe.get("prompt") if shared is None else shared or "").split())
     avoid = str(recipe.get("negative") if negative is None else negative or "")
     rows = []
-    for slot in VIEWS:
+    for slot in slots:
         view = views.get(slot)
         if view is None:
             continue
@@ -61,9 +98,9 @@ def view_rows(recipe: dict, *, shared: str | None = None, negative: str | None =
                      "seed": int((seeds or {}).get(slot) or view.get("seed") or _SEEDS[slot]),
                      "prompt": " ".join((str(view["prompt"]).strip() + " " + text).split()),
                      "negative": view_negative(avoid, view)})
-    unknown = sorted(set(views) - set(VIEWS))
+    unknown = sorted(set(views) - set(slots))
     if unknown:
-        raise ValueError(f"unknown view(s): {', '.join(unknown)}")
+        raise ValueError(_unknown_views(name, unknown))
     return rows
 
 

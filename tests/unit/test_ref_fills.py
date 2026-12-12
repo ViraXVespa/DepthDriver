@@ -566,5 +566,44 @@ class Mcp(FillsBase):
         self.assertTrue(refused.get("isError"), refused)
 
 
+class PreRoleGame(TemplateBase):
+    """Issue #950: the template game as a game initialised before the
+    ref-fill role landed holds it — its checks carry no such role, so
+    the fill pipeline refuses and names the remedy; the `dd init
+    --force` update path adds the role, and the pipeline then runs
+    exactly as it does on a fresh game."""
+
+    def setUp(self):
+        super().setUp()
+        checks = self.root / "depthdriver" / "style" / "checks.yaml"
+        text = checks.read_text(encoding="utf-8")
+        checks.write_text(text[: text.index("\n  ref-fill:")] + "\n",
+                          encoding="utf-8")
+        self.game = load_game(self.root)
+        self.store = Store(self.game, Layout.real(self.game))
+
+    def run_it(self, **kw):
+        kw.setdefault("log", lambda _m: None)
+        return ref_fill.run_fills(self.game, self.store, "character", "hero", **kw)
+
+    def test_the_pipeline_refuses_until_the_update_runs(self):
+        with self.assertRaisesRegex(ValueError, "dd init --force"):
+            self.run_it(only=["detail/face"], generate=copying_generate([]),
+                        ask=scripted_ask())
+        from depthdriver.cli.main import _add_missing_starter_checks
+
+        added = _add_missing_starter_checks(self.root)
+        self.assertTrue(any("ref-fill" in line for line in added), added)
+        self.game = load_game(self.root)
+        self.store = Store(self.game, Layout.real(self.game))
+        made = []
+        report = self.run_it(only=["detail/face"], generate=copying_generate(made),
+                             ask=scripted_ask())
+        self.assertEqual([r["slot"] for r in report["proposed"]], ["face"])
+        fill = self.fills()[0]
+        self.assertEqual(fill["state"], "proposed")
+        self.assertEqual(fill["checks"]["verdict"], "pass")
+
+
 if __name__ == "__main__":
     unittest.main()

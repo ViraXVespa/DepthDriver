@@ -74,6 +74,59 @@ class Cli(unittest.TestCase):
             self.assertIn("# [models]\n# still = \"klein-base-4b\"\n", text)
             self.assertEqual(load_game(game).models, {})
 
+    def test_init_force_adds_a_starter_role_the_game_predates(self):
+        """Issue #950: a game initialised before the ref-fill role landed
+        had no update path — its checks.yaml already existed, so adding
+        missing starter files never brought the role, and the fill
+        pipeline refused until the role was added by hand. --force now
+        adds the starter roles the game lacks (with the fix-library
+        entries they name), leaves everything the game already has
+        exactly as it was, and is a no-op once the game is current."""
+        from depthdriver import yamlio
+        from depthdriver.drivers import ref_fill
+
+        with tempfile.TemporaryDirectory() as tmp:
+            game = Path(tmp) / "g"
+            self.assertEqual(run("init", str(game), "--no-host")[0], 0)
+            checks = game / "depthdriver" / "style" / "checks.yaml"
+            text = checks.read_text(encoding="utf-8")
+            # The pre-role game: the starter's file as it was before the
+            # role landed (the role is the file's last block), with one
+            # fix entry the role names also gone.
+            pre = text[: text.index("\n  ref-fill:")] + "\n"
+            pre = pre.replace(
+                "  facing:\n    add: The subject faces the way this view asks for.\n"
+                "    negative: facing the wrong way, facing away, back turned\n", "")
+            self.assertNotIn("  ref-fill:", pre)
+            checks.write_text(pre, encoding="utf-8")
+            before = yamlio.load(checks)
+            with self.assertRaisesRegex(ValueError, "dd init --force"):
+                ref_fill.require_role(load_game(game))
+            code, out = run("init", str(game), "--force", "--no-host")
+            self.assertEqual(code, 0, out)
+            self.assertIn("ref-fill", out)
+            after = yamlio.load(checks)
+            # Nothing the game already had was disturbed.
+            for name, role in before["roles"].items():
+                self.assertEqual(after["roles"][name], role)
+            for fid, entry in before["fix_library"].items():
+                self.assertEqual(after["fix_library"][fid], entry)
+            # And the result is a fresh game's checks, whole.
+            fresh = Path(tmp) / "g2"
+            self.assertEqual(run("init", str(fresh), "--no-host")[0], 0)
+            fresh_doc = yamlio.load(fresh / "depthdriver" / "style" / "checks.yaml")
+            self.assertEqual(after["roles"], fresh_doc["roles"])
+            self.assertEqual(after["fix_library"], fresh_doc["fix_library"])
+            spec = ref_fill.require_role(load_game(game))
+            self.assertEqual([c["id"] for c in spec["checks"]],
+                             ["one_thing", "facing", "no_text", "no_border"])
+            # Once current, --force changes nothing and says nothing.
+            settled = checks.read_bytes()
+            code, out = run("init", str(game), "--force", "--no-host")
+            self.assertEqual(code, 0, out)
+            self.assertEqual(checks.read_bytes(), settled)
+            self.assertNotIn("checklist role", out)
+
     def test_init_some_types(self):
         with tempfile.TemporaryDirectory() as tmp:
             game = Path(tmp) / "g"
