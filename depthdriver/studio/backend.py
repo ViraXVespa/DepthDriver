@@ -3712,8 +3712,13 @@ class Backend:
                 tiles[m] = scale_to(tile_im, (size, size), "area") if tile_im.size != (size, size) else tile_im
         job.check_cancel()
         job.emit("stage", "Packing the sheet", 85)
-        sheet_path = folder / f"{tag}-sheet.png"
-        tileset.pack(kind, tiles).save(sheet_path)
+        # The export module's packaged path packs the sheet and — for the
+        # terrain layouts — writes the TileSet beside it; the sheet-only
+        # layout asks for the sheet alone. The preview is the studio's own.
+        terrain = layout in ("terrain", "both")
+        written = tileset.write(kind, tiles, folder, tag, res_folder=f"res://{self.rel(folder)}",
+                                first=first_name, second=second_name, with_tres=terrain)
+        sheet_path = folder / written["sheet"]
         preview_path = folder / f"{tag}-preview.png"
         wang.preview_tiles(kind, tiles).save(preview_path)
         job.emit("log", f"wang {kind}: {len(tiles)} tile(s) at {size}px from {first_name} and {second_name} (seed {seed})")
@@ -3732,11 +3737,8 @@ class Backend:
         out: dict = {"ok": True, "kind": kind, "tiles": len(tiles), "columns": tileset.LAYOUT[kind][1],
                      "size": size, "layout": layout, "seed": seed, "used": used,
                      "added": self.register(subject_id, [sheet_path, preview_path], job)}
-        if layout in ("terrain", "both"):
-            tres_path = folder / f"{tag}.tres"
-            tres_path.write_text(tileset.tres(kind, texture=f"res://{self.rel(sheet_path)}", size=size,
-                                              first=first_name, second=second_name), encoding="utf-8")
-            out["tileset"] = self.rel(tres_path)
+        if terrain:
+            out["tileset"] = self.rel(folder / written["tileset"])
         return out
 
     def _frame(self, job: Job, subject_id: str, args: dict) -> dict:
