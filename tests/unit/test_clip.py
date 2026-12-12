@@ -713,5 +713,119 @@ class SeqExtract(unittest.TestCase):
         cli("seqextract", str(joined), "soon", expect=2)
 
 
+GOLD = (255, 210, 63)  # the banner's colour class, calibrated the way FIX-RECORD.md records: a target colour, a tolerance, a band
+SIG_BG = (24, 24, 32)  # a background far from the signature on every channel
+
+
+def make_signature_clip(path: Path, frames_dir: Path, total: int, present=(), strays=()) -> Path:
+    """A lossless clip whose frames are a flat background, with the signature drawn into the frames
+    named in `present` (a 40x10 block at (60, 10): 400 pixels) and into the frames named in
+    `strays` (three 4x4 blocks: 48 pixels). The blocks are 4x4 or larger because the decoded
+    counts must be the drawn counts, exactly: measured here, a 2x2 or 4x2 mark's blue channel
+    drifts more than the tolerance through the codec's chroma filtering, while a 4x4 block's
+    counts come back exact."""
+    frames_dir.mkdir(parents=True, exist_ok=True)
+    for k in range(total):
+        im = Image.new("RGB", (160, 90), SIG_BG)
+        px = im.load()
+        if k in present:
+            for y in range(10, 20):
+                for x in range(60, 100):
+                    px[x, y] = GOLD
+        if k in strays:
+            for bx in (0, 8, 16):
+                for y in range(80, 84):
+                    for x in range(bx, bx + 4):
+                        px[x, y] = GOLD
+        im.save(frames_dir / f"f{k:03d}.png")
+    clip.run(["-framerate", "12", "-i", str(frames_dir / "f%03d.png"),
+              "-c:v", "libx264", "-qp", "0", "-pix_fmt", "yuv420p", str(path)])
+    return path
+
+
+@needs_ffmpeg
+class SigScan(unittest.TestCase):
+    """dd clip sigscan (issue #1088): a colour signature counted in every frame — the Video B
+    method from FIX-RECORD.md, where the banner was bounded to session frames 549-613 and the
+    shipped trailer's proof was a maximum of 0 across every frame."""
+
+    def setUp(self):
+        self._tmp = tempfile.TemporaryDirectory()
+        self.dir = Path(self._tmp.name)
+
+    def tearDown(self):
+        self._tmp.cleanup()
+
+    def test_a_signature_in_a_known_range_reports_exactly_that_range(self):
+        src = make_signature_clip(self.dir / "sig.mp4", self.dir / "fs", 30, present=range(10, 20))
+        res = edit.sigscan(src, GOLD)
+        self.assertEqual(res["frames"], 30)
+        self.assertEqual(res["counts"], [0] * 10 + [400] * 10 + [0] * 10)
+        self.assertFalse(res["clean"])
+        self.assertEqual(res["max"], 400)
+        self.assertEqual(res["max_frame"], 10)
+        self.assertEqual(len(res["present"]), 1, res)
+        run = res["present"][0]
+        self.assertEqual((run["from"], run["to"], run["peak"], run["peak_frame"]), (10, 19, 400, 10))
+        self.assertIn("frames 10–19", res["note"])
+
+    def test_a_clean_clip_reports_clean_with_a_zero_max(self):
+        # The shipped-trailer proof: every frame scanned, the highest count anywhere is 0.
+        src = make_signature_clip(self.dir / "clean.mp4", self.dir / "fc", 24)
+        res = edit.sigscan(src, GOLD)
+        self.assertTrue(res["clean"], res)
+        self.assertEqual(res["max"], 0)
+        self.assertEqual(res["present"], [])
+        self.assertEqual(res["counts"], [0] * 24)
+        self.assertIn("clean:", res["note"])
+
+    def test_a_single_frame_flash_is_caught(self):
+        # The scan is every frame, not a sampling: a signature that exists for exactly one frame
+        # of twenty is present in the report, in that frame.
+        src = make_signature_clip(self.dir / "flash.mp4", self.dir / "ff", 20, present=(7,))
+        res = edit.sigscan(src, GOLD)
+        self.assertFalse(res["clean"])
+        self.assertEqual([(r["from"], r["to"]) for r in res["present"]], [(7, 7)])
+        self.assertEqual(res["counts"][7], 400)
+        self.assertEqual(sum(res["counts"]), 400)
+
+    def test_the_floor_decides_what_counts_as_present(self):
+        # A few stray signature pixels are noise the calibration sets a floor against: under the
+        # floor the clip reads clean, and the maximum is still reported honestly either way.
+        src = make_signature_clip(self.dir / "stray.mp4", self.dir / "ft", 16, strays=(5,))
+        res = edit.sigscan(src, GOLD)
+        self.assertFalse(res["clean"])
+        self.assertEqual(res["max"], 48)
+        self.assertEqual([(r["from"], r["to"]) for r in res["present"]], [(5, 5)])
+        floored = edit.sigscan(src, GOLD, floor=64)
+        self.assertTrue(floored["clean"], floored)
+        self.assertEqual(floored["max"], 48)
+        self.assertEqual(floored["present"], [])
+
+    def test_a_box_restricts_the_count_to_the_band(self):
+        # The production detector counted its band (the banner's top-centre strip), not the whole
+        # frame: a signature outside the box is not counted, and inside it, it is.
+        src = make_signature_clip(self.dir / "band.mp4", self.dir / "fb", 10, present=range(10))
+        bottom = edit.sigscan(src, GOLD, box=edit.parse_box("0,45,160,45", 160, 90))
+        self.assertTrue(bottom["clean"], bottom)
+        self.assertEqual(bottom["box"], [0, 45, 160, 45])
+        top = edit.sigscan(src, GOLD, box=edit.parse_box("0,0,160,45", 160, 90))
+        self.assertFalse(top["clean"])
+        self.assertEqual([(r["from"], r["to"]) for r in top["present"]], [(0, 9)])
+
+    def test_the_cli_fails_the_check_when_the_signature_is_present(self):
+        src = make_signature_clip(self.dir / "cli.mp4", self.dir / "fl", 30, present=range(10, 20))
+        text, _ = cli("sigscan", str(src), "--near", "#ffd23f", "--json", expect=1)
+        got = json.loads(text)
+        self.assertFalse(got["clean"])
+        self.assertEqual(got["max"], 400)
+        self.assertEqual([(r["from"], r["to"]) for r in got["present"]], [(10, 19)])
+        text, _ = cli("sigscan", str(src), "--near", "#ffd23f", "--floor", "500", "--json")
+        self.assertTrue(json.loads(text)["clean"])
+        clean = make_signature_clip(self.dir / "cli-clean.mp4", self.dir / "flc", 12)
+        text, _ = cli("sigscan", str(clean), "--near", "#ffd23f", "--json")
+        self.assertTrue(json.loads(text)["clean"])
+
+
 if __name__ == "__main__":
     unittest.main()
