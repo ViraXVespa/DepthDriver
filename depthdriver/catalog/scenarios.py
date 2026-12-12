@@ -472,17 +472,19 @@ def plan_apply(game, scenario: dict, name: str, keep_mine: bool = False) -> dict
     """What Apply would do, without doing it: the preview sheet's data.
 
     Lists every file it would add or change and every subject it would
-    create. Conflicts (§5.7) ride along as choices: keeping yours leaves the
-    differing feature out and relabels the route untested."""
+    create. A would-add type is not one of those files: Apply copies bricks
+    only, and an outline whose type the game does not have is not a subject
+    the preview names. Conflicts (§5.7) ride along as choices: keeping yours
+    leaves the differing feature out and relabels the route untested."""
     report = resolve_scenario(game, scenario)
     files: list[dict] = []
     for feature in report["would_add"]:
-        if feature["kind"] == "brick":
-            files.append({"path": f"depthdriver/bricks/{feature['id']}/brick.yaml",
-                          "words": f"Add the {feature['words']}"})
-        elif feature["kind"] == "type":
-            files.append({"path": f"depthdriver/types/{feature['id']}.yaml",
-                          "words": f"Add the {feature['words']}"})
+        # A would-add starter type stays in the resolve report. Apply does
+        # not write its file, so the preview must not promise one (issue #1278).
+        if feature["kind"] != "brick":
+            continue
+        files.append({"path": f"depthdriver/bricks/{feature['id']}/brick.yaml",
+                      "words": f"Add the {feature['words']}"})
     subjects = []
     base = (name or "").strip()
     made = False
