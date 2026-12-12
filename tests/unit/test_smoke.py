@@ -3100,6 +3100,15 @@ class TerritoryCaseTests(unittest.TestCase):
     under the old one reads stale and is owed one re-run under
     the judge as it now stands. The old value is kept below as
     PRE_1194_ACTION_FINGERPRINTS so that read is pinned too.
+
+    The twenty-ninth move is two cases', and it is the ear-lobe
+    read that moved (issue #1301). A lower head that narrows and
+    then widens again, while staying under the skull, now counts
+    as ears. The mesh judge reaches that function, so action:body
+    and action:smooth moved with it. Entries the laptop recorded
+    under the old ones read stale and are owed one re-run under
+    the measure as it now stands. The old values are kept below
+    as PRE_1301_ACTION_FINGERPRINTS so that read is pinned too.
     """
 
     PIECE_ID = "action:generate@customization/piece"
@@ -3212,7 +3221,9 @@ class TerritoryCaseTests(unittest.TestCase):
     # cases' judge parts carry; and action:flatanim was
     # re-recorded once more for the #864 anim-qa scene
     # configuration, which changed the strip judge's code its
-    # judge part carries): an entry the
+    # judge part carries; and action:body and action:smooth were
+    # re-recorded once more for the #1301 ear-lobe read, which
+    # changed the mesh judge's proportion measure): an entry the
     # laptop records under one of these reads fresh.
     BASELINE_ACTION_FINGERPRINTS = {
         'action:generate': '63000add6c70091d',
@@ -3220,10 +3231,10 @@ class TerritoryCaseTests(unittest.TestCase):
         'action:variant': '85be925f20986b55',
         'action:tile': '5a1281e91fde8a69',
         'action:wang': '84fc1f3df2f1e7cd',
-        'action:body': '5875dad5ea29e6db',
+        'action:body': '6ab06686430647fb',
         'action:sound': '44c6f0c0dc728540',
         'action:preview': 'ebc2d741fa17e337',
-        'action:smooth': '781524ef39bed364',
+        'action:smooth': '23c62c32e549cf82',
         'action:flatanim': '2c2fc07bcba02bc4',
         'action:cutout': 'ee33ac9e6fcbe40f',
         'action:i2v': 'fcdc3fdd3a4acebc',
@@ -3646,6 +3657,16 @@ class TerritoryCaseTests(unittest.TestCase):
         'action:proportion': '7677cba0571d5869',
     }
 
+    # The fingerprints action:body and action:smooth carried until
+    # the ear-lobe read learned to count a dip that widens again
+    # (issue #1301). The mesh judge reaches that function. Entries
+    # the laptop recorded under these read stale and are owed one
+    # re-run under the measure as it now stands.
+    PRE_1301_ACTION_FINGERPRINTS = {
+        'action:body': '5875dad5ea29e6db',
+        'action:smooth': '781524ef39bed364',
+    }
+
     def setUp(self):
         self.cases = cases_mod.derive_cases()
         self.by_id = {c.id: c for c in self.cases}
@@ -3696,6 +3717,19 @@ class TerritoryCaseTests(unittest.TestCase):
         character animation recipe (issue #1021) read stale: both
         cases hash that recipe file, which was missing."""
         old = self.PRE_1021_ACTION_FINGERPRINTS
+        doc = {"schema": ledger_mod.SCHEMA, "cases": {
+            case_id: self._entry(fp, "pass") for case_id, fp in old.items()}}
+        self.assertEqual(ledger_mod.validate_doc(doc), [])
+        cov = coverage_mod.coverage(doc)
+        for case_id in old:
+            self.assertEqual(cov["cases"][case_id], "stale", case_id)
+
+    def test_entries_recorded_before_the_1301_ear_read_read_stale(self):
+        """action:body and action:smooth entries from before the
+        ear-lobe rebound counted (issue #1301) read stale: the mesh
+        judge's proportion measure is part of the fingerprint, and
+        that code moved."""
+        old = self.PRE_1301_ACTION_FINGERPRINTS
         doc = {"schema": ledger_mod.SCHEMA, "cases": {
             case_id: self._entry(fp, "pass") for case_id, fp in old.items()}}
         self.assertEqual(ledger_mod.validate_doc(doc), [])
