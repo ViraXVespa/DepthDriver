@@ -79,6 +79,9 @@ class CellsAndTileset(unittest.TestCase):
         self.assertIn('terrain_set_0/terrain_0/name = "grass"', text)
         self.assertIn('terrain_set_0/terrain_1/name = "dirt"', text)
         self.assertIn("terrain_set_0/mode = 1", text)
+        quoted = marching.tileset_for([[0, 15], [3, 5]], "res://atlas.png", 16, 'say "hi"', "dirt\nmud")
+        self.assertIn('terrain_set_0/terrain_0/name = "say \\"hi\\""', quoted)
+        self.assertIn('terrain_set_0/terrain_1/name = "dirt\\nmud"', quoted)
 
 
 if __name__ == "__main__":
