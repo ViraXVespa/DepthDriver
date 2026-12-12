@@ -3141,6 +3141,17 @@ class TerritoryCaseTests(unittest.TestCase):
     and are owed one re-run under the measure as it now stands. The
     old values are kept below as PRE_1306_ACTION_FINGERPRINTS so
     that read is pinned too.
+
+    Another move is two cases', and it is the mesh piece measure
+    that moved (issue #1459). largest_share no longer answers an
+    empty face array with a vacuous (1.0, 0): it refuses in plain
+    words, and a point cloud's share is recorded unmeasured where
+    the enrolment publishes it. The mesh judge reaches that
+    function, so action:body and action:smooth moved and no other
+    baseline case did. Entries the laptop recorded under the old
+    ones read stale and are owed one re-run under the measure as
+    it now stands. The old values are kept below as
+    PRE_1459_ACTION_FINGERPRINTS so that read is pinned too.
     """
 
     PIECE_ID = "action:generate@customization/piece"
@@ -3270,10 +3281,10 @@ class TerritoryCaseTests(unittest.TestCase):
         'action:variant': '6d9a1e1e906770f8',
         'action:tile': 'd0047ae3035fe20a',
         'action:wang': '5da59e07e65444bb',
-        'action:body': '7eb41aaa07f53731',
+        'action:body': 'eb5212707fc57b1a',
         'action:sound': '102106fbe3a9135e',
         'action:preview': '98979b19f2aa43f7',
-        'action:smooth': '8a33696ca001e682',
+        'action:smooth': '295be50b9aef79a0',
         'action:flatanim': '2c2fc07bcba02bc4',
         'action:cutout': '48cadd9e042fc294',
         'action:i2v': '4b522dc2b150d2be',
@@ -3751,6 +3762,16 @@ class TerritoryCaseTests(unittest.TestCase):
         'action:proportion': 'fe40df54d551ef98',
     }
 
+    # The fingerprints action:body and action:smooth carried until
+    # largest_share stopped answering an empty face array with a
+    # vacuous (1.0, 0) (issue #1459). The mesh judge reaches that
+    # function. Entries the laptop recorded under these read stale
+    # and are owed one re-run under the measure as it now stands.
+    PRE_1459_ACTION_FINGERPRINTS = {
+        'action:body': '7eb41aaa07f53731',
+        'action:smooth': '8a33696ca001e682',
+    }
+
     def setUp(self):
         self.cases = cases_mod.derive_cases()
         self.by_id = {c.id: c for c in self.cases}
@@ -3851,6 +3872,19 @@ class TerritoryCaseTests(unittest.TestCase):
         (issue #1306) read stale: those cases' fingerprints carry
         the proportion measure, and that code moved."""
         old = self.PRE_1306_ACTION_FINGERPRINTS
+        doc = {"schema": ledger_mod.SCHEMA, "cases": {
+            case_id: self._entry(fp, "pass") for case_id, fp in old.items()}}
+        self.assertEqual(ledger_mod.validate_doc(doc), [])
+        cov = coverage_mod.coverage(doc)
+        for case_id in old:
+            self.assertEqual(cov["cases"][case_id], "stale", case_id)
+
+    def test_entries_recorded_before_the_1459_vacuous_share_read_stale(self):
+        """action:body and action:smooth entries from before
+        largest_share stopped answering an empty face array with a
+        vacuous (1.0, 0) (issue #1459) read stale: the mesh judge's
+        code is part of the fingerprint, and that code moved."""
+        old = self.PRE_1459_ACTION_FINGERPRINTS
         doc = {"schema": ledger_mod.SCHEMA, "cases": {
             case_id: self._entry(fp, "pass") for case_id, fp in old.items()}}
         self.assertEqual(ledger_mod.validate_doc(doc), [])
