@@ -276,13 +276,20 @@ def cmd_setup(a) -> int:
             print(f"  missing: {row['file']} (for {label}) — {why}")
     code = 1 if still else 0
 
+    from depthdriver.cli.main import cmd_doctor, doctor_machine_code
+    print("Doctor's check:")
     try:
         find_game(None)
     except GameNotFound:
-        print("Run `dd doctor` inside a game for the full machine + game check.")
+        # No game folder in reach: the doctor's game half cannot run, but
+        # its machine half can and must. Exit 0 documents "downloaded and
+        # checked", so the machine checks are never skipped on the
+        # first-run path (issue #1361).
+        if doctor_machine_code():
+            code = 1
+        print("No game folder here, so the game half of the check did not run — "
+              "run `dd doctor` inside a game for that half.")
     else:
-        from depthdriver.cli.main import cmd_doctor
-        print("Doctor's check:")
         if cmd_doctor(SimpleNamespace(game=None)):
             code = 1
     return code

@@ -171,8 +171,13 @@ def _models_dir(host: dict) -> Path | None:
     return None
 
 
-def cmd_doctor(args) -> int:
-    """Checks this machine and the game. Starts nothing and runs no model."""
+def _doctor_machine() -> tuple[dict, dict | None]:
+    """The doctor's machine half: host file, packages, ComfyUI, model files,
+    GPU, studio port, profile. Prints the section, counts its FIX lines in
+    _FIX, and returns (host, profile) for the game half. Kept separate from
+    the game half because `dd setup` runs this half on its own: a machine
+    can — and on first run must — be checked before any game exists on it
+    (issue #1361)."""
     _FIX[0] = 0
     host = load_host()
     print(f"{NAME} {__version__} on Python {sys.version.split()[0]}")
@@ -223,6 +228,22 @@ def cmd_doctor(args) -> int:
         _line(True, f"marks and notes will be signed as {me}")
     else:
         _line(None, "your name is not set in the host file ([me] name). Marks and notes will have no name until you add one.")
+    return host, prof
+
+
+def doctor_machine_code() -> int:
+    """Run only the doctor's machine half and answer its verdict as a code:
+    1 when it names anything to fix, else 0. `dd setup` finishes with this
+    when no game folder is in reach, so its exit 0 means the machine was
+    actually checked (issue #1361)."""
+    _doctor_machine()
+    print("OK" if not _FIX[0] else f"{_FIX[0]} thing(s) to fix")
+    return 1 if _FIX[0] else 0
+
+
+def cmd_doctor(args) -> int:
+    """Checks this machine and the game. Starts nothing and runs no model."""
+    host, prof = _doctor_machine()
     print("This game")
     try:
         root, how = find_game(args.game)
