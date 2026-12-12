@@ -31,6 +31,18 @@ def _parse_tasks(text: str | None) -> tuple[str, ...] | None:
     return tasks
 
 
+def batch_failed(batch: dict) -> bool:
+    """True when any run failed its check or crashed before a score.
+
+    A tune that dies outright is recorded as verdict ``error`` (see the
+    bench runner). Counting only ``fail`` let that batch exit 0.
+    """
+    return any(r.get("verdict") in ("fail", "error")
+               for tasks_ in batch.get("setups", {}).values()
+               for t in tasks_.values()
+               for r in (t.get("runs") or []))
+
+
 def cmd_bench(a) -> int:
     if a.list_:
         for s in suite.derive_setups():
@@ -68,10 +80,7 @@ def cmd_bench(a) -> int:
         return 2
     print(f"\nBenchmark batch {batch['id']} recorded: {store_mod.store_path()}")
     print(report_mod.render_text(batch))
-    failed = any(r.get("verdict") == "fail"
-                 for tasks_ in batch["setups"].values() for t in tasks_.values()
-                 for r in t["runs"])
-    return 1 if failed else 0
+    return 1 if batch_failed(batch) else 0
 
 
 def add_parser(sub) -> None:
