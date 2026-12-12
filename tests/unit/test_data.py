@@ -10,7 +10,8 @@ from depthdriver.core.store import Layout, Store
 from depthdriver.data import (add_link, add_pair_record, create_subject, data_export_path,
                               export_data, export_problems, find, find_links, find_mirrored_links,
                               find_pair_records, get, graph, load_relations, migrate_mirrored_links,
-                              remove_link, remove_pair_record, set_field, set_many, set_section_field,
+                              remove_link, remove_pair_record, resolve_subject, set_field, set_many,
+                              set_project, set_section_field,
                               stored_link_fit, stored_pair_fit, stored_qualifier_fit, tag_pool,
                               update_link, upload_lore, write_data_export)
 from depthdriver.mcp.server import serve
@@ -3124,6 +3125,110 @@ class ChainEditsThroughData(unittest.TestCase):
         set_field(self.store, "hero", "hero", "chain.edits", [{"op": "bypass", "step": "details"}])
         problems = run_check(self.game, "test")["problems"]
         self.assertFalse(any(p.startswith("hero/hero:") for p in problems), problems)
+
+
+class ProjectIdentity(unittest.TestCase):
+    """#1244: a record states its project; resolving a name binds within
+    the caller's project or names the crossing — never silently."""
+
+    def setUp(self):
+        self.root = fresh_game()
+        self.game = load_game(self.root)
+        self.store = Store(self.game, Layout.real(self.game))
+
+    def tearDown(self):
+        cleanup(self.root)
+
+    def _pair(self):
+        # One character, two projects' designs, one store: the home
+        # record stamped with the store's own project at creation, the
+        # foreign one stated through the set path.
+        self.store.create("hero", "Warden", "warden")
+        self.store.create("slime", "Warden", "warden-elsewhere")
+        set_project(self.store, "slime", "warden-elsewhere", "Elsewhere")
+
+    def test_new_records_are_stamped_with_the_stores_project(self):
+        doc = self.store.create("hero", "Warden", "warden")
+        self.assertEqual(doc["project"], "Minigame")
+        self.assertEqual(self.store.load("warden")["project"], "Minigame")
+
+    def test_set_project_states_clears_and_refuses(self):
+        self.store.create("hero", "Warden", "warden")
+        doc = set_field(self.store, "hero", "warden", "project", "Elsewhere")
+        self.assertEqual(doc["project"], "Elsewhere")
+        doc = set_project(self.store, "hero", "warden", None)
+        self.assertIsNone(doc["project"])
+        with self.assertRaisesRegex(ValueError, "project must be"):
+            set_project(self.store, "hero", "warden", 5)
+
+    def test_find_rows_state_each_records_project(self):
+        self._pair()
+        rows = {r["id"]: r["project"] for r in find(self.store, name="Warden")}
+        self.assertEqual(rows, {"warden": "Minigame", "warden-elsewhere": "Elsewhere"})
+
+    def test_resolve_binds_the_callers_project_and_names_the_passed_over(self):
+        self._pair()
+        out = resolve_subject(self.store, "Warden")
+        self.assertEqual(out["record"]["id"], "warden")
+        self.assertEqual(out["project"], "Minigame")
+        self.assertIn("warden-elsewhere", out["note"])
+        self.assertIn("Elsewhere", out["note"])
+        out = resolve_subject(self.store, "Warden", project="Elsewhere")
+        self.assertEqual(out["record"]["id"], "warden-elsewhere")
+        self.assertIn("warden", out["note"])
+
+    def test_resolve_a_lone_cross_project_match_binds_and_names_the_crossing(self):
+        self.store.create("coin", "Token", "token")
+        set_project(self.store, "coin", "token", "Elsewhere")
+        out = resolve_subject(self.store, "Token")
+        self.assertEqual(out["record"]["id"], "token")
+        self.assertEqual(out["project"], "Elsewhere")
+        self.assertIn("not the caller's project", out["note"])
+
+    def test_resolve_refuses_when_no_candidate_is_the_callers(self):
+        self.store.create("coin", "Twin", "twin-a")
+        set_project(self.store, "coin", "twin-a", "Elsewhere")
+        self.store.create("coin", "Twin", "twin-b")
+        set_project(self.store, "coin", "twin-b", None)
+        with self.assertRaisesRegex(ValueError, "refusing to choose silently"):
+            resolve_subject(self.store, "Twin")
+
+    def test_resolve_refuses_two_in_the_callers_own_project(self):
+        self.store.create("coin", "Twin", "twin-a")
+        self.store.create("coin", "Twin", "twin-b")
+        with self.assertRaisesRegex(ValueError, "say which one by id"):
+            resolve_subject(self.store, "Twin")
+
+    def test_resolve_an_unstated_record_binds_as_unstated(self):
+        self.store.create("coin", "Solo", "solo")
+        set_project(self.store, "coin", "solo", None)
+        out = resolve_subject(self.store, "Solo")
+        self.assertEqual(out["record"]["id"], "solo")
+        self.assertIsNone(out["project"])
+        self.assertIn("no stated project", out["note"])
+
+    def test_resolve_is_exact_name_or_nothing(self):
+        self.store.create("hero", "Warden", "warden")
+        with self.assertRaisesRegex(ValueError, "no subject named 'Ward'"):
+            resolve_subject(self.store, "Ward")
+        with self.assertRaisesRegex(ValueError, "no subject named 'Nobody'"):
+            resolve_subject(self.store, "Nobody")
+
+    def test_a_record_written_before_the_field_loads_and_resolves(self):
+        # Back-compat: strip the field from the stored file, the way every
+        # record written before #1244 sits on disk. It loads, its find row
+        # states no project, and resolution binds it as unstated.
+        self.store.create("coin", "Old Token", "old-token")
+        path = self.store.lay.subjects / "coin" / "old-token.json"
+        doc = json.loads(path.read_text(encoding="utf-8"))
+        del doc["project"]
+        path.write_text(json.dumps(doc, indent=2) + "\n", encoding="utf-8")
+        loaded = self.store.load("old-token")
+        self.assertNotIn("project", loaded)
+        self.assertIsNone(find(self.store, name="Old Token")[0]["project"])
+        out = resolve_subject(self.store, "Old Token")
+        self.assertEqual(out["record"]["id"], "old-token")
+        self.assertIsNone(out["project"])
 
 
 if __name__ == "__main__":
