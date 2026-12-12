@@ -210,6 +210,10 @@ class DataLayer(unittest.TestCase):
             set_field(self.store, "hero", "hero", "lore.description", 40)
         with self.assertRaisesRegex(ValueError, "too deep"):
             set_field(self.store, "hero", "hero", "lore.description.x", "hi")
+        with self.assertRaisesRegex(ValueError, "facets are addressed without the prefix: lore.description"):
+            set_field(self.store, "hero", "hero", "facets.lore.description", "A brave keeper.")
+        with self.assertRaisesRegex(ValueError, "facets are addressed without the prefix: tags"):
+            set_field(self.store, "hero", "hero", "facets.tags", ["brave"])
         with self.assertRaisesRegex(ValueError, "no column 'nope'"):
             set_field(self.store, "hero", "hero", "dialog.lines", [{"key": "g", "nope": 1}])
         with self.assertRaisesRegex(ValueError, "want words, got int"):

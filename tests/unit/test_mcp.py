@@ -354,6 +354,16 @@ class McpCase(unittest.TestCase):
         self.assertTrue(got.get("isError"))
         self.assertIn("does not link carries to gold", got["text"])
 
+    def test_set_facet_prefix_names_the_accepted_path(self):
+        """Issue #1219: a path copied from the record (`facets.lore.description`)
+        is refused with the path the set grammar accepts, and nothing is written."""
+        got = self.call("set", {"type": "hero", "id": "hero",
+                                "path": "facets.lore.description",
+                                "value": "A brave keeper."}, write=True)
+        self.assertTrue(got.get("isError"))
+        self.assertIn("facets are addressed without the prefix: lore.description", got["text"])
+        self.assertEqual(self.store.load("hero")["facets"].get("lore", {}), {})
+
     def test_set_section_field(self):
         doc = self.call("set", {"type": "hero", "id": "hero", "path": "sections.animation.clips",
                                 "value": ["idle", "jump"]}, write=True)
