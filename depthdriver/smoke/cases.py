@@ -2114,6 +2114,21 @@ def _action_expect(action: str) -> dict:
         return {"cleaned": len(fixtures.SPECKLED_CLEANED),
                 "planted": [list(p) for p in fixtures.SPECKLED_CLEANED],
                 "spared": list(fixtures.SPECKLED_SPARED)}
+    if action == "outline":
+        # The guide fixture's own facts: the colour the derivation owes
+        # its figure and the ring its silhouette's geometry makes. The
+        # judge holds the output to these — a run that derives a
+        # different colour or ring and reports it honestly no longer
+        # passes on its own report (issue #1073).
+        return {"outline": fixtures.GUIDE_OUTLINE_HEX,
+                "pixels": fixtures.GUIDE_OUTLINE_PIXELS}
+    if action == "shade-steps":
+        # The tones ramp's step table: each tone up to the next, the
+        # lightest to itself — six distinct tones out for six in. The
+        # judge repaints the input by this table and compares, so a
+        # repaint that merges two bands fails however honestly the run
+        # reports the merger (issue #1073, VL-miss ledger entry 31).
+        return {"steps": dict(fixtures.TONES_STEPS)}
     if action == "correct":
         # The starter checks' fix for the seeded review's missed check
         # (catalog/checks.yaml, role `isolated`): the prompt gains the
