@@ -24,13 +24,19 @@ ledger. Things with no mark stay runnable; the studio asks "Did that work?" afte
 from __future__ import annotations
 
 from depthdriver.config.load import Game
+from depthdriver.config.schema import schema as _schema_doc
 from depthdriver.config.schema import validate
 from depthdriver.core.store import Store
 
 from . import catalog, chain, flow
 
 SCHEMA = "dd.status/1"
-SCOPES = ("workflows", "actions", "steps", "kinds", "instances")
+# The marks document's scopes are the status schema's own property set,
+# read from it: the schema is the one list of record, so a scope added
+# there is defaulted on load and pruned on save here without a second
+# hand-kept copy drifting behind it in either direction (issue #1421).
+# The `schema` property itself is the version key, not a scope.
+SCOPES = tuple(k for k in _schema_doc("status")["properties"] if k != "schema")
 STATES = ("working", "broken", "untested")
 # A stored row only ever carries one of these two; "untested" is the absence
 # of a state, never a stored word. The status JSON schema and the MCP mark
@@ -72,7 +78,7 @@ class Status:
     # ---- keys ----------------------------------------------------------------------
     def check_key(self, scope: str, key: str) -> None:
         if scope not in SCOPES:
-            raise ValueError("scope is workflows, actions, steps, kinds or instances")
+            raise ValueError("scope is " + ", ".join(SCOPES[:-1]) + " or " + SCOPES[-1])
         if scope == "workflows":
             if catalog.workflow(key) is None:
                 raise ValueError(f"no workflow called {key}")
