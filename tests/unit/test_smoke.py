@@ -6562,6 +6562,34 @@ class ArtifactTests(unittest.TestCase):
             with self.assertRaises(ValueError, msg=(key, slot, name)):
                 artifacts_mod.resolve(key, slot, name, self.ledger_file)
 
+    def test_resolve_refuses_a_key_that_steps_out_of_the_store(self):
+        # A file sitting in a slot-named folder OUTSIDE the kept store is
+        # not the store's to serve, however the key that reaches it is
+        # spelled — relative steps, a separator, or an absolute path (a
+        # Path division honours an absolute right side by discarding the
+        # store root). The key arrives as a query parameter, so this is
+        # the caller's spelling to refuse, not a missing file to report.
+        outside = self.dir / "outside" / "latest"
+        outside.mkdir(parents=True)
+        (outside / "a.png").write_bytes(b"not kept")
+        for key in ("../outside", "..", ".", "a/b", str(self.dir / "outside")):
+            with self.assertRaises(ValueError, msg=key):
+                artifacts_mod.resolve(key, "latest", "a.png", self.ledger_file)
+
+    def test_preview_cache_path_refuses_parts_that_step_out(self):
+        # The preview path is written to: its parts get the same refusal
+        # as the read path's, so a bad key cannot put a built preview
+        # outside the store either.
+        for key, slot, name in (("../outside", "latest", "a.png"),
+                                ("workflow--demo", "sideways", "a.png"),
+                                ("workflow--demo", "latest", "../a.png")):
+            with self.assertRaises(ValueError, msg=(key, slot, name)):
+                artifacts_mod.preview_cache_path(key, slot, name, "fp123", self.ledger_file)
+        good = artifacts_mod.preview_cache_path("workflow--demo", "latest", "a.png",
+                                                "fp123", self.ledger_file)
+        self.assertEqual(good.name, "a.fp123.glb")
+        self.assertIn(artifacts_mod.root(self.ledger_file), good.parents)
+
     def _keep_inputs(self, verdict, labelled, prev=None):
         return artifacts_mod.keep_inputs("workflow:demo", labelled, verdict, prev,
                                          ledger_file=self.ledger_file)
