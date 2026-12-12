@@ -103,17 +103,29 @@ def profile_workflows(profile: dict) -> list[str]:
 def plan_files(workflow_ids: list[str], models_dir: Path | None) -> list[dict]:
     """One row per model file the given workflows need, deduped by file name.
 
-    Row: {file, workflows, source, state, dest}. state is "ready" (present, and
-    the size matches the recorded source when one is known), "wrong-size"
-    (present but not the recorded size — never overwritten silently),
-    "missing", or "unknown" (no models folder to look in). Presence is judged
-    the way `dd doctor` judges it: the file name anywhere under the models
-    folder. dest is where a download lands: <models>/<folder>/<file>.
+    Row: {file, workflows, source, source_conflicts, state, dest}. state is
+    "ready" (present, and the size matches the recorded source when one is
+    known), "wrong-size" (present but not the recorded size — never
+    overwritten silently), "missing", or "unknown" (no models folder to look
+    in). Presence is judged the way `dd doctor` judges it: the file name
+    anywhere under the models folder. dest is where a download lands:
+    <models>/<folder>/<file>.
+
+    A file's source is resolved across every planned workflow that lists the
+    file, never by visit order alone: a workflow that records no source for
+    the file never overrides one that does. When two or more workflows record
+    *different* sources for the same file, the first one recorded in plan
+    order governs — and the disagreement is not silent: the row's
+    `source_conflicts` lists every distinct recorded source with the
+    workflows that recorded it ({source, workflows} per entry), so a caller
+    can name the conflict in the open. Identical entries recorded by several
+    workflows are one source, not a conflict; `source_conflicts` is empty.
     """
     present: dict[str, Path] = {}
     if models_dir is not None and models_dir.is_dir():
         present = {p.name: p for p in models_dir.rglob("*") if p.is_file()}
     rows: dict[str, dict] = {}
+    recorded: dict[str, list[dict]] = {}
     for wid in workflow_ids:
         w = catalog.workflow(wid)
         if w is None:
@@ -121,10 +133,25 @@ def plan_files(workflow_ids: list[str], models_dir: Path | None) -> list[dict]:
         models = w.get("models") or {}
         sources = models.get("download") or {}
         for fname in models.get("files") or []:
-            row = rows.setdefault(fname, {"file": fname, "workflows": [], "source": sources.get(fname)})
+            row = rows.setdefault(fname, {"file": fname, "workflows": [], "source": None,
+                                          "source_conflicts": []})
             if wid not in row["workflows"]:
                 row["workflows"].append(wid)
+            src = sources.get(fname)
+            if src is None:
+                continue
+            entries = recorded.setdefault(fname, [])
+            entry = next((e for e in entries if e["source"] == src), None)
+            if entry is None:
+                entries.append({"source": src, "workflows": [wid]})
+            elif wid not in entry["workflows"]:
+                entry["workflows"].append(wid)
     for row in rows.values():
+        entries = recorded.get(row["file"]) or []
+        if entries:
+            row["source"] = entries[0]["source"]
+            if len(entries) > 1:
+                row["source_conflicts"] = entries
         src = row["source"]
         row["dest"] = (models_dir / src["folder"] / row["file"]) if (src and models_dir is not None) else None
         have = present.get(row["file"])

@@ -311,6 +311,41 @@ def _closure(roots: list) -> dict[str, str]:
 
 # ---- the machine judges ---------------------------------------------------
 
+def _verdict_fns() -> dict:
+    """The judge keyspace: every judge key this module knows, mapped to
+    the verdicts function that produces its verdicts. This map is the
+    registry of record for judge keys — a key with no entry here is a
+    judge judgeid does not know, and derivation refuses it. (It replaced
+    a hand-kept partial registry in verdicts.py that docstrings cited as
+    the keyspace while it drifted behind the live keys, issue #1337.)"""
+    from depthdriver.smoke import verdicts
+
+    return {"picture": verdicts.judge_picture, "tile": verdicts.judge_tile,
+            "card": verdicts.judge_card, "guide": verdicts.judge_guide,
+            "denoise": verdicts.judge_denoise, "inpaint": verdicts.judge_inpaint,
+            "wangmask": verdicts.judge_wangmask, "anim": verdicts.judge_anim,
+            "mesh": verdicts.judge_mesh, "mask": verdicts.judge_mask,
+            "audio": verdicts.judge_audio, "review": verdicts.judge_review,
+            "check": verdicts.judge_check, "correct": verdicts.judge_correct,
+            "preview": verdicts.judge_preview, "mesh-check": verdicts.judge_mesh_check,
+            "report": verdicts.judge_report, "tune": verdicts.judge_tune,
+            "reviewed": verdicts.judge_reviewed, "describe": verdicts.judge_describe,
+            "export": verdicts.judge_export, "wang": verdicts.judge_picture,
+            "downsheet": verdicts.judge_sheet, "pixel": verdicts.judge_pixel,
+            "frame": verdicts.judge_frame, "majority": verdicts.judge_majority,
+            "palette": verdicts.judge_palette, "unfake": verdicts.judge_unfake,
+            "lone": verdicts.judge_lone, "outline": verdicts.judge_outline,
+            "shades": verdicts.judge_shades, "normal": verdicts.judge_normal,
+            "material": verdicts.judge_material, "grid": verdicts.judge_grid}
+
+
+def known_judges() -> tuple[str, ...]:
+    """Every judge key judgeid knows: the machine judges of
+    `_verdict_fns`, plus "video" — existence only, unjudged by design,
+    its identity its key alone."""
+    return tuple(_verdict_fns()) + ("video",)
+
+
 def _machine_roots(judge: str) -> list | None:
     """The verdict-producing entry points for one judge key: the
     verdicts function the runner dispatches to, plus the measure code
@@ -324,25 +359,8 @@ def _machine_roots(judge: str) -> list | None:
     from depthdriver.drivers import review as review_driver
     from depthdriver.imaging import tile as tile_mod
     from depthdriver.mesh import glb
-    from depthdriver.smoke import verdicts
 
-    verdict_fn = {"picture": verdicts.judge_picture, "tile": verdicts.judge_tile,
-                  "card": verdicts.judge_card, "guide": verdicts.judge_guide,
-                  "denoise": verdicts.judge_denoise, "inpaint": verdicts.judge_inpaint,
-                  "wangmask": verdicts.judge_wangmask, "anim": verdicts.judge_anim,
-                  "mesh": verdicts.judge_mesh, "mask": verdicts.judge_mask,
-                  "audio": verdicts.judge_audio, "review": verdicts.judge_review,
-                  "check": verdicts.judge_check, "correct": verdicts.judge_correct,
-                  "preview": verdicts.judge_preview, "mesh-check": verdicts.judge_mesh_check,
-                  "report": verdicts.judge_report, "tune": verdicts.judge_tune,
-                  "reviewed": verdicts.judge_reviewed, "describe": verdicts.judge_describe,
-                  "export": verdicts.judge_export, "wang": verdicts.judge_picture,
-                  "downsheet": verdicts.judge_sheet, "pixel": verdicts.judge_pixel,
-                  "frame": verdicts.judge_frame, "majority": verdicts.judge_majority,
-                  "palette": verdicts.judge_palette, "unfake": verdicts.judge_unfake,
-                  "lone": verdicts.judge_lone, "outline": verdicts.judge_outline,
-                  "shades": verdicts.judge_shades, "normal": verdicts.judge_normal,
-                  "material": verdicts.judge_material, "grid": verdicts.judge_grid}
+    verdict_fn = _verdict_fns()
     if judge == "video":
         return None
     if judge not in verdict_fn:

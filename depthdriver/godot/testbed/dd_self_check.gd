@@ -31,6 +31,14 @@ func _ready() -> void:
 	_check("the stage shows the slime", stage_problems.is_empty())
 	_check("the stage applies the slime's draw_scale (3)", float(stage.describe()["draw_scale"]) == 3.0)
 	_check("the stage reads the slime's stats (hp 3)", int((stage.current().get("stats", {}) as Dictionary).get("hp", 0)) == 3)
+	var missing := stage.show_subject(loader, data, "no-such-subject")
+	_check("a subject that is not in the export is a problem", not missing.is_empty())
+	_check("a failed show clears the previous subject",
+			stage.current().is_empty() and str(stage.describe()["art"]) == "")
+	var missing_art := stage.show_subject(loader, data, "sample-slime", "no-such-view")
+	_check("missing art is a problem", not missing_art.is_empty())
+	_check("missing art does not keep the previous picture",
+			stage.current().is_empty() and str(stage.describe()["art"]) == "")
 
 	# Paperdoll: layer ordering and placement come from the export.
 	var doll := DDPaperdoll.new()
@@ -84,6 +92,32 @@ func _ready() -> void:
 	_check("a missing subject document is skipped and the other layer candidates stay",
 			candidates == whole)
 
+	# Corruption is not incompleteness: a subject the index names whose
+	# document cannot be read is named in problems only — the incomplete
+	# list must not also claim it was never exported as a subject, which
+	# would send the reader to fix it with a fresh data export. A data
+	# row the index never names keeps that claim.
+	var fix_dir := "user://dd-testbed-damaged-export"
+	DirAccess.make_dir_recursive_absolute(fix_dir.path_join("thing"))
+	_write_file(fix_dir.path_join("index.json"), JSON.stringify({
+		"schema": "dd.export.index/1",
+		"subjects": [{"id": "kept", "type": "thing"}, {"id": "broken-doc", "type": "thing"}]}))
+	_write_file(fix_dir.path_join("data.json"), JSON.stringify({
+		"schema": "dd.data-export/1",
+		"subjects": [{"id": "kept"}, {"id": "broken-doc"}, {"id": "never-exported"}]}))
+	_write_file(fix_dir.path_join("thing/kept.json"), JSON.stringify({
+		"schema": "dd.export/1", "id": "kept", "type": "thing"}))
+	_write_file(fix_dir.path_join("thing/broken-doc.json"), "this is not json")
+	var damaged_export := loader.load_export(fix_dir, "")
+	var problems_text := "\n".join(damaged_export["problems"])
+	var incomplete_text := "\n".join(damaged_export["incomplete"])
+	_check("a subject whose document cannot be read is named as a problem",
+			problems_text.contains("broken-doc"))
+	_check("it is not also claimed never exported",
+			not incomplete_text.contains("broken-doc"))
+	_check("a data row the index never names is claimed never exported",
+			incomplete_text.contains("never-exported is in data.json but was never exported as a subject."))
+
 	# Failing loud: a record picking a subject that does not exist.
 	var bogus := record.duplicate(true)
 	(bogus["choices"] as Dictionary)["hair"] = "no-such-subject"
@@ -95,6 +129,12 @@ func _ready() -> void:
 	else:
 		printerr("TESTBED FAILED: %d check(s) failed" % _failures)
 	get_tree().quit(1 if _failures > 0 else 0)
+
+
+func _write_file(path: String, text: String) -> void:
+	var f := FileAccess.open(path, FileAccess.WRITE)
+	f.store_string(text)
+	f.close()
 
 
 func _check(check_name: String, ok: bool) -> void:
