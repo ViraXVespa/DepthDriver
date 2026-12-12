@@ -215,6 +215,81 @@ class BackendSelection(unittest.TestCase):
         finally:
             cleanup(root)
 
+    def test_a_mismatched_record_is_refused_and_not_written_into_the_index(self):
+        """A record whose id does not match its path is named, and the next
+        save does not cement an index that omits it (issue #1264)."""
+        root = game_with("files")
+        try:
+            game = load_game(root)
+            Store(game, Layout.real(game)).create("hero", "Hero", "hero")
+            subjects = Layout.real(game).subjects
+            index = subjects / "index.json"
+            index.unlink()
+            path = subjects / "hero" / "hero.json"
+            doc = json.loads(path.read_text(encoding="utf-8"))
+            doc["id"] = "not-hero"
+            path.write_text(json.dumps(doc), encoding="utf-8")
+            store = Store(game, Layout.real(game))
+            with self.assertRaisesRegex(ValueError, "hero/hero.json"):
+                store.list_subjects()
+            self.assertFalse(index.is_file())
+            # save writes the new record, then derives the index. The
+            # derivation must refuse before that index is written.
+            with self.assertRaisesRegex(ValueError, "hero/hero.json"):
+                store.save(store.blank("coin", "gold", "Gold"), propagate=False)
+            self.assertFalse(index.is_file())
+            self.assertTrue((subjects / "coin" / "gold.json").is_file())
+            with self.assertRaisesRegex(ValueError, "no index was written"):
+                store.list_subjects()
+            doc["id"] = "hero"
+            path.write_text(json.dumps(doc), encoding="utf-8")
+            store.save(store.blank("slime", "green-slime", "Green Slime"), propagate=False)
+            self.assertTrue(index.is_file())
+            self.assertEqual(
+                [row["id"] for row in store.list_subjects()],
+                ["gold", "green-slime", "hero"])
+        finally:
+            cleanup(root)
+
+    def test_a_nameless_record_and_a_non_object_are_refused(self):
+        """The other two skips — no name, and a file that is not a record —
+        are named the same way, and only while the index is being derived."""
+        root = game_with("files")
+        try:
+            game = load_game(root)
+            Store(game, Layout.real(game)).create("hero", "Hero", "hero")
+            subjects = Layout.real(game).subjects
+            (subjects / "index.json").unlink()
+            path = subjects / "hero" / "hero.json"
+            doc = json.loads(path.read_text(encoding="utf-8"))
+            doc["name"] = ""
+            path.write_text(json.dumps(doc), encoding="utf-8")
+            with self.assertRaisesRegex(ValueError, "hero/hero.json has no name"):
+                Store(game, Layout.real(game)).list_subjects()
+            path.write_text("[]\n", encoding="utf-8")
+            with self.assertRaisesRegex(ValueError, "hero/hero.json is not a subject record"):
+                Store(game, Layout.real(game)).list_subjects()
+        finally:
+            cleanup(root)
+
+    def test_an_existing_index_does_not_consult_a_mismatched_file(self):
+        """Once index.json exists it stays the list (issue #926). A bad
+        file beside it is not read, and it is not a reason to refuse."""
+        root = game_with("files")
+        try:
+            game = load_game(root)
+            Store(game, Layout.real(game)).create("hero", "Hero", "hero")
+            subjects = Layout.real(game).subjects
+            bad = subjects / "coin"
+            bad.mkdir()
+            (bad / "gold.json").write_text('{"id": "nope", "type": "coin", "name": "Gold"}\n',
+                                           encoding="utf-8")
+            store = Store(game, Layout.real(game))
+            self.assertEqual([row["id"] for row in store.list_subjects()], ["hero"])
+            self.assertEqual(store.load("hero")["name"], "Hero")
+        finally:
+            cleanup(root)
+
     def test_a_written_index_stays_the_list(self):
         """Once index.json exists it is the list, even when a record
         file it does not name is still on disk (issue #926)."""
