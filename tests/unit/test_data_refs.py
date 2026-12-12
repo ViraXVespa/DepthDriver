@@ -1082,6 +1082,30 @@ class FamilyDeclarations(RefsBase):
         tree = ref_tree(self.store, "hero", "hero")
         self.assertIn("moods", [f["id"] for f in tree["families"]])
 
+    def test_families_with_origin_validates_each_file_once(self):
+        # Issue #1422: families_with_origin used to read the game's file
+        # through game_families AND load_families in one call, so the
+        # game's ref-families.yaml was schema-validated twice. One read
+        # is one pass per file.
+        from unittest import mock
+
+        from depthdriver.data import refs as refs_mod
+
+        set_family(self.game, self.MOODS)
+        real = refs_mod.validate_schema
+        calls = []
+
+        def counting(doc, name, where=""):
+            calls.append(where)
+            return real(doc, name, where)
+
+        with mock.patch.object(refs_mod, "validate_schema", counting):
+            origins = {f["id"]: f["origin"] for f in families_with_origin(self.game)}
+        self.assertEqual(origins["moods"], "game")
+        self.assertEqual(origins["identity"], "shipped")
+        self.assertEqual(calls.count("ref-families.yaml"), 1)
+        self.assertEqual(calls.count("the shipped reference families"), 1)
+
     def test_set_family_normalises_the_declaration(self):
         saved = set_family(self.game, {"id": "moods", "label": "Moods", "types": ["hero"],
                                        "slots": [{"id": "calm", "label": "Calm",
