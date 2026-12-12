@@ -204,6 +204,14 @@ EXEMPTIONS: dict[tuple[str, str], str] = {
                              "own dd audio tree (depthdriver/audio_ingest.py: "
                              "transcribe), not under dd data; the MCP groups "
                              "them with the data tools",
+    ("audio_embed", "cli"): "the CLI registers the audio family in its "
+                             "own dd audio tree (depthdriver/audio_ingest.py: "
+                             "embed), not under dd data; the MCP groups "
+                             "them with the data tools",
+    ("audio_voicecheck", "cli"): "the CLI registers the audio family in its "
+                             "own dd audio tree (depthdriver/audio_ingest.py: "
+                             "voicecheck), not under dd data; the MCP groups "
+                             "them with the data tools",
     ("audio_sources", "studio"): "the studio has no audio-source surface; "
                                  "no /data route registers this verb",
     ("audio_source", "studio"): "the studio has no audio-source surface; "
@@ -213,6 +221,10 @@ EXEMPTIONS: dict[tuple[str, str], str] = {
     ("audio_ingest", "studio"): "the studio has no audio-source surface; "
                                 "no /data route registers this verb",
     ("audio_transcribe", "studio"): "the studio has no audio-source surface; "
+                                "no /data route registers this verb",
+    ("audio_embed", "studio"): "the studio has no audio-source surface; "
+                                "no /data route registers this verb",
+    ("audio_voicecheck", "studio"): "the studio has no audio-source surface; "
                                 "no /data route registers this verb",
     # Studio absences among the verbs CLI and MCP share.
     ("create", "studio"): "the studio creates subjects through "
