@@ -122,6 +122,41 @@ class DeliverTests(unittest.TestCase):
         again = self.run_step(link=True)
         self.assertEqual(sorted(again["current"]), ["a.gd", "sub/b.tscn"])
 
+    def test_link_then_copy_replaces_the_links_with_copies(self):
+        # Issue #1388: a copy run after a link run read the links'
+        # targets, called every file current, and recorded mode
+        # "copy" in the manifest while the disk kept the links.
+        if os.name == "nt":
+            self.skipTest("symlink creation needs privileges on Windows")
+        self.run_step(link=True)
+        self.assertTrue((self.dest("a.gd")).is_symlink())
+        report = self.run_step()
+        self.assertTrue(report["ok"])
+        self.assertEqual(report["current"], [])
+        self.assertEqual(sorted(report["updated"]), ["a.gd", "sub/b.tscn"])
+        self.assertFalse((self.dest("a.gd")).is_symlink())
+        self.assertFalse((self.dest("sub/b.tscn")).is_symlink())
+        self.assertEqual((self.dest("a.gd")).read_text(encoding="utf-8"), "A")
+        import json
+        manifest = json.loads((self.dest(dv.MANIFEST_NAME)).read_text(encoding="utf-8"))
+        self.assertEqual(manifest["mode"], "copy")
+        settled = self.run_step()
+        self.assertEqual(sorted(settled["current"]), ["a.gd", "sub/b.tscn"])
+
+    def test_copy_then_link_replaces_the_copies_with_links(self):
+        if os.name == "nt":
+            self.skipTest("symlink creation needs privileges on Windows")
+        self.run_step()
+        self.assertFalse((self.dest("a.gd")).is_symlink())
+        report = self.run_step(link=True)
+        self.assertTrue(report["ok"])
+        self.assertEqual(report["current"], [])
+        self.assertEqual(sorted(report["updated"]), ["a.gd", "sub/b.tscn"])
+        self.assertTrue((self.dest("a.gd")).is_symlink())
+        self.assertTrue((self.dest("sub/b.tscn")).is_symlink())
+        settled = self.run_step(link=True)
+        self.assertEqual(sorted(settled["current"]), ["a.gd", "sub/b.tscn"])
+
 
 class ShippedTestbedTests(unittest.TestCase):
     """The testbed DepthDriver ships: the portable core the setup
