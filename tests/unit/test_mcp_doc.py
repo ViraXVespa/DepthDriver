@@ -3,7 +3,10 @@
 The inventory table in design/mcp-server.md is generated from the MCP
 registry; these tests hold the guard to that: the committed doc matches the
 registry, the registry list the guard composes is the list a live server
-actually serves, and a drifted doc fails the check.
+actually serves, and a drifted doc fails the check. The guard also holds
+the hand-written prose around the table (issue #930): every hand tool
+described in the group sections, and the read-only section's lists equal
+to the server's own write/look classification.
 """
 import importlib.util
 import unittest
@@ -49,25 +52,64 @@ class McpInventoryAgrees(unittest.TestCase):
         for name, _description in mcp_doc.registry_tools():
             self.assertIn(f"`{name}`", text, name)
 
+    def test_every_hand_tool_is_described_in_the_prose(self):
+        # The prose half of the guard (issue #930): being named in the
+        # generated inventory is not being described — the group sections
+        # carry the argument and return detail, and whole families (the
+        # reference tools, the video and audio tools) once stood in the
+        # inventory alone.
+        text = mcp_doc.DOC.read_text(encoding="utf-8")
+        described = mcp_doc.prose_described(text)
+        for tool in mcp_doc.hand_tools():
+            self.assertIn(tool.name, described, tool.name)
+
 
 class McpGuardCatchesDrift(unittest.TestCase):
-    def test_a_missing_row_fails_the_check(self):
+    def check_broken(self, broken: str) -> int:
         import tempfile
         from pathlib import Path
 
-        text = mcp_doc.DOC.read_text(encoding="utf-8")
-        start, end = mcp_doc.table_block(text)
-        lines = text.splitlines()
-        broken = "\n".join(lines[:start + 2] + lines[start + 3:]) + "\n"  # drop the first tool row
         with tempfile.TemporaryDirectory() as tmp:
             doc = Path(tmp) / "mcp-server.md"
             doc.write_text(broken, encoding="utf-8")
             saved = mcp_doc.DOC
             mcp_doc.DOC = doc
             try:
-                self.assertEqual(mcp_doc.check(), 1)
+                return mcp_doc.check()
             finally:
                 mcp_doc.DOC = saved
+
+    def test_a_missing_row_fails_the_check(self):
+        text = mcp_doc.DOC.read_text(encoding="utf-8")
+        start, end = mcp_doc.table_block(text)
+        lines = text.splitlines()
+        broken = "\n".join(lines[:start + 2] + lines[start + 3:]) + "\n"  # drop the first tool row
+        self.assertEqual(self.check_broken(broken), 1)
+
+    def test_a_dropped_prose_row_fails_the_check(self):
+        # The prose guard (issue #930): the inventory row still names the
+        # tool, but its group-section description is gone.
+        text = mcp_doc.DOC.read_text(encoding="utf-8")
+        start, end = mcp_doc.table_block(text)
+        lines = text.splitlines()
+        idx = next(i for i in range(end, len(lines)) if lines[i].startswith("| `pairs` |"))
+        broken = "\n".join(lines[:idx] + lines[idx + 1:]) + "\n"
+        self.assertEqual(self.check_broken(broken), 1)
+
+    def test_a_write_list_name_dropped_fails_the_check(self):
+        text = mcp_doc.DOC.read_text(encoding="utf-8")
+        broken = text.replace("`refs_ingest`, `refs_lift_facet`", "`refs_lift_facet`")
+        self.assertEqual(self.check_broken(broken), 1)
+
+    def test_a_look_only_name_dropped_fails_the_check(self):
+        text = mcp_doc.DOC.read_text(encoding="utf-8")
+        broken = text.replace("`census`, `classes`", "`classes`")
+        self.assertEqual(self.check_broken(broken), 1)
+
+    def test_a_phantom_prose_row_fails_the_check(self):
+        text = mcp_doc.DOC.read_text(encoding="utf-8")
+        broken = text + "\n| `nope_tool` | — | — |\n"
+        self.assertEqual(self.check_broken(broken), 1)
 
 
 if __name__ == "__main__":
