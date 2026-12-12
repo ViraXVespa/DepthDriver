@@ -1,0 +1,17 @@
+{
+  "issues": [
+    "#1372"
+  ],
+  "migration_note": "Values as migrated (issue #1239): the baseline values at this move's re-pin commit (7c223bb5) \u2014 the state that stood on main between this landing and move 31's. The old block's next-pin derivation cannot supply them: move 31 was recorded against the fork base below, not against this move's values.",
+  "note": "The fingerprints action:body and action:smooth carried until a\nheight failure stopped publishing a piece count it had not\nmeasured (issue #1372). The mesh judge reaches that function.\nEntries the laptop recorded under these read stale and are\nowed one re-run under the check as it now stands.",
+  "pin": "PRE_1372_ACTION_FINGERPRINTS",
+  "seq": 30,
+  "supersedes": {
+    "action:body": "6ab06686430647fb",
+    "action:smooth": "23c62c32e549cf82"
+  },
+  "values": {
+    "action:body": "70bd64e548f679e2",
+    "action:smooth": "3846a1be3433ac4e"
+  }
+}

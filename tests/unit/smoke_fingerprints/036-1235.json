@@ -1,0 +1,14 @@
+{
+  "issues": [
+    "#1235"
+  ],
+  "note": "The fingerprint action:material-maps carried until the lit\npreview's lights were priced for their distance and the\nmaterial judge learned to read each panel's legibility\n(issue #1235). The preview's rendering and that judge are\nboth in the case's closure. Entries the laptop recorded\nunder this read stale and are owed one re-run under the\npreview and judge as they now stand.",
+  "pin": "PRE_1235_ACTION_FINGERPRINTS",
+  "seq": 36,
+  "supersedes": {
+    "action:material-maps": "35c0d2a0203b7b23"
+  },
+  "values": {
+    "action:material-maps": "df9c889d79430729"
+  }
+}

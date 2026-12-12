@@ -1,0 +1,23 @@
+{
+  "issues": [
+    "#721",
+    "#735"
+  ],
+  "note": "The fingerprints the five body-family action cases carried\nuntil the #721 fix gave the starter's cast types their facet\nblocks: the character type file these cases run through gained\nlore, dialog and tags facets, and their fingerprints hash that\nfile. Entries the laptop recorded under one of these read stale\nunder the new derivation and are owed one re-run under the new\ntemplate (see the class docstring).",
+  "pin": "PRE_721_ACTION_FINGERPRINTS",
+  "seq": 11,
+  "supersedes": {
+    "action:body": "eea25b6f0094893a",
+    "action:cutout": "f88f5e0023ea2c5c",
+    "action:i2v": "9a048272f0793abc",
+    "action:proportion": "ef1578dd92d87e7d",
+    "action:smooth": "9728f68bfe60baf8"
+  },
+  "values": {
+    "action:body": "35f4ab3b2f330d6b",
+    "action:cutout": "9e6f4fbe3619498d",
+    "action:i2v": "c690eceb4d385931",
+    "action:proportion": "7677cba0571d5869",
+    "action:smooth": "6e0ccb02c1b17af1"
+  }
+}

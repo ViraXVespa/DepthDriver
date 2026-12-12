@@ -1,0 +1,14 @@
+{
+  "issues": [
+    "#464"
+  ],
+  "note": "The fingerprint action:i2v carried until the #464 fix removed its\nself-conflicting setup: an entry the laptop recorded under it \u2014\nthe 409 fail itself \u2014 reads stale under the new derivation and is\nowed the re-run that proves the fix (see the class docstring).",
+  "pin": "PRE_464_ACTION_FINGERPRINTS",
+  "seq": 2,
+  "supersedes": {
+    "action:i2v": "6dc55a25b9d434ee"
+  },
+  "values": {
+    "action:i2v": "5c37927ba2d541d8"
+  }
+}

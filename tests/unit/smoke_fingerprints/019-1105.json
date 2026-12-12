@@ -1,0 +1,14 @@
+{
+  "issues": [
+    "#1105"
+  ],
+  "note": "The fingerprint action:flatanim carried until the #1105\nfeature-aware landmark reader changed the strip judge's\ncode (imaging/keyreg gained caller-supplied feature\nlandmarks with per-landmark provenance; the judge does\nnot supply features, so its verdicts are unchanged): an\nentry the laptop recorded under this reads stale under\nthe new derivation and is owed one re-run under the judge\nas it now stands (see the class docstring). No other\nbaseline case is read by the strip judge, so no other\nvalue is kept here.",
+  "pin": "PRE_1105_ACTION_FINGERPRINTS",
+  "seq": 19,
+  "supersedes": {
+    "action:flatanim": "a9982d21ed437e12"
+  },
+  "values": {
+    "action:flatanim": "5347574800784e31"
+  }
+}

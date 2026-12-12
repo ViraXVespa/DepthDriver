@@ -1,0 +1,16 @@
+{
+  "issues": [
+    "#1007"
+  ],
+  "note": "The fingerprints action:body and action:smooth carried until\nthe mesh judge learned to read a mesh's mid-height flare\nwhether or not the asset lists measures (issue #1007). The\nmesh judge reaches that read. Entries the laptop recorded\nunder these read stale and are owed one re-run under the\njudge as it now stands.",
+  "pin": "PRE_1007_ACTION_FINGERPRINTS",
+  "seq": 37,
+  "supersedes": {
+    "action:body": "16f5dee214fdb195",
+    "action:smooth": "0782ea0e616e424f"
+  },
+  "values": {
+    "action:body": "fe96d108408b6e63",
+    "action:smooth": "90248a0b87f5079b"
+  }
+}
