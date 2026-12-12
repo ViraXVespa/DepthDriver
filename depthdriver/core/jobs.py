@@ -49,13 +49,20 @@ class Job:
         self._lock = threading.Lock()
 
     # Called from the job body.
+    def _next_seq(self) -> int:
+        """The next event number. The list is trimmed, and a reload restores
+        only its tail, so the length is not a sequence number."""
+        if not self.events:
+            return 1
+        return max(int(e.get("seq") or 0) for e in self.events) + 1
+
     def emit(self, kind: str, msg: str = "", pct: float | None = None, **extra: object) -> None:
         with self._lock:
             if pct is not None:
                 self.pct = max(0.0, min(100.0, float(pct)))
             if kind == "stage":
                 self.stage = msg
-            self.events.append({"seq": len(self.events) + 1, "t": round(time.time(), 3), "kind": kind,
+            self.events.append({"seq": self._next_seq(), "t": round(time.time(), 3), "kind": kind,
                                 "msg": msg, "pct": round(self.pct, 1), **extra})
             if len(self.events) > 2000:
                 self.events = self.events[-2000:]
