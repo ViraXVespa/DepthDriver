@@ -86,6 +86,31 @@ class TestCleanLonePixels(unittest.TestCase):
         self.assertEqual(n, 0)
         self.assertEqual(out.getpixel((2, 2)), (255, 255, 0, 255))  # a glint stays
 
+    def test_high_contrast_pixel_interrupting_a_flat_field_is_cleaned(self):
+        # A white pixel in the middle of a wide flat field is a stray,
+        # not a glint: the field holds flat for pixels in every
+        # direction around it, so its contrast does not spare it
+        # (issue #1233 — the white pixel in the red square).
+        arr = np.zeros((15, 15, 4), dtype=np.uint8)
+        arr[:] = RED
+        arr[7, 7] = (255, 255, 255, 255)
+        out, n = flatfinish.clean_lone_pixels(picture(arr))
+        self.assertEqual(n, 1)
+        self.assertEqual(out.getpixel((7, 7)), RED)
+
+    def test_lone_strays_lists_what_the_cleanup_would_repaint(self):
+        arr = np.zeros((15, 15, 4), dtype=np.uint8)
+        arr[:] = RED
+        arr[7, 7] = (255, 255, 255, 255)
+        self.assertEqual(flatfinish.lone_strays(picture(arr)), [(7, 7)])
+        out, _ = flatfinish.clean_lone_pixels(picture(arr))
+        self.assertEqual(flatfinish.lone_strays(out), [])
+
+    def test_lone_strays_does_not_list_spared_detail(self):
+        # The 5x5 glint: high-contrast, and the field around it is too
+        # small to verify flat — detail, not a stray.
+        self.assertEqual(flatfinish.lone_strays(self._with_centre((255, 255, 0, 255))), [])
+
     def test_a_pixel_whose_neighbours_agree_on_nothing_is_not_lone(self):
         arr = np.zeros((5, 5, 4), dtype=np.uint8)
         arr[:] = RED
