@@ -15829,6 +15829,7 @@
       "action:unfake": "never",
       "action:variant": "never",
       "action:wang": "never",
+      "command:export-dataset": "never",
       "op:layout-rules@layout-cleanup": "never",
       "op:layout-rules@layout-connect": "never",
       "op:layout-rules@layout-grow": "never",
@@ -16512,6 +16513,10 @@
       {
         "case": "action:unfake",
         "label": "Recover the real pixel grid (studio action)"
+      },
+      {
+        "case": "command:export-dataset",
+        "label": "export-dataset (data command)"
       },
       {
         "case": "op:layout-rules@layout-cleanup",
