@@ -591,6 +591,76 @@ class McpCase(unittest.TestCase):
         self.assertTrue(got.get("isError"))
         self.assertIn("read-only", got["text"])
 
+    def test_img_gate_reports_are_not_refused_read_only(self):
+        # Issue #1355: the gate-report family (guide-check, anim-qa,
+        # markers, style, anchors) writes nothing and takes no --out,
+        # but the write gate defaulted them to writers, so the read-only
+        # server refused the very checks a read-only agent exists to
+        # run. Each call below may succeed or fail on its own inputs —
+        # what it must never do is refuse as a write.
+        spec = self.root / "markers.json"
+        spec.write_text(json.dumps({"markers": []}), encoding="utf-8")
+        profile = self.root / "profile.json"
+        profile.write_text(json.dumps({"grid": [2, 2], "palette_cap": 4, "palette": []}),
+                           encoding="utf-8")
+        for name, args in (
+                ("img_guide-check", {"image": str(self.pic)}),
+                ("img_anim-qa", {"images": [str(self.pic), str(self.pic2)]}),
+                ("img_markers", {"image": str(self.pic), "markers": str(spec)}),
+                ("img_style", {"image": str(self.pic), "style": str(profile)}),
+                ("img_anchors", {"images": [str(self.pic)]})):
+            got = self.call(name, args)
+            self.assertNotIn("error", got, f"{name} did not reach its handler: {got}")
+            self.assertFalse(got.get("isError") and "read-only" in got.get("text", ""),
+                             f"{name} was refused as a write in read-only mode: {got}")
+
+    def test_img_style_profile_writes_only_when_out_is_named(self):
+        # Issue #1355: style-profile writes only `if a.out` — the
+        # conditional shape the gate already knows from diff/regions.
+        res = self.call("img_style-profile", {"images": [str(self.pic)], "grid": "2x2"})
+        self.assertFalse(res.get("isError") and "read-only" in res.get("text", ""),
+                         f"a no-out profile read was refused as a write: {res}")
+        out_path = self.root / "derived.json"
+        got = self.call("img_style-profile", {"images": [str(self.pic)], "grid": "2x2",
+                                              "out": str(out_path)})
+        self.assertTrue(got.get("isError"))
+        self.assertIn("read-only", got["text"])
+        self.assertFalse(out_path.exists())
+        res = self.call("img_style-profile", {"images": [str(self.pic)], "grid": "2x2",
+                                              "out": str(out_path)}, write=True)
+        self.assertTrue(res["ok"])
+        self.assertTrue(out_path.is_file())
+
+    def test_every_img_tool_is_classified_for_the_write_gate(self):
+        # Issue #1355: the look-only list was hand-kept against the img
+        # registry with nothing pinning it, so report tools drifted into
+        # the writer default. Every registered tool is now classified in
+        # exactly one place: IMG_LOOK_ONLY, a conditional case in
+        # _img_writes, or the writer list below. Registering a new img
+        # tool without classifying it fails here.
+        from depthdriver.imaging.cli import TOOLS as IMG_TOOLS
+        from depthdriver.mcp.server import IMG_LOOK_ONLY
+
+        conditional = {"diff", "pose-variant", "regions", "pixelgrid", "filter",
+                       "style-profile"}
+        writers = {"gridlines", "crop", "trim", "pad", "fit", "fit-like", "despeckle",
+                   "flip", "rotate", "scale", "alpha", "snap", "normal-map",
+                   "material-maps", "snap-seq", "colour-lock", "colour-fix", "unfake",
+                   "majority-vote", "clean-lone", "outline", "shade-steps", "heatmap",
+                   "overlay", "overlap", "onion", "group", "montage", "stack", "sheet",
+                   "split", "align", "key", "key-figure", "paint-out", "composite-back",
+                   "plate", "wang", "wfc", "wfc-sample", "rewrite", "marching",
+                   "key-reg", "face-crop", "seamless"}
+        registered = {name for _group, name, _help, _setup, _run in IMG_TOOLS}
+        classified = IMG_LOOK_ONLY | conditional | writers
+        self.assertEqual(registered, classified,
+                         "img tools and the write-gate classification disagree: "
+                         f"unclassified={sorted(registered - classified)}, "
+                         f"stale={sorted(classified - registered)}")
+        self.assertFalse(IMG_LOOK_ONLY & conditional)
+        self.assertFalse(IMG_LOOK_ONLY & writers)
+        self.assertFalse(conditional & writers)
+
     # ---- catalogs, build, roadmap --------------------------------------------
 
     def test_catalog_tools(self):

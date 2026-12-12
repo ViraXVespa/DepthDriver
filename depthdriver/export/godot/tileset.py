@@ -97,6 +97,14 @@ def pack(kind: str, tiles: dict[int, Image.Image]) -> Image.Image:
     return sheet
 
 
+def _godot_quote(value: str) -> str:
+    """One double-quoted Godot string. A quote, backslash or newline in a
+    material name must not break the .tres line it is written into."""
+    text = (str(value).replace("\\", "\\\\").replace('"', '\\"')
+            .replace("\r\n", "\\n").replace("\n", "\\n").replace("\r", "\\n"))
+    return f'"{text}"'
+
+
 def tres(kind: str, *, texture: str, size: int, first: str, second: str,
          colors: tuple[str, str] = ("Color(0.35, 0.48, 0.32, 1)", "Color(0.55, 0.42, 0.24, 1)")) -> str:
     """A Godot 4 TileSet resource for a packed sheet. `texture` is the res:// path of the sheet."""
@@ -111,8 +119,8 @@ def tres(kind: str, *, texture: str, size: int, first: str, second: str,
         lines += [f"{c}:{r}/0 = 0", f"{c}:{r}/0/terrain_set = 0", f"{c}:{r}/0/terrain = {1 if mask else 0}"]
         lines += [f"{c}:{r}/0/terrains_peering_bit/{name} = {t}" for name, t in peering(kind, mask)]
     lines += ["", "[resource]", f"tile_size = Vector2i({size}, {size})", "terrain_set_0/mode = %d" % MODE[kind],
-              f'terrain_set_0/terrain_0/name = "{first}"', f"terrain_set_0/terrain_0/color = {colors[0]}",
-              f'terrain_set_0/terrain_1/name = "{second}"', f"terrain_set_0/terrain_1/color = {colors[1]}",
+              f"terrain_set_0/terrain_0/name = {_godot_quote(first)}", f"terrain_set_0/terrain_0/color = {colors[0]}",
+              f"terrain_set_0/terrain_1/name = {_godot_quote(second)}", f"terrain_set_0/terrain_1/color = {colors[1]}",
               'sources/0 = SubResource("TileSetAtlasSource_dd")', ""]
     return "\n".join(lines)
 

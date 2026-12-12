@@ -227,7 +227,7 @@ def join(srcs: list, out, fade: float = 0.0, transition: str = "fade") -> Path:
             src_leg = f"{i}:a" if au["present"] else f"{silent_at[i]}:a"
             parts.append(f"[{src_leg}]{anorm},atrim=0:{inf['sec']:.3f},asetpts=PTS-STARTPTS[a{i}]")
     if fade > 0:
-        for i, inf in enumerate(infos[:-1]):
+        for i, inf in enumerate(infos):
             if fade >= inf["sec"]:
                 raise ValueError(f"the fade ({fade} s) must be shorter than clip {i + 1} ({inf['sec']} s)")
         last, at = "v0", 0.0
@@ -598,6 +598,11 @@ def check_limits(got: dict, target: dict) -> list[str]:
         bad.append(f"longer than {target['max_sec']:g} s")
     if target.get("max_mb") and got["mb"] > target["max_mb"]:
         bad.append(f"{got['mb']:.1f} MB is over the {target['max_mb']:g} MB limit")
+    # info() always measures fps. A dict without it still names the other
+    # limits; it is not over a rate that was never measured.
+    rate = got.get("fps")
+    if target.get("max_fps") and rate is not None and rate > target["max_fps"]:
+        bad.append(f"faster than {target['max_fps']:g} fps")
     return bad
 
 
