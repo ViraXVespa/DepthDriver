@@ -1163,8 +1163,8 @@ def _action_expect(action: str) -> dict:
     if action == "unfake":
         return {"grid": list(fixtures.FAKE_GRID)}
     if action == "lone-cleanup":
-        return {"cleaned": len(fixtures.SPECKLED_PLANTED),
-                "planted": [list(p) for p in fixtures.SPECKLED_PLANTED],
+        return {"cleaned": len(fixtures.SPECKLED_CLEANED),
+                "planted": [list(p) for p in fixtures.SPECKLED_CLEANED],
                 "spared": list(fixtures.SPECKLED_SPARED)}
     if action == "correct":
         # The starter checks' fix for the seeded review's missed check
