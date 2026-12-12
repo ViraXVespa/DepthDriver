@@ -58,6 +58,8 @@ prompts:
 - {prompt: "Reject this waiting generated fill — the eyes are wrong — and keep my reason on the slot", type: should, expect: [refs_fill_reject]}
 - {prompt: "Regenerate the data export file holding all subjects, facets, links and pair records", type: should, expect: [export_data]}
 - {prompt: "Build a LoRA training dataset from this game's approved pictures only, with a caption for each picture taken from its subject's record", type: should, expect: [export_dataset]}
+- {prompt: "Export one single subject as a portable bundle folder so it can travel to another project, whole record and files together", type: should, expect: [export_subject]}
+- {prompt: "Import a subject bundle into this game from another project's export, landing its files here", type: should, expect: [import_subject]}
 - {prompt: "What progression flags does this game define, the plain marks and the stage flags in their order", type: should, expect: [flags]}
 - {prompt: "Show me the named compound conditions this game defines, the check trees that content refers to by key", type: should, expect: [conditions]}
 # ---- should: catalogs --------------------------------------------------
