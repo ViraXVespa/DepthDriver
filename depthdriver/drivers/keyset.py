@@ -669,9 +669,14 @@ def guide_redraw_generator(game, *, folder, type_id: str, step: str,
     seed still wins), and a guide in a form other than the sprite —
     `attempt_guide_form` — is saved and sent under its own file
     name, so a silhouette-form attempt runs over the silhouette,
-    not the first attempt's cached sprite. Each run's drawing is
-    read back as a picture; the run's plan is not the loop's
-    business."""
+    not the first attempt's cached sprite. The guide file is
+    rewritten on every call: the folder outlives the run (the
+    caller reuses it verbatim), and a file an earlier run left
+    behind — an old master, a corrected guide under the same name
+    and form — must never be what the workflow draws over while
+    the loop measures this run's guide (issue #1303). Each run's
+    drawing is read back as a picture; the run's plan is not the
+    loop's business."""
     from depthdriver.drivers import run as runner
 
     folder = Path(folder)
@@ -682,8 +687,7 @@ def guide_redraw_generator(game, *, folder, type_id: str, step: str,
         form = str(pose.get("attempt_guide_form") or "sprite")
         guide_path = folder / (f"guide-{name}.png" if form == "sprite"
                                else f"guide-{name}-{form}.png")
-        if not guide_path.is_file():
-            guide.convert("RGBA").save(guide_path)
+        guide.convert("RGBA").save(guide_path)
         before = {p.name for p in folder.iterdir()} if folder.is_dir() else set()
         run_settings = dict(settings or {})
         run_settings.update(pose.get("attempt_settings") or {})
