@@ -120,25 +120,85 @@ def audio_report(src, out) -> dict:
     return {"source": word(s), "output": word(o)}
 
 
+def _frame_rate(stream) -> float:
+    """A probed stream's frame rate (avg first, then the nominal rate), 0.0 when neither parses."""
+    for key in ("avg_frame_rate", "r_frame_rate"):
+        num, _, den = str(stream.get(key) or "0/1").partition("/")
+        try:
+            rate = int(num) / max(1, int(den))
+        except ValueError:
+            rate = 0.0
+        if rate:
+            return rate
+    return 0.0
+
+
+def _decoded_sec(path, stream) -> float | None:
+    """How long one stream is, measured from its own decode — never the container's duration claim,
+    which is exactly what misleads on joined files. Video counts its decoded frames over the stream's
+    frame rate (frame_count's discipline); audio sums its decoded samples over the sample rate; any
+    other stream sums its decoded frames' durations. None when nothing measurable decodes."""
+    idx, kind = stream.get("index"), stream.get("codec_type")
+    if kind == "video":
+        p = subprocess.run([ffprobe_path(), "-v", "error", "-count_frames", "-select_streams", str(idx),
+                            "-show_entries", "stream=nb_read_frames,avg_frame_rate,r_frame_rate",
+                            "-of", "json", str(path)], capture_output=True, text=True)
+        if p.returncode != 0:
+            return None
+        got = (json.loads(p.stdout).get("streams") or [{}])[0]
+        frames, rate = got.get("nb_read_frames"), _frame_rate(got)
+        return round(int(frames) / rate, 3) if frames and rate else None
+    p = subprocess.run([ffprobe_path(), "-v", "error", "-select_streams", str(idx),
+                        "-show_entries", "stream=sample_rate:frame=nb_samples,duration_time",
+                        "-of", "json", str(path)], capture_output=True, text=True)
+    if p.returncode != 0:
+        return None
+    got = json.loads(p.stdout)
+    frames = got.get("frames") or []
+    if kind == "audio":
+        rate = int((got.get("streams") or [{}])[0].get("sample_rate") or 0)
+        samples = sum(int(f.get("nb_samples") or 0) for f in frames)
+        return round(samples / rate, 3) if samples and rate else None
+    secs = 0.0
+    for f in frames:
+        try:
+            secs += float(f.get("duration_time"))
+        except (TypeError, ValueError):
+            continue
+    return round(secs, 3) if secs else None
+
+
 def decode_check(path) -> dict:
     """Decode every stream of a clip end to end — the sequential-decode verification the Video B export was
-    proved with — and report each stream's length. `ok` is False when ffmpeg reports any decode error."""
+    proved with — and report each stream's length as its decode measures it (see _decoded_sec), never the
+    container's own duration claim. Every stream is decoded (`-map 0`: ffmpeg's default selection decodes
+    only the best stream of each type, so a second soundtrack would never be decoded at all) and every
+    stream is reported in `streams`; `sec` is the first video stream's decoded length, `audio_sec` the
+    first audio stream's. `ok` is False when ffmpeg reports any decode error, or a video or audio
+    stream's length cannot be measured from its decode."""
     path = Path(path)
     d = probe(path)
     streams = d.get("streams", [])
-    vid = next((s for s in streams if s.get("codec_type") == "video"), None)
-    aud = next((s for s in streams if s.get("codec_type") == "audio"), None)
-    p = subprocess.run([ffmpeg_path(), "-hide_banner", "-v", "error", "-i", str(path), "-f", "null", "-"],
-                       capture_output=True, text=True)
+    p = subprocess.run([ffmpeg_path(), "-hide_banner", "-v", "error", "-i", str(path),
+                        "-map", "0", "-f", "null", "-"], capture_output=True, text=True)
     problems = []
     if p.returncode != 0 or p.stderr.strip():
         problems.append(f"decoding reported: {(p.stderr.strip().splitlines() or ['ffmpeg failed'])[0]}")
-
-    def sec(s):
-        return round(float(s.get("duration") or d.get("format", {}).get("duration") or 0), 3) if s else 0.0
-
-    return {"ok": not problems, "path": str(path), "sec": sec(vid), "audio": aud is not None,
-            "audio_sec": sec(aud), "problems": problems}
+    report = []
+    for s in streams:
+        sec = _decoded_sec(path, s)
+        report.append({"index": s.get("index"), "type": s.get("codec_type", ""),
+                       "codec": s.get("codec_name", ""), "sec": sec})
+        if sec is None and s.get("codec_type") in ("video", "audio"):
+            problems.append(f"stream {s.get('index')} ({s.get('codec_type')}) "
+                            "has no length its decode can measure")
+    vid = next((r for r in report if r["type"] == "video"), None)
+    aud = next((r for r in report if r["type"] == "audio"), None)
+    return {"ok": not problems, "path": str(path),
+            "sec": vid["sec"] if vid and vid["sec"] is not None else 0.0,
+            "audio": aud is not None,
+            "audio_sec": aud["sec"] if aud and aud["sec"] is not None else 0.0,
+            "streams": report, "problems": problems}
 
 
 def _out(out) -> Path:
