@@ -460,6 +460,25 @@ class ThirdParty(GameCase):
             self.assertNotIn("pkg-extra", found)                     # its unlisted sibling is not admitted with it
             self.assertIn("pkg-extra", "\n".join(notes))
 
+    def test_a_package_op_that_breaks_on_load_is_reported_and_skipped(self):
+        ep = mock.Mock()
+        ep.name, ep.value = "pkg-op", "some_pkg:OPS"
+        ep.load.side_effect = RuntimeError("boom")
+        with mock.patch.object(plugins.metadata, "entry_points", return_value=[ep]):
+            notes: list = []
+            found = ops.available_ops(None, {"ops": {"allow": ["pkg-op"]}}, notes)
+            self.assertNotIn("pkg-op", found)
+            text = "\n".join(notes)
+            self.assertIn("did not load", text)
+            self.assertIn("boom", text)
+
+    def test_a_folder_op_whose_ops_is_not_a_list_is_reported_and_skipped(self):
+        self.write("depthdriver/ops/notlist.py", "OPS = 42\n")
+        notes: list = []
+        found = ops.available_ops(self.game(), self.host_on(), notes)
+        self.assertIn("should be a list of Op", "\n".join(notes))
+        self.assertTrue(all(op.source == "built-in" for op in found.values()))
+
     def test_the_config_and_host_schemas_know_the_switches(self):
         cfg = load_game(self.root).config
         # the game key is still accepted so an old toml does not fail the schema; it is ignored at run time
