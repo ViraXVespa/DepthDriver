@@ -359,7 +359,6 @@ def _machine_roots(judge: str) -> list | None:
     from depthdriver.drivers import mesh as mesh_driver
     from depthdriver.drivers import proportion
     from depthdriver.drivers import review as review_driver
-    from depthdriver.imaging import tile as tile_mod
     from depthdriver.mesh import glb
 
     verdict_fn = _verdict_fns()
@@ -392,10 +391,16 @@ def _machine_roots(judge: str) -> list | None:
         # These verdicts rest on the production review's reading — the
         # tune loop ends on it, the reviewed action's pass is it.
         roots.append(review_driver.review_image)
-    elif judge == "wang":
-        # The Wang action's verdict folds in the action's own seam
-        # check beside the picture judge's reading.
-        roots.append(tile_mod.seam_score)
+    # The wang judge deliberately carries no extra root: its verdict is
+    # the picture judge's reading of the sheet plus the tileset the
+    # runner checks for, and nothing else gates it. tile.seam_score
+    # stood here until issue #1073 on the claim that the verdict folds
+    # in the action's own seam check; the runner's wang branch never
+    # calls it, and the score itself reads a lone image as a repeating
+    # tile — the wang sheet is an atlas in mask order, whose edges join
+    # other tiles, never themselves — so it verdicts "seam" on honest
+    # sheets and a gate on it would fail every honest run. The identity
+    # now names only the code the verdict stands on.
     return roots
 
 
