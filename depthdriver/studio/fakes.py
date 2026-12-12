@@ -180,6 +180,10 @@ def proportion(seed: int) -> dict:
     # 1.2) with the same margin on each side, so a practice run can land on
     # either failure — a draw that stops at 1.1 makes head_wide unreachable.
     head = round(rnd.uniform(0.6, 1.33), 3)
+    # The thigh draw spans both of its bands too (thin below 0.37, thick
+    # above 0.5) with the same margin on each side, and the aspect draw
+    # spans both of its (tall below 0.45, wide above 0.75) the same way —
+    # a band a draw never crosses is a failure practice can never reach.
     thigh = round(rnd.uniform(0.35, 0.52), 3)
     calf = round(rnd.uniform(0.22, 0.34), 3)
     aspect = round(rnd.uniform(0.40, 0.80), 3)
@@ -191,8 +195,14 @@ def proportion(seed: int) -> dict:
         failed.append("head_narrow")
     if thigh > 0.5:
         failed.append("thigh_thick")
+    elif thigh < 0.37:
+        failed.append("thigh_thin")
     if calf > 0.32:
         failed.append("calf_thick")
+    if aspect > 0.75:
+        failed.append("aspect_wide")
+    elif aspect < 0.45:
+        failed.append("aspect_tall")
     ok = not failed
     reason = "in band" if ok else "a measure is out of band"
     return {
