@@ -1,7 +1,7 @@
 [
   {
     "path": "depthdriver/audio_ingest.py",
-    "bytes": 20965
+    "bytes": 22686
   },
   {
     "path": "depthdriver/bench/runner.py",
@@ -253,7 +253,7 @@
   },
   {
     "path": "depthdriver/mcp/server.py",
-    "bytes": 135514
+    "bytes": 136597
   },
   {
     "path": "depthdriver/mesh/corroborate.py",
@@ -446,6 +446,6 @@
   },
   {
     "path": "tools/verb_registration.py",
-    "bytes": 23530
+    "bytes": 23973
   }
 ]
