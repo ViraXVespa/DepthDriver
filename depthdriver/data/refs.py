@@ -434,6 +434,14 @@ def is_current(entry: dict) -> bool:
     return not entry.get("superseded")
 
 
+def is_video(entry: dict) -> bool:
+    """Whether a pool entry is a motion reference (#1213): filed for the
+    record, never fed to a run, and never a slot's filling — no step's
+    picture need is met by one, so wherever the tree or the checks ask
+    what a slot holds for a run, a video does not count."""
+    return entry.get("kind") == "video"
+
+
 def current_entries(doc: dict) -> list[dict]:
     """The record's current pool entries, in pool order."""
     return [e for e in _refs_of(doc)["pool"] if is_current(e)]
@@ -445,12 +453,24 @@ def _seat(doc: dict, entry: dict, by: str | None) -> list[dict]:
     what replaced them. Returns the entries superseded. The seated
     entry's own marks are cleared: being seated is the word that this
     picture is the slot's now, so a picture deliberately placed back
-    into a slot is current again, whatever it predates."""
+    into a slot is current again, whatever it predates.
+
+    A video seating supersedes nothing (#1213, the remedy test's A3
+    arm): a motion reference filed into an occupied slot left the
+    slot's identity pictures superseded, recorded a design change
+    against them and stamped the rest of the pool stale — while no run
+    could ever be fed the video. A video is the record's, the pictures
+    are the run's; filing one must never retire the other, so a video
+    takes its seat alongside whatever the slot holds and displaces
+    nothing at all — not a picture, and not an earlier video either
+    (retiring a motion reference is a removal, done by hand)."""
     family, slot = entry.get("family"), entry.get("slot")
     if not family or not slot:
         return []
     entry.pop("superseded", None)
     entry.pop("predates_design", None)
+    if is_video(entry):
+        return []
     stamp = now()
     name = _by_name(by)
     out: list[dict] = []
@@ -510,7 +530,12 @@ def ref_tree(store: Store, type_id: str, subject_id: str) -> dict:
     the loose pool (entries placed nowhere, plus any entry whose placement
     the current plan no longer knows). A slot holding only superseded
     entries is empty the way a slot with nothing in it is: supersession is
-    history, not a filling. Each slot also carries its waiting fills, its
+    history, not a filling. A slot holding only a video entry is empty
+    the same way (#1213, the remedy test's A2 arm): a motion reference
+    serves no step's picture need and no run is fed one, so it fills
+    nothing and clears no gap — the fill states and counts here are
+    computed on current pictures only, so what the tree reports as met
+    is exactly what run assembly can use. Each slot also carries its waiting fills, its
     latest settled attempt (from the record's fill history) and its `stale`
     list — the current entries that predate the latest design change, with
     the change's stamp. Each entry says whether its file is there.
@@ -554,7 +579,7 @@ def ref_tree(store: Store, type_id: str, subject_id: str) -> dict:
         slots = []
         for slot in fam.get("slots") or []:
             held = placed.pop((fam["id"], slot["id"]), [])
-            current = [e for e in held if is_current(e)]
+            current = [e for e in held if is_current(e) and not is_video(e)]
             stale = [{"path": e["path"], "since": e["predates_design"]}
                      for e in current if e.get("predates_design")]
             counts["stale"] += len(stale)
@@ -2160,7 +2185,11 @@ def ref_pool_problems(store: Store) -> list[str]:
             seen.add(path)
             if not _abs(store, path).is_file():
                 out.append(f"{doc['type']}/{doc['id']}: ref {path} names a file that is not there")
-            if entry.get("family") and entry.get("slot") and not entry.get("superseded"):
+            # A current video beside the slot's picture is the record's
+            # shape since the #1213 guard (a video seating supersedes
+            # nothing), not a second filling: this count is of pictures.
+            if (entry.get("family") and entry.get("slot")
+                    and not entry.get("superseded") and not is_video(entry)):
                 currents.setdefault((str(entry["family"]), str(entry["slot"])),
                                     []).append(path)
         for (family, slot), paths in sorted(currents.items()):
