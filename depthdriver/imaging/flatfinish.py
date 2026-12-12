@@ -98,59 +98,77 @@ def majority_downscale(im: Image.Image, to: int | None = None, block: int = DEFA
     return Image.fromarray(out, "RGBA")
 
 
-def _weighted_dist(a: np.ndarray, b: np.ndarray) -> float:
-    return float(np.sqrt((((a - b) * _RGB_WEIGHTS) ** 2).sum()))
+def _lone_repaint_map(arr: np.ndarray, alpha_min: int, spare_contrast: float,
+                      flat_radius: int) -> tuple[np.ndarray, np.ndarray]:
+    """One cleanup pass over the whole picture at once: (hit, best), where
+    hit is a bool H x W map of the pixels the pass repaints and best the
+    float64 H x W x 3 colour each hit pixel takes.
 
-
-def _flat_field(rgb: np.ndarray, opaque: np.ndarray, y: int, x: int,
-                colour: np.ndarray, radius: int) -> bool:
-    """True when the colour forms a flat field around (y, x): every pixel
-    within `radius` of it — the pixel itself aside — is opaque and wears
-    the colour. A field that would run off the picture's edge cannot be
-    verified, so it does not count: near an edge the pixel keeps the
-    contrast rule's protection, the way detail does."""
-    h, w = opaque.shape
-    if y - radius < 0 or x - radius < 0 or y + radius >= h or x + radius >= w:
-        return False
-    block = rgb[y - radius:y + radius + 1, x - radius:x + radius + 1]
-    solid = opaque[y - radius:y + radius + 1, x - radius:x + radius + 1]
-    if not solid.all():
-        return False
-    same = (block == colour).all(axis=-1)
-    same[radius, radius] = True  # the pixel itself is the one being judged
-    return bool(same.all())
-
-
-def _lone_repaint(rgb: np.ndarray, opaque: np.ndarray, y: int, x: int,
-                  spare_contrast: float, flat_radius: int) -> np.ndarray | None:
-    """The colour the cleanup repaints the pixel at (y, x) with, or None
-    when it leaves the pixel alone. A pixel is lone when it sits inside
-    the body (all four neighbours opaque), no neighbour shares its
-    colour, and at least two neighbours agree on one colour. A lone
-    pixel is repainted when its surrounding colour holds flat for
-    `flat_radius` pixels in every direction — it interrupts a flat
-    field, a stray at any contrast — or, in a worked spot, when its
-    weighted-RGB distance to that colour is under `spare_contrast`.
-    A high-contrast lone pixel in a worked spot is detail (an eye, a
-    glint) and stays."""
-    if not opaque[y, x] or not (opaque[y - 1, x] and opaque[y + 1, x] and opaque[y, x - 1] and opaque[y, x + 1]):
-        return None  # not inside the body
-    neigh = [rgb[y - 1, x], rgb[y + 1, x], rgb[y, x - 1], rgb[y, x + 1]]
-    own = rgb[y, x]
-    if any((n == own).all() for n in neigh):
-        return None  # a neighbour shares its colour: not lone
-    counts: dict[tuple, int] = {}
-    for n in neigh:
-        counts[tuple(n)] = counts.get(tuple(n), 0) + 1
-    best, best_n = max(counts.items(), key=lambda kv: kv[1])
-    if best_n < 2:
-        return None  # the neighbours agree on nothing: a corner, not a lone pixel
-    best_arr = np.array(best)
-    if _flat_field(rgb, opaque, y, x, best_arr, flat_radius):
-        return best_arr  # an interruption in a flat field: a stray, whatever its contrast
-    if _weighted_dist(own, best_arr) < spare_contrast:
-        return best_arr
-    return None
+    The rule is the lone-pixel rule of `clean_lone_pixels`, evaluated for
+    every pixel from the same pass-start snapshot the per-pixel walk read:
+    a pixel is lone when it sits inside the body (itself and all four
+    neighbours opaque), no neighbour shares its colour, and at least two
+    neighbours agree on one colour — the winner being the first colour in
+    up/down/left/right order to reach the top count, the per-pixel rule's
+    tie-break. A lone pixel is repainted when that colour holds flat for
+    `flat_radius` pixels in every direction around it (a field that would
+    run off the picture's edge cannot be verified, so it does not count),
+    or when its weighted-RGB distance to the colour is under
+    `spare_contrast`. Colour identity is decided on the exact RGB bytes,
+    and the distance is the per-pixel rule's expression in float64, so
+    the map is the walk's verdict pixel for pixel (issue #955; the
+    equivalence is pinned by tests/unit/test_flatfinish.py)."""
+    h, w = arr.shape[:2]
+    hit = np.zeros((h, w), dtype=bool)
+    best = np.zeros((h, w, 3), dtype=np.float64)
+    if h < 3 or w < 3:
+        return hit, best
+    rgb = arr[..., :3]
+    opaque = arr[..., 3] >= alpha_min
+    key = ((rgb[..., 0].astype(np.int32) << 16)
+           | (rgb[..., 1].astype(np.int32) << 8) | rgb[..., 2].astype(np.int32))
+    inner = np.s_[1:-1, 1:-1]
+    # The four neighbours, in the per-pixel rule's order: up, down, left, right.
+    neigh_key = [key[:-2, 1:-1], key[2:, 1:-1], key[1:-1, :-2], key[1:-1, 2:]]
+    inside = (opaque[inner] & opaque[:-2, 1:-1] & opaque[2:, 1:-1]
+              & opaque[1:-1, :-2] & opaque[1:-1, 2:])
+    shares = np.zeros(key[inner].shape, dtype=bool)
+    for nk in neigh_key:
+        shares |= nk == key[inner]
+    counts = np.zeros(key[inner].shape + (4,), dtype=np.int64)
+    for i in range(4):
+        for j in range(4):
+            counts[..., i] += neigh_key[j] == neigh_key[i]
+    best_i = counts.argmax(axis=-1)  # first maximal candidate: the rule's tie-break
+    best_n = counts.max(axis=-1)
+    best_key_in = np.choose(best_i, neigh_key)
+    # The winning colour as float64, unpacked from its exact bytes.
+    best_in = np.stack([(best_key_in >> 16) & 255, (best_key_in >> 8) & 255,
+                        best_key_in & 255], axis=-1).astype(np.float64)
+    best_key = np.zeros((h, w), dtype=np.int32)
+    best_key[inner] = best_key_in
+    # Flat field: every pixel of the (2r+1)^2 window around the pixel —
+    # the pixel itself aside — is opaque and wears the winning colour.
+    # Only pixels whose whole window fits in the picture can qualify.
+    flat = np.zeros((h, w), dtype=bool)
+    r = flat_radius
+    if h > 2 * r and w > 2 * r:
+        win = np.ones((h - 2 * r, w - 2 * r), dtype=bool)
+        target = best_key[r:h - r, r:w - r]
+        for dy in range(-r, r + 1):
+            for dx in range(-r, r + 1):
+                if dy == 0 and dx == 0:
+                    continue  # the pixel itself is the one being judged
+                ys_ = slice(r + dy, h - r + dy)
+                xs_ = slice(r + dx, w - r + dx)
+                win &= opaque[ys_, xs_] & (key[ys_, xs_] == target)
+        flat[r:h - r, r:w - r] = win
+    own = rgb[inner].astype(np.float64)
+    dist = np.sqrt((((own - best_in) * _RGB_WEIGHTS) ** 2).sum(axis=-1))
+    lone = inside & ~shares & (best_n >= 2)
+    hit[inner] = lone & (flat[inner] | (dist < spare_contrast))
+    best[inner] = best_in
+    return hit, best
 
 
 def clean_lone_pixels(im: Image.Image, spare_contrast: float = KEEP_CONTRAST,
@@ -176,21 +194,14 @@ def clean_lone_pixels(im: Image.Image, spare_contrast: float = KEEP_CONTRAST,
     arr = _rgba(im)
     cleaned = 0
     for _ in range(max(1, passes)):
-        rgb = arr[..., :3].astype(np.float64)
-        opaque = arr[..., 3] >= alpha_min
-        out = arr.copy()
-        changed = 0
-        h, w = opaque.shape
-        for y in range(1, h - 1):
-            for x in range(1, w - 1):
-                best = _lone_repaint(rgb, opaque, y, x, spare_contrast, flat_radius)
-                if best is not None:
-                    out[y, x, :3] = best
-                    changed += 1
-        arr = out
-        cleaned += changed
+        hit, best = _lone_repaint_map(arr, alpha_min, spare_contrast, flat_radius)
+        changed = int(hit.sum())
         if not changed:
             break
+        out = arr.copy()
+        out[hit, :3] = best[hit].astype(np.uint8)
+        arr = out
+        cleaned += changed
     return Image.fromarray(arr, "RGBA"), cleaned
 
 
@@ -209,11 +220,9 @@ def lone_strays(im: Image.Image, spare_contrast: float = KEEP_CONTRAST,
     if flat_radius < 1:
         raise ValueError("flat_radius must be at least 1")
     arr = _rgba(im)
-    rgb = arr[..., :3].astype(np.float64)
-    opaque = arr[..., 3] >= alpha_min
-    h, w = opaque.shape
-    return [(x, y) for y in range(1, h - 1) for x in range(1, w - 1)
-            if _lone_repaint(rgb, opaque, y, x, spare_contrast, flat_radius) is not None]
+    hit, _best = _lone_repaint_map(arr, alpha_min, spare_contrast, flat_radius)
+    ys, xs = np.nonzero(hit)
+    return [(int(x), int(y)) for y, x in zip(ys, xs)]
 
 
 def derive_outline_colour(im: Image.Image, alpha_min: int = 128) -> tuple[int, int, int]:

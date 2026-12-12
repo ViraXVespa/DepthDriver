@@ -4136,6 +4136,7 @@ class TerritoryCaseTests(unittest.TestCase):
     PRE_1579_ACTION_FINGERPRINTS = _PRE_PINS["PRE_1579_ACTION_FINGERPRINTS"]
     PRE_924_ACTION_FINGERPRINTS = _PRE_PINS["PRE_924_ACTION_FINGERPRINTS"]
     PRE_986_ACTION_FINGERPRINTS = _PRE_PINS["PRE_986_ACTION_FINGERPRINTS"]
+    PRE_955_ACTION_FINGERPRINTS = _PRE_PINS["PRE_955_ACTION_FINGERPRINTS"]
 
     # The fingerprint action:variant carried until the card judge
     # learned to read each region's colour as a number beside the
@@ -4400,6 +4401,20 @@ class TerritoryCaseTests(unittest.TestCase):
         driver's code is part of the case's fingerprint, and the
         dedup folded its ratio-gate filter into one generator."""
         old = self.PRE_986_ACTION_FINGERPRINTS
+        doc = {"schema": ledger_mod.SCHEMA, "cases": {
+            case_id: self._entry(fp, "pass") for case_id, fp in old.items()}}
+        self.assertEqual(ledger_mod.validate_doc(doc), [])
+        cov = coverage_mod.coverage(doc)
+        for case_id in old:
+            self.assertEqual(cov["cases"][case_id], "stale", case_id)
+
+    def test_entries_recorded_before_the_955_perpixel_vectorisation_read_stale(self):
+        """action:lone-cleanup's and action:proportion's entries
+        from before the per-pixel vectorisation (issue #955) read
+        stale: the flatfinish cleanup and the proportion mask code
+        are part of these cases' fingerprints, and both were
+        vectorised — byte-identical outputs, new code."""
+        old = self.PRE_955_ACTION_FINGERPRINTS
         doc = {"schema": ledger_mod.SCHEMA, "cases": {
             case_id: self._entry(fp, "pass") for case_id, fp in old.items()}}
         self.assertEqual(ledger_mod.validate_doc(doc), [])
