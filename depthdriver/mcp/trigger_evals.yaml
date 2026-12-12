@@ -117,6 +117,8 @@ prompts:
 - {prompt: "Check whether this take is the same voice as the profile built from these enrolment spans: publish its cosine to the centroid and to the least-similar enrolment span", type: should, expect: [audio_voicecheck]}
 - {prompt: "Read this ingested audio source's speaker turns: who speaks when, as spans with speaker labels, written on its record with the diarizer named", type: should, expect: [audio_diarize]}
 - {prompt: "Attribute this audio's speaker turns to the subjects in the scene: land each turn as a claim with its basis and confidence, against their confirmed voice profiles only", type: should, expect: [audio_attribute]}
+- {prompt: "Assemble these cited line spans into one dialog track: normalise each line to the target loudness, lay the gaps in as silence, and write the dialog manifest beside the render", type: should, expect: [audio_assemble]}
+- {prompt: "Read this rendered dialog track for smoothness: each line's loudness against the target and the track median, the level jump and clicks at every join, and every gap measured off the render against its manifest", type: should, expect: [audio_dialogcheck]}
 # ---- should: a subject's voice block --------------------------------------
 - {prompt: "Show me this subject's voice block: its voice references and their seats, the ones predating a design change, and its voice profile", type: should, expect: [voice]}
 - {prompt: "Seat this cited span of ingested audio as a voice reference on the subject, in its enrolment anchor slot", type: should, expect: [voice_add]}

@@ -531,6 +531,16 @@ def _data_tools() -> list[_Tool]:
                     cast=_strs("the closed cast: the established subjects in the scene, each as type/subject"),
                     command=_opt(_str("the embedding command template for this run ({audio} and {out} are replaced); default: the host file's [embedder] command"))),
               _h_audio_attribute),
+        _Tool("audio_assemble", "Assemble a dialog track from a line list: each line is a cited span of an ingested audio source (its record id or one span citation audio-id@MM:SS-MM:SS), in order, with the speaker named where known and the gap that should follow it. Every line is loudness-normalised to the stated target by a two-pass measure (one fixed gain per line), the gaps are laid in as true silence at the stated lengths, the boundaries are de-clicked, and the render lands at 48 kHz beside a dialog manifest — the plan and the assembly's own per-line measurements, citable with their provenance. The target is a parameter with a provisional default: the dialog loudness target is an open question (voice design Q2) and this tool rules on nothing. Needs --write. Not for reading a track's smoothness, use audio_dialogcheck; not for joining video clips, use the clip tools.",
+              _args("lines", "out", lines={"type": "array", "items": {"type": "object"}, "description": "the line list: each line {audio (a record id or a span citation), span? {start, end}, subject?, text?, gap_after? (seconds of silence after the line), note? (a scripted annotation, e.g. a shout, that a join's level jump may carry as its reason)"},
+                    out=_str("the rendered dialog track to write (a WAV path); its dialog manifest lands beside it"),
+                    target_lufs=_opt(_num("the loudness target in LUFS (default: the provisional -16 — the house target is an open question, voice design Q2)"))),
+              _h_audio_assemble),
+        _Tool("audio_dialogcheck", "The dialog smoothness read: measure a rendered dialog track against its dialog manifest's claims — the rendered audio itself, never the plan re-read. Each line's loudness is published against the stated target and against the track's own line median; every join carries its level jump (250 ms windows either side), its click read (the largest sample-to-sample step at the boundary against the track's own 99th-percentile step), and its gap measured off the render's own sound edges against the claimed gap — a manifest that lies about its gaps is caught by the audio. The verdict is Verify-shaped with the judge's identity, and the read states on its face what it cannot judge: no measurable join artefacts and levels within the stated bands, not dramatic rightness. Read-only: nothing is written. Not for assembling a track, use audio_assemble; not for a video join, use the clip verify.",
+              _args("track", track=_str("the rendered dialog track to read"),
+                    manifest=_opt(_str("the dialog manifest to measure the render against (default: the manifest beside the track)")),
+                    target_lufs=_opt(_num("the loudness target in LUFS to measure against, overriding the manifest's stated target"))),
+              _h_audio_dialogcheck),
         _Tool("video_transcribe", "Run the transcript step for one ingested video: its speech as timestamped segments, written on the video's record. The step uses the transcription provider the host file configures (its [whisper] command); with none configured, the record says so and no words are invented. Needs --write. Not for reading a transcript back, use video_source; not for the words a video shows on screen, use video_screen_text.",
               _args("id", id=_str("the ingested video's id"),
                     language=_opt(_str("the spoken language, when the provider takes one")),
@@ -1374,6 +1384,23 @@ def _h_audio_attribute(server: "Server", args: dict) -> dict:
                           args.get("cast") or [], embedder=provider,
                           by=server.by)
     return {"id": rec["id"], "attribution": rec["attribution"]}
+
+
+def _h_audio_assemble(server: "Server", args: dict) -> dict:
+    server._need_write()
+    from depthdriver.dialog import assemble_dialog
+    manifest = assemble_dialog(server.backend.store.game, args["lines"],
+                               args["out"],
+                               target_lufs=args.get("target_lufs"),
+                               by=server.by)
+    return {"track": args["out"], "manifest": manifest}
+
+
+def _h_audio_dialogcheck(server: "Server", args: dict) -> dict:
+    from depthdriver.dialog import dialogcheck
+    return dialogcheck(server.backend.store.game, args["track"],
+                       args.get("manifest"),
+                       target_lufs=args.get("target_lufs"))
 
 
 def _h_video_ingest(server: "Server", args: dict) -> dict:
