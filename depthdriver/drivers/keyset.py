@@ -43,12 +43,28 @@ The loop, per pose:
    through every read the loop makes, so a line the silhouette
    cannot read can still be measured on both sides of the gate,
    by the feature route, inside the loop where the redraws are.
-4. **Redraw on a miss** — a new seed on the same conditioned guide,
-   the better drawing kept, the worse discarded — up to the attempt
-   budget. A pose whose drawings all miss keeps its best drawing and
-   is *named* in the result; it is never quietly passed. A pose
-   blocked on an unmeasured line is named for that, not for a
-   deviation its drawings never had.
+4. **Redraw on a miss** — the better drawing kept, the worse
+   discarded — up to the attempt budget. A pose whose drawings all
+   miss keeps its best drawing and is *named* in the result; it is
+   never quietly passed. A pose blocked on an unmeasured line is
+   named for that, not for a deviation its drawings never had.
+   A miss is also *acted on* (issue #1195): a try's adherence
+   reads — its guide overlap, and the second-figure read below —
+   change the next try's conditioning up a ladder (strength first,
+   the guide's silhouette form last, one change per step), each
+   change recorded on the attempt that carries it with the read
+   that caused it. Before this, a retry changed only the seed: the
+   loop could name a collapse but its hands were tied.
+
+A drawing can also come back carrying **a second figure** — the
+generator births a whole second character beside the first (issue
+#1195: two of the proof run's eleven poses, whose merged landmarks
+then read as a 3.9% head share and were filed as proportion
+misses). Two bodies touch and merge into one silhouette mass, so
+the read stands in the crown band, where the heads stay apart:
+two head-scale column clusters there name the attempt as a
+two-figure drawing — under that name, never as a deviation, since
+rows read across two bodies measure neither.
 
 One failure the per-drawing reads cannot tell from an ordinary miss
 is a guide the generator is not following at all: every drawing
@@ -84,6 +100,7 @@ from __future__ import annotations
 import random
 from pathlib import Path
 
+import numpy as np
 from PIL import Image
 
 from depthdriver.core.notproven import KEYSET_NOT_PROVEN, not_proven
@@ -101,6 +118,34 @@ DEFAULT_ATTEMPTS = 3
 # named as a guide the generator is not following only when every
 # leg reads wrong on every try.
 GUIDE_COLLAPSE_MAX_IOU = guidecheck.MIN_IOU / 2
+
+# A second figure stands in the crown band (issue #1195): the top
+# quarter of the figure's height, where a figure's head is. Two
+# bodies side by side touch lower down and merge into one connected
+# mass — a component count reads one figure on the proof set's
+# two-figure drawings — but their heads stay apart, so the band's
+# column clusters are where the second figure is readable. A cluster
+# counts as a head at 3% of the figure's total mass (the proof set's
+# true heads read 8.4% and up; no non-head cluster in any one-figure
+# drawing or guide reached 1.5%), and the second head must carry at
+# least 40% of the largest head's mass — two figures of one character
+# stand near-equal, a held object or a hair fragment does not.
+SECOND_FIGURE_BAND_SHARE = 0.25
+SECOND_FIGURE_MIN_HEAD_SHARE = 0.03
+SECOND_FIGURE_MIN_HEAD_RATIO = 0.4
+SECOND_FIGURE_MIN_GAP_SHARE = 0.02
+
+# The feedback ladder (issue #1195): the conditioning states a pose
+# climbs, one step per guide-miss, each step changing exactly one
+# thing so the attempt record can attribute any movement to the
+# change that caused it. The first state is the run as shipped —
+# the sprite guide at the workflow's saved strength (1.0 on the
+# guide-redraw workflow), passed as no setting at all, so the
+# factory's own settings and the workflow default stand until a
+# read says otherwise. Then the conditioning strength climbs; the
+# last state holds the top strength and changes the guide's form.
+FEEDBACK_LADDER = (("sprite", None), ("sprite", 1.25),
+                   ("sprite", 1.5), ("silhouette", 1.5))
 
 _MEASURES = (("height_share", "the figure's share of the frame"),
              ("head_share", "the crown-to-shoulder share of the figure's height"),
@@ -207,16 +252,122 @@ def _deviations(row: dict | None, mrow: dict,
 
 
 def _score(guide_check: dict, worst_dev: float, dev_problems: list[str],
-           unmeasured: list[str]) -> tuple:
-    """How drawings of one pose rank: a drawing measured and true
-    first, then one measured and missing (its numbers are real),
-    then one that could not be measured on a line at all; within a
-    state, guide-true first, then the guide agreement, then the
-    smaller landmark deviation. Deterministic, so a tie keeps the
-    earlier drawing."""
+           unmeasured: list[str], second: dict | None = None) -> tuple:
+    """How drawings of one pose rank: a one-figure drawing always
+    outranks a two-figure one (issue #1195 — a second figure is not
+    a worse proportion, it is a different defect); then a drawing
+    measured and true, then one measured and missing (its numbers
+    are real), then one that could not be measured on a line at
+    all; within a state, guide-true first, then the guide
+    agreement, then the smaller landmark deviation. Deterministic,
+    so a tie keeps the earlier drawing."""
     state = 0 if unmeasured else (1 if dev_problems else 2)
-    return (state, 1 if guide_check["ok"] else 0,
+    return (0 if second is not None else 1, state,
+            1 if guide_check["ok"] else 0,
             float(guide_check.get("iou") or 0.0), -worst_dev)
+
+
+def _ground_mask(drawing: Image.Image) -> np.ndarray:
+    """The drawing's figure mask, read for the second-figure read.
+
+    A transparent drawing's alpha is its figure (`guidecheck`'s own
+    basis). An opaque plate is re-referenced to its border ring's
+    median colour with the ring's own spread setting the threshold —
+    `guidecheck.silhouette`'s plate-ring derivation, applied
+    directly: the corner-referenced plate read counts a gradient
+    plate's own ground as figure when the corner's shade sits
+    further than the threshold from the field's far side (the proof
+    run's two-figure drawing read mask_share 0.996 that way), and a
+    mask that is the whole frame cannot carry a two-figure read."""
+    mask, basis = guidecheck.silhouette(drawing)
+    if basis["kind"] == "alpha":
+        return mask
+    rgb = np.asarray(drawing.convert("RGB")).astype(int)
+    height, width = rgb.shape[:2]
+    rw = max(1, min(8, min(height, width) // 100))
+    ring = np.concatenate([rgb[:rw].reshape(-1, 3), rgb[-rw:].reshape(-1, 3),
+                           rgb[:, :rw].reshape(-1, 3), rgb[:, -rw:].reshape(-1, 3)])
+    background = np.median(ring, axis=0)
+    spread = float(np.percentile(np.abs(ring - background).sum(axis=1), 99))
+    threshold = max(guidecheck.PLATE_MIN_DIST, int(spread) + 18)
+    return np.abs(rgb - background).sum(axis=2) > threshold
+
+
+def _second_figure(drawing: Image.Image) -> dict | None:
+    """Name a drawing that carries a second figure (issue #1195).
+
+    The read: in the crown band — the top `SECOND_FIGURE_BAND_SHARE`
+    of the figure's height — cluster the columns carrying silhouette
+    mass (bridging gaps up to 1% of the frame's width: hair strands
+    and the like) and count the clusters head-scale by the constants
+    above. Two heads standing apart by at least
+    `SECOND_FIGURE_MIN_GAP_SHARE` of the frame's width are a second
+    figure. Returns the read (the heads' columns and mass shares) or
+    None. On the proof set that motivated it, the two-figure
+    drawings read two heads at 8.4–10.1% of the figure's mass each
+    and every one-figure drawing and guide read one."""
+    mask = _ground_mask(drawing)
+    total = int(mask.sum())
+    if not total:
+        return None
+    rows = np.nonzero(mask.any(axis=1))[0]
+    top, bottom = int(rows[0]), int(rows[-1])
+    height = bottom - top + 1
+    band = mask[top:top + max(1, int(height * SECOND_FIGURE_BAND_SHARE))]
+    colmass = band.sum(axis=0)
+    width = mask.shape[1]
+    bridge = max(2, int(round(width * 0.01)))
+    clusters: list[tuple[int, int, int]] = []
+    start = prev = None
+    for col in np.nonzero(colmass > 0)[0]:
+        col = int(col)
+        if start is None or col - prev > bridge:
+            if start is not None:
+                clusters.append((start, prev, int(colmass[start:prev + 1].sum())))
+            start = col
+        prev = col
+    if start is not None:
+        clusters.append((start, prev, int(colmass[start:prev + 1].sum())))
+    heads = [c for c in clusters
+             if c[2] >= SECOND_FIGURE_MIN_HEAD_SHARE * total]
+    if len(heads) < 2:
+        return None
+    heads.sort(key=lambda c: -c[2])
+    big, small = heads[0], heads[1]
+    if small[2] < SECOND_FIGURE_MIN_HEAD_RATIO * big[2]:
+        return None
+    first, second = sorted((big, small))
+    if second[0] - first[1] - 1 < SECOND_FIGURE_MIN_GAP_SHARE * width:
+        return None
+    named = [{"columns": [a, b], "mass": m, "share": round(m / total, 4)}
+             for a, b, m in (first, second)]
+    return {"heads": named,
+            "message": (f"the drawing carries a second figure: two head-scale "
+                        f"masses stand in the crown band of its silhouette "
+                        f"({named[0]['share']:.1%} and {named[1]['share']:.1%} of "
+                        f"the figure's mass, at columns {named[0]['columns']} and "
+                        f"{named[1]['columns']}), where one figure has one head — "
+                        f"the landmark rows read across two bodies are not a "
+                        f"measurement of either, so the attempt is named for the "
+                        f"second figure, not for a proportion deviation")}
+
+
+def _silhouette_form(guide: Image.Image) -> Image.Image:
+    """The guide in silhouette form: its figure as one flat mass of
+    the figure's own median colour, the guide's alpha shape kept —
+    the loop's second guide preparation (issue #1195). The interior
+    detail is what a generator can improvise a second figure out
+    of; the silhouette keeps the geometry the guide exists to
+    impose. Whether the generator follows this form better is the
+    live re-run's measurement, not this function's claim."""
+    mask = guidecheck._mask(guide)
+    rgba = np.asarray(guide.convert("RGBA"))
+    figure = rgba[:, :, :3][mask]
+    out = np.zeros(rgba.shape, dtype=np.uint8)
+    if len(figure):
+        colour = np.median(figure, axis=0).astype(np.uint8)
+        out[mask] = (int(colour[0]), int(colour[1]), int(colour[2]), 255)
+    return Image.fromarray(out, "RGBA")
 
 
 def _guide_collapse(tries: list[dict], guide_share: float,
@@ -281,7 +432,7 @@ def _guide_collapse(tries: list[dict], guide_share: float,
 
 def generate_keyset(poses, *, master, generate, attempts: int = DEFAULT_ATTEMPTS,
                     max_spread: float | None = None, seed: int | None = None,
-                    features=None) -> dict:
+                    features=None, feedback: bool = True) -> dict:
     """Generate one character's pose keys as a set that holds the
     master skeleton, or say plainly — with the numbers — where it
     could not.
@@ -303,6 +454,21 @@ def generate_keyset(poses, *, master, generate, attempts: int = DEFAULT_ATTEMPTS
     by the one reader configuration and a feature-anchored line is
     measured on both sides of the gate. A landmark-dict master is
     taken as given, as before.
+
+    `feedback` (issue #1195): a try's adherence reads change the
+    next try's conditioning instead of only its seed. A drawing that
+    kept no guide — or that carries a second figure, named by
+    `_second_figure` and never reported as a proportion miss — is
+    retried one rung up `FEEDBACK_LADDER` — the conditioning
+    strength first, the guide's silhouette form last, one change
+    per step. The conditioning travels on a per-attempt copy
+    of the pose dict (`attempt_settings`, `attempt_guide_form`);
+    `guide_redraw_generator` passes it through to the workflow, and
+    each attempt record carries the conditioning it ran under and
+    the read that set it. A try that kept its guide but missed
+    proportions changes nothing but the seed — conditioning is not
+    that failure. With `feedback=False` the loop is the loop as it
+    was: same guide picture, same settings, a new seed per try.
 
     Returns the Verify-shaped record {ok, fail, checked, message}
     plus the kept keys and conditioned guides (in pose order), the
@@ -345,9 +511,25 @@ def generate_keyset(poses, *, master, generate, attempts: int = DEFAULT_ATTEMPTS
                        else mrow["height_share"])
         tries: list[dict] = []
         best: tuple[tuple, Image.Image, dict] | None = None
+        conditioning = {"guide_form": "sprite", "strength": None}
+        climbs = 0
+        feedback_note: str | None = None
+        guide_forms: dict[str, Image.Image] = {"sprite": guide_c}
         for n in range(attempts):
             attempt_seed = base_seed + index * 10000 + n
-            drawing = generate(guide_c, pose, attempt_seed)
+            if feedback:
+                attempt_guide = guide_forms.get(conditioning["guide_form"])
+                if attempt_guide is None:
+                    attempt_guide = _silhouette_form(guide_c)
+                    guide_forms[conditioning["guide_form"]] = attempt_guide
+                attempt_pose = dict(pose)
+                attempt_pose["attempt_settings"] = (
+                    {} if conditioning["strength"] is None
+                    else {"strength": conditioning["strength"]})
+                attempt_pose["attempt_guide_form"] = conditioning["guide_form"]
+            else:
+                attempt_guide, attempt_pose = guide_c, pose
+            drawing = generate(attempt_guide, attempt_pose, attempt_seed)
             if not isinstance(drawing, Image.Image):
                 raise ValueError(f"the generator returned no picture for pose {name!r}")
             drawing = drawing.convert("RGBA")
@@ -360,15 +542,44 @@ def generate_keyset(poses, *, master, generate, attempts: int = DEFAULT_ATTEMPTS
             check = guidecheck.check_guide(guide_c, drawing)
             row = keyreg.landmarks(drawing, features)
             worst, dev_problems, unmeasured = _deviations(row, mrow, band)
+            second = _second_figure(drawing)
+            if second is not None:
+                # A second figure is not a proportion miss: the rows
+                # above read across two bodies, so neither the
+                # deviations nor the unmeasured lines are this
+                # attempt's name — the second figure is.
+                dev_problems, unmeasured = [second["message"]], []
             tries.append({"seed": attempt_seed, "guide_ok": bool(check["ok"]),
                           "iou": check.get("iou"), "guide_message": check["message"],
                           "landmarks": row, "deviation": round(worst, 4),
-                          "problems": dev_problems, "unmeasured": unmeasured})
-            score = _score(check, worst, dev_problems, unmeasured)
+                          "problems": dev_problems, "unmeasured": unmeasured,
+                          "second_figure": second,
+                          "conditioning": dict(conditioning),
+                          "feedback": feedback_note})
+            score = _score(check, worst, dev_problems, unmeasured, second)
             if best is None or score > best[0]:
                 best = (score, drawing, tries[-1])
             if not dev_problems and not unmeasured and check["ok"]:
                 break
+            if feedback and n < attempts - 1 and (second is not None
+                                                  or not check["ok"]):
+                climbs += 1
+                form, strength = FEEDBACK_LADDER[min(climbs, len(FEEDBACK_LADDER) - 1)]
+                nxt = {"guide_form": form, "strength": strength}
+                why = ("the drawing carries a second figure"
+                       if second is not None else
+                       f"the drawing kept no guide (silhouette overlap "
+                       f"{(check.get('iou') or 0.0):.0%} against the "
+                       f"{guidecheck.MIN_IOU:.0%} the guide checker asks for)")
+                changes = []
+                if nxt["strength"] != conditioning["strength"]:
+                    changes.append(f"the conditioning strength rises to "
+                                   f"{nxt['strength']:g}")
+                if nxt["guide_form"] != conditioning["guide_form"]:
+                    changes.append("the guide is redrawn in its silhouette form")
+                feedback_note = (f"attempt {n + 1}: {why}, so "
+                                 + " and ".join(changes))
+                conditioning = nxt
         kept = best[2]
         pose_ok = not kept["problems"] and not kept["unmeasured"] and kept["guide_ok"]
         collapse = _guide_collapse(tries, guide_share, band)
@@ -416,6 +627,13 @@ def generate_keyset(poses, *, master, generate, attempts: int = DEFAULT_ATTEMPTS
                         "overlapped it beyond half the asked-for agreement, and "
                         "never took its size in the frame is named as a guide "
                         "the generator is not following",
+                        "every drawing read for a second figure — two "
+                        "head-scale masses in the silhouette's crown band name "
+                        "the attempt as a two-figure drawing, never as a "
+                        "proportion deviation",
+                        "each attempt's conditioning recorded, and the "
+                        "adherence read that changed the next attempt's "
+                        "conditioning named on the attempt that carries it",
                         "every drawing's landmarks (crown, shoulder, hip, sole) "
                         "against the master's, measured inside the loop — a line "
                         "compared only where both keys read it the same measured "
@@ -445,8 +663,15 @@ def guide_redraw_generator(game, *, folder, type_id: str, step: str,
     as the run's picture), with the attempt's seed in the run
     settings. The pose's own `prompt` words win over the factory's;
     composing a subject's words stays the caller's work, exactly as
-    it is for the action. Each run's drawing is read back as a
-    picture; the run's plan is not the loop's business."""
+    it is for the action. The loop's per-attempt conditioning
+    (issue #1195) passes through: the pose copy's `attempt_settings`
+    merge into the run settings over the factory's (the attempt's
+    seed still wins), and a guide in a form other than the sprite —
+    `attempt_guide_form` — is saved and sent under its own file
+    name, so a silhouette-form attempt runs over the silhouette,
+    not the first attempt's cached sprite. Each run's drawing is
+    read back as a picture; the run's plan is not the loop's
+    business."""
     from depthdriver.drivers import run as runner
 
     folder = Path(folder)
@@ -454,11 +679,14 @@ def guide_redraw_generator(game, *, folder, type_id: str, step: str,
 
     def generate(guide: Image.Image, pose: dict, seed: int) -> Image.Image:
         name = str(pose.get("name") or "pose")
-        guide_path = folder / f"guide-{name}.png"
+        form = str(pose.get("attempt_guide_form") or "sprite")
+        guide_path = folder / (f"guide-{name}.png" if form == "sprite"
+                               else f"guide-{name}-{form}.png")
         if not guide_path.is_file():
             guide.convert("RGBA").save(guide_path)
         before = {p.name for p in folder.iterdir()} if folder.is_dir() else set()
         run_settings = dict(settings or {})
+        run_settings.update(pose.get("attempt_settings") or {})
         run_settings["seed"] = seed
         plan = runner.run(game, "frames", workflow="guide-redraw", client=client,
                           dest=folder, type_id=type_id, step=step, subject=subject,
