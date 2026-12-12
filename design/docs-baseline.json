@@ -1,0 +1,106 @@
+[
+  {
+    "path": "CONTRIBUTING.md",
+    "bytes": 24467
+  },
+  {
+    "path": "README.md",
+    "bytes": 27151
+  },
+  {
+    "path": "ROADMAP.md",
+    "bytes": 38461
+  },
+  {
+    "path": "design/README.md",
+    "bytes": 7500
+  },
+  {
+    "path": "design/bricks.md",
+    "bytes": 16732
+  },
+  {
+    "path": "design/dialogue-choices.md",
+    "bytes": 31695
+  },
+  {
+    "path": "design/game-data.md",
+    "bytes": 73017
+  },
+  {
+    "path": "design/mcp-server.md",
+    "bytes": 89448
+  },
+  {
+    "path": "design/scenarios.md",
+    "bytes": 18909
+  },
+  {
+    "path": "design/signal-chain.md",
+    "bytes": 17288
+  },
+  {
+    "path": "design/story-scenes.md",
+    "bytes": 20357
+  },
+  {
+    "path": "design/studio-rebuild.md",
+    "bytes": 73309
+  },
+  {
+    "path": "docs/ARCHITECTURE.md",
+    "bytes": 9088
+  },
+  {
+    "path": "docs/BENCHMARKS.md",
+    "bytes": 8510
+  },
+  {
+    "path": "docs/CONFIG.md",
+    "bytes": 16441
+  },
+  {
+    "path": "docs/EXPORT.md",
+    "bytes": 19554
+  },
+  {
+    "path": "docs/GAMERIGHT.md",
+    "bytes": 23074
+  },
+  {
+    "path": "docs/INDEX.md",
+    "bytes": 51117
+  },
+  {
+    "path": "docs/ROADMAP-0.2.0.md",
+    "bytes": 13048
+  },
+  {
+    "path": "docs/SIZES.md",
+    "bytes": 8388
+  },
+  {
+    "path": "docs/SMOKE.md",
+    "bytes": 46512
+  },
+  {
+    "path": "docs/TOOLS.md",
+    "bytes": 25439
+  },
+  {
+    "path": "docs/VRAM.md",
+    "bytes": 8744
+  },
+  {
+    "path": "docs/decisions.md",
+    "bytes": 13616
+  },
+  {
+    "path": "docs/design/design-questions.md",
+    "bytes": 18558
+  },
+  {
+    "path": "docs/field-notes/practice/generated-files.md",
+    "bytes": 8167
+  }
+]
