@@ -3,7 +3,10 @@
 // destination. The SPA rebuild lands surface by surface (SPA design
 // §4); a destination that has not landed in the app yet points at the
 // current studio, which still serves it at its existing address, and
-// becomes an in-app route the step it lands.
+// becomes an in-app route the step it lands. Two destinations are
+// in-app ahead of their surfaces (issue #939): the header's jobs
+// indicator and feedback button carry their addresses from the start,
+// answered by the app's not-built page until the surfaces land.
 export interface Destination {
   key: string;
   word: string;
@@ -55,13 +58,13 @@ export const REST: Destination[] = [
     key: "jobs",
     word: "Jobs",
     desc: "What the machine is doing for you",
-    oldHref: "/#/jobs",
+    appPath: "/jobs",
   },
   {
     key: "feedback",
     word: "Feedback",
     desc: "Reports you have filed",
-    oldHref: "/#/feedback",
+    appPath: "/feedback",
   },
 ];
 

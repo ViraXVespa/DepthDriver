@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
+import { Link } from "@tanstack/react-router";
 import { ageWords, comfyWords, comfyWorking, fetchComfy, fetchJobs, get, watcherStalled, type JobRow } from "../api";
 import { smokeCounts } from "../smoke/categories";
 import { allRows, type SmokePayload } from "../smoke/types";
@@ -264,9 +265,9 @@ function JobsIndicator() {
   if (active.length) {
     const one = active.length === 1 ? active[0] : undefined;
     return (
-      <a
+      <Link
         className={pill}
-        href={one ? `/#/job/${one.id}` : "/#/jobs"}
+        to="/jobs"
         title={one ? one.cmd : `${active.length} jobs running`}
       >
         <span
@@ -277,20 +278,20 @@ function JobsIndicator() {
           {one ? `${Math.round(one.pct)}%` : `${active.length} running`}
         </span>
         <span className="min-[481px]:hidden">{active.length}</span>
-      </a>
+      </Link>
     );
   }
   if (unacked.size) {
     return (
-      <a
+      <Link
         className={pill}
-        href="/#/jobs"
+        to="/jobs"
         onClick={() => setUnacked(new Set())}
         title={`${unacked.size} job${unacked.size === 1 ? "" : "s"} finished — tap to see them`}
       >
         <span className="h-[9px] w-[9px] flex-none rounded-full bg-warn" aria-hidden="true" />
         <span>{unacked.size}</span>
-      </a>
+      </Link>
     );
   }
   return null;
@@ -365,14 +366,14 @@ export function Header({
       <div className="flex flex-[0_1_auto] items-center gap-2 max-[480px]:gap-1.5">
         <JobsIndicator />
         <Ticker simulated={simulated} />
-        <a
-          href="/#/feedback"
+        <Link
+          to="/feedback"
           aria-label="Tell us what's wrong"
           title="Tell us what's wrong"
           className="flex h-[var(--tap)] w-[var(--tap)] flex-none items-center justify-center rounded-ctl bg-panel text-[17px] leading-none no-underline"
         >
           &#128027;
-        </a>
+        </Link>
       </div>
     </header>
   );
