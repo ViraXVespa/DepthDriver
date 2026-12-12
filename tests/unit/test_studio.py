@@ -4273,7 +4273,7 @@ class Verify(unittest.TestCase):
 
         v = self._verify()
         self.assertEqual(v["checked"], 0)
-        self.assertEqual(v["total"], len(v["pending"]))
+        self.assertEqual(v["total"], len(v["pending"]) + len(v["missing"]))
         self.assertGreater(len(v["pending"]), 0)
         self.assertEqual({r["kind"] for r in v["pending"]}, {"workflow", "action", "kind"})
         self.assertEqual([p["key"] for p in v["plan"]], [],
@@ -4295,6 +4295,13 @@ class Verify(unittest.TestCase):
             self.assertIn(r["scope"], ("workflows", "actions", "kinds"))
             if r["scope"] == "workflows":
                 self.assertNotIn(r["key"], missing, "a workflow with no saved file is Missing, not a check to run")
+        # Missing is surfaced, not dropped: every unmarked workflow with no
+        # saved file is named in `missing` (and counted in the total above),
+        # so the screen never claims a group complete while a setup is absent.
+        self.assertEqual({r["key"] for r in v["missing"]}, missing)
+        for r in v["missing"]:
+            self.assertTrue(r["title"] and r["how"], r)
+            self.assertEqual(r["scope"], "workflows")
 
     def test_confirming_a_check_drops_it_and_moves_the_count_and_the_build_list(self):
         v = self._verify()
@@ -4322,7 +4329,8 @@ class Verify(unittest.TestCase):
             self.assertIn("note", r)
             g = groups[r["group"]]
             self.assertEqual(g["total"] - g["marked"],
-                             sum(1 for x in v["pending"] if x["group"] == r["group"]), r)
+                             sum(1 for x in v["pending"] if x["group"] == r["group"])
+                             + sum(1 for x in v["missing"] if x["group"] == r["group"]), r)
             if r["scope"] == "workflows":
                 self.assertEqual("takes a LoRA" in r["note"], "takes a LoRA" in r["how"], r)
             if r["scope"] == "actions":
@@ -4334,6 +4342,36 @@ class Verify(unittest.TestCase):
         again = self._verify()
         self.assertEqual(again["groups"][row["group"]]["marked"], groups[row["group"]]["marked"] + 1)
         self.assertEqual(again["groups"][row["group"]]["total"], groups[row["group"]]["total"])
+
+    def test_a_workflow_whose_file_goes_missing_is_counted_and_named_not_dropped(self):
+        # The defect in #1331: verify() skipped a missing workflow before
+        # both the row append and the counts, so the totals could read
+        # fully marked while a setup was absent. Force one pending
+        # workflow's file missing and hold the payload against the
+        # unforced one: same total, same checked, the row moves from
+        # pending to missing, and its group total does not move.
+        from depthdriver.core import catalog
+
+        v = self._verify()
+        row = next(r for r in v["pending"] if r["scope"] == "workflows")
+        real_state = catalog.workflow_file_state
+
+        def forced(w):
+            return "missing" if w["id"] == row["key"] else real_state(w)
+
+        with mock.patch.object(catalog, "workflow_file_state", forced):
+            gone = self._verify()
+        self.assertEqual(gone["total"], v["total"])
+        self.assertEqual(gone["checked"], v["checked"])
+        self.assertEqual(len(gone["pending"]), len(v["pending"]) - 1)
+        self.assertNotIn(row["key"], [r["key"] for r in gone["pending"]])
+        self.assertEqual({r["key"] for r in gone["missing"]},
+                         {r["key"] for r in v["missing"]} | {row["key"]})
+        moved = next(r for r in gone["missing"] if r["key"] == row["key"])
+        self.assertEqual(moved["title"], row["title"])
+        self.assertEqual(moved["group"], row["group"])
+        self.assertTrue(moved["how"])
+        self.assertEqual(gone["groups"][row["group"]], v["groups"][row["group"]])
 
     def test_a_broken_mark_leaves_the_list_too(self):
         from depthdriver.core import catalog
