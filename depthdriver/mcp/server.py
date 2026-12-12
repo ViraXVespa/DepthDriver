@@ -59,7 +59,8 @@ MAX_LIMIT = 200
 IMG_LOOK_ONLY = {"info", "probe", "count", "spans", "contrast", "ocr", "palette",
                  "seams", "seam-proof", "motion", "edges", "sharpness", "rim", "find",
                  "proportions", "faces", "colours", "prop-set",
-                 "guide-check", "anim-qa", "markers", "style", "anchors"}
+                 "guide-check", "anim-qa", "markers", "style", "anchors",
+                 "classes", "census"}
 
 
 class _ParamsError(ValueError):
