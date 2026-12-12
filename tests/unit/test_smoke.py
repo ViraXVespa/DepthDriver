@@ -4065,6 +4065,7 @@ class TerritoryCaseTests(unittest.TestCase):
     PRE_1229_ACTION_FINGERPRINTS = _PRE_PINS["PRE_1229_ACTION_FINGERPRINTS"]
     PRE_1071_ACTION_FINGERPRINTS = _PRE_PINS["PRE_1071_ACTION_FINGERPRINTS"]
     PRE_1579_ACTION_FINGERPRINTS = _PRE_PINS["PRE_1579_ACTION_FINGERPRINTS"]
+    PRE_924_ACTION_FINGERPRINTS = _PRE_PINS["PRE_924_ACTION_FINGERPRINTS"]
 
     # The fingerprint action:variant carried until the card judge
     # learned to read each region's colour as a number beside the
@@ -4316,6 +4317,20 @@ class TerritoryCaseTests(unittest.TestCase):
         defined once (issue #1229) read stale: the reader's code is
         part of the fingerprint, and that code moved."""
         old = self.PRE_1229_ACTION_FINGERPRINTS
+        doc = {"schema": ledger_mod.SCHEMA, "cases": {
+            case_id: self._entry(fp, "pass") for case_id, fp in old.items()}}
+        self.assertEqual(ledger_mod.validate_doc(doc), [])
+        cov = coverage_mod.coverage(doc)
+        for case_id in old:
+            self.assertEqual(cov["cases"][case_id], "stale", case_id)
+
+    def test_entries_recorded_before_the_924_turnaround_wiring_read_stale(self):
+        """The five body-family cases' entries from before the
+        turnaround sheet was wired to its production caller (issue
+        #924) read stale: the starter character type and body
+        recipe those cases run through are part of their
+        fingerprints, and both gained the turnaround surface."""
+        old = self.PRE_924_ACTION_FINGERPRINTS
         doc = {"schema": ledger_mod.SCHEMA, "cases": {
             case_id: self._entry(fp, "pass") for case_id, fp in old.items()}}
         self.assertEqual(ledger_mod.validate_doc(doc), [])
