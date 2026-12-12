@@ -821,9 +821,6 @@ class Case:
                                  # reviewing its result (see the purpose table above);
                                  # never fingerprinted
 
-    def describe(self) -> str:
-        return self.label
-
 
 def declarations() -> dict:
     if not DECL_FILE.is_file():

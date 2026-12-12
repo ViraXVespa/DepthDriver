@@ -21,11 +21,6 @@ def world(canvas_px: int, *, ortho_scale: int = ORTHO_SCALE, frames: int = WALK_
             "frames": frames}
 
 
-def hud(canvas_px: int) -> dict:
-    return {"id": "hud", "front": True, "camera": {"id": "front", "orbit": False}, "canvas": canvas_px,
-            "alpha": "straight", "filter": "nearest"}
-
-
 def for_game(game) -> dict:
     return world(int(game.export.get("canvas_px") or 128))
 
