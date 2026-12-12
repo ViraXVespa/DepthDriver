@@ -145,6 +145,38 @@ def _tone_wav(path: Path) -> Path:
     return path
 
 
+def _content_wav(path: Path, seconds: float = 2.0) -> Path:
+    """A made sound, not a test tone: a rising sweep whose level
+    breathes, with three low thuds across its length — the shape a
+    real cue has (events, variation, a spread spectrum), so the audio
+    judge reads the fake's save as the content-bearing sound it
+    stands in for (a pure tone is precisely the hollow shape that
+    judge now fails, issue #923). Deterministic: the same length
+    makes the same file."""
+    import math
+    import wave
+
+    rate = 22050
+    frames = bytearray()
+    for i in range(max(1, int(rate * seconds))):
+        t = i / rate
+        frac = t / seconds if seconds else 0.0
+        phase = 2 * math.pi * (120 * t + 390 * t * frac)
+        level = 0.32 * (0.7 + 0.3 * math.sin(2 * math.pi * 0.7 * t))
+        sample = level * math.sin(phase)
+        for at in (0.15, 0.5, 0.85):
+            dt = t - at * seconds
+            if 0.0 <= dt < 0.18:
+                sample += 0.45 * math.sin(2 * math.pi * 68 * dt) * (1.0 - dt / 0.18) ** 2
+        frames += int(max(-1.0, min(1.0, sample)) * 12000).to_bytes(2, "little", signed=True)
+    with wave.open(str(path), "wb") as w:
+        w.setnchannels(1)
+        w.setsampwidth(2)
+        w.setframerate(rate)
+        w.writeframes(bytes(frames))
+    return path
+
+
 class FakeComfy:
     """A ComfyUI that answers at once: uploads pass through, every run saves a
     vivid checkerboard at the size the graph asked for (a real .glb for mesh
@@ -157,6 +189,7 @@ class FakeComfy:
         self.uploaded_paths: dict[str, Path] = {}
         self.runs = 0
         self._size = (64, 64)
+        self._seconds = 2.0
         self._mesh_path = mesh_path
 
     def upload(self, path):
@@ -171,6 +204,12 @@ class FakeComfy:
             if isinstance(ins.get("width"), int) and isinstance(ins.get("height"), int):
                 self._size = (ins["width"], ins["height"])
                 break
+        for node in graph.values():
+            ins = node.get("inputs") or {}
+            for key in ("seconds", "seconds_total", "duration"):
+                value = ins.get(key)
+                if isinstance(value, (int, float)) and not isinstance(value, bool) and value > 0:
+                    self._seconds = max(self._seconds, float(value))
         return f"prompt-{len(self.queued)}"
 
     def wait(self, prompt_id, timeout=1200, poll=5, cancelled=None):
@@ -184,7 +223,7 @@ class FakeComfy:
             path.write_bytes(self._mesh_path.read_bytes())
             return [path]
         if "audio" in keys:
-            return [_tone_wav(folder / f"fake-{self.runs}.wav")]
+            return [_content_wav(folder / f"fake-{self.runs}.wav", seconds=self._seconds)]
         path = folder / f"fake-{self.runs}.png"
         if self.queued and _edit_ask(self.queued[-1]):
             # An edit ask gets the edit, made: the card judge reads the
@@ -2020,7 +2059,87 @@ class VerdictTests(TempDirCase):
         self.assertEqual(verdicts.judge_audio(small)["verdict"], "fail")
         big = self.dir / "b.wav"
         big.write_bytes(b"x" * 4096)
-        self.assertEqual(verdicts.judge_audio(big)["verdict"], "unjudged")
+        # Bytes that are not audio at all fail as a decode failure now
+        # (issue #923): before the judge read content, this file stood
+        # as unjudged on its size alone.
+        got = verdicts.judge_audio(big)
+        self.assertEqual(got["verdict"], "fail", got)
+        self.assertTrue(any("does not decode" in p for p in got["problems"]), got["problems"])
+
+    def test_audio_verdicts_fail_the_hollow_shapes_by_name(self):
+        """Issue #923: the shapes that stood where a real sound stands
+        under the existence-only judge now fail, each named — silence,
+        a stub, one unvarying test tone, and a return at under half
+        the asked length."""
+        import wave as wave_mod
+
+        silent = self.dir / "silent.wav"
+        with wave_mod.open(str(silent), "wb") as w:
+            w.setnchannels(1)
+            w.setsampwidth(2)
+            w.setframerate(22050)
+            w.writeframes(b"\x00\x00" * 22050)
+        got = verdicts.judge_audio(silent)
+        self.assertEqual(got["verdict"], "fail", got)
+        self.assertTrue(any("silent" in p for p in got["problems"]), got["problems"])
+
+        tone = verdicts.judge_audio(_tone_wav(self.dir / "tone.wav"))
+        self.assertEqual(tone["verdict"], "fail", tone)
+        self.assertTrue(any("unvarying tone" in p for p in tone["problems"]), tone["problems"])
+        self.assertGreater(tone["measurements"]["line_share"], verdicts.AUDIO_TONE_LINE_SHARE)
+
+        stub = verdicts.judge_audio(_content_wav(self.dir / "stub.wav", seconds=0.1))
+        self.assertEqual(stub["verdict"], "fail", stub)
+        self.assertTrue(any("stub" in p for p in stub["problems"]), stub["problems"])
+
+        short = verdicts.judge_audio(_content_wav(self.dir / "short.wav", seconds=0.5),
+                                     expect_seconds=2.0)
+        self.assertEqual(short["verdict"], "fail", short)
+        self.assertTrue(any("under half the asked length" in p for p in short["problems"]),
+                        short["problems"])
+
+        missing = verdicts.judge_audio(self.dir / "never-saved.wav")
+        self.assertEqual(missing["verdict"], "fail", missing)
+
+    def test_audio_verdicts_read_real_shapes_as_unjudged(self):
+        """The sounds the content lines were calibrated wide of: a
+        made cue (the fake's sweep-and-thuds shape) and the #636
+        ace-step artifact's shape — a quiet sustained two-tone pad
+        with a silent tail — both stand as unjudged, their
+        measurements recorded. A machine check proves a real sound,
+        never the asked sound."""
+        made = verdicts.judge_audio(_content_wav(self.dir / "cue.wav", seconds=2.0),
+                                    expect_seconds=2.0)
+        self.assertEqual(made["verdict"], "unjudged", made)
+        self.assertAlmostEqual(made["measurements"]["seconds"], 2.0, places=2)
+        self.assertGreater(made["measurements"]["sounding_share"], 0.9)
+        self.assertGreater(made["measurements"]["peak_db"], verdicts.AUDIO_PEAK_FLOOR_DB)
+
+        import math
+        import wave as wave_mod
+
+        import numpy as np
+
+        rate = 22050
+        samples = np.zeros(rate * 30)
+        for sec in range(25):
+            t = np.arange(rate) / rate
+            swell = 0.75 + 0.25 * math.sin(2 * math.pi * sec / 4.0)
+            tone = (np.sin(2 * np.pi * 110 * (t + sec))
+                    + 0.6 * np.sin(2 * np.pi * 165 * (t + sec)))
+            amp = 0.42 if sec in (7, 18) else 0.055 * swell
+            samples[sec * rate:(sec + 1) * rate] = amp * tone / 1.6
+        pad = self.dir / "pad.wav"
+        with wave_mod.open(str(pad), "wb") as w:
+            w.setnchannels(1)
+            w.setsampwidth(2)
+            w.setframerate(rate)
+            w.writeframes((np.clip(samples, -1.0, 1.0) * 32767).astype("<i2").tobytes())
+        got = verdicts.judge_audio(pad, expect_seconds=30.0)
+        self.assertEqual(got["verdict"], "unjudged", got)
+        self.assertLess(got["measurements"]["line_share"], verdicts.AUDIO_TONE_LINE_SHARE)
+        self.assertGreater(got["measurements"]["level_spread_db"],
+                           verdicts.AUDIO_TONE_LEVEL_SPREAD_DB)
 
     def test_preview_verdicts(self):
         """The preview judge: the sheet must be exactly the compare montage
@@ -4234,6 +4353,7 @@ class TerritoryCaseTests(unittest.TestCase):
     PRE_986_ACTION_FINGERPRINTS = _PRE_PINS["PRE_986_ACTION_FINGERPRINTS"]
     PRE_955_ACTION_FINGERPRINTS = _PRE_PINS["PRE_955_ACTION_FINGERPRINTS"]
     PRE_1073_ACTION_FINGERPRINTS = _PRE_PINS["PRE_1073_ACTION_FINGERPRINTS"]
+    PRE_923_ACTION_FINGERPRINTS = _PRE_PINS["PRE_923_ACTION_FINGERPRINTS"]
 
     # The fingerprint action:variant carried until the card judge
     # learned to read each region's colour as a number beside the
@@ -4564,6 +4684,22 @@ class TerritoryCaseTests(unittest.TestCase):
         identity the entry was recorded under names code the verdict
         did not stand on."""
         old = self.PRE_1073_ACTION_FINGERPRINTS
+        doc = {"schema": ledger_mod.SCHEMA, "cases": {
+            case_id: self._entry(fp, "pass") for case_id, fp in old.items()}}
+        self.assertEqual(ledger_mod.validate_doc(doc), [])
+        cov = coverage_mod.coverage(doc)
+        for case_id in old:
+            self.assertEqual(cov["cases"][case_id], "stale", case_id)
+
+    def test_entries_recorded_before_the_923_audio_content_read_stale(self):
+        """action:sound entries from before the audio judge learned to
+        read the sound itself (issue #923) read stale: the judge read
+        existence and bytes only, so the runs those entries record
+        were never held to the sound's content — a saved silence or a
+        test tone stood where a real sound stands. The judge decodes
+        and measures the file now, its code is part of this case's
+        fingerprint, and that code moved."""
+        old = self.PRE_923_ACTION_FINGERPRINTS
         doc = {"schema": ledger_mod.SCHEMA, "cases": {
             case_id: self._entry(fp, "pass") for case_id, fp in old.items()}}
         self.assertEqual(ledger_mod.validate_doc(doc), [])
@@ -7068,10 +7204,12 @@ class RunnerFakeTests(TempDirCase):
     def test_sound_action_case_runs_unjudged(self):
         """The sound action's own case: the handler runs the audio workflow
         through the studio the way a person drives it and registers the
-        file that comes back. The audio judge proves the wiring and the
-        file (existence, plausible bytes) only — the verdict is unjudged
-        by design, never dressed up as a pass — and the recorded request
-        is the sheet's description, the words inside the submitted graph."""
+        file that comes back. The audio judge proves the wiring and that
+        the file is a real, content-bearing sound (issue #923: it
+        decodes, runs the asked length, sounds, and is no test tone) —
+        the verdict is unjudged by design, never dressed up as a pass —
+        and the recorded request is the sheet's description, the words
+        inside the submitted graph."""
         outcome = self._run("action:sound")
         row = outcome["results"][0]
         self.assertEqual(row["verdict"], "unjudged", row)
@@ -13172,10 +13310,12 @@ class RunnerFakeTests(TempDirCase):
     def test_sound_action_case_runs_unjudged(self):
         """The sound action's own case: the handler runs the audio workflow
         through the studio the way a person drives it and registers the
-        file that comes back. The audio judge proves the wiring and the
-        file (existence, plausible bytes) only — the verdict is unjudged
-        by design, never dressed up as a pass — and the recorded request
-        is the sheet's description, the words inside the submitted graph."""
+        file that comes back. The audio judge proves the wiring and that
+        the file is a real, content-bearing sound (issue #923: it
+        decodes, runs the asked length, sounds, and is no test tone) —
+        the verdict is unjudged by design, never dressed up as a pass —
+        and the recorded request is the sheet's description, the words
+        inside the submitted graph."""
         outcome = self._run("action:sound")
         row = outcome["results"][0]
         self.assertEqual(row["verdict"], "unjudged", row)
