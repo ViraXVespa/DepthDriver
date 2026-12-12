@@ -18,6 +18,7 @@ from unittest import mock
 from PIL import Image, ImageDraw
 
 from depthdriver.comfy.client import ComfyCancelled
+from depthdriver.smoke import arbitrate as arbitrate_mod
 from depthdriver.smoke import artifacts as artifacts_mod
 from depthdriver.smoke import cases as cases_mod
 from depthdriver.smoke import coverage as coverage_mod
@@ -9414,6 +9415,216 @@ Explanation:
         self.assertIn("answered No overall", text)
         self.assertIn("Why: The body is wrong.", text)
         self.assertNotIn("Answers:", text)
+
+    # -- arbitration (issue #1236): a failed review's measurable
+    # claims, settled against the measurements in the case's own
+    # entry — the VL-miss ledger's opposite-sign class (entries
+    # 32–37) as fixtures: the guide readings are entries 33/34's own
+    # (guide_iou 0.9346, box IoU 0.9883), the noise pair entry 35's
+    # (17.5 going in, 1.88 made).
+
+    def _record_measured(self, case_id: str, measurements: dict, *, verdict: str = "pass") -> dict:
+        entry = self._record(case_id, verdict=verdict)
+        entry["measurements"] = measurements
+        ledger_mod.record(case_id, entry, self.ledger_file)
+        return entry
+
+    def _failed_review(self, explanation: str) -> dict:
+        return {"outcome": "fail",
+                "answers": {"performed": False, "looks_correct": False, "clear": True},
+                "explanation": explanation}
+
+    def test_arbitration_guide_claim_refuted_by_the_measurements(self):
+        case = self.cases["workflow:guide-redraw"]
+        entry = {"measurements": {"guide_iou": 0.9346, "guide_box_iou": 0.9883,
+                                  "guide_centroid_shift": 0.012}}
+        block = review_mod.arbitrate_review(case, entry, self._failed_review(
+            "The proportions are distorted and the silhouette is wrong. "
+            "The left arm is raised instead of lowered."))
+        self.assertEqual(block["state"], "contradicted")
+        refuted = [c for c in block["claims"] if c["outcome"] == arbitrate_mod.REFUTED]
+        self.assertEqual(len(refuted), 2)
+        self.assertEqual(refuted[0]["measurements"]["guide_iou"], 0.9346)
+        self.assertTrue(all(c["source"] == "vl" for c in block["claims"]))
+
+    def test_arbitration_guide_claim_corroborated_below_the_judges_lines(self):
+        case = self.cases["workflow:guide-redraw"]
+        entry = {"measurements": {"guide_iou": 0.42, "guide_box_iou": 0.51,
+                                  "guide_centroid_shift": 0.2}}
+        block = review_mod.arbitrate_review(case, entry, self._failed_review(
+            "The proportions are distorted — the figure does not keep its guide."))
+        self.assertEqual(block["state"], "corroborated")
+        self.assertEqual(block["claims"][0]["outcome"], arbitrate_mod.CORROBORATED)
+
+    def test_arbitration_without_measurements_settles_nothing(self):
+        case = self.cases["workflow:guide-redraw"]
+        block = review_mod.arbitrate_review(case, {"measurements": {}}, self._failed_review(
+            "The proportions are distorted."))
+        self.assertEqual(block["state"], "unarbitrated")
+        self.assertEqual(block["claims"][0]["outcome"], arbitrate_mod.INDETERMINATE)
+
+    def test_arbitration_denoise_claim_against_the_noise_pair(self):
+        case = self.cases["workflow:scunet-denoise"]
+        entry = {"measurements": {"noise_before": 17.5, "noise_after": 1.88}}
+        block = review_mod.arbitrate_review(case, entry, self._failed_review(
+            "The denoise failed — the shapes are still grainy."))
+        self.assertEqual(block["state"], "contradicted")
+        self.assertEqual(block["claims"][0]["measurements"]["noise_after"], 1.88)
+        entry = {"measurements": {"noise_before": 17.5, "noise_after": 12.4}}
+        block = review_mod.arbitrate_review(case, entry, self._failed_review(
+            "The output is still full of noise."))
+        self.assertEqual(block["state"], "corroborated")
+
+    def test_arbitration_wang_seam_claim_against_the_seam_score(self):
+        case = self.cases["action:wang"]
+        entry = {"measurements": {"action_seam_verdict": "ok", "action_seam_worst": 1.21}}
+        block = review_mod.arbitrate_review(case, entry, self._failed_review(
+            "The tileset is broken and misaligned, and the joins do not line up."))
+        self.assertEqual(block["state"], "contradicted")
+        self.assertEqual(block["claims"][0]["class"], "seam")
+
+    def test_arbitration_mask_coverage_claim(self):
+        case = self.cases["workflow:sam3-segment"]
+        entry = {"measurements": {"coverage": 0.21, "width": 512, "height": 512}}
+        block = review_mod.arbitrate_review(case, entry, self._failed_review(
+            "The mask is empty — nothing was segmented."))
+        self.assertEqual(block["state"], "contradicted")
+        self.assertIn("21%", block["claims"][0]["reason"])
+
+    def test_arbitration_picture_claims_can_split(self):
+        case = self.cases["workflow:qwen-int8"]
+        entry = {"measurements": {"brightness_std": 61.0, "elsewhere_share": 0.42,
+                                  "saturation": 0.01}}
+        block = review_mod.arbitrate_review(case, entry, self._failed_review(
+            "The picture is blank and grayscale."))
+        self.assertEqual(block["state"], "mixed")
+        outcomes = {c["class"]: c["outcome"] for c in block["claims"]}
+        self.assertEqual(outcomes["blank picture"], arbitrate_mod.REFUTED)
+        self.assertEqual(outcomes["colour"], arbitrate_mod.CORROBORATED)
+
+    def test_arbitration_names_a_claim_free_no_as_unarbitrated(self):
+        case = self.cases["workflow:qwen-int8"]
+        entry = {"measurements": {"brightness_std": 61.0, "elsewhere_share": 0.42,
+                                  "saturation": 0.31}}
+        block = review_mod.arbitrate_review(case, entry, self._failed_review(
+            "The circle is still blue — the requested change was not made."))
+        self.assertEqual(block["state"], "unarbitrated")
+        self.assertEqual(len(block["claims"]), 1)
+        self.assertIsNone(block["claims"][0]["class"])
+        self.assertEqual(block["claims"][0]["outcome"], arbitrate_mod.INDETERMINATE)
+
+    def test_arbitration_only_speaks_on_a_failed_review(self):
+        case = self.cases["workflow:guide-redraw"]
+        entry = {"measurements": {"guide_iou": 0.42, "guide_box_iou": 0.51}}
+        block = review_mod.arbitrate_review(
+            case, entry, {"outcome": "pass", "explanation": "The proportions are distorted."})
+        self.assertEqual(block, {"state": "unarbitrated", "claims": [], "flag_written": False})
+
+    def test_a_contradicted_flag_still_flags_and_carries_its_measurements(self):
+        # The flag stands — a person settles flags, not the
+        # arbitration — but the record marks it contradicted and the
+        # note carries the measurement beside the claim.
+        case = self.cases["workflow:guide-redraw"]
+        self._record_measured(case.id, {"guide_iou": 0.9346, "guide_box_iou": 0.9883,
+                                        "guide_centroid_shift": 0.012})
+        reply = ("Final Answer: No, No, Yes\n"
+                 "The proportions are distorted and the silhouette does not match the guide.")
+        outcome = self._reviews(case.id, ask=lambda p, t: reply)
+        row = outcome["results"][0]
+        self.assertEqual(row["outcome"], "fail")
+        self.assertTrue(row["flagged"])
+        self.assertEqual(row["arbitration"], "contradicted")
+        entry = ledger_mod.load(self.ledger_file)["cases"][case.id]
+        block = entry["review"]["arbitration"]
+        self.assertEqual(block["state"], "contradicted")
+        self.assertTrue(block["flag_written"])
+        notes = notes_mod.for_case(notes_mod.load(self.notes_file), case.id)
+        self.assertEqual(len(notes), 1)
+        self.assertIn("Why: The proportions are distorted", notes[0]["text"])
+        self.assertIn("This flag is contradicted by the case's own measurements",
+                      notes[0]["text"])
+        self.assertIn("guide_iou 0.935", notes[0]["text"])
+
+    def test_an_unmeasured_claim_flags_as_before_with_the_block_on_record(self):
+        case = self.cases["workflow:qwen-int8"]
+        self._record_measured(case.id, {"brightness_std": 61.0, "elsewhere_share": 0.42,
+                                        "saturation": 0.31})
+        outcome = self._reviews(case.id, ask=lambda p, t: self.ONE_NO)
+        row = outcome["results"][0]
+        self.assertTrue(row["flagged"])
+        self.assertEqual(row["arbitration"], "unarbitrated")
+        entry = ledger_mod.load(self.ledger_file)["cases"][case.id]
+        self.assertEqual(entry["review"]["arbitration"]["state"], "unarbitrated")
+        notes = notes_mod.for_case(notes_mod.load(self.notes_file), case.id)
+        self.assertEqual(len(notes), 1)
+        self.assertNotIn("contradicted by the case's own measurements", notes[0]["text"])
+
+    def test_flag_text_carries_the_arbitration_beside_the_claim(self):
+        review = {"answers": {"performed": False, "looks_correct": False, "clear": True},
+                  "explanation": "The proportions are distorted.",
+                  "arbitration": {"state": "contradicted", "flag_written": True, "claims": [
+                      {"source": "vl", "class": "guide fidelity",
+                       "text": "The proportions are distorted",
+                       "outcome": arbitrate_mod.REFUTED,
+                       "reason": "the guide checker measured the drawing keeping its guide",
+                       "measurements": {"guide_iou": 0.9346, "guide_box_iou": 0.9883}}]}}
+        text = review_mod._flag_text(review)
+        self.assertIn("Why: The proportions are distorted.", text)
+        self.assertIn("This flag is contradicted by the case's own measurements:", text)
+        self.assertIn("guide_iou 0.935", text)
+
+    def test_flag_text_spends_arbitration_before_the_evidence(self):
+        review = {"answers": {"performed": False, "looks_correct": False, "clear": True},
+                  "explanation": "defect " * 600,
+                  "arbitration": {"state": "contradicted", "flag_written": True, "claims": [
+                      {"source": "vl", "class": "guide fidelity", "text": "x",
+                       "outcome": arbitrate_mod.REFUTED,
+                       "reason": "the guide checker measured the drawing keeping its guide",
+                       "measurements": {"guide_iou": 0.9346}}]}}
+        text = review_mod._flag_text(review)
+        self.assertLessEqual(len(text), notes_mod.MAX_TEXT)
+        self.assertIn("Answers: Performed No · Looks correct No · Clear of errors Yes", text)
+
+    # -- the envelope (issue #1236, entry 37's leg): the review
+    # prompt must carry the run's prompt whole
+
+    def test_envelope_problems_names_a_shortfall_and_passes_a_whole_one(self):
+        case = self.cases["workflow:qwen-int8"]
+        entry = self._record(case.id)
+        whole = review_mod.assemble_prompt(case, entry, [], result_count=1)
+        self.assertEqual(review_mod.envelope_problems(case, entry, whole), [])
+        problems = review_mod.envelope_problems(case, entry, "The prompt was sent: (cut)")
+        self.assertEqual(len(problems), 1)
+        self.assertIn("envelope defect", problems[0])
+
+    def test_a_judged_review_certifies_the_envelope_carried_the_prompt_whole(self):
+        case = self.cases["workflow:qwen-int8"]
+        self._record(case.id)
+        outcome = self._reviews(case.id, ask=lambda p, t: self.ALL_YES)
+        self.assertEqual(outcome["results"][0]["outcome"], "pass")
+        entry = ledger_mod.load(self.ledger_file)["cases"][case.id]
+        self.assertTrue(entry["review"]["prompt_whole"])
+
+    def test_a_truncated_envelope_is_a_defect_and_the_case_stays_owed(self):
+        case = self.cases["workflow:qwen-int8"]
+        self._record(case.id)
+        asked = []
+
+        def ask(picture, prompt):
+            asked.append(prompt)
+            return self.ALL_YES
+
+        with mock.patch.object(review_mod, "assemble_prompt",
+                               lambda case, entry, references, **kw: "a shortened envelope"):
+            outcome = self._reviews(case.id, ask=ask)
+        self.assertEqual(outcome["results"][0]["outcome"], "error")
+        self.assertEqual(asked, [])  # no ask was made on the truncated envelope
+        entry = ledger_mod.load(self.ledger_file)["cases"][case.id]
+        self.assertNotIn("review", entry)
+        self.assertIn("envelope defect", entry["review_error"]["problems"][0])
+        doc = ledger_mod.load(self.ledger_file)
+        self.assertTrue(review_mod.review_owed(case, doc))
+        self.assertEqual(notes_mod.for_case(notes_mod.load(self.notes_file), case.id), [])
 
 
 class MediaTests(unittest.TestCase):
