@@ -103,7 +103,7 @@ def main() -> int:
               "it locally; CI installs it and runs this gate there.")
         return 0
     print(f"roadmap_check: judging with GameRight {found} at {exe} "
-          "(latest-always install — docs/GAMERIGHT.md).")
+          "(latest-always install — docs/GAMERIGHT.md).", flush=True)
     run = subprocess.run([exe, "doc", "roadmap", "check", "--root", str(REPO)])
     if run.returncode:
         print("roadmap_check: the roadmap source or its renders are stale — "

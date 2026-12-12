@@ -6,23 +6,35 @@ and changelog (the adoption is issue #585). GameRight is never a DepthDriver run
 dependency: nothing in the shipped `dd` package imports it, it is not in
 `requirements.txt` or `pyproject.toml`, and the repo carries no copy of it.
 
-## The pin
+## The install: latest-always
 
-DepthDriver is a non-Godot project, so the pin follows GameRight's
+DepthDriver is a non-Godot project, so the install follows GameRight's
 non-Godot (generic) path: only the six generic toolsets, no Godot
-toolsets, no metapackage. The pin lives in
-[`tools/requirements-gameright.txt`](../tools/requirements-gameright.txt)
-at **0.2.1**, all six dists at the matched version:
+toolsets, no metapackage. The toolset list lives in
+[`tools/requirements-gameright.txt`](../tools/requirements-gameright.txt),
+all six dists named with **no version**:
 
 - `gameright-core` (arrives with any toolset; listed for completeness)
 - `gameright-look`, `gameright-prove`, `gameright-doc`,
   `gameright-media`, `gameright-img`
 
-The six are pinned by direct wheel URL + sha256 (from PyPI's JSON API)
-because pip's simple index intermittently served a stale edge that did
-not know the pinned release existed; direct URLs bypass the index for
-these packages.
-Their own dependencies still resolve from the index.
+Every install resolves the newest published release, so the tooling
+stays current on its own (issue #1222; the dated section below records
+the change). There is no pin to move and no matched-version edit to
+make: the six dists release together, so the latest of each is one
+release, and matched versions remain GameRight's supported
+configuration.
+
+The six used to be pinned by direct wheel URL + sha256 because pip's
+simple index intermittently served a stale edge that did not know the
+pinned release existed; direct URLs bypassed the index for these
+packages. A latest-always install reads the index, so the stale edge
+is answered by naming instead: wherever the tooling is installed, the
+resolved version is reported — the workflows' report steps name it
+(all six dists in the roadmap guard's venv; the metapackage in the
+GameRight checks), and the roadmap gate names the version it judges
+with on every run — and an install whose version cannot be named
+fails plainly instead of silently judging with old tooling.
 
 Install into its **own** environment — never the repo venv:
 
@@ -37,7 +49,8 @@ python3 -m venv ~/.venvs/gameright
   `gameright doc roadmap` (add / set / render / check) over
   `design/roadmap.yaml`, the single source of truth (issue #587).
 - **The gate** is `tools/roadmap_check.py` (run by `tools/check_pr.py`):
-  it locates the pinned install and runs `gameright doc roadmap check`,
+  it locates the installed tooling, names its version, and runs
+  `gameright doc roadmap check`,
   which validates the source and fails when the renders (root
   `ROADMAP.md`, the README progress block, `roadmap-badge.json`) are
   stale. It replaced the retired `dd build-list --roadmap --check`
@@ -49,9 +62,10 @@ python3 -m venv ~/.venvs/gameright
 
 ## The gate in CI (2026-12-10, issue #996)
 
-The gate's local rule — no pinned install, no judgement, a
-plain-words pass — silently held in CI too, because the jobs running
-`tools/check_pr.py` never installed the pin: "roadmap is current"
+The gate's local rule — no install whose version can be named, no
+judgement, a plain-words pass — silently held in CI too, because the
+jobs running `tools/check_pr.py` never installed the tooling:
+"roadmap is current"
 was green on every push and nightly without examining anything, and
 the stored progress line froze at 65 of 114 while the board-derived
 truth was 88. The workflows now install
@@ -60,9 +74,9 @@ the check steps (the guards job in each of `ci.yml` and
 `nightly.yml`)
 and set `ROADMAP_CHECK_REQUIRED=1` on those steps; with the flag
 set, the wrapper returns failure when it cannot run — no install,
-or an install that is not the pin. Local runs are unchanged. The
-install reads the pin file, so the deriving check that arrives with
-issue #898's pin move rides the same wiring.
+or an install whose version cannot be named. Local runs are
+unchanged. The install reads the toolset file, so the deriving
+check that arrived with issue #898 rides the same wiring.
 
 ## The changelog surface (2026-12-09, issue #592)
 
@@ -99,6 +113,61 @@ records why, and design/routes.yaml now declares the tree's
 file_types so the check's size half reads over=0). The pin those jobs install is the generator's own 0.1.5;
 the tree pin in `tools/requirements-gameright.txt` moves to
 0.1.5 with issue #606.
+
+## The pin abolished: latest-always (2026-12-11, issue #1222)
+
+The pin is gone, on Vira's ruling (hub chat, 2026-12-11): "Both
+GameRight and DepthDriver should be configured to update
+automatically whenever WDB main is pulled. This pin bullshit is
+stupid as fuck. I hate it. Get rid of it everywhere. Everything
+stays updated everywhere automatically." GameRight's side landed
+the same day (GameRight #392, PR #393); this is DepthDriver's half.
+
+- **Every surface the pin lived on moved.** The toolset file names
+  the six dists unpinned; the guards jobs in `ci.yml` and
+  `nightly.yml` install it as before and now carry a report step
+  naming all six resolved versions in the log and the job summary,
+  failing the job if any cannot be named;
+  `.github/workflows/gameright.yml`'s six installs are
+  `pip install gameright` with the same report step after each,
+  hand-kept in the shape GameRight's generator emits since its
+  abolition (the file's header records the drift); the prescribed
+  laptop venv is the same two commands, resolving the latest
+  release at install time.
+- **The gate's contract changed with it.** `tools/roadmap_check.py`
+  no longer reads a pin or refuses a version for differing from it:
+  it judges with any install whose version it can name, prints that
+  version on every judging run, and treats an unnameable version
+  like no install — in CI (`ROADMAP_CHECK_REQUIRED=1`) both fail.
+- **The pin-move support line is closed.** Issues #502, #544 and
+  #545 existed to support the next pin move; there will not be one,
+  and they are closed as moot with this change.
+
+The RESULT lines as they came back from a fresh venv installed from
+the unpinned toolset file itself (the newest published release at
+the time, 0.2.3 — the pin it replaces stood at 0.2.1):
+
+```
+$ ~/.venvs/gameright/bin/pip install -r tools/requirements-gameright.txt
+$ (the workflows' report step)
+gameright-core 0.2.3
+gameright-look 0.2.3
+gameright-prove 0.2.3
+gameright-doc 0.2.3
+gameright-media 0.2.3
+gameright-img 0.2.3
+
+$ python tools/roadmap_check.py   (GAMERIGHT_BIN = the fresh install, in a scratch venv)
+roadmap_check: judging with GameRight 0.2.3 at /tmp/gr1222/bin/gameright (latest-always install — docs/GAMERIGHT.md).
+RESULT INFO action=check milestones=12 items=114 done=65 pen=4 pen_done=3 problems=0
+```
+
+(The check reads INFO, not PASS: several roadmap items cite issues
+the 2026-12-11 Stankyverse purge deleted, so those items' states
+read from the source's stored status, named in the check's own
+output as UNMEASURED against the board. That is the board's state,
+not the install's: the gate ran, named its tooling, and reported no
+problems.)
 
 ## The 0.2.1 bump: the roadmap derives from the board (2026-12-10, issue #898)
 
