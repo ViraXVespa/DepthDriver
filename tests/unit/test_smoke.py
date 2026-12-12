@@ -106,6 +106,24 @@ def _strip_ask(graph) -> int | None:
     return int(m.group(1)) if m else None
 
 
+def _edit_ask(graph) -> bool:
+    """Whether a queued graph carries the edit cases' instruction —
+    the ask names the change in the graph's prompt text."""
+    return "Change the blue circle to a yellow circle" in json.dumps(graph)
+
+
+def _edited_card(path: Path, *, size: tuple[int, int]) -> None:
+    """The card with the edit made — the honest answer to the edit
+    ask: the fixture card at the asked size with its circle painted
+    the card's own yellow, everything else untouched."""
+    fixtures.card(path, size[0])
+    im = Image.open(path).convert("RGB")
+    sx, sy = size[0] // 256, size[1] // 256
+    ImageDraw.Draw(im).ellipse([140 * sx, 30 * sy, 235 * sx, 125 * sy],
+                               fill=fixtures.CARD_REGION_RGB["triangle"])
+    im.save(path)
+
+
 def _tone_wav(path: Path) -> Path:
     """A real, decodable sound: half a second of a low sine tone in a WAV,
     so an audio save is a sound file with plausible bytes, not a stub."""
@@ -133,12 +151,14 @@ class FakeComfy:
     def __init__(self, mesh_path: Path):
         self.queued: list[dict] = []
         self.uploaded: list[str] = []
+        self.uploaded_paths: dict[str, Path] = {}
         self.runs = 0
         self._size = (64, 64)
         self._mesh_path = mesh_path
 
     def upload(self, path):
         self.uploaded.append(Path(path).name)
+        self.uploaded_paths[Path(path).name] = Path(path)
         return Path(path).name
 
     def queue(self, graph):
@@ -163,6 +183,16 @@ class FakeComfy:
         if "audio" in keys:
             return [_tone_wav(folder / f"fake-{self.runs}.wav")]
         path = folder / f"fake-{self.runs}.png"
+        if self.queued and _edit_ask(self.queued[-1]):
+            # An edit ask gets the edit, made: the card judge reads the
+            # output against the changed card, and a checkerboard is
+            # not an edit (issue #1068). The output follows the input
+            # card's size, as the real editors' does.
+            card = next(p for n, p in self.uploaded_paths.items()
+                        if n.startswith("card"))
+            with Image.open(card) as im:
+                _edited_card(path, size=im.size)
+            return [path]
         strip = _strip_ask(self.queued[-1]) if self.queued else None
         if strip:
             # A strip ask gets a strip: the periodic texture is a
