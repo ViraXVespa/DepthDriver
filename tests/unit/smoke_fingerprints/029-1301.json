@@ -1,0 +1,18 @@
+{
+  "issues": [
+    "#1301"
+  ],
+  "note": "The fingerprints action:body, action:smooth and\naction:proportion carried until the ear-lobe read learned to\ncount a dip that widens again (issue #1301). The mesh judge\nand the check judge reach that function. Entries the laptop\nrecorded under these read stale and are owed one re-run\nunder the measure as it now stands.",
+  "pin": "PRE_1301_ACTION_FINGERPRINTS",
+  "seq": 29,
+  "supersedes": {
+    "action:body": "5875dad5ea29e6db",
+    "action:proportion": "1266df36a24cfcca",
+    "action:smooth": "781524ef39bed364"
+  },
+  "values": {
+    "action:body": "6ab06686430647fb",
+    "action:proportion": "fe40df54d551ef98",
+    "action:smooth": "23c62c32e549cf82"
+  }
+}
