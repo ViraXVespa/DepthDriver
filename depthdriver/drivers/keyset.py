@@ -980,8 +980,17 @@ def generate_keyset(poses, *, master, generate, attempts: int = DEFAULT_ATTEMPTS
                                    f"{nxt['strength']:g}")
                 if nxt["guide_form"] != conditioning["guide_form"]:
                     changes.append("the guide is redrawn in its silhouette form")
-                feedback_note = (f"attempt {n + 1}: {why}, so "
-                                 + " and ".join(changes))
+                if changes:
+                    feedback_note = (f"attempt {n + 1}: {why}, so "
+                                     + " and ".join(changes))
+                else:
+                    # Already the last rung. The next try changes only its
+                    # seed; a note that stops at "so" records a change that
+                    # did not happen (issue #1307).
+                    feedback_note = (
+                        f"attempt {n + 1}: {why}. The ladder is already at "
+                        f"its top state ({nxt['guide_form']}, strength "
+                        f"{nxt['strength']:g}), so only the seed changes")
                 conditioning = nxt
         if best is None:
             # Every attempt of this pose died at the generation

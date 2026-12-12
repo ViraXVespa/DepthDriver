@@ -627,6 +627,40 @@ class Gates(unittest.TestCase):
         self.assertEqual(approved["mesh"], {"ok": True, "needed": ["mesh"], "missing": []})
 
 
+class RunRefsLoadFailure(unittest.TestCase):
+    def setUp(self):
+        self.root = fresh_game()
+        self.api = make_api(load_game(self.root), True)
+        row = self.api.b.store.list_subjects()[0]
+        self.doc = self.api.b.store.load(row["id"])
+
+    def tearDown(self):
+        cleanup(self.root)
+
+    def test_a_workflow_that_fails_to_load_is_an_error_not_no_references(self):
+        # #1334: run_refs returned None both for "the workflow takes no
+        # reference pictures at all" and for "the workflow file could not
+        # be read", so the pre-flight card showed nothing wrong for a
+        # broken file. The load failure now rides the error shape the
+        # card already renders, in the loader's own words.
+        from depthdriver.studio.run_refs import run_refs
+
+        b = self.api.b
+        broken = run_refs(b, self.doc, "art",
+                          {"id": "bogus", "kind": "edit", "file": "no-such-workflow.json"},
+                          [], [], 0)
+        self.assertIsNotNone(broken)
+        self.assertIn("workflow file is missing", broken["error"])
+        self.assertIn("pool", broken)
+        unsaved = run_refs(b, self.doc, "art",
+                           {"id": "bogus", "kind": "edit", "file": None}, [], [], 0)
+        self.assertIn("no file saved yet", unsaved["error"])
+        takes_none = run_refs(b, self.doc, "art",
+                              {"id": "bogus", "kind": "sound", "file": "no-such-workflow.json"},
+                              [], [], 0)
+        self.assertIsNone(takes_none, "a kind that takes no pictures at all is still None")
+
+
 class RunRefsPreview(unittest.TestCase):
     """Issue #766: the pre-flight card's refs line reads the same assembly
     the run will use — run-plan carries what a run would be fed, who chose

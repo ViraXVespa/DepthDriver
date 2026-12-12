@@ -2137,7 +2137,9 @@ class Backend:
         of the workflow's picture slots the run's own pictures take (a
         variant's source picture is one); the assembly's room is what is
         left. A pick the assembly refuses is carried as the refs' `error`,
-        in the assembly's own plain words, for the card to show."""
+        in the assembly's own plain words, for the card to show — and so
+        is a workflow whose file cannot be read, which is a different
+        thing from a workflow that takes no references at all."""
         from depthdriver.drivers import run as runner
 
         doc = self._load(subject_id)

@@ -91,6 +91,23 @@ class TestPackFiles(unittest.TestCase):
             self.assertIn("style.yaml", found["broken"][0]["path"])
             self.assertIn("must be 'dd.style/1'", found["broken"][0]["problem"])
 
+    def test_a_broken_game_pack_does_not_fall_through_to_the_builtin(self):
+        # The folder is the shipped pack's id, and the file will not load.
+        # The builtin must not answer in its place: the list omits that id,
+        # and resolve returns nothing for it.
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            game_dir = root / "depthdriver" / "styles" / "pixel-art"
+            game_dir.mkdir(parents=True)
+            (game_dir / "style.yaml").write_text(
+                "schema: dd.type/1\nid: pixel-art\n", encoding="utf-8")
+            found = packs.list_packs(root)
+            self.assertNotIn("pixel-art", [p["id"] for p in found["packs"]])
+            self.assertIn("flat-finish", [p["id"] for p in found["packs"]])
+            self.assertEqual(found["broken"][0]["path"], "depthdriver/styles/pixel-art/style.yaml")
+            self.assertIsNone(packs.resolve_pack(root, "pixel-art"))
+            self.assertIsNotNone(packs.resolve_pack(root, "flat-finish"))
+
     def test_validate_pack_catches_unknown_stage_kind_workflow_ref_and_size(self):
         pack = packs.normalize_pack({**PIXEL_ART, "chain": {"nowhere": [{"step": "pixelate"}]}})
         self.assertTrue(any("unknown stage" in p for p in packs.validate_pack(pack)))
@@ -170,10 +187,60 @@ class TestPackGameIntegration(unittest.TestCase):
         self.assertTrue(any("no pack 'no-such-pack'" in p for p in game.problems))
         self.assertIsNone(game.pack)
 
+    def test_a_broken_game_pack_is_a_problem_not_the_builtin(self):
+        pack_dir = self.root / "depthdriver" / "styles" / "pixel-art"
+        pack_dir.mkdir(parents=True)
+        (pack_dir / "style.yaml").write_text(
+            "schema: dd.type/1\nid: pixel-art\n", encoding="utf-8")
+        (self.root / "depthdriver.toml").write_text(
+            (self.root / "depthdriver.toml").read_text(encoding="utf-8")
+            .replace('[style]\n', '[style]\npack = "pixel-art"\n'), encoding="utf-8")
+        game = load_game(self.root)
+        self.assertIsNone(game.pack)
+        self.assertTrue(any("no pack 'pixel-art'" in p for p in game.problems))
+
+    def _write_test_pack(self, palette_line: str):
+        pack_dir = self.root / "depthdriver" / "styles" / "test-pack"
+        pack_dir.mkdir(parents=True)
+        (pack_dir / "style.yaml").write_text(
+            "schema: dd.style/1\nid: test-pack\n" + palette_line +
+            "chain:\n  finish:\n    - step: palette-snap\n      palette: from_style_or_game\n",
+            encoding="utf-8")
+        set_style_pack(self.root, "test-pack")
+        return pack_dir
+
+    def test_chain_steps_palette_follows_the_style_lock_rule(self):
+        # Issue #1328: resolve_symbols restated the lock's palette rule
+        # and inverted it (pack beat game; the type was never asked; a
+        # pack palette file came back unresolved). It now asks style_for.
+        self._write_test_pack("palette: packpal\n")
+        game = load_game(self.root)
+        self.assertEqual(game.problems, [])
+        snap = packs.chain_steps(game.pack, game, "hero")[0]
+        self.assertEqual(snap["params"]["palette"], "packpal")  # the pack's, when nothing outranks it
+        toml = (self.root / "depthdriver.toml").read_text(encoding="utf-8")
+        (self.root / "depthdriver.toml").write_text(
+            toml.replace('[style]\n', '[style]\npalette = "gamepal"\n', 1), encoding="utf-8")
+        game = load_game(self.root)
+        snap = packs.chain_steps(game.pack, game, "hero")[0]
+        self.assertEqual(snap["params"]["palette"], "gamepal")  # the game's beats the pack's
+        with open(self.root / "depthdriver.toml", "a", encoding="utf-8") as fh:
+            fh.write('\n[style.types.hero]\npalette = "typepal"\n')
+        game = load_game(self.root)
+        self.assertEqual(packs.chain_steps(game.pack, game, "hero")[0]["params"]["palette"], "typepal")
+        self.assertEqual(packs.chain_steps(game.pack, game, "slime")[0]["params"]["palette"], "gamepal")
+
+    def test_chain_steps_pack_palette_file_resolves_to_its_path(self):
+        pack_dir = self._write_test_pack("palette: pal.txt\n")
+        (pack_dir / "pal.txt").write_text("#000000\n", encoding="utf-8")
+        game = load_game(self.root)
+        snap = packs.chain_steps(game.pack, game, "hero")[0]
+        self.assertEqual(snap["params"]["palette"], str(pack_dir / "pal.txt"))
+
     def test_chain_steps_resolve_params_and_dedup(self):
         set_style_pack(self.root, "pixel-art@1")
         game = load_game(self.root)
-        steps = packs.chain_steps(game.pack, game)
+        steps = packs.chain_steps(game.pack, game, "hero")
         self.assertEqual([(s["stage"], s["step"]) for s in steps],
                          [("finish", "pixelate"), ("finish", "palette-snap")])
         self.assertEqual(steps[0]["params"]["to"], 64)  # the game's canvas, not the pack's 128
