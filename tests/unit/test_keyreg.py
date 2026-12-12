@@ -277,11 +277,18 @@ class ClassAndWindowFeatures(unittest.TestCase):
     drawings do not carry the master's exact tones. A class window
     is what still catches them."""
 
-    def test_an_exact_tone_feature_misses_a_drifted_drawing(self):
+    def test_a_bare_tone_feature_reads_a_drifted_drawing(self):
+        # Issue #1194 supersedes this test's #1149 form ("an exact
+        # tone feature MISSES a drifted drawing"): a bare tone now
+        # derives its drift-tolerant window in feature() itself, so
+        # the same declaration that read only the master reads the
+        # drifted drawing too — that transfer is the issue's whole
+        # ask. The class and window forms below are unchanged.
         row = keyreg.landmarks(
             _robe_tone(DRIFTED_SKIN),
             [keyreg.feature("skin", [SKIN], tolerance=3)])
-        self.assertNotEqual(row["shoulder_src"], "feature:skin")
+        self.assertEqual(row["shoulder_src"], "feature:skin")
+        self.assertEqual(row["shoulder"], row["crown"] + 70)
 
     def test_a_class_feature_reads_the_drifted_drawing(self):
         row = keyreg.landmarks(
@@ -323,7 +330,11 @@ class ClassAndWindowFeatures(unittest.TestCase):
         exact = keyreg.proportions_report(
             [_robe_tone(DRIFTED_SKIN), _robe_tone(DRIFTED_SKIN)],
             features=[keyreg.feature("skin", [SKIN], tolerance=3)])
-        self.assertNotEqual(exact["keys"][0]["shoulder_src"], "feature:skin")
+        # Under #1149 this tone-only report read nothing — the
+        # definitions did not transfer. Under #1194 the bare tone's
+        # derived window reads the drifted set on the same route.
+        self.assertEqual(exact["keys"][0]["shoulder_src"], "feature:skin")
+        self.assertEqual(exact["keys"][1]["shoulder_src"], "feature:skin")
 
     def test_class_and_window_definitions_are_validated(self):
         with self.assertRaises(ValueError):
@@ -336,6 +347,98 @@ class ClassAndWindowFeatures(unittest.TestCase):
             keyreg.feature("skin", [{"rgb": (1, 2), "class": "tan"}])
         with self.assertRaises(ValueError):
             keyreg.feature("skin", [{"class": "tan", "bogus": 1}])
+
+
+def _robe_scatter(band=True, trailing=True):
+    """The robe with a scatter of skin-tone pixels trailing below
+    the chin: a 3-px dotted column running down the coat inside the
+    head zone — more matching pixels in total than a reading needs,
+    never a mass in any row."""
+    im = Image.new("RGB", (720, 720), BG)
+    d = ImageDraw.Draw(im)
+    sole = 720 - 60
+    crown = sole - 380
+    cx = 720 // 2
+    d.rectangle([cx - 90, crown, cx + 90, sole], fill=COAT)
+    if band:
+        d.rectangle([cx - 30, crown, cx + 30, crown + 70], fill=SKIN)
+    if trailing:
+        for y in range(crown + 90, crown + 160, 2):
+            d.rectangle([cx - 1, y, cx + 1, y], fill=SKIN)
+    return im
+
+
+class DerivedToneWindows(unittest.TestCase):
+    """Issue #1194: a feature declared as measured tones derives
+    the drift-tolerant form itself. The proof run's configuration —
+    exact tones at tolerance 3, measured from the master's plate —
+    fired on the master and on no generated drawing, so every
+    feature line was unmeasured and every pose failed as
+    unmeasurable. The matcher now derives an HSV window centred on
+    each bare tone, with published spreads, so one definition reads
+    master and drawings on a single basis; and a band edge is the
+    extreme row of a mass, so drift scatter cannot mint one."""
+
+    def test_a_bare_tone_derives_its_window(self):
+        feat = keyreg.feature("skin", [SKIN], tolerance=3)
+        windows = [c for c in feat["colors"] if isinstance(c, dict)]
+        self.assertEqual(len(windows), 1)
+        win = windows[0]
+        self.assertAlmostEqual(win["sat"][0], 0.40 - keyreg.FEATURE_DERIVED_SAT_SPREAD,
+                               delta=0.02)
+        self.assertAlmostEqual(win["sat"][1], 0.40 + keyreg.FEATURE_DERIVED_SAT_SPREAD,
+                               delta=0.02)
+        self.assertEqual(win["val"][1], 1.0)
+        self.assertEqual(len(win["hue"]), 1)
+        lo, hi = win["hue"][0]
+        self.assertAlmostEqual(hi - lo, 2 * keyreg.FEATURE_DERIVED_HUE_SPREAD,
+                               delta=1.0)
+        self.assertEqual(len(feat["derived"]), 1)
+        self.assertIn("(200, 160, 120)", feat["derived"][0])
+
+    def test_a_pale_tone_derives_no_hue_range(self):
+        # The record's skin tone: saturation 0.16, under the pale
+        # threshold — its character is its brightness, so the
+        # derived window binds sat/val only, like the marker gate's
+        # pale classes.
+        feat = keyreg.feature("skin", [(252, 246, 212)], tolerance=3)
+        win = next(c for c in feat["colors"] if isinstance(c, dict))
+        self.assertNotIn("hue", win)
+        self.assertIn("any hue", feat["derived"][0])
+
+    def test_an_explicit_class_or_window_wins_over_derivation(self):
+        by_class = keyreg.feature("skin", [{"rgb": SKIN, "class": "tan"}],
+                                  tolerance=3)
+        self.assertEqual(by_class["colors"], [SKIN, "tan"])
+        self.assertEqual(by_class["derived"], [])
+        window = {"hue": [15, 55], "sat": [0.2, 0.8], "val": [0.3, 0.95]}
+        by_window = keyreg.feature("skin", [{"rgb": SKIN, "window": window}],
+                                   tolerance=3)
+        self.assertEqual(by_window["derived"], [])
+        # Only the caller's own window rides in the definition —
+        # stored normalized, but the one dict present.
+        self.assertEqual(
+            len([c for c in by_window["colors"] if isinstance(c, dict)]), 1)
+
+    def test_scatter_below_the_band_is_not_an_edge(self):
+        row = keyreg.landmarks(_robe_scatter(),
+                               [keyreg.feature("skin", [SKIN])])
+        self.assertEqual(row["shoulder_src"], "feature:skin")
+        self.assertEqual(row["shoulder"], row["crown"] + 70)
+
+    def test_scatter_alone_is_not_a_reading(self):
+        row = keyreg.landmarks(_robe_scatter(band=False),
+                               [keyreg.feature("skin", [SKIN])])
+        self.assertNotEqual(row["shoulder_src"], "feature:skin")
+
+    def test_the_report_publishes_the_derivation(self):
+        res = keyreg.proportions_report(
+            [_robe_tone(DRIFTED_SKIN), _robe_tone(DRIFTED_SKIN)],
+            features=[keyreg.feature("skin", [SKIN], tolerance=3)])
+        self.assertEqual(res["features"][0]["name"], "skin")
+        self.assertEqual(len(res["features"][0]["derived"]), 1)
+        plain = keyreg.proportions_report([_robe(), _robe()])
+        self.assertNotIn("features", plain)
 
 
 class ProvenanceConsistency(unittest.TestCase):
