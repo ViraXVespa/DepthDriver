@@ -6,7 +6,7 @@ from depthdriver import yamlio
 from depthdriver.catalog import scenarios as sc
 from depthdriver.config.load import load_game
 from depthdriver.core.store import Layout, Store
-from tests.helpers import cleanup, fresh_game
+from tests.helpers import GameCase, LoadedGameCase
 
 FIXTURE = Path("tests/fixtures/minigame")
 
@@ -25,14 +25,7 @@ def write_scenario(game_root: Path, doc: dict, tier: str = "game") -> Path:
     return path
 
 
-class TestScenarioFiles(unittest.TestCase):
-    def setUp(self):
-        self.root = fresh_game()
-        self.game = load_game(self.root)
-
-    def tearDown(self):
-        cleanup(self.root)
-
+class TestScenarioFiles(LoadedGameCase):
     def test_fixture_scenario_lists_from_the_game_tier(self):
         found = sc.list_scenarios(self.root)
         self.assertEqual([s["id"] for s in found["scenarios"]], ["hero-and-coin"])
@@ -68,14 +61,7 @@ class TestScenarioFiles(unittest.TestCase):
         self.assertIn("does not match ^[a-z0-9][a-z0-9-]*$", str(cm.exception))
 
 
-class TestValidate(unittest.TestCase):
-    def setUp(self):
-        self.root = fresh_game()
-        self.game = load_game(self.root)
-
-    def tearDown(self):
-        cleanup(self.root)
-
+class TestValidate(LoadedGameCase):
     def test_fixture_scenario_is_valid(self):
         scenario = sc.get_scenario(self.root, "hero-and-coin")
         self.assertEqual(sc.validate_scenario(self.game, scenario), [])
@@ -120,14 +106,11 @@ class TestValidate(unittest.TestCase):
         self.assertTrue(any("does not make" in p for p in problems), problems)
 
 
-class TestResolveAndFind(unittest.TestCase):
+class TestResolveAndFind(GameCase):
     def setUp(self):
-        self.root = fresh_game()
+        super().setUp()
         self.game = load_game(self.root)
         self.scenario = sc.get_scenario(self.root, "hero-and-coin")
-
-    def tearDown(self):
-        cleanup(self.root)
 
     def test_resolve_sorts_features_into_the_four_buckets(self):
         report = sc.resolve_scenario(self.game, self.scenario)
@@ -197,15 +180,12 @@ class TestResolveAndFind(unittest.TestCase):
         self.assertEqual(sc.find_scenarios(self.game, "unrelated words entirely"), [])
 
 
-class TestApply(unittest.TestCase):
+class TestApply(GameCase):
     def setUp(self):
-        self.root = fresh_game()
+        super().setUp()
         self.game = load_game(self.root)
         self.scenario = sc.get_scenario(self.root, "hero-and-coin")
         self.store = Store(self.game, Layout.sim(self.game))
-
-    def tearDown(self):
-        cleanup(self.root)
 
     def test_plan_writes_nothing(self):
         before = self.store.list_subjects()
@@ -258,15 +238,8 @@ class TestApply(unittest.TestCase):
         self.assertEqual(coin["scenario"], "hero-and-coin@1.0.0")
 
 
-class TestDamagedMarks(unittest.TestCase):
+class TestDamagedMarks(LoadedGameCase):
     """A damaged marks file must not take down the Scenarios door (issue #1330)."""
-
-    def setUp(self):
-        self.root = fresh_game()
-        self.game = load_game(self.root)
-
-    def tearDown(self):
-        cleanup(self.root)
 
     def test_damaged_marks_degrade_to_no_marks(self):
         from depthdriver.studio.backend import ApiError, Backend

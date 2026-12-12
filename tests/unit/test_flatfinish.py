@@ -1,3 +1,4 @@
+from tests.helpers import TempDirCase
 """The flat finish (the Hibit recipe as a style pack): majority-vote downscale,
 lone-pixel cleanup, derived outline, shade steps, and the shipped flat-finish pack.
 
@@ -231,18 +232,15 @@ class TestFlatFinishPack(unittest.TestCase):
             self.assertEqual(chain.check_chains(game), [])
 
 
-class TestFinishActionsInTheStudio(unittest.TestCase):
+class TestFinishActionsInTheStudio(TempDirCase):
     """The four finish steps are real actions: the real backend runs them
     deterministically, and practice mode fakes each one."""
 
     def setUp(self):
-        self.tmp = tempfile.TemporaryDirectory()
-        self.root = Path(self.tmp.name) / "game"
+        super().setUp()
+        self.root = Path(self.td.name) / "game"
         shutil.copytree(FIXTURE, self.root)
         self.game = load_game(self.root)
-
-    def tearDown(self):
-        self.tmp.cleanup()
 
     def test_real_runners_and_practice_fakes(self):
         from depthdriver.core.jobs import Job

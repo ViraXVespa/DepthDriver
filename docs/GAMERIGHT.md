@@ -422,3 +422,40 @@ Notes on the three:
   in plain words for the surfaces this repo does not carry yet —
   `design/routes.yaml` and the code map are later #585 steps (#589,
   #590), not failures of this one.
+
+## The real Python cap: floor declared, debt baselined (2026-12-12, issue #913)
+
+Vira's ruling ("Set a real cap and enforce it.", 2026-12-11,
+confirming her standing caps doctrine) replaced the 301,000-byte
+python ratchet in `design/routes.yaml` with the prescribed
+10,000-byte floor — the same floor the gdscript type already
+carried. The tree stands over the floor, and the prove's own
+ratchet is the honest way to land a floor on a tree that is over
+it: `design/file-cap-baseline.json` records every over-cap file
+at its size on the day the cap landed, and the verdict ratchets
+against it.
+
+```
+$ gameright prove file-cap --root . --save-baseline design/file-cap-baseline.json
+RESULT PASS checked=234 types=2 over=112 band=51 dupes=0 roots=depthdriver,tools baseline=design/file-cap-baseline.json baselined=112
+
+$ gameright prove file-cap --root .
+RESULT PASS checked=234 types=2 over=112 band=51 dupes=0 roots=depthdriver,tools baseline=design/file-cap-baseline.json baselined=112 unbaselined=0 stale=0
+```
+
+Enforcement, probed on the landing tree before the PR opened:
+a baselined file grown by one line fails (`unbaselined=1`); a new
+file over the floor fails (`unbaselined=1`); a baselined file
+shrunk fails as `stale=1` until the baseline is re-saved at the
+smaller size. The baseline therefore only ever moves down. The
+cuts themselves proceed biggest-first as their own changes —
+`depthdriver/studio/backend.py` (297,074 bytes) stands first —
+each re-saving the baseline lower as it lands. The CI job needed
+no change: it already runs the prove bare, and the baseline is
+the prove's default path when the file stands. One wrinkle the
+landing surfaced: the baseline's entry for the smoke package's
+media module trips the release check's hashed game-word list on
+the filename alone, so that entry stands on one line carrying a
+`release-check: allow` note the prove's parser tolerates — a
+re-save regenerates the file without it, and the note must be
+re-added (the release check names the line when it is missing).
