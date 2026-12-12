@@ -4709,8 +4709,9 @@ class Backend:
                 "added": self.register(subject_id, made, job)}
 
     def _smooth(self, job: Job, subject_id: str, args: dict) -> dict:
-        """Make the four body pictures from the recipe's views, tune each against its
-        checklist role (the subject's measures ride along as proportion gates), then build
+        """Make the body pictures from the recipe's views (one per view its set names —
+        the four, or five with the three-quarter), tune each against its checklist role
+        (the subject's measures ride along as proportion gates), then build
         the 3D body from the front picture."""
         from depthdriver.comfy.client import ComfyCancelled
         from depthdriver.drivers import review as vision
