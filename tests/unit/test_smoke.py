@@ -145,6 +145,38 @@ def _tone_wav(path: Path) -> Path:
     return path
 
 
+def _content_wav(path: Path, seconds: float = 2.0) -> Path:
+    """A made sound, not a test tone: a rising sweep whose level
+    breathes, with three low thuds across its length — the shape a
+    real cue has (events, variation, a spread spectrum), so the audio
+    judge reads the fake's save as the content-bearing sound it
+    stands in for (a pure tone is precisely the hollow shape that
+    judge now fails, issue #923). Deterministic: the same length
+    makes the same file."""
+    import math
+    import wave
+
+    rate = 22050
+    frames = bytearray()
+    for i in range(max(1, int(rate * seconds))):
+        t = i / rate
+        frac = t / seconds if seconds else 0.0
+        phase = 2 * math.pi * (120 * t + 390 * t * frac)
+        level = 0.32 * (0.7 + 0.3 * math.sin(2 * math.pi * 0.7 * t))
+        sample = level * math.sin(phase)
+        for at in (0.15, 0.5, 0.85):
+            dt = t - at * seconds
+            if 0.0 <= dt < 0.18:
+                sample += 0.45 * math.sin(2 * math.pi * 68 * dt) * (1.0 - dt / 0.18) ** 2
+        frames += int(max(-1.0, min(1.0, sample)) * 12000).to_bytes(2, "little", signed=True)
+    with wave.open(str(path), "wb") as w:
+        w.setnchannels(1)
+        w.setsampwidth(2)
+        w.setframerate(rate)
+        w.writeframes(bytes(frames))
+    return path
+
+
 class FakeComfy:
     """A ComfyUI that answers at once: uploads pass through, every run saves a
     vivid checkerboard at the size the graph asked for (a real .glb for mesh
@@ -157,6 +189,7 @@ class FakeComfy:
         self.uploaded_paths: dict[str, Path] = {}
         self.runs = 0
         self._size = (64, 64)
+        self._seconds = 2.0
         self._mesh_path = mesh_path
 
     def upload(self, path):
@@ -171,6 +204,12 @@ class FakeComfy:
             if isinstance(ins.get("width"), int) and isinstance(ins.get("height"), int):
                 self._size = (ins["width"], ins["height"])
                 break
+        for node in graph.values():
+            ins = node.get("inputs") or {}
+            for key in ("seconds", "seconds_total", "duration"):
+                value = ins.get(key)
+                if isinstance(value, (int, float)) and not isinstance(value, bool) and value > 0:
+                    self._seconds = max(self._seconds, float(value))
         return f"prompt-{len(self.queued)}"
 
     def wait(self, prompt_id, timeout=1200, poll=5, cancelled=None):
@@ -184,7 +223,7 @@ class FakeComfy:
             path.write_bytes(self._mesh_path.read_bytes())
             return [path]
         if "audio" in keys:
-            return [_tone_wav(folder / f"fake-{self.runs}.wav")]
+            return [_content_wav(folder / f"fake-{self.runs}.wav", seconds=self._seconds)]
         path = folder / f"fake-{self.runs}.png"
         if self.queued and _edit_ask(self.queued[-1]):
             # An edit ask gets the edit, made: the card judge reads the
@@ -2020,7 +2059,87 @@ class VerdictTests(TempDirCase):
         self.assertEqual(verdicts.judge_audio(small)["verdict"], "fail")
         big = self.dir / "b.wav"
         big.write_bytes(b"x" * 4096)
-        self.assertEqual(verdicts.judge_audio(big)["verdict"], "unjudged")
+        # Bytes that are not audio at all fail as a decode failure now
+        # (issue #923): before the judge read content, this file stood
+        # as unjudged on its size alone.
+        got = verdicts.judge_audio(big)
+        self.assertEqual(got["verdict"], "fail", got)
+        self.assertTrue(any("does not decode" in p for p in got["problems"]), got["problems"])
+
+    def test_audio_verdicts_fail_the_hollow_shapes_by_name(self):
+        """Issue #923: the shapes that stood where a real sound stands
+        under the existence-only judge now fail, each named — silence,
+        a stub, one unvarying test tone, and a return at under half
+        the asked length."""
+        import wave as wave_mod
+
+        silent = self.dir / "silent.wav"
+        with wave_mod.open(str(silent), "wb") as w:
+            w.setnchannels(1)
+            w.setsampwidth(2)
+            w.setframerate(22050)
+            w.writeframes(b"\x00\x00" * 22050)
+        got = verdicts.judge_audio(silent)
+        self.assertEqual(got["verdict"], "fail", got)
+        self.assertTrue(any("silent" in p for p in got["problems"]), got["problems"])
+
+        tone = verdicts.judge_audio(_tone_wav(self.dir / "tone.wav"))
+        self.assertEqual(tone["verdict"], "fail", tone)
+        self.assertTrue(any("unvarying tone" in p for p in tone["problems"]), tone["problems"])
+        self.assertGreater(tone["measurements"]["line_share"], verdicts.AUDIO_TONE_LINE_SHARE)
+
+        stub = verdicts.judge_audio(_content_wav(self.dir / "stub.wav", seconds=0.1))
+        self.assertEqual(stub["verdict"], "fail", stub)
+        self.assertTrue(any("stub" in p for p in stub["problems"]), stub["problems"])
+
+        short = verdicts.judge_audio(_content_wav(self.dir / "short.wav", seconds=0.5),
+                                     expect_seconds=2.0)
+        self.assertEqual(short["verdict"], "fail", short)
+        self.assertTrue(any("under half the asked length" in p for p in short["problems"]),
+                        short["problems"])
+
+        missing = verdicts.judge_audio(self.dir / "never-saved.wav")
+        self.assertEqual(missing["verdict"], "fail", missing)
+
+    def test_audio_verdicts_read_real_shapes_as_unjudged(self):
+        """The sounds the content lines were calibrated wide of: a
+        made cue (the fake's sweep-and-thuds shape) and the #636
+        ace-step artifact's shape — a quiet sustained two-tone pad
+        with a silent tail — both stand as unjudged, their
+        measurements recorded. A machine check proves a real sound,
+        never the asked sound."""
+        made = verdicts.judge_audio(_content_wav(self.dir / "cue.wav", seconds=2.0),
+                                    expect_seconds=2.0)
+        self.assertEqual(made["verdict"], "unjudged", made)
+        self.assertAlmostEqual(made["measurements"]["seconds"], 2.0, places=2)
+        self.assertGreater(made["measurements"]["sounding_share"], 0.9)
+        self.assertGreater(made["measurements"]["peak_db"], verdicts.AUDIO_PEAK_FLOOR_DB)
+
+        import math
+        import wave as wave_mod
+
+        import numpy as np
+
+        rate = 22050
+        samples = np.zeros(rate * 30)
+        for sec in range(25):
+            t = np.arange(rate) / rate
+            swell = 0.75 + 0.25 * math.sin(2 * math.pi * sec / 4.0)
+            tone = (np.sin(2 * np.pi * 110 * (t + sec))
+                    + 0.6 * np.sin(2 * np.pi * 165 * (t + sec)))
+            amp = 0.42 if sec in (7, 18) else 0.055 * swell
+            samples[sec * rate:(sec + 1) * rate] = amp * tone / 1.6
+        pad = self.dir / "pad.wav"
+        with wave_mod.open(str(pad), "wb") as w:
+            w.setnchannels(1)
+            w.setsampwidth(2)
+            w.setframerate(rate)
+            w.writeframes((np.clip(samples, -1.0, 1.0) * 32767).astype("<i2").tobytes())
+        got = verdicts.judge_audio(pad, expect_seconds=30.0)
+        self.assertEqual(got["verdict"], "unjudged", got)
+        self.assertLess(got["measurements"]["line_share"], verdicts.AUDIO_TONE_LINE_SHARE)
+        self.assertGreater(got["measurements"]["level_spread_db"],
+                           verdicts.AUDIO_TONE_LEVEL_SPREAD_DB)
 
     def test_preview_verdicts(self):
         """The preview judge: the sheet must be exactly the compare montage
@@ -4234,6 +4353,8 @@ class TerritoryCaseTests(unittest.TestCase):
     PRE_986_ACTION_FINGERPRINTS = _PRE_PINS["PRE_986_ACTION_FINGERPRINTS"]
     PRE_955_ACTION_FINGERPRINTS = _PRE_PINS["PRE_955_ACTION_FINGERPRINTS"]
     PRE_1073_ACTION_FINGERPRINTS = _PRE_PINS["PRE_1073_ACTION_FINGERPRINTS"]
+    PRE_923_ACTION_FINGERPRINTS = _PRE_PINS["PRE_923_ACTION_FINGERPRINTS"]
+    PRE_1072_ACTION_FINGERPRINTS = _PRE_PINS["PRE_1072_ACTION_FINGERPRINTS"]
 
     # The fingerprint action:variant carried until the card judge
     # learned to read each region's colour as a number beside the
@@ -4564,6 +4685,40 @@ class TerritoryCaseTests(unittest.TestCase):
         identity the entry was recorded under names code the verdict
         did not stand on."""
         old = self.PRE_1073_ACTION_FINGERPRINTS
+        doc = {"schema": ledger_mod.SCHEMA, "cases": {
+            case_id: self._entry(fp, "pass") for case_id, fp in old.items()}}
+        self.assertEqual(ledger_mod.validate_doc(doc), [])
+        cov = coverage_mod.coverage(doc)
+        for case_id in old:
+            self.assertEqual(cov["cases"][case_id], "stale", case_id)
+
+    def test_entries_recorded_before_the_923_audio_content_read_stale(self):
+        """action:sound entries from before the audio judge learned to
+        read the sound itself (issue #923) read stale: the judge read
+        existence and bytes only, so the runs those entries record
+        were never held to the sound's content — a saved silence or a
+        test tone stood where a real sound stands. The judge decodes
+        and measures the file now, its code is part of this case's
+        fingerprint, and that code moved."""
+        old = self.PRE_923_ACTION_FINGERPRINTS
+        doc = {"schema": ledger_mod.SCHEMA, "cases": {
+            case_id: self._entry(fp, "pass") for case_id, fp in old.items()}}
+        self.assertEqual(ledger_mod.validate_doc(doc), [])
+        cov = coverage_mod.coverage(doc)
+        for case_id in old:
+            self.assertEqual(cov["cases"][case_id], "stale", case_id)
+
+    def test_entries_recorded_before_the_1072_report_reads_stale(self):
+        """The four report cases' entries from before their judges
+        learned to read the reports they are handed (issue #1072) read
+        stale: three of the judges passed every completed report on
+        the handler's ok alone, and the export judge let an export of
+        nothing pass, so the runs those entries record were never held
+        to their own reports' contents. The judges read the reports
+        now, their code is part of these cases' fingerprints, and that
+        code moved. The cases stand outside the tracked baseline, so
+        the move's record is the only home their old values have."""
+        old = self.PRE_1072_ACTION_FINGERPRINTS
         doc = {"schema": ledger_mod.SCHEMA, "cases": {
             case_id: self._entry(fp, "pass") for case_id, fp in old.items()}}
         self.assertEqual(ledger_mod.validate_doc(doc), [])
@@ -5371,9 +5526,30 @@ class CaselessWaveTests(unittest.TestCase):
     def test_report_judges(self):
         """The new verdicts, at the unit level: each reads its handler's
         report the way judge_check reads the proportion result."""
-        got = verdicts.judge_mesh_check({"ok": True, "verts": 1200, "share": 0.97, "pieces": 1})
+        # One piece holds every vertex the triangles use, so an
+        # honest one-piece report's share is the whole (the fixture
+        # here once paired one piece with a 0.97 share — a report the
+        # piece analysis cannot produce, unexercised while the judge
+        # recorded the numbers without reading them).
+        got = verdicts.judge_mesh_check({"ok": True, "verts": 1200, "share": 1.0, "pieces": 1})
         self.assertEqual(got["verdict"], "pass")
-        self.assertEqual(got["measurements"], {"verts": 1200, "share": 0.97, "pieces": 1})
+        self.assertEqual(got["measurements"], {"verts": 1200, "share": 1.0, "pieces": 1})
+        # The mesh check must answer in its numbers (issue #1072): the
+        # old judge passed every completed report, so an ok carrying no
+        # numbers, or numbers that contradict the check they rode in
+        # on, passed the case. A model in two pieces whose largest
+        # holds most of it still passes — that bar is the checker's
+        # own minimum share, not the judge's.
+        got = verdicts.judge_mesh_check({"ok": True, "verts": 1200, "share": 0.97, "pieces": 2})
+        self.assertEqual(got["verdict"], "pass", got)
+        self.assertEqual(verdicts.judge_mesh_check({"ok": True})["verdict"], "fail")
+        got = verdicts.judge_mesh_check({"ok": True, "verts": 1200, "share": 1.0, "pieces": 0})
+        self.assertEqual(got["verdict"], "fail", got)
+        self.assertTrue(any("no triangles" in p for p in got["problems"]), got["problems"])
+        got = verdicts.judge_mesh_check({"ok": True, "verts": 1200, "share": 0.4, "pieces": 1})
+        self.assertEqual(got["verdict"], "fail", got)
+        self.assertTrue(any("one piece holds them all" in p for p in got["problems"]),
+                        got["problems"])
         got = verdicts.judge_report({"status": "blocked", "mia": False, "skin": False,
                                      "bones": False, "reason": "not set in the host file",
                                      "build": {"status": "no body"}})
@@ -5419,8 +5595,25 @@ class CaselessWaveTests(unittest.TestCase):
         got = verdicts.judge_tune({"status": "pass", "turns": 0})
         self.assertEqual(got["verdict"], "pass")
         self.assertEqual(got["measurements"]["turns"], 0)
+        # The tune report must agree with its ok (issue #1072): the
+        # handler's ok is true only when the loop ended in a pass, so
+        # a report naming any other ending — or none — contradicts
+        # the gate it rode in on, and the old judge passed it anyway.
+        got = verdicts.judge_tune({"status": "limit", "turns": 2})
+        self.assertEqual(got["verdict"], "fail", got)
+        self.assertTrue(any("'limit'" in p for p in got["problems"]), got["problems"])
+        self.assertEqual(verdicts.judge_tune({"turns": 0})["verdict"], "fail")
         got = verdicts.judge_reviewed({"verdict": "pass", "failed": []})
         self.assertEqual(got["verdict"], "pass")
+        # The review's report must agree with its ok the same way: a
+        # verdict of fail, or a pass with failures standing against
+        # it, is not the review the ok claims (issue #1072).
+        got = verdicts.judge_reviewed({"verdict": "fail", "failed": ["outline"]})
+        self.assertEqual(got["verdict"], "fail", got)
+        got = verdicts.judge_reviewed({"verdict": "pass", "failed": ["outline"]})
+        self.assertEqual(got["verdict"], "fail", got)
+        self.assertTrue(any("standing against it" in p for p in got["problems"]),
+                        got["problems"])
         got = verdicts.judge_describe({"description": "A standing figure on magenta.",
                                        "base": ["full body"], "traits": []})
         self.assertEqual(got["verdict"], "pass")
@@ -5435,6 +5628,14 @@ class CaselessWaveTests(unittest.TestCase):
             got = verdicts.judge_export(path)
             self.assertEqual(got["verdict"], "pass")
             self.assertEqual(got["measurements"]["areas"], 2)
+            # An export of no areas wrote none of the subject's work
+            # (issue #1072): under its subject's name it still fails.
+            path.write_text(json.dumps({"id": "smoke-export", "areas": []}),
+                            encoding="utf-8")
+            got = verdicts.judge_export(path)
+            self.assertEqual(got["verdict"], "fail", got)
+            self.assertTrue(any("areas list is empty" in p for p in got["problems"]),
+                            got["problems"])
             path.write_text(json.dumps({"areas": []}), encoding="utf-8")
             self.assertEqual(verdicts.judge_export(path)["verdict"], "fail")
 
@@ -6722,6 +6923,98 @@ class RunnerFakeTests(TempDirCase):
         case = self.cases["action:generate@customization/piece"]
         return runner_mod._action_verdict(case, studio, {"ok": True, "outs": outs})
 
+    def _report_verdict(self, case_id, result, files=None):
+        """A report case's verdict over a planted result: a stub
+        studio whose game root holds any planted files, and the
+        result the handler is made to have returned — judged by the
+        runner's own dispatch, the path a real run's report takes."""
+        from types import SimpleNamespace
+        root = self.base / "report-game"
+        root.mkdir(exist_ok=True)
+        for name, text in (files or {}).items():
+            (root / name).write_text(text, encoding="utf-8")
+        studio = SimpleNamespace(game=SimpleNamespace(root=root, export={}))
+        return runner_mod._action_verdict(self.cases[case_id], studio, result)
+
+    def test_report_cases_reject_planted_reports(self):
+        """Issue #1072's negative controls: every report action's
+        case, fed through the runner a report its judge must reject —
+        a bare stub, numbers that contradict the check they rode in
+        on, a loop or review whose own ending is not the pass its ok
+        claims, an export that wrote nothing — fails by name, while
+        the honest report for the same case passes the same path. A
+        checker that approves everything passes none of these."""
+        # rig: the probe's status contradicts its own facts, and the
+        # bare stub the pre-#1073 judge passed; the honest blocked
+        # report passes.
+        verdict, _ = self._report_verdict("action:rig", {
+            "ok": True, "status": "ready", "mia": False, "skin": False,
+            "bones": False, "build": {"status": "no body"}})
+        self.assertEqual(verdict["verdict"], "fail", verdict)
+        self.assertTrue(any("its own facts" in p for p in verdict["problems"]), verdict)
+        verdict, _ = self._report_verdict("action:rig", {"ok": True, "summary": "not-run"})
+        self.assertEqual(verdict["verdict"], "fail", verdict)
+        verdict, _ = self._report_verdict("action:rig", {
+            "ok": True, "status": "blocked", "mia": False, "skin": False,
+            "bones": False, "build": {"status": "no body"}})
+        self.assertEqual(verdict["verdict"], "pass", verdict)
+        # mesh: an ok carrying no numbers, and one whose single piece
+        # holds less than the whole; the checker's own numbers pass.
+        verdict, _ = self._report_verdict("action:mesh", {"ok": True})
+        self.assertEqual(verdict["verdict"], "fail", verdict)
+        self.assertTrue(any("no verts" in p for p in verdict["problems"]), verdict)
+        verdict, _ = self._report_verdict("action:mesh", {
+            "ok": True, "verts": 1200, "share": 0.4, "pieces": 1})
+        self.assertEqual(verdict["verdict"], "fail", verdict)
+        verdict, _ = self._report_verdict("action:mesh", {
+            "ok": True, "verts": 1200, "share": 1.0, "pieces": 1})
+        self.assertEqual(verdict["verdict"], "pass", verdict)
+        # tune: the loop's own ending is the limit, not the pass its
+        # ok claims; a first-review pass passes.
+        verdict, _ = self._report_verdict("action:tune", {
+            "ok": True, "status": "limit", "turns": 2})
+        self.assertEqual(verdict["verdict"], "fail", verdict)
+        self.assertTrue(any("'limit'" in p for p in verdict["problems"]), verdict)
+        verdict, _ = self._report_verdict("action:tune", {
+            "ok": True, "status": "pass", "turns": 0})
+        self.assertEqual(verdict["verdict"], "pass", verdict)
+        # review: the review's own verdict is fail, and a claimed
+        # pass with a failure standing against it; a clean pass
+        # passes.
+        verdict, _ = self._report_verdict("action:review", {
+            "ok": True, "verdict": "fail", "failed": ["outline"]})
+        self.assertEqual(verdict["verdict"], "fail", verdict)
+        verdict, _ = self._report_verdict("action:review", {
+            "ok": True, "verdict": "pass", "failed": ["outline"]})
+        self.assertEqual(verdict["verdict"], "fail", verdict)
+        verdict, _ = self._report_verdict("action:review", {
+            "ok": True, "verdict": "pass", "failed": []})
+        self.assertEqual(verdict["verdict"], "pass", verdict)
+        # reference: nothing was stored; a stored description passes.
+        # (Whether the words describe the picture is the case's
+        # declared not-proven — no machine check grades them.)
+        verdict, _ = self._report_verdict("action:reference", {
+            "ok": True, "description": "  ", "base": [], "traits": []})
+        self.assertEqual(verdict["verdict"], "fail", verdict)
+        verdict, _ = self._report_verdict("action:reference", {
+            "ok": True, "description": "A standing figure on magenta.",
+            "base": ["full body"], "traits": []})
+        self.assertEqual(verdict["verdict"], "pass", verdict)
+        # export: the written document names its subject but carries
+        # no areas — the send wrote none of its work; a document
+        # carrying the subject's areas passes.
+        verdict, _ = self._report_verdict("action:export", {
+            "ok": True, "export": "export.json"},
+            files={"export.json": json.dumps({"id": "smoke-export", "areas": []})})
+        self.assertEqual(verdict["verdict"], "fail", verdict)
+        self.assertTrue(any("areas list is empty" in p for p in verdict["problems"]),
+                        verdict)
+        verdict, _ = self._report_verdict("action:export", {
+            "ok": True, "export": "export.json"},
+            files={"export.json": json.dumps({"id": "smoke-export",
+                                              "areas": ["details", "art"]})})
+        self.assertEqual(verdict["verdict"], "pass", verdict)
+
     def test_the_pick_lands_on_the_drawn_variant(self):
         """The heart of #487: a spread whose first variant is the
         blank magenta field #467 kept returning is judged on its
@@ -7068,10 +7361,12 @@ class RunnerFakeTests(TempDirCase):
     def test_sound_action_case_runs_unjudged(self):
         """The sound action's own case: the handler runs the audio workflow
         through the studio the way a person drives it and registers the
-        file that comes back. The audio judge proves the wiring and the
-        file (existence, plausible bytes) only — the verdict is unjudged
-        by design, never dressed up as a pass — and the recorded request
-        is the sheet's description, the words inside the submitted graph."""
+        file that comes back. The audio judge proves the wiring and that
+        the file is a real, content-bearing sound (issue #923: it
+        decodes, runs the asked length, sounds, and is no test tone) —
+        the verdict is unjudged by design, never dressed up as a pass —
+        and the recorded request is the sheet's description, the words
+        inside the submitted graph."""
         outcome = self._run("action:sound")
         row = outcome["results"][0]
         self.assertEqual(row["verdict"], "unjudged", row)
@@ -11475,9 +11770,30 @@ class CaselessWaveTests(unittest.TestCase):
     def test_report_judges(self):
         """The new verdicts, at the unit level: each reads its handler's
         report the way judge_check reads the proportion result."""
-        got = verdicts.judge_mesh_check({"ok": True, "verts": 1200, "share": 0.97, "pieces": 1})
+        # One piece holds every vertex the triangles use, so an
+        # honest one-piece report's share is the whole (the fixture
+        # here once paired one piece with a 0.97 share — a report the
+        # piece analysis cannot produce, unexercised while the judge
+        # recorded the numbers without reading them).
+        got = verdicts.judge_mesh_check({"ok": True, "verts": 1200, "share": 1.0, "pieces": 1})
         self.assertEqual(got["verdict"], "pass")
-        self.assertEqual(got["measurements"], {"verts": 1200, "share": 0.97, "pieces": 1})
+        self.assertEqual(got["measurements"], {"verts": 1200, "share": 1.0, "pieces": 1})
+        # The mesh check must answer in its numbers (issue #1072): the
+        # old judge passed every completed report, so an ok carrying no
+        # numbers, or numbers that contradict the check they rode in
+        # on, passed the case. A model in two pieces whose largest
+        # holds most of it still passes — that bar is the checker's
+        # own minimum share, not the judge's.
+        got = verdicts.judge_mesh_check({"ok": True, "verts": 1200, "share": 0.97, "pieces": 2})
+        self.assertEqual(got["verdict"], "pass", got)
+        self.assertEqual(verdicts.judge_mesh_check({"ok": True})["verdict"], "fail")
+        got = verdicts.judge_mesh_check({"ok": True, "verts": 1200, "share": 1.0, "pieces": 0})
+        self.assertEqual(got["verdict"], "fail", got)
+        self.assertTrue(any("no triangles" in p for p in got["problems"]), got["problems"])
+        got = verdicts.judge_mesh_check({"ok": True, "verts": 1200, "share": 0.4, "pieces": 1})
+        self.assertEqual(got["verdict"], "fail", got)
+        self.assertTrue(any("one piece holds them all" in p for p in got["problems"]),
+                        got["problems"])
         got = verdicts.judge_report({"status": "blocked", "mia": False, "skin": False,
                                      "bones": False, "reason": "not set in the host file",
                                      "build": {"status": "no body"}})
@@ -11523,8 +11839,25 @@ class CaselessWaveTests(unittest.TestCase):
         got = verdicts.judge_tune({"status": "pass", "turns": 0})
         self.assertEqual(got["verdict"], "pass")
         self.assertEqual(got["measurements"]["turns"], 0)
+        # The tune report must agree with its ok (issue #1072): the
+        # handler's ok is true only when the loop ended in a pass, so
+        # a report naming any other ending — or none — contradicts
+        # the gate it rode in on, and the old judge passed it anyway.
+        got = verdicts.judge_tune({"status": "limit", "turns": 2})
+        self.assertEqual(got["verdict"], "fail", got)
+        self.assertTrue(any("'limit'" in p for p in got["problems"]), got["problems"])
+        self.assertEqual(verdicts.judge_tune({"turns": 0})["verdict"], "fail")
         got = verdicts.judge_reviewed({"verdict": "pass", "failed": []})
         self.assertEqual(got["verdict"], "pass")
+        # The review's report must agree with its ok the same way: a
+        # verdict of fail, or a pass with failures standing against
+        # it, is not the review the ok claims (issue #1072).
+        got = verdicts.judge_reviewed({"verdict": "fail", "failed": ["outline"]})
+        self.assertEqual(got["verdict"], "fail", got)
+        got = verdicts.judge_reviewed({"verdict": "pass", "failed": ["outline"]})
+        self.assertEqual(got["verdict"], "fail", got)
+        self.assertTrue(any("standing against it" in p for p in got["problems"]),
+                        got["problems"])
         got = verdicts.judge_describe({"description": "A standing figure on magenta.",
                                        "base": ["full body"], "traits": []})
         self.assertEqual(got["verdict"], "pass")
@@ -11539,6 +11872,14 @@ class CaselessWaveTests(unittest.TestCase):
             got = verdicts.judge_export(path)
             self.assertEqual(got["verdict"], "pass")
             self.assertEqual(got["measurements"]["areas"], 2)
+            # An export of no areas wrote none of the subject's work
+            # (issue #1072): under its subject's name it still fails.
+            path.write_text(json.dumps({"id": "smoke-export", "areas": []}),
+                            encoding="utf-8")
+            got = verdicts.judge_export(path)
+            self.assertEqual(got["verdict"], "fail", got)
+            self.assertTrue(any("areas list is empty" in p for p in got["problems"]),
+                            got["problems"])
             path.write_text(json.dumps({"areas": []}), encoding="utf-8")
             self.assertEqual(verdicts.judge_export(path)["verdict"], "fail")
 
@@ -12826,6 +13167,98 @@ class RunnerFakeTests(TempDirCase):
         case = self.cases["action:generate@customization/piece"]
         return runner_mod._action_verdict(case, studio, {"ok": True, "outs": outs})
 
+    def _report_verdict(self, case_id, result, files=None):
+        """A report case's verdict over a planted result: a stub
+        studio whose game root holds any planted files, and the
+        result the handler is made to have returned — judged by the
+        runner's own dispatch, the path a real run's report takes."""
+        from types import SimpleNamespace
+        root = self.base / "report-game"
+        root.mkdir(exist_ok=True)
+        for name, text in (files or {}).items():
+            (root / name).write_text(text, encoding="utf-8")
+        studio = SimpleNamespace(game=SimpleNamespace(root=root, export={}))
+        return runner_mod._action_verdict(self.cases[case_id], studio, result)
+
+    def test_report_cases_reject_planted_reports(self):
+        """Issue #1072's negative controls: every report action's
+        case, fed through the runner a report its judge must reject —
+        a bare stub, numbers that contradict the check they rode in
+        on, a loop or review whose own ending is not the pass its ok
+        claims, an export that wrote nothing — fails by name, while
+        the honest report for the same case passes the same path. A
+        checker that approves everything passes none of these."""
+        # rig: the probe's status contradicts its own facts, and the
+        # bare stub the pre-#1073 judge passed; the honest blocked
+        # report passes.
+        verdict, _ = self._report_verdict("action:rig", {
+            "ok": True, "status": "ready", "mia": False, "skin": False,
+            "bones": False, "build": {"status": "no body"}})
+        self.assertEqual(verdict["verdict"], "fail", verdict)
+        self.assertTrue(any("its own facts" in p for p in verdict["problems"]), verdict)
+        verdict, _ = self._report_verdict("action:rig", {"ok": True, "summary": "not-run"})
+        self.assertEqual(verdict["verdict"], "fail", verdict)
+        verdict, _ = self._report_verdict("action:rig", {
+            "ok": True, "status": "blocked", "mia": False, "skin": False,
+            "bones": False, "build": {"status": "no body"}})
+        self.assertEqual(verdict["verdict"], "pass", verdict)
+        # mesh: an ok carrying no numbers, and one whose single piece
+        # holds less than the whole; the checker's own numbers pass.
+        verdict, _ = self._report_verdict("action:mesh", {"ok": True})
+        self.assertEqual(verdict["verdict"], "fail", verdict)
+        self.assertTrue(any("no verts" in p for p in verdict["problems"]), verdict)
+        verdict, _ = self._report_verdict("action:mesh", {
+            "ok": True, "verts": 1200, "share": 0.4, "pieces": 1})
+        self.assertEqual(verdict["verdict"], "fail", verdict)
+        verdict, _ = self._report_verdict("action:mesh", {
+            "ok": True, "verts": 1200, "share": 1.0, "pieces": 1})
+        self.assertEqual(verdict["verdict"], "pass", verdict)
+        # tune: the loop's own ending is the limit, not the pass its
+        # ok claims; a first-review pass passes.
+        verdict, _ = self._report_verdict("action:tune", {
+            "ok": True, "status": "limit", "turns": 2})
+        self.assertEqual(verdict["verdict"], "fail", verdict)
+        self.assertTrue(any("'limit'" in p for p in verdict["problems"]), verdict)
+        verdict, _ = self._report_verdict("action:tune", {
+            "ok": True, "status": "pass", "turns": 0})
+        self.assertEqual(verdict["verdict"], "pass", verdict)
+        # review: the review's own verdict is fail, and a claimed
+        # pass with a failure standing against it; a clean pass
+        # passes.
+        verdict, _ = self._report_verdict("action:review", {
+            "ok": True, "verdict": "fail", "failed": ["outline"]})
+        self.assertEqual(verdict["verdict"], "fail", verdict)
+        verdict, _ = self._report_verdict("action:review", {
+            "ok": True, "verdict": "pass", "failed": ["outline"]})
+        self.assertEqual(verdict["verdict"], "fail", verdict)
+        verdict, _ = self._report_verdict("action:review", {
+            "ok": True, "verdict": "pass", "failed": []})
+        self.assertEqual(verdict["verdict"], "pass", verdict)
+        # reference: nothing was stored; a stored description passes.
+        # (Whether the words describe the picture is the case's
+        # declared not-proven — no machine check grades them.)
+        verdict, _ = self._report_verdict("action:reference", {
+            "ok": True, "description": "  ", "base": [], "traits": []})
+        self.assertEqual(verdict["verdict"], "fail", verdict)
+        verdict, _ = self._report_verdict("action:reference", {
+            "ok": True, "description": "A standing figure on magenta.",
+            "base": ["full body"], "traits": []})
+        self.assertEqual(verdict["verdict"], "pass", verdict)
+        # export: the written document names its subject but carries
+        # no areas — the send wrote none of its work; a document
+        # carrying the subject's areas passes.
+        verdict, _ = self._report_verdict("action:export", {
+            "ok": True, "export": "export.json"},
+            files={"export.json": json.dumps({"id": "smoke-export", "areas": []})})
+        self.assertEqual(verdict["verdict"], "fail", verdict)
+        self.assertTrue(any("areas list is empty" in p for p in verdict["problems"]),
+                        verdict)
+        verdict, _ = self._report_verdict("action:export", {
+            "ok": True, "export": "export.json"},
+            files={"export.json": json.dumps({"id": "smoke-export",
+                                              "areas": ["details", "art"]})})
+        self.assertEqual(verdict["verdict"], "pass", verdict)
+
     def test_the_pick_lands_on_the_drawn_variant(self):
         """The heart of #487: a spread whose first variant is the
         blank magenta field #467 kept returning is judged on its
@@ -13172,10 +13605,12 @@ class RunnerFakeTests(TempDirCase):
     def test_sound_action_case_runs_unjudged(self):
         """The sound action's own case: the handler runs the audio workflow
         through the studio the way a person drives it and registers the
-        file that comes back. The audio judge proves the wiring and the
-        file (existence, plausible bytes) only — the verdict is unjudged
-        by design, never dressed up as a pass — and the recorded request
-        is the sheet's description, the words inside the submitted graph."""
+        file that comes back. The audio judge proves the wiring and that
+        the file is a real, content-bearing sound (issue #923: it
+        decodes, runs the asked length, sounds, and is no test tone) —
+        the verdict is unjudged by design, never dressed up as a pass —
+        and the recorded request is the sheet's description, the words
+        inside the submitted graph."""
         outcome = self._run("action:sound")
         row = outcome["results"][0]
         self.assertEqual(row["verdict"], "unjudged", row)

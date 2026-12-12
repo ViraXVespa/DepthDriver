@@ -146,7 +146,7 @@ STRIP_NOT_PROVEN = PICTURE_NOT_PROVEN + [
 ]
 ANIM_NOT_PROVEN = STRIP_NOT_PROVEN + ANIM_QA_NOT_PROVEN
 AUDIO_NOT_PROVEN = [
-    "Whether the sound matches what was asked, or sounds any good — this check proves a sound file came back, nothing about its content, so the case is unjudged by design.",
+    "Whether the sound matches what was asked, or sounds any good — the machine checks prove the file is a real, content-bearing sound: it decodes, runs a real length, sounds through most of its length, and is not one unvarying tone. That it is the asked sound they cannot prove, so the case is unjudged by design.",
     "Whether the VL review's drawn picture of the sound shows more than gross faults — a waveform over a spectrogram can show silence, clipping or a stub, but the model cannot listen, so the sound's content, tuning and quality stay unproven there too.",
 ]
 DENOISE_NOT_PROVEN = [
@@ -1685,7 +1685,10 @@ def judge_frame(after: Path, *, canvas: tuple[int, int]) -> dict:
 def judge_export(path: Path) -> dict:
     """An export: the document the send wrote exists, parses, and is the
     game's export shape — it names the subject it exports and carries
-    its areas list."""
+    its areas list, and the list is not empty: an export of no areas
+    wrote none of the subject's work, whatever its shape (issue
+    #1072: the old judge let an empty areas list pass against a case
+    whose claim is that the send writes everything approved)."""
     import json
 
     if not Path(path).is_file():
@@ -1699,6 +1702,9 @@ def judge_export(path: Path) -> dict:
         problems.append("the export names no subject")
     if not isinstance((doc or {}).get("areas"), list):
         problems.append("the export carries no areas list")
+    elif not doc["areas"]:
+        problems.append("the export's areas list is empty — the send wrote "
+                        "none of the subject's work")
     measurements = {"areas": len(doc["areas"])} if not problems else {}
     return _out("fail" if problems else "pass", measurements, problems, EXPORT_NOT_PROVEN)
 
@@ -1730,15 +1736,147 @@ def judge_correct(path: Path, *, gain: str, negative_gain: str) -> dict:
                 {"prompt_chars": len(texts.get("DD:prompt", ""))}, problems, declared)
 
 
-def judge_audio(path: Path) -> dict:
-    """Sound: the file exists and carries bytes. Nothing judges the content
-    yet, so the verdict is unjudged — recorded, visible, never counted as covered."""
+# The sound checks' lines (issue #923), each drawn in the empty band
+# between the hollow shapes and the real sounds on the record.
+# A file shorter than this is a stub, not a sound: the shortest ask
+# the cases make is 2 seconds, and the duration line in judge_audio
+# (under half the ask) governs those; this floor names only files
+# that are barely there at all.
+AUDIO_MIN_SECONDS = 0.25
+# The peak line is the drawn sound's own floor: media draws the
+# waveform on a 60 dB window under full scale (its
+# _WAVEFORM_FLOOR_DB), so a file whose loudest sample sits under it
+# already draws as silence there — the judge fails what the picture
+# shows as nothing.
+AUDIO_PEAK_FLOOR_DB = -60.0
+# The sounding-share line: a loudness window sounds when its loudest
+# sample clears the peak floor. Real sounds sound through nearly all
+# of their length — the quietest real artifact the smoke holds, the
+# #636 ace-step pad, sounds through 83% of its windows (its five
+# silent tail seconds are the rest). A file under this share is
+# silence with something at its edges.
+AUDIO_MIN_SOUNDING_SHARE = 0.05
+# The unvarying-tone lines, and why they stand as a conjunction. A
+# single spectral line alone is not a fault — a swelling one-tone
+# drone puts 99.9% of its energy in one line and is a real sound —
+# and constant loudness alone is not one either: a frequency sweep
+# holds its level within hundredths of a decibel. A planted test
+# tone has both at once: the suite's 220 Hz tone reads a line share
+# of 0.998 and a windowed loudness spread of 0.003 dB. The #636 pad
+# splits its energy across two tones (0.73 in the stronger line) and
+# its loudness spread reads 23.7 dB. The lines sit between those
+# readings, wide of both.
+AUDIO_TONE_LINE_SHARE = 0.98
+AUDIO_TONE_LEVEL_SPREAD_DB = 1.0
+# The loudness windows: 50 ms — short enough that a cue's events (a
+# creak, a thud) fall in separate windows, long enough that a low
+# tone's cycle averages out inside one.
+AUDIO_WINDOW_SECONDS = 0.05
+
+
+def _spectral_line_share(samples: np.ndarray) -> float:
+    """The share of a sound's spectral energy in its single strongest
+    line — the peak FFT bin with its two neighbours, the width a Hann
+    window spreads one true tone over. The framing is the drawn
+    sound's (media's spectrogram: 1024-sample Hann windows). A pure
+    tone reads ~0.998; two tones read their split (the #636 pad:
+    0.73 in the stronger line)."""
+    win = 1024
+    hop = 256
+    s = samples
+    if len(s) < win:
+        s = np.pad(s, (0, win - len(s)))
+    window = np.hanning(win).astype(np.float32)
+    frames = 1 + (len(s) - win) // hop
+    idx = np.arange(win)[None, :] + hop * np.arange(frames)[:, None]
+    mag = np.abs(np.fft.rfft(s[idx] * window, axis=1))
+    power = (mag.astype(np.float64) ** 2).mean(axis=0)
+    total = float(power.sum())
+    if total <= 0:
+        return 0.0
+    peak_bin = int(power.argmax())
+    lo, hi = max(0, peak_bin - 1), min(len(power), peak_bin + 2)
+    return float(power[lo:hi].sum() / total)
+
+
+def audio_stats(samples: np.ndarray, rate: int) -> dict:
+    """Measure a decoded sound: its length, peak, how much of it
+    sounds, how widely its loudness varies, and how much of its
+    spectral energy sits in a single line — the facts judge_audio's
+    lines are drawn on. `samples` are mono, in -1..1, as
+    media.decode_audio returns them. peak_db is None for a file with
+    no samples above zero: there is no peak to measure."""
+    seconds = len(samples) / float(rate)
+    peak = float(np.abs(samples).max()) if len(samples) else 0.0
+    win = max(1, int(rate * AUDIO_WINDOW_SECONDS))
+    windows = [samples[i:i + win] for i in range(0, len(samples), win)]
+    floor = 10.0 ** (AUDIO_PEAK_FLOOR_DB / 20.0)
+    rms_db = []
+    for w in windows:
+        if len(w) and float(np.abs(w).max()) > floor:
+            rms = float(np.sqrt(np.mean(w.astype(np.float64) ** 2)))
+            rms_db.append(float(20.0 * np.log10(max(rms, 1e-12))))
+    spread = (float(np.percentile(rms_db, 95) - np.percentile(rms_db, 5))
+              if len(rms_db) >= 2 else 0.0)
+    return {"seconds": round(seconds, 3), "rate": rate,
+            "peak": round(peak, 4),
+            "peak_db": round(float(20.0 * np.log10(peak)), 2) if peak > 0 else None,
+            "sounding_share": round(len(rms_db) / len(windows), 4) if windows else 0.0,
+            "level_spread_db": round(spread, 2),
+            "line_share": round(_spectral_line_share(samples), 4)}
+
+
+def judge_audio(path: Path, *, expect_seconds: float | None = None) -> dict:
+    """Sound: the file exists, decodes, and carries content — a real
+    length of sound that sounds through most of its length and is not
+    silence, a stub, or one unvarying tone. Whether it is the sound
+    that was asked no machine check can prove, so a content-bearing
+    sound is unjudged, never dressed up as a pass; the hollow shapes
+    fail by name. Until issue #923 the judge read existence and bytes
+    only, so a saved silence stood exactly where a real sound stands.
+    `expect_seconds` is the length the case asked for, when the
+    runner knows it: a return at under half the ask is a stub
+    against that ask, whatever its absolute length."""
+    import wave
+
+    from depthdriver.smoke import media
+
+    declared = AUDIO_NOT_PROVEN
     if not Path(path).is_file():
-        return _out("fail", {}, [f"no sound was saved at {Path(path).name}"], AUDIO_NOT_PROVEN)
+        return _out("fail", {}, [f"no sound was saved at {Path(path).name}"], declared)
     size = Path(path).stat().st_size
-    if size < 512:
-        return _out("fail", {"bytes": size}, [f"the saved sound is only {size} bytes — it saved a stub, not a sound"], AUDIO_NOT_PROVEN)
-    return _out("unjudged", {"bytes": size}, [], AUDIO_NOT_PROVEN)
+    try:
+        samples, rate = media.decode_audio(Path(path))
+    except (RuntimeError, OSError, ValueError, EOFError, wave.Error) as exc:
+        return _out("fail", {"bytes": size},
+                    [f"the saved sound does not decode as audio ({exc})"], declared)
+    if not len(samples):
+        return _out("fail", {"bytes": size},
+                    ["the saved sound holds no samples — it is a header, not a sound"],
+                    declared)
+    stats = audio_stats(samples, rate)
+    problems: list[str] = []
+    if stats["seconds"] < AUDIO_MIN_SECONDS:
+        problems.append(f"the sound is {stats['seconds']:.2f} seconds long — a stub, "
+                        f"not a sound (under the {AUDIO_MIN_SECONDS} second floor)")
+    expect = float(expect_seconds) if expect_seconds else None
+    if expect is not None and stats["seconds"] < expect / 2.0:
+        problems.append(f"the sound is {stats['seconds']:.2f} seconds long, but "
+                        f"{expect:g} seconds were asked for — it came back at "
+                        "under half the asked length")
+    if stats["peak_db"] is None or stats["peak_db"] <= AUDIO_PEAK_FLOOR_DB:
+        problems.append("the sound is silent (its loudest sample sits under the "
+                        "−60 dB floor the drawn sound is measured on)")
+    elif stats["sounding_share"] < AUDIO_MIN_SOUNDING_SHARE:
+        problems.append(f"only {stats['sounding_share']:.0%} of the sound's length "
+                        "sounds at all — the file is silence with something at "
+                        "its edges")
+    if (stats["line_share"] > AUDIO_TONE_LINE_SHARE
+            and stats["level_spread_db"] < AUDIO_TONE_LEVEL_SPREAD_DB):
+        problems.append("the sound is one unvarying tone (a single spectral line "
+                        "at a constant level) — a test tone, not a made sound")
+    return _out("fail" if problems else "unjudged",
+                {"bytes": size, **stats}, problems, declared)
 
 
 def judge_preview(before: Path | None, after: Path | None, out: Path) -> dict:
