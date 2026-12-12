@@ -169,11 +169,13 @@ def review_from_recorded(row: dict) -> dict:
     return {"outcome": outcome, "answers": answers, "explanation": explanation}
 
 
-def load_recorded(path: Path, entries: list[dict]) -> list[dict]:
-    """Recorded rows, resolved to set entries. #718 rows name a case:
-    the entry harvested from that case takes them, and the #718
-    constructed headless case takes the set's headless construction
-    on the pinned base. Rows naming an entry id take that entry."""
+def load_recorded(path: Path, entries: list[dict]) -> tuple[list[dict], list[str]]:
+    """Recorded rows, resolved to set entries, plus names that matched none.
+
+    #718 rows name a case: the entry harvested from that case takes
+    them, and the #718 constructed headless case takes the set's
+    headless construction on the pinned base. Rows naming an entry id
+    take that entry. A row that matches nothing is named, not dropped."""
     by_case: dict[str, dict] = {}
     by_id = {e["id"]: e for e in entries}
     for entry in entries:
@@ -187,6 +189,7 @@ def load_recorded(path: Path, entries: list[dict]) -> list[dict]:
         if case and "recipe" not in src:
             by_case.setdefault(case, entry)
     out: list[dict] = []
+    unmatched: list[str] = []
     for line in Path(path).read_text(encoding="utf-8").splitlines():
         if not line.strip():
             continue
@@ -210,11 +213,13 @@ def load_recorded(path: Path, entries: list[dict]) -> list[dict]:
         else:
             entry = by_case.get(row.get("case"))
         if entry is None:
+            unmatched.append(row.get("entry") or row.get("case")
+                             or "a row with no entry and no case")
             continue
         out.append({"entry": entry["id"], "model": row.get("model"),
                     "rep": row.get("rep"), "reading": row.get("reading"),
                     "review": review_from_recorded(row)})
-    return out
+    return out, unmatched
 
 
 # ---------------------------------------------------------------------------
@@ -536,8 +541,9 @@ def main(argv: list[str] | None = None) -> int:
         entries = [e for e in entries if e["id"] in wanted]
 
     rows: list[dict] = []
+    unmatched: list[str] = []
     if args.recorded:
-        rows = load_recorded(args.recorded, entries)
+        rows, unmatched = load_recorded(args.recorded, entries)
     elif args.live:
         from depthdriver.smoke import ledger as ledger_mod
 
@@ -586,6 +592,15 @@ def main(argv: list[str] | None = None) -> int:
                     "readings": [{k: v for k, v in row.items()} for row in judged]}
     out_path.write_text(json.dumps(serialisable, indent=1, default=str), encoding="utf-8")
     print("\nwrote", out_path)
+    # A partial recorded file may omit entries; those simply were not
+    # read. A row that was handed over and matched nothing, or a file
+    # that scored no readings at all, is a failed run.
+    for name in unmatched:
+        print(f"RECORDED PROBLEM: no set entry matches {name}")
+    if args.recorded and not rows and not unmatched:
+        print("RECORDED PROBLEM: the recorded file scored no readings")
+    if unmatched or (args.recorded and not rows):
+        return 1
     return 0
 
 
