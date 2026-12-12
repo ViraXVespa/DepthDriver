@@ -3111,6 +3111,15 @@ class TerritoryCaseTests(unittest.TestCase):
     re-run under the measure as it now stands. The old values are
     kept below as PRE_1301_ACTION_FINGERPRINTS so that read is
     pinned too.
+
+    Another move is two cases', and it is the mesh check that moved
+    (issue #1372). A height failure that still has triangles no longer
+    publishes a piece count and a share it never measured. The mesh
+    judge reaches that function, so action:body and action:smooth
+    moved and no other baseline case did. Entries the laptop recorded
+    under the old ones read stale and are owed one re-run under the
+    check as it now stands. The old values are kept below as
+    PRE_1372_ACTION_FINGERPRINTS so that read is pinned too.
     """
 
     PIECE_ID = "action:generate@customization/piece"
@@ -3226,7 +3235,9 @@ class TerritoryCaseTests(unittest.TestCase):
     # judge part carries; and action:body and action:smooth were
     # re-recorded once more for the #1301 ear-lobe read, which
     # changed the proportion measure the mesh judge and the check
-    # judge both reach): an entry the
+    # judge both reach; and action:body and action:smooth were
+    # re-recorded once more for the #1372 mesh check, which leaves
+    # an unmeasured piece count absent): an entry the
     # laptop records under one of these reads fresh.
     BASELINE_ACTION_FINGERPRINTS = {
         'action:generate': '63000add6c70091d',
@@ -3234,10 +3245,10 @@ class TerritoryCaseTests(unittest.TestCase):
         'action:variant': '85be925f20986b55',
         'action:tile': '5a1281e91fde8a69',
         'action:wang': '84fc1f3df2f1e7cd',
-        'action:body': '6ab06686430647fb',
+        'action:body': '70bd64e548f679e2',
         'action:sound': '44c6f0c0dc728540',
         'action:preview': 'ebc2d741fa17e337',
-        'action:smooth': '23c62c32e549cf82',
+        'action:smooth': '3846a1be3433ac4e',
         'action:flatanim': '2c2fc07bcba02bc4',
         'action:cutout': 'ee33ac9e6fcbe40f',
         'action:i2v': 'fcdc3fdd3a4acebc',
@@ -3672,6 +3683,16 @@ class TerritoryCaseTests(unittest.TestCase):
         'action:proportion': '1266df36a24cfcca',
     }
 
+    # The fingerprints action:body and action:smooth carried until a
+    # height failure stopped publishing a piece count it had not
+    # measured (issue #1372). The mesh judge reaches that function.
+    # Entries the laptop recorded under these read stale and are
+    # owed one re-run under the check as it now stands.
+    PRE_1372_ACTION_FINGERPRINTS = {
+        'action:body': '6ab06686430647fb',
+        'action:smooth': '23c62c32e549cf82',
+    }
+
     def setUp(self):
         self.cases = cases_mod.derive_cases()
         self.by_id = {c.id: c for c in self.cases}
@@ -3735,6 +3756,18 @@ class TerritoryCaseTests(unittest.TestCase):
         stale: those judges' proportion measure is part of the
         fingerprint, and that code moved."""
         old = self.PRE_1301_ACTION_FINGERPRINTS
+        doc = {"schema": ledger_mod.SCHEMA, "cases": {
+            case_id: self._entry(fp, "pass") for case_id, fp in old.items()}}
+        self.assertEqual(ledger_mod.validate_doc(doc), [])
+        cov = coverage_mod.coverage(doc)
+        for case_id in old:
+            self.assertEqual(cov["cases"][case_id], "stale", case_id)
+
+    def test_entries_recorded_before_the_1372_mesh_check_read_stale(self):
+        """action:body and action:smooth entries from before an
+        unmeasured piece count was left absent (issue #1372) read
+        stale: the mesh judge's code is part of the fingerprint."""
+        old = self.PRE_1372_ACTION_FINGERPRINTS
         doc = {"schema": ledger_mod.SCHEMA, "cases": {
             case_id: self._entry(fp, "pass") for case_id, fp in old.items()}}
         self.assertEqual(ledger_mod.validate_doc(doc), [])
