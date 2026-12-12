@@ -58,7 +58,7 @@ from pathlib import Path
 
 from depthdriver import PKG_DIR, shared, yamlio
 from depthdriver.core import catalog
-from depthdriver.smoke import fixtures, judgeid
+from depthdriver.smoke import expects, fixtures, judgeid
 
 DECL_FILE = PKG_DIR / "catalog" / "smoke.yaml"
 SEED = 4242
@@ -2136,47 +2136,6 @@ def _workflow_case(w: dict, decl: dict, material: _FixtureMaterial | None = None
                 purpose=_WORKFLOW_PURPOSE.get(w["id"], ""))
 
 
-def _action_expect(action: str) -> dict:
-    """What a picture-operation case's judge holds its output to, derived
-    from the fixtures the case feeds — part of the case's definition, so
-    a fixture change re-proves the case (the review case's precedent)."""
-    if action == "majority-vote":
-        return {"speckle": list(fixtures.BLOCKS_SPECKLE)}
-    if action == "unfake":
-        return {"grid": list(fixtures.FAKE_GRID)}
-    if action == "lone-cleanup":
-        return {"cleaned": len(fixtures.SPECKLED_CLEANED),
-                "planted": [list(p) for p in fixtures.SPECKLED_CLEANED],
-                "spared": list(fixtures.SPECKLED_SPARED)}
-    if action == "outline":
-        # The guide fixture's own facts: the colour the derivation owes
-        # its figure and the ring its silhouette's geometry makes. The
-        # judge holds the output to these — a run that derives a
-        # different colour or ring and reports it honestly no longer
-        # passes on its own report (issue #1073).
-        return {"outline": fixtures.GUIDE_OUTLINE_HEX,
-                "pixels": fixtures.GUIDE_OUTLINE_PIXELS}
-    if action == "shade-steps":
-        # The tones ramp's step table: each tone up to the next, the
-        # lightest to itself — six distinct tones out for six in. The
-        # judge repaints the input by this table and compares, so a
-        # repaint that merges two bands fails however honestly the run
-        # reports the merger (issue #1073, VL-miss ledger entry 31).
-        return {"steps": dict(fixtures.TONES_STEPS)}
-    if action == "correct":
-        # The starter checks' fix for the seeded review's missed check
-        # (catalog/checks.yaml, role `isolated`): the prompt gains the
-        # magenta sentence, the negative gains the scenery words.
-        return {"gain": "flat magenta background", "negative_gain": "scenery"}
-    if action == "variant":
-        # The card's own colours with the one change the case's ask
-        # names: the blue circle, yellow — the change the card judge
-        # holds the output to by name (its `changed` region).
-        return {"regions": {**fixtures.CARD_REGION_COLOURS, "circle": "yellow"},
-                "changed": "circle"}
-    return {}
-
-
 def _action_case(decl: dict, case_id: str | None = None,
                  material: _FixtureMaterial | None = None) -> Case:
     action = str(decl["action"])
@@ -2242,7 +2201,7 @@ def _action_case(decl: dict, case_id: str | None = None,
            "model": str(decl["model"]) if decl.get("model") else None,
            "reference": str(decl["reference"]) if decl.get("reference") else None,
            "pick": str(decl["pick"]) if decl.get("pick") else None,
-           "expect": _action_expect(action)}
+           "expect": expects.action_expect(action)}
     # A setup runs after the runner's walk to the case's own step, and
     # the walk finishes every earlier step — so a setup naming another
     # step posts its job to a step the walk has approved and locked,
