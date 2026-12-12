@@ -42,6 +42,23 @@ in the Verify shape with the numbers published.
   rows, the figure's share of the frame, and the three segment
   shares (crown-to-shoulder, shoulder-to-hip, hip-to-sole) of the
   figure's height.
+* **The leg segment, stated once** — the leg segment is the
+  figure's legs: the rows from the hip row to the sole row, the
+  sole counted in (sole − hip + 1 rows; `leg_share` is that count
+  over the figure's height, and the residual gate's leg measure is
+  the same count). The hip row is the *leg-top*: the row where the
+  legs begin — where they split from the trunk on a figure whose
+  legs show, and where the leg anatomy begins in the figure's plan
+  on a figure whose dress hides them. It is a row of the figure,
+  not of any reading of it. Every route that produces a hip — a
+  feature's band edge, the profile's drop, the waist pinch, the
+  fallback share — is an estimator of that one row, and the
+  estimators disagree by more than the band they are gated
+  against; the provenance rule below exists because of it. How far
+  each estimator lands from the leg-top on figures built to known
+  plans is measured, per route, by the calibration in
+  `imaging/keycal.py` (issue #1229); `route_reads` publishes each
+  route's own reading of a figure before any reconciliation.
 * **The check** — `check_proportions` takes two measurements of a
   key set. The first is the *spread*: every key's landmarks are read
   and each measure's range across the set is gated against a band
@@ -341,6 +358,8 @@ def _smooth(values: np.ndarray, radius: int) -> np.ndarray:
 
 
 def _share_fields(crown: int, shoulder: int, hip: int, sole: int, frame_h: int) -> dict:
+    # The leg share is the leg segment as defined once in the module
+    # head: hip to sole, the sole counted in, over the figure's height.
     height = sole - crown + 1
     return {"height_px": height, "height_share": round(height / frame_h, 4),
             "head_share": round((shoulder - crown) / height, 4),
@@ -672,6 +691,53 @@ def _pinch_hip(mask: np.ndarray, crown: int, shoulder: int, sole: int,
     return hip - crown
 
 
+def _width_profile(mask: np.ndarray):
+    """The silhouette's smoothed row-width profile and its torso
+    reference width — the shared basis every profile route reads:
+    the crown and sole rows, the figure's height, the smoothed
+    counts and the median width across the torso band."""
+    rows = np.flatnonzero(mask.any(axis=1))
+    crown, sole = int(rows[0]), int(rows[-1])
+    height = sole - crown + 1
+    counts = mask[crown:sole + 1].sum(axis=1).astype(np.float64)
+    sm = _smooth(counts, max(1, round(0.02 * height)))
+    mid = sm[int(0.35 * height):max(int(0.35 * height) + 1, int(0.60 * height))]
+    torso_ref = float(np.median(mid)) or float(sm.max())
+    return crown, sole, height, sm, torso_ref
+
+
+def _profile_shoulder(sm, height: int, torso_ref: float) -> int | None:
+    """The profile's shoulder, relative to the crown: the head's
+    widest row, then the neck pinch below it, then the first row
+    back at torso width. None when the profile never returns to
+    torso width."""
+    head_peak = int(np.argmax(sm[:max(1, int(0.30 * height))]))
+    neck_hi = max(head_peak + 1, int(0.45 * height))
+    neck = head_peak + int(np.argmin(sm[head_peak:neck_hi]))
+    for y in range(neck, height):
+        if sm[y] >= SHOULDER_WIDTH_SHARE * torso_ref:
+            return y
+    return None
+
+
+def _drop_hip(sm, shoulder: int, height: int, torso_ref: float) -> int | None:
+    """The profile's hip, relative to the crown: the first row where
+    the width falls under the leg line and *stays* under — a drop
+    the figure widens out of again inside a quarter of the span is
+    a notch, an arm gap or a coat slit, not the hip. None when the
+    width never drops for good."""
+    win = max(2, round(0.05 * height))
+    span = (height - 1) - shoulder
+    hold = max(win, int(0.25 * span))
+    for y in range(shoulder + max(1, round(0.10 * height)), height - win + 1):
+        if sm[y] < HIP_WIDTH_SHARE * torso_ref and \
+                sm[y:y + win].mean() < HIP_WIDTH_SHARE * torso_ref:
+            rest = sm[y + win:min(height, y + hold)]
+            if not len(rest) or float(np.median(rest)) < HIP_WIDTH_SHARE * torso_ref:
+                return y
+    return None
+
+
 def landmarks(im: Image.Image, features=None) -> dict | None:
     """One key's skeleton, read from its silhouette and from any
     features the caller supplies (see `feature`). Returns the
@@ -691,13 +757,7 @@ def landmarks(im: Image.Image, features=None) -> dict | None:
     if not mask.any():
         return None
     frame_h = mask.shape[0]
-    rows = np.flatnonzero(mask.any(axis=1))
-    crown, sole = int(rows[0]), int(rows[-1])
-    height = sole - crown + 1
-    counts = mask[crown:sole + 1].sum(axis=1).astype(np.float64)
-    sm = _smooth(counts, max(1, round(0.02 * height)))
-    mid = sm[int(0.35 * height):max(int(0.35 * height) + 1, int(0.60 * height))]
-    torso_ref = float(np.median(mid)) or float(sm.max())
+    crown, sole, height, sm, torso_ref = _width_profile(mask)
     anchored: dict[str, tuple[int, str]] = {}
     for feat in features or ():
         found = _feature_row(rgba, mask, feat, crown, height)
@@ -710,41 +770,23 @@ def landmarks(im: Image.Image, features=None) -> dict | None:
     if "shoulder" in anchored:
         shoulder, shoulder_src = anchored["shoulder"][0] - crown, anchored["shoulder"][1]
     else:
-        head_peak = int(np.argmax(sm[:max(1, int(0.30 * height))]))
-        neck_hi = max(head_peak + 1, int(0.45 * height))
-        neck = head_peak + int(np.argmin(sm[head_peak:neck_hi]))
-        shoulder = None
-        for y in range(neck, height):
-            if sm[y] >= SHOULDER_WIDTH_SHARE * torso_ref:
-                shoulder = y
-                break
-        if shoulder is None:
+        profile_shoulder = _profile_shoulder(sm, height, torso_ref)
+        if profile_shoulder is None:
             shoulder, shoulder_src = round(SHOULDER_FALLBACK_SHARE * height), "fallback"
         else:
-            shoulder_src = "profile"
+            shoulder, shoulder_src = profile_shoulder, "profile"
     # The hip: a supplied feature's band edge when one anchors it;
-    # else the silhouette's two readings, reconciled. The drop (the
-    # first row where the width falls under the leg line and *stays*
-    # under — a drop the figure widens out of again inside a quarter
-    # of the span is a notch, an arm gap or a coat slit, not the hip)
-    # and the waist pinch (the torso band's narrowest row). A drop
-    # above the pinch window is the leg transition itself; at or
-    # below it, the pinch is the line a viewer reads, because a coat
-    # crosses the drop threshold on its taper, rows before its waist.
+    # else the silhouette's two readings, reconciled — the drop
+    # (_drop_hip) and the waist pinch (_pinch_hip). A drop above
+    # the pinch window is the leg transition itself; at or below
+    # it, the pinch is the line a viewer reads, because a coat
+    # crosses the drop threshold on its taper, rows before its
+    # waist.
     if "hip" in anchored:
         hip, hip_src = anchored["hip"][0] - crown, anchored["hip"][1]
     else:
-        drop = None
-        win = max(2, round(0.05 * height))
+        drop = _drop_hip(sm, shoulder, height, torso_ref)
         span = sole - (crown + shoulder)
-        hold = max(win, int(0.25 * span))
-        for y in range(shoulder + max(1, round(0.10 * height)), height - win + 1):
-            if sm[y] < HIP_WIDTH_SHARE * torso_ref and \
-                    sm[y:y + win].mean() < HIP_WIDTH_SHARE * torso_ref:
-                rest = sm[y + win:min(height, y + hold)]
-                if not len(rest) or float(np.median(rest)) < HIP_WIDTH_SHARE * torso_ref:
-                    drop = y
-                    break
         pinch = _pinch_hip(mask, crown, shoulder, sole, height)
         pinch_lo = shoulder + int(PINCH_WINDOW_LO_SHARE * span)
         if drop is not None and (pinch is None or drop < pinch_lo):
@@ -769,6 +811,49 @@ def landmarks(im: Image.Image, features=None) -> dict | None:
             "sole_cx": round(sole_cx, 1),
             "shoulder_src": shoulder_src, "hip_src": hip_src,
             "basis": basis["kind"]}
+
+
+def route_reads(im: Image.Image, features=None) -> dict | None:
+    """Every route's own reading of the two fallible lines, side by
+    side — the calibration's raw material (issue #1229). `landmarks`
+    reconciles the routes into one reading per line and labels it
+    with the route that won; this publishes what each route said
+    before any reconciliation: for the shoulder and the hip, the
+    absolute row each route read, or None where the route reads
+    nothing on this figure. The profile's hip readings (the drop
+    and the pinch) are taken from the profile's own shoulder — the
+    fallback share when the profile reads no shoulder — so no
+    route's number borrows another route's line. The crown and sole
+    are exact and shared by every route. None when the picture
+    holds no silhouette at all."""
+    rgba = im.convert("RGBA")
+    mask, basis = silhouette(rgba)
+    if not mask.any():
+        return None
+    frame_h = mask.shape[0]
+    crown, sole, height, sm, torso_ref = _width_profile(mask)
+    shoulder_routes: dict[str, int | None] = {}
+    hip_routes: dict[str, int | None] = {}
+    for feat in features or ():
+        found = _feature_row(rgba, mask, feat, crown, height)
+        if found is not None:
+            routes = shoulder_routes if feat.get("landmark", "shoulder") == "shoulder" \
+                else hip_routes
+            routes[f"feature:{feat.get('name', 'feature')}"] = found
+    profile_shoulder = _profile_shoulder(sm, height, torso_ref)
+    shoulder_routes["profile"] = (None if profile_shoulder is None
+                                  else crown + profile_shoulder)
+    shoulder_routes["fallback"] = crown + round(SHOULDER_FALLBACK_SHARE * height)
+    drop_base = profile_shoulder if profile_shoulder is not None \
+        else round(SHOULDER_FALLBACK_SHARE * height)
+    drop = _drop_hip(sm, drop_base, height, torso_ref)
+    hip_routes["profile"] = None if drop is None else crown + drop
+    pinch = _pinch_hip(mask, crown, drop_base, sole, height)
+    hip_routes["profile-pinch"] = None if pinch is None else crown + pinch
+    hip_routes["fallback"] = crown + round(HIP_FALLBACK_SHARE * height)
+    return {"crown": crown, "sole": sole, "height_px": height,
+            "height_share": round(height / frame_h, 4), "basis": basis["kind"],
+            "shoulder": shoulder_routes, "hip": hip_routes}
 
 
 def measure(frames, features=None) -> list[dict]:
