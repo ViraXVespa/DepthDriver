@@ -178,6 +178,8 @@ def cmd_doctor(args) -> int:
     print(f"{NAME} {__version__} on Python {sys.version.split()[0]}")
     print("This machine")
     _line(host["_exists"], f"host file: {host['_path']}" + ("" if host["_exists"] else "  (dd init writes one, or copy docs/CONFIG.md's example)"))
+    for problem in host.get("_problems") or []:
+        _line(False, problem)
     if host["_exists"]:
         clean = {k: v for k, v in host.items() if not k.startswith("_")}
         for p in validate(clean, "host", "host file"):
