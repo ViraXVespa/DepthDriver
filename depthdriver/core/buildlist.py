@@ -66,7 +66,18 @@ def _action_label(game: Game, key: str) -> str:
     return f"{name} on {_step_label(game, type_id, step)}"
 
 
-def _known(game: Game, scope: str, key: str) -> bool:
+def _plan(game: Game, type_id: str, plans: dict[str, list[dict]] | None) -> list[dict]:
+    """A type's plan, memoised into `plans` when a caller passes one: within
+    one Build list, the game does not change, so a type's plan is computed
+    once instead of once per mark key that names it."""
+    if plans is None:
+        return flow.plan(game, type_id)
+    if type_id not in plans:
+        plans[type_id] = flow.plan(game, type_id)
+    return plans[type_id]
+
+
+def _known(game: Game, scope: str, key: str, plans: dict[str, list[dict]] | None = None) -> bool:
     """Whether a mark key still names something this game can build.
 
     A marks file can outlive a rename. A short key, a type or step this
@@ -76,7 +87,7 @@ def _known(game: Game, scope: str, key: str) -> bool:
     parts = key.split("/")
     if len(parts) < 2 or parts[0] not in game.types:
         return False
-    if not any(r["id"] == parts[1] for r in flow.plan(game, parts[0])):
+    if not any(r["id"] == parts[1] for r in _plan(game, parts[0], plans)):
         return False
     if scope == "actions":
         return len(parts) == 3 and parts[2] in catalog.actions()
@@ -118,9 +129,9 @@ def _kind_needs(kind_id: str) -> str:
     return "none"
 
 
-def _step_needs(game: Game, type_id: str, step_id: str) -> str:
+def _step_needs(game: Game, type_id: str, step_id: str, plans: dict[str, list[dict]] | None = None) -> str:
     """A step's hardware need: a GPU when any action the step offers needs one."""
-    for st in flow.plan(game, type_id):
+    for st in _plan(game, type_id, plans):
         if st["id"] == step_id:
             return "gpu" if any(_action_needs(a) == "gpu" for a in st["actions"]) else "none"
     return "none"
@@ -135,6 +146,7 @@ def _groups(rows: list[dict]) -> list[dict]:
 def game_rows(game: Game, status: dict) -> dict:
     """The Build list as data: {"counts": {...}, "sections": [{id, title, about, rows}]}."""
     picks: dict[str, list[str]] = {}
+    plans: dict[str, list[dict]] = {}
     for kind, wid in sorted(game.models.items()):
         picks.setdefault(str(wid), []).append(f"{kind} pick")
     wf_marks, act_marks, step_marks = status.get("workflows", {}), status.get("actions", {}), status.get("steps", {})
@@ -158,7 +170,7 @@ def game_rows(game: Game, status: dict) -> dict:
         else:
             unmarked.append(_row(_workflow_line(w, picks), "workflow", w["label"], **wf(w, mark)))
     for key, mark in sorted(act_marks.items()):
-        if not _known(game, "actions", key):
+        if not _known(game, "actions", key, plans):
             continue  # a renamed or dropped action leaves a stale mark behind
         if mark.get("state") == "broken":
             broken.append(_row(f"- **{_action_label(game, key)}** (`{key}`, action)", "action", _action_label(game, key),
@@ -177,29 +189,29 @@ def game_rows(game: Game, status: dict) -> dict:
         elif mark.get("state") == "working":
             working += 1
     for key, mark in sorted(inst_marks.items()):
-        if not _known(game, "instances", key):
+        if not _known(game, "instances", key, plans):
             continue
         t, st = key.split("/")
         label = f"{_step_label(game, t, st)} (step)"
         if mark.get("state") == "broken":
             broken.append(_row(f"- **{label}** (`{key}`, step)", "instance", label,
-                               scope="instances", key=key, state="broken", needs=_step_needs(game, t, st),
+                               scope="instances", key=key, state="broken", needs=_step_needs(game, t, st, plans),
                                notes=list(mark.get("notes") or [])))
         elif mark.get("state") == "working":
             working += 1
     notes = []
     for key, mark in sorted(step_marks.items()):
-        if mark.get("notes") and _known(game, "steps", key):
+        if mark.get("notes") and _known(game, "steps", key, plans):
             t, st = key.split("/")
             notes.append(_row(f"- **{_step_label(game, t, st)}** (`{key}`, step)", "step", _step_label(game, t, st),
-                              scope="steps", key=key, needs=_step_needs(game, t, st), notes=list(mark["notes"])))
+                              scope="steps", key=key, needs=_step_needs(game, t, st, plans), notes=list(mark["notes"])))
     for w in catalog.workflows():
         mark = wf_marks.get(w["id"]) or {}
         if mark.get("state") != "broken" and mark.get("notes"):
             notes.append(_row(f"- **{w['label']}** (`{w['id']}`, workflow, {_mark_words(mark.get('state'))})", "workflow",
                               w["label"], **wf(w, mark)))
     for key, mark in sorted(act_marks.items()):
-        if not _known(game, "actions", key):
+        if not _known(game, "actions", key, plans):
             continue
         if mark.get("state") != "broken" and mark.get("notes"):
             notes.append(_row(f"- **{_action_label(game, key)}** (`{key}`, action, {_mark_words(mark.get('state'))})", "action",
@@ -212,18 +224,18 @@ def game_rows(game: Game, status: dict) -> dict:
                               label, scope="kinds", key=key, state=mark.get("state") or "untested",
                               needs=_kind_needs(key), notes=list(mark["notes"])))
     for key, mark in sorted(inst_marks.items()):
-        if mark.get("state") != "broken" and mark.get("notes") and _known(game, "instances", key):
+        if mark.get("state") != "broken" and mark.get("notes") and _known(game, "instances", key, plans):
             t, st = key.split("/")
             label = f"{_step_label(game, t, st)} (step)"
             notes.append(_row(f"- **{label}** (`{key}`, step, {_mark_words(mark.get('state'))})", "instance",
                               label, scope="instances", key=key, state=mark.get("state") or "untested",
-                              needs=_step_needs(game, t, st), notes=list(mark["notes"])))
+                              needs=_step_needs(game, t, st, plans), notes=list(mark["notes"])))
     unwired: dict[str, list[tuple[str, str, str]]] = {}
     no_recipe: list[dict] = []
     undecided: list[dict] = []
     acts = catalog.actions()
     for t in game.type_ids():
-        for st in flow.plan(game, t):
+        for st in _plan(game, t, plans):
             where = _step_label(game, t, st["id"])
             if st.get("open_question"):
                 undecided.append(_row(f"- **{where}**: {st['open_question']}", "question", where, text=st["open_question"],
