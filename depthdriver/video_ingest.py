@@ -430,7 +430,7 @@ def _cmd_frame(args) -> int:
         video_id, at = (parse_citation(args.citation) if "@" in args.citation
                         else (args.citation, None))
         if at is None:
-            raise ValueError("give a citation (video-id@MM:SS) or an id with --at")
+            raise ValueError(f"{args.citation!r} is not a video citation — the shape is video-id@MM:SS")
         row = frame_at(game, video_id, at)
     except ValueError as exc:
         print(str(exc))
