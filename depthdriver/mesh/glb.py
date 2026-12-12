@@ -171,15 +171,23 @@ def analyse(points: np.ndarray, faces: np.ndarray, up: str = "y", bands: int = 1
             min_share: float = 0.6) -> dict:
     """The full check on positions and triangles. `ok` false carries a `reason`."""
     rep = height_report(points, up, bands, min_span, min_verts)
-    rep.update(triangles=int(len(faces)), share=1.0, pieces=0 if len(faces) == 0 else 1)
+    rep["triangles"] = int(len(faces))
     if len(points):
         p = np.asarray(points, np.float64)
         rep["bbox"] = [[round(float(v), 4) for v in p.min(axis=0)], [round(float(v), 4) for v in p.max(axis=0)]]
-    if len(faces) and rep["ok"]:
+    # No triangles: the piece measure has nothing to count, and the
+    # historical empty report stays. Triangles the height leg already
+    # refused were never measured — publishing 1.0 / 1 there told a
+    # consumer the body was one solid piece.
+    if len(faces) == 0:
+        rep["share"], rep["pieces"] = 1.0, 0
+    elif rep["ok"]:
         share, n_pieces = largest_share(faces, len(points))
         rep["share"], rep["pieces"] = round(share, 4), n_pieces
         if share < min_share:
             rep["ok"], rep["reason"] = False, "fragmented"
+    else:
+        rep["share"] = rep["pieces"] = None
     return rep
 
 
