@@ -487,20 +487,13 @@ def _studio_status(args) -> int:
     studio answering, what checkout does it serve, and if it is down,
     what does its record say about the exit? A pure read: it needs no
     game and starts nothing. 0 when the studio is serving, else 1."""
-    from depthdriver.studio import liveness
+    from depthdriver.studio import liveness_read
 
     host = load_host()
     bind = args.host or host["studio"]["host"]
     port = int(args.port or host["studio"]["port"])
     pin = args.pin if args.pin is not None else str(host["studio"].get("pin") or "")
-    read = liveness.status(host=bind, port=port, pin=pin)
-    print(read["words"])
-    record = read["record"]
-    if record and record.get("state") == "exited" and record.get("last_lines"):
-        print("last log lines before the exit:")
-        for line in record["last_lines"]:
-            print(f"  {line}")
-    return 0 if read["answering"] else 1
+    return liveness_read.status_report(bind, port, pin)
 
 
 def cmd_studio(args) -> int:
