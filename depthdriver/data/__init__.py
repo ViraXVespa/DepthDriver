@@ -1910,8 +1910,18 @@ def _carries_values(link: dict) -> bool:
     return bool(_props_of(link)) or any(key in link for key in LINK_QUALIFIERS)
 
 
+def _carries_beyond_identity(link: dict) -> bool:
+    """Whether a stored link carries anything beyond its identity: props,
+    or a qualifier other than the identity's own (`about`, `phase` — the
+    two ends of one link share those by construction). Judged within one
+    identity, this is the test that tells a link from its mirrored copy:
+    a copy carries nothing beyond the identity it repeats."""
+    return bool(_props_of(link)) or any(
+        key in link for key in LINK_QUALIFIERS if key not in ("about", "phase"))
+
+
 def find_mirrored_links(store: Store) -> list[dict]:
-    """Mirrored link copies left by the old store, one entry per pair.
+    """Mirrored link copies left by the old store, one entry per copied link.
 
     Before the data layer, saving a subject copied each of its links onto the
     other record (same relation, pointing back, never any props). A link is
@@ -1919,11 +1929,22 @@ def find_mirrored_links(store: Store) -> list[dict]:
     link carries a copy that only repeats the original — and `graph` reads the
     neighbour twice, once per direction. Each entry names the pair: `keep` is
     the record the link stays on, `drop` the record holding the copy, `rel`
-    the relation. Which side is the original: the side a declared relation
-    starts from; else the side carrying props (a copy never has any); else
-    the record whose id comes first. Two links that both carry props are two
-    links, not a copy, and are left alone. A link to a missing subject cannot
-    be checked and is left alone too.
+    the relation; a copied link that is qualified carries its `about` and/or
+    its phase `seq` in the entry too, so the migration deletes that link and
+    no other.
+
+    Copies are judged per link identity — (from, rel, to, about, phase.seq),
+    the model's own identity — never per (relation, pair) alone: a pair may
+    hold several distinct links under one relation (one about each of several
+    subjects, one per phase), and only the link whose identity stands on both
+    records can have a copy at all. Within one identity, which side is the
+    original: the side carrying values beyond the identity (a copy never
+    carries any); else the side a declared relation starts from; else the
+    record whose id comes first. Two links of one identity that both carry
+    values are two links, not a copy, and are left alone — as is every link
+    whose identity stands on only one record, however many links the pair
+    holds. A link to a missing subject cannot be checked and is left alone
+    too.
     """
     docs: dict[str, dict] = {}
     for entry in store.list_subjects():
@@ -1932,37 +1953,51 @@ def find_mirrored_links(store: Store) -> list[dict]:
         except ValueError:
             continue
     relations = load_relations(store.game)
-    found: list[dict] = []
-    seen: set[tuple[str, str, str]] = set()
+    pair_keys: set[tuple[str, str, str]] = set()
     for sid in sorted(docs):
-        doc = docs[sid]
-        for link in doc["links"]:
+        for link in docs[sid]["links"]:
             other_id, rel_id = link.get("id"), link.get("rel")
             if not other_id or not rel_id or other_id == sid or other_id not in docs:
                 continue
-            pair = (rel_id, min(sid, other_id), max(sid, other_id))
-            if pair in seen:
-                continue
-            back = [l for l in docs[other_id]["links"] if l.get("rel") == rel_id and l.get("id") == sid]
-            if not back:
-                continue
-            seen.add(pair)
-            mine, theirs = _carries_values(link), _carries_values(back[0])
-            if mine and theirs:
+            pair_keys.add((rel_id, min(sid, other_id), max(sid, other_id)))
+    found: list[dict] = []
+    for rel_id, lo, hi in sorted(pair_keys):
+        fwd = [l for l in docs[lo]["links"] if l.get("rel") == rel_id and l.get("id") == hi]
+        back = [l for l in docs[hi]["links"] if l.get("rel") == rel_id and l.get("id") == lo]
+        if not fwd or not back:
+            continue
+        identities = {(l.get("about"), _phase_seq(l)) for l in fwd + back}
+        for about, seq in sorted(identities,
+                                 key=lambda i: (i[0] is not None, i[0] or "",
+                                                i[1] is not None, i[1] or 0)):
+            mine = next((l for l in fwd
+                         if l.get("about") == about and _phase_seq(l) == seq), None)
+            theirs = next((l for l in back
+                           if l.get("about") == about and _phase_seq(l) == seq), None)
+            if mine is None or theirs is None:
+                continue  # this identity stands on one record only: no copy
+            mine_carries = _carries_beyond_identity(mine)
+            theirs_carries = _carries_beyond_identity(theirs)
+            if mine_carries and theirs_carries:
                 continue  # both sides carry values: two links, not a copy
-            if mine or theirs:
-                keep, drop = (sid, other_id) if mine else (other_id, sid)
+            if mine_carries or theirs_carries:
+                keep, drop = (lo, hi) if mine_carries else (hi, lo)
             else:
                 keep = drop = None
                 rel = relation_for(relations, rel_id)
                 if rel is not None:
-                    if doc["type"] in (rel.get("from") or []) and docs[other_id]["type"] in (rel.get("to") or []):
-                        keep, drop = sid, other_id
-                    elif docs[other_id]["type"] in (rel.get("from") or []) and doc["type"] in (rel.get("to") or []):
-                        keep, drop = other_id, sid
+                    if docs[lo]["type"] in (rel.get("from") or []) and docs[hi]["type"] in (rel.get("to") or []):
+                        keep, drop = lo, hi
+                    elif docs[hi]["type"] in (rel.get("from") or []) and docs[lo]["type"] in (rel.get("to") or []):
+                        keep, drop = hi, lo
                 if keep is None:
-                    keep, drop = (sid, other_id) if sid < other_id else (other_id, sid)
-            found.append({"keep": keep, "drop": drop, "rel": rel_id})
+                    keep, drop = lo, hi
+            entry = {"keep": keep, "drop": drop, "rel": rel_id}
+            if about is not None:
+                entry["about"] = about
+            if seq is not None:
+                entry["seq"] = seq
+            found.append(entry)
     found.sort(key=lambda p: (p["drop"], p["rel"], p["keep"]))
     return found
 
@@ -1983,8 +2018,14 @@ def migrate_mirrored_links(store: Store) -> list[str]:
         doc = store.load(drop_id)
         before = len(doc["links"])
         for pair in drops[drop_id]:
+            # Delete the copy only: the one link on this record whose
+            # identity the finder matched — never every link under the
+            # relation to that record, which would take the pair's
+            # distinct about- and phase-qualified links with it.
             doc["links"] = [l for l in doc["links"]
-                            if not (l.get("rel") == pair["rel"] and l.get("id") == pair["keep"])]
+                            if not (l.get("rel") == pair["rel"] and l.get("id") == pair["keep"]
+                                    and l.get("about") == pair.get("about")
+                                    and _phase_seq(l) == pair.get("seq"))]
             removed.append(f"{drop_id} no longer holds a copy of the {pair['rel']} link "
                            f"from {pair['keep']} (the link stays on {pair['keep']})")
         if len(doc["links"]) != before:
