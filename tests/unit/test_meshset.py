@@ -63,6 +63,26 @@ def _pass_review():
             "explanation": ""}
 
 
+class Measure(unittest.TestCase):
+    def test_a_point_cloud_enrols_with_its_share_unmeasured(self):
+        # Issue #1459: a vertex-only GLB enrolled as faces 0 / pieces 0 /
+        # largest_share 1.0 — a body with no pieces reading as perfectly
+        # unified, self-consistent under verify_entry's recompute.
+        points, _faces = figure()
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "cloud.glb"
+            glb.write_glb(path, points, None)
+            out = setlib.measure_glb(path)
+        self.assertEqual(out["faces"], 0)
+        self.assertEqual(out["pieces"], 0)
+        self.assertIsNone(out["largest_share"])
+
+    def test_largest_share_refuses_an_empty_face_array(self):
+        import numpy as np
+        with self.assertRaisesRegex(ValueError, "no triangles"):
+            glb.largest_share(np.zeros((0, 3), int), 8)
+
+
 class Manifest(unittest.TestCase):
     def test_a_well_formed_set_validates(self):
         self.assertEqual(setlib.validate_manifest(_doc(_entry())), [])
