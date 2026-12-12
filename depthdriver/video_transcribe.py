@@ -22,6 +22,7 @@ the record, never presented as a model's work.
 from __future__ import annotations
 
 import json
+import os
 import shlex
 import subprocess
 import tempfile
@@ -66,7 +67,7 @@ class CommandTranscriber:
         with tempfile.TemporaryDirectory(prefix="dd-transcribe-") as tmp:
             out = Path(tmp) / "segments.json"
             cmd = self.template.replace("{audio}", str(audio)).replace("{out}", str(out))
-            proc = subprocess.run(shlex.split(cmd), capture_output=True, text=True)
+            proc = subprocess.run(_split_command(cmd), capture_output=True, text=True)
             if proc.returncode != 0:
                 last = (proc.stderr.strip().splitlines() or ["no message"])[-1]
                 raise TranscriptionError(f"the transcription command failed: {last}")
@@ -79,6 +80,22 @@ class CommandTranscriber:
             except json.JSONDecodeError as exc:
                 raise TranscriptionError(f"the transcription command's answer is not JSON: {exc}") from None
         return data["segments"] if isinstance(data, dict) else data
+
+
+def _split_command(cmd: str) -> list[str]:
+    """The template as an argv list. POSIX splitting eats the backslashes
+    out of Windows paths (a drive-letter path comes back with every
+    backslash gone), which is one reason the live route never ran on the
+    laptop: there, split without POSIX rules and take one layer of
+    quoting off each token instead."""
+    if os.name != "nt":
+        return shlex.split(cmd)
+    parts = []
+    for token in shlex.split(cmd, posix=False):
+        if len(token) >= 2 and token[0] == token[-1] and token[0] in "\"'":
+            token = token[1:-1]
+        parts.append(token)
+    return parts
 
 
 def resolve_transcriber(explicit=None):
@@ -107,6 +124,20 @@ def check_segments(raw) -> list[dict]:
         if text:
             segments.append({"start": round(start, 3), "end": round(end, 3), "text": text})
     return sorted(segments, key=lambda s: s["start"])
+
+
+def run_provider(provider, audio: Path, language: str = "") -> list[dict]:
+    """One provider over one audio file, its answer validated into the
+    record's segment shape. The core every source family's transcript
+    step shares (video here, audio in `depthdriver.audio_transcribe`):
+    a provider's own failure surfaces in its words, as a
+    TranscriptionError either way."""
+    try:
+        return check_segments(provider(audio, language))
+    except TranscriptionError:
+        raise
+    except Exception as exc:  # a provider's own failure, in its words
+        raise TranscriptionError(str(exc)) from None
 
 
 def extract_audio(game, video_id: str, dest: Path) -> Path:
@@ -140,12 +171,7 @@ def transcribe_video(game, video_id: str, *, transcriber=None, language: str = "
         return rec
     with tempfile.TemporaryDirectory(prefix="dd-transcribe-") as tmp:
         audio = extract_audio(game, video_id, Path(tmp) / "audio.wav")
-        try:
-            segments = check_segments(provider(audio, language))
-        except TranscriptionError:
-            raise
-        except Exception as exc:  # a provider's own failure, in its words
-            raise TranscriptionError(str(exc)) from None
+        segments = run_provider(provider, audio, language)
     rec["transcript"] = {"provider": getattr(provider, "name", "custom"),
                          "segments": segments, "problem": None}
     video_ingest._save(game, rec)
