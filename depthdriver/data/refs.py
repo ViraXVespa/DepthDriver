@@ -45,6 +45,15 @@ its own families through the surfaces (the studio editor, the CLI, and
 the MCP tools — all one set of verbs here), and a hand-written references
 note from the pre-pool audits lifts into real pool entries through
 `lift_facet_refs`.
+
+Design changes (#1100) close the pool's last silent hole: a slot holds
+exactly one **current** entry, so seating a picture in an occupied slot
+marks the previous occupant **superseded** (kept, dated, with the writer
+and the replacing entry named), and a recorded **design change** — the
+design prose rewritten, or a primary (identity) reference superseded or
+replaced — stamps every other current entry as predating it, so the
+tree, the needs map and the fill sweep can all say which pictures the
+design has moved past.
 """
 from __future__ import annotations
 
@@ -349,20 +358,124 @@ def _sign(doc: dict, by: str | None) -> None:
         doc["updated_by"] = name
 
 
+# ---- supersession and design changes (#1100) -----------------------------------
+#
+# A slot holds exactly one current entry. The plan's slots each name one
+# depiction — a view, an expression, a state — and selection feeds a
+# slot's entries wholesale (assemble_refs: "pool order within a slot"),
+# so two current entries in one slot would both be fed as *the* picture
+# of that depiction. Plurality lives in the loose pool and across slots,
+# never inside one slot. Every verb that seats an entry in a slot
+# (add_ref, place_ref, seed_ref's filing, approve_fill) therefore
+# supersedes the slot's previous current entries: they stay in the pool
+# as history — flagged, dated, with the writer and the replacing entry
+# named — and are never fed to a run.
+#
+# A design change is the moment a subject's design of record moves: its
+# design prose set to new words (the data layer calls note_design_change
+# from its set paths), or a primary reference — an identity entry —
+# superseded or replaced. The change is recorded on the record
+# (refs.design_changes) and stamps every other current entry as
+# predating it: a marker a consumer can see, never a deletion. The
+# subject also carries the store's soft dirty flag under the reason
+# below — the "might need a look" shape — refreshed to the latest
+# change's stamp, so a consumer reading the subject sees that it moved.
+
+DESIGN_DIRTY_REASON = "design changed"
+
+
+def _by_name(by: str | None) -> str:
+    """Who is writing, by the _sign rule: the caller's name, else the host's."""
+    return (by or "").strip() or who()
+
+
+def is_current(entry: dict) -> bool:
+    """A pool entry a run may be fed: one no newer entry has superseded."""
+    return not entry.get("superseded")
+
+
+def current_entries(doc: dict) -> list[dict]:
+    """The record's current pool entries, in pool order."""
+    return [e for e in _refs_of(doc)["pool"] if is_current(e)]
+
+
+def _seat(doc: dict, entry: dict, by: str | None) -> list[dict]:
+    """Seat an entry in its slot: the slot's other current entries are
+    marked superseded — the stamp, the writer, and this entry's path as
+    what replaced them. Returns the entries superseded. The seated
+    entry's own marks are cleared: being seated is the word that this
+    picture is the slot's now, so a picture deliberately placed back
+    into a slot is current again, whatever it predates."""
+    family, slot = entry.get("family"), entry.get("slot")
+    if not family or not slot:
+        return []
+    entry.pop("superseded", None)
+    entry.pop("predates_design", None)
+    stamp = now()
+    name = _by_name(by)
+    out: list[dict] = []
+    for other in _refs_of(doc)["pool"]:
+        if other is entry or not is_current(other):
+            continue
+        if other.get("family") == family and other.get("slot") == slot:
+            mark: dict = {"at": stamp, "replaced_by": str(entry.get("path") or "")}
+            if name:
+                mark["by"] = name
+            other["superseded"] = mark
+            out.append(other)
+    return out
+
+
+def note_design_change(doc: dict, what: str, detail: str, by: str | None = None,
+                       cause: dict | None = None) -> dict:
+    """Record a design change on a record being written (the caller saves).
+
+    Appends the change to refs.design_changes, stamps every other
+    current pool entry as predating it (the entry that caused the
+    change — the new primary picture — is of the new design and is not
+    stamped; superseded entries are history already), and raises the
+    subject's soft "design changed" flag with the change's stamp.
+    `what` is "prose" or "refs"; `detail` names what moved, in words.
+    Returns the change row."""
+    refs = _refs_of(doc)
+    stamp = now()
+    name = _by_name(by)
+    change: dict = {"at": stamp, "what": what, "detail": detail}
+    if name:
+        change["by"] = name
+    refs["design_changes"].append(change)
+    for entry in refs["pool"]:
+        if entry is cause or not is_current(entry):
+            continue
+        entry["predates_design"] = stamp
+    dirty = doc.setdefault("dirty", {"hard": [], "soft": []})
+    for flag in dirty["soft"]:
+        if flag.get("reason") == DESIGN_DIRTY_REASON and flag.get("source") == doc["id"]:
+            flag["at"] = stamp
+            break
+    else:
+        dirty["soft"].append({"reason": DESIGN_DIRTY_REASON, "source": doc["id"], "at": stamp})
+    return change
+
+
 # ---- reading: the computed tree ----------------------------------------------------
 
 def ref_tree(store: Store, type_id: str, subject_id: str) -> dict:
     """One subject's pool against its plan: the tree the Refs page shows.
 
     Every family that plans for the subject's type, its slots in order, each
-    slot's state — `filled` (entries sit in it), `awaiting` (a generated
+    slot's state — `filled` (a current entry sits in it), `awaiting` (a generated
     fill waits for the user's word), `gap` (a core slot, empty), `proposed`
     (an optional slot, empty: the plan proposes it, nothing is owed) — and
     the loose pool (entries placed nowhere, plus any entry whose placement
-    the current plan no longer knows). Each slot also carries its waiting
-    fills and its latest settled attempt, from the record's fill history.
-    Each entry says whether its file is there. Emptiness is computed here,
-    never stored, so the tree cannot drift from the pool it describes.
+    the current plan no longer knows). A slot holding only superseded
+    entries is empty the way a slot with nothing in it is: supersession is
+    history, not a filling. Each slot also carries its waiting fills, its
+    latest settled attempt (from the record's fill history) and its `stale`
+    list — the current entries that predate the latest design change, with
+    the change's stamp. Each entry says whether its file is there.
+    Emptiness is computed here, never stored, so the tree cannot drift
+    from the pool it describes.
     """
     doc = _doc(store, type_id, subject_id)
     refs = _refs_of(doc)
@@ -395,13 +508,18 @@ def ref_tree(store: Store, type_id: str, subject_id: str) -> dict:
         elif fill.get("state") in ("rejected", "failed", "unjudged"):
             attempts[key] = dict(fill)
     families = []
-    counts = {"pool": len(entries), "filled": 0, "gaps": 0, "proposed": 0, "awaiting": 0}
+    counts = {"pool": len(entries), "filled": 0, "gaps": 0, "proposed": 0, "awaiting": 0,
+              "stale": 0}
     for fam in families_for_type(load_families(store.game), type_id):
         slots = []
         for slot in fam.get("slots") or []:
             held = placed.pop((fam["id"], slot["id"]), [])
+            current = [e for e in held if is_current(e)]
+            stale = [{"path": e["path"], "since": e["predates_design"]}
+                     for e in current if e.get("predates_design")]
+            counts["stale"] += len(stale)
             key = (fam["id"], slot["id"])
-            if held:
+            if current:
                 state = "filled"
                 counts["filled"] += 1
             elif waiting.get(key):
@@ -415,7 +533,7 @@ def ref_tree(store: Store, type_id: str, subject_id: str) -> dict:
                 counts["proposed"] += 1
             slots.append({"id": slot["id"], "label": slot.get("label") or slot["id"],
                           "words": slot.get("words") or "", "core": bool(slot.get("core")),
-                          "state": state, "entries": held,
+                          "state": state, "entries": held, "stale": stale,
                           "fills": waiting.get(key, []), "attempt": attempts.get(key)})
         families.append({"id": fam["id"], "label": fam.get("label") or fam["id"],
                          "about": fam.get("about") or "", "slots": slots})
@@ -425,18 +543,24 @@ def ref_tree(store: Store, type_id: str, subject_id: str) -> dict:
         loose.extend(held)
     return {"subject": {"id": doc["id"], "type": doc["type"], "name": doc["name"]},
             "sample": refs.get("sample"), "families": families,
-            "loose": loose, "pool": entries, "counts": counts}
+            "loose": loose, "pool": entries, "counts": counts,
+            "design_changes": refs.get("design_changes") or []}
 
 
 # ---- selection: what one run is fed ------------------------------------------------
 
 def run_pool(store: Store, type_id: str, subject_id: str) -> list[dict]:
-    """The subject's pool as the run assembly reads it: every entry with its
-    record path, family/slot/source, the file on disk (absolute) and whether
-    it is there. Pool order is the record's order."""
+    """The subject's pool as the run assembly reads it: every **current**
+    entry with its record path, family/slot/source, the file on disk
+    (absolute) and whether it is there. Pool order is the record's order.
+    A superseded entry is pool history (#1100): it is left out here, so no
+    layer of the assembly — pick, association, Situation, default — can
+    feed a picture the subject has replaced."""
     doc = _doc(store, type_id, subject_id)
     out = []
     for entry in _refs_of(doc)["pool"]:
+        if not is_current(entry):
+            continue
         path = str(entry.get("path") or "")
         file = _abs(store, path)
         out.append({"path": path, "name": Path(path).name,
@@ -1257,6 +1381,12 @@ def add_ref(store: Store, type_id: str, subject_id: str, source,
     so the old bytes stay. `replace` writes the new bytes over that file
     instead and keeps the same pool entry (issue #1212). Nothing is
     written on a refusal.
+
+    A picture filed into an occupied slot takes the slot over (#1100):
+    the slot's previous current entry is marked superseded, and when the
+    slot is a primary (identity) one, the filing is a design change —
+    every other current ref is stamped as predating it. `replace` over
+    an identity entry is a design change the same way.
     """
     doc = _doc(store, type_id, subject_id)
     if source_kind not in SOURCES:
@@ -1293,6 +1423,17 @@ def add_ref(store: Store, type_id: str, subject_id: str, source,
                     raise ValueError(f"that picture is already in {subject_id}'s pool ({where}) — "
                                      f"place it instead of adding it again")
             shutil.copyfile(src, dest)
+            replaced = next((e for e in _refs_of(doc)["pool"]
+                             if e.get("path") == entry_path), None)
+            if replaced is not None and replaced.get("family") == "identity":
+                # The primary picture's bytes were replaced: the design
+                # moved under every other ref (#1100). The scan below
+                # would return the record untouched, so record it here.
+                note_design_change(doc, "refs",
+                                   f"the identity/{replaced.get('slot')} reference "
+                                   f"was replaced", by, cause=replaced)
+                _sign(doc, by)
+                return store.save(doc, propagate=False)
         elif not dest.exists():
             shutil.copyfile(src, dest)
         entry_path = _rel(store, dest)
@@ -1300,7 +1441,22 @@ def add_ref(store: Store, type_id: str, subject_id: str, source,
     for entry in refs["pool"]:
         if entry.get("path") == entry_path:
             if (entry.get("family"), entry.get("slot")) == (family, slot):
-                return doc  # already in the pool, where it was asked to sit
+                if is_current(entry):
+                    return doc  # already in the pool, where it was asked to sit
+                # A superseded picture filed again at its own slot takes
+                # the slot back (#1100): seat it, superseding the current
+                # occupant the way a fresh filing would.
+                if family is None:
+                    entry.pop("superseded", None)
+                    displaced = []
+                else:
+                    displaced = _seat(doc, entry, by)
+                if family == "identity" and displaced:
+                    note_design_change(doc, "refs",
+                                       f"the identity/{slot} reference was superseded",
+                                       by, cause=entry)
+                _sign(doc, by)
+                return store.save(doc, propagate=False)
             where = (f"in {entry['family']}/{entry['slot']}" if entry.get("family")
                      else "in the loose pool")
             raise ValueError(f"that picture is already in {subject_id}'s pool ({where}) — "
@@ -1310,6 +1466,12 @@ def add_ref(store: Store, type_id: str, subject_id: str, source,
         entry["family"] = family
         entry["slot"] = slot
     refs["pool"].append(entry)
+    if family is not None:
+        displaced = _seat(doc, entry, by)
+        if family == "identity" and displaced:
+            note_design_change(doc, "refs",
+                               f"the identity/{slot} reference was superseded",
+                               by, cause=entry)
     _sign(doc, by)
     return store.save(doc, propagate=False)
 
@@ -1321,7 +1483,12 @@ def place_ref(store: Store, type_id: str, subject_id: str, name: str,
 
     Manual assignment is the user's word over the system's: it is how a
     slot the plan left empty, or a generated fill (a later slice), gets the
-    picture the user actually means. Nothing else about the entry changes.
+    picture the user actually means. Seating a picture in an occupied slot
+    supersedes the slot's previous current entry (#1100) — the user's word
+    includes which picture is the slot's now — and seating one in an
+    identity slot over an occupant is a design change, the same as filing
+    a new primary there. A picture placed back into a slot it was
+    superseded out of is current again.
     """
     doc = _doc(store, type_id, subject_id)
     _check_placement(store.game, type_id, family, slot)
@@ -1332,6 +1499,11 @@ def place_ref(store: Store, type_id: str, subject_id: str, name: str,
     else:
         entry["family"] = family
         entry["slot"] = slot
+        displaced = _seat(doc, entry, by)
+        if family == "identity" and displaced:
+            note_design_change(doc, "refs",
+                               f"the identity/{slot} reference was superseded",
+                               by, cause=entry)
     _sign(doc, by)
     return store.save(doc, propagate=False)
 
@@ -1417,16 +1589,29 @@ def seed_ref(store: Store, type_id: str, subject_id: str, name: str,
     one entry the system will never propose replacing. A sample that sits
     loose is also filed into the identity family — the slot it depicts,
     the front by default — so the subject has an identity the moment it is
-    seeded; a sample already placed keeps its place.
+    seeded; a sample already placed keeps its place. Filing the sample
+    into an occupied identity slot supersedes the occupant (#1100), and a
+    superseded picture cannot be seeded at all: the sample is what the
+    subject is generated from, so seeding history would grow the subject
+    from a picture it has already replaced.
     """
     doc = _doc(store, type_id, subject_id)
     entry = _find_entry(doc, name)
+    if not is_current(entry):
+        mark = entry.get("superseded") or {}
+        raise ValueError(f"that picture was superseded by {mark.get('replaced_by')} — "
+                         f"seed the current picture, not the one it replaced")
     refs = _refs_of(doc)
     refs["sample"] = entry["path"]
     if not entry.get("family"):
         _check_placement(store.game, type_id, "identity", slot)
         entry["family"] = "identity"
         entry["slot"] = slot
+        displaced = _seat(doc, entry, by)
+        if displaced:
+            note_design_change(doc, "refs",
+                               f"the identity/{slot} reference was superseded",
+                               by, cause=entry)
     _sign(doc, by)
     return store.save(doc, propagate=False)
 
@@ -1682,7 +1867,11 @@ def fill_targets(store: Store, type_id: str, subject_id: str,
     silent). Filled slots and slots with a fill already waiting are
     passed over quietly by the sweep and answered with their reason
     when named — a second fill over a waiting one would spend
-    generation to ask the same question twice.
+    generation to ask the same question twice. The one filled slot the
+    sweep does offer is a **stale** one (#1100): its picture predates a
+    design change, so it is a regeneration need standing in a filled
+    slot, offered under the same worth rules as a gap, with the design
+    change named in its consumer words.
     """
     doc = _doc(store, type_id, subject_id)
     tree = ref_tree(store, type_id, subject_id)
@@ -1703,7 +1892,7 @@ def fill_targets(store: Store, type_id: str, subject_id: str,
         seen.add(key)
         row = rows[key]
         label = f"{family}/{slot}"
-        if row["state"] == "filled":
+        if row["state"] == "filled" and not row.get("stale"):
             if explicit:
                 skipped.append({"family": family, "slot": slot,
                                 "why": f"{label} is already filled"})
@@ -1721,6 +1910,9 @@ def fill_targets(store: Store, type_id: str, subject_id: str,
                                    f"({last.get('reason') or 'no reason recorded'}) — "
                                    f"name the slot to fill it again"})
             return
+        if row.get("stale"):
+            consumer = (f"{consumer}; the picture there predates the design "
+                        f"change of {row['stale'][0]['since']}")
         targets.append({"family": family, "slot": slot, "words": row["words"],
                         "core": row["core"], "consumer": consumer})
 
@@ -1831,7 +2023,11 @@ def approve_fill(store: Store, type_id: str, subject_id: str, name: str,
     """Approve one proposed fill into the pool: the picture becomes a pool
     entry in its slot, marked generated, with the picture it was made
     from as its provenance. The fill record stays, settled as approved,
-    so the slot keeps the story of how its picture arrived."""
+    so the slot keeps the story of how its picture arrived. Approving
+    into an occupied slot supersedes the slot's previous current entry
+    (#1100) — the approved picture is the slot's now — and over an
+    identity occupant that is a design change, like any primary
+    replacement."""
     doc = _doc(store, type_id, subject_id)
     fill = _find_proposed_fill(doc, name)
     _check_placement(store.game, type_id, fill["family"], fill["slot"])
@@ -1845,6 +2041,11 @@ def approve_fill(store: Store, type_id: str, subject_id: str, name: str,
     if fill.get("from"):
         entry["from"] = fill["from"]
     _refs_of(doc)["pool"].append(entry)
+    displaced = _seat(doc, entry, by)
+    if fill["family"] == "identity" and displaced:
+        note_design_change(doc, "refs",
+                           f"the identity/{fill['slot']} reference was superseded",
+                           by, cause=entry)
     fill["state"] = "approved"
     _sign(doc, by)
     return store.save(doc, propagate=False)
@@ -1875,8 +2076,12 @@ def ref_pool_problems(store: Store) -> list[str]:
 
     A pool entry naming a file that is not there is a problem — every run
     fed that ref would be fed a hole — and so is the same picture listed
-    twice in one pool. Records are read as written, so a subject whose
-    record cannot be loaded is still judged on what its pool claims.
+    twice in one pool. A slot holding two **current** entries is a
+    problem the same way (#1100): a slot holds one current picture, so a
+    record claiming two was written around the verbs — one of them
+    belongs marked superseded, or in the loose pool. Records are read as
+    written, so a subject whose record cannot be loaded is still judged
+    on what its pool claims.
     """
     out: list[str] = []
     for entry_row in store.list_subjects():
@@ -1888,6 +2093,7 @@ def ref_pool_problems(store: Store) -> list[str]:
         if not isinstance(refs, dict) or not isinstance(refs.get("pool"), list):
             continue
         seen: set[str] = set()
+        currents: dict[tuple[str, str], list[str]] = {}
         for entry in refs["pool"]:
             if not isinstance(entry, dict) or not isinstance(entry.get("path"), str):
                 continue
@@ -1897,6 +2103,14 @@ def ref_pool_problems(store: Store) -> list[str]:
             seen.add(path)
             if not _abs(store, path).is_file():
                 out.append(f"{doc['type']}/{doc['id']}: ref {path} names a file that is not there")
+            if entry.get("family") and entry.get("slot") and not entry.get("superseded"):
+                currents.setdefault((str(entry["family"]), str(entry["slot"])),
+                                    []).append(path)
+        for (family, slot), paths in sorted(currents.items()):
+            if len(paths) > 1:
+                out.append(f"{doc['type']}/{doc['id']}: {family}/{slot} holds more than one "
+                           f"current ref ({', '.join(paths)}) — a slot holds one current "
+                           f"picture; the rest belong superseded or loose")
     return out
 
 

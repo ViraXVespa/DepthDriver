@@ -53,7 +53,7 @@ class RecordShape(RefsBase):
     def test_new_records_start_with_an_empty_pool(self):
         refs = self.store.load("hero")["refs"]
         self.assertEqual(refs, {"pool": [], "ref_rules": [], "slots": [], "sample": None,
-                                "fills": []})
+                                "fills": [], "design_changes": []})
 
     def test_a_record_written_before_refs_heals_on_load(self):
         doc = self.store.load("hero")
