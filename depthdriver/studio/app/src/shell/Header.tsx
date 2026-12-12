@@ -267,8 +267,7 @@ function JobsIndicator() {
     return (
       <Link
         className={pill}
-        to={one ? "/job/$jobId" : "/jobs"}
-        params={one ? { jobId: one.id } : undefined}
+        to="/jobs"
         title={one ? one.cmd : `${active.length} jobs running`}
       >
         <span
