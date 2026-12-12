@@ -1,0 +1,95 @@
+"""Split out of smoke/cases.py (issue #961): entries 'zimage-turbo' to 'qwen3-vl-int8' of the _WORKFLOW_PURPOSE table (split by entries for the file cap; the aggregator in casepurposes_workflow.py merges the parts)."""
+from __future__ import annotations
+
+
+
+_WORKFLOW_PURPOSE_B = {
+    "zimage-turbo": ("This case proves the Z-Image Turbo workflow's composition "
+                     "control holds a generation to its control picture. It takes "
+                     "in the silhouette as the control and a description of the "
+                     "figure it draws; the result is right when the finished "
+                     "drawing keeps the control's pose and placement, and wrong "
+                     "when the figure's pose drifts from the control or the "
+                     "control is ignored."),
+    "zimage-turbo-edit": ("This case proves the Z-Image Turbo edit workflow makes "
+                          "exactly the one named change to the test card: the blue "
+                          "circle becomes yellow, and everything else on the card "
+                          "stays exactly as it was. It is wrong when the named "
+                          "change is missing, or when anything else moves, changes "
+                          "colour or is redrawn."),
+    "krea2-turbo-edit": ("This case proves Krea 2 Turbo's reference generation "
+                         "preserves the figure it is given while dressing it. It "
+                         "takes in the silhouette — one arm raised, the other "
+                         "lowered — and asks for that same figure wearing a long "
+                         "red cloak. The result is right when the figure is "
+                         "unchanged in pose, proportions and placement under the "
+                         "cloak; it is wrong when the pose or proportions change, "
+                         "or the cloak is missing."),
+    "sdxl": ("This case proves the SDXL still workflow follows the reference it is "
+             "steered by. It takes in the test card through IPAdapter and a prompt "
+             "naming the card's four shapes; the result is right when the picture "
+             "is those shapes in their colours on the green background, in the "
+             "reference's flat, bold manner. It is wrong when the reference is "
+             "ignored — a free invention in another manner — or the shapes or "
+             "colours differ from the card's."),
+    "sdxl-turbo": ("This case proves the SDXL Turbo still workflow follows the "
+                   "reference it is steered by, at turbo speed. It takes in the "
+                   "test card through IPAdapter and a prompt naming the card's "
+                   "four shapes; the result is right when the picture is those "
+                   "shapes in their colours, in the reference's flat, bold manner, "
+                   "and wrong when the reference is ignored or the shapes or "
+                   "colours differ from the card's."),
+    "sd15": ("This case proves the SD 1.5 still workflow follows the reference it "
+             "is steered by. It takes in the test card through IPAdapter and a "
+             "prompt naming the card's four shapes; the result is right when the "
+             "picture is those shapes in their colours on the green background, "
+             "in the reference's flat, bold manner. It is wrong when the reference "
+             "is ignored or the shapes or colours differ from the card's."),
+    "sdxl-edit": ("This case proves the SDXL edit workflow repaints the test card "
+                  "from a description of the card itself — these workflows "
+                  "describe their target instead of following an edit instruction. "
+                  "The card rides in both picture slots: the repaint's source, "
+                  "and in the second slot its IPAdapter steering reference, so "
+                  "the adapter chain the catalog advertises runs instead of "
+                  "being spliced out. The result is right when the picture is "
+                  "the described card: the four named shapes in their named "
+                  "colours on the green background, flat and clean. It is wrong "
+                  "when a shape, a colour or the background differs, or "
+                  "anything extra appears."),
+    "sd15-edit": ("This case proves the SD 1.5 edit workflow repaints the test "
+                  "card from a description of the card itself, at the size that "
+                  "model works at. The card rides in both picture slots: the "
+                  "repaint's source, and in the second slot its IPAdapter "
+                  "steering reference, so the adapter chain the catalog "
+                  "advertises runs instead of being spliced out. The result is "
+                  "right when the picture is the described card — the four named "
+                  "shapes in their named colours on the green background — and "
+                  "wrong when a shape, a colour or the background differs, or "
+                  "anything extra appears."),
+    "sd3-edit": ("This case proves the SD3 edit workflow repaints the test card "
+                 "from a description of the card itself. The result is right when "
+                 "the picture is the described card: the four named shapes in "
+                 "their named colours on the green background, flat and clean. It "
+                 "is wrong when a shape, a colour or the background differs, or "
+                 "anything extra appears."),
+    "sd3": ("This case proves the SD3 still workflow draws the named object from "
+            "words alone. It takes in the bottle prompt, and the result is right "
+            "when the picture is that bottle, centred on a plain white "
+            "background, and nothing else. It is wrong when the object is a "
+            "different one, is missing, or the picture carries extras."),
+    "proportion-fix": ("This case proves the proportion-fix workflow fills a "
+                       "masked centre with the plain background around it and "
+                       "nothing else. It takes in the test card with its centre "
+                       "masked out; the result is right when the card is whole "
+                       "again — the centre plain green, the four shapes "
+                       "untouched — and wrong when the fill invents content or "
+                       "disturbs a shape."),
+    "qwen3-vl-int8": ("This case proves the Qwen3 VL workflow can read a picture "
+                      "it is shown. It takes in the test card and the question "
+                      "below — which shapes and colours does it show — and the "
+                      "result is right when its one-sentence answer names the "
+                      "four shapes each with its own colour. It is wrong when it "
+                      "misnames a shape or a colour, pairs a shape with another "
+                      "shape's colour, or answers about a picture it was not "
+                      "shown."),
+}

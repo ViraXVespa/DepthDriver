@@ -300,10 +300,6 @@
     "bytes": 12669
   },
   {
-    "path": "depthdriver/smoke/cases.py",
-    "bytes": 182966
-  },
-  {
     "path": "depthdriver/smoke/cli.py",
     "bytes": 15264
   },
