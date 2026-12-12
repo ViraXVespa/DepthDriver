@@ -447,13 +447,14 @@ _KIND_SCENARIO = {
               "its colour and material, the count, and the setting — with nothing extra "
               "in the picture."),
     "multi-ref-still": ("A multi-reference generation test: the setup was given the prompt "
-                        "below and three reference pictures — a standing figure, a card of "
-                        "four flat shapes, and the same figure as a dark silhouette on a clear "
-                        "ground — and had to produce the picture the prompt describes from "
+                        "below and three reference pictures — the silhouette (a solid "
+                        "standing figure on a magenta ground), the card (four flat "
+                        "shapes), and the guide (the same figure drawn dark on a clear "
+                        "ground) — and had to produce the picture the prompt describes from "
                         "them. A successful result is one clear picture showing the figure "
                         "with the four named shapes arranged around it, the figure keeping "
-                        "the third reference's outline and pose, with nothing extra in the "
-                        "picture."),
+                        "the third reference's — the guide's — outline and pose, with "
+                        "nothing extra in the picture."),
     "edit": ("A picture-editing test: the setup was given the attached test card — a red "
              "square, a blue circle, a yellow triangle and a purple rectangle on a green "
              "background — and the instruction below. A successful result is the same "
@@ -779,12 +780,15 @@ _ACTION_SCENARIO = {
 _WORKFLOW_PURPOSE = {
     "klein-base-4b": ("This case proves that the Flux 2 Klein workflow's reference "
                       "pictures genuinely steer what it generates. It takes in three "
-                      "reference pictures — a standing figure, a card of four flat "
-                      "shapes (a red square, a blue circle, a yellow triangle and a "
-                      "purple rectangle), and the figure's guide drawing — and asks "
-                      "for that figure with the four shapes arranged around it. The "
-                      "result is right when it is visibly built from those references: "
-                      "the references' figure, with the named shapes around it. It is "
+                      "reference pictures — the silhouette (a solid standing figure "
+                      "on a magenta ground), the card of four flat shapes (a red "
+                      "square, a blue circle, a yellow triangle and a purple "
+                      "rectangle), and the guide (the same figure drawn dark on a "
+                      "clear ground) — and asks for that figure with the four shapes "
+                      "arranged around it, the figure keeping the guide's outline "
+                      "and pose. The result is right when it is visibly built from "
+                      "those references: the references' figure, keeping the guide's "
+                      "outline and pose, with the named shapes around it. It is "
                       "wrong when the picture could have come from the words alone — "
                       "a figure that is not the references' figure, the shapes missing "
                       "or invented — or when a reference slot was dropped on the way "
@@ -793,12 +797,15 @@ _WORKFLOW_PURPOSE = {
                       "multi-reference while feeding no references at all."),
     "krea2-turbo": ("This case proves that the Krea 2 Turbo workflow's reference "
                     "pictures genuinely steer what it generates. It takes in three "
-                    "reference pictures — a standing figure, a card of four flat "
-                    "shapes (a red square, a blue circle, a yellow triangle and a "
-                    "purple rectangle), and the figure's guide drawing — and asks "
-                    "for that figure with the four shapes arranged around it. The "
-                    "result is right when it is visibly built from those references: "
-                    "the references' figure, with the named shapes around it. It is "
+                    "reference pictures — the silhouette (a solid standing figure "
+                    "on a magenta ground), the card of four flat shapes (a red "
+                    "square, a blue circle, a yellow triangle and a purple "
+                    "rectangle), and the guide (the same figure drawn dark on a "
+                    "clear ground) — and asks for that figure with the four shapes "
+                    "arranged around it, the figure keeping the guide's outline "
+                    "and pose. The result is right when it is visibly built from "
+                    "those references: the references' figure, keeping the guide's "
+                    "outline and pose, with the named shapes around it. It is "
                     "wrong when the picture could have come from the words alone — "
                     "a figure that is not the references' figure, the shapes missing "
                     "or invented — or when a reference slot was dropped on the way "
@@ -926,8 +933,8 @@ def _workflow_case(w: dict, decl: dict, material: _FixtureMaterial | None = None
     kind = w["kind"]
     inputs = {i[3:] for i in w.get("inputs") or []}
     # Which fixture pictures the run feeds, by kind: a still is text-only (its
-    # base rigging); a multi-ref still gets the two references its ask
-    # needs; an edit works on the card; a multi-view mesh gets a
+    # base rigging); a multi-ref still gets the three references its ask
+    # names; an edit works on the card; a multi-view mesh gets a
     # genuinely different view per slot it declares (front, left, back,
     # right — the same figure drawn four ways, never one view four times);
     # a refine also gets a mesh of the same figure its picture shows; a
@@ -937,8 +944,8 @@ def _workflow_case(w: dict, decl: dict, material: _FixtureMaterial | None = None
     if kind in ("edit", "review"):
         pictures = ["card"]
     elif kind == "multi-ref-still":
-        # Three references, in slot order: the figure (DD:image), the
-        # card (DD:image2) and the guide (DD:image3) — the ask above
+        # Three references, in slot order: the silhouette (DD:image),
+        # the card (DD:image2) and the guide (DD:image3) — the ask above
         # enumerates all three. Production panel generation feeds cast
         # subject pictures into every slot the graph wires; the case
         # now exercises the third slot too, instead of leaving it empty
@@ -1106,7 +1113,8 @@ def _workflow_case(w: dict, decl: dict, material: _FixtureMaterial | None = None
     if kind == "multi-ref-still":
         # A multi-reference case's ask is an arrangement, not an item
         # ask: the standing figure from the first reference with the
-        # second reference's four named shapes arranged around it —
+        # second reference's four named shapes arranged around it, the
+        # figure keeping the third reference's outline and pose —
         # five subjects by design. The still-life lock the still cases
         # keep ("one clear subject … One object, centered, plain
         # background") contradicts it word for word — its "plain
