@@ -665,7 +665,7 @@ class McpCase(unittest.TestCase):
         conditional = {"diff", "pose-variant", "regions", "pixelgrid", "filter",
                        "style-profile"}
         writers = {"gridlines", "crop", "trim", "pad", "fit", "fit-like", "despeckle",
-                   "flip", "rotate", "scale", "alpha", "snap", "normal-map",
+                   "flip", "rotate", "scale", "alpha", "snap", "ladder", "hue-band", "normal-map",
                    "material-maps", "snap-seq", "colour-lock", "colour-fix", "unfake",
                    "majority-vote", "clean-lone", "outline", "shade-steps", "heatmap",
                    "overlay", "overlap", "onion", "group", "montage", "stack", "sheet",
