@@ -21,7 +21,8 @@ from depthdriver.core.store import Layout, Store
 from depthdriver.data import (dialog_problems, export_problems, find_mirrored_links,
                               image_field_problems, known_relations, load_relations,
                               load_streams, ref_pool_notes, ref_pool_problems,
-                              stored_link_fit, stored_pair_fit, stored_qualifier_fit,
+                              ref_primary_notes, stored_link_fit, stored_pair_fit,
+                              stored_qualifier_fit,
                               subject_reference_problems)
 from depthdriver.data.progression import load_progression, progression_problems
 from depthdriver.catalog import scenarios as scenarios_mod
@@ -150,6 +151,11 @@ def run_check(game, how: str = "") -> dict:
         for p in ref_pool_problems(store):
             problem(p)
         for n in ref_pool_notes(store):
+            note(n)
+        # Primary references (#1245): a subject with refs but none seated
+        # in the identity family is pool-only — a note here, at filing
+        # time, instead of a surprise at generation time.
+        for n in ref_primary_notes(store):
             note(n)
         # Image fields: the write path judges the value's shape (words
         # that name a picture); a named picture that is not there is this
