@@ -79,6 +79,61 @@ FILL_STATES = ("proposed", "approved", "rejected", "failed", "unjudged")
 
 
 # ---- families ------------------------------------------------------------------
+#
+# Validation has exactly two gates, one per direction. On read, the loaders
+# below are the gate: the shipped catalog is schema-checked in
+# `_shipped_families`, the game's own file in `_game_families_doc`, and
+# `_families_in_force` runs both once per read — no reader re-validates a
+# file another reader in the same call already checked. On write,
+# `validate_family` is the gate: one declaration, judged before it lands.
+# A family's own facts (its types exist, no slot twice) are `_check_family`,
+# shared by both gates.
+
+
+def _shipped_families() -> list[dict]:
+    """The shipped catalog's families, schema-checked (the read gate for
+    the catalog half of the families data)."""
+    shipped = catalog.ref_families()
+    problems = validate_schema(shipped, "ref-families", "the shipped reference families")
+    if problems:
+        raise ValueError("; ".join(problems))
+    return [dict(f) for f in shipped.get("families") or []]
+
+
+def _game_families_doc(game: Game) -> dict | None:
+    """The game's own `ref-families.yaml`, loaded and schema-checked, or
+    None when the game declares none. The one read gate for the game
+    half: every reader of the game's file comes through here."""
+    path = game.content / FAMILIES_FILE
+    if not path.is_file():
+        return None
+    doc = yamlio.load(path) or {}
+    problems = validate_schema(doc, "ref-families", FAMILIES_FILE)
+    if problems:
+        raise ValueError("; ".join(problems))
+    return doc
+
+
+def _families_in_force(game: Game) -> tuple[list[dict], set[str]]:
+    """One pass over both tiers: (the families in force, the ids the
+    game's own file declares). `load_families` returns the merge and
+    `families_with_origin` reads the origins off it, so the two never
+    validate the same file twice between them."""
+    families = _shipped_families()
+    own: set[str] = set()
+    doc = _game_families_doc(game)
+    if doc is not None:
+        for fam in doc.get("families") or []:
+            _check_family(game, fam)
+            own.add(fam["id"])
+            for i, old in enumerate(families):
+                if old["id"] == fam["id"]:
+                    families[i] = fam
+                    break
+            else:
+                families.append(fam)
+    return families, own
+
 
 def load_families(game: Game) -> dict:
     """The reference families in force: the shipped set, with the game's own
@@ -90,25 +145,7 @@ def load_families(game: Game) -> dict:
     (a shipped family naming a type this game never made simply plans
     nothing for it — the starter's types are a starting set, not a promise).
     """
-    shipped = catalog.ref_families()
-    problems = validate_schema(shipped, "ref-families", "the shipped reference families")
-    if problems:
-        raise ValueError("; ".join(problems))
-    families: list[dict] = [dict(f) for f in shipped.get("families") or []]
-    path = game.content / FAMILIES_FILE
-    if path.is_file():
-        doc = yamlio.load(path) or {}
-        problems = validate_schema(doc, "ref-families", FAMILIES_FILE)
-        if problems:
-            raise ValueError("; ".join(problems))
-        for fam in doc.get("families") or []:
-            _check_family(game, fam)
-            for i, old in enumerate(families):
-                if old["id"] == fam["id"]:
-                    families[i] = fam
-                    break
-            else:
-                families.append(fam)
+    families, _own = _families_in_force(game)
     return {"schema": FAMILIES_SCHEMA, "families": families}
 
 
@@ -156,13 +193,9 @@ def game_families(game: Game) -> list[dict]:
     """The families the game's own file declares, as written (empty when the
     game has no ref-families.yaml). Read raw — the merged reading is
     load_families; this is the editor's view of what the game itself says."""
-    path = game.content / FAMILIES_FILE
-    if not path.is_file():
+    doc = _game_families_doc(game)
+    if doc is None:
         return []
-    doc = yamlio.load(path) or {}
-    problems = validate_schema(doc, "ref-families", FAMILIES_FILE)
-    if problems:
-        raise ValueError("; ".join(problems))
     return [dict(f) for f in doc.get("families") or []]
 
 
@@ -171,10 +204,10 @@ def families_with_origin(game: Game) -> list[dict]:
     "shipped" (DepthDriver's catalog, untouched), "game" (the game's own
     invention), or "game-replaces" (the game's file replaces the shipped
     family of that id whole). The editor's and the survey's reading."""
-    own = {f["id"] for f in game_families(game)}
+    families, own = _families_in_force(game)
     shipped = {f["id"] for f in catalog.ref_families().get("families") or []}
     out = []
-    for fam in load_families(game)["families"]:
+    for fam in families:
         item = dict(fam)
         if fam["id"] in own:
             item["origin"] = "game-replaces" if fam["id"] in shipped else "game"
