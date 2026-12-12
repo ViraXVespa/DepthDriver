@@ -154,6 +154,7 @@ The longer references, which this page does not replace:
 | `feedback_report` | File one feedback report: what is wrong, and where. Not for listing reports, use feedback; not for marking a report seen, use feedback_seen. |
 | `feedback_seen` | Mark one feedback report seen. Not for filing a report, use feedback_report. |
 | `server_info` | What this server itself is: the DepthDriver version, the checkout its code loaded from, the branch that checkout stands on, whether it has uncommitted changes, how far it stands behind or ahead of origin/main, the interpreter it runs under, and whether that checkout has moved since the server started. Not for the game's status, use status; not for the game's data, use find or get. |
+| `orient` | The map of this server's tools: the families they fall into, how many tools each family holds, what each family is for, and every member's name — composed from the live registry, so it cannot drift from the tools actually served. Call it first when the surface is new to you. Not for the game's data, use find; not for what this server is, use server_info. |
 | `img_info` | size, content box, margins, dominant colours. Not for colours alone, use palette |
 | `img_probe` | the colour of a pixel at given coordinates |
 | `img_count` | count pixels near a colour or darker than a limit. Not for the colour at one pixel, use probe |
