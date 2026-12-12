@@ -1,0 +1,69 @@
+# This tree's prove ruleset: the selection the
+# `gameright prove prove` umbrella runs over this repo,
+# declared as data in the same subset shape as
+# design/routes.yaml. Declared 2026-12-12 (issue #914);
+# kept by hand from here.
+#
+# Each entry under `checks:` overrides the built-in default
+# for that check; an absent check (or an empty entry) keeps
+# its default. The settings are:
+#
+#   enabled: false   the check never runs under the umbrella
+#   when: [patterns] replaces the check's built-in trigger
+#                    with fnmatch path patterns over the
+#                    changed paths (* spans folders);
+#                    gd-load still also needs the umbrella's
+#                    --gates switch
+#   classes: [...]   the failure classes the check's
+#                    failures carry — drift (a derived
+#                    surface no longer matches its source),
+#                    claim (a doc's claim about itself
+#                    disagrees with its own record), stale
+#                    (a surface names a superseded or
+#                    retired thing); a failing check's
+#                    verdict line carries them
+#   limit: N         docs-size only: its byte limit for
+#                    this tree
+#   tiers:           docs-size only: named budgets by kind
+#                    of doc — each tier a mapping with its
+#                    own limit and the path patterns (when:)
+#                    claiming its docs; a doc is judged
+#                    under the first tier that claims it,
+#                    and the limit above judges the rest
+#                    (the default tier). Declaring tiers
+#                    makes docs-size a budget: it fails
+#                    while a doc stands over its tier
+#
+# This file declares the default selection — every check on
+# its built-in trigger, the default failure-class mapping —
+# with one deliberate extension: docs-size carries tiers, in
+# BOT.md's doc shape (the cutter constitution, protocol/
+# cutter.md). A topic door is held tighter than a sibling;
+# the design record (design/*.md) carries the hard stop
+# above both, because a design doc is a reference a reader
+# ingests whole, not a door they pass through. The standing
+# debt the tiers judge is recorded in
+# design/docs-baseline.json: recorded debt stands, a
+# baselined doc that grows fails, and a baselined doc that
+# shrinks fails as stale until the baseline is re-saved at
+# its smaller size — the baseline only ever moves down.
+checks:
+  contracts:
+    classes: [drift]
+  catalogs:
+    classes: [drift, stale]
+  load-graph:
+    classes: [claim, drift]
+  docs-size:
+    limit: 8000
+    tiers:
+      door:
+        limit: 4000
+        when: ["README.md", "design/README.md", "docs/INDEX.md", "docs/design/README.md", "docs/field-notes/README.md"]
+      spec:
+        limit: 12000
+        when: ["design/*.md"]
+  file-cap:
+  script-cap:
+  gd-load:
+  selftests:

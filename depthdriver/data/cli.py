@@ -1242,6 +1242,53 @@ def cmd_export_dataset(args) -> int:
     return 0
 
 
+def cmd_export_subject(args) -> int:
+    from pathlib import Path as _Path
+
+    from depthdriver.data.travel import export_subject
+    try:
+        type_id, subject_id = _split(args.subject)
+        out, report = export_subject(_store(args), type_id, subject_id,
+                                     _Path(args.out) if args.out else None)
+    except ValueError as exc:
+        print(f"{NAME}: {exc}")
+        return 1
+    if args.json:
+        print(json.dumps(report, indent=1))
+    else:
+        print(f"wrote {out} — {report['subject']} as a travel bundle "
+              f"({report['files']} file(s))")
+        for name in report["missing"]:
+            print(f"  named but not on disk, so not in the bundle: {name}")
+        for name in report["outside"]:
+            print(f"  named but outside the subject's folder, so not in the bundle: {name}")
+    return 0
+
+
+def cmd_import_subject(args) -> int:
+    from pathlib import Path as _Path
+
+    from depthdriver.data.travel import import_subject
+    try:
+        report = import_subject(_store(args), _Path(args.bundle))
+    except ValueError as exc:
+        print(f"{NAME}: {exc}")
+        return 1
+    if args.json:
+        print(json.dumps(report, indent=1))
+    else:
+        prov = report["provenance"]
+        print(f"imported {report['subject']} ({report['name']}) from "
+              f"{prov.get('source_project')} ({prov.get('source_game')})")
+        print(f"  files: {len(report['files_landed'])} landed, "
+              f"{len(report['files_already_there'])} already there")
+        for link in report["links_not_connected"]:
+            print(f"  link not connected: {link['rel']} to {link['id']} — no such subject here")
+        for other in report["pairs_not_connected"]:
+            print(f"  checked pair not connected: {other} — no such subject here")
+    return 0
+
+
 def add_parser(sub) -> None:
     s = sub.add_parser("data", help="read and write game data: create subjects, facets, tags and typed links")
     s.add_argument("--game", help="the game folder (default: this folder or its parents)")
@@ -1533,6 +1580,17 @@ def add_parser(sub) -> None:
     ds.add_argument("--game", default=argparse.SUPPRESS)
     ds.add_argument("--json", action="store_true", help="print the dataset manifest")
     ds.set_defaults(fn=cmd_export_dataset)
+    xs = d.add_parser("export-subject", help="export one subject as a portable bundle folder, for import into another project (its whole record and the files in its folder)")
+    xs.add_argument("subject", help="the subject, as type/id")
+    xs.add_argument("--out", help="the bundle folder (default: <subject>.subject in the export folder)")
+    xs.add_argument("--game", default=argparse.SUPPRESS)
+    xs.add_argument("--json", action="store_true", help="print the export report")
+    xs.set_defaults(fn=cmd_export_subject)
+    xi = d.add_parser("import-subject", help="import a subject bundle (from dd data export-subject) into this game: the subject lands whole, its links connect to the subjects this game holds, and the rest are named, never invented")
+    xi.add_argument("bundle", help="the bundle folder")
+    xi.add_argument("--game", default=argparse.SUPPRESS)
+    xi.add_argument("--json", action="store_true", help="print the import report")
+    xi.set_defaults(fn=cmd_import_subject)
     m = d.add_parser("migrate-store", help="copy every subject record and the marks between the files store and the SQLite store (the target must be empty)")
     m.add_argument("--to", choices=("files", "sqlite"), required=True, help="which store to copy into")
     m.add_argument("--game", default=argparse.SUPPRESS)

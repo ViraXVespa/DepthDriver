@@ -67,13 +67,53 @@ def _frames(frames) -> list[np.ndarray]:
     return out
 
 
-def _kmeans_oklab(samples: np.ndarray, k: int, seed: int = 0, rounds: int = 24) -> np.ndarray:
+PALETTE_BIN_CAP = 16384        # palette learning: most colours the k-means core iterates over
+_BIN_WIDTH = 0.02              # first OKLab histogram cell width tried by _binned_unique
+_BIN_GROWTH = 1.5              # cell-width growth per retry until the cap is met
+
+
+def _binned_unique(uniq: np.ndarray, counts: np.ndarray, cap: int):
+    """Reduce unique colours to at most ``cap`` weighted points, deterministically.
+
+    The points are grouped into OKLab histogram cells (the cell width starts
+    at _BIN_WIDTH and grows by _BIN_GROWTH until the cap is met, so the loop
+    always ends: at the widest cells only a handful of bins exist). Each cell
+    is represented by the exact weighted centroid of its colours, weighted by
+    their total count — jitter around one underlying colour, which is what
+    makes generated frames carry nearly as many unique colours as pixels,
+    collapses into a few cells, while the colour distribution the k-means
+    sees keeps every colour's mass. No randomness anywhere: same input, same
+    reduction, every run."""
+    width = _BIN_WIDTH
+    while True:
+        cells, inverse = np.unique(np.floor(uniq / width).astype(np.int64), axis=0, return_inverse=True)
+        if len(cells) <= cap or width >= 0.64:
+            break
+        width *= _BIN_GROWTH
+    weights = np.zeros(len(cells), dtype=np.float64)
+    np.add.at(weights, inverse, counts)
+    sums = np.zeros((len(cells), 3), dtype=np.float64)
+    np.add.at(sums, inverse, uniq * counts[:, None])
+    return sums / weights[:, None], weights
+
+
+def _kmeans_oklab(samples: np.ndarray, k: int, seed: int = 0, rounds: int = 24,
+                  bin_above: int | None = None) -> np.ndarray:
     """Deterministic k-means++ in OKLab over (N, 3) float samples -> (k, 3) centres.
 
     Adapted in shape from forge_palette.build_palette (MIT, see the module
     docstring): k-means++ seeding from a seeded generator, then Lloyd rounds
-    over the unique colours, weighted by how often each colour occurs."""
+    over the unique colours, weighted by how often each colour occurs.
+
+    With ``bin_above`` set, a unique-colour count above it is first reduced
+    to at most that many weighted points by _binned_unique: seeding and every
+    Lloyd round form (unique x k) distance matrices, so the cost scales with
+    the unique-colour count, and noisy frames carry ~1M of them (issue #990:
+    244.7 s to learn 48 colours from 40 frames). Callers that need the exact
+    computation leave it unset."""
     uniq, counts = np.unique(samples, axis=0, return_counts=True)
+    if bin_above is not None and len(uniq) > bin_above:
+        uniq, counts = _binned_unique(uniq, counts, bin_above)
     if len(uniq) <= k:
         return uniq.astype(np.float64)
     rng = np.random.default_rng(seed)
@@ -106,7 +146,8 @@ def build_shared_palette(frames, colors: int, seed: int = 0, alpha_min: int = 16
     px = np.concatenate([a[a[..., 3] >= alpha_min][:, :3] for a in arrs if (a[..., 3] >= alpha_min).any()])
     if len(px) == 0:
         raise ValueError("the frames have no visible pixels to learn a palette from")
-    centres = _kmeans_oklab(rgb_to_oklab(px).astype(np.float64), colors, seed=seed)
+    centres = _kmeans_oklab(rgb_to_oklab(px).astype(np.float64), colors, seed=seed,
+                            bin_above=PALETTE_BIN_CAP)
     return [tuple(int(v) for v in c) for c in oklab_to_rgb(centres)]
 
 
