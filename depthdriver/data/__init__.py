@@ -36,7 +36,7 @@ from depthdriver.core.store import ProjectedRecord, Store, _write
 from depthdriver.data.progression import export_progression, load_progression
 from depthdriver.data.refs import (  # noqa: F401  (the data layer's refs surface)
     FAMILIES_FILE, FAMILIES_SCHEMA, FILL_STATES, FILLS_DIR, PIC_EXTS, POOL_DIR,
-    SOURCES, WHEN_KEYS,
+    REF_EXTS, SOURCES, VID_EXTS, WHEN_KEYS,
     add_ref, add_ref_rule, all_associations, approve_fill, assemble_refs,
     association_entries, association_feed, association_words, associations_for_run,
     auto_accept_families, brick_ref_declaration, facet_ref_note,
