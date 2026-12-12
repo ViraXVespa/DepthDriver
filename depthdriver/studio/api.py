@@ -125,6 +125,7 @@ class Api:
             ("POST", rf"/subjects/{sid}/refs/lift", lambda q, body, sid: studio_ref_families.lift_facet(self.b, sid, body)),
             ("POST", rf"/subjects/{sid}/refs/rules", lambda q, body, sid: studio_ref_rules.save_rules(self.b, sid, body)),
             ("POST", rf"/subjects/{sid}/refs/rules/preview", lambda q, body, sid: studio_ref_rules.preview_rule(self.b, sid, body)),
+            ("GET", rf"/subjects/{sid}/refs/fill", lambda q, body, sid: studio_ref_fills.fill_status(self.b, sid)),
             ("POST", rf"/subjects/{sid}/refs/fill", lambda q, body, sid: studio_ref_fills.start_fill_run(self.b, sid, body)),
             ("POST", rf"/subjects/{sid}/refs/fill/cancel", lambda q, body, sid: studio_ref_fills.cancel_fill_run(self.b, sid)),
             ("POST", rf"/subjects/{sid}/refs/fill/approve", lambda q, body, sid: studio_ref_fills.approve(self.b, sid, body)),

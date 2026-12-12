@@ -9,7 +9,7 @@ the checks waits on its slot with its picture, and Approve / Reject are
 the two words that settle it — the same verbs the CLI and MCP carry.
 
 A run goes on a background thread, the way a benchmark batch does: the
-page starts it, follows its progress lines through the subject payload,
+page starts it, follows its progress lines through the fill-run status,
 and can cancel it. In practice mode the run still runs — the record,
 the checks machinery and the settle are all real — with the generation
 and the reviewing model faked the way practice fakes every model: the
@@ -45,6 +45,16 @@ def run_state(backend, subject_id: str) -> dict:
     state = _state(backend, subject_id)
     return {"running": state["running"], "lines": state["lines"][-30:],
             "error": state["error"], "report": state["report"]}
+
+
+def fill_status(backend, subject_id: str) -> dict:
+    """The small status the fills door polls while a run is in flight.
+
+    The subject is loaded so a missing id is the same 404 as the rest of
+    the door. The answer is the run — running, the recent lines, the
+    error, the report — and not the subject."""
+    backend._load(subject_id)
+    return run_state(backend, subject_id)
 
 
 def fills_payload(backend, doc: dict) -> dict:
@@ -94,7 +104,7 @@ def _practice_ask(picture, text):
 def start_fill_run(backend, subject_id: str, body: dict) -> dict:
     """Start a fill run for one subject on a background thread. A run
     already in flight for the subject refuses a second start; the page
-    follows progress through the subject payload's fills block."""
+    follows progress through the fill-run status."""
     import threading
 
     from depthdriver.comfy.client import ComfyCancelled
