@@ -275,11 +275,14 @@ def _refs_of(doc: dict) -> dict:
     dict is always here — the fallback is for records read raw."""
     refs = doc.get("refs")
     if not isinstance(refs, dict):
-        refs = doc["refs"] = {"pool": [], "ref_rules": [], "slots": [], "sample": None, "fills": []}
+        refs = doc["refs"] = {"pool": [], "ref_rules": [], "slots": [], "sample": None,
+                              "fills": [], "design_changes": []}
     if not isinstance(refs.get("pool"), list):
         refs["pool"] = []
     if not isinstance(refs.get("fills"), list):
         refs["fills"] = []
+    if not isinstance(refs.get("design_changes"), list):
+        refs["design_changes"] = []
     return refs
 
 
