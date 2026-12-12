@@ -18636,7 +18636,10 @@
           "mesh": null,
           "negative": null,
           "pictures": [
-            "card1024"
+            "card1024",
+            "silhouette",
+            "guide",
+            "view_left"
           ],
           "prompt": "Change the blue circle to a yellow circle. Keep the red square, the yellow triangle, the purple rectangle and the green background exactly as they are, and change nothing else."
         },
@@ -18673,7 +18676,7 @@
           ]
         },
         "proof_failed": false,
-        "purpose": "This case proves the Flux 3 Klein edit workflow makes the one named change to the test card \u2014 the blue circle becomes yellow \u2014 through a redraw: the setup redraws from the card as a reference, with its upsampler expanding the instruction first. The result is right when the card comes back recognisably the same card with exactly that change; it is wrong when the change is missing or the rest of the card is no longer itself.",
+        "purpose": "This case proves the Flux 3 Klein edit workflow makes the one named change to the test card \u2014 the blue circle becomes yellow \u2014 through a redraw: the setup redraws from the card as a reference, with its upsampler expanding the instruction first, and the figure's silhouette, guide render and profile ride in the extra reference slots the workflow declares, so the slots are exercised, not dropped. The result is right when the card comes back recognisably the same card with exactly that change; it is wrong when the change is missing or the rest of the card is no longer itself.",
         "review": null,
         "review_state": null,
         "skip": null,
@@ -18932,6 +18935,7 @@
           "mesh": null,
           "negative": "extra subject, crowd, collage, scenery, white background, text, letters, watermark, border, frame, blurry",
           "pictures": [
+            "card1024",
             "card1024"
           ],
           "prompt": "Flat vector shapes on a green background: a red square, a blue circle, a yellow triangle and a purple rectangle, bold flat colours, simple geometric shapes, clean edges, no shading, no text."
@@ -18969,7 +18973,7 @@
           ]
         },
         "proof_failed": false,
-        "purpose": "This case proves the SDXL edit workflow repaints the test card from a description of the card itself \u2014 these workflows describe their target instead of following an edit instruction. The result is right when the picture is the described card: the four named shapes in their named colours on the green background, flat and clean. It is wrong when a shape, a colour or the background differs, or anything extra appears.",
+        "purpose": "This case proves the SDXL edit workflow repaints the test card from a description of the card itself \u2014 these workflows describe their target instead of following an edit instruction. The card rides in both picture slots: the repaint's source, and in the second slot its IPAdapter steering reference, so the adapter chain the catalog advertises runs instead of being spliced out. The result is right when the picture is the described card: the four named shapes in their named colours on the green background, flat and clean. It is wrong when a shape, a colour or the background differs, or anything extra appears.",
         "review": null,
         "review_state": null,
         "skip": null,
@@ -19078,6 +19082,7 @@
           "mesh": null,
           "negative": "extra subject, crowd, collage, scenery, white background, text, letters, watermark, border, frame, blurry",
           "pictures": [
+            "card512",
             "card512"
           ],
           "prompt": "Flat vector shapes on a green background: a red square, a blue circle, a yellow triangle and a purple rectangle, bold flat colours, simple geometric shapes, clean edges, no shading, no text."
@@ -19115,7 +19120,7 @@
           ]
         },
         "proof_failed": false,
-        "purpose": "This case proves the SD 1.5 edit workflow repaints the test card from a description of the card itself, at the size that model works at. The result is right when the picture is the described card \u2014 the four named shapes in their named colours on the green background \u2014 and wrong when a shape, a colour or the background differs, or anything extra appears.",
+        "purpose": "This case proves the SD 1.5 edit workflow repaints the test card from a description of the card itself, at the size that model works at. The card rides in both picture slots: the repaint's source, and in the second slot its IPAdapter steering reference, so the adapter chain the catalog advertises runs instead of being spliced out. The result is right when the picture is the described card \u2014 the four named shapes in their named colours on the green background \u2014 and wrong when a shape, a colour or the background differs, or anything extra appears.",
         "review": null,
         "review_state": null,
         "skip": null,
