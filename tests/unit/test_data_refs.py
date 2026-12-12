@@ -503,6 +503,10 @@ class Assembly(RefsBase):
                             pick=["grin.png"], room=2)
         self.assertEqual(self.fed_names(out), [("grin.png", "pick"), ("front.png", "default")])
         self.assertEqual([e["name"] for e in out["dropped"]], ["side.png", "look.png"])
+        self.assertEqual(out["warnings"], [
+            "side.png was left out of this run — the workflow takes 2 reference picture(s)",
+            "look.png was left out of this run — the workflow takes 2 reference picture(s)",
+        ])
 
     def test_the_refusal_when_pick_and_identity_alone_outnumber_the_room(self):
         self.seed_pool()
@@ -544,6 +548,11 @@ class Assembly(RefsBase):
         self.seed_pool()
         with self.assertRaisesRegex(ValueError, "nothing to leave out"):
             assemble_refs(self.store, "hero", "hero", [], drop=["loose.png"])
+
+    def test_a_bogus_name_beside_a_real_drop_name_refuses(self):
+        self.seed_pool()
+        with self.assertRaisesRegex(ValueError, "no ref 'bogus.png'"):
+            assemble_refs(self.store, "hero", "hero", [], drop=["front.png", "bogus.png"])
 
 
 class RulesBase(Assembly):

@@ -11,8 +11,9 @@ a game repo), so a cloned repo cannot enable its own code:
 
                  A leftover ``[ops] folder = true`` in the game's depthdriver.toml is ignored; ``dd check`` and
                  ``dd doctor`` say so.
-  packages       a package that registers an entry point in the group ``depthdriver.ops`` is loaded only for the op
-                 ids listed in the host file:
+  packages       a package that registers an entry point in the group ``depthdriver.ops`` admits only the op
+                 ids listed in the host file (an entry point's name is not an op id; every op it provides
+                 that is not listed is skipped with a note):
 
                      [ops]
                      allow = ["my_op_id"]
@@ -63,6 +64,10 @@ def _take(ops_list, source: str, found: dict[str, Op], notes: list[str], label: 
         if op.id in builtin or op.id in found:
             notes.append(f"{label}: op {op.id!r} skipped, the id is already used")
             continue
+        bad = core.check_op(op)
+        if bad is not None:
+            notes.append(f"{label}: op {op.id!r} skipped, {bad}")
+            continue
         op.source = source
         found[op.id] = op
 
@@ -96,16 +101,20 @@ def load_packages(allow: list[str], notes: list[str]) -> dict[str, Op]:
     except TypeError:  # pragma: no cover - older importlib.metadata
         eps = metadata.entry_points().get(GROUP, [])
     for ep in eps:
-        if ep.name not in allow:
-            notes.append(f"package op {ep.name!r} found but not allowed (add it to [ops] allow in the host file)")
-            continue
         try:
             obj = ep.load()
         except Exception as e:
             notes.append(f"package op {ep.name}: did not load ({e.__class__.__name__}: {e})")
             continue
         ops_list = obj() if callable(obj) and not isinstance(obj, Op) else obj
-        _take(ops_list if isinstance(ops_list, (list, tuple)) else [ops_list], f"package ({ep.value})", found, notes, f"package op {ep.name}")
+        items = ops_list if isinstance(ops_list, (list, tuple)) else [ops_list]
+        kept = []
+        for item in items:
+            if isinstance(item, Op) and item.id not in allow:
+                notes.append(f"package op {ep.name}: op {item.id!r} skipped, not in [ops] allow in the host file")
+                continue
+            kept.append(item)
+        _take(kept, f"package ({ep.value})", found, notes, f"package op {ep.name}")
     return found
 
 

@@ -65,8 +65,14 @@ def root(ledger_file: Path | None = None) -> Path:
 
 def case_key(case_id: str) -> str:
     """A case id as a folder name: `workflow:klein-base-4b` becomes
-    `workflow--klein-base-4b`. Anything outside the id alphabet becomes a dash."""
-    return re.sub(r"[^a-z0-9._-]+", "-", case_id.replace(":", "--").lower()).strip("-") or "case"
+    `workflow--klein-base-4b`. Anything outside the id alphabet becomes a dash.
+    `.` and `..` would step out of the store, so they fall back to `case`,
+    the same default an empty result already uses. `..-x` is one component
+    and stays."""
+    key = re.sub(r"[^a-z0-9._-]+", "-", case_id.replace(":", "--").lower()).strip("-")
+    if key in ("", ".", ".."):
+        return "case"
+    return key
 
 
 def kind_of(name: str) -> str:
@@ -237,19 +243,38 @@ def preview_file_url(ref: dict) -> str | None:
     return "/api/studio/smoke-preview?" + urlencode({"case": parts[1], "slot": parts[2], "name": parts[3]})
 
 
+def _check_key(key: str) -> None:
+    """A caller-named case key, checked as a bare folder name — the bench
+    store checks every one of its path parts this way, and the smoke
+    store's key is the one part its callers control outright (it arrives
+    as a query parameter). A key carrying a separator, a step out, or an
+    absolute path is refused before any path is built from it."""
+    if not key or key != Path(key).name or key in (".", ".."):
+        raise ValueError("bad path part")
+
+
 def preview_cache_path(key: str, slot: str, name: str, fingerprint: str,
                        ledger_file: Path | None = None) -> Path:
     """Where a kept mesh's preview copy is cached: beside the kept store,
     under its case and slot, named for the source file and the
     fingerprint of the source it was built from — a replaced run's
-    preview never serves for its successor."""
+    preview never serves for its successor. The parts are checked the
+    way resolve() checks them: this path is WRITTEN to, so a key that
+    stepped out of the store would put the copy outside it."""
+    _check_key(key)
+    if slot not in SLOTS:
+        raise ValueError(f"no smoke slot {slot!r}")
+    if not name or name != Path(name).name or name in (".", ".."):
+        raise ValueError("bad file name")
     return root(ledger_file) / PREVIEW_DIR / key / slot / f"{Path(name).stem}.{fingerprint}.glb"
 
 
 def resolve(key: str, slot: str, name: str, ledger_file: Path | None = None) -> Path:
     """Serve one kept file, named by its parts. Every part is checked: the
-    slot is one of ours, the name is a bare file name, and the result stays
-    inside the case's slot folder. Raises ValueError in plain words."""
+    key is a bare folder name, the slot is one of ours, the name is a bare
+    file name, and the result stays inside the case's slot folder.
+    Raises ValueError in plain words."""
+    _check_key(key)
     if slot not in SLOTS:
         raise ValueError(f"no smoke slot {slot!r}")
     if not name or name != Path(name).name or name in (".", ".."):

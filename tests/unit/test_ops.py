@@ -385,6 +385,19 @@ class ThirdParty(GameCase):
         self.assertIn("not an Op", text)
         self.assertNotIn("never loaded", text)
 
+    def test_a_plugin_op_that_breaks_the_registry_invariants_is_reported_and_skipped(self):
+        self.write("depthdriver/ops/sideways.py", PLUGIN.replace('id="my-grey"', 'id="my-sideways"').replace('params=()', 'params=(), takes="sideways"'))
+        self.write("depthdriver/ops/badkind.py", PLUGIN.replace('id="my-grey"', 'id="my-bad-kind"').replace('params=()', 'params=(Param("speed", "sideways"),)'))
+        notes: list = []
+        found = ops.available_ops(self.game(), self.host_on(), notes)
+        self.assertNotIn("my-sideways", found)
+        self.assertNotIn("my-bad-kind", found)
+        text = "\n".join(notes)
+        self.assertIn("my-sideways", text)
+        self.assertIn("takes is one of", text)
+        self.assertIn("my-bad-kind", text)
+        self.assertIn("unknown kind sideways", text)
+
     def test_package_ops_need_an_allow_list_entry(self):
         op = core.Op(id="pkg-op", label="Pkg", about="From a package.", group="Mine", run=lambda ctx, im, **kw: im)
         ep = mock.Mock()
@@ -393,12 +406,24 @@ class ThirdParty(GameCase):
         with mock.patch.object(plugins.metadata, "entry_points", return_value=[ep]):
             notes: list = []
             self.assertNotIn("pkg-op", ops.available_ops(None, {}, notes))
-            ep.load.assert_not_called()                              # not even imported when not allowed
+            ep.load.assert_not_called()                              # an empty allow list consults nothing
             self.assertNotIn("pkg-op", ops.available_ops(None, {"ops": {"allow": ["other"]}}, notes))
-            ep.load.assert_not_called()
-            self.assertIn("not allowed", "\n".join(notes))
+            self.assertIn("not in [ops] allow", "\n".join(notes))
             self.assertIn("pkg-op", ops.available_ops(None, {"ops": {"allow": ["pkg-op"]}}, notes))
             self.assertEqual(ops.available_ops(None, {"ops": {"allow": ["pkg-op"]}}, [])["pkg-op"].source, "package (some_pkg:OPS)")
+
+    def test_package_allow_list_matches_op_ids_not_entry_point_names(self):
+        mine = core.Op(id="pkg-op", label="Pkg", about="From a package.", group="Mine", run=lambda ctx, im, **kw: im)
+        extra = core.Op(id="pkg-extra", label="Extra", about="Ships alongside.", group="Mine", run=lambda ctx, im, **kw: im)
+        ep = mock.Mock()
+        ep.name, ep.value = "some-package", "some_pkg:OPS"           # the entry point's name is neither op's id
+        ep.load.return_value = [mine, extra]
+        with mock.patch.object(plugins.metadata, "entry_points", return_value=[ep]):
+            notes: list = []
+            found = ops.available_ops(None, {"ops": {"allow": ["pkg-op"]}}, notes)
+            self.assertIn("pkg-op", found)                           # listed by op id, admitted despite the name
+            self.assertNotIn("pkg-extra", found)                     # its unlisted sibling is not admitted with it
+            self.assertIn("pkg-extra", "\n".join(notes))
 
     def test_the_config_and_host_schemas_know_the_switches(self):
         cfg = load_game(self.root).config

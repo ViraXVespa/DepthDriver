@@ -20,6 +20,35 @@ from tests.helpers import REPO
 needs_ffmpeg = unittest.skipUnless(clip.have_ffmpeg(), "ffmpeg not installed")
 
 
+class CheckLimits(unittest.TestCase):
+    """The five named limits, including the frame rate. No ffmpeg: the checker
+    reads a measurement dict the way export's info() builds one."""
+
+    def test_a_rate_over_each_target_cap_is_named(self):
+        gif = edit.check_limits(
+            {"w": 100, "h": 100, "sec": 1, "mb": 1, "fps": 30}, edit.TARGETS["gif"])
+        self.assertIn("faster than 15 fps", gif)
+        x = edit.check_limits(
+            {"w": 100, "h": 100, "sec": 1, "mb": 1, "fps": 120}, edit.TARGETS["x"])
+        self.assertIn("faster than 60 fps", x)
+
+    def test_a_rate_at_the_cap_is_not_over(self):
+        self.assertEqual(
+            edit.check_limits(
+                {"w": 100, "h": 100, "sec": 1, "mb": 1, "fps": 15}, edit.TARGETS["gif"]),
+            [])
+        self.assertEqual(
+            edit.check_limits(
+                {"w": 100, "h": 100, "sec": 1, "mb": 1, "fps": 60}, edit.TARGETS["x"]),
+            [])
+
+    def test_other_limits_still_name_when_no_rate_was_measured(self):
+        named = edit.check_limits(
+            {"w": 2000, "h": 100, "sec": 200, "mb": 600}, edit.TARGETS["x"])
+        self.assertTrue(any("wider" in line for line in named))
+        self.assertFalse(any("fps" in line for line in named))
+
+
 def make_clip(path: Path, size="160x90", sec=2, rate=12, src="testsrc2") -> Path:
     clip.run(["-f", "lavfi", "-i", f"{src}=size={size}:rate={rate}:duration={sec}", "-pix_fmt", "yuv420p", "-c:v", "libx264", str(path)])
     return path
@@ -65,6 +94,12 @@ class Clips(unittest.TestCase):
         self.assertAlmostEqual(edit.info(fade)["sec"], 3.5, delta=0.3)
         big = make_clip(self.dir / "big.mp4", size="320x180")
         self.assertEqual(edit.info(edit.join([self.a, big], self.dir / "jm.mp4"))["w"], 160)    # sizes are matched to the first
+
+    def test_a_last_clip_shorter_than_the_fade_refuses(self):
+        short = make_clip(self.dir / "short.mp4", sec=0.3)
+        with self.assertRaisesRegex(ValueError, "shorter than clip 2"):
+            edit.join([self.a, short], self.dir / "bad.mp4", fade=1.0)
+        self.assertFalse((self.dir / "bad.mp4").exists())
 
     def test_join_manifest_arithmetic_and_verify(self):
         c = make_clip(self.dir / "c.mp4", sec=3)

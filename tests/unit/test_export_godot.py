@@ -51,6 +51,10 @@ class Write(unittest.TestCase):
         self.assertIn("terrain_set_0/mode = 1", text)
         self.assertIn("3:3/0/terrains_peering_bit/bottom_left_corner = 1", text)
         self.assertIn('terrain_set_0/terrain_1/name = "dirt"', text)
+        quoted = T.tres("wang-corner-16", texture="res://atlas.png", size=16,
+                        first='say "hi"', second="dirt\nmud")
+        self.assertIn('terrain_set_0/terrain_0/name = "say \\"hi\\""', quoted)
+        self.assertIn('terrain_set_0/terrain_1/name = "dirt\\nmud"', quoted)
 
     def test_missing_tile_fails(self):
         with self.assertRaisesRegex(ValueError, "missing"):
