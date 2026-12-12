@@ -651,7 +651,251 @@ def _measure_splice(path, cs: float, ce: float, lo: float, hi: float, fps: float
     return min(cands, key=lambda iv: abs(iv[0] - cs) + abs(iv[1] - ce))
 
 
-def verify_join(path, manifest=None, tol: float = VERIFY_TOL) -> dict:
+# ---------------------------------------------------------------- the frames at a join, against their sources
+# The splice measure above reads a boundary's place off the clip's own frame-to-frame change; it never
+# compares a frame's content with the part it claims to come from, so a join whose parts were swapped
+# for different content of the same lengths — splices in the right places, wrong pictures — verified
+# green. The Video B production's join verification (issue #1091: stage_exitverify in the finale build,
+# and the join sampling in the composition records) proved a join the other way, off the frames
+# themselves, and it is ported here in three measures. (1) Classification: at a boundary the manifest
+# claims is a plain cut, every frame in a window around it is classified against the previous part's
+# last frame and the next part's first frame — the two frames the cut stands between — and a frame
+# that is far from BOTH is neither side's frame: a blend or a foreign frame at a cut that claims to be
+# plain. (2) Source diffs: the window's frames, the clip's first frame and its last are each diffed
+# against the source frame they claim to be (mean abs diff, and the share of pixels off by more than
+# 8), the join samples of the production table. (3) The exit contract: when the caller names the
+# expected exit frame — the frame a downstream build was made against — the clip's last frame must
+# match it pixel for pixel, max diff 0, so a swapped tail segment cannot drift what follows.
+# A diff sample fails when it is over FRAME_NOISE *and* over the source's own frame-to-frame change
+# at that place: a re-encode through the join is not free (measured on this repo's joins: plain joins
+# run to a mean of about 1.5 on patterned content, crossfade joins to about 4.5, the extra pass the
+# blend chain makes), and the production table judged its one large sample the same way — the frame
+# matched its source an order of magnitude closer than either of the source's neighbours. A sample
+# under either yardstick is at encode-noise level; a swap of near-identical content is under both,
+# and is this measure's stated limit, not a pass it hides. Classification carries its own limit: a
+# side whose frames change by more than CLASSIFY_TOL across the window cannot be stood for by its
+# boundary frame, so that boundary's classification is reported unmeasured, in the splice measure's
+# grain — never silently passed as measured. Frames are decoded in order and counted off the decoder
+# (the seqextract discipline), each source presented as the join presents it — the join's own
+# normalisation of size, padding and rate — so an index in the joined clip names the source frame
+# the join took there.
+
+FRAME_NOISE = 4.0  # a mean abs diff a re-encode through the join can explain on its own; a sample must also beat the source's own frame-to-frame change to fail (see above)
+CLASSIFY_TOL = 12.0  # the production exit verify's bound: a frame further than this from both sides' boundary frames is neither side's frame
+BOUNDARY_WINDOW = 0.4  # seconds of frames examined either side of a boundary (the production exit verify's window)
+
+
+def _decode_frames(path, keep: set, vf: str | None = None, tail: int = 0) -> tuple[dict, int, object]:
+    """Decode a clip's frames in order, counting them off the decoder (never a frame-counting filter),
+    and retain the frames whose indexes are in `keep`, plus a rolling tail of the last `tail` frames.
+    Returns ({index: frame}, frame count, last frame or None). Frames are int32 RGB arrays at the
+    size `vf` leaves them (the caller keeps every side at one size); with no `vf` the frames are the
+    file's own. A decode that ends mid-frame is a ClipError, as in seqextract."""
+    got = info(path)
+    w, h = got["w"], got["h"]
+    fsz = w * h * 3
+    frames: dict[int, np.ndarray] = {}
+    rolling: dict[int, np.ndarray] = {}
+    last = None
+    n = 0
+    leftover = 0
+    args = [ffmpeg_path(), "-hide_banner", "-loglevel", "error", "-i", str(path), "-vsync", "0"]
+    if vf:
+        args += ["-vf", vf]
+    args += ["-f", "rawvideo", "-pix_fmt", "rgb24", "-"]
+    with tempfile.TemporaryFile() as errlog:
+        p = subprocess.Popen(args, stdout=subprocess.PIPE, stderr=errlog)
+        try:
+            while True:
+                buf = p.stdout.read(fsz)
+                if len(buf) < fsz:
+                    leftover = len(buf)
+                    break
+                frame = np.frombuffer(buf, dtype=np.uint8).reshape(h, w, 3).astype(np.int32)
+                if n in keep:
+                    frames[n] = frame
+                if tail:
+                    rolling[n] = frame
+                    rolling.pop(n - tail, None)
+                last = frame
+                n += 1
+        finally:
+            p.stdout.close()
+            p.wait()
+        if leftover:
+            raise ClipError(f"cannot decode {path} to check its frames: the decode ended mid-frame "
+                            f"after {n} frames — the file is truncated, or its frames change size "
+                            f"after the first frame's {w}x{h}")
+        if p.returncode != 0:
+            errlog.seek(0)
+            tail_txt = errlog.read().decode("utf-8", "replace").strip().splitlines()
+            raise ClipError(f"cannot decode {path} to check its frames: {(tail_txt or ['ffmpeg failed'])[-1]}")
+    frames.update(rolling)
+    return frames, n, last
+
+
+def _presented(path, w: int, h: int, fps: float, half: int) -> tuple[dict, int]:
+    """A join part's frames as the join presents them — the join's own normalisation (fitted to the
+    output size, padded, at the output rate) — retaining the first `half`+1 and the last `half`+1
+    indexes, the frames a boundary check reads. Returns ({index: frame}, presented frame count)."""
+    vf = (f"scale={w}:{h}:force_original_aspect_ratio=decrease,pad={w}:{h}:(ow-iw)/2:(oh-ih)/2,"
+          f"setsar=1,fps={fps},format=rgb24")
+    frames, n, _ = _decode_frames(path, set(range(half + 1)), vf=vf, tail=half + 1)
+    return frames, n
+
+
+def _frame_diff(a, b) -> tuple[float, float]:
+    """(mean abs diff, share of pixels off by more than 8 in any channel) between two frames —
+    the two numbers the production join table recorded for every sample."""
+    d = np.abs(a - b)
+    return float(d.mean()), float((d.max(axis=2) > 8).mean() * 100.0)
+
+
+def _join_frame_checks(path, parts, splices, got, fade: float, window: float) -> dict:
+    """The frame-content checks of verify_join (see the section note): per boundary, the window
+    frames' source diffs and — at a claimed plain cut — their classification; plus the clip's first
+    and last frames against the first and last parts' sources. Returns the report's `samples` and
+    `boundaries`, with problems and notes keyed by part index for verify_join to fold in. A boundary
+    whose parts' sources are not both on disk is noted unchecked, not measured."""
+    fps = got["fps"]
+    w, h = got["w"], got["h"]
+    half = max(2, round(window * fps))
+    samples: list[dict] = []
+    boundaries: list[dict] = []
+    problems_by: dict[int, list[str]] = {}
+    notes_by: dict[int, list[str]] = {}
+
+    def name(i: int) -> str:
+        return f"part {parts[i].get('index', i + 1)} ({Path(str(parts[i].get('source', ''))).name})"
+
+    # The joined frames every check reads: frame 0, the last frame, and each boundary's window.
+    anchors: list[int] = []
+    for i in range(len(parts) - 1):
+        meas = splices.get(i)
+        if fade == 0 and meas and meas[0] == meas[1]:
+            anchors.append(round(meas[0] * fps))  # the cut the frames show: its first next-part frame
+        else:
+            anchors.append(round(float(parts[i + 1]["start"]) * fps))
+    keep: set[int] = {0}
+    for i, b in enumerate(anchors):
+        lo = round(float(parts[i + 1]["start"]) * fps) if fade else b
+        hi = round(float(parts[i]["end"]) * fps) if fade else b
+        keep.update(range(max(0, min(lo, b) - half), min(lo, b)))
+        keep.update(range(max(0, b), hi + half))
+    try:
+        joined, total_frames, last_frame = _decode_frames(path, keep, tail=1)
+    except ClipError:
+        joined, total_frames, last_frame = {}, 0, None
+
+    presented: dict[int, tuple[dict, int] | None] = {}
+
+    def part_frames(i: int):
+        if i not in presented:
+            src = Path(str(parts[i].get("source", "")))
+            if not src.is_file():
+                presented[i] = None
+            else:
+                try:
+                    presented[i] = _presented(src, w, h, fps, half)
+                except ClipError:
+                    presented[i] = None
+        return presented[i]
+
+    def sample(frame_idx: int, part_i: int, src_idx: int, frames: dict) -> None:
+        if frame_idx not in joined or src_idx not in frames:
+            return
+        mean, pct = _frame_diff(joined[frame_idx], frames[src_idx])
+        yard = 0.0
+        for m in (src_idx - 1, src_idx + 1):
+            if m in frames:
+                yard = max(yard, _frame_diff(frames[src_idx], frames[m])[0])
+        ok = not (mean > FRAME_NOISE and mean > yard)
+        samples.append({"frame": frame_idx, "part": parts[part_i].get("index", part_i + 1),
+                        "source_frame": src_idx, "mean": round(mean, 3), "pct_over_8": round(pct, 2),
+                        "ok": ok})
+        if not ok:
+            problems_by.setdefault(part_i, []).append(
+                f"frame {frame_idx} differs from its source frame {src_idx} by a mean of {round(mean, 2)} "
+                f"({round(pct, 2)}% of pixels off by more than 8) — over the encode-noise threshold of "
+                f"{FRAME_NOISE} and over the source's own frame-to-frame change of {round(yard, 2)} there; "
+                f"the frame in the clip is not the frame its part's source holds there")
+
+    if total_frames:
+        first = part_frames(0)
+        if first is not None:
+            sample(0, 0, 0, first[0])
+        lastp = part_frames(len(parts) - 1)
+        if lastp is not None and lastp[1]:
+            sample(total_frames - 1, len(parts) - 1, lastp[1] - 1, lastp[0])
+
+    for i in range(len(parts) - 1):
+        b = anchors[i]
+        entry: dict = {"after": parts[i].get("index", i + 1), "frame": b}
+        fa, fb = part_frames(i), part_frames(i + 1)
+        if fa is None or fb is None:
+            notes_by.setdefault(i, []).append(
+                "the frames at its boundary with the next part are unchecked — a part's source is not on disk")
+            entry["note"] = "a part's source is not on disk; the boundary's frames are unmeasured"
+            boundaries.append(entry)
+            continue
+        aframes, na = fa
+        bframes, nb = fb
+        a0 = round(float(parts[i]["start"]) * fps)
+        if fade:
+            a_from = max(a0, round(float(parts[i + 1]["start"]) * fps) - half)
+            a_to = round(float(parts[i + 1]["start"]) * fps)
+            b_from, b_to = round(float(parts[i]["end"]) * fps), round(float(parts[i]["end"]) * fps) + half
+        else:
+            a_from, a_to = max(a0, b - half), b
+            b_from, b_to = b, b + half
+        for k in range(a_from, a_to):
+            sample(k, i, k - a0, aframes)
+        for k in range(b_from, min(b_to, total_frames)):
+            sample(k, i + 1, k - b, bframes)
+        if fade:
+            entry["note"] = ("the boundary is a claimed crossfade; its frames are blends by claim, "
+                             "so no classification is read there — the frames either side are diffed "
+                             "against their sources above")
+        elif na and nb and (na - 1) in aframes and 0 in bframes:
+            ref_a, ref_b = aframes[na - 1], bframes[0]
+            far_a = aframes.get(max(0, na - half))
+            far_b = bframes.get(min(half - 1, nb - 1))
+            drift_a = _frame_diff(ref_a, far_a)[0] if far_a is not None else 0.0
+            drift_b = _frame_diff(ref_b, far_b)[0] if far_b is not None else 0.0
+            if drift_a > CLASSIFY_TOL or drift_b > CLASSIFY_TOL:
+                side = name(i) if drift_a > CLASSIFY_TOL else name(i + 1)
+                entry["note"] = (f"{side}'s frames change by {round(max(drift_a, drift_b), 2)} across the "
+                                 f"window — more than the {CLASSIFY_TOL} a boundary frame can stand for — "
+                                 f"so the classification at this boundary is unmeasured")
+                notes_by.setdefault(i, []).append(
+                    "the classification at its boundary with the next part is unmeasured: a side's frames "
+                    "move too fast across the window for its boundary frame to stand for them")
+            else:
+                rows, bad = [], []
+                for k in range(max(a0, b - half), min(total_frames, b + half)):
+                    if k not in joined:
+                        continue
+                    da, _ = _frame_diff(joined[k], ref_a)
+                    db, _ = _frame_diff(joined[k], ref_b)
+                    clean = min(da, db) <= CLASSIFY_TOL
+                    rows.append({"frame": k, "side": parts[i].get("index", i + 1) if da < db
+                                 else parts[i + 1].get("index", i + 2),
+                                 "diff_prev": round(da, 2), "diff_next": round(db, 2), "clean": clean})
+                    if not clean:
+                        bad.append(k)
+                        problems_by.setdefault(i, []).append(
+                            f"frame {k} at its boundary with the next part is neither side's frame: a mean "
+                            f"diff of {round(da, 2)} to {name(i)}'s last frame and {round(db, 2)} to "
+                            f"{name(i + 1)}'s first frame, both over the {CLASSIFY_TOL} a frame may differ "
+                            f"from a side it belongs to — a blend or a foreign frame at a cut the manifest "
+                            f"claims is plain")
+                entry["classification"] = {"frames": rows, "ok": not bad}
+        boundaries.append(entry)
+    return {"samples": samples, "boundaries": boundaries, "last_frame": last_frame,
+            "problems_by": problems_by, "notes_by": notes_by}
+
+
+def verify_join(path, manifest=None, tol: float = VERIFY_TOL, exit_frame=None, window: float = BOUNDARY_WINDOW) -> dict:
     """Check a joined clip against the manifest its join published. Re-probes the clip: its total against the
     manifest's, each part's span against its recorded length, each boundary against the recorded fade, the last
     part's end against the total, and — where a part's source is still on disk — the source's length against the
@@ -659,10 +903,15 @@ def verify_join(path, manifest=None, tol: float = VERIFY_TOL) -> dict:
     manifest's own arithmetic: the frames around every claimed boundary are decoded and the splice read off
     them (see _measure_splice), so a manifest that is self-consistent but wrong about the clip — a boundary
     moved, the total kept — fails, naming the part. A boundary whose splice the frames do not show is named
-    in the part's note as unmeasured. The soundtrack is checked too: a manifest that records audio fails a
-    clip whose audio stream is gone or does not run the full length (decode-verified), and a manifest that
-    records none fails a clip that has gained one. Returns a report dict; `ok` is False and `problems`
-    names every part that moved."""
+    in the part's note as unmeasured. The frames themselves are measured too, where the parts' sources are
+    on disk (see _join_frame_checks): the window frames at each boundary, the first frame and the last are
+    diffed against the source frames they claim to be, and at a claimed plain cut the window frames are
+    classified against the two sides' boundary frames — so a part swapped for different content of the same
+    length fails on its frames, not on its lengths. When `exit_frame` names an expected exit frame (an
+    image file), the clip's last frame is held to it under a max-diff-0 contract. The soundtrack is checked
+    too: a manifest that records audio fails a clip whose audio stream is gone or does not run the full
+    length (decode-verified), and a manifest that records none fails a clip that has gained one. Returns a
+    report dict; `ok` is False and `problems` names every part that moved."""
     path = Path(path)
     mpath = Path(manifest) if manifest else join_manifest_path(path)
     if not mpath.is_file():
@@ -692,6 +941,11 @@ def verify_join(path, manifest=None, tol: float = VERIFY_TOL) -> dict:
             others = [(claims[j + 1][0], claims[j][1]) for j in (i - 1, i + 1) if 0 <= j < len(parts) - 1]
             splices[i] = (_measure_splice(path, cs, ce, lo, hi, got["fps"], tol, others)
                           if hi - lo > 2 / got["fps"] else None)
+    # The frame-content checks, measured once against the parts' sources (see _join_frame_checks);
+    # their problems and notes fold into each part's entry in the loop below.
+    fchecks = (_join_frame_checks(path, parts, splices, got, fade, window)
+               if got["fps"] > 0 else {"samples": [], "boundaries": [], "last_frame": None,
+                                       "problems_by": {}, "notes_by": {}})
     checked = []
     for i, part in enumerate(parts):
         name = f"part {part.get('index', i + 1)} ({Path(str(part.get('source', ''))).name})"
@@ -741,6 +995,8 @@ def verify_join(path, manifest=None, tol: float = VERIFY_TOL) -> dict:
                     errs.append("the manifest recorded it as silent but its source carries audio now")
         else:
             notes.append("source not on disk; its length is unchecked")
+        errs += fchecks["problems_by"].get(i, [])
+        notes += fchecks["notes_by"].get(i, [])
         problems += [f"{name}: {e}" for e in errs]
         entry = {"index": part.get("index", i + 1), "source": part.get("source"), "start": part["start"],
                  "end": part["end"], "problems": errs, **({"note": "; ".join(notes)} if notes else {})}
@@ -749,6 +1005,37 @@ def verify_join(path, manifest=None, tol: float = VERIFY_TOL) -> dict:
         if mend is not None:
             entry["clip_end"] = round(mend, 3)
         checked.append(entry)
+    # The exit contract, when the caller names the expected exit frame: the clip's last frame must
+    # be that frame pixel for pixel (max diff 0), so a swapped tail cannot drift what a downstream
+    # build was made against. Unnamed, no contract is read — the last frame is still diffed against
+    # the last part's source above, at encode-noise level.
+    exit_res = None
+    if exit_frame is not None:
+        ep = Path(exit_frame)
+        exit_res = {"expected": str(ep), "ok": False}
+        if fchecks["last_frame"] is None:
+            exit_res["note"] = "the clip's frames could not be decoded; its exit frame is unmeasured"
+        elif not ep.is_file():
+            exit_res["note"] = "the expected exit frame is not on disk"
+            problems.append(f"the exit frame: the expected exit frame {ep} is not on disk")
+        else:
+            want = np.asarray(Image.open(ep).convert("RGB")).astype(np.int32)
+            lf = fchecks["last_frame"]
+            if want.shape != lf.shape:
+                exit_res["note"] = (f"the expected exit frame is {want.shape[1]}x{want.shape[0]}, "
+                                    f"the clip's frames are {lf.shape[1]}x{lf.shape[0]}")
+                problems.append(f"the exit frame: the expected exit frame is {want.shape[1]}x{want.shape[0]} "
+                                f"but the clip's frames are {lf.shape[1]}x{lf.shape[0]} — it cannot be "
+                                f"this clip's exit frame")
+            else:
+                d = np.abs(lf - want)
+                mx, mean = int(d.max()), float(d.mean())
+                exit_res.update({"max": mx, "mean": round(mean, 3), "ok": mx == 0})
+                if mx:
+                    problems.append(f"the exit frame: the clip's last frame differs from the expected exit "
+                                    f"frame {ep.name} by up to {mx} (mean {round(mean, 2)}); the contract is "
+                                    f"a max diff of 0 — what follows this clip was built against another "
+                                    f"exit frame")
     acct = data.get("audio")
     if acct is None:
         audio_res = {"state": "unrecorded",
@@ -774,6 +1061,8 @@ def verify_join(path, manifest=None, tol: float = VERIFY_TOL) -> dict:
         audio_res = {**acct, "problems": aerrs}
     return {"ok": not problems, "clip": str(path), "manifest": str(mpath), "tol": tol,
             "probed_sec": got["sec"], "manifest_sec": total, "parts": checked, "audio": audio_res,
+            "boundaries": fchecks["boundaries"], "samples": fchecks["samples"],
+            **({"exit": exit_res} if exit_res is not None else {}),
             "problems": problems}
 
 
