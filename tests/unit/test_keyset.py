@@ -8,7 +8,12 @@ smaller canvas so the guide checker's fit search stays cheap), and
 the master is taken both as a picture and as a landmark table — the
 interface the proportion gate itself consumes, so the loop inherits
 the landmark reader's accuracy as the reader improves (#1105)."""
+import io
+import tempfile
 import unittest
+from pathlib import Path
+from types import SimpleNamespace
+from unittest import mock
 
 from PIL import Image, ImageDraw
 
@@ -610,6 +615,58 @@ class Refusals(unittest.TestCase):
         with self.assertRaises(ValueError):
             keyset.generate_keyset(_poses(_figure()), master=_figure(),
                                    generate=lambda guide, pose, seed: None)
+
+
+def _png_bytes(image):
+    buf = io.BytesIO()
+    image.convert("RGBA").save(buf, format="PNG")
+    return buf.getvalue()
+
+
+class GuideRedrawFeed(unittest.TestCase):
+    """The production generator (`guide_redraw_generator`) feeds the
+    workflow a guide FILE from a folder that outlives the run —
+    `cmd_keyset` reuses the same runs folder verbatim on every
+    re-run. The file must hold *this* call's guide: a re-run with a
+    corrected guide (or a fixed master) under the same pose name and
+    form must draw over the new guide, never the cached file an
+    earlier run left behind (issue #1303). The fake workflow reads
+    the fed file's bytes at call time, so what the workflow would
+    have drawn over is exactly what is asserted."""
+
+    def _generate(self, folder, fed):
+        def fake_run(game, kind, **kw):
+            fed.append(Path(kw["images"][0]).read_bytes())
+            made = Path(kw["dest"]) / f"drawing-{len(fed)}.png"
+            Image.new("RGBA", (8, 8), (10, 20, 30, 255)).save(made)
+            return SimpleNamespace(dest=made)
+
+        generate = keyset.guide_redraw_generator(
+            None, folder=folder, type_id="figure", step="keys")
+        return generate, fake_run
+
+    def test_a_rerun_sends_this_runs_guide_not_the_cached_file(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            fed = []
+            generate, fake_run = self._generate(Path(tmp), fed)
+            first = Image.new("RGBA", (16, 16), (200, 30, 30, 255))
+            second = Image.new("RGBA", (16, 16), (30, 30, 200, 255))
+            with mock.patch("depthdriver.drivers.run.run", side_effect=fake_run):
+                generate(first, {"name": "strike"}, seed=1)
+                generate(second, {"name": "strike"}, seed=2)
+            self.assertEqual(fed, [_png_bytes(first), _png_bytes(second)])
+
+    def test_a_rerun_in_a_guide_form_sends_this_runs_guide(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            fed = []
+            generate, fake_run = self._generate(Path(tmp), fed)
+            pose = {"name": "strike", "attempt_guide_form": "silhouette"}
+            first = Image.new("RGBA", (16, 16), (200, 30, 30, 255))
+            second = Image.new("RGBA", (16, 16), (30, 30, 200, 255))
+            with mock.patch("depthdriver.drivers.run.run", side_effect=fake_run):
+                generate(first, pose, seed=1)
+                generate(second, pose, seed=2)
+            self.assertEqual(fed, [_png_bytes(first), _png_bytes(second)])
 
 
 if __name__ == "__main__":
