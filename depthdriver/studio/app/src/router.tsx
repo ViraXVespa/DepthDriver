@@ -36,7 +36,32 @@ const smokeRoute = createRoute({
   staticData: { title: "Smoke" },
 });
 
-const routeTree = rootRoute.addChildren([indexRoute, smokeRoute]);
+// The header's own controls live at these addresses (issue #939): the
+// jobs indicator and the feedback button point in-app from the start,
+// so they never eject the user into the old studio mid-production.
+// No surface owns them yet — NotBuilt answers in plain words — and the
+// surfaces take the same addresses over the steps they land (Jobs is
+// step 2, Feedback rides the utility band, step 6).
+const jobsRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/jobs",
+  component: NotBuilt,
+  staticData: { title: "Jobs" },
+});
+
+const feedbackRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/feedback",
+  component: NotBuilt,
+  staticData: { title: "Feedback" },
+});
+
+const routeTree = rootRoute.addChildren([
+  indexRoute,
+  smokeRoute,
+  jobsRoute,
+  feedbackRoute,
+]);
 
 export const router = createRouter({
   routeTree,
