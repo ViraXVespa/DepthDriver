@@ -14,6 +14,7 @@ from unittest import mock
 from PIL import Image
 
 from depthdriver.bench import measure, report as report_mod, runner, store as store_mod, suite
+from depthdriver.config.schema import validate as validate_schema
 from depthdriver.smoke import runner as smoke_runner
 
 
@@ -525,6 +526,43 @@ class ExitTests(unittest.TestCase):
         mixed = {"setups": {"a": {"make": {"runs": [{"verdict": "pass"}]},
                                   "tune": {"runs": [{"verdict": "error"}]}}}}
         self.assertTrue(batch_failed(mixed))
+
+
+class BenchmarksStoreSchema(unittest.TestCase):
+    """#1410: the benchmarks store document, through the real
+    validate() entry. The shared batch/run/task definitions are the
+    sizes store's twins (parity pinned in test_schema_parity.py);
+    benchmarks' own divergence — setups is required and holds task
+    records — is pinned here."""
+
+    TASK = {"runs": [{"verdict": "pass"}], "scores": {}}
+
+    def doc(self, batch):
+        return {"schema": "dd.benchmarks/1", "batches": [batch]}
+
+    def batch(self, **over):
+        batch = {"id": "b1", "at": "t", "fingerprint": "f", "seeds": [1],
+                 "setups": {"s": {"look": self.TASK}}}
+        batch.update(over)
+        return batch
+
+    def test_a_minimal_batch_is_accepted(self):
+        self.assertEqual(validate_schema(self.doc(self.batch()), "benchmarks"), [])
+
+    def test_an_unknown_verdict_is_refused(self):
+        task = {"runs": [{"verdict": "great"}], "scores": {}}
+        doc = self.doc(self.batch(setups={"s": {"look": task}}))
+        self.assertTrue(validate_schema(doc, "benchmarks"))
+
+    def test_a_batch_missing_fingerprint_is_refused(self):
+        batch = self.batch()
+        del batch["fingerprint"]
+        self.assertTrue(validate_schema(self.doc(batch), "benchmarks"))
+
+    def test_a_batch_without_setups_is_refused(self):
+        batch = self.batch()
+        del batch["setups"]
+        self.assertTrue(validate_schema(self.doc(batch), "benchmarks"))
 
 
 if __name__ == "__main__":
