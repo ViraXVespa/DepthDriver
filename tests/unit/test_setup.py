@@ -168,12 +168,31 @@ class PlanFiles(unittest.TestCase):
         self.assertTrue(all(r["source"]["gated"] for r in rows))
         self.assertTrue(all("krea" in r["source"]["page"] for r in rows))
 
+    def test_tile_workflows_record_the_qwen_image_sources(self):
+        # #1480: tile-seamless and wang-masked-edit list the same three
+        # Qwen Image files as qwen-int8. A plan that names only a tile
+        # workflow must download them, and the entries must match
+        # qwen-int8 so a mixed plan is not a source conflict.
+        qwen = {r["file"]: r for r in core.plan_files(["qwen-int8"], self.models)}
+        names = ["qwen_image_2.1_int8_convrot.safetensors",
+                 "qwen3vl_8b_int8_convrot.safetensors",
+                 "qwen_image_2.1_vae_bf16.safetensors"]
+        for wid in ("tile-seamless", "wang-masked-edit"):
+            rows = {r["file"]: r for r in core.plan_files([wid], self.models)}
+            for name in names:
+                self.assertEqual(rows[name]["source"], qwen[name]["source"], (wid, name))
+                self.assertIsNotNone(rows[name]["source"], (wid, name))
+        mixed = {r["file"]: r for r in core.plan_files(
+            ["tile-seamless", "wang-masked-edit", "qwen-int8", "qwen-int8-edit"], self.models)}
+        row = mixed["qwen_image_2.1_vae_bf16.safetensors"]
+        self.assertEqual(row["source"]["repo"], "Comfy-Org/Qwen-Image-2.1")
+        self.assertEqual(row["source_conflicts"], [])
+        self.assertEqual(set(row["workflows"]),
+                         {"tile-seamless", "wang-masked-edit", "qwen-int8", "qwen-int8-edit"})
+
     def test_recorded_source_beats_an_unrecorded_one_in_either_order(self):
-        # #1360: tile-seamless lists the three Qwen Image files with no
-        # download entry at all; qwen-int8 records full sources for the
-        # identical files. Whichever the plan visits first, the recorded
-        # source governs — a source-less listing never flips a downloadable
-        # file to "get it by hand".
+        # #1360, after #1480 recorded the same sources on tile-seamless:
+        # either visit order still yields that one source and no conflict.
         for ids in (["tile-seamless", "qwen-int8"], ["qwen-int8", "tile-seamless"]):
             rows = {r["file"]: r for r in core.plan_files(ids, self.models)}
             row = rows["qwen_image_2.1_vae_bf16.safetensors"]
