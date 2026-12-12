@@ -935,5 +935,35 @@ class ShippedSchemaKeywords(unittest.TestCase):
             self.assertTrue(used.isdisjoint({"if", "then", "else"}), path.name)
 
 
+class LoraEntrySchema(unittest.TestCase):
+    """#1409: the LoRA entry shape, through the real validate() entry
+    at all three sites it is declared: config's style block, config's
+    per-type style layer (both now $ref config's $defs/loras), and
+    the style pack schema (whose copy the parity test pins)."""
+
+    GOOD = [{"name": "hero.safetensors", "strength": 0.5}, {"name": "x"}]
+    BAD = [{"name": "a/b"}, {"name": "x", "strength": 1.5},
+           {"name": "x", "zzz": 1}]
+
+    def docs(self, loras):
+        return {
+            "config style": ({"schema": "dd.config/1", "name": "g",
+                              "style": {"loras": loras}}, "config"),
+            "config type layer": ({"schema": "dd.config/1", "name": "g",
+                                   "style": {"types": {"hero": {"loras": loras}}}}, "config"),
+            "style pack": ({"schema": "dd.style/1", "id": "p",
+                            "loras": loras}, "style"),
+        }
+
+    def test_good_entries_accepted_at_every_site(self):
+        for site, (doc, name) in self.docs(self.GOOD).items():
+            self.assertEqual(validate(doc, name), [], site)
+
+    def test_bad_entries_refused_at_every_site(self):
+        for entry in self.BAD:
+            for site, (doc, name) in self.docs([entry]).items():
+                self.assertTrue(validate(doc, name), f"{site}: {entry}")
+
+
 if __name__ == "__main__":
     unittest.main()
