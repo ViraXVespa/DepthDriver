@@ -174,6 +174,32 @@ EXEMPTIONS: dict[tuple[str, str], str] = {
                                     "no /data route registers this verb",
     ("video_screen_text", "studio"): "the studio has no video-source surface; "
                                      "no /data route registers this verb",
+    # The audio family: the MCP groups it with the data tools; the CLI
+    # gives audio its own tree.
+    ("audio_sources", "cli"): "the CLI registers the audio family in its "
+                              "own dd audio tree (depthdriver/audio_ingest.py: "
+                              "list), not under dd data; the MCP groups "
+                              "them with the data tools",
+    ("audio_source", "cli"): "the CLI registers the audio family in its "
+                             "own dd audio tree (depthdriver/audio_ingest.py: "
+                             "show), not under dd data; the MCP groups "
+                             "them with the data tools",
+    ("audio_span", "cli"): "the CLI registers the audio family in its "
+                           "own dd audio tree (depthdriver/audio_ingest.py: "
+                           "span), not under dd data; the MCP groups "
+                           "them with the data tools",
+    ("audio_ingest", "cli"): "the CLI registers the audio family in its "
+                             "own dd audio tree (depthdriver/audio_ingest.py: "
+                             "ingest), not under dd data; the MCP groups "
+                             "them with the data tools",
+    ("audio_sources", "studio"): "the studio has no audio-source surface; "
+                                 "no /data route registers this verb",
+    ("audio_source", "studio"): "the studio has no audio-source surface; "
+                                "no /data route registers this verb",
+    ("audio_span", "studio"): "the studio has no audio-source surface; "
+                              "no /data route registers this verb",
+    ("audio_ingest", "studio"): "the studio has no audio-source surface; "
+                                "no /data route registers this verb",
     # Studio absences among the verbs CLI and MCP share.
     ("create", "studio"): "the studio creates subjects through "
                           "POST /subjects, its own route and payload; "
