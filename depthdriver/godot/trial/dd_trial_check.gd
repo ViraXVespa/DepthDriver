@@ -9,7 +9,10 @@ extends Node
 ## folder name). It loads the trial game's export, puts every
 ## subject on the stage, assembles the paperdoll from trial.json,
 ## prints one line per check, then TRIAL OK or TRIAL FAILED, and
-## quits with that exit code.
+## quits with that exit code. The export's cast is compared
+## against the cast trial.json names (the subjects the trial was
+## built with): an export missing any of them fails, however many
+## it holds.
 
 var _failures := 0
 
@@ -21,7 +24,17 @@ func _ready() -> void:
 	_check("the loader reads the trial export", data["ok"] and (data["problems"] as Array).is_empty())
 	_check("the index and data.json agree in the trial export", (data["incomplete"] as Array).is_empty())
 	var order: Array = data.get("order", [])
-	_check("the trial export has subjects", not order.is_empty())
+	var trial := _read_json(here.path_join("trial.json"))
+	var expected: Array = trial.get("subjects", [])
+	_check("trial.json names the cast the trial was built with", not expected.is_empty())
+	var missing: Array[String] = []
+	for subject_id in expected:
+		if not order.has(subject_id):
+			missing.append(str(subject_id))
+	var cast_check := "the trial export holds the whole cast"
+	if not missing.is_empty():
+		cast_check += " (missing: %s)" % ", ".join(missing)
+	_check(cast_check, missing.is_empty())
 
 	var stage := DDSubjectStage.new()
 	add_child(stage)
@@ -31,7 +44,6 @@ func _ready() -> void:
 		_check("%s's picture really loaded" % subject_id,
 				stage.describe()["texture_size"] != Vector2.ZERO)
 
-	var trial := _read_json(here.path_join("trial.json"))
 	_check("trial.json names the hero and the paperdoll choices",
 			not trial.is_empty() and trial.has("hero") and trial.has("choices"))
 	if not trial.is_empty():
