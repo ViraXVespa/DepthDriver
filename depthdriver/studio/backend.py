@@ -1039,6 +1039,7 @@ class Backend:
 
     def _smoke_payload(self, doc: dict) -> dict:
         from depthdriver.smoke import coverage as smoke_coverage
+        from depthdriver.smoke import ledger as smoke_ledger
 
         cases = self._smoke_cases()
         # Practice claims no checkout stamp (#833): snapshots rebuild identically.
@@ -1069,6 +1070,11 @@ class Backend:
 
         counts = cov["counts"]
         return {"simulated": self.simulated, "watcher": self._watcher_state(),
+                # Ledger sections this build's schema does not know —
+                # a newer build (the watcher) wrote them and this
+                # studio predates them (issue #1517). The page names
+                # them rather than refusing the whole ledger.
+                "unknown_sections": smoke_ledger.unknown_sections(doc),
                 "code": cov["code"], "counts": counts, "reviews": cov["reviews"],
                 "flagged": cov["flagged"],
                 "vl_flagged": cov["vl_flagged"],

@@ -1639,6 +1639,34 @@ class SubjectDrawScaleSchema(unittest.TestCase):
 
     def test_a_fractional_draw_scale_is_refused(self):
         self.assertTrue(validate_schema(self.doc(1.5), "subject"))
+class SubjectLinkSchema(unittest.TestCase):
+    """#1413: a stored link's rel and id are strings, the same types the
+    export schema already requires. Qualifier keys stay allowed."""
+
+    def doc(self, link):
+        return {"schema": "dd.subject/1", "id": "hero", "type": "hero",
+                "name": "Hero", "links": [link],
+                "dirty": {"hard": [], "soft": []}, "sections": {}}
+
+    def test_a_string_link_keeps_its_qualifiers(self):
+        self.assertEqual(validate_schema(self.doc({
+            "rel": "drops", "id": "sword", "from_kind": True,
+        }), "subject"), [])
+
+    def test_a_mistyped_rel_or_id_is_refused(self):
+        problems = validate_schema(self.doc({"rel": 3, "id": "sword"}), "subject")
+        self.assertTrue(any("rel" in p and "string" in p for p in problems), problems)
+        problems = validate_schema(self.doc({"rel": "drops", "id": {"no": 1}}), "subject")
+        self.assertTrue(any("id" in p and "string" in p for p in problems), problems)
+
+    def test_rel_and_id_match_the_export_types(self):
+        from depthdriver.config.schema import schema
+
+        source = schema("subject")["properties"]["links"]["items"]["properties"]
+        exported = (schema("data-export")["properties"]["subjects"]["items"]
+                    ["properties"]["links"]["items"]["properties"])
+        self.assertEqual(source["rel"], exported["rel"])
+        self.assertEqual(source["id"], exported["id"])
 
 
 if __name__ == "__main__":

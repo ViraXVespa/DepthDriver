@@ -690,6 +690,20 @@ function blockedNotice(d, rows, c) {
     h("p", { class: "small" }, h("b", {}, "Blocked. "), text));
 }
 
+// A ledger carrying sections this build does not know (issue #1517):
+// a newer build — the watcher, which advances on its own clock —
+// wrote them, and this studio predates them. The read tolerated them
+// (ledger.unknown_sections), so the page renders; this line names
+// what it is not showing instead of the page refusing the ledger.
+function unknownSectionsNotice(d) {
+  const names = d.unknown_sections || [];
+  if (!names.length) return null;
+  return h("div", { class: "card smoke-unknown edge-warn" },
+    h("p", { class: "small" }, h("b", {}, "Written by a newer build. "),
+      `The smoke ledger carries ${names.length === 1 ? "a section" : "sections"} this studio predates: ${names.join(", ")}. ` +
+      "They are kept untouched, and everything this build knows is shown; deploy the studio onto current code to read them."));
+}
+
 // The verdict line: the page's one-sentence answer, in the design's
 // words (§7.11). Practice is one clause here and nowhere else on the
 // page. Every clause is a count from the one partition, so the
@@ -2113,6 +2127,7 @@ function smokePage(d, ui) {
       barToggle(c),
       fieldsBlock(d, rows, c)),
     blockedNotice(d, rows, c),
+    unknownSectionsNotice(d),
     ...(getSelection() === null
       ? [queueBody(rows, d.skip_reasons || {}, ui)]
       : browseBody(d, ui)));
