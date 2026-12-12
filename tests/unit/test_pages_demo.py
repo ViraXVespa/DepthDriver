@@ -201,5 +201,78 @@ class DemoFilesTest(unittest.TestCase):
         self.assertFalse(dest.exists(), "reserving a name does not write the file")
 
 
+class ScrubCoverage(unittest.TestCase):
+    """The scrubber's coverage is the key list plus the builder's name itself.
+
+    A snapshot field added after the key list was written must not be able
+    to carry the builder's name out as its whole value (issue #979). The
+    named-host build test covers whatever the current snapshot emits; this
+    class covers a field the build does not emit yet."""
+
+    NAME = "Named Host Person"
+
+    def test_a_new_key_cannot_carry_the_builder_name(self) -> None:
+        raw = {
+            "by": self.NAME,
+            "seen_by": self.NAME,
+            "me": self.NAME,
+            "updated_by": self.NAME,
+            "at": "2026-12-12T01:02",
+            "mtime": 123,
+            "note": "a sword",
+            "operator": self.NAME,
+            "nested": {"author": self.NAME, "title": "Sim Hero",
+                       "hosts": [self.NAME, "Sim Slime"]},
+            "prose": f"drawn for {self.NAME} yesterday",
+        }
+        out = builder.scrub(raw, self.NAME)
+        self.assertIsNone(out["by"])
+        self.assertIsNone(out["seen_by"])
+        self.assertIsNone(out["me"])
+        self.assertNotIn("updated_by", out)
+        self.assertEqual(out["at"], builder.FIXED_TIME)
+        self.assertEqual(out["mtime"], 0)
+        self.assertEqual(out["note"], "a sword")
+        self.assertIsNone(out["operator"])
+        self.assertIsNone(out["nested"]["author"])
+        self.assertEqual(out["nested"]["title"], "Sim Hero")
+        self.assertEqual(out["nested"]["hosts"], [None, "Sim Slime"])
+        self.assertIn(self.NAME, out["prose"])
+        planted = json.dumps(out)
+        # The prose mention is the only surviving copy. Drop it and the
+        # name is gone from every other field, including ones not listed
+        # as identity keys.
+        self.assertNotIn(self.NAME, planted.replace(out["prose"], ""))
+
+    def test_key_rules_still_apply_when_no_builder_is_named(self) -> None:
+        raw = {"operator": self.NAME, "by": self.NAME, "updated_by": "x",
+               "at": "2026-12-12T01:02"}
+        out = builder.scrub(raw, "")
+        self.assertEqual(out["operator"], self.NAME)
+        self.assertIsNone(out["by"])
+        self.assertNotIn("updated_by", out)
+        self.assertEqual(out["at"], builder.FIXED_TIME)
+
+    def test_the_default_reads_the_host_file(self) -> None:
+        host = Path(tempfile.mkdtemp(prefix="scrub-host-")) / "host.toml"
+        host.write_text(f'[me]\nname = "{self.NAME}"\n', encoding="utf-8")
+        previous = os.environ.get("DD_HOST_FILE")
+        me = os.environ.pop("DD_ME_NAME", None)
+        os.environ["DD_HOST_FILE"] = str(host)
+        try:
+            out = builder.scrub({"operator": self.NAME, "title": "Sim Hero"})
+        finally:
+            if previous is None:
+                os.environ.pop("DD_HOST_FILE", None)
+            else:
+                os.environ["DD_HOST_FILE"] = previous
+            if me is not None:
+                os.environ["DD_ME_NAME"] = me
+            host.unlink(missing_ok=True)
+            host.parent.rmdir()
+        self.assertIsNone(out["operator"])
+        self.assertEqual(out["title"], "Sim Hero")
+
+
 if __name__ == "__main__":
     unittest.main()
