@@ -45,6 +45,7 @@ from depthdriver.studio.reference import ReferenceMixin
 from depthdriver.studio.paths import PathsMixin
 from depthdriver.studio.info import InfoMixin
 from depthdriver.studio.recording import RecordingMixin
+from depthdriver.studio.coverage import CoverageMixin
 
 UI_KEY = "studio"
 
@@ -155,7 +156,7 @@ def commands(game: Game) -> dict[str, dict]:
     return out
 
 
-class Backend(BenchmarksMixin, FeedbackMixin, RecipesMixin, ScenariosMixin, SubjectsMixin, MarksMixin, StepsMixin, ReferencesMixin, IngestMixin, JobsMixin, StillsMixin, PanelsMixin, TilesMixin, PictureChecksMixin, ServerStatusMixin, ReferenceMixin, PathsMixin, InfoMixin, RecordingMixin):
+class Backend(BenchmarksMixin, FeedbackMixin, RecipesMixin, ScenariosMixin, SubjectsMixin, MarksMixin, StepsMixin, ReferencesMixin, IngestMixin, JobsMixin, StillsMixin, PanelsMixin, TilesMixin, PictureChecksMixin, ServerStatusMixin, ReferenceMixin, PathsMixin, InfoMixin, RecordingMixin, CoverageMixin):
     simulated = False
 
     def __init__(self, game: Game) -> None:
@@ -768,19 +769,3 @@ class Backend(BenchmarksMixin, FeedbackMixin, RecipesMixin, ScenariosMixin, Subj
         """Tags the local model proposes for one subject, for a person to accept.
         Nothing is written; accepting saves through the data layer like any edit."""
         return data_suggest_tags(self.store, type_id, sid, self.tag_ask())
-
-    # ---- coverage --------------------------------------------------------------
-    def coverage(self) -> dict:
-        doc = self.store.coverage()
-        subjects = {r["id"] for r in self.store.list_subjects()}
-
-        def view(s: dict) -> dict:
-            # The state the Coverage page renders (§7.9): Sent once one
-            # made here has gone to the game; In progress while a subject
-            # stands in the slot; Empty until then.
-            state = "sent" if s["exported"] else "in_progress" if s["id"] in subjects else "empty"
-            return {**s, "subject": s["id"] in subjects, "state": state}
-
-        return {"slots": doc["slots"], "open": doc["open"], "simulated": self.simulated,
-                "missing": [view(s) for s in doc["missing"]],
-                "all": [view(s) for s in doc["all"]]}

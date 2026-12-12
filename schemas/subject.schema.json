@@ -313,6 +313,306 @@
         }
       }
     },
+    "voice": {
+      "type": "object",
+      "description": "The subject's voice (issue #1586): references that are spans of ingested audio, cited audio-id@MM:SS-MM:SS and seated in named slots under families (enrolment, performance, reference) with the reference pool's supersession semantics — a slot holds exactly one current entry, a superseded entry stays as queryable history and is never fed, and seating a superseded entry again makes it current; the subject's own selection rules (ref_rules, the pool's Situation shape); the record of voice design changes (design_changes), against which current references carry their predates_design stamps; and the voice profile — the centroid and scatter built from the enrolment references with the embedder that produced them named — standing proposed until a person confirms it, with replaced profiles kept in profile_history under their supersession stamps. A record written before the block existed carries none, and loads with an empty block.",
+      "properties": {
+        "refs": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": [
+              "audio",
+              "span"
+            ],
+            "properties": {
+              "audio": {
+                "type": "string",
+                "description": "The ingested audio record the reference cites."
+              },
+              "span": {
+                "type": "object",
+                "description": "The stretch of the audio the reference cites, in seconds.",
+                "required": [
+                  "start",
+                  "end"
+                ],
+                "properties": {
+                  "start": {
+                    "type": "number"
+                  },
+                  "end": {
+                    "type": "number"
+                  }
+                }
+              },
+              "family": {
+                "type": "string",
+                "enum": [
+                  "enrolment",
+                  "performance",
+                  "reference"
+                ]
+              },
+              "slot": {
+                "type": "string"
+              },
+              "source": {
+                "type": "string",
+                "enum": [
+                  "provided",
+                  "generated",
+                  "kept",
+                  "external"
+                ]
+              },
+              "from": {
+                "type": "string"
+              },
+              "superseded": {
+                "type": "object",
+                "description": "Present when a newer entry took this entry's slot: the stamp of the change, who seated the replacement, and the replacing entry's citation. A superseded entry stays in the block as history; it is never fed to a run and does not fill its slot.",
+                "required": [
+                  "at",
+                  "replaced_by"
+                ],
+                "properties": {
+                  "at": {
+                    "type": "string"
+                  },
+                  "by": {
+                    "type": "string"
+                  },
+                  "replaced_by": {
+                    "type": "string"
+                  }
+                }
+              },
+              "predates_design": {
+                "type": "string",
+                "description": "The stamp of the voice design change this entry predates: the reference was seated before the voice's design moved, so it stands as a re-enrolment need until a fresh reference supersedes it."
+              }
+            }
+          }
+        },
+        "ref_rules": {
+          "type": "array",
+          "description": "The subject's own voice Situations: when a run matches (a step, a kind of run, and/or a workflow), the run is fed the named families or slots of its voice references, in order. The item shape is the reference pool's Situation shape.",
+          "items": {
+            "type": "object",
+            "required": [
+              "when",
+              "use"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "when": {
+                "type": "object",
+                "minProperties": 1,
+                "additionalProperties": false,
+                "properties": {
+                  "step": {
+                    "type": "string"
+                  },
+                  "kind": {
+                    "type": "string"
+                  },
+                  "workflow": {
+                    "type": "string"
+                  }
+                }
+              },
+              "use": {
+                "type": "array",
+                "minItems": 1,
+                "items": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        },
+        "design_changes": {
+          "type": "array",
+          "description": "The subject's voice design changes, in the order they were recorded: the design prose rewritten, an enrolment reference superseded (the voice's basis moving), or a recast recorded by hand. Each change stamps the voice references that predate it, and drops a confirmed profile back to proposed.",
+          "items": {
+            "type": "object",
+            "required": [
+              "at",
+              "what"
+            ],
+            "properties": {
+              "at": {
+                "type": "string"
+              },
+              "by": {
+                "type": "string"
+              },
+              "what": {
+                "type": "string",
+                "enum": [
+                  "prose",
+                  "refs",
+                  "recast"
+                ]
+              },
+              "detail": {
+                "type": "string"
+              }
+            }
+          }
+        },
+        "profile": {
+          "type": [
+            "object",
+            "null"
+          ],
+          "description": "The voice's measured identity, or nothing when no profile has been built. The centroid is the L2-normalised mean of the enrolment spans' embeddings in the named embedder's space; the spread is the profile's own scatter; built_from names the citations it was built from. A profile stands proposed until a person confirms it (confirmed_by and confirmed_at then ride on it); a voice design change drops a confirmed profile back to proposed.",
+          "properties": {
+            "state": {
+              "type": "string",
+              "enum": [
+                "proposed",
+                "confirmed"
+              ]
+            },
+            "embedder": {
+              "type": "string"
+            },
+            "dim": {
+              "type": "integer",
+              "minimum": 1
+            },
+            "centroid": {
+              "type": "array",
+              "items": {
+                "type": "number"
+              }
+            },
+            "spread": {
+              "type": "object",
+              "required": [
+                "n_spans",
+                "mean_pairwise_cos",
+                "min_cos_to_centroid"
+              ],
+              "properties": {
+                "n_spans": {
+                  "type": "integer"
+                },
+                "mean_pairwise_cos": {
+                  "type": "number"
+                },
+                "min_cos_to_centroid": {
+                  "type": "number"
+                }
+              }
+            },
+            "built_from": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "built_at": {
+              "type": "string"
+            },
+            "built_by": {
+              "type": "string"
+            },
+            "confirmed_by": {
+              "type": "string"
+            },
+            "confirmed_at": {
+              "type": "string"
+            },
+            "supersedes": {
+              "type": "object",
+              "description": "Present when this profile replaced an earlier one: the stamp of the replacement, and the reason when one was recorded.",
+              "required": [
+                "at"
+              ],
+              "properties": {
+                "at": {
+                  "type": "string"
+                },
+                "reason": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        },
+        "profile_history": {
+          "type": "array",
+          "description": "Profiles this subject has replaced, oldest first, each in the profile's shape and carrying its supersession stamp (at, and the replacing profile's built stamp as replaced_by). Reads against a superseded profile are refused by name, never silently re-based.",
+          "items": {
+            "type": "object",
+            "properties": {
+              "state": {
+                "type": "string",
+                "enum": [
+                  "proposed",
+                  "confirmed"
+                ]
+              },
+              "embedder": {
+                "type": "string"
+              },
+              "dim": {
+                "type": "integer",
+                "minimum": 1
+              },
+              "centroid": {
+                "type": "array",
+                "items": {
+                  "type": "number"
+                }
+              },
+              "spread": {
+                "type": "object"
+              },
+              "built_from": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
+              "built_at": {
+                "type": "string"
+              },
+              "built_by": {
+                "type": "string"
+              },
+              "confirmed_by": {
+                "type": "string"
+              },
+              "confirmed_at": {
+                "type": "string"
+              },
+              "superseded": {
+                "type": "object",
+                "required": [
+                  "at",
+                  "replaced_by"
+                ],
+                "properties": {
+                  "at": {
+                    "type": "string"
+                  },
+                  "by": {
+                    "type": "string"
+                  },
+                  "replaced_by": {
+                    "type": "string"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "updated_by": {
       "type": "string"
     },

@@ -69,15 +69,15 @@
   },
   {
     "path": "depthdriver/core/store.py",
-    "bytes": 39177
+    "bytes": 46004
   },
   {
     "path": "depthdriver/data/__init__.py",
-    "bytes": 160364
+    "bytes": 161189
   },
   {
     "path": "depthdriver/data/cli.py",
-    "bytes": 78751
+    "bytes": 92431
   },
   {
     "path": "depthdriver/data/dataset.py",
@@ -90,6 +90,10 @@
   {
     "path": "depthdriver/data/refs.py",
     "bytes": 135048
+  },
+  {
+    "path": "depthdriver/data/voice.py",
+    "bytes": 32724
   },
   {
     "path": "depthdriver/drivers/animate.py",
@@ -253,7 +257,7 @@
   },
   {
     "path": "depthdriver/mcp/server.py",
-    "bytes": 139292
+    "bytes": 148535
   },
   {
     "path": "depthdriver/mesh/corroborate.py",
@@ -358,7 +362,7 @@
   },
   {
     "path": "depthdriver/studio/backend.py",
-    "bytes": 37436
+    "bytes": 36675
   },
   {
     "path": "depthdriver/studio/fakes.py",
@@ -478,6 +482,6 @@
   },
   {
     "path": "tools/verb_registration.py",
-    "bytes": 24844
+    "bytes": 25245
   }
 ]
