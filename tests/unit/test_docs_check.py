@@ -35,6 +35,13 @@ class DocsCopiesAgree(unittest.TestCase):
     def test_cli_table_matches_the_parser(self):
         self.assertEqual(cli_doc.check(), 0)
 
+    def test_cli_docstring_matches_the_parser(self):
+        # Issue #1289: the docstring in the module that defines the CLI
+        # is a guarded copy too, not just the docs table.
+        self.assertEqual(cli_doc.check_docstring(), 0)
+        self.assertEqual(cli_doc.docstring_commands(),
+                         [name for name, _help in cli_doc.commands()])
+
     def test_field_notes_routes_match_the_folder(self):
         self.assertEqual(docs_check.check_field_notes(), [])
 
@@ -84,6 +91,23 @@ class DocsGuardCatchesDrift(unittest.TestCase):
                 docs_check.REPO = saved
         self.assertEqual(len(problems), 1)
         self.assertIn("not run yet", problems[0])
+
+    def test_a_drifted_cli_docstring_fails(self):
+        # Issue #1289: the drift this guard exists for — a docstring
+        # list missing most of the parser's commands.
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "main.py"
+            path.write_text(
+                '"""The `dd` command: init, check, version."""\n',
+                encoding="utf-8")
+            saved = cli_doc.MAIN_PY
+            cli_doc.MAIN_PY = path
+            try:
+                self.assertEqual(cli_doc.docstring_commands(),
+                                 ["init", "check", "version"])
+                self.assertEqual(cli_doc.check_docstring(), 1)
+            finally:
+                cli_doc.MAIN_PY = saved
 
     def test_a_missing_cli_row_fails(self):
         with tempfile.TemporaryDirectory() as tmp:
