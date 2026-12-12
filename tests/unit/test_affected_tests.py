@@ -64,6 +64,37 @@ class Selector(unittest.TestCase):
         self.assertEqual(at.select_tests(["tests/helpers.py"]), at.all_test_modules())
         self.assertEqual(at.select_tests(["tools/affected_tests.py"]), at.all_test_modules())
 
+    def test_the_paths_every_pr_carries_do_not_run_everything(self):
+        # Issue #859, finding 3 (measured 2026-12-12): every PR carries
+        # a changelog entry, and changelog/, the fingerprint records,
+        # the generated demo/showcase surfaces and .gitignore were all
+        # unmapped, so 12 of 12 sampled PRs selected the whole suite
+        # and affected mode saved nothing. They are mapped now: words
+        # and generated surfaces select nothing (their freshness is
+        # the guards' and the always-run set's business), and a
+        # fingerprint record selects the suite that folds it.
+        self.assertEqual(at.select_tests(["changelog/unreleased/0.9.99-x.md"]), set())
+        self.assertEqual(at.select_tests(["demo/demo-data.json"]), set())
+        self.assertEqual(at.select_tests(["showcase/index.html"]), set())
+        self.assertEqual(at.select_tests([".gitignore"]), set())
+        self.assertEqual(at.select_tests(["tests/unit/smoke_fingerprints/050-x.json"]),
+                         {"tests.unit.test_smoke"})
+
+    def test_a_package_data_file_runs_its_packages_tests(self):
+        # A data file under depthdriver/ selects the tests that import
+        # the nearest enclosing package, as a .py file there does.
+        got = at.select_tests(["depthdriver/godot/testbed/project.godot"])
+        self.assertIn("tests.unit.test_godot_testbed", got)
+        self.assertIn("tests.unit.test_godot_trial", got)
+        self.assertNotIn("tests.unit.test_smoke", got)
+
+    def test_a_submodule_import_counts_as_importing_the_package(self):
+        # test_trigger_evals does `from depthdriver.mcp.evals import
+        # ...`; until #859 that form was invisible to the selector and
+        # no MCP change ever ran it.
+        got = at.select_tests(["depthdriver/mcp/server.py"])
+        self.assertIn("tests.unit.test_trigger_evals", got)
+
     def test_an_unmapped_change_runs_everything(self):
         self.assertEqual(at.select_tests(["some-new-thing.txt"]), at.all_test_modules())
 
