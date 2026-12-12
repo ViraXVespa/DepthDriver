@@ -166,5 +166,41 @@ class Loop(unittest.TestCase):
         self.assertEqual(len(calls), 1)
 
 
+class AskExit(unittest.TestCase):
+    def test_a_failed_ask_exits_1_and_a_pass_exits_0(self):
+        import json
+        import os
+        import tempfile
+        from pathlib import Path
+        from unittest.mock import patch
+
+        from tests.unit.test_filters_wang import cli
+
+        image = Image.new("RGB", (8, 8), (0, 0, 0))
+        failed = {"ok": False, "image": image, "chosen": 1, "attempts": [], "notProven": "unproven"}
+        passed = {**failed, "ok": True}
+        with tempfile.TemporaryDirectory() as tmp:
+            src = Path(tmp) / "master.png"
+            image.save(src)
+            old = os.getcwd()
+            os.chdir(tmp)
+            try:
+                with patch("depthdriver.config.find.find_game", return_value=(Path(tmp), "test")), \
+                        patch("depthdriver.config.load.load_game", return_value=object()), \
+                        patch("depthdriver.imaging.posevar.edit_generator", return_value=lambda *_a, **_k: None), \
+                        patch("depthdriver.imaging.posevar.edit_plan", return_value={"workflow": "edit"}), \
+                        patch("depthdriver.imaging.posevar.pose_variant", side_effect=[failed, passed]), \
+                        patch("depthdriver.imaging.cli._record_pose_variant", return_value=(0, None)):
+                    bad, err = cli("pose-variant", str(src), "--ask", "a pose", "--game", str(tmp),
+                                   "--json", expect=1)
+                    good, _err = cli("pose-variant", str(src), "--ask", "a pose", "--game", str(tmp),
+                                     "--json", expect=0)
+            finally:
+                os.chdir(old)
+        self.assertFalse(json.loads(bad)["ok"])
+        self.assertTrue(json.loads(good)["ok"])
+        self.assertNotIn("Traceback", err)
+
+
 if __name__ == "__main__":
     unittest.main()
