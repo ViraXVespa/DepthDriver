@@ -560,6 +560,86 @@ def _cmd_attribute(args) -> int:
     return 0
 
 
+def _cmd_assemble(args) -> int:
+    game = _game_or_none(args)
+    if game is None:
+        return 1
+    from depthdriver.dialog import DialogError, assemble_dialog
+    try:
+        spec = json.loads(Path(args.manifest).read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError) as exc:
+        print(f"cannot read the line list at {args.manifest}: {exc}")
+        return 1
+    if not isinstance(spec, dict) or not isinstance(spec.get("lines"), list):
+        print("the line list is a JSON object with a 'lines' list — each "
+              "line names its audio (a record id or a span citation), its "
+              "span when it is part of the record, and the gap that should "
+              "follow it")
+        return 1
+    target = args.target if args.target is not None \
+        else spec.get("target_lufs")
+    try:
+        manifest = assemble_dialog(game, spec["lines"], args.out,
+                                   target_lufs=target, by=args.by or "")
+    except (ValueError, DialogError) as exc:
+        print(str(exc))
+        return 1
+    if args.json:
+        print(json.dumps(manifest, indent=1))
+        return 0
+    print(f"{args.out}: {len(manifest['lines'])} line(s), "
+          f"{manifest['total_sec']:g}s, target {manifest['target_lufs']:g} "
+          f"LUFS ({manifest['target_source']}); manifest beside it")
+    for row in manifest["lines"]:
+        print(f"  {row['index']}. {row['citation']}"
+              f"{(' — ' + row['subject']) if row['subject'] else ''}: "
+              f"{row['input_lufs']:g} LUFS in, gain {row['gain_db']:+g} dB, "
+              f"measures {row['lufs']:g} LUFS; gap after: "
+              f"{row['gap_after']:g}s")
+    return 0
+
+
+def _cmd_dialogcheck(args) -> int:
+    game = _game_or_none(args)
+    if game is None:
+        return 1
+    from depthdriver.dialog import dialogcheck
+    try:
+        result = dialogcheck(game, args.track, args.manifest,
+                             target_lufs=args.target)
+    except ValueError as exc:
+        print(str(exc))
+        return 1
+    if args.json:
+        print(json.dumps(result, indent=1))
+        return 0 if result["ok"] else 1
+    print(result["message"])
+    if not result["unmeasured"]:
+        for row in result["lines"]:
+            if row["lufs"] is None:
+                print(f"  line {row['index']} ({row['citation']}): "
+                      "loudness unmeasured in the render")
+            else:
+                print(f"  line {row['index']} ({row['citation']}): "
+                      f"{row['lufs']:g} LUFS ({row['dev_target']:+g} LU "
+                      f"from target, {row['dev_median']:+g} LU from the "
+                      "median)")
+        for join in result["joins"]:
+            bits = []
+            if join["jump_lu"] is not None:
+                bits.append(f"jump {join['jump_lu']:g} LU"
+                            f"{' (scripted)' if join['scripted'] else ''}")
+            if join["gap"]["measured"] is not None:
+                bits.append(f"gap {join['gap']['measured']:g}s measured, "
+                            f"{join['gap']['claimed']:g}s claimed")
+            clicks = sum(1 for c in join["clicks"] if c["click"])
+            bits.append(f"{clicks} click(s)" if clicks else "no clicks")
+            print(f"  join {join['index']} (lines {join['between'][0]} → "
+                  f"{join['between'][1]}): " + "; ".join(bits))
+        print(f"  judge dialogcheck {result['judge']['code']}")
+    return 0 if result["ok"] else 1
+
+
 def _cmd_remove(args) -> int:
     game = _game_or_none(args)
     if game is None:
@@ -647,6 +727,23 @@ def add_parser(sub) -> None:
     s.add_argument("--by", default=None, help="who is running the attribution, written on the claims' record")
     s.add_argument("--json", action="store_true", help="print the attribution block as JSON")
     s.set_defaults(fn=_cmd_attribute)
+
+    s = vs.add_parser("assemble", help="assemble a dialog track from a line list: each line (a cited span of an ingested audio source, in order, with its speaker and the gap that should follow it) is loudness-normalised to the stated target by a two-pass measure, the gaps are laid in as true silence, the boundaries are de-clicked, and the render lands at 48 kHz beside its dialog manifest — the plan and the assembly's own measurements, citable")
+    s.add_argument("--game", default=None, help="the game folder (default: search upward from here)")
+    s.add_argument("manifest", help="the line list as a JSON file: {target_lufs?, lines: [{audio (a record id or a span citation), span?, subject?, text?, gap_after?, note?}]}")
+    s.add_argument("out", help="the rendered dialog track to write (a WAV); its dialog manifest lands beside it")
+    s.add_argument("--target", type=float, default=None, help="the loudness target in LUFS for this assembly, overriding the line list's own target_lufs (default: the provisional -16 — the house target is an open question, voice design Q2)")
+    s.add_argument("--by", default=None, help="who is assembling, written on the manifest")
+    s.add_argument("--json", action="store_true", help="print the dialog manifest as JSON")
+    s.set_defaults(fn=_cmd_assemble)
+
+    s = vs.add_parser("dialogcheck", help="the dialog smoothness read: measure a rendered dialog track against its manifest's claims — each line's loudness against the target and the track's own median, the level jump and the click read at every join, and every gap measured off the render (never the plan re-read); the read states on its face what it cannot judge")
+    s.add_argument("--game", default=None, help="the game folder (default: search upward from here)")
+    s.add_argument("track", help="the rendered dialog track to read")
+    s.add_argument("--manifest", default=None, help="the dialog manifest to measure the render against (default: the manifest beside the track)")
+    s.add_argument("--target", type=float, default=None, help="the loudness target in LUFS to measure against, overriding the manifest's stated target")
+    s.add_argument("--json", action="store_true", help="print the whole read as JSON")
+    s.set_defaults(fn=_cmd_dialogcheck)
 
     s = vs.add_parser("remove", help="take one ingested audio source out of the store")
     s.add_argument("--game", default=None, help="the game folder (default: search upward from here)")
