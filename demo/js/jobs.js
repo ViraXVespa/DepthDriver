@@ -29,9 +29,6 @@ function track(id) {
   try { localStorage.setItem(KEY, JSON.stringify(ids.slice(0, 50))); } catch (e) { /* private mode */ }
 }
 
-// Started from this phone or tab (only these get the "Did that work?" sheet).
-export const mine = (id) => tracked().includes(id);
-
 export function subscribe(fn) { listeners.add(fn); return () => listeners.delete(fn); }
 function emit(job, finished) { for (const fn of listeners) fn(job, finished); }
 
@@ -158,8 +155,6 @@ let socket = null;
 let pushLive = false;
 let reconnectTimer = null;
 let lastWatcher = undefined;
-
-export const pushActive = () => pushLive;
 
 function applyWatcher(watcher) {
   const key = JSON.stringify(watcher ?? null);

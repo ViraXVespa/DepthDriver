@@ -204,11 +204,6 @@ def load_set(path: str | Path) -> dict:
     return pack
 
 
-def public_set(pack: dict) -> dict:
-    """A set as listings show it: the file's own keys, no internals."""
-    return {k: v for k, v in pack.items() if not str(k).startswith("_")}
-
-
 def _scan(root: Path, source: str, prefix: str, seen: set, packs: list, broken: list) -> None:
     """One tier of sets: every `<dir>/<id>/glyphs.yaml` under `root`."""
     if not root.is_dir():

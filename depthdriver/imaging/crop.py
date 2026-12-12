@@ -91,21 +91,6 @@ def fit(im: Image.Image, size: tuple[int, int], margin: int = 0, anchor: str = "
     return out
 
 
-def fit_axis(im: Image.Image, width: int | None = None, height: int | None = None) -> Image.Image | None:
-    """Crop to the opaque box and scale so its width (or height) equals the given size; the other side follows."""
-    box = im.convert("RGBA").getbbox()
-    if box is None:
-        return None
-    cut = im.convert("RGBA").crop(box)
-    if width is not None:
-        size = (width, max(1, round(cut.height * width / cut.width)))
-    elif height is not None:
-        size = (max(1, round(cut.width * height / cut.height)), height)
-    else:
-        raise ValueError("give a width or a height")
-    return resize_rgba(cut, size)
-
-
 def flip(im: Image.Image, horizontal: bool = True) -> Image.Image:
     return im.transpose(Image.Transpose.FLIP_LEFT_RIGHT if horizontal else Image.Transpose.FLIP_TOP_BOTTOM)
 
