@@ -370,6 +370,17 @@ class SavedWorkflows(unittest.TestCase):
                     if name in performed and isinstance(value, str):
                         self.assertFalse(value.strip(), f"{path.name}: {name} saved with words in it")
 
+    def test_picture_inputs_sort_in_slot_order(self):
+        ui = {"nodes": [
+            {"type": "LoadImage", "title": "DD:image10"},
+            {"type": "LoadImage", "title": "DD:image2"},
+            {"type": "CLIPTextEncode", "title": "DD:prompt"},
+            {"type": "LoadImage", "title": "DD:image"},
+            {"type": "LoadImageMask", "title": "DD:mask10"},
+            {"type": "LoadImageMask", "title": "DD:mask2"},
+        ]}
+        self.assertEqual(W.inputs(ui), ["DD:image", "DD:image2", "DD:image10", "DD:mask2", "DD:mask10", "DD:prompt"])
+
     def test_catalog_inputs_match_the_files(self):
         for w in catalog.workflows():
             if not w.get("file"):
