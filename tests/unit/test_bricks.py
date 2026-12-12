@@ -51,21 +51,14 @@ class TestBrickAlias(unittest.TestCase):
             self.assertEqual(loaded["schema"], NEW_SCHEMA)
             self.assertEqual(loaded["bricks"], {"doll": "paperdoll@1.2.0"})
 
-    def test_old_subject_record_pins_move_to_bricks(self):
-        old = {"schema": "dd.subject/1", "id": "hero", "type": "character",
-               "blocks": {"doll": "paperdoll@1.2.0"}}
-        new = bricks.normalize_brick_refs(old)
-        self.assertEqual(new["bricks"], {"doll": "paperdoll@1.2.0"})
-        self.assertNotIn("blocks", new)
-
-    def test_new_subject_record_pins_unchanged(self):
-        record = {"schema": "dd.subject/1", "id": "hero", "type": "character",
-                  "bricks": {"doll": "paperdoll@1.2.0"}}
-        self.assertEqual(bricks.normalize_brick_refs(record), record)
-
-    def test_non_mapping_record_refused(self):
-        with self.assertRaisesRegex(ValueError, "must be a mapping"):
-            bricks.normalize_brick_refs("hero")
+    def test_no_subject_record_pin_migration_is_offered(self):
+        # Issue #1282: normalize_brick_refs promised a load-time
+        # migration of a subject record's per-brick pins from
+        # `blocks:` to `bricks:`, but no load path called it, no
+        # production code reads or writes such pins, and the subject
+        # schema carries no such key. The function is gone; a
+        # re-added copy would resurrect the false promise.
+        self.assertFalse(hasattr(bricks, "normalize_brick_refs"))
 
 
 class TestBrickRegistry(unittest.TestCase):

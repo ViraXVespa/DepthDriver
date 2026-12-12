@@ -9582,5 +9582,69 @@ class MediaTests(unittest.TestCase):
             self.assertTrue(path.is_file())
 
 
+class LedgerForwardCompatTests(unittest.TestCase):
+    """Forward-compatible ledger reads (issue #1517): the watcher
+    advances on its own clock, a deployed reader on a human's, so a
+    schema addition lands in the ledger before an older reader's
+    schema knows its name. The older reader must degrade — read what
+    it knows, name the rest, keep it untouched — never refuse the
+    whole document the way the pre-generations studio did."""
+
+    def setUp(self):
+        self.td = tempfile.TemporaryDirectory()
+        self.file = Path(self.td.name) / "smoke.json"
+
+    def tearDown(self):
+        self.td.cleanup()
+
+    def _write_ahead(self, **over):
+        """A ledger as a newer build writes it: the sections this
+        build knows, plus one it does not."""
+        doc = {"schema": ledger_mod.SCHEMA, "cases": {},
+               "future_section": [{"kept": "live accounting"}]}
+        doc.update(over)
+        self.file.write_text(json.dumps(doc), encoding="utf-8")
+        return doc
+
+    def test_a_newer_ledgers_unknown_section_is_named_not_refused(self):
+        self._write_ahead()
+        doc = ledger_mod.load(self.file)
+        self.assertEqual(doc["cases"], {})
+        self.assertEqual(ledger_mod.unknown_sections(doc), ["future_section"])
+        # The foreign section is the newer build's live data: the
+        # load keeps it, exactly as written.
+        self.assertEqual(doc["future_section"], [{"kept": "live accounting"}])
+
+    def test_a_current_ledger_has_no_unknown_sections(self):
+        self._write_ahead()
+        doc = ledger_mod.load(self.file)
+        known_only = {k: v for k, v in doc.items() if k != "future_section"}
+        self.assertEqual(ledger_mod.unknown_sections(known_only), [])
+
+    def test_an_older_builds_write_keeps_the_newer_section(self):
+        self._write_ahead()
+        case = next(c for c in cases_mod.derive_cases()
+                    if c.id == "workflow:klein-base-4b")
+        entry = {"at": "2026-12-11T00:00:00-06:00", "machine": "testbox",
+                 "profile": "rtx3080-16gb", "verdict": "pass", "seconds": 1.0,
+                 "vram_mib": 1, "fingerprint": case.fingerprint,
+                 "measurements": {}, "problems": [], "notProven": [],
+                 "request": None}
+        ledger_mod.record(case.id, entry, self.file)
+        saved = json.loads(self.file.read_text(encoding="utf-8"))
+        self.assertEqual(saved["future_section"], [{"kept": "live accounting"}])
+        self.assertIn(case.id, saved["cases"])
+
+    def test_damage_in_a_known_section_still_refuses_the_load(self):
+        self._write_ahead(cases={"workflow:x": {"verdict": "sideways"}})
+        with self.assertRaises(ValueError):
+            ledger_mod.load(self.file)
+
+    def test_a_bad_entry_is_still_refused_at_the_write(self):
+        self._write_ahead()
+        with self.assertRaises(ValueError):
+            ledger_mod.record("workflow:x", {"verdict": "sideways"}, self.file)
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -36,6 +36,16 @@ def workflows() -> list[dict]:
     return list(yamlio.load(WORKFLOWS_FILE)["workflows"])  # type: ignore[index]
 
 
+def read_catalog(name: str) -> dict:
+    """The shipped actions or workflows file as written, schema line included.
+
+    ``actions()`` and ``workflows()`` return only the entries. ``dd check``
+    validates this document instead, so a moved schema const is a real
+    problem rather than a line the check stamps itself (issue #1418)."""
+    path = {"actions": ACTIONS_FILE, "workflows": WORKFLOWS_FILE}[name]
+    return dict(yamlio.load(path))  # type: ignore[arg-type]
+
+
 @lru_cache(maxsize=None)
 def dd_inputs() -> dict:
     """Every DD:<input> a workflow can take, as declared in workflows/catalog.yaml:
