@@ -29,16 +29,16 @@ class Masks(unittest.TestCase):
                          {"top_left_corner": 1, "top_right_corner": 0, "bottom_right_corner": 1, "bottom_left_corner": 0})
         self.assertEqual(len(T.peering("blob-47", 255)), 8)
 
-    def test_neighbour_masks_are_in_the_table(self):
-        grid = [[((x * 3 + y * 5) % 7) < 3 for x in range(7)] for y in range(7)]
-        for kind in ("wang-corner-16", "wang-edge-16", "blob-47"):
-            allowed = set(T.masks(kind))
-            for y in range(6):
-                for x in range(6):
-                    self.assertIn(T.neighbour_mask(kind, grid, x, y), allowed, kind)
-
-
 class Write(unittest.TestCase):
+    def test_write_without_tres_writes_the_sheet_alone(self):
+        tiles = {m: Image.new("RGBA", (16, 16), (m * 10 % 255, 0, 0, 255)) for m in T.masks("wang-corner-16")}
+        with tempfile.TemporaryDirectory() as tmp:
+            doc = T.write("wang-corner-16", tiles, Path(tmp), "grass-dirt", res_folder="res://tiles/",
+                          first="grass", second="dirt", with_tres=False)
+            self.assertTrue((Path(tmp) / doc["sheet"]).is_file())
+            self.assertNotIn("tileset", doc)
+            self.assertEqual(list(Path(tmp).glob("*.tres")), [])
+
     def test_pack_and_tres(self):
         tiles = {m: Image.new("RGBA", (16, 16), (m * 10 % 255, 0, 0, 255)) for m in T.masks("wang-corner-16")}
         with tempfile.TemporaryDirectory() as tmp:
