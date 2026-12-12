@@ -37,7 +37,9 @@ module, so every door in agrees on what an ingested video is.
 """
 from __future__ import annotations
 
+import contextlib
 import json
+import os
 import re
 import shutil
 import tempfile
@@ -303,30 +305,67 @@ def ingest_video(game, file, *, name: str | None = None, video_id: str | None = 
 
 
 def _save(game, record: dict) -> None:
+    """Write record.json by temp file and rename.
+
+    A reader always opens a complete old or new file. The in-place
+    rewrite this replaces could be read mid-write as a torn record,
+    and one torn record used to break the whole list."""
     path = record_path(game, record["id"])
     path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(json.dumps(record, indent=1) + "\n", encoding="utf-8")
+    text = json.dumps(record, indent=1) + "\n"
+    fd, tmp = tempfile.mkstemp(dir=path.parent, prefix=path.name + ".", suffix=".tmp")
+    try:
+        with os.fdopen(fd, "w", encoding="utf-8") as fh:
+            fh.write(text)
+        os.replace(tmp, path)
+    except BaseException:
+        with contextlib.suppress(OSError):
+            os.unlink(tmp)
+        raise
+
+
+def _load_record(path: Path) -> dict:
+    """The record at path. A torn or unreadable file is a ValueError
+    in plain words, naming the file, never a raw decode error."""
+    try:
+        doc = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, UnicodeDecodeError, json.JSONDecodeError) as exc:
+        raise ValueError(f"{path} could not be read ({exc})") from None
+    if not isinstance(doc, dict):
+        raise ValueError(f"{path} could not be read (it is not a record)")
+    return doc
 
 
 def load_video(game, video_id: str) -> dict:
-    """One ingested video's whole record. Plain-words refusal when absent."""
+    """One ingested video's whole record. Plain-words refusal when absent
+    or when the record is torn."""
     path = record_path(game, video_id)
     if not path.is_file():
         known = ", ".join(v["id"] for v in list_videos(game)) or "none yet"
         raise ValueError(f"no ingested video named {video_id} (ingested: {known})")
-    return json.loads(path.read_text(encoding="utf-8"))
+    return _load_record(path)
 
 
 def list_videos(game) -> list[dict]:
-    """Every ingested video of the game, as summary rows (no frame lists)."""
+    """Every ingested video of the game, as summary rows (no frame lists).
+
+    A torn record is a row with `problem` set. The other videos are
+    still listed."""
     root = video_root(game)
     rows = []
     if root.is_dir():
-        for folder in sorted(root.iterdir()):
+        for folder in sorted(p for p in root.iterdir() if p.is_dir()):
             rec_file = folder / "record.json"
             if not rec_file.is_file():
                 continue
-            rec = json.loads(rec_file.read_text(encoding="utf-8"))
+            try:
+                rec = _load_record(rec_file)
+            except ValueError as exc:
+                rows.append({"id": folder.name, "name": folder.name,
+                             "sec": None, "frames": 0, "url": "", "post_id": "",
+                             "date": "", "has_transcript": False,
+                             "has_screen_text": False, "problem": str(exc)})
+                continue
             rows.append({"id": rec["id"], "name": rec["name"],
                          "sec": rec["video"]["sec"], "frames": len(rec["frames"]),
                          "url": rec["provenance"].get("url", ""),
@@ -407,6 +446,9 @@ def _cmd_list(args) -> int:
         print("no videos ingested yet")
         return 0
     for row in rows:
+        if row.get("problem"):
+            print(f"{row['id']} — {row['problem']}")
+            continue
         print(f"{row['id']} — {row['name']}: {row['sec']:g}s, {row['frames']} frame(s)"
               f"{', transcript' if row['has_transcript'] else ''}"
               f"{', on-screen text' if row['has_screen_text'] else ''}")
