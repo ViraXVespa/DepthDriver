@@ -289,7 +289,18 @@ class EnclosureTests(unittest.TestCase):
         two trim specks on the hat's top edge: the full tier's closure
         reaches far above the highest vouched mass, so the crown guard
         retries plain — locators and bounded masses only — and the
-        slab stays scenery."""
+        slab stays scenery. What the plain tier gathers in this scene
+        is the head and upper torso: the coat's body component runs
+        into the dark ground, and the lower trim row sits in a rival
+        cluster across a gap the bridge does not span. Before the
+        plausibility audit (#1175) that partial extraction reported
+        ok, graded against the plain cluster's own locators; the
+        audit reads the declared colours' hue family instead, finds
+        it continuing below the extraction's sole in its own
+        columns, and names the fragment. The rescue still did its
+        own job — the slab is out and the crown is the hat's — and
+        the audit is a second, independent read that this scene's
+        plain extraction fails honestly."""
         im = Image.new("RGB", (480, 300), DARK_GROUND)
         d = ImageDraw.Draw(im)
         d.rectangle([0, 110, 479, 180], fill=BAND)
@@ -307,10 +318,107 @@ class EnclosureTests(unittest.TestCase):
         d.rectangle([204, 282, 226, 290], fill=COAT2)        # boots
         d.rectangle([234, 282, 256, 290], fill=COAT2)
         sprite, stats = figurekey.key_figure(im, None, LOCATORS, enclose=True)
-        self.assertTrue(stats["ok"], stats["message"])
         self.assertEqual(stats["enclosure"]["tier"], "plain")
         self.assertGreaterEqual(stats["box"][1], 74)         # the slab (top row 36) is out
         self.assertLessEqual(stats["box"][1], 88)            # the hat (top row 80) is in
+        self.assertFalse(stats["ok"])
+        self.assertTrue(any("hue family continues" in p
+                            for p in stats["completeness"]["problems"]),
+                        stats["completeness"]["problems"])
+
+
+# ------------------------------------------------------- the plausibility audit (#1175)
+
+TRIM_SHADE = (168, 24, 108)  # the coat trim's lower shade: the magenta hue family, outside a ±30 ball on (232,40,150)
+COAT3 = (21, 17, 26)         # the coat's second dark shade — the coat is striped, no single colour spans it
+NARROW = [{"rgb": list(MAGENTA), "tol": 30}, SKIN_SPEC]
+
+
+def shaded_trim_scene(lower=TRIM_SHADE):
+    """The #1175 failure shape, drawn: the same figure as the
+    enclosure scene, but its coat is striped across two dark shades
+    (no single colour mass spans it, as in a dithered rendering)
+    and the trim below the chest is drawn in a shade of the same
+    hue family that a narrow exact-colour locator ball does not
+    cover. Under the narrow spec the locators gather only around
+    the head and upper chest; under the class spec, or with the
+    lower trim in the declared shade, they trace the whole figure."""
+    im = Image.new("RGB", (320, 240), DARK_GROUND)
+    d = ImageDraw.Draw(im)
+    d.rectangle([0, 70, 319, 130], fill=BAND)                # the lit band
+    d.rectangle([140, 60, 180, 84], fill=COAT2)              # hat
+    d.rectangle([140, 78, 180, 84], fill=MAGENTA)            # hat band (locator under both specs)
+    d.rectangle([150, 86, 170, 102], fill=SKIN2)             # face (locator)
+    for i, y in enumerate(range(104, 200, 6)):               # the striped coat
+        d.rectangle([136, y, 184, y + 5], fill=COAT2 if i % 2 == 0 else COAT3)
+    for x, y in [(138, 120), (176, 120)]:
+        d.rectangle([x, y, x + 4, y + 4], fill=MAGENTA)      # upper trim (locator under both)
+    d.rectangle([128, 130, 136, 142], fill=SKIN2)            # hands (locators)
+    d.rectangle([184, 130, 192, 142], fill=SKIN2)
+    for x, y in [(138, 150), (176, 150), (138, 172), (176, 172), (138, 192), (176, 192)]:
+        d.rectangle([x, y, x + 4, y + 4], fill=lower)        # lower trim (the shade is the variable)
+    for i, y in enumerate(range(200, 230, 6)):               # the striped legs
+        c = COAT2 if i % 2 == 0 else COAT3
+        d.rectangle([142, y, 158, y + 5], fill=c)
+        d.rectangle([162, y, 178, y + 5], fill=c)
+    d.rectangle([140, 230, 160, 236], fill=COAT2)            # boots
+    d.rectangle([160, 230, 180, 236], fill=COAT2)
+    return im
+
+
+class PlausibilityAuditTests(unittest.TestCase):
+    def test_fragment_holding_all_its_locators_refuses(self):
+        """Under the narrow spec the enclosure closes around the
+        head and upper chest and every locator it gathered sits
+        inside the fragment — the completeness read against the
+        gathered locators passes it. The audit reads the declared
+        colours' hue family instead: the trim's family continues
+        down the coat in the extraction's own columns, and the
+        fragment is named."""
+        im = shaded_trim_scene()
+        _sprite, stats = figurekey.key_figure(im, None, NARROW, enclose=True)
+        self.assertFalse(stats["ok"])
+        self.assertLess(stats["box"][3], 200, "the gathering stopped above the coat's bottom")
+        problems = stats["completeness"]["problems"]
+        self.assertTrue(any("hue family continues" in p and "below" in p
+                            for p in problems), problems)
+        plaus = stats["enclosure"]["plausibility"]
+        self.assertGreater(plaus["reach_below_px"], plaus["limit_px"])
+
+    def test_the_same_scene_whole_under_the_class_spec(self):
+        """The class spec's locators trace the whole figure (the
+        lower shade is inside the class), the enclosure extracts
+        her whole, and the audit — whose trace for a class spec is
+        the declared mask itself — reaches no further than the
+        extraction."""
+        im = shaded_trim_scene()
+        _sprite, stats = figurekey.key_figure(im, None, LOCATORS, enclose=True)
+        self.assertTrue(stats["ok"], stats["message"])
+        self.assertGreaterEqual(stats["box"][3], 230)
+        plaus = stats["enclosure"]["plausibility"]
+        self.assertLessEqual(plaus["reach_below_px"], plaus["limit_px"])
+        self.assertLessEqual(plaus["reach_above_px"], plaus["limit_px"])
+
+    def test_whole_twin_under_the_narrow_spec(self):
+        """With the lower trim in the declared shade, the narrow
+        spec's locators trace the whole figure and the extraction
+        passes the audit it failed in the shaded scene."""
+        im = shaded_trim_scene(lower=MAGENTA)
+        _sprite, stats = figurekey.key_figure(im, None, NARROW, enclose=True)
+        self.assertTrue(stats["ok"], stats["message"])
+        self.assertGreaterEqual(stats["box"][3], 230)
+
+    def test_family_mass_in_a_foreign_column_does_not_refuse(self):
+        """A tall saturated mass of an undeclared family standing
+        in its own columns, taller than the figure, is not the
+        figure's trace: the audit reads the declared colours'
+        families, in the extraction's own columns only."""
+        im = shaded_trim_scene(lower=MAGENTA)
+        d = ImageDraw.Draw(im)
+        d.rectangle([268, 16, 288, 236], fill=(60, 200, 80))  # a green sign, foreign family and column
+        _sprite, stats = figurekey.key_figure(im, None, NARROW, enclose=True)
+        self.assertTrue(stats["ok"], stats["message"])
+        self.assertGreaterEqual(stats["box"][3], 230)
 
 
 if __name__ == "__main__":

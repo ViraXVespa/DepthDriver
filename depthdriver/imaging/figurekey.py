@@ -38,6 +38,16 @@ own helpers and the colour idiom the marker gate and anchors use:
   that region are figure while the same colours outside it stay
   scenery. Where no enclosure can be established, the route refuses
   by name rather than keying the scenery and calling it the figure.
+  And because the completeness read grades an enclosure against
+  the locators the gathering itself collected, the route audits
+  the result against a locator-independent trace before reporting:
+  each declared colour read as the hue family it belongs to, whose
+  substantial masses in the extraction's own columns must not run
+  far past the extraction's crown or sole — a narrow locator spec
+  can gather inside one part of a figure (a dithered rendering
+  spreads the trim across shades an exact-colour ball misses), and
+  a fragment that holds all of its locators is otherwise
+  indistinguishable from a whole figure (#1175).
 * **Every extraction reports itself, and is checked.** The report
   carries the masses kept and dropped per component, and a
   completeness read against the source: how much of the protected
@@ -74,6 +84,9 @@ DEFAULT_PROTECT_TOL = 30.0  # RGB distance for an exact-colour protection spec
 MIN_COVERAGE = 0.98         # the completeness floor: share of the protected palette an extraction must keep
 MIN_SEGMENT = 0.03          # each landmark segment's floor share of the figure's height
 ENCLOSE_DARK_CEILING = 46   # enclosure route: a pixel is "dark" when its brightest channel is at most this (0-255) — the staged frames' figure darks sit under it, the lit scenery band above it
+TRACE_HUE_HALF_SPAN = 22.5  # plausibility audit: an exact colour's hue family spans this many degrees either side of the colour's own hue
+TRACE_REACH_MIN = 24        # plausibility audit: a family mass may reach this many px past the crown/sole freely…
+TRACE_REACH_SHARE = 0.08    # …or this share of the frame height, whichever is larger, before the extraction reads as a fragment
 
 
 # ------------------------------------------------------------------ colours
@@ -357,6 +370,123 @@ def check_extraction(source: Image.Image, sprite: Image.Image, protect=(), *,
 
 # ------------------------------------------------------------------ the enclosure route
 
+def _rgb_hsv(r: int, g: int, b: int) -> tuple[float, float, float]:
+    """(hue degrees, saturation share, value share) of one RGB
+    colour, the marker gate's HSV read of a single pixel."""
+    mx, mn = max(r, g, b), min(r, g, b)
+    v = mx / 255.0
+    s = 0.0 if mx == 0 else (mx - mn) / mx
+    if mx == mn:
+        return 0.0, s, v
+    d = float(mx - mn)
+    if mx == r:
+        hue = (60.0 * ((g - b) / d)) % 360.0
+    elif mx == g:
+        hue = 60.0 * ((b - r) / d) + 120.0
+    else:
+        hue = 60.0 * ((r - g) / d) + 240.0
+    return hue, s, v
+
+
+def _trace_mask(src: Image.Image, protect) -> np.ndarray:
+    """The declared colours read as the families they belong to,
+    independent of what the enclosure gathered: a colour class or
+    an HSV window already is a family and reads as declared; an
+    exact colour widens to the window around its own hue (hue ±
+    TRACE_HUE_HALF_SPAN, saturation at least max(0.30, half the
+    colour's own), value at least max(0.15, 0.35× its own)),
+    unioned with the exact mask itself. A dithered rendering
+    spreads a figure's trim across the shades of one hue family
+    while an exact-colour ball covers a few of them; the family is
+    the trace the whole figure leaves."""
+    rgb = np.asarray(src.convert("RGB"))
+    h, s, v = _hsv(src)
+    out = np.zeros(rgb.shape[:2], dtype=bool)
+    for spec in _specs(protect):
+        if isinstance(spec, dict) and "rgb" in spec:
+            r, g, b = (int(c) for c in spec["rgb"])
+            hue, sat, val = _rgb_hsv(r, g, b)
+            lo, hi = hue - TRACE_HUE_HALF_SPAN, hue + TRACE_HUE_HALF_SPAN
+            if lo < 0.0:
+                spans = [[lo + 360.0, 360.0], [0.0, hi]]
+            elif hi >= 360.0:
+                spans = [[lo, 360.0], [0.0, hi - 360.0]]
+            else:
+                spans = [[lo, hi]]
+            window = {"hue": spans,
+                      "sat": [max(0.30, 0.5 * sat), 1.0],
+                      "val": [max(0.15, 0.35 * val), 1.0]}
+            out |= markergate._colour_mask(window, h, s, v)
+            out |= colour_mask(spec, rgb, h, s, v)
+        else:
+            out |= colour_mask(spec, rgb, h, s, v)
+    return out
+
+
+def _plausibility_audit(src: Image.Image, figure: np.ndarray, protect) -> tuple[list, dict]:
+    """The enclosure's locator-independent audit (#1175): the
+    declared colours' hue-family trace, read in the extraction's
+    own columns, against the extraction's crown and sole. Returns
+    (problems, measurements). The completeness read grades an
+    enclosure against the locators the gathering collected; where
+    a narrow spec gathered inside one part of the figure, that
+    read passes a fragment by construction. The trace is not the
+    gathering's to shape: if the family's substantial masses (at
+    least max(16 px, 1% of the trace in the columns)) run far past
+    the extraction's crown or sole — more than max(TRACE_REACH_MIN,
+    TRACE_REACH_SHARE of the frame height) — the enclosure stopped
+    at a part of the figure the colours trace, or gathered a
+    different mass than that figure, and the extraction is named a
+    fragment with both extents. A trace that never enters the
+    columns, or reaches no further than the extraction, says
+    nothing and passes silently."""
+    problems: list[str] = []
+    meas: dict = {}
+    if not figure.any():
+        return problems, meas
+    h_frame = figure.shape[0]
+    ys, xs = np.nonzero(figure)
+    x0, x1 = int(xs.min()), int(xs.max()) + 1
+    crown, sole = int(ys.min()), int(ys.max())
+    trace = _trace_mask(src, protect)
+    band = np.zeros_like(trace)
+    band[:, x0:x1] = trace[:, x0:x1]
+    total = int(band.sum())
+    meas["trace_px"] = total
+    limit = max(TRACE_REACH_MIN, round(TRACE_REACH_SHARE * h_frame))
+    meas["trace_limit_px"] = int(limit)
+    reach_above = reach_below = 0
+    reach_above_row = reach_below_row = None
+    if total:
+        floor = max(16, round(0.01 * total))
+        _n, lab, areas, boxes = _label(band)
+        for i in range(1, len(areas)):
+            if areas[i] < floor:
+                continue
+            b = boxes[i]
+            if b[1] < crown and crown - b[1] > reach_above:
+                reach_above, reach_above_row = crown - b[1], b[1]
+            if b[3] - 1 > sole and (b[3] - 1) - sole > reach_below:
+                reach_below, reach_below_row = (b[3] - 1) - sole, b[3] - 1
+    meas["trace_reach_above_px"] = int(reach_above)
+    meas["trace_reach_below_px"] = int(reach_below)
+    if reach_above > limit:
+        problems.append(
+            f"the declared colours' hue family continues {reach_above} px above the "
+            f"extraction's crown (row {reach_above_row} against the crown's {crown}; the "
+            f"allowance is {limit} px) in the extraction's own columns — the enclosure "
+            "stopped below the top of the figure the colours trace, or gathered a "
+            "different mass than that figure")
+    if reach_below > limit:
+        problems.append(
+            f"the declared colours' hue family continues {reach_below} px below the "
+            f"extraction's sole (row {reach_below_row} against the sole's {sole}; the "
+            f"allowance is {limit} px) in the extraction's own columns — the enclosure "
+            "stopped above the bottom of the figure the colours trace, or gathered a "
+            "different mass than that figure")
+    return problems, meas
+
+
 def _box_gap(a: tuple, b: tuple) -> int:
     """The clear space between two exclusive-ended boxes (0 when
     they touch or overlap), Chebyshev over the two axes."""
@@ -596,6 +726,11 @@ def _key_figure_enclosed(src: Image.Image, rgb: np.ndarray, protect, *,
     arr[~figure] = 0
     full = Image.fromarray(arr, "RGBA")
     check = check_extraction(src, full, (), protect_px=cluster_loc)
+    audit_problems, audit_meas = _plausibility_audit(src, figure, protect)
+    if audit_problems:
+        check["problems"].extend(audit_problems)
+        check["ok"] = False
+    check["measurements"].update(audit_meas)
     sprite = full.crop(box) if box else full
     ok = check["ok"]
     stats = {"method": "figure-enclosed", "ground": None,
@@ -609,9 +744,15 @@ def _key_figure_enclosed(src: Image.Image, rgb: np.ndarray, protect, *,
                            "vouched_top": info["vouched_top"],
                            "crown_overshoot_px": info["crown_overshoot_px"],
                            "dark_ceiling": dark_ceiling, "bridge": bridge,
-                           "close": enclose_close},
+                           "close": enclose_close,
+                           "plausibility": {
+                               "trace_px": audit_meas.get("trace_px"),
+                               "limit_px": audit_meas.get("trace_limit_px"),
+                               "reach_above_px": audit_meas.get("trace_reach_above_px"),
+                               "reach_below_px": audit_meas.get("trace_reach_below_px")}},
              "checked": ["the gathered locators kept, against the source",
                          "the extraction's crown and sole against the gathered locators' extent",
+                         "the extraction's crown and sole against the declared colours' hue-family trace in its own columns",
                          "the extracted silhouette's landmarks (crown, shoulder, hip, sole)"],
              "message": ("The figure keys whole by enclosure: " + check_message(check, int(figure.sum()))
                          if ok else
@@ -648,6 +789,11 @@ def key_figure(im: Image.Image, ground=None, protect=(), *, tol: float = DEFAULT
     are figure; the same colours outside it stay ground. Where no
     enclosure can be established the route raises ValueError naming
     the reason — it never keys the scenery and calls it the figure.
+    The report's completeness verdict also carries a plausibility
+    audit independent of the gathered locators: the declared
+    colours' hue-family trace in the extraction's own columns must
+    not run far past its crown or sole, or the extraction is
+    reported a fragment with both extents named (#1175).
     `bridge` is the gap, in px, across which masses still gather
     into one figure (default ~5.5% of the frame's smaller side);
     `enclose_close` is the closing radius that knits the gathered
