@@ -2614,7 +2614,7 @@ class TerritoryCaseTests(unittest.TestCase):
     moves an action case's fingerprint, these tests fail, which is the
     moment to stop and think about the ledger, not to update the pins.
 
-    The pins have moved exactly twenty-seven times since, deliberately, and
+    The pins have moved exactly twenty-eight times since, deliberately, and
     each move is recorded here rather than smoothed over. The first was the
     currency fix (issues #346/#347/#386, PR #389), which grew what an
     action case's fingerprint covers — the fixture material it feeds,
@@ -3071,6 +3071,23 @@ class TerritoryCaseTests(unittest.TestCase):
     read stale and are owed one re-run under the recipe as it
     now stands. The old values are kept below as
     PRE_1021_ACTION_FINGERPRINTS so that read is pinned too.
+
+    The twenty-eighth move is one case's, and it is the strip
+    judge's code that moved again: action:flatanim (issue
+    #1194). The landmark reader the strip judge reads through
+    (imaging/keyreg) learned to derive a feature definition's
+    drift-tolerant window from its declared tones, and to read a
+    feature's band edge from a mass rather than a scatter — so a
+    definition measured from one picture transfers to generated
+    drawings, and a trailing strip of stray pixels no longer
+    mints an edge. The judge supplies no features, so its reads
+    are what they were; but a case's judge part carries the
+    judge's code, not only its behaviour, so flatanim's
+    fingerprint moved and no other case's did — the strip judge
+    reads no other baseline case. The entry the laptop holds
+    under the old one reads stale and is owed one re-run under
+    the judge as it now stands. The old value is kept below as
+    PRE_1194_ACTION_FINGERPRINTS so that read is pinned too.
     """
 
     PIECE_ID = "action:generate@customization/piece"
@@ -3195,7 +3212,7 @@ class TerritoryCaseTests(unittest.TestCase):
         'action:sound': '44c6f0c0dc728540',
         'action:preview': 'ebc2d741fa17e337',
         'action:smooth': '781524ef39bed364',
-        'action:flatanim': 'c8cc3ea0c5edf006',
+        'action:flatanim': '2c2fc07bcba02bc4',
         'action:cutout': 'ee33ac9e6fcbe40f',
         'action:i2v': 'fcdc3fdd3a4acebc',
         'action:pixel': '4c0980de0295839f',
@@ -3220,6 +3237,17 @@ class TerritoryCaseTests(unittest.TestCase):
     PRE_1021_ACTION_FINGERPRINTS = {
         'action:cutout': '09f3be683b2d3354',
         'action:i2v': 'cf3079563a1e50b9',
+    }
+
+    # The fingerprint action:flatanim carried until the landmark
+    # reader learned to derive a feature definition's drift window
+    # from its declared tones and to read a band edge from a mass
+    # (issue #1194). The strip judge supplies no features, so its
+    # reads are unchanged; its code moved, so the fingerprint did.
+    # The entry the laptop recorded under this reads stale and is
+    # owed one re-run.
+    PRE_1194_ACTION_FINGERPRINTS = {
+        'action:flatanim': 'c8cc3ea0c5edf006',
     }
 
     # The fingerprints the reviewed action cases carried until the
@@ -3656,6 +3684,19 @@ class TerritoryCaseTests(unittest.TestCase):
         character animation recipe (issue #1021) read stale: both
         cases hash that recipe file, which was missing."""
         old = self.PRE_1021_ACTION_FINGERPRINTS
+        doc = {"schema": ledger_mod.SCHEMA, "cases": {
+            case_id: self._entry(fp, "pass") for case_id, fp in old.items()}}
+        self.assertEqual(ledger_mod.validate_doc(doc), [])
+        cov = coverage_mod.coverage(doc)
+        for case_id in old:
+            self.assertEqual(cov["cases"][case_id], "stale", case_id)
+
+    def test_the_flatanim_entry_recorded_before_the_1194_derivation_reads_stale(self):
+        """action:flatanim entries from before the landmark reader
+        learned to derive a feature's drift window from its tones
+        (issue #1194) read stale: the strip judge's code is part of
+        the case's fingerprint, and that code moved."""
+        old = self.PRE_1194_ACTION_FINGERPRINTS
         doc = {"schema": ledger_mod.SCHEMA, "cases": {
             case_id: self._entry(fp, "pass") for case_id, fp in old.items()}}
         self.assertEqual(ledger_mod.validate_doc(doc), [])
