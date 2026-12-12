@@ -1,6 +1,9 @@
 """The roadmap gate (tools/roadmap_check.py): the locator, the
 absent-tooling pass, the required-mode failure CI demands (issue
-#996), the verdict of the real check carried through, and the
+#996), the verdict of the real check carried through, the
+latest-always version contract (issue #1222: any install whose
+version can be named is judged with and named; an install whose
+version cannot be named is not judged with), and the
 closure attribution (issue #1310) that separates a stale render a
 closing merge explains from one it does not.
 
@@ -68,29 +71,39 @@ class RoadmapCheck(unittest.TestCase):
         self.assertIn("not installed", out.getvalue())
 
     def test_the_check_runs_against_this_repo_and_carries_its_verdict(self):
-        with tempfile.TemporaryDirectory() as tmp:
-            for code in (0, 3):
-                exe = stub_gameright(tmp, code, version=gate.pinned_version())
-                with mock.patch.dict(os.environ, {"GAMERIGHT_BIN": str(exe)}):
-                    self.assertEqual(gate.main(), code)
-                self.assertEqual((Path(tmp) / "args.txt").read_text().split(),
-                                 ["doc", "roadmap", "check", "--root", str(REPO)])
-
-    def test_an_unpinned_version_is_not_judged_with(self):
-        # A stale or stray install (this VM's ~/.venvs/gameright held a
-        # 0.1.2 editable install next to the 0.1.4 pin — recorded on
-        # issue #586) must not produce a verdict: the gate reports the
-        # mismatch in plain words, passes, and never runs the check.
         import io
         from contextlib import redirect_stdout
 
         with tempfile.TemporaryDirectory() as tmp:
-            exe = stub_gameright(tmp, 1, version="0.0.0-not-the-pin")
+            for code in (0, 3):
+                exe = stub_gameright(tmp, code, version="9.9.9")
+                out = io.StringIO()
+                with mock.patch.dict(os.environ, {"GAMERIGHT_BIN": str(exe)}), redirect_stdout(out):
+                    self.assertEqual(gate.main(), code)
+                self.assertEqual((Path(tmp) / "args.txt").read_text().split(),
+                                 ["doc", "roadmap", "check", "--root", str(REPO)])
+                # The verdict names the version that produced it
+                # (issue #1222): latest-always installs are told apart
+                # by their provenance line, never by a pin.
+                self.assertIn("judging with GameRight 9.9.9", out.getvalue())
+
+    def test_a_version_that_cannot_be_named_is_not_judged_with(self):
+        # An install that will not state its version (a broken or
+        # half-installed tree) must not produce a verdict: under
+        # latest-always there is no pin to compare against, so the
+        # version's nameability is the whole guard (issue #1222, the
+        # stale-edge answer GameRight #392 adopted). The gate reports
+        # it in plain words, passes, and never runs the check.
+        import io
+        from contextlib import redirect_stdout
+
+        with tempfile.TemporaryDirectory() as tmp:
+            exe = stub_gameright(tmp, 1, version="not-a-version")
             out = io.StringIO()
             with mock.patch.dict(os.environ, {"GAMERIGHT_BIN": str(exe)}), redirect_stdout(out):
                 os.environ.pop(gate.REQUIRED_ENV, None)
                 self.assertEqual(gate.main(), 0)
-            self.assertIn("pins", out.getvalue())
+            self.assertIn("cannot be named", out.getvalue())
             self.assertFalse((Path(tmp) / "args.txt").exists())
 
     def test_required_mode_fails_when_tooling_is_absent(self):
@@ -106,12 +119,12 @@ class RoadmapCheck(unittest.TestCase):
             self.assertEqual(gate.main(), 1)
         self.assertIn("must run here", out.getvalue())
 
-    def test_required_mode_fails_on_an_unpinned_version(self):
+    def test_required_mode_fails_when_the_version_cannot_be_named(self):
         import io
         from contextlib import redirect_stdout
 
         with tempfile.TemporaryDirectory() as tmp:
-            exe = stub_gameright(tmp, 0, version="0.0.0-not-the-pin")
+            exe = stub_gameright(tmp, 0, version="not-a-version")
             out = io.StringIO()
             with mock.patch.dict(os.environ, {"GAMERIGHT_BIN": str(exe),
                                               gate.REQUIRED_ENV: "1"}), redirect_stdout(out):
@@ -119,9 +132,9 @@ class RoadmapCheck(unittest.TestCase):
             self.assertIn("failed, not passed", out.getvalue())
             self.assertFalse((Path(tmp) / "args.txt").exists())
 
-    def test_required_mode_still_judges_with_the_pin(self):
+    def test_required_mode_judges_with_a_named_version(self):
         with tempfile.TemporaryDirectory() as tmp:
-            exe = stub_gameright(tmp, 3, version=gate.pinned_version())
+            exe = stub_gameright(tmp, 3, version="9.9.9")
             with mock.patch.dict(os.environ, {"GAMERIGHT_BIN": str(exe),
                                               gate.REQUIRED_ENV: "1"}):
                 self.assertEqual(gate.main(), 3)
@@ -189,7 +202,7 @@ class ClosureDerived(unittest.TestCase):
                   "status": "planned"}] if items is None else items
         out = io.StringIO()
         with tempfile.TemporaryDirectory() as tmp:
-            exe = stub_gameright_speaking(tmp, body, 1, version=gate.pinned_version())
+            exe = stub_gameright_speaking(tmp, body, 1, version="9.9.9")
             with mock.patch.dict(os.environ, {"GAMERIGHT_BIN": str(exe)}), \
                     mock.patch.object(gate, "tree_dirty", return_value=dirty), \
                     mock.patch.object(gate, "last_commit_time",

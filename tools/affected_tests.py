@@ -120,7 +120,7 @@ def pr_modules(files: list[str]) -> set[str]:
 #   the index they score against is their subject, not a freshness guard.
 GUARD_INPUTS: dict[str, tuple[str, ...]] = {
     # design/roadmap.yaml and its renders (ROADMAP.md, roadmap-badge.json),
-    # judged by the pinned GameRight tooling. README.md is not an input:
+    # judged by the GameRight tooling. README.md is not an input:
     # its progress block is one render among three, and the block's own
     # staleness is caught by the full run on main; scoping it in would put
     # the roadmap guard on every README-currency change for no verdict the
