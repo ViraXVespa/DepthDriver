@@ -939,5 +939,122 @@ class SigScan(unittest.TestCase):
         self.assertTrue(json.loads(text)["clean"])
 
 
+def make_solid_segment(path: Path, frames_dir: Path, colour, count=24, size="160x90", rate=12) -> Path:
+    """A segment of one flat colour, encoded losslessly — its decoded frames are that colour."""
+    frames_dir.mkdir(parents=True, exist_ok=True)
+    w, h = (int(x) for x in size.split("x"))
+    for k in range(count):
+        Image.new("RGB", (w, h), colour).save(frames_dir / f"f{k:03d}.png")
+    clip.run(["-framerate", str(rate), "-i", str(frames_dir / "f%03d.png"),
+              "-c:v", "libx264", "-qp", "0", "-pix_fmt", "yuv420p", str(path)])
+    return path
+
+
+@needs_ffmpeg
+class ClipsJoinFrames(unittest.TestCase):
+    """Issue #1091: verify_join measures the frames at a join against their sources — the boundary
+    classification, the source diffs, and the exit-frame contract ported from the Video B
+    production's join verification. Before the port, verify_join (issue #1377) measured where a
+    boundary sits and how long each part runs, but never what the frames there are: a part swapped
+    for different content of the same length verified green."""
+
+    def setUp(self):
+        self._tmp = tempfile.TemporaryDirectory()
+        self.dir = Path(self._tmp.name)
+        self.a = make_scene(self.dir / "a.mp4", colour="red")
+        self.b = make_scene(self.dir / "b.mp4", colour="blue", move="x=70:y='5+t*30'")
+
+    def tearDown(self):
+        self._tmp.cleanup()
+
+    def test_a_clean_join_passes_all_three_frame_measures(self):
+        out = edit.join([self.a, self.b], self.dir / "j.mp4")
+        last = edit.frame_count(out) - 1
+        got = edit.seqextract(out, self.dir / "exit", [last])
+        contract = Path(got["outputs"][0])
+        res = edit.verify_join(out, exit_frame=contract)
+        self.assertTrue(res["ok"], res["problems"])
+        self.assertTrue(res["samples"], res)
+        self.assertTrue(all(s["ok"] for s in res["samples"]), res["samples"])
+        boundary = res["boundaries"][0]
+        rows = boundary["classification"]["frames"]
+        self.assertTrue(boundary["classification"]["ok"], boundary)
+        self.assertEqual([r["side"] for r in rows], [1] * 5 + [2] * 5, rows)
+        self.assertTrue(all(r["clean"] for r in rows), rows)
+        self.assertEqual(res["exit"]["max"], 0, res["exit"])
+        self.assertTrue(res["exit"]["ok"])
+
+    def test_a_crossfades_frames_are_diffed_but_not_classified(self):
+        out = edit.join([self.a, self.b], self.dir / "jf.mp4", fade=0.5, transition="fade")
+        res = edit.verify_join(out)
+        self.assertTrue(res["ok"], res["problems"])
+        self.assertTrue(res["samples"], res)
+        self.assertIn("crossfade", res["boundaries"][0]["note"])
+
+    def test_a_planted_blend_frame_at_a_cut_is_named(self):
+        # One blend frame (half red, half blue) spliced between the two segments by stream copy,
+        # under a manifest that claims a plain two-part cut: the frame belongs to neither side.
+        seg_a = make_solid_segment(self.dir / "sa.mp4", self.dir / "fa", (255, 0, 0))
+        seg_x = make_solid_segment(self.dir / "sx.mp4", self.dir / "fx", (128, 0, 128), count=1)
+        seg_b = make_solid_segment(self.dir / "sb.mp4", self.dir / "fb", (0, 0, 255))
+        out = join_by_copy([seg_a, seg_x, seg_b], self.dir / "blend.mp4", self.dir / "list.txt")
+        manifest = {"tool": "join", "version": 1, "output": out.name, "fade": 0.0,
+                    "transition": "fade", "total": 4.0,
+                    "parts": [{"index": 1, "source": str(seg_a), "sec": 2.0, "start": 0.0,
+                               "end": 2.0, "fade_in": 0.0, "fade_out": 0.0},
+                              {"index": 2, "source": str(seg_b), "sec": 2.0, "start": 2.0,
+                               "end": 4.0, "fade_in": 0.0, "fade_out": 0.0}],
+                    "audio": {"state": "none", "note": "no part carries audio"}}
+        edit.join_manifest_path(out).write_text(json.dumps(manifest))
+        res = edit.verify_join(out)
+        self.assertFalse(res["ok"])
+        self.assertTrue(any("frame 24" in p and "neither side's frame" in p
+                            for p in res["problems"]), res["problems"])
+        rows = {r["frame"]: r for r in res["boundaries"][0]["classification"]["frames"]}
+        self.assertFalse(rows[24]["clean"], rows[24])
+        self.assertTrue(all(r["clean"] for n, r in rows.items() if n != 24), rows)
+        bad = [s for s in res["samples"] if not s["ok"]]
+        self.assertEqual([s["frame"] for s in bad], [24], res["samples"])
+
+    def test_a_swapped_body_segment_is_named_by_its_frames(self):
+        # The production failure shape: the joined file rebuilt with a different middle segment
+        # of the same length, the original manifest kept. Every length and splice still verifies;
+        # only the frames give it away.
+        c = make_scene(self.dir / "c.mp4", colour="green", move="x=120:y='60-t*20'")
+        out = edit.join([self.a, self.b, c], self.dir / "jm.mp4")
+        other_b = make_scene(self.dir / "b2.mp4", colour="purple", move="x=30:y=10")
+        swapped = edit.join([self.a, other_b, c], self.dir / "jm-swapped.mp4")
+        out.write_bytes(swapped.read_bytes())
+        res = edit.verify_join(out)
+        self.assertFalse(res["ok"])
+        self.assertTrue(any("neither side's frame" in p for p in res["problems"]), res["problems"])
+        self.assertTrue(any("differs from its source frame" in p for p in res["problems"]),
+                        res["problems"])
+        self.assertTrue(all("frame" in p for p in res["problems"]), res["problems"])
+
+    def test_the_exit_frame_contract(self):
+        out = edit.join([self.a, self.b], self.dir / "je.mp4")
+        last = edit.frame_count(out) - 1
+        got = edit.seqextract(out, self.dir / "exit2", [last])
+        contract = Path(got["outputs"][0])
+        res = edit.verify_join(out, exit_frame=contract)
+        self.assertTrue(res["ok"], res["problems"])
+        text, _ = cli("verify", str(out), "--exit-frame", str(contract), "--json")
+        self.assertTrue(json.loads(text)["ok"])
+        # The same join with a different tail segment: its own manifest is consistent and its
+        # frames match its own sources — only the contract names it.
+        other_b = make_scene(self.dir / "b3.mp4", colour="purple", move="x=30:y=10")
+        other = edit.join([self.a, other_b], self.dir / "je2.mp4")
+        res = edit.verify_join(other)
+        self.assertTrue(res["ok"], res["problems"])
+        res = edit.verify_join(other, exit_frame=contract)
+        self.assertFalse(res["ok"])
+        self.assertFalse(res["exit"]["ok"])
+        self.assertGreater(res["exit"]["max"], 0, res["exit"])
+        self.assertTrue(any("exit frame" in p for p in res["problems"]), res["problems"])
+        text, _ = cli("verify", str(other), "--exit-frame", str(contract), "--json", expect=1)
+        self.assertFalse(json.loads(text)["ok"])
+
+
 if __name__ == "__main__":
     unittest.main()
