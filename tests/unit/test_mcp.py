@@ -1101,6 +1101,63 @@ class McpCase(unittest.TestCase):
 
 
 
+class OrientationCase(McpCase):
+    """Issue #1210: the surface is large and flat, and a cold caller had
+    no cheap way to learn what families of tools exist before
+    enumerating everything — the smith-test failure, where a workflow
+    hand-rolled sheet-slicing the imaging suite already did. The
+    server now describes itself: an orient tool returns the family
+    map, and the initialize answer carries the same map as its
+    instructions, both composed from the live registry so the map
+    cannot drift from the territory."""
+
+    def _listed(self):
+        req = {"jsonrpc": "2.0", "id": 7, "method": "tools/list"}
+        got = self.drive(req)
+        return [t["name"] for t in got[7]["result"]["tools"]]
+
+    def test_orient_partitions_the_whole_surface(self):
+        answer = self.call("orient")
+        families = answer["families"]
+        members = [name for fam in families for name in fam["tools"]]
+        # Every served tool is on the map exactly once, and the counts
+        # the map claims are the counts it lists.
+        self.assertEqual(sorted(members), sorted(self._listed()))
+        self.assertEqual(len(members), len(set(members)))
+        self.assertEqual(answer["total"], len(members))
+        for fam in families:
+            self.assertEqual(fam["count"], len(fam["tools"]), fam["family"])
+            self.assertTrue(fam["purpose"].strip(), fam["family"])
+
+    def test_orient_names_the_imaging_family(self):
+        # The family the smith test never found: the imaging suite is
+        # on the map under its own name, img_split and all.
+        answer = self.call("orient")
+        imaging = [f for f in answer["families"] if f["family"] == "imaging"]
+        self.assertEqual(len(imaging), 1)
+        self.assertIn("img_split", imaging[0]["tools"])
+        self.assertIn("img_snap", imaging[0]["tools"])
+
+    def test_orient_words_point_a_cold_caller_at_find(self):
+        # The Critic desk's evidence on #1210: get demands the exact
+        # type up front and nothing said so. The map's words say it:
+        # find first, then get with the type find returned.
+        answer = self.call("orient")
+        self.assertIn("find", answer["words"])
+        self.assertIn("type", answer["words"])
+
+    def test_initialize_instructions_carry_the_map(self):
+        req = {"jsonrpc": "2.0", "id": 3, "method": "initialize", "params": {}}
+        got = self.drive(req)
+        instructions = got[3]["result"]["instructions"]
+        answer = self.call("orient")
+        for fam in answer["families"]:
+            self.assertIn(fam["family"], instructions)
+            self.assertIn(str(fam["count"]), instructions)
+        self.assertIn("orient", instructions)
+
+
+
 class ServerSubstrate(unittest.TestCase):
     """Issue #844: the server names its substrate, and names a move.
 
