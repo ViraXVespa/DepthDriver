@@ -1684,6 +1684,64 @@ class VerdictTests(unittest.TestCase):
         self.assertEqual(got["verdict"], "fail")
         self.assertTrue(any("square" in p for p in got["problems"]), got["problems"])
 
+    def _repainted_card(self, name: str, box: list, rgb: tuple) -> Path:
+        """The fixture card with one shape repainted in an exact colour —
+        the picture a drifted edit comes back as."""
+        made = fixtures.build(self.dir / f"fx-{name}")
+        im = Image.open(made["card"]).convert("RGB")
+        ImageDraw.Draw(im).rectangle(box, fill=rgb)
+        path = self.dir / name
+        im.save(path)
+        return path
+
+    def test_card_region_colour_drift_fails(self):
+        """Issue #1230: the word read passes a hue that rotates inside
+        its band — the ledger's edit cases drifted the card's purple
+        (150, 40, 200) to (180, 69, 203) and its red (230, 40, 30) to
+        (250, 53, 38), machine-passed. The measured region read fails
+        both, naming the region and the two colours."""
+        expect = {"regions": dict(fixtures.CARD_REGION_COLOURS)}
+        drifted = self._repainted_card("drift-purple.png", [150, 180, 240, 225],
+                                       (180, 69, 203))
+        got = verdicts.judge_card(drifted, expect=expect)
+        self.assertEqual(got["measurements"]["region_rectangle"], "purple")
+        self.assertEqual(got["measurements"]["region_rectangle_rgb"], "180, 69, 203")
+        self.assertEqual(got["verdict"], "fail")
+        self.assertTrue(any("rectangle" in p and "150, 40, 200" in p
+                            for p in got["problems"]), got["problems"])
+        drifted = self._repainted_card("drift-red.png", [16, 16, 110, 110],
+                                       (250, 53, 38))
+        got = verdicts.judge_card(drifted, expect=expect)
+        self.assertEqual(got["verdict"], "fail")
+        self.assertTrue(any("square" in p and "drifted" in p
+                            for p in got["problems"]), got["problems"])
+
+    def test_card_region_colour_within_tolerance_passes(self):
+        """A repaint a few points off the card's colour is still that
+        colour: the read's line is the ledger's drifts, not exactness."""
+        expect = {"regions": dict(fixtures.CARD_REGION_COLOURS)}
+        near = self._repainted_card("near-purple.png", [150, 180, 240, 225],
+                                    (158, 47, 193))
+        got = verdicts.judge_card(near, expect=expect)
+        self.assertEqual(got["verdict"], "pass", got)
+
+    def test_card_changed_region_colour_must_land(self):
+        """The changed region is measured against the named colour's
+        exact card colour: a yellow 20 points off is the word but not
+        the colour the ask named."""
+        expect = {"regions": {**fixtures.CARD_REGION_COLOURS, "circle": "yellow"},
+                  "changed": "circle"}
+        made = fixtures.build(self.dir / "fx-drift-change")
+        im = Image.open(made["card"]).convert("RGB")
+        ImageDraw.Draw(im).ellipse([140, 30, 235, 125], fill=(225, 190, 40))
+        path = self.dir / "drift-change.png"
+        im.save(path)
+        got = verdicts.judge_card(path, expect=expect)
+        self.assertEqual(got["measurements"]["region_circle"], "yellow")
+        self.assertEqual(got["verdict"], "fail")
+        self.assertTrue(any("circle" in p and "245, 200, 25" in p
+                            for p in got["problems"]), got["problems"])
+
     def _strip(self, name: str, cells: list) -> Path:
         """A horizontal strip from per-cell pictures (the silhouette
         fixture, or a blank/texture stand-in), at the frames-2d run size."""
@@ -3287,6 +3345,18 @@ class TerritoryCaseTests(unittest.TestCase):
     ones read stale and are owed one re-run under the measure as
     it now stands. The old values are kept below as
     PRE_1459_ACTION_FINGERPRINTS so that read is pinned too.
+
+    Another move is one case's, and it is the card judge's new
+    per-region colour read that moved (issue #1230). judge_card
+    now measures each named region's interior colour against the
+    card's exact colour within a stated tolerance, beside the
+    colour word it always read — a hue could rotate inside its
+    band invisibly before, and the ledger's edit cases did. The
+    card judge reaches that read, so action:variant moved and no
+    other baseline case did. Entries the laptop recorded under
+    the old one read stale and are owed one re-run under the
+    judge as it now stands. The old value is kept below as
+    PRE_1230_ACTION_FINGERPRINTS so that read is pinned too.
     """
 
     PIECE_ID = "action:generate@customization/piece"
@@ -3415,7 +3485,7 @@ class TerritoryCaseTests(unittest.TestCase):
     BASELINE_ACTION_FINGERPRINTS = {
         'action:generate': '102570635ee08e0d',
         'action:icon': '119452af15208247',
-        'action:variant': '6d9a1e1e906770f8',
+        'action:variant': 'e5f2c7930c9cc961',
         'action:tile': 'd0047ae3035fe20a',
         'action:wang': '5da59e07e65444bb',
         'action:body': '16f5dee214fdb195',
@@ -3919,6 +3989,15 @@ class TerritoryCaseTests(unittest.TestCase):
         'action:smooth': 'ebf4bdd47babc1d2',
     }
 
+    # The fingerprint action:variant carried until the card judge
+    # learned to read each region's colour as a number beside the
+    # word (issue #1230). The card judge reaches that read.
+    # Entries the laptop recorded under this read stale and are
+    # owed one re-run under the judge as it now stands.
+    PRE_1230_ACTION_FINGERPRINTS = {
+        'action:variant': '6d9a1e1e906770f8',
+    }
+
     def setUp(self):
         self.cases = cases_mod.derive_cases()
         self.by_id = {c.id: c for c in self.cases}
@@ -4045,6 +4124,19 @@ class TerritoryCaseTests(unittest.TestCase):
         vacuous (1.0, 0) (issue #1459) read stale: the mesh judge's
         code is part of the fingerprint, and that code moved."""
         old = self.PRE_1459_ACTION_FINGERPRINTS
+        doc = {"schema": ledger_mod.SCHEMA, "cases": {
+            case_id: self._entry(fp, "pass") for case_id, fp in old.items()}}
+        self.assertEqual(ledger_mod.validate_doc(doc), [])
+        cov = coverage_mod.coverage(doc)
+        for case_id in old:
+            self.assertEqual(cov["cases"][case_id], "stale", case_id)
+
+    def test_entries_recorded_before_the_1230_region_colour_read_stale(self):
+        """action:variant entries from before the card judge learned
+        to read each region's colour as a number beside the word
+        (issue #1230) read stale: the card judge's code is part of
+        the fingerprint, and that code moved."""
+        old = self.PRE_1230_ACTION_FINGERPRINTS
         doc = {"schema": ledger_mod.SCHEMA, "cases": {
             case_id: self._entry(fp, "pass") for case_id, fp in old.items()}}
         self.assertEqual(ledger_mod.validate_doc(doc), [])
