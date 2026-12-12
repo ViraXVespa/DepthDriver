@@ -1,0 +1,27 @@
+"""Cross-file schema parity: definitions two schemas share must stay identical.
+
+Several schemas carry copies of one definition (the condition grammar in
+progression and data-export, ref_rules in subject and type, ...). The
+validator's $ref is file-internal only (depthdriver/config/schema.py), so
+there is no cross-file reference mechanism: the copies are aligned
+textually and this file is the pin that fails CI when they drift apart
+again. Each section names the issue that aligned its pair.
+"""
+import unittest
+
+from depthdriver.config.schema import schema
+
+
+class RefRulesParity(unittest.TestCase):
+    """#1408: the ref_rules item shape is one definition in
+    subject.schema.json (refs.ref_rules) and type.schema.json
+    (ref_rules)."""
+
+    def test_ref_rules_items_are_identical(self):
+        subject = schema("subject")["properties"]["refs"]["properties"]["ref_rules"]
+        type_ = schema("type")["properties"]["ref_rules"]
+        self.assertEqual(subject["items"], type_["items"])
+
+
+if __name__ == "__main__":
+    unittest.main()
