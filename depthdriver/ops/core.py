@@ -163,13 +163,22 @@ def settle(op: Op, given: dict | None, ctx: Context) -> dict:
 _BUILTIN: dict[str, Op] = {}
 
 
-def register(op: Op, into: dict[str, Op] | None = None) -> Op:
-    """Add an op. Built-in registration is at import time; a plug-in's ops go into the dict given."""
+def check_op(op: Op) -> str | None:
+    """Why an op breaks the registry's invariants (takes/makes/param kinds), or None when it is well-formed.
+    The one validation every admission path shares: register() raises it, the plug-in loader notes it."""
     if op.takes not in TAKES or op.makes not in MAKES:
-        raise ValueError(f"op {op.id}: takes is one of {TAKES}, makes one of {MAKES}")
+        return f"takes is one of {TAKES}, makes one of {MAKES}"
     for p in op.params:
         if p.kind not in KINDS:
-            raise ValueError(f"op {op.id}: setting {p.name} has unknown kind {p.kind}")
+            return f"setting {p.name} has unknown kind {p.kind}"
+    return None
+
+
+def register(op: Op, into: dict[str, Op] | None = None) -> Op:
+    """Add an op. Built-in registration is at import time; a plug-in's ops go into the dict given."""
+    bad = check_op(op)
+    if bad is not None:
+        raise ValueError(f"op {op.id}: {bad}")
     target = _BUILTIN if into is None else into
     if op.id in _BUILTIN or op.id in target:
         raise ValueError(f"op {op.id} is already registered")
