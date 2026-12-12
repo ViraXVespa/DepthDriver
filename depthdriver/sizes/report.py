@@ -55,18 +55,28 @@ def _pair_name(pair_id: str, table: dict) -> str:
     return f"{entry.get('draw')}/{entry.get('make')}"
 
 
+def _slowest(entry: dict):
+    """The slowest ask's median seconds, or None when none was recorded."""
+    medians = [a.get("median_seconds") for a in entry["asks"].values()]
+    medians = [m for m in medians if isinstance(m, (int, float))]
+    return max(medians) if medians else None
+
+
 def _support_lines(table: dict) -> list[str]:
     """What the data supports so far, in plain words, from the table's
     numbers only — the manual pack's decision sheet, machine-written:
     failures first, then the smaller pair's draw-size quality against
-    the bigger pair's, then cost."""
+    the bigger pair's, then cost. Smaller and bigger are the draw/make
+    sizes, not the order the pairs were recorded in."""
     lines: list[str] = []
-    pairs = list(table["pairs"].items())
-    if len(pairs) < 2:
+    recorded = list(table["pairs"].items())
+    if len(recorded) < 2:
         lines.append("Only one pair was run; the question needs both pairs' "
                      "batches before it can be weighed.")
         return lines
-    (small_id, small), (big_id, big) = pairs[0], pairs[-1]
+    ordered = sorted(recorded, key=lambda item: (item[1].get("draw") or 0,
+                                                 item[1].get("make") or 0))
+    (small_id, small), (big_id, big) = ordered[0], ordered[-1]
     small_name, big_name = _pair_name(small_id, table), _pair_name(big_id, table)
     failed_pairs = {f["pair"] for f in table["failures"]}
     if len(failed_pairs) == 1:
@@ -75,11 +85,15 @@ def _support_lines(table: dict) -> list[str]:
         lines.append(f"Runs failed at {_pair_name(bad, table)} and not at "
                      f"{_pair_name(good, table)}: on this data the failing pair "
                      "cannot be the default until that is understood.")
-    elif failed_pairs:
+    elif not failed_pairs:
+        lines.append(f"No run failed at either pair ({small_name} or {big_name}).")
+    elif len(recorded) == 2:
         lines.append("Runs failed at both pairs; neither pair's evidence is "
                      "clean until those failures are understood.")
     else:
-        lines.append(f"No run failed at either pair ({small_name} or {big_name}).")
+        names = ", ".join(_pair_name(pid, table) for pid, _ in ordered if pid in failed_pairs)
+        lines.append(f"Runs failed at {names}; that evidence is not "
+                     "clean until those failures are understood.")
     for ask in suite.ASKS:
         s = (small["asks"].get(ask.id) or {}).get("draw_quality") or {}
         b = (big["asks"].get(ask.id) or {}).get("draw_quality") or {}
@@ -98,15 +112,11 @@ def _support_lines(table: dict) -> list[str]:
             f"Seam at draw size: worst {_num(tile_small['worst'], 2)} at {small_name}, "
             f"worst {_num(tile_big['worst'], 2)} at {big_name} (about 1 is invisible; "
             "over 2.5 it shows).")
-    secs = []
-    for _pid, entry in pairs:
-        medians = [(a.get("median_seconds")) for a in entry["asks"].values()]
-        medians = [m for m in medians if isinstance(m, (int, float))]
-        secs.append(max(medians) if medians else None)
-    if all(isinstance(s, (int, float)) for s in secs) and secs[0]:
-        lines.append(f"Cost: the slowest ask's median run is {_num(secs[0])} s at "
-                     f"{small_name} and {_num(secs[1])} s at {big_name} — "
-                     f"about {secs[1] / secs[0]:.1f}× the time for the bigger pair.")
+    small_sec, big_sec = _slowest(small), _slowest(big)
+    if isinstance(small_sec, (int, float)) and isinstance(big_sec, (int, float)) and small_sec:
+        lines.append(f"Cost: the slowest ask's median run is {_num(small_sec)} s at "
+                     f"{small_name} and {_num(big_sec)} s at {big_name} — "
+                     f"about {big_sec / small_sec:.1f}× the time for the bigger pair.")
     return lines
 
 

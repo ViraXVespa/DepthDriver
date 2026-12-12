@@ -207,6 +207,30 @@ class ReportTests(unittest.TestCase):
         self.assertIn("No run failed at either pair", text)
         self.assertIn("Seam at draw size", text)
 
+    def test_reversed_pairs_are_compared_by_size(self):
+        batch = self._batch()
+        batch["pairs"] = [{"draw": 512, "make": 1024}, {"draw": 128, "make": 256}]
+        for pid, seconds in (("128-256", 2.0), ("512-1024", 9.0)):
+            for ask in batch["results"][pid].values():
+                ask["scores"]["median_seconds"] = seconds
+        text = report_mod.render_text(batch)
+        self.assertIn("the 512/1024 picture carries contrast 85.0 and detail 11.0, "
+                      "against 40.0 and 5.0 for 128/256", text)
+        self.assertIn("2.0 s at 128/256 and 9.0 s at 512/1024", text)
+
+    def test_two_failures_among_three_pairs_are_named(self):
+        batch = self._batch()
+        batch["pairs"] = [{"draw": 512, "make": 1024},
+                          {"draw": 256, "make": 512},
+                          {"draw": 128, "make": 256}]
+        middle = self._batch()["results"]["128-256"]
+        batch["results"]["256-512"] = middle
+        batch["results"]["128-256"]["figure"]["runs"][0]["verdict"] = "fail"
+        batch["results"]["512-1024"]["figure"]["runs"][0]["verdict"] = "fail"
+        text = report_mod.render_text(batch)
+        self.assertIn("Runs failed at 128/256, 512/1024", text)
+        self.assertNotIn("both pairs", text)
+
 
 class _FakeClient:
     def queue_depth(self):
