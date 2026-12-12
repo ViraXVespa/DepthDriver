@@ -545,6 +545,11 @@ class Assembly(RefsBase):
         with self.assertRaisesRegex(ValueError, "nothing to leave out"):
             assemble_refs(self.store, "hero", "hero", [], drop=["loose.png"])
 
+    def test_a_bogus_name_beside_a_real_drop_name_refuses(self):
+        self.seed_pool()
+        with self.assertRaisesRegex(ValueError, "no ref 'bogus.png'"):
+            assemble_refs(self.store, "hero", "hero", [], drop=["front.png", "bogus.png"])
+
 
 class RulesBase(Assembly):
     """Slice 3 fixture: hero gains an expressions family through a game file
