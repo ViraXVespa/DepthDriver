@@ -131,7 +131,7 @@ def load_host(env: dict | None = None) -> dict:
                 try:
                     value = int(value)  # type: ignore[arg-type]
                 except ValueError:
-                    pass
+                    raise ValueError(f"{var} wants a whole number, got {env[var]!r}") from None
             out[section][key] = value
     return out
 
