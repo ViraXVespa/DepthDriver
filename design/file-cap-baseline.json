@@ -1,7 +1,7 @@
 [
   {
     "path": "depthdriver/audio_ingest.py",
-    "bytes": 20965
+    "bytes": 22686
   },
   {
     "path": "depthdriver/bench/runner.py",
@@ -253,7 +253,7 @@
   },
   {
     "path": "depthdriver/mcp/server.py",
-    "bytes": 133686
+    "bytes": 134769
   },
   {
     "path": "depthdriver/mesh/corroborate.py",
@@ -327,7 +327,10 @@
     "path": "depthdriver/smoke/ledger.py",
     "bytes": 10645
   },
-  {"path": "depthdriver/smoke/media.py", "bytes": 17885, "note": "release-check: allow"},
+  {
+    "path": "depthdriver/smoke/media.py",
+    "bytes": 17885
+  },
   {
     "path": "depthdriver/smoke/notes.py",
     "bytes": 17115
@@ -442,6 +445,6 @@
   },
   {
     "path": "tools/verb_registration.py",
-    "bytes": 22938
+    "bytes": 23381
   }
 ]
