@@ -990,6 +990,81 @@ def panel_verdict(path: Path) -> dict | None:
     return {**reading, "reason": _panel_reason(reading)}
 
 
+# How much wider than its own upper body a mesh may run at mid-height
+# before the width is an attached sheet rather than the figure, and
+# how much of the height that width must span before it counts
+# (issue #1007). The kept smith body that filed the issue runs 2.4x
+# on the front axis across 0.61 of its height: a curved sheet rising
+# half the figure's height from a ground sheet at its feet, one piece
+# with the body, so the one-body check passed it and — the asset
+# listing no measures — no silhouette read of any kind ran. A
+# standing figure's mid-height is hips and coat, no wider than the
+# body above by this much; a floor-length dress flares below the
+# mid bands, not through them, and a cape's backward spread at
+# mid-height spans far less of the height than the sheet did.
+_FLARE_BAR = 2.0
+_FLARE_MIN_SHARE = 0.45
+_FLARE_AXES = (("front", 0), ("side", 2))
+
+
+def appendage_reading(points: list) -> dict | None:
+    """The mid-height flare of one mesh's vertices, or None when no
+    axis flares past the bar. Mid-height (30–50% of the span) is read
+    against the upper body (60–100%): geometry a figure grows —
+    legs, hips, a coat — is never this much wider there than the
+    body above it, across this much of the height; a sheet or train
+    fused to the body is exactly that."""
+    if not points:
+        return None
+    ys = [p[1] for p in points]
+    lo, hi = min(ys), max(ys)
+    span = hi - lo
+    if span <= 0:
+        return None
+    worst = None
+    for name, axis in _FLARE_AXES:
+        mid = [p[axis] for p in points if lo + 0.3 * span <= p[1] <= lo + 0.5 * span]
+        upper = [p[axis] for p in points if p[1] >= lo + 0.6 * span]
+        if not mid or not upper:
+            continue
+        mid_ext = max(mid) - min(mid)
+        up_ext = max(upper) - min(upper)
+        if up_ext <= 0:
+            continue
+        ratio = mid_ext / up_ext
+        if (ratio > _FLARE_BAR and mid_ext >= _FLARE_MIN_SHARE * span
+                and (worst is None or ratio > worst["ratio"])):
+            worst = {"axis": name, "ratio": round(ratio, 2),
+                     "mid_share": round(mid_ext / span, 3),
+                     "upper_share": round(up_ext / span, 3)}
+    return worst
+
+
+def _appendage_reason(reading: dict) -> str:
+    return (f"the mesh flares to {reading['ratio']:.1f}x its upper body's width at mid-height "
+            f"on the {reading['axis']} axis, across {reading['mid_share']:.0%} of its height — "
+            "an attached sheet or train a standing figure does not grow, "
+            "and no listed measure was there to catch it")
+
+
+def appendage_verdict(path: Path) -> dict | None:
+    """One mesh file's appendage verdict ({axis, ratio, mid_share,
+    upper_share, reason}), or None when no axis flares.
+
+    Runs whether or not the asset lists measures: attached geometry
+    is not a body part, whatever would have been measured on it."""
+    from depthdriver.mesh import glb
+
+    pts, tris = glb.load(path)
+    if not len(tris):
+        return None
+    points = [tuple(float(v) for v in p) for p in pts.tolist()]
+    reading = appendage_reading(points)
+    if reading is None:
+        return None
+    return {**reading, "reason": _appendage_reason(reading)}
+
+
 def check_glb(path: Path, gates: dict) -> dict:
     """Project a GLB and judge the views this asset listed. A fragment is the mesh check's job.
 

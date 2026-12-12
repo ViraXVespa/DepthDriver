@@ -246,6 +246,32 @@ class Loading(unittest.TestCase):
         self.assertEqual(load_game(Path(os.environ["DD_EXTRA_GAME"])).problems, [])
 
 
+class SchemaKeywords(unittest.TestCase):
+    """Issue #1268: the validator silently ignored minProperties and
+    propertyNames, both of which shipped schemas rely on."""
+
+    def test_an_empty_ref_rule_when_fails_min_properties(self):
+        doc = {"schema": "dd.type/1", "id": "t", "steps": [{"include": "base"}],
+               "ref_rules": [{"when": {}, "use": ["identity"]}]}
+        problems = validate(doc, "type")
+        self.assertTrue(any("needs at least 1" in p for p in problems), problems)
+        doc["ref_rules"][0]["when"] = {"kind": "still"}
+        self.assertEqual(validate(doc, "type"), [])
+
+    def test_an_unknown_model_kind_fails_property_names(self):
+        doc = {"schema": "dd.profile/1", "id": "p", "label": "P",
+               "status": "reference", "vram_gb": 16, "ram_gb": 32,
+               "models": {"bogus-kind": "some-workflow"}}
+        problems = validate(doc, "profile")
+        self.assertTrue(any("bogus-kind" in p for p in problems), problems)
+
+    def test_denoise_and_segment_models_validate(self):
+        doc = {"schema": "dd.profile/1", "id": "p", "label": "P",
+               "status": "reference", "vram_gb": 16, "ram_gb": 32,
+               "models": {"denoise": "a", "segment": "b", "still": "c"}}
+        self.assertEqual(validate(doc, "profile"), [])
+
+
 class ListsSchema(unittest.TestCase):
     """#1417: lists.schema.json pinned only the container — every value
     could be any array or any object, so a list of integers or a nested
@@ -972,10 +998,9 @@ class RefRulesTypeSchema(unittest.TestCase):
     """#1408: a type declaration's ref_rules, through the real
     validate() entry. The item shape is the twin of the subject
     record's refs.ref_rules (parity pinned in test_schema_parity.py).
-    A `when: {}` rule is ACCEPTED today on purpose: the schema says
-    minProperties: 1, but the validator never enforces minProperties —
-    that is #1268's fix, and this case pins current behaviour until
-    it lands."""
+    A `when: {}` rule was accepted while the validator never enforced
+    minProperties; #1268's fix landed that enforcement, and the case
+    below pins the refused behaviour now."""
 
     RULE = {"when": {"kind": "look"}, "use": ["hero"]}
 
@@ -997,8 +1022,54 @@ class RefRulesTypeSchema(unittest.TestCase):
     def test_a_rule_missing_use_is_refused(self):
         self.assertTrue(validate(self.doc([{"when": {"kind": "look"}}]), "type"))
 
-    def test_an_empty_when_is_accepted_until_1268(self):
-        self.assertEqual(validate(self.doc([{"when": {}, "use": ["hero"]}]), "type"), [])
+    def test_an_empty_when_is_refused(self):
+        problems = validate(self.doc([{"when": {}, "use": ["hero"]}]), "type")
+        self.assertTrue(any("needs at least 1" in p for p in problems), problems)
+
+
+class FieldFloorsSchema(unittest.TestCase):
+    """#1414: the same field, the same definition, in every schema
+    that declares it (parity pinned in test_schema_parity.py).
+    draw_scale is {integer, minimum 1} in type as in subject and
+    export; canvas_px/source_px floor at 8 in style's sizes as in
+    config's export block — the shipped-pack inventory behind the
+    floor is named in the PR (no shipped pack or template uses a
+    size below 64, so style's floor of 1 was the outlier)."""
+
+    def type_doc(self, draw_scale):
+        return {"schema": "dd.type/1", "id": "hero",
+                "steps": [{"id": "look", "fields": []}],
+                "draw_scale": draw_scale}
+
+    def test_type_draw_scale_accepts_an_integer(self):
+        self.assertEqual(validate(self.type_doc(2), "type"), [])
+
+    def test_type_draw_scale_refuses_zero_and_fractions(self):
+        self.assertTrue(validate(self.type_doc(0), "type"))
+        self.assertTrue(validate(self.type_doc(1.5), "type"))
+
+    def config_doc(self, sizes):
+        return {"schema": "dd.config/1", "name": "x", "export": sizes}
+
+    def test_config_sizes_accept_the_shipped_range(self):
+        self.assertEqual(validate(self.config_doc(
+            {"canvas_px": 64, "source_px": 128}), "config"), [])
+
+    def test_config_sizes_refuse_below_the_floor(self):
+        self.assertTrue(validate(self.config_doc({"canvas_px": 4}), "config"))
+        self.assertTrue(validate(self.config_doc({"source_px": 4}), "config"))
+
+    def style_doc(self, sizes):
+        return {"schema": "dd.style/1", "id": "x", "sizes": sizes}
+
+    def test_style_sizes_accept_the_shipped_range(self):
+        self.assertEqual(validate(self.style_doc(
+            {"canvas_px": 64, "source_px": 512}), "style"), [])
+
+    def test_style_sizes_refuse_below_the_aligned_floor(self):
+        # 4 and 7 both validated while style's floor was 1.
+        self.assertTrue(validate(self.style_doc({"canvas_px": 4}), "style"))
+        self.assertTrue(validate(self.style_doc({"source_px": 7}), "style"))
 
 
 class FacetKindSchema(unittest.TestCase):

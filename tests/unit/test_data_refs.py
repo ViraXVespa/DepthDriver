@@ -18,9 +18,10 @@ from depthdriver.data import (add_ref, add_ref_rule, all_associations, approve_f
                               association_feed, association_words, associations_for_run,
                               brick_ref_declaration, facet_ref_note, families_with_origin,
                               fill_picture_path, fill_targets, game_families,
-                              identity_entries, image_field_problems,
-                              lift_facet_refs, load_families, place_ref, record_fill,
-                              ref_pool_notes,
+                              identity_entries, image_field_problems, ingest_cell_catalog,
+                              lift_facet_refs, load_families, place_ref, read_cell_catalog,
+                              record_fill,
+                              ref_pool_notes, ref_primary_notes,
                               ref_sets, ref_pool_problems, ref_tree, remove_family,
                               remove_ref, remove_ref_rule, rule_feed, rule_words, run_pool,
                               seed_ref, set_family, set_field, set_ref_rules,
@@ -226,6 +227,68 @@ class Verbs(RefsBase):
         self.assertIsNone(doc["refs"]["sample"])
 
 
+class VideoPool(RefsBase):
+    """Issue #1213: pools accepted pictures only, so a subject's motion
+    references — an idle loop, a walk cycle — had no pool home: the
+    file sat loose in the subject folder, unregistered, invisible to
+    the needs map. A video now files like a picture (copied into the
+    pool folder, or named where it sits in the subject's folder),
+    carries kind: video on its entry, can be slotted and surfaces in
+    the tree — and is never fed to a run, whose references are
+    pictures: run_pool leaves it out the way it leaves out a
+    superseded picture."""
+
+    def vid(self, name: str, body: bytes = b"a video, honestly") -> Path:
+        return self.pic(name, body)
+
+    def test_a_video_files_into_the_pool_like_a_picture(self):
+        doc = add_ref(self.store, "hero", "hero", self.vid("idle.mp4"))
+        entry = doc["refs"]["pool"][-1]
+        self.assertTrue(entry["path"].endswith("pool/idle.mp4"), entry)
+        self.assertEqual(entry["kind"], "video")
+        self.assertTrue((self.game.content / entry["path"]).is_file(), entry["path"])
+
+    def test_a_video_in_the_subject_folder_is_named_where_it_sits(self):
+        from depthdriver.data import subject_folder
+        folder = subject_folder(self.store, "hero", "hero")
+        folder.mkdir(parents=True, exist_ok=True)
+        sitting = folder / "ikael-idle.mp4"
+        sitting.write_bytes(b"a video, honestly")
+        doc = add_ref(self.store, "hero", "hero", sitting)
+        entry = doc["refs"]["pool"][-1]
+        self.assertTrue(entry["path"].endswith("hero/ikael-idle.mp4"), entry)
+        self.assertNotIn("pool/", entry["path"])
+        self.assertEqual(entry["kind"], "video")
+
+    def test_a_video_can_be_slotted_and_the_tree_shows_it(self):
+        add_ref(self.store, "hero", "hero", self.vid("idle.mp4"), "identity", "front")
+        tree = ref_tree(self.store, "hero", "hero")
+        identity = next(f for f in tree["families"] if f["id"] == "identity")
+        front = next(s for s in identity["slots"] if s["id"] == "front")
+        self.assertEqual(front["state"], "filled")
+        self.assertEqual(tree["pool"][-1]["kind"], "video")
+
+    def test_a_video_is_never_fed_to_a_run(self):
+        add_ref(self.store, "hero", "hero", self.pic("sheet.png"))
+        add_ref(self.store, "hero", "hero", self.vid("idle.mp4"), "identity", "front")
+        fed = run_pool(self.store, "hero", "hero")
+        self.assertEqual([e["name"] for e in fed], ["sheet.png"])
+        self.assertEqual(identity_entries(self.store, "hero", "hero"), [])
+
+    def test_an_unnamed_video_in_the_pool_folder_is_named_by_the_sweep(self):
+        add_ref(self.store, "hero", "hero", self.pic("sheet.png"))
+        from depthdriver.data import subject_folder
+        pool_dir = subject_folder(self.store, "hero", "hero") / "pool"
+        (pool_dir / "stray.mp4").write_bytes(b"a video, honestly")
+        notes = ref_pool_notes(self.store)
+        self.assertTrue(any("stray.mp4" in p for p in notes), notes)
+
+    def test_a_file_that_is_no_reference_is_still_refused(self):
+        with self.assertRaisesRegex(ValueError, "pictures or videos"):
+            add_ref(self.store, "hero", "hero", self.pic("notes.txt"))
+
+
+
 class Tree(RefsBase):
     def test_slot_states_come_from_the_plan_and_the_pool(self):
         add_ref(self.store, "hero", "hero", self.pic("front.png"), "identity", "front")
@@ -268,6 +331,41 @@ class Sweep(RefsBase):
         (self.game.content / "subjects/hero/hero/pool/front.png").unlink()
         texts = [e["text"] for e in run_check(self.game)["entries"] if e["kind"] == "problem"]
         self.assertTrue(any("ref subjects/hero/hero/pool/front.png" in t for t in texts), texts)
+
+    def test_a_pool_only_subject_is_flagged_for_no_primary(self):
+        add_ref(self.store, "hero", "hero", self.pic("crop-a.png"))
+        add_ref(self.store, "hero", "hero", self.pic("crop-b.png"))
+        notes = ref_primary_notes(self.store)
+        self.assertEqual(len(notes), 1)
+        self.assertIn("hero/hero", notes[0])
+        self.assertIn("no primary (identity) reference", notes[0])
+
+    def test_a_designated_primary_is_not_flagged(self):
+        add_ref(self.store, "hero", "hero", self.pic("front.png"), "identity", "front")
+        add_ref(self.store, "hero", "hero", self.pic("crop.png"))
+        self.assertEqual(ref_primary_notes(self.store), [])
+
+    def test_a_subject_with_no_refs_is_not_flagged(self):
+        self.assertEqual(ref_primary_notes(self.store), [])
+
+    def test_a_type_the_identity_family_does_not_plan_for_is_not_flagged(self):
+        (self.game.content).mkdir(exist_ok=True)
+        (self.game.content / "ref-families.yaml").write_text(
+            "schema: dd.ref-families/1\nfamilies:\n"
+            "- id: identity\n  label: Identity\n  types: [hero]\n"
+            "  slots:\n  - {id: front, label: Front, core: true, words: 'the front'}\n",
+            encoding="utf-8")
+        self.store.create("slime", "Slime", "slime")
+        add_ref(self.store, "slime", "slime", self.pic("blob.png"))
+        add_ref(self.store, "hero", "hero", self.pic("crop.png"))
+        notes = ref_primary_notes(self.store)
+        self.assertEqual(len(notes), 1)
+        self.assertIn("hero/hero", notes[0])
+
+    def test_check_reports_the_primary_note(self):
+        add_ref(self.store, "hero", "hero", self.pic("crop.png"))
+        texts = [e["text"] for e in run_check(self.game)["entries"] if e["kind"] == "note"]
+        self.assertTrue(any("no primary (identity) reference" in t for t in texts), texts)
 
 
 def run(*argv):
@@ -1189,6 +1287,143 @@ class FamilyDeclarationsCli(RefsBase):
         self.assertIn("already there", out)
 
 
+class CellCatalog(RefsBase):
+    """Bulk ingest from a harvested cell catalog (issue #1246): the cells
+    file through add_ref, the report names what landed, what was already
+    there and what was refused, and the pools are read back — the
+    report's word is never the only evidence."""
+
+    HEADER = "cell_id,character,origin,panel,pose,file_path\n"
+
+    def setUp(self):
+        super().setUp()
+        self.store.create("hero", "Hero Two", "hero-2")
+        self.cells = self.root.parent / "cells"
+        self.cells.mkdir()
+
+    def cell(self, name: str, body: bytes) -> Path:
+        path = self.cells / name
+        path.write_bytes(body)
+        return path
+
+    def catalog(self, text: str, name: str = "catalog.csv") -> Path:
+        path = self.cells / name
+        path.write_text(text, encoding="utf-8")
+        return path
+
+    def pool_of(self, subject_id: str):
+        return self.store.load(subject_id)["refs"]["pool"]
+
+    def test_every_cell_lands_in_its_own_subjects_pool_with_its_provenance(self):
+        self.cell("hero-a.png", b"hero a")
+        self.cell("hero-b.png", b"hero b")
+        self.cell("hero2-a.png", b"hero two a")
+        catalog = self.catalog(
+            self.HEADER
+            + "hero/cell-1,hero,harvest-a,1,standing,hero-a.png\n"
+            + "hero/cell-2,hero,harvest-a,2,sitting,hero-b.png\n"
+            + "hero-2/cell-1,hero-2,harvest-b,1,looming,hero2-a.png\n")
+        report = ingest_cell_catalog(self.store, "hero",
+                                     read_cell_catalog(catalog), catalog.parent)
+        self.assertEqual(report["refused"], [])
+        self.assertEqual(report["already"], [])
+        self.assertEqual(len(report["landed"]), 3)
+        hero_pool, other_pool = self.pool_of("hero"), self.pool_of("hero-2")
+        self.assertEqual(len(hero_pool), 2)
+        self.assertEqual(len(other_pool), 1)
+        by_from = {e["from"]: e for e in hero_pool}
+        self.assertEqual(by_from["hero/cell-1, harvest-a, 1, standing"]["source"],
+                         "external")
+        self.assertTrue(by_from["hero/cell-1, harvest-a, 1, standing"]["path"]
+                        .endswith("pool/hero-a.png"))
+        self.assertEqual(other_pool[0]["from"], "hero-2/cell-1, harvest-b, 1, looming")
+        landed_paths = {row["path"] for row in report["landed"]}
+        self.assertEqual(landed_paths,
+                         {e["path"] for e in hero_pool + other_pool})
+
+    def test_refusals_are_named_and_the_good_cells_still_land(self):
+        self.cell("hero-a.png", b"hero a")
+        catalog = self.catalog(
+            self.HEADER
+            + "hero/cell-1,hero,harvest-a,1,standing,hero-a.png\n"
+            + "hero/cell-1,hero,harvest-a,1,standing,hero-a.png\n"
+            + "ghost/cell-1,ghost,harvest-a,1,standing,hero-a.png\n"
+            + "hero/cell-9,hero,harvest-a,9,missing,not-there.png\n"
+            + "hero/cell-x,,harvest-a,1,standing,hero-a.png\n")
+        report = ingest_cell_catalog(self.store, "hero",
+                                     read_cell_catalog(catalog), catalog.parent)
+        self.assertEqual(len(report["landed"]), 1)
+        self.assertEqual(len(report["already"]), 1)
+        self.assertEqual(report["already"][0]["cell"], "hero/cell-1")
+        refused = {row["cell"]: row["why"] for row in report["refused"]}
+        self.assertEqual(refused["ghost/cell-1"], "no subject ghost")
+        self.assertEqual(refused["hero/cell-9"], "no picture at not-there.png")
+        self.assertEqual(refused["hero/cell-x"], "the catalog row names no subject")
+        self.assertEqual(len(self.pool_of("hero")), 1)
+
+    def test_a_rerun_reports_already_and_files_nothing_twice(self):
+        self.cell("hero-a.png", b"hero a")
+        catalog = self.catalog(
+            self.HEADER + "hero/cell-1,hero,harvest-a,1,standing,hero-a.png\n")
+        rows = read_cell_catalog(catalog)
+        first = ingest_cell_catalog(self.store, "hero", rows, catalog.parent)
+        second = ingest_cell_catalog(self.store, "hero", rows, catalog.parent)
+        self.assertEqual(len(first["landed"]), 1)
+        self.assertEqual(second["landed"], [])
+        self.assertEqual(len(second["already"]), 1)
+        self.assertEqual(len(self.pool_of("hero")), 1)
+
+    def test_an_explicit_provenance_column_is_carried_verbatim(self):
+        self.cell("hero-a.png", b"hero a")
+        catalog = self.catalog(
+            "subject,cell,provenance\nhero,hero-a.png,from the spring harvest\n")
+        report = ingest_cell_catalog(self.store, "hero",
+                                     read_cell_catalog(catalog), catalog.parent)
+        self.assertEqual(len(report["landed"]), 1)
+        self.assertEqual(self.pool_of("hero")[0]["from"], "from the spring harvest")
+
+    def test_a_file_that_is_not_a_catalog_is_refused_by_the_reader(self):
+        with self.assertRaisesRegex(ValueError, "no catalog at"):
+            read_cell_catalog(self.cells / "absent.csv")
+        not_a_catalog = self.catalog("name,age\nhero,3\n", name="people.csv")
+        with self.assertRaisesRegex(ValueError, "does not read as a cell catalog"):
+            read_cell_catalog(not_a_catalog)
+
+    def test_ingest_from_the_command_line(self):
+        import json
+
+        self.cell("hero-a.png", b"hero a")
+        catalog = self.catalog(
+            self.HEADER + "hero/cell-1,hero,harvest-a,1,standing,hero-a.png\n")
+        code, out = run("data", "refs-ingest", "--game", str(self.root),
+                        "hero", str(catalog), "--json")
+        self.assertEqual(code, 0, out)
+        self.assertEqual(len(json.loads(out)["landed"]), 1)
+        code, out = run("data", "refs-ingest", "--game", str(self.root),
+                        "hero", str(catalog))
+        self.assertEqual(code, 0, out)
+        self.assertIn("already there", out)
+        self.assertIn("0 filed, 1 already there, 0 refused", out)
+
+
+class CellCatalogMcp(Mcp):
+    def test_refs_ingest_round_trip(self):
+        cells = self.root.parent / "cells"
+        cells.mkdir(exist_ok=True)
+        (cells / "hero-a.png").write_bytes(b"hero a")
+        catalog = cells / "catalog.csv"
+        catalog.write_text("cell_id,character,file_path\n"
+                           "hero/cell-1,hero,hero-a.png\n", encoding="utf-8")
+        refused = self.call("refs_ingest", {"type": "hero", "catalog": str(catalog)})
+        self.assertTrue(refused.get("isError"), refused)
+        self.assertEqual(self.pool(), [])
+        report = self.call("refs_ingest", {"type": "hero", "catalog": str(catalog)},
+                           write=True)
+        self.assertEqual(len(report["landed"]), 1)
+        self.assertEqual(len(self.pool()), 1)
+        self.assertEqual(self.pool()[0]["source"], "external")
+
+
 class FamilyDeclarationsMcp(Mcp):
     def test_families_round_trip(self):
         refused = self.call("refs_family_set", {"family": FamilyDeclarations.MOODS})
@@ -1588,10 +1823,9 @@ class RefRulesSubjectSchema(unittest.TestCase):
     """#1408: a subject record's refs.ref_rules, through the real
     validate() entry. The item shape is the twin of a type
     declaration's ref_rules (parity pinned in test_schema_parity.py).
-    A `when: {}` rule is ACCEPTED today on purpose: the schema says
-    minProperties: 1, but the validator never enforces minProperties —
-    that is #1268's fix, and this case pins current behaviour until
-    it lands."""
+    A `when: {}` rule was accepted while the validator never enforced
+    minProperties; #1268's fix landed that enforcement, and the case
+    below pins the refused behaviour now."""
 
     RULE = {"when": {"kind": "look"}, "use": ["hero"]}
 
@@ -1615,9 +1849,59 @@ class RefRulesSubjectSchema(unittest.TestCase):
     def test_a_rule_missing_use_is_refused(self):
         self.assertTrue(validate_schema(self.doc([{"when": {"kind": "look"}}]), "subject"))
 
-    def test_an_empty_when_is_accepted_until_1268(self):
+    def test_an_empty_when_is_refused(self):
         doc = self.doc([{"when": {}, "use": ["hero"]}])
-        self.assertEqual(validate_schema(doc, "subject"), [])
+        problems = validate_schema(doc, "subject")
+        self.assertTrue(any("needs at least 1" in p for p in problems), problems)
+
+
+class SubjectDrawScaleSchema(unittest.TestCase):
+    """#1414: draw_scale is {integer, minimum 1} in the type schema,
+    the subject schema, and the export schema (parity pinned in
+    test_schema_parity.py). The subject copy carried no floor, so
+    draw_scale: 0 validated against the record's own schema."""
+
+    def doc(self, draw_scale):
+        return {"schema": "dd.subject/1", "id": "hero", "type": "hero",
+                "name": "Hero", "links": [], "draw_scale": draw_scale,
+                "dirty": {"hard": [], "soft": []}, "sections": {}}
+
+    def test_a_valid_draw_scale_is_accepted(self):
+        self.assertEqual(validate_schema(self.doc(2), "subject"), [])
+
+    def test_a_zero_draw_scale_is_refused(self):
+        self.assertTrue(validate_schema(self.doc(0), "subject"))
+
+    def test_a_fractional_draw_scale_is_refused(self):
+        self.assertTrue(validate_schema(self.doc(1.5), "subject"))
+class SubjectLinkSchema(unittest.TestCase):
+    """#1413: a stored link's rel and id are strings, the same types the
+    export schema already requires. Qualifier keys stay allowed."""
+
+    def doc(self, link):
+        return {"schema": "dd.subject/1", "id": "hero", "type": "hero",
+                "name": "Hero", "links": [link],
+                "dirty": {"hard": [], "soft": []}, "sections": {}}
+
+    def test_a_string_link_keeps_its_qualifiers(self):
+        self.assertEqual(validate_schema(self.doc({
+            "rel": "drops", "id": "sword", "from_kind": True,
+        }), "subject"), [])
+
+    def test_a_mistyped_rel_or_id_is_refused(self):
+        problems = validate_schema(self.doc({"rel": 3, "id": "sword"}), "subject")
+        self.assertTrue(any("rel" in p and "string" in p for p in problems), problems)
+        problems = validate_schema(self.doc({"rel": "drops", "id": {"no": 1}}), "subject")
+        self.assertTrue(any("id" in p and "string" in p for p in problems), problems)
+
+    def test_rel_and_id_match_the_export_types(self):
+        from depthdriver.config.schema import schema
+
+        source = schema("subject")["properties"]["links"]["items"]["properties"]
+        exported = (schema("data-export")["properties"]["subjects"]["items"]
+                    ["properties"]["links"]["items"]["properties"])
+        self.assertEqual(source["rel"], exported["rel"])
+        self.assertEqual(source["id"], exported["id"])
 
 
 if __name__ == "__main__":

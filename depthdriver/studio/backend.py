@@ -1039,6 +1039,7 @@ class Backend:
 
     def _smoke_payload(self, doc: dict) -> dict:
         from depthdriver.smoke import coverage as smoke_coverage
+        from depthdriver.smoke import ledger as smoke_ledger
 
         cases = self._smoke_cases()
         # Practice claims no checkout stamp (#833): snapshots rebuild identically.
@@ -1069,6 +1070,11 @@ class Backend:
 
         counts = cov["counts"]
         return {"simulated": self.simulated, "watcher": self._watcher_state(),
+                # Ledger sections this build's schema does not know —
+                # a newer build (the watcher) wrote them and this
+                # studio predates them (issue #1517). The page names
+                # them rather than refusing the whole ledger.
+                "unknown_sections": smoke_ledger.unknown_sections(doc),
                 "code": cov["code"], "counts": counts, "reviews": cov["reviews"],
                 "flagged": cov["flagged"],
                 "vl_flagged": cov["vl_flagged"],
@@ -2357,7 +2363,7 @@ class Backend:
         (The stills list is the page's scratch pictures, not the committed
         folder, so the folder is read directly.)
         """
-        from depthdriver.data import PIC_EXTS
+        from depthdriver.data import REF_EXTS
 
         tree = ref_tree(self.store, doc["type"], doc["id"])
         # Entry paths are relative to the content root of THIS layout (the
@@ -2373,7 +2379,7 @@ class Backend:
         addable = []
         if folder.is_dir():
             for path in sorted(folder.rglob("*")):
-                if (path.is_file() and path.suffix.lower() in PIC_EXTS
+                if (path.is_file() and path.suffix.lower() in REF_EXTS
                         and not self.hidden(path.name) and path.resolve() not in pooled):
                     addable.append({"path": self.rel(path), "name": path.name})
         tree["addable"] = addable

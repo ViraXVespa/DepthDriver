@@ -100,8 +100,8 @@ jobs:
   # one 3.13 job serves the whole run.
   guards:
     runs-on: ubuntu-latest
-    # The roadmap guard derives from the board under the 0.2.1 pin
-    # (issue #898): its check reads the cited issues' live states
+    # The roadmap guard derives from the board (issue #898): its
+    # check reads the cited issues' live states
     # through `gh`, so this job carries issues: read and the check
     # step hands over the run's token. Without them the deriving
     # check cannot read the board, and #996's fail-closed flag
@@ -135,15 +135,32 @@ jobs:
       - name: OpenCV extra (the image tools that need it; a test also covers it missing)
         run: pip install "opencv-python-headless>=4.8"
       # The roadmap guard (tools/roadmap_check.py, the guards' first
-      # step) judges with the pinned GameRight tooling, installed in its
+      # step) judges with the latest GameRight tooling, installed in its
       # own prescribed venv (~/.venvs/gameright — docs/GAMERIGHT.md).
       # Without the install the guard cannot run and passes without
       # examining anything (issue #996), so the check step below also
       # carries ROADMAP_CHECK_REQUIRED=1: in CI, "cannot run here" fails.
-      - name: Install the pinned GameRight tooling (for the roadmap guard)
+      - name: Install the latest GameRight tooling (for the roadmap guard)
         run: |
           python -m venv ~/.venvs/gameright
           ~/.venvs/gameright/bin/pip install -r tools/requirements-gameright.txt
+      # Latest-always (issue #1222): the install above resolves the
+      # newest published GameRight, so this step names what resolved —
+      # all six toolsets, in the log and the job summary — and fails
+      # the job if any version cannot be named. A verdict that cannot
+      # name the version it judges with is the stale-edge disease
+      # (issue #586) in a new shape; naming is the guard.
+      - name: Report the installed GameRight version
+        run: |
+          for dist in gameright-core gameright-look gameright-prove gameright-doc gameright-media gameright-img; do
+            version=$(~/.venvs/gameright/bin/pip show "$dist" | sed -n 's/^Version: //p')
+            if [ -z "$version" ]; then
+              echo "The installed $dist version could not be named; the roadmap guard must not judge with unnameable tooling."
+              exit 1
+            fi
+            echo "$dist $version"
+            echo "$dist $version" >> "$GITHUB_STEP_SUMMARY"
+          done
       # The nightly runs every guard, unscoped — ci.yml's push-to-main
       # step, every night.
       - name: Guards + wheel smoke
