@@ -58,7 +58,10 @@
           "type": "array"
         },
         "profile": {
-          "type": "string"
+          "type": [
+            "string",
+            "null"
+          ]
         },
         "request": {
           "type": [
