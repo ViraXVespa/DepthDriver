@@ -183,6 +183,8 @@ carry the argument and return detail; this table is the complete name list.
 | `img_alpha` | apply a soft, crisp or hard edge rule to transparency |
 | `img_palette` | dominant colours and how many colours are used. Not for repainting to a palette, use snap |
 | `img_snap` | repaint to a palette, or reduce to N colours. Not for listing colours, use palette; not for a frame sequence, use snap-seq |
+| `img_ladder` | the stepped states between two graded states of one sprite — plain to finished — mixed at each t and snapped to the palette both states share, the two ends byte-identical to the inputs. Not for repainting one picture to a palette, use snap; not for a frame sequence, use snap-seq |
+| `img_hue-band` | rotate one hue band of a picture by a stated number of degrees: the band's colours move with their shading kept, every other colour is byte-untouched. Not for repainting to a palette, use snap; not for correcting locked colours onto their canon, use colour-fix |
 | `img_normal-map` | make a normal map from the picture itself (silhouette pillow plus shading relief) |
 | `img_material-maps` | make the normal map's companions from the picture itself (height, roughness, emissive) plus a lit preview under a few point lights |
 | `img_snap-seq` | quantize a frame sequence to one shared palette, holding each pixel's previous colour within an OKLab margin so it does not flicker |
