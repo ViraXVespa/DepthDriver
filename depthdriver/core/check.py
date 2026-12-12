@@ -2,7 +2,8 @@
 
 `run_check` is the whole composition `dd check` prints: the game's own
 problems, the catalogs validated, the recipe ops, the relations file, the
-streams file, the subject records (their chain edits swept, authored
+streams file, the subject records (each validated against the
+published subject schema, their chain edits swept, authored
 dialog decisions, their named subject references, mirrored links,
 stored links swept against the relation declarations and the data
 export) and the marks file.
@@ -18,6 +19,7 @@ from depthdriver.core import catalog, chain
 from depthdriver.core.notproven import CHECK_NOT_PROVEN, not_proven
 from depthdriver.core.status import Status
 from depthdriver.core.store import Layout, Store
+from depthdriver.core.subjectschema import subject_schema_problems
 from depthdriver.data import (dialog_problems, export_problems, find_mirrored_links,
                               image_field_problems, known_relations, load_relations,
                               load_streams, ref_pool_notes, ref_pool_problems,
@@ -163,6 +165,8 @@ def run_check(game, how: str = "") -> dict:
         for p in image_field_problems(store):
             problem(p)
         for p in subject_chain_problems(store):
+            problem(p)
+        for p in subject_schema_problems(store):
             problem(p)
         for pair in find_mirrored_links(store):
             problem(f"{pair['drop']} holds a mirrored copy of the {pair['rel']} link "
