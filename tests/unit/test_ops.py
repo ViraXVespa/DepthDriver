@@ -286,6 +286,24 @@ class Prepare(GameCase):
         self.write("depthdriver/style/filters.yaml", "schema: dd.filters/2\npresets: {x: {}}\n")
         self.assertTrue(chains.check_game(self.game()))
 
+    def test_malformed_filter_preset_is_reported_not_crashed_on(self):
+        self.write("depthdriver/style/filters.yaml", """\
+            schema: dd.filters/1
+            presets:
+              bad: just a string
+              good:
+                ops: [{op: sobel}]
+            """)
+        g = self.game()
+        problems = chains.check_game(g)
+        self.assertTrue(any("bad" in p and "mapping" in p for p in problems), problems)
+        # a chain stepping into the malformed preset names it instead of raising AttributeError
+        ops = chains.available_ops(g)
+        probs = chains.validate_chain([{"preset": "bad"}], chains.presets_for(g), ops, chains.Context.for_game(g), "chain")
+        self.assertTrue(any("bad" in p and "mapping" in p for p in probs), probs)
+        with self.assertRaises(chains.OpError):
+            chains.expand([{"preset": "bad"}], chains.presets_for(g), ops)
+
     def test_the_checks_schema_takes_prepare(self):
         doc = yaml.safe_load((self.root / "depthdriver/style/checks.yaml").read_text(encoding="utf-8"))
         self.assertEqual(validate(doc, "checks"), [])
