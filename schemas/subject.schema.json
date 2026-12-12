@@ -37,7 +37,8 @@
       "minimum": 1
     },
     "prompts": {
-      "type": "object"
+      "type": "object",
+      "description": "Stored on the record and shown by dd data get (detail and steps). Not a facet, and not read by a run: the words a run sends are the style lock and the step recipe. dd data set and the MCP set tool refuse a path that starts with prompts and write nothing. A stream may name prompts as a home to leave out of a read."
     },
     "links": {
       "type": "array",

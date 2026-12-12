@@ -221,6 +221,21 @@ class DataLayer(unittest.TestCase):
                       [{"key": "g", "text": 5, "once": True, "when": ""}])
         self.assertEqual(self.store.load("hero")["facets"]["lore"], {}, "a refused set writes nothing")
 
+    def test_set_refuses_the_prompts_block_and_writes_nothing(self):
+        before = self.store.load("hero")
+        for path in ("prompts", "prompts.detail", "prompts.steps", "prompts.steps.idle"):
+            with self.assertRaises(ValueError) as caught:
+                set_field(self.store, "hero", "hero", path, "a tall keeper")
+            message = str(caught.exception)
+            self.assertIn("prompts is not a facet", message, path)
+            self.assertIn("a run does not read", message, path)
+            self.assertIn("style lock", message, path)
+        self.assertEqual(self.store.load("hero"), before, "a refused set writes nothing")
+        out = set_many(self.store, path="prompts.detail", value="a tall keeper")
+        self.assertEqual(out["applied"], [])
+        self.assertIn("prompts is not a facet", out["refused"]["reason"])
+        self.assertEqual(self.store.load("hero"), before)
+
     def test_find(self):
         set_field(self.store, "hero", "hero", "tags", "brave, keeper")
         set_field(self.store, "slime", "green-slime", "tags", "brave")
@@ -533,6 +548,16 @@ class DataCli(unittest.TestCase):
         self.assertIn("dropped_by <- slime/green-slime", out)
         code, out = run("data", "get", "--game", str(self.root), "hero/hero", "--json")
         self.assertEqual(json.loads(out)["facets"]["lore"]["description"], "A brave keeper.")
+
+    def test_cli_set_refuses_the_prompts_block(self):
+        code, out = run("data", "set", "--game", str(self.root), "hero/hero",
+                        "prompts.detail", "a tall keeper")
+        self.assertEqual(code, 1)
+        self.assertIn("prompts is not a facet", out)
+        self.assertIn("a run does not read", out)
+        code, out = run("data", "get", "--game", str(self.root), "hero/hero", "--json")
+        self.assertEqual(code, 0, out)
+        self.assertEqual(json.loads(out)["prompts"], {"detail": "", "steps": {}})
 
     def test_cli_set_section_field(self):
         code, out = run("data", "set", "--game", str(self.root), "hero/hero",
