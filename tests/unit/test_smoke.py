@@ -3428,6 +3428,21 @@ class TerritoryCaseTests(unittest.TestCase):
     the preview and judge as they now stand. The old value is
     kept below as PRE_1235_ACTION_FINGERPRINTS so that read is
     pinned too.
+
+    Another move is one case's, and it is the landmark reader's
+    calibration refactor that moved (issue #1229). keyreg's
+    profile routes were extracted into helpers every route is
+    scored through, `route_reads` publishes each route's own
+    reading before any reconciliation, and the leg segment is
+    defined once in the reader, in terms of placed anatomy. No
+    reading changed — the calibration suite (test_keycal) pins
+    the routes' errors against placed rows, and test_keyreg's
+    planted values stand — but the strip judge reaches the
+    landmark reader, so action:flatanim moved and no other
+    baseline case did. Entries the laptop recorded under the
+    old one read stale and are owed one re-run under the reader
+    as it now stands. The old value is kept below as
+    PRE_1229_ACTION_FINGERPRINTS so that read is pinned too.
     """
 
     PIECE_ID = "action:generate@customization/piece"
@@ -3563,7 +3578,7 @@ class TerritoryCaseTests(unittest.TestCase):
         'action:sound': '102106fbe3a9135e',
         'action:preview': '98979b19f2aa43f7',
         'action:smooth': '0782ea0e616e424f',
-        'action:flatanim': '2c2fc07bcba02bc4',
+        'action:flatanim': '96b68339930da10c',
         'action:cutout': '48cadd9e042fc294',
         'action:i2v': '4b522dc2b150d2be',
         'action:pixel': '4c0980de0295839f',
@@ -4080,6 +4095,16 @@ class TerritoryCaseTests(unittest.TestCase):
         'action:material-maps': '35c0d2a0203b7b23',
     }
 
+    # The fingerprint action:flatanim carried until the landmark
+    # reader's routes were extracted for calibration and the leg
+    # segment was defined once in the reader (issue #1229). The
+    # strip judge reaches that reader. Entries the laptop
+    # recorded under this read stale and are owed one re-run
+    # under the reader as it now stands.
+    PRE_1229_ACTION_FINGERPRINTS = {
+        'action:flatanim': '2c2fc07bcba02bc4',
+    }
+
     def setUp(self):
         self.cases = cases_mod.derive_cases()
         self.by_id = {c.id: c for c in self.cases}
@@ -4233,6 +4258,19 @@ class TerritoryCaseTests(unittest.TestCase):
         #1235) read stale: the preview's rendering and that
         judge's code are part of the fingerprint, and both moved."""
         old = self.PRE_1235_ACTION_FINGERPRINTS
+        doc = {"schema": ledger_mod.SCHEMA, "cases": {
+            case_id: self._entry(fp, "pass") for case_id, fp in old.items()}}
+        self.assertEqual(ledger_mod.validate_doc(doc), [])
+        cov = coverage_mod.coverage(doc)
+        for case_id in old:
+            self.assertEqual(cov["cases"][case_id], "stale", case_id)
+
+    def test_entries_recorded_before_the_1229_calibration_read_stale(self):
+        """action:flatanim entries from before the landmark reader's
+        routes were extracted for calibration and its leg segment
+        defined once (issue #1229) read stale: the reader's code is
+        part of the fingerprint, and that code moved."""
+        old = self.PRE_1229_ACTION_FINGERPRINTS
         doc = {"schema": ledger_mod.SCHEMA, "cases": {
             case_id: self._entry(fp, "pass") for case_id, fp in old.items()}}
         self.assertEqual(ledger_mod.validate_doc(doc), [])
