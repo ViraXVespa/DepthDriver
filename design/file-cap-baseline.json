@@ -73,11 +73,11 @@
   },
   {
     "path": "depthdriver/data/__init__.py",
-    "bytes": 161189
+    "bytes": 161274
   },
   {
     "path": "depthdriver/data/cli.py",
-    "bytes": 92431
+    "bytes": 94593
   },
   {
     "path": "depthdriver/data/dataset.py",
@@ -257,7 +257,7 @@
   },
   {
     "path": "depthdriver/mcp/server.py",
-    "bytes": 148535
+    "bytes": 149870
   },
   {
     "path": "depthdriver/mesh/corroborate.py",
@@ -482,6 +482,6 @@
   },
   {
     "path": "tools/verb_registration.py",
-    "bytes": 25245
+    "bytes": 25706
   }
 ]
