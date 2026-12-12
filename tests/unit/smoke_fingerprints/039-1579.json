@@ -1,0 +1,50 @@
+{
+  "issues": [
+    "#1579"
+  ],
+  "note": "The fingerprints nineteen action cases carried until the twelve\nstarter types that shipped with no facets block gained the uniform\nlore + tags baseline (issue #1579). The starter types are part of\nthese cases' identity \u2014 the cases derive through the template\ngame's types, as the #721 starter facets move established for the\ncharacter file \u2014 so declaring the baseline on the area, biome,\nbuilding, customization, decoration, equipment, item, projectile,\nresource, story-scene, ui and vfx type files moves every case that\nderives through them. The six types that already declared facets\nare untouched, and no judge code moved. Entries the laptop recorded\nunder these read stale and are owed one re-run under the starter\nset as it now stands.",
+  "pin": "PRE_1579_ACTION_FINGERPRINTS",
+  "seq": 39,
+  "supersedes": {
+    "action:correct": "67b846034bb073d2",
+    "action:flatanim": "96b68339930da10c",
+    "action:frame": "12cb5c6030b2f01c",
+    "action:generate": "102570635ee08e0d",
+    "action:icon": "119452af15208247",
+    "action:lone-cleanup": "b88a254f3d994002",
+    "action:majority-vote": "3644946ef7e2ec3b",
+    "action:material-maps": "baf321f9e6953cc1",
+    "action:normal-map": "2c2f9a5f216cc72d",
+    "action:outline": "738c43e87c73fc46",
+    "action:palette-snap": "d9a3435c4e0c6f5a",
+    "action:pixel": "4c0980de0295839f",
+    "action:preview": "98979b19f2aa43f7",
+    "action:shade-steps": "b7122920a2a862e6",
+    "action:sound": "102106fbe3a9135e",
+    "action:tile": "d0047ae3035fe20a",
+    "action:unfake": "4c6211161a0ac684",
+    "action:variant": "e5f2c7930c9cc961",
+    "action:wang": "5da59e07e65444bb"
+  },
+  "values": {
+    "action:correct": "ff639c42cf700f03",
+    "action:flatanim": "2c0bfcb4c66d2475",
+    "action:frame": "94fc3fb417dd83d8",
+    "action:generate": "69d33bfaf5411305",
+    "action:icon": "c655abb529803fac",
+    "action:lone-cleanup": "c01e58fed1e878f3",
+    "action:majority-vote": "8b5ca0760c195074",
+    "action:material-maps": "754972ce5d6011be",
+    "action:normal-map": "49a137f78d2e7188",
+    "action:outline": "9092384fc43851e2",
+    "action:palette-snap": "a15bb435f5a1114a",
+    "action:pixel": "89d990431f20e3e5",
+    "action:preview": "eba156a168d5b3c8",
+    "action:shade-steps": "2f8283bd759726f4",
+    "action:sound": "8699a55ea5141fb1",
+    "action:tile": "5d969d31cbb917cd",
+    "action:unfake": "6826b0aeefbe3c45",
+    "action:variant": "91d801f5646eecb4",
+    "action:wang": "34ee55af130d2a4c"
+  }
+}
