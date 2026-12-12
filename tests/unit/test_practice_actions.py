@@ -50,7 +50,7 @@ steps:
   actions: [generate, variant, tune, review, correct, edit, guide-redraw, frame, proportion, pixel, palette-snap, majority-vote, lone-cleanup, outline, shade-steps, normal-map, material-maps, unfake, preview, preview-run]
 - id: body
   fields: []
-  actions: [generate, smooth, body, mesh, rig, keyframes, animate, flatanim, i2v, cutout]
+  actions: [generate, smooth, turnaround, body, mesh, rig, keyframes, animate, flatanim, i2v, cutout]
 """
 
 MAKERS_FIRST = ("generate", "tile", "icon", "sound", "wang", "sheet", "overlay")
