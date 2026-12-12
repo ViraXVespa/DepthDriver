@@ -609,13 +609,24 @@ def set_field(store: Store, type_id: str, subject_id: str, path: str,
     instead (a list of changes; see `set_chain_edits`),
     `sections.<step>.<field>` sets one field of a step's section (see
     `set_section_field`), and `sections.pictures.pictures` sets the
-    subject's picture registry (see `set_pictures`).
+    subject's picture registry (see `set_pictures`). The record's
+    `prompts` block (`prompts`, `prompts.detail`, `prompts.steps`) is
+    stored and shown by `dd data get`, and a stream may name it as a
+    home. It is not a facet, and a run does not read it — the words a
+    run sends are the style lock and the step recipe — so a path that
+    starts with `prompts` is refused in plain words and nothing is written.
     """
     if path and path.strip() == "chain.edits":
         return set_chain_edits(store, type_id, subject_id, value, by=by)
     if not path or not path.strip():
         raise ValueError("say which facet field to set, for example lore.description")
     parts = path.strip().split(".")
+    if parts[0] == "prompts":
+        raise ValueError(
+            "prompts is not a facet. The record stores prompts.detail and prompts.steps, "
+            "and dd data get shows them, but a run does not read them. "
+            "The words a run sends are the style lock and the step recipe. "
+            "Set a facet field, for example lore.description")
     if parts[0] == "sections":
         if len(parts) != 3:
             raise ValueError(f"{path!r} does not name a section field: say sections.<step>.<field>, "

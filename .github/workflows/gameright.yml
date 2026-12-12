@@ -47,6 +47,19 @@
 # origin/<base ref>, a genuine read of git history — and stays
 # PR-only, its subject being a PR's change set. The pin (0.2.1) and
 # the #894 gating are unchanged.
+#
+# Deliberate drift (issue #1222): the pin the #1000 note records is
+# abolished. Every job's install is latest-always now
+# (`pip install gameright`, no version), and a report step after each
+# install names the resolved version in the log and the job summary,
+# failing the job if the version cannot be named — the shape
+# GameRight's generator emits since its own pin abolition
+# (GameRight #392), hand-kept here until a regeneration under a
+# generator that carries it; the generated-by stamp above still names
+# the version that last generated the file as a whole. The pip cache
+# stays keyed on tools/requirements-gameright.txt: the file still
+# lists the toolsets, it no longer names a version, and pip's cache
+# can speed a download but never decides which version installs.
 name: GameRight checks
 
 on:
@@ -81,8 +94,17 @@ jobs:
           python-version: "3.13"
           cache: pip
           cache-dependency-path: tools/requirements-gameright.txt
-      - name: Install gameright (pinned)
-        run: python3 -m pip install "gameright==0.2.1"
+      - name: Install gameright (latest)
+        run: python3 -m pip install gameright
+      - name: Report the installed gameright version
+        run: |
+          version=$(python3 -m pip show gameright | sed -n 's/^Version: //p')
+          if [ -z "$version" ]; then
+            echo "The installed gameright version could not be named; a check that cannot name the version it judges with must not pass."
+            exit 1
+          fi
+          echo "gameright $version"
+          echo "gameright $version" >> "$GITHUB_STEP_SUMMARY"
       - name: Check the change set's changelog entry
         env:
           BASE_REF: origin/${{ github.base_ref }}
@@ -150,9 +172,19 @@ jobs:
           python-version: "3.13"
           cache: pip
           cache-dependency-path: tools/requirements-gameright.txt
-      - name: Install gameright (pinned)
+      - name: Install gameright (latest)
         if: steps.gate.outputs.run == 'true'
-        run: python3 -m pip install "gameright==0.2.1"
+        run: python3 -m pip install gameright
+      - name: Report the installed gameright version
+        if: steps.gate.outputs.run == 'true'
+        run: |
+          version=$(python3 -m pip show gameright | sed -n 's/^Version: //p')
+          if [ -z "$version" ]; then
+            echo "The installed gameright version could not be named; a check that cannot name the version it judges with must not pass."
+            exit 1
+          fi
+          echo "gameright $version"
+          echo "gameright $version" >> "$GITHUB_STEP_SUMMARY"
       - name: Check the roadmap
         if: steps.gate.outputs.run == 'true'
         env:
@@ -215,9 +247,19 @@ jobs:
           python-version: "3.13"
           cache: pip
           cache-dependency-path: tools/requirements-gameright.txt
-      - name: Install gameright (pinned)
+      - name: Install gameright (latest)
         if: steps.gate.outputs.run == 'true'
-        run: python3 -m pip install "gameright==0.2.1"
+        run: python3 -m pip install gameright
+      - name: Report the installed gameright version
+        if: steps.gate.outputs.run == 'true'
+        run: |
+          version=$(python3 -m pip show gameright | sed -n 's/^Version: //p')
+          if [ -z "$version" ]; then
+            echo "The installed gameright version could not be named; a check that cannot name the version it judges with must not pass."
+            exit 1
+          fi
+          echo "gameright $version"
+          echo "gameright $version" >> "$GITHUB_STEP_SUMMARY"
       - name: Check the code map
         if: steps.gate.outputs.run == 'true'
         run: gameright doc code-map check --root .
@@ -278,9 +320,19 @@ jobs:
           python-version: "3.13"
           cache: pip
           cache-dependency-path: tools/requirements-gameright.txt
-      - name: Install gameright (pinned)
+      - name: Install gameright (latest)
         if: steps.gate.outputs.run == 'true'
-        run: python3 -m pip install "gameright==0.2.1"
+        run: python3 -m pip install gameright
+      - name: Report the installed gameright version
+        if: steps.gate.outputs.run == 'true'
+        run: |
+          version=$(python3 -m pip show gameright | sed -n 's/^Version: //p')
+          if [ -z "$version" ]; then
+            echo "The installed gameright version could not be named; a check that cannot name the version it judges with must not pass."
+            exit 1
+          fi
+          echo "gameright $version"
+          echo "gameright $version" >> "$GITHUB_STEP_SUMMARY"
       - name: Check the CLI contracts
         if: steps.gate.outputs.run == 'true'
         run: gameright prove contracts
@@ -341,9 +393,19 @@ jobs:
           python-version: "3.13"
           cache: pip
           cache-dependency-path: tools/requirements-gameright.txt
-      - name: Install gameright (pinned)
+      - name: Install gameright (latest)
         if: steps.gate.outputs.run == 'true'
-        run: python3 -m pip install "gameright==0.2.1"
+        run: python3 -m pip install gameright
+      - name: Report the installed gameright version
+        if: steps.gate.outputs.run == 'true'
+        run: |
+          version=$(python3 -m pip show gameright | sed -n 's/^Version: //p')
+          if [ -z "$version" ]; then
+            echo "The installed gameright version could not be named; a check that cannot name the version it judges with must not pass."
+            exit 1
+          fi
+          echo "gameright $version"
+          echo "gameright $version" >> "$GITHUB_STEP_SUMMARY"
       - name: Check the routing graph
         if: steps.gate.outputs.run == 'true'
         run: gameright prove load-graph --root .
@@ -404,9 +466,19 @@ jobs:
           python-version: "3.13"
           cache: pip
           cache-dependency-path: tools/requirements-gameright.txt
-      - name: Install gameright (pinned)
+      - name: Install gameright (latest)
         if: steps.gate.outputs.run == 'true'
-        run: python3 -m pip install "gameright==0.2.1"
+        run: python3 -m pip install gameright
+      - name: Report the installed gameright version
+        if: steps.gate.outputs.run == 'true'
+        run: |
+          version=$(python3 -m pip show gameright | sed -n 's/^Version: //p')
+          if [ -z "$version" ]; then
+            echo "The installed gameright version could not be named; a check that cannot name the version it judges with must not pass."
+            exit 1
+          fi
+          echo "gameright $version"
+          echo "gameright $version" >> "$GITHUB_STEP_SUMMARY"
       - name: Check the file caps
         if: steps.gate.outputs.run == 'true'
         run: gameright prove file-cap --root .
