@@ -300,6 +300,24 @@ def dataset_dir(store: Store, name: str) -> Path:
     return store.game.content / "datasets" / name
 
 
+def _stale_file(folder: Path, key: str, raw: object) -> Path:
+    """One file a previous dataset manifest names for cleanup, as a path
+    inside the dataset folder. The manifests this module writes name bare
+    files, plus masks under `masks/` — anything else (a path climbing out
+    of the folder, an absolute path, another subfolder) did not come from
+    a dataset write, and the cleanup must never reach it: refuse in plain
+    words rather than unlink whatever a stray manifest names."""
+    name = str(raw)
+    parts = Path(name).parts
+    if Path(name).is_absolute() or not (
+            len(parts) == 1 or (len(parts) == 2 and parts[0] == "masks")):
+        raise ValueError(f"the previous dataset manifest names {name!r} as a {key} file, "
+                         "which is not one of the files a dataset write leaves in this "
+                         "folder — refusing to delete outside the dataset's own files; "
+                         "fix or remove manifest.json and run again")
+    return folder / name
+
+
 def write_dataset(store: Store, out: Path | None = None, *, name: str | None = None,
                   resolution: int = 1024, trigger: str | None = None,
                   no_trigger: bool = False) -> tuple[Path, dict]:
@@ -355,10 +373,16 @@ def write_dataset(store: Store, out: Path | None = None, *, name: str | None = N
             prev = None
         if isinstance(prev, dict) and prev.get("schema") == DATASET_SCHEMA:
             for e in prev.get("entries") or []:
+                if not isinstance(e, dict):
+                    raise ValueError("the previous dataset manifest in this folder has an "
+                                     "entry that is not an object, so its files cannot be "
+                                     "told from anyone else's — refusing to replace the "
+                                     "dataset; fix or remove manifest.json and run again")
                 for key in ("file", "caption_file", "mask"):
-                    stale = folder / str(e.get(key) or "")
-                    if stale.is_file():
-                        stale.unlink()
+                    if e.get(key):
+                        stale = _stale_file(folder, key, e[key])
+                        if stale.is_file():
+                            stale.unlink()
     folder.mkdir(parents=True, exist_ok=True)
     (folder / "masks").mkdir(exist_ok=True)
     for e in entries:

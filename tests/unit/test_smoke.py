@@ -3121,6 +3121,15 @@ class TerritoryCaseTests(unittest.TestCase):
     re-run under the sampler as it now stands. The old values are
     kept below as PRE_1375_ACTION_FINGERPRINTS so that read is
     pinned too.
+
+    Another move is two cases', and it is the mesh check that moved
+    (issue #1372). A height failure that still has triangles no longer
+    publishes a piece count and a share it never measured. The mesh
+    judge reaches that function, so action:body and action:smooth
+    moved and no other baseline case did. Entries the laptop recorded
+    under the old ones read stale and are owed one re-run under the
+    check as it now stands. The old values are kept below as
+    PRE_1372_ACTION_FINGERPRINTS so that read is pinned too.
     """
 
     PIECE_ID = "action:generate@customization/piece"
@@ -3240,7 +3249,9 @@ class TerritoryCaseTests(unittest.TestCase):
     # re-recorded once more for the #1375 frame sampler, which
     # drops leftover pngs before it samples — video_frames reaches
     # that function, so the review identity those cases carry
-    # moved): an entry the
+    # moved; and action:body and action:smooth were
+    # re-recorded once more for the #1372 mesh check, which leaves
+    # an unmeasured piece count absent): an entry the
     # laptop records under one of these reads fresh.
     BASELINE_ACTION_FINGERPRINTS = {
         'action:generate': '102570635ee08e0d',
@@ -3707,6 +3718,16 @@ class TerritoryCaseTests(unittest.TestCase):
         'action:i2v': 'fcdc3fdd3a4acebc',
     }
 
+    # The fingerprints action:body and action:smooth carried until a
+    # height failure stopped publishing a piece count it had not
+    # measured (issue #1372). The mesh judge reaches that function.
+    # Entries the laptop recorded under these read stale and are
+    # owed one re-run under the check as it now stands.
+    PRE_1372_ACTION_FINGERPRINTS = {
+        'action:body': '6ab06686430647fb',
+        'action:smooth': '23c62c32e549cf82',
+    }
+
     def setUp(self):
         self.cases = cases_mod.derive_cases()
         self.by_id = {c.id: c for c in self.cases}
@@ -3782,6 +3803,18 @@ class TerritoryCaseTests(unittest.TestCase):
         dropped leftover pngs (issue #1375) read stale: the review
         identity reaches that sampler through video_frames."""
         old = self.PRE_1375_ACTION_FINGERPRINTS
+        doc = {"schema": ledger_mod.SCHEMA, "cases": {
+            case_id: self._entry(fp, "pass") for case_id, fp in old.items()}}
+        self.assertEqual(ledger_mod.validate_doc(doc), [])
+        cov = coverage_mod.coverage(doc)
+        for case_id in old:
+            self.assertEqual(cov["cases"][case_id], "stale", case_id)
+
+    def test_entries_recorded_before_the_1372_mesh_check_read_stale(self):
+        """action:body and action:smooth entries from before an
+        unmeasured piece count was left absent (issue #1372) read
+        stale: the mesh judge's code is part of the fingerprint."""
+        old = self.PRE_1372_ACTION_FINGERPRINTS
         doc = {"schema": ledger_mod.SCHEMA, "cases": {
             case_id: self._entry(fp, "pass") for case_id, fp in old.items()}}
         self.assertEqual(ledger_mod.validate_doc(doc), [])
