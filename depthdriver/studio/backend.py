@@ -27,7 +27,6 @@ from depthdriver.core.jobs import Cancelled, Job
 from depthdriver.core.backends import db_path_for
 from depthdriver.core.status import Status, now_minute
 from depthdriver.core.store import Layout, Store, now
-from depthdriver.data import linked_flags
 from depthdriver.data.suggest import ollama_ask, suggest_tags as data_suggest_tags
 from depthdriver.data import add_ref as data_add_ref
 from depthdriver.data import place_ref as data_place_ref
@@ -41,10 +40,10 @@ from depthdriver.studio.recipes import RecipesMixin
 from depthdriver.studio.scenarios import ScenariosMixin
 from depthdriver.studio.subjects import SubjectsMixin
 from depthdriver.studio.marks import MarksMixin
+from depthdriver.studio.steps import StepsMixin
 from depthdriver.studio import ref_families as studio_ref_families
 from depthdriver.studio import ref_fills as studio_ref_fills
 from depthdriver.studio import ref_rules as studio_ref_rules
-from depthdriver.studio.run_refs import run_refs
 from depthdriver.style import packs as packs_mod
 
 UI_KEY = "studio"
@@ -246,24 +245,6 @@ def patch_workflow_prompt(ui: dict, plan: dict) -> bool:
     return True
 
 
-def finish_message(row: dict) -> str:
-    lack = ", ".join(row.get("finish_missing") or [])
-    word = row.get("media_word") or "pictures"
-    return {
-        "pending": f"Some {word} on {row['label']} still need your OK.",
-        "rejected": f"Regenerate or hide the rejected {word} first.",
-        "fields": f"Fill in: {lack}.",
-        "empty": "Fill something in first.",
-        "no_approved": "Approve at least one picture first.",
-        "no_mesh": "Approve the 3D model first.",
-        "no_clips": f"Approve an animation for: {lack}.",
-        "no_panels": f"Approve a picture for: {lack}.",
-        "no_slot_place": f"Fill in the slot placement (slot x and slot y) for: {lack}.",
-        "no_slot_layers": f"Approve the behind picture and the mask for the slot panel: {lack}.",
-        "no_views": f"Approve a picture for the view(s): {lack}.",
-    }.get(row.get("finish_blocker") or "", "Not ready yet.")
-
-
 class ApiError(Exception):
     def __init__(self, status: int, message: str, **extra: object) -> None:
         super().__init__(message)
@@ -298,7 +279,7 @@ def commands(game: Game) -> dict[str, dict]:
     return out
 
 
-class Backend(BenchmarksMixin, FeedbackMixin, RecipesMixin, ScenariosMixin, SubjectsMixin, MarksMixin):
+class Backend(BenchmarksMixin, FeedbackMixin, RecipesMixin, ScenariosMixin, SubjectsMixin, MarksMixin, StepsMixin):
     simulated = False
 
     def __init__(self, game: Game) -> None:
@@ -1086,327 +1067,6 @@ class Backend(BenchmarksMixin, FeedbackMixin, RecipesMixin, ScenariosMixin, Subj
         """Tags the local model proposes for one subject, for a person to accept.
         Nothing is written; accepting saves through the data layer like any edit."""
         return data_suggest_tags(self.store, type_id, sid, self.tag_ask())
-
-    # ---- steps -----------------------------------------------------------------
-    def step_states(self, doc: dict, stills: list[dict] | None = None, busy: dict | None = None) -> list[dict]:
-        rows = flow.states(self.game, doc, self.stills(doc) if stills is None else stills, busy)
-        for row in rows:
-            row["not_ready"] = [a for a in row["actions"] if not flow.available(self.game, a, doc["type"], row["id"], self.simulated)[0]]
-            row["finish_message"] = finish_message(row) if row.get("finish_blocker") else None
-        if (doc.get(UI_KEY) or {}).get("preview"):
-            # S9 previews: the picture the chain holds after each step — the newest
-            # picture recorded on the step, or the one carried forward from before
-            # it (a switched-off step passes its picture through unchanged).
-            by_step: dict[str, list[dict]] = {}
-            for s in (self.stills(doc) if stills is None else stills):
-                if s.get("state") != "hidden" and s.get("kind", "still") == "still" and s.get("path"):
-                    by_step.setdefault(s.get("step") or "", []).append(s)
-            current: str | None = None
-            for row in rows:
-                mine = by_step.get(row["id"]) or []
-                if mine:
-                    current = mine[-1]["path"]
-                row["preview"] = current
-        return rows
-
-    def _step_row(self, doc: dict, step: str) -> dict:
-        row = next((s for s in self.step_states(doc) if s["id"] == step), None)
-        if row is None:
-            raise ApiError(404, f"no step {step} on a {doc['type']}")
-        return row
-
-    def require_open(self, doc: dict, step: str) -> dict:
-        """A step can change only when every earlier step is Done and it is not Done itself."""
-        row = self._step_row(doc, step)
-        if row.get("bypassed"):
-            raise ApiError(409, f"{row['label']} is switched off on this subject.", gate="bypassed", step=step)
-        if not row["available"]:
-            raise ApiError(409, f"Finish {row['blocked_by_label']} first.", gate="steps", step=step, blocked_by=row["blocked_by"])
-        if row["status"] == "done":
-            raise ApiError(409, f"{row['label']} is approved. Reopen it to change it.", gate="locked", step=step)
-        return row
-
-    def set_step(self, subject_id: str, step: str, body: dict) -> dict:
-        doc = self._load(subject_id)
-        action = body.get("action")
-        row = self._step_row(doc, step)
-        mark = self._ui(doc)["steps"].setdefault(step, {})
-        if action == "finish":
-            if step == "export":
-                raise ApiError(400, "Send to the game finishes this step.")
-            self.require_open(doc, step)
-            if row["finish_blocker"]:
-                raise ApiError(409, finish_message(row), gate="finish", reason=row["finish_blocker"], missing=row["finish_missing"], step=step)
-            mark["done_at"] = now()
-            mark.pop("reopened_at", None)
-        elif action == "autotune":
-            mark["autotune"] = bool(body.get("on"))
-        elif action == "reopen":
-            if row["status"] != "done":
-                raise ApiError(400, f"{row['label']} is not approved.")
-            if not row["available"]:
-                raise ApiError(409, f"Finish {row['blocked_by_label']} first.", gate="steps", step=step, blocked_by=row["blocked_by"])
-            mark.pop("done_at", None)
-            mark["reopened_at"] = now()
-        else:
-            raise ApiError(400, "action is finish, reopen or autotune")
-        self.store.save(doc, propagate=False)
-        return {"steps": self.step_states(doc)}
-
-    def set_overrides(self, subject_id: str, body: dict) -> dict:
-        doc = self._load(subject_id)
-        step = str(body.get("step") or "")
-        row = self._step_row(doc, step)
-        if not set(row.get("actions") or []) & flow.prompt_actions():
-            raise ApiError(400, f"{row['label']} has no prompt settings.")
-        self.require_open(doc, step)
-        ui = self._ui(doc)
-        if body.get("reset"):
-            ui["overrides"].pop(step, None)
-        else:
-            entry: dict = {}
-            for key in ("prompt", "negative"):
-                value = body.get(key)
-                if isinstance(value, str) and value.strip():
-                    entry[key] = value.strip()
-            settings = body.get("settings") or {}
-            if not isinstance(settings, dict):
-                raise ApiError(400, "settings must be an object")
-            clean = {}
-            for key in SETTING_KEYS:
-                value = settings.get(key)
-                if value in (None, ""):
-                    continue
-                try:
-                    clean[key] = float(value) if key in FLOAT_SETTING_KEYS else int(value)
-                except (TypeError, ValueError):
-                    raise ApiError(400, f"{key} must be a number") from None
-            if clean:
-                entry["settings"] = clean
-            if entry:
-                entry["at"] = now()
-                ui["overrides"][step] = entry
-            else:
-                ui["overrides"].pop(step, None)
-        self.store.save(doc, propagate=False)
-        return {"overrides": ui["overrides"]}
-
-    def overrides_for(self, subject_id: str, step: str) -> dict:
-        return ((self._load(subject_id).get(UI_KEY) or {}).get("overrides") or {}).get(step) or {}
-
-    def run_words(self, subject_id: str, step: str, args: dict) -> tuple[str | None, str | None, bool]:
-        """The words a run will use: (prompt, negative, for_this_run).
-
-        A job may carry its own words — the run form's "For this run only"
-        scope (§7.4): each of the job's prompt/negative wins over the step's
-        saved adjustment for this run alone, the resolution guide-redraw's
-        per-facing words first used (its job's prompt was once silently
-        dropped for the composed words — issue #289). The step's saved
-        adjustments are only read here, never written: a per-run change
-        leaves them exactly as they were, so the next run speaks with the
-        step's words again. `for_this_run` says either word came from the
-        job, so the run's record can say the words were adjusted for this
-        run."""
-        over = self.overrides_for(subject_id, step)
-        prompt = str(args.get("prompt") or "").strip() or (over.get("prompt") or None)
-        negative = str(args.get("negative") or "").strip() or (over.get("negative") or None)
-        own = bool(str(args.get("prompt") or "").strip() or str(args.get("negative") or "").strip())
-        return prompt, negative, own
-
-    def run_plan(self, subject_id: str, step: str, cmd: str,
-                 pick: list[str] | None = None, drop: list[str] | None = None,
-                 working: int = 0) -> dict:
-        """The resolved run record for the pre-flight card (design §7.4): the
-        setup a run of this action on this step would actually use — the
-        workflow the driver's own choose() picks (a recipe may name its own
-        model, which the registry alone cannot know) and the size the recipe
-        declares, with the step's saved settings overriding per side. A pure
-        read: nothing is queued and nothing is written. When no workflow can
-        be chosen (not set up yet, no pick for the kind), the plan is null
-        and the card falls back to the registry's words.
-
-        The plan also carries the run's reference assembly (issue #766):
-        what a run would be fed from the subject's pool and the style lock,
-        and who chose each ref — computed by the same `assemble_refs` the
-        driver's plan() runs, over the pick and drop the card sends, so the
-        card cannot promise what the run will not do. `working` is how many
-        of the workflow's picture slots the run's own pictures take (a
-        variant's source picture is one); the assembly's room is what is
-        left. A pick the assembly refuses is carried as the refs' `error`,
-        in the assembly's own plain words, for the card to show — and so
-        is a workflow whose file cannot be read, which is a different
-        thing from a workflow that takes no references at all."""
-        from depthdriver.drivers import run as runner
-
-        doc = self._load(subject_id)
-        kind = (self.commands.get(cmd) or {}).get("workflow_kind")
-        if not kind:
-            return {"plan": None}
-        recipe = self.game.recipe(doc["type"], step) or {}
-        try:
-            w = runner.choose(self.game, kind, recipe_model=recipe.get("model"), host=self.host)
-            size = runner.recipe_size(recipe)
-        except Exception:
-            return {"plan": None}
-        settings = self.overrides_for(subject_id, step).get("settings") or {}
-        width = settings.get("width") or (size[0] if size else None)
-        height = settings.get("height") or (size[1] if size else None)
-        plan = {"setup": w["label"], "model": (w.get("models") or {}).get("plain", ""),
-                "workflow": w["id"], "width": width, "height": height,
-                "refs": run_refs(self, doc, step, w, pick or [], drop or [], working)}
-        return {"plan": plan}
-
-    def compile_chain(self, subject_id: str) -> dict:
-        """S2's other half: the subject's chain as ONE ComfyUI workflow.
-
-        The steps stay separate saved workflows, run in sequence; this splices
-        the same files into a single workflow for the subject, each generative
-        step's saved picture feeding the next. Steps whose work is a
-        DepthDriver operation (pixelate, palette-snap, framing) cannot splice —
-        they stay operations between the generative steps and are named in the
-        result, as are steps whose workflow is not saved yet. The combined
-        file lands in the work-in-progress folder; practice mode does the same
-        file work and runs nothing.
-        """
-        doc = self._load(subject_id)
-        rows = flow.plan(self.game, doc["type"], (doc.get("chain") or {}).get("edits"))
-        parts: list[tuple[str, dict]] = []
-        spliced: list[dict] = []
-        ops: list[dict] = []
-        missing: list[dict] = []
-        for row in rows:
-            if row["id"] in ("start", "export") or row["bypassed"]:
-                continue
-            kind = next((catalog.actions()[a].get("workflow_kind") for a in row["actions"]
-                         if catalog.actions()[a].get("workflow_kind")), None)
-            if kind is None:
-                if row["actions"]:
-                    ops.append({"step": row["id"], "label": row["label"]})
-                continue
-            wid = self.setup_for(kind)
-            w = catalog.workflow(wid) if wid else None
-            if w is None or not w.get("file") or not (shared("workflows") / w["file"]).is_file():
-                missing.append({"step": row["id"], "label": row["label"],
-                                "setup": (w or {}).get("label") or wid or kind})
-                continue
-            try:
-                ui = comfy_workflows.load(shared("workflows") / w["file"])
-            except comfy_workflows.WorkflowError as exc:
-                raise ApiError(400, str(exc)) from None
-            parts.append((row["id"], ui))
-            spliced.append({"step": row["id"], "label": row["label"], "setup": w["label"]})
-        if not parts:
-            raise ApiError(400, "Nothing to put together yet: no step of this chain has a saved workflow. "
-                                "The steps still run one by one.")
-        try:
-            combined = comfy_workflows.splice(parts)
-        except comfy_workflows.WorkflowError as exc:
-            raise ApiError(400, str(exc)) from None
-        folder = self.wip() / "compiled"
-        folder.mkdir(parents=True, exist_ok=True)
-        out = folder / f"{subject_id}.json"
-        out.write_text(json.dumps(combined, indent=2) + "\n", encoding="utf-8")
-        return {"file": self.rel(out), "steps": spliced, "ops": ops, "missing": missing,
-                "simulated": self.simulated}
-
-    def check_overrides(self, cmd: str, subject_id: str, step: str) -> dict:
-        return self.overrides_for(subject_id, step) if cmd in flow.prompt_actions() else {}
-
-    def check_step_job(self, cmd: str, subject_id: str, step: str | None, args: dict | None = None) -> str:
-        doc = self._load(subject_id)
-        step = step or ("export" if cmd == "export" else "")
-        if not step:
-            raise ApiError(400, "step is required")
-        row = self.require_open(doc, step)
-        if cmd not in row["actions"]:
-            raise ApiError(400, f"{cmd} is not an action on {row['label']}")
-        ok, seam = flow.available(self.game, cmd, doc["type"], step, self.simulated)
-        if not ok:
-            raise NotWired(seam or cmd, f"{flow.action_labels()[cmd]} on {row['label']} is not set up yet.")
-        if cmd == "body":
-            self._require_body_pictures(subject_id, args or {})
-        if not self.simulated and cmd != "export":
-            block = self._cable_block(doc, step, cmd, args or {})
-            if block:
-                raise ApiError(400, block)
-        return step
-
-    def _cable_block(self, doc: dict, step: str, cmd: str, args: dict, stills: list[dict] | None = None) -> str | None:
-        """Why one action cannot run on one step (S4): what it takes is nowhere to be found —
-        not in the job's own fields, not in the subject's approved pictures and models, and not
-        in the reference picture. Practice mode never blocks: its jobs are made up. None when it can run."""
-        takes = chain.takes_of(cmd)
-        if not takes:
-            return None
-        have: set[str] = set()
-        spec = catalog.actions()[cmd]
-        for fd in spec.get("fields") or []:
-            kind = {"still": "picture", "glb": "mesh", "clip": "clip"}.get(fd.get("kind") or "")
-            if kind and (args.get(fd["name"]) not in (None, "", [], {})):
-                have.add(kind)
-        for s in self.stills(doc) if stills is None else stills:
-            if s.get("state") == "approved" and s.get("kind") in ("still", "mesh", "clip"):
-                have.add({"still": "picture", "mesh": "mesh", "clip": "clip"}[s["kind"]])
-        if (doc.get("studio") or {}).get("reference"):
-            have.add("picture")
-        if any(t in have for t in takes):
-            return None
-        need = " or ".join(chain.CABLE_WORDS[t] for t in takes)
-        text = f"{spec['label']} needs {need}, but this subject has none yet."
-        have_words = ", ".join(chain.CABLE_WORDS[t] for t in ("picture", "mesh", "clip", "sound") if t in have)
-        if have_words:
-            text += f" What it has so far: {have_words}."
-        return text
-
-    def create(self, body: dict) -> dict:
-        try:
-            return self.store.create(str(body.get("type") or ""), str(body.get("name") or ""), body.get("id") or None, body.get("template") or None)
-        except ValueError as exc:
-            raise ApiError(400, str(exc)) from None
-
-    def save_section(self, subject_id: str, section: str, body: dict) -> dict:
-        doc = self._load(subject_id)
-        if section not in doc["sections"]:
-            raise ApiError(404, f"no section {section}")
-        self.require_open(doc, section)
-        data = body.get("data")
-        if not isinstance(data, dict):
-            raise ApiError(400, "data must be an object")
-        doc["sections"][section]["data"] = data
-        self._ui(doc).setdefault("edited", {})[section] = now()
-        if section == "details" and body.get("name") is not None:
-            if not str(body["name"]).strip():
-                raise ApiError(400, "name is required")
-            doc["name"] = str(body["name"]).strip()
-        return self._save(doc)
-
-    def _save(self, doc: dict) -> dict:
-        try:
-            saved = self.store.save(doc)
-        except ValueError as exc:
-            raise ApiError(400, str(exc)) from None
-        return {"subject": saved, "flagged": linked_flags(self.store, saved["id"])}
-
-    def link(self, subject_id: str, body: dict) -> dict:
-        try:
-            return self.store.link(subject_id, str(body.get("rel") or ""), str(body.get("to") or ""))
-        except ValueError as exc:
-            raise ApiError(400, str(exc)) from None
-
-    def mark(self, subject_id: str, body: dict) -> dict:
-        reason = str(body.get("reason") or "").strip()
-        if not reason:
-            raise ApiError(400, "reason is required")
-        return self.store.mark_hard(subject_id, reason)
-
-    def clear_flag(self, subject_id: str, body: dict) -> dict:
-        kind, reason = body.get("kind"), str(body.get("reason") or "")
-        if kind not in ("hard", "soft"):
-            raise ApiError(400, "kind is hard or soft")
-        try:
-            return self.store.clear_flag(subject_id, kind=kind, reason=reason, all_soft=bool(body.get("all")))
-        except ValueError as exc:
-            raise ApiError(400, str(exc)) from None
 
     # ---- reference -----------------------------------------------------------
     def set_reference(self, subject_id: str, body: dict) -> dict:
