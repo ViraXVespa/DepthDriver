@@ -349,6 +349,171 @@ def known_judges() -> tuple[str, ...]:
     return tuple(_verdict_fns()) + ("video",)
 
 
+# The colour-presence axis, named once: the picture-family judges run
+# judge_picture's grayscale floor unless the case itself declares no
+# colour (a line-art guide, a mask-shaped still), and cases.proof_division
+# drops exactly this axis for those cases — it must be able to name it.
+COLOUR_AXIS = "it carries colour, not grayscale"
+
+# What each judge's checks actually certify, in plain axis phrases —
+# the machine side of a case's division of proof (issue #1069). The
+# verdicts declare their own limits the other way, in the *_NOT_PROVEN
+# lists in verdicts.py; this table is the positive half of the same
+# honesty, written from the checks each judge runs (the measurements
+# it records and the problems it can raise), never from what its cases
+# wish it measured. A sanity-only judge's entry claims no content
+# axis: judge_picture certifies that a sane picture exists, and the
+# object, colour, count and setting the scenario names rest on the VL
+# review or on nothing — cases.proof_division does that routing. A
+# judge key with no entry here is a declaration missing, and
+# certifies() refuses it the way derivation refuses an unknown judge.
+_CERTIFIES = {
+    "picture": ["the picture exists and decodes",
+                "its size is the size the case asked for",
+                "it is not blank", "it is not one flat colour", COLOUR_AXIS],
+    "wang": ["the picture exists and decodes",
+             "its size is the size the case asked for",
+             "it is not blank", "it is not one flat colour", COLOUR_AXIS],
+    "tile": ["the tile exists and decodes",
+             "its size is the size the case asked for",
+             "it is not blank", "it is not one flat colour", COLOUR_AXIS,
+             "its seams blend within the measured cap",
+             "its edges wrap, so the tile repeats"],
+    "guide": ["the redraw exists and decodes",
+              "it is not blank", "it is not one flat colour", COLOUR_AXIS,
+              "the figure's overlap with the guide and its centre sit "
+              "inside the gates"],
+    "card": ["the card exists and decodes",
+             "it is not blank", "it is not one flat colour", COLOUR_AXIS,
+             "its portrait region holds the keyed figure",
+             "each shape's centre reads the colour the card declares",
+             "the name line carries the subject's own name and no other"],
+    "figure": ["the picture exists and decodes",
+               "it is not blank", "it is not one flat colour", COLOUR_AXIS,
+               "the figure's height is the declared share of the frame",
+               "its proportions, placement and arm arrangement sit inside "
+               "the gates read against the reference figure",
+               "a substantial share of the figure reads in the declared colour"],
+    "mask": ["the mask exists and decodes",
+             "the share of the picture it claims sits inside the declared band"],
+    "inpaint": ["the repaint exists and decodes",
+                "its size is the size the case asked for",
+                "it is not blank", "it is not one flat colour", COLOUR_AXIS,
+                "nothing outside the mask changed",
+                "the masked region was replaced, and its fill reads as the "
+                "covered region's own ground colour"],
+    "wangmask": ["the blend exists and decodes",
+                 "its size is the size the case asked for",
+                 "it is not blank", "it is not one flat colour", COLOUR_AXIS,
+                 "each material landed on its own side of the mask, read in "
+                 "the fixtures' colour families"],
+    "sheet": ["the sheet exists and decodes",
+              "it is not blank", "it is not one flat colour", COLOUR_AXIS,
+              "it carries the grid of frames the case asked for",
+              "no cell is blank and no two cells are the same frame",
+              "its colours sit inside the declared palette where one "
+              "is declared"],
+    "downsheet": ["the sheet exists and decodes",
+                  "it is not blank", "it is not one flat colour", COLOUR_AXIS,
+                  "it carries the grid of frames the case asked for",
+                  "no cell is blank and no two cells are the same frame",
+                  "its colours sit inside the declared palette where one "
+                  "is declared"],
+    "anim": ["the strip exists and decodes",
+             "it is not blank", "it is not one flat colour", COLOUR_AXIS,
+             "every frame still holds the figure",
+             "the figure's accent colour survives across the frames",
+             "the step between frames sits inside the declared band"],
+    "mesh": ["the mesh file exists and parses",
+             "its size matches the dimensions the case declared",
+             "its faces are clean — no non-manifold edges, no degenerate "
+             "or self-intersecting faces",
+             "where the case asks for one body, the triangles form one "
+             "connected piece"],
+    "review": ["the review answered the checklist it was asked",
+               "its verdict agrees with its own record — the checks it "
+               "names as failed are the ones that failed"],
+    "audio": ["the sound exists and decodes",
+              "it runs at least the declared minimum length",
+              "it sounds through most of its length — not silence",
+              "it is not one unvarying tone"],
+    "denoise": ["the cleaned picture exists and decodes",
+                "it is not blank", "it is not one flat colour", COLOUR_AXIS,
+                "the measured noise in the flat areas fell"],
+    "pixel": ["the result exists and decodes",
+              "it keeps the source's size",
+              "it is not blank", "it is not one flat colour", COLOUR_AXIS,
+              "every colour in it is in the finish's clean set drawn "
+              "from the source"],
+    "majority": ["the result keeps the source's size",
+                 "no colour appears that was not in the source, and a "
+                 "colour in no block's majority is gone"],
+    "palette": ["every colour in the output is one of the palette's"],
+    "unfake": ["the fake's grid was found",
+               "the output is at the true size the grid gives"],
+    "lone": ["the planted strays were repainted and none is left in "
+             "the output", "the pixel the cleanup must keep was kept",
+             "the cleaned count is exact"],
+    "outline": ["the ring was drawn in the derived outline colour",
+                "the body's own colours were not repainted"],
+    "shades": ["each colour stepped to another colour already in the "
+               "picture — none invented"],
+    "normal": ["the flat areas' interiors carry the flat normal",
+               "the alpha survived", "the edges slope"],
+    "material": ["the set is complete — height, roughness, emissive and "
+                 "the lit preview",
+                 "the maps match the picture's size and alpha",
+                 "each map holds the picture's flat areas flat",
+                 "the preview is lit"],
+    "frame": ["the picture sits centred on the canvas at canvas size",
+              "the subject's share of the frame is the declared share"],
+    "correct": ["the missed check's fix reached the workflow's prompt "
+                "and negative"],
+    "preview": ["the preview sheet exists and decodes",
+                "it is not blank", "it is not one flat colour", COLOUR_AXIS,
+                "the two panels sit in the sheet's shape for the pair "
+                "the run named, and both panel centres hold picture"],
+    "grid": ["the layout answers the transformation the case declared, "
+             "cell for cell"],
+    "dataset": ["the export's accounting — the approved picture went in, "
+                "what was left out is named with a reason, and the "
+                "manifest is the dataset schema"],
+    "check": ["the picture's measured proportions are the ones the check "
+              "reported", "the picture passes the gates the case declared, "
+              "on the judge's own reading"],
+    "mesh-check": ["the check's numbers are recorded — vertices, largest "
+                   "piece's share, piece count",
+                   "the numbers agree with the pass they rode in on"],
+    "report": ["the report answers the probe — its status agrees with its "
+               "own rigger facts",
+               "the build leg names a state the rig action can be in, and "
+               "a claimed build carries its measurements"],
+    "tune": ["the tune loop's report ends in the pass its ok claims, with "
+             "its turns on record"],
+    "reviewed": ["the review's verdict is the pass its ok claims, with no "
+                 "failed check standing against it"],
+    "describe": ["a description came back and was stored on the subject's "
+                 "record"],
+    "export": ["the send wrote the subject's document in the export shape",
+               "the areas it names are not empty — no export of nothing"],
+    "video": ["the clip exists"],
+}
+
+
+def certifies(judge: str) -> list[str]:
+    """The axes one judge's own checks certify, in plain words — the
+    machine side of a case's division of proof (issue #1069). Declared
+    per judge in _CERTIFIES beside the registry of record, written from
+    the checks the judge runs. A key with no declaration is refused,
+    the way derivation refuses a judge this module does not know: a
+    division that guessed would read as certifying what nobody
+    measured, which is the defect the division exists to end."""
+    try:
+        return list(_CERTIFIES[judge])
+    except KeyError:
+        raise ValueError(f"no certifies declaration for judge {judge!r}") from None
+
+
 def _machine_roots(judge: str) -> list | None:
     """The verdict-producing entry points for one judge key: the
     verdicts function the runner dispatches to, plus the measure code

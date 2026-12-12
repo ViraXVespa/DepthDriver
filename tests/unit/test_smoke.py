@@ -5431,6 +5431,131 @@ class TerritoryCaseTests(unittest.TestCase):
         self.assertIn("animation", str(caught.exception))
 
 
+class ProofDivisionTests(unittest.TestCase):
+    """Issue #1069: every case carries a derived division of proof —
+    which axes its deterministic judge certifies, which rest on the VL
+    review, and which rest on nothing — so a standing pass is never
+    read as certifying more than its judges measured. The division is
+    derived from the judge assignment and the judge's declared
+    certified axes, never hand-written per case."""
+
+    def test_every_known_judge_declares_what_it_certifies(self):
+        for judge in judgeid.known_judges():
+            with self.subTest(judge=judge):
+                self.assertTrue(judgeid.certifies(judge))
+
+    def test_an_unknown_judges_division_is_refused_not_guessed(self):
+        case = cases_mod.Case(id="action:nope", kind="action", label="nope",
+                              workflows=[], models=[], judge="nope")
+        with self.assertRaises(ValueError):
+            cases_mod.proof_division(case)
+
+    def test_every_case_carries_a_division(self):
+        for case in cases_mod.derive_cases():
+            with self.subTest(case=case.id):
+                division = cases_mod.proof_division(case)
+                self.assertEqual(set(division), {"machine", "review", "unproven"})
+                self.assertTrue(division["machine"])
+
+    def test_a_sanity_only_judge_never_claims_a_content_axis(self):
+        # judge_picture and its wang alias are output-only sanity: the
+        # content axes the scenario names must sit on the review side,
+        # never the machine side — a division claiming one fails here
+        # by the case's name.
+        content = cases_mod._CONTENT_AXES + [cases_mod._REFERENCE_AXIS]
+        for case in cases_mod.derive_cases():
+            if case.judge not in ("picture", "wang"):
+                continue
+            with self.subTest(case=case.id):
+                division = cases_mod.proof_division(case)
+                for axis in content:
+                    self.assertNotIn(axis, division["machine"])
+                for axis in cases_mod._CONTENT_AXES:
+                    self.assertIn(axis, division["review"])
+
+    def test_the_colour_axis_follows_the_cases_own_colour_flag(self):
+        # The runner runs the picture family with the case's colour
+        # flag: a case that declares no colour is not certified as
+        # carrying colour, and one that declares colour is.
+        for case in cases_mod.derive_cases():
+            if case.judge not in ("picture", "wang", "guide"):
+                continue
+            with self.subTest(case=case.id):
+                machine = cases_mod.proof_division(case)["machine"]
+                if case.color:
+                    self.assertIn(judgeid.COLOUR_AXIS, machine)
+                else:
+                    self.assertNotIn(judgeid.COLOUR_AXIS, machine)
+
+    def test_the_reference_axis_follows_the_feed(self):
+        cases = cases_mod.derive_cases()
+        fed = cases_mod.case_by_id(cases, "workflow:klein-base-4b")
+        self.assertIn(cases_mod._REFERENCE_AXIS,
+                      cases_mod.proof_division(fed)["review"])
+        for text_only in ("workflow:sd3", "workflow:qwen-int8"):
+            with self.subTest(case=text_only):
+                division = cases_mod.proof_division(
+                    cases_mod.case_by_id(cases, text_only))
+                self.assertNotIn(cases_mod._REFERENCE_AXIS, division["review"])
+                self.assertNotIn(cases_mod._REFERENCE_AXIS, division["unproven"])
+
+    def test_the_never_reviewable_cases_rest_on_nothing(self):
+        # workflow:qwen3-vl-int8 (judge "review") has no VL review
+        # layer behind it: its division states plainly that the
+        # content axes rest on nothing. (If a later change makes a
+        # judge reviewable, its cases' axes move to the review side
+        # by derivation, and this pin is re-read then — it records
+        # the state as it stands. action:flatanim stood here beside
+        # it until issue #1074 made "downsheet" reviewable; the test
+        # below carries its division now.)
+        cases = cases_mod.derive_cases()
+        for case_id in ("workflow:qwen3-vl-int8",):
+            with self.subTest(case=case_id):
+                case = cases_mod.case_by_id(cases, case_id)
+                self.assertNotIn(case.judge, review_mod.REVIEWABLE_JUDGES)
+                division = cases_mod.proof_division(case)
+                self.assertEqual(division["review"], [])
+                for axis in cases_mod._CONTENT_AXES:
+                    self.assertIn(axis, division["unproven"])
+
+    def test_the_packed_sheet_cases_rest_their_content_on_the_review(self):
+        # Issue #1074: the packed-sheet judges ("sheet" for the sheet
+        # action, "downsheet" for flatanim's strip) stand in the
+        # reviewable set — their checkers prove the packing and their
+        # declarations name the drawing itself as unproven by them —
+        # so their cases' content axes rest on the review side of the
+        # division, not on nothing, where flatanim's rested until
+        # this change.
+        cases = cases_mod.derive_cases()
+        for case_id in ("action:sheet", "action:flatanim"):
+            with self.subTest(case=case_id):
+                case = cases_mod.case_by_id(cases, case_id)
+                self.assertIn(case.judge, review_mod.REVIEWABLE_JUDGES)
+                division = cases_mod.proof_division(case)
+                for axis in cases_mod._CONTENT_AXES:
+                    self.assertIn(axis, division["review"])
+                    self.assertNotIn(axis, division["unproven"])
+
+    def test_the_img_op_and_data_judges_claim_no_content_axes(self):
+        for case in cases_mod.derive_cases():
+            if case.judge in cases_mod._CONTENT_JUDGES:
+                continue
+            with self.subTest(case=case.id):
+                division = cases_mod.proof_division(case)
+                for axis in cases_mod._CONTENT_AXES:
+                    self.assertNotIn(axis, division["review"])
+                    self.assertNotIn(axis, division["unproven"])
+
+    def test_coverage_rows_carry_the_division_beside_the_purpose(self):
+        cov = coverage_mod.coverage({"schema": ledger_mod.SCHEMA, "cases": {}})
+        for section in ("workflows", "actions", "territory", "ops", "commands"):
+            for row in cov[section]:
+                with self.subTest(section=section, row=row["id"]):
+                    self.assertIn("proof", row)
+                    if row["case"] is not None:
+                        self.assertTrue(row["proof"]["machine"])
+
+
 class CaselessWaveTests(unittest.TestCase):
     """Issue #391: the coverage audit's gaps 2 and 4. Every catalog action
     now carries its own case — the fourteen that had none (animate,
