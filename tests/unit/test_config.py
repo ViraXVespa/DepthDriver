@@ -360,6 +360,53 @@ class StarterFacets(unittest.TestCase):
         finally:
             cleanup(game)
 
+    def test_every_starter_type_declares_the_baseline_facets(self):
+        # #1579: the cast declared facets but the other twelve starter
+        # types shipped with no facets block at all, so on a virgin
+        # store `set tags` (and any facet write) failed with "<type>
+        # has no facet 'tags'" for most types. The baseline every
+        # starter type declares is lore + tags, in the same shape the
+        # cast's lore and the lore type's tags already use.
+        game = self.template_game()
+        try:
+            g = load_game(game)
+            self.assertEqual(g.problems, [])
+            for t in g.type_ids():
+                facets = g.facets(t)
+                self.assertIn("lore", facets, t)
+                self.assertIn("tags", facets, t)
+                lore = g.facet_spec(t, "lore")
+                self.assertEqual([f["key"] for f in lore["fields"]],
+                                 ["description", "lore"], t)
+                self.assertEqual(g.facet_spec(t, "tags")["kind"], "list", t)
+        finally:
+            cleanup(game)
+
+    def test_fresh_starter_subjects_round_trip_the_baseline_facets(self):
+        # #1579, the virgin-store path end to end: a subject of any
+        # starter type accepts the standard writes from its first day.
+        from depthdriver.core.store import Layout, Store
+        from depthdriver.data import set_field
+        game = self.template_game()
+        try:
+            g = load_game(game)
+            store = Store(g, Layout.real(g))
+            for t in g.type_ids():
+                sid = f"test-{t}"
+                store.create(t, f"Test {t}", sid)
+                blank = store.load(sid)
+                self.assertEqual(blank["facets"]["lore"], {}, t)
+                self.assertEqual(blank["facets"]["tags"], [], t)
+                set_field(store, t, sid, "lore.description", "A description.")
+                set_field(store, t, sid, "lore.lore", "Some lore.")
+                set_field(store, t, sid, "tags", "one, two")
+                back = store.load(sid)
+                self.assertEqual(back["facets"]["lore"],
+                                 {"description": "A description.", "lore": "Some lore."}, t)
+                self.assertEqual(back["facets"]["tags"], ["one", "two"], t)
+        finally:
+            cleanup(game)
+
     def test_steps_that_name_a_facet_have_it_declared(self):
         # #735: npc shipped a dialog step but no dialog facet, so its lines
         # had no facet home while the other cast types' lines did. Any

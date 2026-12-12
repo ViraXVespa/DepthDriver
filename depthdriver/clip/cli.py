@@ -2,7 +2,8 @@
 
 Same conventions as ``dd img``: a short plain result, or JSON with ``--json``; new files go under ./dd-clip-out/ unless
 ``--out`` says where. Exit codes: 0 done, 1 a check failed (an export over its target's limits, a verify that found
-drift, a continuity read that found an internal cut), 2 a bad argument or unreadable clip, 3 ffmpeg is not installed.
+drift, a continuity read that found an internal cut, a signature scan that found the signature it hunts), 2 a bad
+argument or unreadable clip, 3 ffmpeg is not installed.
 """
 from __future__ import annotations
 
@@ -11,6 +12,7 @@ import json
 from pathlib import Path
 
 from depthdriver.cli.runner import run_tool
+from depthdriver.imaging.imgio import parse_color
 
 from . import ClipError, NeedsFFmpeg, edit
 
@@ -74,6 +76,17 @@ def t_audiocheck(a):
 def t_continuity(a):
     res = edit.continuity(a.clip)
     if not res["ok"]:
+        res["fail"] = True
+    return res
+
+
+def t_sigscan(a):
+    box = None
+    if a.box:
+        got = edit.info(a.clip)
+        box = edit.parse_box(a.box, got["w"], got["h"])
+    res = edit.sigscan(a.clip, parse_color(a.near), a.tol, box, a.floor)
+    if not res["clean"]:
         res["fail"] = True
     return res
 
@@ -198,6 +211,14 @@ def _s_continuity(p):
     _clip(p)
 
 
+def _s_sigscan(p):
+    _clip(p)
+    p.add_argument("--near", required=True, metavar="COLOR", help="count pixels within --tol of this colour (#rrggbb or r,g,b)")
+    p.add_argument("--tol", type=int, default=8, help="colour tolerance, per channel (default 8)")
+    p.add_argument("--box", metavar="X,Y,W,H", help="only look inside this box (pixels, or fractions of the frame when all are 1 or less)")
+    p.add_argument("--floor", type=int, default=0, help="a frame holds the signature when its count is above this (default 0: one matching pixel is a presence)")
+
+
 def _s_caption(p):
     _clip(p)
     p.add_argument("--text", help="one caption")
@@ -291,6 +312,7 @@ TOOLS = [
     ("verify", "check a joined clip against the interval manifest its join published", t_verify, _s_verify),
     ("audiocheck", "prove a clip's soundtrack sits where its picture says: a source template's offset in the delivered audio, the attack peak against a claimed frame, RMS continuity and the closing fade", t_audiocheck, _s_audiocheck),
     ("continuity", "read a clip's internal continuity: the scene cuts, blends and palette shifts inside it, each with its time, and the palette of each scene", t_continuity, _s_continuity),
+    ("sigscan", "count a colour signature in every frame of a clip: the per-frame counts, the frames it is present in, the highest count in any frame, and whether the clip is clean of it", t_sigscan, _s_sigscan),
     ("caption", "write a caption, or timed captions, over a clip", t_caption, _s_caption),
     ("sbs", "two clips side by side (or stacked), with labels", t_sbs, _s_sbs),
     ("wipe", "before/after slider: a line sweeps across and reveals the second clip", t_wipe, _s_wipe),
