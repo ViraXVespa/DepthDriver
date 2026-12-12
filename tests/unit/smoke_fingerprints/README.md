@@ -1,0 +1,142 @@
+# The smoke fingerprint records
+
+The home of the smoke action-fingerprint pins (issue #1239). Until this
+directory, the baseline and one `PRE_*` dict per deliberate fingerprint
+move stood as one shared block of dicts inside
+`tests/unit/test_smoke.py` (`TerritoryCaseTests`), under a prose
+re-record history. Every judge-closure change moves a fingerprint, so
+every judge PR edited that one block — and two judge PRs in flight at
+once collided on it and paid a renumbering merge round (the 21st/22nd/
+23rd moves needed a three-way reconciliation; the 24th and 25th each
+cost an extra merge round). The record now lives here: **one JSON file
+per move, append-only**. A judge PR records its move by adding one
+file and editing nothing shared, so two in flight at once merge
+without either renumbering the other's record. Two moves that touch
+the *same* case still reconcile — the second one's record fails the
+chain check below until it is re-recorded on the merged tree, which is
+the designed read: that case's record was written against a base that
+has moved.
+
+## Recording a move
+
+1. Land the change that moves the fingerprint(s), and read the new
+   fingerprint of every case it moved from the derivation on the
+   merged tree (the `TerritoryCaseTests` pin test names them: it
+   fails, listing each case whose live fingerprint differs from the
+   folded baseline).
+2. Add ONE file, `NNN-<slug>.json`, where `NNN` is the next sequence
+   number (the highest existing `seq` + 1, zero-padded) and `<slug>`
+   is the issue number (or a short word for a multi-issue move:
+   `001-currency.json`, `005-judge.json`). If another move took the
+   same `seq` while yours was in flight, nothing is renumbered: the
+   fold orders the tie by pin, disjoint moves commute, and the chain
+   check below arbitrates the rest.
+3. The record carries:
+   - `seq`: the next integer in landing order.
+   - `pin`: the `PRE_*` view name the move feeds
+     (`PRE_<issue>_ACTION_FINGERPRINTS`; `_WORKFLOW_` for a workflow
+     case).
+   - `issues`: the issue(s) the move belongs to.
+   - `note`: the move's prose — what changed, why the fingerprint
+     moved, and the read an entry under the old values is owed. This
+     replaces the old practice of appending a paragraph to the class
+     docstring in `test_smoke.py`; that docstring is the history of
+     the first thirty-seven moves and is not extended.
+   - `supersedes`: the fingerprint each moved case carried *before*
+     the move, as recorded against the base the change forked from.
+   - `values`: the fingerprint each moved case carries *after* the
+     move, read on the merged tree. Exactly the `supersedes` key set,
+     and never equal to it case by case — a move that changes nothing
+     is not a move.
+4. Nothing else is edited. The class attributes in `test_smoke.py`
+   gain one line (`PRE_<issue>_... = _PRE_PINS["PRE_<issue>_..."]`)
+   and the move's stale-read test is written against that attribute,
+   as the existing ones are.
+
+Two declared exceptions, both with standing examples in the set:
+
+- `values_unrecorded: true` — the move's case is one the baseline
+  never tracked (the piece territory case, move 4; the frames-2d
+  workflow case, move 8). Its current fingerprint is derived live and
+  never pinned, so the record carries only `supersedes` (with an
+  empty `values`): the old value's only home.
+- `forked_from: <seq>` — the move was recorded against the same base
+  as an earlier move because both changes were in flight at once
+  (move 10, #628, forked with move 9, #683; move 31, #1375, forked
+  with move 30, #1372). For the cases the earlier move also touched,
+  `supersedes` holds the fork point's values, not the fold's; for
+  every other case it chains normally. `values` are the merged
+  derivation, read once both changes stood on the tree.
+
+## How the pins are derived
+
+`_load_fingerprint_records` and `_fold_fingerprint_records` in
+`test_smoke.py` read this directory at import. Records fold in `seq`
+order (ties by pin): each record's `values` overwrite the running
+fold; the final fold is `BASELINE_ACTION_FINGERPRINTS`, and each
+record's `supersedes` is its `PRE_*` view. The load refuses in plain
+words, naming the file, when a record is malformed (not JSON, a
+duplicate `pin`, key sets that differ, a value that is not a
+fingerprint, a no-op move) and when the chain breaks —
+a record whose `supersedes` are not the values the fold held for
+those cases (its declared fork aside). A broken record therefore
+stops the suite loudly instead of reading as a pin.
+
+## Provenance of the migrated set
+
+The first thirty-four records were migrated from the dict block by
+script and verified mechanically before the block was removed: the
+fold of the migrated records equals the old
+`BASELINE_ACTION_FINGERPRINTS` exactly, and every record's
+`supersedes` equals the old `PRE_*` dict it is named for. Two more
+moves (#1230, #1235) landed in the old style while the migration
+was in flight; they were absorbed as records 035 and 036 when the
+migration merged them in, verified the same way against the merged
+tree's baseline. A third (#1007) landed the same way and was
+absorbed as record 037. Two things the migration surfaced, recorded on the
+records themselves (`migration_note`): move 9's branch-only values
+were never kept (moves 9 and 10 carry the one merged derivation, as
+the old baseline comment stated), and moves 30/31 are a second,
+previously undocumented fork — the #1372 and #1375 re-pins were in
+flight at once on 2026-12-11; #1372 landed first, and #1375's pin had
+been recorded against the pre-#1372 base. Move 30's `values` are the
+baseline values at its re-pin commit (`7c223bb5`), the state that
+stood on main between the two landings.
+
+The comment that stood over the old baseline dict, kept verbatim as
+the baseline's provenance:
+
+> The current fingerprint of every action case, re-recorded from
+> the derivation after the judge joined the fingerprint (and
+> re-recorded once more on the merged tree when this branch took
+> in the main that had moved action:cutout's inputs again under
+> it; the three card-feeding cases were re-recorded again for the
+> #618 card redraw; tile and wang were re-recorded twice more —
+> for the #683 recipe rewording and the #628 lock declaration,
+> which landed on the same two recipe files and are pinned here
+> as the one merged derivation; the five body-family cases were
+> re-recorded again for the #721 starter facets, which landed on
+> the character type file those cases run through; the five were
+> re-recorded once more for the #724 shape-neutral starter, which
+> landed on the same character type file; and every case was
+> re-recorded once more for the #717 judge identity, which grew
+> the judge part of every fingerprint from the judge's name to
+> the judge itself; and the eleven reviewed cases were
+> re-recorded once more for the #877 review fix, which changed
+> what the VL review is sent and so the review identity those
+> cases' judge parts carry; and action:flatanim was
+> re-recorded once more for the #864 anim-qa scene
+> configuration, which changed the strip judge's code its
+> judge part carries; and action:body and action:smooth were
+> re-recorded once more for the #1301 ear-lobe read, which
+> changed the proportion measure the mesh judge and the check
+> judge both reach; and the eleven reviewed cases were
+> re-recorded once more for the #1375 frame sampler, which
+> drops leftover pngs before it samples — video_frames reaches
+> that function, so the review identity those cases carry
+> moved; and action:body and action:smooth were
+> re-recorded once more for the #1372 mesh check, which leaves
+> an unmeasured piece count absent; and action:body and
+> action:smooth were re-recorded once more for the #1371 mesh
+> check, which refuses a mesh with no triangles at all): an entry the
+> laptop records under one of these reads fresh.

@@ -1,0 +1,14 @@
+{
+  "issues": [
+    "#864"
+  ],
+  "note": "The fingerprint action:flatanim carried until the #864\nanim-qa scene configuration changed the strip judge's code\n(imaging/animqa gained per-check gates; the defaults, and so\nthe judge's lone-figure verdicts, are unchanged): an entry\nthe laptop recorded under this reads stale under the new\nderivation and is owed one re-run under the judge as it now\nstands (see the class docstring). No other baseline case is\nread by the strip judge, so no other value is kept here.",
+  "pin": "PRE_864_ACTION_FINGERPRINTS",
+  "seq": 16,
+  "supersedes": {
+    "action:flatanim": "247494b243ea962e"
+  },
+  "values": {
+    "action:flatanim": "d7056a67f0de359c"
+  }
+}

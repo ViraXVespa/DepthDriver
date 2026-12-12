@@ -1,0 +1,18 @@
+{
+  "forked_from": 9,
+  "issues": [
+    "#628"
+  ],
+  "migration_note": "Values as migrated (issue #1239): the merged derivation of moves 9 and 10, recorded when this move landed; the superseded values are the shared fork point's, as the record below the old dict stated.",
+  "note": "The fingerprints the two area/art action cases carried until\nthe #628 fix declared `lock: false` on the starter's material\nrecipes: entries the laptop recorded under one of these (runs\ncomposed under the style lock's subject demand) read stale\nunder the new derivation and are owed one re-run under the\nlock-free composition (see the class docstring). The biome\nterritory case moved by the same recipe change; it is not one\nof the baseline-pinned action cases, so it is not kept here.\nThe values are PRE_683's \u2014 both fixes forked from the same\nmain, so the pre-move fingerprints are one set of values.",
+  "pin": "PRE_628_ACTION_FINGERPRINTS",
+  "seq": 10,
+  "supersedes": {
+    "action:tile": "7aabcf1aafaa7457",
+    "action:wang": "d1102014447b2f79"
+  },
+  "values": {
+    "action:tile": "d99a3a1087a9c4f6",
+    "action:wang": "889d5c9175ca41ef"
+  }
+}

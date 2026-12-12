@@ -64,13 +64,28 @@ class PracticeShapes(unittest.TestCase):
         # above 1.2, so that failure was unreachable by construction and a
         # practice flow meant to exercise it exercised nothing. Sweep the
         # seeds and hold the fake to its whole named vocabulary.
+        # #1445: the same for the rest of the vocabulary — the fake had no
+        # low band for thigh and no failure at all for aspect, so
+        # thigh_thin, aspect_wide and aspect_tall were unreachable too.
+        # The whole vocabulary is the real measure's seven ratio fail ids,
+        # read off the real measure's own gate table for a spec that asks
+        # for every bound, so the two cannot drift apart silently.
+        full = {"measures": [
+            {"id": "head", "view": "front", "min": 0.75, "max": 1.20},
+            {"id": "thigh", "view": "front", "min": 0.37, "max": 0.50},
+            {"id": "calf", "view": "front", "max": 0.32},
+            {"id": "aspect", "view": "front", "min": 0.45, "max": 0.75},
+        ]}
+        vocabulary = P.gate_names(P.gates_for(full))
+        self.assertEqual(vocabulary, {"head_wide", "head_narrow", "thigh_thick", "thigh_thin",
+                                      "calf_thick", "aspect_wide", "aspect_tall"})
         seen = set()
         oks = 0
         for seed in range(2000):
             got = fakes.proportion(seed)
             seen.update(got["failed"])
             oks += bool(got["ok"])
-        self.assertTrue({"head_wide", "head_narrow", "thigh_thick", "calf_thick"} <= seen, seen)
+        self.assertTrue(vocabulary <= seen, seen)
         self.assertGreater(oks, 0, "the fake never passes either")
 
     def test_mesh_report_uses_the_real_analysis_keys(self):

@@ -1,0 +1,14 @@
+{
+  "issues": [
+    "#472"
+  ],
+  "note": "The fingerprint action:cutout carried until the #472 fix removed\nits self-conflicting setup \u2014 the same defect as i2v's #464, there\nlatent behind the walk finding the case records on its way in:\nan entry the laptop recorded under it reads stale under the new\nderivation and is owed the re-run that proves the fix (see the\nclass docstring).",
+  "pin": "PRE_472_ACTION_FINGERPRINTS",
+  "seq": 3,
+  "supersedes": {
+    "action:cutout": "332fcc2c16cf0ff8"
+  },
+  "values": {
+    "action:cutout": "c81097ae8685a431"
+  }
+}

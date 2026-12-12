@@ -42,6 +42,8 @@ prompts:
 - {prompt: "Move one of the pool's pictures into a different slot — I will name it by its file name", type: should, expect: [refs_place]}
 - {prompt: "Take one picture out of a subject's pool for good, deleting the copy the pool folder holds", type: should, expect: [refs_remove]}
 - {prompt: "Name this pool picture as the subject's sample source, the picture generated fills are made from", type: should, expect: [refs_seed]}
+- {prompt: "This character has a signature expression the standard expression set cannot name — declare it as her own signature expression so her portraits can be filed under it", type: should, expect: [refs_signature_add]}
+- {prompt: "Take away one of this subject's declared signature expressions — the name is hers no longer", type: should, expect: [refs_signature_remove]}
 - {prompt: "Show me the reference families in force for this game, which ones ship with the tool and which ones the game itself declares", type: should, expect: [refs_families]}
 - {prompt: "Declare a new reference family in the game's own families file, with its slots and the types it plans for", type: should, expect: [refs_family_set]}
 - {prompt: "Remove this game's own reference family declaration, so the shipped family it replaced stands again", type: should, expect: [refs_family_remove]}
@@ -197,6 +199,8 @@ prompts:
 - {prompt: "Compose the prompt for this subject's step and show me the packet — the prompt words and the negative, not the tags a prompt can reference", type: near-miss, expect: [prompt]}
 - {prompt: "Start a run of this step's generate action on the studio machine — actually run the generation, do not just plan it", type: near-miss, expect: [job_start]}
 - {prompt: "Show me this subject's reference pool against its planned tree — just the pool and its slots, not the subject's steps", type: near-miss, expect: [refs]}
+- {prompt: "File this portrait in the pool under the signature expression the subject already declared — the picture is on this machine", type: near-miss, expect: [refs_add]}
+- {prompt: "Declare a whole new reference family for expressions in this game's own families file, replacing the shipped one", type: near-miss, expect: [refs_family_set]}
 - {prompt: "What does this subject still need across its steps and its reference pool, with the prompt packets attached for the gaps a picture can close?", type: near-miss, expect: [art_needs]}
 - {prompt: "List every scenario there is, with any broken files", type: near-miss, expect: [scenarios]}
 - {prompt: "Which scenarios match the words forest village? Show me how each would resolve", type: near-miss, expect: [find_scenarios]}
