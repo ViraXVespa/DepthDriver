@@ -573,6 +573,30 @@ def _cmd_screen_text(args) -> int:
     return 0
 
 
+def _cmd_ingest_batch(args) -> int:
+    game = _game_or_none(args)
+    if game is None:
+        return 1
+    from depthdriver.video_batch import run_batch
+    try:
+        report = run_batch(game, args.manifest, state_path=args.state,
+                           interval=args.interval,
+                           diff_threshold=None if args.no_diff else args.diff,
+                           sample_step=args.sample_step, by=args.by or "")
+    except ValueError as exc:
+        print(str(exc))
+        return 1
+    for vid in report["landed"]:
+        print(f"ingested {vid}")
+    for vid in report["skipped"]:
+        print(f"skipped {vid} — already ingested, standing in the store")
+    for row in report["failed"]:
+        print(f"FAILED {row['file']} — {row['problem']}")
+    print(f"batch: {len(report['landed'])} ingested, {len(report['skipped'])} skipped, "
+          f"{len(report['failed'])} failed (state: {report['state']})")
+    return 1 if report["failed"] else 0
+
+
 def _cmd_remove(args) -> int:
     game = _game_or_none(args)
     if game is None:
@@ -607,6 +631,20 @@ def add_parser(sub) -> None:
                    help=f"seconds between candidate frames the controls judge (default {DEFAULT_SAMPLE_STEP:g})")
     s.add_argument("--by", default=None, help="who is ingesting, written on the record")
     s.set_defaults(fn=_cmd_ingest)
+
+    s = vs.add_parser("ingest-batch", help="ingest a manifest of videos (JSONL, one item per line), resumably: landed items are skipped, one failure never stops the batch (issue #1082)")
+    s.add_argument("--game", default=None, help="the game folder (default: search upward from here)")
+    s.add_argument("manifest", help="the manifest file: one JSON item per line, each naming its file")
+    s.add_argument("--state", default=None, help="the batch state file (default: <manifest>.batch-state.jsonl beside the manifest)")
+    s.add_argument("--interval", type=float, default=DEFAULT_INTERVAL,
+                   help=f"a frame at least every N seconds (default {DEFAULT_INTERVAL:g}); an item's own interval overrides it")
+    s.add_argument("--diff", type=float, default=DEFAULT_DIFF,
+                   help=f"also a frame when the picture changes by this share (default {DEFAULT_DIFF:g}); an item's own diff overrides it")
+    s.add_argument("--no-diff", action="store_true", help="switch the diff trigger off for items that do not name their own")
+    s.add_argument("--sample-step", type=float, default=DEFAULT_SAMPLE_STEP,
+                   help=f"seconds between candidate frames the controls judge (default {DEFAULT_SAMPLE_STEP:g})")
+    s.add_argument("--by", default=None, help="who is ingesting, written on the records")
+    s.set_defaults(fn=_cmd_ingest_batch)
 
     s = vs.add_parser("list", help="the ingested videos of the game")
     s.add_argument("--game", default=None, help="the game folder (default: search upward from here)")

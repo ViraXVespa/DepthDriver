@@ -18,6 +18,20 @@ earlier one, the earlier entry says so in place — see "Superseded docs say so"
   Exit condition: if Pages moves to workflow-based deployment (a repo-settings change), `demo/`
   leaves the tree in the same change, and the staleness guard and the generated-files registry
   entry retire with it.
+- 2026-12-12: The workflow JSON keeps its readable formatting (issue #959, closing the value
+  audit's Tier B, F-018). Measured today: the 36 saved UI-format workflows carry 34,656 lines
+  (548 KB); minifying them would halve the bytes (to ~299 KB) without changing a single graph.
+  The formatting stays anyway, for two working reasons. First, the saved files are the source
+  of truth and are edited in ComfyUI (docs/WORKFLOWS.md: save from the ComfyUI menu) — and
+  ComfyUI's own save writes indented JSON, so a minified file re-inflates on its next edit:
+  minified storage would churn whole-file diffs on every workflow change from then on, in
+  exchange for a one-time ~249 KB. Second, workflow diffs are a review surface — the DD:*
+  titles, node wiring and widget values are read in diffs by people and by this repo's own
+  guards; one-line-per-file JSON makes every workflow change unreviewable. The generated API
+  variants under workflows/api/ (5,731 lines) are not part of the question: their deterministic
+  format is their generator's spec, and their storage is justified in the Tier A entry above.
+  Revisit condition: a workflow that is ever frozen for good (never to be edited again) can be
+  minified for free; none is today.
 - 2026-12-12: The rest of the committed generated output stays committed too (issue #958,
   closing the value audit's Tier A, F-017). The audit counted 43,075 stored generated lines on
   2026-12-09; measured today the generated-files registry (`tools/resolve_generated.py`) holds
