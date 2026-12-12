@@ -245,6 +245,32 @@ class Loading(unittest.TestCase):
         self.assertEqual(load_game(Path(os.environ["DD_EXTRA_GAME"])).problems, [])
 
 
+class SchemaKeywords(unittest.TestCase):
+    """Issue #1268: the validator silently ignored minProperties and
+    propertyNames, both of which shipped schemas rely on."""
+
+    def test_an_empty_ref_rule_when_fails_min_properties(self):
+        doc = {"schema": "dd.type/1", "id": "t", "steps": [{"include": "base"}],
+               "ref_rules": [{"when": {}, "use": ["identity"]}]}
+        problems = validate(doc, "type")
+        self.assertTrue(any("needs at least 1" in p for p in problems), problems)
+        doc["ref_rules"][0]["when"] = {"kind": "still"}
+        self.assertEqual(validate(doc, "type"), [])
+
+    def test_an_unknown_model_kind_fails_property_names(self):
+        doc = {"schema": "dd.profile/1", "id": "p", "label": "P",
+               "status": "reference", "vram_gb": 16, "ram_gb": 32,
+               "models": {"bogus-kind": "some-workflow"}}
+        problems = validate(doc, "profile")
+        self.assertTrue(any("bogus-kind" in p for p in problems), problems)
+
+    def test_denoise_and_segment_models_validate(self):
+        doc = {"schema": "dd.profile/1", "id": "p", "label": "P",
+               "status": "reference", "vram_gb": 16, "ram_gb": 32,
+               "models": {"denoise": "a", "segment": "b", "still": "c"}}
+        self.assertEqual(validate(doc, "profile"), [])
+
+
 class StarterFacets(unittest.TestCase):
     # The starter's cast: the types whose subjects are written about and
     # spoken for. #721: they shipped facetless, so a fresh game's cast

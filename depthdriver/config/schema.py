@@ -1,7 +1,7 @@
 """A small JSON Schema subset validator, so DepthDriver needs no extra package.
 
-Supports: type, enum, const, pattern, required, properties, additionalProperties, items, minItems,
-minimum, maximum, anyOf, $ref to #/$defs/... . Enough for the schemas/ folder.
+Supports: type, enum, const, pattern, required, properties, additionalProperties, propertyNames,
+minProperties, items, minItems, minimum, maximum, anyOf, $ref to #/$defs/... . Enough for the schemas/ folder.
 """
 from __future__ import annotations
 
@@ -77,9 +77,14 @@ def _check(value: object, sch: dict, root: dict, where: str, out: list[str]) -> 
         if "maximum" in sch and value > sch["maximum"]:  # type: ignore[operator]
             out.append(f"{where}: above {sch['maximum']}")
     if isinstance(value, dict):
+        if "minProperties" in sch and len(value) < sch["minProperties"]:
+            out.append(f"{where}: has {len(value)} properties, needs at least {sch['minProperties']}")
         for key in sch.get("required", []):
             if key not in value:
                 out.append(f"{where}: missing {key}")
+        if "propertyNames" in sch:
+            for key in value:
+                _check(key, sch["propertyNames"], root, f"{where} key {key!r}", out)
         props = sch.get("properties", {})
         extra = sch.get("additionalProperties", True)
         for key, item in value.items():
