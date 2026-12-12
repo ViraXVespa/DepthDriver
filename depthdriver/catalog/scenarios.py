@@ -268,6 +268,13 @@ def _type_label(game, type_id: str) -> str:
     return str(spec.get("label") or type_id)
 
 
+def _outline_name(base: str, label: str, first: bool) -> str:
+    """The name of one subject Apply creates. The first one keeps the bare
+    name; each later one adds its type's label. An outline Apply skips does
+    not count, so Preview and Apply stay on the same names (issue #1279)."""
+    return base if first else f"{base} {label.lower()}"
+
+
 def _feature(kind: str, ref: str, name: str, words: str) -> dict:
     return {"kind": kind, "ref": ref, "id": name, "words": words}
 
@@ -478,9 +485,17 @@ def plan_apply(game, scenario: dict, name: str, keep_mine: bool = False) -> dict
                           "words": f"Add the {feature['words']}"})
     subjects = []
     base = (name or "").strip()
-    for i, outline in enumerate(scenario.get("makes") or []):
-        label = _type_label(game, str(outline.get("type") or ""))
-        subject_name = base if i == 0 else f"{base} {label.lower()}"
+    made = False
+    for outline in scenario.get("makes") or []:
+        type_id = str(outline.get("type") or "")
+        # Apply skips a type the game does not have, and that outline does
+        # not take the bare name. The preview names only the subjects Apply
+        # will create, in that order (issue #1279).
+        if type_id not in game.types:
+            continue
+        label = _type_label(game, type_id)
+        subject_name = _outline_name(base, label, not made)
+        made = True
         subjects.append({"as": outline.get("as"), "type": outline.get("type"),
                          "name": subject_name, "many": bool(outline.get("many")),
                          "link": outline.get("link")})
@@ -522,7 +537,7 @@ def apply_scenario(game, store, scenario: dict, name: str, keep_mine: bool = Fal
     for outline in scenario.get("makes") or []:
         type_id = str(outline.get("type") or "")
         label = _type_label(game, type_id)
-        subject_name = name.strip() if not by_as else f"{name.strip()} {label.lower()}"
+        subject_name = _outline_name(name.strip(), label, not by_as)
         if type_id not in game.types:
             skipped.append({"as": outline.get("as"), "type": type_id,
                             "reason": f"the {label} type is not in this game yet — it is on the Build list as not set up yet"})
