@@ -388,6 +388,26 @@ def _feature_args(p):
             "(default 0, exact)")
 
 
+def t_stage_qa(a):
+    from . import stageqa
+    colour = parse_color(a.track) if a.track else None
+    return stageqa.check_stage([imgio.load(p) for p in a.images], floor_y=a.floor_y,
+                               station_x=a.station_x, height_share=a.height_share,
+                               track_colour=colour, ratio_max=a.ratio_max,
+                               sample_step=a.sample_step, top_share=a.top_share)
+
+
+def _setup_stage_qa(p):
+    p.add_argument("images", nargs="+", help="the staged (composited) frames in order, all the same size")
+    _a(p, "--floor-y", type=float, help="the declared floor line (sole row) every frame's soles must sit on")
+    _a(p, "--station-x", type=float, help="the declared station: the feet-centroid x every frame must hold")
+    _a(p, "--height-share", type=float, help="the declared figure height as a share of the frame's height (0-1)")
+    _a(p, "--track", metavar="COLOR", help="track an object by its colour class (#rrggbb; the production ingot gold is #f09600) and read its path shape")
+    _a(p, "--ratio-max", type=float, help="with --track: the path's ry/rx ratio may not exceed this (a tight oblong reads well under 1.0)")
+    _a(p, "--sample-step", type=int, default=1, help="with --track: measure every Nth frame (default 1)")
+    _a(p, "--top-share", type=float, help="with --track: search only the top share of the frame's rows (0-1)")
+
+
 def t_style(a):
     import json as _json
     from . import stylegate
@@ -1656,6 +1676,7 @@ tool("Key and tiles", "rewrite", "clean up a painted region map with a rewrite-r
 tool("Key and tiles", "marching", "dress a painted region map into wang-corner tiles by the marching-squares table, ready for the TileSet export. Not for cleaning a layout up first, use rewrite; not for making the tile set itself, use wang", t_marching, _setup_marching)
 tool("Compare", "guide-check", "fit a generated frame back onto its guide render and score the agreement (silhouette, box, centre, worst region); a failure asks for a redraw, never a warp. Not for checking a tile seam, use seams; not for proving a tile set, use seam-proof", t_guide_check, _setup_guide_check)
 tool("Compare", "anim-qa", "deterministic QA over a set of animation frames: foot-slide, loop seam, palette and accent drift, stray islands, collage grids, and readability at game size (64/128 px). Not for raw frame-to-frame change counts, use motion; not for fitting a frame to its guide, use guide-check", t_anim_qa, _setup_anim_qa)
+tool("Compare", "stage-qa", "staged-frame measures over composited frames: soles on a shared floor line, feet-centroid station, figure height as a share of the frame, and — with --track — a designated object's path shape (centroid track, extents, ry/rx ratio, dwell at the extremes). Not for sprite-set motion QA, use anim-qa; not for fitting a frame to its guide, use guide-check", t_stage_qa, _setup_stage_qa)
 tool("Compare", "proportions", "proportion stability of a character's pose keys against one skeleton: per-key landmarks (crown, shoulder, hip, sole), the spread of the figure's frame share and segment shares as generated, and the post-registration residuals — the gate a warped set cannot pass on its anchors alone. Not for frame-to-frame motion QA, use anim-qa; not for warping the keys onto the master, use key-reg", t_proportions, _setup_proportions)
 tool("Compare", "key-reg", "register a character's pose keys onto the master key's skeleton: landmarks read from each silhouette, each key warped segment by segment onto the master's rows, the landmark table published before and after with the proportion verdicts. Not for measuring stability without warping, use proportions", t_key_reg, _setup_key_reg)
 tool("Compare", "faces", "face hold of a character's pose keys against the master key: per-key feature layout, palette and thumbnail distances from the master's face, and a copy gate — a key whose face is the master's pixels pasted fails as a copy, not a hold. Not for body proportions, use proportions; not for frame-to-frame motion QA, use anim-qa", t_faces, _setup_faces)
