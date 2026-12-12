@@ -632,6 +632,20 @@ def _expand_type_steps(game: Game, doc: dict, type_id: str, problems: list[str])
     return out
 
 
+# Distinct from None, which an empty file loads as. An unreadable file
+# is a problem, never a raise and never "there was no document".
+_UNREADABLE = object()
+
+
+def _read_content(path: Path, where: str, problems: list[str]):
+    import yaml
+    try:
+        return yamlio.load(path)
+    except (OSError, yaml.YAMLError) as exc:
+        problems.append(f"{where}: could not be read ({exc})")
+        return _UNREADABLE
+
+
 def load_game(root: Path) -> Game:
     root = Path(root).resolve()
     problems: list[str] = []
@@ -671,21 +685,30 @@ def load_game(root: Path) -> Game:
 
     lists_path = content / "lists.yaml"
     if lists_path.is_file():
-        raw_lists = yamlio.load(lists_path) or {}
-        problems += validate(raw_lists, "lists", "lists.yaml")
-        game.lists = {k: v for k, v in raw_lists.items() if k != "schema"}  # type: ignore[union-attr]
+        raw_lists = _read_content(lists_path, "lists.yaml", problems)
+        if raw_lists is not _UNREADABLE:
+            problems += validate(raw_lists or {}, "lists", "lists.yaml")
+            if isinstance(raw_lists, dict):
+                game.lists = {k: v for k, v in raw_lists.items() if k != "schema"}
 
     presets = dict(catalog.presets())
     fields_path = content / "types" / "_fields.yaml"
     if fields_path.is_file():
-        presets.update({k: v for k, v in (yamlio.load(fields_path) or {}).items() if k != "schema"})  # type: ignore[union-attr]
+        raw_fields = _read_content(fields_path, "types/_fields.yaml", problems)
+        if isinstance(raw_fields, dict):
+            presets.update({k: v for k, v in raw_fields.items() if k != "schema"})
+        elif raw_fields is not _UNREADABLE and raw_fields is not None:
+            problems.append(
+                f"types/_fields.yaml: should be a mapping, got {type(raw_fields).__name__}")
 
     raw_types: dict[str, dict] = {}
     for path in sorted((content / "types").glob("*.yaml")):
         if path.name.startswith("_"):
             continue
-        doc = yamlio.load(path)
         where = f"types/{path.name}"
+        doc = _read_content(path, where, problems)
+        if doc is _UNREADABLE:
+            continue
         errs = validate(doc, "type", where)
         problems += errs
         if errs or not isinstance(doc, dict):
@@ -746,8 +769,10 @@ def load_game(root: Path) -> Game:
         game.types[t] = doc
 
     for path in sorted((content / "recipes").glob("*/*.yaml")):
-        doc = yamlio.load(path)
         where = f"recipes/{path.parent.name}/{path.name}"
+        doc = _read_content(path, where, problems)
+        if doc is _UNREADABLE:
+            continue
         errs = validate(doc, "recipe", where)
         problems += errs
         t, s = path.parent.name, path.stem
@@ -761,9 +786,10 @@ def load_game(root: Path) -> Game:
     checks_path = content / "style" / "checks.yaml"
     path = checks_path if checks_path.is_file() else DEFAULT_CHECKS
     if path.is_file():
-        doc = yamlio.load(path)
-        problems += validate(doc, "checks", str(path.name))
-        game.checks = doc if isinstance(doc, dict) else {}
+        doc = _read_content(path, path.name, problems)
+        if doc is not _UNREADABLE:
+            problems += validate(doc, "checks", str(path.name))
+            game.checks = doc if isinstance(doc, dict) else {}
 
     style = config.get("style") or {}
     for t in (style.get("types") or {}):
