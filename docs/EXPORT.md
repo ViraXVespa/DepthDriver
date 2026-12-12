@@ -66,7 +66,7 @@ Producers: a subject document and the index are written by the studio's
 | `schema` | `dd.export/1` |
 | `id`, `type`, `name` | the subject's identity; `id` and `type` match the file's path |
 | `canvas` | the game's export canvas size in pixels (`canvas_px`), as it stood at export time |
-| `draw_scale` | a number from the subject's record; 1 unless the record says otherwise |
+| `draw_scale` | from the subject's record; 1 unless the record says otherwise. An integer fixes the subject's staged size; the word `"exempt"` instead declares the scale exemption — the subject's form is fixed but its scale is exempt by ruling, staged at whatever size reads right per scene, and a reader must not treat it as scale-fixed |
 | `areas` | the section names this document carries |
 | `sections` | the sections themselves, below |
 | `frames`, `sheets`, `paperdoll`, `rules`, `dialog`, `audio`, `stats` | the lifted keys, below — always present, empty when nothing qualifies |

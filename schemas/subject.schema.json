@@ -40,8 +40,16 @@
       ]
     },
     "draw_scale": {
-      "type": "integer",
-      "minimum": 1
+      "description": "How big the subject is drawn: an integer of 1 or more fixing its scale, or \"exempt\" — the subject's form is fixed but its scale is exempt by ruling, staged at whatever size reads right per scene. A consumer must not treat an exempt subject as scale-fixed.",
+      "anyOf": [
+        {
+          "type": "integer",
+          "minimum": 1
+        },
+        {
+          "const": "exempt"
+        }
+      ]
     },
     "prompts": {
       "type": "object",

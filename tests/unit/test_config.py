@@ -1030,7 +1030,8 @@ class RefRulesTypeSchema(unittest.TestCase):
 class FieldFloorsSchema(unittest.TestCase):
     """#1414: the same field, the same definition, in every schema
     that declares it (parity pinned in test_schema_parity.py).
-    draw_scale is {integer, minimum 1} in type as in subject and
+    draw_scale is an integer with minimum 1 — or "exempt", the
+    per-subject scale exemption (#1247) — in type as in subject and
     export; canvas_px/source_px floor at 8 in style's sizes as in
     config's export block — the shipped-pack inventory behind the
     floor is named in the PR (no shipped pack or template uses a
@@ -1044,9 +1045,15 @@ class FieldFloorsSchema(unittest.TestCase):
     def test_type_draw_scale_accepts_an_integer(self):
         self.assertEqual(validate(self.type_doc(2), "type"), [])
 
+    def test_type_draw_scale_accepts_the_exemption(self):
+        self.assertEqual(validate(self.type_doc("exempt"), "type"), [])
+
     def test_type_draw_scale_refuses_zero_and_fractions(self):
         self.assertTrue(validate(self.type_doc(0), "type"))
         self.assertTrue(validate(self.type_doc(1.5), "type"))
+
+    def test_type_draw_scale_refuses_other_words(self):
+        self.assertTrue(validate(self.type_doc("large"), "type"))
 
     def config_doc(self, sizes):
         return {"schema": "dd.config/1", "name": "x", "export": sizes}

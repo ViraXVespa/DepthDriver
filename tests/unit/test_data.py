@@ -46,6 +46,23 @@ class DataLayer(unittest.TestCase):
         self.assertEqual(doc["facets"]["tags"], [])
         self.assertEqual(doc["facets"]["dialog"], {})
 
+    def test_a_blank_subject_inherits_a_type_scale_exemption(self):
+        # #1247: a type declaring draw_scale "exempt" passes the
+        # exemption to its blank subjects as data — the exemption is
+        # a property of the record, not prose beside it.
+        self.game.types["hero"]["draw_scale"] = "exempt"
+        doc = self.store.blank("hero", "new-hero", "New Hero")
+        self.assertEqual(doc["draw_scale"], "exempt")
+
+    def test_an_exempt_subject_exports_with_the_exemption_named(self):
+        # #1247: the export document carries the record's exemption
+        # verbatim, so a read of the subject's scale names it.
+        doc = self.store.load("hero")
+        doc["draw_scale"] = "exempt"
+        self.store.save(doc, propagate=False)
+        out = self.store.export("hero")
+        self.assertEqual(out["draw_scale"], "exempt")
+
     def test_blank_records_have_no_assets_key(self):
         # The orphaned assets dict is gone from the record shape (#771):
         # blank() wrote it, nothing ever read it, the schema never had it.

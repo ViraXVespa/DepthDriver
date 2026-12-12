@@ -18,9 +18,12 @@ sweep, generic, and chosen so the verdicts have something to measure.
   case downscales it: every output colour must already be in the picture,
   and the speckle colour must be gone — it is in no block's majority.
 - `speckled` — the card with lone pixels planted: three in the flat ground
-  in a colour close to the ground (SPECKLED_PLANTED — strays the cleanup
-  must repaint) and one white pixel inside the red square (SPECKLED_SPARED
-  — high-contrast detail the cleanup must keep).
+  in a colour close to the ground and one white inside the red square
+  (SPECKLED_PLANTED and SPECKLED_STRAY — strays the cleanup must repaint:
+  the white one interrupts a flat field, so its contrast does not save
+  it) and one white pixel on the ground at the blue circle's edge
+  (SPECKLED_SPARED — high-contrast, but its surroundings are no flat
+  field, so it reads as detail the cleanup must keep).
 - `tones` — six bands of one hue, each a step toward white from the last
   (TONES). The shade-steps case repaints it with its lighter steps: every
   band but the lightest has an in-picture colour to step to.
@@ -167,21 +170,36 @@ def blocks(path: Path) -> Path:
 # ground, painted in a colour close to the ground — strays, not detail.
 SPECKLED_PLANTED = ((128, 8), (250, 130), (60, 128))
 SPECKLED_PLANT_COLOUR = (52, 148, 84)
-# One white pixel inside the red square: a lone pixel too, but its
-# contrast against its neighbours marks it as detail to spare.
-SPECKLED_SPARED = (60, 60)
+# One white pixel inside the red square: a lone pixel too, and the one
+# stray a viewer actually sees — but it used to survive every cleanup,
+# because its contrast against the red marked it as detail to spare
+# (issue #1233). It interrupts a flat field (the square is one colour
+# for dozens of pixels in every direction), so it is a stray: the
+# cleanup must repaint it with the square's red.
+SPECKLED_STRAY = (60, 60)
+SPECKLED_STRAY_COLOUR = (255, 255, 255)
+# Every pixel the cleanup must repaint: the planted ground strays and
+# the interior stray.
+SPECKLED_CLEANED = SPECKLED_PLANTED + (SPECKLED_STRAY,)
+# One white pixel on the ground at the blue circle's edge: high-contrast
+# like the stray, but its surroundings are no flat field — the circle's
+# blue reaches into them — so it sits in a worked spot and reads as
+# detail to spare.
+SPECKLED_SPARED = (138, 77)
 SPECKLED_SPARED_COLOUR = (255, 255, 255)
 
 
 def speckled(path: Path) -> Path:
     """The test card with lone pixels planted in it (see SPECKLED_*): the
     lone-cleanup case's input. How many pixels the cleanup reports is
-    known exactly — the planted strays, no more (the card's own pixels
-    all have a neighbour sharing their colour, so none of them is lone)."""
+    known exactly — SPECKLED_CLEANED, no more (the card's own pixels
+    all have a neighbour sharing their colour, so none of them is lone,
+    and the spared pixel is detail by the cleanup's own rule)."""
     im = _card_image()
     px = im.load()
     for x, y in SPECKLED_PLANTED:
         px[x, y] = SPECKLED_PLANT_COLOUR
+    px[SPECKLED_STRAY] = SPECKLED_STRAY_COLOUR
     px[SPECKLED_SPARED] = SPECKLED_SPARED_COLOUR
     path.parent.mkdir(parents=True, exist_ok=True)
     im.save(path)

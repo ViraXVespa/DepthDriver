@@ -134,7 +134,7 @@ UNFAKE_NOT_PROVEN = [
     "Whether the recovered picture is pixel-perfect — the check proves the grid was found and the output is at the true size; a cell whose smeared colours vote the wrong way is not caught.",
 ]
 LONE_NOT_PROVEN = [
-    "Whether the cleanup spared the right detail in real art — the check proves it on planted pixels: strays near their surroundings repainted, one high-contrast pixel kept, the cleaned count exact.",
+    "Whether the cleanup spared the right detail in real art — the check proves it on planted pixels: strays repainted (the flat ground's, and the white one interrupting the red square's flat field), one high-contrast pixel in a worked spot kept, the cleaned count exact, and no stray left in the output by the cleanup's own rule.",
 ]
 OUTLINE_NOT_PROVEN = [
     "Whether the outline colour suits the picture — the check proves the ring was drawn in the derived colour and the body's own colours were not repainted, not that the colour looks right.",
@@ -1089,14 +1089,21 @@ def judge_unfake(after: Path, *, grid: dict, expect: tuple[int, int]) -> dict:
 def judge_lone(before: Path, after: Path, *, planted: list, spared: tuple) -> dict:
     """A lone-pixel cleanup, on planted pixels: each planted stray now
     wears its surroundings' colour, and the planted high-contrast detail
-    pixel is untouched."""
+    pixel is untouched. And the remainder read (issue #1233): the strays
+    the cleanup's own rule still finds in the output, counted beside the
+    cleaned count — a run can repaint exactly the planted number and
+    still leave a stray it was never told about, and the cleaned count
+    alone would call that a pass."""
+    from depthdriver.imaging import flatfinish
+
     result = judge_picture(after, declared=LONE_NOT_PROVEN)
     if result["verdict"] == "fail":
         return result
     with Image.open(before) as im:
         src = np.asarray(im.convert("RGB"))
     with Image.open(after) as im:
-        out = np.asarray(im.convert("RGB"))
+        out_im = im.convert("RGB")
+    out = np.asarray(out_im)
     if out.shape != src.shape:
         result["verdict"] = "fail"
         result["problems"].append("the output changed size — a cleanup repaints pixels, it does not resize")
@@ -1113,6 +1120,14 @@ def judge_lone(before: Path, after: Path, *, planted: list, spared: tuple) -> di
         result["verdict"] = "fail"
         result["problems"].append("the high-contrast detail pixel was repainted — "
                                   "the cleanup must spare detail")
+    remaining = flatfinish.lone_strays(out_im)
+    result["measurements"]["remaining"] = len(remaining)
+    if remaining:
+        result["verdict"] = "fail"
+        spots = ", ".join(f"{x},{y}" for x, y in remaining[:4])
+        result["problems"].append(f"{len(remaining)} lone pixel(s) remain in the output "
+                                  f"({spots}) — the cleanup's own rule still finds strays "
+                                  f"there, whatever its cleaned count says")
     return result
 
 

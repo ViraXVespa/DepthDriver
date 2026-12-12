@@ -517,7 +517,7 @@ class DerivationTests(unittest.TestCase):
         self.assertEqual(self.by_id["action:unfake"].run["expect"]["grid"],
                          list(fixtures.FAKE_GRID))
         lone = self.by_id["action:lone-cleanup"]
-        self.assertEqual(lone.run["expect"]["cleaned"], len(fixtures.SPECKLED_PLANTED))
+        self.assertEqual(lone.run["expect"]["cleaned"], len(fixtures.SPECKLED_CLEANED))
         correct = self.by_id["action:correct"]
         self.assertEqual(correct.run["inputs"]["from"], "review")
         self.assertTrue(correct.run["inputs"]["workflow"].startswith("workflow-file:"))
@@ -2217,6 +2217,8 @@ class VerdictTests(unittest.TestCase):
             px = im.convert("RGB").load()
             for x, y in fixtures.SPECKLED_PLANTED:
                 self.assertEqual(px[x, y], fixtures.SPECKLED_PLANT_COLOUR)
+            tx, ty = fixtures.SPECKLED_STRAY
+            self.assertEqual(px[tx, ty], fixtures.SPECKLED_STRAY_COLOUR)
             sx, sy = fixtures.SPECKLED_SPARED
             self.assertEqual(px[sx, sy], fixtures.SPECKLED_SPARED_COLOUR)
         _size, tones, _e = verdicts._colours(made["tones"])
@@ -2327,18 +2329,32 @@ class VerdictTests(unittest.TestCase):
                                                expect=fixtures.FAKE_GRID)["verdict"], "fail")
         with Image.open(made["speckled"]) as im:
             cleaned, n_cleaned = flatfinish.clean_lone_pixels(im.convert("RGB"))
-        self.assertEqual(n_cleaned, len(fixtures.SPECKLED_PLANTED))
+        self.assertEqual(n_cleaned, len(fixtures.SPECKLED_CLEANED))
         clean = self.dir / "clean.png"
         cleaned.save(clean)
         got = verdicts.judge_lone(made["speckled"], clean,
-                                  planted=[list(p) for p in fixtures.SPECKLED_PLANTED],
+                                  planted=[list(p) for p in fixtures.SPECKLED_CLEANED],
                                   spared=fixtures.SPECKLED_SPARED)
         self.assertEqual(got["verdict"], "pass", got)
+        self.assertEqual(got["measurements"]["remaining"], 0)
         # The un-cleaned input fails: its strays are still wearing the
         # planted colour, not their surroundings'.
         self.assertEqual(verdicts.judge_lone(made["speckled"], made["speckled"],
-                                             planted=[list(p) for p in fixtures.SPECKLED_PLANTED],
+                                             planted=[list(p) for p in fixtures.SPECKLED_CLEANED],
                                              spared=fixtures.SPECKLED_SPARED)["verdict"], "fail")
+        # The remainder read (issue #1233): an output whose planted
+        # strays are all cleaned but which carries one more stray the
+        # case never planted fails on the remainder count alone — the
+        # planted checks and the cleaned count cannot see it.
+        extra = cleaned.copy()
+        extra.load()[20, 200] = (*fixtures.SPECKLED_STRAY_COLOUR, 255)
+        extra_path = self.dir / "extra.png"
+        extra.save(extra_path)
+        got = verdicts.judge_lone(made["speckled"], extra_path,
+                                  planted=[list(p) for p in fixtures.SPECKLED_CLEANED],
+                                  spared=fixtures.SPECKLED_SPARED)
+        self.assertEqual(got["verdict"], "fail", got)
+        self.assertEqual(got["measurements"]["remaining"], 1)
 
     def test_outline_shades_normal_verdicts(self):
         from depthdriver.imaging import flatfinish, normal
@@ -3833,6 +3849,7 @@ class TerritoryCaseTests(unittest.TestCase):
     PRE_1235_ACTION_FINGERPRINTS = _PRE_PINS["PRE_1235_ACTION_FINGERPRINTS"]
     PRE_1007_ACTION_FINGERPRINTS = _PRE_PINS["PRE_1007_ACTION_FINGERPRINTS"]
     PRE_1234_ACTION_FINGERPRINTS = _PRE_PINS["PRE_1234_ACTION_FINGERPRINTS"]
+    PRE_1233_ACTION_FINGERPRINTS = _PRE_PINS["PRE_1233_ACTION_FINGERPRINTS"]
 
     # The fingerprint action:variant carried until the card judge
     # learned to read each region's colour as a number beside the
@@ -4029,6 +4046,20 @@ class TerritoryCaseTests(unittest.TestCase):
         (issue #1230) read stale: the card judge's code is part of
         the fingerprint, and that code moved."""
         old = self.PRE_1230_ACTION_FINGERPRINTS
+        doc = {"schema": ledger_mod.SCHEMA, "cases": {
+            case_id: self._entry(fp, "pass") for case_id, fp in old.items()}}
+        self.assertEqual(ledger_mod.validate_doc(doc), [])
+        cov = coverage_mod.coverage(doc)
+        for case_id in old:
+            self.assertEqual(cov["cases"][case_id], "stale", case_id)
+
+    def test_entries_recorded_before_the_1233_flat_field_read_stale(self):
+        """action:lone-cleanup entries from before a lone pixel
+        interrupting a flat field counted as a stray, and before
+        its judge counted the strays remaining (issue #1233), read
+        stale: the case's fixture, expectation and judge code are
+        part of the fingerprint, and all three moved."""
+        old = self.PRE_1233_ACTION_FINGERPRINTS
         doc = {"schema": ledger_mod.SCHEMA, "cases": {
             case_id: self._entry(fp, "pass") for case_id, fp in old.items()}}
         self.assertEqual(ledger_mod.validate_doc(doc), [])

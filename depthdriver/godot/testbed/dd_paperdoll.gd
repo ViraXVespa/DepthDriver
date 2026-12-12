@@ -75,12 +75,21 @@ func apply(loader: DDExportLoader, data: Dictionary, record: Dictionary) -> Arra
 
 
 ## The draw scale a record derives: the record's own tunable wins
-## over the base subject's exported draw_scale.
+## over the base subject's exported draw_scale. An exempt base
+## (exported draw_scale "exempt") declares no scale to apply: the
+## assembly draws at natural size, and the record's tunable is how
+## a scene stages it at the size that reads right there.
 static func effective_draw_scale(base: Dictionary, record: Dictionary) -> float:
 	var tunables: Dictionary = record.get("tunables", {})
 	if tunables.has("draw_scale"):
 		return float(tunables["draw_scale"])
-	return float(base.get("draw_scale", 1))
+	var declared = base.get("draw_scale", 1)
+	return 1.0 if str(declared) == "exempt" else float(declared)
+
+
+## Whether the base subject's export declares the scale exemption.
+static func scale_exempt(base: Dictionary) -> bool:
+	return str(base.get("draw_scale", "")) == "exempt"
 
 
 func _sprite(path: String, node_name: String, pos: Vector2, z: int, scl: float,
@@ -115,4 +124,7 @@ func describe() -> Dictionary:
 				"x": kid.position.x, "y": kid.position.y, "layer": kid.z_index,
 				"scale": kid.scale.x, "rotation": kid.rotation_degrees,
 				"art": str(kid.get_meta("art"))})
-	return {"base": str(_record.get("base", "")), "draw_scale": scale.x, "layers": layers}
+	var subjects: Dictionary = _data.get("subjects", {})
+	var base: Dictionary = subjects.get(str(_record.get("base", "")), {})
+	return {"base": str(_record.get("base", "")), "draw_scale": scale.x,
+			"scale_exempt": scale_exempt(base), "layers": layers}
