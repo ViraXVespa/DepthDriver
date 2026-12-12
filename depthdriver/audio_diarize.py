@@ -721,20 +721,47 @@ def attribute_turns(game, audio_id: str, cast: list[str], *, embedder=None,
 #: stated, the attribution outcome beside them.
 PUBLISHED_RUN: dict = {
     "run": {
-        "date": "",
-        "jobs": [],
+        "date": "2026-12-12",
+        "jobs": ["20261212-212743-s6-fix4-matplotlib-for-pyannote-venv-smo-71fh "
+                 "(pyannote payload smoke: one turn, one speaker)",
+                 "20261212-213034-s6-live-run-retry-2-dialogues-pyannote-v-6m90 "
+                 "(the run these numbers are read from)"],
         "embedder": "ecapa-voxceleb+spkrec-ecapa-voxceleb@speechbrain-1.1.2",
-        "diarizer": "",
+        "diarizer": "pyannote-speaker-diarization-3.1@pyannote.audio-3.3.2",
         "material": "assembled dialogues over synthesised speech (Windows "
                     "text-to-speech voices), labelled by construction",
+        "note": "The pyannote payload lives in its own venv on the laptop "
+                "(pyannote.audio 3.3.2 on the torch 2.5.1 CPU pair, behind "
+                "dd-diarize.py); the gated models were pulled with the "
+                "house HuggingFace token, which appears in no file or log. "
+                "Every error point in both legs is boundary miss — the "
+                "diarizers trim turn edges the assembly counts as speech — "
+                "with zero speaker confusion and zero false alarm on this "
+                "material. The material is clean synthetic speech in quiet "
+                "conditions; recorded, noisy, overlapping speech is the "
+                "harder case this record does not claim.",
     },
     "dialogues": {
         "dlg-1": ["david", "zira", "david"],
         "dlg-2": ["zira", "mark", "zira", "mark"],
         "dlg-3": ["mark", "david", "zira", "david"],
     },
-    "der": {"pyannote": None, "light": None},
+    "der": {
+        "pyannote": {"der": 0.0719, "miss": 0.0719, "false_alarm": 0.0,
+                     "confusion": 0.0, "collar_sec": 0.25,
+                     "per_dialogue": {"dlg-1": 0.0729, "dlg-2": 0.0689,
+                                      "dlg-3": 0.074}},
+        "light": {"der": 0.0843, "miss": 0.0843, "false_alarm": 0.0,
+                  "confusion": 0.0, "collar_sec": 0.25,
+                  "per_dialogue": {"dlg-1": 0.0757, "dlg-2": 0.0775,
+                                   "dlg-3": 0.0997}},
+    },
     "attribution": {"cast": ["david (confirmed)", "zira (confirmed)",
                              "mark (proposed — grounds no claim)"],
-                    "attributed": None, "unattributed": None, "ambiguous": None},
+                    "claims": 11, "attributed": 8, "unattributed": 3,
+                    "ambiguous": 0, "unmeasured": 0,
+                    "note": "every attributed claim names the voice that "
+                            "actually spoke it, at confidences 0.857-0.945; "
+                            "the three unattributed turns are exactly the "
+                            "proposed profile's turns"},
 }
