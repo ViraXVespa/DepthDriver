@@ -114,16 +114,27 @@ def load_host(env: dict | None = None) -> dict:
     path = host_path(env)
     out["_path"] = str(path)
     out["_exists"] = path.is_file()
+    out["_problems"] = []
     if path.is_file():
         # utf-8-sig: the host file is the user's own, and ordinary Windows
         # editors (Notepad, PowerShell's Set-Content) write a byte-order
         # mark into it. tomllib rejects a leading BOM ("Invalid statement
         # (at line 1, column 1)"), which once broke every studio save that
         # reads the name from this file (#579) — tolerate the mark.
-        doc = tomllib.loads(path.read_bytes().decode("utf-8-sig"))
-        for section, values in doc.items():
-            if isinstance(values, dict):
-                out.setdefault(section, {}).update(values)
+        # A typo or a value that is not a table is a problem, never a
+        # traceback and never a silent skip (issue #1275).
+        try:
+            doc = tomllib.loads(path.read_bytes().decode("utf-8-sig"))
+        except (OSError, UnicodeDecodeError, tomllib.TOMLDecodeError) as exc:
+            out["_problems"].append(f"host file: could not be read ({exc})")
+            doc = None
+        if isinstance(doc, dict):
+            for section, values in doc.items():
+                if isinstance(values, dict):
+                    out.setdefault(section, {}).update(values)
+                else:
+                    out["_problems"].append(
+                        f"host file: {section} is not a table, so it was left out")
     for var, (section, key) in ENV.items():
         if env.get(var) not in (None, ""):
             value: object = env[var]
