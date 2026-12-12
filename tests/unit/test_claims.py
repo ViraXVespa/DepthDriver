@@ -71,9 +71,14 @@ class FakeGh:
     def pr_events(self, p):
         return self.prs[p]["events"]
 
-    def add_pr(self, number, issue, author, at, events=(), state="open"):
-        self.prs[number] = {"author": author, "created_at": cl.fmt_time(at), "state": state, "events": [{"at": cl.fmt_time(a), "who": w, "kind": k} for a, w, k in events]}
+    def add_pr(self, number, issue, author, at, events=(), state="open", merged_at=None):
+        self.prs[number] = {"author": author, "created_at": cl.fmt_time(at), "state": state,
+                            "merged_at": merged_at,
+                            "events": [{"at": cl.fmt_time(a), "who": w, "kind": k} for a, w, k in events]}
         self.issues[issue]["prs"].append(number)
+
+    def open_issues(self):
+        return sorted(n for n, i in self.issues.items() if i["state"] == "open")
 
 
 def make(now=T0, **cfg):
@@ -414,6 +419,26 @@ class Sweep(unittest.TestCase):
         self.assertEqual(self.sweep(gh, at(170)), [(7, "skip")])
 
 
+class Closeout(unittest.TestCase):
+    def test_a_merged_link_is_listed_and_nothing_is_closed(self):
+        gh, c = make()
+        gh.add_issue(7)
+        gh.add_issue(8, state="closed")
+        gh.add_pr(90, 7, "ana", T0, state="closed", merged_at="2026-12-11T19:09:31Z")
+        gh.add_pr(91, 7, "ana", T0, state="open")
+        before = [dict(i) for i in gh.issues[7]["comments"]]
+        lines = c.closeout()
+        self.assertEqual(lines, ["#7 is still open; pull request #90 merged at 2026-12-11T19:09:31Z"])
+        self.assertEqual(gh.issues[7]["state"], "open")
+        self.assertEqual(gh.issues[7]["comments"], before)
+
+    def test_an_open_pull_request_is_not_a_landing(self):
+        gh, c = make()
+        gh.add_issue(7)
+        gh.add_pr(91, 7, "ana", T0, state="open")
+        self.assertEqual(c.closeout(), [])
+
+
 class PullRequests(unittest.TestCase):
     def test_links(self):
         self.assertEqual(cl.linked_issues("Closes #7 and fixes #9, resolves: #12. Mentions #3."), [7, 9, 12])
@@ -484,7 +509,8 @@ class HttpClient(unittest.TestCase):
             gh.remove_assignees(5, ["ana"])
             gh.remove_label(5, "claimed")                     # a 404 on delete is fine
             self.assertEqual(gh.claimed_issues(), [3])        # pull requests are not issues to claim
-            self.assertEqual(gh.linked_prs(5), [{"number": 9, "author": "ana", "created_at": "2026-12-02T10:00:00Z", "state": "open"}])
+            self.assertEqual(gh.linked_prs(5), [{"number": 9, "author": "ana", "created_at": "2026-12-02T10:00:00Z", "state": "open", "merged_at": None}])
+            self.assertEqual(gh.open_issues(), [3])
             self.assertEqual(gh.pr_events(9), [{"at": "2026-12-03T10:00:00Z", "who": "ana", "kind": "commit"}])
         finally:
             server.shutdown(); server.server_close()
