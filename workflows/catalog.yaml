@@ -381,7 +381,7 @@ workflows:
   label: Seamless tile
   file: tile/tile-seamless.json
   port: M6
-  models: {plain: "Qwen Image 2.1 int8, text encoder kept on the CPU", files: [qwen_image_2.1_int8_convrot.safetensors, qwen3vl_8b_int8_convrot.safetensors, qwen_image_2.1_vae_bf16.safetensors]}
+  models: {plain: "Qwen Image 2.1 int8, text encoder kept on the CPU", files: [qwen_image_2.1_int8_convrot.safetensors, qwen3vl_8b_int8_convrot.safetensors, qwen_image_2.1_vae_bf16.safetensors], download: {"qwen_image_2.1_int8_convrot.safetensors": {repo: Comfy-Org/Qwen-Image-2.1, path: diffusion_models/qwen_image_2.1_int8_convrot.safetensors, folder: diffusion_models, size: 7256783064, license: "Qwen Research License (non-commercial)", page: "https://huggingface.co/Comfy-Org/Qwen-Image-2.1", gated: false}, "qwen3vl_8b_int8_convrot.safetensors": {repo: Comfy-Org/Qwen-Image-2.1, path: text_encoders/qwen3vl_8b_int8_convrot.safetensors, folder: text_encoders, size: 9350798360, license: "Apache-2.0", page: "https://huggingface.co/Comfy-Org/Qwen-Image-2.1", gated: false}, "qwen_image_2.1_vae_bf16.safetensors": {repo: Comfy-Org/Qwen-Image-2.1, path: vae/qwen_image_2.1_vae_bf16.safetensors, folder: vae, size: 675509688, license: "Qwen Research License (non-commercial)", page: "https://huggingface.co/Comfy-Org/Qwen-Image-2.1", gated: false}}}
   family: qwen
   vram_mib: 8855   # measured 2026-12-07 on the 16 GB card at 256x256 (the smoke shakedown run)
   inputs: [DD:height, DD:image, DD:image2, DD:image3, DD:image4, DD:negative, DD:prompt, DD:save, DD:seed, DD:steps, DD:width]
@@ -393,7 +393,7 @@ workflows:
   label: One Wang tile from two seamless materials and a mask
   file: wang/wang-masked-edit.json
   port: M6
-  models: {plain: "Qwen Image 2.1 int8, text encoder kept on the CPU", files: [qwen_image_2.1_int8_convrot.safetensors, qwen3vl_8b_int8_convrot.safetensors, qwen_image_2.1_vae_bf16.safetensors]}
+  models: {plain: "Qwen Image 2.1 int8, text encoder kept on the CPU", files: [qwen_image_2.1_int8_convrot.safetensors, qwen3vl_8b_int8_convrot.safetensors, qwen_image_2.1_vae_bf16.safetensors], download: {"qwen_image_2.1_int8_convrot.safetensors": {repo: Comfy-Org/Qwen-Image-2.1, path: diffusion_models/qwen_image_2.1_int8_convrot.safetensors, folder: diffusion_models, size: 7256783064, license: "Qwen Research License (non-commercial)", page: "https://huggingface.co/Comfy-Org/Qwen-Image-2.1", gated: false}, "qwen3vl_8b_int8_convrot.safetensors": {repo: Comfy-Org/Qwen-Image-2.1, path: text_encoders/qwen3vl_8b_int8_convrot.safetensors, folder: text_encoders, size: 9350798360, license: "Apache-2.0", page: "https://huggingface.co/Comfy-Org/Qwen-Image-2.1", gated: false}, "qwen_image_2.1_vae_bf16.safetensors": {repo: Comfy-Org/Qwen-Image-2.1, path: vae/qwen_image_2.1_vae_bf16.safetensors, folder: vae, size: 675509688, license: "Qwen Research License (non-commercial)", page: "https://huggingface.co/Comfy-Org/Qwen-Image-2.1", gated: false}}}
   family: qwen
   vram_mib: null
   inputs: [DD:image, DD:image2, DD:mask, DD:negative, DD:prompt, DD:save, DD:seed, DD:steps, DD:strength]
