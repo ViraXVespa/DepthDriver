@@ -1699,7 +1699,9 @@ class Backend:
     def _scenario_marks(self) -> dict:
         try:
             return self.marks()
-        except ValueError:
+        except ApiError:
+            # marks() turns a damaged file into ApiError. The scenario
+            # door degrades to no marks instead of answering 500.
             return {}
 
     def scenarios(self) -> dict:
