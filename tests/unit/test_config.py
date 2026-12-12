@@ -998,10 +998,9 @@ class RefRulesTypeSchema(unittest.TestCase):
     """#1408: a type declaration's ref_rules, through the real
     validate() entry. The item shape is the twin of the subject
     record's refs.ref_rules (parity pinned in test_schema_parity.py).
-    A `when: {}` rule is ACCEPTED today on purpose: the schema says
-    minProperties: 1, but the validator never enforces minProperties —
-    that is #1268's fix, and this case pins current behaviour until
-    it lands."""
+    A `when: {}` rule was accepted while the validator never enforced
+    minProperties; #1268's fix landed that enforcement, and the case
+    below pins the refused behaviour now."""
 
     RULE = {"when": {"kind": "look"}, "use": ["hero"]}
 
@@ -1023,8 +1022,9 @@ class RefRulesTypeSchema(unittest.TestCase):
     def test_a_rule_missing_use_is_refused(self):
         self.assertTrue(validate(self.doc([{"when": {"kind": "look"}}]), "type"))
 
-    def test_an_empty_when_is_accepted_until_1268(self):
-        self.assertEqual(validate(self.doc([{"when": {}, "use": ["hero"]}]), "type"), [])
+    def test_an_empty_when_is_refused(self):
+        problems = validate(self.doc([{"when": {}, "use": ["hero"]}]), "type")
+        self.assertTrue(any("needs at least 1" in p for p in problems), problems)
 
 
 class FacetKindSchema(unittest.TestCase):
