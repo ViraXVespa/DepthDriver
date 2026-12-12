@@ -327,11 +327,7 @@
     "path": "depthdriver/smoke/ledger.py",
     "bytes": 10645
   },
-  {
-    "path": "depthdriver/smoke/media.py",
-    "bytes": 17885,
-    "note": "release-check: allow"
-  },
+  {"path": "depthdriver/smoke/media.py", "bytes": 17885, "note": "release-check: allow"},
   {
     "path": "depthdriver/smoke/notes.py",
     "bytes": 17115
