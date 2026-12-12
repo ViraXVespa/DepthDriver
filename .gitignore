@@ -14,3 +14,7 @@ tests/fixtures/minigame/export/
 dd-img-out/
 # GameRight tooling run logs (gameright prove/doc commands write here)
 _logs/
+# The testbed Godot project's generated state (depthdriver/godot/testbed
+# carries a project.godot for the warnscan sweep, issue #1622): the
+# editor's import cache, recreated by every scan, never committed
+.godot/
