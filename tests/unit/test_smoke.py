@@ -2056,6 +2056,58 @@ class VerdictTests(unittest.TestCase):
         self.assertEqual(got["verdict"], "pass", got)
         self.assertEqual(verdicts.judge_normal(made["guide"], made["guide"])["verdict"], "fail")
 
+    def test_derived_map_flat_census_verdicts(self):
+        """Issue #1234: the derived-map judges census the source's flat
+        interiors, per map. The unbounded pillow's map of a broad flat
+        silhouette passes the old form checks (its flat share is the
+        whole clear ground) while mottling the figure's interior, and
+        the census fails it by name; the bounded derivation's normal map
+        and material set pass with an empty census, and a height map
+        from the unbounded rise fails naming its role."""
+        from depthdriver.imaging import material, normal
+
+        src = Image.new("RGBA", (384, 384), (0, 0, 0, 0))
+        px = src.load()
+        for y in range(127, 257):
+            for x in range(42, 342):
+                px[x, y] = (70, 70, 75, 255)
+        before = self.dir / "flat-source.png"
+        src.save(before)
+
+        legacy = self.dir / "legacy-normal.png"
+        normal.normal_map(src, bevel=None).save(legacy)
+        got = verdicts.judge_normal(before, legacy)
+        self.assertEqual(got["verdict"], "fail", got)
+        self.assertTrue(any("flat areas do not stay flat" in p for p in got["problems"]),
+                        got["problems"])
+        self.assertGreater(got["measurements"]["flat_interior_deviating_share"], 0.05)
+
+        bounded = self.dir / "bounded-normal.png"
+        normal.normal_map(src).save(bounded)
+        got = verdicts.judge_normal(before, bounded)
+        self.assertEqual(got["verdict"], "pass", got)
+        self.assertEqual(got["measurements"]["flat_interior_deviating_share"], 0.0)
+
+        maps = material.material_maps(src)
+        kept = []
+        for role in ("height", "roughness", "emissive"):
+            path = self.dir / f"{role}.png"
+            maps[role].save(path)
+            kept.append(path)
+        lit = self.dir / "lit.png"
+        material.lit_preview(src).save(lit)
+        kept.append(lit)
+        order = ["height", "roughness", "emissive", "lit"]
+        got = verdicts.judge_material(before, kept, order)
+        self.assertEqual(got["verdict"], "pass", got)
+        self.assertEqual(got["measurements"]["height_flat_deviating_share"], 0.0)
+
+        material.height_map(src, bevel=None).save(self.dir / "height.png")
+        got = verdicts.judge_material(before, kept, order)
+        self.assertEqual(got["verdict"], "fail", got)
+        self.assertTrue(any("height map mottles" in p for p in got["problems"]),
+                        got["problems"])
+
     def test_check_and_correct_verdicts(self):
         import json
 

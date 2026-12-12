@@ -56,10 +56,16 @@ def _grey_image(values: np.ndarray, alpha: np.ndarray) -> Image.Image:
 
 
 def height_map(im: Image.Image, pillow: float = 1.0, relief: float = 1.0,
-               alpha_min: int = 16) -> Image.Image:
-    """The height field behind the normal map, as a grey picture (0 where clear)."""
+               alpha_min: int = 16, bevel: float | None = normal.PILLOW_BEVEL) -> Image.Image:
+    """The height field behind the normal map, as a grey picture (0 where clear).
+
+    The field is the normal map's own, bevel and all (issue #1234): the
+    pillow rises over `bevel` pixels from the silhouette's edge and tops
+    out flat, so a broad flat region of the picture is a plateau here, not
+    a dome peaking at its centreline; a shape narrower than the bevel
+    still domes whole."""
     rgba = im.convert("RGBA")
-    field = normal.height_field(rgba, pillow, relief, alpha_min)
+    field = normal.height_field(rgba, pillow, relief, alpha_min, bevel)
     return _grey_image(field, np.asarray(rgba)[..., 3])
 
 
@@ -124,7 +130,8 @@ def material_maps(im: Image.Image, *, pillow: float = 1.0,
                   relief: float = 1.0, base: float = 0.85, gloss: float = 1.0,
                   emissive_color=None, emissive_strength: float = 1.0,
                   emissive_threshold: float = 0.75,
-                  alpha_min: int = 16) -> dict[str, Image.Image]:
+                  alpha_min: int = 16,
+                  bevel: float | None = normal.PILLOW_BEVEL) -> dict[str, Image.Image]:
     """The companion set for one picture: height, roughness and emissive maps.
 
     The normal map itself stays the normal-map action's own product; the
@@ -132,7 +139,7 @@ def material_maps(im: Image.Image, *, pillow: float = 1.0,
     the set agrees with it."""
     rgba = im.convert("RGBA")
     return {
-        "height": height_map(rgba, pillow, relief, alpha_min),
+        "height": height_map(rgba, pillow, relief, alpha_min, bevel),
         "roughness": roughness_map(rgba, base, gloss, alpha_min),
         "emissive": emissive_map(rgba, emissive_color, emissive_strength,
                                  emissive_threshold, alpha_min=alpha_min),
@@ -176,7 +183,8 @@ def lit_preview(im: Image.Image, *, strength: float = 2.0, pillow: float = 1.0,
                 relief: float = 1.0, base: float = 0.85, gloss: float = 1.0,
                 emissive_color=None, emissive_strength: float = 1.0,
                 emissive_threshold: float = 0.75,
-                alpha_min: int = 16) -> Image.Image:
+                alpha_min: int = 16,
+                bevel: float | None = normal.PILLOW_BEVEL) -> Image.Image:
     """The sprite under a few point lights, in a row of panels on a dark backdrop.
 
     One panel per light in PREVIEW_LIGHTS, each lit with the full derived
@@ -186,14 +194,15 @@ def lit_preview(im: Image.Image, *, strength: float = 2.0, pillow: float = 1.0,
     arr = _rgba(rgba) / 255.0
     albedo = arr.copy()
     albedo[..., 3:4] = np.where(arr[..., 3:4] * 255.0 >= alpha_min, arr[..., 3:4], 0.0)
-    nmap = normal.normal_map(rgba, strength, pillow, relief, alpha_min)
+    nmap = normal.normal_map(rgba, strength, pillow, relief, alpha_min, bevel)
     normals = np.asarray(nmap).astype(np.float64)[..., :3] / 255.0 * 2.0 - 1.0
     nlen = np.sqrt((normals ** 2).sum(axis=-1, keepdims=True))
     normals = normals / np.maximum(nlen, 1e-9)
     maps = material_maps(rgba, pillow=pillow, relief=relief,
                          base=base, gloss=gloss, emissive_color=emissive_color,
                          emissive_strength=emissive_strength,
-                         emissive_threshold=emissive_threshold, alpha_min=alpha_min)
+                         emissive_threshold=emissive_threshold, alpha_min=alpha_min,
+                         bevel=bevel)
     rough = np.asarray(maps["roughness"]).astype(np.float64)[..., 0] / 255.0
     emissive = np.asarray(maps["emissive"]).astype(np.float64)[..., :3] / 255.0
     panels = [_lit_panel(albedo, normals, rough, emissive, rgb, pos)
