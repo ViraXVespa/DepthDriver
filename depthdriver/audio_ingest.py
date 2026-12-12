@@ -640,6 +640,56 @@ def _cmd_dialogcheck(args) -> int:
     return 0 if result["ok"] else 1
 
 
+def _print_batch_report(report: dict, *, key: str) -> None:
+    """The batch report in words: one line per item, one per leg, then
+    the tallies — the disposition table, readable at a glance."""
+    for item in report["items"]:
+        print(f"{item[key]}:")
+        for leg, disp in item["legs"].items():
+            print(f"  {leg}: {disp['status']} — {disp['detail']}")
+    for leg, counts in report["counts"].items():
+        words = ", ".join(f"{n} {s}" for s, n in counts.items() if n)
+        print(f"{leg}: {words}")
+
+
+def _cmd_batch(args) -> int:
+    game = _game_or_none(args)
+    if game is None:
+        return 1
+    from depthdriver.audio_batch import run_audio_batch
+    try:
+        report = run_audio_batch(
+            game, args.ids, legs=args.legs or None, cast=args.cast,
+            light=args.light, language=args.language or "", by=args.by or "")
+    except ValueError as exc:
+        print(str(exc))
+        return 1
+    if args.json:
+        print(json.dumps(report, indent=1))
+        return 0
+    _print_batch_report(report, key="id")
+    return 0
+
+
+def _cmd_backfill(args) -> int:
+    game = _game_or_none(args)
+    if game is None:
+        return 1
+    from depthdriver.audio_batch import run_backfill
+    try:
+        report = run_backfill(
+            game, args.ids, legs=args.legs or None, cast=args.cast,
+            light=args.light, language=args.language or "", by=args.by or "")
+    except ValueError as exc:
+        print(str(exc))
+        return 1
+    if args.json:
+        print(json.dumps(report, indent=1))
+        return 0
+    _print_batch_report(report, key="video")
+    return 0
+
+
 def _cmd_remove(args) -> int:
     game = _game_or_none(args)
     if game is None:
@@ -744,6 +794,28 @@ def add_parser(sub) -> None:
     s.add_argument("--target", type=float, default=None, help="the loudness target in LUFS to measure against, overriding the manifest's stated target")
     s.add_argument("--json", action="store_true", help="print the whole read as JSON")
     s.set_defaults(fn=_cmd_dialogcheck)
+
+    s = vs.add_parser("batch", help="run the voice pipeline's legs over a set of ingested audio sources as one batch: each leg's disposition is reported per source (done / standing / unmeasured / skipped / failed), a leg already standing on a record is not run again — resume reads the records, never a side ledger — and a leg with no provider configured reports its statement, never an invented result")
+    s.add_argument("--game", default=None, help="the game folder (default: search upward from here)")
+    s.add_argument("--ids", nargs="+", default=None, help="the audio sources to run over (default: every ingested audio source)")
+    s.add_argument("--legs", nargs="+", default=None, choices=["transcribe", "embed", "diarize", "attribute", "offer"], help="the legs to run, in pipeline order (default: all five)")
+    s.add_argument("--cast", action="append", default=None, help="for the attribute leg, a cast member as type/subject (repeatable); without a cast the leg reports skipped")
+    s.add_argument("--light", action="store_true", help="diarize with the light diarizer (the record's own speech spans, embedded and clustered) instead of a diarization provider")
+    s.add_argument("--language", default=None, help="the spoken language, passed to the transcription provider when it takes one")
+    s.add_argument("--by", default=None, help="who is running the batch, written where a leg records its writer")
+    s.add_argument("--json", action="store_true", help="print the whole report as JSON")
+    s.set_defaults(fn=_cmd_batch)
+
+    s = vs.add_parser("backfill", help="the canon backfill (issue #1063): run the voice pipeline over the game's ingested video records — each video's soundtrack is promoted to an audio source linked by provenance, the video record's own transcript leg runs, and the voice legs run over the promoted source — with a disposition reported per leg per record, so every record ends carrying content or a plain-words statement")
+    s.add_argument("--game", default=None, help="the game folder (default: search upward from here)")
+    s.add_argument("--ids", nargs="+", default=None, help="the video records to backfill (default: every ingested video record)")
+    s.add_argument("--legs", nargs="+", default=None, choices=["transcribe", "embed", "diarize", "attribute", "offer"], help="the voice legs to run over each promoted source, in pipeline order (default: all five)")
+    s.add_argument("--cast", action="append", default=None, help="for the attribute leg, a cast member as type/subject (repeatable); without a cast the leg reports skipped")
+    s.add_argument("--light", action="store_true", help="diarize with the light diarizer (the record's own speech spans, embedded and clustered) instead of a diarization provider")
+    s.add_argument("--language", default=None, help="the spoken language, passed to the transcription providers when they take one")
+    s.add_argument("--by", default=None, help="who is running the backfill, written where a leg records its writer")
+    s.add_argument("--json", action="store_true", help="print the whole report as JSON")
+    s.set_defaults(fn=_cmd_backfill)
 
     s = vs.add_parser("remove", help="take one ingested audio source out of the store")
     s.add_argument("--game", default=None, help="the game folder (default: search upward from here)")
