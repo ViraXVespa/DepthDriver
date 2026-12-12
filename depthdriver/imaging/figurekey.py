@@ -54,8 +54,13 @@ own helpers and the colour idiom the marker gate and anchors use:
   palette the extraction kept, whether its crown and sole cover
   the protected colours' own extent, and whether the extracted
   silhouette's landmarks (the proportion gate's read) are
-  plausible. A fragment fails that read in plain words, with the
-  numbers — the check #42c's fragment never faced.
+  plausible. The same read reports the other direction: the
+  protected-colour share of the kept mass, and how much of that
+  colour touches the frame border (ground-like) rather than sitting
+  enclosed in the figure (#1226). Those numbers name a key that
+  kept a backdrop; they do not themselves refuse it. A fragment
+  fails the coverage, extent and landmark read in plain words, with
+  the numbers — the check #42c's fragment never faced.
 
 Beside the keyer, the two scene operations production hand-built
 around it: `paint_out` (remove set dressing by colour class and
@@ -315,6 +320,52 @@ def protect_record(protect) -> dict:
     return {"declared": declared, "unprotected": False}
 
 
+def kept_composition(figure: np.ndarray, prot: np.ndarray) -> dict:
+    """The kept mass's protected-colour composition (issue #1226).
+
+    Coverage says how much of the protected palette was kept. This
+    says the other way: how much of the kept mass is a protected
+    colour, and how much of that colour touches the frame border
+    through other protected kept pixels (ground-like) rather than
+    sitting enclosed inside the figure. Shares are None when there
+    is nothing to divide. The numbers are a report; they do not
+    themselves refuse a key.
+    """
+    figure = np.asarray(figure, dtype=bool)
+    prot = np.asarray(prot, dtype=bool)
+    kept_prot = figure & prot
+    figure_px = int(figure.sum())
+    kept_px = int(kept_prot.sum())
+    out = {
+        "protected_kept_px": kept_px,
+        "protected_kept_share": round(kept_px / figure_px, 4) if figure_px else None,
+        "protected_border_px": None,
+        "protected_enclosed_px": None,
+        "protected_border_share": None,
+        "protected_enclosed_share": None,
+    }
+    if not kept_px:
+        return out
+    border = flood_border(kept_prot)
+    border_px = int((kept_prot & border).sum())
+    enclosed_px = kept_px - border_px
+    out["protected_border_px"] = border_px
+    out["protected_enclosed_px"] = enclosed_px
+    out["protected_border_share"] = round(border_px / kept_px, 4)
+    out["protected_enclosed_share"] = round(enclosed_px / kept_px, 4)
+    return out
+
+
+_UNMEASURED_COMPOSITION = {
+    "protected_kept_px": None,
+    "protected_kept_share": None,
+    "protected_border_px": None,
+    "protected_enclosed_px": None,
+    "protected_border_share": None,
+    "protected_enclosed_share": None,
+}
+
+
 def check_extraction(source: Image.Image, sprite: Image.Image, protect=(), *,
                      tol: float = DEFAULT_TOL, min_coverage: float = MIN_COVERAGE,
                      min_segment: float = MIN_SEGMENT,
@@ -324,7 +375,12 @@ def check_extraction(source: Image.Image, sprite: Image.Image, protect=(), *,
     {ok, problems, measurements}: how much of the protected palette
     the extraction kept, whether its crown and sole cover the
     protected colours' extent, and whether its landmarks are
-    plausible. This is the check a fragment fails.
+    plausible. This is the check a fragment fails. The measurements
+    also name the kept mass's composition: the protected-colour
+    share of the pixels kept, and how much of that colour touches
+    the frame border rather than sitting enclosed in the figure
+    (issue #1226). Those numbers report a backdrop kept with the
+    figure; they do not themselves fail it.
 
     `protect_px` grades against a caller-supplied protected-pixel
     mask instead of the `protect` specs' mask — the enclosure route
@@ -347,6 +403,7 @@ def check_extraction(source: Image.Image, sprite: Image.Image, protect=(), *,
         # No spec and no gathered mask: coverage was not measured.
         # Name that, instead of leaving the field off a plain pass.
         meas["protected_coverage"] = None
+        meas.update(_UNMEASURED_COMPOSITION)
     elif prot.any():
         kept = int((figure & prot).sum())
         coverage = kept / int(prot.sum())
@@ -375,6 +432,11 @@ def check_extraction(source: Image.Image, sprite: Image.Image, protect=(), *,
                     problems.append(
                         f"the extraction ends at row {f_bot}, {p_bot - f_bot} px above the "
                         f"protected colours' bottom row {p_bot} — the figure's lower part is missing")
+        meas.update(kept_composition(figure, prot))
+    else:
+        # A declared spec that matches nothing is still measured:
+        # the kept mass holds none of it.
+        meas.update(kept_composition(figure, prot))
     lm = keyreg.landmarks(spr)
     meas["landmarks"] = lm
     if lm is None:
@@ -775,6 +837,7 @@ def _key_figure_enclosed(src: Image.Image, rgb: np.ndarray, protect, *,
              "checked": ["the gathered locators kept, against the source",
                          "the extraction's crown and sole against the gathered locators' extent",
                          "the extraction's crown and sole against the declared colours' hue-family trace in its own columns",
+                         "the kept mass's protected-colour share, and how much of that colour touches the frame border",
                          "the extracted silhouette's landmarks (crown, shoulder, hip, sole)"],
              "message": ("The figure keys whole by enclosure: " + check_message(check, int(figure.sum()))
                          if ok else
@@ -888,6 +951,7 @@ def key_figure(im: Image.Image, ground=None, protect=(), *, tol: float = DEFAULT
     else:
         checked = ["the protected colours kept, against the source",
                    "the extraction's crown and sole against the protected colours' extent",
+                   "the kept mass's protected-colour share, and how much of that colour touches the frame border",
                    "the extracted silhouette's landmarks (crown, shoulder, hip, sole)"]
     stats = {"method": "figure", "ground": hex_of(ground), "tol": tol,
              "protect": record,
@@ -1047,6 +1111,13 @@ def check_message(check: dict, figure_px: int) -> str:
     if m.get("protected_px"):
         parts.append(f"covers {m['protected_coverage'] * 100:.1f}% of the "
                      f"{m['protected_px']} protected px")
+    share = m.get("protected_kept_share")
+    border = m.get("protected_border_share")
+    if share is not None and border is not None:
+        parts.append(f"protected colours are {share * 100:.1f}% of the kept mass, "
+                     f"{border * 100:.1f}% of that border-connected")
+    elif share is not None:
+        parts.append(f"protected colours are {share * 100:.1f}% of the kept mass")
     lm = m.get("landmarks")
     if lm:
         parts.append(f"landmarks crown {lm['crown']}, shoulder {lm['shoulder']}, "
