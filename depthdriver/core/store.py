@@ -357,11 +357,30 @@ class Store:
             raise ValueError(f"no subject {subject_id}")
         return doc
 
-    def _soft(self, doc: dict, reason: str, source: str) -> bool:
+    def _soft(self, doc: dict, reason: str, source: str, by: str | None = None) -> bool:
+        """Raise one soft flag, or refresh the one already standing.
+
+        A flag names who raised it when the change that raised it was
+        signed (`by`, the `_sign` rule — issue #1248): in a multi-agent
+        session the same linked records are flagged by every editor's
+        changes, and an unnamed flag reads as noise on records the
+        editor in front of it never touched. A change re-raising a
+        standing flag refreshes its stamp and renames it to the latest
+        raiser, the way a design change refreshes its flag's stamp; a
+        raise with no name known leaves a standing attribution alone
+        rather than erasing it. Flags written before attribution
+        existed carry no `by` and still surface, unnamed."""
+        name = (by or "").strip()
         for old in doc["dirty"]["soft"]:
             if old.get("reason") == reason and old.get("source") == source:
+                old["at"] = now()
+                if name:
+                    old["by"] = name
                 return False
-        doc["dirty"]["soft"].append({"reason": reason, "source": source, "at": now()})
+        flag = {"reason": reason, "source": source, "at": now()}
+        if name:
+            flag["by"] = name
+        doc["dirty"]["soft"].append(flag)
         return True
 
     def linked_ids(self, subject_id: str) -> set[str]:
@@ -386,28 +405,32 @@ class Store:
                 out.add(row["id"])
         return out
 
-    def _flag_linked(self, doc: dict) -> list[str]:
+    def _flag_linked(self, doc: dict, by: str | None = None) -> list[str]:
         """Tell every subject linked to this one, in either direction, that it
         changed ("Might need a look"). The link itself is never copied onto
         the other record: it is stored once and the inverse is computed when
         reading (older records may still hold mirrored copies; `dd migrate`
-        removes them). Returns the ids a new flag was added to."""
+        removes them). The flags name who raised them: the `by` the caller
+        passes, else the name the changed record itself was signed by
+        (`updated_by`, the `_sign` rule) — no name known, none recorded.
+        Returns the ids a new flag was added to."""
+        name = (by or "").strip() or str(doc.get("updated_by") or "").strip() or None
         flagged: list[str] = []
         for other_id in sorted(self.linked_ids(doc["id"]) - {doc["id"]}):
             other = self.backend.read(other_id)
             if other is None:
                 continue
-            if self._soft(other, f"linked {doc['id']} changed", doc["id"]):
+            if self._soft(other, f"linked {doc['id']} changed", doc["id"], by=name):
                 flagged.append(other_id)
             self.save(other, propagate=False)
         return flagged
 
-    def flag_linked(self, subject_id: str) -> list[str]:
+    def flag_linked(self, subject_id: str, by: str | None = None) -> list[str]:
         """Flag this subject's linked subjects "Might need a look" (see
         `_flag_linked`). The data layer calls this for the one change the
         design flags from there: a description or lore change on a type that
         opted in (`flag_linked` in the type file, game-data.md §3.6)."""
-        return self._flag_linked(self.load(subject_id))
+        return self._flag_linked(self.load(subject_id), by=by)
 
     def save(self, doc: dict, *, propagate: bool = True) -> dict:
         if isinstance(doc, ProjectedRecord):

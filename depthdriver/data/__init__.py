@@ -768,7 +768,7 @@ def set_field(store: Store, type_id: str, subject_id: str, path: str,
         # the MCP set tool, the bulk set and lore uploads — so they all flag
         # the same way. Other facet edits flag nothing from this layer, the
         # way they never did; the store's own saves still flag as before.
-        store.flag_linked(subject_id)
+        store.flag_linked(subject_id, by=by)
     return saved
 
 
@@ -792,17 +792,29 @@ def set_project(store: Store, type_id: str, subject_id: str, value: object,
     return store.save(doc, propagate=False)
 
 
-def linked_flags(store: Store, subject_id: str) -> list[dict]:
+def linked_flags(store: Store, subject_id: str, by: str | None = None) -> list[dict]:
     """The subjects linked to this one that hold a "Might need a look" flag
     from it: each with its id, type, name and the flag(s) it holds. Surfaces
     that save through the data layer (or the store) use this to say who was
-    flagged, the same list whichever way the save went."""
+    flagged, the same list whichever way the save went.
+
+    A flag names the editor whose change raised it (`by` on the flag,
+    issue #1248) when that change was signed; a flag written before
+    attribution existed carries no name and is answered as it stands.
+    When the caller names the editor asking (`by`), each answered flag
+    also carries `mine` — true only when that editor's own change raised
+    it — so an editor's view puts their own change set's flags first
+    class while every other flag stays visible, attributed to its raiser
+    or unnamed. Without `by` the answer is the flags as they stand."""
+    name = (by or "").strip()
     out: list[dict] = []
     for other_id in sorted(store.linked_ids(subject_id) - {subject_id}):
         if not store.exists(other_id):
             continue
         other = store.load(other_id)
         soft = [f for f in other["dirty"]["soft"] if f.get("source") == subject_id]
+        if name:
+            soft = [{**f, "mine": f.get("by") == name} for f in soft]
         if soft:
             out.append({"id": other_id, "type": other["type"], "name": other["name"], "soft": soft})
     return out

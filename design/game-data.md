@@ -152,6 +152,13 @@ mostly prose in `design/`.
   already holds changes nothing and flags nothing, and neither do other facets (tags, dialog lines) or a
   type that did not opt in. The JSON API answers a facet save with the flagged list, like a section save,
   and the studio facet editor names the flagged subjects after a save.
+  A propagated flag names the editor whose change raised it (`by` on the flag, from the same signed
+  writer as `updated_by`; a later change re-raising the flag renames it to the latest raiser and
+  refreshes its stamp), so in a multi-agent session a flag on a record says whose change put it there
+  instead of reading as unattributed noise (issue #1248). Flags written before attribution existed
+  carry no name and still surface, unnamed. The flagged list an editor is answered with can mark the
+  flags their own change set raised (`mine`, when the asker is named); other editors' flags stay
+  visible, attributed.
 - **Picking tags (shipped).** How tags are picked is decided (question 42: suggested by a local model by
   default, for a person to accept; hand-written tags stay as an alternate route). The tags editor on the
   subject page offers **Suggest tags**: a local model (Ollama, at the host file's `[ollama]` url; the model

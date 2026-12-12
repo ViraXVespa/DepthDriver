@@ -9,7 +9,8 @@ from depthdriver.config.load import load_game
 from depthdriver.core.store import Layout, Store
 from depthdriver.data import (add_link, add_pair_record, create_subject, data_export_path,
                               export_data, export_problems, find, find_links, find_mirrored_links,
-                              find_pair_records, get, graph, load_relations, migrate_mirrored_links,
+                              find_pair_records, get, graph, linked_flags, load_relations,
+                              migrate_mirrored_links,
                               remove_link, remove_pair_record, resolve_subject, set_field, set_many,
                               set_project, set_section_field,
                               stored_link_fit, stored_pair_fit, stored_qualifier_fit, tag_pool,
@@ -3029,6 +3030,110 @@ class LinkedReviewFlags(unittest.TestCase):
         self.assertEqual(code, 200, saved)
         self.assertEqual([f["id"] for f in saved["flagged"]], ["sim-coin", "sim-slime"])
         self.assertEqual(saved["flagged"][0]["name"], "Sim Coin")
+
+
+class LinkedFlagAttribution(unittest.TestCase):
+    """Issue #1248: in a multi-agent session every editor's changes flag the
+    same linked records, so an unattributed "Might need a look" flag reads as
+    noise on records the editor in front of it never touched. A propagated
+    flag now names the editor whose change raised it (the writer the change
+    was signed by, the `_sign` rule), a later change re-raising the same flag
+    renames it to the latest raiser, and `linked_flags` can mark which of the
+    flags it answers were raised by the editor asking. A flag written before
+    attribution existed carries no name and still surfaces, unnamed."""
+
+    def setUp(self):
+        self.root = fresh_game()
+        self.game = load_game(self.root)
+        self.store = Store(self.game, Layout.real(self.game))
+        self.store.create("hero", "Hero", "hero")
+        self.store.create("slime", "Green Slime", "green-slime")
+        self.store.create("coin", "Gold", "gold")
+        self.store.create("lore", "The Fall", "the-fall")
+        add_link(self.store, "hero", "hero", "carries", "coin/gold")
+        add_link(self.store, "lore", "the-fall", "describes", "hero/hero")
+        self.clear_all()
+
+    def tearDown(self):
+        cleanup(self.root)
+
+    def clear_all(self):
+        for sid in ("hero", "green-slime", "gold", "the-fall"):
+            self.store.clear_flag(sid, kind="soft", all_soft=True)
+
+    def flags(self, sid):
+        return self.store.load(sid)["dirty"]["soft"]
+
+    def test_a_flag_names_the_editor_whose_change_raised_it(self):
+        set_field(self.store, "hero", "hero", "lore.description", "A brave keeper.", by="Alice")
+        (flag,) = self.flags("gold")
+        self.assertEqual(flag["reason"], "linked hero changed")
+        self.assertEqual(flag["source"], "hero")
+        self.assertEqual(flag.get("by"), "Alice",
+                         "the flag names the editor whose change raised it")
+        (other,) = self.flags("the-fall")
+        self.assertEqual(other.get("by"), "Alice")
+
+    def test_a_second_editors_change_reraises_under_their_own_name(self):
+        set_field(self.store, "hero", "hero", "lore.description", "A brave keeper.", by="Alice")
+        set_field(self.store, "hero", "hero", "lore.description", "A tired keeper.", by="Bob")
+        (flag,) = self.flags("gold")  # still the one flag, renamed to the latest raiser
+        self.assertEqual(flag.get("by"), "Bob")
+
+    def test_a_store_save_attributes_from_the_signed_record(self):
+        doc = self.store.load("hero")
+        doc["updated_by"] = "Alice"  # the _sign mark a data-layer write leaves
+        self.store.save(doc)
+        (flag,) = self.flags("gold")
+        self.assertEqual(flag.get("by"), "Alice")
+
+    def test_an_unsigned_change_raises_an_unnamed_flag(self):
+        doc = self.store.load("hero")
+        doc.pop("updated_by", None)
+        self.store.save(doc)
+        (flag,) = self.flags("gold")
+        self.assertNotIn("by", flag, "no name known, none invented")
+
+    def plant_unattributed_flag(self):
+        doc = self.store.load("gold")
+        doc["dirty"]["soft"].append({"reason": "linked hero changed", "source": "hero",
+                                      "at": "2026-01-01T00:00:00Z"})
+        self.store.save(doc, propagate=False)
+
+    def test_a_flag_from_before_attribution_still_surfaces(self):
+        self.plant_unattributed_flag()
+        rows = linked_flags(self.store, "hero")
+        self.assertEqual([r["id"] for r in rows], ["gold"])
+        self.assertNotIn("by", rows[0]["soft"][0],
+                         "a flag written before attribution carries no name and still surfaces")
+
+    def test_linked_flags_marks_the_asking_editors_own_flags(self):
+        set_field(self.store, "hero", "hero", "lore.description", "A brave keeper.", by="Alice")
+        mine = linked_flags(self.store, "hero", by="Alice")
+        self.assertEqual(mine[0]["soft"][0].get("by"), "Alice")
+        self.assertTrue(mine[0]["soft"][0]["mine"], "Alice's view marks her own change set's flag")
+        other = linked_flags(self.store, "hero", by="Bob")
+        self.assertFalse(other[0]["soft"][0]["mine"], "the flag is not presented as Bob's")
+        self.assertEqual(other[0]["soft"][0].get("by"), "Alice",
+                         "another editor still sees the flag, clearly attributed")
+
+    def test_linked_flags_marks_an_unnamed_flag_as_nobodys(self):
+        self.plant_unattributed_flag()
+        rows = linked_flags(self.store, "hero", by="Alice")
+        self.assertFalse(rows[0]["soft"][0]["mine"])
+
+    def test_cli_names_who_raised_the_flag(self):
+        code, out = run("data", "set", "--game", str(self.root), "hero/hero",
+                        "lore.description", "A brave keeper.", "--by", "Alice")
+        self.assertEqual(code, 0, out)
+        self.assertIn("Gold might need a look: linked Hero changed (raised by Alice)", out)
+
+    def test_cli_names_an_unattributed_flag(self):
+        self.plant_unattributed_flag()
+        code, out = run("data", "set", "--game", str(self.root), "hero/hero",
+                        "tags", "brave, keeper", "--by", "Alice")
+        self.assertEqual(code, 0, out)
+        self.assertIn("Gold might need a look: linked Hero changed (unattributed)", out)
 
 
 class DataExport(unittest.TestCase):
