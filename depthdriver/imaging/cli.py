@@ -52,6 +52,26 @@ def t_count(a):
     return look.count_matching(im, near=parse_color(a.near) if a.near else None, tol=a.tol, dark=a.dark, box=box)
 
 
+def t_classes(a):
+    from . import census
+    frames = [imgio.load(p) for p in a.images]
+    box = parse_box(a.box, frames[0].size) if a.box else None
+    return census.track(frames, [Path(p).name for p in a.images], sat=a.sat, steel_spread=a.steel_spread,
+                        alpha_min=a.alpha_min, box=box)
+
+
+def t_census(a):
+    from . import census
+    im = imgio.load(a.image)
+    stations = []
+    for spec in a.station:
+        name, sep, boxspec = spec.partition("=")
+        if not sep or not name.strip():
+            raise ValueError(f"not a station: {spec!r} (write NAME=X,Y,W,H)")
+        stations.append((name.strip(), parse_box(boxspec, im.size)))
+    return census.census(im, stations, bright=a.bright, differ_tol=a.differ_tol)
+
+
 def t_spans(a):
     from . import look
     im = imgio.load(a.image)
@@ -1220,6 +1240,23 @@ def _setup_count(p):
     _a(p, "--box", metavar="X,Y,W,H", help="only look inside this box")
 
 
+def _setup_classes(p):
+    p.add_argument("images", nargs="+", help="the frames, in timeline order")
+    _a(p, "--sat", type=int, default=40, help="channel spread a gold or plum pixel must clear (default 40)")
+    _a(p, "--steel-spread", type=int, default=20, help="channel spread at or under which a cool-ordered pixel is steel (default 20)")
+    _a(p, "--alpha-min", type=int, default=1, help="alpha that counts as the object (default 1)")
+    _a(p, "--box", metavar="X,Y,W,H", help="only look inside this box (read from the first frame)")
+
+
+def _setup_census(p):
+    _image(p)
+    _a(p, "--station", action="append", required=True, metavar="NAME=X,Y,W,H",
+       help="a named seat window; repeat for each station")
+    _a(p, "--bright", type=float, default=40.0, help="luminance a pixel must clear to count as the piece, not the stage (default 40)")
+    _a(p, "--differ-tol", type=float, default=0.065,
+       help="chromatic distance at which two station colours read as different (default 0.065)")
+
+
 def _setup_spans(p):
     _image(p); _a(p, "--step", type=int, default=8, help="row interval (default 8)")
     _a(p, "--tol", type=int, default=8); _a(p, "--bg", metavar="COLOR", help="ignore pixels near this colour")
@@ -1621,6 +1658,8 @@ tool("Compare", "onion", "blend two same-size pictures (onion skin)", t_onion, _
 tool("Compare", "group", "one review sheet for a group of pictures, fitted to one cell size. Not for pictures side by side with captions, use montage", t_group, _setup_group)
 tool("Compare", "montage", "pictures side by side with captions. Not for fitting a group to one cell size, use group", t_montage, _setup_montage)
 tool("Compare", "motion", "how much changes from frame to frame", t_motion, _setup_motion)
+tool("Compare", "classes", "material-class fractions of a frame sequence, frame by frame: how much of the object is gold, steel, plum or other under the colour rules, so a morph's state is measured across its timeline. Not for counting pixels near one colour in one picture, use count", t_classes, _setup_classes)
+tool("Compare", "census", "station census of a staged frame: the mean colour of the bright pixels in each named seat window, and whether the stations' colours differ (compared on chromaticity, so a dimmer fill of the same colour is the same colour). Not for a picture's dominant colours, use palette", t_census, _setup_census)
 tool("Stack and frames", "stack", "stack layers into one picture", t_stack, _setup_stack)
 tool("Stack and frames", "sheet", "pack frames into a sheet. Not for cutting a sheet into frames, use split", t_sheet, _setup_sheet)
 tool("Stack and frames", "split", "cut a sheet into frames. Not for packing frames into a sheet, use sheet", t_split, _setup_split)
