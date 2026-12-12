@@ -49,13 +49,6 @@ const jobsRoute = createRoute({
   staticData: { title: "Jobs" },
 });
 
-const jobRoute = createRoute({
-  getParentRoute: () => rootRoute,
-  path: "/job/$jobId",
-  component: NotBuilt,
-  staticData: { title: "Job", backTo: "/jobs", backLabel: "Jobs" },
-});
-
 const feedbackRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: "/feedback",
@@ -67,7 +60,6 @@ const routeTree = rootRoute.addChildren([
   indexRoute,
   smokeRoute,
   jobsRoute,
-  jobRoute,
   feedbackRoute,
 ]);
 
