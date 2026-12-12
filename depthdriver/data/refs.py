@@ -67,6 +67,7 @@ from __future__ import annotations
 
 import csv
 import hashlib
+import json
 import re
 import shutil
 from pathlib import Path
@@ -85,9 +86,11 @@ FILLS_DIR = "refs"
 PIC_EXTS = {".png", ".jpg", ".jpeg", ".webp"}
 # Motion references (issue #1213): a subject's idle loops and walk
 # cycles are references too, filed in the same pool with kind: video
-# on their entries. Runs are fed pictures, so the assembly never sees
-# them (run_pool leaves them out); the pool, the tree and the sweep
-# treat them as first-class files.
+# on their entries. A run is fed pictures, so a video reaches one as
+# frames extracted from it: run_pool expands a current video entry
+# into its derived frames, in the video's own pool place (the
+# consumption path, stage 2 of the #1213 fix). The pool, the tree
+# and the sweep treat the video itself as a first-class file.
 VID_EXTS = {".mp4"}
 REF_EXTS = PIC_EXTS | VID_EXTS
 SOURCES = ("provided", "generated", "kept", "external")
@@ -558,9 +561,12 @@ def is_current(entry: dict) -> bool:
 
 def is_video(entry: dict) -> bool:
     """Whether a pool entry is a motion reference (#1213): filed for the
-    record, never fed to a run, and never a slot's filling — no step's
-    picture need is met by one, so wherever the tree or the checks ask
-    what a slot holds for a run, a video does not count."""
+    record, and never a slot's filling — no step's picture need is met
+    by the video itself, so wherever the tree or the checks ask what a
+    slot holds, a video does not count. A run is another matter:
+    run_pool expands a current video into derived frames, which are
+    pictures — the tree's fill states speak of the record, not the
+    run, and the two never borrow each other's words."""
     return entry.get("kind") == "video"
 
 
@@ -748,6 +754,114 @@ def ref_tree(store: Store, type_id: str, subject_id: str) -> dict:
 
 # ---- selection: what one run is fed ------------------------------------------------
 
+# The derived-frame cap (stage 2 of the #1213 fix): how many frames of
+# one video one run is fed at most. A run's references are pictures, and
+# a video's contribution is a small spread of its moments — the resting
+# pose and the pose extremes — not the clip unrolled; four is room for
+# both ends of a loop and the turns between, without a motion reference
+# crowding the pictures out of the run's room.
+DERIVED_FRAME_CAP = 4
+
+# The frames cache lives under the pool folder, in a subfolder of its
+# own: the pool sweep names files sitting in the pool folder that no
+# entry names, and a cache directory is none of its business.
+FRAMES_DIR = "frames"
+FRAMES_MANIFEST = "frames.json"
+
+
+def _video_stamp(file: Path) -> str:
+    """A video file's content stamp: its path, size and mtime, hashed.
+
+    The stamp keys the frames cache: the same file untouched reuses its
+    frames, and any byte replacement — a corrected clip filed over the
+    old one — lands under a new stamp, so no run is ever fed frames of
+    a video that is no longer the file on disk."""
+    st = file.stat()
+    seed = f"{file}|{st.st_size}|{st.st_mtime_ns}"
+    return hashlib.sha256(seed.encode("utf-8")).hexdigest()[:16]
+
+
+def _frames_cache_dir(store: Store, type_id: str, subject_id: str,
+                      entry: dict, file: Path) -> Path:
+    """Where one video entry's derived frames are cached: under the
+    subject's pool folder, one directory per video per content stamp."""
+    stem = Path(str(entry.get("path") or file.name)).stem
+    return (subject_folder(store, type_id, subject_id) / POOL_DIR / FRAMES_DIR
+            / f"{stem}-{_video_stamp(file)}")
+
+
+def _derive_frames(store: Store, type_id: str, subject_id: str,
+                   entry: dict) -> list[dict]:
+    """The run rows one current video entry contributes: its derived
+    frames, in the video's pool place (the caller splices them where
+    the entry sits).
+
+    Extraction reuses `video_ingest.extract_frames` — the codebase's
+    one frame sampler — called as it stands, and the derived set is
+    its kept frames in time order, the first frame first, capped at
+    DERIVED_FRAME_CAP per video per run. The frames are cached under
+    the pool folder keyed by the video's content stamp, with a small
+    manifest carrying each frame's timestamp, so a repeat read
+    re-derives nothing and the cache travels with the game like the
+    pool copies do; extraction is lazy, so a video no run touches
+    costs nothing. Each derived row carries the video entry's
+    family/slot/source and two provenance fields: `derived_from` (the
+    video entry's record path) and `at` (the frame's moment in the
+    video, in the citation shape video_ingest writes). Derived frames
+    are never pool entries — they exist only as run inputs computed
+    from the current record — so re-seating or replacing a video can
+    leave no orphans: the next read derives from the video as it now
+    sits, and a superseded video is never read at all (the caller
+    passes current entries only).
+
+    A video whose file is not there derives nothing: it stays in the
+    read as itself, `exists` False, so the assembly's missing-file
+    warnings name it the way they name a missing picture. A video
+    whose file is there but cannot be read refuses the read in plain
+    words naming it — a run must never silently be fed less than the
+    pool promises."""
+    from depthdriver import video_ingest
+    from depthdriver.clip import ClipError
+
+    path = str(entry.get("path") or "")
+    file = _abs(store, path)
+    base = {"family": entry.get("family"), "slot": entry.get("slot"),
+            "source": entry.get("source")}
+    if not file.is_file():
+        return [{"path": path, "name": Path(path).name, "file": file,
+                 "exists": False, **base}]
+    cache = _frames_cache_dir(store, type_id, subject_id, entry, file)
+    manifest = cache / FRAMES_MANIFEST
+    rows: list[dict] | None = None
+    if manifest.is_file():
+        try:
+            kept = json.loads(manifest.read_text(encoding="utf-8"))["frames"]
+            if all((cache / str(r["file"])).is_file() for r in kept):
+                rows = [{"file": str(r["file"]), "t": float(r["t"])} for r in kept]
+        except (ValueError, KeyError, TypeError, OSError):
+            rows = None  # a cache that cannot be read is no cache: re-derive
+    if rows is None:
+        if cache.exists():
+            shutil.rmtree(cache)
+        try:
+            extracted = video_ingest.extract_frames(file, cache)
+        except (ValueError, ClipError) as exc:
+            raise ValueError(
+                f"{subject_id}'s video ref {Path(path).name} ({path}) could not be "
+                f"read for the frames a run is fed — {exc}") from exc
+        rows = [{"file": str(r["file"]), "t": float(r["t"])} for r in extracted]
+        manifest.write_text(json.dumps({"video": path, "frames": rows}, indent=1),
+                            encoding="utf-8")
+    out = []
+    for row in rows[:DERIVED_FRAME_CAP]:
+        frame = cache / row["file"]
+        out.append({"path": _rel(store, frame), "name": frame.name,
+                    "file": frame, "exists": frame.is_file(),
+                    "derived_from": path,
+                    "at": video_ingest.format_time(row["t"]), **base})
+    return out
+
+
 def run_pool(store: Store, type_id: str, subject_id: str) -> list[dict]:
     """The subject's pool as the run assembly reads it: every **current**
     entry with its record path, family/slot/source, the file on disk
@@ -755,14 +869,19 @@ def run_pool(store: Store, type_id: str, subject_id: str) -> list[dict]:
     A superseded entry is pool history (#1100): it is left out here, so no
     layer of the assembly — pick, association, Situation, default — can
     feed a picture the subject has replaced. A video entry (#1213) is
-    left out the same way: motion references are filed for the record
-    and the needs map, and a run's references are pictures."""
+    expanded in its own pool place into its derived frames (see
+    `_derive_frames`): a run's references are pictures, so frames are
+    the only form a run can take a motion reference in — the video
+    itself is never a row here, and a slot the tree reports as a gap
+    can still feed a run this way, because derivation is a run read,
+    not a fill."""
     doc = _doc(store, type_id, subject_id)
     out = []
     for entry in _refs_of(doc)["pool"]:
         if not is_current(entry):
             continue
         if Path(str(entry.get("path") or "")).suffix.lower() in VID_EXTS:
+            out.extend(_derive_frames(store, type_id, subject_id, entry))
             continue
         path = str(entry.get("path") or "")
         file = _abs(store, path)
@@ -1462,24 +1581,48 @@ def assemble_refs(store: Store, type_id: str, subject_id: str, style_refs,
     association's or a rule's entries also carry `via` — for a rule,
     "subject" or "type", the level whose Situation chose them; for an
     association, the workflow or brick that declared it ("workflow:<id>",
-    "brick:<id>", "brick:<id>/<step>").
+    "brick:<id>", "brick:<id>/<step>"). A fed frame derived from a
+    pooled video (#1213) also carries `derived_from` (the video entry's
+    record path) and `at` (its moment in the video), and the pick and
+    the drop learn videos with it: naming a video entry — by its path
+    or file name — names its derived frames, the only form a run can
+    take it in.
     """
     pool = run_pool(store, type_id, subject_id)
     pick_names = [str(n).strip() for n in pick or [] if str(n).strip()]
     drop_names = [str(n).strip() for n in drop or [] if str(n).strip()]
 
+    def entry_matches(entry: dict, name: str) -> bool:
+        """Whether one run name speaks for one pool row: by the row's own
+        record path or file name — or, for a derived frame, by the video
+        it came from, named by its record path or file name. The pick
+        and the drop both read names this way, so naming a video names
+        its frames everywhere in this run's assembly (#1213)."""
+        if entry["path"] == name or entry["name"] == name:
+            return True
+        src = entry.get("derived_from")
+        return bool(src) and (src == name or Path(src).name == name)
+
     picked: list[dict] = []
     for name in pick_names:
         entry = _named(pool, name)
-        if entry is None:
-            raise ValueError(f"no ref {name!r} in {subject_id}'s pool — "
-                             f"the pick names pool entries, by their path or file name")
-        if not entry["exists"]:
-            raise ValueError(f"the picked ref {name!r} names a file that is not there "
-                             f"({entry['path']}) — the run would be fed a hole; "
-                             f"dd check flags the pool entry")
-        if entry not in picked:
-            picked.append(entry)
+        if entry is not None:
+            chosen = [entry]
+        else:
+            # No row carries the name itself: a video's rows are its
+            # frames, which carry the video as their derived_from — a
+            # pick naming the video resolves to them (the A4 repair).
+            chosen = [e for e in pool if e.get("derived_from") and entry_matches(e, name)]
+            if not chosen:
+                raise ValueError(f"no ref {name!r} in {subject_id}'s pool — "
+                                 f"the pick names pool entries, by their path or file name")
+        for entry in chosen:
+            if not entry["exists"]:
+                raise ValueError(f"the picked ref {name!r} names a file that is not there "
+                                 f"({entry['path']}) — the run would be fed a hole; "
+                                 f"dd check flags the pool entry")
+            if entry not in picked:
+                picked.append(entry)
 
     style_in = []
     for raw in style_refs or []:
@@ -1488,10 +1631,10 @@ def assemble_refs(store: Store, type_id: str, subject_id: str, style_refs,
                          "chose": "style", "family": None, "slot": None, "file": path})
 
     def dropped_by_name(entry: dict) -> bool:
-        return entry["path"] in drop_names or entry["name"] in drop_names
+        return any(entry_matches(entry, name) for name in drop_names)
 
     def is_named(entry: dict, name: str) -> bool:
-        return entry["path"] == name or entry["name"] == name
+        return entry_matches(entry, name)
 
     # The Situations that speak for this run, subject's first, then the
     # type's — each matching rule's entries in its own use order.
@@ -1521,8 +1664,7 @@ def assemble_refs(store: Store, type_id: str, subject_id: str, style_refs,
 
     default = identity_entries(store, type_id, subject_id)
     for name in drop_names:
-        named = _named(pool, name)
-        if named is not None and named in picked:
+        if any(entry_matches(e, name) for e in picked):
             raise ValueError(f"ref {name!r} is named both to use and to leave out of this run — "
                              f"name it once")
         # Match this name only. dropped_by_name asks whether an entry is in
@@ -1772,7 +1914,8 @@ def remove_ref(store: Store, type_id: str, subject_id: str, name: str,
     folder) goes with it — leaving it would manufacture the very drift the
     check sweep reports. A file elsewhere in the subject's folder is the
     subject's own art and stays. Removing the sample source clears the
-    sample with it.
+    sample with it. Removing a video also drops its derived-frame cache:
+    the frames are the video's machinery, not the subject's art.
     """
     doc = _doc(store, type_id, subject_id)
     refs = _refs_of(doc)
@@ -1784,6 +1927,18 @@ def remove_ref(store: Store, type_id: str, subject_id: str, name: str,
     pool_dir = (subject_folder(store, type_id, subject_id) / POOL_DIR).resolve()
     if path.resolve().parent == pool_dir:
         path.unlink(missing_ok=True)
+    if is_video(entry):
+        # A removed video's derived frames go with it (#1213): the cache
+        # is the video's own machinery, keyed by a file that is no longer
+        # the pool's, and leaving it would strand frames of a reference
+        # the subject no longer holds. Cache directories are named for
+        # the video's file stem and its content stamp.
+        frames_root = subject_folder(store, type_id, subject_id) / POOL_DIR / FRAMES_DIR
+        if frames_root.is_dir():
+            stem = Path(str(entry.get("path") or "")).stem
+            for cache in sorted(frames_root.iterdir()):
+                if cache.is_dir() and cache.name.startswith(f"{stem}-"):
+                    shutil.rmtree(cache, ignore_errors=True)
     _sign(doc, by)
     return store.save(doc, propagate=False)
 
