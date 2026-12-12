@@ -407,6 +407,76 @@ class ClipsAudio(unittest.TestCase):
         self.assertEqual(json.loads(o)["audio"], {"source": "present (aac)", "output": "present (aac)"})
 
 
+@needs_ffmpeg
+class ClipsDecodeCheck(unittest.TestCase):
+    """Issue #1378: decode_check measures the decode itself — every stream decoded and
+    reported, each length counted from the decoded frames/samples, never the
+    container's own duration claim."""
+
+    def setUp(self):
+        self._tmp = tempfile.TemporaryDirectory()
+        self.dir = Path(self._tmp.name)
+
+    def tearDown(self):
+        self._tmp.cleanup()
+
+    def test_every_stream_is_reported_with_its_decoded_length(self):
+        out = self.dir / "two.mp4"
+        clip.run(["-f", "lavfi", "-i", "testsrc2=size=160x90:rate=12:duration=3",
+                  "-f", "lavfi", "-i", "sine=frequency=440:duration=3",
+                  "-f", "lavfi", "-i", "sine=frequency=660:duration=2",
+                  "-map", "0:v", "-map", "1:a", "-map", "2:a",
+                  "-pix_fmt", "yuv420p", "-c:v", "libx264", "-c:a", "aac", str(out)])
+        chk = edit.decode_check(out)
+        self.assertTrue(chk["ok"], chk["problems"])
+        self.assertEqual([(s["type"], s["codec"]) for s in chk["streams"]],
+                         [("video", "h264"), ("audio", "aac"), ("audio", "aac")])
+        for got, want in zip(chk["streams"], (3.0, 3.0, 2.0)):
+            self.assertAlmostEqual(got["sec"], want, delta=0.25)
+        self.assertAlmostEqual(chk["sec"], 3.0, delta=0.25)
+        self.assertAlmostEqual(chk["audio_sec"], 3.0, delta=0.25)
+
+    def test_the_second_soundtrack_is_decoded_too(self):
+        # A soundtrack that is wreckage past the halfway mark: it probes as a
+        # stream, but decoding it reports errors. ffmpeg's default stream
+        # selection never decodes it (the intact soundtrack wins), so a check
+        # that does not map every stream calls this clip fine.
+        src = self.dir / "wreck_src.mp3"
+        clip.run(["-f", "lavfi", "-i", "sine=frequency=660:duration=3:sample_rate=22050",
+                  "-ac", "1", "-c:a", "libmp3lame", str(src)])
+        data = bytearray(src.read_bytes())
+        data[len(data) // 2:] = bytes(len(data) - len(data) // 2)
+        wreck = self.dir / "wreck.mp3"
+        wreck.write_bytes(bytes(data))
+        good = make_tone_clip(self.dir / "good.mp4", sec=3)
+        out = self.dir / "two_tracks.mp4"
+        clip.run(["-i", str(good), "-i", str(wreck), "-map", "0", "-map", "1:a",
+                  "-c", "copy", str(out)])
+        chk = edit.decode_check(out)
+        self.assertEqual(len(chk["streams"]), 3)
+        self.assertFalse(chk["ok"])
+        self.assertTrue(any("decoding reported" in p for p in chk["problems"]), chk["problems"])
+
+    def test_lengths_come_from_the_decode_not_the_containers_claim(self):
+        # A FLAC whose header claims 6 s of samples over 2 s of actual frames:
+        # the claim is a lie only the decode itself can catch.
+        flac = self.dir / "lie.flac"
+        clip.run(["-f", "lavfi", "-i", "sine=frequency=440:duration=2", "-c:a", "flac", str(flac)])
+        data = bytearray(flac.read_bytes())
+        self.assertEqual(bytes(data[:4]), b"fLaC")
+        si = 8   # STREAMINFO follows the magic and its own block header
+        rate = int.from_bytes(data[si + 10:si + 13], "big") >> 4
+        claim = rate * 6
+        data[si + 13] = (data[si + 13] & 0xF0) | ((claim >> 32) & 0x0F)
+        data[si + 14:si + 18] = (claim & 0xFFFFFFFF).to_bytes(4, "big")
+        flac.write_bytes(bytes(data))
+        claimed = float(clip.probe(flac)["streams"][0]["duration"])
+        self.assertAlmostEqual(claimed, 6.0, delta=0.1)   # the fixture really does lie
+        chk = edit.decode_check(flac)
+        self.assertTrue(chk["ok"], chk["problems"])
+        self.assertAlmostEqual(chk["audio_sec"], 2.0, delta=0.25)
+
+
 class WithoutFFmpeg(unittest.TestCase):
     def test_a_plain_message_and_exit_3(self):
         code = "import sys\nfrom depthdriver.cli.main import main\nsys.exit(main(sys.argv[1:]))\n"
