@@ -1,0 +1,34 @@
+{
+  "issues": [
+    "#877"
+  ],
+  "note": "The fingerprints the eleven reviewed action cases carried\nuntil the #877 review fix changed what the VL review is sent\n(and so the review identity in their judge parts): entries the\nlaptop recorded under one of these read stale under the new\nderivation and are owed one re-run and re-review (see the\nclass docstring). The thirteen cases the review never reads\ncarry no review identity and did not move, so they are not\nkept here.",
+  "pin": "PRE_877_ACTION_FINGERPRINTS",
+  "seq": 15,
+  "supersedes": {
+    "action:body": "5a108055b758d9ae",
+    "action:cutout": "bce53f5e6cf507f4",
+    "action:generate": "b9926e84515c9642",
+    "action:i2v": "de06e784fa44aef5",
+    "action:icon": "a23f46b408d76b3b",
+    "action:preview": "7b531cdd423e26ce",
+    "action:smooth": "80b728a7c51fadb0",
+    "action:sound": "0afb4d088978673c",
+    "action:tile": "8948fa53237fd0a8",
+    "action:variant": "7df65e703e8b40aa",
+    "action:wang": "c0f409ed81d81944"
+  },
+  "values": {
+    "action:body": "68492bf95d9cfa61",
+    "action:cutout": "3ea663abf5934df5",
+    "action:generate": "fa3444a2cd65199b",
+    "action:i2v": "fc721d2a0323e654",
+    "action:icon": "3fb4e021286182a7",
+    "action:preview": "08e251e4505b89bb",
+    "action:smooth": "edfebeebc9a0aebf",
+    "action:sound": "6292d862176c3f04",
+    "action:tile": "05616fd95ca53dc6",
+    "action:variant": "76f8e2778fc51b4c",
+    "action:wang": "6c7d234941b4874a"
+  }
+}

@@ -1,0 +1,16 @@
+{
+  "issues": [
+    "#752"
+  ],
+  "note": "The fingerprints action:tile and action:wang carried until\nthe #752 fix rewrote the fill recipes' surface words (the\nmaterial's own fine surface detail in place of the fixed\n\"fine grain, cracks and speckles\" prescription): entries the\nlaptop recorded under these \u2014 including the flat Wang fails\nthemselves \u2014 read stale under the new derivation and are owed\nthe re-runs that prove the fix.",
+  "pin": "PRE_752_ACTION_FINGERPRINTS",
+  "seq": 12,
+  "supersedes": {
+    "action:tile": "d99a3a1087a9c4f6",
+    "action:wang": "889d5c9175ca41ef"
+  },
+  "values": {
+    "action:tile": "c32a081f309fe14c",
+    "action:wang": "04694a4c96c67079"
+  }
+}
