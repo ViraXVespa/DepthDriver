@@ -1,7 +1,9 @@
 // Verify: the place to clear what only a human can confirm (rebuild design
 // §7.12). The page is the remaining work: the game's unmarked workflows,
 // step actions and step kinds, grouped and folded, plus the repo plan items
-// waiting for someone with the hardware. Confirming writes through
+// waiting for someone with the hardware and the setups whose workflow file
+// is missing — counted in the totals, named below the groups, with nothing
+// to run until the file is saved. Confirming writes through
 // POST /status, so the Build list updates and the check leaves this list.
 //
 // The header is one line and its bar — "128 of 396 marked" over a single
@@ -179,12 +181,23 @@ function verifyList(data, onChange, progress) {
         row.about ? h("p", { class: "small" }, firstClause(row.about)) : null,
         row.about && firstClause(row.about) !== row.about
           ? h("details", { class: "details" }, h("summary", {}, "More"), h("p", { class: "small" }, row.about)) : null))))) : null;
+  // Missing workflow files: counted in the header and group totals, but
+  // there is nothing to run, so — like the plan card — words only, no
+  // buttons, folded after the groups.
+  const missingCard = (data.missing || []).length ? h("details", { class: "card verify-group verify-missing" },
+    h("summary", {}, h("span", { class: "g-name" }, `Missing workflow files · ${data.missing.length}`)),
+    h("p", { class: "small muted" }, "These setups are counted in the totals, but there is no saved workflow file to run yet. Save the file and the setup becomes a check to run — there is no button here."),
+    h("div", { class: "list" }, data.missing.map((row) => h("div", { class: "card verify-row", "data-key": row.key },
+      h("div", { class: "grow" }, h("b", {}, row.title),
+        row.about ? h("p", { class: "small" }, firstClause(row.about)) : null,
+        row.about && firstClause(row.about) !== row.about
+          ? h("details", { class: "details" }, h("summary", {}, "More"), h("p", { class: "small" }, row.about)) : null))))) : null;
   const body = left === 0
     ? [h("div", { class: "card" }, h("p", {}, "All marked — nothing left to mark."),
-        h("a", { class: "btn full", href: "#/build" }, "See the Build list")), planCard]
+        h("a", { class: "btn full", href: "#/build" }, "See the Build list")), planCard, missingCard]
     : q && !shown.length
-      ? [h("div", { class: "card" }, h("p", { class: "muted" }, "Nothing left to mark matches that search.")), planCard]
-      : [h("div", { class: "verify-groups" }, groups.map((g, i) => groupCard(g, i)), planCard)];
+      ? [h("div", { class: "card" }, h("p", { class: "muted" }, "Nothing left to mark matches that search.")), planCard, missingCard]
+      : [h("div", { class: "verify-groups" }, groups.map((g, i) => groupCard(g, i)), planCard, missingCard)];
   return {
     shown: shown.length,
     node: h("div", {},
