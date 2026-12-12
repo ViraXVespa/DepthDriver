@@ -87,6 +87,11 @@ def _targets(node: dict) -> dict[str, list[str]]:
     return out
 
 
+def _input_order(label: str) -> list[tuple]:
+    """Alphabetical, with digit runs compared as numbers, so image2 precedes image10."""
+    return [(0, int(part)) if part.isdigit() else (1, part) for part in re.split(r"(\d+)", label)]
+
+
 def inputs(ui: dict) -> list[str]:
     """Every DD:<name> this workflow takes, as "DD:<name>", sorted (pictures in slot order)."""
     names = set()
@@ -94,7 +99,7 @@ def inputs(ui: dict) -> list[str]:
         if node.get("type") in SKIP_TYPES:
             continue
         names.update(_targets(node))
-    return sorted(f"DD:{n}" for n in names)
+    return sorted((f"DD:{n}" for n in names), key=_input_order)
 
 
 def picture_slots(ui: dict) -> list[str]:
