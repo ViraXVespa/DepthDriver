@@ -44,7 +44,7 @@ from depthdriver.data.refs import (  # noqa: F401  (the data layer's refs surfac
     fill_targets, game_families,
     identity_entries, is_current, lift_facet_refs, load_families,
     note_design_change, place_ref, record_fill,
-    ref_pool_notes, ref_pool_problems, ref_sets, ref_tree, reject_fill,
+    ref_pool_notes, ref_pool_problems, ref_primary_notes, ref_sets, ref_tree, reject_fill,
     remove_family, remove_ref, remove_ref_rule,
     rule_feed, rule_matches, rule_words, run_pool, seed_ref, set_family,
     set_ref_rules, subject_fills, subject_folder, subject_ref_rules,
