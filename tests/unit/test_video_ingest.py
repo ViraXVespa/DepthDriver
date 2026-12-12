@@ -21,7 +21,7 @@ from depthdriver.config.load import load_game
 from depthdriver.video_ingest import (citation, format_time, frame_at,
                                       ingest_video, list_videos, load_video,
                                       parse_citation, parse_time, remove_video)
-from tests.helpers import cleanup, fresh_game
+from tests.helpers import MINIGAME, cleanup, fresh_game
 
 needs_ffmpeg = unittest.skipUnless(clip.have_ffmpeg(), "ffmpeg not installed")
 
@@ -411,6 +411,16 @@ class Times(unittest.TestCase):
             parse_time("soon")
         with self.assertRaises(ValueError):
             parse_citation("appeal")
+
+    def test_an_id_without_a_time_names_the_citation_shape(self):
+        out = io.StringIO()
+        with redirect_stdout(out):
+            code = main(["video", "frame", "--game", str(MINIGAME), "appeal"])
+        self.assertEqual(code, 1)
+        text = out.getvalue()
+        self.assertIn("video-id@MM:SS", text)
+        self.assertNotIn("--at", text)
+        self.assertIn("appeal", text)
 
 
 if __name__ == "__main__":
