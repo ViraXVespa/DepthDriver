@@ -52,6 +52,26 @@ def t_count(a):
     return look.count_matching(im, near=parse_color(a.near) if a.near else None, tol=a.tol, dark=a.dark, box=box)
 
 
+def t_classes(a):
+    from . import census
+    frames = [imgio.load(p) for p in a.images]
+    box = parse_box(a.box, frames[0].size) if a.box else None
+    return census.track(frames, [Path(p).name for p in a.images], sat=a.sat, steel_spread=a.steel_spread,
+                        alpha_min=a.alpha_min, box=box)
+
+
+def t_census(a):
+    from . import census
+    im = imgio.load(a.image)
+    stations = []
+    for spec in a.station:
+        name, sep, boxspec = spec.partition("=")
+        if not sep or not name.strip():
+            raise ValueError(f"not a station: {spec!r} (write NAME=X,Y,W,H)")
+        stations.append((name.strip(), parse_box(boxspec, im.size)))
+    return census.census(im, stations, bright=a.bright, differ_tol=a.differ_tol)
+
+
 def t_spans(a):
     from . import look
     im = imgio.load(a.image)
@@ -801,6 +821,33 @@ def t_snap(a):
     return {"palette_size": used, "outputs": [_save(out, _out(a, a.image, "snap"))]}
 
 
+def t_ladder(a):
+    from . import palette
+    plain = imgio.load(a.plain)
+    fin = imgio.load(a.finished)
+    if a.palette or a.palette_file:
+        cols = palette.load_palette(a.palette or a.palette_file)
+    else:
+        cols = palette.shared_palette([fin, plain])
+    ts = [float(x) for x in a.ts.split(",")] if a.ts else list(palette.LADDER_TS)
+    out = palette.state_ladder(fin, plain, ts, cols)
+    d = Path(a.out_dir) if a.out_dir else Path(OUT_DIR) / "ladder"
+    stem = Path(a.finished).stem
+    outputs = [_save(im, d / f"{stem}-state{i}.png") for i, im in enumerate(out)]
+    return {"ts": ts, "palette_size": len(cols), "outputs": outputs}
+
+
+def t_hue_band(a):
+    import numpy as np
+
+    from . import palette
+    im = imgio.load(a.image)
+    out = palette.rotate_hue_band(im, a.lo, a.hi, a.shift, a.sat_min, a.val_min)
+    moved = int((np.asarray(out)[..., :3] != np.asarray(im.convert("RGBA"))[..., :3]).any(-1).sum())
+    return {"moved_px": moved, "band": [a.lo, a.hi], "shift": a.shift,
+            "outputs": [_save(out, _out(a, a.image, "hue-band"))]}
+
+
 def _seq_outs(a, frames_in, out):
     d = Path(a.out_dir) if a.out_dir else Path(OUT_DIR) / "sequence"
     return [_save(f, d / Path(p).name) for f, p in zip(out, frames_in)]
@@ -1220,6 +1267,23 @@ def _setup_count(p):
     _a(p, "--box", metavar="X,Y,W,H", help="only look inside this box")
 
 
+def _setup_classes(p):
+    p.add_argument("images", nargs="+", help="the frames, in timeline order")
+    _a(p, "--sat", type=int, default=40, help="channel spread a gold or plum pixel must clear (default 40)")
+    _a(p, "--steel-spread", type=int, default=20, help="channel spread at or under which a cool-ordered pixel is steel (default 20)")
+    _a(p, "--alpha-min", type=int, default=1, help="alpha that counts as the object (default 1)")
+    _a(p, "--box", metavar="X,Y,W,H", help="only look inside this box (read from the first frame)")
+
+
+def _setup_census(p):
+    _image(p)
+    _a(p, "--station", action="append", required=True, metavar="NAME=X,Y,W,H",
+       help="a named seat window; repeat for each station")
+    _a(p, "--bright", type=float, default=40.0, help="luminance a pixel must clear to count as the piece, not the stage (default 40)")
+    _a(p, "--differ-tol", type=float, default=0.065,
+       help="chromatic distance at which two station colours read as different (default 0.065)")
+
+
 def _setup_spans(p):
     _image(p); _a(p, "--step", type=int, default=8, help="row interval (default 8)")
     _a(p, "--tol", type=int, default=8); _a(p, "--bg", metavar="COLOR", help="ignore pixels near this colour")
@@ -1425,6 +1489,25 @@ def _setup_snap(p):
     _a(p, "--space", choices=["lab", "rgb"], default="lab", help="how closeness is measured"); _out_flag(p)
 
 
+def _setup_ladder(p):
+    p.add_argument("plain", help="the plain (start) state")
+    p.add_argument("finished", help="the finished (end) state, the same size")
+    _a(p, "--ts", metavar="LIST", help="comma-separated ladder steps (default 0,0.3,0.55,0.8,1)")
+    _a(p, "--palette", metavar="COLORS", help="'#1a1c2c,#5d275d,...' (default: the palette the two states share)")
+    _a(p, "--palette-file", metavar="FILE", help="a .hex or .txt file, one colour per line")
+    _a(p, "--out-dir", help=f"folder for the states (default ./{OUT_DIR}/ladder)")
+
+
+def _setup_hue_band(p):
+    _image(p)
+    _a(p, "--lo", type=float, required=True, help="the band's low hue, degrees 0-360 (above --hi wraps the band through red)")
+    _a(p, "--hi", type=float, required=True, help="the band's high hue, degrees 0-360")
+    _a(p, "--shift", type=float, required=True, help="degrees to rotate the band's hues by (may be negative)")
+    _a(p, "--sat-min", type=float, default=0.43, help="only pixels at least this saturated move (default 0.43)")
+    _a(p, "--val-min", type=float, default=0.33, help="only pixels at least this bright move (default 0.33)")
+    _out_flag(p)
+
+
 def _setup_unfake(p):
     _image(p); _a(p, "--colors", type=int, default=0, help="structure colours for the rebuild (0 = pick from the picture; clamped to 16-48)")
     _a(p, "--detect-only", action="store_true", help="only report the grid that would be recovered"); _out_flag(p)
@@ -1603,6 +1686,8 @@ tool("Cut and fit", "scale", "resize with a named method (smooth, exact pixels, 
 tool("Cut and fit", "alpha", "apply a soft, crisp or hard edge rule to transparency", t_alpha, _setup_alpha)
 tool("Colour", "palette", "dominant colours and how many colours are used. Not for repainting to a palette, use snap", t_palette, _setup_palette)
 tool("Colour", "snap", "repaint to a palette, or reduce to N colours. Not for listing colours, use palette; not for a frame sequence, use snap-seq", t_snap, _setup_snap)
+tool("Colour", "ladder", "the stepped states between two graded states of one sprite — plain to finished — mixed at each t and snapped to the palette both states share, the two ends byte-identical to the inputs. Not for repainting one picture to a palette, use snap; not for a frame sequence, use snap-seq", t_ladder, _setup_ladder)
+tool("Colour", "hue-band", "rotate one hue band of a picture by a stated number of degrees: the band's colours move with their shading kept, every other colour is byte-untouched. Not for repainting to a palette, use snap; not for correcting locked colours onto their canon, use colour-fix", t_hue_band, _setup_hue_band)
 tool("Colour", "normal-map", "make a normal map from the picture itself (silhouette pillow plus shading relief)", t_normal_map, _setup_normal_map)
 tool("Colour", "material-maps", "make the normal map's companions from the picture itself (height, roughness, emissive) plus a lit preview under a few point lights", t_material_maps, _setup_material_maps)
 tool("Colour", "snap-seq", "quantize a frame sequence to one shared palette, holding each pixel's previous colour within an OKLab margin so it does not flicker", t_snap_seq, _setup_snap_seq)
@@ -1621,6 +1706,8 @@ tool("Compare", "onion", "blend two same-size pictures (onion skin)", t_onion, _
 tool("Compare", "group", "one review sheet for a group of pictures, fitted to one cell size. Not for pictures side by side with captions, use montage", t_group, _setup_group)
 tool("Compare", "montage", "pictures side by side with captions. Not for fitting a group to one cell size, use group", t_montage, _setup_montage)
 tool("Compare", "motion", "how much changes from frame to frame", t_motion, _setup_motion)
+tool("Compare", "classes", "material-class fractions of a frame sequence, frame by frame: how much of the object is gold, steel, plum or other under the colour rules, so a morph's state is measured across its timeline. Not for counting pixels near one colour in one picture, use count", t_classes, _setup_classes)
+tool("Compare", "census", "station census of a staged frame: the mean colour of the bright pixels in each named seat window, and whether the stations' colours differ (compared on chromaticity, so a dimmer fill of the same colour is the same colour). Not for a picture's dominant colours, use palette", t_census, _setup_census)
 tool("Stack and frames", "stack", "stack layers into one picture", t_stack, _setup_stack)
 tool("Stack and frames", "sheet", "pack frames into a sheet. Not for cutting a sheet into frames, use split", t_sheet, _setup_sheet)
 tool("Stack and frames", "split", "cut a sheet into frames. Not for packing frames into a sheet, use sheet", t_split, _setup_split)

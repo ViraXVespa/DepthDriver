@@ -100,6 +100,30 @@ MESH_ONE_BODY_NOT_PROVEN = [
 # small detached speck above the line passes, the way the checker reads
 # it; a mesh split into comparable pieces fails.
 ONE_BODY_MIN_SHARE = 0.6
+# What a refine verdict still does not prove, on top of the mesh
+# lists: the before/after read measures that the shape moved and
+# stayed the fed body's size, never that it moved toward the
+# reference — that direction is the VL review's call.
+REFINE_NOT_PROVEN = (
+    "Whether the refined body is closer to the subject than the body it was fed — "
+    "the check measures that the shape moved by a real amount and stayed the fed "
+    "body's size, not that it moved toward the reference; the VL review judges "
+    "that against the reference picture.")
+# A refinement must move the body's silhouette by at least this
+# share of the two silhouettes' union (front and side projections
+# together) to count as a refinement at all (issue #1071). Measured
+# on the fed fixture body, the coarse box figure: returning it
+# untouched reads 0.000; widening every vertex by half a percent of
+# its height — about one raster cell of outline — reads 0.044; the
+# same figure with its boxes rounded to ellipsoids, the least a
+# real refine does to a box body, reads 0.213. The line sits
+# between the nudge and the rounding.
+REFINE_MIN_SILHOUETTE_DELTA = 0.10
+# And the refined body must stay the fed body's size while it
+# moves: an axis extent outside this band of the fed body's is a
+# different body, not a refinement of it.
+REFINE_EXTENT_MIN = 0.75
+REFINE_EXTENT_MAX = 1.33
 CARD_NOT_PROVEN = [
     "Whether the repaint kept the card's edges, shading and fine detail — the check reads the colour at each shape's centre, not the drawing's quality.",
     "Whether the model repaints a real subject this faithfully — the smoke proves it on the test card, whose layout is fixed and known.",
@@ -343,6 +367,117 @@ def judge_card(path: Path, *, expect: dict | None = None) -> dict:
                 result["problems"].append(
                     f"the {name} should stay {want}, but it reads {got}: "
                     "the repaint did not keep the card's layout")
+    if result["problems"]:
+        result["verdict"] = "fail"
+    return result
+
+
+FIGURE_NOT_PROVEN = [
+    "Whether the figure is the same person — the check reads the silhouette's proportions, placement and arm arrangement against the reference figure's, not an identity.",
+    "Whether the cloak is well made — the check reads that a substantial share of the figure reads red, not the garment's shape or fall.",
+    "Whether the drawing is any good — flat shapes on the fixture's ground are what this fixture can judge; the review judges the picture itself.",
+]
+
+
+def _figure_read(rgb: np.ndarray) -> dict | None:
+    """A figure's shape read off a picture whose ground is the
+    fixture's magenta: how much of the frame the figure takes, its
+    proportions and placement, and its arms — how far the figure
+    reaches right at shoulder height (the reference's raised arm)
+    and left at waist height (its lowered one). None when no figure
+    stands out from the ground."""
+    dist = np.abs(rgb.astype(np.int32) - np.array([255, 0, 255])).max(axis=2)
+    mask = dist > 60
+    if mask.sum() < 100:
+        return None
+    height, width = mask.shape
+    ys, xs = np.nonzero(mask)
+    y0, y1, x0, x1 = int(ys.min()), int(ys.max()), int(xs.min()), int(xs.max())
+    box_h, box_w = y1 - y0 + 1, x1 - x0 + 1
+
+    def band(f0: float, f1: float) -> tuple[int, int]:
+        part = mask[y0 + int(f0 * box_h):y0 + int(f1 * box_h), :]
+        cols = np.nonzero(part.any(axis=0))[0]
+        return int(cols.min()), int(cols.max())
+
+    mid_lo, mid_hi = band(0.55, 0.65)      # the torso alone
+    _, high_hi = band(0.20, 0.30)          # the shoulder band
+    low_lo, _ = band(0.25, 0.40)           # the waist band
+    red = ((rgb[:, :, 0].astype(np.int32)
+            - np.maximum(rgb[:, :, 1], rgb[:, :, 2])) > 60) & (rgb[:, :, 0] > 100)
+    return {"share": float(mask.mean()), "aspect": box_w / box_h,
+            "centre": (float(xs.mean() / width), float(ys.mean() / height)),
+            "reach_right_high": (high_hi - mid_hi) / width,
+            "reach_left_low": (mid_lo - low_lo) / width,
+            "red_share": float((red & mask).sum() / mask.sum())}
+
+
+def judge_figure(path: Path, *, expect_size: tuple[int, int] | None = None) -> dict:
+    """A reference generation that must keep its figure (issue #1068):
+    the picture checks, then the output's figure read against the
+    silhouette fixture's own — the proportions, placement and arm
+    arrangement the ask promises to preserve — and the one change
+    the ask names, a red cloak, read as the figure's red share. The
+    case used to be judged as a plain picture, so the input returned
+    untouched passed and a different figure in a cloak passed: the
+    claimed axis was judged by no layer. The bars are set from the
+    fixture's own read (share 0.152, aspect 0.507, shoulder reach
+    0.172, waist reach 0.055, red share 0.0): a generated redraw
+    varies, a different figure does not fit inside them."""
+    result = judge_picture(path, expect_size=expect_size, declared=FIGURE_NOT_PROVEN)
+    if result["verdict"] == "fail":
+        return result
+    import tempfile
+
+    from depthdriver.smoke import fixtures
+
+    with Image.open(path) as im:
+        out = _figure_read(np.asarray(im.convert("RGB"), dtype=np.uint8))
+    with tempfile.TemporaryDirectory() as td:
+        fixture_path = fixtures.silhouette(Path(td) / "silhouette.png")
+        with Image.open(fixture_path) as im:
+            want = _figure_read(np.asarray(im.convert("RGB"), dtype=np.uint8))
+    if out is None:
+        result["problems"].append(
+            "no figure stands out from the magenta ground — the generation "
+            "did not keep a figure on the ground it was asked for")
+        result["verdict"] = "fail"
+        return result
+    m = result["measurements"]
+    m["figure_share"] = f"{out['share']:.3f} (reference {want['share']:.3f})"
+    m["figure_aspect"] = f"{out['aspect']:.2f} (reference {want['aspect']:.2f})"
+    m["figure_centre"] = (f"{out['centre'][0]:.2f}, {out['centre'][1]:.2f} "
+                          f"(reference {want['centre'][0]:.2f}, {want['centre'][1]:.2f})")
+    m["reach_right_high"] = f"{out['reach_right_high']:.3f}"
+    m["reach_left_low"] = f"{out['reach_left_low']:.3f}"
+    m["cloak_red_share"] = f"{out['red_share']:.3f}"
+    if not want["share"] * 0.5 <= out["share"] <= want["share"] * 1.9:
+        result["problems"].append(
+            f"the figure takes {out['share']:.3f} of the frame against the "
+            f"reference's {want['share']:.3f} — a figure of a different scale "
+            "came back, not the reference redrawn")
+    if abs(out["aspect"] - want["aspect"]) > 0.18:
+        result["problems"].append(
+            f"the figure's proportions read {out['aspect']:.2f} wide-to-tall "
+            f"against the reference's {want['aspect']:.2f} — the redraw "
+            "changed the figure's build")
+    if (abs(out["centre"][0] - want["centre"][0]) > 0.13
+            or abs(out["centre"][1] - want["centre"][1]) > 0.13):
+        result["problems"].append(
+            "the figure stands somewhere else in the frame than the "
+            "reference — its placement was part of what had to survive")
+    if out["reach_right_high"] < 0.08:
+        result["problems"].append(
+            "no arm reaches out at shoulder height on the reference's side — "
+            "the raised arm the ask names did not survive the redraw")
+    if not 0.02 <= out["reach_left_low"] <= 0.10:
+        result["problems"].append(
+            "the lowered arm's reach at the waist is missing or grown — "
+            "the arm arrangement the ask names did not survive the redraw")
+    if out["red_share"] < 0.10:
+        result["problems"].append(
+            "the figure carries almost no red — the cloak the ask names as "
+            "the one change is not there")
     if result["problems"]:
         result["verdict"] = "fail"
     return result
@@ -805,7 +940,7 @@ def judge_guide(guide_path: Path, out_path: Path, *, expect_size: tuple[int, int
     return result
 
 
-def judge_mesh(path: Path, *, one_body: bool = False) -> dict:
+def judge_mesh(path: Path, *, one_body: bool = False, before: Path | None = None) -> dict:
     """A mesh: the file exists, parses as a .glb, and has vertices and faces.
 
     With `one_body` — the workflow mesh/refine cases — the one-body result
@@ -814,8 +949,19 @@ def judge_mesh(path: Path, *, one_body: bool = False) -> dict:
     judges their output. Without it — the body/smooth action cases, whose
     drivers already gate the shape they build — the one-body numbers are
     recorded as measurements only: on a synthetic input its pass/fail is
-    information, not the verdict."""
+    information, not the verdict.
+
+    With `before` — the refine cases, workflow and edit action alike —
+    the body it was fed is read against the body that came back
+    (drivers/proportion.refine_reading): a refine's claim is the
+    change, so a return that moved nothing, or that came back a
+    different size, fails here even though it passes every mesh
+    check above. Before this read existed, a refine returning its
+    input byte-for-byte passed both judging layers in full
+    (issue #1071)."""
     declared = MESH_ONE_BODY_NOT_PROVEN if one_body else MESH_NOT_PROVEN
+    if before is not None:
+        declared = declared + [REFINE_NOT_PROVEN]
     if not Path(path).is_file():
         return _out("fail", {}, [f"no mesh was saved at {Path(path).name}"], declared)
     from depthdriver.mesh import glb
@@ -842,6 +988,35 @@ def judge_mesh(path: Path, *, one_body: bool = False) -> dict:
             problems.append(f"the mesh came back in {pieces} pieces — the largest holds "
                             f"{share:.0%} of it, under the {ONE_BODY_MIN_SHARE:.0%} one-body "
                             "line; a body should come back as one piece")
+    if before is not None and not problems:
+        from depthdriver.drivers import proportion
+
+        try:
+            reading = proportion.refine_reading(Path(before), Path(path))
+        except Exception as exc:  # a bad fed .glb is a finding, not a crash
+            problems.append(f"the body it was fed does not parse as a .glb ({exc}) "
+                            "— the change the refine made is unmeasured")
+        else:
+            measurements.update({
+                "fed_verts": reading["verts_before"], "fed_faces": reading["faces_before"],
+                "silhouette_delta": reading["silhouette_delta"],
+                "silhouette_front": reading["silhouette_front"],
+                "silhouette_side": reading["silhouette_side"],
+                "extent_x": reading["extent_x"], "extent_y": reading["extent_y"],
+                "extent_z": reading["extent_z"]})
+            if reading["silhouette_delta"] < REFINE_MIN_SILHOUETTE_DELTA:
+                problems.append(
+                    f"the body came back unchanged — its front and side silhouettes differ "
+                    f"from the fed body's in {reading['silhouette_delta']:.1%} of their area, "
+                    f"under the {REFINE_MIN_SILHOUETTE_DELTA:.0%} a refinement must move; "
+                    "a refine that returns its input has not refined anything")
+            for axis in ("x", "y", "z"):
+                ratio = reading[f"extent_{axis}"]
+                if ratio < REFINE_EXTENT_MIN or ratio > REFINE_EXTENT_MAX:
+                    problems.append(
+                        f"the refined body's {axis} extent is {ratio:.2f}x the fed body's — "
+                        f"outside the {REFINE_EXTENT_MIN}–{REFINE_EXTENT_MAX} band a refinement "
+                        "of the same body stays in; this is a different body, not the fed one refined")
     return _out("fail" if problems else "pass", measurements, problems, declared)
 
 
