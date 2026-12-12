@@ -255,6 +255,41 @@ class InsertAndSettings(unittest.TestCase):
         self.assertIn("no step 'nope'", problems[0])
 
 
+class BypassedCables(unittest.TestCase):
+    """A switched-off step makes nothing, and its own actions are not
+    reported as if it were going to run (issue #1263)."""
+
+    def _game(self, steps):
+        root = fresh_game()
+        (root / "depthdriver" / "types" / "puppet.yaml").write_text(
+            _type_yaml("puppet", steps), encoding="utf-8")
+        return root, load_game(root)
+
+    def test_bypassing_the_only_mesh_maker_breaks_the_later_step(self):
+        root, game = self._game([("sculpt", ["body"]), ("perform", ["animate"])])
+        try:
+            self.assertEqual(game.problems, [], game.problems)
+            self.assertEqual(chain.validate_subject_chain(game, "puppet", None), [])
+            problems = chain.validate_subject_chain(
+                game, "puppet", [{"op": "bypass", "step": "sculpt"}])
+            self.assertTrue(any("Perform" in p and "3D model" in p for p in problems), problems)
+            self.assertFalse(any("Sculpt" in p for p in problems), problems)
+        finally:
+            cleanup(root)
+
+    def test_a_bypassed_step_does_not_report_its_own_missing_cable(self):
+        root, game = self._game([("perform", ["animate"]), ("sculpt", ["body"])])
+        try:
+            self.assertEqual(game.problems, [], game.problems)
+            loud = chain.validate_subject_chain(game, "puppet", None)
+            self.assertTrue(any("Perform" in p and "3D model" in p for p in loud), loud)
+            quiet = chain.validate_subject_chain(
+                game, "puppet", [{"op": "bypass", "step": "perform"}])
+            self.assertFalse(any("Perform" in p for p in quiet), quiet)
+        finally:
+            cleanup(root)
+
+
 class Kinds(unittest.TestCase):
     def test_every_action_has_a_kind_and_cables(self):
         kinds = chain.kinds()
