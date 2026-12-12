@@ -6,6 +6,7 @@ drifts. Adapted from agent-sprite-forge's quantize-seq / colour_lock ideas
 (MIT, Copyright (c) 2026 0x0funky) — see depthdriver/imaging/sequence.py.
 """
 import tempfile
+import time
 import unittest
 from pathlib import Path
 
@@ -77,6 +78,88 @@ class TestHysteresis(unittest.TestCase):
             seq.snap_sequence([], PALETTE)
         with self.assertRaisesRegex(ValueError, "mode is"):
             seq.snap_sequence([frame(RED)], PALETTE, mode="sideways")
+
+
+def noisy_frames(n, size=(256, 144), seed=7, jitter=6.0):
+    """Video-model-like frames of the shape issue #990 measured: flat colour
+    regions drifting slightly per frame, per-pixel Gaussian jitter, so each
+    frame carries ~25k unique colours and the set ~1M."""
+    rng = np.random.default_rng(seed)
+    w, h = size
+    yy, xx = np.mgrid[0:h, 0:w]
+    base = np.zeros((h, w, 3), np.float64)
+    base[..., 0] = 40 + 120 * xx / w
+    base[..., 1] = 60 + 60 * yy / h
+    base[..., 2] = 90
+    blobs = [(30, 30, 46, 200, 80, 60), (150, 60, 38, 60, 160, 90),
+             (200, 20, 30, 190, 170, 60), (80, 90, 34, 90, 90, 180),
+             (120, 110, 26, 220, 200, 120), (210, 100, 22, 60, 60, 60)]
+    frames = []
+    for i in range(n):
+        img = base.copy()
+        for (cx, cy, r, cr, cg, cb) in blobs:
+            cx += int(2 * np.sin(i / 5 + cx))
+            cy += int(2 * np.cos(i / 7 + cy))
+            m = (xx - cx) ** 2 + (yy - cy) ** 2 <= r * r
+            img[m] = (cr, cg, cb)
+        img += rng.normal(0, jitter, img.shape)
+        arr = np.clip(img, 0, 255).astype(np.uint8)
+        frames.append(Image.fromarray(np.dstack([arr, np.full((h, w), 255, np.uint8)]), "RGBA"))
+    return frames
+
+
+def _coverage(samples, centres):
+    """Mean distance from each sample to its nearest centre (OKLab)."""
+    d = ((samples[:, None, :] - centres[None]) ** 2).sum(-1)
+    return float(np.sqrt(d.min(axis=1)).mean())
+
+
+class TestSharedPaletteBinning(unittest.TestCase):
+    """Issue #990: palette learning over ~1M unique colours took minutes
+    because k-means seeding + Lloyd scale with the unique-colour count.
+    Above PALETTE_BIN_CAP the unique colours are first reduced to weighted
+    histogram-cell centroids (_binned_unique); these tests pin the cap, the
+    mass, the determinism and the palette fidelity of that reduction."""
+
+    def test_binned_unique_caps_points_keeps_mass_and_is_deterministic(self):
+        rng = np.random.default_rng(3)
+        # colours spread over the whole OKLab gamut: the first cell width
+        # cannot meet the cap, so the width must grow until it does
+        samples = rng.random((60000, 3)) * [1.0, 0.9, 0.9] - [0.0, 0.45, 0.45]
+        uniq, counts = np.unique(samples, axis=0, return_counts=True)
+        self.assertGreater(len(uniq), 512)
+        pts, wts = seq._binned_unique(uniq, counts, 512)
+        self.assertLessEqual(len(pts), 512)
+        self.assertEqual(float(wts.sum()), float(len(samples)))
+        pts2, wts2 = seq._binned_unique(uniq, counts, 512)
+        np.testing.assert_array_equal(pts, pts2)
+        np.testing.assert_array_equal(wts, wts2)
+        # each point is its cell's centroid, so the grand mean is exact
+        np.testing.assert_allclose(np.average(pts, axis=0, weights=wts),
+                                   samples.mean(axis=0), atol=1e-9)
+
+    def test_binned_kmeans_keeps_the_exact_palettes_coverage(self):
+        rng = np.random.default_rng(11)
+        bases = np.array([[0.6, 0.1, 0.05], [0.4, -0.08, 0.12],
+                          [0.75, 0.0, -0.06], [0.3, 0.12, -0.1]])
+        samples = np.concatenate([b + rng.normal(0, 0.02, (4000, 3)) for b in bases])
+        exact = seq._kmeans_oklab(samples, 4, seed=0)
+        binned = seq._kmeans_oklab(samples, 4, seed=0, bin_above=256)
+        self.assertLessEqual(_coverage(samples, binned), _coverage(samples, exact) + 0.002)
+        for c in exact:  # every exact centre keeps a binned centre nearby:
+            # ~0.01 dE on average, 0.03 at worst on the issue's fixture shape
+            self.assertLessEqual(float(np.sqrt(((binned - c) ** 2).sum(-1)).min()), 0.035)
+
+    def test_learning_from_noisy_frames_is_fast_now(self):
+        frames = noisy_frames(40)
+        start = time.perf_counter()
+        cols = seq.build_shared_palette(frames, 48)
+        elapsed = time.perf_counter() - start
+        self.assertEqual(len(cols), 48)
+        # the issue measured 244.7 s for this shape; the bound is generous
+        # on purpose — the binned learner runs in seconds, not minutes
+        self.assertLess(elapsed, 60)
+        self.assertEqual(cols, seq.build_shared_palette(frames, 48))
 
 
 def body(top, mid, bot) -> Image.Image:
