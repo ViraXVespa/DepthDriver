@@ -30,7 +30,7 @@ from depthdriver.data import (add_link, add_pair_record, add_ref, add_ref_rule,
                               get, graph, lift_facet_refs, place_ref,
                               ref_tree, reject_fill, remove_family, remove_pair_record,
                               remove_ref, remove_ref_rule, rule_feed, rule_words,
-                              seed_ref, set_family, set_field,
+                              seed_ref, set_family, set_field, set_fields,
                               set_many, subject_fills, subject_ref_rules, tag_pool,
                               type_ref_rules, update_link, upload_lore,
                               workflow_ref_declaration, write_data_export)
@@ -342,6 +342,13 @@ def _data_tools() -> list[_Tool]:
                      value=_any("the new value: words, a number, true/false, a list or an object"),
                      by=_opt(_str("who wrote it"))),
               _h_set_many),
+        _Tool("set_fields", "Set several fields on ONE subject in one call, all-or-nothing: items is a list of {path, value} pairs, each set with set's own validation, and if any item is refused the record is restored to what it was before the batch — no partial writes. The answer names the applied paths, or the refused item with its reason and what was rolled back. Needs --write. Not for one field only, use set; not for every subject a search matches, use set_many.",
+              _args("type", "id", "items", type=_str("the subject type"), id=_str("the subject id"),
+                    items={"type": "array", "description": "the fields to set, in order: each {path, value}",
+                           "items": _args("path", "value", path=_str("facet.field, a list facet such as tags, or sections.<step>.<field>"),
+                                          value=_any("the new value: words, a number, true/false, a list or an object"))},
+                    by=_opt(_str("who wrote it"))),
+              _h_set_fields),
         _Tool("link", "Record a link between one subject and another, creating a named relation between them. The link may be about a third subject (about, as type/id): its subject matter, never an end of the link — a report to a recipient about someone is a link to the recipient, about that someone. The link may also be one phase of the pair's sequence (phase, as {seq, scope}): a state that held for a span and was then replaced by a later phase; a pair shares one sequence across all its relations. Either end may name a kind rather than the individual (from_kind / to_kind, true): the claim is then of members of that subject's kind. And participation may be 'partial': the claim this link makes is only part of a whole, holding only partly for the named end — the rest is elsewhere and unstated — a share in words, never a percentage. Not for viewing a subject's existing links and neighbours, use graph.",
               _args("type", "id", "rel", "target", type=_str("the subject type"), id=_str("the subject id"),
                      rel=_str("the relation, for example drops"), target=_str("the other subject, as type/id"),
@@ -471,7 +478,7 @@ def _data_tools() -> list[_Tool]:
               _args("id", id=_str("the ingested video's id"),
                     by=_opt(_str("who is running the step"))),
               _h_video_screen_text),
-        _Tool("refs_add", "Add a picture to a subject's reference pool: a path on this machine, copied into the subject's pool folder unless it already lives in the subject's folder; placed in a family slot when family and slot say so, else loose. A different picture with the same file name is filed beside the one already there, unless replace is set, which writes the new bytes over that file. Needs --write. Not for moving a picture already in the pool, use refs_place.",
+        _Tool("refs_add", "Add a picture — or a video, a motion reference, which files with kind: video on its entry and is never fed to a run — to a subject's reference pool: a path on this machine, copied into the subject's pool folder unless it already lives in the subject's folder; placed in a family slot when family and slot say so, else loose. A different file with the same file name is filed beside the one already there, unless replace is set, which writes the new bytes over that file. Needs --write. Not for moving a file already in the pool, use refs_place.",
               _args("type", "id", "file", type=_str("the subject type"), id=_str("the subject id"),
                     file=_str("the picture's path on this machine"),
                     family=_opt(_str("the reference family, for example identity (with slot)")),
@@ -640,6 +647,12 @@ def _h_set(server: "Server", args: dict) -> dict:
     server._need_write()
     return set_field(server.backend.store, args["type"], args["id"], args["path"], args["value"],
                      by=args.get("by") or server.by)
+
+
+def _h_set_fields(server: "Server", args: dict) -> dict:
+    server._need_write()
+    return set_fields(server.backend.store, args["type"], args["id"], args["items"],
+                      by=args.get("by") or server.by)
 
 
 def _h_set_many(server: "Server", args: dict) -> dict:
