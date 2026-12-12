@@ -578,6 +578,118 @@ class ClipsDecodeCheck(unittest.TestCase):
         self.assertAlmostEqual(chk["audio_sec"], 2.0, delta=0.25)
 
 
+def make_score(path: Path, *, shift=0.0, hole=None, fade=True, alien=False) -> Path:
+    """A score as a WAV: a low continuous tone (so RMS continuity has something continuous to
+    read), a chirp sweeping across the template window 3.2–4.1 s, and a sharp attack burst
+    peaking at 3.4525 s — inside frame 103 at 30 fps (3.4333–3.4667 s). The last 2 s fall
+    away linearly when `fade` is set. `shift` delays the whole track by that many seconds,
+    `hole` (start, end) silences a stretch, `alien` replaces the score with plain noise."""
+    sr = 44100
+    t = np.arange(6 * sr) / sr
+    if alien:
+        sig = np.random.default_rng(1089).normal(0, 0.2, len(t))
+    else:
+        sig = 0.15 * np.sin(2 * np.pi * 100 * t)  # 100 Hz: a whole number of periods in every window, so a steady stretch's RMS is identical window to window
+        tau = t - 3.2
+        chirp = (tau >= 0) & (tau <= 0.9)
+        sig[chirp] += 0.3 * np.sin(2 * np.pi * (300 * tau[chirp] + (1000 / 3) * tau[chirp] ** 2))
+        sig += 0.9 * np.exp(-0.5 * ((t - 3.4525) / 0.005) ** 2) * np.sin(2 * np.pi * 1200 * (t - 3.4525))
+        if hole:
+            sig[(t >= hole[0]) & (t < hole[1])] = 0.0
+        if fade:
+            sig[t >= 4.0] *= (6.0 - t[t >= 4.0]) / 2.0
+        if shift:
+            sig = np.concatenate([np.zeros(int(shift * sr)), sig])[:len(t)]
+    subprocess.run([clip.ffmpeg_path(), "-v", "error", "-y", "-f", "f32le", "-ar", str(sr), "-ac", "1",
+                    "-i", "-", "-c:a", "pcm_s16le", str(path)],
+                   input=sig.astype(np.float32).tobytes(), check=True)
+    return path
+
+
+def mux_score(path: Path, wav: Path, sec=6, rate=30) -> Path:
+    """A delivered file: plain video with the score muxed in losslessly (PCM in MKV), so the
+    delivered samples are the source's own samples and a true offset measures as itself."""
+    clip.run(["-f", "lavfi", "-i", f"testsrc2=size=160x90:rate={rate}:duration={sec}",
+              "-i", str(wav), "-map", "0:v", "-map", "1:a",
+              "-pix_fmt", "yuv420p", "-c:v", "libx264", "-c:a", "pcm_s16le", str(path)])
+    return path
+
+
+@needs_ffmpeg
+class ClipsAudiocheck(unittest.TestCase):
+    """Issue #1089: the Video B audiocheck, ported — a delivered file's soundtrack measured
+    against the source it was laid from, on the delivered file itself."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls._tmp = tempfile.TemporaryDirectory()
+        d = Path(cls._tmp.name)
+        cls.dir = d
+        cls.source = make_score(d / "source.wav")
+        cls.good = mux_score(d / "good.mkv", cls.source)
+        cls.shifted = mux_score(d / "shifted.mkv", make_score(d / "shifted.wav", shift=0.120))
+        cls.hole = mux_score(d / "hole.mkv", make_score(d / "hole.wav", hole=(1.0, 1.5)))
+        cls.nofade = mux_score(d / "nofade.mkv", make_score(d / "nofade.wav", fade=False))
+        cls.alien = mux_score(d / "alien.mkv", make_score(d / "alien.wav", alien=True))
+
+    @classmethod
+    def tearDownClass(cls):
+        cls._tmp.cleanup()
+
+    def test_a_correctly_muxed_file_passes_at_zero_offset(self):
+        res = edit.audiocheck(self.good, self.source, (3.2, 4.1), frame=103, fade=2.0)
+        self.assertTrue(res["ok"], res["problems"])
+        self.assertAlmostEqual(res["offset"]["ms"], 0.0, delta=2.0)
+        self.assertGreater(res["offset"]["ncc"], 0.9)
+        self.assertEqual(res["attack"]["peak_frame"], 103)
+        self.assertEqual(res["rms"]["dropouts"], [])
+        self.assertLess(res["fade"]["slope_per_sec"], 0)
+
+    def test_the_coincidence_can_be_claimed_by_time(self):
+        res = edit.audiocheck(self.good, self.source, (3.2, 4.1), at=3.45)
+        self.assertTrue(res["ok"], res["problems"])
+        self.assertEqual(res["attack"]["claimed_frame"], 103)
+
+    def test_a_planted_offset_is_measured_and_fails_the_claim(self):
+        res = edit.audiocheck(self.shifted, self.source, (3.2, 4.1), fade=2.0)
+        self.assertFalse(res["ok"])
+        self.assertAlmostEqual(res["offset"]["ms"], 120.0, delta=4.0)
+        self.assertTrue(any("from where the template says it belongs" in p for p in res["problems"]), res["problems"])
+
+    def test_a_dropout_is_named(self):
+        res = edit.audiocheck(self.hole, self.source, (3.2, 4.1), frame=103, fade=2.0)
+        self.assertFalse(res["ok"])
+        self.assertEqual(res["rms"]["dropouts"], [1.0])
+        self.assertTrue(any("dropout" in p for p in res["problems"]), res["problems"])
+
+    def test_an_unfallen_fade_is_named(self):
+        # The claimed fade spans 4.5–6.0 s, where the score is the plain tone throughout:
+        # a fade claim over a stretch that never falls must fail.
+        res = edit.audiocheck(self.nofade, self.source, (3.2, 4.1), fade=1.5)
+        self.assertFalse(res["ok"])
+        self.assertTrue(any("do not fade" in p for p in res["problems"]), res["problems"])
+
+    def test_a_template_that_is_not_there_is_named_not_measured(self):
+        res = edit.audiocheck(self.alien, self.source, (3.2, 4.1))
+        self.assertFalse(res["ok"])
+        self.assertTrue(any("was not found" in p for p in res["problems"]), res["problems"])
+
+    def test_a_file_with_no_audio_is_refused_by_name(self):
+        silent = make_clip(self.dir / "silent.mp4")
+        with self.assertRaises(clip.ClipError) as cm:
+            edit.audiocheck(silent, self.source, (3.2, 4.1))
+        self.assertIn("no audio stream", str(cm.exception))
+
+    def test_the_cli_surfaces_it(self):
+        o, _ = cli("audiocheck", str(self.good), str(self.source), "--template", "3.2,4.1",
+                   "--frame", "103", "--fade", "2", "--json")
+        self.assertTrue(json.loads(o)["ok"])
+        cli("audiocheck", str(self.shifted), str(self.source), "--template", "3.2,4.1",
+            "--fade", "2", "--json", expect=1)
+        cli("audiocheck", str(make_clip(self.dir / "silent2.mp4")), str(self.source),
+            "--template", "3.2,4.1", "--json", expect=2)
+
+
 class WithoutFFmpeg(unittest.TestCase):
     def test_a_plain_message_and_exit_3(self):
         code = "import sys\nfrom depthdriver.cli.main import main\nsys.exit(main(sys.argv[1:]))\n"
@@ -711,6 +823,120 @@ class SeqExtract(unittest.TestCase):
         self.assert_frame_is(self.dir / "cli-out" / "frame-0030.png", 30)
         cli("seqextract", str(joined), "500", "--json", expect=2)
         cli("seqextract", str(joined), "soon", expect=2)
+
+
+GOLD = (255, 210, 63)  # the banner's colour class, calibrated the way FIX-RECORD.md records: a target colour, a tolerance, a band
+SIG_BG = (24, 24, 32)  # a background far from the signature on every channel
+
+
+def make_signature_clip(path: Path, frames_dir: Path, total: int, present=(), strays=()) -> Path:
+    """A lossless clip whose frames are a flat background, with the signature drawn into the frames
+    named in `present` (a 40x10 block at (60, 10): 400 pixels) and into the frames named in
+    `strays` (three 4x4 blocks: 48 pixels). The blocks are 4x4 or larger because the decoded
+    counts must be the drawn counts, exactly: measured here, a 2x2 or 4x2 mark's blue channel
+    drifts more than the tolerance through the codec's chroma filtering, while a 4x4 block's
+    counts come back exact."""
+    frames_dir.mkdir(parents=True, exist_ok=True)
+    for k in range(total):
+        im = Image.new("RGB", (160, 90), SIG_BG)
+        px = im.load()
+        if k in present:
+            for y in range(10, 20):
+                for x in range(60, 100):
+                    px[x, y] = GOLD
+        if k in strays:
+            for bx in (0, 8, 16):
+                for y in range(80, 84):
+                    for x in range(bx, bx + 4):
+                        px[x, y] = GOLD
+        im.save(frames_dir / f"f{k:03d}.png")
+    clip.run(["-framerate", "12", "-i", str(frames_dir / "f%03d.png"),
+              "-c:v", "libx264", "-qp", "0", "-pix_fmt", "yuv420p", str(path)])
+    return path
+
+
+@needs_ffmpeg
+class SigScan(unittest.TestCase):
+    """dd clip sigscan (issue #1088): a colour signature counted in every frame — the Video B
+    method from FIX-RECORD.md, where the banner was bounded to session frames 549-613 and the
+    shipped trailer's proof was a maximum of 0 across every frame."""
+
+    def setUp(self):
+        self._tmp = tempfile.TemporaryDirectory()
+        self.dir = Path(self._tmp.name)
+
+    def tearDown(self):
+        self._tmp.cleanup()
+
+    def test_a_signature_in_a_known_range_reports_exactly_that_range(self):
+        src = make_signature_clip(self.dir / "sig.mp4", self.dir / "fs", 30, present=range(10, 20))
+        res = edit.sigscan(src, GOLD)
+        self.assertEqual(res["frames"], 30)
+        self.assertEqual(res["counts"], [0] * 10 + [400] * 10 + [0] * 10)
+        self.assertFalse(res["clean"])
+        self.assertEqual(res["max"], 400)
+        self.assertEqual(res["max_frame"], 10)
+        self.assertEqual(len(res["present"]), 1, res)
+        run = res["present"][0]
+        self.assertEqual((run["from"], run["to"], run["peak"], run["peak_frame"]), (10, 19, 400, 10))
+        self.assertIn("frames 10–19", res["note"])
+
+    def test_a_clean_clip_reports_clean_with_a_zero_max(self):
+        # The shipped-trailer proof: every frame scanned, the highest count anywhere is 0.
+        src = make_signature_clip(self.dir / "clean.mp4", self.dir / "fc", 24)
+        res = edit.sigscan(src, GOLD)
+        self.assertTrue(res["clean"], res)
+        self.assertEqual(res["max"], 0)
+        self.assertEqual(res["present"], [])
+        self.assertEqual(res["counts"], [0] * 24)
+        self.assertIn("clean:", res["note"])
+
+    def test_a_single_frame_flash_is_caught(self):
+        # The scan is every frame, not a sampling: a signature that exists for exactly one frame
+        # of twenty is present in the report, in that frame.
+        src = make_signature_clip(self.dir / "flash.mp4", self.dir / "ff", 20, present=(7,))
+        res = edit.sigscan(src, GOLD)
+        self.assertFalse(res["clean"])
+        self.assertEqual([(r["from"], r["to"]) for r in res["present"]], [(7, 7)])
+        self.assertEqual(res["counts"][7], 400)
+        self.assertEqual(sum(res["counts"]), 400)
+
+    def test_the_floor_decides_what_counts_as_present(self):
+        # A few stray signature pixels are noise the calibration sets a floor against: under the
+        # floor the clip reads clean, and the maximum is still reported honestly either way.
+        src = make_signature_clip(self.dir / "stray.mp4", self.dir / "ft", 16, strays=(5,))
+        res = edit.sigscan(src, GOLD)
+        self.assertFalse(res["clean"])
+        self.assertEqual(res["max"], 48)
+        self.assertEqual([(r["from"], r["to"]) for r in res["present"]], [(5, 5)])
+        floored = edit.sigscan(src, GOLD, floor=64)
+        self.assertTrue(floored["clean"], floored)
+        self.assertEqual(floored["max"], 48)
+        self.assertEqual(floored["present"], [])
+
+    def test_a_box_restricts_the_count_to_the_band(self):
+        # The production detector counted its band (the banner's top-centre strip), not the whole
+        # frame: a signature outside the box is not counted, and inside it, it is.
+        src = make_signature_clip(self.dir / "band.mp4", self.dir / "fb", 10, present=range(10))
+        bottom = edit.sigscan(src, GOLD, box=edit.parse_box("0,45,160,45", 160, 90))
+        self.assertTrue(bottom["clean"], bottom)
+        self.assertEqual(bottom["box"], [0, 45, 160, 45])
+        top = edit.sigscan(src, GOLD, box=edit.parse_box("0,0,160,45", 160, 90))
+        self.assertFalse(top["clean"])
+        self.assertEqual([(r["from"], r["to"]) for r in top["present"]], [(0, 9)])
+
+    def test_the_cli_fails_the_check_when_the_signature_is_present(self):
+        src = make_signature_clip(self.dir / "cli.mp4", self.dir / "fl", 30, present=range(10, 20))
+        text, _ = cli("sigscan", str(src), "--near", "#ffd23f", "--json", expect=1)
+        got = json.loads(text)
+        self.assertFalse(got["clean"])
+        self.assertEqual(got["max"], 400)
+        self.assertEqual([(r["from"], r["to"]) for r in got["present"]], [(10, 19)])
+        text, _ = cli("sigscan", str(src), "--near", "#ffd23f", "--floor", "500", "--json")
+        self.assertTrue(json.loads(text)["clean"])
+        clean = make_signature_clip(self.dir / "cli-clean.mp4", self.dir / "flc", 12)
+        text, _ = cli("sigscan", str(clean), "--near", "#ffd23f", "--json")
+        self.assertTrue(json.loads(text)["clean"])
 
 
 if __name__ == "__main__":
