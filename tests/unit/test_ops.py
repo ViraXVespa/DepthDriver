@@ -304,6 +304,21 @@ class Prepare(GameCase):
         with self.assertRaises(chains.OpError):
             chains.expand([{"preset": "bad"}], chains.presets_for(g), ops)
 
+    def test_used_by_counts_filter_presets(self):
+        self.write("depthdriver/style/filters.yaml", """\
+            schema: dd.filters/1
+            presets:
+              mine:
+                ops: [{op: sobel}]
+              wrapped:
+                ops: [{preset: edges}]
+            """)
+        from depthdriver.ops import cli as ops_cli
+        g = self.game()
+        self.assertIn("filter preset mine", ops_cli._used_by("sobel", g))
+        self.assertIn("filter preset edges", ops_cli._used_by("canny", g))
+        self.assertIn("filter preset wrapped", ops_cli._used_by("canny", g))
+
     def test_the_checks_schema_takes_prepare(self):
         doc = yaml.safe_load((self.root / "depthdriver/style/checks.yaml").read_text(encoding="utf-8"))
         self.assertEqual(validate(doc, "checks"), [])
@@ -388,6 +403,8 @@ class OpsCommand(GameCase):
         self.assertGreaterEqual(doc["count"], 49)
         doc = json.loads(cli("ops", "show", "canny", "--json"))
         self.assertIn("low", [s["name"] for s in doc["settings"]])
+        for pid in ("edges", "edges-fine", "edges-coarse", "edges-over"):
+            self.assertIn(f"filter preset {pid}", doc["used_by"])
         cli("ops", "show", "nope", expect=2)
         self.assertIn("edges", [p["id"] for p in json.loads(cli("ops", "presets", "--json"))["presets"]])
         doc = json.loads(cli("ops", "check", "--game", str(self.root), "--json"))
