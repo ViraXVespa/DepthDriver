@@ -197,8 +197,8 @@ def _majority_vote(ctx, im, to, block):
     return flatfinish.majority_downscale(im, to=to, block=block)
 
 
-@op("clean-lone", "Clean lone pixels", "Repaint lone pixels (surrounded by one other colour) with that colour, sparing high-contrast pixels, which are detail. No model is used.", G, [
-    P("spare_contrast", "float", 90.0, "weighted-RGB distance at or over which a lone pixel is spared as detail")], cli="dd img clean-lone")
+@op("clean-lone", "Clean lone pixels", "Repaint lone pixels (surrounded by one other colour) with that colour, sparing high-contrast pixels in worked spots, which are detail; a lone pixel interrupting a flat field is repainted whatever its contrast. No model is used.", G, [
+    P("spare_contrast", "float", 90.0, "weighted-RGB distance at or over which a lone pixel in a worked spot is spared as detail")], cli="dd img clean-lone")
 def _clean_lone(ctx, im, spare_contrast):
     from depthdriver.imaging import flatfinish
     out, n = flatfinish.clean_lone_pixels(im, spare_contrast=spare_contrast)
