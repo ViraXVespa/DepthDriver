@@ -18,7 +18,7 @@ from pathlib import Path
 from urllib.parse import urlparse
 
 from depthdriver import shared
-from depthdriver.config.host import host_path, load_host, update_host, who
+from depthdriver.config.host import load_host, who
 from depthdriver.config.load import Game
 from depthdriver.core import buildlist, catalog, chain, flow, profiles, roadmap
 from depthdriver.core.backends import db_path_for
@@ -44,6 +44,7 @@ from depthdriver.studio.server_status import ServerStatusMixin
 from depthdriver.studio.reference import ReferenceMixin
 from depthdriver.studio.paths import PathsMixin
 from depthdriver.studio.info import InfoMixin
+from depthdriver.studio.recording import RecordingMixin
 
 UI_KEY = "studio"
 
@@ -154,7 +155,7 @@ def commands(game: Game) -> dict[str, dict]:
     return out
 
 
-class Backend(BenchmarksMixin, FeedbackMixin, RecipesMixin, ScenariosMixin, SubjectsMixin, MarksMixin, StepsMixin, ReferencesMixin, IngestMixin, JobsMixin, StillsMixin, PanelsMixin, TilesMixin, PictureChecksMixin, ServerStatusMixin, ReferenceMixin, PathsMixin, InfoMixin):
+class Backend(BenchmarksMixin, FeedbackMixin, RecipesMixin, ScenariosMixin, SubjectsMixin, MarksMixin, StepsMixin, ReferencesMixin, IngestMixin, JobsMixin, StillsMixin, PanelsMixin, TilesMixin, PictureChecksMixin, ServerStatusMixin, ReferenceMixin, PathsMixin, InfoMixin, RecordingMixin):
     simulated = False
 
     def __init__(self, game: Game) -> None:
@@ -173,22 +174,6 @@ class Backend(BenchmarksMixin, FeedbackMixin, RecipesMixin, ScenariosMixin, Subj
 
     def _layout(self) -> Layout:
         return Layout.real(self.game)
-
-    # ---- who is recording -----------------------------------------------------------
-    def set_me(self, body: dict) -> dict:
-        """Record the person's name in the host file's [me] name, through the
-        shared writer (`host.update_host`, the one `dd setup` uses), so the
-        studio, the CLI and the MCP server all read the same name. The studio
-        asks for this at the first action that would otherwise record a mark,
-        note or report with no name on it — never silently."""
-        name = str(body.get("name") or "").strip()
-        if not name:
-            raise ApiError(400, "A name is needed — even a short one will do.")
-        if len(name) > 60:
-            raise ApiError(400, "That name is too long — 60 characters at most.")
-        update_host(host_path(), {("me", "name"): name})
-        self.host = load_host()
-        return {"me": who(self.host)}
 
     # ---- smoke ------------------------------------------------------------------
     def _smoke_doc(self) -> dict:
