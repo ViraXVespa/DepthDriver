@@ -45,7 +45,7 @@ Two recorded calls (issue #590):
 | Bench | `depthdriver/bench/__init__.py` + `artifacts.py`, `cli.py`, `measure.py`, `report.py`, `runner.py`, `store.py`, `suite.py` — dd bench: the smoke cases repeated with fixed seeds and scored per model setup |
 | Golden live runs | `depthdriver/golden/__init__.py` + `cli.py`, `report.py`, `runner.py`, `store.py`, `suite.py` — the curated archive of real runs CI checks practice mode against |
 | Sizes | `depthdriver/sizes/__init__.py` + `cli.py`, `measure.py`, `report.py`, `runner.py`, `store.py`, `suite.py` — dd sizes: the size-configuration evidence suite |
-| Game data | `depthdriver/data/__init__.py` + `changelog.py`, `cli.py`, `dataset.py`, `progression.py`, `suggest.py`, `refs.py` — facets, tags and typed links on subject records; the game-data store layer |
+| Game data | `depthdriver/data/__init__.py` + `changelog.py`, `cli.py`, `dataset.py`, `progression.py`, `suggest.py`, `refs.py`, `travel.py` — facets, tags and typed links on subject records; the game-data store layer |
 | MCP server | `depthdriver/mcp/__init__.py` + `cli.py`, `evals.py`, `server.py` — dd mcp: the agent tooling surface and its evals |
 | Setup | `depthdriver/setup/__init__.py` + `cli.py`, `core.py` — dd setup: first-run machine setup — hardware poll, profile pick, model downloads |
 | Mesh | `depthdriver/mesh/__init__.py` + `cli.py`, `glb.py`, `preview.py`, `corroborate.py` — the .glb reader, the one-body check behind dd mesh, the preview-grade copy maker the studio viewer reads, and the corroboration measurements that settle a mesh review's defect claims against the mesh itself |

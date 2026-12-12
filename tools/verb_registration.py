@@ -96,6 +96,14 @@ _STUDIO_NONE = "no studio page calls this verb; no /data route registers it"
 # Every measured absence must appear here, and every entry must name a
 # measured absence: the check fails on either direction of mismatch.
 EXEMPTIONS: dict[tuple[str, str], str] = {
+    # Studio-absent: cross-project portability is a data operation between
+    # stores; the studio serves one game's pages, not travel between them.
+    ("export_subject", "studio"): "subject travel moves a subject between "
+                                "projects; the studio serves one game's "
+                                "pages, not portability between them",
+    ("import_subject", "studio"): "subject travel moves a subject between "
+                                "projects; the studio serves one game's "
+                                "pages, not portability between them",
     # CLI-only: host operations on the local store and the user's git.
     ("migrate_store", "mcp"): "a host operation on the local store files; "
                               "the MCP surface serves data verbs to agents, "
