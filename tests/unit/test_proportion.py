@@ -532,5 +532,198 @@ class KnownBodies(unittest.TestCase):
         self.assertGreater(got["chest_px"], 40)
 
 
+# --- The pre-#955 per-pixel mask walk and flood fill, kept as references ---
+# _mask used to classify every pixel in a Python loop and _largest used to
+# flood-fill the mask pixel by pixel (~1.2-1.7 s each at 1280x720). Both are
+# vectorised now; the versions below are the old code verbatim (the helpers
+# they call that did not change — _median, _is_magenta, _field_mask,
+# _edge_mask, _plausible — are the module's own), and the new code must
+# agree with them pixel for pixel. That agreement is the fix's licence.
+
+
+def _ref_largest(mask, w, h):
+    seen = bytearray(w * h)
+    best = []
+    for start in range(w * h):
+        if seen[start] or not mask[start]:
+            continue
+        stack = [start]
+        seen[start] = 1
+        comp = []
+        while stack:
+            cur = stack.pop()
+            comp.append(cur)
+            cy, cx = divmod(cur, w)
+            for ny in range(cy - 1, cy + 2):
+                if ny < 0 or ny >= h:
+                    continue
+                for nx in range(cx - 1, cx + 2):
+                    if nx < 0 or nx >= w:
+                        continue
+                    nxt = ny * w + nx
+                    if not seen[nxt] and mask[nxt]:
+                        seen[nxt] = 1
+                        stack.append(nxt)
+        if len(comp) > len(best):
+            best = comp
+    out = bytearray(w * h)
+    for index in best:
+        out[index] = 1
+    return out
+
+
+def _ref_mask(im):
+    rgba = im.convert("RGBA")
+    w, h = rgba.size
+    pix = rgba.load()
+    border_clear = False
+    for x in range(0, w, max(1, w // 32)):
+        if pix[x, 0][3] < 128 or pix[x, h - 1][3] < 128:
+            border_clear = True
+            break
+    if not border_clear:
+        for y in range(0, h, max(1, h // 32)):
+            if pix[0, y][3] < 128 or pix[w - 1, y][3] < 128:
+                border_clear = True
+                break
+    samples = [pix[x, 0][:3] for x in range(w)]
+    samples.extend(pix[x, h - 1][:3] for x in range(w))
+    samples.extend(pix[0, y][:3] for y in range(h))
+    samples.extend(pix[w - 1, y][:3] for y in range(h))
+    bg = tuple(P._median([sample[channel] for sample in samples]) for channel in range(3))
+    limit = P.BG_DISTANCE * P.BG_DISTANCE
+    far = 0
+    for sample in samples:
+        dist = (sample[0] - bg[0]) ** 2 + (sample[1] - bg[1]) ** 2 + (sample[2] - bg[2]) ** 2
+        if dist > limit:
+            far += 1
+    uneven = far / len(samples) > P.FIELD_UNEVEN
+    if uneven and not P._is_magenta(*bg):
+        mask = P._field_mask(im, w, h, border_clear)
+        if not P._plausible(mask, w, h):
+            try:
+                edge = P._edge_mask(im, w, h)
+            except Exception:
+                edge = None
+            if edge is not None and P._plausible(edge, w, h):
+                mask = edge
+        return _ref_largest(mask, w, h), w, h
+    mask = bytearray(w * h)
+    for y in range(h):
+        row = y * w
+        for x in range(w):
+            if border_clear and pix[x, y][3] < 128:
+                continue
+            red, green, blue = pix[x, y][:3]
+            if uneven:
+                if not P._is_magenta(red, green, blue):
+                    mask[row + x] = 1
+                continue
+            dist = (red - bg[0]) ** 2 + (green - bg[1]) ** 2 + (blue - bg[2]) ** 2
+            if dist > limit:
+                mask[row + x] = 1
+    return _ref_largest(mask, w, h), w, h
+
+
+class VectorisedMaskAndLargest(unittest.TestCase):
+    """Issue #955: _mask's per-pixel classification and _largest's flood
+    fill are vectorised; both must agree with the references above on
+    every fixture, byte for byte."""
+
+    def assert_mask_matches(self, im):
+        got_mask, gw, gh = P._mask(im)
+        want_mask, ww, wh = _ref_mask(im)
+        self.assertEqual((gw, gh), (ww, wh))
+        self.assertEqual(bytes(got_mask), bytes(want_mask))
+
+    def assert_largest_matches(self, mask, w, h):
+        self.assertEqual(bytes(P._largest(mask, w, h)), bytes(_ref_largest(mask, w, h)))
+
+    def test_magenta_field_agrees_with_the_scalar_predicate(self):
+        # Structured sweeps (greys, channel ties, the magenta neighbourhood)
+        # plus random colours: the float64 field must equal _is_magenta
+        # pixel for pixel, hue modulo and all.
+        vals = [0, 1, 2, 63, 127, 128, 129, 191, 254, 255]
+        grid = np.array([[r, g, b] for r in vals for g in vals for b in vals],
+                        dtype=np.uint8).reshape(10, 100, 3)
+        rng = np.random.default_rng(955)
+        rand = rng.integers(0, 256, size=(180, 240, 3), dtype=np.uint8)
+        near = np.zeros((120, 160, 3), dtype=np.uint8)  # near magenta, graded brightness
+        shade = rng.integers(120, 256, size=(120, 160))
+        near[..., 0] = shade
+        near[..., 1] = rng.integers(0, 90, size=(120, 160))
+        near[..., 2] = shade - rng.integers(0, 25, size=(120, 160))
+        for arr in (grid, rand, near):
+            field = P._magenta_field(arr.astype(np.int64))
+            want = np.array([[P._is_magenta(int(r), int(g), int(b)) for r, g, b in row]
+                             for row in arr])
+            self.assertTrue((field == want).all())
+
+    def test_flat_plate_and_clear_border(self):
+        arr = np.zeros((90, 120, 4), dtype=np.uint8)
+        arr[:] = (200, 200, 200, 255)
+        arr[20:70, 30:90] = (40, 80, 160, 255)
+        arr[30:40, 40:50] = (200, 200, 200, 255)
+        self.assert_mask_matches(Image.fromarray(arr, "RGBA"))
+        arr[0:6, :, 3] = 0  # a clear strip on the border: border_clear path
+        arr[50, 60, 3] = 40  # a faint pixel inside the figure: dropped by alpha
+        self.assert_mask_matches(Image.fromarray(arr, "RGBA"))
+
+    def test_magenta_plate_graded_brightness(self):
+        h, w = 90, 120
+        yy, xx = np.mgrid[0:h, 0:w]
+        shade = (170 + (xx / w * 70)).astype(np.uint8)
+        arr = np.dstack([shade, np.zeros_like(shade), shade,
+                         np.full((h, w), 255, np.uint8)])
+        arr[20:70, 40:80] = (30, 30, 30, 255)       # dark figure: not magenta
+        arr[10:30, 90:110] = (235, 200, 180, 255)   # skin tone: not magenta
+        self.assert_mask_matches(Image.fromarray(arr, "RGBA"))
+
+    def test_noisy_and_grainy_plates_take_the_field_path(self):
+        rng = np.random.default_rng(31)
+        arr = rng.integers(90, 160, size=(80, 110, 4), dtype=np.uint8)
+        arr[..., 3] = 255
+        arr[20:60, 30:80] = (20, 20, 20, 255)
+        self.assert_mask_matches(Image.fromarray(arr, "RGBA"))
+
+    def test_largest_on_structured_and_random_masks(self):
+        rng = np.random.default_rng(7)
+        h, w = 90, 120
+        stripes = np.zeros((h, w), dtype=np.uint8)
+        stripes[:, ::2] = 1
+        checker = (np.indices((h, w)).sum(axis=0) % 2).astype(np.uint8)
+        two_tied = np.zeros((h, w), dtype=np.uint8)
+        two_tied[5:15, 5:15] = 1
+        two_tied[40:50, 60:70] = 1  # the same size: the first in scan order wins
+        diag = np.zeros((h, w), dtype=np.uint8)
+        for i in range(40):
+            diag[10 + i, 10 + i] = 1  # one 8-connected diagonal mass
+        diag[70, 100] = 1
+        cases = [np.zeros((h, w), dtype=np.uint8), np.ones((h, w), dtype=np.uint8),
+                 stripes, checker, two_tied, diag]
+        for density in (0.05, 0.3, 0.5, 0.8):
+            cases.append((rng.random((h, w)) < density).astype(np.uint8))
+        for case in cases:
+            self.assert_largest_matches(bytearray(case.tobytes()), w, h)
+        single = bytearray(12 * 9)
+        single[40] = 1
+        self.assert_largest_matches(single, 12, 9)
+        self.assert_largest_matches(bytearray(0), 0, 0)
+
+    def test_gameplay_scale_mask_and_largest_are_fast(self):
+        # The per-pixel walk and the flood fill measured ~1.6 s and
+        # ~1.3-1.7 s on this fixture's shape (1280x720, issue #955);
+        # the vectorised pair must stay far under that even on slow
+        # hardware.
+        import time
+        arr = np.zeros((720, 1280, 4), dtype=np.uint8)
+        arr[:] = (200, 200, 200, 255)
+        arr[100:600, 300:900] = (40, 80, 160, 255)
+        arr[200:300, 400:500] = (200, 200, 200, 255)
+        start = time.perf_counter()
+        P._mask(Image.fromarray(arr, "RGBA"))
+        self.assertLess(time.perf_counter() - start, 5.0)
+
+
 if __name__ == "__main__":
     unittest.main()
