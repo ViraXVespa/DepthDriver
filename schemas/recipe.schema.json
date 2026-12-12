@@ -45,7 +45,42 @@
             "type": "string"
           },
           {
-            "type": "object"
+            "type": "object",
+            "anyOf": [
+              {
+                "required": [
+                  "preset"
+                ],
+                "properties": {
+                  "name": {
+                    "type": "string"
+                  },
+                  "preset": {
+                    "type": "string"
+                  },
+                  "set": {
+                    "type": "object"
+                  }
+                },
+                "additionalProperties": false
+              },
+              {
+                "required": [
+                  "ops"
+                ],
+                "properties": {
+                  "name": {
+                    "type": "string"
+                  },
+                  "ops": {
+                    "type": "array",
+                    "items": {
+                      "type": "object"
+                    }
+                  }
+                }
+              }
+            ]
           }
         ]
       }

@@ -1005,6 +1005,37 @@ class FacetKindSchema(unittest.TestCase):
         self.assertTrue(any("kind" in p and "map" in p for p in problems), problems)
 
 
+class PrepareShapes(unittest.TestCase):
+    """Prepare items in the checks and recipe schemas: the object form
+    is one of the two shapes view_chain reads — {preset, set, name} or
+    {name, ops: [...]} — not any object at all (issue #1416)."""
+
+    GOOD = ["edges", {"preset": "edges"},
+            {"preset": "edges", "set": {"low": 20}, "name": "edges-loose"},
+            {"name": "v", "ops": [{"op": "key"}]}, {"ops": []}]
+    BAD = [{"preset": 3}, {"ops": "x"}, {}, {"name": "v"},
+           {"preset": "edges", "bogus": 1}, 42]
+
+    def _errors(self, name, doc, prepare):
+        import copy
+
+        doc = copy.deepcopy(doc)
+        if name == "recipe":
+            doc["prepare"] = prepare
+        else:
+            doc["roles"]["r"]["prepare"] = prepare
+        return [e for e in validate(doc, name) if "prepare" in e]
+
+    def test_both_schemas_hold_the_prepare_shape(self):
+        docs = {"recipe": {"schema": "dd.recipe/1", "prompt": "x"},
+                "checks": {"schema": "dd.checks/1", "roles": {"r": {}}}}
+        for name, doc in docs.items():
+            for good in self.GOOD:
+                self.assertEqual(self._errors(name, doc, [good]), [], (name, good))
+            for bad in self.BAD:
+                self.assertNotEqual(self._errors(name, doc, [bad]), [], (name, bad))
+
+
 class ShippedSchemaKeywords(unittest.TestCase):
     def test_no_shipped_schema_uses_the_removed_conditional_keywords(self):
         # The validator's if/then/else engine came out (issue #1420): no
