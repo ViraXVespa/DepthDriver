@@ -8,6 +8,13 @@ from pathlib import Path
 import bmesh
 import bpy
 
+try:
+    _here = Path(__file__).resolve().parent
+except NameError:  # Blender's script namespace may not carry __file__; the --python path is in argv
+    _here = Path(next(arg for arg in sys.argv if arg.endswith("pose.py"))).resolve().parent
+sys.path.insert(0, str(_here))
+import rig_math
+
 spec = json.loads(Path(sys.argv[sys.argv.index("--") + 1]).read_text(encoding="utf-8"))
 dest = Path(spec["dest"])
 dest.parent.mkdir(parents=True, exist_ok=True)
@@ -91,12 +98,12 @@ nodes = mat.node_tree.nodes
 links = mat.node_tree.links
 nodes.clear()
 bsdf = nodes.new("ShaderNodeBsdfPrincipled")
-# The posed blend wears the same lit clay as the capture render
-# (issue #486, Variant A): colour (0.72, 0.64, 0.55) and roughness
-# 0.92 are the prototype's, so the clip and the blend agree. The
-# capture script records why that clay replaced flat emission.
-bsdf.inputs["Base Color"].default_value = (0.72, 0.64, 0.55, 1.0)
-bsdf.inputs["Roughness"].default_value = 0.92
+# The posed blend wears the lit clay from rig_math — the same values
+# capture.py installs over every mesh's materials when it renders
+# (issue #486, Variant A), so previewing the blend shows the clip's
+# clay. The capture script records why that clay replaced flat emission.
+bsdf.inputs["Base Color"].default_value = (*rig_math.CLAY_COLOR, 1.0)
+bsdf.inputs["Roughness"].default_value = rig_math.CLAY_ROUGHNESS
 socket = nodes.new("ShaderNodeOutputMaterial")
 links.new(bsdf.outputs["BSDF"], socket.inputs["Surface"])
 obj.data.materials.append(mat)
