@@ -167,6 +167,21 @@ def check_controls(interval: float, diff_threshold, sample_step: float) -> None:
         raise ValueError("the sample step is the seconds between candidate frames: 0.1 to 10")
 
 
+def _frame_index(name: str) -> tuple[int, str]:
+    """The trailing integer in a frame file name, then the name.
+
+    `frame-10000.png` is sample 10000, after `frame-9999.png`. A name with
+    no digits sorts first, and equal numbers keep the name as a tie-break.
+    """
+    stem = Path(name).stem
+    digits = ""
+    for ch in reversed(stem):
+        if not ch.isdigit():
+            break
+        digits = ch + digits
+    return (int(digits) if digits else -1, name)
+
+
 def extract_frames(src: Path, out_dir: Path, *, interval: float = DEFAULT_INTERVAL,
                    diff_threshold: float | None = DEFAULT_DIFF,
                    sample_step: float = DEFAULT_SAMPLE_STEP) -> list[dict]:
@@ -207,7 +222,10 @@ def extract_frames(src: Path, out_dir: Path, *, interval: float = DEFAULT_INTERV
         kept: list[dict] = []
         last_thumb: Image.Image | None = None
         last_t = 0.0
-        for i, name in enumerate(sorted(names)):
+        # ffmpeg's frame-%04d pattern widens past four digits, and a raw
+        # string sort then puts frame-10000 before frame-9999. The index in
+        # the name is the sample's place in time.
+        for i, name in enumerate(sorted(names, key=_frame_index)):
             t = round(i * sample_step, 3)
             thumb = _thumb(Path(tmp) / name)
             change = None if last_thumb is None else round(_diff(thumb, last_thumb), 4)
