@@ -147,7 +147,7 @@ def run_units(modules: list[str]) -> list[str]:
             print(proc.stdout, end="", flush=True)
         if proc.stderr:
             print(proc.stderr, end="", flush=True)
-        ran = re.search(r"Ran (\d+) tests", proc.stderr or "")
+        ran = re.search(r"Ran (\d+) tests?", proc.stderr or "")
         count = f"{ran.group(1)} tests, " if ran else ""
         verdict = "ok" if proc.returncode == 0 else "FAILED"
         print(f"check_pr: module {module} — {count}{elapsed:.2f}s — {verdict}",
