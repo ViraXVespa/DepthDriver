@@ -4110,6 +4110,7 @@
       "sound": "Make a sound",
       "tile": "Make a seamless tile",
       "tune": "Auto-tune a picture",
+      "turnaround": "Make the turnaround sheet",
       "unfake": "Recover the real pixel grid",
       "variant": "Make a variant",
       "wang": "Make Wang tileset"
@@ -5494,6 +5495,22 @@
         "wired": true,
         "workflow_kind": "review"
       },
+      "turnaround": {
+        "about": "Makes the four body pictures in one request instead of four. The recipe's sheet words ask for a single square picture split into four cells, and the sheet is cut into its views \u2014 front, back, left, right \u2014 each registered as the subject's picture for that view. The recipes that declare a sheet can run it; smooth makes the same pictures as separate stills.",
+        "family": "image",
+        "gpu": true,
+        "id": "required",
+        "inputs": "the subject's body measures",
+        "label": "Make the turnaround sheet",
+        "makes": "still",
+        "port": "M5",
+        "prompt": true,
+        "recipe": false,
+        "subject": "required",
+        "takes": "none",
+        "wired": true,
+        "workflow_kind": "still"
+      },
       "unfake": {
         "about": "Rebuilds fake pixel art (off-grid, drifting, anti-aliased or JPEG-damaged) at its true native size, one real pixel per cell. No model is used.",
         "family": null,
@@ -5972,6 +5989,14 @@
           "port": "M4",
           "recipe": true,
           "setup": "qwen3-vl-int8",
+          "wired": true
+        },
+        "turnaround": {
+          "inputs": "the subject's body measures",
+          "label": "Make the turnaround sheet",
+          "port": "M5",
+          "recipe": false,
+          "setup": "klein-base-4b",
           "wired": true
         },
         "unfake": {
@@ -8977,6 +9002,15 @@
           },
           {
             "actions": [
+              "turnaround"
+            ],
+            "gives": "picture",
+            "id": "turnaround",
+            "label": "Make the turnaround sheet",
+            "takes": []
+          },
+          {
+            "actions": [
               "unfake"
             ],
             "gives": "picture",
@@ -10616,6 +10650,15 @@
             "takes": [
               "picture"
             ]
+          },
+          {
+            "actions": [
+              "turnaround"
+            ],
+            "gives": "picture",
+            "id": "turnaround",
+            "label": "Make the turnaround sheet",
+            "takes": []
           },
           {
             "actions": [
@@ -12365,6 +12408,15 @@
           },
           {
             "actions": [
+              "turnaround"
+            ],
+            "gives": "picture",
+            "id": "turnaround",
+            "label": "Make the turnaround sheet",
+            "takes": []
+          },
+          {
+            "actions": [
               "unfake"
             ],
             "gives": "picture",
@@ -13814,6 +13866,15 @@
             "takes": [
               "picture"
             ]
+          },
+          {
+            "actions": [
+              "turnaround"
+            ],
+            "gives": "picture",
+            "id": "turnaround",
+            "label": "Make the turnaround sheet",
+            "takes": []
           },
           {
             "actions": [
@@ -15712,6 +15773,26 @@
       },
       {
         "ask": null,
+        "case": null,
+        "entry": null,
+        "entry_current": false,
+        "expects_inputs": false,
+        "flagged": 0,
+        "id": "turnaround",
+        "known": null,
+        "label": "Make the turnaround sheet",
+        "notes": [],
+        "person_fail": null,
+        "proof_failed": false,
+        "purpose": "Makes the four body pictures in one request instead of four. The recipe's sheet words ask for a single square picture split into four cells, and the sheet is cut into its views \u2014 front, back, left, right \u2014 each registered as the subject's picture for that view. The recipes that declare a sheet can run it; smooth makes the same pictures as separate stills.",
+        "review": null,
+        "review_state": null,
+        "skip": null,
+        "state": "uncovered",
+        "vl_flagged": 0
+      },
+      {
+        "ask": null,
         "case": "action:unfake",
         "entry": null,
         "entry_current": false,
@@ -15879,7 +15960,8 @@
     },
     "counts": {
       "never": 73,
-      "skipped": 1
+      "skipped": 1,
+      "uncovered": 1
     },
     "covered": 0,
     "flagged": 0,
@@ -17278,7 +17360,7 @@
         "vl_flagged": 0
       }
     ],
-    "total": 74,
+    "total": 75,
     "unknown_sections": [],
     "vl_flagged": 0,
     "watcher": null,

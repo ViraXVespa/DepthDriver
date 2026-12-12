@@ -878,7 +878,7 @@ class Catalogs(unittest.TestCase):
                                 if buildlist.needs_of(s, "action", a) == "gpu"),
                          ["animate", "body", "correct", "cutout", "edit", "flatanim", "generate", "guide-redraw", "i2v", "icon",
                           "overlay", "preview", "preview-run", "reference", "review", "smooth", "sound", "tile", "tune",
-                          "variant", "wang"])
+                          "turnaround", "variant", "wang"])
         self.assertEqual(sorted(a for a, s in catalog.actions().items()
                                 if buildlist.needs_of(s, "action", a) == "none"),
                          ["export", "frame", "ingest", "keyframes", "lone-cleanup", "majority-vote", "material-maps", "mesh", "normal-map", "outline",
@@ -1032,7 +1032,7 @@ class Catalogs(unittest.TestCase):
         self.assertEqual(sorted(a for a, s in catalog.actions().items() if s.get("wired")),
                          ["animate", "body", "correct", "cutout", "edit", "export", "flatanim", "frame", "generate", "guide-redraw", "i2v", "icon", "ingest", "keyframes", "lone-cleanup", "majority-vote",
                           "material-maps", "mesh", "normal-map", "outline", "overlay", "palette-snap", "pixel", "preview", "preview-run", "proportion", "reference", "review",
-                          "rig", "shade-steps", "sheet", "smooth", "sound", "tile", "tune", "unfake", "variant", "wang"])
+                          "rig", "shade-steps", "sheet", "smooth", "sound", "tile", "tune", "turnaround", "unfake", "variant", "wang"])
 
     def test_every_action_kind_has_a_workflow(self):
         kinds = {w["kind"] for w in catalog.workflows()}
