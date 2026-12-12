@@ -111,6 +111,7 @@ prompts:
 - {prompt: "List the audio source material ingested into this game: each source's length, kind and integrated loudness", type: should, expect: [audio_sources]}
 - {prompt: "Show me one ingested audio source's whole record: its provenance, its loudness measures, its silence map and its speech spans", type: should, expect: [audio_source]}
 - {prompt: "Get the cited stretch of this ingested audio source at 1 minute 23 seconds, the stretch I can cite, with the speech and silence spans inside it", type: should, expect: [audio_span]}
+- {prompt: "Transcribe this ingested audio source: run its transcript step so its speech lands on the record as timestamped, citable segments", type: should, expect: [audio_transcribe]}
 # ---- should: the server itself --------------------------------------------
 - {prompt: "Which checkout is this MCP server running from, and has the checkout moved since the server started?", type: should, expect: [server_info]}
 - {prompt: "What version of DepthDriver is this server process, and which Python interpreter is it running under?", type: should, expect: [server_info]}
