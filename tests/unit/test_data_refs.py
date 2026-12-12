@@ -238,7 +238,17 @@ class VideoPool(RefsBase):
     carries kind: video on its entry, can be slotted and surfaces in
     the tree — and is never fed to a run, whose references are
     pictures: run_pool leaves it out the way it leaves out a
-    superseded picture."""
+    superseded picture.
+
+    Stage 1 of the fix (Vira's ruling: "Fix it properly — build the
+    consumption path, then test the benefit.") repairs the two harms
+    the remedy test demonstrated, replayed below as the A2 and A3
+    arms: a video in a slot filled it in the tree while the step
+    needing it still read blocked (false fill), and a video seated
+    over identity pictures superseded them, recorded a design change
+    and stamped the pool stale (supersession damage). Now a video
+    fills nothing — the tree's states and gap counts are computed on
+    current pictures only — and a video seating supersedes nothing."""
 
     def vid(self, name: str, body: bytes = b"a video, honestly") -> Path:
         return self.pic(name, body)
@@ -262,13 +272,70 @@ class VideoPool(RefsBase):
         self.assertNotIn("pool/", entry["path"])
         self.assertEqual(entry["kind"], "video")
 
+    def slot(self, tree, family, slot):
+        fam = next(f for f in tree["families"] if f["id"] == family)
+        return next(s for s in fam["slots"] if s["id"] == slot)
+
     def test_a_video_can_be_slotted_and_the_tree_shows_it(self):
         add_ref(self.store, "hero", "hero", self.vid("idle.mp4"), "identity", "front")
         tree = ref_tree(self.store, "hero", "hero")
-        identity = next(f for f in tree["families"] if f["id"] == "identity")
-        front = next(s for s in identity["slots"] if s["id"] == "front")
-        self.assertEqual(front["state"], "filled")
+        front = self.slot(tree, "identity", "front")
+        # The video is in the slot's entries, visible in the tree —
+        # but it fills nothing: front is a core slot and still a gap.
+        self.assertEqual([e["kind"] for e in front["entries"]], ["video"])
+        self.assertEqual(front["state"], "gap")
         self.assertEqual(tree["pool"][-1]["kind"], "video")
+
+    def test_a2_a_video_in_an_empty_core_slot_fills_nothing(self):
+        # Remedy-test arm A2, replayed: the MP4 placed in the empty
+        # core slot reported the slot filled and the core-gap count
+        # dropped to zero, while the step needing the clip still read
+        # blocked. After the fix the gap count does not move.
+        before = ref_tree(self.store, "hero", "hero")
+        add_ref(self.store, "hero", "hero", self.vid("idle.mp4"), "identity", "front")
+        after = ref_tree(self.store, "hero", "hero")
+        self.assertEqual(self.slot(after, "identity", "front")["state"], "gap")
+        self.assertEqual(after["counts"]["gaps"], before["counts"]["gaps"])
+        self.assertEqual(after["counts"]["filled"], before["counts"]["filled"])
+
+    def test_a3_a_video_seated_over_identity_pictures_supersedes_nothing(self):
+        # Remedy-test arm A3, replayed: the MP4 seated in the occupied
+        # identity/front slot superseded both front pictures, recorded
+        # a design change and stamped the remaining refs stale, so
+        # every later run lost the front identity references. After
+        # the fix the seating changes nothing a run can see.
+        add_ref(self.store, "hero", "hero", self.pic("front.png"), "identity", "front")
+        add_ref(self.store, "hero", "hero", self.pic("side.png"), "identity", "side")
+        fed_before = [e["name"] for e in run_pool(self.store, "hero", "hero")]
+        doc = add_ref(self.store, "hero", "hero", self.vid("idle.mp4"),
+                      "identity", "front")
+        pool = {e["path"].rsplit("/", 1)[-1]: e for e in doc["refs"]["pool"]}
+        self.assertNotIn("superseded", pool["front.png"])
+        self.assertNotIn("superseded", pool["idle.mp4"])
+        self.assertEqual(doc["refs"]["design_changes"], [])
+        self.assertFalse(any("predates_design" in e for e in pool.values()), pool)
+        self.assertEqual([e["name"] for e in run_pool(self.store, "hero", "hero")],
+                         fed_before)
+        tree = ref_tree(self.store, "hero", "hero")
+        self.assertEqual(self.slot(tree, "identity", "front")["state"], "filled")
+
+    def test_a_video_seating_supersedes_no_earlier_video_either(self):
+        add_ref(self.store, "hero", "hero", self.vid("idle.mp4"), "identity", "front")
+        doc = add_ref(self.store, "hero", "hero", self.vid("walk.mp4"),
+                      "identity", "front")
+        videos = [e for e in doc["refs"]["pool"] if e.get("kind") == "video"]
+        self.assertEqual(len(videos), 2)
+        self.assertFalse(any("superseded" in e for e in videos), videos)
+
+    def test_a_video_beside_a_picture_is_not_a_doubled_slot_problem(self):
+        # The pool check counts current pictures per slot: a current
+        # video beside the slot's picture is the record's shape since
+        # the supersession guard, not two fillings.
+        add_ref(self.store, "hero", "hero", self.pic("front.png"), "identity", "front")
+        add_ref(self.store, "hero", "hero", self.vid("idle.mp4"), "identity", "front")
+        problems = ref_pool_problems(self.store)
+        self.assertFalse(any("more than one current" in p for p in problems),
+                         problems)
 
     def test_a_video_is_never_fed_to_a_run(self):
         add_ref(self.store, "hero", "hero", self.pic("sheet.png"))
