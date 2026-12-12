@@ -589,6 +589,64 @@ class AttemptFeedback(unittest.TestCase):
             self.assertIsNone(attempt["feedback"])
 
 
+def _scenery_guide(size=SIZE):
+    """A production frame, not an extraction (Lane A, #1237): the
+    figure stands the canvas's full height in front of a bench band
+    that runs the whole width across the lower third — the
+    silhouette spans the frame top to bottom and carries a
+    horizontal band mass a lone figure does not have."""
+    im = Image.new("RGB", (size, size), BG)
+    d = ImageDraw.Draw(im)
+    d.rectangle([0, size - 86, size - 1, size - 1], fill=(110, 95, 80))
+    cx = size // 2
+    hw = 23
+    d.ellipse([cx - hw // 2, 0, cx + hw // 2, 48], fill=SKIN)
+    d.rectangle([cx - hw, 48, cx + hw, size - 103], fill=COAT)
+    lw = int(hw * 0.55)
+    d.rectangle([cx - lw, size - 103, cx - 4, size - 1], fill=DARK)
+    d.rectangle([cx + 4, size - 103, cx + lw, size - 1], fill=DARK)
+    return im
+
+
+class GuideIntake(unittest.TestCase):
+    """Issue #1237: the loop validates what it is handed, not only
+    what it makes — a guide carrying scenery is named at intake,
+    before a single generation is spent being measured against a
+    figure-plus-set-dressing mass."""
+
+    def test_a_scenery_guide_is_named_at_intake(self):
+        calls = []
+
+        def counting(guide, pose, seed):
+            calls.append(seed)
+            return guide.copy()
+
+        with self.assertRaises(ValueError) as caught:
+            keyset.generate_keyset(_poses(_scenery_guide()), master=_figure(),
+                                   generate=counting, seed=3)
+        text = str(caught.exception)
+        self.assertIn("pose 'pose 1'", text)
+        self.assertIn("not a figure-only extraction", text)
+        self.assertIn("spans the full frame height", text)
+        self.assertIn("horizontal band", text)
+        # Intake precedes generation: the boundary was never called,
+        # so no generation was spent on the scenery mass.
+        self.assertEqual(calls, [])
+
+    def test_every_scenery_guide_is_named_in_one_refusal(self):
+        with self.assertRaises(ValueError) as caught:
+            keyset.generate_keyset(_poses(_figure(), _scenery_guide()),
+                                   master=_figure(), generate=_echo, seed=3)
+        text = str(caught.exception)
+        self.assertIn("pose 'pose 2'", text)
+        self.assertNotIn("pose 'pose 1':", text)
+
+    def test_a_clean_guide_passes_intake_in_silence(self):
+        res = keyset.generate_keyset(_poses(_figure()), master=_figure(),
+                                     generate=_echo, seed=1)
+        self.assertTrue(res["ok"], res["message"])
+
+
 class Refusals(unittest.TestCase):
     def test_no_poses(self):
         with self.assertRaises(ValueError):
