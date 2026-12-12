@@ -975,6 +975,36 @@ class RefRulesTypeSchema(unittest.TestCase):
 
     def test_an_empty_when_is_accepted_until_1268(self):
         self.assertEqual(validate(self.doc([{"when": {}, "use": ["hero"]}]), "type"), [])
+
+
+class FacetKindSchema(unittest.TestCase):
+    """#1415: a facet is a list of words or an object of fields. The
+    store builds a list only when kind is "list" and an object
+    otherwise, and the studio names that default "object". The type
+    schema has to accept the word the studio already shows."""
+
+    def doc(self, facet):
+        return {"schema": "dd.type/1", "id": "hero",
+                "steps": [{"id": "look", "fields": []}],
+                "facets": [facet]}
+
+    def test_list_and_object_are_the_facet_kinds(self):
+        self.assertEqual(validate(self.doc({"id": "tags", "kind": "list"}), "type"), [])
+        self.assertEqual(validate(self.doc({
+            "id": "about", "kind": "object",
+            "fields": [{"key": "description", "label": "Description", "kind": "long"}],
+        }), "type"), [])
+        # Shipped types omit kind on an object facet. That stays valid.
+        self.assertEqual(validate(self.doc({
+            "id": "about",
+            "fields": [{"key": "description", "label": "Description", "kind": "long"}],
+        }), "type"), [])
+
+    def test_a_third_facet_kind_is_refused(self):
+        problems = validate(self.doc({"id": "about", "kind": "map"}), "type")
+        self.assertTrue(any("kind" in p and "map" in p for p in problems), problems)
+
+
 class ShippedSchemaKeywords(unittest.TestCase):
     def test_no_shipped_schema_uses_the_removed_conditional_keywords(self):
         # The validator's if/then/else engine came out (issue #1420): no
