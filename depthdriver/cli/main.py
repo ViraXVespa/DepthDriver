@@ -748,7 +748,7 @@ def build_parser() -> argparse.ArgumentParser:
     add_godot_parser(sub)
     from depthdriver.setup.cli import add_parser as add_setup_parser
     add_setup_parser(sub)
-    s = sub.add_parser("telemetry", help="opt-in anonymous telemetry: status, preview, send or drop pending reports")
+    s = sub.add_parser("telemetry", help="opt-in anonymous telemetry: status, preview, send, drop or test pending reports")
     s.add_argument("action", nargs="?", choices=["status", "preview", "send", "clear", "test"],
                    help="status (default), preview, send, clear, or test (send one marked test report)")
     s.set_defaults(fn=cmd_telemetry)
