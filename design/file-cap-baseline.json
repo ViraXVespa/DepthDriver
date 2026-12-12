@@ -1,7 +1,7 @@
 [
   {
     "path": "depthdriver/audio_ingest.py",
-    "bytes": 26231
+    "bytes": 25953
   },
   {
     "path": "depthdriver/bench/runner.py",
@@ -73,7 +73,7 @@
   },
   {
     "path": "depthdriver/data/__init__.py",
-    "bytes": 160705
+    "bytes": 160364
   },
   {
     "path": "depthdriver/data/cli.py",
@@ -89,7 +89,7 @@
   },
   {
     "path": "depthdriver/data/refs.py",
-    "bytes": 135464
+    "bytes": 135048
   },
   {
     "path": "depthdriver/drivers/animate.py",
@@ -109,7 +109,7 @@
   },
   {
     "path": "depthdriver/drivers/proportion.py",
-    "bytes": 47895
+    "bytes": 50831
   },
   {
     "path": "depthdriver/drivers/ref_fill.py",
@@ -177,7 +177,7 @@
   },
   {
     "path": "depthdriver/imaging/flatfinish.py",
-    "bytes": 16596
+    "bytes": 17320
   },
   {
     "path": "depthdriver/imaging/gridfix.py",
@@ -301,7 +301,7 @@
   },
   {
     "path": "depthdriver/smoke/cases.py",
-    "bytes": 168927
+    "bytes": 171030
   },
   {
     "path": "depthdriver/smoke/cli.py",
@@ -334,7 +334,7 @@
   },
   {
     "path": "depthdriver/smoke/review.py",
-    "bytes": 81607
+    "bytes": 82823
   },
   {
     "path": "depthdriver/smoke/runner.py",
@@ -350,7 +350,7 @@
   },
   {
     "path": "depthdriver/smoke/why.py",
-    "bytes": 12693
+    "bytes": 13044
   },
   {
     "path": "depthdriver/studio/api.py",
@@ -358,7 +358,7 @@
   },
   {
     "path": "depthdriver/studio/backend.py",
-    "bytes": 286497
+    "bytes": 236966
   },
   {
     "path": "depthdriver/studio/fakes.py",
@@ -377,8 +377,20 @@
     "bytes": 14976
   },
   {
+    "path": "depthdriver/studio/marks.py",
+    "bytes": 10188
+  },
+  {
     "path": "depthdriver/studio/sim.py",
-    "bytes": 46778
+    "bytes": 46333
+  },
+  {
+    "path": "depthdriver/studio/steps.py",
+    "bytes": 21049
+  },
+  {
+    "path": "depthdriver/studio/subjects.py",
+    "bytes": 12046
   },
   {
     "path": "depthdriver/style/packs.py",

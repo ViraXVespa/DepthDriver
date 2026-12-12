@@ -1,6 +1,7 @@
 """Shared test helpers: a fresh copy of the tiny fake game for each test."""
 from __future__ import annotations
 
+import atexit
 import os
 import shutil
 import tempfile
@@ -35,14 +36,36 @@ def repo_files(root: Path = REPO) -> list[Path]:
     return out
 
 
+# Temp roots fresh_game() has created and not yet seen cleaned up. Every
+# one is a throwaway copy of a fixture game: nothing needs it after the
+# test process exits, so a root a caller forgets to cleanup() is removed
+# at exit instead of leaking into /tmp (issue #1630: ~180 leaked dirs
+# standing from suite runs). cleanup() stays the early-removal path and
+# de-registers its root.
+_LIVE_ROOTS: set[Path] = set()
+_ATEXIT_HOOKED = False
+
+
+def _remove_live_roots() -> None:
+    for root in _LIVE_ROOTS:
+        shutil.rmtree(root, ignore_errors=True)
+    _LIVE_ROOTS.clear()
+
+
 def fresh_game(src: Path = MINIGAME) -> Path:
+    global _ATEXIT_HOOKED
     tmp = Path(tempfile.mkdtemp(prefix="dd-test-"))
+    if not _ATEXIT_HOOKED:
+        atexit.register(_remove_live_roots)
+        _ATEXIT_HOOKED = True
+    _LIVE_ROOTS.add(tmp)
     dest = tmp / src.name
     shutil.copytree(src, dest, ignore=shutil.ignore_patterns("wip"))
     return dest
 
 
 def cleanup(path: Path) -> None:
+    _LIVE_ROOTS.discard(path.parent)
     shutil.rmtree(path.parent, ignore_errors=True)
 
 
