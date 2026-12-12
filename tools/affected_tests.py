@@ -21,6 +21,20 @@ unmapped selects the whole suite: that is the safe default, and it is also
 what a change with no tests of its own gets (a brand-new module with no test
 yet must not pass by running nothing).
 
+The paths every PR carries are mapped, though (issue #859, finding 3,
+measured 2026-12-12 on twelve merged PRs): a changelog entry under
+changelog/unreleased/, a fingerprint record under
+tests/unit/smoke_fingerprints/, the generated demo and showcase
+surfaces, and data files under depthdriver/ (a workflow's YAML, the
+Godot testbed's project file) all used to fall into the unmapped
+default, so every sampled PR — 12 of 12 — selected the whole suite
+and affected mode saved nothing at all. They are mapped below to the
+tests that actually read them (or, for words and generated surfaces,
+to none: their freshness is the guards' and the always-run set's
+business). With them mapped, the sampled PRs select 8–67 of the 144
+modules; what still fans out is shared-core changes selecting their
+importers, which is the import graph telling the truth.
+
 The same diff answers a second question for the PR path: which of the
 cross-cutting guards this change can possibly stale (GUARD_INPUTS below,
 issue #894). The guards guard generated or restated surfaces — the roadmap
@@ -268,12 +282,21 @@ def needed_guards(files: list[str]) -> set[str]:
 
 def _importers(module: str) -> set[str]:
     """Unit test files whose source imports the given module, in any form:
-    `import a.b.c`, `from a.b.c import x`, or `from a.b import c`."""
+    `import a.b.c`, `from a.b.c import x`, or `from a.b import c` — and,
+    for a package, an import of any of its submodules (`from a.b.c
+    import x` is an import of a.b's code too: the package's __init__
+    runs and the submodule is part of its surface). The submodule forms
+    were invisible until issue #859's measurement: test_trigger_evals
+    imports depthdriver.mcp.evals, so no MCP change ever selected it,
+    despite the guard registry's comment claiming the mapping picked
+    it up."""
     out = set()
     parent, _, last = module.rpartition(".")
     patterns = [
         re.compile(rf"^\s*import\s+{re.escape(module)}\b", re.M),
         re.compile(rf"^\s*from\s+{re.escape(module)}\s+import\b", re.M),
+        re.compile(rf"^\s*import\s+{re.escape(module)}\.", re.M),
+        re.compile(rf"^\s*from\s+{re.escape(module)}\.[\w.]+\s+import\b", re.M),
     ]
     if parent:
         patterns.append(re.compile(
@@ -299,6 +322,9 @@ def select_tests(files: list[str]) -> set[str]:
             return all_test_modules()
         if f.startswith("tests/unit/test_") and f.endswith(".py"):
             selected.add("tests.unit." + Path(f).stem)
+        elif f.startswith("tests/unit/smoke_fingerprints/"):
+            # A fingerprint record: the smoke suite folds and pins them.
+            selected.add("tests.unit.test_smoke")
         elif f.startswith("tests/unit/"):
             return all_test_modules()
         elif f.startswith("tests/e2e/"):
@@ -328,14 +354,35 @@ def select_tests(files: list[str]) -> set[str]:
             selected.add("tests.unit.test_bricks")  # the grep test reads the design docs
             if f.endswith("mcp-server.md"):
                 selected.add("tests.unit.test_mcp_doc")  # the inventory guard reads that doc
+        elif f.startswith("depthdriver/"):
+            # A data file under the package that no branch above claimed
+            # (a workflow YAML, the Godot testbed's project file): the
+            # tests that import its package are the tests that read it.
+            # The package is the nearest enclosing directory that is one
+            # (holds __init__.py) — the testbed directory itself is a
+            # Godot project, not a Python package, and its tests import
+            # depthdriver.godot. An unimported package selects nothing
+            # here and the tail rule below keeps the safe default.
+            parts = Path(f).relative_to("depthdriver").parts[:-1]
+            pkg = "depthdriver"
+            for i in range(len(parts), 0, -1):
+                if (REPO / "depthdriver" / Path(*parts[:i]) / "__init__.py").is_file():
+                    pkg = "depthdriver." + ".".join(parts[:i])
+                    break
+            selected |= _importers(pkg)
         elif f.startswith("tools/"):
             candidate = UNIT_DIR / f"test_{Path(f).stem}.py"
             if candidate.is_file():
                 selected.add(f"tests.unit.test_{Path(f).stem}")
             else:
                 return all_test_modules()
-        elif f.startswith(("docs/", ".github/", "README.md", "CONTRIBUTING.md", "AGENTS.md")):
-            pass  # words only; the guards still run
+        elif f.startswith(("docs/", ".github/", "README.md", "CONTRIBUTING.md", "AGENTS.md",
+                            "changelog/", "demo/", "showcase/", ".gitignore")):
+            # Words and generated surfaces only; the guards still run.
+            # The changelog entries are judged by the changelog check,
+            # the demo by the always-run pages-demo test and its guard,
+            # the showcase by its guard — no unit test reads them.
+            pass
         else:
             return all_test_modules()
     if not selected and any(f.startswith(("depthdriver/", "tools/", "tests/unit/")) for f in files):

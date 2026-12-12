@@ -2,6 +2,7 @@ import importlib.util
 import subprocess
 import sys
 import unittest
+import unittest.mock
 from pathlib import Path
 
 from tests.helpers import REPO
@@ -191,6 +192,34 @@ class RunSteps(unittest.TestCase):
         failures, skipped = cp.run_steps(steps)
         self.assertEqual(failures, [init])
         self.assertEqual(skipped, [check, build])
+
+
+class RunUnits(unittest.TestCase):
+    """The per-module unit phase (issue #859, finding 3): every module
+    runs, every module is timed in the log, and a failure names its
+    module without stopping the modules after it."""
+
+    def _fake_run(self, outcomes):
+        def fake(cmd, **kwargs):
+            module = cmd[3]
+            rc, stderr = outcomes[module]
+            return subprocess.CompletedProcess(cmd, rc, stdout="", stderr=stderr)
+        return fake
+
+    def test_a_failing_module_is_named_and_the_rest_still_run(self):
+        outcomes = {
+            "tests.unit.test_ok": (0, "Ran 3 tests in 0.01s\n\nOK\n"),
+            "tests.unit.test_bad": (1, "Ran 5 tests in 0.02s\n\nFAILED (failures=1)\n"),
+            "tests.unit.test_after": (0, "Ran 1 test in 0.01s\n\nOK\n"),
+        }
+        with unittest.mock.patch.object(cp.subprocess, "run", self._fake_run(outcomes)):
+            failures = cp.run_units(list(outcomes))
+        self.assertEqual(failures, ["tests.unit.test_bad"])
+
+    def test_all_passing_returns_no_failures(self):
+        outcomes = {"tests.unit.test_ok": (0, "Ran 3 tests in 0.01s\n\nOK\n")}
+        with unittest.mock.patch.object(cp.subprocess, "run", self._fake_run(outcomes)):
+            self.assertEqual(cp.run_units(list(outcomes)), [])
 
 
 class ShardPartition(unittest.TestCase):
