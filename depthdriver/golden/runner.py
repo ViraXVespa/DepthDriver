@@ -201,10 +201,23 @@ def _preview_shape(api: _Api, result: dict, seconds: float) -> dict:
                "fps": preview_driver.FPS, "window": list(suite.WINDOW)}
     shape = _base_shape("preview", request, result, seconds)
     video = result.get("video")
-    if video:
-        path = api.api.b.root / video
-        if path.is_file():
-            shape["outputs"].append(_film_shape(path))
+    if not video:
+        raise GoldenError("the preview flow produced no film: the preview run "
+                          "named no video. A shape recorded now would hold a "
+                          "preview with no outputs — and an output count of "
+                          "none compares equal to none forever, so it could "
+                          "never fail on outputs. The run is refused, not "
+                          "recorded; fix the preview run and run it again")
+    path = api.api.b.root / video
+    if not path.is_file():
+        raise GoldenError(f"the preview flow produced no film: the preview run "
+                          f"named {video}, but that file is not on disk. A "
+                          "shape recorded now would hold a preview with no "
+                          "outputs — and an output count of none compares "
+                          "equal to none forever, so it could never fail on "
+                          "outputs. The run is refused, not recorded; fix the "
+                          "preview run and run it again")
+    shape["outputs"].append(_film_shape(path))
     shape["notes"] = ["The film's frame size is the capture game's window (in the "
                       "request); the film's length is the preview driver's own "
                       "frame count and rate, so the length is compared and the "
