@@ -699,7 +699,7 @@ def measure_mask(mask: bytearray, w: int, h: int, gates: dict, *, view: str | No
     """Judge one silhouette by the measures this asset listed. view forces front, side, or back."""
     readings = _silhouette(mask, w, h, view)
     if readings is None:
-        kind = view if view in ("front", "side") else "front"
+        kind = view if view in ("front", "side", "back") else "front"
         return _closed(gates, kind, "no silhouette")
     body = [
         item for item in _requested(gates, readings["view"])

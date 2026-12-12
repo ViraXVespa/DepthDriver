@@ -232,6 +232,21 @@ class Masks(unittest.TestCase):
         r = P.measure_mask(figure(220, 320, head=90, chest=36, thigh=14, calf=10, side=False), 220, 320, aspect)
         self.assertTrue(r["ok"], r["reason"])
 
+    def test_a_blank_back_plate_fails_as_back_not_front(self):
+        # Issue #1306: the no-silhouette path relabelled a forced back
+        # view as front, so the record named the wrong view and failed
+        # front measures the caller never asked this call to judge.
+        # The standard spec lists no back measures, so a back failure
+        # record carries no front fail ids at all.
+        blank = bytearray(220 * 320)
+        back = P.measure_mask(blank, 220, 320, self.gates, view="back")
+        self.assertEqual(back["view"], "back")
+        self.assertEqual(back["reason"], "no silhouette")
+        self.assertEqual(back["failed"], ["unmeasured"])
+        front = P.measure_mask(blank, 220, 320, self.gates, view="front")
+        self.assertEqual(front["view"], "front")
+        self.assertIn("head_wide", front["failed"])
+
     def test_ears_flag_and_views(self):
         eared = bytearray(figure(220, 320, head=40, chest=36, thigh=14, calf=10, side=False))
         for y in range(50, 64):
