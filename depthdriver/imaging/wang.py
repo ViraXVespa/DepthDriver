@@ -196,9 +196,13 @@ def _godot_quote(value: str) -> str:
     return f'"{text}"'
 
 
-def terrain_tileset(kind: str, texture_res_path: str, size: int, first: str, second: str, columns: int | None = None) -> str:
+def terrain_tileset(kind: str, texture_res_path: str, size: int, first: str, second: str, columns: int | None = None,
+                    colors: tuple[str, str] = ("Color(0.35, 0.48, 0.32, 1)", "Color(0.55, 0.42, 0.24, 1)")) -> str:
     """Godot 4 TileSet text for the atlas made by `sheet`: one terrain set with the peering bits of every tile.
-    `texture_res_path` is where the atlas will be inside the game project (``res://...``)."""
+    `texture_res_path` is where the atlas will be inside the game project (``res://...``). This is the one TileSet
+    writer — the Godot export surface (`export.godot.tileset`) writes through it too, so the routes cannot drift.
+    The resource carries `tile_size`: without it Godot loads the set at its 16x16 default, whatever `size` the
+    atlas was built at."""
     check_kind(kind)
     ms = masks(kind)
     cols = columns or LAYOUT[kind][1]
@@ -210,7 +214,8 @@ def terrain_tileset(kind: str, texture_res_path: str, size: int, first: str, sec
         c, r = i % cols, i // cols
         lines += [f"{c}:{r}/0 = 0", f"{c}:{r}/0/terrain_set = 0", f"{c}:{r}/0/terrain = {1 if m else 0}"]
         lines += [f"{c}:{r}/0/terrains_peering_bit/{n} = {v}" for n, v in peering(kind, m)]
-    lines += ["", "[resource]", 'sources/0 = SubResource("TileSetAtlasSource_dd")', f"terrain_set_0/mode = {TERRAIN_MODE[kind]}",
-              f"terrain_set_0/terrain_0/name = {_godot_quote(first)}", "terrain_set_0/terrain_0/color = Color(0.35, 0.48, 0.32, 1)",
-              f"terrain_set_0/terrain_1/name = {_godot_quote(second)}", "terrain_set_0/terrain_1/color = Color(0.55, 0.42, 0.24, 1)", ""]
+    lines += ["", "[resource]", f"tile_size = Vector2i({size}, {size})",
+              'sources/0 = SubResource("TileSetAtlasSource_dd")', f"terrain_set_0/mode = {TERRAIN_MODE[kind]}",
+              f"terrain_set_0/terrain_0/name = {_godot_quote(first)}", f"terrain_set_0/terrain_0/color = {colors[0]}",
+              f"terrain_set_0/terrain_1/name = {_godot_quote(second)}", f"terrain_set_0/terrain_1/color = {colors[1]}", ""]
     return "\n".join(lines)
