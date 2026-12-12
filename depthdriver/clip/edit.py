@@ -916,6 +916,108 @@ def continuity(path, rate: int = CONTINUITY_RATE) -> dict:
             "cuts": cuts, "segments": segments, "note": note}
 
 
+# ---------------------------------------------------------------- a colour signature in every frame
+# "Prove this footage is clean of X" (issue #1088, the Video B production method recorded in
+# FIX-RECORD.md, "The banner, bounded"): a calibrated colour-class detector — the pixels within a
+# tolerance of a target colour, inside an optional band — run over EVERY frame of a clip.
+# Production bounded a "Great Axe level 2!" banner to session frames 549–613 with it, then re-ran
+# it over every shipped trailer frame and read the proof off the maximum: 0. `dd img count` counts
+# the class in one picture; this counts it in every frame of a video and keeps the per-frame
+# counts, so the verdict — clean, or present in these frames — is read off numbers a reader can
+# re-check, never asserted. The decode follows seqextract: the stream decoded in order with
+# passthrough frame sync, the frames counted as they come off the decoder — never a
+# frame-counting filter, whose counter restarts where a joined file's parameters change
+# mid-stream. A frame holds the signature when its count rises above `floor`, the noise floor the
+# calibration sets (0: a single matching pixel is a presence).
+
+def sigscan(path, near, tol: int = 8, box=None, floor: int = 0) -> dict:
+    """Count a colour signature in every frame of a clip: how many pixels of each frame are within
+    `tol` of the colour `near`, per channel — the rule `dd img count` applies to one picture —
+    inside `box` (x, y, w, h in pixels, as parse_box returns; None counts the whole frame).
+    Returns the per-frame counts and the proof's summary: the runs of frames whose count rises
+    above `floor`, the highest count in any frame and the frame holding it, and `clean` — True
+    when no frame rises above the floor — with the verdict said in plain words in `note`."""
+    near = tuple(int(c) for c in near)
+    if len(near) != 3 or any(not 0 <= c <= 255 for c in near):
+        raise ValueError(f"near is a colour, three channels of 0..255, not {near!r}")
+    if tol < 0:
+        raise ValueError("tol cannot be negative")
+    if floor < 0:
+        raise ValueError("floor cannot be negative")
+    path = Path(path)
+    got = info(path)
+    w, h, fps = got["w"], got["h"], got["fps"]
+    if box is None:
+        x0, y0, x1, y1 = 0, 0, w, h
+        box_out = None
+    else:
+        bx, by, bw, bh = (float(v) for v in box)
+        x0, y0 = max(0, int(bx)), max(0, int(by))
+        x1, y1 = min(w, int(round(bx + bw))), min(h, int(round(by + bh)))
+        if x1 <= x0 or y1 <= y0:
+            raise ValueError(f"the box {box!r} falls outside the {w}x{h} frame")
+        box_out = [x0, y0, x1 - x0, y1 - y0]
+    target = np.array(near, dtype=np.int32)
+    fsz = w * h * 3
+    counts: list[int] = []
+    leftover = 0
+    with tempfile.TemporaryFile() as errlog:
+        p = subprocess.Popen([ffmpeg_path(), "-hide_banner", "-loglevel", "error", "-i", str(path),
+                              "-vsync", "0", "-f", "rawvideo", "-pix_fmt", "rgb24", "-"],
+                             stdout=subprocess.PIPE, stderr=errlog)
+        try:
+            while True:
+                buf = p.stdout.read(fsz)
+                if len(buf) < fsz:
+                    leftover = len(buf)
+                    break
+                frame = np.frombuffer(buf, dtype=np.uint8).reshape(h, w, 3)[y0:y1, x0:x1].astype(np.int32)
+                counts.append(int((np.abs(frame - target).max(axis=2) <= tol).sum()))
+        finally:
+            p.stdout.close()
+            p.wait()
+        if leftover:
+            raise ClipError(f"cannot scan {path}: the decode ended mid-frame after {len(counts)} frames — "
+                            f"the file is truncated, or its frames change size after the first frame's {w}x{h}")
+        if p.returncode != 0:
+            errlog.seek(0)
+            tail = errlog.read().decode("utf-8", "replace").strip().splitlines()
+            raise ClipError(f"cannot decode {path} to scan it: {(tail or ['ffmpeg failed'])[-1]}")
+    n = len(counts)
+    if not n:
+        raise ClipError(f"cannot scan {path}: the decode produced no frames")
+    mx = max(counts)
+    mf = counts.index(mx)
+    present = []
+    k = 0
+    while k < n:
+        if counts[k] <= floor:
+            k += 1
+            continue
+        j = k
+        while j + 1 < n and counts[j + 1] > floor:
+            j += 1
+        peak = max(counts[k:j + 1])
+        run = {"from": k, "to": j, "peak": peak, "peak_frame": k + counts[k:j + 1].index(peak)}
+        if fps > 0:
+            run["from_sec"] = round(k / fps, 3)
+            run["to_sec"] = round(j / fps, 3)
+        present.append(run)
+        k = j + 1
+    colour = list(near)
+    if not present:
+        note = (f"clean: the signature (within {tol} of {colour}) is in no frame above the floor of "
+                f"{floor} — the highest count in any of the {n} frames is {mx} (frame {mf})")
+    else:
+        spans = "; ".join(f"frame {r['from']}" if r["from"] == r["to"] else f"frames {r['from']}–{r['to']}"
+                          for r in present)
+        note = (f"the signature (within {tol} of {colour}) is present in {spans} — the highest count "
+                f"in any of the {n} frames is {mx} (frame {mf}), above the floor of {floor}")
+    return {"clip": str(path), "w": w, "h": h, "fps": fps, "frames": n, "colour": colour,
+            "tol": tol, "box": box_out, "floor": floor, "counts": counts, "present": present,
+            "max": mx, "max_frame": mf, "clean": not present, "note": note}
+
+
 def caption(src, out, text: str = "", start: float = 0.0, end: float = 0.0, pos: str = "bottom", font: str = "",
             cues: list | None = None) -> Path:
     """One caption (`text`, shown from `start` to `end`; end 0 = to the end) or timed `cues` [(start, end, text), ...]."""
