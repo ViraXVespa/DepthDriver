@@ -185,6 +185,21 @@ class DemoFilesTest(unittest.TestCase):
         self.assertIsNone(self.sink.put("hero/absent.png"))
         self.assertEqual(list(self.files.iterdir()), [])
 
+    def test_a_pool_name_already_taken_by_a_snapshot_is_refused(self) -> None:
+        self.plant("hero/body.glb", b"the real body")
+        self.assertEqual(self.sink.put("hero/body.glb"), "files/body.glb")
+        with self.assertRaises(RuntimeError) as cm:
+            self.sink.reserve("body.glb")
+        self.assertIn("body.glb", str(cm.exception))
+        self.assertEqual((self.files / "body.glb").read_bytes(), b"the real body")
+
+    def test_reserve_claims_a_free_name(self) -> None:
+        dest = self.sink.reserve("sound.wav")
+        self.assertEqual(dest, self.files / "sound.wav")
+        self.plant("hero/sound.wav", b"real wav")
+        self.assertEqual(self.sink.put("hero/sound.wav"), "files/sound-2.wav")
+        self.assertFalse(dest.exists(), "reserving a name does not write the file")
+
 
 if __name__ == "__main__":
     unittest.main()
