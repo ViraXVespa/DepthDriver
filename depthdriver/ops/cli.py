@@ -196,7 +196,8 @@ def t_presets(a):
     presets = chains.presets_for(game)
     mine = set(chains.game_preset_ids(game))
     return {"count": len(presets), "presets": [{"id": k, "label": v.get("label", k), "about": v.get("about", ""),
-            "from": "game" if k in mine else "shipped", "ops": v.get("ops")} for k, v in presets.items()]}
+            "from": "game" if k in mine else "shipped", "ops": v.get("ops")}
+            for k, v in ((k, v if isinstance(v, dict) else {}) for k, v in presets.items())]}
 
 
 def t_check(a):
