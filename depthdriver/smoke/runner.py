@@ -439,7 +439,7 @@ def _run_workflow_case(case, game, client, fixture_paths: dict, out_root: Path,
     if case.judge == "mask":
         return done(verdicts.judge_mask(out, expect_size=spec["size"]), [out])
     if case.judge == "audio":
-        return done(verdicts.judge_audio(out), [out])
+        return done(verdicts.judge_audio(out, expect_seconds=spec.get("seconds")), [out])
     if case.judge == "video":
         made = sorted(p for p in folder.iterdir() if p.is_file()) if folder.is_dir() else []
         if made:
@@ -742,7 +742,13 @@ def _action_verdict(case, studio: _Studio, result: dict,
     kept = [root / o for o in outs]
     first = kept[0]
     if case.judge == "audio":
-        return verdicts.judge_audio(first), kept
+        # The asked length rides in the run's own record (the first
+        # used entry's settings — the same read _request_from_result
+        # makes), so the judge can hold the return against the ask.
+        used = result.get("used") or []
+        first_used = used[0] if used and isinstance(used[0], dict) else {}
+        asked = (first_used.get("settings") or {}).get("seconds")
+        return verdicts.judge_audio(first, expect_seconds=asked), kept
     if case.judge == "tile":
         judged = verdicts.judge_tile(first)
         seam = result.get("seam") or {}
