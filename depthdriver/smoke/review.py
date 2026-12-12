@@ -33,21 +33,24 @@ exception is a reply that opens with a bare overall "No.": that is a
 failed review on its face (a flag needs any No, and an overall No is
 one), recorded as a fail with the answers left unread rather than
 invented. A bare overall Yes is not taken as a pass — passing is
-earned in the asked form, three answers. A pass on a still picture
-is earned one step further (issue #684): the reply contract asks for
+earned in the asked form, three answers. A pass is earned one step
+further (issue #684): the reply contract asks for
 no explanation of a Yes, so a pass normally carries none — but when
 a pass does carry an explanation, the explanation must be an account
-of the picture. One that repeats the review prompt's own words, or
-that names nothing the picture was asked to show and no place in the
+of what was shown. One that repeats the review prompt's own words, or
+that names nothing the result was asked to show and no place in the
 frame, is hollow: the record shows the model answering about the ask
 rather than the result, so the review records as `unparseable` with
 the hollow text kept as the evidence and a `hollow` line saying why —
 never as a clean pass. A parsed pass is not re-asked over this (a
 parsed verdict never is); the validation reads the reply that was
-given, once. The media judges are not validated this way: their
-review path is being rebuilt separately (issue #791). A reply that yields no
-answers at all is asked once more before it is recorded as failed to
-judge, with a note that the first reply could not be read (issue
+given, once. The validation covers the still, video and audio
+review passes alike (issue #923); the mesh path is the one
+exception — its review path is being rebuilt separately
+(issue #791), and mesh passes are not validated this way. A reply
+that yields no answers at all is asked once more before it is
+recorded as failed to judge, with a note that the first reply
+could not be read (issue
 #709: the mesh reviews answered all three questions in prose
 sentences and recorded as "couldn't judge"); the record of a review
 that needed the second ask carries `asks: 2`.
@@ -197,7 +200,12 @@ OUTCOMES = ("pass", "fail", "unparseable")
 # width labelled strips, an honest prompt slot) and the flag text's
 # shape changed (evidence first, the answers compact) — a review
 # that failed to judge under version 1 is owed a fresh ask.
-CONTRACT_VERSION = 2
+# Version 3 (issue #923): the hollow-pass validation covers the
+# video and audio review passes as well as the stills — a media
+# review that failed to judge under version 2 is owed a fresh ask
+# under the validated path. Mesh reviews are untouched: their path
+# is still #791's, and their records move only when that lands.
+CONTRACT_VERSION = 3
 
 # The review prompt, in the words it is always asked in. The scenario
 # and the verbatim prompt are filled per case; the reference section
@@ -775,26 +783,36 @@ def _content_words(entry: dict, references: list[tuple[Path, str]]) -> set[str]:
             if len(w) >= 3 and w not in _STOPWORDS}
 
 
-def hollow_pass_reason(explanation: str, content_words: set[str]) -> str | None:
+def hollow_pass_reason(explanation: str, content_words: set[str],
+                       kind: str = "image") -> str | None:
     """Why a pass's explanation is hollow, in plain words, or None
-    when the explanation accounts for the picture. Two ways to be
+    when the explanation accounts for what was shown. Two ways to be
     hollow, both mechanical: the explanation repeats the review
     prompt's own fixed words (a run of them, verbatim — the ask
     talking, not a judgement), or it engages nothing that was asked
     to be shown — no content word from the run's prompt or its
     reference lines, and no place in the frame. An empty explanation
     is never hollow: the contract asks for none on a Yes, so silence
-    is the pass's own shape, and only speech is held to account."""
+    is the pass's own shape, and only speech is held to account.
+    The reason is worded for the kept kind: a still is "the
+    picture"; a video or a sound is "what it was shown" and "the
+    result" — the model is shown sampled frames of the one and a
+    drawing of the other, and the words claim no more than that."""
     words = _words(explanation)
     if not words:
         return None
     if len(words) >= _ECHO_WORDS and _word_runs(words, _ECHO_WORDS) & _BOILERPLATE_RUNS:
+        if kind == "image":
+            return ("the explanation repeats the review prompt's own words "
+                    "instead of describing the picture")
         return ("the explanation repeats the review prompt's own words "
-                "instead of describing the picture")
+                "instead of describing what it was shown")
     if (content_words and not (set(words) & content_words)
             and not _FRAME_REFERENCE.search(explanation)
             and not (set(words) & _FRAME_WORDS)):
-        return "the explanation names nothing the picture was asked to show"
+        if kind == "image":
+            return "the explanation names nothing the picture was asked to show"
+        return "the explanation names nothing the result was asked to show"
     return None
 
 
@@ -1067,20 +1085,25 @@ def review_entry(case, entry: dict, *, ask, sheet_dir: Path,
         answers, explanation = parse_reply(reply)
         asks = 2
     hollow = None
-    if answers is not None and all(answers.values()) and kept_kind(case) == "image" and explanation:
-        # A still picture's pass, carrying an explanation the contract
-        # never asked for: the explanation is the pass's only written
-        # account, and a hollow one — the prompt's own words repeated,
-        # or nothing the picture was asked to show — means the answers
-        # cannot be tied to the result that was shown (issue #684: a
-        # blank biome/art picture passed with the reply contract's
-        # tail as its "explanation"). The review failed to judge: it
-        # records as unparseable, its answers unread like any other
-        # failed judgement, the hollow text kept as the evidence. The
-        # media judges are not validated here — their review path is
-        # being rebuilt separately (issue #791) — and a parsed pass is
-        # not re-asked over this: a parsed verdict never is.
-        hollow = hollow_pass_reason(explanation, _content_words(entry, references))
+    kind = kept_kind(case)
+    if answers is not None and all(answers.values()) and kind != "mesh" and explanation:
+        # A pass on a still, a video or a sound, carrying an
+        # explanation the contract never asked for: the explanation
+        # is the pass's only written account, and a hollow one — the
+        # prompt's own words repeated, or nothing the result was
+        # asked to show — means the answers cannot be tied to the
+        # result that was shown (issue #684: a blank biome/art
+        # picture passed with the reply contract's tail as its
+        # "explanation"; issue #923: the same validation on the
+        # media passes, whose passes stood unvalidated while the
+        # media review path waited on its rebuild). The review
+        # failed to judge: it records as unparseable, its answers
+        # unread like any other failed judgement, the hollow text
+        # kept as the evidence. Mesh passes are the one exclusion —
+        # the mesh review path is being rebuilt separately (issue
+        # #791) — and a parsed pass is not re-asked over this: a
+        # parsed verdict never is.
+        hollow = hollow_pass_reason(explanation, _content_words(entry, references), kind)
         if hollow is not None:
             answers = None
     if answers is not None:
