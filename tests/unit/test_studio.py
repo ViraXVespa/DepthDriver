@@ -2167,6 +2167,63 @@ class Guards(LoadedGameCase):
         self.assertIn("can run", job["result"]["reason"])
         self.assertEqual(job["result"]["build"]["status"], "no body")
 
+    def _rig_result(self, simulate):
+        """The hero's rig run in one mode: the same walk either way, so
+        the two results stand side by side."""
+        api = make_api(self.game, simulate)
+        if not simulate:
+            api.b.comfy_client = FakeComfy()
+            api.b.host = {"rig": {"make_it_animatable": "", "skintokens": ""}}
+        w = Walk(api, "practice" if simulate else "real")
+        self._hero_animation_open(api, w)
+        job = w.run("hero", "rig", "animation", {})
+        self.assertEqual(job["status"], "done", job)
+        self.assertEqual(w.bad, [])
+        return job["result"]
+
+    def test_rig_practice_result_shape_matches_the_real_result(self):
+        real = self._rig_result(False)
+        sim = self._rig_result(True)
+        self.assertEqual(set(sim), set(real) | {"simulated"})
+        for key, value in real.items():
+            self.assertIs(type(sim[key]), type(value), f"{key}: practice {type(sim[key])} != real {type(value)}")
+
+    def test_rig_reports_in_practice_mode(self):
+        """Issue #1642: the practice stub used to return the bare
+        {"summary": "not-run"} shape, which the repaired report judge
+        (#1073) fails for not answering. The practice report now
+        answers the way a real one does — the probe blocked on no
+        rigger facts (practice starts no riggers), the build leg
+        naming the state it found — and the judge passes it."""
+        from depthdriver.smoke import verdicts
+
+        result = self._rig_result(True)
+        self.assertTrue(result["simulated"], result)
+        self.assertEqual(result["status"], "blocked")
+        self.assertEqual((result["mia"], result["skin"], result["bones"]), (False, False, False))
+        self.assertEqual(result["build"]["status"], "no body")
+        self.assertIn("Build the 3D body first", result["build"]["reason"])
+        self.assertIsNone(result["blend"])
+        self.assertEqual(result["added"], [])
+        got = verdicts.judge_report(result)
+        self.assertEqual(got["verdict"], "pass", got)
+        self.assertEqual(got["measurements"]["status"], "blocked")
+        self.assertEqual(got["measurements"]["build"], "no body")
+
+    def test_rig_practice_report_without_a_subject_names_no_subject(self):
+        # No subject picked: the build leg names that state instead,
+        # the real handler's other honest answer, and the judge passes
+        # it too. Driven through the job body directly, the way the
+        # preview practice refusal test drives its own.
+        from depthdriver.core.jobs import Job
+        from depthdriver.smoke import verdicts
+
+        api = make_api(self.game, True)
+        body = api.b.body_for("rig", None, {})
+        result = body(Job("rig", None, {}, gpu=False, simulated=True))
+        self.assertEqual(result["build"]["status"], "no subject")
+        self.assertEqual(verdicts.judge_report(result)["verdict"], "pass")
+
     def _approved_clip(self, api, w, clip):
         from PIL import Image
 
