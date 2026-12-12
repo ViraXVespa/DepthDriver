@@ -571,7 +571,7 @@ refs they need, so a run through them configures itself; slice 6 (#770) complete
 custom families declared through the surfaces, the `image` field kind, and the facet lift, at the end:
 
 - **The record carries the pool**: `refs.pool` entries name a file by a content-relative path, the family
-  and slot the entry sits in when placed, and where it came from (`provided`, `generated`, `kept`).
+  and slot the entry sits in when placed, and where it came from (`provided`, `generated`, `kept`, `external`).
   `refs.sample` names the sample source; `refs.ref_rules` and `refs.slots` ride in the shape from the
   start, empty until their slices land; `refs.fills` records the generated fills (slice 4, below).
   Records written before refs existed heal an empty pool on load.

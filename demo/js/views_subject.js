@@ -618,7 +618,7 @@ function door(sid, id, summary, ...children) {
 // the pictures' own names in plain words — the file names themselves stay
 // in the record door, where machine text belongs.
 
-const REF_SOURCE_WORD = { provided: "Provided by you", generated: "Made by DepthDriver", kept: "One of its own pictures" };
+const REF_SOURCE_WORD = { provided: "Provided by you", generated: "Made by DepthDriver", kept: "One of its own pictures", external: "Made outside DepthDriver" };
 const refName = (entry) => human(String(entry.name || "picture").replace(/\.[a-z0-9]+$/i, ""));
 
 async function refPost(sid, tail, body, okWord) {
