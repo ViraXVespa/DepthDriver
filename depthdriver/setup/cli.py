@@ -123,6 +123,26 @@ def _choose_profile(gpu: dict, host_file: Path, interactive: bool) -> dict | Non
 
 # ---- the downloads ------------------------------------------------------------------
 
+def _print_source_conflicts(rows: list[dict]) -> None:
+    """Name, in the open, every file the planned workflows record different
+    download sources for (issue #1360). plan_files resolves such a row to the
+    first source in plan order; before anything downloads, the user hears
+    every source the catalog records for the file, which workflows recorded
+    it, and that the first one listed governs — repo, license, and gated
+    treatment included."""
+    for row in rows:
+        conflicts = row.get("source_conflicts") or []
+        if not conflicts:
+            continue
+        print(f"  note: the catalog records {len(conflicts)} different download sources for {row['file']}:")
+        for entry in conflicts:
+            src = entry["source"]
+            labels = ", ".join((catalog.workflow(w) or {}).get("label", w) for w in entry["workflows"])
+            gated = ", gated" if src.get("gated") else ""
+            print(f"    - {src['repo']} ({src.get('license') or 'license not recorded'}{gated}), recorded by {labels}")
+        print("  Setup uses the first source listed; its repo, license, and folder govern the download.")
+
+
 def _download_rows(rows: list[dict], models_dir: Path) -> dict[str, list[dict]]:
     """Download what can be downloaded; return the rows grouped by outcome.
     Gated files are flagged and confirmed before any of them is fetched."""
@@ -257,6 +277,7 @@ def cmd_setup(a) -> int:
     ready = [r for r in rows if r["state"] == "ready"]
     for row in ready:
         print(f"  already here: {row['file']}")
+    _print_source_conflicts(rows)
     outcome = _download_rows(rows, models_dir)
 
     print("Setup report")
