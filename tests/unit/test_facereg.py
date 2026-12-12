@@ -106,6 +106,20 @@ class HoldGate(unittest.TestCase):
         self.assertFalse(cmp["copied"])
         self.assertLess(cmp["max_feature_move"], facereg.FEATURE_MAX_MOVE)
 
+    def test_compare_read_names_a_move_and_passes_a_copy(self):
+        # The drift reading (issue #1017): two reads compared on the
+        # same numbers and bands — and a verbatim copy of the master
+        # is not a departure from it, so the copy gate does not speak.
+        master = facereg.face_read(_master())
+        _measures, words = facereg.compare_read(
+            facereg.face_read(_figure(eye_gap=40)), master)
+        self.assertTrue(any("feature sits" in w for w in words), words)
+        measures, words = facereg.compare_read(
+            facereg.face_read(_pasted()), master)
+        self.assertEqual(words, [])
+        self.assertLess(measures["max_feature_move"],
+                        facereg.FEATURE_MAX_MOVE)
+
     def test_a_consistent_set_passes(self):
         res = facereg.faces_report([_master(), _fresh(), _figure(jitter=-1)])
         self.assertTrue(res["ok"], res["message"])
