@@ -26,6 +26,11 @@ class Host(unittest.TestCase):
             self.assertTrue(h["_exists"])
             self.assertEqual(h["studio"]["pin"], "1234")
             self.assertEqual(h["studio"]["port"], 9000)
+            for bad in ("abc", "8189.5"):
+                with self.assertRaises(ValueError) as cm:
+                    load_host({"DD_HOST_FILE": str(path), "DD_STUDIO_PORT": bad})
+                self.assertIn("DD_STUDIO_PORT", str(cm.exception))
+                self.assertIn(bad, str(cm.exception))
             clean = {k: v for k, v in h.items() if not k.startswith("_")}
             self.assertEqual(validate(clean, "host"), [])
 
