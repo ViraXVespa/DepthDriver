@@ -665,6 +665,29 @@ class StyleLoras(unittest.TestCase):
             cleanup(root)
 
 
+class ModelPicks(unittest.TestCase):
+    def test_set_model_pick_quotes_a_workflow_id_and_clears(self):
+        from depthdriver.config.load import read_config, set_model_pick
+
+        root = fresh_game()
+        try:
+            toml = root / "depthdriver.toml"
+            before = toml.read_text(encoding="utf-8")
+            wid = 'qwen-"image"\\edit'
+            self.assertTrue(set_model_pick(root, "picture", wid))
+            text = toml.read_text(encoding="utf-8")
+            self.assertIn("# A tiny fake game", text, "the game's own file keeps its comments")
+            self.assertEqual(read_config(root)["models"]["picture"], wid)
+            self.assertTrue(set_model_pick(root, "picture", None))
+            self.assertNotIn("picture", read_config(root).get("models") or {})
+            self.assertFalse(set_model_pick(root, "picture", None),
+                             "clearing an absent pick changes nothing")
+            self.assertIn('prompt = "Tiny test sprite."', toml.read_text(encoding="utf-8"))
+            self.assertNotEqual(before, toml.read_text(encoding="utf-8"))
+        finally:
+            cleanup(root)
+
+
 class Catalogs(unittest.TestCase):
     def test_actions_and_workflows_validate(self):
         self.assertEqual(validate({"schema": "dd.actions/1", "actions": catalog.actions()}, "actions"), [])
