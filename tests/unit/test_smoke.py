@@ -21,7 +21,7 @@ from depthdriver.comfy.client import ComfyCancelled
 from depthdriver.smoke import artifacts as artifacts_mod
 from depthdriver.smoke import cases as cases_mod
 from depthdriver.smoke import coverage as coverage_mod
-from depthdriver.smoke import fixtures, ledger as ledger_mod
+from depthdriver.smoke import fixtures, judgeid, ledger as ledger_mod
 from depthdriver.smoke import media as media_mod
 from depthdriver.smoke import notes as notes_mod
 from depthdriver.smoke import review as review_mod
@@ -327,7 +327,7 @@ class DerivationTests(unittest.TestCase):
         exercises rots in place, so the retirement is pinned, not just
         performed."""
         self.assertNotIn("strip", {case.judge for case in self.cases})
-        self.assertNotIn("strip", verdicts.JUDGES)
+        self.assertNotIn("strip", judgeid.known_judges())
         self.assertNotIn("strip", review_mod.REVIEWABLE_JUDGES)
 
     def test_zimage_still_case_feeds_its_control_picture(self):
