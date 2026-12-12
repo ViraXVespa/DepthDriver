@@ -342,11 +342,11 @@
   },
   {
     "path": "depthdriver/smoke/runner.py",
-    "bytes": 61604
+    "bytes": 62050
   },
   {
     "path": "depthdriver/smoke/verdicts.py",
-    "bytes": 106317
+    "bytes": 113321
   },
   {
     "path": "depthdriver/smoke/watch.py",
