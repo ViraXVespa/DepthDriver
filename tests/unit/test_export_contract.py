@@ -258,5 +258,41 @@ class LiftedKeyTests(unittest.TestCase):
         self.assertEqual(out["audio"], [{"cue": "pick", "section": "art"}])
 
 
+class ExportRelationsSchema(unittest.TestCase):
+    """#1412: relations in a data-export document, through the real
+    validate() entry. The export's items definition is now the
+    relations schema's strict definition verbatim (parity pinned in
+    test_schema_parity.py); each refusal below validated under
+    data-export before the alignment and is refused by relations."""
+
+    REL = {"id": "knows", "from": ["hero"], "to": ["hero"],
+           "inverse": "known_by", "interactions": ["met"],
+           "props": {"chance": "number"}, "max": 2}
+
+    def doc(self, rel):
+        return {"schema": "dd.data-export/1", "generated": "t",
+                "subjects": [], "relations": [rel]}
+
+    def test_a_well_formed_relation_is_accepted(self):
+        self.assertEqual(validate_schema(self.doc(self.REL), "data-export"), [])
+
+    def test_the_golden_fixtures_relations_are_accepted(self):
+        import json
+        golden = json.loads((REPO / "tests" / "fixtures" / "export-golden"
+                             / "data.json").read_text(encoding="utf-8"))
+        self.assertEqual(validate_schema(golden, "data-export"), [])
+
+    def test_refusals(self):
+        cases = {
+            "max below 1": dict(self.REL, max=0),
+            "empty from": dict(self.REL, **{"from": []}),
+            "uppercase id": dict(self.REL, id="Knows"),
+            "props kind outside the enum": dict(self.REL, props={"when": "date"}),
+            "an extra key": dict(self.REL, zzz=1),
+        }
+        for label, rel in cases.items():
+            self.assertTrue(validate_schema(self.doc(rel), "data-export"), label)
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -46,5 +46,16 @@ class RefRulesParity(unittest.TestCase):
         self.assertEqual(subject["items"], type_["items"])
 
 
+class RelationsParity(unittest.TestCase):
+    """#1412: the relation definition is one definition in
+    relations.schema.json and data-export.schema.json (relations
+    items)."""
+
+    def test_relations_items_are_identical(self):
+        relations = schema("relations")["properties"]["relations"]["items"]
+        export = schema("data-export")["properties"]["relations"]["items"]
+        self.assertEqual(relations, export)
+
+
 if __name__ == "__main__":
     unittest.main()
