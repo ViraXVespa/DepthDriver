@@ -29,7 +29,7 @@ from . import ledger as ledger_mod
 # it loads, then what is derived from those.
 PART_ORDER = ("decl", "file", "row", "run", "workflows", "models", "inputs",
               "input_files", "fixtures", "action", "recipe_file", "type_file", "expect",
-              "judge")
+              "dataset", "judge")
 
 _JUDGE_PATHS = ["depthdriver/smoke/verdicts.py", "depthdriver/smoke/judgeid.py",
                 "depthdriver/smoke/review.py", "depthdriver/smoke/media.py",  # release-check: allow
@@ -94,6 +94,10 @@ def _part_info(case, key: str) -> tuple[str, list[str]]:
                 "template the scratch game is copied from", [path])
     if key == "expect":
         return ("what the judge expects, derived from the fixtures", list(_FIXTURE_PATHS))
+    if key == "dataset":
+        return ("the dataset exporter the case runs (depthdriver/data/dataset.py), "
+                "so an edit there re-proves the export",
+                ["depthdriver/data/dataset.py"])
     if key == "judge":
         return ("the judge that read the result — the verdict and measure code "
                 "behind the case's verdict, and, for cases the VL review reads, "
