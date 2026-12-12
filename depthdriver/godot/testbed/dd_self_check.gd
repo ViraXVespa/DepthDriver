@@ -8,7 +8,8 @@ extends Node
 ## different folder). It exercises the testbed's acceptance surfaces
 ## against the bundled sample export — loader, subject stage,
 ## paperdoll layer ordering, variant swapping, tunable application,
-## the export round-trip, and failing loud — prints one line per
+## the scale exemption, the export round-trip, and failing loud —
+## prints one line per
 ## check, then TESTBED OK or TESTBED FAILED, and quits with that
 ## exit code.
 
@@ -70,6 +71,32 @@ func _ready() -> void:
 	problems = doll.apply(loader, data, tuned)
 	_check("a record tunable overrides the exported draw_scale",
 			problems.is_empty() and float(doll.describe()["draw_scale"]) == 4.0)
+
+	# The scale exemption: a subject whose export declares
+	# draw_scale "exempt" has no fixed size to apply. The stage
+	# draws it at natural size and names the exemption; a record
+	# tunable is how a scene stages it, and still wins.
+	var xdata := data.duplicate(true)
+	((xdata["subjects"] as Dictionary)["sample-slime"] as Dictionary)["draw_scale"] = "exempt"
+	var xstage := DDSubjectStage.new()
+	add_child(xstage)
+	var xproblems := xstage.show_subject(loader, xdata, "sample-slime")
+	_check("an exempt subject still shows", xproblems.is_empty())
+	_check("an exempt subject stages at natural size",
+			float(xstage.describe()["draw_scale"]) == 1.0)
+	_check("the stage names the slime's scale exemption",
+			bool(xstage.describe()["scale_exempt"]))
+	var xdoll := DDPaperdoll.new()
+	add_child(xdoll)
+	((xdata["subjects"] as Dictionary)["sample-hero"] as Dictionary)["draw_scale"] = "exempt"
+	problems = xdoll.apply(loader, xdata, record)
+	_check("a paperdoll on an exempt base assembles",
+			problems.is_empty() and float(xdoll.describe()["draw_scale"]) == 1.0)
+	_check("the paperdoll names the base's scale exemption",
+			bool(xdoll.describe()["scale_exempt"]))
+	problems = xdoll.apply(loader, xdata, tuned)
+	_check("a record tunable still stages an exempt base at the scene's size",
+			problems.is_empty() and float(xdoll.describe()["draw_scale"]) == 4.0)
 
 	# Export round-trip: save the record, then re-derive the
 	# assembly from the export plus the saved record alone.

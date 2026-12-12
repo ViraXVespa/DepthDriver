@@ -39,6 +39,11 @@ same list the paperdoll acceptance checklist names:
   applied from data — `draw_scale` on the subject document, and
   each paperdoll row's `x`, `y`, `scale` and `rotation`. A
   record-level `tunables.draw_scale` overrides the exported one.
+  A subject whose exported `draw_scale` is `"exempt"` declares
+  the scale exemption instead of a size: it stages at natural
+  size, `describe()` names the exemption (`scale_exempt`), and
+  the record's tunable is how a scene stages it at the size
+  that reads right there.
 - **The export round-trip.** A character is a record — subject
   ids plus choices, never baked art. Save the record, and the
   assembly re-derives from the export plus the record alone,
