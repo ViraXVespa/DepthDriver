@@ -243,6 +243,24 @@ class Masks(unittest.TestCase):
         side = P.measure_mask(figure(220, 320, head=40, chest=32, thigh=24, calf=18, side=True), 220, 320, self.gates, view="side")
         self.assertTrue(side["ok"], side["reason"])
 
+    def test_a_dip_then_widen_still_counts_as_ears(self):
+        # Lower head narrows, then widens, but stays under the skull width
+        # plus the bulge. The max(lower) test misses it. The rebound does not.
+        spans = [0] * 40
+        for y in range(0, 11):
+            spans[y] = 40
+        for y in range(11, 15):
+            spans[y] = 32
+        for y in range(15, 20):
+            spans[y] = 38
+        self.assertTrue(P._ear_lobes(spans, 0, 20))
+        # A one-pixel wobble is under the bulge and is not a lobe.
+        wobble = [40] * 11 + [39, 40, 40, 40, 40, 40, 40, 40, 40]
+        self.assertFalse(P._ear_lobes(wobble, 0, 20))
+        # A smooth lower head never rebounds.
+        smooth = [40] * 11 + [36] * 9
+        self.assertFalse(P._ear_lobes(smooth, 0, 20))
+
     def test_measure_image_on_a_magenta_plate(self):
         with tempfile.TemporaryDirectory() as tmp:
             path = Path(tmp) / "p.png"
