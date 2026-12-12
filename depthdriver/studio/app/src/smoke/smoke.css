@@ -99,6 +99,18 @@
 .smoke-surface .fdot.tone-fail { --tone: var(--fail); }
 .smoke-surface .fdot.tone-run { --tone: var(--run); }
 .smoke-surface .fdot.tone-unknown { --tone: var(--unknown); }
+/* The status toggle's face (issue #1623): the dot stands alone
+   in an icon-scale button, with no words beside it to carry the
+   state, so it stands larger than the chips' companion dots —
+   the same tone ladder, sized to be read at a glance across the
+   header line. */
+.smoke-surface .smoke-status-dot { --tone: var(--unknown); display: inline-block; width: 14px; height: 14px;
+  border-radius: 50%; background: var(--tone); flex: none; }
+.smoke-surface .smoke-status-dot.tone-ok { --tone: var(--ok); }
+.smoke-surface .smoke-status-dot.tone-warn { --tone: var(--warn); }
+.smoke-surface .smoke-status-dot.tone-fail { --tone: var(--fail); }
+.smoke-surface .smoke-status-dot.tone-run { --tone: var(--run); }
+.smoke-surface .smoke-status-dot.tone-unknown { --tone: var(--unknown); }
 /* The boolean toggle's on-marker (issue #1050): a filled dot in
    the chip's own lit colour, standing only while the toggle is
    on — present or absent, never a state word (the word stays cut,
@@ -129,7 +141,10 @@
     var(--bg);
   border-bottom: 1px solid var(--line); }
 .smoke-surface .smoke-header-line { display: flex; align-items: center; gap: 10px; }
-.smoke-surface .smoke-status-btn { flex: none; font-weight: 650; white-space: nowrap; }
+/* Icon scale (issue #1623): the status toggle is a square the
+   size of the line's other controls' height, its face the one
+   status dot — no words, no width of its own beyond the icon's. */
+.smoke-surface .btn.smoke-status-btn { flex: none; width: 40px; padding: 0; }
 /* An open toggle is lit, like a selected chip (the surface's one
    selected dress): an ember edge on a deep ember-tinted surface. */
 .smoke-surface .smoke-header-line .btn.on { background: color-mix(in srgb, var(--ember) 17%, var(--panel-2));
