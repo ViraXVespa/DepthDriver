@@ -1,8 +1,12 @@
 """Ops from outside DepthDriver: a game's own folder, and installed packages. Both are OFF by default.
 
 An op written by a person is Python code, and it runs inside DepthDriver with the game's permissions. Nothing is
-sandboxed (that is a later, opt-in step), so both ways in are explicit and live in the machine's host file (never in
-a game repo), so a cloned repo cannot enable its own code:
+sandboxed. That risk is accepted on the record (issue #974): a sandbox would be a later, opt-in step if it ever
+comes, and until then the mitigations below are the standing controls — both ways in are OFF by default and are
+enabled only from the machine's host file (never in a game repo), so a cloned repo cannot enable its own code;
+package ops load only for the ids the host file lists, and are not even imported otherwise; a module that fails
+to load, or whose OPS is not a list of Op, is reported and skipped, and an op id a built-in already uses is
+refused. Each control is pinned by the ThirdParty tests in tests/unit/test_ops.py:
 
   game folder    ``<game>/depthdriver/ops/*.py`` is loaded only when the host file has
 

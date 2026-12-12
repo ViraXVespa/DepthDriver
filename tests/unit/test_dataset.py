@@ -10,7 +10,7 @@ from depthdriver.cli.main import main
 from depthdriver.config.load import load_game
 from depthdriver.core.store import Layout, Store
 from depthdriver.data import set_field
-from depthdriver.data.dataset import write_dataset
+from depthdriver.data.dataset import MATTE, write_dataset
 from tests.helpers import GameCase, cleanup
 
 
@@ -125,7 +125,12 @@ class DatasetExport(GameCase):
         with Image.open(folder / front["file"]) as im:
             self.assertEqual(im.size, (768, 768))
             self.assertEqual(im.mode, "RGB")
-            self.assertEqual(im.getpixel((0, 0)), (27, 30, 36))  # the matte
+            # The frame stands on the dataset matte. Asserted against
+            # the MATTE constant, not its current values (issue #859,
+            # design-lock item 5): the behaviour is that the fill IS
+            # the matte colour; retuning the colour is a palette
+            # change, not a behaviour break.
+            self.assertEqual(im.getpixel((0, 0)), MATTE)  # the matte
         side = by_file["hero-hero-side.png"]
         self.assertEqual(side["bucket"], 384)  # 300px native fits the 384 bucket, never upscaled
         with Image.open(folder / side["mask"]) as mask:
