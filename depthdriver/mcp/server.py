@@ -28,8 +28,9 @@ from depthdriver.data import (add_link, add_pair_record, add_ref, add_ref_rule,
                               association_feed,
                               association_words, brick_ref_declaration, create_subject,
                               families_with_origin, find, find_links, find_pair_records,
-                              get, graph, lift_facet_refs, place_ref,
-                              ref_tree, reject_fill, remove_family, remove_pair_record,
+                              get, graph, ingest_cell_catalog, lift_facet_refs, place_ref,
+                              read_cell_catalog, ref_tree, reject_fill, remove_family,
+                              remove_pair_record,
                               remove_ref, remove_ref_rule, remove_signature, rule_feed,
                               rule_words,
                               seed_ref, set_family, set_field, set_fields,
@@ -532,6 +533,11 @@ def _data_tools() -> list[_Tool]:
               _args("type", "id", type=_str("the subject type"), id=_str("the subject id"),
                     by=_opt(_str("who wrote it"))),
               _h_refs_lift_facet),
+        _Tool("refs_ingest", "File a harvested cell catalog into the subjects' reference pools in bulk: the catalog is a CSV whose rows name a subject of the given type, a cell picture file, and the cell's provenance; every cell is filed loose in its subject's pool through the same path as refs_add, marked external with its provenance on the entry, and reported as landed, already there (the same picture, never filed twice), or refused with the reason in plain words (no such subject, no picture at the path, a row naming no subject or no cell). One refused cell never stops the batch. Needs --write. Not for adding one known picture, use refs_add.",
+              _args("type", "catalog", type=_str("the type the catalog's subjects belong to, for example character"),
+                    catalog=_str("the cell catalog CSV's path on this machine"),
+                    by=_opt(_str("who wrote it"))),
+              _h_refs_ingest),
         _Tool("refs_rules", "A subject's Situations (selection rules): its own and its type's, each read in words with the pictures it would feed from the subject's pool right now. Not for the pool itself, use refs; not for changing the rules, use refs_rule_add or refs_rule_remove.",
               _args("type", "id", type=_str("the subject type"), id=_str("the subject id")),
               _h_refs_rules),
@@ -752,6 +758,16 @@ def _h_refs_lift_facet(server: "Server", args: dict) -> dict:
     server._need_write()
     return lift_facet_refs(server.backend.store, args["type"], args["id"],
                            by=args.get("by") or server.by)
+
+
+def _h_refs_ingest(server: "Server", args: dict) -> dict:
+    server._need_write()
+    from pathlib import Path
+
+    catalog = Path(args["catalog"])
+    rows = read_cell_catalog(catalog)
+    return ingest_cell_catalog(server.backend.store, args["type"], rows,
+                               catalog.parent, by=args.get("by") or server.by)
 
 
 def _h_refs_rules(server: "Server", args: dict) -> dict:

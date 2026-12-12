@@ -18,8 +18,9 @@ from depthdriver.data import (add_ref, add_ref_rule, add_signature, all_associat
                               association_feed, association_words, associations_for_run,
                               brick_ref_declaration, facet_ref_note, families_with_origin,
                               fill_picture_path, fill_targets, game_families,
-                              identity_entries, image_field_problems,
-                              lift_facet_refs, load_families, place_ref, record_fill,
+                              identity_entries, image_field_problems, ingest_cell_catalog,
+                              lift_facet_refs, load_families, place_ref, read_cell_catalog,
+                              record_fill,
                               ref_pool_notes, ref_primary_notes,
                               ref_sets, ref_pool_problems, ref_tree, remove_family,
                               remove_ref, remove_ref_rule, remove_signature, rule_feed,
@@ -1286,6 +1287,143 @@ class FamilyDeclarationsCli(RefsBase):
         code, out = run("data", "refs-lift-facet", "--game", str(self.root), "hero/hero")
         self.assertEqual(code, 0, out)
         self.assertIn("already there", out)
+
+
+class CellCatalog(RefsBase):
+    """Bulk ingest from a harvested cell catalog (issue #1246): the cells
+    file through add_ref, the report names what landed, what was already
+    there and what was refused, and the pools are read back — the
+    report's word is never the only evidence."""
+
+    HEADER = "cell_id,character,origin,panel,pose,file_path\n"
+
+    def setUp(self):
+        super().setUp()
+        self.store.create("hero", "Hero Two", "hero-2")
+        self.cells = self.root.parent / "cells"
+        self.cells.mkdir()
+
+    def cell(self, name: str, body: bytes) -> Path:
+        path = self.cells / name
+        path.write_bytes(body)
+        return path
+
+    def catalog(self, text: str, name: str = "catalog.csv") -> Path:
+        path = self.cells / name
+        path.write_text(text, encoding="utf-8")
+        return path
+
+    def pool_of(self, subject_id: str):
+        return self.store.load(subject_id)["refs"]["pool"]
+
+    def test_every_cell_lands_in_its_own_subjects_pool_with_its_provenance(self):
+        self.cell("hero-a.png", b"hero a")
+        self.cell("hero-b.png", b"hero b")
+        self.cell("hero2-a.png", b"hero two a")
+        catalog = self.catalog(
+            self.HEADER
+            + "hero/cell-1,hero,harvest-a,1,standing,hero-a.png\n"
+            + "hero/cell-2,hero,harvest-a,2,sitting,hero-b.png\n"
+            + "hero-2/cell-1,hero-2,harvest-b,1,looming,hero2-a.png\n")
+        report = ingest_cell_catalog(self.store, "hero",
+                                     read_cell_catalog(catalog), catalog.parent)
+        self.assertEqual(report["refused"], [])
+        self.assertEqual(report["already"], [])
+        self.assertEqual(len(report["landed"]), 3)
+        hero_pool, other_pool = self.pool_of("hero"), self.pool_of("hero-2")
+        self.assertEqual(len(hero_pool), 2)
+        self.assertEqual(len(other_pool), 1)
+        by_from = {e["from"]: e for e in hero_pool}
+        self.assertEqual(by_from["hero/cell-1, harvest-a, 1, standing"]["source"],
+                         "external")
+        self.assertTrue(by_from["hero/cell-1, harvest-a, 1, standing"]["path"]
+                        .endswith("pool/hero-a.png"))
+        self.assertEqual(other_pool[0]["from"], "hero-2/cell-1, harvest-b, 1, looming")
+        landed_paths = {row["path"] for row in report["landed"]}
+        self.assertEqual(landed_paths,
+                         {e["path"] for e in hero_pool + other_pool})
+
+    def test_refusals_are_named_and_the_good_cells_still_land(self):
+        self.cell("hero-a.png", b"hero a")
+        catalog = self.catalog(
+            self.HEADER
+            + "hero/cell-1,hero,harvest-a,1,standing,hero-a.png\n"
+            + "hero/cell-1,hero,harvest-a,1,standing,hero-a.png\n"
+            + "ghost/cell-1,ghost,harvest-a,1,standing,hero-a.png\n"
+            + "hero/cell-9,hero,harvest-a,9,missing,not-there.png\n"
+            + "hero/cell-x,,harvest-a,1,standing,hero-a.png\n")
+        report = ingest_cell_catalog(self.store, "hero",
+                                     read_cell_catalog(catalog), catalog.parent)
+        self.assertEqual(len(report["landed"]), 1)
+        self.assertEqual(len(report["already"]), 1)
+        self.assertEqual(report["already"][0]["cell"], "hero/cell-1")
+        refused = {row["cell"]: row["why"] for row in report["refused"]}
+        self.assertEqual(refused["ghost/cell-1"], "no subject ghost")
+        self.assertEqual(refused["hero/cell-9"], "no picture at not-there.png")
+        self.assertEqual(refused["hero/cell-x"], "the catalog row names no subject")
+        self.assertEqual(len(self.pool_of("hero")), 1)
+
+    def test_a_rerun_reports_already_and_files_nothing_twice(self):
+        self.cell("hero-a.png", b"hero a")
+        catalog = self.catalog(
+            self.HEADER + "hero/cell-1,hero,harvest-a,1,standing,hero-a.png\n")
+        rows = read_cell_catalog(catalog)
+        first = ingest_cell_catalog(self.store, "hero", rows, catalog.parent)
+        second = ingest_cell_catalog(self.store, "hero", rows, catalog.parent)
+        self.assertEqual(len(first["landed"]), 1)
+        self.assertEqual(second["landed"], [])
+        self.assertEqual(len(second["already"]), 1)
+        self.assertEqual(len(self.pool_of("hero")), 1)
+
+    def test_an_explicit_provenance_column_is_carried_verbatim(self):
+        self.cell("hero-a.png", b"hero a")
+        catalog = self.catalog(
+            "subject,cell,provenance\nhero,hero-a.png,from the spring harvest\n")
+        report = ingest_cell_catalog(self.store, "hero",
+                                     read_cell_catalog(catalog), catalog.parent)
+        self.assertEqual(len(report["landed"]), 1)
+        self.assertEqual(self.pool_of("hero")[0]["from"], "from the spring harvest")
+
+    def test_a_file_that_is_not_a_catalog_is_refused_by_the_reader(self):
+        with self.assertRaisesRegex(ValueError, "no catalog at"):
+            read_cell_catalog(self.cells / "absent.csv")
+        not_a_catalog = self.catalog("name,age\nhero,3\n", name="people.csv")
+        with self.assertRaisesRegex(ValueError, "does not read as a cell catalog"):
+            read_cell_catalog(not_a_catalog)
+
+    def test_ingest_from_the_command_line(self):
+        import json
+
+        self.cell("hero-a.png", b"hero a")
+        catalog = self.catalog(
+            self.HEADER + "hero/cell-1,hero,harvest-a,1,standing,hero-a.png\n")
+        code, out = run("data", "refs-ingest", "--game", str(self.root),
+                        "hero", str(catalog), "--json")
+        self.assertEqual(code, 0, out)
+        self.assertEqual(len(json.loads(out)["landed"]), 1)
+        code, out = run("data", "refs-ingest", "--game", str(self.root),
+                        "hero", str(catalog))
+        self.assertEqual(code, 0, out)
+        self.assertIn("already there", out)
+        self.assertIn("0 filed, 1 already there, 0 refused", out)
+
+
+class CellCatalogMcp(Mcp):
+    def test_refs_ingest_round_trip(self):
+        cells = self.root.parent / "cells"
+        cells.mkdir(exist_ok=True)
+        (cells / "hero-a.png").write_bytes(b"hero a")
+        catalog = cells / "catalog.csv"
+        catalog.write_text("cell_id,character,file_path\n"
+                           "hero/cell-1,hero,hero-a.png\n", encoding="utf-8")
+        refused = self.call("refs_ingest", {"type": "hero", "catalog": str(catalog)})
+        self.assertTrue(refused.get("isError"), refused)
+        self.assertEqual(self.pool(), [])
+        report = self.call("refs_ingest", {"type": "hero", "catalog": str(catalog)},
+                           write=True)
+        self.assertEqual(len(report["landed"]), 1)
+        self.assertEqual(len(self.pool()), 1)
+        self.assertEqual(self.pool()[0]["source"], "external")
 
 
 class FamilyDeclarationsMcp(Mcp):
