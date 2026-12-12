@@ -41,6 +41,7 @@ from depthdriver.studio.panels import PanelsMixin
 from depthdriver.studio.tiles import TilesMixin
 from depthdriver.studio.picchecks import PictureChecksMixin
 from depthdriver.studio.server_status import ServerStatusMixin
+from depthdriver.studio.reference import ReferenceMixin
 
 UI_KEY = "studio"
 
@@ -75,7 +76,6 @@ STILL_EXT = {".png", ".jpg", ".jpeg", ".webp"}
 MAX_UPLOAD = 25 * 1024 * 1024
 SETTING_KEYS = catalog.setting_keys()
 FLOAT_SETTING_KEYS = frozenset(f["name"] for f in catalog.adjust_fields() if f.get("float"))
-POST_HOSTS = {"x.com", "www.x.com", "twitter.com", "www.twitter.com", "mobile.twitter.com"}
 VIEWS = ("front", "side", "back", "other")
 TOKEN_VIEWS = {"front": "front", "side": "side", "left": "side", "right": "side", "back": "back"}
 # How the 3D body is built: which approved pictures each layout needs.
@@ -152,7 +152,7 @@ def commands(game: Game) -> dict[str, dict]:
     return out
 
 
-class Backend(BenchmarksMixin, FeedbackMixin, RecipesMixin, ScenariosMixin, SubjectsMixin, MarksMixin, StepsMixin, ReferencesMixin, IngestMixin, JobsMixin, StillsMixin, PanelsMixin, TilesMixin, PictureChecksMixin, ServerStatusMixin):
+class Backend(BenchmarksMixin, FeedbackMixin, RecipesMixin, ScenariosMixin, SubjectsMixin, MarksMixin, StepsMixin, ReferencesMixin, IngestMixin, JobsMixin, StillsMixin, PanelsMixin, TilesMixin, PictureChecksMixin, ServerStatusMixin, ReferenceMixin):
     simulated = False
 
     def __init__(self, game: Game) -> None:
@@ -835,40 +835,6 @@ class Backend(BenchmarksMixin, FeedbackMixin, RecipesMixin, ScenariosMixin, Subj
         """Tags the local model proposes for one subject, for a person to accept.
         Nothing is written; accepting saves through the data layer like any edit."""
         return data_suggest_tags(self.store, type_id, sid, self.tag_ask())
-
-    # ---- reference -----------------------------------------------------------
-    def set_reference(self, subject_id: str, body: dict) -> dict:
-        doc = self._load(subject_id)
-        kind = body.get("kind")
-        ref: dict = {"kind": kind, "at": now()}
-        if kind == "upload":
-            name = re.sub(r"[^A-Za-z0-9._-]+", "-", str(body.get("filename") or "reference.png")).strip("-.") or "reference.png"
-            if Path(name).suffix.lower() not in STILL_EXT:
-                raise ApiError(400, "upload a png, jpg or webp")
-            try:
-                raw = base64.b64decode(str(body.get("data") or ""), validate=True)
-            except ValueError:
-                raise ApiError(400, "upload data is not base64") from None
-            if not raw or len(raw) > MAX_UPLOAD:
-                raise ApiError(400, "upload is empty or over 25 MB")
-            dest = self.wip() / "ref" / subject_id / name
-            dest.parent.mkdir(parents=True, exist_ok=True)
-            dest.write_bytes(raw)
-            ref["path"] = self.rel(dest)
-        elif kind in ("url", "post"):
-            value = str(body.get("value") or "").strip()
-            url = urlparse(value)
-            if url.scheme not in ("http", "https") or not url.netloc:
-                raise ApiError(400, "enter a full http(s) link")
-            if kind == "post" and (url.netloc.lower() not in POST_HOSTS or "/status/" not in url.path):
-                raise ApiError(400, "a post link looks like https://x.com/NAME/status/ID")
-            ref["url"] = value
-        else:
-            raise ApiError(400, "kind is upload, url or post")
-        self._ui(doc)["reference"] = ref
-        self.store.save(doc, propagate=False)
-        return ref
-
 
     # ---- coverage --------------------------------------------------------------
     def coverage(self) -> dict:
