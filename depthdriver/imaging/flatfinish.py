@@ -6,8 +6,9 @@ The recipe is the "Hibit" finish of agent-sprite-forge
 (https://github.com/0x0funky/agent-sprite-forge): prompt for flat lineless art
 (never for pixel art), then finish deterministically — one palette for the whole
 subject, each output cell taking the majority colour of its supersampled source
-block (never a blend), lone pixels cleaned only when they are not high-contrast
-detail, an outline colour derived from the picture's own dominant saturated hue,
+block (never a blend), lone pixels cleaned when they are not high-contrast
+detail in a worked spot (a lone pixel interrupting a flat field is a stray at
+any contrast), an outline colour derived from the picture's own dominant saturated hue,
 and, for maps, a darker/lighter step per colour chosen from the colours already
 in the picture, so lighting and hit-flash never invent new colours.
 
@@ -31,10 +32,15 @@ from .imgio import hex_of
 
 # The reference finish supersamples 8x8 source pixels per output cell, calls a cell
 # transparent when less than 45% of it is covered, and spares a lone pixel whose
-# weighted-RGB distance to its neighbours is at least 90.
+# weighted-RGB distance to its neighbours is at least 90. DepthDriver adds one
+# line of its own to that spare rule: a lone pixel whose surrounding colour
+# holds flat for FLAT_FIELD_RADIUS pixels in every direction interrupts a flat
+# field, and is cleaned at any distance — the field is what the finish keeps
+# flat, and detail (an eye, a glint) never sits in the middle of one.
 DEFAULT_BLOCK = 8
 COVERAGE = 0.45
 KEEP_CONTRAST = 90.0
+FLAT_FIELD_RADIUS = 3
 _RGB_WEIGHTS = np.sqrt(np.array([0.30, 0.59, 0.11], dtype=np.float64))
 _LUMA = np.array([0.30, 0.59, 0.11], dtype=np.float64)
 
@@ -96,17 +102,77 @@ def _weighted_dist(a: np.ndarray, b: np.ndarray) -> float:
     return float(np.sqrt((((a - b) * _RGB_WEIGHTS) ** 2).sum()))
 
 
+def _flat_field(rgb: np.ndarray, opaque: np.ndarray, y: int, x: int,
+                colour: np.ndarray, radius: int) -> bool:
+    """True when the colour forms a flat field around (y, x): every pixel
+    within `radius` of it — the pixel itself aside — is opaque and wears
+    the colour. A field that would run off the picture's edge cannot be
+    verified, so it does not count: near an edge the pixel keeps the
+    contrast rule's protection, the way detail does."""
+    h, w = opaque.shape
+    if y - radius < 0 or x - radius < 0 or y + radius >= h or x + radius >= w:
+        return False
+    block = rgb[y - radius:y + radius + 1, x - radius:x + radius + 1]
+    solid = opaque[y - radius:y + radius + 1, x - radius:x + radius + 1]
+    if not solid.all():
+        return False
+    same = (block == colour).all(axis=-1)
+    same[radius, radius] = True  # the pixel itself is the one being judged
+    return bool(same.all())
+
+
+def _lone_repaint(rgb: np.ndarray, opaque: np.ndarray, y: int, x: int,
+                  spare_contrast: float, flat_radius: int) -> np.ndarray | None:
+    """The colour the cleanup repaints the pixel at (y, x) with, or None
+    when it leaves the pixel alone. A pixel is lone when it sits inside
+    the body (all four neighbours opaque), no neighbour shares its
+    colour, and at least two neighbours agree on one colour. A lone
+    pixel is repainted when its surrounding colour holds flat for
+    `flat_radius` pixels in every direction — it interrupts a flat
+    field, a stray at any contrast — or, in a worked spot, when its
+    weighted-RGB distance to that colour is under `spare_contrast`.
+    A high-contrast lone pixel in a worked spot is detail (an eye, a
+    glint) and stays."""
+    if not opaque[y, x] or not (opaque[y - 1, x] and opaque[y + 1, x] and opaque[y, x - 1] and opaque[y, x + 1]):
+        return None  # not inside the body
+    neigh = [rgb[y - 1, x], rgb[y + 1, x], rgb[y, x - 1], rgb[y, x + 1]]
+    own = rgb[y, x]
+    if any((n == own).all() for n in neigh):
+        return None  # a neighbour shares its colour: not lone
+    counts: dict[tuple, int] = {}
+    for n in neigh:
+        counts[tuple(n)] = counts.get(tuple(n), 0) + 1
+    best, best_n = max(counts.items(), key=lambda kv: kv[1])
+    if best_n < 2:
+        return None  # the neighbours agree on nothing: a corner, not a lone pixel
+    best_arr = np.array(best)
+    if _flat_field(rgb, opaque, y, x, best_arr, flat_radius):
+        return best_arr  # an interruption in a flat field: a stray, whatever its contrast
+    if _weighted_dist(own, best_arr) < spare_contrast:
+        return best_arr
+    return None
+
+
 def clean_lone_pixels(im: Image.Image, spare_contrast: float = KEEP_CONTRAST,
-                      alpha_min: int = 128, passes: int = 2) -> tuple[Image.Image, int]:
+                      alpha_min: int = 128, passes: int = 2,
+                      flat_radius: int = FLAT_FIELD_RADIUS) -> tuple[Image.Image, int]:
     """Repaint lone pixels with the majority colour of their four neighbours —
-    and spare the high-contrast ones. A pixel is lone when it sits inside the
-    body (all four neighbours opaque), no neighbour shares its colour, and at
-    least two neighbours agree on one colour. When the pixel's weighted-RGB
-    distance to that colour is under `spare_contrast` it reads as a stray speck
-    and takes the neighbours' colour; when it stands out, it is detail (an eye,
-    a glint) and stays. Returns (picture, how many pixels were cleaned)."""
+    and spare the high-contrast ones, unless they interrupt a flat field.
+    A pixel is lone when it sits inside the body (all four neighbours
+    opaque), no neighbour shares its colour, and at least two neighbours
+    agree on one colour. When that colour holds flat for `flat_radius`
+    pixels in every direction around the pixel, the pixel is a stray in
+    a flat field — a speck on a wall, a white pixel in a red square —
+    and takes the field's colour whatever its contrast. In a worked
+    spot the contrast decides: when the pixel's weighted-RGB distance
+    to the surrounding colour is under `spare_contrast` it reads as a
+    stray speck and takes the neighbours' colour; when it stands out,
+    it is detail (an eye, a glint) and stays. Returns (picture, how
+    many pixels were cleaned)."""
     if spare_contrast < 0:
         raise ValueError("spare_contrast must be 0 or more")
+    if flat_radius < 1:
+        raise ValueError("flat_radius must be at least 1")
     arr = _rgba(im)
     cleaned = 0
     for _ in range(max(1, passes)):
@@ -117,19 +183,8 @@ def clean_lone_pixels(im: Image.Image, spare_contrast: float = KEEP_CONTRAST,
         h, w = opaque.shape
         for y in range(1, h - 1):
             for x in range(1, w - 1):
-                if not opaque[y, x] or not (opaque[y - 1, x] and opaque[y + 1, x] and opaque[y, x - 1] and opaque[y, x + 1]):
-                    continue  # not inside the body
-                neigh = [rgb[y - 1, x], rgb[y + 1, x], rgb[y, x - 1], rgb[y, x + 1]]
-                own = rgb[y, x]
-                if any((n == own).all() for n in neigh):
-                    continue  # a neighbour shares its colour: not lone
-                counts: dict[tuple, int] = {}
-                for n in neigh:
-                    counts[tuple(n)] = counts.get(tuple(n), 0) + 1
-                best, best_n = max(counts.items(), key=lambda kv: kv[1])
-                if best_n < 2:
-                    continue  # the neighbours agree on nothing: a corner, not a lone pixel
-                if _weighted_dist(own, np.array(best)) < spare_contrast:
+                best = _lone_repaint(rgb, opaque, y, x, spare_contrast, flat_radius)
+                if best is not None:
                     out[y, x, :3] = best
                     changed += 1
         arr = out
@@ -137,6 +192,28 @@ def clean_lone_pixels(im: Image.Image, spare_contrast: float = KEEP_CONTRAST,
         if not changed:
             break
     return Image.fromarray(arr, "RGBA"), cleaned
+
+
+def lone_strays(im: Image.Image, spare_contrast: float = KEEP_CONTRAST,
+                alpha_min: int = 128,
+                flat_radius: int = FLAT_FIELD_RADIUS) -> list[tuple[int, int]]:
+    """Where a picture's lone-pixel strays are: the (x, y) of every pixel
+    clean_lone_pixels would repaint — a lone pixel close to its
+    surroundings, or one interrupting a flat field. High-contrast detail
+    in a worked spot is not a stray and is not listed. This is the
+    remainder read the cleaned count cannot give: a cleanup reports how
+    many pixels it repainted, never how many strays its own rule still
+    finds in the result, so a judge holds an output to this count."""
+    if spare_contrast < 0:
+        raise ValueError("spare_contrast must be 0 or more")
+    if flat_radius < 1:
+        raise ValueError("flat_radius must be at least 1")
+    arr = _rgba(im)
+    rgb = arr[..., :3].astype(np.float64)
+    opaque = arr[..., 3] >= alpha_min
+    h, w = opaque.shape
+    return [(x, y) for y in range(1, h - 1) for x in range(1, w - 1)
+            if _lone_repaint(rgb, opaque, y, x, spare_contrast, flat_radius) is not None]
 
 
 def derive_outline_colour(im: Image.Image, alpha_min: int = 128) -> tuple[int, int, int]:

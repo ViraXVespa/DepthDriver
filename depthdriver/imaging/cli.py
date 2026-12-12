@@ -1434,7 +1434,7 @@ def _setup_majority_vote(p):
 
 
 def _setup_clean_lone(p):
-    _image(p); _a(p, "--spare-contrast", type=float, default=90.0, help="weighted-RGB distance at or over which a lone pixel is spared as detail (default 90)"); _out_flag(p)
+    _image(p); _a(p, "--spare-contrast", type=float, default=90.0, help="weighted-RGB distance at or over which a lone pixel in a worked spot is spared as detail (default 90)"); _out_flag(p)
 
 
 def _setup_outline(p):
@@ -1590,7 +1590,7 @@ tool("Colour", "colour-lock", "remove only the chroma drift between frames, band
 tool("Colour", "colour-fix", "correct a generated sprite's locked colours onto their canon: each failing colour assignment's selected pixels are rotated by their measured hue delta, shifted by their saturation delta and moved by their value ratio — scoped to the assignment's own colour window — and the corrected sprite is re-gated and carries its post-correction verdicts. The assignment list is data, read from a spec file or a subject record carrying one. Not for measuring without correcting, use colours; not for repainting to a palette, use snap", t_colour_fix, _setup_colour_fix)
 tool("Key and tiles", "unfake", "recover the real pixel grid of fake pixel art and rebuild it at its true native size", t_unfake, _setup_unfake)
 tool("Colour", "majority-vote", "shrink flat art by majority vote: each output cell takes the majority colour of its source block, never a blend. Not for resizing in general, use scale", t_majority_vote, _setup_majority_vote)
-tool("Colour", "clean-lone", "repaint lone pixels with the colour that surrounds them, sparing high-contrast pixels. Not for removing specks on clear ground, use despeckle", t_clean_lone, _setup_clean_lone)
+tool("Colour", "clean-lone", "repaint lone pixels with the colour that surrounds them, sparing high-contrast pixels in worked spots; a lone pixel interrupting a flat field is repainted whatever its contrast. Not for removing specks on clear ground, use despeckle", t_clean_lone, _setup_clean_lone)
 tool("Colour", "outline", "draw the outline ring in a colour derived from the picture's dominant saturated hue, made very dark. Not for edge maps for a review, use filter", t_outline, _setup_outline)
 tool("Colour", "shade-steps", "one darker and one lighter step per colour used, for lighting and hit-flash versions of map art", t_shade_steps, _setup_shade_steps)
 tool("Compare", "diff", "count and locate changed pixels between two pictures, or pair two folders by file name. Not for a heat map picture, use heatmap", t_diff, _setup_diff)

@@ -4082,7 +4082,9 @@ class Backend:
         return {**result, **facts}
 
     def _lone_cleanup(self, job: Job, subject_id: str, args: dict) -> dict:
-        """Repaint lone pixels, sparing the high-contrast ones."""
+        """Repaint lone pixels, sparing the high-contrast ones in worked
+        spots; a lone pixel interrupting a flat field is repainted
+        whatever its contrast."""
         from depthdriver.imaging import flatfinish
 
         def go(picture, a):
