@@ -381,7 +381,10 @@ def _agree_group(proposals: dict[str, float]) -> list[str]:
 
 def _pick_axis(gray: np.ndarray, profile: np.ndarray, axis: int, extent: int):
     """One axis: (step, count, decided_by) where decided_by is "consensus"
-    or "arbitration". Raises ValueError when no detector finds a step."""
+    (two or more detectors agreed), "single" (only one detector found a
+    step, so that check carried the axis through arbitration), or
+    "arbitration" (detectors disagreed and the winner was scored).
+    Raises ValueError when no detector finds a step."""
     max_step = float(min(MAX_STEP, extent / 4.0))
     if max_step < MIN_STEP:
         raise ValueError(NO_GRID)
@@ -446,7 +449,7 @@ def _pick_axis(gray: np.ndarray, profile: np.ndarray, axis: int, extent: int):
     step = min(s for s, sc in scored if sc >= SMALLEST_QUALIFIED * best)
     count_f = _local_count(profile, extent, step)
     count = int(max(1, round(count_f)))
-    return extent / count, count, "arbitration"
+    return extent / count, count, "single" if len(proposals) == 1 else "arbitration"
 
 
 # ------------------------------------------------------------------ detect
@@ -479,13 +482,15 @@ def detect(im: Image.Image) -> dict:
     if all(how == "consensus" for how in decided_by):
         out["decided"] = "the grid checks agreed"
         out["confidence"] = "high"
-    elif any(how == "arbitration" for how in decided_by):
+    elif any(how == "single" for how in decided_by):
+        out["decided"] = ("only one grid check found a grid" if not any(how == "arbitration" for how in decided_by)
+                          else "only one grid check found a grid on one axis; the other axis was settled "
+                               "by scoring candidate grids by how well they rebuild the picture")
+        out["confidence"] = "low"
+    else:
         out["decided"] = ("the grid checks disagreed, so each candidate grid was scored "
                           "by how well it rebuilds the picture")
         out["confidence"] = "medium"
-    else:
-        out["decided"] = "only one grid check found a grid"
-        out["confidence"] = "low"
     return out
 
 
