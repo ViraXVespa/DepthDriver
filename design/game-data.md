@@ -591,6 +591,22 @@ custom families declared through the surfaces, the `image` field kind, and the f
   reached as `dd data refs[-add|-place|-remove|-seed]`, the MCP `refs` tools, and the studio's References
   door on the subject page. `dd check` sweeps the pools (#737): an entry naming a missing file is a
   problem; a picture in a pool folder no entry names is a note.
+- **Design changes** (#1100): a slot holds exactly one **current** entry — a slot names one depiction
+  and selection feeds a slot's entries wholesale, so plurality inside a slot is ambiguity, not choice
+  (extra pictures live in the loose pool or in other slots). Seating an entry in an occupied slot —
+  through `add_ref`, `place_ref`, `seed_ref`'s filing or `approve_fill` — marks the previous occupant
+  **superseded**: kept in the pool with the stamp, the writer and the replacing entry's path, never fed
+  to a run (`run_pool` leaves superseded entries out) and never counted as filling its slot. A
+  **design change** — the design prose set to new words (the facet and step fields in
+  `data.DESIGN_FIELDS`: description, appearance, lore, shape), or a primary (identity) reference
+  superseded or replaced — is recorded on the record (`refs.design_changes`: stamp, writer, what,
+  detail) and stamps every other current entry `predates_design: <the change's stamp>`: a marker, not
+  a deletion. The tree lists each slot's stale entries, `art_needs` surfaces them as picture needs,
+  the fill sweep offers a stale slot again under the same worth rules as a gap, and the subject
+  carries a soft dirty flag ("design changed", refreshed to the latest stamp) so a consumer reading
+  the subject sees that it moved. Art filed after a change is of the new design and carries no stamp;
+  a stale entry clears its stamp only by being superseded by a fresh picture or deliberately
+  reseated. `dd check` also names a slot whose record holds two current entries.
 - **Naming** (Vira's ruling on #726): the concept and copy word is **Situations**; the data/model name is
   `ref_rules` — hence the record key. Both were checked against the existing vocabulary (`scenario` is
   taken by `dd.scenario/1`, which is why Situations is not Scenarios); no collision.

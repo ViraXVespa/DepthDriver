@@ -12,11 +12,14 @@ from depthdriver.config.load import load_game
 from depthdriver.data.refs import SOURCES
 from depthdriver.core.check import run_check
 from depthdriver.core.store import Layout, Store
-from depthdriver.data import (add_ref, add_ref_rule, all_associations, assemble_refs,
+from depthdriver.data import (add_ref, add_ref_rule, all_associations, approve_fill,
+                              assemble_refs,
                               association_feed, association_words, associations_for_run,
                               brick_ref_declaration, facet_ref_note, families_with_origin,
-                              game_families, identity_entries, image_field_problems,
-                              lift_facet_refs, load_families, place_ref, ref_pool_notes,
+                              fill_picture_path, fill_targets, game_families,
+                              identity_entries, image_field_problems,
+                              lift_facet_refs, load_families, place_ref, record_fill,
+                              ref_pool_notes,
                               ref_sets, ref_pool_problems, ref_tree, remove_family,
                               remove_ref, remove_ref_rule, rule_feed, rule_words, run_pool,
                               seed_ref, set_family, set_field, set_ref_rules,
@@ -1341,6 +1344,210 @@ class ImageFields(unittest.TestCase):
         self.assertEqual(image_field_problems(self.store), [])
         texts = [e["text"] for e in run_check(self.game)["entries"] if e["kind"] == "problem"]
         self.assertFalse(any("a picture that is not there" in t for t in texts), texts)
+
+
+class DesignChanges(RefsBase):
+    """Issue #1100: a design change on an established subject propagates.
+
+    The fixture sequence mirrors the issue's own test case in shape: an
+    established subject with its identity views and a detail picture
+    filed and its sample seeded; then the design moves — the prose is
+    rewritten, a new front is filed into the occupied identity slot, a
+    new detail picture (the badge) is filed, and the sample is reseeded
+    to the new front.
+    """
+
+    def established(self):
+        add_ref(self.store, "hero", "hero", self.pic("front.png", b"front v1"),
+                "identity", "front")
+        add_ref(self.store, "hero", "hero", self.pic("side.png", b"side"),
+                "identity", "side")
+        add_ref(self.store, "hero", "hero", self.pic("back.png", b"back"),
+                "identity", "back")
+        add_ref(self.store, "hero", "hero", self.pic("face.png", b"face"),
+                "detail", "face")
+        seed_ref(self.store, "hero", "hero", "front.png")
+
+    def entry(self, name):
+        return next(e for e in self.pool() if Path(e["path"]).name == name)
+
+    def changes(self):
+        return self.store.load("hero")["refs"]["design_changes"]
+
+    def slot(self, tree, family, slot):
+        fam = next(f for f in tree["families"] if f["id"] == family)
+        return next(s for s in fam["slots"] if s["id"] == slot)
+
+    def test_establishing_a_subject_records_no_design_change(self):
+        self.established()
+        self.assertEqual(self.changes(), [])
+        doc = self.store.load("hero")
+        self.assertEqual(doc["dirty"], {"hard": [], "soft": []})
+        self.assertFalse(any("predates_design" in e for e in self.pool()))
+
+    def test_filing_into_an_occupied_slot_supersedes_the_occupant(self):
+        self.established()
+        add_ref(self.store, "hero", "hero", self.pic("front-2.png", b"front v2"),
+                "identity", "front")
+        old, new = self.entry("front.png"), self.entry("front-2.png")
+        self.assertIn("superseded", old)
+        self.assertEqual(old["superseded"]["replaced_by"], new["path"])
+        self.assertTrue(old["superseded"]["at"])
+        self.assertNotIn("superseded", new)
+        tree = ref_tree(self.store, "hero", "hero")
+        front = self.slot(tree, "identity", "front")
+        self.assertEqual(front["state"], "filled")
+        self.assertEqual([Path(e["path"]).name for e in front["entries"]],
+                         ["front.png", "front-2.png"])
+        fed = [Path(e["path"]).name for e in run_pool(self.store, "hero", "hero")]
+        self.assertIn("front-2.png", fed)
+        self.assertNotIn("front.png", fed,
+                         "a superseded picture is history, never fed to a run")
+
+    def test_the_emblem_change_stamps_every_other_ref(self):
+        self.established()
+        before = ref_tree(self.store, "hero", "hero")
+        self.assertEqual(before["counts"]["stale"], 0)
+        # The hub's walk, in its order: prose, the new front, the badge,
+        # the reseed.
+        set_field(self.store, "hero", "hero", "lore.description",
+                  "A guild clerk; a round pin badge now sits on her jacket.")
+        add_ref(self.store, "hero", "hero", self.pic("front-2.png", b"front v2"),
+                "identity", "front")
+        add_ref(self.store, "hero", "hero", self.pic("badge.png", b"badge"),
+                "detail", "marking")
+        seed_ref(self.store, "hero", "hero", "front-2.png")
+
+        changes = self.changes()
+        self.assertEqual([c["what"] for c in changes], ["prose", "refs"])
+        self.assertEqual(changes[0]["detail"], "lore.description was rewritten")
+        stamp = changes[-1]["at"]
+        for name in ("side.png", "back.png", "face.png"):
+            self.assertEqual(self.entry(name)["predates_design"], stamp, name)
+        for name in ("front-2.png", "badge.png"):
+            self.assertNotIn("predates_design", self.entry(name), name)
+        self.assertIn("superseded", self.entry("front.png"))
+        doc = self.store.load("hero")
+        self.assertEqual(doc["refs"]["sample"], self.entry("front-2.png")["path"])
+        flags = [f for f in doc["dirty"]["soft"] if f["reason"] == "design changed"]
+        self.assertEqual(len(flags), 1, "one flag, refreshed — not one per change")
+        self.assertEqual(flags[0]["at"], stamp)
+        self.assertEqual(flags[0]["source"], "hero")
+        tree = ref_tree(self.store, "hero", "hero")
+        self.assertEqual(tree["counts"]["stale"], 3)
+        side = self.slot(tree, "identity", "side")
+        self.assertEqual(side["stale"],
+                         [{"path": self.entry("side.png")["path"], "since": stamp}])
+        self.assertEqual(self.slot(tree, "identity", "front")["stale"], [])
+
+    def test_prose_in_either_home_records_a_design_change(self):
+        self.established()
+        set_field(self.store, "hero", "hero", "sections.body.shape",
+                  "Tall, in a long coat with a pinned badge.")
+        self.assertEqual([c["detail"] for c in self.changes()],
+                         ["sections.body.shape was rewritten"])
+        stamp = self.changes()[-1]["at"]
+        self.assertTrue(all(e.get("predates_design") == stamp for e in self.pool()))
+        # The same words again change nothing, and a non-design field
+        # (the tags list) is not design prose.
+        set_field(self.store, "hero", "hero", "sections.body.shape",
+                  "Tall, in a long coat with a pinned badge.")
+        set_field(self.store, "hero", "hero", "tags", ["clerk"])
+        self.assertEqual(len(self.changes()), 1)
+
+    def test_stale_slots_are_offered_for_filling_again(self):
+        self.established()
+        set_field(self.store, "hero", "hero", "lore.description", "A new silhouette.")
+        targets, _ = fill_targets(self.store, "hero", "hero")
+        offered = {(t["family"], t["slot"]) for t in targets}
+        for slot in ("front", "side", "back"):
+            self.assertIn(("identity", slot), offered,
+                          "a prose change leaves every identity view stale")
+        side = next(t for t in targets if t["slot"] == "side")
+        self.assertIn("predates the design change", side["consumer"])
+        self.assertNotIn(("detail", "face"), offered,
+                         "no Situation names the detail family, so the sweep "
+                         "does not offer it — naming it does")
+        named, skipped = fill_targets(self.store, "hero", "hero", only=["detail/face"])
+        self.assertEqual([(t["family"], t["slot"]) for t in named],
+                         [("detail", "face")])
+        self.assertEqual(skipped, [])
+
+    def test_a_slot_left_with_only_a_superseded_entry_is_a_gap(self):
+        self.established()
+        add_ref(self.store, "hero", "hero", self.pic("front-2.png", b"front v2"),
+                "identity", "front")
+        remove_ref(self.store, "hero", "hero", "front-2.png")
+        tree = ref_tree(self.store, "hero", "hero")
+        self.assertEqual(self.slot(tree, "identity", "front")["state"], "gap")
+        fed = [e for e in identity_entries(self.store, "hero", "hero")
+               if e["slot"] == "front"]
+        self.assertEqual(fed, [])
+
+    def test_seeding_a_superseded_picture_is_refused(self):
+        self.established()
+        add_ref(self.store, "hero", "hero", self.pic("front-2.png", b"front v2"),
+                "identity", "front")
+        with self.assertRaisesRegex(ValueError, "was superseded by"):
+            seed_ref(self.store, "hero", "hero", "front.png")
+
+    def test_replacing_an_identity_refs_bytes_is_a_design_change(self):
+        add_ref(self.store, "hero", "hero", self.pic("front.png", b"one"),
+                "identity", "front")
+        add_ref(self.store, "hero", "hero", self.pic("side.png", b"side"),
+                "identity", "side")
+        add_ref(self.store, "hero", "hero", self.pic("front.png", b"two"),
+                "identity", "front", replace=True)
+        self.assertEqual([c["what"] for c in self.changes()], ["refs"])
+        self.assertIn("replaced", self.changes()[0]["detail"])
+        stamp = self.changes()[0]["at"]
+        self.assertEqual(self.entry("side.png")["predates_design"], stamp)
+        self.assertNotIn("predates_design", self.entry("front.png"))
+
+    def test_placing_into_an_occupied_slot_supersedes_too(self):
+        self.established()
+        add_ref(self.store, "hero", "hero", self.pic("alt.png", b"alt"))
+        place_ref(self.store, "hero", "hero", "alt.png", "identity", "front")
+        self.assertIn("superseded", self.entry("front.png"))
+        self.assertEqual(self.entry("front.png")["superseded"]["replaced_by"],
+                         self.entry("alt.png")["path"])
+        self.assertEqual([c["what"] for c in self.changes()], ["refs"])
+
+    def test_approving_a_fill_into_an_occupied_slot_supersedes(self):
+        self.established()
+
+        def propose(family, slot):
+            record_path, dest = fill_picture_path(self.store, "hero", "hero",
+                                                  family, slot)
+            dest.parent.mkdir(parents=True, exist_ok=True)
+            dest.write_bytes(PIC)
+            record_fill(self.store, "hero", "hero",
+                        {"family": family, "slot": slot, "state": "proposed",
+                         "path": record_path})
+
+        propose("detail", "face")
+        approve_fill(self.store, "hero", "hero", "detail/face")
+        self.assertIn("superseded", self.entry("face.png"))
+        self.assertEqual(self.changes(), [], "a detail fill is no design change")
+        propose("identity", "side")
+        approve_fill(self.store, "hero", "hero", "identity/side")
+        self.assertIn("superseded", self.entry("side.png"))
+        self.assertEqual([c["what"] for c in self.changes()], ["refs"])
+        stamp = self.changes()[-1]["at"]
+        self.assertEqual(self.entry("back.png")["predates_design"], stamp)
+
+    def test_the_sweep_names_a_doubled_current_slot(self):
+        doc = self.store.load("hero")
+        doc["refs"]["pool"] = [
+            {"path": "subjects/hero/hero/pool/a.png", "family": "identity",
+             "slot": "front", "source": "provided"},
+            {"path": "subjects/hero/hero/pool/b.png", "family": "identity",
+             "slot": "front", "source": "provided"},
+        ]
+        self.store.save(doc, propagate=False)
+        problems = ref_pool_problems(self.store)
+        self.assertTrue(any("identity/front holds more than one current ref" in p
+                            for p in problems), problems)
 
 
 if __name__ == "__main__":
