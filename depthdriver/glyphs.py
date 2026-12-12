@@ -73,6 +73,11 @@ def _colour(value: object, where: str) -> str:
 
 
 def _num(spec: dict, key: str, where: str, *, required: bool = True, default: float = 0.0) -> float:
+    if required and (key not in spec or spec[key] is None):
+        # A missing key must not become the default. Callers discard this
+        # return and read the key back, which used to KeyError out of the
+        # scan that is supposed to list a broken set (issue #1254).
+        raise ValueError(f"{where}: needs a number for {key}")
     value = spec.get(key, default)
     if isinstance(value, bool) or not isinstance(value, (int, float)):
         if required:
