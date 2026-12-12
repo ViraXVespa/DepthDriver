@@ -12,8 +12,6 @@ from depthdriver.config.find import GameNotFound, find_game
 from depthdriver.config.load import load_game
 from depthdriver.mcp.server import serve
 from depthdriver.studio.backend import Backend
-from depthdriver.studio.server import simulate_on
-from depthdriver.studio.sim import SimBackend
 
 
 def cmd_mcp(args) -> int:
@@ -23,7 +21,17 @@ def cmd_mcp(args) -> int:
         print(f"{NAME}: {exc}", file=sys.stderr)
         return 1
     game = load_game(root)
-    backend = SimBackend(game) if (args.simulate or simulate_on()) else Backend(game)
+    # The studio server stack is imported here, not at module level:
+    # every other dd command paid for it on startup though only this
+    # one can ask for practice mode (issue #1214).
+    from depthdriver.studio.server import simulate_on
+
+    if args.simulate or simulate_on():
+        from depthdriver.studio.sim import SimBackend
+
+        backend = SimBackend(game)
+    else:
+        backend = Backend(game)
     return serve(backend, write=args.write, by=args.by)
 
 

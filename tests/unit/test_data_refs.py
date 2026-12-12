@@ -20,7 +20,7 @@ from depthdriver.data import (add_ref, add_ref_rule, all_associations, approve_f
                               fill_picture_path, fill_targets, game_families,
                               identity_entries, image_field_problems,
                               lift_facet_refs, load_families, place_ref, record_fill,
-                              ref_pool_notes,
+                              ref_pool_notes, ref_primary_notes,
                               ref_sets, ref_pool_problems, ref_tree, remove_family,
                               remove_ref, remove_ref_rule, rule_feed, rule_words, run_pool,
                               seed_ref, set_family, set_field, set_ref_rules,
@@ -268,6 +268,41 @@ class Sweep(RefsBase):
         (self.game.content / "subjects/hero/hero/pool/front.png").unlink()
         texts = [e["text"] for e in run_check(self.game)["entries"] if e["kind"] == "problem"]
         self.assertTrue(any("ref subjects/hero/hero/pool/front.png" in t for t in texts), texts)
+
+    def test_a_pool_only_subject_is_flagged_for_no_primary(self):
+        add_ref(self.store, "hero", "hero", self.pic("crop-a.png"))
+        add_ref(self.store, "hero", "hero", self.pic("crop-b.png"))
+        notes = ref_primary_notes(self.store)
+        self.assertEqual(len(notes), 1)
+        self.assertIn("hero/hero", notes[0])
+        self.assertIn("no primary (identity) reference", notes[0])
+
+    def test_a_designated_primary_is_not_flagged(self):
+        add_ref(self.store, "hero", "hero", self.pic("front.png"), "identity", "front")
+        add_ref(self.store, "hero", "hero", self.pic("crop.png"))
+        self.assertEqual(ref_primary_notes(self.store), [])
+
+    def test_a_subject_with_no_refs_is_not_flagged(self):
+        self.assertEqual(ref_primary_notes(self.store), [])
+
+    def test_a_type_the_identity_family_does_not_plan_for_is_not_flagged(self):
+        (self.game.content).mkdir(exist_ok=True)
+        (self.game.content / "ref-families.yaml").write_text(
+            "schema: dd.ref-families/1\nfamilies:\n"
+            "- id: identity\n  label: Identity\n  types: [hero]\n"
+            "  slots:\n  - {id: front, label: Front, core: true, words: 'the front'}\n",
+            encoding="utf-8")
+        self.store.create("slime", "Slime", "slime")
+        add_ref(self.store, "slime", "slime", self.pic("blob.png"))
+        add_ref(self.store, "hero", "hero", self.pic("crop.png"))
+        notes = ref_primary_notes(self.store)
+        self.assertEqual(len(notes), 1)
+        self.assertIn("hero/hero", notes[0])
+
+    def test_check_reports_the_primary_note(self):
+        add_ref(self.store, "hero", "hero", self.pic("crop.png"))
+        texts = [e["text"] for e in run_check(self.game)["entries"] if e["kind"] == "note"]
+        self.assertTrue(any("no primary (identity) reference" in t for t in texts), texts)
 
 
 def run(*argv):
