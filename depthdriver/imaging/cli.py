@@ -567,8 +567,9 @@ def t_face_crop(a):
     from . import facereg
     crop = facereg.face_crop(imgio.load(a.image))
     if crop is None:
-        return {"ok": False, "message": "no face could be read in the picture — "
-                                        "the crop is the face reference a pose variant is drawn under"}
+        return {"ok": False, "fail": True,
+                "message": "no face could be read in the picture — "
+                           "the crop is the face reference a pose variant is drawn under"}
     out = imgio.save(crop, a.out or f"{OUT_DIR}/face-crop.png")
     return {"ok": True, "outputs": [str(out)],
             "message": "the face zone, cropped to be used as a generation reference"}
@@ -631,9 +632,9 @@ def t_pose_variant(a):
                                    band=band, prop_band=prop_band)
         saved = _save(res["image"], _out(a, a.images[0], "pose-variant"))
         recorded, problem = _record_pose_variant(a, plan, res)
-        out = {"ok": res["ok"], "chosen": res["chosen"], "attempts": res["attempts"],
-               "outputs": [saved], "notProven": res["notProven"],
-               "recorded": recorded}
+        out = {"ok": res["ok"], "fail": not res["ok"], "chosen": res["chosen"],
+               "attempts": res["attempts"], "outputs": [saved],
+               "notProven": res["notProven"], "recorded": recorded}
         if problem:
             out["accounting_problem"] = problem
         return out

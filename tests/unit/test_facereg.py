@@ -218,5 +218,23 @@ class Basis(unittest.TestCase):
         self.assertIsNone(res["note"])
 
 
+class FaceCropExit(unittest.TestCase):
+    def test_no_face_is_a_failed_check(self):
+        import json
+        import tempfile
+        from pathlib import Path
+
+        from tests.unit.test_filters_wang import cli
+
+        with tempfile.TemporaryDirectory() as tmp:
+            src = Path(tmp) / "blank.png"
+            Image.new("RGB", (64, 64), BG).save(src)
+            text, err = cli("face-crop", str(src), "--json", expect=1)
+        res = json.loads(text)
+        self.assertFalse(res["ok"])
+        self.assertIn("no face", res["message"])
+        self.assertNotIn("Traceback", err)
+
+
 if __name__ == "__main__":
     unittest.main()
