@@ -514,6 +514,16 @@ def _data_tools() -> list[_Tool]:
                     enrol=_strs("the enrolment span citations of one voice (audio-id@MM:SS-MM:SS each)"),
                     command=_opt(_str("the embedding command template for this run ({audio} and {out} are replaced); default: the host file's [embedder] command"))),
               _h_audio_voicecheck),
+        _Tool("audio_diarize", "Run the diarization step for one ingested audio source: its speaker turns — spans with boundaries and a label per turn (SPEAKER_00, SPEAKER_01, …), never names — written on the audio's record with the diarizer that produced them named. The step uses the diarization provider the host file configures (its [diarizer] command); with light=true it runs the light diarizer instead — the record's own speech spans, embedded through the [embedder] command and clustered — and with no provider at all, the record says so and no turn is invented. Needs --write. Not for reading a record back, use audio_source; not for saying who a turn is, use audio_attribute.",
+              _args("id", id=_str("the ingested audio's id"),
+                    light=_opt(_bool("run the light diarizer (speech spans + embedding + clustering) instead of the configured diarization provider")),
+                    command=_opt(_str("the command template for this run ({audio} and {out} are replaced) — the diarization command, or with light=true the embedding command; default: the host file's"))),
+              _h_audio_diarize),
+        _Tool("audio_attribute", "Attribute one ingested audio source's diarized turns against a closed cast of established subjects (each named as type/subject): every turn lands on the record as a claim — attributed with its basis in numbers and its confidence band, ambiguous with its candidates named, unattributed in those words when no cast member's confirmed voice profile reads as the turn's voice, or unmeasured when the turn holds too little speech. Only confirmed voice profiles ground claims; a proposed profile is named as excluded and grounds none, and nothing is ever attributed outside the named cast. Uses the embedding provider the host file configures (its [embedder] command). Needs --write. Not for reading the turns themselves, use audio_source; not for diarizing first, use audio_diarize.",
+              _args("id", "cast", id=_str("the ingested audio's id"),
+                    cast=_strs("the closed cast: the established subjects in the scene, each as type/subject"),
+                    command=_opt(_str("the embedding command template for this run ({audio} and {out} are replaced); default: the host file's [embedder] command"))),
+              _h_audio_attribute),
         _Tool("video_transcribe", "Run the transcript step for one ingested video: its speech as timestamped segments, written on the video's record. The step uses the transcription provider the host file configures (its [whisper] command); with none configured, the record says so and no words are invented. Needs --write. Not for reading a transcript back, use video_source; not for the words a video shows on screen, use video_screen_text.",
               _args("id", id=_str("the ingested video's id"),
                     language=_opt(_str("the spoken language, when the provider takes one")),
@@ -1331,6 +1341,32 @@ def _h_audio_voicecheck(server: "Server", args: dict) -> dict:
     return voicecheck(server.backend.store.game, args["take"],
                       enrol=args.get("enrol") or [], embedder=provider,
                       by=server.by)
+
+
+def _h_audio_diarize(server: "Server", args: dict) -> dict:
+    server._need_write()
+    from depthdriver.audio_diarize import (CommandDiarizer, diarize_audio,
+                                           light_diarize)
+    from depthdriver.voice_embed import CommandEmbedder
+    game = server.backend.store.game
+    if args.get("light"):
+        provider = CommandEmbedder(args["command"]) if args.get("command") else None
+        rec = light_diarize(game, args["id"], embedder=provider)
+    else:
+        provider = CommandDiarizer(args["command"]) if args.get("command") else None
+        rec = diarize_audio(game, args["id"], diarizer=provider)
+    return {"id": rec["id"], "turns": rec["turns"]}
+
+
+def _h_audio_attribute(server: "Server", args: dict) -> dict:
+    server._need_write()
+    from depthdriver.audio_diarize import attribute_turns
+    from depthdriver.voice_embed import CommandEmbedder
+    provider = CommandEmbedder(args["command"]) if args.get("command") else None
+    rec = attribute_turns(server.backend.store.game, args["id"],
+                          args.get("cast") or [], embedder=provider,
+                          by=server.by)
+    return {"id": rec["id"], "attribution": rec["attribution"]}
 
 
 def _h_video_ingest(server: "Server", args: dict) -> dict:
