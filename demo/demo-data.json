@@ -15298,12 +15298,13 @@
             "no cell is blank and no two cells are the same frame",
             "its colours sit inside the declared palette where one is declared"
           ],
-          "review": [],
-          "unproven": [
+          "review": [
             "the object the prompt names",
             "its colour and material",
             "the count",
-            "the setting",
+            "the setting"
+          ],
+          "unproven": [
             "whether the strip drew the subject well \u2014 that is the frames workflow case's proof; this case proves the handler's slicing, aligning and packing"
           ]
         },
@@ -16096,10 +16097,13 @@
         "person_fail": null,
         "proof": {
           "machine": [
-            "the picture exists and decodes",
-            "its size is the size the case asked for",
+            "the sheet exists and decodes",
             "it is not blank",
-            "it is not one flat colour"
+            "it is not one flat colour",
+            "it carries colour, not grayscale",
+            "it carries the grid of frames the case asked for",
+            "no cell is blank and no two cells are the same frame",
+            "its colours sit inside the declared palette where one is declared"
           ],
           "review": [
             "the object the prompt names",
@@ -16108,7 +16112,8 @@
             "the setting"
           ],
           "unproven": [
-            "whether the model made it well \u2014 quality, not sanity"
+            "whether the model made it well \u2014 quality, not sanity",
+            "whether each frame keeps the guide's pose \u2014 that is the guide-redraw case's proof"
           ]
         },
         "proof_failed": false,
