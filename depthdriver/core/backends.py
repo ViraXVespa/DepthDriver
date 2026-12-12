@@ -460,13 +460,25 @@ class SqliteBackend:
                 "SELECT value FROM meta WHERE key = 'rolled_years'").fetchone()
         return sorted(json.loads(row[0])) if row else []
 
+    def _change_years(self) -> set[int]:
+        """The years the change record touches, from the `at` stamps alone:
+        the same set `changes()` would give, without decoding every row's
+        lines to read four characters of each stamp (`at` is NOT NULL, and
+        the digit filter below is the one the full decode applied)."""
+        if not self.db_path.is_file():
+            return set()
+        with self._lock:
+            found = self._connect().execute(
+                "SELECT DISTINCT substr(at, 1, 4) FROM changes").fetchall()
+        return {int(r[0]) for r in found if r[0].isdigit()}
+
     def roll_up(self, keep_months: int, today) -> list[int]:
         """Roll every year that ended at least `keep_months` ago into its archive.
 
         Only the roll-up state advances — the change record itself is
         append-only and untouched. Returns the years newly rolled.
         """
-        years = {int(c["at"][:4]) for c in self.changes() if c["at"][:4].isdigit()}
+        years = self._change_years()
         cutoff = today.year * 12 + (today.month - 1) - keep_months
         done = set(self.rolled_years())
         newly = sorted(y for y in years - done if y * 12 + 11 < cutoff)
@@ -478,7 +490,13 @@ class SqliteBackend:
         return newly
 
     def has_data(self) -> bool:
-        return bool(self.rows())
+        """Any subject at all — asked of the table directly instead of
+        building every subject's row dict to answer it."""
+        if not self.db_path.is_file():
+            return False
+        with self._lock:
+            row = self._connect().execute("SELECT 1 FROM subjects LIMIT 1").fetchone()
+        return row is not None
 
 
 def db_path_for(game, layout, name: str | None = None) -> Path:

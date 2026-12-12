@@ -21,6 +21,7 @@ added to the signal after Extras.
 from __future__ import annotations
 
 import re
+from functools import lru_cache
 from typing import TYPE_CHECKING
 
 from depthdriver.core import catalog
@@ -72,8 +73,13 @@ def gives_of(action: str) -> str | None:
     return MAKES_TO_CABLE[catalog.actions()[action]["makes"]]
 
 
+@lru_cache(maxsize=None)
 def kinds() -> dict[str, dict]:
-    """The step kinds: every action, under its kind id, with what it takes and gives."""
+    """The step kinds: every action, under its kind id, with what it takes and gives.
+
+    Cached like the catalog loaders it is built from (callers loop it — the
+    Build list asks once per mark); the result is shared, so callers read it
+    and never mutate it, exactly as they already treat `catalog.actions()`."""
     out: dict[str, dict] = {}
     for action, spec in catalog.actions().items():
         kind = KIND_ALIAS.get(action, action)
@@ -118,11 +124,16 @@ def _step_class(game: Game, type_id: str, step_id: str) -> str:
     return "neutral"
 
 
-def stage_for(game: Game, type_id: str, step_id: str) -> str:
+def stage_for(game: Game, type_id: str, step_id: str, _classes: list[str] | None = None) -> str:
     """The stage of one step: the type file's ``stage:`` override when it names one, else the
     shipped default. The default: steps before the first maker are Idea; the first maker is
     Shape; makers after it are Make; a finish-only step after the last maker is Finish; a
-    step that makes nothing rides along with the step before it."""
+    step that makes nothing rides along with the step before it.
+
+    `_classes` is the type's step classes precomputed by a caller that is
+    about to ask for every step (`base_instances`): the classes are a pure
+    function of the type's steps, so sharing one computation changes no
+    answer — it only stops the per-step O(n) reclassification."""
     if step_id == "start":
         return "idea"
     if step_id == "export":
@@ -131,7 +142,7 @@ def stage_for(game: Game, type_id: str, step_id: str) -> str:
     if spec.get("stage") in STAGE_IDS:
         return spec["stage"]
     steps = game.steps(type_id)
-    classes = [_step_class(game, type_id, s) for s in steps]
+    classes = _classes if _classes is not None else [_step_class(game, type_id, s) for s in steps]
     makers = [i for i, c in enumerate(classes) if c == "maker"]
     if not makers:
         return "idea"
@@ -145,7 +156,7 @@ def stage_for(game: Game, type_id: str, step_id: str) -> str:
         return "make"
     if classes[i] == "finish":
         return "finish" if i > last else "make"
-    return stage_for(game, type_id, steps[i - 1]) if i > 0 else "idea"
+    return stage_for(game, type_id, steps[i - 1], classes) if i > 0 else "idea"
 
 
 def step_signature(game: Game, type_id: str, step_id: str) -> dict:
@@ -190,8 +201,10 @@ def base_instances(game: Game, type_id: str) -> list[dict]:
     Each instance: {id, label, stage, source ("type" or "pack"), kind (a kind id, for
     pack steps), actions, takes, gives, params, brick, as}."""
     out: list[dict] = []
-    for step_id in ["start", *game.steps(type_id), "export"]:
-        stage = stage_for(game, type_id, step_id)
+    steps = game.steps(type_id)
+    classes = [_step_class(game, type_id, s) for s in steps]
+    for step_id in ["start", *steps, "export"]:
+        stage = stage_for(game, type_id, step_id, classes)
         sig = step_signature(game, type_id, step_id)
         spec = game.step_spec(type_id, step_id)
         out.append({"id": step_id, "label": _label(game, type_id, step_id), "stage": stage,
