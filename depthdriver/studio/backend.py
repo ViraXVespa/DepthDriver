@@ -43,6 +43,7 @@ from depthdriver.studio.picchecks import PictureChecksMixin
 from depthdriver.studio.server_status import ServerStatusMixin
 from depthdriver.studio.reference import ReferenceMixin
 from depthdriver.studio.paths import PathsMixin
+from depthdriver.studio.info import InfoMixin
 
 UI_KEY = "studio"
 
@@ -153,7 +154,7 @@ def commands(game: Game) -> dict[str, dict]:
     return out
 
 
-class Backend(BenchmarksMixin, FeedbackMixin, RecipesMixin, ScenariosMixin, SubjectsMixin, MarksMixin, StepsMixin, ReferencesMixin, IngestMixin, JobsMixin, StillsMixin, PanelsMixin, TilesMixin, PictureChecksMixin, ServerStatusMixin, ReferenceMixin, PathsMixin):
+class Backend(BenchmarksMixin, FeedbackMixin, RecipesMixin, ScenariosMixin, SubjectsMixin, MarksMixin, StepsMixin, ReferencesMixin, IngestMixin, JobsMixin, StillsMixin, PanelsMixin, TilesMixin, PictureChecksMixin, ServerStatusMixin, ReferenceMixin, PathsMixin, InfoMixin):
     simulated = False
 
     def __init__(self, game: Game) -> None:
@@ -172,37 +173,6 @@ class Backend(BenchmarksMixin, FeedbackMixin, RecipesMixin, ScenariosMixin, Subj
 
     def _layout(self) -> Layout:
         return Layout.real(self.game)
-
-    # ---- info ----------------------------------------------------------------
-    def info(self) -> dict:
-        types = self.game.type_ids()
-        return {
-            "simulated": self.simulated,
-            "game": self.game.name,
-            "types": types,
-            "type_meta": {t: {"label": self.game.types[t]["label"], "note": self.game.types[t].get("note", ""),
-                              "flag_linked": self.game.flag_linked(t)} for t in types},
-            "commands": self.commands,
-            "steps": {t: flow.plan(self.game, t) for t in types},
-            "action_labels": flow.action_labels(),
-            "registry": self.registry(),
-            "setting_keys": list(SETTING_KEYS),
-            "adjust_fields": catalog.adjust_fields(),
-            "roles": sorted((self.game.checks.get("roles") or {})),
-            "role_about": {r: str(role.get("about") or "") for r, role in
-                           (self.game.checks.get("roles") or {}).items() if isinstance(role, dict)},
-            "canvas": int(self.game.export["canvas_px"]),
-            "views": list(VIEWS),
-            "store_root": self.rel(self.layout.subjects),
-            "status_file": self.rel(self.layout.status) if self.store.backend.kind == "files"
-                           else self.rel(db_path_for(self.game, self.layout)),
-            "build_file": self.rel(self.layout.build),
-            "wip_root": self.rel(self.layout.wip),
-            "protect": self.game.protect,
-            "reserved": self.game.reserved,
-            "me": who(),
-            "profile": profiles.summary(self.profile, self.host),
-        }
 
     # ---- who is recording -----------------------------------------------------------
     def set_me(self, body: dict) -> dict:
