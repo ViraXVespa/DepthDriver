@@ -335,7 +335,18 @@ def _read_trial_json(dest: Path) -> dict:
 
 
 def _write_trial_json(dest: Path, subject_ids: list[str]) -> None:
+    # "subjects" is the cast the trial was built with: the headless
+    # check compares the export against it, so a partial cast cannot
+    # pass as a whole one (issue #1499). It is the kit's CAST, not
+    # whatever the game holds today — subjects the owner adds later
+    # are theirs, and the check only insists the built cast is all
+    # still there. (The design call the issue asked to record:
+    # trial.json carries the cast rather than the check reading the
+    # game's completion record — that record's job is build-state
+    # detection, and trial.json is already the kit's contract with
+    # the placed scenes.)
     doc = {"schema": TRIAL_SCHEMA, "hero": HERO_ID,
+           "subjects": [c["id"] for c in CAST],
            "choices": {s: p for s, p in _choices().items() if p in subject_ids}}
     (dest / TRIAL_JSON).write_text(json.dumps(doc, indent=1, sort_keys=True) + "\n",
                                    encoding="utf-8")
