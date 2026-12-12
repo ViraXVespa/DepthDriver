@@ -2,9 +2,14 @@
 a full batch run against a fake case runner (no ComfyUI, no model runs)."""
 from __future__ import annotations
 
+import io
+import os
 import tempfile
 import unittest
+from contextlib import redirect_stdout
 from pathlib import Path
+from types import SimpleNamespace
+from unittest import mock
 
 from PIL import Image
 
@@ -146,6 +151,60 @@ class StoreTests(unittest.TestCase):
                  "artifacts": []}]
             with self.assertRaises(ValueError):
                 store_mod.record(batch, path)
+
+    def test_a_corrupt_store_is_named_and_left_in_place(self):
+        with tempfile.TemporaryDirectory() as td:
+            path = Path(td) / "benchmarks.json"
+            raw = "{not json"
+            path.write_text(raw, encoding="utf-8")
+            with self.assertRaises(ValueError) as caught:
+                store_mod.load(path)
+            self.assertIn("not a benchmark store", str(caught.exception))
+            batch = _batch({"runs": 0, "judged": 0, "passed": 0, "accuracy": None,
+                            "median_seconds": None, "peak_vram_mib": None})
+            with self.assertRaises(ValueError):
+                store_mod.record(batch, path)
+            self.assertEqual(path.read_text(encoding="utf-8"), raw)
+            self.assertFalse(path.with_suffix(".tmp").exists())
+            path.write_text("[]\n", encoding="utf-8")
+            with self.assertRaises(ValueError) as caught:
+                store_mod.load(path)
+            self.assertIn("not a benchmark store", str(caught.exception))
+            self.assertEqual(path.read_text(encoding="utf-8"), "[]\n")
+
+    def test_report_of_a_corrupt_store_exits_2(self):
+        from depthdriver.bench.cli import cmd_bench
+
+        with tempfile.TemporaryDirectory() as td:
+            path = Path(td) / "benchmarks.json"
+            path.write_text("{", encoding="utf-8")
+            args = SimpleNamespace(list_=False, report=True, seeds=None, tasks=None,
+                                   setups=None, no_wait=True, wait=0)
+            buf = io.StringIO()
+            with mock.patch.dict(os.environ, {"DD_BENCH_FILE": str(path)}):
+                with redirect_stdout(buf):
+                    code = cmd_bench(args)
+            self.assertEqual(code, 2)
+            self.assertIn("not a benchmark store", buf.getvalue())
+            self.assertEqual(path.read_text(encoding="utf-8"), "{")
+
+    def test_the_run_path_prints_a_store_error_and_exits_2(self):
+        from depthdriver.bench.cli import cmd_bench
+
+        class _Up:
+            def queue_depth(self):
+                return 0
+
+        args = SimpleNamespace(list_=False, report=False, seeds=None, tasks=None,
+                               setups=["klein-base-4b"], no_wait=True, wait=0)
+        buf = io.StringIO()
+        with mock.patch("depthdriver.comfy.client.Client.from_host", return_value=_Up()), \
+             mock.patch.object(runner, "run_batch", side_effect=ValueError(
+                 "benchmarks.json: not a benchmark store (schema dd.benchmarks/1)")):
+            with redirect_stdout(buf):
+                code = cmd_bench(args)
+        self.assertEqual(code, 2)
+        self.assertIn("not a benchmark store", buf.getvalue())
 
 
 class StyleLockTests(unittest.TestCase):
