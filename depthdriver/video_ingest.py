@@ -98,13 +98,18 @@ def parse_time(text) -> float:
 
 
 def format_time(sec: float) -> str:
-    """A timestamp the way a citation writes it: `01:23.5`, `1:02:03.5` past an hour."""
+    """A timestamp the way a citation writes it: `01:23.5`, `1:02:03.5` past an hour.
+
+    Rounded to a tenth of a second, and a fraction of 0.95 or more carries
+    into the next second (issue #1255)."""
+    from decimal import Decimal, ROUND_HALF_UP
+
     sec = max(0.0, float(sec))
-    whole = int(sec)
-    frac = sec - whole
+    tenths = int((Decimal(str(sec)) * 10).quantize(Decimal("1"), rounding=ROUND_HALF_UP))
+    whole, frac_digit = divmod(tenths, 10)
     h, rem = divmod(whole, 3600)
     m, s = divmod(rem, 60)
-    tail = f"{s:02d}" + (f"{frac:.1f}"[1:] if frac else "")
+    tail = f"{s:02d}" + (f".{frac_digit}" if frac_digit else "")
     return f"{h}:{m:02d}:{tail}" if h else f"{m:02d}:{tail}"
 
 
