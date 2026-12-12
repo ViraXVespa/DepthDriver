@@ -6,7 +6,6 @@ lines out. The game is a fresh copy of the minigame fixture.
 import io
 import json
 import sys
-import unittest
 from contextlib import redirect_stdout
 from pathlib import Path
 from unittest import mock
@@ -20,7 +19,7 @@ from depthdriver.core import roadmap as roadmap_mod
 from depthdriver.data import add_link
 from depthdriver.mcp.server import Server, serve
 from depthdriver.studio.backend import Backend
-from tests.helpers import cleanup, fresh_game
+from tests.helpers import GameCase
 
 
 def _png(path: Path, color=(200, 40, 40)) -> Path:
@@ -28,9 +27,9 @@ def _png(path: Path, color=(200, 40, 40)) -> Path:
     return path
 
 
-class McpCase(unittest.TestCase):
+class McpCase(GameCase):
     def setUp(self):
-        self.root = fresh_game()
+        super().setUp()
         self.game = load_game(self.root)
         self.backend = Backend(self.game)
         self.store = self.backend.store
@@ -40,9 +39,6 @@ class McpCase(unittest.TestCase):
         add_link(self.store, "slime", "green-slime", "drops", "coin/gold", props={"chance": 0.5})
         self.pic = _png(self.root / "red.png")
         self.pic2 = _png(self.root / "blue.png", (40, 40, 200))
-
-    def tearDown(self):
-        cleanup(self.root)
 
     # ---- driving the server --------------------------------------------------
 
@@ -1100,7 +1096,6 @@ class McpCase(unittest.TestCase):
         self.assertIn("Hero", rows[1]["result"]["content"][0]["text"])
 
 
-
 class SetFieldsCase(McpCase):
     """Issue #1211: writing one subject took a create plus a set per
     field — a long chain of independent calls with no atomicity, so
@@ -1209,8 +1204,7 @@ class OrientationCase(McpCase):
         self.assertIn("orient", instructions)
 
 
-
-class ServerSubstrate(unittest.TestCase):
+class ServerSubstrate(GameCase):
     """Issue #844: the server names its substrate, and names a move.
 
     The stamp probe is the seam: a callable standing in for the checkout
@@ -1218,11 +1212,8 @@ class ServerSubstrate(unittest.TestCase):
     """
 
     def setUp(self):
-        self.root = fresh_game()
+        super().setUp()
         self.backend = Backend(load_game(self.root))
-
-    def tearDown(self):
-        cleanup(self.root)
 
     def call(self, server, name, args=None):
         req = {"jsonrpc": "2.0", "id": 1, "method": "tools/call",

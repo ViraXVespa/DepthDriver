@@ -21,9 +21,8 @@ from depthdriver.cli.main import main
 from depthdriver.config.load import load_game
 from depthdriver.core.store import Layout, Store
 from depthdriver.data import add_link, export_data, graph, load_relations, relation_for
-from tests.helpers import REPO, cleanup, fresh_game
+from tests.helpers import RootCase, template_game
 
-TEMPLATE = REPO / "depthdriver" / "templates" / "game"
 ALL_TYPES = ["area", "biome", "boss", "building", "character", "customization",
              "decoration", "enemy", "equipment", "item", "lore", "npc",
              "projectile", "resource", "story-scene", "sub-boss", "ui", "vfx"]
@@ -46,24 +45,13 @@ CAST_SUBJECTS = [
 ]
 
 
-def template_game():
-    root = fresh_game(TEMPLATE)
-    cfg = root / "depthdriver.toml"
-    cfg.write_text(cfg.read_text(encoding="utf-8").replace("{name}", "Relations"),
-                   encoding="utf-8")
-    return root
-
-
-class StarterRelations(unittest.TestCase):
+class StarterRelations(RootCase):
     def setUp(self):
-        self.root = template_game()
+        self.root = template_game("Relations")
         self.game = load_game(self.root)
         self.store = Store(self.game, Layout.real(self.game))
         for type_id, subject_id in CAST_SUBJECTS:
             self.store.create(type_id, subject_id.replace("-", " ").title(), subject_id)
-
-    def tearDown(self):
-        cleanup(self.root)
 
     def link(self, type_id, subject_id, rel, target, props=None):
         return add_link(self.store, type_id, subject_id, rel, target, props)

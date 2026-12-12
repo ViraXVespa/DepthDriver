@@ -1,0 +1,465 @@
+"""Ingesting audio as citable source material (issue #1586, voice slice 1).
+
+A sibling of video ingest (`depthdriver.video_ingest`, issue #1012), in
+the same shape and the same place: an audio file goes in once and lands
+in the game's content folder at `sources/audio/<id>/`, beside the video
+sources, holding:
+
+- `record.json` — the one record of the ingest (schema `dd.audio/1`,
+  checked against `schemas/audio.schema.json` when written and when
+  read): the source's provenance (the file it came from, and the URL /
+  post id / date it was published as, when given), the audio's own
+  facts, and its measures — ffmpeg's loudness and silence reads, taken
+  at ingest by `depthdriver.audio_measures`.
+- `audio<ext>` — the source audio itself, copied in (a file already
+  inside its folder is left where it is). A video file may be ingested
+  instead: its audio leg is what is stored. An already-ingested video's
+  soundtrack can be promoted with `from_video`, reusing the transcript
+  step's extraction (`video_transcribe.extract_audio`) rather than
+  forking it; the promotion is named in the record's provenance.
+
+Citations reuse the video family's one grammar: `audio-id@MM:SS` names
+a moment, and a span citation `audio-id@MM:SS-MM:SS` names a stretch —
+the shape transcript segments, speaker turns and takes are cited by.
+
+The record also carries the family's later legs in the video record's
+posture — transcript, speaker turns, voice embedding — each stated as
+not run yet, never as an empty result. The studio, the CLI
+(`dd audio`) and the MCP server all work through this module.
+"""
+from __future__ import annotations
+
+import json
+import re
+import shutil
+import tempfile
+from pathlib import Path
+
+from depthdriver import audio_measures
+from depthdriver.clip import ClipError
+from depthdriver.config.schema import validate as _validate_schema
+from depthdriver.core.store import now, slug
+from depthdriver.video_ingest import format_time, parse_time
+
+SCHEMA = "dd.audio/1"
+
+KINDS = ("take", "reference", "dialog-line", "field", "other")
+
+_CITE = re.compile(r"^(?P<id>[a-z0-9][a-z0-9_-]*)@(?P<at>.+)$")
+
+
+# ---- where audio lives ---------------------------------------------------------
+
+def audio_root(game) -> Path:
+    """The folder holding every ingested audio source of the game."""
+    return game.content / "sources" / "audio"
+
+
+def audio_dir(game, audio_id: str) -> Path:
+    return audio_root(game) / audio_id
+
+
+def record_path(game, audio_id: str) -> Path:
+    return audio_dir(game, audio_id) / "record.json"
+
+
+# ---- citations ---------------------------------------------------------
+
+def citation(audio_id: str, start: float, end: float | None = None) -> str:
+    """The citable name of a moment (`the-id@01:23.5`) or a span of one
+    audio source (`the-id@01:23.5-01:40`)."""
+    if end is None:
+        return f"{audio_id}@{format_time(start)}"
+    return f"{audio_id}@{format_time(start)}-{format_time(end)}"
+
+
+def parse_citation(text: str) -> tuple[str, float, float | None]:
+    """(audio id, start, end-or-None) from `the-id@MM:SS` or a span
+    citation `the-id@MM:SS-MM:SS`."""
+    m = _CITE.match(str(text).strip())
+    if not m:
+        raise ValueError(f"{text!r} is not an audio citation — the shape is "
+                         "audio-id@MM:SS, or audio-id@MM:SS-MM:SS for a span")
+    at = m.group("at")
+    if "-" in at:
+        start_s, end_s = at.split("-", 1)
+        start, end = parse_time(start_s), parse_time(end_s)
+        if end < start:
+            raise ValueError(f"{text!r} names a span that ends before it starts")
+        return m.group("id"), start, end
+    return m.group("id"), parse_time(at), None
+
+
+def span_at(game, audio_id: str, at, end=None) -> dict:
+    """The cited stretch of one ingested audio source, resolved against
+    its record: the span's times, its citation written back at the
+    record's own precision, the stored file's path, and the measures the
+    record holds inside the span (the speech and silence spans that
+    overlap it). A span running past the audio's end is refused in plain
+    words, never silently clipped."""
+    rec = load_audio(game, audio_id)
+    start = parse_time(at)
+    stop = parse_time(end) if end is not None else start
+    if stop < start:
+        raise ValueError("the span ends before it starts")
+    sec = rec["audio"]["sec"]
+    if start > sec or stop > sec:
+        raise ValueError(f"the cited span {format_time(start)}-{format_time(stop)} runs "
+                         f"past the end of {audio_id} ({format_time(sec)})")
+    measures = rec["measures"]
+
+    def inside(rows):
+        return [r for r in rows if r["end"] > start and r["start"] < stop] \
+            if isinstance(rows, list) else []
+
+    return {"id": audio_id, "start": round(start, 3), "end": round(stop, 3),
+            "citation": citation(audio_id, start, stop if end is not None else None),
+            "path": str(audio_dir(game, audio_id) / rec["audio"]["stored"]),
+            "speech": inside(measures.get("speech")),
+            "silence": inside(measures.get("silence"))}
+
+
+# ---- the record's schema ---------------------------------------------------------
+
+def validate_record(record: dict) -> list[str]:
+    """Problems with an audio record against schemas/audio.schema.json —
+    the one check the writer (_save) and the readers (load) share."""
+    return _validate_schema(record, "audio", "audio record")
+
+
+# ---- the ingest ---------------------------------------------------------------
+
+def _has_video_stream(path: Path) -> bool:
+    """Whether a file carries a video stream (an unreadable file: False —
+    the facts read that follows refuses it in plain words)."""
+    from depthdriver.clip import probe as _probe
+    try:
+        d = _probe(path)
+    except ClipError:
+        return False
+    return any(s.get("codec_type") == "video" for s in d.get("streams", []))
+
+
+def ingest_audio(game, file=None, *, name: str | None = None, audio_id: str | None = None,
+                 url: str = "", post_id: str = "", date: str = "",
+                 subject: str | None = None, kind: str = "other",
+                 from_video: str | None = None, by: str = "") -> dict:
+    """Ingest one audio source into the game's store and return its record.
+
+    The source is either `file` — an audio file, or a video file whose
+    audio leg is stored — or `from_video`, the id of an already-ingested
+    video whose soundtrack is promoted to an audio source of its own.
+    The record carries the provenance it was given, the audio's facts,
+    and the measures taken at ingest. A failed ingest leaves nothing
+    behind: the folder is removed again, the way a failed video ingest
+    leaves no record.
+    """
+    if kind not in KINDS:
+        raise ValueError(f"kind must be one of {', '.join(KINDS)} — got {kind!r}")
+    if (file is None) == (from_video is None):
+        raise ValueError("give one source: a file to ingest, or --from-video "
+                         "naming an ingested video to promote")
+    prov_from = ""
+    with tempfile.TemporaryDirectory(prefix="dd-audio-ingest-") as tmp:
+        if from_video is not None:
+            from depthdriver.video_transcribe import extract_audio
+            src = extract_audio(game, from_video, Path(tmp) / "audio.wav")
+            src_name = f"{from_video} (ingested video)"
+            prov_from = from_video
+            default_name = from_video
+        else:
+            src = Path(file)
+            if not src.is_file():
+                raise ValueError(f"no file {src}")
+            src_name = src.name
+            default_name = src.stem
+            if _has_video_stream(src):
+                # A video file's audio leg is the source: extract it with
+                # the transcript step's own recipe (16 kHz mono WAV) and
+                # store that, never the whole video under an audio name.
+                leg = Path(tmp) / "audio.wav"
+                from depthdriver.clip import run as _ffmpeg_run
+                try:
+                    _ffmpeg_run(["-i", str(src), "-vn", "-ac", "1", "-ar", "16000", str(leg)])
+                except ClipError as exc:
+                    raise ValueError(str(exc)) from None
+                src = leg
+        facts = audio_measures.audio_facts(src)  # refuses named, before anything is stored
+        aid = audio_id or slug(name or default_name)
+        folder = audio_dir(game, aid)
+        if record_path(game, aid).is_file():
+            raise ValueError(f"an audio source named {aid} is already ingested — "
+                             f"remove it first (dd audio remove {aid}) or pick another id")
+        try:
+            folder.mkdir(parents=True, exist_ok=True)
+            stored = folder / f"audio{src.suffix.lower()}"
+            if src.resolve() != stored.resolve():
+                shutil.copyfile(src, stored)
+            measures = audio_measures.measure_audio(stored, sec=facts["sec"])
+            record = {
+                "schema": SCHEMA,
+                "id": aid,
+                "name": name or default_name,
+                "provenance": {"file": src_name, "url": url, "post_id": post_id,
+                               "date": date, "from": prov_from,
+                               "ingested_at": now(), "ingested_by": by or ""},
+                "audio": {"stored": stored.name, "sec": facts["sec"],
+                          "rate": facts["rate"], "channels": facts["channels"],
+                          "codec": facts["codec"]},
+                "subject": subject,
+                "kind": kind,
+                "measures": measures,
+                "transcript": {"provider": None, "segments": [],
+                               "problem": "transcription has not been run for this audio yet"},
+                "turns": {"provider": None, "turns": [],
+                          "problem": "speaker turns have not been read for this audio yet"},
+                "voice": {"provider": None, "embedding": None,
+                          "problem": "no voice embedding has been taken for this audio yet"},
+            }
+            _save(game, record)
+        except Exception:
+            shutil.rmtree(folder, ignore_errors=True)
+            raise
+    return record
+
+
+def _save(game, record: dict) -> None:
+    problems = validate_record(record)
+    if problems:
+        raise ValueError("audio record: " + "; ".join(problems[:3]))
+    path = record_path(game, record["id"])
+    path.parent.mkdir(parents=True, exist_ok=True)
+    tmp = path.with_suffix(".tmp")
+    tmp.write_text(json.dumps(record, indent=1) + "\n", encoding="utf-8")
+    tmp.replace(path)
+
+
+def load_audio(game, audio_id: str) -> dict:
+    """One ingested audio source's whole record. Plain-words refusal when
+    absent, and when the record on disk no longer fits its schema."""
+    path = record_path(game, audio_id)
+    if not path.is_file():
+        known = ", ".join(r["id"] for r in list_audios(game) if "problem" not in r) or "none yet"
+        raise ValueError(f"no ingested audio named {audio_id} (ingested: {known})")
+    try:
+        rec = json.loads(path.read_text(encoding="utf-8"))
+    except json.JSONDecodeError as exc:
+        raise ValueError(f"the audio record {audio_id} is damaged: {exc}") from None
+    problems = validate_record(rec)
+    if problems:
+        raise ValueError(f"the audio record {audio_id} is damaged: " + "; ".join(problems[:3]))
+    return rec
+
+
+def list_audios(game) -> list[dict]:
+    """Every ingested audio source of the game, as summary rows. A torn
+    or damaged record lists with its problem named and does not break
+    the list — the row carries `problem` and no measures."""
+    root = audio_root(game)
+    rows = []
+    if root.is_dir():
+        for folder in sorted(root.iterdir()):
+            rec_file = folder / "record.json"
+            if not rec_file.is_file():
+                continue
+            try:
+                rec = json.loads(rec_file.read_text(encoding="utf-8"))
+                problems = validate_record(rec)
+                if problems:
+                    raise ValueError("; ".join(problems[:3]))
+            except (json.JSONDecodeError, ValueError) as exc:
+                rows.append({"id": folder.name, "name": folder.name, "sec": 0.0,
+                             "subject": None, "kind": "other", "problem": str(exc)})
+                continue
+            rows.append({"id": rec["id"], "name": rec["name"],
+                         "sec": rec["audio"]["sec"], "subject": rec["subject"],
+                         "kind": rec["kind"],
+                         "integrated_lufs": rec["measures"].get("integrated_lufs"),
+                         "has_transcript": rec["transcript"].get("provider") is not None})
+    return rows
+
+
+def remove_audio(game, audio_id: str) -> dict:
+    """Take one ingested audio source (record and stored file) out of the store."""
+    load_audio(game, audio_id)  # refuses in plain words when absent
+    shutil.rmtree(audio_dir(game, audio_id))
+    return {"removed": audio_id}
+
+
+# ---- CLI: dd audio --------------------------------------------------------------
+
+def _game_or_none(args):
+    """The game the command names (or the one found upward), or None + a printed word."""
+    from depthdriver.config.find import GameNotFound, find_game
+    from depthdriver.config.load import load_game
+    try:
+        root, _how = find_game(getattr(args, "game", None))
+    except GameNotFound as exc:
+        print(str(exc))
+        return None
+    return load_game(root)
+
+
+def _cmd_ingest(args) -> int:
+    game = _game_or_none(args)
+    if game is None:
+        return 1
+    from depthdriver.clip import NeedsFFmpeg
+    try:
+        rec = ingest_audio(game, args.file, name=args.name, audio_id=args.id,
+                           url=args.url or "", post_id=args.post_id or "",
+                           date=args.date or "", subject=args.subject,
+                           kind=args.kind, from_video=args.from_video,
+                           by=args.by or "")
+    except NeedsFFmpeg as exc:
+        print(str(exc))
+        return 3
+    except (ValueError, ClipError) as exc:
+        print(str(exc))
+        return 1
+    m = rec["measures"]
+    print(f"ingested {rec['id']} — {rec['audio']['sec']:g}s, "
+          f"{rec['audio']['rate']} Hz, {rec['audio']['channels']} channel(s), "
+          f"{rec['audio']['codec']}")
+    print(f"  measures: {m['integrated_lufs']:g} LUFS integrated, "
+          f"true peak {m['true_peak_dbtp']:g} dBTP, "
+          f"{len(m['silence'])} silence span(s), {len(m['speech'])} speech span(s)")
+    print("transcription, speaker turns and voice embedding are separate steps "
+          "over this record; none has run yet")
+    return 0
+
+
+def _cmd_list(args) -> int:
+    game = _game_or_none(args)
+    if game is None:
+        return 1
+    rows = list_audios(game)
+    if args.json:
+        print(json.dumps(rows, indent=1))
+        return 0
+    if not rows:
+        print("no audio ingested yet")
+        return 0
+    for row in rows:
+        if "problem" in row:
+            print(f"{row['id']} — problem: {row['problem']}")
+        else:
+            print(f"{row['id']} — {row['name']}: {row['sec']:g}s, {row['kind']}"
+                  f"{', subject ' + row['subject'] if row['subject'] else ''}"
+                  f", {row['integrated_lufs']:g} LUFS"
+                  f"{', transcript' if row['has_transcript'] else ''}")
+    return 0
+
+
+def _cmd_show(args) -> int:
+    game = _game_or_none(args)
+    if game is None:
+        return 1
+    try:
+        rec = load_audio(game, args.id)
+    except ValueError as exc:
+        print(str(exc))
+        return 1
+    if args.json:
+        print(json.dumps(rec, indent=1))
+        return 0
+    prov = rec["provenance"]
+    print(f"{rec['id']} — {rec['name']}")
+    print(f"  source: {prov['file']}"
+          + (f", {prov['url']}" if prov["url"] else "")
+          + (f", post {prov['post_id']}" if prov["post_id"] else "")
+          + (f", {prov['date']}" if prov["date"] else "")
+          + (f", promoted from video {prov['from']}" if prov["from"] else ""))
+    print(f"  audio: {rec['audio']['sec']:g}s, {rec['audio']['rate']} Hz, "
+          f"{rec['audio']['channels']} channel(s), {rec['audio']['codec']}"
+          f", kind {rec['kind']}"
+          + (f", subject {rec['subject']}" if rec["subject"] else ""))
+    m = rec["measures"]
+    if m.get("problem"):
+        print(f"  measures: {m['problem']}")
+    else:
+        print(f"  measures: {m['integrated_lufs']:g} LUFS integrated, "
+              f"true peak {m['true_peak_dbtp']:g} dBTP, LRA {m['lra_lu']:g} LU")
+        for row in m["speech"]:
+            print(f"    speech {citation(rec['id'], row['start'], row['end'])}")
+        for row in m["silence"]:
+            print(f"    silence {citation(rec['id'], row['start'], row['end'])}")
+    tr = rec["transcript"]
+    print(f"  transcript: {len(tr['segments'])} segment(s) via {tr['provider']}"
+          if tr["provider"] else f"  transcript: {tr['problem']}")
+    return 0
+
+
+def _cmd_span(args) -> int:
+    game = _game_or_none(args)
+    if game is None:
+        return 1
+    try:
+        audio_id, start, end = (parse_citation(args.citation) if "@" in args.citation
+                                else (args.citation, None, None))
+        if start is None:
+            raise ValueError("give a citation (audio-id@MM:SS or audio-id@MM:SS-MM:SS)")
+        row = span_at(game, audio_id, start, end)
+    except ValueError as exc:
+        print(str(exc))
+        return 1
+    if args.json:
+        print(json.dumps(row, indent=1))
+    else:
+        print(f"{row['citation']} — {row['path']}")
+    return 0
+
+
+def _cmd_remove(args) -> int:
+    game = _game_or_none(args)
+    if game is None:
+        return 1
+    try:
+        remove_audio(game, args.id)
+    except ValueError as exc:
+        print(str(exc))
+        return 1
+    print(f"removed {args.id}")
+    return 0
+
+
+def add_parser(sub) -> None:
+    p = sub.add_parser("audio", help="ingest audio as citable source material: measures, transcript, voice")
+    vs = p.add_subparsers(dest="audio_command", required=True)
+
+    s = vs.add_parser("ingest", help="ingest one audio file (or a video file's audio leg, or an ingested video's soundtrack): store it with its provenance and measure it")
+    s.add_argument("--game", default=None, help="the game folder (default: search upward from here)")
+    s.add_argument("file", nargs="?", default=None, help="the audio file (or a video file — its audio leg is stored)")
+    s.add_argument("--from-video", default=None, help="the id of an already-ingested video whose soundtrack to promote instead of a file")
+    s.add_argument("--id", default=None, help="the stored id (default: from the name or file)")
+    s.add_argument("--name", default=None, help="the audio's name (default: the file's name)")
+    s.add_argument("--url", default=None, help="where the audio was published, recorded as provenance")
+    s.add_argument("--post-id", default=None, help="the post it was published as, recorded as provenance")
+    s.add_argument("--date", default=None, help="when it was published, recorded as provenance")
+    s.add_argument("--subject", default=None, help="the subject this audio is a take of, when it is one")
+    s.add_argument("--kind", default="other", choices=list(KINDS),
+                   help="what the audio is: a take, a reference, a dialog line, a field recording, or other (default other)")
+    s.add_argument("--by", default=None, help="who is ingesting, written on the record")
+    s.set_defaults(fn=_cmd_ingest)
+
+    s = vs.add_parser("list", help="the ingested audio sources of the game")
+    s.add_argument("--game", default=None, help="the game folder (default: search upward from here)")
+    s.add_argument("--json", action="store_true", help="print the rows as JSON")
+    s.set_defaults(fn=_cmd_list)
+
+    s = vs.add_parser("show", help="one ingested audio source's whole record")
+    s.add_argument("--game", default=None, help="the game folder (default: search upward from here)")
+    s.add_argument("id", help="the audio's stored id")
+    s.add_argument("--json", action="store_true", help="print the record as JSON")
+    s.set_defaults(fn=_cmd_show)
+
+    s = vs.add_parser("span", help="the stretch of an ingested audio source standing at a cited time, by citation (audio-id@MM:SS or audio-id@MM:SS-MM:SS)")
+    s.add_argument("--game", default=None, help="the game folder (default: search upward from here)")
+    s.add_argument("citation", help="audio-id@MM:SS, or audio-id@MM:SS-MM:SS for a span")
+    s.add_argument("--json", action="store_true", help="print the span row as JSON")
+    s.set_defaults(fn=_cmd_span)
+
+    s = vs.add_parser("remove", help="take one ingested audio source out of the store")
+    s.add_argument("--game", default=None, help="the game folder (default: search upward from here)")
+    s.add_argument("id", help="the audio's stored id")
+    s.set_defaults(fn=_cmd_remove)

@@ -23,7 +23,7 @@ from depthdriver.data import (DATA_EXPORT_SCHEMA, PAIR_CLAIMS, PAIR_RECORD_FIELD
                               add_link, export_data, set_field, write_data_export)
 import depthdriver.core.store as store_module
 import depthdriver.data as data_module
-from tests.helpers import REPO, cleanup, fresh_game
+from tests.helpers import GameCase, REPO, cleanup, fresh_game
 
 GOLDEN = REPO / "tests" / "fixtures" / "export-golden"
 STAMP = "<stamp>"
@@ -72,14 +72,11 @@ def build_export(root):
     return store
 
 
-class ExportContractTests(unittest.TestCase):
+class ExportContractTests(GameCase):
     def setUp(self):
-        self.root = fresh_game()
+        super().setUp()
         self.store = build_export(self.root)
         self.export_dir = self.root / "export"
-
-    def tearDown(self):
-        cleanup(self.root)
 
     def test_golden_tree(self):
         got = {}
@@ -142,7 +139,7 @@ class ExportContractTests(unittest.TestCase):
                          [r["id"] for r in before["subjects"]])
 
 
-class ExportDrawScaleSchema(unittest.TestCase):
+class ExportDrawScaleSchema(GameCase):
     """#1414: the export schema's draw_scale was {type: number} while
     the type and subject schemas declare an integer with minimum 1 —
     and the writer behind it (core/store.py) builds the value with
@@ -153,12 +150,9 @@ class ExportDrawScaleSchema(unittest.TestCase):
     exporter emits verbatim from the record."""
 
     def setUp(self):
-        self.root = fresh_game()
+        super().setUp()
         self.store = build_export(self.root)
         self.export_dir = self.root / "export"
-
-    def tearDown(self):
-        cleanup(self.root)
 
     def emitted_subject_doc(self):
         for path in sorted(self.export_dir.rglob("*.json")):

@@ -1,3 +1,4 @@
+from tests.helpers import TempDirCase
 """Mesh corroboration in the review path (#799): slice 2 of the #791 build.
 
 The review phase runs against a fake asker, over ledger entries whose
@@ -43,7 +44,7 @@ PINNED_REPLIES = [
 ]
 
 
-class MeshReview(unittest.TestCase):
+class MeshReview(TempDirCase):
     @classmethod
     def setUpClass(cls):
         cls.dir = tempfile.TemporaryDirectory()
@@ -72,14 +73,11 @@ class MeshReview(unittest.TestCase):
         cls.dir.cleanup()
 
     def setUp(self):
-        self.td = tempfile.TemporaryDirectory()
+        super().setUp()
         self.base = Path(self.td.name)
         self.ledger_file = self.base / "smoke.json"
         self.notes_file = self.base / "smoke-notes.json"
         self.cases = {c.id: c for c in cases_mod.derive_cases()}
-
-    def tearDown(self):
-        self.td.cleanup()
 
     def _record(self, case_id: str, glb_path: Path, *, verdict: str = "pass") -> dict:
         case = self.cases[case_id]
