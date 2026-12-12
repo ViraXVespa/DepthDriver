@@ -279,17 +279,26 @@ FRAMES_COUNT = 4
 # drawing names plainly: its head. A referring expression is the whole ask —
 # the runner keeps every other word out of this kind.
 SEGMENT_PROMPT = "the head"
-# The multi-reference still's ask: the figure from the first reference
-# (the silhouette) with the second reference's shapes (the test card)
-# arranged around it, every shape named — naming is how these reference
-# models take content from a reference; the words point, the references
-# supply. The A/B proof (live, 2026-12-07, same seed and words): with
-# both references the output merges the two — the figure centred, the
-# card's four shapes around it; with either reference dropped the
-# picture changes visibly (arrangement, rotation and figure placement
-# all move), though the model redraws the named shapes from the words
-# rather than losing them — the case proves the references condition
-# the result, not that the words alone couldn't name the content. An
+# The multi-reference still's ask, in the one slot vocabulary every
+# text of these cases shares — the ask, the kind scenario, the two
+# cases' purposes and these comments (issue #1075): slot 1 is the
+# silhouette (the solid standing figure on its magenta ground), slot 2
+# is the card (the test card's four flat shapes), slot 3 is the guide
+# (the same figure drawn dark on a clear ground, the drawing whose
+# outline and pose the result's figure keeps). The ask names all
+# three references it feeds: the figure from the first reference (the
+# silhouette) with the second reference's shapes (the test card)
+# arranged around it, the figure keeping the third reference's
+# outline and pose (the guide's), every shape named — naming is how
+# these reference models take content from a reference; the words
+# point, the references supply. The A/B proof (live, 2026-12-07, same
+# seed and words, the ask's two-reference form): with both references
+# the output merges the two — the figure centred, the card's four
+# shapes around it; with either reference dropped the picture changes
+# visibly (arrangement, rotation and figure placement all move),
+# though the model redraws the named shapes from the words rather
+# than losing them — the case proves the references condition the
+# result, not that the words alone couldn't name the content. An
 # unenumerated version of this ask was tried and dropped: "the shapes
 # from the second reference picture" alone pulled nothing from the
 # card at all — the output was the figure by itself, references or
@@ -297,12 +306,16 @@ SEGMENT_PROMPT = "the head"
 # multi-reference but fed no references at all, and the saved graph had
 # no reference inputs to feed — both halves are fixed with this PR;
 # the graph now wires up to three reference slots the way the Klein
-# edit file does.
+# edit file does. The third slot is fed from the slot-wiring pass on;
+# the ask names it from the #1075 reconciliation on — before that the
+# scenario defined success on the third reference while the ask never
+# mentioned it, so the texts graded against different slots.
 MULTI_REF_PROMPT = ("The standing figure from the first reference picture, with the "
                     "four flat shapes from the second reference picture arranged "
                     "around it — a red square, a blue circle, a yellow triangle "
-                    "and a purple rectangle — on a plain magenta background, flat "
-                    "colours, simple shapes, clean edges, no text.")
+                    "and a purple rectangle — the figure keeping the outline and "
+                    "pose of the third reference picture, on a plain magenta "
+                    "background, flat colours, simple shapes, clean edges, no text.")
 
 # Driver kind -> (prompt, negative). Kinds absent here have no prompt to
 # give: review asks REVIEW_ASK; mesh, refine and denoise take no text
