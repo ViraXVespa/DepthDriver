@@ -37,7 +37,8 @@
       "type": "integer"
     },
     "draw_scale": {
-      "type": "number"
+      "type": "integer",
+      "minimum": 1
     },
     "areas": {
       "type": "array",

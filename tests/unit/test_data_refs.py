@@ -20,7 +20,7 @@ from depthdriver.data import (add_ref, add_ref_rule, all_associations, approve_f
                               fill_picture_path, fill_targets, game_families,
                               identity_entries, image_field_problems,
                               lift_facet_refs, load_families, place_ref, record_fill,
-                              ref_pool_notes,
+                              ref_pool_notes, ref_primary_notes,
                               ref_sets, ref_pool_problems, ref_tree, remove_family,
                               remove_ref, remove_ref_rule, rule_feed, rule_words, run_pool,
                               seed_ref, set_family, set_field, set_ref_rules,
@@ -268,6 +268,41 @@ class Sweep(RefsBase):
         (self.game.content / "subjects/hero/hero/pool/front.png").unlink()
         texts = [e["text"] for e in run_check(self.game)["entries"] if e["kind"] == "problem"]
         self.assertTrue(any("ref subjects/hero/hero/pool/front.png" in t for t in texts), texts)
+
+    def test_a_pool_only_subject_is_flagged_for_no_primary(self):
+        add_ref(self.store, "hero", "hero", self.pic("crop-a.png"))
+        add_ref(self.store, "hero", "hero", self.pic("crop-b.png"))
+        notes = ref_primary_notes(self.store)
+        self.assertEqual(len(notes), 1)
+        self.assertIn("hero/hero", notes[0])
+        self.assertIn("no primary (identity) reference", notes[0])
+
+    def test_a_designated_primary_is_not_flagged(self):
+        add_ref(self.store, "hero", "hero", self.pic("front.png"), "identity", "front")
+        add_ref(self.store, "hero", "hero", self.pic("crop.png"))
+        self.assertEqual(ref_primary_notes(self.store), [])
+
+    def test_a_subject_with_no_refs_is_not_flagged(self):
+        self.assertEqual(ref_primary_notes(self.store), [])
+
+    def test_a_type_the_identity_family_does_not_plan_for_is_not_flagged(self):
+        (self.game.content).mkdir(exist_ok=True)
+        (self.game.content / "ref-families.yaml").write_text(
+            "schema: dd.ref-families/1\nfamilies:\n"
+            "- id: identity\n  label: Identity\n  types: [hero]\n"
+            "  slots:\n  - {id: front, label: Front, core: true, words: 'the front'}\n",
+            encoding="utf-8")
+        self.store.create("slime", "Slime", "slime")
+        add_ref(self.store, "slime", "slime", self.pic("blob.png"))
+        add_ref(self.store, "hero", "hero", self.pic("crop.png"))
+        notes = ref_primary_notes(self.store)
+        self.assertEqual(len(notes), 1)
+        self.assertIn("hero/hero", notes[0])
+
+    def test_check_reports_the_primary_note(self):
+        add_ref(self.store, "hero", "hero", self.pic("crop.png"))
+        texts = [e["text"] for e in run_check(self.game)["entries"] if e["kind"] == "note"]
+        self.assertTrue(any("no primary (identity) reference" in t for t in texts), texts)
 
 
 def run(*argv):
@@ -1620,6 +1655,25 @@ class RefRulesSubjectSchema(unittest.TestCase):
         self.assertTrue(any("needs at least 1" in p for p in problems), problems)
 
 
+class SubjectDrawScaleSchema(unittest.TestCase):
+    """#1414: draw_scale is {integer, minimum 1} in the type schema,
+    the subject schema, and the export schema (parity pinned in
+    test_schema_parity.py). The subject copy carried no floor, so
+    draw_scale: 0 validated against the record's own schema."""
+
+    def doc(self, draw_scale):
+        return {"schema": "dd.subject/1", "id": "hero", "type": "hero",
+                "name": "Hero", "links": [], "draw_scale": draw_scale,
+                "dirty": {"hard": [], "soft": []}, "sections": {}}
+
+    def test_a_valid_draw_scale_is_accepted(self):
+        self.assertEqual(validate_schema(self.doc(2), "subject"), [])
+
+    def test_a_zero_draw_scale_is_refused(self):
+        self.assertTrue(validate_schema(self.doc(0), "subject"))
+
+    def test_a_fractional_draw_scale_is_refused(self):
+        self.assertTrue(validate_schema(self.doc(1.5), "subject"))
 class SubjectLinkSchema(unittest.TestCase):
     """#1413: a stored link's rel and id are strings, the same types the
     export schema already requires. Qualifier keys stay allowed."""
