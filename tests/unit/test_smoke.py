@@ -2678,7 +2678,7 @@ class TerritoryCaseTests(unittest.TestCase):
     moves an action case's fingerprint, these tests fail, which is the
     moment to stop and think about the ledger, not to update the pins.
 
-    The pins have moved exactly twenty-eight times since, deliberately, and
+    The pins have moved exactly twenty-nine times since, deliberately, and
     each move is recorded here rather than smoothed over. The first was the
     currency fix (issues #346/#347/#386, PR #389), which grew what an
     action case's fingerprint covers — the fixture material it feeds,
@@ -3215,6 +3215,21 @@ class TerritoryCaseTests(unittest.TestCase):
     ones read stale and are owed one re-run under the measure as
     it now stands. The old values are kept below as
     PRE_1459_ACTION_FINGERPRINTS so that read is pinned too.
+
+    Another move is two cases', and it is the derived-map judges
+    that moved (issue #1234). judge_normal and judge_material
+    learned a flatness census: inside each region the source
+    picture holds flat, the derived map's deviation from the value
+    it should hold there is measured per map and named when it
+    mottles — where before, the normal judge counted the map's
+    overall flat share, most of which is the clear ground, while
+    claiming the flat areas were proved. The two judges' code is
+    part of their cases' fingerprints, so action:normal-map and
+    action:material-maps moved and no other baseline case did.
+    Entries the laptop recorded under the old ones read stale and
+    are owed one re-run under the judges as they now stand. The
+    old values are kept below as PRE_1234_ACTION_FINGERPRINTS so
+    that read is pinned too.
     """
 
     PIECE_ID = "action:generate@customization/piece"
@@ -3338,7 +3353,10 @@ class TerritoryCaseTests(unittest.TestCase):
     # re-recorded once more for the #1372 mesh check, which leaves
     # an unmeasured piece count absent; and action:body and
     # action:smooth were re-recorded once more for the #1371 mesh
-    # check, which refuses a mesh with no triangles at all): an entry the
+    # check, which refuses a mesh with no triangles at all; and
+    # action:normal-map and action:material-maps were re-recorded
+    # once more for the #1234 flatness census, which changed the
+    # derived-map judges' code their judge parts carry): an entry the
     # laptop records under one of these reads fresh.
     BASELINE_ACTION_FINGERPRINTS = {
         'action:generate': '102570635ee08e0d',
@@ -3361,8 +3379,8 @@ class TerritoryCaseTests(unittest.TestCase):
         'action:lone-cleanup': '378dc99380f8e9c7',
         'action:outline': '738c43e87c73fc46',
         'action:shade-steps': 'b7122920a2a862e6',
-        'action:normal-map': '310b32157c406ca9',
-        'action:material-maps': '35c0d2a0203b7b23',
+        'action:normal-map': '2c2f9a5f216cc72d',
+        'action:material-maps': '18fe57bfa68fd6f8',
         'action:correct': '67b846034bb073d2',
         'action:proportion': '6e581d54b68a0d13',
     }
@@ -3847,6 +3865,18 @@ class TerritoryCaseTests(unittest.TestCase):
         'action:smooth': 'ebf4bdd47babc1d2',
     }
 
+    # The fingerprints action:normal-map and action:material-maps
+    # carried until their judges learned the flatness census (issue
+    # #1234): the deviation of each derived map inside the regions
+    # the source holds flat, reported per map. Both judges' code is
+    # part of the fingerprint. Entries the laptop recorded under
+    # these read stale and are owed one re-run under the judges as
+    # they now stand.
+    PRE_1234_ACTION_FINGERPRINTS = {
+        'action:normal-map': '310b32157c406ca9',
+        'action:material-maps': '35c0d2a0203b7b23',
+    }
+
     def setUp(self):
         self.cases = cases_mod.derive_cases()
         self.by_id = {c.id: c for c in self.cases}
@@ -3973,6 +4003,19 @@ class TerritoryCaseTests(unittest.TestCase):
         vacuous (1.0, 0) (issue #1459) read stale: the mesh judge's
         code is part of the fingerprint, and that code moved."""
         old = self.PRE_1459_ACTION_FINGERPRINTS
+        doc = {"schema": ledger_mod.SCHEMA, "cases": {
+            case_id: self._entry(fp, "pass") for case_id, fp in old.items()}}
+        self.assertEqual(ledger_mod.validate_doc(doc), [])
+        cov = coverage_mod.coverage(doc)
+        for case_id in old:
+            self.assertEqual(cov["cases"][case_id], "stale", case_id)
+
+    def test_entries_recorded_before_the_1234_flat_census_read_stale(self):
+        """action:normal-map and action:material-maps entries from
+        before their judges learned the flatness census (issue
+        #1234) read stale: those judges' code is part of the
+        fingerprint, and that code moved."""
+        old = self.PRE_1234_ACTION_FINGERPRINTS
         doc = {"schema": ledger_mod.SCHEMA, "cases": {
             case_id: self._entry(fp, "pass") for case_id, fp in old.items()}}
         self.assertEqual(ledger_mod.validate_doc(doc), [])
