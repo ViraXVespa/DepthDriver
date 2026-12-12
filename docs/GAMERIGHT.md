@@ -522,3 +522,63 @@ decision they wait on (a studio text-size contract, and/or a
 real Godot project for the .gd testbed) stand on issue #914;
 this section's own growth past GAMERIGHT.md's recorded size
 is recorded in the same change, in the re-saved baseline.
+
+## The testbed Godot project and the warnscan baseline (2026-12-12, issue #1622)
+
+Issue #914's third leg waited on a real Godot project for the
+.gd testbed; issue #1622 is that project. The testbed now
+carries a minimal `project.godot` of its own
+(`depthdriver/godot/testbed/project.godot`): no main scene, no
+autoloads — warnscan's import sweep is the scan. A placed copy
+(`dd godot testbed`) carries the file along inert; a host
+project reads only its own root project.godot. The editor's
+generated `.godot/` import cache is gitignored at the root.
+
+With a project standing, the scan returns a real verdict
+instead of the INFO it answered before:
+
+```
+$ gameright prove warnscan --root depthdriver/godot/testbed
+warnscan: import EXIT=0
+findings: 0 distinct (0 lines) — none
+RESULT PASS findings=0 new=0 fixed=0 godot=…/Godot_v4.7.2-stable_linux.x86_64
+
+$ gameright prove warnscan --root depthdriver/godot/testbed --save-baseline design/warnscan-baseline.json
+baseline saved: design/warnscan-baseline.json (0 findings)
+RESULT PASS findings=0 new=0 fixed=0
+
+$ gameright prove warnscan --root depthdriver/godot/testbed --baseline design/warnscan-baseline.json
+baseline diff: 0 new finding(s), 0 fixed
+RESULT PASS findings=0 new=0 fixed=0
+```
+
+The baseline stands at the conventional home,
+`design/warnscan-baseline.json` — the path the harness's
+status tooling reads — and records an empty findings list:
+the sweep over the testbed's scripts and scenes produces no
+warnings or errors today, so any finding a future change
+produces is NEW against the baseline and fails the scan.
+
+The empty result is a measurement, not a vacuous green, and
+was probed before this section was written: a corrupt image
+file planted in a scratch copy of the project (never in the
+tree) makes the same command report four findings, two of
+them hard, and fail:
+
+```
+findings: 4 distinct (4 lines) — engine-condition=1, error=2, warning=1
+2 hard finding(s) fail the scan (no baseline given)
+RESULT FAIL findings=4 new=0 fixed=0
+```
+
+What the sweep measures is what an editor import produces:
+resource and import breakage, engine conditions, and the
+warnings a load emits. It does not compile script bodies past
+registration — a script's own warnings surface when a project
+runs its scenes, and this project declares no scene to run.
+That is the honest shape of the gate for a deliverable whose
+scenes run inside host projects, and it is the same sweep the
+harness's other Godot trees are judged by.
+
+This section's own growth past GAMERIGHT.md's recorded size
+is recorded in the same change, in the re-saved baseline.
