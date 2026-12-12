@@ -327,10 +327,7 @@
     "path": "depthdriver/smoke/ledger.py",
     "bytes": 10645
   },
-  {
-    "path": "depthdriver/smoke/media.py", "note": "release-check: allow",
-    "bytes": 17885
-  },
+  {"path": "depthdriver/smoke/media.py", "bytes": 17885, "note": "release-check: allow"},
   {
     "path": "depthdriver/smoke/notes.py",
     "bytes": 17115
@@ -418,6 +415,10 @@
   {
     "path": "tools/env_check.py",
     "bytes": 16667
+  },
+  {
+    "path": "tools/mcp_doc.py",
+    "bytes": 12354
   },
   {
     "path": "tools/meshset/construct.py",
