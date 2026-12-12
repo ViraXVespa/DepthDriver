@@ -1,6 +1,8 @@
 """The roadmap gate (tools/roadmap_check.py): the locator, the
 absent-tooling pass, the required-mode failure CI demands (issue
-#996), and the verdict of the real check carried through.
+#996), the verdict of the real check carried through, and the
+closure attribution (issue #1310) that separates a stale render a
+closing merge explains from one it does not.
 
 The gate replaces `dd build-list --roadmap --check`, which guarded the
 retired spec.yaml-generated docs/ROADMAP.md (issue #588). What it runs
@@ -133,6 +135,136 @@ class RoadmapCheck(unittest.TestCase):
                 self.assertEqual(gate.required(), want, value)
         with mock.patch.dict(os.environ, {}, clear=True):
             self.assertFalse(gate.required())
+
+
+def stub_gameright_speaking(tmp: str, body: str, exit_code: int,
+                            version: str = "9.9.9") -> Path:
+    """A stand-in `gameright` executable that answers --version, and
+    for any other call prints the given body and exits with the
+    given code — the failing check's voice, canned."""
+    (Path(tmp) / "body.txt").write_text(body)
+    path = Path(tmp) / "gameright"
+    path.write_text("#!/bin/sh\n"
+                    "if [ \"$1\" = \"--version\" ]; then\n"
+                    f"  echo \"gameright {version}\"\n"
+                    "  exit 0\n"
+                    "fi\n"
+                    f"cat {tmp}/body.txt\n"
+                    f"exit {exit_code}\n")
+    path.chmod(0o755)
+    return path
+
+
+STALE_3 = ("3 roadmap problem(s):\n"
+           "- ROADMAP.md is stale: run `gameright doc roadmap render`\n"
+           "- roadmap-badge.json is stale: run `gameright doc roadmap render`\n"
+           "- README.md roadmap block is stale: run `gameright doc roadmap render`\n"
+           "RESULT FAIL action=check milestones=12 items=114 problems=3\n")
+
+RENDER_AT = gate._when("2026-12-11T23:30:00+00:00")
+SOURCE_AT = gate._when("2026-12-11T23:00:00+00:00")
+CLOSED_778 = gate._when("2026-12-12T00:10:04+00:00")  # the #1196 merge
+
+
+class ClosureDerived(unittest.TestCase):
+    """Issue #1310: a merge closing a cited issue stales the renders
+    at the moment of merge, and no PR CI can see it — the closure
+    does not exist until the merge happens. The gate attributes a
+    stale-only failure before carrying it: closure-derived staleness
+    is a named INFO with the re-render owed; anything else keeps the
+    failure. The first test is the #1196/#778 sequence replayed
+    faithfully: renders committed at 23:30 with #778 open, the merge
+    closing it at 00:10:04, the next full run reading the board
+    against the pre-merge renders."""
+
+    def run_gate(self, body=STALE_3, source_at=SOURCE_AT, closed=None, items=None,
+                 dirty=False, render_at=None):
+        import io
+        from contextlib import redirect_stdout
+
+        times = dict(render_at or {rel: RENDER_AT for rel in gate.RENDER_RELS})
+        times[gate.SOURCE_REL] = source_at
+        closed = {778: CLOSED_778} if closed is None else closed
+        items = [{"id": "test-set-engine-implementation", "issue": 778,
+                  "status": "planned"}] if items is None else items
+        out = io.StringIO()
+        with tempfile.TemporaryDirectory() as tmp:
+            exe = stub_gameright_speaking(tmp, body, 1, version=gate.pinned_version())
+            with mock.patch.dict(os.environ, {"GAMERIGHT_BIN": str(exe)}), \
+                    mock.patch.object(gate, "tree_dirty", return_value=dirty), \
+                    mock.patch.object(gate, "last_commit_time",
+                                      side_effect=lambda rel: times[rel]), \
+                    mock.patch.object(gate, "repo_slug",
+                                      return_value="ViraXVespa/DepthDriver"), \
+                    mock.patch.object(gate, "roadmap_items", return_value=items), \
+                    mock.patch.object(gate, "closed_at",
+                                      side_effect=lambda n, slug: closed.get(n)), \
+                    redirect_stdout(out):
+                code = gate.main()
+        return code, out.getvalue()
+
+    def test_the_1196_sequence_passes_as_a_named_info(self):
+        code, out = self.run_gate()
+        self.assertEqual(code, 0)
+        self.assertIn("closure-derived", out)
+        self.assertIn("issue #778 closed", out)
+        self.assertIn("re-render is owed", out)
+
+    def test_a_surface_the_render_left_unchanged_does_not_veto(self):
+        # The #1196 branch's real shape: the badge (counts only) was
+        # last committed the previous evening, the source edited at
+        # 00:03, and ROADMAP.md re-rendered at 00:04 — one render,
+        # three commit times. The render's time is the newest
+        # surface commit, so the sequence still attributes.
+        render_at = {"ROADMAP.md": gate._when("2026-12-12T00:04:24+00:00"),
+                     "roadmap-badge.json": gate._when("2026-12-11T22:57:51+00:00")}
+        code, out = self.run_gate(source_at=gate._when("2026-12-12T00:03:09+00:00"),
+                                  render_at=render_at)
+        self.assertEqual(code, 0)
+        self.assertIn("closure-derived", out)
+
+    def test_a_source_edit_after_the_render_stays_red(self):
+        code, out = self.run_gate(source_at=gate._when("2026-12-12T01:00:00+00:00"))
+        self.assertEqual(code, 1)
+        self.assertIn("not closure-derived", out)
+        self.assertIn("genuinely stale", out)
+
+    def test_a_closure_before_the_render_explains_nothing(self):
+        code, out = self.run_gate(closed={778: gate._when("2026-12-11T20:00:00+00:00")})
+        self.assertEqual(code, 1)
+        self.assertIn("no cited issue closed after the renders were committed", out)
+
+    def test_a_structural_problem_beside_the_stale_surfaces_stays_red(self):
+        body = ("2 roadmap problem(s):\n"
+                "- item some-item: `status:` is 'bogus'; must be one of planned, "
+                "in-progress, done, pending-verification\n"
+                "- ROADMAP.md is stale: run `gameright doc roadmap render`\n"
+                "RESULT FAIL action=check milestones=12 items=114 problems=2\n")
+        code, out = self.run_gate(body=body)
+        self.assertEqual(code, 1)
+        self.assertNotIn("re-render is owed", out)
+
+    def test_a_dirty_tree_stays_red(self):
+        code, out = self.run_gate(dirty=True)
+        self.assertEqual(code, 1)
+        self.assertIn("uncommitted changes", out)
+
+    def test_an_unreadable_issue_is_skipped_not_fatal(self):
+        # A deleted cited issue derives nothing (the check falls back
+        # to the item's stored status for it), so it must not veto an
+        # attribution another item's closure fully explains.
+        items = [{"id": "gone-item", "issue": 720, "status": "planned"},
+                 {"id": "test-set-engine-implementation", "issue": 778,
+                  "status": "planned"}]
+        code, out = self.run_gate(items=items, closed={778: CLOSED_778})
+        self.assertEqual(code, 0)
+        self.assertIn("issue #778 closed", out)
+
+    def test_stale_only_problems_reads_the_problem_block(self):
+        self.assertEqual(len(gate.stale_only_problems(STALE_3)), 3)
+        self.assertIsNone(gate.stale_only_problems("roadmap ok: 12 milestone(s)\n"))
+        self.assertIsNone(gate.stale_only_problems(
+            "1 roadmap problem(s):\n- item x: `status:` is 'bogus'\n"))
 
 
 if __name__ == "__main__":
