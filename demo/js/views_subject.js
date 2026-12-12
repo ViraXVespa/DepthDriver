@@ -711,9 +711,15 @@ function refEntryRow(sid, data, entry) {
 // checks before it is shown. It never drops into the pool on its own: it
 // waits on its slot for the user's word — Approve takes it in, Turn back
 // keeps the reason on the slot. The run that makes fills rides a background
-// thread; the door follows it by re-reading the subject while it runs.
+// thread; the door follows it by reading the run's own status, and
+// re-reads the subject once when the run stops.
 
 const fillPolling = new Set();
+
+function paintFillLog(run) {
+  const log = document.querySelector('details[data-door="refs"] pre.log');
+  if (log) log.textContent = (run.lines || []).join("\n") || "Starting…";
+}
 
 async function pollFillRun(sid) {
   if (fillPolling.has(sid)) return;
@@ -721,11 +727,14 @@ async function pollFillRun(sid) {
   try {
     for (let i = 0; i < 240; i++) {
       await new Promise((r) => setTimeout(r, 2500));
-      const res = await get(`/subjects/${sid}`);
+      const res = await get(`/subjects/${sid}/refs/fill`);
       if (!res.ok) return;
-      const run = (((res.data.refs || {}).fills) || {}).run || {};
-      refresh();
-      if (!run.running) return;
+      const run = res.data || {};
+      if (!run.running) {
+        refresh();
+        return;
+      }
+      paintFillLog(run);
     }
   } finally {
     fillPolling.delete(sid);

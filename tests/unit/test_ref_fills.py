@@ -468,6 +468,31 @@ class Studio(FillsBase):
                 if f["state"] == "rejected"][-1]
         self.assertEqual(fill["reason"], "she faces front")
 
+    def test_the_fills_door_polls_the_run_not_the_subject(self):
+        from depthdriver.core.jobs import Registry
+        from depthdriver.studio import ref_fills as studio_fills
+        from depthdriver.studio.api import Api
+
+        b = self.backend()
+        studio_fills._state(b, "hero")["lines"].append("making the side view")
+        api = Api(b, Registry(b.layout.wip / "_studio" / "jobs.json"))
+        status, data = api.handle("GET", "/api/studio/subjects/hero/refs/fill", {})
+        self.assertEqual(status, 200)
+        self.assertEqual(set(data), {"running", "lines", "error", "report"})
+        self.assertEqual(data["lines"], ["making the side view"])
+        self.assertFalse(data["running"])
+        missing, _err = api.handle("GET", "/api/studio/subjects/nope/refs/fill", {})
+        self.assertEqual(missing, 404)
+
+        page = (Path(__file__).resolve().parents[2]
+                / "depthdriver" / "studio" / "web" / "js" / "views_subject.js")
+        text = page.read_text(encoding="utf-8")
+        body = text[text.index("async function pollFillRun"):text.index("async function startFillRun")]
+        self.assertIn("get(`/subjects/${sid}/refs/fill`)", body)
+        self.assertNotIn("get(`/subjects/${sid}`)", body)
+        self.assertLess(body.index("!run.running"), body.index("refresh()"))
+        self.assertLess(body.index("refresh()"), body.index("paintFillLog"))
+
 
 class StudioPractice(TemplateBase):
     """A practice-mode fill run through the studio: the run, the checks
