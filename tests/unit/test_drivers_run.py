@@ -1008,6 +1008,16 @@ class PlanRefs(Base):
         with self.assertRaisesRegex(R.RunError, "takes no reference pictures"):
             self.plan("audio", seconds=1.5, pick=["front.png"])
 
+    def test_a_true_still_workflow_feeds_a_picked_reference(self):
+        # qwen-int8's kind is still, and it has picture slots. The subject's
+        # pool is fed, and a pick leads, instead of the run pretending the
+        # workflow takes no reference pictures.
+        fed = self.plan(workflow="qwen-int8")
+        self.assertIn("front.png", [r["name"] for r in fed.refs_used])
+        picked = self.plan(workflow="qwen-int8", pick=["grin.png"])
+        self.assertEqual(picked.refs_used[0]["name"], "grin.png")
+        self.assertEqual(picked.refs_used[0]["chose"], "pick")
+
     def test_without_a_store_the_style_refs_are_recorded_and_a_drop_still_names(self):
         p = R.plan(self.game, "still", type_id="coin", step="art", seed=7)
         self.assertEqual([(r["name"], r["chose"]) for r in p.refs_used], [("look.png", "style")])
