@@ -429,7 +429,7 @@ def _data_tools() -> list[_Tool]:
         _Tool("refs", "One subject's reference pool against its planned tree: the families that plan for its type, each slot's state (filled, gap, proposed) and entries, the loose pool, and the sample source. The plan is computed from the reference families, never stored. Not for the subject's generated pictures, use get; not for changing the pool, use refs_add, refs_place, refs_remove or refs_seed.",
               _args("type", "id", type=_str("the subject type"), id=_str("the subject id")),
               lambda s, a: ref_tree(s.backend.store, a["type"], a["id"])),
-        _Tool("art_needs", "Everything one subject still needs, art-wise: each step's state and the artifact kind it is missing (picture, clip, mesh or sound), the prompt packet attached for every gap a generated picture can close, the needs no picture generation can satisfy named plainly as blockers — a step that needs a mesh, pictures waiting for a person's approval, fields that need words — and the reference pool's families and slots with their states (filled, gap, proposed, awaiting) and each empty slot's fill words. Read-only. Not for the reference pool alone, use refs; not for one step's packet on its own, use prompt; not for the game's whole build list, use build.",
+        _Tool("art_needs", "Everything one subject still needs, art-wise: each step's state and the artifact kind it is missing (picture, clip, mesh or sound), the prompt packet attached for every gap a generated picture can close, the needs no picture generation can satisfy named plainly as blockers — a step that needs a mesh, pictures waiting for a person's approval, fields that need words — and the reference pool's families and slots with their states (filled, gap, proposed, awaiting), each empty slot's fill words, and the filled slots whose picture predates a design change named stale, with the change's stamp. Read-only. Not for the reference pool alone, use refs; not for one step's packet on its own, use prompt; not for the game's whole build list, use build.",
               _args("type", "id", type=_str("the subject type"), id=_str("the subject id")),
               _h_art_needs),
         _Tool("video_sources", "The video source material ingested into this game: each video's id, name, length, extracted frame count, where it was published (url, post id, date) and whether its transcript and on-screen text have been read. Read-only. Not for one video's whole record, use video_source; not for bringing a video in, use video_ingest.",
@@ -965,13 +965,20 @@ def _art_refs(tree: dict) -> dict:
         for slot in fam["slots"]:
             row = {"id": slot["id"], "label": slot["label"], "core": slot["core"],
                    "state": slot["state"], "needs_kind": None, "words": slot["words"],
-                   "entries": [e.get("path") for e in slot["entries"]],
+                   "entries": [e.get("path") for e in slot["entries"]
+                               if not e.get("superseded")],
                    "fills_waiting": len(slot["fills"]), "blocker": None}
             if slot["state"] in ("gap", "proposed"):
                 row["needs_kind"] = "picture"
             elif slot["state"] == "awaiting":
                 row["blocker"] = ("A generated fill for this slot is waiting for a "
                                   "person's approval.")
+            if slot.get("stale"):
+                # A filled slot whose picture predates a design change is a
+                # regeneration need (#1100), distinguishable from a plain
+                # filled slot: the need names the change it predates.
+                row["stale"] = slot["stale"]
+                row["needs_kind"] = "picture"
             if slot.get("attempt"):
                 row["attempt"] = slot["attempt"]
             slots.append(row)
@@ -994,7 +1001,8 @@ def _h_art_needs(server: "Server", args: dict) -> dict:
               "ref_slots_filled": refs["counts"]["filled"],
               "ref_slots_gap": refs["counts"]["gaps"],
               "ref_slots_proposed": refs["counts"]["proposed"],
-              "ref_slots_awaiting": refs["counts"]["awaiting"]}
+              "ref_slots_awaiting": refs["counts"]["awaiting"],
+              "ref_slots_stale": refs["counts"]["stale"]}
     return {"subject": {"type": type_id, "id": doc["id"], "name": doc["name"]},
             "steps": steps, "refs": refs, "counts": counts}
 
