@@ -70,7 +70,7 @@ class Ask:
     kind: str          # the workflow kind whose profile pick runs it
     prompt: str
     negative: str | None
-    judge: str         # a key of smoke verdicts.JUDGES
+    judge: str         # a judge key smoke judgeid knows
 
 
 ASKS: tuple[Ask, ...] = (

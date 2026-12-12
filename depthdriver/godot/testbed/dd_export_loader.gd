@@ -131,8 +131,14 @@ func load_texture(path: String) -> Texture2D:
 ## in index order — the variant candidates for that slot.
 func layer_candidates(data: Dictionary, slot: String) -> Array[String]:
 	var out: Array[String] = []
+	var subjects: Dictionary = data["subjects"]
 	for sid in data["order"]:
-		var doc: Dictionary = data["subjects"][sid]
+		# A row whose document failed to load is in the order and already
+		# named in problems. Skipping it keeps the candidates that do
+		# exist; reading it as a Dictionary aborts the call (issue #1386).
+		if not subjects.has(sid):
+			continue
+		var doc: Dictionary = subjects[sid]
 		if art_exists(layer_art_path(doc, slot)):
 			out.append(str(sid))
 	return out
