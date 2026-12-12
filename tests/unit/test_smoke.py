@@ -1383,6 +1383,116 @@ class OpCaseTests(unittest.TestCase):
                          len(cov["workflows"]) + len(cov["actions"]))
 
 
+class CommandCaseTests(unittest.TestCase):
+    """export-dataset had no smoke reach at any level (issue #1080). The
+    command case plants one approved picture and one rejected picture on
+    the scratch game and judges the manifest's accounting. It is not an
+    op case and it does not reuse the picture-export judge."""
+
+    CASE_ID = "command:export-dataset"
+
+    @classmethod
+    def setUpClass(cls):
+        cls.cases = {c.id: c for c in cases_mod.derive_cases()}
+
+    def test_the_command_case_derives(self):
+        case = self.cases[self.CASE_ID]
+        self.assertEqual(case.kind, "command")
+        self.assertEqual(case.judge, "dataset")
+        self.assertEqual(case.workflows, ())
+        self.assertEqual(case.models, ())
+        self.assertIsNone(case.skip)
+        self.assertEqual(case.run["command"], "export-dataset")
+        self.assertEqual(case.run["expect"]["entries"], 1)
+        self.assertEqual(case.run["expect"]["excluded"], 1)
+        self.assertEqual(case.run["expect"]["rejected_reason"], "rejected in review")
+        self.assertEqual(case.run["expect"]["schema"], "dd.dataset/1")
+        self.assertNotEqual(case.parts["dataset"]["file"], "missing")
+        self.assertTrue(case.scenario)
+
+    def test_derivation_is_deterministic(self):
+        again = {c.id: c.fingerprint for c in cases_mod.derive_cases()}
+        self.assertEqual(again[self.CASE_ID], self.cases[self.CASE_ID].fingerprint)
+
+    def test_a_changed_declaration_changes_the_fingerprint(self):
+        decl = {"command": "export-dataset", "type": "item", "subject": "keeper",
+                "name": "Keeper", "approved": "depthdriver/wip/gen/keeper-front.png",
+                "rejected": "depthdriver/wip/gen/keeper-bad.png"}
+        base = cases_mod._command_case(decl)
+        other = cases_mod._command_case({**decl, "subject": "coin"})
+        self.assertNotEqual(base.fingerprint, other.fingerprint)
+
+    def test_an_unsettled_command_is_refused(self):
+        with self.assertRaisesRegex(ValueError, "not 'export'"):
+            cases_mod._command_case({"command": "export", "type": "item",
+                                     "subject": "keeper", "name": "Keeper",
+                                     "approved": "a.png", "rejected": "b.png"})
+
+    def test_a_path_outside_the_game_is_refused(self):
+        decl = {"command": "export-dataset", "type": "item", "subject": "keeper",
+                "name": "Keeper", "approved": "../keeper.png",
+                "rejected": "depthdriver/wip/gen/keeper-bad.png"}
+        with self.assertRaisesRegex(ValueError, "inside the scratch game"):
+            cases_mod._command_case(decl)
+
+    def test_dataset_judge(self):
+        expect = {"schema": "dd.dataset/1", "entries": 1, "excluded": 1,
+                  "approved": "in.png", "rejected": "out.png",
+                  "rejected_reason": "rejected in review", "quiet": []}
+        good = {"schema": "dd.dataset/1",
+                "entries": [{"path": "in.png", "file": "a.png", "caption_file": "a.txt",
+                             "mask": "masks/a.png"}],
+                "excluded": [{"path": "out.png", "reason": "rejected in review"}],
+                "quiet": []}
+        self.assertEqual(verdicts.judge_dataset(good, expect)["verdict"], "pass")
+        self.assertEqual(verdicts.judge_dataset(None, expect)["verdict"], "fail")
+        self.assertIn("no manifest", verdicts.judge_dataset("nope", expect)["problems"][0])
+        missing_reason = {**good, "excluded": [{"path": "out.png", "reason": ""}]}
+        refused = verdicts.judge_dataset(missing_reason, expect)
+        self.assertEqual(refused["verdict"], "fail")
+        self.assertTrue(any("no reason" in p for p in refused["problems"]))
+        wrong = verdicts.judge_dataset({**good, "schema": "dd.dataset/0"}, expect)
+        self.assertEqual(wrong["verdict"], "fail")
+        self.assertIn("schema", wrong["problems"][0])
+
+    def test_the_command_case_runs_through_the_runner(self):
+        """The case through the runner against the fake: it passes, the
+        ledger keeps the manifest, and no VRAM peak is claimed for a run
+        that loaded no model."""
+        td = tempfile.TemporaryDirectory()
+        self.addCleanup(td.cleanup)
+        base = Path(td.name)
+        made = fixtures.build(base / "fx")
+        fake = FakeComfy(made["mesh"])
+        ledger_file = base / "smoke.json"
+        case = self.cases[self.CASE_ID]
+        outcome = runner_mod.run_cases([case], client=fake, ledger_file=ledger_file,
+                                       wait_s=0, progress=lambda s: None,
+                                       scratch_base=base / "run")
+        row = outcome["results"][0]
+        self.assertEqual(row["verdict"], "pass", row)
+        self.assertIsNone(row["vram_mib"])
+        self.assertEqual(row["measurements"]["entries"], 1)
+        self.assertEqual(row["measurements"]["excluded"], 1)
+        doc = ledger_mod.load(ledger_file)
+        kept = [a["name"] for a in doc["cases"][self.CASE_ID]["artifacts"]]
+        self.assertIn("manifest.json", kept)
+        cov = coverage_mod.coverage(doc)
+        states = {r["id"]: r["state"] for r in cov["commands"]}
+        self.assertEqual(states[self.CASE_ID], "pass")
+
+    def test_the_command_case_is_owed_on_a_fresh_ledger(self):
+        cov = coverage_mod.coverage({"schema": ledger_mod.SCHEMA, "cases": {}})
+        self.assertEqual([r["id"] for r in cov["commands"]], [self.CASE_ID])
+        self.assertEqual(cov["commands"][0]["state"], "never")
+        text = coverage_mod.render_text(cov, {})
+        self.assertIn("Command cases (a data command on the scratch game):", text)
+        self.assertIn("Command cases covered: 0 of 1", text)
+        self.assertIn("Op cases covered: 0 of 7", text)
+        self.assertEqual(sum(cov["counts"].values()),
+                         len(cov["workflows"]) + len(cov["actions"]))
+
+
 class VerdictTests(unittest.TestCase):
     def setUp(self):
         self.td = tempfile.TemporaryDirectory()

@@ -30,6 +30,14 @@
 #     is `op:<op-id>`, or `op:<op-id>@<brick>` for a brick case — the cases under
 #     one op never share an id. An op declaration may also carry
 #     {skip: "reason"}, with the same meaning as the other kinds'.
+#   commands: the data-command cases. A command no workflow, action or op
+#     reaches — export-dataset, which writes a dataset from a game's
+#     approved pictures — gets a declared case here. The declaration names
+#     the subject it plants and the two pictures (one approved, one
+#     rejected). The id is `command:<command>`. Resolution defaults to 512
+#     and the trigger word is left off, so the accounting does not depend
+#     on the scratch game's name. A command declaration may also carry
+#     {skip: "reason"}, with the same meaning as the other kinds'.
 schema: dd.smoke/1
 workflows:
   tile-seamless: {size: [256, 256]}
@@ -839,3 +847,14 @@ ops:
   # sixteen neighbourhoods are the sixteen masks, each once.
   - op: marching-squares
     grid: marching
+commands:
+  # export-dataset writes a LoRA dataset from a game's approved pictures
+  # and a manifest that names everything left out. No workflow, action,
+  # op or judge reached it (issue #1080). The case plants one approved
+  # picture and one rejected picture on the scratch game.
+  - command: export-dataset
+    type: item
+    subject: keeper
+    name: Keeper
+    approved: depthdriver/wip/gen/keeper-front.png
+    rejected: depthdriver/wip/gen/keeper-bad.png
