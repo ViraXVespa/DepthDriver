@@ -212,6 +212,33 @@ TONES = ((90, 20, 20), (120, 62, 62), (149, 105, 105),
          (179, 147, 147), (209, 189, 189), (239, 232, 232))
 
 
+def _hex(rgb) -> str:
+    return f"#{rgb[0]:02X}{rgb[1]:02X}{rgb[2]:02X}"
+
+
+# The shade-steps case's expected lighter steps, as fixture facts: each
+# tone steps up to the next tone on the ramp, and the lightest — with no
+# in-picture colour above it — steps to itself. Six tones in, six
+# distinct tones out: a repaint that merges two bands into one colour
+# has not made the steps this fixture names, however honestly it reports
+# the merger (issue #1073; the collision this hides is VL-miss ledger
+# entry 31). The case's judge holds the run to this table, derived from
+# the ramp itself — never to the run's own reported steps.
+TONES_STEPS = {_hex(TONES[i]): _hex(TONES[min(i + 1, len(TONES) - 1)])
+               for i in range(len(TONES))}
+
+# The outline case's expected facts, read off the guide fixture: its
+# figure is one near-neutral gray-blue, so the derived outline colour
+# (the picture's dominant saturated hue made very dark, or — a picture
+# with no saturated colour — the derivation's cool near-black) is
+# #141A2B, and the ring the silhouette's geometry makes — the clear
+# pixels 4-adjacent to the figure — is 1596 pixels. The case's judge
+# holds the run to these, derived from the fixture — never to the run's
+# own reported colour and count (issue #1073).
+GUIDE_OUTLINE_HEX = "#141A2B"
+GUIDE_OUTLINE_PIXELS = 1596
+
+
 def tones(path: Path) -> Path:
     """Horizontal bands of the TONES ramp: the shade-steps case's input.
     Its lighter-step repaint must move every band but the lightest to a
