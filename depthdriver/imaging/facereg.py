@@ -326,6 +326,57 @@ def _compare(read: dict, master: dict, copy_stats: tuple[float, float]) -> dict:
                                  / master["box_h_share"], 4) if master["box_h_share"] else 0.0}
 
 
+def compare_read(read: dict, master: dict) -> tuple[dict, list[str]]:
+    """One face read against the master's read, as (measures,
+    departures): the drift reading of the check below — the same
+    numbers and bands, without the copy gate (a copy of the master
+    is not a departure from it) and without the key-set framing.
+    For callers holding two reads already (the ref-pool drift check,
+    issue #1017), not a second gate."""
+    feats, mfeats = read["features"], master["features"]
+    ordered = sorted(feats, key=lambda f: (round(f["cy"], 1), f["cx"]))
+    mordered = sorted(mfeats, key=lambda f: (round(f["cy"], 1), f["cx"]))
+    moves = [round(float(np.hypot(f["cx"] - mf["cx"], f["cy"] - mf["cy"])), 4)
+             for f, mf in zip(ordered, mordered)]
+    mean, _identical = _thumb_stats(read["thumb"], master["thumb"])
+    shift = (round(abs(read["box_h_share"] - master["box_h_share"])
+                   / master["box_h_share"], 4)
+             if master["box_h_share"] else 0.0)
+    measures = {"feature_count": len(feats),
+                "master_feature_count": len(mfeats),
+                "feature_moves": moves,
+                "max_feature_move": max(moves) if moves else 0.0,
+                "palette_dist": _palette_dist(read["palette"],
+                                              master["palette"]),
+                "thumb_mean_diff": mean, "box_h_shift": shift}
+    out = []
+    if len(feats) != len(mfeats):
+        out.append(f"the face has {len(feats)} features where the "
+                   f"master's has {len(mfeats)} — its layout has "
+                   f"changed, not just moved")
+    elif measures["max_feature_move"] > FEATURE_MAX_MOVE:
+        out.append(f"a face feature sits "
+                   f"{measures['max_feature_move']:.2f} of the face "
+                   f"from the master's matching feature (the band is "
+                   f"{FEATURE_MAX_MOVE:.2f})")
+    if measures["palette_dist"] > PALETTE_MAX_DIST:
+        out.append(f"the face colours have shifted: a palette "
+                   f"distance of {measures['palette_dist']:.2f} "
+                   f"against a band of {PALETTE_MAX_DIST:.2f}")
+    if measures["thumb_mean_diff"] > THUMB_MAX_DIFF:
+        out.append(f"the face is unlike the master's at the pixel "
+                   f"level: a mean thumbnail difference of "
+                   f"{measures['thumb_mean_diff']:.2f} against a band "
+                   f"of {THUMB_MAX_DIFF:.2f}")
+    if shift > FACE_BOX_MAX_SHIFT:
+        out.append(f"the face is drawn at a different size: its box "
+                   f"stands {read['box_h_share']:.2f} of the figure's "
+                   f"height against the master's "
+                   f"{master['box_h_share']:.2f} (a shift of "
+                   f"{shift:.0%}; the band is {FACE_BOX_MAX_SHIFT:.0%})")
+    return measures, out
+
+
 def check_faces(frames, *, master=None, max_move: float | None = None,
                 max_palette: float | None = None, max_thumb: float | None = None) -> dict:
     """The face-hold check over a set of key pictures: every key's

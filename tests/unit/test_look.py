@@ -138,14 +138,24 @@ class RegionsAndLayout(unittest.TestCase):
         self.assertEqual(res["gaps"]["vertical"]["values"], [10])
 
     def test_annotate_colours_the_three_states(self):
+        # Re-scoped under issue #859 (design-lock item 5): this test
+        # used to pin the annotate palette's exact RGB values. The
+        # palette is the overlay's current look, not its behaviour —
+        # a palette redesign must not red the suite. The behaviour is
+        # that the three states are told apart at a glance: each state
+        # drawn, in a colour of its own, over the untouched ground.
         im = solid((40, 30), (255, 255, 255))
         boxes = [(2, 2, 10, 10), (20, 2, 30, 12), (24, 6, 34, 16), (0, 16, 10, 26)]
         res = look.layout(boxes, im.size)
         out = look.annotate(im, boxes, res)
         self.assertEqual(out.size, im.size)
-        self.assertEqual(out.getpixel((2, 4)), (0, 220, 90))     # fine
-        self.assertEqual(out.getpixel((24, 8)), (255, 160, 0))   # overlapping
-        self.assertEqual(out.getpixel((0, 18)), (255, 60, 60))   # clipped
+        fine = out.getpixel((2, 4))          # fine
+        overlapping = out.getpixel((24, 8))  # overlapping
+        clipped = out.getpixel((0, 18))      # clipped
+        ground = (255, 255, 255)
+        for colour in (fine, overlapping, clipped):
+            self.assertNotEqual(colour, ground)  # every state is drawn
+        self.assertEqual(len({fine, overlapping, clipped}), 3)  # each its own
 
 
 class ContrastGridZoom(unittest.TestCase):

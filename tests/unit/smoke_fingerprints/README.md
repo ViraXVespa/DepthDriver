@@ -1,5 +1,15 @@
 # The smoke fingerprint records
 
+**The pins are a deliberate lock (issue #859, design-lock item 2).**
+A case's fingerprint is the exact composition of what the case tests;
+when a change moves one, the case's recorded verdicts go stale, and
+staleness must be a *recorded decision*, never an accident and never
+a silent re-record. So the pins are pinned on purpose: a red pin test
+is the suite asking for the move to be recorded here, with its
+reasons — not an obstacle to delete, and not untouchable law either.
+Re-recording without the record is the one move this directory
+exists to prevent.
+
 The home of the smoke action-fingerprint pins (issue #1239). Until this
 directory, the baseline and one `PRE_*` dict per deliberate fingerprint
 move stood as one shared block of dicts inside

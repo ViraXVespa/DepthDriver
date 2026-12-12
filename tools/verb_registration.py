@@ -107,6 +107,13 @@ EXEMPTIONS: dict[tuple[str, str], str] = {
     ("import_subject", "studio"): "subject travel moves a subject between "
                                 "projects; the studio serves one game's "
                                 "pages, not portability between them",
+    # Studio-absent: a drift check (issue #1017) is a batch image
+    # analysis over the pool's files; the studio's /data routes serve
+    # record reads and writes, and no studio page runs one.
+    ("refs_drift", "studio"): "a drift check is a batch image analysis "
+                            "over the pool's files; the studio's /data "
+                            "routes serve record reads and writes, not "
+                            "batch analyses",
     # CLI-only: host operations on the local store and the user's git.
     ("migrate_store", "mcp"): "a host operation on the local store files; "
                               "the MCP surface serves data verbs to agents, "
