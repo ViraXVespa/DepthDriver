@@ -5,7 +5,9 @@ extends Node2D
 ## the export declares (the subject's canvas, scaled by its
 ## exported draw_scale), with the subject document kept in
 ## current() so a panel can show the record data a game would
-## read — name, type, stats, dialog.
+## read — name, type, stats, dialog. A subject whose exported
+## draw_scale is "exempt" has no declared size: it stages at
+## natural size, and describe() names the exemption.
 
 var _sprite: Sprite2D
 var _doc: Dictionary = {}
@@ -39,7 +41,8 @@ func show_subject(loader: DDExportLoader, data: Dictionary, subject_id: String, 
 		return problems
 	_doc = doc
 	_sprite.texture = tex
-	var draw := float(_doc.get("draw_scale", 1))
+	var declared = _doc.get("draw_scale", 1)
+	var draw := 1.0 if str(declared) == "exempt" else float(declared)
 	_sprite.scale = Vector2(draw, draw)
 	_sprite.set_meta("art", path)
 	return problems
@@ -59,9 +62,13 @@ func current() -> Dictionary:
 
 
 ## What the stage derived: identity, the applied draw scale, the
-## art used, and the picture's true size.
+## art used, and the picture's true size. scale_exempt names the
+## exemption when the subject's exported draw_scale declares it:
+## the applied scale beside it is then the staging's choice
+## (natural size here), not a fixed size the export imposed.
 func describe() -> Dictionary:
 	return {"id": str(_doc.get("id", "")), "type": str(_doc.get("type", "")),
 			"draw_scale": _sprite.scale.x,
+			"scale_exempt": str(_doc.get("draw_scale", "")) == "exempt",
 			"art": str(_sprite.get_meta("art", "")) if _sprite.has_meta("art") else "",
 			"texture_size": _sprite.texture.get_size() if _sprite.texture != null else Vector2.ZERO}
