@@ -105,6 +105,20 @@ class Registry(unittest.TestCase):
                 self.assertIn(name, reg, f"action {action} lists unknown op {name}")
         self.assertTrue(any(s.get("prepare") for s in catalog.actions().values()))
 
+    def test_op_cli_fields_name_real_dd_img_tools(self):
+        import inspect
+        import re
+
+        from depthdriver.imaging import cli as icli
+        tools = set(re.findall(r'tool\("[^"]+",\s*"([^"]+)"', inspect.getsource(icli)))
+        self.assertTrue(tools)
+        for oid, op in core.builtin_ops().items():
+            c = (op.cli or "").strip()
+            if c.startswith("dd img "):
+                self.assertIn(c.split()[2], tools, f"op {oid} documents a dd img tool that does not exist: {c}")
+        for oid in ("height-map", "roughness-map", "emissive-map"):
+            self.assertEqual(core.builtin_ops()[oid].cli, "dd img material-maps")
+
 
 class Chains(unittest.TestCase):
     def setUp(self):
