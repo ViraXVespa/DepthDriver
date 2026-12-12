@@ -515,18 +515,11 @@ class SimBackend(Backend):
             return panel, None
         return panel, self._panel_layer_for(job, doc, panel, row, args)
 
-    def _sim_generate(self, job: Job, sid: str, args: dict) -> dict:
-        panel, layer = self._sim_panel(job, sid, args)
-        mark = self._run_words_mark(job, sid, args)
-        count = max(1, min(int(args.get("count") or 2), 6))
-        made, used = [], []
-        for i in range(count):
-            self._step(job, f"Picture {i + 1} of {count}", 10 + 50 * i / count)
-            tag = f"{job.step}-{i + 1}"
-            seed = self._gen_seed(job, sid, tag)
-            made.append(self._still(job, sid, "front", tag, seed))
-            used.append({"path": self.rel(made[-1]), "seed": seed, "settings": self._gen_settings(job, sid, "still"), **mark})
-        made, used = self._autotune(job, sid, made, used)
+    def _sim_finish(self, job: Job, sid: str, args: dict, panel: str | None,
+                    layer: str | None, made: list, used: list) -> dict:
+        """The shared tail of the picture-making practice runs: the panel,
+        layer and view the run was for ride along as registration extras,
+        and the result carries the made pictures and their settings."""
         extra = {}
         if panel:
             extra["panel"] = panel
@@ -540,6 +533,20 @@ class SimBackend(Backend):
                                                 **({"words": u["words"]} if u.get("words") else {})} for u in used]),
                 "used": used, "simulated": True}
 
+    def _sim_generate(self, job: Job, sid: str, args: dict) -> dict:
+        panel, layer = self._sim_panel(job, sid, args)
+        mark = self._run_words_mark(job, sid, args)
+        count = max(1, min(int(args.get("count") or 2), 6))
+        made, used = [], []
+        for i in range(count):
+            self._step(job, f"Picture {i + 1} of {count}", 10 + 50 * i / count)
+            tag = f"{job.step}-{i + 1}"
+            seed = self._gen_seed(job, sid, tag)
+            made.append(self._still(job, sid, "front", tag, seed))
+            used.append({"path": self.rel(made[-1]), "seed": seed, "settings": self._gen_settings(job, sid, "still"), **mark})
+        made, used = self._autotune(job, sid, made, used)
+        return self._sim_finish(job, sid, args, panel, layer, made, used)
+
     def _sim_variant(self, job: Job, sid: str, args: dict) -> dict:
         panel, layer = self._sim_panel(job, sid, args)
         self._step(job, "Changing the picture", 40)
@@ -549,18 +556,7 @@ class SimBackend(Backend):
         made, used = self._autotune(job, sid, [still],
                                     [{"path": self.rel(still), "seed": seed, "settings": self._gen_settings(job, sid, "edit"),
                                       **self._run_words_mark(job, sid, args)}])
-        extra = {}
-        if panel:
-            extra["panel"] = panel
-        if layer:
-            extra["layer"] = layer
-        if args.get("view"):
-            extra["view_for"] = str(args["view"])
-        return {"ok": True, "outs": [self.rel(p) for p in made],
-                "added": self.register(sid, made, job, extra=extra or None,
-                                       extras=[{"seed": u["seed"], "settings": u["settings"],
-                                                **({"words": u["words"]} if u.get("words") else {})} for u in used]),
-                "used": used, "simulated": True}
+        return self._sim_finish(job, sid, args, panel, layer, made, used)
 
     def _sim_icon(self, job: Job, sid: str, args: dict) -> dict:
         size = int(self.game.export.get("icon_px") or 128)
@@ -785,18 +781,9 @@ class SimBackend(Backend):
                        and r.get("state") == "approved"
                        and (r.get("step"), self._still_view(r)) == slot), None)
 
-        def load(row: dict) -> Image.Image:
-            try:
-                with Image.open(self.root / row["path"]) as im:
-                    pic = im.convert("RGBA")
-                    pic.load()
-                return pic
-            except (OSError, ValueError):
-                raise ApiError(400, f"{Path(row['path']).name} is not a picture DepthDriver can open") from None
-
-        after_im = load(picked)
+        after_im = self._row_picture(picked)
         if before is not None:
-            before_im = load(before)
+            before_im = self._row_picture(before)
             before_rel: str | None = before["path"]
         else:
             before_im = Image.new("RGBA", after_im.size, (0, 0, 0, 0))
