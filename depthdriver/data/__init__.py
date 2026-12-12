@@ -1702,6 +1702,18 @@ def _split_ref(ref: str, what: str) -> tuple[str, str]:
     return type_id, subject_id
 
 
+def _load_docs(store: Store) -> dict[str, dict]:
+    """Every subject's record by id, skipping the ones that do not load:
+    the whole-store reading the link and fit sweeps share."""
+    docs: dict[str, dict] = {}
+    for entry in store.list_subjects():
+        try:
+            docs[entry["id"]] = store.load(entry["id"])
+        except ValueError:
+            continue
+    return docs
+
+
 def find_links(store: Store, rel: str | None = None, prop: str | None = None,
                value: object = None, from_ref: str | None = None,
                to_ref: str | None = None, from_type: str | None = None,
@@ -1795,12 +1807,7 @@ def find_links(store: Store, rel: str | None = None, prop: str | None = None,
     if participation is not None and participation not in PARTICIPATION_VALUES:
         raise ValueError("participation must be 'partial' — the one value it takes — "
                          "or unstated")
-    docs: dict[str, dict] = {}
-    for entry in store.list_subjects():
-        try:
-            docs[entry["id"]] = store.load(entry["id"])
-        except ValueError:
-            continue
+    docs = _load_docs(store)
     # Each pair's present phase, from the whole stored sequence (both
     # stored directions — a pair's phases live on whichever record
     # holds them): the "current" reading is judged against this, never
@@ -1931,12 +1938,7 @@ def find_pair_records(store: Store, claim: str | None = None, about_rel: str | N
                              "(for example character/stepper,character/hauler)")
         pair_set = frozenset((_split_ref(parts[0].strip(), "the pair's first subject"),
                               _split_ref(parts[1].strip(), "the pair's second subject")))
-    docs: dict[str, dict] = {}
-    for entry in store.list_subjects():
-        try:
-            docs[entry["id"]] = store.load(entry["id"])
-        except ValueError:
-            continue
+    docs = _load_docs(store)
     out: list[dict] = []
     for entry in store.list_subjects():
         doc = docs.get(entry["id"])
@@ -2115,12 +2117,7 @@ def find_mirrored_links(store: Store) -> list[dict]:
     holds. A link to a missing subject cannot be checked and is left alone
     too.
     """
-    docs: dict[str, dict] = {}
-    for entry in store.list_subjects():
-        try:
-            docs[entry["id"]] = store.load(entry["id"])
-        except ValueError:
-            continue
+    docs = _load_docs(store)
     relations = load_relations(store.game)
     pair_keys: set[tuple[str, str, str]] = set()
     for sid in sorted(docs):
@@ -2285,12 +2282,7 @@ def stored_link_fit(store: Store) -> tuple[list[str], list[str]]:
     declared = {rel["id"]: rel for rel in relations.get("relations") or []}
     if not declared:
         return [], []
-    docs: dict[str, dict] = {}
-    for entry in store.list_subjects():
-        try:
-            docs[entry["id"]] = store.load(entry["id"])
-        except ValueError:
-            continue
+    docs = _load_docs(store)
     problems: list[str] = []
     notes: list[str] = []
     # Reserved names (extension §0): a prop declared with a qualifier's
@@ -2370,12 +2362,7 @@ def stored_pair_fit(store: Store) -> tuple[list[str], list[str]]:
         declared: set[str] | None = {rel["id"] for rel in relations.get("relations") or []}
     except ValueError:
         declared = None  # the relations file itself is reported by run_check's own load
-    docs: dict[str, dict] = {}
-    for entry in store.list_subjects():
-        try:
-            docs[entry["id"]] = store.load(entry["id"])
-        except ValueError:
-            continue
+    docs = _load_docs(store)
     links_by_pair: dict[frozenset, list[tuple[str, str]]] = {}
     for sid, doc in docs.items():
         for link in doc["links"]:
@@ -2479,12 +2466,7 @@ def stored_qualifier_fit(store: Store) -> tuple[list[str], list[str]]:
     a stored link, so a hand edit is the only way these arrive — and
     until this pass, nothing named them.
     """
-    docs: dict[str, dict] = {}
-    for entry in store.list_subjects():
-        try:
-            docs[entry["id"]] = store.load(entry["id"])
-        except ValueError:
-            continue
+    docs = _load_docs(store)
     problems: list[str] = []
     notes: list[str] = []
     phases_by_pair: dict[tuple[str, str], dict[int, list[str]]] = {}
