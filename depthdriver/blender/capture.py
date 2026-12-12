@@ -8,6 +8,13 @@ from pathlib import Path
 import bpy
 from mathutils import Quaternion, Vector
 
+try:
+    _here = Path(__file__).resolve().parent
+except NameError:  # Blender's script namespace may not carry __file__; the --python path is in argv
+    _here = Path(next(arg for arg in sys.argv if arg.endswith("capture.py"))).resolve().parent
+sys.path.insert(0, str(_here))
+import rig_math
+
 spec = json.loads(Path(sys.argv[sys.argv.index("--") + 1]).read_text(encoding="utf-8"))
 out = Path(spec["out"])
 out.mkdir(parents=True, exist_ok=True)
@@ -62,15 +69,16 @@ def capture_clay():
     # clay's colour, lit by the key sun below, so surfaces separate by
     # brightness and depth stays legible in the render. The flat emission
     # clay it replaced left front-facing motion unreadable (~0.17% finished
-    # frame difference; the lit render measures ~2.70% at peak).
+    # frame difference; the lit render measures ~2.70% at peak). The colour
+    # and roughness are rig_math's, shared with pose.py's blend clay.
     mat = bpy.data.materials.new("Clay")
     mat.use_nodes = True
     nodes = mat.node_tree.nodes
     links = mat.node_tree.links
     nodes.clear()
     bsdf = nodes.new("ShaderNodeBsdfPrincipled")
-    bsdf.inputs["Base Color"].default_value = (0.72, 0.64, 0.55, 1.0)
-    bsdf.inputs["Roughness"].default_value = 0.92
+    bsdf.inputs["Base Color"].default_value = (*rig_math.CLAY_COLOR, 1.0)
+    bsdf.inputs["Roughness"].default_value = rig_math.CLAY_ROUGHNESS
     socket = nodes.new("ShaderNodeOutputMaterial")
     links.new(bsdf.outputs["BSDF"], socket.inputs["Surface"])
     return mat

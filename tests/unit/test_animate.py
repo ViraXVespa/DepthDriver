@@ -70,10 +70,14 @@ class Pure(unittest.TestCase):
         # finished frame difference; the lit render measured ~2.70% at peak
         # in the #486 prototype). These pins hold the prototype's proven
         # parameters so the behaviour cannot silently drift back to flat.
+        # The clay's colour and roughness are pinned once, in rig_math
+        # (test_rig_math); both scripts must read that source — a literal
+        # copy in either script is the drift issue #1383 removed.
         cap = (A.SCRIPTS / "capture.py").read_text()
         self.assertIn("ShaderNodeBsdfPrincipled", cap)
-        self.assertIn("(0.72, 0.64, 0.55, 1.0)", cap)
-        self.assertIn('"Roughness"].default_value = 0.92', cap)
+        self.assertIn("rig_math.CLAY_COLOR", cap)
+        self.assertIn("rig_math.CLAY_ROUGHNESS", cap)
+        self.assertNotIn("(0.72, 0.64, 0.55", cap)
         self.assertIn('bpy.data.lights.new("KeySun", "SUN")', cap)
         self.assertIn("_sun_data.energy = 3.0", cap)
         self.assertIn("Vector((-0.30, 0.72, -0.62))", cap)
@@ -82,7 +86,9 @@ class Pure(unittest.TestCase):
         self.assertNotIn("ShaderNodeEmission", cap)
         pose = (A.SCRIPTS / "pose.py").read_text()
         self.assertIn("ShaderNodeBsdfPrincipled", pose)
-        self.assertIn("(0.72, 0.64, 0.55, 1.0)", pose)
+        self.assertIn("rig_math.CLAY_COLOR", pose)
+        self.assertIn("rig_math.CLAY_ROUGHNESS", pose)
+        self.assertNotIn("(0.72, 0.64, 0.55", pose)
         self.assertIn("issue #486", pose)
         self.assertNotIn("ShaderNodeEmission", pose)
 

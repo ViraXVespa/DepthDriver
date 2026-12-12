@@ -186,5 +186,13 @@ class ScriptShape(unittest.TestCase):
         self.assertNotIn("save_as_mainfile", fail_body)
 
 
+class Clay(unittest.TestCase):
+    def test_the_prototypes_clay_values_live_here(self):
+        # Issue #486, Variant A, as prototyped; pose.py and capture.py
+        # read these constants instead of carrying copies (issue #1383).
+        self.assertEqual(R.CLAY_COLOR, (0.72, 0.64, 0.55))
+        self.assertEqual(R.CLAY_ROUGHNESS, 0.92)
+
+
 if __name__ == "__main__":
     unittest.main()
