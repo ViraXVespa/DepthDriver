@@ -1,6 +1,7 @@
 """Generated API-format workflow variants: determinism, the DD:-inputs-reach-a-node guard, and
 generation correctness for representative workflows (tile-seamless' Scale fix included)."""
 import json
+import sys
 import tempfile
 import unittest
 from pathlib import Path
@@ -72,6 +73,37 @@ class Determinism(unittest.TestCase):
             V.write_variants(rows, base)
             self.assertEqual((base / "api/qwen-int8.json").read_bytes(), first)
             self.assertEqual(first.decode(), V.variant_text(W.load(WF / "still/qwen-int8.json")))
+
+    def test_one_unloadable_file_keeps_going_and_keeps_the_old_variant(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            base = Path(tmp)
+            (base / "still").mkdir()
+            (base / "still/qwen-int8.json").write_bytes((WF / "still/qwen-int8.json").read_bytes())
+            (base / "still/broken.json").write_text("{not json", encoding="utf-8")
+            api = base / "api"
+            api.mkdir()
+            (api / "orphan.json").write_text("{}\n", encoding="utf-8")
+            (api / "broken.json").write_text('{"kept": true}\n', encoding="utf-8")
+            rows = [
+                {"id": "qwen-int8", "file": "still/qwen-int8.json", "inputs": []},
+                {"id": "broken", "file": "still/broken.json", "inputs": []},
+            ]
+            with self.assertRaises(ValueError) as caught:
+                V.write_variants(rows, base)
+            self.assertIn("workflow broken:", str(caught.exception))
+            self.assertTrue((api / "qwen-int8.json").is_file())
+            self.assertFalse((api / "orphan.json").exists())
+            self.assertEqual((api / "broken.json").read_text(encoding="utf-8"), '{"kept": true}\n')
+
+    def test_main_prints_the_load_problem_and_exits_nonzero(self):
+        from io import StringIO
+        from unittest.mock import patch
+        buf = StringIO()
+        with patch.object(V, "write_variants", side_effect=ValueError("workflow broken: nope")):
+            with patch("sys.stderr", buf):
+                code = V.main([])
+        self.assertEqual(code, 1)
+        self.assertIn("workflow broken: nope", buf.getvalue())
 
 
 class RepresentativeWorkflows(unittest.TestCase):

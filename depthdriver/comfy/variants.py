@@ -173,17 +173,26 @@ def write_variants(rows: list[dict] | None = None, base: Path | None = None) -> 
     folder.mkdir(parents=True, exist_ok=True)
     written: list[Path] = []
     expected: set[str] = set()
+    problems: list[str] = []
     for w in rows if rows is not None else catalog.workflows():
         if not w.get("file"):
             continue
-        ui = W.load(base / w["file"])
         path = variant_path(w["id"], base)
-        path.write_text(variant_text(ui), encoding="utf-8")
+        # Keep the name expected even when this pass cannot reload the
+        # source, so a previously good variant is not deleted as an extra.
         expected.add(path.name)
+        try:
+            ui = W.load(base / w["file"])
+            path.write_text(variant_text(ui), encoding="utf-8")
+        except (W.WorkflowError, ValueError, OSError) as exc:
+            problems.append(f"workflow {w['id']}: {exc}")
+            continue
         written.append(path)
     for extra in sorted(folder.glob("*.json")):
         if extra.name not in expected:
             extra.unlink()
+    if problems:
+        raise ValueError("\n".join(problems))
     return written
 
 
@@ -198,7 +207,11 @@ def main(argv: list[str] | None = None) -> int:
     if args:
         print(f"usage: {REGENERATE} [--check]", file=sys.stderr)
         return 2
-    written = write_variants()
+    try:
+        written = write_variants()
+    except ValueError as exc:
+        print(exc, file=sys.stderr)
+        return 1
     for path in written:
         print(f"wrote {path.relative_to(workflows_dir().parent)}")
     return 0
