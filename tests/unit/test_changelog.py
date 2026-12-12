@@ -18,7 +18,7 @@ from depthdriver.config.load import load_game
 from depthdriver.core.store import Layout, Store
 from depthdriver.data import add_link, set_field
 from depthdriver.data.changelog import write_changelog
-from tests.helpers import cleanup
+from tests.helpers import RootCase, cleanup
 from tests.unit.test_storage_backends import game_with
 
 
@@ -29,14 +29,11 @@ def run(*argv):
     return code, out.getvalue()
 
 
-class ChangeRecord(unittest.TestCase):
+class ChangeRecord(RootCase):
     def setUp(self):
         self.root = game_with("sqlite")
         self.game = load_game(self.root)
         self.store = Store(self.game, Layout.real(self.game))
-
-    def tearDown(self):
-        cleanup(self.root)
 
     def test_every_save_appends_a_plain_words_entry(self):
         self.store.create("hero", "Hero", "hero")
@@ -80,16 +77,13 @@ class ChangeRecord(unittest.TestCase):
             cleanup(root)
 
 
-class ChangelogExport(unittest.TestCase):
+class ChangelogExport(RootCase):
     def setUp(self):
         self.root = game_with("sqlite")
         self.game = load_game(self.root)
         self.store = Store(self.game, Layout.real(self.game))
         self.store.create("hero", "Hero", "hero")
         set_field(self.store, "hero", "hero", "lore.description", "A brave keeper.", by="Muse")
-
-    def tearDown(self):
-        cleanup(self.root)
 
     def test_the_changelog_covers_marks(self):
         from depthdriver.core.status import Status
@@ -139,13 +133,10 @@ class ChangelogExport(unittest.TestCase):
             cleanup(root)
 
 
-class HookInstall(unittest.TestCase):
+class HookInstall(RootCase):
     def setUp(self):
         self.root = game_with("sqlite")
         subprocess.run(["git", "init", "-q", str(self.root)], check=True)
-
-    def tearDown(self):
-        cleanup(self.root)
 
     def test_installs_once_and_names_the_database(self):
         code, out = run("data", "install-changelog-hook", "--game", str(self.root))

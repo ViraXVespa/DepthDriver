@@ -14,7 +14,7 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
-from tests.helpers import cleanup, fresh_game  # noqa: F401  (sets DD_HOST_FILE)
+from tests.helpers import GameCase, cleanup, fresh_game
 
 from depthdriver.config.load import load_game
 from depthdriver.core import profiles
@@ -35,13 +35,10 @@ def new_profile_body(**over):
     return body
 
 
-class PracticeFlow(unittest.TestCase):
+class PracticeFlow(GameCase):
     def setUp(self):
-        self.root = fresh_game()
+        super().setUp()
         self.b = SimBackend(load_game(self.root))
-
-    def tearDown(self):
-        cleanup(self.root)
 
     def test_payload_is_the_practice_card_below_every_profile(self):
         hw = self.b.hardware()

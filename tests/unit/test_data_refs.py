@@ -32,22 +32,19 @@ from depthdriver.data import (add_ref, add_ref_rule, add_signature, all_associat
                               validate_family,
                               validate_ref_declaration, validate_rule,
                               workflow_ref_declaration)
-from tests.helpers import REPO, cleanup, fresh_game
+from tests.helpers import GameCase, REPO
 
 PIC = b"a picture, honestly"
 
 
-class RefsBase(unittest.TestCase):
+class RefsBase(GameCase):
     def setUp(self):
-        self.root = fresh_game()
+        super().setUp()
         self.game = load_game(self.root)
         self.store = Store(self.game, Layout.real(self.game))
         self.store.create("hero", "Hero", "hero")
         self.outside = self.root.parent / "outside"
         self.outside.mkdir()
-
-    def tearDown(self):
-        cleanup(self.root)
 
     def pic(self, name: str, body: bytes = PIC) -> Path:
         path = self.outside / name
@@ -1953,9 +1950,9 @@ class FacetLift(RefsBase):
         self.assertEqual(len(self.pool()), 2)
 
 
-class ImageFields(unittest.TestCase):
+class ImageFields(GameCase):
     def setUp(self):
-        self.root = fresh_game()
+        super().setUp()
         hero_type = self.root / "depthdriver" / "types" / "hero.yaml"
         text = hero_type.read_text(encoding="utf-8")
         text = text.replace("\n- id: dialog\n",
@@ -1968,9 +1965,6 @@ class ImageFields(unittest.TestCase):
         self.game = load_game(self.root)
         self.store = Store(self.game, Layout.real(self.game))
         self.store.create("hero", "Hero", "hero")
-
-    def tearDown(self):
-        cleanup(self.root)
 
     def test_an_image_value_must_name_a_picture_in_the_game(self):
         set_field(self.store, "hero", "hero", "art.icon", "subjects/hero/hero/icon.png")

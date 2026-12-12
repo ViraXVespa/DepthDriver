@@ -7,7 +7,7 @@ from pathlib import Path
 
 from PIL import Image
 
-from tests.helpers import cleanup, fresh_game
+from tests.helpers import GameCase, LoadedGameCase
 
 from depthdriver.config.load import load_game
 from depthdriver.drivers import mesh as M
@@ -134,13 +134,7 @@ class Plate(unittest.TestCase):
         self.assertLess(filled, 0.5)  # the figure alone, not the whole frame
 
 
-class Judge(unittest.TestCase):
-    def setUp(self):
-        self.root = fresh_game()
-
-    def tearDown(self):
-        cleanup(self.root)
-
+class Judge(GameCase):
     def test_plaque_fails_with_the_panels_own_reason(self):
         from depthdriver.drivers import proportion as P
 
@@ -190,14 +184,7 @@ class Judge(unittest.TestCase):
         self.assertTrue(M.judge(cape)["ok"], M.judge(cape))
 
 
-class Runs(unittest.TestCase):
-    def setUp(self):
-        self.root = fresh_game()
-        self.game = load_game(self.root)
-
-    def tearDown(self):
-        cleanup(self.root)
-
+class Runs(LoadedGameCase):
     def test_run_mesh_sends_every_picture_of_a_multi_view_run(self):
         from types import SimpleNamespace
         from unittest import mock
@@ -265,20 +252,17 @@ class Runs(unittest.TestCase):
         self.assertFalse((Path(self.game.wip) / "gen" / "x-mesh.glb").exists())
 
 
-class Cancel(unittest.TestCase):
+class Cancel(GameCase):
     """The cancel seam: run_mesh/run_refine forward the callback into the run's wait, and a
     ComfyCancelled out of a try propagates — it is not a failed try, and nothing is kept."""
 
     def setUp(self):
-        self.root = fresh_game()
+        super().setUp()
         self.game = load_game(self.root)
         self.pic = Path(self.game.wip) / "plate.png"
         self.pic.parent.mkdir(parents=True, exist_ok=True)
         Image.new("RGBA", (8, 8), (255, 255, 255, 255)).save(self.pic)
         self.seen = []
-
-    def tearDown(self):
-        cleanup(self.root)
 
     def fake_run(self, _game, kind, **kw):
         from types import SimpleNamespace

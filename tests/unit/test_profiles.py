@@ -7,7 +7,7 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
-from tests.helpers import cleanup, fresh_game  # noqa: F401  (sets DD_HOST_FILE)
+from tests.helpers import GameCase
 
 from depthdriver.cli.main import main
 from depthdriver.config.load import load_game
@@ -110,13 +110,7 @@ class Pick(unittest.TestCase):
         self.assertEqual(profiles.pick(None, {}, p8), (None, "catalog"))
 
 
-class Wiring(unittest.TestCase):
-    def setUp(self):
-        self.root = fresh_game()
-
-    def tearDown(self):
-        cleanup(self.root)
-
+class Wiring(GameCase):
     def run_cli(self, *argv, env=None):
         out = io.StringIO()
         with mock.patch.dict(os.environ, env or {}), contextlib.redirect_stdout(out):
