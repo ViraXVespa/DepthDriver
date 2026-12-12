@@ -785,6 +785,45 @@ class McpCase(unittest.TestCase):
         self.assertTrue(out.get("isError"))
         self.assertIn("read-only", out["text"])
 
+    def test_apply_scenario_dry_run_does_not_need_write(self):
+        from depthdriver.mcp import server as server_mod
+        writes = []
+
+        class Gate:
+            write = False
+
+            def _need_write(self):
+                writes.append("write")
+                raise ValueError("read-only")
+
+        class Backend:
+            class game:
+                root = "game-root"
+            store = object()
+
+        gate = Gate()
+        gate.backend = Backend()
+        scenario = {"id": "inn", "version": 1, "makes": []}
+        plan = {"files": [], "subjects": []}
+        args = {"id": "inn", "name": "Mara", "dry_run": True, "keep_mine": True}
+        with mock.patch.object(server_mod.scenarios_mod, "get_scenario", return_value=scenario) as got, \
+                mock.patch.object(server_mod.scenarios_mod, "plan_apply", return_value=plan) as planned:
+            out = server_mod._h_apply_scenario(gate, args)
+        self.assertEqual(out, plan)
+        self.assertEqual(writes, [])
+        got.assert_called_once_with("game-root", "inn")
+        planned.assert_called_once_with(gate.backend.game, scenario, "Mara", keep_mine=True)
+        with mock.patch.object(server_mod.scenarios_mod, "get_scenario", return_value=scenario):
+            with self.assertRaises(ValueError) as caught:
+                server_mod._h_apply_scenario(gate, {"id": "inn", "name": "Mara"})
+        self.assertIn("read-only", str(caught.exception))
+        self.assertEqual(writes, ["write"])
+        with mock.patch.object(server_mod.scenarios_mod, "get_scenario", return_value=None):
+            with self.assertRaises(ValueError) as missing:
+                server_mod._h_apply_scenario(gate, {"id": "gone", "name": "Mara", "dry_run": True})
+        self.assertIn("no scenario", str(missing.exception))
+        self.assertEqual(writes, ["write"])
+
     def test_job_start_refuses_an_unknown_command_and_job_an_unknown_id(self):
         from depthdriver.studio.sim import SimBackend
         server = Server(SimBackend(self.game), write=True)

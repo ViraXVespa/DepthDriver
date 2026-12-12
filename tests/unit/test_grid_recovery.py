@@ -47,6 +47,20 @@ class TestGridRecoveryMath(unittest.TestCase):
         self.assertEqual(out.size, art.size)
         self.assertEqual(close_share(out, art, 0), 1.0)
 
+    def test_a_single_check_carrying_an_axis_reports_low_confidence(self):
+        from unittest import mock
+        art = true_art(16, 16)
+        fake = art.resize((128, 128), Image.NEAREST)
+        gray = gridfix._gray(np.asarray(fake.convert("RGBA")))
+        profile = gridfix._profile(gray, 1)
+        with mock.patch.object(gridfix, "_detect_runlength", return_value=None), \
+                mock.patch.object(gridfix, "_detect_selfsim", return_value=None):
+            _step, _count, how = gridfix._pick_axis(gray, profile, 1, 128)
+            self.assertEqual(how, "single")
+            info = gridfix.detect(fake)
+        self.assertEqual(info["confidence"], "low")
+        self.assertEqual(info["decided"], "only one grid check found a grid")
+
     def test_anti_aliased_non_integer_upscale(self):
         art = true_art(24, 18)
         fake = art.resize((132, 99), Image.BILINEAR)  # 5.5px cells, smeared edges

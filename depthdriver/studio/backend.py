@@ -551,6 +551,9 @@ class Backend:
         Each row carries a `group` (the setup kind for workflows, the type and step for actions,
         "Step kinds" for kinds) so the screen can fold the long list into sections.
         `checked` counts the ones already marked, so the screen can say "X of Y marked".
+        A workflow whose file is missing is not a check to run — there is nothing to run —
+        but it is still counted in its group's total and named in `missing`, so the totals
+        never claim a group fully marked while one of its setups is absent.
         `plan` holds the repo plan items waiting for someone with the hardware to confirm (status
         pending-verification in design/roadmap.yaml): the studio cannot mark those, they are confirmed by updating
         the plan, so they carry no mark buttons — only the words. Today that list is empty.
@@ -559,7 +562,7 @@ class Backend:
         special thing about it (a setup's LoRA note, an action's not-set-up note), or empty."""
         marks = self.marks()
         wf_marks, act_marks = marks.get("workflows", {}), marks.get("actions", {})
-        pending, checked = [], 0
+        pending, missing, checked = [], [], 0
         group_counts: dict = {}
 
         def count(group: str, marked: bool) -> None:
@@ -576,6 +579,11 @@ class Backend:
                 count(group, True)
                 continue
             if catalog.workflow_file_state(w) == "missing":
+                count(group, False)
+                missing.append({"scope": "workflows", "key": w["id"], "kind": "workflow", "title": w["label"],
+                                "group": group,
+                                "about": "This setup has no saved workflow file, so there is nothing to run yet.",
+                                "how": "Save the setup's workflow file, and it becomes a check to run here."})
                 continue
             note = ("It takes a LoRA from the style lock, so run it with a LoRA the lock names "
                     "and check the look carries." if "DD:lora" in (w.get("inputs") or []) else "")
@@ -641,7 +649,8 @@ class Backend:
         plan = [{"key": i["id"], "title": i["title"], "about": i["want"],
                  "how": "Needs the real hardware to run or confirm. Confirm it by updating the plan in the repo."}
                 for i in roadmap.open_items() if i["status"] == "pending-verification"]
-        return {"checked": checked, "pending": pending, "total": checked + len(pending), "plan": plan,
+        return {"checked": checked, "pending": pending, "missing": missing,
+                "total": checked + len(pending) + len(missing), "plan": plan,
                 "groups": group_counts,
                 "notProven": not_proven(VERIFY_NOT_PROVEN),
                 "new_reports": self.feedback_new_count()}

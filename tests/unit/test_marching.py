@@ -35,6 +35,15 @@ class Table(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "1 of the 16"):
             marching.expand_table(base=(((), 0),))
 
+    def test_two_entries_in_one_rotation_orbit_agree(self):
+        # ("TL",) and ("TR",) are rotations of each other, so authoring both
+        # reaches the same neighbourhoods — and necessarily dresses them
+        # identically, because the corner-mask check leaves no other tile.
+        base = (((), 0), (("TL",), 1), (("TR",), 2), (("TL", "TR"), 3),
+                (("TL", "BR"), 5), (("TL", "TR", "BR"), 7), (("TL", "TR", "BR", "BL"), 15))
+        table = marching.expand_table(base=base)
+        self.assertEqual(table, {mask: mask for mask in range(16)})
+
 
 class Dress(unittest.TestCase):
     def test_each_neighbourhood_dresses_to_its_own_mask(self):
