@@ -48,9 +48,15 @@ MAX_LIMIT = 200
 
 # Picture tools that only look: they run read-only. Everything else under `img_`
 # writes a picture and needs --write, except the conditional ones in `_img_writes`.
+# The gate-report family (guide-check, anim-qa, markers, style, anchors) lives
+# here with the other reports: they take no --out and write nothing, and a
+# read-only agent exists to run exactly those checks. The classification of
+# every registered img tool is pinned by test (tests/unit/test_mcp.py), so a
+# new tool cannot drift into the writer default unclassified.
 IMG_LOOK_ONLY = {"info", "probe", "count", "spans", "contrast", "ocr", "palette",
                  "seams", "seam-proof", "motion", "edges", "sharpness", "rim", "find",
-                 "proportions", "faces", "colours", "prop-set"}
+                 "proportions", "faces", "colours", "prop-set",
+                 "guide-check", "anim-qa", "markers", "style", "anchors"}
 
 
 class _ParamsError(ValueError):
@@ -257,6 +263,8 @@ def _img_writes(name: str, ns: argparse.Namespace) -> bool:
         return bool(ns.sample or ns.fill)
     if name == "filter":
         return not ns.list
+    if name == "style-profile":
+        return bool(ns.out)
     return True
 
 
