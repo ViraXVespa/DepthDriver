@@ -361,7 +361,7 @@ def _wang_sheet(ctx, im, kind, second, second_color, size, feather):
     return atlas, {"kind": kind, "tiles": len(rows)}
 
 
-@op("wfc-layout", "Tile layout from a seed", "Collapse a grid of Wang or blob tiles that all fit: adjacency comes from the tiles' peering bits, the layout is reproducible from its recorded seed, and a set with no completion is refused in plain words. The picture is the first material.", G, [
+@op("wfc", "Tile layout from a seed", "Collapse a grid of Wang or blob tiles that all fit: adjacency comes from the tiles' peering bits, the layout is reproducible from its recorded seed, and a set with no completion is refused in plain words. The picture is the first material.", G, [
     P("kind", "choice", "wang-corner-16", "the set", ("seamless", "wang-corner-16", "wang-edge-16", "blob-47")),
     P("second", "path", None, "the second material: a picture file (or give second_color)"), P("second_color", "color", None, "the second material as a flat colour"),
     P("width", "int", 12, "layout width, tiles"), P("height", "int", 9, "layout height, tiles"),
@@ -370,7 +370,7 @@ def _wang_sheet(ctx, im, kind, second, second_color, size, feather):
 def _wfc_layout(ctx, im, kind, second, second_color, width, height, seed, size, feather):
     from depthdriver.imaging import wfc
     if not second and not second_color:
-        raise OpError("wfc-layout: give second (a picture) or second_color")
+        raise OpError("wfc: give second (a picture) or second_color")
     try:
         layout = wfc.layout_wang(kind, width, height, seed=seed)
     except ValueError as exc:
@@ -431,16 +431,6 @@ def _info(ctx, im, colors):
     return look.describe(im, colors)
 
 
-@op("text-contrast", "Text contrast", "WCAG contrast of text against its background in a box.", G, [
-    P("box", "box", required=True, help="X,Y,W,H of the text"), P("large", "bool", False, "large text needs 3:1 instead of 4.5:1")],
-    makes="data", cli="dd img contrast")
-def _contrast(ctx, im, box, large):
-    from depthdriver.imaging import look
-    res = look.contrast(im, _box(box, im), large)
-    res["fail"] = not res["pass"]
-    return res
-
-
 @op("overlap", "Silhouette overlap", "Compare the shape of the picture with a target: overlap score and a red/green/yellow picture.", G, [
     P("target", "path", required=True, help="the picture to compare with"), P("min_iou", "float", None, "fail below this overlap (0 to 1)"),
     P("height", "int", 200, "scale both subjects to this height first"), P("alpha_min", "int", 128, "alpha that counts as solid"),
@@ -490,7 +480,7 @@ def _rim(ctx, im, hue, hue_tol):
     return res
 
 
-@op("edge-density", "Edge density", "How much of the picture is edges (OpenCV).", G, [], makes="data", needs=("opencv",), cli="dd img edges")
+@op("edges", "Edge density", "How much of the picture is edges (OpenCV).", G, [], makes="data", needs=("opencv",), cli="dd img edges")
 def _edge_density(ctx, im):
     from depthdriver.imaging import cv
     return cv.edges(im)

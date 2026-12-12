@@ -57,6 +57,10 @@ The report also carries `code`: the checkout stamp of the code that
 computed it (issue #833), so every surface showing the figures — this
 text report, the studio Smoke page, the MCP read — can name the code
 behind them beside the figures themselves.
+It also carries `thin_judges` (issue #1081): every judge identity
+judgeid knows that fewer than two cases exercise. A skipped case does
+not exercise its judge. One case, or none, is a visible line, so a
+judge that stops being run cannot stay silent.
 """
 from __future__ import annotations
 
@@ -451,7 +455,8 @@ def coverage(doc: dict | None = None, notes_doc: dict | None = None,
             # #849). Territory and op rows carry their own person_fail
             # on the row, like their notes, but never move this figure.
             "person_failed": sum(1 for r in workflows + actions if r["person_fail"]),
-            "cases": {c.id: case_state(c, doc) for c in all_cases}}
+            "cases": {c.id: case_state(c, doc) for c in all_cases},
+            "thin_judges": thin_judges(all_cases)}
 
 
 def reviewer_reliability(doc: dict) -> list[dict]:
@@ -573,6 +578,37 @@ def _accounting_parts(counts: dict) -> list[str]:
     return parts
 
 
+def thin_judges(cases: list) -> list[dict]:
+    """Judge identities exercised by fewer than two cases (issue #1081).
+
+    The identity is judgeid's: one hash of the verdict code, grouped
+    when two judge keys share it. A case exercises its judge only when
+    it is not skipped — a declared skip does not run the judge. Each
+    row is `judges` (the keys), `cases` (how many exercise that
+    identity) and `identity` (the hash). Rows are those under two
+    cases, in judge-key order.
+    """
+    from . import judgeid
+
+    exercised: dict[str, int] = {}
+    for case in cases:
+        if case.skip:
+            continue
+        exercised[case.judge] = exercised.get(case.judge, 0) + 1
+    by_identity: dict[str, dict] = {}
+    order: list[str] = []
+    for key in judgeid.known_judges():
+        identity = judgeid.machine_identity(key)
+        row = by_identity.get(identity)
+        if row is None:
+            row = {"identity": identity, "judges": [], "cases": 0}
+            by_identity[identity] = row
+            order.append(identity)
+        row["judges"].append(key)
+        row["cases"] += exercised.get(key, 0)
+    return [by_identity[identity] for identity in order if by_identity[identity]["cases"] < 2]
+
+
 def render_text(cov: dict, skip_reasons: dict[str, str] | None = None) -> str:
     skip_reasons = skip_reasons or {}
     # The figures name the code they were computed with, directly
@@ -641,4 +677,14 @@ def render_text(cov: dict, skip_reasons: dict[str, str] | None = None) -> str:
     if cov.get("resolved"):
         lines.append(f"Addressed and marked done: {cov['resolved']} note{'s' if cov['resolved'] != 1 else ''} "
                      "(their resolutions are on their entries, in the studio Smoke page).")
+    if "thin_judges" in cov:
+        lines += ["", "Judge identities exercised by fewer than two cases:"]
+        thin = cov["thin_judges"]
+        if not thin:
+            lines.append("  none")
+        for row in thin:
+            n = row["cases"]
+            word = "case" if n == 1 else "cases"
+            names = ", ".join(row["judges"])
+            lines.append(f"  {names} — exercised by {n} {word} ({row['identity']})")
     return "\n".join(lines)

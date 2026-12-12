@@ -1101,6 +1101,58 @@ class McpCase(unittest.TestCase):
 
 
 
+class SetFieldsCase(McpCase):
+    """Issue #1211: writing one subject took a create plus a set per
+    field — a long chain of independent calls with no atomicity, so
+    an interrupted writer left a partial record the next writer had
+    to inventory and resume field by field. set_fields takes the
+    whole list of (path, value) pairs for one subject and applies it
+    all-or-nothing: every item goes through set's own validation,
+    and a refusal anywhere leaves the record exactly as it stood."""
+
+    def test_a_batch_applies_every_item_in_order(self):
+        answer = self.call("set_fields", {
+            "type": "hero", "id": "hero",
+            "items": [{"path": "tags", "value": "brave, keeper"},
+                      {"path": "lore.description", "value": "A brave keeper."}]},
+            write=True)
+        self.assertIsNone(answer["refused"])
+        self.assertEqual(answer["applied"], ["tags", "lore.description"])
+        doc = self.store.load("hero")
+        self.assertEqual(doc["facets"]["tags"], ["brave", "keeper"])
+        self.assertEqual(doc["facets"]["lore"]["description"], "A brave keeper.")
+
+    def test_a_batch_with_a_refused_item_applies_nothing(self):
+        answer = self.call("set_fields", {
+            "type": "hero", "id": "hero",
+            "items": [{"path": "lore.description", "value": "A brave keeper."},
+                      {"path": "lore.nope", "value": "x"}]},
+            write=True)
+        self.assertEqual(answer["applied"], [])
+        self.assertEqual(answer["refused"]["path"], "lore.nope")
+        self.assertIn("no field 'nope'", answer["refused"]["reason"])
+        # The first item was valid on its own; the batch's refusal
+        # still leaves the record exactly as it stood.
+        self.assertEqual(self.store.load("hero")["facets"].get("lore", {}), {})
+
+    def test_a_batch_refuses_a_malformed_item_and_writes_nothing(self):
+        # An item with no value is refused before anything runs — by
+        # the server's own argument validation, in plain words naming
+        # the missing argument — and the record is untouched.
+        got = self.call("set_fields", {
+            "type": "hero", "id": "hero",
+            "items": [{"path": "tags"}]},
+            write=True)
+        self.assertIn("error", got)
+        self.assertIn("value", got["error"]["message"])
+        self.assertEqual(self.store.load("hero")["facets"].get("tags"), [])
+
+    def test_set_fields_needs_write_mode(self):
+        got = self.call("set_fields", {
+            "type": "hero", "id": "hero",
+            "items": [{"path": "tags", "value": "brave"}]})
+        self.assertTrue(got.get("isError"))
+        self.assertIn("read-only", got["text"])
 class OrientationCase(McpCase):
     """Issue #1210: the surface is large and flat, and a cold caller had
     no cheap way to learn what families of tools exist before

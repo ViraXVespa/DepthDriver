@@ -2363,7 +2363,7 @@ class Backend:
         (The stills list is the page's scratch pictures, not the committed
         folder, so the folder is read directly.)
         """
-        from depthdriver.data import PIC_EXTS
+        from depthdriver.data import REF_EXTS
 
         tree = ref_tree(self.store, doc["type"], doc["id"])
         # Entry paths are relative to the content root of THIS layout (the
@@ -2379,7 +2379,7 @@ class Backend:
         addable = []
         if folder.is_dir():
             for path in sorted(folder.rglob("*")):
-                if (path.is_file() and path.suffix.lower() in PIC_EXTS
+                if (path.is_file() and path.suffix.lower() in REF_EXTS
                         and not self.hidden(path.name) and path.resolve() not in pooled):
                     addable.append({"path": self.rel(path), "name": path.name})
         tree["addable"] = addable
