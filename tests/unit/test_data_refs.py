@@ -13,8 +13,8 @@ from depthdriver.config.schema import validate as validate_schema
 from depthdriver.data.refs import SOURCES
 from depthdriver.core.check import run_check
 from depthdriver.core.store import Layout, Store
-from depthdriver.data import (add_ref, add_ref_rule, all_associations, approve_fill,
-                              assemble_refs,
+from depthdriver.data import (add_ref, add_ref_rule, add_signature, all_associations,
+                              approve_fill, assemble_refs,
                               association_feed, association_words, associations_for_run,
                               brick_ref_declaration, facet_ref_note, families_with_origin,
                               fill_picture_path, fill_targets, game_families,
@@ -23,9 +23,11 @@ from depthdriver.data import (add_ref, add_ref_rule, all_associations, approve_f
                               record_fill,
                               ref_pool_notes, ref_primary_notes,
                               ref_sets, ref_pool_problems, ref_tree, remove_family,
-                              remove_ref, remove_ref_rule, rule_feed, rule_words, run_pool,
+                              remove_ref, remove_ref_rule, remove_signature, rule_feed,
+                              rule_words, run_pool,
                               seed_ref, set_family, set_field, set_ref_rules,
-                              subject_ref_rules, type_ref_rules, validate_family,
+                              subject_ref_rules, subject_signatures, type_ref_rules,
+                              validate_family,
                               validate_ref_declaration, validate_rule,
                               workflow_ref_declaration)
 from tests.helpers import REPO, cleanup, fresh_game
@@ -236,7 +238,17 @@ class VideoPool(RefsBase):
     carries kind: video on its entry, can be slotted and surfaces in
     the tree — and is never fed to a run, whose references are
     pictures: run_pool leaves it out the way it leaves out a
-    superseded picture."""
+    superseded picture.
+
+    Stage 1 of the fix (Vira's ruling: "Fix it properly — build the
+    consumption path, then test the benefit.") repairs the two harms
+    the remedy test demonstrated, replayed below as the A2 and A3
+    arms: a video in a slot filled it in the tree while the step
+    needing it still read blocked (false fill), and a video seated
+    over identity pictures superseded them, recorded a design change
+    and stamped the pool stale (supersession damage). Now a video
+    fills nothing — the tree's states and gap counts are computed on
+    current pictures only — and a video seating supersedes nothing."""
 
     def vid(self, name: str, body: bytes = b"a video, honestly") -> Path:
         return self.pic(name, body)
@@ -260,13 +272,70 @@ class VideoPool(RefsBase):
         self.assertNotIn("pool/", entry["path"])
         self.assertEqual(entry["kind"], "video")
 
+    def slot(self, tree, family, slot):
+        fam = next(f for f in tree["families"] if f["id"] == family)
+        return next(s for s in fam["slots"] if s["id"] == slot)
+
     def test_a_video_can_be_slotted_and_the_tree_shows_it(self):
         add_ref(self.store, "hero", "hero", self.vid("idle.mp4"), "identity", "front")
         tree = ref_tree(self.store, "hero", "hero")
-        identity = next(f for f in tree["families"] if f["id"] == "identity")
-        front = next(s for s in identity["slots"] if s["id"] == "front")
-        self.assertEqual(front["state"], "filled")
+        front = self.slot(tree, "identity", "front")
+        # The video is in the slot's entries, visible in the tree —
+        # but it fills nothing: front is a core slot and still a gap.
+        self.assertEqual([e["kind"] for e in front["entries"]], ["video"])
+        self.assertEqual(front["state"], "gap")
         self.assertEqual(tree["pool"][-1]["kind"], "video")
+
+    def test_a2_a_video_in_an_empty_core_slot_fills_nothing(self):
+        # Remedy-test arm A2, replayed: the MP4 placed in the empty
+        # core slot reported the slot filled and the core-gap count
+        # dropped to zero, while the step needing the clip still read
+        # blocked. After the fix the gap count does not move.
+        before = ref_tree(self.store, "hero", "hero")
+        add_ref(self.store, "hero", "hero", self.vid("idle.mp4"), "identity", "front")
+        after = ref_tree(self.store, "hero", "hero")
+        self.assertEqual(self.slot(after, "identity", "front")["state"], "gap")
+        self.assertEqual(after["counts"]["gaps"], before["counts"]["gaps"])
+        self.assertEqual(after["counts"]["filled"], before["counts"]["filled"])
+
+    def test_a3_a_video_seated_over_identity_pictures_supersedes_nothing(self):
+        # Remedy-test arm A3, replayed: the MP4 seated in the occupied
+        # identity/front slot superseded both front pictures, recorded
+        # a design change and stamped the remaining refs stale, so
+        # every later run lost the front identity references. After
+        # the fix the seating changes nothing a run can see.
+        add_ref(self.store, "hero", "hero", self.pic("front.png"), "identity", "front")
+        add_ref(self.store, "hero", "hero", self.pic("side.png"), "identity", "side")
+        fed_before = [e["name"] for e in run_pool(self.store, "hero", "hero")]
+        doc = add_ref(self.store, "hero", "hero", self.vid("idle.mp4"),
+                      "identity", "front")
+        pool = {e["path"].rsplit("/", 1)[-1]: e for e in doc["refs"]["pool"]}
+        self.assertNotIn("superseded", pool["front.png"])
+        self.assertNotIn("superseded", pool["idle.mp4"])
+        self.assertEqual(doc["refs"]["design_changes"], [])
+        self.assertFalse(any("predates_design" in e for e in pool.values()), pool)
+        self.assertEqual([e["name"] for e in run_pool(self.store, "hero", "hero")],
+                         fed_before)
+        tree = ref_tree(self.store, "hero", "hero")
+        self.assertEqual(self.slot(tree, "identity", "front")["state"], "filled")
+
+    def test_a_video_seating_supersedes_no_earlier_video_either(self):
+        add_ref(self.store, "hero", "hero", self.vid("idle.mp4"), "identity", "front")
+        doc = add_ref(self.store, "hero", "hero", self.vid("walk.mp4"),
+                      "identity", "front")
+        videos = [e for e in doc["refs"]["pool"] if e.get("kind") == "video"]
+        self.assertEqual(len(videos), 2)
+        self.assertFalse(any("superseded" in e for e in videos), videos)
+
+    def test_a_video_beside_a_picture_is_not_a_doubled_slot_problem(self):
+        # The pool check counts current pictures per slot: a current
+        # video beside the slot's picture is the record's shape since
+        # the supersession guard, not two fillings.
+        add_ref(self.store, "hero", "hero", self.pic("front.png"), "identity", "front")
+        add_ref(self.store, "hero", "hero", self.vid("idle.mp4"), "identity", "front")
+        problems = ref_pool_problems(self.store)
+        self.assertFalse(any("more than one current" in p for p in problems),
+                         problems)
 
     def test_a_video_is_never_fed_to_a_run(self):
         add_ref(self.store, "hero", "hero", self.pic("sheet.png"))
@@ -1856,10 +1925,12 @@ class RefRulesSubjectSchema(unittest.TestCase):
 
 
 class SubjectDrawScaleSchema(unittest.TestCase):
-    """#1414: draw_scale is {integer, minimum 1} in the type schema,
-    the subject schema, and the export schema (parity pinned in
-    test_schema_parity.py). The subject copy carried no floor, so
-    draw_scale: 0 validated against the record's own schema."""
+    """#1414: draw_scale is an integer with minimum 1 in the type
+    schema, the subject schema, and the export schema (parity
+    pinned in test_schema_parity.py). The subject copy carried no
+    floor, so draw_scale: 0 validated against the record's own
+    schema. #1247 adds the one other value the field may hold in
+    all three: "exempt", the per-subject scale exemption."""
 
     def doc(self, draw_scale):
         return {"schema": "dd.subject/1", "id": "hero", "type": "hero",
@@ -1869,11 +1940,17 @@ class SubjectDrawScaleSchema(unittest.TestCase):
     def test_a_valid_draw_scale_is_accepted(self):
         self.assertEqual(validate_schema(self.doc(2), "subject"), [])
 
+    def test_the_exemption_is_accepted(self):
+        self.assertEqual(validate_schema(self.doc("exempt"), "subject"), [])
+
     def test_a_zero_draw_scale_is_refused(self):
         self.assertTrue(validate_schema(self.doc(0), "subject"))
 
     def test_a_fractional_draw_scale_is_refused(self):
         self.assertTrue(validate_schema(self.doc(1.5), "subject"))
+
+    def test_another_word_is_refused(self):
+        self.assertTrue(validate_schema(self.doc("large"), "subject"))
 class SubjectLinkSchema(unittest.TestCase):
     """#1413: a stored link's rel and id are strings, the same types the
     export schema already requires. Qualifier keys stay allowed."""
@@ -1902,6 +1979,251 @@ class SubjectLinkSchema(unittest.TestCase):
                     ["properties"]["links"]["items"]["properties"])
         self.assertEqual(source["rel"], exported["rel"])
         self.assertEqual(source["id"], exported["id"])
+
+
+class SignaturesBase(RefsBase):
+    """#1215 fixture: hero gains an expressions family through a game
+    file — a core slot (neutral) and one ordinary slot (happy) — the
+    closed core the signatures stand beside."""
+
+    def seed_expressions(self):
+        (self.game.content).mkdir(exist_ok=True)
+        (self.game.content / "ref-families.yaml").write_text(
+            "schema: dd.ref-families/1\nfamilies:\n"
+            "- id: expressions\n  label: Expressions\n  types: [hero]\n"
+            "  slots:\n  - {id: neutral, label: Neutral, core: true}\n"
+            "  - {id: happy, label: Happy}\n", encoding="utf-8")
+
+    def expressions_family(self, tree=None):
+        tree = tree or ref_tree(self.store, "hero", "hero")
+        return next(f for f in tree["families"] if f["id"] == "expressions")
+
+    def slot_row(self, slot_id, tree=None):
+        return next(s for s in self.expressions_family(tree)["slots"]
+                    if s["id"] == slot_id)
+
+
+class Signatures(SignaturesBase):
+    """#1215, under Vira's ruling: "Core enum plus free-form signatures."
+    The expressions family's slots stay the closed core, checked as
+    before; a subject's declared signatures are free-form by design and
+    file, show and feed like any other slot of that subject's."""
+
+    def test_declaring_records_the_signature_on_the_record(self):
+        self.seed_expressions()
+        doc = add_signature(self.store, "hero", "hero", "work-mode",
+                            label="Work Mode", words="a robotic explainer face")
+        self.assertEqual(doc["refs"]["slots"],
+                         [{"family": "expressions", "id": "work-mode",
+                           "label": "Work Mode", "words": "a robotic explainer face"}])
+        self.assertEqual([s["id"] for s in subject_signatures(doc)], ["work-mode"])
+
+    def test_a_signature_name_is_free_form(self):
+        self.seed_expressions()
+        add_signature(self.store, "hero", "hero", "kek-laugh")
+        doc = add_signature(self.store, "hero", "hero", "aside-voices-stacked")
+        self.assertEqual([s["id"] for s in subject_signatures(doc)],
+                         ["kek-laugh", "aside-voices-stacked"])
+
+    def test_the_core_names_stay_the_familys(self):
+        self.seed_expressions()
+        for core in ("neutral", "happy"):
+            with self.subTest(core=core):
+                with self.assertRaisesRegex(ValueError, "already one of the "
+                                            "expressions family's own slots"):
+                    add_signature(self.store, "hero", "hero", core)
+
+    def test_a_repeat_and_a_malformed_name_refuse(self):
+        self.seed_expressions()
+        add_signature(self.store, "hero", "hero", "work-mode")
+        with self.assertRaisesRegex(ValueError, "already declared"):
+            add_signature(self.store, "hero", "hero", "work-mode")
+        with self.assertRaisesRegex(ValueError, "a signature's name is a word like"):
+            add_signature(self.store, "hero", "hero", "Work Mode")
+        with self.assertRaisesRegex(ValueError, "a signature's name is a word like"):
+            add_signature(self.store, "hero", "hero", "")
+
+    def test_filing_into_a_declared_signature(self):
+        self.seed_expressions()
+        add_signature(self.store, "hero", "hero", "work-mode", label="Work Mode")
+        doc = add_ref(self.store, "hero", "hero", self.pic("work.png"),
+                      "expressions", "work-mode")
+        entry = doc["refs"]["pool"][-1]
+        self.assertEqual((entry["family"], entry["slot"]), ("expressions", "work-mode"))
+        add_ref(self.store, "hero", "hero", self.pic("loose.png"))
+        place_ref(self.store, "hero", "hero", "loose.png", "expressions", "work-mode")
+        row = self.slot_row("work-mode")
+        self.assertEqual(row["state"], "filled")
+        self.assertTrue(row["signature"])
+
+    def test_filing_into_an_undeclared_name_still_refuses(self):
+        self.seed_expressions()
+        with self.assertRaisesRegex(ValueError, "has no slot 'smug'"):
+            add_ref(self.store, "hero", "hero", self.pic("smug.png"),
+                    "expressions", "smug")
+        add_ref(self.store, "hero", "hero", self.pic("loose.png"))
+        with self.assertRaisesRegex(ValueError, "has no slot 'smug'"):
+            place_ref(self.store, "hero", "hero", "loose.png", "expressions", "smug")
+
+    def test_an_empty_signature_is_proposed_never_a_gap(self):
+        self.seed_expressions()
+        before = ref_tree(self.store, "hero", "hero")["counts"]["gaps"]
+        add_signature(self.store, "hero", "hero", "work-mode")
+        tree = ref_tree(self.store, "hero", "hero")
+        self.assertEqual(self.slot_row("neutral", tree)["state"], "gap")
+        row = self.slot_row("work-mode", tree)
+        self.assertEqual(row["state"], "proposed")
+        self.assertTrue(row["signature"])
+        # Declaring a signature adds no gap: the count is what the core
+        # slots alone owed before the declaration.
+        self.assertEqual(tree["counts"]["gaps"], before)
+
+    def test_a_situation_names_a_signature_and_is_fed_from_it(self):
+        self.seed_expressions()
+        add_signature(self.store, "hero", "hero", "work-mode")
+        add_ref(self.store, "hero", "hero", self.pic("work.png"),
+                "expressions", "work-mode")
+        rule = {"when": {"step": "body"}, "use": ["expressions/work-mode"]}
+        add_ref_rule(self.store, "hero", "hero", rule)
+        feed = rule_feed(self.store, "hero", "hero", rule)
+        self.assertEqual([e["name"] for e in feed["fed"]], ["work.png"])
+        out = assemble_refs(self.store, "hero", "hero", [],
+                            situation={"step": "body", "kind": "multi-ref-still",
+                                       "workflow": "klein-base-4b"})
+        fed = {e["name"]: e.get("via") for e in out["fed"]}
+        self.assertEqual(fed.get("work.png"), "subject")
+
+    def test_the_type_level_check_stays_core_only(self):
+        # A type's rules are judged with no subject in hand, so a
+        # signature name refuses there even when the subject has
+        # declared it — the split the ruling names, pinned.
+        self.seed_expressions()
+        add_signature(self.store, "hero", "hero", "work-mode")
+        rule = {"when": {"step": "body"}, "use": ["expressions/work-mode"]}
+        with self.assertRaisesRegex(ValueError, "has no slot 'work-mode'"):
+            validate_rule(self.game, "hero", rule)
+        add_ref_rule(self.store, "hero", "hero", rule)  # the subject's own: accepted
+
+    def test_the_family_whole_includes_the_signatures(self):
+        self.seed_expressions()
+        add_ref(self.store, "hero", "hero", self.pic("happy.png"), "expressions", "happy")
+        add_signature(self.store, "hero", "hero", "work-mode")
+        add_ref(self.store, "hero", "hero", self.pic("work.png"),
+                "expressions", "work-mode")
+        feed = rule_feed(self.store, "hero", "hero",
+                         {"when": {"step": "body"}, "use": ["expressions"]})
+        self.assertEqual([e["name"] for e in feed["fed"]], ["happy.png", "work.png"])
+
+    def test_removing_a_signature_strands_its_pictures_loose(self):
+        self.seed_expressions()
+        add_signature(self.store, "hero", "hero", "work-mode")
+        add_ref(self.store, "hero", "hero", self.pic("work.png"),
+                "expressions", "work-mode")
+        doc = remove_signature(self.store, "hero", "hero", "work-mode")
+        self.assertEqual(subject_signatures(doc), [])
+        tree = ref_tree(self.store, "hero", "hero")
+        self.assertEqual([s["id"] for s in self.expressions_family(tree)["slots"]],
+                         ["neutral", "happy"])
+        self.assertEqual([Path(e["path"]).name for e in tree["loose"]], ["work.png"])
+        with self.assertRaisesRegex(ValueError, "has no signature 'work-mode'"):
+            remove_signature(self.store, "hero", "hero", "work-mode")
+
+    def test_a_fill_lands_in_a_signature_slot(self):
+        self.seed_expressions()
+        add_signature(self.store, "hero", "hero", "work-mode")
+        record_path, dest = fill_picture_path(self.store, "hero", "hero",
+                                              "expressions", "work-mode")
+        dest.parent.mkdir(parents=True, exist_ok=True)
+        dest.write_bytes(PIC)
+        record_fill(self.store, "hero", "hero",
+                    {"family": "expressions", "slot": "work-mode",
+                     "state": "proposed", "path": record_path})
+        doc = approve_fill(self.store, "hero", "hero", "expressions/work-mode")
+        entry = doc["refs"]["pool"][-1]
+        self.assertEqual((entry["family"], entry["slot"]),
+                         ("expressions", "work-mode"))
+        with self.assertRaisesRegex(ValueError, "has no slot 'smug'"):
+            record_fill(self.store, "hero", "hero",
+                        {"family": "expressions", "slot": "smug",
+                         "state": "proposed", "path": record_path})
+
+
+class SignaturesCli(SignaturesBase):
+    def test_signatures_from_the_command_line(self):
+        self.seed_expressions()
+        code, out = run("data", "refs-signature-add", "--game", str(self.root),
+                        "hero/hero", "work-mode", "--label", "Work Mode")
+        self.assertEqual(code, 0, out)
+        self.assertIn("work-mode", out)
+        code, out = run("data", "refs-add", "--game", str(self.root), "hero/hero",
+                        str(self.pic("work.png")),
+                        "--family", "expressions", "--slot", "work-mode")
+        self.assertEqual(code, 0, out)
+        code, out = run("data", "refs", "--game", str(self.root), "hero/hero")
+        self.assertEqual(code, 0, out)
+        self.assertIn("Work Mode (signature): work.png", out)
+        code, out = run("data", "refs-signature-add", "--game", str(self.root),
+                        "hero/hero", "happy")
+        self.assertEqual(code, 1)
+        self.assertIn("already one of the expressions family's own slots", out)
+        code, out = run("data", "refs-signature-remove", "--game", str(self.root),
+                        "hero/hero", "work-mode")
+        self.assertEqual(code, 0, out)
+        self.assertIn("removed the signature expression 'work-mode'", out)
+
+
+class SignaturesMcp(SignaturesBase, Mcp):
+    def test_signatures_round_trip(self):
+        self.seed_expressions()
+        refused = self.call("refs_signature_add",
+                            {"type": "hero", "id": "hero", "name": "work-mode"})
+        self.assertTrue(refused.get("isError"), refused)
+        saved = self.call("refs_signature_add",
+                          {"type": "hero", "id": "hero", "name": "work-mode",
+                           "label": "Work Mode"}, write=True)
+        self.assertEqual(saved["refs"]["slots"],
+                         [{"family": "expressions", "id": "work-mode",
+                           "label": "Work Mode"}])
+        tree = self.call("refs", {"type": "hero", "id": "hero"})
+        family = next(f for f in tree["families"] if f["id"] == "expressions")
+        row = next(s for s in family["slots"] if s["id"] == "work-mode")
+        self.assertEqual(row["state"], "proposed")
+        self.assertTrue(row["signature"])
+        removed = self.call("refs_signature_remove",
+                            {"type": "hero", "id": "hero", "name": "work-mode"},
+                            write=True)
+        self.assertEqual(removed["refs"]["slots"], [])
+
+
+class SignatureSlotsSchema(unittest.TestCase):
+    """#1215: refs.slots entries are the subject's signature
+    declarations — the expressions family only, a slot-shaped name,
+    nothing else riding on an entry."""
+
+    def doc(self, slots):
+        return {"schema": "dd.subject/1", "id": "hero", "type": "hero",
+                "name": "Hero", "links": [],
+                "dirty": {"hard": [], "soft": []}, "sections": {},
+                "refs": {"slots": slots}}
+
+    def test_a_signature_entry_is_accepted(self):
+        self.assertEqual(validate_schema(self.doc(
+            [{"family": "expressions", "id": "work-mode", "label": "Work Mode",
+              "words": "a robotic explainer face"}]), "subject"), [])
+        self.assertEqual(validate_schema(self.doc(
+            [{"family": "expressions", "id": "kek-laugh"}]), "subject"), [])
+
+    def test_another_familys_entry_is_refused(self):
+        self.assertTrue(validate_schema(self.doc(
+            [{"family": "identity", "id": "extra-front"}]), "subject"))
+
+    def test_a_malformed_name_is_refused(self):
+        self.assertTrue(validate_schema(self.doc(
+            [{"family": "expressions", "id": "Work Mode"}]), "subject"))
+
+    def test_an_entry_carrying_more_is_refused(self):
+        self.assertTrue(validate_schema(self.doc(
+            [{"family": "expressions", "id": "work-mode", "core": True}]), "subject"))
 
 
 if __name__ == "__main__":

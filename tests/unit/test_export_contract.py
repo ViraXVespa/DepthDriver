@@ -147,8 +147,10 @@ class ExportDrawScaleSchema(unittest.TestCase):
     the type and subject schemas declare an integer with minimum 1 —
     and the writer behind it (core/store.py) builds the value with
     int(...), so no fraction ever legitimately reaches an export
-    document. The export copy is now the same {integer, minimum 1}
-    (parity pinned in test_schema_parity.py)."""
+    document. The export copy is now the same definition (parity
+    pinned in test_schema_parity.py), including #1247's one other
+    value: "exempt", the per-subject scale exemption, which the
+    exporter emits verbatim from the record."""
 
     def setUp(self):
         self.root = fresh_game()
@@ -179,6 +181,16 @@ class ExportDrawScaleSchema(unittest.TestCase):
     def test_a_zero_draw_scale_is_refused(self):
         doc = self.emitted_subject_doc()
         doc["draw_scale"] = 0
+        self.assertTrue(validate_schema(doc, "export", "export"))
+
+    def test_the_exemption_fits_the_export_contract(self):
+        doc = self.emitted_subject_doc()
+        doc["draw_scale"] = "exempt"
+        self.assertEqual(validate_schema(doc, "export", "export"), [])
+
+    def test_another_word_is_refused(self):
+        doc = self.emitted_subject_doc()
+        doc["draw_scale"] = "large"
         self.assertTrue(validate_schema(doc, "export", "export"))
 
 
