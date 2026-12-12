@@ -482,9 +482,25 @@ def cmd_profiles(args) -> int:
 
 
 # ---- studio --------------------------------------------------------------------------------
+def _studio_status(args) -> int:
+    """`dd studio --status`: the liveness read (issue #1241) — is the
+    studio answering, what checkout does it serve, and if it is down,
+    what does its record say about the exit? A pure read: it needs no
+    game and starts nothing. 0 when the studio is serving, else 1."""
+    from depthdriver.studio import liveness_read
+
+    host = load_host()
+    bind = args.host or host["studio"]["host"]
+    port = int(args.port or host["studio"]["port"])
+    pin = args.pin if args.pin is not None else str(host["studio"].get("pin") or "")
+    return liveness_read.status_report(bind, port, pin)
+
+
 def cmd_studio(args) -> int:
     from depthdriver.studio.server import simulate_on
 
+    if getattr(args, "status", False):
+        return _studio_status(args)
     game, how = _game(args)
     if game.problems:
         for p in game.problems:
@@ -509,12 +525,36 @@ def cmd_studio(args) -> int:
     print(server.api.substrate.startup_line(), flush=True)
     if bind == "0.0.0.0":
         print("Open it from a phone on the same network." + (" PIN is on." if pin else " No PIN: anyone on this network can open it."), flush=True)
+    # The liveness record (issue #1241): this process's start and exit
+    # on the record beside the host file, so a silent exit has a cause
+    # and `dd studio --status` has something to read. The record is a
+    # witness, never a gate: a record that cannot be written is named
+    # in the output and the studio serves anyway.
+    from depthdriver.studio import liveness
+
+    ring = liveness.LogRing()
+    liveness.attach_ring(ring)
+    substrate = server.api.substrate
+    start = {"pid": os.getpid(), "command": sys.argv,
+             "checkout": substrate.checkout,
+             "interpreter": substrate.interpreter,
+             "version": substrate.version,
+             "host": bind, "port": port, "game": game.name}
+    watch = liveness.supervised(liveness.liveness_path(), start=start, ring=ring)
     try:
-        server.serve_forever()
+        with watch:
+            if watch.unwatched is not None:
+                print(f"studio liveness: the record could not be written "
+                      f"({watch.unwatched}); serving unwatched (issue #1241).",
+                      flush=True)
+            try:
+                server.serve_forever()
+            finally:
+                server.server_close()
     except KeyboardInterrupt:
         pass
     finally:
-        server.server_close()
+        liveness.detach_ring(ring)
     return 0
 
 
@@ -819,6 +859,7 @@ def build_parser() -> argparse.ArgumentParser:
     s.add_argument("--host")
     s.add_argument("--port", type=int)
     s.add_argument("--pin")
+    s.add_argument("--status", action="store_true", help="read the studio's liveness (answering? its checkout? its last exit?) and exit, starting nothing")
     s.set_defaults(fn=cmd_studio)
     s = sub.add_parser("build-list", help="write the game's depthdriver/BUILD.md")
     s.add_argument("--game")
