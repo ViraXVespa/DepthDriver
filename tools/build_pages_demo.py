@@ -62,6 +62,44 @@ FILEURL_REAL = 'return "/api/studio/file?path=" + encodeURIComponent(path) + (bu
 FILEURL_DEMO = 'return path + (bust ? "?t=" + Math.round(bust) : ""); // demo build: static files, no server'
 
 
+class DemoFiles:
+    """Copies the snapshot's pictures into the output's files/ folder, one
+    output name per source picture. The output name is the source's file
+    name — unless a different source already took that name: picture file
+    names are not unique across the game's folders, and two different
+    pictures must not silently become one in the published demo (issue
+    #1403), so a later distinct source gets a numbered name (pic-2.png).
+    The same source always maps to the same name, and the numbering
+    follows the snapshot's own order, so rebuilds are byte-identical."""
+
+    def __init__(self, game_root: Path, files_dir: Path) -> None:
+        self.game_root = game_root
+        self.files_dir = files_dir
+        self._by_source: dict[Path, str] = {}
+        self._taken: set[str] = set()
+
+    def put(self, rel: str) -> str | None:
+        """The files/<name> path for one game-relative picture, copied into
+        the output — or None when the source file is not there."""
+        src = self.game_root / rel
+        if not src.is_file():
+            return None
+        if src in self._by_source:
+            return f"files/{self._by_source[src]}"
+        name = src.name
+        if name in self._taken:
+            n = 2
+            while f"{src.stem}-{n}{src.suffix}" in self._taken:
+                n += 1
+            name = f"{src.stem}-{n}{src.suffix}"
+        self._taken.add(name)
+        self._by_source[src] = name
+        dest = self.files_dir / name
+        if not dest.is_file():
+            shutil.copy2(src, dest)
+        return f"files/{name}"
+
+
 def scrub(value):
     """Replace volatile values so rebuilds are stable: fixed timestamps, zero
     mtimes, no builder name. The demo data is made up; its dates do not matter."""
@@ -191,6 +229,8 @@ def build(out: Path, game_dir: Path) -> dict:
         files_dir = out / "files"
         files_dir.mkdir(parents=True)
 
+        demo_files = DemoFiles(game_root, files_dir)
+
         def rewrite(value):
             """A game-relative file the snapshot points at becomes files/<name>,
             copied into the output so the demo serves it as a static file."""
@@ -201,12 +241,7 @@ def build(out: Path, game_dir: Path) -> dict:
             if isinstance(value, str) and value.startswith("files/"):
                 return value
             if isinstance(value, str) and value.lower().endswith(IMAGE_EXTS):
-                src = game_root / value
-                if src.is_file():
-                    dest = files_dir / src.name
-                    if not dest.is_file():
-                        shutil.copy2(src, dest)
-                    return f"files/{src.name}"
+                return demo_files.put(value) or value
             return value
 
         data = rewrite(data)
