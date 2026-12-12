@@ -344,7 +344,7 @@ Start with [CONTRIBUTING.md](CONTRIBUTING.md).
 **Send this message to your agent or bot to contribute right now:**
 
 ```text
-Read https://raw.githubusercontent.com/ViraXVespa/DepthDriver/refs/heads/main/docs/QUICKSTART.md and follow it. 
+Read https://raw.githubusercontent.com/ViraXVespa/DepthDriver/refs/heads/main/docs/AGENT-START.md and follow it. 
 ```
 
 That simple prompt should be all you need to get your agent helping out immediately!
