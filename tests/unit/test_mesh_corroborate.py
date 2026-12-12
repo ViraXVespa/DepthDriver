@@ -191,7 +191,6 @@ class Corroborate(unittest.TestCase):
 
     def settle(self, sentence, ctx, **kw):
         kw.setdefault("declared_parts", DECLARED)
-        kw.setdefault("one_body", True)
         return cor.corroborate(sentence, ctx, **kw)
 
     # -- the corpus ----------------------------------------------------
@@ -250,6 +249,12 @@ class Corroborate(unittest.TestCase):
         mine = [r for r in results if r["class"] == "detachment"]
         self.assertEqual(mine[0]["outcome"], cor.REFUTED, mine[0])
         self.assertGreaterEqual(mine[0]["measurements"]["largest_share"], 0.6)
+
+    def test_detachment_has_no_one_body_switch(self):
+        import inspect
+
+        self.assertNotIn("one_body", inspect.signature(cor.check_detachment).parameters)
+        self.assertNotIn("one_body", inspect.signature(cor.check_claim).parameters)
 
     def test_proportion_corroborates_against_the_declared_measure(self):
         gates = proportion.gates_for({"measures": [{"id": "head", "view": "front", "min": 0.2, "max": 0.6}]})

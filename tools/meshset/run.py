@@ -122,7 +122,7 @@ def judge_reading(entry: dict, review: dict, home: Path) -> dict:
         if review.get("outcome") == "fail":
             settled = cor.corroborate(
                 review.get("explanation") or "", ctx, declared_parts=declared,
-                gates=entry.get("gates"), one_body=bool(entry.get("one_body")))
+                gates=entry.get("gates"))
             suspicions.extend({**claim, "source": "vl"} for claim in settled)
             if not settled:
                 suspicions.append({
