@@ -37,6 +37,9 @@ from depthdriver.data import ref_tree
 from depthdriver.data import remove_ref as data_remove_ref
 from depthdriver.data import seed_ref as data_seed_ref
 from depthdriver.studio import hardware as studio_hardware
+from depthdriver.studio.benchmarks import BenchmarksMixin
+from depthdriver.studio.feedback import FeedbackMixin
+from depthdriver.studio.recipes import RecipesMixin
 from depthdriver.studio import ref_families as studio_ref_families
 from depthdriver.studio import ref_fills as studio_ref_fills
 from depthdriver.studio import ref_rules as studio_ref_rules
@@ -114,19 +117,6 @@ VIDEO_EXT = {".mp4", ".webm", ".mov"}
 MAX_UPLOAD = 25 * 1024 * 1024
 SETTING_KEYS = catalog.setting_keys()
 FLOAT_SETTING_KEYS = frozenset(f["name"] for f in catalog.adjust_fields() if f.get("float"))
-# In-studio gap/feedback reports: one JSON file per report, never a mark and never sent anywhere.
-FEEDBACK_SCHEMA = "dd.feedback/1"
-FEEDBACK_KINDS = {"gap": "Gap", "bug": "Bug", "feedback": "Feedback", "checker-miss": "Checker miss"}
-FEEDBACK_WORDS_MAX = 2000
-# A checker miss about a problem the checklist does not list has no trait of its own.
-CHECKER_MISS_UNLISTED = "not listed"
-CHECKER_MISS_TRAIT_MAX = 200
-CHECKER_MISS_SAID_MAX = 500
-# A checker-miss report is a findings log: the symptom is the report's own words,
-# and these three optional fields carry the rest of the log's shape — the owning
-# layer (where the fix belongs), the fix, and whether it was checked again after.
-CHECKER_MISS_LAYER_MAX = 200
-CHECKER_MISS_FIX_MAX = 500
 # What one workflow kind makes, in the words the Verify screen uses (the one
 # map lives with the catalog; the studio borrows it from there).
 KIND_WORDS = catalog.KIND_WORDS
@@ -310,7 +300,7 @@ def commands(game: Game) -> dict[str, dict]:
     return out
 
 
-class Backend:
+class Backend(BenchmarksMixin, FeedbackMixin, RecipesMixin):
     simulated = False
 
     def __init__(self, game: Game) -> None:
@@ -1187,138 +1177,6 @@ class Backend:
                     stale.unlink(missing_ok=True)
         return dest
 
-    # ---- benchmarks -------------------------------------------------------------
-    def _bench_doc(self) -> dict:
-        """The benchmark store document. One source for every surface that
-        reads it, the way _smoke_doc is for the ledger. Machine-level, not
-        game-level: benchmarks measure this PC's model setups."""
-        from depthdriver.bench import store as bench_store
-
-        return bench_store.load()
-
-    def _bench_state(self) -> dict:
-        """The in-flight batch's state, held on the backend (never in the
-        store — the store holds finished batches only)."""
-        if not hasattr(self, "_bench_run_state"):
-            self._bench_run_state = {"running": False, "lines": [], "error": None,
-                                     "batch": None, "cancel": False}
-        return self._bench_run_state
-
-    def bench(self) -> dict:
-        """The Benchmarks page: the latest batch's scores, fits and mark
-        candidates with every kept picture attached, the setups a new batch
-        can pick, and the in-flight batch's progress when one is running."""
-        from depthdriver.bench import artifacts as bench_artifacts
-        from depthdriver.bench import report as bench_report
-        from depthdriver.bench import suite as bench_suite
-
-        try:
-            doc = self._bench_doc()
-        except ValueError as exc:
-            raise ApiError(500, f"The benchmark store is damaged: {exc}") from None
-        from depthdriver.bench import store as bench_store
-
-        batch = bench_store.latest(doc)
-        payload_batch = None
-        if batch is not None:
-            payload_batch = dict(batch)
-            setups_payload = {}
-            for setup_id, tasks in (batch.get("setups") or {}).items():
-                tasks_payload = {}
-                for task, entry in (tasks or {}).items():
-                    runs = []
-                    for run in (entry or {}).get("runs") or []:
-                        runs.append({**run, "artifacts": [
-                            {**ref, "exists": bench_artifacts.locate(ref) is not None,
-                             "url": bench_artifacts.file_url(ref)}
-                            for ref in run.get("artifacts") or []]})
-                    tasks_payload[task] = {"runs": runs, "scores": (entry or {}).get("scores") or {}}
-                setups_payload[setup_id] = tasks_payload
-            payload_batch["setups"] = setups_payload
-        state = self._bench_state()
-        # The Run sheet's smart default (§7.10) is computed from the same
-        # sources the Build page reads: the pick for each kind (the game's
-        # own pick, else this machine's profile) and the setups' marks.
-        picks = {}
-        for kind in profiles.KINDS:
-            wid, _by = profiles.pick(kind, self.model_picks(), self.profile)
-            if wid:
-                picks[kind] = wid
-        marks = self.marks()
-        return {"batch": payload_batch,
-                "rows": bench_report.rows(batch) if batch else [],
-                "setups": [{"id": s.id, "label": s.label, "kind": s.kind,
-                            "tasks": list(s.tasks), "excluded": s.excluded,
-                            "pick": picks.get(s.kind) == s.id,
-                            "mark": self.status.state("workflows", s.id, marks)}
-                           for s in bench_suite.derive_setups()],
-                "run": {"running": state["running"], "lines": state["lines"][-30:],
-                        "error": state["error"], "batch": state["batch"]},
-                "simulated": self.simulated}
-
-    def bench_run(self, body: dict) -> dict:
-        """Start a benchmark batch on a background thread. A batch in flight
-        refuses a second start; the page follows progress through bench()."""
-        import threading
-
-        from depthdriver.bench import runner as bench_runner
-        from depthdriver.bench import suite as bench_suite
-        from depthdriver.comfy.client import ComfyCancelled
-
-        state = self._bench_state()
-        if state["running"]:
-            raise ApiError(409, "A benchmark batch is already running — wait for it to finish.")
-        setups = [str(s) for s in body.get("setups") or []]
-        tasks = tuple(str(t) for t in body.get("tasks") or bench_suite.TASKS)
-        bad = [t for t in tasks if t not in bench_suite.TASKS]
-        if bad:
-            raise ApiError(400, f"Unknown benchmark task(s): {', '.join(bad)}. "
-                                f"Tasks are: {', '.join(bench_suite.TASKS)}.")
-        state.update({"running": True, "lines": [], "error": None,
-                      "batch": None, "cancel": False})
-
-        def progress(line: str) -> None:
-            state["lines"].append(str(line))
-
-        def work() -> None:
-            try:
-                client = self.comfy_client
-                if client is None:
-                    from depthdriver.comfy.client import Client
-
-                    client = Client.from_host(self.host, None)
-                batch = bench_runner.run_batch(setups or None, tasks, bench_suite.SEEDS,
-                                               client=client, progress=progress,
-                                               cancelled=lambda: state["cancel"])
-                state["batch"] = batch["id"]
-            except ComfyCancelled:
-                state["error"] = "The batch was cancelled; nothing was recorded."
-            except Exception as exc:  # noqa: BLE001 — the page reports it in plain words
-                state["error"] = f"{type(exc).__name__}: {exc}"
-            finally:
-                state["running"] = False
-
-        threading.Thread(target=work, daemon=True).start()
-        return {"started": True}
-
-    def bench_cancel(self) -> dict:
-        """Ask the in-flight batch to stop: the run in flight is interrupted
-        at the server and nothing is recorded, the way a tune cancel works."""
-        state = self._bench_state()
-        if state["running"]:
-            state["cancel"] = True
-        return {"cancelling": state["running"]}
-
-    def resolve_bench_file(self, batch: str, setup: str, task: str, name: str) -> Path:
-        """A kept benchmark picture the page may read, named by its batch,
-        setup, task and file name; anything outside the kept store is refused."""
-        from depthdriver.bench import artifacts as bench_artifacts
-
-        try:
-            return bench_artifacts.resolve(batch, setup, task, name)
-        except ValueError as exc:
-            raise ApiError(404, str(exc)) from None
-
     # ---- hardware: profiles and models for this PC --------------------------------
     # The hardware family lives in studio/hardware.py (#847, the run_refs /
     # ref_rules pattern); these delegating methods keep the same names, so
@@ -1369,346 +1227,6 @@ class Backend:
 
     def hardware_download(self, body: dict) -> dict:
         return studio_hardware.hardware_download(self, body)
-
-    # ---- feedback ------------------------------------------------------------
-    def feedback_dir(self) -> Path:
-        """Where reports live: the game content folder in real mode, the practice store in practice mode,
-        in the same folder in both — so practice reports never pollute the real list."""
-        return self.layout.status.parent / "feedback"
-
-    def _read_feedback(self, path: Path) -> dict | None:
-        try:
-            data = json.loads(path.read_text(encoding="utf-8"))
-        except (OSError, ValueError):
-            return None
-        return data if isinstance(data, dict) and data.get("schema") == FEEDBACK_SCHEMA else None
-
-    def feedback_list(self) -> list[dict]:
-        """Every report, newest first. A damaged file is skipped rather than breaking the list.
-        Two reports filed in the same minute order by the file's write time, so the newest is first."""
-        rows = []
-        folder = self.feedback_dir()
-        if folder.is_dir():
-            for p in folder.glob("*.json"):
-                row = self._read_feedback(p)
-                if row is not None:
-                    rows.append((p.stat().st_mtime, row))
-        rows.sort(key=lambda t: (t[1].get("at") or "", t[0], t[1].get("id") or ""), reverse=True)
-        out = [row for _, row in rows]
-        labels = self.check_labels()
-        for row in out:
-            if row.get("kind") == "checker-miss" and row.get("trait"):
-                # Reports filed before traits carried plain words may hold a raw checklist
-                # id; show the checklist's own words for it, never the id.
-                row["trait_label"] = labels.get(str(row["trait"]), str(row["trait"]))
-        return out
-
-    def feedback_new_count(self) -> int:
-        return sum(1 for r in self.feedback_list() if r.get("state") == "new")
-
-    def checker_miss_counts(self) -> list[dict]:
-        """Checker misses counted per trait, most-missed first. A miss about a problem
-        the checklist does not list counts under \"not listed\", so it shows up as a gap
-        of its own. Seen or not, a miss still counts: it says how often the checker was
-        wrong, not whether someone has read the report."""
-        counts: dict[str, int] = {}
-        for r in self.feedback_list():
-            if r.get("kind") != "checker-miss":
-                continue
-            trait = str(r.get("trait") or CHECKER_MISS_UNLISTED).strip() or CHECKER_MISS_UNLISTED
-            counts[trait] = counts.get(trait, 0) + 1
-        labels = self.check_labels()
-        return [{"trait": t, **({"label": labels[t]} if t in labels else {}), "count": n}
-                for t, n in sorted(counts.items(), key=lambda kv: (-kv[1], kv[0]))]
-
-    def _feedback_where(self, loc: dict) -> str:
-        """The location in plain words: subject name, step label, action — or the view name."""
-        parts = []
-        if loc.get("subject_id"):
-            try:
-                doc = self._load(str(loc["subject_id"]))
-            except ApiError:
-                doc = None
-            if doc is not None:
-                parts.append(doc.get("name") or str(loc["subject_id"]))
-                if loc.get("step_id"):
-                    row = next((s for s in flow.plan(self.game, doc["type"]) if s["id"] == loc["step_id"]), None)
-                    if row:
-                        parts.append(row["label"])
-        if loc.get("action"):
-            parts.append(flow.action_labels().get(str(loc["action"]), str(loc["action"])))
-        if parts:
-            return " › ".join(parts)
-        return {"": "Home", "/": "Home", "/coverage": "Coverage", "/build": "Build", "/verify": "Verify", "/jobs": "Jobs",
-                "/feedback": "Feedback"}.get(str(loc.get("route") or ""), "the studio")
-
-    def file_feedback(self, body: dict) -> dict:
-        kind = str(body.get("kind") or "")
-        if kind not in FEEDBACK_KINDS:
-            raise ApiError(400, "pick Gap, Bug, Feedback or Checker miss")
-        words = str(body.get("words") or "").strip()
-        if not words:
-            raise ApiError(400, "write what is wrong first")
-        if len(words) > FEEDBACK_WORDS_MAX:
-            raise ApiError(400, f"keep it under {FEEDBACK_WORDS_MAX} characters")
-        # A checker miss names the trait the checker got wrong, in plain words — or
-        # "not listed" when the problem is one the checklist does not list. What the
-        # checker said about that trait rides along when the sheet knows it.
-        trait = str(body.get("trait") or "").strip()
-        checker_said = str(body.get("checker_said") or "").strip()
-        layer = str(body.get("layer") or "").strip()
-        fix = str(body.get("fix") or "").strip()
-        reverified = body.get("reverified")
-        if kind == "checker-miss":
-            if not trait:
-                raise ApiError(400, "say which trait the checker got wrong first")
-            if len(trait) > CHECKER_MISS_TRAIT_MAX:
-                raise ApiError(400, f"keep the trait under {CHECKER_MISS_TRAIT_MAX} characters")
-            if len(checker_said) > CHECKER_MISS_SAID_MAX:
-                raise ApiError(400, f"keep what the checker said under {CHECKER_MISS_SAID_MAX} characters")
-            if len(layer) > CHECKER_MISS_LAYER_MAX:
-                raise ApiError(400, f"keep the owning layer under {CHECKER_MISS_LAYER_MAX} characters")
-            if len(fix) > CHECKER_MISS_FIX_MAX:
-                raise ApiError(400, f"keep the fix under {CHECKER_MISS_FIX_MAX} characters")
-            if reverified not in (None, True, False):
-                raise ApiError(400, "reverified is yes or no")
-        else:
-            trait = ""
-            checker_said = ""
-            layer = ""
-            fix = ""
-            reverified = None
-        location = body.get("location") or {}
-        if not isinstance(location, dict):
-            raise ApiError(400, "location must be an object")
-        loc = {k: str(v).strip() for k, v in location.items() if k in
-               ("route", "view", "subject_id", "subject_type", "step_id", "action", "job_id", "image") and str(v or "").strip()}
-        # A report about a subject or step that is not there is a mistake, not a report.
-        if loc.get("subject_id") and not self.store.exists(loc["subject_id"]):
-            raise ApiError(400, f"no subject {loc['subject_id']}")
-        if loc.get("subject_id") and loc.get("step_id"):
-            doc = self._load(loc["subject_id"])
-            if not any(s["id"] == loc["step_id"] for s in flow.plan(self.game, doc["type"])):
-                raise ApiError(400, f"no step {loc['step_id']} on a {doc['type']}")
-        if loc.get("image") and loc.get("subject_id"):
-            doc = self._load(loc["subject_id"])
-            if not any(s["path"] == loc["image"] for s in self.stills(doc)):
-                raise ApiError(400, f"no such picture on {doc.get('name') or loc['subject_id']}")
-        folder = self.feedback_dir()
-        folder.mkdir(parents=True, exist_ok=True)
-        for _ in range(8):
-            rid = secrets.token_hex(4)
-            path = folder / f"{now_minute()[:10]}-{rid}.json"
-            if not path.exists():
-                break
-        else:
-            raise ApiError(500, "could not pick a report id")
-        record = {"schema": FEEDBACK_SCHEMA, "id": rid, "kind": kind, "words": words,
-                  "trait": trait or None, "checker_said": checker_said or None,
-                  "layer": layer or None, "fix": fix or None, "reverified": reverified,
-                  "where": self._feedback_where(loc), "location": loc,
-                  "simulated": bool(self.simulated), "game": self.game.name,
-                  "by": str(body.get("by") or who() or "") or None, "at": now_minute(), "state": "new",
-                  "seen_by": None, "seen_at": None}
-        tmp = path.with_suffix(".json.tmp")
-        tmp.write_text(json.dumps(record, indent=2) + "\n", encoding="utf-8")
-        tmp.replace(path)
-        return {"report": record}
-
-    def feedback_seen(self, report_id: str, body: dict | None = None) -> dict:
-        path = next((p for p in sorted(self.feedback_dir().glob(f"*-{report_id}.json"))), None) \
-            if self.feedback_dir().is_dir() else None
-        if path is None:
-            raise ApiError(404, "no such report")
-        record = self._read_feedback(path)
-        if record is None:
-            raise ApiError(500, "that report is damaged")
-        if record.get("state") != "seen":
-            record["state"] = "seen"
-            record["seen_by"] = str((body or {}).get("by") or who() or "") or None
-            record["seen_at"] = now_minute()
-            tmp = path.with_suffix(".json.tmp")
-            tmp.write_text(json.dumps(record, indent=2) + "\n", encoding="utf-8")
-            tmp.replace(path)
-        return {"report": record}
-
-    def ask_about(self, cmd: str, subject_id: str | None, step: str | None) -> dict:
-        """What one "Did that work?" answer marks: the action on this step, and the workflow it ran."""
-        out: dict = {}
-        if subject_id and step:
-            out["action"] = f"{self._load(subject_id)['type']}/{step}/{cmd}"
-        wid = self.setup_for((self.commands.get(cmd) or {}).get("workflow_kind"))
-        if wid:
-            out["workflow"] = wid
-        return out
-
-    def prompts(self) -> dict:
-        """The standard description and avoid-list per type: the style lock (game-wide + per-type), over the active pack."""
-        out: dict = {"types": {}, "negatives": {}, "loras": {}}
-        pack = self.active_pack()
-        for t in self.game.type_ids():
-            style = self.game.style_for(t, pack=pack)
-            out["types"][t], out["negatives"][t] = style["prompt"], style["negative"]
-            out["loras"][t] = self.effective_loras(t)
-        return out
-
-    # ---- recipes (the Build page's "open the recipe" door, §7.7.4) ------------
-
-    def _recipe_source(self, type_id: str, step: str) -> Path | None:
-        """The file a recipe read comes from, or None when the step has none.
-        Real mode reads the game's own recipe file; practice mode reads its
-        own saved copy first and falls back to the game's file."""
-        from depthdriver.config.load import recipe_file
-
-        real = recipe_file(self.game, type_id, step)
-        if self.simulated:
-            mine = self._practice_recipe_file(type_id, step)
-            if mine.is_file():
-                return mine
-        return real if real.is_file() else None
-
-    def _practice_recipe_file(self, type_id: str, step: str) -> Path:
-        """Practice mode's own recipe copies, under the practice store root —
-        a practice save never touches the game's real recipe files (the
-        _set_practice_model pattern)."""
-        return self.layout.subjects.parent / "recipes" / type_id / f"{step}.yaml"
-
-    def recipe(self, type_id: str, step: str) -> dict:
-        """One step's default recipe, for the viewer/editor sheet: the file's
-        contents in plain words (the words, the model pick, the counts of the
-        parts the sheet does not edit), the raw YAML the editor works on, and
-        the step's action labels — a missing recipe's sheet says what the
-        step's actions would fill it with. A step or type the game does not
-        have is a 404 in words."""
-        from depthdriver import yamlio
-        from depthdriver.config.load import recipe_file
-
-        if type_id not in self.game.types:
-            raise ApiError(404, f"This game has no type {type_id!r}.")
-        if step not in self.game.steps(type_id):
-            raise ApiError(404, f"{type_id} has no step {step!r}.")
-        spec = self.game.step_spec(type_id, step)
-        actions = [{"id": a, "label": (self.commands.get(a) or {}).get("label") or a}
-                   for a in spec.get("actions") or []]
-        source = self._recipe_source(type_id, step)
-        out: dict = {"type": type_id, "step": step,
-                     "type_label": self.game.types[type_id]["label"],
-                     "step_label": flow.label(self.game, type_id, step),
-                     "path": self.rel(recipe_file(self.game, type_id, step)),
-                     "actions": actions, "exists": source is not None,
-                     "simulated": self.simulated}
-        if source is None:
-            return out
-        try:
-            doc = yamlio.load(source)
-            text = source.read_text(encoding="utf-8")
-        except Exception as exc:  # a damaged file is read as words, not a crash
-            raise ApiError(500, f"The recipe file cannot be read: {exc}") from None
-        if not isinstance(doc, dict):
-            raise ApiError(500, "The recipe file is not a recipe: it does not hold a set of named settings.")
-        out.update({"text": text, "prompt": doc.get("prompt") or "",
-                    "negative": doc.get("negative") or "",
-                    "role": doc.get("role"), "model": doc.get("model"),
-                    "ops": len(doc.get("ops") or []),
-                    "views": sorted((doc.get("views") or {}).keys()),
-                    "prepare": len(doc.get("prepare") or []),
-                    "sheet": bool(doc.get("sheet"))})
-        return out
-
-    def save_recipe(self, type_id: str, step: str, body: dict) -> dict:
-        """Save one recipe from the editor: the YAML text the sheet sends is
-        parsed and written through the generation backend's recipe loading
-        (config.load.save_recipe — the recipe schema plus the ops-chain
-        checks). A recipe that would not load is refused with the reasons in
-        words and the file is left exactly as it was."""
-        import yaml
-
-        from depthdriver import yamlio
-        from depthdriver.config.load import save_recipe as write_recipe
-
-        text = body.get("text")
-        if not isinstance(text, str) or not text.strip():
-            raise ApiError(400, "The recipe is empty — there is nothing to save.")
-        try:
-            doc = yaml.safe_load(text)
-        except yaml.YAMLError as exc:
-            raise ApiError(400, f"The recipe cannot be saved: the YAML does not parse — {exc}") from None
-        target = self._practice_recipe_file(type_id, step) if self.simulated else None
-        try:
-            write_recipe(self.game, type_id, step, doc, path=target)
-        except ValueError as exc:
-            raise ApiError(400, str(exc)) from None
-        self.write_build()
-        return {"recipe": self.recipe(type_id, step), "build": self.build(),
-                "text": yamlio.dumps(doc)}
-
-    def lock_loras(self) -> list[dict]:
-        """The game-wide style lock's LoRAs, with the practice overlay in practice mode."""
-        from depthdriver.config.load import normalize_loras
-
-        practice = self._practice_loras()
-        if practice is not None:
-            return normalize_loras(practice)
-        return normalize_loras((self.game.config.get("style") or {}).get("loras"))
-
-    def _practice_loras(self) -> list[dict] | None:
-        return None
-
-    def effective_loras(self, type_id: str) -> list[dict]:
-        """The style lock's LoRAs for one type: the game-wide lock plus the type's own (extend, or replace), plus the pack's."""
-        from depthdriver.config.load import normalize_loras
-
-        style = self.game.config.get("style") or {}
-        over = (style.get("types") or {}).get(type_id) or {}
-        replace = over.get("mode") == "replace"
-        base = [] if replace and over.get("loras") else self.lock_loras()
-        pack_loras = [] if replace and over.get("loras") else list((self.active_pack() or {}).get("loras") or [])
-        return normalize_loras(list(base) + list(over.get("loras") or []) + pack_loras)
-
-    def active_pack_ref(self) -> str | None:
-        """The pack reference in force: the practice pick in practice mode, else the game's [style] pack."""
-        practice = self._practice_pack()
-        if practice is not None:
-            return practice.get("pack")
-        return (self.game.config.get("style") or {}).get("pack")
-
-    def active_pack(self) -> dict | None:
-        """The pack in force, resolved — None when the game names none, or when the named pack is gone."""
-        ref = self.active_pack_ref()
-        if not ref:
-            return None
-        try:
-            return packs_mod.resolve_pack(self.game.root, ref)
-        except ValueError:
-            return None
-
-    def _practice_pack(self) -> dict | None:
-        return None
-
-    def set_pack(self, body: dict) -> dict:
-        """Set the game-wide style pack: the game's [style] pack in real mode, a practice pick otherwise."""
-        from depthdriver.config.load import set_style_pack as write_pack
-
-        ref = body.get("pack")
-        if ref:
-            try:
-                pack = packs_mod.resolve_pack(self.game.root, ref)
-            except ValueError as exc:
-                raise ApiError(400, str(exc)) from None
-            if pack is None:
-                raise ApiError(400, f"no pack {ref!r} — see the packs DepthDriver can list")
-        else:
-            ref = None
-        if self.simulated:
-            self._set_practice_pack(ref)
-        else:
-            write_pack(self.game.root, ref)
-            self.game.config.setdefault("style", {})["pack"] = ref
-            self.game.pack = packs_mod.resolve_pack(self.game.root, ref) if ref else None
-        return {"registry": self.registry()}
-
-    def _set_practice_pack(self, ref: str | None) -> None:
-        raise ApiError(400, "style packs are not set up here")
 
     # ---- scenarios ---------------------------------------------------------
     def _scenario_marks(self) -> dict:
@@ -3749,16 +3267,15 @@ class Backend:
             out["tileset"] = self.rel(folder / written["tileset"])
         return out
 
-    def _frame(self, job: Job, subject_id: str, args: dict) -> dict:
-        """Trim empty edges, drop specks and centre the subject on the game canvas."""
+    def _picked_picture(self, args: dict, what: str):
+        """The picked picture, resolved and loaded: the opening the
+        picture steps share — refused in plain words when no picture is
+        picked (`what` says what the pick is for) or the file is not a
+        picture DepthDriver can open. Returns (source path, picture)."""
         from PIL import Image
 
-        from depthdriver.ops import chains
-        from depthdriver.ops.core import Context
-
-        job.emit("stage", "Trimming and centring", 30)
         if not args.get("image"):
-            raise ApiError(400, "pick a picture to frame first")
+            raise ApiError(400, f"pick a picture {what} first" if what else "pick a picture first")
         src = self.resolve_file(str(args.get("image")))
         try:
             with Image.open(src) as im:
@@ -3766,6 +3283,15 @@ class Backend:
                 picture.load()
         except (OSError, ValueError):
             raise ApiError(400, f"{src.name} is not a picture DepthDriver can open") from None
+        return src, picture
+
+    def _frame(self, job: Job, subject_id: str, args: dict) -> dict:
+        """Trim empty edges, drop specks and centre the subject on the game canvas."""
+        from depthdriver.ops import chains
+        from depthdriver.ops.core import Context
+
+        job.emit("stage", "Trimming and centring", 30)
+        src, picture = self._picked_picture(args, "to frame")
         res = chains.run_chain([{"op": "trim"}, {"op": "despeckle"}, {"op": "fit", "size": "canvas"}],
                                [picture], Context.for_game(self.game))
         out = res.items[0]
@@ -3914,20 +3440,10 @@ class Backend:
 
     def _normal_map(self, job: Job, subject_id: str, args: dict) -> dict:
         """Make a normal map from a picture itself: silhouette pillow plus shading relief."""
-        from PIL import Image
-
         from depthdriver.imaging import normal
 
         job.emit("stage", "Making the normal map", 30)
-        if not args.get("image"):
-            raise ApiError(400, "pick a picture to make a normal map from first")
-        src = self.resolve_file(str(args.get("image")))
-        try:
-            with Image.open(src) as im:
-                picture = im.convert("RGBA")
-                picture.load()
-        except (OSError, ValueError):
-            raise ApiError(400, f"{src.name} is not a picture DepthDriver can open") from None
+        src, picture = self._picked_picture(args, "to make a normal map from")
         try:
             strength = float(args.get("strength") or 2.0)
         except (TypeError, ValueError):
@@ -3951,20 +3467,10 @@ class Backend:
         and emissive maps — plus a lit preview of the sprite under a few point
         lights, so the set can be judged the way an engine's 2D lights will use
         it. Every picture of the set is registered with its map role."""
-        from PIL import Image
-
         from depthdriver.imaging import imgio, material
 
         job.emit("stage", "Making the material maps", 30)
-        if not args.get("image"):
-            raise ApiError(400, "pick a picture to make material maps from first")
-        src = self.resolve_file(str(args.get("image")))
-        try:
-            with Image.open(src) as im:
-                picture = im.convert("RGBA")
-                picture.load()
-        except (OSError, ValueError):
-            raise ApiError(400, f"{src.name} is not a picture DepthDriver can open") from None
+        src, picture = self._picked_picture(args, "to make material maps from")
 
         def number(key, default, words):
             try:
@@ -4004,20 +3510,10 @@ class Backend:
 
     def _unfake(self, job: Job, subject_id: str, args: dict) -> dict:
         """Recover the real pixel grid of a fake pixel-art picture and rebuild it at its native size."""
-        from PIL import Image
-
         from depthdriver.imaging import gridfix
 
         job.emit("stage", "Recovering the real pixel grid", 30)
-        if not args.get("image"):
-            raise ApiError(400, "pick a picture to recover the pixel grid of first")
-        src = self.resolve_file(str(args.get("image")))
-        try:
-            with Image.open(src) as im:
-                picture = im.convert("RGBA")
-                picture.load()
-        except (OSError, ValueError):
-            raise ApiError(400, f"{src.name} is not a picture DepthDriver can open") from None
+        src, picture = self._picked_picture(args, "to recover the pixel grid of")
         try:
             out, info = gridfix.recover(picture)
         except ValueError as exc:
@@ -4037,18 +3533,8 @@ class Backend:
         """Shared shape of the flat-finish steps: load the picked picture, transform it
         deterministically, save and register the result. `transform` returns
         (picture, facts dict); the facts ride along in the job result."""
-        from PIL import Image
-
         job.emit("stage", stage, 30)
-        if not args.get("image"):
-            raise ApiError(400, "pick a picture first")
-        src = self.resolve_file(str(args.get("image")))
-        try:
-            with Image.open(src) as im:
-                picture = im.convert("RGBA")
-                picture.load()
-        except (OSError, ValueError):
-            raise ApiError(400, f"{src.name} is not a picture DepthDriver can open") from None
+        src, picture = self._picked_picture(args, "")
         try:
             out, facts = transform(picture, args)
         except ValueError as exc:
@@ -5065,6 +4551,20 @@ class Backend:
                                                 **({"words": used["words"]} if used.get("words") else {})}]),
                 "used": [used]}
 
+    def _row_picture(self, row: dict):
+        """A still row's picture, loaded: the read both previews (real and
+        practice) share — refused in plain words when the file is not a
+        picture DepthDriver can open."""
+        from PIL import Image
+
+        try:
+            with Image.open(self.root / row["path"]) as im:
+                pic = im.convert("RGBA")
+                pic.load()
+            return pic
+        except (OSError, ValueError):
+            raise ApiError(400, f"{Path(row['path']).name} is not a picture DepthDriver can open") from None
+
     def _pick_changed(self, doc: dict, args: dict, rows: list[dict], pool: list[dict]) -> dict:
         """The picture a preview is about, picked the one way both previews
         pick it: the sheet's chosen picture when one is named (refused in
@@ -5107,19 +4607,10 @@ class Backend:
                        and r.get("state") == "approved"
                        and (r.get("step"), self._still_view(r)) == slot), None)
 
-        def load(row: dict) -> Image.Image:
-            try:
-                with Image.open(self.root / row["path"]) as im:
-                    pic = im.convert("RGBA")
-                    pic.load()
-                return pic
-            except (OSError, ValueError):
-                raise ApiError(400, f"{Path(row['path']).name} is not a picture DepthDriver can open") from None
-
         job.emit("stage", "Composing the before and after", 50)
-        after_im = load(picked)
+        after_im = self._row_picture(picked)
         if before is not None:
-            before_im = load(before)
+            before_im = self._row_picture(before)
             before_rel: str | None = before["path"]
         else:
             before_im = Image.new("RGBA", after_im.size, (0, 0, 0, 0))

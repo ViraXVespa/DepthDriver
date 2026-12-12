@@ -420,16 +420,22 @@ and the headline counts count workflows and actions exactly as they did
 before territory cases existed — a territory case is extra proof for an
 action already counted, not another unit in the total.
 
-A case may also carry a **purpose**: a plain-words statement of what it
+Every case carries a **purpose**: a plain-words statement of what it
 takes in, what it proves, and what would make its result wrong — the
 intent a reviewer judges its result against. The two multi-reference
-workflow cases carry one (their label alone never said what giving a
-model several reference pictures is meant to check); a case whose point
-is plain from its label needs none. The purpose is declared with the
-case's definition, rides its coverage row beside the ask, and stands on
-the Smoke page on the case's face. Like the review scenario, it is
-reader material, not run material: it is no part of the fingerprint, so
-rewording it never stales a run.
+workflow cases carried one first (their label alone never said what
+giving a model several reference pictures is meant to check); the pass
+that followed (issue #1076) wrote one for every case, and the smoke
+tests pin that every case states one. An action case's purpose states
+what the case proves — never the catalog's description of the feature,
+which describes what the feature does, not what running it here
+checks. A territory case likewise carries its own scenario and
+purpose, written for its territory: it never inherits its action's
+own-case texts, whose ask names the own case's subject and objects.
+The purpose is declared with the case's definition, rides its coverage
+row beside the ask, and stands on the Smoke page on the case's face.
+Like the review scenario, it is reader material, not run material: it
+is no part of the fingerprint, so rewording it never stales a run.
 
 When a case reads stale, `dd smoke --why <case>` says which part moved.
 Each entry also records the parts the case's fingerprint was made of —
