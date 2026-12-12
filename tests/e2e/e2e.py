@@ -2224,7 +2224,8 @@ def spa_tap(locator) -> None:
 def spa_open_status(page) -> None:
     """Stand the status flyout open (issue #1066): the verdict
     line lives behind the header's status toggle button now —
-    the button relays the passing count at rest, and tapping it
+    the button carries the status as an icon at rest (issue
+    #1623; the words stand in its aria-label), and tapping it
     transforms it into the flyout carrying the "Not proven yet"
     info. A step that reads the verdict opens the flyout first.
     The tap is a plain evaluate click: the button stands in the

@@ -555,8 +555,9 @@ export function Smoke() {
   // ---- the header -------------------------------------------------------------------
   // The single-line modular header (issue #1066, Vira's
   // specification, replacing the C2/C6 banner): one line — the
-  // status toggle button (the passing count at rest; its flyout
-  // carries the verdict line), the one combined bar (its segments
+  // status toggle button (an icon at rest since issue #1623 —
+  // the status dot computed below; its flyout carries the
+  // verdict line), the one combined bar (its segments
   // answer with the colour key), and the Filters / Settings
   // toggles sharing one flyout panel (the filter chips; the view
   // controls). The verdict line wears the design's own forms
@@ -594,6 +595,32 @@ export function Smoke() {
   const verdictRest = allClear
     ? `${counts.eyes ? ` · ${counts.eyes} need your eyes` : ""}.${practice}`
     : `${counts.eyes ? ` · ${counts.eyes} need your eyes` : ""}${still ? ` · ${still} still to run of the ${counts.owed} owed` : ""}.${practice}`;
+  // The status toggle's face (issue #1623): the button carried
+  // the passing count in words, and Vira's ruling on the landed
+  // header was that it was still too big — use icons. The button
+  // is icon scale now: one dot in the bar's own colour key, the
+  // tones the segments beside it and the chips below already
+  // teach (a dot names a state). The dot stands for the loudest
+  // fact the verdict line would name, in the line's own order of
+  // concern: red while a failure stands, orange while eyes are
+  // owed or a result stands out of date, the running blue while
+  // cases are still to run, pale grey when the only remainder is
+  // cases that can't run, and green exactly in the verdict's own
+  // all-clear state — the ladder's fall-through is allClear
+  // itself, so the dot and the flyout's first words can never
+  // disagree. The words are unchanged one tap away: the flyout
+  // carries them, and the button's aria-label speaks the same
+  // line the flyout prints.
+  const statusTone =
+    counts.failed > 0
+      ? "fail"
+      : counts.eyes > 0 || counts.stale > 0
+        ? "warn"
+        : counts.notrun > 0
+          ? "run"
+          : counts.cantrun > 0
+            ? "unknown"
+            : "ok";
   const total = counts.total;
   const segWidth = (n: number) => (total ? `${(n / total) * 100}%` : "0%");
 
@@ -603,10 +630,12 @@ export function Smoke() {
         <header ref={topAreaRef} className="smoke-toparea">
           {/* The single-line modular header (issue #1066, Vira's
               specification): far left, the dynamic status toggle
-              button — it relays the progress in its resting state
-              (the passing count) and transforms into the flyout
-              carrying the "Not proven yet" info when tapped,
-              closing back into the button when tapped again;
+              button — it relays the status in its resting state
+              as an icon (the status dot, issue #1623; the words
+              stand in its aria-label) and transforms into the
+              flyout carrying the "Not proven yet" info when
+              tapped, closing back into the button when tapped
+              again;
               middle, the one combined progress bar, whose segments
               answer a hover or a tap with a tooltip naming what
               their colour means; far right, the Filters and
@@ -622,12 +651,13 @@ export function Smoke() {
           <div className="smoke-header-line">
             <button
               type="button"
-              className="btn small-btn smoke-status-btn"
+              className={`btn small-btn smoke-status-btn${statusOpen ? " on" : ""}`}
               aria-expanded={statusOpen}
+              aria-label={`${verdictPrefix}${verdictClause}${verdictRest}`}
               title="How the cases stand"
               onClick={() => setStatusOpen((v) => !v)}
             >
-              {verdictClause}
+              <span className={`smoke-status-dot tone-${statusTone}`} aria-hidden="true" />
             </button>
             <div className="smoke-header-mid">
               <div className="aggbar" role="group" aria-label="How the cases stand, in one bar">
