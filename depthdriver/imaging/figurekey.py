@@ -299,6 +299,22 @@ def _close_sq(mask: np.ndarray, radius: int) -> np.ndarray:
 
 # ------------------------------------------------------------------ the completeness read
 
+def protect_record(protect) -> dict:
+    """The protect spec a verdict can carry (issue #1225).
+
+    An empty spec is named unprotected, with nothing declared. A
+    declared spec is carried as the caller gave it, so a later read
+    can tell an unprotected keying from a protected one.
+    """
+    if not _specs(protect):
+        return {"declared": [], "unprotected": True}
+    if isinstance(protect, (str, dict)):
+        declared = protect
+    else:
+        declared = list(protect)
+    return {"declared": declared, "unprotected": False}
+
+
 def check_extraction(source: Image.Image, sprite: Image.Image, protect=(), *,
                      tol: float = DEFAULT_TOL, min_coverage: float = MIN_COVERAGE,
                      min_segment: float = MIN_SEGMENT,
@@ -322,11 +338,16 @@ def check_extraction(source: Image.Image, sprite: Image.Image, protect=(), *,
     figure = alpha >= 128
     h_frame = figure.shape[0]
     problems: list[str] = []
-    meas: dict = {"figure_px": int(figure.sum())}
+    record = protect_record(protect)
+    meas: dict = {"figure_px": int(figure.sum()), "protect": record}
     prot = (np.asarray(protect_px, dtype=bool) if protect_px is not None
             else protect_mask(src, protect))
     meas["protected_px"] = int(prot.sum())
-    if prot.any():
+    if record["unprotected"] and protect_px is None:
+        # No spec and no gathered mask: coverage was not measured.
+        # Name that, instead of leaving the field off a plain pass.
+        meas["protected_coverage"] = None
+    elif prot.any():
         kept = int((figure & prot).sum())
         coverage = kept / int(prot.sum())
         meas["protected_coverage"] = round(coverage, 4)
@@ -725,7 +746,7 @@ def _key_figure_enclosed(src: Image.Image, rgb: np.ndarray, protect, *,
     arr[:, :, 3] = np.where(figure, 255, 0).astype(np.uint8)
     arr[~figure] = 0
     full = Image.fromarray(arr, "RGBA")
-    check = check_extraction(src, full, (), protect_px=cluster_loc)
+    check = check_extraction(src, full, protect, protect_px=cluster_loc)
     audit_problems, audit_meas = _plausibility_audit(src, figure, protect)
     if audit_problems:
         check["problems"].extend(audit_problems)
@@ -734,6 +755,7 @@ def _key_figure_enclosed(src: Image.Image, rgb: np.ndarray, protect, *,
     sprite = full.crop(box) if box else full
     ok = check["ok"]
     stats = {"method": "figure-enclosed", "ground": None,
+             "protect": protect_record(protect),
              "protected_px": int(cluster_loc.sum()), "locator_px": int(loc.sum()),
              "figure_px": int(figure.sum()), "box": list(box) if box else None,
              "kept_components": kept, "dropped_components": dropped,
@@ -859,15 +881,22 @@ def key_figure(im: Image.Image, ground=None, protect=(), *, tol: float = DEFAULT
     else:
         box, sprite = None, full
     ok = check["ok"]
+    record = protect_record(protect)
+    if record["unprotected"]:
+        checked = ["no protect spec was declared, so protected-colour coverage was not measured",
+                   "the extracted silhouette's landmarks (crown, shoulder, hip, sole)"]
+    else:
+        checked = ["the protected colours kept, against the source",
+                   "the extraction's crown and sole against the protected colours' extent",
+                   "the extracted silhouette's landmarks (crown, shoulder, hip, sole)"]
     stats = {"method": "figure", "ground": hex_of(ground), "tol": tol,
+             "protect": record,
              "ground_protected": ground_protected,
              "protected_px": int(prot[pad:pad + h0, pad:pad + w0].sum()),
              "figure_px": int(alpha.sum()), "box": list(box) if box else None,
              "kept_components": kept, "dropped_components": dropped,
              "completeness": check, "ok": ok, "fail": not ok,
-             "checked": ["the protected colours kept, against the source",
-                         "the extraction's crown and sole against the protected colours' extent",
-                         "the extracted silhouette's landmarks (crown, shoulder, hip, sole)"],
+             "checked": checked,
              "message": ("The figure keys whole: " + check_message(check, int(alpha.sum()))
                          if ok else
                          "The extraction reads as a fragment: " + "; ".join(check["problems"]) + "."),
@@ -1013,6 +1042,8 @@ def composite_back(source: Image.Image, edited: Image.Image, box, keep, *,
 def check_message(check: dict, figure_px: int) -> str:
     m = check["measurements"]
     parts = [f"{figure_px} px kept"]
+    if m.get("protect", {}).get("unprotected"):
+        parts.append("no protect spec declared")
     if m.get("protected_px"):
         parts.append(f"covers {m['protected_coverage'] * 100:.1f}% of the "
                      f"{m['protected_px']} protected px")

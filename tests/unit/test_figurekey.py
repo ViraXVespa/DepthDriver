@@ -110,6 +110,27 @@ class KeyFigureTests(unittest.TestCase):
         self.assertIn("lower part is missing", joined)
         self.assertLess(check["measurements"]["protected_coverage"], 0.98)
 
+    def test_empty_protect_spec_is_named_unprotected(self):
+        """Issue #1225: a keying with no protect spec must say so.
+        A plain pass used to omit coverage, so it read the same as a
+        protected one. A declared spec is carried on the verdict."""
+        im = strike_figure()
+        sprite = im.convert("RGBA")
+        check = figurekey.check_extraction(im, sprite)
+        self.assertTrue(check["measurements"]["protect"]["unprotected"])
+        self.assertEqual(check["measurements"]["protect"]["declared"], [])
+        self.assertIsNone(check["measurements"]["protected_coverage"])
+        _sprite, bare = figurekey.key_figure(im, PLUM)
+        self.assertTrue(bare["protect"]["unprotected"])
+        self.assertIn("no protect spec", " ".join(bare["checked"]))
+        self.assertNotIn("protected colours kept", " ".join(bare["checked"]))
+        _sprite, named = figurekey.key_figure(im, PLUM, COAT_SPEC)
+        self.assertFalse(named["protect"]["unprotected"])
+        self.assertEqual(named["protect"]["declared"], COAT_SPEC)
+        self.assertEqual(named["completeness"]["measurements"]["protect"]["declared"], COAT_SPEC)
+        self.assertIn("protected_coverage", named["completeness"]["measurements"])
+        self.assertIsNotNone(named["completeness"]["measurements"]["protected_coverage"])
+
     def test_completeness_read_fails_a_squat_silhouette(self):
         """No protected colours declared: the landmark leg alone
         must still refuse a silhouette with no legs."""
@@ -237,6 +258,8 @@ class EnclosureTests(unittest.TestCase):
         self.assertEqual(stats["method"], "figure-enclosed")
         meas = stats["completeness"]["measurements"]
         self.assertEqual(meas["protected_coverage"], 1.0)
+        self.assertFalse(meas["protect"]["unprotected"])
+        self.assertEqual(stats["protect"]["declared"], LOCATORS)
         # graded against the gathered locators only: the skin decoy on
         # the band is protected-coloured but not figure, and the read
         # must not count it
