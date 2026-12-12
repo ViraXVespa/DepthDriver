@@ -38,13 +38,19 @@ def _check(value: object, sch: dict, root: dict, where: str, out: list[str]) -> 
         _check(value, node, root, where, out)  # type: ignore[arg-type]
         return
     if "anyOf" in sch:
+        closest: list[str] | None = None
         for option in sch["anyOf"]:
             trial: list[str] = []
             _check(value, option, root, where, trial)
             if not trial:
                 break
+            if closest is None or len(trial) < len(closest):
+                closest = trial
         else:
             out.append(f"{where}: does not match any allowed shape")
+            if closest:
+                out.append(f"{where}: the closest allowed shape fails with:")
+                out.extend(closest)
             return
     kinds = sch.get("type")
     if kinds:
