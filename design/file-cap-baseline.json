@@ -301,7 +301,7 @@
   },
   {
     "path": "depthdriver/smoke/cases.py",
-    "bytes": 168927
+    "bytes": 171030
   },
   {
     "path": "depthdriver/smoke/cli.py",
@@ -350,7 +350,7 @@
   },
   {
     "path": "depthdriver/smoke/why.py",
-    "bytes": 12693
+    "bytes": 13044
   },
   {
     "path": "depthdriver/studio/api.py",
@@ -358,7 +358,7 @@
   },
   {
     "path": "depthdriver/studio/backend.py",
-    "bytes": 274110
+    "bytes": 263738
   },
   {
     "path": "depthdriver/studio/fakes.py",
@@ -379,6 +379,10 @@
   {
     "path": "depthdriver/studio/sim.py",
     "bytes": 46333
+  },
+  {
+    "path": "depthdriver/studio/subjects.py",
+    "bytes": 12046
   },
   {
     "path": "depthdriver/style/packs.py",
