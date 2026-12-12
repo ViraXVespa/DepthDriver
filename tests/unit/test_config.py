@@ -888,5 +888,38 @@ class Catalogs(unittest.TestCase):
                 self.assertIn(s["workflow_kind"], kinds, a)
 
 
+class RefRulesTypeSchema(unittest.TestCase):
+    """#1408: a type declaration's ref_rules, through the real
+    validate() entry. The item shape is the twin of the subject
+    record's refs.ref_rules (parity pinned in test_schema_parity.py).
+    A `when: {}` rule is ACCEPTED today on purpose: the schema says
+    minProperties: 1, but the validator never enforces minProperties —
+    that is #1268's fix, and this case pins current behaviour until
+    it lands."""
+
+    RULE = {"when": {"kind": "look"}, "use": ["hero"]}
+
+    def doc(self, rules):
+        return {"schema": "dd.type/1", "id": "hero",
+                "steps": [{"id": "look", "fields": []}], "ref_rules": rules}
+
+    def test_a_valid_rule_is_accepted(self):
+        self.assertEqual(validate(self.doc([self.RULE]), "type"), [])
+
+    def test_an_empty_use_is_refused(self):
+        bad = {"when": {"kind": "look"}, "use": []}
+        self.assertTrue(validate(self.doc([bad]), "type"))
+
+    def test_a_when_with_an_unknown_key_is_refused(self):
+        bad = {"when": {"kind": "look", "zzz": 1}, "use": ["hero"]}
+        self.assertTrue(validate(self.doc([bad]), "type"))
+
+    def test_a_rule_missing_use_is_refused(self):
+        self.assertTrue(validate(self.doc([{"when": {"kind": "look"}}]), "type"))
+
+    def test_an_empty_when_is_accepted_until_1268(self):
+        self.assertEqual(validate(self.doc([{"when": {}, "use": ["hero"]}]), "type"), [])
+
+
 if __name__ == "__main__":
     unittest.main()
