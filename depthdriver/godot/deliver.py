@@ -13,6 +13,12 @@ So a re-run is careful in both directions:
 - a file the step placed before and nobody touched is updated in
   place when DepthDriver's copy changed, and left alone when it
   did not (the step is idempotent — a second run changes nothing);
+- a file placed by a run in the other mode — a link where this run
+  places copies, or a copy where this run places links — is
+  re-placed in this run's form and reported as updated: matching
+  bytes are not enough, because in copy mode the project owns the
+  copy, and a leftover link still resolves through the DepthDriver
+  install;
 - a file that was changed by hand since the step placed it is
   REFUSED: reported in plain words and left exactly as it is,
   unless force=True says replacing it is really wanted;
@@ -87,6 +93,18 @@ def _place(src: Path | None, target: Path, data: bytes, link: bool, notes: list[
     target.write_bytes(data)
 
 
+def _in_requested_form(target: Path, src: Path | None, link: bool) -> bool:
+    """Whether an existing target is in the form this run places: a link
+    to the source in link mode (for files that have a source to link
+    to), a plain file in every other case. Bytes alone cannot say —
+    reading a link reads the file it points at, so a link left by a
+    link-mode run would read as an up-to-date copy, and the manifest
+    would record the new mode while the disk kept the old form."""
+    if link and src is not None:
+        return target.is_symlink() and os.path.realpath(target) == os.path.realpath(src)
+    return not target.is_symlink()
+
+
 def deliver(into: Path, dest_name: str = DEFAULT_DEST, *, link: bool = False,
             force: bool = False, source: Path = SOURCE,
             manifest_name: str = MANIFEST_NAME, manifest_schema: str = MANIFEST_SCHEMA) -> dict:
@@ -131,7 +149,7 @@ def deliver(into: Path, dest_name: str = DEFAULT_DEST, *, link: bool = False,
         target = dest / rel
         if target.is_symlink() or target.is_file():
             have = _hash(target.read_bytes())
-            if have == want:
+            if have == want and _in_requested_form(target, src, link):
                 report["current"].append(rel)
                 new_manifest[rel] = want
                 continue
