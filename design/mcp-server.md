@@ -201,6 +201,8 @@ carry the argument and return detail; this table is the complete name list.
 | `img_group` | one review sheet for a group of pictures, fitted to one cell size. Not for pictures side by side with captions, use montage |
 | `img_montage` | pictures side by side with captions. Not for fitting a group to one cell size, use group |
 | `img_motion` | how much changes from frame to frame |
+| `img_classes` | material-class fractions of a frame sequence, frame by frame: how much of the object is gold, steel, plum or other under the colour rules, so a morph's state is measured across its timeline. Not for counting pixels near one colour in one picture, use count |
+| `img_census` | station census of a staged frame: the mean colour of the bright pixels in each named seat window, and whether the stations' colours differ (compared on chromaticity, so a dimmer fill of the same colour is the same colour). Not for a picture's dominant colours, use palette |
 | `img_stack` | stack layers into one picture |
 | `img_sheet` | pack frames into a sheet. Not for cutting a sheet into frames, use split |
 | `img_split` | cut a sheet into frames. Not for packing frames into a sheet, use sheet |
