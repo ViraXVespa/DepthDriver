@@ -457,5 +457,79 @@ class Times(unittest.TestCase):
         self.assertIn("appeal", text)
 
 
+class TornRecord(unittest.TestCase):
+    """A torn record.json is named in plain words and does not hide the
+    other videos (issue #1257)."""
+
+    def setUp(self):
+        self.root = fresh_game()
+        self.game = load_game(self.root)
+
+    def tearDown(self):
+        cleanup(self.root)
+
+    def _write(self, video_id, text):
+        from depthdriver.video_ingest import record_path
+        path = record_path(self.game, video_id)
+        path.parent.mkdir(parents=True)
+        path.write_text(text, encoding="utf-8")
+
+    def _good(self):
+        self._write("appeal", json.dumps({
+            "id": "appeal", "name": "Appeal",
+            "video": {"sec": 4}, "frames": [{}, {}],
+            "provenance": {"url": ""},
+            "transcript": {"provider": None},
+            "screen_text": {"provider": None},
+        }))
+
+    def test_a_torn_record_is_named_and_the_rest_still_list(self):
+        self._good()
+        self._write("torn", "{")
+        self._write("blank", "null")
+        rows = {r["id"]: r for r in list_videos(self.game)}
+        self.assertEqual(set(rows), {"appeal", "blank", "torn"})
+        self.assertEqual(rows["appeal"]["frames"], 2)
+        self.assertNotIn("problem", rows["appeal"])
+        for bad in ("torn", "blank"):
+            self.assertIn("could not be read", rows[bad]["problem"])
+            self.assertIn("record.json", rows[bad]["problem"])
+        with self.assertRaises(ValueError) as caught:
+            load_video(self.game, "torn")
+        self.assertIn("could not be read", str(caught.exception))
+        self.assertIn("record.json", str(caught.exception))
+        with self.assertRaises(ValueError) as missing:
+            load_video(self.game, "nope")
+        self.assertIn("appeal", str(missing.exception))
+
+    def test_the_list_command_names_a_torn_record_and_keeps_the_others(self):
+        self._good()
+        self._write("torn", "{")
+        out = io.StringIO()
+        with redirect_stdout(out):
+            code = main(["video", "list", "--game", str(self.root)])
+        self.assertEqual(code, 0)
+        text = out.getvalue()
+        self.assertIn("appeal — Appeal", text)
+        self.assertIn("could not be read", text)
+
+    def test_save_replaces_the_record_whole(self):
+        from depthdriver.video_ingest import _save, record_path
+        record = {
+            "id": "appeal", "name": "Appeal",
+            "video": {"sec": 4}, "frames": [],
+            "provenance": {}, "transcript": {"provider": None},
+            "screen_text": {"provider": None},
+        }
+        _save(self.game, record)
+        folder = record_path(self.game, "appeal").parent
+        self.assertEqual(list(folder.glob("*.tmp")), [])
+        self.assertEqual(load_video(self.game, "appeal")["name"], "Appeal")
+        record["name"] = "Renamed"
+        _save(self.game, record)
+        self.assertEqual(load_video(self.game, "appeal")["name"], "Renamed")
+        self.assertEqual(list(folder.glob("*.tmp")), [])
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -22,6 +22,8 @@ from __future__ import annotations
 
 import argparse
 import filecmp
+import json
+import platform
 import shutil
 import subprocess
 import sys
@@ -49,10 +51,71 @@ def need_node() -> str | None:
     return npm
 
 
+def _machine() -> tuple[str, str]:
+    """This machine's (os, cpu) in npm's lockfile vocabulary."""
+    os_name = sys.platform
+    if os_name.startswith("freebsd"):
+        os_name = "freebsd"
+    elif os_name in ("win32", "cygwin"):
+        os_name = "win32"
+    cpu = platform.machine().lower()
+    cpu = {"x86_64": "x64", "amd64": "x64", "aarch64": "arm64"}.get(cpu, cpu)
+    return os_name, cpu
+
+
+def _allowed(values: list[str] | None, mine: str) -> bool:
+    """npm's os/cpu rule for one lockfile entry: a !-value bars its own
+    value, and when positive values are listed, only they are allowed."""
+    if not values:
+        return True
+    barred = {v[1:] for v in values if v.startswith("!")}
+    allowed = {v for v in values if not v.startswith("!")}
+    return mine not in barred and (not allowed or mine in allowed)
+
+
+def _for_this_machine(entry: dict, machine: tuple[str, str]) -> bool:
+    os_name, cpu = machine
+    return _allowed(entry.get("os"), os_name) and _allowed(entry.get("cpu"), cpu)
+
+
+def deps_current(app: Path, machine: tuple[str, str] | None = None) -> bool:
+    """True when node_modules is the install package-lock.json describes.
+
+    npm records what it actually installed in
+    node_modules/.package-lock.json. The record proves the install when
+    every recorded package matches the committed lockfile's entry for it
+    exactly, and every package the lockfile holds for this machine is
+    recorded — an install made from an older lockfile fails one side or
+    the other (a drifted version, a package since added or removed).
+    Packages the lockfile holds only for other machines (the platform
+    bindings) are never installed here, so they are not owed. A missing
+    or unreadable record proves nothing and reads as stale: the failure
+    direction is a reinstall, never a trusted stale tree.
+    """
+    try:
+        lock = json.loads((app / "package-lock.json").read_text(encoding="utf-8"))
+        record = json.loads(
+            (app / "node_modules" / ".package-lock.json").read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return False
+    locked: dict = lock.get("packages", {})
+    installed: dict = record.get("packages", {})
+    for path, entry in installed.items():
+        if locked.get(path) != entry:
+            return False
+    machine = machine or _machine()
+    for path, entry in locked.items():
+        if path and path not in installed and _for_this_machine(entry, machine):
+            return False
+    return True
+
+
 def ensure_deps(npm: str) -> int:
-    """Install the locked dependencies when node_modules is absent
-    (npm ci installs exactly what package-lock.json pins)."""
-    if (APP / "node_modules").is_dir():
+    """Install the locked dependencies unless node_modules already is
+    that install (npm ci installs exactly what package-lock.json pins;
+    deps_current is the cheap proof, so a current tree is not
+    reinstalled on every run)."""
+    if deps_current(APP):
         return 0
     return run([npm, "ci", "--no-audit", "--no-fund"], APP)
 
