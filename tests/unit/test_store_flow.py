@@ -62,6 +62,32 @@ class StoreTests(unittest.TestCase):
         self.assertTrue(all_slots["gold"]["exported"])
         self.assertFalse(all_slots["silver"]["exported"])
 
+    def test_a_bad_export_index_writes_no_export_file(self):
+        # The index is refused before the subject's export file exists.
+        # A schema the reader does not know, and a row the contract refuses,
+        # each leave the disk as it was.
+        doc = self.store.create("coin", "Gold")
+        doc["sections"]["stats"]["data"] = {"value": 5}
+        self.store.save(doc)
+        index = self.store.lay.export / "index.json"
+        index.parent.mkdir(parents=True)
+        index.write_text('{"schema": "dd.nope/1", "subjects": []}\n', encoding="utf-8")
+        with self.assertRaisesRegex(ValueError, "invalid export index"):
+            self.store.export("gold")
+        self.assertFalse((self.root / "export/coin/gold.json").exists())
+        self.assertEqual(index.read_text(encoding="utf-8"),
+                         '{"schema": "dd.nope/1", "subjects": []}\n')
+        self.assertIsNone(self.store.load("gold")["exported_at"])
+        index.write_text(
+            '{"schema": "dd.export.index/1", "subjects": '
+            '[{"id": "other", "type": "coin", "name": "Old"}]}\n',
+            encoding="utf-8")
+        before = index.read_text(encoding="utf-8")
+        with self.assertRaisesRegex(ValueError, "export index does not fit"):
+            self.store.export("gold")
+        self.assertFalse((self.root / "export/coin/gold.json").exists())
+        self.assertEqual(index.read_text(encoding="utf-8"), before)
+
     def test_sim_layout_is_separate(self):
         sim = Store(self.game, Layout.sim(self.game))
         sim.create("coin", "Gold")
