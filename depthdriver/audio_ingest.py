@@ -23,8 +23,9 @@ a moment, and a span citation `audio-id@MM:SS-MM:SS` names a stretch —
 the shape transcript segments, speaker turns and takes are cited by.
 
 The record also carries the family's later legs in the video record's
-posture — transcript, speaker turns, voice embedding — each stated as
-not run yet, never as an empty result. The studio, the CLI
+posture — transcript (its step is `depthdriver.audio_transcribe`),
+speaker turns, voice embedding — each stated as not run yet until its
+step has run, never as an empty result. The studio, the CLI
 (`dd audio`) and the MCP server all work through this module.
 """
 from __future__ import annotations
@@ -387,6 +388,8 @@ def _cmd_show(args) -> int:
     tr = rec["transcript"]
     print(f"  transcript: {len(tr['segments'])} segment(s) via {tr['provider']}"
           if tr["provider"] else f"  transcript: {tr['problem']}")
+    for seg in tr["segments"]:
+        print(f"    {citation(rec['id'], seg['start'], seg['end'])} {seg['text']}")
     return 0
 
 
@@ -407,6 +410,29 @@ def _cmd_span(args) -> int:
         print(json.dumps(row, indent=1))
     else:
         print(f"{row['citation']} — {row['path']}")
+    return 0
+
+
+def _cmd_transcribe(args) -> int:
+    game = _game_or_none(args)
+    if game is None:
+        return 1
+    from depthdriver.audio_transcribe import transcribe_audio, transcript_rows
+    from depthdriver.video_transcribe import CommandTranscriber, TranscriptionError
+    provider = CommandTranscriber(args.command) if args.command else None
+    try:
+        rec = transcribe_audio(game, args.id, transcriber=provider,
+                               language=args.language or "")
+    except (ValueError, TranscriptionError) as exc:
+        print(str(exc))
+        return 1
+    tr = rec["transcript"]
+    if tr["provider"] is None:
+        print(f"{rec['id']}: {tr['problem']}")
+        return 0
+    print(f"{rec['id']}: {len(tr['segments'])} segment(s) via {tr['provider']}")
+    for row in transcript_rows(rec):
+        print(f"  {row['citation']} {row['text']}")
     return 0
 
 
@@ -458,6 +484,13 @@ def add_parser(sub) -> None:
     s.add_argument("citation", help="audio-id@MM:SS, or audio-id@MM:SS-MM:SS for a span")
     s.add_argument("--json", action="store_true", help="print the span row as JSON")
     s.set_defaults(fn=_cmd_span)
+
+    s = vs.add_parser("transcribe", help="run the transcript step for one ingested audio source (needs a transcription provider: the host file's [whisper] command, or --command)")
+    s.add_argument("--game", default=None, help="the game folder (default: search upward from here)")
+    s.add_argument("id", help="the audio's stored id")
+    s.add_argument("--command", default=None, help="the transcription command template for this run ({audio} and {out} are replaced); default: the host file's [whisper] command")
+    s.add_argument("--language", default=None, help="the spoken language, when the provider takes one")
+    s.set_defaults(fn=_cmd_transcribe)
 
     s = vs.add_parser("remove", help="take one ingested audio source out of the store")
     s.add_argument("--game", default=None, help="the game folder (default: search upward from here)")
