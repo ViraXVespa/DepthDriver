@@ -38,6 +38,22 @@ class TestHeightMap(unittest.TestCase):
         self.assertEqual(out.getpixel((10, 10))[:3], (255, 255, 255))  # dome top
         self.assertEqual(out.getpixel((0, 0)), (0, 0, 0, 0))  # clear stays clear
 
+    def test_height_plateaus_on_a_broad_flat_silhouette(self):
+        # Issue #1234: the height map shares the normal map's field, so
+        # the disposition is shared — a broad flat region plateaus past
+        # the bevel instead of doming to its centreline, and the
+        # unbounded rise (bevel=None) still domes it when asked.
+        im = Image.new("RGBA", (384, 384), (0, 0, 0, 0))
+        px = im.load()
+        for y in range(127, 257):
+            for x in range(42, 342):
+                px[x, y] = (70, 70, 75, 255)
+        grey = np.asarray(material.height_map(im, relief=0))[..., 0]
+        self.assertEqual(int(grey[192, 60]), int(grey[192, 192]))
+        self.assertEqual(int(grey[192, 192]), 255)
+        domed = np.asarray(material.height_map(im, relief=0, bevel=None))[..., 0]
+        self.assertGreater(int(domed[192, 192]), int(domed[192, 60]))
+
 
 class TestRoughnessMap(unittest.TestCase):
     def test_highlights_read_smooth_matte_reads_at_base(self):

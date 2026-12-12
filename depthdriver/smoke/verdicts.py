@@ -41,6 +41,22 @@ BLANK_STD = 2.0
 # and flat shapes on magenta) still put 16.6% elsewhere.
 FLAT_TOLERANCE = 32
 FLAT_MIN_ELSEWHERE = 0.02
+# The flatness census's lines (issue #1234): inside a region the source
+# picture holds flat, a derived map (normal, height, roughness, emissive)
+# may put at most this share of the region's deep-interior pixels more
+# than a level from the value the map should hold there before the judge
+# names the region mottled. The census reads the deep interior — pixels
+# whose whole neighbourhood out to the derivation's pillow bevel
+# (imaging.normal.PILLOW_BEVEL) carries their exact source colour — so
+# the ring by a boundary, where a bevel legitimately lives, is never
+# counted against a map. A census needs at least FLAT_CENSUS_MIN_INTERIOR
+# interior pixels to say anything; a picture with no flat region that
+# broad is reported with an empty census, not failed on an absence.
+# Measured on #1234's evidence shape (a 39,000-pixel flat silhouette):
+# the unbounded pillow derivation put 49% of the deep interior more than
+# a level from flat; the bounded one puts 0%.
+FLAT_DEVIATING_MAX = 0.05
+FLAT_CENSUS_MIN_INTERIOR = 16
 
 # The near-black line for the Smoke page's darkness label (issue #1055):
 # a picture whose mean brightness — the mean luma picture_stats records
@@ -127,10 +143,10 @@ SHADES_NOT_PROVEN = [
     "Whether the steps look right in the game's lighting — the check proves each colour stepped to another colour already in the picture, never an invented one.",
 ]
 NORMAL_NOT_PROVEN = [
-    "Whether the relief reads well under the game's lights — the check proves the flat areas carry the flat normal, the alpha survived, and the edges slope, not that the shading looks right.",
+    "Whether the relief reads well under the game's lights — the check proves the flat areas' interiors carry the flat normal (a deviation census inside each region the picture holds flat), the alpha survived, and the edges slope, not that the shading looks right.",
 ]
 MATERIAL_NOT_PROVEN = [
-    "Whether the materials feel right — the check proves the set is complete (height, roughness, emissive and the lit preview), that the maps match the picture's size and alpha, and that the preview is lit, not that the roughness suits the metal or the glow suits the gem.",
+    "Whether the materials feel right — the check proves the set is complete (height, roughness, emissive and the lit preview), that the maps match the picture's size and alpha, that each map holds the picture's flat areas flat (a deviation census inside each flat region), and that the preview is lit, not that the roughness suits the metal or the glow suits the gem.",
 ]
 FRAME_NOT_PROVEN = [
     "Whether the framed picture sits well in the game's layout — the check proves it is centred on the canvas at canvas size, not that the size suits the subject.",
@@ -1187,11 +1203,78 @@ def judge_shades(before: Path, after: Path, *, shades: dict) -> dict:
     return result
 
 
+def _flat_interior(source: np.ndarray, depth: int) -> np.ndarray:
+    """Pixels deep inside a region the source holds flat: their whole
+    neighbourhood out to `depth` carries their exact colour. Eroding the
+    constant-colour regions leaves the ground a derived map must hold
+    flat; the ring near a colour boundary, where a bevel legitimately
+    lives, is excluded. A region flush with the frame's edge erodes only
+    from its in-frame boundaries."""
+    h, w = source.shape[:2]
+    same = np.ones((h, w), dtype=bool)
+    padded = np.pad(source, ((1, 1), (1, 1), (0, 0)), mode="edge")
+    for dy in (-1, 0, 1):
+        for dx in (-1, 0, 1):
+            if dy == 0 and dx == 0:
+                continue
+            same &= np.all(padded[1 + dy:1 + dy + h, 1 + dx:1 + dx + w] == source, axis=-1)
+    keep = same
+    for _ in range(depth - 1):
+        grown = np.pad(keep, 1, mode="edge")
+        nxt = same.copy()
+        for dy in (-1, 0, 1):
+            for dx in (-1, 0, 1):
+                if dy == 0 and dx == 0:
+                    continue
+                nxt &= grown[1 + dy:1 + dy + h, 1 + dx:1 + dx + w]
+        keep = nxt
+    return keep
+
+
+def _flat_census(source: np.ndarray, derived: np.ndarray, flat: tuple | None = None) -> dict:
+    """How far a derived map strays inside the regions the source holds flat.
+
+    Every colour the source holds flat contributes its deep interior
+    (eroded by the derivation's pillow bevel, imaging.normal.PILLOW_BEVEL,
+    so a bevel at a region's edge is never counted). Each interior
+    pixel's deviation is its largest channel distance from the value the
+    map should hold there: `flat` when the caller names it (the normal
+    map's flat normal), otherwise the map's own commonest value inside
+    that colour's interior (a grey map's plateau, a roughness value).
+    Returns the interior's size, the share of its pixels deviating by
+    more than a level, and the worst deviation in levels."""
+    from depthdriver.imaging import normal as normal_mod
+
+    interior = _flat_interior(source, int(normal_mod.PILLOW_BEVEL))
+    total = int(interior.sum())
+    if total == 0:
+        return {"interior_px": 0, "deviating_share": 0.0, "worst": 0}
+    src_px = source[interior].reshape(-1, source.shape[-1])
+    map_px = derived[interior][..., :3].astype(np.int32)
+    colours, inverse = np.unique(src_px, axis=0, return_inverse=True)
+    inverse = inverse.reshape(-1)
+    deviating = 0
+    worst = 0
+    for group in range(len(colours)):
+        values = map_px[inverse == group]
+        if flat is not None:
+            expected = np.array(flat, dtype=np.int32)
+        else:
+            kinds, counts = np.unique(values, axis=0, return_counts=True)
+            expected = kinds[int(np.argmax(counts))].astype(np.int32)
+        dev = np.abs(values - expected).max(axis=-1)
+        deviating += int((dev > 1).sum())
+        worst = max(worst, int(dev.max()))
+    return {"interior_px": total, "deviating_share": deviating / total, "worst": worst}
+
+
 def judge_normal(before: Path, after: Path) -> dict:
     """A normal map: same size, the alpha survives untouched, the flat
-    areas carry the flat normal (128, 128, 255), and some pixels slope —
-    a wholly flat map of a figure is a map that read nothing. (No picture
-    floors: a correct normal map is mostly one flat colour by design.)"""
+    areas carry the flat normal (128, 128, 255) — censused inside each
+    flat region, not just counted across the whole map — and some pixels
+    slope: a wholly flat map of a figure is a map that read nothing.
+    (No picture floors: a correct normal map is mostly one flat colour
+    by design.)"""
     try:
         with Image.open(before) as im:
             barr = np.asarray(im.convert("RGBA"))
@@ -1214,6 +1297,16 @@ def judge_normal(before: Path, after: Path) -> dict:
                         "picture's flat ground should read flat")
     if share >= 1.0:
         problems.append("the whole map is flat — the figure's edges should slope")
+    census = _flat_census(barr, aarr, flat=(128, 128, 255))
+    measurements.update({"flat_interior_px": census["interior_px"],
+                         "flat_interior_deviating_share": round(census["deviating_share"], 4),
+                         "flat_interior_worst": census["worst"]})
+    if (census["interior_px"] >= FLAT_CENSUS_MIN_INTERIOR
+            and census["deviating_share"] > FLAT_DEVIATING_MAX):
+        problems.append(f"the picture's flat areas do not stay flat in the map: "
+                        f"{census['deviating_share']:.0%} of their interior deviates from the "
+                        f"flat normal (worst {census['worst']} levels) — a flat region must "
+                        "derive flat, not mottle under a bevel that never tops out")
     return _out("fail" if problems else "pass", measurements, problems, NORMAL_NOT_PROVEN)
 
 
@@ -1230,11 +1323,12 @@ PREVIEW_LEGIBILITY_FLOOR = 5.0
 
 def judge_material(before: Path, kept: list, roles: list) -> dict:
     """A material-map set: every companion present with its role recorded,
-    each map the picture's own size with the picture's alpha, and the lit
-    preview a row of lit panels the picture's size, each panel legible —
-    its figure reading above its own ground. (No picture floors: the
-    maps are grey or black by design, so only the preview is asked to be
-    visibly lit.)"""
+    each map the picture's own size with the picture's alpha, each map
+    holding the picture's flat areas flat (censused inside each flat
+    region), and the lit preview a row of lit panels the picture's size,
+    each panel legible — its figure reading above its own ground.
+    (No picture floors: the maps are grey or black by design, so only
+    the preview is asked to be visibly lit.)"""
     from depthdriver.imaging import material as material_mod
 
     try:
@@ -1301,6 +1395,17 @@ def judge_material(before: Path, kept: list, roles: list) -> dict:
                 problems.append(f"the {role} map changed size — a material map matches its picture")
             elif not np.array_equal(arr[..., 3], barr[..., 3]):
                 problems.append(f"the {role} map's alpha differs from the picture's — the layout must survive")
+            else:
+                census = _flat_census(barr, arr)
+                measurements[f"{role}_flat_interior_px"] = census["interior_px"]
+                measurements[f"{role}_flat_deviating_share"] = round(census["deviating_share"], 4)
+                measurements[f"{role}_flat_interior_worst"] = census["worst"]
+                if (census["interior_px"] >= FLAT_CENSUS_MIN_INTERIOR
+                        and census["deviating_share"] > FLAT_DEVIATING_MAX):
+                    problems.append(f"the {role} map mottles the picture's flat areas: "
+                                    f"{census['deviating_share']:.0%} of their interior deviates "
+                                    f"from its flat value (worst {census['worst']} levels) — a flat "
+                                    "region must derive flat")
     return _out("fail" if problems else "pass", measurements, problems, MATERIAL_NOT_PROVEN)
 
 
