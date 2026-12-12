@@ -5,7 +5,7 @@
   },
   {
     "path": "depthdriver/audio_ingest.py",
-    "bytes": 31945
+    "bytes": 37723
   },
   {
     "path": "depthdriver/bench/runner.py",
@@ -98,6 +98,10 @@
   {
     "path": "depthdriver/data/voice.py",
     "bytes": 32724
+  },
+  {
+    "path": "depthdriver/dialog.py",
+    "bytes": 35281
   },
   {
     "path": "depthdriver/drivers/animate.py",
@@ -261,7 +265,7 @@
   },
   {
     "path": "depthdriver/mcp/server.py",
-    "bytes": 153609
+    "bytes": 157191
   },
   {
     "path": "depthdriver/mesh/corroborate.py",
@@ -490,6 +494,6 @@
   },
   {
     "path": "tools/verb_registration.py",
-    "bytes": 26580
+    "bytes": 27463
   }
 ]

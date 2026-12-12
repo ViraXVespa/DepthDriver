@@ -1,0 +1,176 @@
+{
+  "$id": "https://github.com/ViraXVespa/DepthDriver/schemas/dialog.schema.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "properties": {
+    "assembled_at": {
+      "type": "string"
+    },
+    "assembled_by": {
+      "type": "string"
+    },
+    "lines": {
+      "items": {
+        "additionalProperties": false,
+        "properties": {
+          "audio": {
+            "type": "string"
+          },
+          "citation": {
+            "type": "string"
+          },
+          "end": {
+            "minimum": 0,
+            "type": "number"
+          },
+          "gain_db": {
+            "type": "number"
+          },
+          "gap_after": {
+            "minimum": 0,
+            "type": "number"
+          },
+          "index": {
+            "minimum": 1,
+            "type": "integer"
+          },
+          "input_lufs": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "lufs": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "normalization": {
+            "type": "string"
+          },
+          "note": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "source_sec": {
+            "minimum": 0,
+            "type": "number"
+          },
+          "span": {
+            "additionalProperties": false,
+            "properties": {
+              "end": {
+                "minimum": 0,
+                "type": "number"
+              },
+              "start": {
+                "minimum": 0,
+                "type": "number"
+              }
+            },
+            "required": [
+              "start",
+              "end"
+            ],
+            "type": "object"
+          },
+          "start": {
+            "minimum": 0,
+            "type": "number"
+          },
+          "subject": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "text": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "index",
+          "audio",
+          "citation",
+          "span",
+          "subject",
+          "text",
+          "note",
+          "source_sec",
+          "start",
+          "end",
+          "gap_after",
+          "input_lufs",
+          "gain_db",
+          "normalization",
+          "lufs"
+        ],
+        "type": "object"
+      },
+      "minItems": 1,
+      "type": "array"
+    },
+    "schema": {
+      "const": "dd.dialog/1"
+    },
+    "settings": {
+      "additionalProperties": false,
+      "properties": {
+        "channels": {
+          "type": "integer"
+        },
+        "declick_sec": {
+          "type": "number"
+        },
+        "normalisation": {
+          "type": "string"
+        },
+        "rate": {
+          "type": "integer"
+        }
+      },
+      "required": [
+        "rate",
+        "channels",
+        "declick_sec",
+        "normalisation"
+      ],
+      "type": "object"
+    },
+    "target_lufs": {
+      "type": "number"
+    },
+    "target_note": {
+      "type": "string"
+    },
+    "target_source": {
+      "type": "string"
+    },
+    "total_sec": {
+      "minimum": 0,
+      "type": "number"
+    },
+    "track": {
+      "type": "string"
+    }
+  },
+  "required": [
+    "schema",
+    "track",
+    "target_lufs",
+    "target_source",
+    "target_note",
+    "assembled_at",
+    "assembled_by",
+    "settings",
+    "lines",
+    "total_sec"
+  ],
+  "type": "object"
+}
