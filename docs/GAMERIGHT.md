@@ -437,10 +437,10 @@ against it.
 
 ```
 $ gameright prove file-cap --root . --save-baseline design/file-cap-baseline.json
-RESULT PASS checked=234 types=2 over=111 band=51 dupes=0 roots=depthdriver,tools baseline=design/file-cap-baseline.json baselined=111
+RESULT PASS checked=234 types=2 over=112 band=51 dupes=0 roots=depthdriver,tools baseline=design/file-cap-baseline.json baselined=112
 
 $ gameright prove file-cap --root .
-RESULT PASS checked=234 types=2 over=111 band=51 dupes=0 roots=depthdriver,tools baseline=design/file-cap-baseline.json baselined=111 unbaselined=0 stale=0
+RESULT PASS checked=234 types=2 over=112 band=51 dupes=0 roots=depthdriver,tools baseline=design/file-cap-baseline.json baselined=112 unbaselined=0 stale=0
 ```
 
 Enforcement, probed on the landing tree before the PR opened:

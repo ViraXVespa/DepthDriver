@@ -26,7 +26,7 @@ code_roots: [depthdriver, tools]
 # the 301,000-byte ratchet this declaration carried from 2026-12-09
 # (issue #677, moved once on #811): a limit parked just above the
 # largest file is a measurement, not a cap. The tree stands over
-# the floor today — 111 files — and that debt is recorded,
+# the floor today — 112 files — and that debt is recorded,
 # not forgiven: design/file-cap-baseline.json names every over-cap
 # file at its size on the day the cap landed, and the prove
 # ratchets against it. Recorded debt stands; a baselined file that

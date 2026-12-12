@@ -390,7 +390,7 @@
   },
   {
     "path": "tools/affected_tests.py",
-    "bytes": 20382
+    "bytes": 21145
   },
   {
     "path": "tools/build_pages_demo.py",
@@ -402,7 +402,7 @@
   },
   {
     "path": "tools/check_pr.py",
-    "bytes": 26218
+    "bytes": 26512
   },
   {
     "path": "tools/claims.py",
@@ -439,5 +439,9 @@
   {
     "path": "tools/roadmap_check.py",
     "bytes": 17451
+  },
+  {
+    "path": "tools/verb_registration.py",
+    "bytes": 21123
   }
 ]
