@@ -110,6 +110,18 @@ def t_frames(a):
     return {"count": len(names), "folder": str(out_dir), "files": names}
 
 
+def t_seqextract(a):
+    idx = []
+    for x in a.index:
+        try:
+            idx.append(int(x))
+        except ValueError:
+            raise ValueError(f"a frame index is a whole number, not {x!r}") from None
+    out_dir = Path(a.out) if a.out else Path(OUT_DIR) / f"{Path(a.clip).stem}-seqextract"
+    res = edit.seqextract(a.clip, out_dir, idx)
+    return {"count": len(res["files"]), "folder": str(out_dir), "indexes": res["frames"], "files": res["files"]}
+
+
 def t_export(a):
     ext = ".gif" if a.to == "gif" else ".mp4"
     path, over = edit.export(a.clip, _out(a, f"export-{a.to}", ext), a.to, a.width)
@@ -232,6 +244,12 @@ def _s_frames(p):
     p.add_argument("--out", help=f"folder for the PNG frames (default: ./{OUT_DIR}/NAME-frames)")
 
 
+def _s_seqextract(p):
+    _clip(p)
+    p.add_argument("index", nargs="+", help="the frame indexes to save, 0-based (frame 0 is the first frame)")
+    p.add_argument("--out", help=f"folder for the PNG frames (default: ./{OUT_DIR}/NAME-seqextract)")
+
+
 def _s_export(p):
     _clip(p)
     p.add_argument("--to", default="x", choices=sorted(edit.TARGETS), help="x: MP4 inside 1280x720, 140 s, 512 MB; gif: 15 fps, 15 MB (default x)")
@@ -253,6 +271,7 @@ TOOLS = [
     ("zoom", "animated zoom and pan from one box to another", t_zoom, _s_zoom),
     ("fit", "scale a clip to an exact size with bars, a crop or a blurred fill", t_fit, _s_fit),
     ("frames", "save still frames from a clip as PNG", t_frames, _s_frames),
+    ("seqextract", "save the frames at given indexes as PNG, counted by decoding the stream in order — safe on joined files, where a frame-counting filter's counter restarts at a mid-stream parameter change", t_seqextract, _s_seqextract),
     ("export", "a copy sized for posting (x or gif), checked against that target's limits", t_export, _s_export),
 ]
 
