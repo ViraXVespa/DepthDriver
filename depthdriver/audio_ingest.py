@@ -39,7 +39,7 @@ from depthdriver import audio_measures
 from depthdriver.clip import ClipError
 from depthdriver.config.schema import validate as _validate_schema
 from depthdriver.core.store import now, slug
-from depthdriver.video_ingest import format_time, parse_time
+from depthdriver.video_ingest import _game_or_none, format_time, parse_time
 
 SCHEMA = "dd.audio/1"
 
@@ -287,18 +287,8 @@ def remove_audio(game, audio_id: str) -> dict:
 
 
 # ---- CLI: dd audio --------------------------------------------------------------
-
-def _game_or_none(args):
-    """The game the command names (or the one found upward), or None + a printed word."""
-    from depthdriver.config.find import GameNotFound, find_game
-    from depthdriver.config.load import load_game
-    try:
-        root, _how = find_game(getattr(args, "game", None))
-    except GameNotFound as exc:
-        print(str(exc))
-        return None
-    return load_game(root)
-
+# _game_or_none is video_ingest's, imported above: the two CLI surfaces
+# resolve the named game the one way.
 
 def _cmd_ingest(args) -> int:
     game = _game_or_none(args)
