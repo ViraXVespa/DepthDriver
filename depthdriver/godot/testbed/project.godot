@@ -1,0 +1,21 @@
+; Engine configuration file.
+; It's best edited using the editor UI and not directly,
+; since the parameters that go here are not all obvious.
+;
+; Format:
+;   [section] ; section goes between []
+;   param=value ; assign values to parameters
+;
+; This file is DepthDriver's own scan project for the testbed
+; (issue #1622): it lets `gameright prove warnscan` run the
+; testbed headless in this repo, against the baseline at
+; design/warnscan-baseline.json. It declares no main scene and
+; no autoloads — the import sweep is the scan. A placed copy
+; (`dd godot testbed`) carries it along inert: a host project
+; reads only its own root project.godot.
+
+config_version=5
+
+[application]
+
+config/name="DepthDriver Testbed"
