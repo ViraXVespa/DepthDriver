@@ -75,6 +75,48 @@ class TestNormalMapMath(unittest.TestCase):
             normal.height_field(im, pillow=-1)
         with self.assertRaisesRegex(ValueError, "cannot be under 0"):
             normal.normal_map(im, strength=-1)
+        with self.assertRaisesRegex(ValueError, "over 0"):
+            normal.height_field(im, bevel=0)
+
+    def _flat_silhouette(self):
+        # The shape of issue #1234's evidence: one flat colour, 300x130
+        # (39,000 pixels) on a clear ground — a broad flat region whose
+        # deep interior the unbounded pillow put off flat almost
+        # everywhere (49% of it by more than a level, on this geometry).
+        im = Image.new("RGBA", (384, 384), (0, 0, 0, 0))
+        px = im.load()
+        for y in range(127, 257):
+            for x in range(42, 342):
+                px[x, y] = (70, 70, 75, 255)
+        return im
+
+    def test_flat_silhouette_derives_a_flat_interior(self):
+        # A flat region derives flat: deep inside the silhouette (past
+        # the pillow's bevel) every normal is the flat normal, while the
+        # edge ring still bevels and the clear ground stays flat.
+        im = self._flat_silhouette()
+        out = normal.normal_map(im)
+        arr = np.asarray(out)
+        solid = np.asarray(im)[..., 3] >= 16
+        dist = normal._distance_inside(solid)
+        interior = solid & (dist >= 9)  # past the pillow's 8-pixel bevel
+        self.assertGreater(int(interior.sum()), 30000)
+        self.assertTrue(all(tuple(px) == (*FLAT, 255) for px in arr[interior]))
+        self.assertLess(out.getpixel((44, 192))[0], 128)      # left edge leans left
+        self.assertGreater(out.getpixel((339, 192))[0], 128)  # right edge leans right
+        self.assertGreater(out.getpixel((192, 129))[1], 128)  # top edge leans up
+        self.assertLess(out.getpixel((192, 254))[1], 128)     # bottom edge leans down
+        self.assertTrue(all(tuple(px) == (*FLAT, 0) for px in arr[~solid]))
+
+    def test_unbounded_pillow_still_domes_when_asked(self):
+        # The disposition, pinned (issue #1234): the bounded rise tops
+        # out, so the field plateaus across a broad flat region; the
+        # unbounded rise (bevel=None) still domes it, centre over flank.
+        im = self._flat_silhouette()
+        bounded = normal.height_field(im, relief=0)
+        self.assertEqual(bounded[192, 60], bounded[192, 192])
+        unbounded = normal.height_field(im, relief=0, bevel=None)
+        self.assertGreater(unbounded[192, 192], unbounded[192, 60])
 
 
 class TestNormalMapWiring(unittest.TestCase):
