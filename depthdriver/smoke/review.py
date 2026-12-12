@@ -840,11 +840,21 @@ def hollow_pass_reason(explanation: str, content_words: set[str],
 # the reference's silhouette survived and the cloak's colour is
 # present, and says it does not prove the drawing is any good — the
 # review's half. Its scenario already rides the case.
+# "sheet" and "downsheet" are the same shape again (issue #1074):
+# their checker proves the packing — the frame count against the
+# recorded spec, the cell geometry, a whole figure in every cell —
+# and its declaration says what it does not prove, the drawing
+# itself, which is the review's half. A sheet is a generation result
+# composed of generated frames: the preview rationale one step
+# nearer the metal. The sheet case was read under the picture judge
+# until now, so its review already stood; flatanim's strip was the
+# gap — its scenario rode its case unread by any judge.
 # "mesh", "video" and "audio" are generation results in other media:
 # the step reviews them through the pictures the media module makes of them —
 # clay renders, sampled frames, the drawn sound.)
 REVIEWABLE_JUDGES = {"picture", "tile", "wang", "guide", "anim", "card", "mask", "preview",
-                     "denoise", "inpaint", "wangmask", "mesh", "video", "audio", "figure"}
+                     "denoise", "inpaint", "wangmask", "mesh", "video", "audio", "figure",
+                     "sheet", "downsheet"}
 
 # The kept-artifact kind each judge's run must have kept for the step
 # to have something to show the model. The picture judges keep

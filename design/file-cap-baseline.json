@@ -301,7 +301,7 @@
   },
   {
     "path": "depthdriver/smoke/cases.py",
-    "bytes": 178727
+    "bytes": 179160
   },
   {
     "path": "depthdriver/smoke/cli.py",
@@ -321,7 +321,7 @@
   },
   {
     "path": "depthdriver/smoke/judgeid.py",
-    "bytes": 33063
+    "bytes": 33106
   },
   {
     "path": "depthdriver/smoke/ledger.py",
@@ -338,11 +338,11 @@
   },
   {
     "path": "depthdriver/smoke/review.py",
-    "bytes": 82823
+    "bytes": 83456
   },
   {
     "path": "depthdriver/smoke/runner.py",
-    "bytes": 62050
+    "bytes": 64631
   },
   {
     "path": "depthdriver/smoke/verdicts.py",
@@ -362,7 +362,7 @@
   },
   {
     "path": "depthdriver/studio/backend.py",
-    "bytes": 133329
+    "bytes": 47841
   },
   {
     "path": "depthdriver/studio/fakes.py",
@@ -387,6 +387,10 @@
   {
     "path": "depthdriver/studio/panels.py",
     "bytes": 29155
+  },
+  {
+    "path": "depthdriver/studio/picchecks.py",
+    "bytes": 88940
   },
   {
     "path": "depthdriver/studio/sim.py",

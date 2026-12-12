@@ -774,6 +774,52 @@ def _action_verdict(case, studio: _Studio, result: dict,
         # against the strip spec the handler recorded in its result.
         return verdicts.judge_sheet(first, spec=result.get("sheet_spec"),
                                     frames=int(case.run["args"].get("frames") or 0)), kept
+    if case.judge == "sheet":
+        # The sheet action: one packed sheet per approved clip, each
+        # judged as the sheet it is against the per-clip spec the
+        # handler recorded in its result ("frames"), the clip resolved
+        # by matching the kept file against the recorded sheet paths
+        # ("sheets") exactly — no filename is parsed. The case
+        # declares no frame ask (its args are empty): the ask the
+        # packing answers is the clip's own frame count, so the
+        # spec's count stands as the ask. That makes the sheet
+        # judge's count check the handler's word against itself; what
+        # bites is the file — the sheet's own pixels against the
+        # spec's geometry, and every cell read for a whole figure.
+        # (A handler that packed a subset of a clip and recorded the
+        # subset's count is trusted exactly as far as flatanim's
+        # recorded strip spec already is.) A kept file no recorded
+        # sheet names is judged with no spec, and the sheet judge
+        # fails it honestly for exactly that. Each clip's verdict
+        # folds into the one: a failure anywhere fails the case, and
+        # every problem and measurement carries its clip's name.
+        sheets = result.get("sheets") or {}
+        frames_meta = result.get("frames") or {}
+        clip_of = {rel: clip for clip, rel in sheets.items()}
+        folded = None
+        for rel, path in zip(outs, kept):
+            clip = clip_of.get(rel)
+            spec = frames_meta.get(clip) if clip else None
+            judged = verdicts.judge_sheet(
+                path, spec=spec, frames=int((spec or {}).get("count") or 0))
+            name = clip or path.name
+            judged["problems"] = [f"{name}: {p}" for p in judged["problems"]]
+            judged["measurements"] = {f"{name}_{k}": v
+                                       for k, v in judged["measurements"].items()}
+            if folded is None:
+                folded = judged
+                continue
+            folded["problems"].extend(judged["problems"])
+            folded["measurements"].update(judged["measurements"])
+            folded["notProven"] = list(dict.fromkeys(
+                folded["notProven"] + judged["notProven"]))
+            if judged["verdict"] == "fail":
+                folded["verdict"] = "fail"
+            elif folded["verdict"] != "fail" and judged["verdict"] != "pass":
+                folded["verdict"] = judged["verdict"]
+        if folded is None:
+            return _fail("the action saved no sheet"), kept
+        return folded, kept
     # The programmatic picture operations: each is judged on its own
     # effect, against the known input the runner seeded (see cases.py).
     expect = case.run.get("expect") or {}

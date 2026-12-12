@@ -2225,6 +2225,13 @@ def _action_case(decl: dict, case_id: str | None = None,
              # sheet judge reads it against the strip spec the handler
              # records, not as a plain picture (issue #460).
              "flatanim": "downsheet",
+             # The sheet action's kept product is the packed sheet
+             # itself, one per approved clip: the same sheet judge
+             # reads each against the per-clip spec the handler
+             # records, under its own judge kind — "downsheet" names
+             # flatanim's strip, and the two actions' cases stay
+             # distinct in every judge-keyed surface (issue #1074).
+             "sheet": "sheet",
              "sound": "audio"}.get(action, "picture")
     # Declared inputs: an argument fed from a fixture, or from a saved
     # workflow file ("workflow:<id>", resolved to its file here so the
