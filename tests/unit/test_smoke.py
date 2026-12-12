@@ -3713,6 +3713,9 @@ def _load_fingerprint_records(records_dir):
     in concurrent branches against the same base, each taking the
     next seq) ordered by pin — disjoint ties commute, and the chain
     check in _fold_fingerprint_records is the arbiter of the rest.
+    The pins are a deliberate lock (issue #859): a fingerprint move
+    must land as a recorded decision in smoke_fingerprints/, never
+    as a silent re-record — see that directory's README.
     The pins these records carry are the ledger's memory, so a
     malformed record is refused in plain words, naming its file —
     never read as a pin. Structural checks only; the chain between
