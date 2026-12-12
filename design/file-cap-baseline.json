@@ -1,5 +1,9 @@
 [
   {
+    "path": "depthdriver/audio_ingest.py",
+    "bytes": 20965
+  },
+  {
     "path": "depthdriver/bench/runner.py",
     "bytes": 15131
   },
@@ -13,7 +17,7 @@
   },
   {
     "path": "depthdriver/cli/main.py",
-    "bytes": 44478
+    "bytes": 44583
   },
   {
     "path": "depthdriver/clip/cli.py",
@@ -25,7 +29,7 @@
   },
   {
     "path": "depthdriver/comfy/client.py",
-    "bytes": 19881
+    "bytes": 19681
   },
   {
     "path": "depthdriver/comfy/workflows.py",
@@ -49,7 +53,7 @@
   },
   {
     "path": "depthdriver/core/chain.py",
-    "bytes": 25641
+    "bytes": 25534
   },
   {
     "path": "depthdriver/core/flow.py",
@@ -85,7 +89,7 @@
   },
   {
     "path": "depthdriver/data/refs.py",
-    "bytes": 135796
+    "bytes": 135464
   },
   {
     "path": "depthdriver/drivers/animate.py",
@@ -105,7 +109,7 @@
   },
   {
     "path": "depthdriver/drivers/proportion.py",
-    "bytes": 48320
+    "bytes": 47895
   },
   {
     "path": "depthdriver/drivers/ref_fill.py",
@@ -125,7 +129,7 @@
   },
   {
     "path": "depthdriver/glyphs.py",
-    "bytes": 25419
+    "bytes": 25236
   },
   {
     "path": "depthdriver/godot/trial.py",
@@ -149,7 +153,7 @@
   },
   {
     "path": "depthdriver/imaging/color.py",
-    "bytes": 10217
+    "bytes": 10095
   },
   {
     "path": "depthdriver/imaging/colourgate.py",
@@ -158,10 +162,6 @@
   {
     "path": "depthdriver/imaging/compare.py",
     "bytes": 16037
-  },
-  {
-    "path": "depthdriver/imaging/crop.py",
-    "bytes": 10147
   },
   {
     "path": "depthdriver/imaging/facereg.py",
@@ -253,7 +253,7 @@
   },
   {
     "path": "depthdriver/mcp/server.py",
-    "bytes": 128884
+    "bytes": 133686
   },
   {
     "path": "depthdriver/mesh/corroborate.py",
@@ -301,7 +301,7 @@
   },
   {
     "path": "depthdriver/smoke/cases.py",
-    "bytes": 101014
+    "bytes": 102519
   },
   {
     "path": "depthdriver/smoke/cli.py",
@@ -366,7 +366,7 @@
   },
   {
     "path": "depthdriver/studio/fastapi_server.py",
-    "bytes": 32979
+    "bytes": 32802
   },
   {
     "path": "depthdriver/studio/hardware.py",
@@ -394,7 +394,7 @@
   },
   {
     "path": "tools/build_pages_demo.py",
-    "bytes": 16806
+    "bytes": 16917
   },
   {
     "path": "tools/build_showcase.py",
@@ -442,6 +442,6 @@
   },
   {
     "path": "tools/verb_registration.py",
-    "bytes": 21123
+    "bytes": 22938
   }
 ]
