@@ -147,8 +147,7 @@ class CasePartTests(unittest.TestCase):
         never saw, and the same checkout derived two identities.
         The review closure had the same disease in milder form —
         a PIL resampling constant and sys.platform itself."""
-        from depthdriver.smoke import verdicts
-        for judge in verdicts.JUDGES:
+        for judge in judgeid.known_judges():
             for key in judgeid.machine_sources(judge):
                 self.assertTrue(key.startswith("depthdriver."), (judge, key))
         for key in judgeid.review_sources():
