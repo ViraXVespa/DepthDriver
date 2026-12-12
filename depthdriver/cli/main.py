@@ -1,4 +1,4 @@
-"""The `dd` command: init, check, doctor, profiles, studio, build-list, status, run, img, version."""
+"""The `dd` command: init, check, doctor, migrate, profiles, studio, build-list, status, run, keyset, img, clip, mesh, ops, data, mcp, scenarios, smoke, bench, sizes, golden, ingest, video, glyphs, godot, setup, telemetry, version."""
 from __future__ import annotations
 
 import argparse

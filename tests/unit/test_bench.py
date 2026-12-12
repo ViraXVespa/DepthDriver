@@ -41,6 +41,16 @@ class SuiteTests(unittest.TestCase):
         self.assertNotEqual(a, b)
         self.assertEqual(a, suite.fingerprint(setups, suite.TASKS, suite.SEEDS))
 
+    def test_fingerprint_moves_with_the_tune_reviewer_and_checklist(self):
+        setups = [s for s in suite.derive_setups() if not s.excluded][:1]
+        base = suite.fingerprint(setups, suite.TASKS, suite.SEEDS)
+        self.assertIsNotNone(suite.tune_reviewer())
+        with mock.patch.object(suite, "tune_reviewer", return_value="other-review"):
+            self.assertNotEqual(suite.fingerprint(setups, suite.TASKS, suite.SEEDS), base)
+        with mock.patch.object(suite, "tune_checks", return_value={"roles": {}}):
+            self.assertNotEqual(suite.fingerprint(setups, suite.TASKS, suite.SEEDS), base)
+        self.assertEqual(base, suite.fingerprint(setups, suite.TASKS, suite.SEEDS))
+
     def test_tune_fixtures(self):
         doc = suite.tune_checks()
         role = doc["roles"][suite.TUNE_ROLE]
