@@ -49,7 +49,11 @@ def cmd_bench(a) -> int:
             print(f"  {s.id:<22} {s.describe()}")
         return 0
     if a.report:
-        doc = store_mod.load()
+        try:
+            doc = store_mod.load()
+        except ValueError as exc:
+            print(exc)
+            return 2
         batch = store_mod.latest(doc)
         if batch is None:
             print("No benchmark batch has been run on this machine yet — `dd bench` runs one.")
@@ -77,6 +81,11 @@ def cmd_bench(a) -> int:
                                  wait_s=0 if a.no_wait else a.wait)
     except runner.BenchError as exc:
         print(f"bench: {exc}")
+        return 2
+    except ValueError as exc:
+        # A store that will not load raises ValueError from record(), after
+        # the batch has run. That is bad input, exit 2, not a traceback.
+        print(exc)
         return 2
     print(f"\nBenchmark batch {batch['id']} recorded: {store_mod.store_path()}")
     print(report_mod.render_text(batch))
