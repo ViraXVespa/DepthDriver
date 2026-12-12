@@ -183,13 +183,37 @@ def recipe_size(recipe: dict | None) -> tuple[int, int] | None:
     return (w, h)
 
 
+# What a step makes, when the word a caller asks with names the artifact
+# rather than a workflow kind — and the workflow kind that makes it in
+# one run. The animation step's own word is "clip" (its action makes
+# clips), and asking the run for a "clip" packet used to fail with
+# "no workflow None for clip": the pick found nothing, and the refusal
+# named the nothing (issue #1022).
+_MAKES_TO_WORKFLOW_KIND = {"clip": "video", "sound": "audio", "picture": "still"}
+
+
+def _no_workflow_words(kind: str) -> str:
+    """Why no workflow could be picked for `kind`, in plain words."""
+    if kind in _MAKES_TO_WORKFLOW_KIND:
+        workflow_kind = _MAKES_TO_WORKFLOW_KIND[kind]
+        return (f"no workflow for {kind!r}: {kind!r} is what a step makes, not a workflow kind — "
+                f"{kind}s are made by {workflow_kind!r} workflows, so ask for kind {workflow_kind!r}")
+    if kind not in profiles.KINDS:
+        return (f"no workflow for {kind!r}: {kind!r} is not a workflow kind "
+                f"(the workflow kinds are {', '.join(profiles.KINDS)})")
+    return (f"no workflow for {kind!r}: the game, the active profile and the catalog "
+            f"all name no {kind} workflow to run")
+
+
 def choose(game, kind: str, *, workflow: str | None = None, recipe_model: str | None = None, host: dict | None = None) -> dict:
     wid = workflow or recipe_model
     if not wid:
         wid, _by = profiles.pick(kind, game.models, profiles.active(host or {}))
     w = catalog.workflow(str(wid)) if wid else None
     if w is None:
-        raise RunError(f"no workflow {wid!r} for {kind}")
+        if wid:
+            raise RunError(f"no workflow {wid!r} for {kind}")
+        raise RunError(_no_workflow_words(kind))
     if workflow is None and recipe_model is None and w["kind"] != kind and not (kind == "still" and w["kind"] == "multi-ref-still"):
         raise RunError(f"{w['id']} is a {w['kind']} workflow, not {kind}")
     if not w.get("file") or not (shared("workflows") / w["file"]).is_file():
