@@ -2391,15 +2391,6 @@ def _latest_fill(doc: dict, family: str, slot: str) -> dict | None:
     return found
 
 
-def _proposed_fill(doc: dict, family: str, slot: str) -> dict | None:
-    found = None
-    for fill in _refs_of(doc).get("fills") or []:
-        if (isinstance(fill, dict) and fill.get("family") == family
-                and fill.get("slot") == slot and fill.get("state") == "proposed"):
-            found = fill
-    return found
-
-
 def auto_accept_families(game: Game) -> tuple[set[str], list[str]]:
     """The families whose clean-passed fills may join the pool without
     waiting for the user's word: the game's `[refs] auto_accept` list in

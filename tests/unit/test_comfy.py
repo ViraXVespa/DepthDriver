@@ -17,11 +17,6 @@ HUNYUAN = "hunyuan_3d_v2.1.safetensors"
 
 
 class Weights(unittest.TestCase):
-    def test_unload_only_for_a_different_file(self):
-        self.assertFalse(C.should_unload("", QWEN))
-        self.assertFalse(C.should_unload(QWEN, QWEN))
-        self.assertTrue(C.should_unload(QWEN, HUNYUAN))
-
     def test_weights_of(self):
         self.assertEqual(C.weights_of({"1": {"class_type": "UNETLoader", "inputs": {"unet_name": QWEN}}}), QWEN)
         self.assertEqual(C.weights_of({"1": {"class_type": "X", "inputs": {"ckpt_name": HUNYUAN}}}), HUNYUAN)

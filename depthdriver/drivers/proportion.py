@@ -725,17 +725,6 @@ def measure_image(path: Path, gates: dict, *, view: str | None = None) -> dict:
     return measure_mask(mask, w, h, gates, view=view)
 
 
-def mismatches(left: dict, right: dict, deltas: dict) -> bool:
-    """True when two views of the same class drifted on a measure this asset compares."""
-    if left.get("view") != right.get("view"):
-        return False
-    for key, limit in deltas.items():
-        field = _RATIO[key]["field"]
-        if abs(float(left.get(field, 0)) - float(right.get(field, 0))) > float(limit):
-            return True
-    return False
-
-
 def with_reference(
     wip: Path, subject_id: str, measure: dict, deltas: dict, *, gates: dict | None = None,
 ) -> dict:

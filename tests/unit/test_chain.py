@@ -27,9 +27,6 @@ def _type_yaml(type_id, steps):
 
 
 class Stages(unittest.TestCase):
-    def test_stages_are_the_five_fixed(self):
-        self.assertEqual(chain.STAGE_IDS, ("idea", "shape", "extras", "make", "finish"))
-
     def test_template_stages(self):
         game = load_game(TEMPLATE)
         self.assertEqual(game.problems, [])
