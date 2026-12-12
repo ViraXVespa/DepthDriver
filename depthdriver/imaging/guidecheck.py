@@ -262,12 +262,20 @@ def check_guide(guide: Image.Image, frame: Image.Image, *,
             "notProven": not_proven(GUIDE_CHECK_NOT_PROVEN)}
 
 
+def _overlap(result: dict) -> float:
+    """The silhouette overlap a drawing was scored, or below every real
+    score when the check had nothing to fit (an empty picture has no iou)."""
+    iou = result.get("iou")
+    return float(iou) if isinstance(iou, (int, float)) else -1.0
+
+
 def better_of(guide: Image.Image, first: Image.Image, second: Image.Image, **kw) -> tuple[int, dict, dict]:
     """Two drawings of the same guide: which one to keep. Returns
     (index of the better drawing, its result, the other result). The worse
-    drawing is discarded, never blended or warped into the better one."""
+    drawing is discarded, never blended or warped into the better one.
+    A picture with no silhouette loses to any drawing that was scored."""
     a = check_guide(guide, first, **kw)
     b = check_guide(guide, second, **kw)
-    if b["iou"] > a["iou"]:
+    if _overlap(b) > _overlap(a):
         return 1, b, a
     return 0, a, b
