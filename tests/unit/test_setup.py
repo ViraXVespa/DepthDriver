@@ -234,6 +234,49 @@ class PlanFiles(unittest.TestCase):
         self.assertEqual(row["source_conflicts"], [])
         self.assertEqual(set(row["workflows"]), {"qwen-int8", "qwen-int8-edit"})
 
+    def test_qwen3vl_encoder_agrees_across_vl_and_image_workflows(self):
+        # #1498: qwen3vl_8b_int8_convrot.safetensors is one file published
+        # in two repos — Comfy-Org hosts the identical blob (same sha256,
+        # same size) at the same path in Qwen3-VL and in Qwen-Image-2.1,
+        # which republishes the encoder so the image workflows fetch
+        # everything from one repo. The catalog records that one source —
+        # Comfy-Org/Qwen-Image-2.1, as the seven Qwen Image workflows
+        # already did — on every workflow listing the file, qwen3-vl-int8
+        # included, so a plan mixing the two names no source conflict.
+        for ids in (["qwen3-vl-int8", "qwen-int8"], ["qwen-int8", "qwen3-vl-int8"]):
+            rows = {r["file"]: r for r in core.plan_files(ids, self.models)}
+            row = rows["qwen3vl_8b_int8_convrot.safetensors"]
+            self.assertEqual(row["source"]["repo"], "Comfy-Org/Qwen-Image-2.1", ids)
+            self.assertEqual(row["source"]["page"],
+                             "https://huggingface.co/Comfy-Org/Qwen-Image-2.1", ids)
+            self.assertEqual(row["source_conflicts"], [], ids)
+            self.assertEqual(set(row["workflows"]), {"qwen3-vl-int8", "qwen-int8"}, ids)
+
+    def test_one_publication_is_never_recorded_from_two_repos(self):
+        # #1498, the catalog-wide rule the case above is one instance of:
+        # two recorded sources for one file that agree on path, size,
+        # license and gated describe the same publication — they may not
+        # name different repos (or pages), or every plan mixing their
+        # workflows reports a source conflict over the same bytes.
+        # Genuinely different publications (flux2-vae: another path,
+        # license and gate) stay a real, nameable choice.
+        recorded = {}
+        for w in catalog.workflows():
+            sources = (w.get("models") or {}).get("download") or {}
+            for fname, src in sources.items():
+                entries = recorded.setdefault(fname, [])
+                if src not in entries:
+                    entries.append(src)
+        for fname, entries in sorted(recorded.items()):
+            for a in entries:
+                for b in entries:
+                    same_publication = all(
+                        a.get(k) == b.get(k)
+                        for k in ("path", "size", "license", "gated"))
+                    if same_publication:
+                        self.assertEqual(a["repo"], b["repo"], fname)
+                        self.assertEqual(a["page"], b["page"], fname)
+
     def test_differing_sources_are_a_named_conflict(self):
         # #1360: flux2-vae.safetensors is recorded from two repos under two
         # licenses — Comfy-Org/Flux-2-Klein-4B (Apache-2.0, not gated) by the
