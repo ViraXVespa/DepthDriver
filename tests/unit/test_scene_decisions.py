@@ -27,9 +27,8 @@ from depthdriver.data import (check_value, dialog_decisions, dialog_problems,
 from depthdriver.data.progression import progression_problems
 from depthdriver.data import write_data_export
 from depthdriver.config.schema import validate as validate_schema
-from tests.helpers import REPO, cleanup, fresh_game
+from tests.helpers import RootCase, cleanup, template_game
 
-TEMPLATE = REPO / "depthdriver" / "templates" / "game"
 
 PANELS = [
     {"id": "bins", "description": "A figure crouched by the refuse bins at dawn.",
@@ -59,17 +58,6 @@ OPTIONS = [
 SCRIPT = {"beats": BEATS, "decisions": DECISIONS, "options": OPTIONS}
 
 
-def template_game(backend: str = "sqlite"):
-    """A fresh copy of the shipped template game on the given backend."""
-    root = fresh_game(TEMPLATE)
-    cfg = root / "depthdriver.toml"
-    text = cfg.read_text(encoding="utf-8").replace("{name}", "Scene decisions")
-    if backend != "sqlite":
-        text = text.replace('backend = "sqlite"', f'backend = "{backend}"')
-    cfg.write_text(text, encoding="utf-8")
-    return root
-
-
 def filled_store(root, script=None) -> Store:
     """A store holding one story scene with an authored script, its
     speaker, and the icon subject its option names."""
@@ -90,13 +78,10 @@ def script_field(game, key):
     return next(f for f in step["fields"] if f.get("key") == key)
 
 
-class TemplateShape(unittest.TestCase):
+class TemplateShape(RootCase):
     def setUp(self):
-        self.root = template_game()
+        self.root = template_game("Scene decisions")
         self.game = load_game(self.root)
-
-    def tearDown(self):
-        cleanup(self.root)
 
     def test_template_loads_clean(self):
         self.assertEqual(self.game.problems, [])
@@ -133,15 +118,12 @@ class TemplateShape(unittest.TestCase):
         self.assertEqual(by_key["when"]["kind"], "text")
 
 
-class WriteTime(unittest.TestCase):
+class WriteTime(RootCase):
     """The table machinery's own refusals, against the shipped columns."""
 
     def setUp(self):
-        self.root = template_game()
+        self.root = template_game("Scene decisions")
         self.game = load_game(self.root)
-
-    def tearDown(self):
-        cleanup(self.root)
 
     def test_well_formed_rows_pass(self):
         check_value(script_field(self.game, "decisions"), DECISIONS, "decisions")
@@ -159,15 +141,12 @@ class WriteTime(unittest.TestCase):
             check_value(script_field(self.game, "beats"), bad, "beats")
 
 
-class Validation(unittest.TestCase):
+class Validation(RootCase):
     """dialog_problems over a scene's script: the dialog list widened,
     plus the scene rules over the beats."""
 
     def setUp(self):
-        self.root = template_game()
-
-    def tearDown(self):
-        cleanup(self.root)
+        self.root = template_game("Scene decisions")
 
     def problems(self, script):
         return dialog_problems(filled_store(self.root, script))
@@ -315,7 +294,7 @@ class RoundTrip(unittest.TestCase):
     decision index reads the scene's tables."""
 
     def check_backend(self, backend):
-        root = template_game(backend)
+        root = template_game("Scene decisions", backend)
         try:
             store = filled_store(root)
             doc = store.load("caught-at-the-bins")
@@ -343,17 +322,14 @@ conditions:
 """
 
 
-class PickedLeaf(unittest.TestCase):
+class PickedLeaf(RootCase):
     """A picked leaf naming a scene subject resolves through the same
     index as a dialog pick — one leaf, no second dialect."""
 
     def setUp(self):
-        self.root = template_game()
+        self.root = template_game("Scene decisions")
         self.store = filled_store(self.root)
         self.rewrite(PICKED_PROGRESSION)
-
-    def tearDown(self):
-        cleanup(self.root)
 
     def rewrite(self, text):
         (self.root / "depthdriver" / "progression.yaml").write_text(text, encoding="utf-8")
@@ -393,7 +369,7 @@ class ExportPins(unittest.TestCase):
     script without them. No lifted key is added for the tables."""
 
     def run_export(self, backend, script=None):
-        root = template_game(backend)
+        root = template_game("Scene decisions", backend)
         try:
             store = filled_store(root, script)
             return store.export("caught-at-the-bins")
@@ -426,7 +402,7 @@ class ExportPins(unittest.TestCase):
     def test_data_export_shape_unchanged(self):
         # data.json carries facets, links, pair records and the progression
         # definitions: the tables ride the subject document, not a new key.
-        root = template_game()
+        root = template_game("Scene decisions")
         try:
             store = filled_store(root)
             doc = export_data(store)

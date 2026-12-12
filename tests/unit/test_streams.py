@@ -19,7 +19,7 @@ from depthdriver.core.store import Layout, ProjectedRecord, Store
 from depthdriver.data import add_link, get, load_streams, project_record, set_field
 from depthdriver.mcp.server import serve
 from depthdriver.studio.backend import Backend
-from tests.helpers import REPO, cleanup, fresh_game
+from tests.helpers import GameCase, LoadedGameCase, cleanup, fresh_game, template_game
 
 STREAMS = """schema: dd.streams/1
 streams:
@@ -48,9 +48,9 @@ def write_streams(root, text):
     (root / "depthdriver" / "streams.yaml").write_text(text, encoding="utf-8")
 
 
-class StreamsCase(unittest.TestCase):
+class StreamsCase(GameCase):
     def setUp(self):
-        self.root = fresh_game()
+        super().setUp()
         write_streams(self.root, STREAMS)
         self.game = load_game(self.root)
         self.store = Store(self.game, Layout.real(self.game))
@@ -73,9 +73,6 @@ class StreamsCase(unittest.TestCase):
         doc["prompts"]["detail"] = "a green blob"
         self.store.save(doc, propagate=False)
 
-    def tearDown(self):
-        cleanup(self.root)
-
 
 class Loader(StreamsCase):
     def test_loads_the_declared_map(self):
@@ -94,14 +91,7 @@ class Loader(StreamsCase):
             cleanup(root)
 
 
-class LoaderRefusals(unittest.TestCase):
-    def setUp(self):
-        self.root = fresh_game()
-        self.game = load_game(self.root)
-
-    def tearDown(self):
-        cleanup(self.root)
-
+class LoaderRefusals(LoadedGameCase):
     def refuse(self, text, pattern):
         write_streams(self.root, text)
         with self.assertRaisesRegex(ValueError, pattern):
@@ -237,15 +227,12 @@ class Projection(StreamsCase):
         self.assertEqual(self.store.load("hero"), before)
 
 
-class NoStreamsGame(unittest.TestCase):
+class NoStreamsGame(GameCase):
     def setUp(self):
-        self.root = fresh_game()
+        super().setUp()
         self.game = load_game(self.root)
         self.store = Store(self.game, Layout.real(self.game))
         self.store.create("hero", "Hero", "hero")
-
-    def tearDown(self):
-        cleanup(self.root)
 
     def test_any_exclusion_refuses_in_plain_words(self):
         with self.assertRaisesRegex(ValueError, "declares no streams"):
@@ -329,17 +316,8 @@ class StarterStreams(unittest.TestCase):
     lore lives in its text step beside its facet, and relations is the
     links under `all`."""
 
-    TEMPLATE = REPO / "depthdriver" / "templates" / "game"
-
-    def template_game(self):
-        root = fresh_game(self.TEMPLATE)
-        cfg = root / "depthdriver.toml"
-        cfg.write_text(cfg.read_text(encoding="utf-8").replace("{name}", "T"),
-                       encoding="utf-8")
-        return root
-
     def test_the_starter_declares_the_example_streams(self):
-        root = self.template_game()
+        root = template_game("T")
         try:
             doc = load_streams(load_game(root))
             self.assertEqual([s["id"] for s in doc["streams"]],
@@ -358,7 +336,7 @@ class StarterStreams(unittest.TestCase):
             cleanup(root)
 
     def test_a_fresh_starter_checks_clean_with_the_example(self):
-        root = self.template_game()
+        root = template_game("T")
         try:
             result = run_check(load_game(root))
             self.assertTrue(result["ok"], result["problems"])
@@ -366,7 +344,7 @@ class StarterStreams(unittest.TestCase):
             cleanup(root)
 
     def test_the_example_projects_on_the_shipped_types(self):
-        root = self.template_game()
+        root = template_game("T")
         try:
             game = load_game(root)
             store = Store(game, Layout.real(game))

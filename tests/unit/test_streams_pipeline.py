@@ -22,7 +22,7 @@ from depthdriver.data import add_link, set_field, tag_pool
 from depthdriver.drivers import run as R
 from depthdriver.smoke.runner import _request_from_plan, _request_from_result
 from depthdriver.studio.backend import ApiError, Backend
-from tests.helpers import cleanup, fresh_game
+from tests.helpers import GameCase, cleanup, fresh_game
 from tests.unit.test_streams import STREAMS, write_streams
 
 RECIPE = ("schema: dd.recipe/1\nrole: isolated\n"
@@ -30,9 +30,9 @@ RECIPE = ("schema: dd.recipe/1\nrole: isolated\n"
           "negative: extra coins\nmodel: null\n")
 
 
-class PipelineCase(unittest.TestCase):
+class PipelineCase(GameCase):
     def setUp(self):
-        self.root = fresh_game()
+        super().setUp()
         write_streams(self.root, STREAMS)
         (self.root / "depthdriver/recipes/coin/art.yaml").write_text(RECIPE, encoding="utf-8")
         self.game = load_game(self.root)
@@ -42,9 +42,6 @@ class PipelineCase(unittest.TestCase):
         set_field(self.store, "coin", "gold", "tags", ["shiny"])
         set_field(self.store, "hero", "hero", "tags", ["brave"])
         add_link(self.store, "hero", "hero", "carries", "coin/gold")
-
-    def tearDown(self):
-        cleanup(self.root)
 
     def plan(self, **kw):
         return R.plan(self.game, "still", type_id="coin", step="art",

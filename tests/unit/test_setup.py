@@ -1,3 +1,4 @@
+from tests.helpers import TempDirCase
 """``dd setup``: hardware poll, the ±2 GB profile rule, download plans, gated
 files, and the host-file writer. Everything is faked — no GPU, no network,
 no real downloads (the fake fetch writes sparse files of the recorded size).
@@ -100,14 +101,11 @@ class Assess(unittest.TestCase):
         self.assertIsNone(v["auto"])
 
 
-class PlanFiles(unittest.TestCase):
+class PlanFiles(TempDirCase):
     def setUp(self):
-        self.tmp = tempfile.TemporaryDirectory()
-        self.models = Path(self.tmp.name) / "models"
+        super().setUp()
+        self.models = Path(self.td.name) / "models"
         self.models.mkdir()
-
-    def tearDown(self):
-        self.tmp.cleanup()
 
     def test_klein_files_missing_then_ready(self):
         rows = core.plan_files(["klein-base-4b"], self.models)
