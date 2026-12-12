@@ -19,6 +19,7 @@ from depthdriver.core import catalog, chain
 from depthdriver.core.notproven import CHECK_NOT_PROVEN, not_proven
 from depthdriver.core.status import Status
 from depthdriver.core.store import Layout, Store
+from depthdriver.core.subjectschema import subject_schema_problems
 from depthdriver.data import (dialog_problems, export_problems, find_mirrored_links,
                               image_field_problems, known_relations, load_relations,
                               load_streams, ref_pool_notes, ref_pool_problems,
@@ -69,30 +70,6 @@ def subject_chain_problems(store: Store) -> list[str]:
             continue
         for p in chain.validate_subject_chain(store.game, doc["type"], edits):
             out.append(f"{doc['type']}/{doc['id']}: {p}")
-    return out
-
-
-def subject_schema_problems(store: Store) -> list[str]:
-    """Every subject record against the published subject schema
-    (schemas/subject.schema.json). `Store.validate()` is the write path's
-    law and it is game-aware — it knows the game's types, facets and
-    steps — but the published schema is the shape exports and external
-    consumers trust, and until this sweep nothing validated a record
-    against it: the two could drift apart silently (#927). Records are
-    read as written, so a record that breaks the published shape is
-    named here even though it loads. The schema is the structural
-    floor, not the whole law: a blank name, an empty link rel or an
-    undeclared type stays `Store.validate()`'s to refuse, and this
-    sweep does not repeat those."""
-    out: list[str] = []
-    for entry in store.list_subjects():
-        try:
-            doc = store.load_raw(entry["id"])
-        except (ValueError, OSError):
-            continue
-        where = f"{doc.get('type') or entry.get('type')}/{doc.get('id') or entry['id']}"
-        for p in validate(doc, "subject", where):
-            out.append(p)
     return out
 
 
