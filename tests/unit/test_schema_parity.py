@@ -100,6 +100,20 @@ class BenchSizesParity(unittest.TestCase):
                          ["id", "at", "fingerprint", "seeds", "setups"])
         self.assertEqual(sizes["required"],
                          ["id", "at", "fingerprint", "seeds", "pairs", "results"])
+class LoraParity(unittest.TestCase):
+    """#1409: the LoRA entry shape lives once in config.schema.json's
+    $defs (both config sites $ref it) and once in style.schema.json's
+    loras; the two files' copies are pinned identical."""
+
+    def test_config_defs_match_style_loras(self):
+        self.assertEqual(schema("config")["$defs"]["loras"],
+                         schema("style")["properties"]["loras"])
+
+    def test_both_config_sites_ref_the_defs(self):
+        style = schema("config")["properties"]["style"]["properties"]
+        self.assertEqual(style["loras"], {"$ref": "#/$defs/loras"})
+        types = style["types"]["additionalProperties"]["properties"]
+        self.assertEqual(types["loras"], {"$ref": "#/$defs/loras"})
 
 
 if __name__ == "__main__":

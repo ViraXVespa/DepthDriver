@@ -199,8 +199,10 @@
             "type": "boolean"
           },
           "kind": {
+            "description": "list: a list of words. object: a set of fields. Absent means object, which is what the store builds and what the studio shows.",
             "enum": [
-              "list"
+              "list",
+              "object"
             ]
           },
           "fields": {
