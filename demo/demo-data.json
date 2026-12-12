@@ -10153,7 +10153,14 @@
         },
         "template_of": null,
         "type": "coin",
-        "updated": "2026-12-06T00:00"
+        "updated": "2026-12-06T00:00",
+        "voice": {
+          "design_changes": [],
+          "profile": null,
+          "profile_history": [],
+          "ref_rules": [],
+          "refs": []
+        }
       },
       "subject_of": []
     },
@@ -11965,7 +11972,14 @@
         },
         "template_of": null,
         "type": "hero",
-        "updated": "2026-12-06T00:00"
+        "updated": "2026-12-06T00:00",
+        "voice": {
+          "design_changes": [],
+          "profile": null,
+          "profile_history": [],
+          "ref_rules": [],
+          "refs": []
+        }
       },
       "subject_of": []
     },
@@ -13367,7 +13381,14 @@
         },
         "template_of": null,
         "type": "lore",
-        "updated": "2026-12-06T00:00"
+        "updated": "2026-12-06T00:00",
+        "voice": {
+          "design_changes": [],
+          "profile": null,
+          "profile_history": [],
+          "ref_rules": [],
+          "refs": []
+        }
       },
       "subject_of": []
     },
@@ -15065,7 +15086,14 @@
         },
         "template_of": null,
         "type": "slime",
-        "updated": "2026-12-06T00:00"
+        "updated": "2026-12-06T00:00",
+        "voice": {
+          "design_changes": [],
+          "profile": null,
+          "profile_history": [],
+          "ref_rules": [],
+          "refs": []
+        }
       },
       "subject_of": []
     }

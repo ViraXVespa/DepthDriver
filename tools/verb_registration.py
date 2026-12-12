@@ -90,6 +90,9 @@ HELPER_FUNCTIONS = {
 _STUDIO_REFS = ("the studio serves reference-pool work through its own "
                 "/subjects/<id>/refs routes (the References door), a "
                 "studio-shaped surface; no /data route registers this verb")
+_STUDIO_VOICE = ("the studio has no subject-voice surface; the voice "
+                 "block is served by the CLI and the MCP tools, and no "
+                 "/data route registers this verb")
 _STUDIO_NONE = "no studio page calls this verb; no /data route registers it"
 
 # (verb, surface it is absent from) -> why the absence is deliberate.
@@ -256,6 +259,10 @@ EXEMPTIONS: dict[tuple[str, str], str] = {
         "refs_ingest", "refs_rules", "refs_rule_add", "refs_rule_remove",
         "refs_associations", "refs_fill", "refs_fills", "refs_fill_approve",
         "refs_fill_reject")},
+    **{(verb, "studio"): _STUDIO_VOICE for verb in (
+        "voice", "voice_add", "voice_profile", "voice_confirm",
+        "voice_recast", "voice_rules", "voice_rule_add",
+        "voice_rule_remove")},
 }
 
 
