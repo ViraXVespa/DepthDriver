@@ -301,7 +301,7 @@
   },
   {
     "path": "depthdriver/smoke/cases.py",
-    "bytes": 169712
+    "bytes": 178727
   },
   {
     "path": "depthdriver/smoke/cli.py",
@@ -309,7 +309,7 @@
   },
   {
     "path": "depthdriver/smoke/coverage.py",
-    "bytes": 38953
+    "bytes": 39315
   },
   {
     "path": "depthdriver/smoke/fixtures.py",
@@ -321,7 +321,7 @@
   },
   {
     "path": "depthdriver/smoke/judgeid.py",
-    "bytes": 23292
+    "bytes": 33063
   },
   {
     "path": "depthdriver/smoke/ledger.py",

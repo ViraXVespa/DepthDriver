@@ -15084,6 +15084,23 @@
         "label": "Make the animation",
         "notes": [],
         "person_fail": null,
+        "proof": {
+          "machine": [
+            "the picture exists and decodes",
+            "its size is the size the case asked for",
+            "it is not blank",
+            "it is not one flat colour"
+          ],
+          "review": [
+            "the object the prompt names",
+            "its colour and material",
+            "the count",
+            "the setting"
+          ],
+          "unproven": [
+            "whether the model made it well \u2014 quality, not sanity"
+          ]
+        },
         "proof_failed": false,
         "purpose": "This case proves animate renders the walk clip of the block mannequin \u2014 the plain clay figure a subject without a posed model is animated with \u2014 for every facing. It is wrong when a facing's figure breaks, changes between frames, or a facing is missing.",
         "review": null,
@@ -15104,6 +15121,21 @@
         "label": "Build the 3D body",
         "notes": [],
         "person_fail": null,
+        "proof": {
+          "machine": [
+            "the mesh file exists and parses",
+            "its size matches the dimensions the case declared",
+            "its faces are clean \u2014 no non-manifold edges, no degenerate or self-intersecting faces",
+            "where the case asks for one body, the triangles form one connected piece"
+          ],
+          "review": [
+            "the body's shape and form, as the clay renders show it"
+          ],
+          "unproven": [
+            "the texture, colour and fine surface detail \u2014 the review sees untextured clay",
+            "whether the mesh is fit to rig and use"
+          ]
+        },
         "proof_failed": false,
         "purpose": "This case proves the body action builds a three-dimensional body from an approved front picture, on the character type, under the proportion gates the case itself declares. It is wrong when the build falls outside the declared bands, or the mesh keep rules drop or double the body.",
         "review": null,
@@ -15124,6 +15156,15 @@
         "label": "Correct",
         "notes": [],
         "person_fail": null,
+        "proof": {
+          "machine": [
+            "the missed check's fix reached the workflow's prompt and negative"
+          ],
+          "review": [],
+          "unproven": [
+            "whether the patched prompt makes the next generation pass"
+          ]
+        },
         "proof_failed": false,
         "purpose": "This case proves correct turns what a check missed into prompt changes: the seeded review names the starter checks' magenta miss on the isolated role, and the case holds the patched copy of the saved workflow to the gains \u2014 the flat magenta background in the prompt, the scenery words in the negative. It is wrong when either gain is missing from the patched copy.",
         "review": null,
@@ -15144,6 +15185,24 @@
         "label": "Cut into a 2D rig",
         "notes": [],
         "person_fail": null,
+        "proof": {
+          "machine": [
+            "the picture exists and decodes",
+            "its size is the size the case asked for",
+            "it is not blank",
+            "it is not one flat colour",
+            "it carries colour, not grayscale"
+          ],
+          "review": [
+            "the object the prompt names",
+            "its colour and material",
+            "the count",
+            "the setting"
+          ],
+          "unproven": [
+            "whether the model made it well \u2014 quality, not sanity"
+          ]
+        },
         "proof_failed": false,
         "purpose": "This case proves the cutout action cuts a character's approved picture into the named parts \u2014 back arm, torso, head, front arm \u2014 as full-canvas layers, completing what other parts hid, with the parts data a 2D skeleton needs. It is wrong when a named part is missing or incomplete, or the stacked layers do not make the whole character again.",
         "review": null,
@@ -15164,6 +15223,21 @@
         "label": "Change something",
         "notes": [],
         "person_fail": null,
+        "proof": {
+          "machine": [
+            "the mesh file exists and parses",
+            "its size matches the dimensions the case declared",
+            "its faces are clean \u2014 no non-manifold edges, no degenerate or self-intersecting faces",
+            "where the case asks for one body, the triangles form one connected piece"
+          ],
+          "review": [
+            "the body's shape and form, as the clay renders show it"
+          ],
+          "unproven": [
+            "the texture, colour and fine surface detail \u2014 the review sees untextured clay",
+            "whether the mesh is fit to rig and use"
+          ]
+        },
         "proof_failed": false,
         "purpose": "This case proves edit carries a named change from a whole-body picture into a refined copy of a real kept mesh \u2014 the suite's real-mesh refine, judged by the body case's gates: the figure gains the long red cloak the ask names. It is wrong when the refine mangles the real geometry, or the refined body falls outside the gates.",
         "review": null,
@@ -15184,6 +15258,16 @@
         "label": "Send to the game",
         "notes": [],
         "person_fail": null,
+        "proof": {
+          "machine": [
+            "the send wrote the subject's document in the export shape",
+            "the areas it names are not empty \u2014 no export of nothing"
+          ],
+          "review": [],
+          "unproven": [
+            "whether the game loads and plays the exported document"
+          ]
+        },
         "proof_failed": false,
         "purpose": "This case proves export writes the subject's document for the game: the walk to the export step finishes every earlier step, which is the export's own gate, so the case runs the real send. It is wrong when the written file is missing, or does not carry the subject's approved work.",
         "review": null,
@@ -15204,6 +15288,25 @@
         "label": "Make flat frames",
         "notes": [],
         "person_fail": null,
+        "proof": {
+          "machine": [
+            "the sheet exists and decodes",
+            "it is not blank",
+            "it is not one flat colour",
+            "it carries colour, not grayscale",
+            "it carries the grid of frames the case asked for",
+            "no cell is blank and no two cells are the same frame",
+            "its colours sit inside the declared palette where one is declared"
+          ],
+          "review": [],
+          "unproven": [
+            "the object the prompt names",
+            "its colour and material",
+            "the count",
+            "the setting",
+            "whether the strip drew the subject well \u2014 that is the frames workflow case's proof; this case proves the handler's slicing, aligning and packing"
+          ]
+        },
         "proof_failed": false,
         "purpose": "This case proves the flatanim action makes a strip of frames of the named effect \u2014 a burst of glowing blue sparks, from the subject's approved picture of it \u2014 consistent from frame to frame. It is wrong when the frames disagree with each other, or the strip animates a different effect.",
         "review": null,
@@ -15224,6 +15327,16 @@
         "label": "Center and trim a picture",
         "notes": [],
         "person_fail": null,
+        "proof": {
+          "machine": [
+            "the picture sits centred on the canvas at canvas size",
+            "the subject's share of the frame is the declared share"
+          ],
+          "review": [],
+          "unproven": [
+            "whether the framed picture sits well in the game's layout"
+          ]
+        },
         "proof_failed": false,
         "purpose": "This case proves the frame operation centres a picture and trims its empty edges, writing the named output: it feeds the guide fixture. It is wrong when the figure is off-centre in the result, or the trim cuts into the figure or leaves the empty edges on.",
         "review": null,
@@ -15244,6 +15357,24 @@
         "label": "Make pictures",
         "notes": [],
         "person_fail": null,
+        "proof": {
+          "machine": [
+            "the picture exists and decodes",
+            "its size is the size the case asked for",
+            "it is not blank",
+            "it is not one flat colour",
+            "it carries colour, not grayscale"
+          ],
+          "review": [
+            "the object the prompt names",
+            "its colour and material",
+            "the count",
+            "the setting"
+          ],
+          "unproven": [
+            "whether the model made it well \u2014 quality, not sanity"
+          ]
+        },
         "proof_failed": false,
         "purpose": "This case proves the generate action, driven through a subject's recipe, produces the picture the step's description asks for: the item's red glass potion bottle with a round body and a cork stopper, named in the subject's Look so the composed prompt a run records names a concrete thing. It is wrong when the picture is a different object, or the recipe path fails to compose the ask at all.",
         "review": null,
@@ -15264,6 +15395,25 @@
         "label": "Redraw over a guide render",
         "notes": [],
         "person_fail": null,
+        "proof": {
+          "machine": [
+            "the redraw exists and decodes",
+            "it is not blank",
+            "it is not one flat colour",
+            "the figure's overlap with the guide and its centre sit inside the gates"
+          ],
+          "review": [
+            "the object the prompt names",
+            "its colour and material",
+            "the count",
+            "the setting",
+            "fidelity to the reference it was fed"
+          ],
+          "unproven": [
+            "whether the model made it well \u2014 quality, not sanity",
+            "whether the drawing's details are right beyond where its silhouette sits"
+          ]
+        },
         "proof_failed": false,
         "purpose": "This case proves the guide-redraw action redraws the guide fixture \u2014 the same guide the workflow case is judged against \u2014 and keeps the drawing that holds the guide best. It is wrong when the kept drawing's pose or proportions leave the guide.",
         "review": null,
@@ -15284,6 +15434,24 @@
         "label": "Prepare a video seed",
         "notes": [],
         "person_fail": null,
+        "proof": {
+          "machine": [
+            "the picture exists and decodes",
+            "its size is the size the case asked for",
+            "it is not blank",
+            "it is not one flat colour",
+            "it carries colour, not grayscale"
+          ],
+          "review": [
+            "the object the prompt names",
+            "its colour and material",
+            "the count",
+            "the setting"
+          ],
+          "unproven": [
+            "whether the model made it well \u2014 quality, not sanity"
+          ]
+        },
         "proof_failed": false,
         "purpose": "This case proves the i2v action prepares a video seed from the body step's approved front still \u2014 the picture and description for the walk clip \u2014 without changing the subject. It is wrong when the seed's subject or pose differs from the approved still it was prepared from.",
         "review": null,
@@ -15304,6 +15472,24 @@
         "label": "Make the inventory icon",
         "notes": [],
         "person_fail": null,
+        "proof": {
+          "machine": [
+            "the picture exists and decodes",
+            "its size is the size the case asked for",
+            "it is not blank",
+            "it is not one flat colour",
+            "it carries colour, not grayscale"
+          ],
+          "review": [
+            "the object the prompt names",
+            "its colour and material",
+            "the count",
+            "the setting"
+          ],
+          "unproven": [
+            "whether the model made it well \u2014 quality, not sanity"
+          ]
+        },
         "proof_failed": false,
         "purpose": "This case proves the icon action makes the subject's inventory icon: the red glass potion bottle, centred and readable at small size. It is wrong when the icon is unreadable at the size it will be used at, or shows a different object.",
         "review": null,
@@ -15324,6 +15510,25 @@
         "label": "Bring in outside art",
         "notes": [],
         "person_fail": null,
+        "proof": {
+          "machine": [
+            "the picture exists and decodes",
+            "its size is the size the case asked for",
+            "it is not blank",
+            "it is not one flat colour",
+            "it carries colour, not grayscale"
+          ],
+          "review": [
+            "the object the prompt names",
+            "its colour and material",
+            "the count",
+            "the setting",
+            "fidelity to the reference it was fed"
+          ],
+          "unproven": [
+            "whether the model made it well \u2014 quality, not sanity"
+          ]
+        },
         "proof_failed": false,
         "purpose": "This case proves ingest brings outside art in without redrawing it: the test card, sliced 2 by 2 and brought in as a clip, its frames landing in the clip layout behind the one registered sheet. It is wrong when the brought-in card is redrawn, moved or recoloured, or the sheet is not registered.",
         "review": null,
@@ -15344,6 +15549,23 @@
         "label": "Make reference frames",
         "notes": [],
         "person_fail": null,
+        "proof": {
+          "machine": [
+            "the picture exists and decodes",
+            "its size is the size the case asked for",
+            "it is not blank",
+            "it is not one flat colour"
+          ],
+          "review": [
+            "the object the prompt names",
+            "its colour and material",
+            "the count",
+            "the setting"
+          ],
+          "unproven": [
+            "whether the model made it well \u2014 quality, not sanity"
+          ]
+        },
         "proof_failed": false,
         "purpose": "This case proves keyframes picks the three reference frames it promises from a walk clip \u2014 the first, a middle one, and the one most different from the first \u2014 reading the clip the setup's animate run of the same name left on disk. It is wrong when a picked frame is not from that clip, or the three are not the spread named.",
         "review": null,
@@ -15364,6 +15586,17 @@
         "label": "Clean lone pixels",
         "notes": [],
         "person_fail": null,
+        "proof": {
+          "machine": [
+            "the planted strays were repainted and none is left in the output",
+            "the pixel the cleanup must keep was kept",
+            "the cleaned count is exact"
+          ],
+          "review": [],
+          "unproven": [
+            "whether the cleanup spares the right detail in real art \u2014 the case proves it on planted pixels"
+          ]
+        },
         "proof_failed": false,
         "purpose": "This case proves lone-cleanup repaints exactly the lone pixels and spares the high-contrast detail: it feeds the speckled fixture, whose planted strays and spared pixels the judge counts by name. It is wrong when a planted stray survives, or a spared detail pixel is repainted.",
         "review": null,
@@ -15384,6 +15617,16 @@
         "label": "Downscale by majority vote",
         "notes": [],
         "person_fail": null,
+        "proof": {
+          "machine": [
+            "the result keeps the source's size",
+            "no colour appears that was not in the source, and a colour in no block's majority is gone"
+          ],
+          "review": [],
+          "unproven": [
+            "whether the downscale kept the picture's look"
+          ]
+        },
         "proof_failed": false,
         "purpose": "This case proves majority-vote downscales flat art with no blended colours: each output cell takes the majority colour of its supersampled source block. It feeds the blocks fixture, and the speckle the judge expects is derived from that fixture \u2014 it is wrong when a cell takes a colour its block does not majority-hold.",
         "review": null,
@@ -15404,6 +15647,18 @@
         "label": "Make material maps",
         "notes": [],
         "person_fail": null,
+        "proof": {
+          "machine": [
+            "the set is complete \u2014 height, roughness, emissive and the lit preview",
+            "the maps match the picture's size and alpha",
+            "each map holds the picture's flat areas flat",
+            "the preview is lit"
+          ],
+          "review": [],
+          "unproven": [
+            "whether the materials feel right \u2014 the roughness, the glow"
+          ]
+        },
         "proof_failed": false,
         "purpose": "This case proves material-maps derives the normal map's companions from the picture itself \u2014 a height map, a roughness map and an emissive map \u2014 plus a lit preview of the sprite, from the guide fixture. It is wrong when a companion does not follow the picture, or the preview does not light it.",
         "review": null,
@@ -15424,6 +15679,16 @@
         "label": "Check the 3D model",
         "notes": [],
         "person_fail": null,
+        "proof": {
+          "machine": [
+            "the check's numbers are recorded \u2014 vertices, largest piece's share, piece count",
+            "the numbers agree with the pass they rode in on"
+          ],
+          "review": [],
+          "unproven": [
+            "whether the model looks like the subject it belongs to"
+          ]
+        },
         "proof_failed": false,
         "purpose": "This case proves the mesh checker judges a known-good body sound: the strip fixture \u2014 a mesh built to pass the mesh checks \u2014 fed on a step that lists no measures, so the verdict is the checker's own: one clean piece, the right height, no proportion verdict. It is wrong when the checker faults the sound mesh, or invents a proportion reading.",
         "review": null,
@@ -15444,6 +15709,17 @@
         "label": "Make a normal map",
         "notes": [],
         "person_fail": null,
+        "proof": {
+          "machine": [
+            "the flat areas' interiors carry the flat normal",
+            "the alpha survived",
+            "the edges slope"
+          ],
+          "review": [],
+          "unproven": [
+            "whether the relief reads well under the game's lights"
+          ]
+        },
         "proof_failed": false,
         "purpose": "This case proves normal-map derives a normal map from the picture itself \u2014 the guide fixture \u2014 so 2D lights can shade it. It is wrong when the map does not follow the picture's own shapes, or is not a normal map of this picture at all.",
         "review": null,
@@ -15464,6 +15740,16 @@
         "label": "Add a derived outline",
         "notes": [],
         "person_fail": null,
+        "proof": {
+          "machine": [
+            "the ring was drawn in the derived outline colour",
+            "the body's own colours were not repainted"
+          ],
+          "review": [],
+          "unproven": [
+            "whether the outline colour suits the picture"
+          ]
+        },
         "proof_failed": false,
         "purpose": "This case proves the outline operation draws its derived outline ring \u2014 the picture's dominant saturated hue, made very dark \u2014 around the guide fixture's figure. It is wrong when the ring's colour is not the derived one, or the ring is missing or broken.",
         "review": null,
@@ -15484,6 +15770,24 @@
         "label": "Make the worn pictures",
         "notes": [],
         "person_fail": null,
+        "proof": {
+          "machine": [
+            "the picture exists and decodes",
+            "its size is the size the case asked for",
+            "it is not blank",
+            "it is not one flat colour",
+            "it carries colour, not grayscale"
+          ],
+          "review": [
+            "the object the prompt names",
+            "its colour and material",
+            "the count",
+            "the setting"
+          ],
+          "unproven": [
+            "whether the model made it well \u2014 quality, not sanity"
+          ]
+        },
         "proof_failed": false,
         "purpose": "This case proves overlay fits a subject's approved picture to the game canvas and places it for the four facings, the way a worn item sits. It is wrong when a facing's placement is off the canvas, or the four facings do not show the same one object.",
         "review": null,
@@ -15504,6 +15808,15 @@
         "label": "Snap to a palette",
         "notes": [],
         "person_fail": null,
+        "proof": {
+          "machine": [
+            "every colour in the output is one of the palette's"
+          ],
+          "review": [],
+          "unproven": [
+            "whether the palette suits the game, and the nearest-colour choices look right"
+          ]
+        },
         "proof_failed": false,
         "purpose": "This case proves palette-snap repaints a picture using only the style-lock palette the case sets: it feeds the test card against a seven-colour lock. It is wrong when the result carries a colour outside the lock, or the card's shapes are lost in the repaint.",
         "review": null,
@@ -15524,6 +15837,20 @@
         "label": "Turn into pixel art",
         "notes": [],
         "person_fail": null,
+        "proof": {
+          "machine": [
+            "the result exists and decodes",
+            "it keeps the source's size",
+            "it is not blank",
+            "it is not one flat colour",
+            "it carries colour, not grayscale",
+            "every colour in it is in the finish's clean set drawn from the source"
+          ],
+          "review": [],
+          "unproven": [
+            "whether the pixel art reads well at game size"
+          ]
+        },
         "proof_failed": false,
         "purpose": "This case proves the pixel operation shrinks a picture to game size and keeps its colours clean: it feeds the silhouette fixture and is judged on the operation's own effect. It is wrong when the shrunk picture blends colours the source does not have, or loses the figure.",
         "review": null,
@@ -15544,6 +15871,24 @@
         "label": "Preview in the game",
         "notes": [],
         "person_fail": null,
+        "proof": {
+          "machine": [
+            "the preview sheet exists and decodes",
+            "it is not blank",
+            "it is not one flat colour",
+            "it carries colour, not grayscale",
+            "the two panels sit in the sheet's shape for the pair the run named, and both panel centres hold picture"
+          ],
+          "review": [
+            "the object the prompt names",
+            "its colour and material",
+            "the count",
+            "the setting"
+          ],
+          "unproven": [
+            "whether the two panels are the right pictures \u2014 the pairing is the studio's own tests' business"
+          ]
+        },
         "proof_failed": false,
         "purpose": "This case proves the preview action pairs a subject's two newest approved pictures into the one before-and-after sheet: the older captioned Before on the left, the newer captioned After on the right. It is wrong when the sheet is not exactly that pair under their captions.",
         "review": null,
@@ -15564,6 +15909,24 @@
         "label": "Preview run in the game",
         "notes": [],
         "person_fail": null,
+        "proof": {
+          "machine": [
+            "the picture exists and decodes",
+            "its size is the size the case asked for",
+            "it is not blank",
+            "it is not one flat colour",
+            "it carries colour, not grayscale"
+          ],
+          "review": [
+            "the object the prompt names",
+            "its colour and material",
+            "the count",
+            "the setting"
+          ],
+          "unproven": [
+            "whether the model made it well \u2014 quality, not sanity"
+          ]
+        },
         "proof_failed": false,
         "purpose": "This declaration names a hole on purpose: preview-run's live proof \u2014 filming a change inside a copy of the game \u2014 is deferred until after the game's content checklist, by Vira's decision, and a smoke case would run exactly that proof on every sweep. The declaration exists so coverage shows the deferral and its reason, instead of the action reading uncovered forever.",
         "review": null,
@@ -15584,6 +15947,16 @@
         "label": "Measure proportions",
         "notes": [],
         "person_fail": null,
+        "proof": {
+          "machine": [
+            "the picture's measured proportions are the ones the check reported",
+            "the picture passes the gates the case declared, on the judge's own reading"
+          ],
+          "review": [],
+          "unproven": [
+            "whether the subject actually looks right"
+          ]
+        },
         "proof_failed": false,
         "purpose": "This case proves proportion measures a picture against the gates the case itself declares \u2014 the silhouette fixture against the head and aspect ranges in its data \u2014 and reports the measures faithfully. It is wrong when the reported measures are not the silhouette's, or a gate is applied that the case did not declare.",
         "review": null,
@@ -15604,6 +15977,15 @@
         "label": "Read the reference picture",
         "notes": [],
         "person_fail": null,
+        "proof": {
+          "machine": [
+            "a description came back and was stored on the subject's record"
+          ],
+          "review": [],
+          "unproven": [
+            "whether the description is accurate"
+          ]
+        },
         "proof_failed": false,
         "purpose": "This case proves reference reads the subject's reference picture with the vision model and keeps what it shows on the subject's record: the case uploads the silhouette as the reference, the way a person adds one. It is wrong when no description comes back, or nothing is stored.",
         "review": null,
@@ -15624,6 +16006,15 @@
         "label": "Check a picture",
         "notes": [],
         "person_fail": null,
+        "proof": {
+          "machine": [
+            "the review's verdict is the pass its ok claims, with no failed check standing against it"
+          ],
+          "review": [],
+          "unproven": [
+            "whether the model's answers are right"
+          ]
+        },
         "proof_failed": false,
         "purpose": "This case proves the review check job runs and is answered: the silhouette against the isolated role, a picture drawn to pass it. It is wrong when the job returns no verdict, or a verdict on a picture it was not given.",
         "review": null,
@@ -15644,6 +16035,16 @@
         "label": "Rig the 3D body",
         "notes": [],
         "person_fail": null,
+        "proof": {
+          "machine": [
+            "the report answers the probe \u2014 its status agrees with its own rigger facts",
+            "the build leg names a state the rig action can be in, and a claimed build carries its measurements"
+          ],
+          "review": [],
+          "unproven": [
+            "whether a rigger is actually installed and ready on this machine, and whether a rig the build produced is any good"
+          ]
+        },
         "proof_failed": false,
         "purpose": "This case proves the rig action's report path: the report comes back, and answers both of its questions \u2014 whether an external auto-rigger can run on this machine, and, this subject having no kept body, that there is nothing to rig. A blocked rigger is a report, not an error; the case is wrong when the report claims a build, or fails to answer.",
         "review": null,
@@ -15664,6 +16065,15 @@
         "label": "Shade steps",
         "notes": [],
         "person_fail": null,
+        "proof": {
+          "machine": [
+            "each colour stepped to another colour already in the picture \u2014 none invented"
+          ],
+          "review": [],
+          "unproven": [
+            "whether the steps look right in the game's lighting"
+          ]
+        },
         "proof_failed": false,
         "purpose": "This case proves shade-steps emits one darker and one lighter step per colour the picture uses, and makes the lighter-step picture: it feeds the tones fixture. It is wrong when a colour's step is missing, or a step is not a step of its colour.",
         "review": null,
@@ -15684,6 +16094,23 @@
         "label": "Pack the frames for the game",
         "notes": [],
         "person_fail": null,
+        "proof": {
+          "machine": [
+            "the picture exists and decodes",
+            "its size is the size the case asked for",
+            "it is not blank",
+            "it is not one flat colour"
+          ],
+          "review": [
+            "the object the prompt names",
+            "its colour and material",
+            "the count",
+            "the setting"
+          ],
+          "unproven": [
+            "whether the model made it well \u2014 quality, not sanity"
+          ]
+        },
         "proof_failed": false,
         "purpose": "This case proves sheet packs an approved walk clip's frames into one sheet for the game: every cell holding the whole figure at the same size, in order. It is wrong when a cell is empty, doubled or cut off, or a frame is missing.",
         "review": null,
@@ -15704,6 +16131,21 @@
         "label": "Make the four body pictures",
         "notes": [],
         "person_fail": null,
+        "proof": {
+          "machine": [
+            "the mesh file exists and parses",
+            "its size matches the dimensions the case declared",
+            "its faces are clean \u2014 no non-manifold edges, no degenerate or self-intersecting faces",
+            "where the case asks for one body, the triangles form one connected piece"
+          ],
+          "review": [
+            "the body's shape and form, as the clay renders show it"
+          ],
+          "unproven": [
+            "the texture, colour and fine surface detail \u2014 the review sees untextured clay",
+            "whether the mesh is fit to rig and use"
+          ]
+        },
         "proof_failed": false,
         "purpose": "This case proves the smooth action takes a subject's existing three-dimensional body and returns the same body cleaner: its view pictures tuned against the proportion gates the case declares, its form and proportions kept inside those bands. It is wrong when the smoothed body drifts out of band, or smoothing melts, pinches or collapses part of it away.",
         "review": null,
@@ -15724,6 +16166,20 @@
         "label": "Make a sound",
         "notes": [],
         "person_fail": null,
+        "proof": {
+          "machine": [
+            "the sound exists and decodes",
+            "it runs at least the declared minimum length",
+            "it sounds through most of its length \u2014 not silence",
+            "it is not one unvarying tone"
+          ],
+          "review": [
+            "gross faults a drawn waveform shows \u2014 silence, clipping, a stub where sound should be"
+          ],
+          "unproven": [
+            "what the sound actually is \u2014 its content, tuning and quality"
+          ]
+        },
         "proof_failed": false,
         "purpose": "This case proves the sound action makes the named cue through a subject's recipe: a short wooden door creak, then a soft thud, for the heavy wooden door in the subject's Look. The audio judge is existence and size by design, so the case proves the cue comes back as a real sound file of a plausible length \u2014 it is wrong when nothing, or a stub, comes back.",
         "review": null,
@@ -15744,6 +16200,27 @@
         "label": "Make a seamless tile",
         "notes": [],
         "person_fail": null,
+        "proof": {
+          "machine": [
+            "the tile exists and decodes",
+            "its size is the size the case asked for",
+            "it is not blank",
+            "it is not one flat colour",
+            "it carries colour, not grayscale",
+            "its seams blend within the measured cap",
+            "its edges wrap, so the tile repeats"
+          ],
+          "review": [
+            "the object the prompt names",
+            "its colour and material",
+            "the count",
+            "the setting"
+          ],
+          "unproven": [
+            "whether the model made it well \u2014 quality, not sanity",
+            "whether the tile's colours and shading match the rest of the game"
+          ]
+        },
         "proof_failed": false,
         "purpose": "This case proves the tile action generates a step's materials and makes them seamless: the smoke grass floor and the smoke stone path, each declared seamless. It is wrong when a seam shows in either material, or a material is not what its tile names.",
         "review": null,
@@ -15764,6 +16241,15 @@
         "label": "Auto-tune a picture",
         "notes": [],
         "person_fail": null,
+        "proof": {
+          "machine": [
+            "the tune loop's report ends in the pass its ok claims, with its turns on record"
+          ],
+          "review": [],
+          "unproven": [
+            "whether the loop can fix a picture that fails \u2014 this case tunes one drawn to pass"
+          ]
+        },
         "proof_failed": false,
         "purpose": "This case proves the tune loop's wiring end to end: it reviews the silhouette against the isolated role and edits until the checklist passes or the two turns run out. The silhouette is drawn to pass, so the case proves the job runs and settles on the verdict the picture earns \u2014 whether the loop can fix a failing picture is the benchmarks' measure, not this case's.",
         "review": null,
@@ -15784,6 +16270,24 @@
         "label": "Make the turnaround sheet",
         "notes": [],
         "person_fail": null,
+        "proof": {
+          "machine": [
+            "the picture exists and decodes",
+            "its size is the size the case asked for",
+            "it is not blank",
+            "it is not one flat colour",
+            "it carries colour, not grayscale"
+          ],
+          "review": [
+            "the object the prompt names",
+            "its colour and material",
+            "the count",
+            "the setting"
+          ],
+          "unproven": [
+            "whether the model made it well \u2014 quality, not sanity"
+          ]
+        },
         "proof_failed": false,
         "purpose": "This case proves the turnaround action makes the four body pictures in one sheet run \u2014 the body recipe's sheet composition \u2014 and registers each cut view as the subject's picture for that view. It is wrong when a view is missing, doubled, cut off, or not the same figure as the other three.",
         "review": null,
@@ -15804,6 +16308,16 @@
         "label": "Recover the real pixel grid",
         "notes": [],
         "person_fail": null,
+        "proof": {
+          "machine": [
+            "the fake's grid was found",
+            "the output is at the true size the grid gives"
+          ],
+          "review": [],
+          "unproven": [
+            "whether the recovered picture is pixel-perfect"
+          ]
+        },
         "proof_failed": false,
         "purpose": "This case proves unfake recovers fake pixel art's true native grid \u2014 one real pixel per cell \u2014 from the fake fixture the case feeds. It is wrong when the rebuilt picture's grid is not the fixture's true grid, or cells blend across it.",
         "review": null,
@@ -15824,6 +16338,27 @@
         "label": "Make a variant",
         "notes": [],
         "person_fail": null,
+        "proof": {
+          "machine": [
+            "the card exists and decodes",
+            "it is not blank",
+            "it is not one flat colour",
+            "it carries colour, not grayscale",
+            "its portrait region holds the keyed figure",
+            "each shape's centre reads the colour the card declares",
+            "the name line carries the subject's own name and no other"
+          ],
+          "review": [
+            "the object the prompt names",
+            "its colour and material",
+            "the count",
+            "the setting",
+            "fidelity to the reference it was fed"
+          ],
+          "unproven": [
+            "whether the repaint kept the card's edges, shading and fine detail"
+          ]
+        },
         "proof_failed": false,
         "purpose": "This case proves the variant action makes exactly the named change on an approved picture: the test card's blue circle becomes yellow, made exactly by the SD repaint's colour mechanism, and nothing else on the card changes. It is wrong when any other region of the card moves or changes colour.",
         "review": null,
@@ -15844,6 +16379,24 @@
         "label": "Make Wang tileset",
         "notes": [],
         "person_fail": null,
+        "proof": {
+          "machine": [
+            "the picture exists and decodes",
+            "its size is the size the case asked for",
+            "it is not blank",
+            "it is not one flat colour",
+            "it carries colour, not grayscale"
+          ],
+          "review": [
+            "the object the prompt names",
+            "its colour and material",
+            "the count",
+            "the setting"
+          ],
+          "unproven": [
+            "whether the model made it well \u2014 quality, not sanity"
+          ]
+        },
         "proof_failed": false,
         "purpose": "This case proves the wang action builds a corner tileset joining two materials \u2014 the smoke grass and the smoke stone the setup's tile runs made and approved first. It is wrong when the transitions where the materials meet blur, mix the patches up, or break a tile.",
         "review": null,
@@ -16367,6 +16920,15 @@
         "notes": [],
         "op": "layout-rules",
         "person_fail": null,
+        "proof": {
+          "machine": [
+            "the layout answers the transformation the case declared, cell for cell"
+          ],
+          "review": [],
+          "unproven": [
+            "whether the resulting layout is good art"
+          ]
+        },
         "proof_failed": false,
         "purpose": "This case proves the connect brick bridges one-cell gaps \u2014 vertical, horizontal and diagonal \u2014 in the planted layout, and changes nothing else in the grid.",
         "review": null,
@@ -16389,6 +16951,15 @@
         "notes": [],
         "op": "layout-rules",
         "person_fail": null,
+        "proof": {
+          "machine": [
+            "the layout answers the transformation the case declared, cell for cell"
+          ],
+          "review": [],
+          "unproven": [
+            "whether the resulting layout is good art"
+          ]
+        },
         "proof_failed": false,
         "purpose": "This case proves the grow brick fills exactly the cells its neighbour rules name \u2014 the cell with three filled neighbours and the one with a filled opposite pair \u2014 and leaves every other cell as planted.",
         "review": null,
@@ -16411,6 +16982,15 @@
         "notes": [],
         "op": "layout-rules",
         "person_fail": null,
+        "proof": {
+          "machine": [
+            "the layout answers the transformation the case declared, cell for cell"
+          ],
+          "review": [],
+          "unproven": [
+            "whether the resulting layout is good art"
+          ]
+        },
         "proof_failed": false,
         "purpose": "This case proves the retract brick prunes one-cell-wide spurs tip-first \u2014 east, north and south \u2014 and leaves the solid body they pointed from untouched.",
         "review": null,
@@ -16433,6 +17013,15 @@
         "notes": [],
         "op": "layout-rules",
         "person_fail": null,
+        "proof": {
+          "machine": [
+            "the layout answers the transformation the case declared, cell for cell"
+          ],
+          "review": [],
+          "unproven": [
+            "whether the resulting layout is good art"
+          ]
+        },
         "proof_failed": false,
         "purpose": "This case proves the smooth brick removes the lone cell and the tip, fills the one-cell hole and the notch, and changes nothing else in the planted layout.",
         "review": null,
@@ -16455,6 +17044,15 @@
         "notes": [],
         "op": "layout-rules",
         "person_fail": null,
+        "proof": {
+          "machine": [
+            "the layout answers the transformation the case declared, cell for cell"
+          ],
+          "review": [],
+          "unproven": [
+            "whether the resulting layout is good art"
+          ]
+        },
         "proof_failed": false,
         "purpose": "This case proves the sprinkle brick deals exactly the cells the recorded seed deals \u2014 two beside a planted cell, one alone in open field \u2014 and leaves the rest of the field empty.",
         "review": null,
@@ -16477,6 +17075,15 @@
         "notes": [],
         "op": "layout-rules",
         "person_fail": null,
+        "proof": {
+          "machine": [
+            "the layout answers the transformation the case declared, cell for cell"
+          ],
+          "review": [],
+          "unproven": [
+            "whether the resulting layout is good art"
+          ]
+        },
         "proof_failed": false,
         "purpose": "This case proves the cleanup recipe's stages each do work in sequence under one shared seed \u2014 connect, sprinkle, grow, smooth, retract \u2014 the pass-through failure a single-brick case cannot see, where one stage silently hands the next an unchanged grid.",
         "review": null,
@@ -16499,6 +17106,15 @@
         "notes": [],
         "op": "marching-squares",
         "person_fail": null,
+        "proof": {
+          "machine": [
+            "the layout answers the transformation the case declared, cell for cell"
+          ],
+          "review": [],
+          "unproven": [
+            "whether the resulting layout is good art"
+          ]
+        },
         "proof_failed": false,
         "purpose": "This case proves the marching-squares dressing reads every one of the sixteen 2x2 neighbourhoods in the planted point grid back as its own mask, each once, and writes the wang TileSet file.",
         "review": null,
@@ -16940,6 +17556,24 @@
         "label": "Make pictures (studio action, customization / piece)",
         "notes": [],
         "person_fail": null,
+        "proof": {
+          "machine": [
+            "the picture exists and decodes",
+            "its size is the size the case asked for",
+            "it is not blank",
+            "it is not one flat colour",
+            "it carries colour, not grayscale"
+          ],
+          "review": [
+            "the object the prompt names",
+            "its colour and material",
+            "the count",
+            "the setting"
+          ],
+          "unproven": [
+            "whether the model made it well \u2014 quality, not sanity"
+          ]
+        },
         "proof_failed": false,
         "purpose": "This case proves the generate action runs the customization type's piece step on its own recipe: a spread of four variants of the piece the step's notes name, with the best picked and approved the way a person's pick is. The item case cannot see this flow \u2014 the piece step's own field is its notes, and the spread-and-pick shape is the piece route's own.",
         "review": null,
@@ -16963,6 +17597,16 @@
         "label": "Rig the 3D body (studio action, character / animation)",
         "notes": [],
         "person_fail": null,
+        "proof": {
+          "machine": [
+            "the report answers the probe \u2014 its status agrees with its own rigger facts",
+            "the build leg names a state the rig action can be in, and a claimed build carries its measurements"
+          ],
+          "review": [],
+          "unproven": [
+            "whether a rigger is actually installed and ready on this machine, and whether a rig the build produced is any good"
+          ]
+        },
         "proof_failed": false,
         "purpose": "This case proves rig in its pipeline home: the character's animation step, where the walk has built a real kept body, rigged into the posed blend animate renders from \u2014 with the build's measurements in the report beside the probe's. The action's own case proves only the report path on a subject with nothing to rig.",
         "review": null,
@@ -16986,6 +17630,21 @@
         "label": "Build the 3D body (studio action, npc / body)",
         "notes": [],
         "person_fail": null,
+        "proof": {
+          "machine": [
+            "the mesh file exists and parses",
+            "its size matches the dimensions the case declared",
+            "its faces are clean \u2014 no non-manifold edges, no degenerate or self-intersecting faces",
+            "where the case asks for one body, the triangles form one connected piece"
+          ],
+          "review": [
+            "the body's shape and form, as the clay renders show it"
+          ],
+          "unproven": [
+            "the texture, colour and fine surface detail \u2014 the review sees untextured clay",
+            "whether the mesh is fit to rig and use"
+          ]
+        },
         "proof_failed": false,
         "purpose": "This case proves the body pipeline runs on the npc type: its own recipe and body step wiring, under the same declared gates as the character case. A broken npc-specific flow is exactly what it exists to catch; the character's cases cannot see it.",
         "review": null,
@@ -17009,6 +17668,21 @@
         "label": "Build the 3D body (studio action, enemy / model)",
         "notes": [],
         "person_fail": null,
+        "proof": {
+          "machine": [
+            "the mesh file exists and parses",
+            "its size matches the dimensions the case declared",
+            "its faces are clean \u2014 no non-manifold edges, no degenerate or self-intersecting faces",
+            "where the case asks for one body, the triangles form one connected piece"
+          ],
+          "review": [
+            "the body's shape and form, as the clay renders show it"
+          ],
+          "unproven": [
+            "the texture, colour and fine surface detail \u2014 the review sees untextured clay",
+            "whether the mesh is fit to rig and use"
+          ]
+        },
         "proof_failed": false,
         "purpose": "This case proves the body pipeline runs on the enemy type: its own recipe and model step wiring, under the same declared gates as the character case. A broken enemy-specific flow is exactly what it exists to catch.",
         "review": null,
@@ -17032,6 +17706,21 @@
         "label": "Build the 3D body (studio action, sub-boss / model)",
         "notes": [],
         "person_fail": null,
+        "proof": {
+          "machine": [
+            "the mesh file exists and parses",
+            "its size matches the dimensions the case declared",
+            "its faces are clean \u2014 no non-manifold edges, no degenerate or self-intersecting faces",
+            "where the case asks for one body, the triangles form one connected piece"
+          ],
+          "review": [
+            "the body's shape and form, as the clay renders show it"
+          ],
+          "unproven": [
+            "the texture, colour and fine surface detail \u2014 the review sees untextured clay",
+            "whether the mesh is fit to rig and use"
+          ]
+        },
         "proof_failed": false,
         "purpose": "This case proves the body pipeline runs on the sub-boss type: its own recipe and model step wiring, under the same declared gates as the character case. A broken sub-boss-specific flow is exactly what it exists to catch.",
         "review": null,
@@ -17055,6 +17744,21 @@
         "label": "Build the 3D body (studio action, boss / model)",
         "notes": [],
         "person_fail": null,
+        "proof": {
+          "machine": [
+            "the mesh file exists and parses",
+            "its size matches the dimensions the case declared",
+            "its faces are clean \u2014 no non-manifold edges, no degenerate or self-intersecting faces",
+            "where the case asks for one body, the triangles form one connected piece"
+          ],
+          "review": [
+            "the body's shape and form, as the clay renders show it"
+          ],
+          "unproven": [
+            "the texture, colour and fine surface detail \u2014 the review sees untextured clay",
+            "whether the mesh is fit to rig and use"
+          ]
+        },
         "proof_failed": false,
         "purpose": "This case proves the body pipeline runs on the boss type: its own recipe and model step wiring, under the same declared gates as the character case. A broken boss-specific flow is exactly what it exists to catch.",
         "review": null,
@@ -17078,6 +17782,21 @@
         "label": "Make the four body pictures (studio action, npc / body)",
         "notes": [],
         "person_fail": null,
+        "proof": {
+          "machine": [
+            "the mesh file exists and parses",
+            "its size matches the dimensions the case declared",
+            "its faces are clean \u2014 no non-manifold edges, no degenerate or self-intersecting faces",
+            "where the case asks for one body, the triangles form one connected piece"
+          ],
+          "review": [
+            "the body's shape and form, as the clay renders show it"
+          ],
+          "unproven": [
+            "the texture, colour and fine surface detail \u2014 the review sees untextured clay",
+            "whether the mesh is fit to rig and use"
+          ]
+        },
         "proof_failed": false,
         "purpose": "This case proves smooth runs on the npc type: its recipe carries the views block smooth reads, and this case is that block's recurring run on the npc body step, under the body cases' gates.",
         "review": null,
@@ -17101,6 +17820,21 @@
         "label": "Make the four body pictures (studio action, enemy / model)",
         "notes": [],
         "person_fail": null,
+        "proof": {
+          "machine": [
+            "the mesh file exists and parses",
+            "its size matches the dimensions the case declared",
+            "its faces are clean \u2014 no non-manifold edges, no degenerate or self-intersecting faces",
+            "where the case asks for one body, the triangles form one connected piece"
+          ],
+          "review": [
+            "the body's shape and form, as the clay renders show it"
+          ],
+          "unproven": [
+            "the texture, colour and fine surface detail \u2014 the review sees untextured clay",
+            "whether the mesh is fit to rig and use"
+          ]
+        },
         "proof_failed": false,
         "purpose": "This case proves smooth runs on the enemy type: its recipe carries the views block smooth reads, and this case is that block's recurring run on the enemy model step, under the body cases' gates.",
         "review": null,
@@ -17124,6 +17858,21 @@
         "label": "Make the four body pictures (studio action, sub-boss / model)",
         "notes": [],
         "person_fail": null,
+        "proof": {
+          "machine": [
+            "the mesh file exists and parses",
+            "its size matches the dimensions the case declared",
+            "its faces are clean \u2014 no non-manifold edges, no degenerate or self-intersecting faces",
+            "where the case asks for one body, the triangles form one connected piece"
+          ],
+          "review": [
+            "the body's shape and form, as the clay renders show it"
+          ],
+          "unproven": [
+            "the texture, colour and fine surface detail \u2014 the review sees untextured clay",
+            "whether the mesh is fit to rig and use"
+          ]
+        },
         "proof_failed": false,
         "purpose": "This case proves smooth runs on the sub-boss type: its recipe carries the views block smooth reads, and this case is that block's recurring run on the sub-boss model step, under the body cases' gates.",
         "review": null,
@@ -17147,6 +17896,21 @@
         "label": "Make the four body pictures (studio action, boss / model)",
         "notes": [],
         "person_fail": null,
+        "proof": {
+          "machine": [
+            "the mesh file exists and parses",
+            "its size matches the dimensions the case declared",
+            "its faces are clean \u2014 no non-manifold edges, no degenerate or self-intersecting faces",
+            "where the case asks for one body, the triangles form one connected piece"
+          ],
+          "review": [
+            "the body's shape and form, as the clay renders show it"
+          ],
+          "unproven": [
+            "the texture, colour and fine surface detail \u2014 the review sees untextured clay",
+            "whether the mesh is fit to rig and use"
+          ]
+        },
         "proof_failed": false,
         "purpose": "This case proves smooth runs on the boss type: its recipe carries the views block smooth reads, and this case is that block's recurring run on the boss model step, under the body cases' gates.",
         "review": null,
@@ -17170,6 +17934,24 @@
         "label": "Make pictures (studio action, building / views)",
         "notes": [],
         "person_fail": null,
+        "proof": {
+          "machine": [
+            "the picture exists and decodes",
+            "its size is the size the case asked for",
+            "it is not blank",
+            "it is not one flat colour",
+            "it carries colour, not grayscale"
+          ],
+          "review": [
+            "the object the prompt names",
+            "its colour and material",
+            "the count",
+            "the setting"
+          ],
+          "unproven": [
+            "whether the model made it well \u2014 quality, not sanity"
+          ]
+        },
         "proof_failed": false,
         "purpose": "This case proves the building type's linked view set: the hall is generated from the approved outside view of the same building, through the views step's declared link \u2014 the case proves the link, not two separate pictures. It is wrong when the hall is not the outside view's building inside.",
         "review": null,
@@ -17193,6 +17975,24 @@
         "label": "Make pictures (studio action, story-scene / panels)",
         "notes": [],
         "person_fail": null,
+        "proof": {
+          "machine": [
+            "the picture exists and decodes",
+            "its size is the size the case asked for",
+            "it is not blank",
+            "it is not one flat colour",
+            "it carries colour, not grayscale"
+          ],
+          "review": [
+            "the object the prompt names",
+            "its colour and material",
+            "the count",
+            "the setting"
+          ],
+          "unproven": [
+            "whether the model made it well \u2014 quality, not sanity"
+          ]
+        },
         "proof_failed": false,
         "purpose": "This case proves the story-scene type's panel flow: the panels step's table drives two panels, and the judged run makes the character-slot panel's behind layer with the slot left empty for the character the game places into it. The whole type had no case before this one.",
         "review": null,
@@ -17216,6 +18016,24 @@
         "label": "Make pictures (studio action, decoration / art)",
         "notes": [],
         "person_fail": null,
+        "proof": {
+          "machine": [
+            "the picture exists and decodes",
+            "its size is the size the case asked for",
+            "it is not blank",
+            "it is not one flat colour",
+            "it carries colour, not grayscale"
+          ],
+          "review": [
+            "the object the prompt names",
+            "its colour and material",
+            "the count",
+            "the setting"
+          ],
+          "unproven": [
+            "whether the model made it well \u2014 quality, not sanity"
+          ]
+        },
         "proof_failed": false,
         "purpose": "This case proves the generate action runs on the decoration type's own recipe and step fields, its Look naming the barrel the picture is checked against. A type with no case never runs its own recipes live; this is the decoration type's.",
         "review": null,
@@ -17239,6 +18057,24 @@
         "label": "Make pictures (studio action, projectile / art)",
         "notes": [],
         "person_fail": null,
+        "proof": {
+          "machine": [
+            "the picture exists and decodes",
+            "its size is the size the case asked for",
+            "it is not blank",
+            "it is not one flat colour",
+            "it carries colour, not grayscale"
+          ],
+          "review": [
+            "the object the prompt names",
+            "its colour and material",
+            "the count",
+            "the setting"
+          ],
+          "unproven": [
+            "whether the model made it well \u2014 quality, not sanity"
+          ]
+        },
         "proof_failed": false,
         "purpose": "This case proves the generate action runs on the projectile type's own recipe and step fields, its Look naming the energy bolt the picture is checked against. A type with no case never runs its own recipes live; this is the projectile type's.",
         "review": null,
@@ -17262,6 +18098,24 @@
         "label": "Make pictures (studio action, resource / art)",
         "notes": [],
         "person_fail": null,
+        "proof": {
+          "machine": [
+            "the picture exists and decodes",
+            "its size is the size the case asked for",
+            "it is not blank",
+            "it is not one flat colour",
+            "it carries colour, not grayscale"
+          ],
+          "review": [
+            "the object the prompt names",
+            "its colour and material",
+            "the count",
+            "the setting"
+          ],
+          "unproven": [
+            "whether the model made it well \u2014 quality, not sanity"
+          ]
+        },
         "proof_failed": false,
         "purpose": "This case proves the generate action runs on the resource type's own recipe and step fields, its Look naming the copper outcrop the picture is checked against. A type with no case never runs its own recipes live; this is the resource type's.",
         "review": null,
@@ -17285,6 +18139,24 @@
         "label": "Make pictures (studio action, ui / art)",
         "notes": [],
         "person_fail": null,
+        "proof": {
+          "machine": [
+            "the picture exists and decodes",
+            "its size is the size the case asked for",
+            "it is not blank",
+            "it is not one flat colour",
+            "it carries colour, not grayscale"
+          ],
+          "review": [
+            "the object the prompt names",
+            "its colour and material",
+            "the count",
+            "the setting"
+          ],
+          "unproven": [
+            "whether the model made it well \u2014 quality, not sanity"
+          ]
+        },
         "proof_failed": false,
         "purpose": "This case proves the generate action runs on the ui type's own recipe and step fields, its Look naming the wooden panel the picture is checked against. A type with no case never runs its own recipes live; this is the ui type's.",
         "review": null,
@@ -17308,6 +18180,24 @@
         "label": "Make pictures (studio action, biome / art)",
         "notes": [],
         "person_fail": null,
+        "proof": {
+          "machine": [
+            "the picture exists and decodes",
+            "its size is the size the case asked for",
+            "it is not blank",
+            "it is not one flat colour",
+            "it carries colour, not grayscale"
+          ],
+          "review": [
+            "the object the prompt names",
+            "its colour and material",
+            "the count",
+            "the setting"
+          ],
+          "unproven": [
+            "whether the model made it well \u2014 quality, not sanity"
+          ]
+        },
         "proof_failed": false,
         "purpose": "This case proves the generate action runs the biome type's art recipe, which asks for one seamless texture and carries no Look: the case pins the step's required tiles field to the floor tile, the material the run makes. It is wrong when the run returns an object picture instead of the seamless texture.",
         "review": null,
@@ -17331,6 +18221,21 @@
         "label": "Build the 3D body (studio action, character / model)",
         "notes": [],
         "person_fail": null,
+        "proof": {
+          "machine": [
+            "the mesh file exists and parses",
+            "its size matches the dimensions the case declared",
+            "its faces are clean \u2014 no non-manifold edges, no degenerate or self-intersecting faces",
+            "where the case asks for one body, the triangles form one connected piece"
+          ],
+          "review": [
+            "the body's shape and form, as the clay renders show it"
+          ],
+          "unproven": [
+            "the texture, colour and fine surface detail \u2014 the review sees untextured clay",
+            "whether the mesh is fit to rig and use"
+          ]
+        },
         "proof_failed": false,
         "purpose": "This case proves the body action's multi-view axis: four view pictures wired into the multi-view workflow \u2014 a different saved workflow from the single-front-picture builds \u2014 on the character type's model step, which no case walked before. It is wrong when the wiring drops a view, or the build falls outside the declared gates.",
         "review": null,
@@ -17354,6 +18259,21 @@
         "label": "Change something (studio action, character / model)",
         "notes": [],
         "person_fail": null,
+        "proof": {
+          "machine": [
+            "the mesh file exists and parses",
+            "its size matches the dimensions the case declared",
+            "its faces are clean \u2014 no non-manifold edges, no degenerate or self-intersecting faces",
+            "where the case asks for one body, the triangles form one connected piece"
+          ],
+          "review": [
+            "the body's shape and form, as the clay renders show it"
+          ],
+          "unproven": [
+            "the texture, colour and fine surface detail \u2014 the review sees untextured clay",
+            "whether the mesh is fit to rig and use"
+          ]
+        },
         "proof_failed": false,
         "purpose": "This case proves edit's refiner axis: the named direct3d choice routes the kept mesh through the Direct3D workflow instead of the default refiner, on the character type's model step \u2014 a second walk of that step. It is wrong when the refine runs through the default refiner, or the refined body falls outside the gates.",
         "review": null,
@@ -17389,6 +18309,24 @@
         "label": "Picture from a description (Qwen Image)",
         "notes": [],
         "person_fail": null,
+        "proof": {
+          "machine": [
+            "the picture exists and decodes",
+            "its size is the size the case asked for",
+            "it is not blank",
+            "it is not one flat colour",
+            "it carries colour, not grayscale"
+          ],
+          "review": [
+            "the object the prompt names",
+            "its colour and material",
+            "the count",
+            "the setting"
+          ],
+          "unproven": [
+            "whether the model made it well \u2014 quality, not sanity"
+          ]
+        },
         "proof_failed": false,
         "purpose": "This case proves the Qwen int8 still workflow draws the named object from words alone. It takes in the bottle prompt \u2014 a single red glass potion bottle with a round body and a cork stopper, centred, on a plain white background \u2014 and the result is right when the picture is that bottle and nothing else. It is wrong when the object is a different one, is missing, or the picture carries the extras the ask's negative names.",
         "review": null,
@@ -17418,6 +18356,27 @@
         "label": "Change a picture (Qwen Image)",
         "notes": [],
         "person_fail": null,
+        "proof": {
+          "machine": [
+            "the card exists and decodes",
+            "it is not blank",
+            "it is not one flat colour",
+            "it carries colour, not grayscale",
+            "its portrait region holds the keyed figure",
+            "each shape's centre reads the colour the card declares",
+            "the name line carries the subject's own name and no other"
+          ],
+          "review": [
+            "the object the prompt names",
+            "its colour and material",
+            "the count",
+            "the setting",
+            "fidelity to the reference it was fed"
+          ],
+          "unproven": [
+            "whether the repaint kept the card's edges, shading and fine detail"
+          ]
+        },
         "proof_failed": false,
         "purpose": "This case proves the Qwen int8 edit workflow makes exactly the one named change to the test card: the blue circle becomes yellow, and the red square, the yellow triangle, the purple rectangle and the green background stay exactly as they were. It is wrong when the named change is missing, or when anything else on the card moves, changes colour or is redrawn.",
         "review": null,
@@ -17445,6 +18404,24 @@
         "label": "Picture from a description (Qwen Image, full size)",
         "notes": [],
         "person_fail": null,
+        "proof": {
+          "machine": [
+            "the picture exists and decodes",
+            "its size is the size the case asked for",
+            "it is not blank",
+            "it is not one flat colour",
+            "it carries colour, not grayscale"
+          ],
+          "review": [
+            "the object the prompt names",
+            "its colour and material",
+            "the count",
+            "the setting"
+          ],
+          "unproven": [
+            "whether the model made it well \u2014 quality, not sanity"
+          ]
+        },
         "proof_failed": false,
         "purpose": "This case proves the Qwen bf16 still workflow \u2014 the same workflow at full precision \u2014 draws the named object from words alone. It takes in the bottle prompt, and the result is right when the picture is that bottle, centred on a plain white background, and nothing else. It is wrong when the object is a different one, is missing, or the picture carries extras.",
         "review": null,
@@ -17474,6 +18451,27 @@
         "label": "Change a picture (Qwen Image, full size)",
         "notes": [],
         "person_fail": null,
+        "proof": {
+          "machine": [
+            "the card exists and decodes",
+            "it is not blank",
+            "it is not one flat colour",
+            "it carries colour, not grayscale",
+            "its portrait region holds the keyed figure",
+            "each shape's centre reads the colour the card declares",
+            "the name line carries the subject's own name and no other"
+          ],
+          "review": [
+            "the object the prompt names",
+            "its colour and material",
+            "the count",
+            "the setting",
+            "fidelity to the reference it was fed"
+          ],
+          "unproven": [
+            "whether the repaint kept the card's edges, shading and fine detail"
+          ]
+        },
         "proof_failed": false,
         "purpose": "This case proves the Qwen bf16 edit workflow \u2014 the same edit at full precision \u2014 makes exactly the one named change to the test card: the blue circle becomes yellow, and everything else on the card stays exactly as it was. It is wrong when the named change is missing, or when anything else moves, changes colour or is redrawn.",
         "review": null,
@@ -17505,6 +18503,25 @@
         "label": "Picture from a description (Flux 2 Klein)",
         "notes": [],
         "person_fail": null,
+        "proof": {
+          "machine": [
+            "the picture exists and decodes",
+            "its size is the size the case asked for",
+            "it is not blank",
+            "it is not one flat colour",
+            "it carries colour, not grayscale"
+          ],
+          "review": [
+            "the object the prompt names",
+            "its colour and material",
+            "the count",
+            "the setting",
+            "fidelity to the reference it was fed"
+          ],
+          "unproven": [
+            "whether the model made it well \u2014 quality, not sanity"
+          ]
+        },
         "proof_failed": false,
         "purpose": "This case proves that the Flux 2 Klein workflow's reference pictures genuinely steer what it generates. It takes in three reference pictures \u2014 the silhouette (a solid standing figure on a magenta ground), the card of four flat shapes (a red square, a blue circle, a yellow triangle and a purple rectangle), and the guide (the same figure drawn dark on a clear ground) \u2014 and asks for that figure with the four shapes arranged around it, the figure keeping the guide's outline and pose. The result is right when it is visibly built from those references: the references' figure, keeping the guide's outline and pose, with the named shapes around it. It is wrong when the picture could have come from the words alone \u2014 a figure that is not the references' figure, the shapes missing or invented \u2014 or when a reference slot was dropped on the way in and the run quietly became text-only. That drop is the failure this case was rebuilt to catch: it once ran labelled multi-reference while feeding no references at all.",
         "review": null,
@@ -17534,6 +18551,27 @@
         "label": "Change a picture (Flux 2 Klein)",
         "notes": [],
         "person_fail": null,
+        "proof": {
+          "machine": [
+            "the card exists and decodes",
+            "it is not blank",
+            "it is not one flat colour",
+            "it carries colour, not grayscale",
+            "its portrait region holds the keyed figure",
+            "each shape's centre reads the colour the card declares",
+            "the name line carries the subject's own name and no other"
+          ],
+          "review": [
+            "the object the prompt names",
+            "its colour and material",
+            "the count",
+            "the setting",
+            "fidelity to the reference it was fed"
+          ],
+          "unproven": [
+            "whether the repaint kept the card's edges, shading and fine detail"
+          ]
+        },
         "proof_failed": false,
         "purpose": "This case proves the Flux 2 Klein edit workflow makes exactly the one named change to the test card: the blue circle becomes yellow, and everything else on the card stays exactly as it was. It is wrong when the named change is missing, or when anything else moves, changes colour or is redrawn.",
         "review": null,
@@ -17561,6 +18599,24 @@
         "label": "Picture from a description (Flux 3 Klein)",
         "notes": [],
         "person_fail": null,
+        "proof": {
+          "machine": [
+            "the picture exists and decodes",
+            "its size is the size the case asked for",
+            "it is not blank",
+            "it is not one flat colour",
+            "it carries colour, not grayscale"
+          ],
+          "review": [
+            "the object the prompt names",
+            "its colour and material",
+            "the count",
+            "the setting"
+          ],
+          "unproven": [
+            "whether the model made it well \u2014 quality, not sanity"
+          ]
+        },
         "proof_failed": false,
         "purpose": "This case proves the Flux 3 Klein still workflow produces the picture its prompt names, prompt upsampler and all. It takes in the bottle prompt, which the workflow's own upsampler expands before generation; the result is right when the picture shows that bottle \u2014 the upsampler's added detail filling the scene out \u2014 and wrong when the named object is absent or anything in the picture contradicts it.",
         "review": null,
@@ -17590,6 +18646,27 @@
         "label": "Change a picture (Flux 3 Klein)",
         "notes": [],
         "person_fail": null,
+        "proof": {
+          "machine": [
+            "the card exists and decodes",
+            "it is not blank",
+            "it is not one flat colour",
+            "it carries colour, not grayscale",
+            "its portrait region holds the keyed figure",
+            "each shape's centre reads the colour the card declares",
+            "the name line carries the subject's own name and no other"
+          ],
+          "review": [
+            "the object the prompt names",
+            "its colour and material",
+            "the count",
+            "the setting",
+            "fidelity to the reference it was fed"
+          ],
+          "unproven": [
+            "whether the repaint kept the card's edges, shading and fine detail"
+          ]
+        },
         "proof_failed": false,
         "purpose": "This case proves the Flux 3 Klein edit workflow makes the one named change to the test card \u2014 the blue circle becomes yellow \u2014 through a redraw: the setup redraws from the card as a reference, with its upsampler expanding the instruction first. The result is right when the card comes back recognisably the same card with exactly that change; it is wrong when the change is missing or the rest of the card is no longer itself.",
         "review": null,
@@ -17619,6 +18696,25 @@
         "label": "Picture from a description (Z-Image Turbo)",
         "notes": [],
         "person_fail": null,
+        "proof": {
+          "machine": [
+            "the picture exists and decodes",
+            "its size is the size the case asked for",
+            "it is not blank",
+            "it is not one flat colour",
+            "it carries colour, not grayscale"
+          ],
+          "review": [
+            "the object the prompt names",
+            "its colour and material",
+            "the count",
+            "the setting",
+            "fidelity to the reference it was fed"
+          ],
+          "unproven": [
+            "whether the model made it well \u2014 quality, not sanity"
+          ]
+        },
         "proof_failed": false,
         "purpose": "This case proves the Z-Image Turbo workflow's composition control holds a generation to its control picture. It takes in the silhouette as the control and a description of the figure it draws; the result is right when the finished drawing keeps the control's pose and placement, and wrong when the figure's pose drifts from the control or the control is ignored.",
         "review": null,
@@ -17648,6 +18744,27 @@
         "label": "Change a picture (Z-Image Turbo)",
         "notes": [],
         "person_fail": null,
+        "proof": {
+          "machine": [
+            "the card exists and decodes",
+            "it is not blank",
+            "it is not one flat colour",
+            "it carries colour, not grayscale",
+            "its portrait region holds the keyed figure",
+            "each shape's centre reads the colour the card declares",
+            "the name line carries the subject's own name and no other"
+          ],
+          "review": [
+            "the object the prompt names",
+            "its colour and material",
+            "the count",
+            "the setting",
+            "fidelity to the reference it was fed"
+          ],
+          "unproven": [
+            "whether the repaint kept the card's edges, shading and fine detail"
+          ]
+        },
         "proof_failed": false,
         "purpose": "This case proves the Z-Image Turbo edit workflow makes exactly the one named change to the test card: the blue circle becomes yellow, and everything else on the card stays exactly as it was. It is wrong when the named change is missing, or when anything else moves, changes colour or is redrawn.",
         "review": null,
@@ -17679,6 +18796,25 @@
         "label": "Picture from a description (Krea 2 Turbo)",
         "notes": [],
         "person_fail": null,
+        "proof": {
+          "machine": [
+            "the picture exists and decodes",
+            "its size is the size the case asked for",
+            "it is not blank",
+            "it is not one flat colour",
+            "it carries colour, not grayscale"
+          ],
+          "review": [
+            "the object the prompt names",
+            "its colour and material",
+            "the count",
+            "the setting",
+            "fidelity to the reference it was fed"
+          ],
+          "unproven": [
+            "whether the model made it well \u2014 quality, not sanity"
+          ]
+        },
         "proof_failed": false,
         "purpose": "This case proves that the Krea 2 Turbo workflow's reference pictures genuinely steer what it generates. It takes in three reference pictures \u2014 the silhouette (a solid standing figure on a magenta ground), the card of four flat shapes (a red square, a blue circle, a yellow triangle and a purple rectangle), and the guide (the same figure drawn dark on a clear ground) \u2014 and asks for that figure with the four shapes arranged around it, the figure keeping the guide's outline and pose. The result is right when it is visibly built from those references: the references' figure, keeping the guide's outline and pose, with the named shapes around it. It is wrong when the picture could have come from the words alone \u2014 a figure that is not the references' figure, the shapes missing or invented \u2014 or when a reference slot was dropped on the way in and the run quietly became text-only. That drop is the failure this case was rebuilt to catch: it once ran labelled multi-reference while feeding no references at all.",
         "review": null,
@@ -17708,6 +18844,27 @@
         "label": "Change a picture (Krea 2 Turbo)",
         "notes": [],
         "person_fail": null,
+        "proof": {
+          "machine": [
+            "the picture exists and decodes",
+            "it is not blank",
+            "it is not one flat colour",
+            "it carries colour, not grayscale",
+            "the figure's height is the declared share of the frame",
+            "its proportions, placement and arm arrangement sit inside the gates read against the reference figure",
+            "a substantial share of the figure reads in the declared colour"
+          ],
+          "review": [
+            "the object the prompt names",
+            "its colour and material",
+            "the count",
+            "the setting",
+            "fidelity to the reference it was fed"
+          ],
+          "unproven": [
+            "whether the cloak is well made \u2014 the check reads its colour share, not its shape or fall"
+          ]
+        },
         "proof_failed": false,
         "purpose": "This case proves Krea 2 Turbo's reference generation preserves the figure it is given while dressing it. It takes in the silhouette \u2014 one arm raised, the other lowered \u2014 and asks for that same figure wearing a long red cloak. The result is right when the figure is unchanged in pose, proportions and placement under the cloak; it is wrong when the pose or proportions change, or the cloak is missing.",
         "review": null,
@@ -17737,6 +18894,25 @@
         "label": "Picture from a description (Stable Diffusion XL)",
         "notes": [],
         "person_fail": null,
+        "proof": {
+          "machine": [
+            "the picture exists and decodes",
+            "its size is the size the case asked for",
+            "it is not blank",
+            "it is not one flat colour",
+            "it carries colour, not grayscale"
+          ],
+          "review": [
+            "the object the prompt names",
+            "its colour and material",
+            "the count",
+            "the setting",
+            "fidelity to the reference it was fed"
+          ],
+          "unproven": [
+            "whether the model made it well \u2014 quality, not sanity"
+          ]
+        },
         "proof_failed": false,
         "purpose": "This case proves the SDXL still workflow follows the reference it is steered by. It takes in the test card through IPAdapter and a prompt naming the card's four shapes; the result is right when the picture is those shapes in their colours on the green background, in the reference's flat, bold manner. It is wrong when the reference is ignored \u2014 a free invention in another manner \u2014 or the shapes or colours differ from the card's.",
         "review": null,
@@ -17766,6 +18942,27 @@
         "label": "Change a picture (Stable Diffusion XL)",
         "notes": [],
         "person_fail": null,
+        "proof": {
+          "machine": [
+            "the card exists and decodes",
+            "it is not blank",
+            "it is not one flat colour",
+            "it carries colour, not grayscale",
+            "its portrait region holds the keyed figure",
+            "each shape's centre reads the colour the card declares",
+            "the name line carries the subject's own name and no other"
+          ],
+          "review": [
+            "the object the prompt names",
+            "its colour and material",
+            "the count",
+            "the setting",
+            "fidelity to the reference it was fed"
+          ],
+          "unproven": [
+            "whether the repaint kept the card's edges, shading and fine detail"
+          ]
+        },
         "proof_failed": false,
         "purpose": "This case proves the SDXL edit workflow repaints the test card from a description of the card itself \u2014 these workflows describe their target instead of following an edit instruction. The result is right when the picture is the described card: the four named shapes in their named colours on the green background, flat and clean. It is wrong when a shape, a colour or the background differs, or anything extra appears.",
         "review": null,
@@ -17795,6 +18992,25 @@
         "label": "Picture from a description (Stable Diffusion XL Turbo)",
         "notes": [],
         "person_fail": null,
+        "proof": {
+          "machine": [
+            "the picture exists and decodes",
+            "its size is the size the case asked for",
+            "it is not blank",
+            "it is not one flat colour",
+            "it carries colour, not grayscale"
+          ],
+          "review": [
+            "the object the prompt names",
+            "its colour and material",
+            "the count",
+            "the setting",
+            "fidelity to the reference it was fed"
+          ],
+          "unproven": [
+            "whether the model made it well \u2014 quality, not sanity"
+          ]
+        },
         "proof_failed": false,
         "purpose": "This case proves the SDXL Turbo still workflow follows the reference it is steered by, at turbo speed. It takes in the test card through IPAdapter and a prompt naming the card's four shapes; the result is right when the picture is those shapes in their colours, in the reference's flat, bold manner, and wrong when the reference is ignored or the shapes or colours differ from the card's.",
         "review": null,
@@ -17824,6 +19040,25 @@
         "label": "Picture from a description (Stable Diffusion 1.5)",
         "notes": [],
         "person_fail": null,
+        "proof": {
+          "machine": [
+            "the picture exists and decodes",
+            "its size is the size the case asked for",
+            "it is not blank",
+            "it is not one flat colour",
+            "it carries colour, not grayscale"
+          ],
+          "review": [
+            "the object the prompt names",
+            "its colour and material",
+            "the count",
+            "the setting",
+            "fidelity to the reference it was fed"
+          ],
+          "unproven": [
+            "whether the model made it well \u2014 quality, not sanity"
+          ]
+        },
         "proof_failed": false,
         "purpose": "This case proves the SD 1.5 still workflow follows the reference it is steered by. It takes in the test card through IPAdapter and a prompt naming the card's four shapes; the result is right when the picture is those shapes in their colours on the green background, in the reference's flat, bold manner. It is wrong when the reference is ignored or the shapes or colours differ from the card's.",
         "review": null,
@@ -17853,6 +19088,27 @@
         "label": "Change a picture (Stable Diffusion 1.5)",
         "notes": [],
         "person_fail": null,
+        "proof": {
+          "machine": [
+            "the card exists and decodes",
+            "it is not blank",
+            "it is not one flat colour",
+            "it carries colour, not grayscale",
+            "its portrait region holds the keyed figure",
+            "each shape's centre reads the colour the card declares",
+            "the name line carries the subject's own name and no other"
+          ],
+          "review": [
+            "the object the prompt names",
+            "its colour and material",
+            "the count",
+            "the setting",
+            "fidelity to the reference it was fed"
+          ],
+          "unproven": [
+            "whether the repaint kept the card's edges, shading and fine detail"
+          ]
+        },
         "proof_failed": false,
         "purpose": "This case proves the SD 1.5 edit workflow repaints the test card from a description of the card itself, at the size that model works at. The result is right when the picture is the described card \u2014 the four named shapes in their named colours on the green background \u2014 and wrong when a shape, a colour or the background differs, or anything extra appears.",
         "review": null,
@@ -17880,6 +19136,24 @@
         "label": "Picture from a description (Stable Diffusion 3.5)",
         "notes": [],
         "person_fail": null,
+        "proof": {
+          "machine": [
+            "the picture exists and decodes",
+            "its size is the size the case asked for",
+            "it is not blank",
+            "it is not one flat colour",
+            "it carries colour, not grayscale"
+          ],
+          "review": [
+            "the object the prompt names",
+            "its colour and material",
+            "the count",
+            "the setting"
+          ],
+          "unproven": [
+            "whether the model made it well \u2014 quality, not sanity"
+          ]
+        },
         "proof_failed": false,
         "purpose": "This case proves the SD3 still workflow draws the named object from words alone. It takes in the bottle prompt, and the result is right when the picture is that bottle, centred on a plain white background, and nothing else. It is wrong when the object is a different one, is missing, or the picture carries extras.",
         "review": null,
@@ -17909,6 +19183,27 @@
         "label": "Change a picture (Stable Diffusion 3.5)",
         "notes": [],
         "person_fail": null,
+        "proof": {
+          "machine": [
+            "the card exists and decodes",
+            "it is not blank",
+            "it is not one flat colour",
+            "it carries colour, not grayscale",
+            "its portrait region holds the keyed figure",
+            "each shape's centre reads the colour the card declares",
+            "the name line carries the subject's own name and no other"
+          ],
+          "review": [
+            "the object the prompt names",
+            "its colour and material",
+            "the count",
+            "the setting",
+            "fidelity to the reference it was fed"
+          ],
+          "unproven": [
+            "whether the repaint kept the card's edges, shading and fine detail"
+          ]
+        },
         "proof_failed": false,
         "purpose": "This case proves the SD3 edit workflow repaints the test card from a description of the card itself. The result is right when the picture is the described card: the four named shapes in their named colours on the green background, flat and clean. It is wrong when a shape, a colour or the background differs, or anything extra appears.",
         "review": null,
@@ -17938,6 +19233,28 @@
         "label": "Fix proportions with a masked change",
         "notes": [],
         "person_fail": null,
+        "proof": {
+          "machine": [
+            "the repaint exists and decodes",
+            "its size is the size the case asked for",
+            "it is not blank",
+            "it is not one flat colour",
+            "it carries colour, not grayscale",
+            "nothing outside the mask changed",
+            "the masked region was replaced, and its fill reads as the covered region's own ground colour"
+          ],
+          "review": [
+            "the object the prompt names",
+            "its colour and material",
+            "the count",
+            "the setting",
+            "fidelity to the reference it was fed"
+          ],
+          "unproven": [
+            "whether the fill is a seamless texture",
+            "whether a keeper the mask crosses survived"
+          ]
+        },
         "proof_failed": false,
         "purpose": "This case proves the proportion-fix workflow fills a masked centre with the plain background around it and nothing else. It takes in the test card with its centre masked out; the result is right when the card is whole again \u2014 the centre plain green, the four shapes untouched \u2014 and wrong when the fill invents content or disturbs a shape.",
         "review": null,
@@ -17967,6 +19284,22 @@
         "label": "Check a picture (Qwen3-VL)",
         "notes": [],
         "person_fail": null,
+        "proof": {
+          "machine": [
+            "the review answered the checklist it was asked",
+            "its verdict agrees with its own record \u2014 the checks it names as failed are the ones that failed"
+          ],
+          "review": [],
+          "unproven": [
+            "the object the prompt names",
+            "its colour and material",
+            "the count",
+            "the setting",
+            "fidelity to the reference it was fed",
+            "whether the answer pairs each colour with the right shape",
+            "whether the model sees this well in a real picture"
+          ]
+        },
         "proof_failed": false,
         "purpose": "This case proves the Qwen3 VL workflow can read a picture it is shown. It takes in the test card and the question below \u2014 which shapes and colours does it show \u2014 and the result is right when its one-sentence answer names the four shapes each with its own colour. It is wrong when it misnames a shape or a colour, pairs a shape with another shape's colour, or answers about a picture it was not shown.",
         "review": null,
@@ -17996,6 +19329,21 @@
         "label": "3D model from a front picture (Hunyuan3D 2.1)",
         "notes": [],
         "person_fail": null,
+        "proof": {
+          "machine": [
+            "the mesh file exists and parses",
+            "its size matches the dimensions the case declared",
+            "its faces are clean \u2014 no non-manifold edges, no degenerate or self-intersecting faces",
+            "where the case asks for one body, the triangles form one connected piece"
+          ],
+          "review": [
+            "the body's shape and form, as the clay renders show it"
+          ],
+          "unproven": [
+            "the texture, colour and fine surface detail \u2014 the review sees untextured clay",
+            "whether the mesh is fit to rig and use"
+          ]
+        },
         "proof_failed": false,
         "purpose": "This case proves the Hunyuan 2.1 mesh workflow builds a coherent body from one reference picture. It takes in the silhouette, and the result is right when the clay views show one solid body of that figure's form and proportions. It is wrong when the body is incomplete, doubled, or collapsed or melted in any view.",
         "review": null,
@@ -18028,6 +19376,21 @@
         "label": "3D model from four pictures (Hunyuan3D 2.0)",
         "notes": [],
         "person_fail": null,
+        "proof": {
+          "machine": [
+            "the mesh file exists and parses",
+            "its size matches the dimensions the case declared",
+            "its faces are clean \u2014 no non-manifold edges, no degenerate or self-intersecting faces",
+            "where the case asks for one body, the triangles form one connected piece"
+          ],
+          "review": [
+            "the body's shape and form, as the clay renders show it"
+          ],
+          "unproven": [
+            "the texture, colour and fine surface detail \u2014 the review sees untextured clay",
+            "whether the mesh is fit to rig and use"
+          ]
+        },
         "proof_failed": false,
         "purpose": "This case proves the Hunyuan 2.0 multi-view mesh workflow builds one body from four views of the same figure \u2014 front, left, back and right. The result is right when the clay views show one coherent body, the same body from every side; it is wrong when the views are stitched into a doubled, twisted or collapsed body.",
         "review": null,
@@ -18060,6 +19423,21 @@
         "label": "Faster 3D model from four pictures (Hunyuan3D 2.0 turbo)",
         "notes": [],
         "person_fail": null,
+        "proof": {
+          "machine": [
+            "the mesh file exists and parses",
+            "its size matches the dimensions the case declared",
+            "its faces are clean \u2014 no non-manifold edges, no degenerate or self-intersecting faces",
+            "where the case asks for one body, the triangles form one connected piece"
+          ],
+          "review": [
+            "the body's shape and form, as the clay renders show it"
+          ],
+          "unproven": [
+            "the texture, colour and fine surface detail \u2014 the review sees untextured clay",
+            "whether the mesh is fit to rig and use"
+          ]
+        },
         "proof_failed": false,
         "purpose": "This case proves the Hunyuan 2.0 multi-view turbo workflow builds one body from four views of the same figure \u2014 front, left, back and right \u2014 at its turbo setting. The result is right when the clay views show one coherent body, the same from every side; it is wrong when the body comes back doubled, twisted or collapsed.",
         "review": null,
@@ -18092,6 +19470,21 @@
         "label": "3D model from four pictures (Pixal3D)",
         "notes": [],
         "person_fail": null,
+        "proof": {
+          "machine": [
+            "the mesh file exists and parses",
+            "its size matches the dimensions the case declared",
+            "its faces are clean \u2014 no non-manifold edges, no degenerate or self-intersecting faces",
+            "where the case asks for one body, the triangles form one connected piece"
+          ],
+          "review": [
+            "the body's shape and form, as the clay renders show it"
+          ],
+          "unproven": [
+            "the texture, colour and fine surface detail \u2014 the review sees untextured clay",
+            "whether the mesh is fit to rig and use"
+          ]
+        },
         "proof_failed": false,
         "purpose": "This case proves the Pixal3D multi-view mesh workflow builds one body from four views of the same figure \u2014 front, left, back and right. The result is right when the clay views show one coherent body, the same body from every side; it is wrong when the views are stitched into a doubled, twisted or collapsed body.",
         "review": null,
@@ -18121,6 +19514,21 @@
         "label": "Refine a 3D model from a picture (Hi3D)",
         "notes": [],
         "person_fail": null,
+        "proof": {
+          "machine": [
+            "the mesh file exists and parses",
+            "its size matches the dimensions the case declared",
+            "its faces are clean \u2014 no non-manifold edges, no degenerate or self-intersecting faces",
+            "where the case asks for one body, the triangles form one connected piece"
+          ],
+          "review": [
+            "the body's shape and form, as the clay renders show it"
+          ],
+          "unproven": [
+            "the texture, colour and fine surface detail \u2014 the review sees untextured clay",
+            "whether the mesh is fit to rig and use"
+          ]
+        },
         "proof_failed": false,
         "purpose": "This case proves the Hi3D int8 mesh workflow builds a coherent body from one reference picture. It takes in the silhouette, and the result is right when the clay views show one solid body of that figure's form and proportions. It is wrong when the body is incomplete, doubled, or collapsed or melted in any view.",
         "review": null,
@@ -18150,6 +19558,21 @@
         "label": "Refine a 3D model from a picture (Direct3D-V3)",
         "notes": [],
         "person_fail": null,
+        "proof": {
+          "machine": [
+            "the mesh file exists and parses",
+            "its size matches the dimensions the case declared",
+            "its faces are clean \u2014 no non-manifold edges, no degenerate or self-intersecting faces",
+            "where the case asks for one body, the triangles form one connected piece"
+          ],
+          "review": [
+            "the body's shape and form, as the clay renders show it"
+          ],
+          "unproven": [
+            "the texture, colour and fine surface detail \u2014 the review sees untextured clay",
+            "whether the mesh is fit to rig and use"
+          ]
+        },
         "proof_failed": false,
         "purpose": "This case proves the Direct3D mesh workflow, at its 1536 size, builds a coherent body from one reference picture. It takes in the silhouette, and the result is right when the clay views show one solid body of that figure's form and proportions. It is wrong when the body is incomplete, doubled, or collapsed or melted in any view.",
         "review": null,
@@ -18179,6 +19602,25 @@
         "label": "Clean noise and grain from a picture (SCUNet)",
         "notes": [],
         "person_fail": null,
+        "proof": {
+          "machine": [
+            "the cleaned picture exists and decodes",
+            "it is not blank",
+            "it is not one flat colour",
+            "it carries colour, not grayscale",
+            "the measured noise in the flat areas fell"
+          ],
+          "review": [
+            "the object the prompt names",
+            "its colour and material",
+            "the count",
+            "the setting",
+            "fidelity to the reference it was fed"
+          ],
+          "unproven": [
+            "whether the denoised picture kept its fine detail"
+          ]
+        },
         "proof_failed": false,
         "purpose": "This case proves the SCUNet denoise workflow cleans a noised picture without redrawing it. It takes in the noised test card \u2014 the workflow takes no text prompt \u2014 and the result is right when the same card comes back clean and sharp, its shapes, colours and places unchanged. It is wrong when anything is redrawn, moved or recoloured under the cleaning.",
         "review": null,
@@ -18206,6 +19648,27 @@
         "label": "Seamless tile",
         "notes": [],
         "person_fail": null,
+        "proof": {
+          "machine": [
+            "the tile exists and decodes",
+            "its size is the size the case asked for",
+            "it is not blank",
+            "it is not one flat colour",
+            "it carries colour, not grayscale",
+            "its seams blend within the measured cap",
+            "its edges wrap, so the tile repeats"
+          ],
+          "review": [
+            "the object the prompt names",
+            "its colour and material",
+            "the count",
+            "the setting"
+          ],
+          "unproven": [
+            "whether the model made it well \u2014 quality, not sanity",
+            "whether the tile's colours and shading match the rest of the game"
+          ]
+        },
         "proof_failed": false,
         "purpose": "This case proves the tile workflow makes a genuinely seamless texture. It takes in the ask for a seamless grass texture filling the whole frame; the result is right when the material runs edge to edge, even and clean, with no seam, streak or defect that would show when the texture repeats. It is wrong when an object or a border appears, or the join would show.",
         "review": null,
@@ -18236,6 +19699,26 @@
         "label": "One Wang tile from two seamless materials and a mask",
         "notes": [],
         "person_fail": null,
+        "proof": {
+          "machine": [
+            "the blend exists and decodes",
+            "its size is the size the case asked for",
+            "it is not blank",
+            "it is not one flat colour",
+            "it carries colour, not grayscale",
+            "each material landed on its own side of the mask, read in the fixtures' colour families"
+          ],
+          "review": [
+            "the object the prompt names",
+            "its colour and material",
+            "the count",
+            "the setting",
+            "fidelity to the reference it was fed"
+          ],
+          "unproven": [
+            "whether the blend across the mask edge is seamless"
+          ]
+        },
         "proof_failed": false,
         "purpose": "This case proves the wang masked-edit workflow blends two materials into one seamless transition. It takes in the grass and stone pictures and a mask; the result is right when the two surfaces meet in a soft, gradual join with no hard edge and no leftover mask shape. It is wrong when the join is a hard line, or one material swallows the other.",
         "review": null,
@@ -18265,6 +19748,28 @@
         "label": "Frames for a flat effect or object",
         "notes": [],
         "person_fail": null,
+        "proof": {
+          "machine": [
+            "the strip exists and decodes",
+            "it is not blank",
+            "it is not one flat colour",
+            "it carries colour, not grayscale",
+            "every frame still holds the figure",
+            "the figure's accent colour survives across the frames",
+            "the step between frames sits inside the declared band"
+          ],
+          "review": [
+            "the object the prompt names",
+            "its colour and material",
+            "the count",
+            "the setting",
+            "fidelity to the reference it was fed"
+          ],
+          "unproven": [
+            "whether the model made it well \u2014 quality, not sanity",
+            "whether each frame keeps the guide's pose \u2014 that is the guide-redraw case's proof"
+          ]
+        },
         "proof_failed": false,
         "purpose": "This case proves the frames-2d workflow draws an animation strip that holds together as one figure in motion. It takes in the guide and asks for one horizontal strip of four frames; the result is right when every frame shows the same figure at the same size and in the same position, evenly spaced. It is wrong when the figure changes size, drifts, or is a different figure in any frame.",
         "review": null,
@@ -18294,6 +19799,25 @@
         "label": "Redraw a frame over its guide render",
         "notes": [],
         "person_fail": null,
+        "proof": {
+          "machine": [
+            "the redraw exists and decodes",
+            "it is not blank",
+            "it is not one flat colour",
+            "the figure's overlap with the guide and its centre sit inside the gates"
+          ],
+          "review": [
+            "the object the prompt names",
+            "its colour and material",
+            "the count",
+            "the setting",
+            "fidelity to the reference it was fed"
+          ],
+          "unproven": [
+            "whether the model made it well \u2014 quality, not sanity",
+            "whether the drawing's details are right beyond where its silhouette sits"
+          ]
+        },
         "proof_failed": false,
         "purpose": "This case proves the guide-redraw workflow turns a guide into a finished drawing that keeps the guide. It takes in the flat silhouette guide and the description below; the result is right when the drawing is that figure in that pose, keeping the guide's outline and proportions. It is wrong when the pose or proportions leave the guide.",
         "review": null,
@@ -18323,6 +19847,18 @@
         "label": "Short video from a picture (Wan 2.2 5B)",
         "notes": [],
         "person_fail": null,
+        "proof": {
+          "machine": [
+            "the clip exists"
+          ],
+          "review": [
+            "what the sampled frames show \u2014 the clip's content as the frames present it"
+          ],
+          "unproven": [
+            "what happens between the sampled frames",
+            "the clip's sound, if it has any"
+          ]
+        },
         "proof_failed": false,
         "purpose": "This case proves the Wan 2.2 video workflow animates the first frame's subject without breaking it. It takes in the silhouette as the first frame and the walk-in-place ask; the result is right when the sampled frames show that subject walking in place, centred and whole in every one. It is wrong when the subject morphs into a different one, melts, or frames come back blank.",
         "review": null,
@@ -18350,6 +19886,20 @@
         "label": "Sound effect (Stable Audio)",
         "notes": [],
         "person_fail": null,
+        "proof": {
+          "machine": [
+            "the sound exists and decodes",
+            "it runs at least the declared minimum length",
+            "it sounds through most of its length \u2014 not silence",
+            "it is not one unvarying tone"
+          ],
+          "review": [
+            "gross faults a drawn waveform shows \u2014 silence, clipping, a stub where sound should be"
+          ],
+          "unproven": [
+            "what the sound actually is \u2014 its content, tuning and quality"
+          ]
+        },
         "proof_failed": false,
         "purpose": "This case proves the Stable Audio workflow makes the sound it is asked for. It takes in the door ask \u2014 a short wooden door creak, then a soft thud \u2014 and the result is judged on the drawn sound, since it cannot be listened to here: right when a sound is really there with a shape plausible for that cue, beginning, sounding and ending within its length. It is wrong when the result is silence, a flat clipped block of noise, or a stub.",
         "review": null,
@@ -18377,6 +19927,20 @@
         "label": "Music and ambience (ACE-Step 1.5 Turbo)",
         "notes": [],
         "person_fail": null,
+        "proof": {
+          "machine": [
+            "the sound exists and decodes",
+            "it runs at least the declared minimum length",
+            "it sounds through most of its length \u2014 not silence",
+            "it is not one unvarying tone"
+          ],
+          "review": [
+            "gross faults a drawn waveform shows \u2014 silence, clipping, a stub where sound should be"
+          ],
+          "unproven": [
+            "what the sound actually is \u2014 its content, tuning and quality"
+          ]
+        },
         "proof_failed": false,
         "purpose": "This case proves the ACE-Step workflow makes the piece of music it is asked for. It takes in the ambient ask in the tags words that model reads, at a musical length; the result is right when the drawn sound is a filled, even piece that begins, sounds and ends within its length. It is wrong when it is silence, a stub, or a flat clipped block.",
         "review": null,
@@ -18406,6 +19970,22 @@
         "label": "Find a named part (SAM 3)",
         "notes": [],
         "person_fail": null,
+        "proof": {
+          "machine": [
+            "the mask exists and decodes",
+            "the share of the picture it claims sits inside the declared band"
+          ],
+          "review": [
+            "the object the prompt names",
+            "its colour and material",
+            "the count",
+            "the setting",
+            "fidelity to the reference it was fed"
+          ],
+          "unproven": [
+            "whether the mask's edges are tight enough to cut a layer from"
+          ]
+        },
         "proof_failed": false,
         "purpose": "This case proves the SAM3 segmentation workflow cuts out the part it is named. It takes in the silhouette and the words 'the head'; the result is right when the mask covers exactly the figure's head \u2014 the topmost part \u2014 and wrong when the mask covers the whole figure, the ground, or a different part. This is the cutout pipeline's foundation case: every later cut stands on the mask meaning what it names.",
         "review": null,
