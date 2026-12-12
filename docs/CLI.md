@@ -38,7 +38,9 @@ command's own `--help`; the bigger ones have feature docs too
 | `dd telemetry` | opt-in anonymous telemetry: status, preview, send, drop or test pending reports |
 | `dd version` | print the version |
 
-Flags worth knowing: `dd studio --simulate` is practice mode; `dd build-list --check`
+Flags worth knowing: `dd studio --simulate` is practice mode; `dd studio --status`
+reads the studio's liveness (answering? its checkout? its last recorded exit?)
+and starts nothing; `dd build-list --check`
 and `dd profiles --check` validate without writing (CI runs both). The `dd img`
 OpenCV checks need `pip install "depthdriver[cv]"`, and its `ocr` needs the Tesseract
 program.
