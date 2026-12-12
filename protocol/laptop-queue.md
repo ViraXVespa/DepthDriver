@@ -136,6 +136,38 @@ named in `smoke-substrate.log` with both hashes. Installing a runner
 change is now one step — copy the script and the regenerated
 manifest together — and the cadence is the proof it landed.
 
+## Every laptop task starts windowless (issue #1564)
+
+The laptop is Vira's desktop, not a server: no process the machinery
+spawns on it may show a window. A scheduled task that launches
+`powershell.exe` directly breaks this twice over, both observed live
+by window sampling on the machine (2026-12-12):
+
+- The console window exists before `-WindowStyle Hidden` is
+  applied: a visible flash (~0.5 s) at **every** task start — with
+  the substrate cadence on a 15-minute cycle and the watchdog on a
+  10-minute cycle, that alone is a desktop pop every few minutes.
+- A non-elevated console is delegated to the desktop terminal host,
+  whose window belongs to the host process: the hosted process
+  cannot hide it at all. The smoke watcher's task ran unelevated,
+  so a terminal window opened at every watcher (re)start and stayed
+  for the watcher's whole session.
+
+The rule: **every `Muse\` scheduled task starts through
+`run-hidden.vbs`** (source in the agent workspace; installed copy in
+the laptop's `Muse\` folder, hash-verified by the substrate
+cadence like the other resident scripts). It is a GUI-subsystem
+launcher: it owns no console, starts the task's PowerShell with its
+console hidden from birth, waits for it, and exits with the child's
+exit code — so task state (Running while the child runs) and
+`LastTaskResult` behave exactly as a direct action did, and a direct
+`powershell.exe` task action is a defect, not a style choice. The
+per-task register scripts (`register-*-task.ps1` in the workspace)
+all encode this; a new resident task registers through the launcher
+from its first day. Processes spawned *inside* the machinery (job
+children under the runner, the watcher's own children) inherit the
+hidden consoles and were verified windowless by the same sampling.
+
 ## Decided
 
 - 2026-12-07 (Vira): all live laptop work is serialized through the
@@ -155,3 +187,7 @@ manifest together — and the cadence is the proof it landed.
   `PYTHONUNBUFFERED=1` in the job process environment for every job
   (see "Live job logs" above); a silent log must never again be
   indistinguishable from a hang.
+- 2026-12-12 (#1564): every `Muse\` scheduled task starts through
+  the windowless launcher (`run-hidden.vbs`); a direct
+  `powershell.exe` task action is a defect. Verified by window
+  sampling on the laptop, not by configuration inspection.

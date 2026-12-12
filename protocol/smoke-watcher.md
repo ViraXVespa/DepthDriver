@@ -118,7 +118,9 @@ each cycle:
 - **The installed scripts against their sources.** The resident
   scripts in the laptop's `Muse\` folder — the launcher, the
   watchdog, the restart script, the queue runner and its restarter,
-  the studio starter, and the substrate check itself — are hand
+  the studio starter, the substrate check itself, and the
+  windowless task launcher every `Muse\` task starts through
+  (issue #1564; protocol/laptop-queue.md) — are hand
   copies of canonical sources in the agent workspace (the install
   class that left the pre-#833 launcher in place for a day).
   `substrate-manifest.json`, generated from those sources by
