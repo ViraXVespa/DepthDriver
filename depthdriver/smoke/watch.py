@@ -478,7 +478,7 @@ class Watcher:
                  clock=time.monotonic, sleep=time.sleep, progress=print,
                  ledger_file: Path | None = None, scratch_base: Path | None = None,
                  review_ask=None, stamp=None, activity=None,
-                 remote_stamp=None, code_note=None) -> None:
+                 remote_stamp, code_note=None) -> None:
         self.tracked = TrackedClient(client)
         self.idle_seconds = float(idle_seconds)
         self.poll_seconds = float(poll_seconds)
@@ -533,11 +533,12 @@ class Watcher:
         self._stamp = stamp if stamp is not None else checkout_head
         self.loaded_stamp: str | None = None
         self._reload_to: str | None = None
-        # The stale-start probe (see _stale_start): a callable reading
-        # current main's HEAD (checkout_remote_head in production, the
-        # CLI wires it), or None for no probe — a watch constructed
-        # without one cannot make the check and does not pretend to.
-        # `remote_stamp` is the tests' seam, like `stamp`.
+        # The stale-start probe (see _stale_start). Required, with no
+        # default: a launcher that forgot it used to build a watch that
+        # silently skipped the refusal (issue #936). Production passes
+        # checkout_remote_head. A test that is not a launcher passes
+        # None, and the probe stays off — a watch then cannot make the
+        # check and does not pretend to.
         self._remote_stamp = remote_stamp
         # The code-record seam: a callable told the loaded stamp once
         # at startup (the lock's note_code in production, so the
