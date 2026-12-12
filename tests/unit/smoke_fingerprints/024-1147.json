@@ -1,0 +1,14 @@
+{
+  "issues": [
+    "#1147"
+  ],
+  "note": "The fingerprint action:flatanim carried until the #1147\nwarp-basis fix changed the strip judge's code\n(imaging/keyreg's registration warp starts its canvas from\nthe picture's own background instead of a transparent\nblank, and its landmark rows publish their silhouette\nbasis; a picture with real transparency warps exactly as\nit did, so the judge's verdicts are unchanged): an entry\nthe laptop recorded under this reads stale under the new\nderivation and is owed one re-run under the judge as it\nnow stands (see the class docstring). No other baseline\ncase is read by the strip judge, so no other value is\nkept here.",
+  "pin": "PRE_1147_ACTION_FINGERPRINTS",
+  "seq": 24,
+  "supersedes": {
+    "action:flatanim": "fb0ebdb822eb4ae5"
+  },
+  "values": {
+    "action:flatanim": "9c79dfab93577469"
+  }
+}

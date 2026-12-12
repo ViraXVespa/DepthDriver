@@ -8,6 +8,7 @@ from __future__ import annotations
 import copy
 import json
 import os
+import re
 import subprocess
 import sys
 import tempfile
@@ -3004,6 +3005,130 @@ class LedgerReviewWriteTests(unittest.TestCase):
         self.assertNotIn("review_error", doc["cases"][self.case.id])
 
 
+FINGERPRINT_RECORDS_DIR = Path(__file__).parent / "smoke_fingerprints"
+
+_FINGERPRINT_VALUE = re.compile(r"^[0-9a-f]{16}$")
+
+
+def _load_fingerprint_records(records_dir):
+    """Read the per-move smoke fingerprint records (issue #1239) from
+    `records_dir`, in landing order: by seq, ties (two moves recorded
+    in concurrent branches against the same base, each taking the
+    next seq) ordered by pin — disjoint ties commute, and the chain
+    check in _fold_fingerprint_records is the arbiter of the rest.
+    The pins these records carry are the ledger's memory, so a
+    malformed record is refused in plain words, naming its file —
+    never read as a pin. Structural checks only; the chain between
+    records is _fold_fingerprint_records'."""
+    records = []
+    seen_pins = {}
+    for path in sorted(Path(records_dir).glob("*.json")):
+        try:
+            raw = json.loads(path.read_text())
+        except (OSError, ValueError) as e:
+            raise ValueError(
+                f"{path.name}: not a readable JSON fingerprint record ({e})") from e
+        if not isinstance(raw, dict):
+            raise ValueError(f"{path.name}: a fingerprint record is a JSON object")
+        rec = {"file": path.name, **raw}
+        seq, pin = rec.get("seq"), rec.get("pin")
+        if not isinstance(seq, int) or isinstance(seq, bool) or seq < 1:
+            raise ValueError(f"{path.name}: a record's seq is a positive integer")
+        if not isinstance(pin, str) or not pin.endswith("_FINGERPRINTS"):
+            raise ValueError(f"{path.name}: a record's pin names the PRE_* view it feeds")
+        if pin in seen_pins:
+            raise ValueError(
+                f"{path.name}: pin {pin} is already fed by {seen_pins[pin]}")
+        seen_pins[pin] = path.name
+        for field in ("supersedes", "values"):
+            table = rec.get(field)
+            if not isinstance(table, dict) or not all(
+                    isinstance(k, str) and isinstance(v, str)
+                    and _FINGERPRINT_VALUE.match(v) for k, v in table.items()):
+                raise ValueError(
+                    f"{path.name}: {field} maps case ids to fingerprints "
+                    "(16 lower-case hex characters)")
+        if rec.get("values_unrecorded"):
+            if rec["values"]:
+                raise ValueError(
+                    f"{path.name}: values_unrecorded is declared but values "
+                    "are present — a case whose current fingerprint is not "
+                    "baseline-pinned records only what it superseded")
+        elif set(rec["values"]) != set(rec["supersedes"]):
+            raise ValueError(
+                f"{path.name}: a move records new values for exactly the "
+                "cases it superseded — the two key sets differ")
+        elif any(rec["values"][c] == old for c, old in rec["supersedes"].items()):
+            case = next(c for c, old in rec["supersedes"].items()
+                        if rec["values"][c] == old)
+            raise ValueError(
+                f"{path.name}: {case} is recorded with the same fingerprint "
+                "before and after the move — a move that changes nothing is "
+                "not a move, and the pin would read fresh instead of stale")
+        fork = rec.get("forked_from")
+        if fork is not None and (not isinstance(fork, int) or fork >= seq):
+            raise ValueError(
+                f"{path.name}: forked_from names an earlier move's seq")
+        records.append(rec)
+    records.sort(key=lambda r: (r["seq"], r["pin"]))
+    if not records:
+        raise ValueError(f"{records_dir}: no fingerprint records found")
+    return records
+
+
+def _fold_fingerprint_records(records):
+    """Fold the records in landing order into (baseline, pins): each
+    record's values overwrite the running fold, and a record's pin view
+    is the dict of values it superseded. The chain is checked as it
+    folds — a record whose superseded values are not the values the
+    fold held for those cases was written against the wrong base, and
+    is refused in plain words naming the file and the case. The one
+    exception is a record that declares forked_from: it forked from the
+    same base as that earlier move (the #683/#628 pair is the standing
+    example), so its superseded values are checked against that move's.
+    Records for cases the baseline never tracked (the piece case, the
+    frames-2d workflow case) declare values_unrecorded and stand
+    outside the fold: their record is the only home their old values
+    have, and their current fingerprints are derived live, never
+    pinned."""
+    fold, pins, by_seq = {}, {}, {}
+    for index, rec in enumerate(records):
+        sup = rec["supersedes"]
+        if index == 0:
+            if set(sup) != set(rec["values"]):
+                raise ValueError(
+                    f"{rec['file']}: the first move's superseded values are "
+                    "the whole baseline population — the fold starts there")
+        elif not rec.get("values_unrecorded"):
+            fork = rec.get("forked_from")
+            for case, old in sup.items():
+                if fork is not None and case in by_seq[fork]["supersedes"]:
+                    held = by_seq[fork]["supersedes"][case]
+                    base = f"the fork it declares (move {fork})"
+                else:
+                    held = fold.get(case)
+                    base = "the fold of the moves before it"
+                if held != old:
+                    raise ValueError(
+                        f"{rec['file']}: {case} is recorded as superseding "
+                        f"{old}, but {base} held {held} — the record was "
+                        "written against the wrong base; re-record it on "
+                        "the merged tree")
+        fold.update(rec["values"])
+        pins[rec["pin"]] = dict(sup)
+        by_seq[rec["seq"]] = rec
+    return fold, pins
+
+
+def _fingerprint_pins(records_dir=FINGERPRINT_RECORDS_DIR):
+    """(baseline, pins) for TerritoryCaseTests, derived from the record
+    set: the baseline is the fold of every move's recorded values, and
+    each PRE_* view is its move's superseded values."""
+    return _fold_fingerprint_records(_load_fingerprint_records(records_dir))
+
+
+
+
 class TerritoryCaseTests(unittest.TestCase):
     """Territory cases (issue #353): an action may carry further cases on
     other types and steps, with ids of their own —
@@ -3023,7 +3148,7 @@ class TerritoryCaseTests(unittest.TestCase):
     moves an action case's fingerprint, these tests fail, which is the
     moment to stop and think about the ledger, not to update the pins.
 
-    The pins have moved exactly thirty-two times since, deliberately, and
+    The pins have moved exactly thirty-seven times since, deliberately, and
     each move is recorded here rather than smoothed over. The first was the
     currency fix (issues #346/#347/#386, PR #389), which grew what an
     action case's fingerprint covers — the fixture material it feeds,
@@ -3604,20 +3729,33 @@ class TerritoryCaseTests(unittest.TestCase):
     the judge as it now stands. The old values are kept below
     as PRE_1007_ACTION_FINGERPRINTS so that read is pinned too.
 
-    Another move is two cases', and it is the derived-map judges
-    that moved (issue #1234). judge_normal and judge_material
-    learned a flatness census: inside each region the source
-    picture holds flat, the derived map's deviation from the value
-    it should hold there is measured per map and named when it
-    mottles — where before, the normal judge counted the map's
-    overall flat share, most of which is the clear ground, while
-    claiming the flat areas were proved. The two judges' code is
-    part of their cases' fingerprints, so action:normal-map and
-    action:material-maps moved and no other baseline case did.
-    Entries the laptop recorded under the old ones read stale and
-    are owed one re-run under the judges as they now stand. The
-    old values are kept below as PRE_1234_ACTION_FINGERPRINTS so
-    that read is pinned too.
+    The pins' home moved (issue #1239). The dicts that used to stand
+    below this docstring — the baseline and one PRE_* dict per move —
+    were one shared block every judge PR had to edit, so two judge
+    PRs in flight at once collided on it and paid a renumbering
+    merge round (the three-way reconciliation of the twenty-first
+    through twenty-third moves, and the extra rounds of the
+    twenty-fourth and twenty-fifth, are this issue's evidence). The
+    record now lives in tests/unit/smoke_fingerprints/: one JSON
+    file per move, in landing order, each carrying the values the
+    move superseded, the values it recorded, and its prose note.
+    The attributes below are derived from those records by a fold
+    at import, and the fold checks the chain as it goes — a record
+    whose superseded values are not the ones the fold held is
+    refused in plain words, naming the file and the case.
+    Recording a new move is adding one record file; its note
+    carries the move's prose in place of a new paragraph here.
+    This docstring is the history of the first thirty-seven moves
+    and is not extended — and its later paragraphs sit in append
+    order, not landing order: the records carry the true order,
+    which for the last moves differs (the #1372 re-pin landed
+    before the #1375 re-pin it is narrated after, the second of
+    two forks the migration found in the block; the records name
+    both). Two moves touching different cases now merge without
+    either renumbering the other's record; two touching the same
+    case still reconcile, on the second one's chain refusal —
+    that case's record was written against a base that has moved,
+    which is the designed read.
     """
 
     PIECE_ID = "action:generate@customization/piece"
@@ -3646,612 +3784,55 @@ class TerritoryCaseTests(unittest.TestCase):
         'workflow:wang-masked-edit', 'workflow:zimage-turbo', 'workflow:zimage-turbo-edit',
     )
 
-    # The pre-currency fingerprint of every action case (the values the
-    # pins above carried until PR #389): an entry the laptop recorded
-    # under one of these reads stale since the currency fix — owed one
-    # re-run, by design (see the class docstring).
-    PRE_CURRENCY_ACTION_FINGERPRINTS = {
-        'action:generate': '943429d36711febf',
-        'action:icon': '779d78df55425db6',
-        'action:variant': 'dab70f8a3803c34d',
-        'action:tile': '162b69a438890bc7',
-        'action:wang': 'f0983764a27ad01b',
-        'action:body': '9ca6bfb45848412f',
-        'action:sound': 'a2d77bc4d557645d',
-        'action:preview': '8d5374cb1c94f76a',
-        'action:smooth': '5a2eadd6bf01ab71',
-        'action:flatanim': '5d6e9f94d367e269',
-        'action:cutout': '7bf33172c3e571f1',
-        'action:i2v': '624b45f627a31d0f',
-        'action:pixel': '35cfa77acbc1de84',
-        'action:frame': 'e816f503a78c0af5',
-        'action:majority-vote': 'f5cf8384ff5261f8',
-        'action:palette-snap': 'f19c2455ef2634cb',
-        'action:unfake': '9f5e4d09c3940c36',
-        'action:lone-cleanup': 'f8954eaf90e1471f',
-        'action:outline': '5ff860b9567ff62f',
-        'action:shade-steps': 'fd53a22e3970c936',
-        'action:normal-map': 'cef6d206aea17735',
-        'action:material-maps': '9e680204770660f4',
-        'action:correct': '279f5e118d1f158b',
-        'action:proportion': '86e8145998b70ec0',
-    }
-
-    # The fingerprint of every action case until the judge joined the
-    # fingerprint (issues #458/#459/#460): an entry the laptop recorded
-    # under one of these reads stale since that move — owed one re-run,
-    # by design, including for the cases whose judge never changed
-    # (see the class docstring).
-    PRE_JUDGE_ACTION_FINGERPRINTS = {
-        'action:generate': '217fcbd5cf8597f8',
-        'action:icon': 'c9729dd835e07d9a',
-        'action:variant': '313ae424c8bd9cf0',
-        'action:tile': '89c9bf8e17ae0d4e',
-        'action:wang': 'cde3af0eaa663e7a',
-        'action:body': '0d6e5f477ba1f712',
-        'action:sound': 'd6e018c4de0e8124',
-        'action:preview': '83b9c2c82fcdc6c4',
-        'action:smooth': '7521b86cd81075fe',
-        'action:flatanim': 'e6263b64825c8627',
-        'action:cutout': 'c81097ae8685a431',
-        'action:i2v': '5c37927ba2d541d8',
-        'action:pixel': '4217432b950d1b38',
-        'action:frame': '3024faea9411eb7e',
-        'action:majority-vote': 'b6d0727f6732a9e1',
-        'action:palette-snap': '2946fc16559720e3',
-        'action:unfake': '37c2c63bd3c72896',
-        'action:lone-cleanup': '21614b1d2d6abf7f',
-        'action:outline': 'ac45626ab3165351',
-        'action:shade-steps': '8652e871ba53e9d6',
-        'action:normal-map': '5c2c50e3bd2cdcad',
-        'action:material-maps': 'ac6a51c64bd0d561',
-        'action:correct': '2dcfa5d479bbb864',
-        'action:proportion': '67000c0f9ab9cc4f',
-    }
-
-    # The current fingerprint of every action case, re-recorded from
-    # the derivation after the judge joined the fingerprint (and
-    # re-recorded once more on the merged tree when this branch took
-    # in the main that had moved action:cutout's inputs again under
-    # it; the three card-feeding cases were re-recorded again for the
-    # #618 card redraw; tile and wang were re-recorded twice more —
-    # for the #683 recipe rewording and the #628 lock declaration,
-    # which landed on the same two recipe files and are pinned here
-    # as the one merged derivation; the five body-family cases were
-    # re-recorded again for the #721 starter facets, which landed on
-    # the character type file those cases run through; the five were
-    # re-recorded once more for the #724 shape-neutral starter, which
-    # landed on the same character type file; and every case was
-    # re-recorded once more for the #717 judge identity, which grew
-    # the judge part of every fingerprint from the judge's name to
-    # the judge itself; and the eleven reviewed cases were
-    # re-recorded once more for the #877 review fix, which changed
-    # what the VL review is sent and so the review identity those
-    # cases' judge parts carry; and action:flatanim was
-    # re-recorded once more for the #864 anim-qa scene
-    # configuration, which changed the strip judge's code its
-    # judge part carries; and action:body and action:smooth were
-    # re-recorded once more for the #1301 ear-lobe read, which
-    # changed the proportion measure the mesh judge and the check
-    # judge both reach; and the eleven reviewed cases were
-    # re-recorded once more for the #1375 frame sampler, which
-    # drops leftover pngs before it samples — video_frames reaches
-    # that function, so the review identity those cases carry
-    # moved; and action:body and action:smooth were
-    # re-recorded once more for the #1372 mesh check, which leaves
-    # an unmeasured piece count absent; and action:body and
-    # action:smooth were re-recorded once more for the #1371 mesh
-    # check, which refuses a mesh with no triangles at all; and
-    # action:normal-map and action:material-maps were re-recorded
-    # once more for the #1234 flatness census, which changed the
-    # derived-map judges' code their judge parts carry): an entry the
-    # laptop records under one of these reads fresh.
-    BASELINE_ACTION_FINGERPRINTS = {
-        'action:generate': '102570635ee08e0d',
-        'action:icon': '119452af15208247',
-        'action:variant': 'e5f2c7930c9cc961',
-        'action:tile': 'd0047ae3035fe20a',
-        'action:wang': '5da59e07e65444bb',
-        'action:body': 'fe96d108408b6e63',
-        'action:sound': '102106fbe3a9135e',
-        'action:preview': '98979b19f2aa43f7',
-        'action:smooth': '90248a0b87f5079b',
-        'action:flatanim': '2c2fc07bcba02bc4',
-        'action:cutout': '48cadd9e042fc294',
-        'action:i2v': '4b522dc2b150d2be',
-        'action:pixel': '4c0980de0295839f',
-        'action:frame': '12cb5c6030b2f01c',
-        'action:majority-vote': '3644946ef7e2ec3b',
-        'action:palette-snap': 'd9a3435c4e0c6f5a',
-        'action:unfake': '4c6211161a0ac684',
-        'action:lone-cleanup': '378dc99380f8e9c7',
-        'action:outline': '738c43e87c73fc46',
-        'action:shade-steps': 'b7122920a2a862e6',
-        'action:normal-map': '2c2f9a5f216cc72d',
-        'action:material-maps': 'baf321f9e6953cc1',
-        'action:correct': '67b846034bb073d2',
-        'action:proportion': '6e581d54b68a0d13',
-    }
-
-    # The fingerprints action:cutout and action:i2v carried until
-    # the character animation step gained its recipe (issue #1021).
-    # Both cases run through that file, which the fingerprint
-    # hashed as missing. Entries the laptop recorded under these
-    # read stale and are owed one re-run.
-    PRE_1021_ACTION_FINGERPRINTS = {
-        'action:cutout': '09f3be683b2d3354',
-        'action:i2v': 'cf3079563a1e50b9',
-    }
-
-    # The fingerprint action:flatanim carried until the landmark
-    # reader learned to derive a feature definition's drift window
-    # from its declared tones and to read a band edge from a mass
-    # (issue #1194). The strip judge supplies no features, so its
-    # reads are unchanged; its code moved, so the fingerprint did.
-    # The entry the laptop recorded under this reads stale and is
-    # owed one re-run.
-    PRE_1194_ACTION_FINGERPRINTS = {
-        'action:flatanim': 'c8cc3ea0c5edf006',
-    }
-
-    # The fingerprints the reviewed action cases carried until the
-    # GLB container reader became the one chunk split the review
-    # closure reaches (issue #949). The check judge reaches that
-    # reader too, so action:proportion is here as well. Entries
-    # the laptop recorded under one of these read stale and are
-    # owed one re-run under the reader as it now stands.
-    PRE_949_ACTION_FINGERPRINTS = {
-        'action:generate': 'ea1afd877e65364b',
-        'action:icon': 'ad7ef8e039ed26a6',
-        'action:variant': 'c10ce85cf92660aa',
-        'action:tile': '870ca6c9dc5c1be9',
-        'action:wang': '8d26e8b4482dd4e2',
-        'action:body': 'a6a2303693580c57',
-        'action:sound': '63086d32c2dbbd9e',
-        'action:preview': '796930da7110584a',
-        'action:smooth': 'be9cb434a1ffa3ff',
-        'action:cutout': '398193c9e88584c6',
-        'action:i2v': '249e3b6ed846ac4b',
-        'action:proportion': 'a3419053f24faf55',
-    }
-
-    # The fingerprints the fifteen baseline action cases carried
-    # until the picture measure learned the mean brightness (issue
-    # #1055): picture_stats gained brightness_mean, and every judge
-    # whose verdict path reaches that measure — the picture judge
-    # and the tile, wang, card, pixel, palette, majority, lone,
-    # shades, unfake, preview and downsheet judges delegating to
-    # it — carries the new code in its identity. Entries the laptop
-    # recorded under one of these read stale under the new
-    # derivation and are owed one re-run under the judge as it now
-    # stands, whose measurements carry the new number (see the
-    # class docstring). The nine baseline cases those judges never
-    # read did not move, so they are not kept here.
-    PRE_1055_ACTION_FINGERPRINTS = {
-        'action:generate': 'fa3444a2cd65199b',
-        'action:icon': '3fb4e021286182a7',
-        'action:variant': '76f8e2778fc51b4c',
-        'action:tile': '05616fd95ca53dc6',
-        'action:wang': '6c7d234941b4874a',
-        'action:flatanim': 'd7056a67f0de359c',
-        'action:cutout': '3ea663abf5934df5',
-        'action:i2v': 'fc721d2a0323e654',
-        'action:pixel': 'e0b0984a13a4c01b',
-        'action:majority-vote': '2cd2d78a05d875b8',
-        'action:palette-snap': '8332f969eff42c82',
-        'action:unfake': '148bfb397d2a10fa',
-        'action:lone-cleanup': '02895863473d284a',
-        'action:shade-steps': '2c96506724701a64',
-        'action:preview': '08e251e4505b89bb',
-    }
-
-    # The fingerprint action:flatanim carried until the #1092
-    # proportion-stability gate changed the strip judge's code
-    # (imaging/animqa gained an opt-in proportions check; the
-    # judge does not ask for it, so its verdicts are unchanged):
-    # an entry the laptop recorded under this reads stale under
-    # the new derivation and is owed one re-run under the judge
-    # as it now stands (see the class docstring). No other
-    # baseline case is read by the strip judge, so no other
-    # value is kept here.
-    PRE_1092_ACTION_FINGERPRINTS = {
-        'action:flatanim': 'fa60ef726fb62258',
-    }
-
-    # The fingerprint action:flatanim carried until the #1149
-    # colour-class feature matching changed the strip judge's
-    # code (imaging/keyreg's feature read learned to match
-    # colour classes and hue windows beside exact tones; the
-    # judge supplies no features, so its verdicts are
-    # unchanged): an entry the laptop recorded under this
-    # reads stale under the new derivation and is owed one
-    # re-run under the judge as it now stands (see the class
-    # docstring). No other baseline case is read by the strip
-    # judge, so no other value is kept here. The value kept
-    # here is the one the case carried immediately before this
-    # move in landing order — the post-#1147 value; as drafted
-    # this dict held fb0ebdb822eb4ae5, the value from before
-    # the #1147 move landed first, and that value stays pinned
-    # below as PRE_1147_ACTION_FINGERPRINTS, so no read in the
-    # chain is lost.
-    PRE_1149_ACTION_FINGERPRINTS = {
-        'action:flatanim': '9c79dfab93577469',
-    }
-
-    # The fingerprint action:flatanim carried until the #1137
-    # figure-masked aggregate changed the strip judge's code
-    # (imaging/animqa gained the figure-masked mode and the
-    # scene-shaped refusal; the judge does not ask for masks
-    # and its frames are lone figures, so its verdicts are
-    # unchanged): an entry the laptop recorded under this
-    # reads stale under the new derivation and is owed one
-    # re-run under the judge as it now stands (see the class
-    # docstring). No other baseline case is read by the strip
-    # judge, so no other value is kept here. The value kept
-    # here is the one the case carried immediately before this
-    # move in landing order — the post-#1141 value; as drafted
-    # this dict held df48672dc01afd3e, the value from before
-    # the #1141 move landed first, and that value stays pinned
-    # below as PRE_1141_ACTION_FINGERPRINTS, so no read in the
-    # chain is lost.
-    PRE_1137_ACTION_FINGERPRINTS = {
-        'action:flatanim': '1780a608e1be3732',
-    }
-
-    # The fingerprint action:flatanim carried until the #1134
-    # provenance-consistent gating changed the strip judge's
-    # code (imaging/keyreg's set gate learned to compare a
-    # landmark line only where the whole set read it the same
-    # measured way, reporting the line unmeasured instead of
-    # subtracting a fallback estimate from a measurement; the
-    # judge does not turn the gate on, so its verdicts are
-    # unchanged): an entry the laptop recorded under this
-    # reads stale under the new derivation and is owed one
-    # re-run under the judge as it now stands (see the class
-    # docstring). No other baseline case is read by the strip
-    # judge, so no other value is kept here.
-    PRE_1134_ACTION_FINGERPRINTS = {
-        'action:flatanim': '5347574800784e31',
-    }
-
-    # The fingerprints the eleven reviewed action cases carried
-    # until the #1083 clip audio carry changed the clip probe in
-    # the VL review's identity closure (the probe now reports
-    # every stream's duration beside the format's; the frames
-    # the review samples are unchanged, and so are its
-    # verdicts): entries the laptop recorded under one of these
-    # read stale under the new derivation and are owed one
-    # re-run and re-review under the review as it now stands
-    # (see the class docstring). The thirteen cases the review
-    # never reads carry no review identity and did not move, so
-    # they are not kept here.
-    PRE_1083_ACTION_FINGERPRINTS = {
-        'action:generate': '7c4c253198e748bc',
-        'action:icon': '164cff211f6378cd',
-        'action:variant': 'd83b20d06f7fe2d5',
-        'action:tile': '701af66beda1f3a3',
-        'action:wang': 'b9eaa58670af7151',
-        'action:body': '68492bf95d9cfa61',
-        'action:sound': '6292d862176c3f04',
-        'action:preview': '29022d137c1b679d',
-        'action:smooth': 'edfebeebc9a0aebf',
-        'action:cutout': '3689ac236b71f4f6',
-        'action:i2v': 'f85922483fd1c800',
-    }
-
-    # The fingerprint action:flatanim carried until the #1147
-    # warp-basis fix changed the strip judge's code
-    # (imaging/keyreg's registration warp starts its canvas from
-    # the picture's own background instead of a transparent
-    # blank, and its landmark rows publish their silhouette
-    # basis; a picture with real transparency warps exactly as
-    # it did, so the judge's verdicts are unchanged): an entry
-    # the laptop recorded under this reads stale under the new
-    # derivation and is owed one re-run under the judge as it
-    # now stands (see the class docstring). No other baseline
-    # case is read by the strip judge, so no other value is
-    # kept here.
-    PRE_1147_ACTION_FINGERPRINTS = {
-        'action:flatanim': 'fb0ebdb822eb4ae5',
-    }
-
-    # The fingerprint action:flatanim carried until the #1141
-    # ring-referenced plate silhouette changed the strip judge's
-    # code (imaging/guidecheck's plate read learned to reference
-    # the border ring when the corner pixel misrepresents the
-    # plate, and face reads publish their basis; corner-served
-    # plates read bit-identically and a border with no plate
-    # background keeps the corner read, so the judge's verdicts
-    # are unchanged): an entry the laptop recorded under this
-    # reads stale under the new derivation and is owed one
-    # re-run under the judge as it now stands (see the class
-    # docstring). No other baseline case is read by the strip
-    # judge, so no other value is kept here.
-    PRE_1141_ACTION_FINGERPRINTS = {
-        'action:flatanim': 'df48672dc01afd3e',
-    }
-
-    # The fingerprint action:flatanim carried until the #1105
-    # feature-aware landmark reader changed the strip judge's
-    # code (imaging/keyreg gained caller-supplied feature
-    # landmarks with per-landmark provenance; the judge does
-    # not supply features, so its verdicts are unchanged): an
-    # entry the laptop recorded under this reads stale under
-    # the new derivation and is owed one re-run under the judge
-    # as it now stands (see the class docstring). No other
-    # baseline case is read by the strip judge, so no other
-    # value is kept here.
-    PRE_1105_ACTION_FINGERPRINTS = {
-        'action:flatanim': 'a9982d21ed437e12',
-    }
-
-    # The fingerprint action:flatanim carried until the #864
-    # anim-qa scene configuration changed the strip judge's code
-    # (imaging/animqa gained per-check gates; the defaults, and so
-    # the judge's lone-figure verdicts, are unchanged): an entry
-    # the laptop recorded under this reads stale under the new
-    # derivation and is owed one re-run under the judge as it now
-    # stands (see the class docstring). No other baseline case is
-    # read by the strip judge, so no other value is kept here.
-    PRE_864_ACTION_FINGERPRINTS = {
-        'action:flatanim': '247494b243ea962e',
-    }
-
-    # The fingerprints the eleven reviewed action cases carried
-    # until the #877 review fix changed what the VL review is sent
-    # (and so the review identity in their judge parts): entries the
-    # laptop recorded under one of these read stale under the new
-    # derivation and are owed one re-run and re-review (see the
-    # class docstring). The thirteen cases the review never reads
-    # carry no review identity and did not move, so they are not
-    # kept here.
-    PRE_877_ACTION_FINGERPRINTS = {
-        'action:generate': 'b9926e84515c9642',
-        'action:icon': 'a23f46b408d76b3b',
-        'action:variant': '7df65e703e8b40aa',
-        'action:tile': '8948fa53237fd0a8',
-        'action:wang': 'c0f409ed81d81944',
-        'action:body': '5a108055b758d9ae',
-        'action:sound': '0afb4d088978673c',
-        'action:preview': '7b531cdd423e26ce',
-        'action:smooth': '80b728a7c51fadb0',
-        'action:cutout': 'bce53f5e6cf507f4',
-        'action:i2v': 'de06e784fa44aef5',
-    }
-
-    # The fingerprints every action case carried until the judge part
-    # became the judge's identity (issue #717): entries the laptop
-    # recorded under one of these read stale under the new derivation
-    # and are owed one re-run under the judge as it now stands (see
-    # the class docstring).
-    PRE_717_ACTION_FINGERPRINTS = {
-        'action:generate': 'f834c46633e08204',
-        'action:icon': '256c6a165c39c8be',
-        'action:variant': 'fef51af37c72a56c',
-        'action:tile': 'c32a081f309fe14c',
-        'action:wang': '04694a4c96c67079',
-        'action:body': '53af09781569f767',
-        'action:sound': '0e41154a25c07776',
-        'action:preview': 'e9bf99d7ea18bf7c',
-        'action:smooth': 'a8a11c2713024a9a',
-        'action:flatanim': '7c8435777259ec7f',
-        'action:cutout': '91278b32d7336349',
-        'action:i2v': '6e46582fdbeb7f7d',
-        'action:pixel': '917a783d32816f01',
-        'action:frame': 'ae53be365f4768e8',
-        'action:majority-vote': '60851d30f7364031',
-        'action:palette-snap': 'a99194aefd95af76',
-        'action:unfake': 'fa8111b1f90315be',
-        'action:lone-cleanup': '61f181903da61cb2',
-        'action:outline': '85a6b6981fba3980',
-        'action:shade-steps': 'fbd1e9d3ec09ca2a',
-        'action:normal-map': '1a4b7afeae5e5fa3',
-        'action:material-maps': 'a4a9120f36d09527',
-        'action:correct': '078f50b4466bae88',
-        'action:proportion': '05841df07e3df2cf',
-    }
-
-    # The fingerprint action:i2v carried until the #464 fix removed its
-    # self-conflicting setup: an entry the laptop recorded under it —
-    # the 409 fail itself — reads stale under the new derivation and is
-    # owed the re-run that proves the fix (see the class docstring).
-    PRE_464_ACTION_FINGERPRINTS = {
-        'action:i2v': '6dc55a25b9d434ee',
-    }
-
-    # The fingerprint action:cutout carried until the #472 fix removed
-    # its self-conflicting setup — the same defect as i2v's #464, there
-    # latent behind the walk finding the case records on its way in:
-    # an entry the laptop recorded under it reads stale under the new
-    # derivation and is owed the re-run that proves the fix (see the
-    # class docstring).
-    PRE_472_ACTION_FINGERPRINTS = {
-        'action:cutout': '332fcc2c16cf0ff8',
-    }
-
-    # The fingerprint the piece case carried until the #487 disposition
-    # changed its shape — one lone ask at 256x256, proven unfulfillable
-    # in #467 — to a variant spread at the recipe's declared 1024x1024
-    # with the best picked: an entry the laptop recorded under it (the
-    # blank-field fails) reads stale under the new derivation and is
-    # owed the re-run that proves the new shape (see the class
-    # docstring).
-    PRE_487_ACTION_FINGERPRINTS = {
-        'action:generate@customization/piece': '867e0729f01f9ed7',
-    }
-
-    # The fingerprints the three card-feeding action cases carried
-    # until the card's rectangle was redrawn ~2:1 (issue #618): entries
-    # the laptop recorded under one of these read stale and are owed
-    # one re-run against the redrawn card (see the class docstring).
-    PRE_618_ACTION_FINGERPRINTS = {
-        'action:variant': '7f1a1cb2c0725f54',
-        'action:palette-snap': 'fd91d33db62a923d',
-        'action:lone-cleanup': 'e026c7d2358eb897',
-    }
-
-    # The fingerprint action:sound carried until the #610 fix gave the
-    # sound action a declared cue length (a `seconds` field, default
-    # 2.0) and the handler started carrying it into the audio run: an
-    # entry the laptop recorded under it (the ~8-second mostly-silent
-    # fail) reads stale under the new derivation and is owed the re-run
-    # that proves the fix.
-    PRE_610_ACTION_FINGERPRINTS = {
-        'action:sound': '29124637dfab98ec',
-    }
-
-    # The fingerprint workflow:frames-2d carried until the #611 fix
-    # gave its strip prompt a source of colour (a bright red tunic
-    # and blue trousers, warm vivid colours): an entry the laptop
-    # recorded under it (the grayscale strip, saturation 0.0106
-    # against the 0.05 floor) reads stale under the new derivation
-    # and is owed the re-run that proves the fix.
-    PRE_611_WORKFLOW_FINGERPRINTS = {
-        'workflow:frames-2d': '7a2b3e3402f56f95',
-    }
-
-    # The fingerprints action:tile and action:wang carried until
-    # the #683 fix rewrote the biome art step's fill recipe (a
-    # seamless texture with a named surface in place of "one
-    # seamless material"): entries the laptop recorded under these
-    # read stale under the new derivation and are owed the re-runs
-    # that prove the fix.
-    PRE_683_ACTION_FINGERPRINTS = {
-        'action:tile': '7aabcf1aafaa7457',
-        'action:wang': 'd1102014447b2f79',
-    }
-
-    # The fingerprints the two area/art action cases carried until
-    # the #628 fix declared `lock: false` on the starter's material
-    # recipes: entries the laptop recorded under one of these (runs
-    # composed under the style lock's subject demand) read stale
-    # under the new derivation and are owed one re-run under the
-    # lock-free composition (see the class docstring). The biome
-    # territory case moved by the same recipe change; it is not one
-    # of the baseline-pinned action cases, so it is not kept here.
-    # The values are PRE_683's — both fixes forked from the same
-    # main, so the pre-move fingerprints are one set of values.
-    PRE_628_ACTION_FINGERPRINTS = {
-        'action:tile': '7aabcf1aafaa7457',
-        'action:wang': 'd1102014447b2f79',
-    }
-
-    # The fingerprints the five body-family action cases carried
-    # until the #721 fix gave the starter's cast types their facet
-    # blocks: the character type file these cases run through gained
-    # lore, dialog and tags facets, and their fingerprints hash that
-    # file. Entries the laptop recorded under one of these read stale
-    # under the new derivation and are owed one re-run under the new
-    # template (see the class docstring).
-    PRE_721_ACTION_FINGERPRINTS = {
-        'action:body': 'eea25b6f0094893a',
-        'action:smooth': '9728f68bfe60baf8',
-        'action:cutout': 'f88f5e0023ea2c5c',
-        'action:i2v': '9a048272f0793abc',
-        'action:proportion': 'ef1578dd92d87e7d',
-    }
-
-    # The fingerprints action:tile and action:wang carried until
-    # the #752 fix rewrote the fill recipes' surface words (the
-    # material's own fine surface detail in place of the fixed
-    # "fine grain, cracks and speckles" prescription): entries the
-    # laptop recorded under these — including the flat Wang fails
-    # themselves — read stale under the new derivation and are owed
-    # the re-runs that prove the fix.
-    PRE_752_ACTION_FINGERPRINTS = {
-        'action:tile': 'd99a3a1087a9c4f6',
-        'action:wang': '889d5c9175ca41ef',
-    }
-
-    # The fingerprints the five body-family action cases carried
-    # until the #724 fix made the starter's declarations
-    # shape-neutral: the character type file these cases run through
-    # gained `full` as a portrait crop and lost the clips field's
-    # walk requirement. Entries the laptop recorded under one of
-    # these read stale under the new derivation and are owed one
-    # re-run under the new template (see the class docstring).
-    PRE_724_ACTION_FINGERPRINTS = {
-        'action:body': '35f4ab3b2f330d6b',
-        'action:smooth': '6e0ccb02c1b17af1',
-        'action:cutout': '9e6f4fbe3619498d',
-        'action:i2v': 'c690eceb4d385931',
-        'action:proportion': '7677cba0571d5869',
-    }
-
-    # The fingerprints action:body, action:smooth and
-    # action:proportion carried until the ear-lobe read learned to
-    # count a dip that widens again (issue #1301). The mesh judge
-    # and the check judge reach that function. Entries the laptop
-    # recorded under these read stale and are owed one re-run
-    # under the measure as it now stands.
-    PRE_1301_ACTION_FINGERPRINTS = {
-        'action:body': '5875dad5ea29e6db',
-        'action:smooth': '781524ef39bed364',
-        'action:proportion': '1266df36a24cfcca',
-    }
-
-    # The fingerprints the eleven reviewed action cases carried until
-    # the frame sampler dropped pngs a previous run left behind
-    # (issue #1375). The review identity reaches frames() through
-    # video_frames. Entries the laptop recorded under these read
-    # stale and are owed one re-run under the sampler as it now
-    # stands. action:flatanim is not reviewed through that path, so
-    # its value is not kept here.
-    PRE_1375_ACTION_FINGERPRINTS = {
-        'action:generate': '63000add6c70091d',
-        'action:icon': 'e3baa64f8be1688e',
-        'action:variant': '85be925f20986b55',
-        'action:tile': '5a1281e91fde8a69',
-        'action:wang': '84fc1f3df2f1e7cd',
-        'action:body': '6ab06686430647fb',
-        'action:sound': '44c6f0c0dc728540',
-        'action:preview': 'ebc2d741fa17e337',
-        'action:smooth': '23c62c32e549cf82',
-        'action:cutout': 'ee33ac9e6fcbe40f',
-        'action:i2v': 'fcdc3fdd3a4acebc',
-    }
-
-    # The fingerprints action:body and action:smooth carried until a
-    # height failure stopped publishing a piece count it had not
-    # measured (issue #1372). The mesh judge reaches that function.
-    # Entries the laptop recorded under these read stale and are
-    # owed one re-run under the check as it now stands.
-    PRE_1372_ACTION_FINGERPRINTS = {
-        'action:body': '6ab06686430647fb',
-        'action:smooth': '23c62c32e549cf82',
-    }
-
-    # The fingerprints action:body and action:smooth carried until
-    # the #1371 mesh check refused a triangle-less mesh: entries
-    # recorded under one of these read stale under the new derivation
-    # and are owed one re-run under the check as it now stands (see
-    # the class docstring).
-    PRE_1371_ACTION_FINGERPRINTS = {
-        'action:body': '7eb41aaa07f53731',
-        'action:smooth': '8a33696ca001e682',
-    }
-
-    # The fingerprints action:body, action:smooth and
-    # action:proportion carried until a blank plate under a forced
-    # back view stopped failing as a front view (issue #1306). The
-    # proportion measure is part of those cases' fingerprints.
-    # Entries the laptop recorded under these read stale and are
-    # owed one re-run under the measure as it now stands.
-    PRE_1306_ACTION_FINGERPRINTS = {
-        'action:body': 'a334829fe21a8748',
-        'action:smooth': 'f1b6ee9272573cc4',
-        'action:proportion': 'fe40df54d551ef98',
-    }
-
-    # The fingerprints action:body and action:smooth carried until
-    # largest_share stopped answering an empty face array with a
-    # vacuous (1.0, 0) (issue #1459). The mesh judge reaches that
-    # function. Entries the laptop recorded under these read stale
-    # and are owed one re-run under the measure as it now stands.
-    PRE_1459_ACTION_FINGERPRINTS = {
-        'action:body': '9b96181c90a9a429',
-        'action:smooth': 'ebf4bdd47babc1d2',
-    }
+    # The pins' home (issue #1239): the baseline and every PRE_* view
+    # are derived from the per-move records in smoke_fingerprints/ —
+    # one JSON file per deliberate move, folded in landing order by
+    # _fingerprint_pins() above, which checks the chain as it folds
+    # and refuses a record written against the wrong base in plain
+    # words, naming the file. Recording a move is adding one record
+    # file (the procedure is the records' README); no shared block is
+    # edited, so two judge PRs in flight at once no longer collide on
+    # the record.
+    _BASELINE_DERIVED, _PRE_PINS = _fingerprint_pins()
+    BASELINE_ACTION_FINGERPRINTS = _BASELINE_DERIVED
+    PRE_CURRENCY_ACTION_FINGERPRINTS = _PRE_PINS["PRE_CURRENCY_ACTION_FINGERPRINTS"]
+    PRE_464_ACTION_FINGERPRINTS = _PRE_PINS["PRE_464_ACTION_FINGERPRINTS"]
+    PRE_472_ACTION_FINGERPRINTS = _PRE_PINS["PRE_472_ACTION_FINGERPRINTS"]
+    PRE_487_ACTION_FINGERPRINTS = _PRE_PINS["PRE_487_ACTION_FINGERPRINTS"]
+    PRE_JUDGE_ACTION_FINGERPRINTS = _PRE_PINS["PRE_JUDGE_ACTION_FINGERPRINTS"]
+    PRE_618_ACTION_FINGERPRINTS = _PRE_PINS["PRE_618_ACTION_FINGERPRINTS"]
+    PRE_610_ACTION_FINGERPRINTS = _PRE_PINS["PRE_610_ACTION_FINGERPRINTS"]
+    PRE_611_WORKFLOW_FINGERPRINTS = _PRE_PINS["PRE_611_WORKFLOW_FINGERPRINTS"]
+    PRE_683_ACTION_FINGERPRINTS = _PRE_PINS["PRE_683_ACTION_FINGERPRINTS"]
+    PRE_628_ACTION_FINGERPRINTS = _PRE_PINS["PRE_628_ACTION_FINGERPRINTS"]
+    PRE_721_ACTION_FINGERPRINTS = _PRE_PINS["PRE_721_ACTION_FINGERPRINTS"]
+    PRE_752_ACTION_FINGERPRINTS = _PRE_PINS["PRE_752_ACTION_FINGERPRINTS"]
+    PRE_724_ACTION_FINGERPRINTS = _PRE_PINS["PRE_724_ACTION_FINGERPRINTS"]
+    PRE_717_ACTION_FINGERPRINTS = _PRE_PINS["PRE_717_ACTION_FINGERPRINTS"]
+    PRE_877_ACTION_FINGERPRINTS = _PRE_PINS["PRE_877_ACTION_FINGERPRINTS"]
+    PRE_864_ACTION_FINGERPRINTS = _PRE_PINS["PRE_864_ACTION_FINGERPRINTS"]
+    PRE_1055_ACTION_FINGERPRINTS = _PRE_PINS["PRE_1055_ACTION_FINGERPRINTS"]
+    PRE_1092_ACTION_FINGERPRINTS = _PRE_PINS["PRE_1092_ACTION_FINGERPRINTS"]
+    PRE_1105_ACTION_FINGERPRINTS = _PRE_PINS["PRE_1105_ACTION_FINGERPRINTS"]
+    PRE_1134_ACTION_FINGERPRINTS = _PRE_PINS["PRE_1134_ACTION_FINGERPRINTS"]
+    PRE_1083_ACTION_FINGERPRINTS = _PRE_PINS["PRE_1083_ACTION_FINGERPRINTS"]
+    PRE_1141_ACTION_FINGERPRINTS = _PRE_PINS["PRE_1141_ACTION_FINGERPRINTS"]
+    PRE_1137_ACTION_FINGERPRINTS = _PRE_PINS["PRE_1137_ACTION_FINGERPRINTS"]
+    PRE_1147_ACTION_FINGERPRINTS = _PRE_PINS["PRE_1147_ACTION_FINGERPRINTS"]
+    PRE_1149_ACTION_FINGERPRINTS = _PRE_PINS["PRE_1149_ACTION_FINGERPRINTS"]
+    PRE_949_ACTION_FINGERPRINTS = _PRE_PINS["PRE_949_ACTION_FINGERPRINTS"]
+    PRE_1021_ACTION_FINGERPRINTS = _PRE_PINS["PRE_1021_ACTION_FINGERPRINTS"]
+    PRE_1194_ACTION_FINGERPRINTS = _PRE_PINS["PRE_1194_ACTION_FINGERPRINTS"]
+    PRE_1301_ACTION_FINGERPRINTS = _PRE_PINS["PRE_1301_ACTION_FINGERPRINTS"]
+    PRE_1372_ACTION_FINGERPRINTS = _PRE_PINS["PRE_1372_ACTION_FINGERPRINTS"]
+    PRE_1375_ACTION_FINGERPRINTS = _PRE_PINS["PRE_1375_ACTION_FINGERPRINTS"]
+    PRE_1306_ACTION_FINGERPRINTS = _PRE_PINS["PRE_1306_ACTION_FINGERPRINTS"]
+    PRE_1371_ACTION_FINGERPRINTS = _PRE_PINS["PRE_1371_ACTION_FINGERPRINTS"]
+    PRE_1459_ACTION_FINGERPRINTS = _PRE_PINS["PRE_1459_ACTION_FINGERPRINTS"]
+    PRE_1230_ACTION_FINGERPRINTS = _PRE_PINS["PRE_1230_ACTION_FINGERPRINTS"]
+    PRE_1235_ACTION_FINGERPRINTS = _PRE_PINS["PRE_1235_ACTION_FINGERPRINTS"]
+    PRE_1007_ACTION_FINGERPRINTS = _PRE_PINS["PRE_1007_ACTION_FINGERPRINTS"]
+    PRE_1234_ACTION_FINGERPRINTS = _PRE_PINS["PRE_1234_ACTION_FINGERPRINTS"]
 
     # The fingerprint action:variant carried until the card judge
     # learned to read each region's colour as a number beside the
@@ -4916,6 +4497,113 @@ class TerritoryCaseTests(unittest.TestCase):
         self.assertEqual(ledger_mod.validate_doc(doc), [])
         cov = coverage_mod.coverage(doc)
         self.assertEqual(cov["cases"]["workflow:frames-2d"], "stale")
+
+    # -- the records home (issue #1239) --
+
+    def _records_dir_copy(self, tmp):
+        dst = Path(tmp) / "smoke_fingerprints"
+        dst.mkdir()
+        for path in sorted(FINGERPRINT_RECORDS_DIR.glob("*.json")):
+            (dst / path.name).write_text(path.read_text())
+        return dst
+
+    def _synthetic_record(self, seq, pin, case, old, new):
+        return {"seq": seq, "pin": pin, "issues": ["#9001"],
+                "note": "a synthetic move for the records tests",
+                "supersedes": {case: old}, "values": {case: new}}
+
+    def test_the_records_fold_to_the_pins(self):
+        """The derived attributes are the record set's fold: the
+        baseline is every move's recorded values folded in landing
+        order, each PRE_* view is its move's superseded values, and
+        no kept old value equals the value its case carries now —
+        an entry recorded under one reads stale exactly once,
+        never fresh."""
+        records = _load_fingerprint_records(FINGERPRINT_RECORDS_DIR)
+        baseline, pins = _fold_fingerprint_records(records)
+        self.assertEqual(baseline, self.BASELINE_ACTION_FINGERPRINTS)
+        for rec in records:
+            self.assertEqual(pins[rec["pin"]], getattr(self, rec["pin"]),
+                             rec["pin"])
+            if rec.get("values_unrecorded"):
+                continue
+            for case, old in rec["supersedes"].items():
+                self.assertNotEqual(old, baseline[case],
+                                    f"{rec['pin']} {case}")
+
+    def test_two_concurrent_moves_merge_without_renumbering(self):
+        """Issue #1239's acceptance: two branches each record a move
+        against the same base — both take the next seq — touching
+        different cases. The merged record set, the union of the two
+        branches' files, folds to a baseline carrying both moves;
+        each record is exactly what its branch wrote (neither
+        renumbered the other's, nor its own); and the two moves
+        commute, folding to the same baseline and pins in either
+        order."""
+        base = self.BASELINE_ACTION_FINGERPRINTS
+        nxt = max(r["seq"] for r in
+                  _load_fingerprint_records(FINGERPRINT_RECORDS_DIR)) + 1
+        move_a = self._synthetic_record(
+            nxt, "PRE_9001_ACTION_FINGERPRINTS", "action:tile",
+            base["action:tile"], "aaaa0000aaaa0000")
+        move_b = self._synthetic_record(
+            nxt, "PRE_9002_ACTION_FINGERPRINTS", "action:body",
+            base["action:body"], "bbbb0000bbbb0000")
+        with tempfile.TemporaryDirectory() as tmp:
+            merged = self._records_dir_copy(tmp)
+            (merged / f"{nxt:03d}-9001.json").write_text(json.dumps(move_a, indent=2))
+            (merged / f"{nxt:03d}-9002.json").write_text(json.dumps(move_b, indent=2))
+            records = _load_fingerprint_records(merged)
+            baseline, pins = _fold_fingerprint_records(records)
+        self.assertEqual(baseline["action:tile"], "aaaa0000aaaa0000")
+        self.assertEqual(baseline["action:body"], "bbbb0000bbbb0000")
+        for case, fp in base.items():
+            if case not in ("action:tile", "action:body"):
+                self.assertEqual(baseline[case], fp, case)
+        by_pin = {r["pin"]: r for r in records}
+        for move in (move_a, move_b):
+            got = {k: v for k, v in by_pin[move["pin"]].items() if k != "file"}
+            self.assertEqual(got, move)
+        swapped = [r for r in records
+                   if r["pin"] not in ("PRE_9001_ACTION_FINGERPRINTS",
+                                       "PRE_9002_ACTION_FINGERPRINTS")] + [
+            by_pin["PRE_9002_ACTION_FINGERPRINTS"],
+            by_pin["PRE_9001_ACTION_FINGERPRINTS"]]
+        baseline2, pins2 = _fold_fingerprint_records(swapped)
+        self.assertEqual(baseline2, baseline)
+        self.assertEqual(pins2, pins)
+
+    def test_a_record_against_the_wrong_base_is_refused(self):
+        """A move recorded against a base that has moved — the
+        same-case concurrency the records cannot merge for free —
+        is refused in plain words naming the file and the case,
+        rather than read as a pin."""
+        stale = self._synthetic_record(
+            35, "PRE_9003_ACTION_FINGERPRINTS", "action:tile",
+            "cccc0000cccc0000", "dddd0000dddd0000")
+        with tempfile.TemporaryDirectory() as tmp:
+            records_dir = self._records_dir_copy(tmp)
+            (records_dir / "035-9003.json").write_text(
+                json.dumps(stale, indent=2))
+            with self.assertRaises(ValueError) as caught:
+                _fingerprint_pins(records_dir)
+        self.assertIn("035-9003.json", str(caught.exception))
+        self.assertIn("action:tile", str(caught.exception))
+
+    def test_a_malformed_record_is_refused(self):
+        """A record whose values do not cover exactly the cases it
+        supersedes is refused in plain words naming the file."""
+        bad = {"seq": 35, "pin": "PRE_9004_ACTION_FINGERPRINTS",
+               "issues": ["#9004"], "note": "broken on purpose",
+               "supersedes": {"action:tile": "aaaa0000aaaa0000"},
+               "values": {}}
+        with tempfile.TemporaryDirectory() as tmp:
+            records_dir = self._records_dir_copy(tmp)
+            (records_dir / "035-9004.json").write_text(
+                json.dumps(bad, indent=2))
+            with self.assertRaises(ValueError) as caught:
+                _fingerprint_pins(records_dir)
+        self.assertIn("035-9004.json", str(caught.exception))
 
     def test_the_piece_case_declares_its_spread(self):
         """The #487 shape, pinned at derivation: four variants in one

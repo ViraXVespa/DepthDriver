@@ -1,0 +1,36 @@
+{
+  "forked_from": 30,
+  "issues": [
+    "#1375"
+  ],
+  "migration_note": "Fork as migrated (issue #1239): this move's re-pin (f21ca66f) was recorded against the same base as move 30's \u2014 both PRs were in flight at once \u2014 so for action:body and action:smooth its superseded values are the fork point's, not the fold's; its recorded values are the merged derivation on the merged tree, pinned by move 32's superseded values. The other nine reviewed cases chain normally: move 30 never touched them.",
+  "note": "The fingerprints the eleven reviewed action cases carried until\nthe frame sampler dropped pngs a previous run left behind\n(issue #1375). The review identity reaches frames() through\nvideo_frames. Entries the laptop recorded under these read\nstale and are owed one re-run under the sampler as it now\nstands. action:flatanim is not reviewed through that path, so\nits value is not kept here.",
+  "pin": "PRE_1375_ACTION_FINGERPRINTS",
+  "seq": 31,
+  "supersedes": {
+    "action:body": "6ab06686430647fb",
+    "action:cutout": "ee33ac9e6fcbe40f",
+    "action:generate": "63000add6c70091d",
+    "action:i2v": "fcdc3fdd3a4acebc",
+    "action:icon": "e3baa64f8be1688e",
+    "action:preview": "ebc2d741fa17e337",
+    "action:smooth": "23c62c32e549cf82",
+    "action:sound": "44c6f0c0dc728540",
+    "action:tile": "5a1281e91fde8a69",
+    "action:variant": "85be925f20986b55",
+    "action:wang": "84fc1f3df2f1e7cd"
+  },
+  "values": {
+    "action:body": "a334829fe21a8748",
+    "action:cutout": "48cadd9e042fc294",
+    "action:generate": "102570635ee08e0d",
+    "action:i2v": "4b522dc2b150d2be",
+    "action:icon": "119452af15208247",
+    "action:preview": "98979b19f2aa43f7",
+    "action:smooth": "f1b6ee9272573cc4",
+    "action:sound": "102106fbe3a9135e",
+    "action:tile": "d0047ae3035fe20a",
+    "action:variant": "6d9a1e1e906770f8",
+    "action:wang": "5da59e07e65444bb"
+  }
+}

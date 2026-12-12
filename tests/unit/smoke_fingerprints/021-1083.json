@@ -1,0 +1,34 @@
+{
+  "issues": [
+    "#1083"
+  ],
+  "note": "The fingerprints the eleven reviewed action cases carried\nuntil the #1083 clip audio carry changed the clip probe in\nthe VL review's identity closure (the probe now reports\nevery stream's duration beside the format's; the frames\nthe review samples are unchanged, and so are its\nverdicts): entries the laptop recorded under one of these\nread stale under the new derivation and are owed one\nre-run and re-review under the review as it now stands\n(see the class docstring). The thirteen cases the review\nnever reads carry no review identity and did not move, so\nthey are not kept here.",
+  "pin": "PRE_1083_ACTION_FINGERPRINTS",
+  "seq": 21,
+  "supersedes": {
+    "action:body": "68492bf95d9cfa61",
+    "action:cutout": "3689ac236b71f4f6",
+    "action:generate": "7c4c253198e748bc",
+    "action:i2v": "f85922483fd1c800",
+    "action:icon": "164cff211f6378cd",
+    "action:preview": "29022d137c1b679d",
+    "action:smooth": "edfebeebc9a0aebf",
+    "action:sound": "6292d862176c3f04",
+    "action:tile": "701af66beda1f3a3",
+    "action:variant": "d83b20d06f7fe2d5",
+    "action:wang": "b9eaa58670af7151"
+  },
+  "values": {
+    "action:body": "a6a2303693580c57",
+    "action:cutout": "398193c9e88584c6",
+    "action:generate": "ea1afd877e65364b",
+    "action:i2v": "249e3b6ed846ac4b",
+    "action:icon": "ad7ef8e039ed26a6",
+    "action:preview": "796930da7110584a",
+    "action:smooth": "be9cb434a1ffa3ff",
+    "action:sound": "63086d32c2dbbd9e",
+    "action:tile": "870ca6c9dc5c1be9",
+    "action:variant": "c10ce85cf92660aa",
+    "action:wang": "8d26e8b4482dd4e2"
+  }
+}

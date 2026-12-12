@@ -1,0 +1,18 @@
+{
+  "issues": [
+    "#618"
+  ],
+  "note": "The fingerprints the three card-feeding action cases carried\nuntil the card's rectangle was redrawn ~2:1 (issue #618): entries\nthe laptop recorded under one of these read stale and are owed\none re-run against the redrawn card (see the class docstring).",
+  "pin": "PRE_618_ACTION_FINGERPRINTS",
+  "seq": 6,
+  "supersedes": {
+    "action:lone-cleanup": "e026c7d2358eb897",
+    "action:palette-snap": "fd91d33db62a923d",
+    "action:variant": "7f1a1cb2c0725f54"
+  },
+  "values": {
+    "action:lone-cleanup": "61f181903da61cb2",
+    "action:palette-snap": "a99194aefd95af76",
+    "action:variant": "fef51af37c72a56c"
+  }
+}

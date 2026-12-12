@@ -13,8 +13,8 @@ from depthdriver.config.schema import validate as validate_schema
 from depthdriver.data.refs import SOURCES
 from depthdriver.core.check import run_check
 from depthdriver.core.store import Layout, Store
-from depthdriver.data import (add_ref, add_ref_rule, all_associations, approve_fill,
-                              assemble_refs,
+from depthdriver.data import (add_ref, add_ref_rule, add_signature, all_associations,
+                              approve_fill, assemble_refs,
                               association_feed, association_words, associations_for_run,
                               brick_ref_declaration, facet_ref_note, families_with_origin,
                               fill_picture_path, fill_targets, game_families,
@@ -23,9 +23,11 @@ from depthdriver.data import (add_ref, add_ref_rule, all_associations, approve_f
                               record_fill,
                               ref_pool_notes, ref_primary_notes,
                               ref_sets, ref_pool_problems, ref_tree, remove_family,
-                              remove_ref, remove_ref_rule, rule_feed, rule_words, run_pool,
+                              remove_ref, remove_ref_rule, remove_signature, rule_feed,
+                              rule_words, run_pool,
                               seed_ref, set_family, set_field, set_ref_rules,
-                              subject_ref_rules, type_ref_rules, validate_family,
+                              subject_ref_rules, subject_signatures, type_ref_rules,
+                              validate_family,
                               validate_ref_declaration, validate_rule,
                               workflow_ref_declaration)
 from tests.helpers import REPO, cleanup, fresh_game
@@ -1902,6 +1904,251 @@ class SubjectLinkSchema(unittest.TestCase):
                     ["properties"]["links"]["items"]["properties"])
         self.assertEqual(source["rel"], exported["rel"])
         self.assertEqual(source["id"], exported["id"])
+
+
+class SignaturesBase(RefsBase):
+    """#1215 fixture: hero gains an expressions family through a game
+    file — a core slot (neutral) and one ordinary slot (happy) — the
+    closed core the signatures stand beside."""
+
+    def seed_expressions(self):
+        (self.game.content).mkdir(exist_ok=True)
+        (self.game.content / "ref-families.yaml").write_text(
+            "schema: dd.ref-families/1\nfamilies:\n"
+            "- id: expressions\n  label: Expressions\n  types: [hero]\n"
+            "  slots:\n  - {id: neutral, label: Neutral, core: true}\n"
+            "  - {id: happy, label: Happy}\n", encoding="utf-8")
+
+    def expressions_family(self, tree=None):
+        tree = tree or ref_tree(self.store, "hero", "hero")
+        return next(f for f in tree["families"] if f["id"] == "expressions")
+
+    def slot_row(self, slot_id, tree=None):
+        return next(s for s in self.expressions_family(tree)["slots"]
+                    if s["id"] == slot_id)
+
+
+class Signatures(SignaturesBase):
+    """#1215, under Vira's ruling: "Core enum plus free-form signatures."
+    The expressions family's slots stay the closed core, checked as
+    before; a subject's declared signatures are free-form by design and
+    file, show and feed like any other slot of that subject's."""
+
+    def test_declaring_records_the_signature_on_the_record(self):
+        self.seed_expressions()
+        doc = add_signature(self.store, "hero", "hero", "work-mode",
+                            label="Work Mode", words="a robotic explainer face")
+        self.assertEqual(doc["refs"]["slots"],
+                         [{"family": "expressions", "id": "work-mode",
+                           "label": "Work Mode", "words": "a robotic explainer face"}])
+        self.assertEqual([s["id"] for s in subject_signatures(doc)], ["work-mode"])
+
+    def test_a_signature_name_is_free_form(self):
+        self.seed_expressions()
+        add_signature(self.store, "hero", "hero", "kek-laugh")
+        doc = add_signature(self.store, "hero", "hero", "aside-voices-stacked")
+        self.assertEqual([s["id"] for s in subject_signatures(doc)],
+                         ["kek-laugh", "aside-voices-stacked"])
+
+    def test_the_core_names_stay_the_familys(self):
+        self.seed_expressions()
+        for core in ("neutral", "happy"):
+            with self.subTest(core=core):
+                with self.assertRaisesRegex(ValueError, "already one of the "
+                                            "expressions family's own slots"):
+                    add_signature(self.store, "hero", "hero", core)
+
+    def test_a_repeat_and_a_malformed_name_refuse(self):
+        self.seed_expressions()
+        add_signature(self.store, "hero", "hero", "work-mode")
+        with self.assertRaisesRegex(ValueError, "already declared"):
+            add_signature(self.store, "hero", "hero", "work-mode")
+        with self.assertRaisesRegex(ValueError, "a signature's name is a word like"):
+            add_signature(self.store, "hero", "hero", "Work Mode")
+        with self.assertRaisesRegex(ValueError, "a signature's name is a word like"):
+            add_signature(self.store, "hero", "hero", "")
+
+    def test_filing_into_a_declared_signature(self):
+        self.seed_expressions()
+        add_signature(self.store, "hero", "hero", "work-mode", label="Work Mode")
+        doc = add_ref(self.store, "hero", "hero", self.pic("work.png"),
+                      "expressions", "work-mode")
+        entry = doc["refs"]["pool"][-1]
+        self.assertEqual((entry["family"], entry["slot"]), ("expressions", "work-mode"))
+        add_ref(self.store, "hero", "hero", self.pic("loose.png"))
+        place_ref(self.store, "hero", "hero", "loose.png", "expressions", "work-mode")
+        row = self.slot_row("work-mode")
+        self.assertEqual(row["state"], "filled")
+        self.assertTrue(row["signature"])
+
+    def test_filing_into_an_undeclared_name_still_refuses(self):
+        self.seed_expressions()
+        with self.assertRaisesRegex(ValueError, "has no slot 'smug'"):
+            add_ref(self.store, "hero", "hero", self.pic("smug.png"),
+                    "expressions", "smug")
+        add_ref(self.store, "hero", "hero", self.pic("loose.png"))
+        with self.assertRaisesRegex(ValueError, "has no slot 'smug'"):
+            place_ref(self.store, "hero", "hero", "loose.png", "expressions", "smug")
+
+    def test_an_empty_signature_is_proposed_never_a_gap(self):
+        self.seed_expressions()
+        before = ref_tree(self.store, "hero", "hero")["counts"]["gaps"]
+        add_signature(self.store, "hero", "hero", "work-mode")
+        tree = ref_tree(self.store, "hero", "hero")
+        self.assertEqual(self.slot_row("neutral", tree)["state"], "gap")
+        row = self.slot_row("work-mode", tree)
+        self.assertEqual(row["state"], "proposed")
+        self.assertTrue(row["signature"])
+        # Declaring a signature adds no gap: the count is what the core
+        # slots alone owed before the declaration.
+        self.assertEqual(tree["counts"]["gaps"], before)
+
+    def test_a_situation_names_a_signature_and_is_fed_from_it(self):
+        self.seed_expressions()
+        add_signature(self.store, "hero", "hero", "work-mode")
+        add_ref(self.store, "hero", "hero", self.pic("work.png"),
+                "expressions", "work-mode")
+        rule = {"when": {"step": "body"}, "use": ["expressions/work-mode"]}
+        add_ref_rule(self.store, "hero", "hero", rule)
+        feed = rule_feed(self.store, "hero", "hero", rule)
+        self.assertEqual([e["name"] for e in feed["fed"]], ["work.png"])
+        out = assemble_refs(self.store, "hero", "hero", [],
+                            situation={"step": "body", "kind": "multi-ref-still",
+                                       "workflow": "klein-base-4b"})
+        fed = {e["name"]: e.get("via") for e in out["fed"]}
+        self.assertEqual(fed.get("work.png"), "subject")
+
+    def test_the_type_level_check_stays_core_only(self):
+        # A type's rules are judged with no subject in hand, so a
+        # signature name refuses there even when the subject has
+        # declared it — the split the ruling names, pinned.
+        self.seed_expressions()
+        add_signature(self.store, "hero", "hero", "work-mode")
+        rule = {"when": {"step": "body"}, "use": ["expressions/work-mode"]}
+        with self.assertRaisesRegex(ValueError, "has no slot 'work-mode'"):
+            validate_rule(self.game, "hero", rule)
+        add_ref_rule(self.store, "hero", "hero", rule)  # the subject's own: accepted
+
+    def test_the_family_whole_includes_the_signatures(self):
+        self.seed_expressions()
+        add_ref(self.store, "hero", "hero", self.pic("happy.png"), "expressions", "happy")
+        add_signature(self.store, "hero", "hero", "work-mode")
+        add_ref(self.store, "hero", "hero", self.pic("work.png"),
+                "expressions", "work-mode")
+        feed = rule_feed(self.store, "hero", "hero",
+                         {"when": {"step": "body"}, "use": ["expressions"]})
+        self.assertEqual([e["name"] for e in feed["fed"]], ["happy.png", "work.png"])
+
+    def test_removing_a_signature_strands_its_pictures_loose(self):
+        self.seed_expressions()
+        add_signature(self.store, "hero", "hero", "work-mode")
+        add_ref(self.store, "hero", "hero", self.pic("work.png"),
+                "expressions", "work-mode")
+        doc = remove_signature(self.store, "hero", "hero", "work-mode")
+        self.assertEqual(subject_signatures(doc), [])
+        tree = ref_tree(self.store, "hero", "hero")
+        self.assertEqual([s["id"] for s in self.expressions_family(tree)["slots"]],
+                         ["neutral", "happy"])
+        self.assertEqual([Path(e["path"]).name for e in tree["loose"]], ["work.png"])
+        with self.assertRaisesRegex(ValueError, "has no signature 'work-mode'"):
+            remove_signature(self.store, "hero", "hero", "work-mode")
+
+    def test_a_fill_lands_in_a_signature_slot(self):
+        self.seed_expressions()
+        add_signature(self.store, "hero", "hero", "work-mode")
+        record_path, dest = fill_picture_path(self.store, "hero", "hero",
+                                              "expressions", "work-mode")
+        dest.parent.mkdir(parents=True, exist_ok=True)
+        dest.write_bytes(PIC)
+        record_fill(self.store, "hero", "hero",
+                    {"family": "expressions", "slot": "work-mode",
+                     "state": "proposed", "path": record_path})
+        doc = approve_fill(self.store, "hero", "hero", "expressions/work-mode")
+        entry = doc["refs"]["pool"][-1]
+        self.assertEqual((entry["family"], entry["slot"]),
+                         ("expressions", "work-mode"))
+        with self.assertRaisesRegex(ValueError, "has no slot 'smug'"):
+            record_fill(self.store, "hero", "hero",
+                        {"family": "expressions", "slot": "smug",
+                         "state": "proposed", "path": record_path})
+
+
+class SignaturesCli(SignaturesBase):
+    def test_signatures_from_the_command_line(self):
+        self.seed_expressions()
+        code, out = run("data", "refs-signature-add", "--game", str(self.root),
+                        "hero/hero", "work-mode", "--label", "Work Mode")
+        self.assertEqual(code, 0, out)
+        self.assertIn("work-mode", out)
+        code, out = run("data", "refs-add", "--game", str(self.root), "hero/hero",
+                        str(self.pic("work.png")),
+                        "--family", "expressions", "--slot", "work-mode")
+        self.assertEqual(code, 0, out)
+        code, out = run("data", "refs", "--game", str(self.root), "hero/hero")
+        self.assertEqual(code, 0, out)
+        self.assertIn("Work Mode (signature): work.png", out)
+        code, out = run("data", "refs-signature-add", "--game", str(self.root),
+                        "hero/hero", "happy")
+        self.assertEqual(code, 1)
+        self.assertIn("already one of the expressions family's own slots", out)
+        code, out = run("data", "refs-signature-remove", "--game", str(self.root),
+                        "hero/hero", "work-mode")
+        self.assertEqual(code, 0, out)
+        self.assertIn("removed the signature expression 'work-mode'", out)
+
+
+class SignaturesMcp(SignaturesBase, Mcp):
+    def test_signatures_round_trip(self):
+        self.seed_expressions()
+        refused = self.call("refs_signature_add",
+                            {"type": "hero", "id": "hero", "name": "work-mode"})
+        self.assertTrue(refused.get("isError"), refused)
+        saved = self.call("refs_signature_add",
+                          {"type": "hero", "id": "hero", "name": "work-mode",
+                           "label": "Work Mode"}, write=True)
+        self.assertEqual(saved["refs"]["slots"],
+                         [{"family": "expressions", "id": "work-mode",
+                           "label": "Work Mode"}])
+        tree = self.call("refs", {"type": "hero", "id": "hero"})
+        family = next(f for f in tree["families"] if f["id"] == "expressions")
+        row = next(s for s in family["slots"] if s["id"] == "work-mode")
+        self.assertEqual(row["state"], "proposed")
+        self.assertTrue(row["signature"])
+        removed = self.call("refs_signature_remove",
+                            {"type": "hero", "id": "hero", "name": "work-mode"},
+                            write=True)
+        self.assertEqual(removed["refs"]["slots"], [])
+
+
+class SignatureSlotsSchema(unittest.TestCase):
+    """#1215: refs.slots entries are the subject's signature
+    declarations — the expressions family only, a slot-shaped name,
+    nothing else riding on an entry."""
+
+    def doc(self, slots):
+        return {"schema": "dd.subject/1", "id": "hero", "type": "hero",
+                "name": "Hero", "links": [],
+                "dirty": {"hard": [], "soft": []}, "sections": {},
+                "refs": {"slots": slots}}
+
+    def test_a_signature_entry_is_accepted(self):
+        self.assertEqual(validate_schema(self.doc(
+            [{"family": "expressions", "id": "work-mode", "label": "Work Mode",
+              "words": "a robotic explainer face"}]), "subject"), [])
+        self.assertEqual(validate_schema(self.doc(
+            [{"family": "expressions", "id": "kek-laugh"}]), "subject"), [])
+
+    def test_another_familys_entry_is_refused(self):
+        self.assertTrue(validate_schema(self.doc(
+            [{"family": "identity", "id": "extra-front"}]), "subject"))
+
+    def test_a_malformed_name_is_refused(self):
+        self.assertTrue(validate_schema(self.doc(
+            [{"family": "expressions", "id": "Work Mode"}]), "subject"))
+
+    def test_an_entry_carrying_more_is_refused(self):
+        self.assertTrue(validate_schema(self.doc(
+            [{"family": "expressions", "id": "work-mode", "core": True}]), "subject"))
 
 
 if __name__ == "__main__":

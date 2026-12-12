@@ -194,7 +194,31 @@
           }
         },
         "slots": {
-          "type": "array"
+          "type": "array",
+          "description": "The subject's own added slots: its signature expressions (issue #1215, under the ruling \"core enum plus free-form signatures\"). Each entry declares one free-form expression name beyond the expressions family's closed core vocabulary, under which the subject's portraits file like any other slot; the name's shape is checked, its meaning never is.",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "family",
+              "id"
+            ],
+            "properties": {
+              "family": {
+                "const": "expressions"
+              },
+              "id": {
+                "type": "string",
+                "pattern": "^[a-z0-9][a-z0-9_-]*$"
+              },
+              "label": {
+                "type": "string"
+              },
+              "words": {
+                "type": "string"
+              }
+            }
+          }
         },
         "sample": {
           "type": [
