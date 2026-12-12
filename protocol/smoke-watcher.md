@@ -77,6 +77,79 @@ its checkout stamp under its header, the Smoke page prints its own
 stamp under the verdict and the watcher's stamp (recorded in its
 lock) in its heartbeat.
 
+## The substrate is verified on a cadence (issue #1041)
+
+The guards above all stand on the start path. What they cannot do is
+notice time passing: the watcher restarts itself only when its
+checkout **moves**, and nothing moves the laptop checkout between
+restarts — so when main advances, a healthy-looking watcher runs
+stale code indefinitely. Found live 2026-12-11: a watcher restarted
+onto main at 19:25 was 184 commits behind by 22:06, the gap including
+judge-closure fingerprint re-pins, and its verdicts in between were
+judged on pre-drain rules. The manual restart-after-landings duty
+was the only countermeasure, and at the current merge rate no manual
+restart stays current for an hour.
+
+The durable fix is a verification cadence that lives beside the
+watcher, not inside it: the scheduled task `Muse\SmokeSubstrate`
+(script `smoke-substrate-check.ps1` in the laptop's `Muse\` folder,
+source in the agent workspace) runs every 15 minutes and compares,
+each cycle:
+
+- **The watcher's running code against current main.** It fetches,
+  reads the watcher's announced stamp (its own "my code is from
+  checkout" line in `smoke-watch.log`) and origin/main, and when the
+  gap between them touches the code its verdicts are made of — any
+  change under `depthdriver/`, `catalog/` or `workflows/`, or 100+
+  commits of drift of any kind — it **re-seats** the watcher: stop
+  only the `smoke --watch` python processes, then start the
+  `Muse\SmokeWatch` task, whose launcher fetches and fast-forwards
+  before starting. The launcher is never invoked in the foreground
+  (that shape wedged the queue on 2026-12-11). A dirty checkout is
+  never moved and the watcher is never killed into a launcher
+  refusal: the drift is named in the substrate log and left for a
+  human. Re-seats are debounced to one per 30 minutes; the case
+  attempt a re-seat interrupts stands interrupted in the ledger and
+  is superseded — the bounded cost every restart of this watcher
+  carries. Drift that touches no verdict code is named in the state
+  file and the log, not re-seated: the threshold is the judge
+  closure, not the commit count, because a restart is not free and
+  a docs-only wave changes no verdict.
+- **The installed scripts against their sources.** The resident
+  scripts in the laptop's `Muse\` folder — the launcher, the
+  watchdog, the restart script, the queue runner and its restarter,
+  the studio starter, and the substrate check itself — are hand
+  copies of canonical sources in the agent workspace (the install
+  class that left the pre-#833 launcher in place for a day).
+  `substrate-manifest.json`, generated from those sources by
+  `make-substrate-manifest.py`, records each source's SHA-256; the
+  cadence hashes the installed copies against it every cycle. A
+  mismatch, a missing file, or a missing manifest is named in the
+  log with both hashes. This leg detects and names; it cannot
+  repair, because the canonical sources do not live on the laptop —
+  the repair is a re-install from the workspace (script and manifest
+  together, one step), and the log is its evidence.
+
+Every cycle rewrites `smoke-substrate-state.json` beside the log
+with the full comparison — watcher stamp, origin/main, drift count,
+judge-relevant files, per-script verdicts, last re-seat — so a
+reader (the heartbeat's watcher-substrate check reads exactly this
+comparison) sees the state without parsing prose, and a stale state
+file is how a dead cadence names itself. Findings and actions are
+appended to `smoke-substrate.log`; a clean cycle logs nothing there.
+
+Where the cadence lives was a real choice, made from the installed
+record: a queue job cannot be a cadence (the queue is serial, GPU
+jobs run for hours, and queue jobs may switch the checkout this
+check must never fight); a watcher self-check would put the fix
+inside the artefact that is stale — it would reach the watcher only
+through the restart it exists to cause, and a background filler
+process mutating its own checkout widens the blast radius the
+foreground wedge already mapped; folding it into the watchdog would
+make every substrate edit re-open the liveness contract. A sibling
+task keeps both contracts small, and each is hash-verified by the
+other leg's read.
+
 ## Decided
 
 - 2026-12-07: the watcher yields to queue jobs by design; the
@@ -87,3 +160,11 @@ lock) in its heartbeat.
   main or refuse saying the checkout is stale — the launcher makes
   the move, the watcher refuses a stale start itself, and every
   smoke status surface names the code it computed with.
+- 2026-12-11 (#1041): the resident substrate is verified on a
+  cadence — the `Muse\SmokeSubstrate` task compares the watcher's
+  running stamp against current main every 15 minutes and re-seats
+  it through `Muse\SmokeWatch` when the gap touches verdict code;
+  the installed scripts are hash-checked against a manifest of
+  their canonical sources on the same cycle, and drift that cannot
+  be repaired from the laptop is named in `smoke-substrate.log`,
+  never silently absorbed.

@@ -207,6 +207,20 @@ class ReportTests(unittest.TestCase):
         self.assertIn("No run failed at either pair", text)
         self.assertIn("Seam at draw size", text)
 
+    def test_a_run_that_was_not_made_is_not_a_failure(self):
+        batch = self._batch()
+        run = batch["results"]["128-256"]["figure"]["runs"][0]
+        run["verdict"] = "error"
+        run["problems"] = ["ComfyUI stayed busy; the run was not made"]
+        table = report_mod.rows(batch)
+        self.assertEqual(table["failures"], [])
+        self.assertEqual(len(table["not_made"]), 1)
+        text = report_mod.render_text(batch)
+        self.assertIn("Not made", text)
+        self.assertIn("ComfyUI stayed busy; the run was not made", text)
+        self.assertIn("Runs were not made at 128/256", text)
+        self.assertNotIn("cannot be the default", text)
+
     def test_reversed_pairs_are_compared_by_size(self):
         batch = self._batch()
         batch["pairs"] = [{"draw": 512, "make": 1024}, {"draw": 128, "make": 256}]
@@ -283,6 +297,56 @@ class RunnerTests(unittest.TestCase):
                 self.assertEqual(batch["pairs"], [{"draw": 128, "make": 256}])
         finally:
             smoke_runner._run_workflow_case = original
+
+    def test_a_busy_queue_records_not_made_never_a_failure(self):
+        original_wait = smoke_runner.wait_for_idle
+        smoke_runner.wait_for_idle = lambda client, wait_s, progress: False
+        try:
+            with tempfile.TemporaryDirectory() as td:
+                store_file = Path(td) / "sizes.json"
+                batch = runner.run_batch(["128/256"], ["item"], (101,),
+                                         client=_FakeClient(), store_file=store_file,
+                                         progress=lambda *a: None)
+                entry = batch["results"]["128-256"]["item"]
+                run = entry["runs"][0]
+                self.assertEqual(run["verdict"], "error")
+                self.assertIn("not made", run["problems"][0])
+                self.assertEqual(entry["scores"]["judged"], 0)
+                self.assertIsNone(entry["scores"]["accuracy"])
+                table = report_mod.rows(batch)
+                self.assertEqual(table["failures"], [])
+                self.assertEqual(len(table["not_made"]), 1)
+        finally:
+            smoke_runner.wait_for_idle = original_wait
+
+    def test_a_blocked_pair_does_not_poison_the_decision_table(self):
+        original_wait = smoke_runner.wait_for_idle
+        original_run = smoke_runner._run_workflow_case
+        calls = {"n": 0}
+
+        def flaky_wait(client, wait_s, progress):
+            calls["n"] += 1
+            return calls["n"] > 1
+
+        smoke_runner.wait_for_idle = flaky_wait
+        smoke_runner._run_workflow_case = _fake_case_run
+        try:
+            with tempfile.TemporaryDirectory() as td:
+                batch = runner.run_batch(["128/256", "512/1024"], ["item"], (101,),
+                                         client=_FakeClient(),
+                                         store_file=Path(td) / "sizes.json",
+                                         progress=lambda *a: None)
+                blocked = batch["results"]["128-256"]["item"]
+                made = batch["results"]["512-1024"]["item"]
+                self.assertEqual(blocked["runs"][0]["verdict"], "error")
+                self.assertEqual(made["runs"][0]["verdict"], "pass")
+                self.assertEqual(made["scores"]["accuracy"], 1.0)
+                text = report_mod.render_text(batch)
+                self.assertNotIn("cannot be the default", text)
+                self.assertIn("Runs were not made at 128/256", text)
+        finally:
+            smoke_runner.wait_for_idle = original_wait
+            smoke_runner._run_workflow_case = original_run
 
     def test_an_unknown_pair_is_refused_in_plain_words(self):
         with tempfile.TemporaryDirectory() as td:

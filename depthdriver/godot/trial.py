@@ -19,18 +19,24 @@ DepthDriver store, no types, no config of its own, and removing
 the trial is deleting the folder. The trial game is a genuine DD
 game in miniature, so the loop a person tries is the real one:
 open the studio on game/, change something, re-run this command
-(the export and art refresh; the game itself is never rebuilt),
-run the scene again.
+(the export and art refresh; a finished game itself is never
+rebuilt), run the scene again.
 
 Re-running is careful the way the testbed step is: placed files
 are hash-tracked (two manifests — the testbed's and the kit's),
-hand edits are refused rather than overwritten, and a trial game
-that already exists is left exactly as its owner left it.
+hand edits are refused rather than overwritten, and a finished
+trial game is left exactly as its owner left it. A build writes
+its completion record (game/.dd-trial-game.json) only as its last
+step, so a build that died partway — config copied, cast half
+created — is told apart from a finished game: the next run names
+the unfinished game in its notes, removes it, and builds again.
+That removal is the one case where a game folder is replaced.
 """
 from __future__ import annotations
 
 import json
 import re
+import shutil
 from pathlib import Path
 
 from depthdriver import CONFIG_NAME, PKG_DIR
@@ -42,6 +48,8 @@ GAME_NAME = "DepthDriver Trial"
 TRIAL_TYPES = ["character", "customization", "enemy"]
 KIT_MANIFEST = ".dd-trial.json"
 KIT_SCHEMA = "dd.trial-kit/1"
+GAME_MARKER = ".dd-trial-game.json"
+GAME_MARKER_SCHEMA = "dd.trial-game/1"
 TRIAL_JSON = "trial.json"
 TRIAL_SCHEMA = "dd.trial/1"
 
@@ -191,7 +199,49 @@ def _build_game(game_dir: Path) -> list[str]:
         write_data_export(store)
     finally:
         store.close()
-    return [c["id"] for c in CAST]
+    ids = [c["id"] for c in CAST]
+    # The completion record goes in last, once the whole cast exists
+    # and is exported: its absence is how a later run knows a build
+    # died partway (the config alone proves nothing — _init_game
+    # copies it before a single subject is created).
+    (game_dir / GAME_MARKER).write_text(
+        json.dumps({"schema": GAME_MARKER_SCHEMA, "subjects": ids}, indent=1, sort_keys=True) + "\n",
+        encoding="utf-8")
+    return ids
+
+
+def _game_state(game_dir: Path) -> tuple[str, str]:
+    """Classify the trial game folder: ("built", ""), ("absent", "")
+    or ("partial", why). "Built" needs the completion record a
+    finished build leaves; a game folder holding the config but no
+    record is either a build that died partway or one finished by an
+    older DepthDriver that wrote no record. The cast separates them:
+    a whole cast is adopted (the record is written; the game itself
+    is untouched), anything less is a partial build.
+    """
+    if (game_dir / GAME_MARKER).is_file():
+        return "built", ""
+    if not (game_dir / CONFIG_NAME).is_file():
+        return "absent", ""
+    from depthdriver.config.load import load_game
+    from depthdriver.core.store import Layout, Store
+
+    game = load_game(game_dir)
+    if game.problems:
+        return "partial", "it does not load: " + "; ".join(game.problems)
+    store = Store(game, Layout.real(game))
+    try:
+        present = {row["id"] for row in store.list_subjects()}
+    finally:
+        store.close()
+    missing = [c["id"] for c in CAST if c["id"] not in present]
+    if missing:
+        return "partial", "subjects were never created: " + ", ".join(missing)
+    ids = [c["id"] for c in CAST]
+    (game_dir / GAME_MARKER).write_text(
+        json.dumps({"schema": GAME_MARKER_SCHEMA, "subjects": ids}, indent=1, sort_keys=True) + "\n",
+        encoding="utf-8")
+    return "built", ""
 
 
 def _approved_picture(game, doc: dict) -> Path | None:
@@ -310,7 +360,15 @@ def build_trial(into: Path, dest_name: str = DEFAULT_DEST, *, link: bool = False
                            manifest_name=KIT_MANIFEST, manifest_schema=KIT_SCHEMA)
     game_dir = dest / "game"
     built = False
-    if not (game_dir / CONFIG_NAME).is_file():
+    build_notes: list[str] = []
+    state, why = _game_state(game_dir)
+    if state == "partial":
+        build_notes.append(
+            f"the trial game in {dest_name}/game was never finished building ({why}); "
+            "the unfinished game was removed and rebuilt from scratch")
+        shutil.rmtree(game_dir)
+        state = "absent"
+    if state == "absent":
         _build_game(game_dir)
         built = True
         _write_trial_json(dest, [c["id"] for c in CAST])
@@ -320,5 +378,5 @@ def build_trial(into: Path, dest_name: str = DEFAULT_DEST, *, link: bool = False
     refused = testbed["refused"] + kit["refused"]
     return {"dest": str(dest), "testbed": testbed, "kit": kit, "game_built": built,
             "subjects": refreshed["subjects"], "art": refreshed["art"],
-            "notes": testbed["notes"] + kit["notes"] + refreshed["notes"],
+            "notes": build_notes + testbed["notes"] + kit["notes"] + refreshed["notes"],
             "refused": refused, "ok": not refused}

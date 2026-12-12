@@ -41,6 +41,16 @@ class SuiteTests(unittest.TestCase):
         self.assertNotEqual(a, b)
         self.assertEqual(a, suite.fingerprint(setups, suite.TASKS, suite.SEEDS))
 
+    def test_fingerprint_moves_with_the_tune_reviewer_and_checklist(self):
+        setups = [s for s in suite.derive_setups() if not s.excluded][:1]
+        base = suite.fingerprint(setups, suite.TASKS, suite.SEEDS)
+        self.assertIsNotNone(suite.tune_reviewer())
+        with mock.patch.object(suite, "tune_reviewer", return_value="other-review"):
+            self.assertNotEqual(suite.fingerprint(setups, suite.TASKS, suite.SEEDS), base)
+        with mock.patch.object(suite, "tune_checks", return_value={"roles": {}}):
+            self.assertNotEqual(suite.fingerprint(setups, suite.TASKS, suite.SEEDS), base)
+        self.assertEqual(base, suite.fingerprint(setups, suite.TASKS, suite.SEEDS))
+
     def test_tune_fixtures(self):
         doc = suite.tune_checks()
         role = doc["roles"][suite.TUNE_ROLE]
@@ -297,6 +307,64 @@ class RunnerTests(unittest.TestCase):
                 self.assertEqual(tasks["style"]["scores"]["adherence"], 1.0)
         finally:
             smoke_runner._run_workflow_case = original
+
+    def test_a_busy_queue_records_not_made_never_a_failure(self):
+        # Issue #1341: a run the busy queue never let happen is recorded
+        # as "error" — counted, never judged — so a fully blocked setup
+        # earns no accuracy and no "Broken" mark candidate, while the
+        # batch still counts as failed for the exit code.
+        from depthdriver.bench.cli import batch_failed
+
+        original_wait = smoke_runner.wait_for_idle
+        smoke_runner.wait_for_idle = lambda client, wait_s, progress: False
+        try:
+            with tempfile.TemporaryDirectory() as td:
+                store_file = Path(td) / "benchmarks.json"
+                batch = runner.run_batch(["klein-base-4b"], ("make",), (101, 202),
+                                         client=_FakeClient(), store_file=store_file,
+                                         progress=lambda *a: None)
+                entry = batch["setups"]["klein-base-4b"]["make"]
+                for run in entry["runs"]:
+                    self.assertEqual(run["verdict"], "error")
+                    self.assertIn("not made", run["problems"][0])
+                scores = entry["scores"]
+                self.assertEqual(scores["runs"], 2)
+                self.assertEqual(scores["judged"], 0)
+                self.assertIsNone(scores["accuracy"])
+                rows = report_mod.rows(batch)
+                self.assertIsNone(rows[0]["candidate"])
+                self.assertNotIn("Mark candidate", report_mod.render_text(batch))
+                self.assertTrue(batch_failed(batch))
+        finally:
+            smoke_runner.wait_for_idle = original_wait
+
+    def test_a_blocked_seed_does_not_poison_the_made_ones(self):
+        original_wait = smoke_runner.wait_for_idle
+        original_run = smoke_runner._run_workflow_case
+        calls = {"n": 0}
+
+        def flaky_wait(client, wait_s, progress):
+            calls["n"] += 1
+            return calls["n"] > 1
+
+        smoke_runner.wait_for_idle = flaky_wait
+        smoke_runner._run_workflow_case = _fake_case_run
+        try:
+            with tempfile.TemporaryDirectory() as td:
+                batch = runner.run_batch(["klein-base-4b"], ("make",), (101, 202),
+                                         client=_FakeClient(),
+                                         store_file=Path(td) / "benchmarks.json",
+                                         progress=lambda *a: None)
+                entry = batch["setups"]["klein-base-4b"]["make"]
+                self.assertEqual(entry["runs"][0]["verdict"], "error")
+                self.assertEqual(entry["runs"][1]["verdict"], "pass")
+                self.assertEqual(entry["scores"]["judged"], 1)
+                self.assertEqual(entry["scores"]["accuracy"], 1.0)
+                rows = report_mod.rows(batch)
+                self.assertEqual(rows[0]["candidate"], "Working")
+        finally:
+            smoke_runner.wait_for_idle = original_wait
+            smoke_runner._run_workflow_case = original_run
 
     def test_a_finished_batch_spools_bench_result_telemetry(self):
         # With telemetry on in the host file, the batch's scores spool as

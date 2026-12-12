@@ -1,7 +1,7 @@
 """A small JSON Schema subset validator, so DepthDriver needs no extra package.
 
 Supports: type, enum, const, pattern, required, properties, additionalProperties, items, minItems,
-minimum, maximum, anyOf, if/then/else, $ref to #/$defs/... . Enough for the schemas/ folder.
+minimum, maximum, anyOf, $ref to #/$defs/... . Enough for the schemas/ folder.
 """
 from __future__ import annotations
 
@@ -46,12 +46,6 @@ def _check(value: object, sch: dict, root: dict, where: str, out: list[str]) -> 
         else:
             out.append(f"{where}: does not match any allowed shape")
             return
-    if "if" in sch:
-        trial: list[str] = []
-        _check(value, sch["if"], root, where, trial)
-        branch = "then" if not trial else "else"
-        if branch in sch:
-            _check(value, sch[branch], root, where, out)
     kinds = sch.get("type")
     if kinds:
         kinds = [kinds] if isinstance(kinds, str) else kinds

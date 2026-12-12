@@ -169,11 +169,36 @@ class PlanFiles(unittest.TestCase):
         self.assertTrue(all("krea" in r["source"]["page"] for r in rows))
 
     def test_recorded_source_beats_an_unrecorded_one_in_either_order(self):
-        # #1360: tile-seamless lists the three Qwen Image files with no
-        # download entry at all; qwen-int8 records full sources for the
-        # identical files. Whichever the plan visits first, the recorded
-        # source governs — a source-less listing never flips a downloadable
-        # file to "get it by hand".
+        # #1360: a workflow that records no source for a file never
+        # overrides one that does — a source-less listing never flips a
+        # downloadable file to "get it by hand", in either plan order.
+        # Pinned on a stubbed catalog so the resolver behaviour is tested
+        # as core's own, whatever the shipped catalog records (since
+        # #1480 every workflow listing these files records the source).
+        src = {"repo": "Example/Repo", "path": "vae/f.safetensors", "folder": "vae",
+               "size": 3, "license": "MIT", "page": "https://example.invalid",
+               "gated": False}
+        fake = {
+            "bare": {"id": "bare", "models": {"files": ["f.safetensors"]}},
+            "recorded": {"id": "recorded",
+                         "models": {"files": ["f.safetensors"],
+                                    "download": {"f.safetensors": src}}},
+        }
+        with mock.patch.object(core.catalog, "workflow",
+                               side_effect=lambda wid: fake.get(wid)):
+            for ids in (["bare", "recorded"], ["recorded", "bare"]):
+                rows = {r["file"]: r for r in core.plan_files(ids, self.models)}
+                row = rows["f.safetensors"]
+                self.assertEqual(row["source"], src, ids)
+                self.assertEqual(row["dest"], self.models / "vae" / "f.safetensors")
+                self.assertEqual(row["source_conflicts"], [])
+
+    def test_shared_qwen_files_resolve_identically_in_either_order(self):
+        # The three Qwen Image files are listed by qwen-int8, tile-seamless
+        # and wang-masked-edit, all recording the identical source (#1480
+        # recorded the entries on the two tile workflows; before that,
+        # this pair was #1360's recorded-vs-unrecorded case). In either
+        # plan order the one source governs, with no conflict named.
         for ids in (["tile-seamless", "qwen-int8"], ["qwen-int8", "tile-seamless"]):
             rows = {r["file"]: r for r in core.plan_files(ids, self.models)}
             row = rows["qwen_image_2.1_vae_bf16.safetensors"]
@@ -181,6 +206,24 @@ class PlanFiles(unittest.TestCase):
             self.assertEqual(row["source"]["repo"], "Comfy-Org/Qwen-Image-2.1")
             self.assertEqual(row["dest"], self.models / "vae" / "qwen_image_2.1_vae_bf16.safetensors")
             self.assertEqual(row["source_conflicts"], [])
+
+    def test_tile_workflows_carry_the_qwen_sources_themselves(self):
+        # #1480: a plan whose only listing of the three Qwen Image files
+        # is tile-seamless or wang-masked-edit (e.g. a Studio download
+        # set picked by hand) still plans them as downloadable — each
+        # file's source the identical entry qwen-int8 records, so the
+        # copies cannot drift into a #1360-style conflict unnoticed.
+        ref = {r["file"]: r["source"]
+               for r in core.plan_files(["qwen-int8"], self.models)}
+        self.assertEqual(len(ref), 3)
+        for wid in ("tile-seamless", "wang-masked-edit"):
+            rows = {r["file"]: r for r in core.plan_files([wid], self.models)}
+            self.assertEqual(set(rows), set(ref), wid)
+            for fname, row in rows.items():
+                self.assertEqual(row["source"], ref[fname], (wid, fname))
+                self.assertEqual(row["dest"],
+                                 self.models / ref[fname]["folder"] / fname)
+                self.assertEqual(row["source_conflicts"], [])
 
     def test_agreeing_sources_are_not_a_conflict(self):
         # qwen-int8 and qwen-int8-edit record identical download entries for
@@ -282,7 +325,8 @@ def _fake_fetch(source, dest, token=None):
 
 
 class SetupCli(unittest.TestCase):
-    def run_setup(self, argv, gpu_gb, answers=(), comfy_root=True, preplace=(), gpu_others=()):
+    def run_setup(self, argv, gpu_gb, answers=(), comfy_root=True, preplace=(), gpu_others=(),
+                  machine_code=0, doctor_code=0, in_game=False):
         tmp = tempfile.TemporaryDirectory()
         self.addCleanup(tmp.cleanup)
         root = Path(tmp.name)
@@ -295,14 +339,26 @@ class SetupCli(unittest.TestCase):
         host = root / "host.toml"
         # as_posix: a Windows temp path's backslashes are not legal TOML.
         host.write_text(f'[comfy]\nroot = "{root.as_posix()}"\n' if comfy_root else "", encoding="utf-8")
+        if in_game:
+            (root / "depthdriver.toml").write_text("", encoding="utf-8")
         out = io.StringIO()
         fetches = []
+        self.doctor_calls = {"machine": 0, "full": 0}
+        def fake_machine():
+            self.doctor_calls["machine"] += 1
+            return machine_code
+        def fake_doctor(args):
+            self.doctor_calls["full"] += 1
+            return doctor_code
         def fetch(source, dest, token=None):
             fetches.append(dest.name)
             return _fake_fetch(source, dest, token)
-        # Setup runs the doctor when find_game can see a game. The suite's
-        # cwd is not part of this test; run from the temp dir, which has
-        # no depthdriver.toml, so the exit code is the download's own.
+        # Setup finishes with the doctor's checks: the full doctor when
+        # find_game can see a game, the machine half alone outside one
+        # (issue #1361). Both are faked here and record their calls; run
+        # from the temp dir, which has a depthdriver.toml only when the
+        # test plants one, so the exit code is the downloads' and the
+        # faked check's own.
         old = os.getcwd()
         os.chdir(root)
         try:
@@ -311,6 +367,8 @@ class SetupCli(unittest.TestCase):
                                                                    "others": [{"name": n, "vram_mib": int(g * 1024), "vram_gb": float(g)} for n, g in gpu_others]}), \
                  mock.patch.object(core, "fetch", side_effect=fetch), \
                  mock.patch.object(core, "comfy_up", return_value=True), \
+                 mock.patch("depthdriver.cli.main.doctor_machine", side_effect=fake_machine), \
+                 mock.patch("depthdriver.cli.main.cmd_doctor", side_effect=fake_doctor), \
                  mock.patch("builtins.input", side_effect=list(answers)) as ask:
                 with redirect_stdout(out):
                     code = main(["setup", *argv])
@@ -330,6 +388,25 @@ class SetupCli(unittest.TestCase):
         self.assertNotIn("no download source is recorded", out)
         self.assertEqual(code, 0, out)
         self.assertEqual(load_host({"DD_HOST_FILE": str(host)})["gpu"]["profile"], "16gb")
+
+    def test_setup_outside_a_game_still_runs_the_machine_check(self):
+        # Issue #1361: outside a game folder the doctor never ran, yet
+        # setup could exit 0 — "downloaded and checked" with nothing
+        # checked. A failing machine half must now carry the exit code.
+        code, out, host, fetches = self.run_setup([], 16, machine_code=1)
+        self.assertEqual(self.doctor_calls, {"machine": 1, "full": 0})
+        self.assertIn("machine half of the check", out)
+        self.assertEqual(code, 1, out)
+
+    def test_setup_outside_a_game_clean_machine_check_keeps_zero(self):
+        code, out, host, fetches = self.run_setup([], 16, machine_code=0)
+        self.assertEqual(self.doctor_calls, {"machine": 1, "full": 0})
+        self.assertEqual(code, 0, out)
+
+    def test_setup_inside_a_game_runs_the_full_doctor(self):
+        code, out, host, fetches = self.run_setup([], 16, doctor_code=1, in_game=True)
+        self.assertEqual(self.doctor_calls, {"machine": 0, "full": 1})
+        self.assertEqual(code, 1, out)
 
     def test_16gb_with_everything_present_is_zero(self):
         names = set()

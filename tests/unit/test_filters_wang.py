@@ -154,6 +154,14 @@ class WangMasks(unittest.TestCase):
         self.assertIn("terrains_peering_bit/top_left_corner", text)
         self.assertIn("terrain_set_0/mode = 0", text)
 
+    def test_tileset_carries_tile_size_at_non_default_size(self):
+        # Issue #1393: the writer used to omit tile_size, so a non-16 set loaded in Godot
+        # at the 16x16 default and disagreed with its own atlas regions. The old test only
+        # ever called it at size 16 — exactly the default — so the omission was invisible.
+        text = wang.terrain_tileset("wang-corner-16", "res://tiles/sheet.png", 32, "grass", "dirt")
+        self.assertIn("tile_size = Vector2i(32, 32)", text)
+        self.assertIn("texture_region_size = Vector2i(32, 32)", text)
+
     def test_the_wang_command(self):
         with tempfile.TemporaryDirectory() as d:
             o, _ = cli("wang", "--kind", "blob-47", "--size", "16", "--out-dir", d, "--json")

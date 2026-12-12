@@ -3154,6 +3154,46 @@ class Tiles(unittest.TestCase):
         self.assertTrue(tres.is_file(), job)
         self.assertIn("terrain_set_0/mode = 1", tres.read_text(encoding="utf-8"))
 
+    def test_wang_writes_through_the_export_modules_packaged_path(self):
+        # Issue #1394: the studio hand-rolled tileset.write()'s steps inline,
+        # so the export module's packaged path had no production caller.
+        from depthdriver.export.godot import tileset as export_tileset
+
+        api = make_api(self.game, False)
+        api.b.comfy_client = FakeComfy()
+        w = Walk(api, "real")
+        self._coin_art_open(api, w)
+        self._set_tiles_table(api, [{"piece": "floor", "name": "grass", "seamless": True},
+                                    {"piece": "path", "name": "stone", "seamless": True}])
+        self._approved_material(api, w, "floor")
+        self._approved_material(api, w, "path")
+        with mock.patch.object(export_tileset, "write", wraps=export_tileset.write) as spy:
+            job = w.run("gold", "wang", "art", {"kind": "wang-corner-16", "from": "grass", "to": "stone",
+                                                "size": "64", "layout": "both"})
+        self.assertEqual(job["status"], "done", job)
+        self.assertEqual(spy.call_count, 1, job)
+        # The tres carries the packaged path's own texture composition:
+        # the sheet's res:// path, composed by write() from the folder's.
+        sheet_rel = job["result"]["added"][0]["path"]
+        tres = self.root / job["result"]["tileset"]
+        self.assertIn(f'path="res://{sheet_rel}"', tres.read_text(encoding="utf-8"))
+
+    def test_wang_sheet_layout_writes_no_tileset(self):
+        api = make_api(self.game, False)
+        api.b.comfy_client = FakeComfy()
+        w = Walk(api, "real")
+        self._coin_art_open(api, w)
+        self._set_tiles_table(api, [{"piece": "floor", "name": "grass", "seamless": True},
+                                    {"piece": "path", "name": "stone", "seamless": True}])
+        self._approved_material(api, w, "floor")
+        self._approved_material(api, w, "path")
+        job = w.run("gold", "wang", "art", {"kind": "seamless", "from": "grass", "to": "stone",
+                                            "size": "64", "layout": "sheet"})
+        self.assertEqual(job["status"], "done", job)
+        self.assertNotIn("tileset", job["result"], job)
+        sheet = self.root / job["result"]["added"][0]["path"]
+        self.assertEqual(list(sheet.parent.glob("*.tres")), [])
+
     def test_wang_refuses_until_both_materials_are_approved(self):
         api = make_api(self.game, False)
         api.b.comfy_client = FakeComfy()

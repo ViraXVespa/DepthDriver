@@ -320,6 +320,45 @@ def validate_loras(entries: object) -> list[dict]:
     return out
 
 
+def _edit_toml_key(root: Path, section: str, key: str, line: str | None) -> bool:
+    """Replace, insert, or delete one assignment in one section of depthdriver.toml.
+
+    `line` is the full assignment, including its trailing newline. None deletes
+    the key. A section that is not there yet is appended when inserting, and
+    left absent when deleting. Comments and every other line stay as they are.
+    The file must parse before the edit and after it. Returns True when the
+    file changed.
+    """
+    path = Path(root) / CONFIG_NAME
+    text = path.read_text(encoding="utf-8")
+    tomllib.loads(text)  # the file must still parse before it is touched
+    lines = text.splitlines(keepends=True)
+    header = re.compile(r"^\s*\[" + re.escape(section) + r"\]\s*(#.*)?$")
+    entry = re.compile(r"^(\s*)" + re.escape(key) + r"\s*=.*$")
+    start = next((i for i, line in enumerate(lines) if header.match(line.rstrip("\n"))), None)
+    if start is None:
+        if line is None:
+            return False
+        if lines and not lines[-1].endswith("\n"):
+            lines[-1] += "\n"
+        lines.extend(["\n", f"[{section}]\n", line])
+    else:
+        end = next((i for i in range(start + 1, len(lines)) if lines[i].lstrip().startswith("[")), len(lines))
+        at = next((i for i in range(start + 1, end) if entry.match(lines[i].rstrip("\n"))), None)
+        if line is None:
+            if at is None:
+                return False
+            del lines[at]
+        elif at is not None:
+            lines[at] = line
+        else:
+            lines.insert(start + 1, line)
+    new = "".join(lines)
+    tomllib.loads(new)  # the edited file must still parse before it is written
+    path.write_text(new, encoding="utf-8")
+    return True
+
+
 def set_style_loras(root: Path, loras: list[dict]) -> bool:
     """Set the game-wide [style] loras in depthdriver.toml (or clear them, when the list is empty).
 
@@ -327,34 +366,7 @@ def set_style_loras(root: Path, loras: list[dict]) -> bool:
     Returns True when the file changed.
     """
     loras = validate_loras(loras)
-    path = Path(root) / CONFIG_NAME
-    text = path.read_text(encoding="utf-8")
-    tomllib.loads(text)  # the file must still parse before it is touched
-    lines = text.splitlines(keepends=True)
-    header = re.compile(r"^\s*\[style\]\s*(#.*)?$")
-    entry = re.compile(r"^(\s*)loras\s*=.*$")
-    start = next((i for i, line in enumerate(lines) if header.match(line.rstrip("\n"))), None)
-    if start is None:
-        if not loras:
-            return False
-        if lines and not lines[-1].endswith("\n"):
-            lines[-1] += "\n"
-        lines.extend(["\n", "[style]\n", _loras_line(loras)])
-    else:
-        end = next((i for i in range(start + 1, len(lines)) if lines[i].lstrip().startswith("[")), len(lines))
-        at = next((i for i in range(start + 1, end) if entry.match(lines[i].rstrip("\n"))), None)
-        if not loras:
-            if at is None:
-                return False
-            del lines[at]
-        elif at is not None:
-            lines[at] = _loras_line(loras)
-        else:
-            lines.insert(start + 1, _loras_line(loras))
-    new = "".join(lines)
-    tomllib.loads(new)  # the edited file must still parse before it is written
-    path.write_text(new, encoding="utf-8")
-    return True
+    return _edit_toml_key(root, "style", "loras", _loras_line(loras) if loras else None)
 
 
 def recipe_file(game: Game, type_id: str, step: str) -> Path:
@@ -415,34 +427,7 @@ def set_style_pack(root: Path, ref: str | None) -> bool:
         packs_mod.parse_ref(ref)
         if packs_mod.resolve_pack(root, ref) is None:
             raise ValueError(f"no pack {ref!r} — see the packs DepthDriver can list")
-    path = Path(root) / CONFIG_NAME
-    text = path.read_text(encoding="utf-8")
-    tomllib.loads(text)  # the file must still parse before it is touched
-    lines = text.splitlines(keepends=True)
-    header = re.compile(r"^\s*\[style\]\s*(#.*)?$")
-    entry = re.compile(r"^(\s*)pack\s*=.*$")
-    start = next((i for i, line in enumerate(lines) if header.match(line.rstrip("\n"))), None)
-    if start is None:
-        if not ref:
-            return False
-        if lines and not lines[-1].endswith("\n"):
-            lines[-1] += "\n"
-        lines.extend(["\n", "[style]\n", f"pack = {json.dumps(ref)}\n"])
-    else:
-        end = next((i for i in range(start + 1, len(lines)) if lines[i].lstrip().startswith("[")), len(lines))
-        at = next((i for i in range(start + 1, end) if entry.match(lines[i].rstrip("\n"))), None)
-        if not ref:
-            if at is None:
-                return False
-            del lines[at]
-        elif at is not None:
-            lines[at] = f"pack = {json.dumps(ref)}\n"
-        else:
-            lines.insert(start + 1, f"pack = {json.dumps(ref)}\n")
-    new = "".join(lines)
-    tomllib.loads(new)  # the edited file must still parse before it is written
-    path.write_text(new, encoding="utf-8")
-    return True
+    return _edit_toml_key(root, "style", "pack", f"pack = {json.dumps(ref)}\n" if ref else None)
 
 
 def _loras_line(loras: list[dict]) -> str:
@@ -461,34 +446,8 @@ def set_model_pick(root: Path, kind: str, wid: str | None) -> bool:
     A surgical text edit, not a rewrite: the file is the game's own, comments and order stay as they are.
     Returns True when the file changed.
     """
-    path = Path(root) / CONFIG_NAME
-    text = path.read_text(encoding="utf-8")
-    tomllib.loads(text)  # the file must still parse before it is touched
-    lines = text.splitlines(keepends=True)
-    header = re.compile(r"^\s*\[models\]\s*(#.*)?$")
-    entry = re.compile(r"^(\s*)" + re.escape(kind) + r"\s*=.*$")
-    start = next((i for i, line in enumerate(lines) if header.match(line.rstrip("\n"))), None)
-    if start is None:
-        if wid is None:
-            return False
-        if lines and not lines[-1].endswith("\n"):
-            lines[-1] += "\n"
-        lines.extend(["\n", "[models]\n", f"{kind} = \"{wid}\"\n"])
-    else:
-        end = next((i for i in range(start + 1, len(lines)) if lines[i].lstrip().startswith("[")), len(lines))
-        at = next((i for i in range(start + 1, end) if entry.match(lines[i].rstrip("\n"))), None)
-        if wid is None:
-            if at is None:
-                return False
-            del lines[at]
-        elif at is not None:
-            lines[at] = f"{kind} = \"{wid}\"\n"
-        else:
-            lines.insert(start + 1, f"{kind} = \"{wid}\"\n")
-    new = "".join(lines)
-    tomllib.loads(new)  # the edited file must still parse before it is written
-    path.write_text(new, encoding="utf-8")
-    return True
+    written = None if wid is None else f"{kind} = {json.dumps(wid)}\n"
+    return _edit_toml_key(root, "models", kind, written)
 
 
 _DROP = object()

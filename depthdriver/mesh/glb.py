@@ -130,9 +130,16 @@ def pieces(faces: np.ndarray, n_verts: int) -> np.ndarray:
 
 
 def largest_share(faces: np.ndarray, n_verts: int | None = None) -> tuple[float, int]:
-    """(share of the vertices that triangles use which sit in the largest piece, number of pieces)."""
+    """(share of the vertices that triangles use which sit in the largest piece, number of pieces).
+
+    A face array with no triangles has no pieces to read: refused in
+    plain words rather than answered with a vacuous (1.0, 0) — a point
+    cloud is not a body whose largest piece holds all of it. Callers
+    that can meet an empty mesh say what it means in their own surface
+    first (corroborate's INDETERMINATE, the meshset enrolment's
+    unmeasured share)."""
     if len(faces) == 0:
-        return 1.0, 0
+        raise ValueError("no triangles to read pieces from")
     n = int(n_verts if n_verts is not None else faces.max() + 1)
     labels = pieces(faces, n)
     used = np.unique(faces)

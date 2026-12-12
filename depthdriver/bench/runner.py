@@ -148,7 +148,14 @@ def _picture_task(setup, task: str, game, client, fixture_paths, base: Path,
     runs: list[dict] = []
     for seed in seeds:
         if not smoke_runner.wait_for_idle(client, wait_s, progress):
-            runs.append({"seed": seed, "verdict": "fail", "seconds": None, "vram_mib": None,
+            # Not made is not failed (issue #1341): the record carries
+            # "error" — the schema's word for a run with no judgment, the
+            # same word the tune task uses for a run that could not be
+            # made — never "fail", or the scores judge queue contention:
+            # a fully blocked setup would score accuracy 0.0 and earn a
+            # "Broken" mark candidate without producing a single picture.
+            # The CLI still exits 1: batch_failed counts "error" too.
+            runs.append({"seed": seed, "verdict": "error", "seconds": None, "vram_mib": None,
                          "measurements": {}, "notProven": [], "request": None, "artifacts": [],
                          "problems": ["ComfyUI stayed busy; the run was not made"]})
             continue
@@ -183,22 +190,20 @@ def _tune_task(setup, game, client, base: Path, batch_id: str, store_file: Path,
     """The tune task: the production tune loop, the setup as editor, from
     the fixed start picture against the bench checklist. One run record:
     the tune report is the run's measurement, its turns the pictures."""
-    from depthdriver.core import catalog
     from depthdriver.drivers import review as vision
     from depthdriver.drivers import tune as tune_mod
 
     root = base / "tune" / setup.id
     start = suite.tune_start_picture(root / "start.png")
-    review_row = next((w for w in catalog.workflows()
-                       if w["kind"] == "review" and w.get("file")), None)
-    if review_row is None:
+    reviewer = suite.tune_reviewer()
+    if reviewer is None:
         return {"runs": [{"seed": suite.TUNE_SEED, "verdict": "error", "seconds": None,
                           "vram_mib": None, "measurements": {}, "notProven": [],
                           "request": None, "artifacts": [],
                           "problems": ["no review workflow is saved, so the tune loop has no reviewer"]}],
                 "scores": {"status": "error", "turns": None, "limit": suite.TUNE_TURNS}}
     checks_doc = suite.tune_checks()
-    ask = vision.comfy_asker(game, client=client, workflow=review_row["id"],
+    ask = vision.comfy_asker(game, client=client, workflow=reviewer,
                              key="", cancelled=cancelled)
 
     def review(path: Path) -> dict:
@@ -229,7 +234,7 @@ def _tune_task(setup, game, client, base: Path, batch_id: str, store_file: Path,
                           [f"the tune loop stopped as '{report.get('status')}' after "
                            f"{report.get('turns')} turn(s)"],
               "notProven": ["The tune count pairs this editor with the review model "
-                            f"({review_row['id']}); the reviewer is the same for every "
+                            f"({reviewer}); the reviewer is the same for every "
                             "setup, so comparisons hold, but the number is the pair's."],
               "request": {"action": "tune", "workflow": setup.id,
                           "prompt": "Remove one of the two figures (bench-tune checklist)",

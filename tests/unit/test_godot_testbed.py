@@ -122,6 +122,41 @@ class DeliverTests(unittest.TestCase):
         again = self.run_step(link=True)
         self.assertEqual(sorted(again["current"]), ["a.gd", "sub/b.tscn"])
 
+    def test_link_then_copy_replaces_the_links_with_copies(self):
+        # Issue #1388: a copy run after a link run read the links'
+        # targets, called every file current, and recorded mode
+        # "copy" in the manifest while the disk kept the links.
+        if os.name == "nt":
+            self.skipTest("symlink creation needs privileges on Windows")
+        self.run_step(link=True)
+        self.assertTrue((self.dest("a.gd")).is_symlink())
+        report = self.run_step()
+        self.assertTrue(report["ok"])
+        self.assertEqual(report["current"], [])
+        self.assertEqual(sorted(report["updated"]), ["a.gd", "sub/b.tscn"])
+        self.assertFalse((self.dest("a.gd")).is_symlink())
+        self.assertFalse((self.dest("sub/b.tscn")).is_symlink())
+        self.assertEqual((self.dest("a.gd")).read_text(encoding="utf-8"), "A")
+        import json
+        manifest = json.loads((self.dest(dv.MANIFEST_NAME)).read_text(encoding="utf-8"))
+        self.assertEqual(manifest["mode"], "copy")
+        settled = self.run_step()
+        self.assertEqual(sorted(settled["current"]), ["a.gd", "sub/b.tscn"])
+
+    def test_copy_then_link_replaces_the_copies_with_links(self):
+        if os.name == "nt":
+            self.skipTest("symlink creation needs privileges on Windows")
+        self.run_step()
+        self.assertFalse((self.dest("a.gd")).is_symlink())
+        report = self.run_step(link=True)
+        self.assertTrue(report["ok"])
+        self.assertEqual(report["current"], [])
+        self.assertEqual(sorted(report["updated"]), ["a.gd", "sub/b.tscn"])
+        self.assertTrue((self.dest("a.gd")).is_symlink())
+        self.assertTrue((self.dest("sub/b.tscn")).is_symlink())
+        settled = self.run_step(link=True)
+        self.assertEqual(sorted(settled["current"]), ["a.gd", "sub/b.tscn"])
+
 
 class ShippedTestbedTests(unittest.TestCase):
     """The testbed DepthDriver ships: the portable core the setup
@@ -137,6 +172,23 @@ class ShippedTestbedTests(unittest.TestCase):
                     "sample/export/character/sample-hero.json",
                     "sample/export/enemy/sample-slime.json"):
             self.assertTrue((dv.SOURCE / rel).is_file(), rel)
+
+    def test_every_shipped_json_record_reader_guards_on_existence(self):
+        # Issue #1391: the "read a JSON dictionary, {} if unusable"
+        # reader is hand-copied across the delivered scripts, and the
+        # self-check's copy had drifted — no file-exists guard, so a
+        # missing record file met engine error noise instead of the
+        # quiet {}. Every shipped copy carries the guard before the
+        # read; a future copy that drops it fails here.
+        godot = Path(dv.SOURCE).parent
+        readers = [dv.SOURCE / "dd_export_loader.gd", dv.SOURCE / "dd_testbed.gd",
+                   dv.SOURCE / "dd_self_check.gd", godot / "trial" / "dd_trial.gd",
+                   godot / "trial" / "dd_trial_check.gd"]
+        for path in readers:
+            text = path.read_text(encoding="utf-8")
+            self.assertIn("FileAccess.get_file_as_string", text, path.name)
+            self.assertLess(text.index("FileAccess.file_exists"),
+                            text.index("FileAccess.get_file_as_string"), path.name)
 
     def test_no_picture_files_ship_in_the_testbed(self):
         # The repo's picture rule: the sample art is drawn by the

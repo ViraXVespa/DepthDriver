@@ -6,6 +6,7 @@ import json
 import unittest
 from pathlib import Path
 from tempfile import TemporaryDirectory
+from unittest import mock
 
 from depthdriver.config.load import load_game
 from depthdriver.core.store import Layout, Store, now
@@ -61,6 +62,11 @@ class TrialTests(unittest.TestCase):
         doc = json.loads(self.dest("trial.json").read_text())
         self.assertEqual(doc["hero"], "trial-hero")
         self.assertEqual(doc["choices"], {"cape": "trial-cape", "hair": "trial-red-hair"})
+        # the finished build leaves its completion record in the game
+        marker = json.loads(self.dest("game/.dd-trial-game.json").read_text())
+        self.assertEqual(marker["schema"], "dd.trial-game/1")
+        self.assertEqual(sorted(marker["subjects"]),
+                         ["trial-cape", "trial-hero", "trial-red-hair", "trial-slime"])
         # nothing outside the trial folder was touched
         self.assertEqual(sorted(p.name for p in self.proj.iterdir()),
                          ["dd_trial", "main.tscn", "project.godot"])
@@ -136,6 +142,70 @@ class TrialTests(unittest.TestCase):
         self.assertTrue(self.dest("art/enemy/trial-bat/front.png").is_file())
         index = json.loads(self.dest("game/depthdriver/export/index.json").read_text())
         self.assertIn("trial-bat", [r["id"] for r in index["subjects"]])
+
+    def test_failed_first_build_is_rebuilt_on_the_next_run(self):
+        # A build that dies mid-cast leaves the config behind (it is
+        # copied before any subject exists) but no completion record.
+        real_create = Store.create
+
+        def flaky_create(self, type_name, name, subject_id=None, template=None):
+            if subject_id == "trial-cape":
+                raise RuntimeError("the store died mid-cast")
+            return real_create(self, type_name, name, subject_id, template)
+
+        with mock.patch.object(Store, "create", flaky_create):
+            with self.assertRaises(RuntimeError):
+                self.build()
+        self.assertTrue(self.dest("game/depthdriver.toml").is_file())
+        self.assertFalse(self.dest("game/.dd-trial-game.json").exists())
+        # The next run names the unfinished game and builds it whole,
+        # instead of refreshing the two-subject remnant forever.
+        report = self.build()
+        self.assertTrue(report["ok"], report["refused"])
+        self.assertTrue(report["game_built"])
+        self.assertEqual(sorted(report["subjects"]),
+                         ["trial-cape", "trial-hero", "trial-red-hair", "trial-slime"])
+        self.assertTrue(any("never finished building" in n for n in report["notes"]),
+                        report["notes"])
+        game = load_game(self.dest("game"))
+        self.assertEqual(game.problems, [])
+
+    def test_config_only_tombstone_is_rebuilt(self):
+        # The other way a build dies: after the template copy, before
+        # the game is even loaded. Config present, no subjects at all.
+        tr._init_game(self.dest("game"))
+        report = self.build()
+        self.assertTrue(report["ok"], report["refused"])
+        self.assertTrue(report["game_built"])
+        self.assertEqual(sorted(report["subjects"]),
+                         ["trial-cape", "trial-hero", "trial-red-hair", "trial-slime"])
+        self.assertTrue(any("never finished building" in n for n in report["notes"]),
+                        report["notes"])
+
+    def test_finished_game_without_a_record_is_adopted_not_rebuilt(self):
+        # A game finished by an older DepthDriver has no completion
+        # record. Its cast is whole, so it is adopted as built — the
+        # owner's edits survive and only the record is written.
+        self.build()
+        self.dest("game/.dd-trial-game.json").unlink()
+        game = load_game(self.dest("game"))
+        store = Store(game, Layout.real(game))
+        try:
+            doc = store.load("trial-slime")
+            doc["name"] = "Renamed Slime"
+            store.save(doc, propagate=False)
+        finally:
+            store.close()
+        report = self.build()
+        self.assertTrue(report["ok"], report["refused"])
+        self.assertFalse(report["game_built"])
+        self.assertTrue(self.dest("game/.dd-trial-game.json").is_file())
+        game = load_game(self.dest("game"))
+        store = Store(game, Layout.real(game))
+        try:
+            self.assertEqual(store.load("trial-slime")["name"], "Renamed Slime")
+        finally:
+            store.close()
 
     def test_hand_edited_kit_file_is_refused(self):
         self.build()

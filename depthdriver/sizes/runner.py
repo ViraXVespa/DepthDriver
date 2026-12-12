@@ -168,7 +168,11 @@ def run_batch(pair_names: list[str] | None = None, ask_ids: list[str] | None = N
             runs: list[dict] = []
             for seed in seeds:
                 if not smoke_runner.wait_for_idle(client, wait_s, progress):
-                    runs.append({"seed": seed, "verdict": "fail", "seconds": None,
+                    # Not made is not failed (issue #1349): the record carries
+                    # the schema's "error" word — a run with no judgment, which
+                    # the scores count but never judge — never "fail", or the
+                    # batch scores queue contention as a judged failure.
+                    runs.append({"seed": seed, "verdict": "error", "seconds": None,
                                  "vram_mib": None, "measurements": {}, "notProven": [],
                                  "request": None, "draw_quality": {}, "seam": None,
                                  "artifacts": [],
