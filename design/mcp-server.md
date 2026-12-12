@@ -135,7 +135,7 @@ carry the argument and return detail; this table is the complete name list.
 | `scenarios` | The scenarios DepthDriver can list: the game's own first, then the shipped ones, with broken files. Not for matching words to scenarios, use find_scenarios. |
 | `scenario` | One scenario by id, with its resolve report for this game. Not for searching by words, use find_scenarios; not for listing all scenarios, use scenarios. |
 | `find_scenarios` | Up to three scenario matches for the words, each with its resolve report. Not for listing every scenario, use scenarios; not for applying a scenario, use apply_scenario. |
-| `apply_scenario` | Apply one scenario: add what is missing and create its subjects, each stamped with its provenance. Needs --write. Not for finding scenarios by words, use find_scenarios. |
+| `apply_scenario` | Apply one scenario: add what is missing and create its subjects, each stamped with its provenance. Applying needs --write; a dry run only lists the files it would write. Not for finding scenarios by words, use find_scenarios. |
 | `build` | The game's Build list as counts and per-section sizes. Not for the rows of one section, use build_section. |
 | `build_section` | One section of the Build list, rows included. Not for counts only, use build; not for one subject's record, use get. |
 | `roadmap` | DepthDriver's open roadmap items: id, title, status, milestone, group, needs. Not for one roadmap item in full, use roadmap_item. |
@@ -293,7 +293,7 @@ the reason, and never breaks the list.
 | `scenarios` | `limit?`, `offset?` | `{scenarios: [...], broken: [{path, problem}], total, limit, offset}` — every scenario DepthDriver can list, as summaries. |
 | `scenario` | `id` | the scenario's resolve report for this game (what it needs, what is missing, what it would change), with the scenario itself under `scenario`. Refused in plain words when no scenario answers the id. |
 | `find_scenarios` | `query` | `{matches: [...]}` — up to three scenarios matching the words, each with its resolve report. |
-| `apply_scenario` | `id`, `name`, `dry_run?`, `keep_mine?` | applies one scenario: adds what is missing and creates its subjects, each stamped with its provenance, and returns the apply report. `name` names the first new subject; `dry_run` returns the plan instead — the files it would write — and writes nothing; `keep_mine` keeps this game's differing versions. Needs `--write`, dry runs included (the write gate is checked before the plan is made). |
+| `apply_scenario` | `id`, `name`, `dry_run?`, `keep_mine?` | applies one scenario: adds what is missing and creates its subjects, each stamped with its provenance, and returns the apply report. `name` names the first new subject; `dry_run` returns the plan instead — the files it would write — and writes nothing; `keep_mine` keeps this game's differing versions. Applying needs `--write`. A dry run does not: the plan is made before the write gate. |
 
 **Build and roadmap tools.** From the same `buildlist` generator as `dd build-list`; the generated markdown
 files are never returned whole.
