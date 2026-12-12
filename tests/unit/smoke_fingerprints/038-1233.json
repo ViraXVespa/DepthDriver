@@ -1,0 +1,14 @@
+{
+  "issues": [
+    "#1233"
+  ],
+  "note": "The fingerprint action:lone-cleanup carried until a lone\npixel interrupting a flat field counted as a stray and its\njudge learned to count the strays remaining (issue #1233).\nThe cleanup spared every high-contrast lone pixel as detail,\nso the white pixel the speckled card plants inside the red\nsquare — the one stray a viewer sees — survived every run,\nand the case certified the survival: the fixture planted it\nas the detail to keep. The fixture replants it as a fourth\nstray with the spared detail moved to the blue circle's edge,\nand the lone judge counts the strays remaining in the output\nbeside the cleaned count. Entries the laptop recorded under\nthis read stale and are owed one re-run under the rule as it\nnow stands.",
+  "pin": "PRE_1233_ACTION_FINGERPRINTS",
+  "seq": 38,
+  "supersedes": {
+    "action:lone-cleanup": "378dc99380f8e9c7"
+  },
+  "values": {
+    "action:lone-cleanup": "b88a254f3d994002"
+  }
+}
