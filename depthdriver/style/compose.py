@@ -23,7 +23,7 @@ from __future__ import annotations
 import re
 from pathlib import Path
 
-PICTURE_KINDS = ("edit", "multi-ref-still", "inpaint", "wang-tile", "frames", "video")
+PICTURE_KINDS = ("edit", "still", "multi-ref-still", "inpaint", "wang-tile", "frames", "video")
 
 # A tag-pool name in a recipe prompt (docs/design/game-data.md): `{tags}` for the whole
 # pool, `{tags: <relation>}` for one relation's part of it. Any other `{...}` name in a

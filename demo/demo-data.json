@@ -9541,6 +9541,10 @@
               "words": "Changing pictures"
             },
             {
+              "id": "still",
+              "words": "Pictures"
+            },
+            {
               "id": "multi-ref-still",
               "words": "Pictures from several references"
             },
@@ -11237,6 +11241,10 @@
               "words": "Changing pictures"
             },
             {
+              "id": "still",
+              "words": "Pictures"
+            },
+            {
               "id": "multi-ref-still",
               "words": "Pictures from several references"
             },
@@ -12910,6 +12918,10 @@
               "words": "Changing pictures"
             },
             {
+              "id": "still",
+              "words": "Pictures"
+            },
+            {
               "id": "multi-ref-still",
               "words": "Pictures from several references"
             },
@@ -14372,6 +14384,10 @@
             {
               "id": "edit",
               "words": "Changing pictures"
+            },
+            {
+              "id": "still",
+              "words": "Pictures"
             },
             {
               "id": "multi-ref-still",
