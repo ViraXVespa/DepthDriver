@@ -372,6 +372,117 @@ def judge_card(path: Path, *, expect: dict | None = None) -> dict:
     return result
 
 
+FIGURE_NOT_PROVEN = [
+    "Whether the figure is the same person — the check reads the silhouette's proportions, placement and arm arrangement against the reference figure's, not an identity.",
+    "Whether the cloak is well made — the check reads that a substantial share of the figure reads red, not the garment's shape or fall.",
+    "Whether the drawing is any good — flat shapes on the fixture's ground are what this fixture can judge; the review judges the picture itself.",
+]
+
+
+def _figure_read(rgb: np.ndarray) -> dict | None:
+    """A figure's shape read off a picture whose ground is the
+    fixture's magenta: how much of the frame the figure takes, its
+    proportions and placement, and its arms — how far the figure
+    reaches right at shoulder height (the reference's raised arm)
+    and left at waist height (its lowered one). None when no figure
+    stands out from the ground."""
+    dist = np.abs(rgb.astype(np.int32) - np.array([255, 0, 255])).max(axis=2)
+    mask = dist > 60
+    if mask.sum() < 100:
+        return None
+    height, width = mask.shape
+    ys, xs = np.nonzero(mask)
+    y0, y1, x0, x1 = int(ys.min()), int(ys.max()), int(xs.min()), int(xs.max())
+    box_h, box_w = y1 - y0 + 1, x1 - x0 + 1
+
+    def band(f0: float, f1: float) -> tuple[int, int]:
+        part = mask[y0 + int(f0 * box_h):y0 + int(f1 * box_h), :]
+        cols = np.nonzero(part.any(axis=0))[0]
+        return int(cols.min()), int(cols.max())
+
+    mid_lo, mid_hi = band(0.55, 0.65)      # the torso alone
+    _, high_hi = band(0.20, 0.30)          # the shoulder band
+    low_lo, _ = band(0.25, 0.40)           # the waist band
+    red = ((rgb[:, :, 0].astype(np.int32)
+            - np.maximum(rgb[:, :, 1], rgb[:, :, 2])) > 60) & (rgb[:, :, 0] > 100)
+    return {"share": float(mask.mean()), "aspect": box_w / box_h,
+            "centre": (float(xs.mean() / width), float(ys.mean() / height)),
+            "reach_right_high": (high_hi - mid_hi) / width,
+            "reach_left_low": (mid_lo - low_lo) / width,
+            "red_share": float((red & mask).sum() / mask.sum())}
+
+
+def judge_figure(path: Path, *, expect_size: tuple[int, int] | None = None) -> dict:
+    """A reference generation that must keep its figure (issue #1068):
+    the picture checks, then the output's figure read against the
+    silhouette fixture's own — the proportions, placement and arm
+    arrangement the ask promises to preserve — and the one change
+    the ask names, a red cloak, read as the figure's red share. The
+    case used to be judged as a plain picture, so the input returned
+    untouched passed and a different figure in a cloak passed: the
+    claimed axis was judged by no layer. The bars are set from the
+    fixture's own read (share 0.152, aspect 0.507, shoulder reach
+    0.172, waist reach 0.055, red share 0.0): a generated redraw
+    varies, a different figure does not fit inside them."""
+    result = judge_picture(path, expect_size=expect_size, declared=FIGURE_NOT_PROVEN)
+    if result["verdict"] == "fail":
+        return result
+    import tempfile
+
+    from depthdriver.smoke import fixtures
+
+    with Image.open(path) as im:
+        out = _figure_read(np.asarray(im.convert("RGB"), dtype=np.uint8))
+    with tempfile.TemporaryDirectory() as td:
+        fixture_path = fixtures.silhouette(Path(td) / "silhouette.png")
+        with Image.open(fixture_path) as im:
+            want = _figure_read(np.asarray(im.convert("RGB"), dtype=np.uint8))
+    if out is None:
+        result["problems"].append(
+            "no figure stands out from the magenta ground — the generation "
+            "did not keep a figure on the ground it was asked for")
+        result["verdict"] = "fail"
+        return result
+    m = result["measurements"]
+    m["figure_share"] = f"{out['share']:.3f} (reference {want['share']:.3f})"
+    m["figure_aspect"] = f"{out['aspect']:.2f} (reference {want['aspect']:.2f})"
+    m["figure_centre"] = (f"{out['centre'][0]:.2f}, {out['centre'][1]:.2f} "
+                          f"(reference {want['centre'][0]:.2f}, {want['centre'][1]:.2f})")
+    m["reach_right_high"] = f"{out['reach_right_high']:.3f}"
+    m["reach_left_low"] = f"{out['reach_left_low']:.3f}"
+    m["cloak_red_share"] = f"{out['red_share']:.3f}"
+    if not want["share"] * 0.5 <= out["share"] <= want["share"] * 1.9:
+        result["problems"].append(
+            f"the figure takes {out['share']:.3f} of the frame against the "
+            f"reference's {want['share']:.3f} — a figure of a different scale "
+            "came back, not the reference redrawn")
+    if abs(out["aspect"] - want["aspect"]) > 0.18:
+        result["problems"].append(
+            f"the figure's proportions read {out['aspect']:.2f} wide-to-tall "
+            f"against the reference's {want['aspect']:.2f} — the redraw "
+            "changed the figure's build")
+    if (abs(out["centre"][0] - want["centre"][0]) > 0.13
+            or abs(out["centre"][1] - want["centre"][1]) > 0.13):
+        result["problems"].append(
+            "the figure stands somewhere else in the frame than the "
+            "reference — its placement was part of what had to survive")
+    if out["reach_right_high"] < 0.08:
+        result["problems"].append(
+            "no arm reaches out at shoulder height on the reference's side — "
+            "the raised arm the ask names did not survive the redraw")
+    if not 0.02 <= out["reach_left_low"] <= 0.10:
+        result["problems"].append(
+            "the lowered arm's reach at the waist is missing or grown — "
+            "the arm arrangement the ask names did not survive the redraw")
+    if out["red_share"] < 0.10:
+        result["problems"].append(
+            "the figure carries almost no red — the cloak the ask names as "
+            "the one change is not there")
+    if result["problems"]:
+        result["verdict"] = "fail"
+    return result
+
+
 MASK_NOT_PROVEN = [
     "Whether the mask covers the part it was asked for — the check measures how much of the picture the mask claims, not where; the placement is judged by the cutout built on the mask, or by eye.",
     "Whether the mask's edges are tight enough to cut a layer from — the smoke proves the rigging returns a sane mask, not a production-grade one.",
