@@ -888,5 +888,29 @@ class Catalogs(unittest.TestCase):
                 self.assertIn(s["workflow_kind"], kinds, a)
 
 
+class ShippedSchemaKeywords(unittest.TestCase):
+    def test_no_shipped_schema_uses_the_removed_conditional_keywords(self):
+        # The validator's if/then/else engine came out (issue #1420): no
+        # shipped schema used it, and the validator does not speak the
+        # keywords. If a schema ever adopts one, this fails here instead
+        # of the keyword being silently ignored at validation time.
+        import json
+
+        from depthdriver.config.schema import SCHEMAS
+
+        def keys(node):
+            if isinstance(node, dict):
+                for key, value in node.items():
+                    yield key
+                    yield from keys(value)
+            elif isinstance(node, list):
+                for value in node:
+                    yield from keys(value)
+
+        for path in sorted(SCHEMAS.glob("*.schema.json")):
+            used = set(keys(json.loads(path.read_text(encoding="utf-8"))))
+            self.assertTrue(used.isdisjoint({"if", "then", "else"}), path.name)
+
+
 if __name__ == "__main__":
     unittest.main()
