@@ -18,6 +18,15 @@ def run(*argv):
 
 
 class Cli(unittest.TestCase):
+    def test_a_malformed_size_is_refused_without_a_traceback(self):
+        for bad in ("abc", "x768", "512xabc"):
+            with self.assertRaises(SystemExit) as cm:
+                main(["run", "still", "--game", str(MINIGAME), "--step", "art",
+                      "--type", "coin", "--size", bad])
+            self.assertIn("--size", str(cm.exception))
+            self.assertIn(bad, str(cm.exception))
+            self.assertNotIn("Traceback", str(cm.exception))
+
     def test_version(self):
         code, out = run("version")
         self.assertEqual(code, 0)
