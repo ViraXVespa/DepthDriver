@@ -188,6 +188,14 @@ def preview_tiles(kind: str, tiles: dict[int, Image.Image], cells: int = 6, cell
     return out
 
 
+def _godot_quote(value: str) -> str:
+    """One double-quoted Godot string. A quote, backslash or newline in a
+    name must not break the .tres line it is written into."""
+    text = (str(value).replace("\\", "\\\\").replace('"', '\\"')
+            .replace("\r\n", "\\n").replace("\n", "\\n").replace("\r", "\\n"))
+    return f'"{text}"'
+
+
 def terrain_tileset(kind: str, texture_res_path: str, size: int, first: str, second: str, columns: int | None = None) -> str:
     """Godot 4 TileSet text for the atlas made by `sheet`: one terrain set with the peering bits of every tile.
     `texture_res_path` is where the atlas will be inside the game project (``res://...``)."""
@@ -203,6 +211,6 @@ def terrain_tileset(kind: str, texture_res_path: str, size: int, first: str, sec
         lines += [f"{c}:{r}/0 = 0", f"{c}:{r}/0/terrain_set = 0", f"{c}:{r}/0/terrain = {1 if m else 0}"]
         lines += [f"{c}:{r}/0/terrains_peering_bit/{n} = {v}" for n, v in peering(kind, m)]
     lines += ["", "[resource]", 'sources/0 = SubResource("TileSetAtlasSource_dd")', f"terrain_set_0/mode = {TERRAIN_MODE[kind]}",
-              f'terrain_set_0/terrain_0/name = "{first}"', "terrain_set_0/terrain_0/color = Color(0.35, 0.48, 0.32, 1)",
-              f'terrain_set_0/terrain_1/name = "{second}"', "terrain_set_0/terrain_1/color = Color(0.55, 0.42, 0.24, 1)", ""]
+              f"terrain_set_0/terrain_0/name = {_godot_quote(first)}", "terrain_set_0/terrain_0/color = Color(0.35, 0.48, 0.32, 1)",
+              f"terrain_set_0/terrain_1/name = {_godot_quote(second)}", "terrain_set_0/terrain_1/color = Color(0.55, 0.42, 0.24, 1)", ""]
     return "\n".join(lines)
