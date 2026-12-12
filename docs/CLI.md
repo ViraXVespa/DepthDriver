@@ -35,7 +35,7 @@ command's own `--help`; the bigger ones have feature docs too
 | `dd glyphs` | controller button glyph sets: list, render, add to a game |
 | `dd godot` | set up Godot projects (the portable testbed) |
 | `dd setup` | set up this machine: poll the hardware, pick its profile, download its models |
-| `dd telemetry` | opt-in anonymous telemetry: status, preview, send or drop pending reports |
+| `dd telemetry` | opt-in anonymous telemetry: status, preview, send, drop or test pending reports |
 | `dd version` | print the version |
 
 Flags worth knowing: `dd studio --simulate` is practice mode; `dd build-list --check`
