@@ -163,6 +163,7 @@ prompts:
 - {prompt: "Check how visible the seam is when this picture repeats", type: should, expect: [img_seams]}
 - {prompt: "Fit this generated frame back onto its guide render and check whether the drawing kept the guide's pose and silhouette", type: should, expect: ["img_guide-check"]}
 - {prompt: "Check this walk cycle for foot-slide, a popping loop seam, stray islands, and colours drifting between frames", type: should, expect: ["img_anim-qa"]}
+- {prompt: "Measure the staged frames of this composite: do the figures' soles share one floor line, how tall does each figure stand in the frame, and did the gold ball the smith spins trace the tight ellipse it was staged on", type: should, expect: ["img_stage-qa"]}
 - {prompt: "Measure whether this character's pose keys keep one set of proportions: the crown, shoulder, hip and sole landmarks of each key, and how far the figure's share of the frame spreads across the set", type: should, expect: ["img_proportions"]}
 - {prompt: "Warp these pose keys onto the master key's skeleton, segment by segment, and publish the landmark table before and after", type: should, expect: ["img_key-reg"]}
 - {prompt: "Measure whether this character's pose keys hold the master key's face: each key's face layout, colours and thumbnail against the master's, and whether any key's face is the master's pixels pasted in rather than drawn", type: should, expect: ["img_faces"]}
