@@ -33,6 +33,8 @@ class Registry(unittest.TestCase):
         for path in ["tests/fixtures/minigame/depthdriver/BUILD.md",
                      "demo/demo-data.json",
                      "demo/js/views_smoke.js",
+                     "depthdriver/studio/app/dist/index.html",
+                     "depthdriver/studio/app/dist/assets/index-abc123.js",
                      "workflows/api/klein-base-4b.json",
                      "docs/CLI.md",
                      "design/mcp-server.md"]:
@@ -74,6 +76,19 @@ class Registry(unittest.TestCase):
         unmerged = ["tests/fixtures/minigame/depthdriver/BUILD.md", "depthdriver/core/buildlist.py"]
         self.assertEqual(resolve_generated.blocked_by(entry, unmerged),
                          ["depthdriver/core/buildlist.py"])
+
+    def test_a_conflicted_app_source_refuses_the_bundle(self):
+        entry = resolve_generated.entry_for("depthdriver/studio/app/dist/index.html")
+        unmerged = ["depthdriver/studio/app/dist/index.html",
+                    "depthdriver/studio/app/src/router.tsx"]
+        self.assertEqual(resolve_generated.blocked_by(entry, unmerged),
+                         ["depthdriver/studio/app/src/router.tsx"])
+        # The bundle's own files never block it (they are what is being
+        # resolved), and neither does the rest of the studio tree.
+        unmerged = ["depthdriver/studio/app/dist/index.html",
+                    "depthdriver/studio/app/dist/assets/index-abc123.js",
+                    "depthdriver/studio/server.py"]
+        self.assertEqual(resolve_generated.blocked_by(entry, unmerged), [])
 
     def test_an_entry_is_not_blocked_by_its_own_outputs(self):
         entry = resolve_generated.entry_for("workflows/api/x.json")
