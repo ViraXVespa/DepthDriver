@@ -12,6 +12,7 @@ from PIL import Image, ImageDraw
 from tests.helpers import REPO  # noqa: F401  (sets DD_HOST_FILE)
 
 from depthdriver.imaging import anchors, keyreg
+from depthdriver.ops import chains, core
 
 BG = (24, 18, 32)
 SKIN = (200, 160, 120)      # the "tan" colour class
@@ -124,6 +125,39 @@ class RegistryEntries(unittest.TestCase):
         self.assertNotIn("stale", out["anchors"])
         self.assertIn("sole", out["anchors"])
         self.assertEqual(entry["anchors"], {"stale": True})  # the caller's row is not mutated
+
+
+class AnchorsOpVerdict(unittest.TestCase):
+    """The anchors op fails the chain when a sprite has no silhouette to
+    read, including when several sprites are passed together (issue #1322)."""
+
+    def _run(self, images):
+        op = core.builtin_ops()["anchors"]
+        return chains.run_op(op, images, core.Context())
+
+    def test_one_sprite_with_no_silhouette_fails(self):
+        blank = Image.new("RGBA", (64, 64), (0, 0, 0, 0))
+        result = self._run([blank])
+        self.assertFalse(result.ok)
+        self.assertNotIn("sprites", result.data)
+
+    def test_a_readable_sprite_passes(self):
+        result = self._run([_figure()])
+        self.assertTrue(result.ok)
+        self.assertIn("anchors", result.data)
+
+    def test_a_set_fails_when_any_sprite_has_no_silhouette(self):
+        blank = Image.new("RGBA", (64, 64), (0, 0, 0, 0))
+        result = self._run([_figure(), blank])
+        self.assertFalse(result.ok)
+        self.assertEqual(len(result.data["sprites"]), 2)
+        self.assertIn("1 of 2", result.data["message"])
+
+    def test_a_set_of_readable_sprites_passes(self):
+        result = self._run([_figure(), _figure()])
+        self.assertTrue(result.ok)
+        self.assertEqual(len(result.data["sprites"]), 2)
+        self.assertIn("2 of 2", result.data["message"])
 
 
 if __name__ == "__main__":

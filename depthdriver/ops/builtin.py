@@ -722,9 +722,21 @@ def _anchors(ctx, ims, skin, prop):
                    for im in ims]
     except (ValueError, TypeError) as exc:
         raise OpError(str(exc)) from None
+    # A sprite's line anchors were read when its silhouette yielded landmarks.
+    # Grip and contact stay data on the sprite (present or absent with a
+    # reason); they are not the gate. A missing silhouette is.
+    def _read(report: dict) -> bool:
+        return report.get("landmarks") is not None
+
     if len(reports) == 1:
-        return {**reports[0], "notProven": not_proven(ANCHORS_NOT_PROVEN)}
-    return {"sprites": reports,
+        ok = _read(reports[0])
+        return {**reports[0], "ok": ok, "fail": not ok,
+                "notProven": not_proven(ANCHORS_NOT_PROVEN)}
+    ok = all(_read(r) for r in reports)
+    return {"ok": ok, "fail": not ok,
+            "message": (f"{sum(_read(r) for r in reports)} of {len(reports)} sprite(s) "
+                        "had line anchors read from the silhouette."),
+            "sprites": reports,
             "notProven": not_proven(ANCHORS_NOT_PROVEN)}
 
 
