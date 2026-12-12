@@ -106,6 +106,24 @@ def _strip_ask(graph) -> int | None:
     return int(m.group(1)) if m else None
 
 
+def _edit_ask(graph) -> bool:
+    """Whether a queued graph carries the edit cases' instruction —
+    the ask names the change in the graph's prompt text."""
+    return "Change the blue circle to a yellow circle" in json.dumps(graph)
+
+
+def _edited_card(path: Path, *, size: tuple[int, int]) -> None:
+    """The card with the edit made — the honest answer to the edit
+    ask: the fixture card at the asked size with its circle painted
+    the card's own yellow, everything else untouched."""
+    fixtures.card(path, size[0])
+    im = Image.open(path).convert("RGB")
+    sx, sy = size[0] // 256, size[1] // 256
+    ImageDraw.Draw(im).ellipse([140 * sx, 30 * sy, 235 * sx, 125 * sy],
+                               fill=fixtures.CARD_REGION_RGB["triangle"])
+    im.save(path)
+
+
 def _tone_wav(path: Path) -> Path:
     """A real, decodable sound: half a second of a low sine tone in a WAV,
     so an audio save is a sound file with plausible bytes, not a stub."""
@@ -133,12 +151,14 @@ class FakeComfy:
     def __init__(self, mesh_path: Path):
         self.queued: list[dict] = []
         self.uploaded: list[str] = []
+        self.uploaded_paths: dict[str, Path] = {}
         self.runs = 0
         self._size = (64, 64)
         self._mesh_path = mesh_path
 
     def upload(self, path):
         self.uploaded.append(Path(path).name)
+        self.uploaded_paths[Path(path).name] = Path(path)
         return Path(path).name
 
     def queue(self, graph):
@@ -163,6 +183,16 @@ class FakeComfy:
         if "audio" in keys:
             return [_tone_wav(folder / f"fake-{self.runs}.wav")]
         path = folder / f"fake-{self.runs}.png"
+        if self.queued and _edit_ask(self.queued[-1]):
+            # An edit ask gets the edit, made: the card judge reads the
+            # output against the changed card, and a checkerboard is
+            # not an edit (issue #1068). The output follows the input
+            # card's size, as the real editors' does.
+            card = next(p for n, p in self.uploaded_paths.items()
+                        if n.startswith("card"))
+            with Image.open(card) as im:
+                _edited_card(path, size=im.size)
+            return [path]
         strip = _strip_ask(self.queued[-1]) if self.queued else None
         if strip:
             # A strip ask gets a strip: the periodic texture is a
@@ -398,7 +428,7 @@ class DerivationTests(unittest.TestCase):
         on the flat card at any strength). Krea's edit generates from a
         reference instead, so its case feeds a subject picture and
         describes the target picture. The instruction editors keep the
-        instruction and the picture judge."""
+        instruction, judged on the card they edit (issue #1068)."""
         for cid, pic in (("workflow:sdxl-edit", "card1024"),
                          ("workflow:sd3-edit", "card1024"),
                          ("workflow:sd15-edit", "card512")):
@@ -413,13 +443,18 @@ class DerivationTests(unittest.TestCase):
         krea = self.by_id["workflow:krea2-turbo-edit"]
         self.assertEqual(krea.run["prompt"], cases_mod.KREA_REF_PROMPT)
         self.assertEqual(krea.run["pictures"], ["silhouette"])
-        self.assertEqual(krea.judge, "picture")
+        self.assertEqual(krea.judge, "figure")
         self.assertNotIn("negative", krea.run)
-        for cid in ("workflow:qwen-int8-edit", "workflow:klein-base-4b-edit",
+        for cid in ("workflow:qwen-int8-edit", "workflow:qwen-bf16-edit",
+                    "workflow:klein-base-4b-edit",
                     "workflow:flux3-klein-edit", "workflow:zimage-turbo-edit"):
             case = self.by_id[cid]
             self.assertEqual(case.run["prompt"], cases_mod.EDIT_PROMPT, cid)
-            self.assertEqual(case.judge, "picture", cid)
+            self.assertEqual(case.judge, "card", cid)
+            self.assertEqual(case.run["expect"]["changed"], "circle", cid)
+            self.assertEqual(case.run["expect"]["regions"],
+                             {**fixtures.CARD_REGION_COLOURS, "circle": "yellow"},
+                             cid)
         # The instruction editors all feed the card at the family's
         # working size (1024), so a result can come back the size it
         # was fed (issue #694) — the latent-sized editors (the Klein
@@ -1761,6 +1796,126 @@ class VerdictTests(unittest.TestCase):
         self.assertTrue(any("pieces" in p for p in got["problems"]), got["problems"])
         self.assertEqual(verdicts.judge_mesh(frag)["verdict"], "pass")
 
+    # The fed figure's parts, as fixtures.figure_mesh builds them:
+    # (centre, size) per box — head, torso, raised arm, lowered arm,
+    # two legs.
+    _FIGURE_BOXES = [
+        ((0.0, 1.78, 0.0), (0.34, 0.34, 0.34)), ((0.0, 1.22, 0.0), (0.44, 0.78, 0.24)),
+        ((0.48, 1.52, 0.0), (0.42, 0.12, 0.12)), ((-0.33, 1.28, 0.0), (0.12, 0.48, 0.12)),
+        ((-0.11, 0.42, 0.0), (0.15, 0.84, 0.15)), ((0.11, 0.42, 0.0), (0.15, 0.84, 0.15)),
+    ]
+
+    def _bridged_boxes(self, name: str):
+        """The fixture figure with a joining triangle from the torso
+        to every other part, so the boxes read as one piece — the
+        shape of a real fed body, which is one surface."""
+        import numpy as np
+
+        from depthdriver.mesh import glb
+
+        made = fixtures.build(self.dir / "fx-bridge")
+        pts, faces = glb.load(made["figure_mesh"])
+        extra = [(8, 8 * part, 9) for part in (0, 2, 3, 4, 5)]
+        return glb.write_glb(self.dir / name, pts,
+                             np.concatenate([faces, np.array(extra)]))
+
+    def _rounded_figure(self, name: str):
+        """The fed figure refined the least a real refine refines it:
+        every box part rounded to an ellipsoid of the same centre and
+        size, the parts joined into one piece."""
+        import math
+
+        import numpy as np
+
+        from depthdriver.mesh import glb
+
+        pts: list = []
+        faces: list = []
+        for (cx, cy, cz), (sx, sy, sz) in self._FIGURE_BOXES:
+            base = len(pts)
+            nu, nv = 10, 8
+            for i in range(nu + 1):
+                th = math.pi * i / nu
+                for j in range(nv):
+                    ph = 2 * math.pi * j / nv
+                    pts.append((cx + sx / 2 * math.sin(th) * math.cos(ph),
+                                cy + sy / 2 * math.cos(th),
+                                cz + sz / 2 * math.sin(th) * math.sin(ph)))
+            for i in range(nu):
+                for j in range(nv):
+                    a = base + i * nv + j
+                    b = base + i * nv + (j + 1) % nv
+                    c = base + (i + 1) * nv + j
+                    d = base + (i + 1) * nv + (j + 1) % nv
+                    faces += [(a, c, b), (b, c, d)]
+            if base:
+                faces.append((88, base, 89))
+        return glb.write_glb(self.dir / name, np.array(pts), np.array(faces))
+
+    def test_refine_verdicts(self):
+        """Issue #1071: a refine's claim is the change, and neither
+        layer measured it — the mesh judge read only the output, the
+        review never saw the input body — so a refine returning its
+        input byte-for-byte passed in full. With the fed body read
+        against the return: an untouched return fails as unchanged,
+        a one-cell nudge fails under the same line, a different-sized
+        body fails on its extents, and the least real refinement of
+        the box figure (its parts rounded) passes. Without a fed
+        body the mesh reading is exactly what it was."""
+        import shutil
+
+        import numpy as np
+
+        from depthdriver.mesh import glb
+
+        made = fixtures.build(self.dir / "fx")
+        before = made["figure_mesh"]
+
+        untouched = self.dir / "untouched.glb"
+        shutil.copyfile(before, untouched)
+        got = verdicts.judge_mesh(untouched, before=before)
+        self.assertEqual(got["verdict"], "fail", got)
+        self.assertTrue(any("came back unchanged" in p for p in got["problems"]), got["problems"])
+        self.assertEqual(got["measurements"]["silhouette_delta"], 0)
+        self.assertEqual(got["measurements"]["fed_verts"], 48)
+        # The plain mesh reading — every other mesh case's — is
+        # untouched by the new leg: the same file passes it.
+        self.assertEqual(verdicts.judge_mesh(untouched)["verdict"], "pass")
+
+        pts, faces = glb.load(before)
+        nudged = [(x + (0.01 if x > 0 else -0.01 if x < 0 else 0.0), y, z)
+                  for x, y, z in pts.tolist()]
+        got = verdicts.judge_mesh(
+            glb.write_glb(self.dir / "nudged.glb", np.array(nudged), faces), before=before)
+        self.assertEqual(got["verdict"], "fail", got)
+        self.assertTrue(any("came back unchanged" in p for p in got["problems"]), got["problems"])
+
+        stretched = [(0.15 + (x - 0.15) * 1.6, y, z) for x, y, z in pts.tolist()]
+        got = verdicts.judge_mesh(
+            glb.write_glb(self.dir / "stretched.glb", np.array(stretched), faces), before=before)
+        self.assertEqual(got["verdict"], "fail", got)
+        self.assertTrue(any("extent" in p for p in got["problems"]), got["problems"])
+
+        rounded = self._rounded_figure("rounded.glb")
+        got = verdicts.judge_mesh(rounded, before=before)
+        self.assertEqual(got["verdict"], "pass", got)
+        self.assertGreater(got["measurements"]["silhouette_delta"],
+                           verdicts.REFINE_MIN_SILHOUETTE_DELTA)
+
+        # The workflow shape of the same proof: one connected fed
+        # body, returned untouched — the one-body check passes it,
+        # so the change read is the leg that must catch it; and the
+        # rounded refinement passes the strict reading whole.
+        connected = self._bridged_boxes("connected.glb")
+        copy = self.dir / "connected-copy.glb"
+        shutil.copyfile(connected, copy)
+        got = verdicts.judge_mesh(copy, one_body=True, before=connected)
+        self.assertEqual(got["verdict"], "fail", got)
+        self.assertTrue(any("came back unchanged" in p for p in got["problems"]), got["problems"])
+        self.assertFalse(any("pieces" in p for p in got["problems"]), got["problems"])
+        got = verdicts.judge_mesh(rounded, one_body=True, before=connected)
+        self.assertEqual(got["verdict"], "pass", got)
+
     def test_review_and_audio_verdicts(self):
         self.assertEqual(verdicts.judge_review("")["verdict"], "fail")
         self.assertEqual(verdicts.judge_review("a red square on green")["verdict"], "pass")
@@ -1827,6 +1982,43 @@ class VerdictTests(unittest.TestCase):
         path = self.dir / name
         im.save(path)
         return path
+
+    def test_figure_verdicts(self):
+        """The figure judge (issue #1068): the reference redrawn with
+        its cloak passes; the reference returned untouched fails on
+        the missing cloak; the mirrored figure fails on the raised
+        arm's side; an empty ground fails for want of a figure."""
+        import numpy as np
+
+        made = fixtures.build(self.dir / "fx-figure")
+        plain = Image.open(made["silhouette"]).convert("RGB")
+
+        def saved(im, name, cloak=False):
+            out = im.copy()
+            if cloak:
+                # The cloak recolours the figure's own lower body —
+                # the silhouette itself does not move.
+                arr = np.asarray(out).copy()
+                figure = (np.abs(arr.astype(np.int32)
+                                 - np.array([255, 0, 255])).max(axis=2) > 60)
+                arr[figure & (np.indices(arr.shape[:2])[0] >= 95)] = (200, 30, 30)
+                out = Image.fromarray(arr)
+            path = self.dir / name
+            out.save(path)
+            return path
+
+        got = verdicts.judge_figure(saved(plain, "cloaked.png", cloak=True))
+        self.assertEqual(got["verdict"], "pass", got)
+        got = verdicts.judge_figure(saved(plain, "untouched.png"))
+        self.assertEqual(got["verdict"], "fail")
+        self.assertTrue(any("cloak" in p for p in got["problems"]), got["problems"])
+        flipped = plain.transpose(Image.FLIP_LEFT_RIGHT)
+        got = verdicts.judge_figure(saved(flipped, "mirrored.png", cloak=True))
+        self.assertEqual(got["verdict"], "fail")
+        self.assertTrue(any("raised arm" in p for p in got["problems"]), got["problems"])
+        blank = Image.new("RGB", (256, 256), (255, 0, 255))
+        got = verdicts.judge_figure(saved(blank, "blank.png"))
+        self.assertEqual(got["verdict"], "fail")
 
     def test_card_verdicts(self):
         """The card judge: the target card passes at either drawn size;
@@ -3851,6 +4043,8 @@ class TerritoryCaseTests(unittest.TestCase):
     PRE_1234_ACTION_FINGERPRINTS = _PRE_PINS["PRE_1234_ACTION_FINGERPRINTS"]
     PRE_1233_ACTION_FINGERPRINTS = _PRE_PINS["PRE_1233_ACTION_FINGERPRINTS"]
     PRE_1229_ACTION_FINGERPRINTS = _PRE_PINS["PRE_1229_ACTION_FINGERPRINTS"]
+    PRE_1071_ACTION_FINGERPRINTS = _PRE_PINS["PRE_1071_ACTION_FINGERPRINTS"]
+    PRE_1579_ACTION_FINGERPRINTS = _PRE_PINS["PRE_1579_ACTION_FINGERPRINTS"]
 
     # The fingerprint action:variant carried until the card judge
     # learned to read each region's colour as a number beside the
@@ -4102,6 +4296,32 @@ class TerritoryCaseTests(unittest.TestCase):
         defined once (issue #1229) read stale: the reader's code is
         part of the fingerprint, and that code moved."""
         old = self.PRE_1229_ACTION_FINGERPRINTS
+        doc = {"schema": ledger_mod.SCHEMA, "cases": {
+            case_id: self._entry(fp, "pass") for case_id, fp in old.items()}}
+        self.assertEqual(ledger_mod.validate_doc(doc), [])
+        cov = coverage_mod.coverage(doc)
+        for case_id in old:
+            self.assertEqual(cov["cases"][case_id], "stale", case_id)
+
+    def test_entries_recorded_before_the_1071_refine_read_read_stale(self):
+        """action:body and action:smooth entries from before the mesh
+        judge learned to read a refine's return against the body it
+        was fed (issue #1071) read stale: the mesh judge's code is
+        part of those cases' fingerprints, and that code moved."""
+        old = self.PRE_1071_ACTION_FINGERPRINTS
+        doc = {"schema": ledger_mod.SCHEMA, "cases": {
+            case_id: self._entry(fp, "pass") for case_id, fp in old.items()}}
+        self.assertEqual(ledger_mod.validate_doc(doc), [])
+        cov = coverage_mod.coverage(doc)
+        for case_id in old:
+            self.assertEqual(cov["cases"][case_id], "stale", case_id)
+
+    def test_entries_recorded_before_the_1579_starter_baseline_read_stale(self):
+        """Entries for the nineteen action cases from before the
+        twelve facetless starter types gained the lore + tags
+        baseline (issue #1579) read stale: the starter types are
+        part of these cases' identity, and those files moved."""
+        old = self.PRE_1579_ACTION_FINGERPRINTS
         doc = {"schema": ledger_mod.SCHEMA, "cases": {
             case_id: self._entry(fp, "pass") for case_id, fp in old.items()}}
         self.assertEqual(ledger_mod.validate_doc(doc), [])

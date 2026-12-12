@@ -321,7 +321,8 @@ def _verdict_fns() -> dict:
     from depthdriver.smoke import verdicts
 
     return {"picture": verdicts.judge_picture, "tile": verdicts.judge_tile,
-            "card": verdicts.judge_card, "guide": verdicts.judge_guide,
+            "card": verdicts.judge_card, "figure": verdicts.judge_figure,
+            "guide": verdicts.judge_guide,
             "denoise": verdicts.judge_denoise, "inpaint": verdicts.judge_inpaint,
             "wangmask": verdicts.judge_wangmask, "anim": verdicts.judge_anim,
             "mesh": verdicts.judge_mesh, "mask": verdicts.judge_mask,

@@ -133,6 +133,8 @@ prompts:
 - {prompt: "Make a normal map from a picture itself, from its silhouette pillow and shading relief", type: should, expect: ["img_normal-map"]}
 - {prompt: "Make the normal map's companions from a picture itself: a height map, a roughness map and an emissive map, plus a lit preview under a few point lights", type: should, expect: ["img_material-maps"]}
 - {prompt: "Quantize a sequence of animation frames to one shared palette without flicker, holding each pixel's previous colour within a margin", type: should, expect: ["img_snap-seq"]}
+- {prompt: "Build the stepped in-between states between a sprite's plain version and its finished version, mixing them at several t values on a palette both states share", type: should, expect: [img_ladder]}
+- {prompt: "Rotate just one hue band of a picture by a stated number of degrees, like turning the magenta parts deep red, and leave every other colour exactly as it is", type: should, expect: ["img_hue-band"]}
 - {prompt: "Remove only the chroma drift between frames, banded by body height, and never change the lightness", type: should, expect: ["img_colour-lock"]}
 - {prompt: "Recover the real pixel grid of fake pixel art and rebuild it at its true native size", type: should, expect: [img_unfake]}
 - {prompt: "Shrink this flat art by majority vote so each output cell takes the majority colour of its source block, never a blend", type: should, expect: ["img_majority-vote"]}
@@ -147,6 +149,8 @@ prompts:
 - {prompt: "Make one review sheet for a group of pictures, all fitted to one cell size", type: should, expect: [img_group]}
 - {prompt: "Put several pictures side by side with captions under each", type: should, expect: [img_montage]}
 - {prompt: "How much changes from frame to frame in this sequence?", type: should, expect: [img_motion]}
+- {prompt: "Measure the material-class fractions of each frame in this sequence: how much of the object is gold, steel or plum, frame by frame", type: should, expect: [img_classes]}
+- {prompt: "Census the stations on this staged frame: the mean colour of the bright pixels in each named seat window, and whether the stations' colours differ", type: should, expect: [img_census]}
 - {prompt: "Stack these picture layers into a single picture", type: should, expect: [img_stack]}
 - {prompt: "Pack these separate frames into one sheet", type: should, expect: [img_sheet]}
 - {prompt: "Cut this sheet back into its separate frames", type: should, expect: [img_split]}

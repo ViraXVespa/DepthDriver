@@ -64,13 +64,14 @@ _VIEW_FOR_SLOT = {"front": "front", "side": "left", "back": "back"}
 def require_role(game) -> dict:
     """The game's ref-fill checklist role, or a plain-words refusal: the
     role ships with the starter, and a game made before it (or one that
-    dropped it) is told exactly what to add rather than judged against
-    a role it never agreed to."""
+    dropped it) is told the tool that adds it rather than judged
+    against a role it never agreed to."""
     roles = (game.checks or {}).get("roles") or {}
     if REF_FILL_ROLE not in roles:
         raise ValueError(f"this game has no {REF_FILL_ROLE!r} checklist role in its "
-                         f"style/checks.yaml, so ref fills cannot be judged — the "
-                         f"starter ships one; add it there and fill again")
+                         f"style/checks.yaml, so ref fills cannot be judged — run "
+                         f"`dd init --force` in the game folder to add the starter's "
+                         f"role, then fill again")
     return vision.role_spec(game.checks, REF_FILL_ROLE)
 
 

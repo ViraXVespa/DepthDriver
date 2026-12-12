@@ -345,9 +345,17 @@ _WORKFLOW_SECONDS = {"ace-step-1.5-turbo": 30.0}
 # gameplay-scale readability). Guide-keeping proof stays with
 # guide-redraw, whose case keeps the guide judge and its bars. A
 # repaint's product is the card repainted, so the card judge checks its
-# regions against the card's own colours.
+# regions against the card's own colours. An instruction edit's product
+# is the same card with one named change, so the card judge checks it
+# too, against the changed card the ask describes (issue #1068: these
+# cases were judged as plain pictures, so the card returned untouched
+# passed and the claimed axis was judged by no layer). Krea's edit is a
+# reference generation, so the figure judge checks its output's figure
+# against the reference it was given.
 _WORKFLOW_JUDGE = {"frames-2d": "anim",
-                   **{wid: "card" for wid in REPAINT_EDITS}}
+                   **{wid: "card" for wid in REPAINT_EDITS},
+                   **{wid: "card" for wid in CARD_SIZED_EDITS},
+                   "krea2-turbo-edit": "figure"}
 
 
 def _card_fixture(w: dict) -> str:
@@ -974,6 +982,13 @@ def _workflow_case(w: dict, decl: dict, material: _FixtureMaterial | None = None
         # (their size is their reference's, not a latent's), and their
         # encoder's working size is the same 1024.
         run["pictures"] = [_card_fixture(w) if w.get("native_px") else "card1024"]
+        # The card judge's expectation, from the ask itself: the card
+        # with the circle yellow and every other region the card's own
+        # colour — the unchanged card fails it, which is the point
+        # (issue #1068).
+        run["expect"] = {"regions": {**fixtures.CARD_REGION_COLOURS,
+                                     "circle": "yellow"},
+                         "changed": "circle"}
     if w["id"] == "krea2-turbo-edit":
         # A reference generation: its reference is a subject picture —
         # the silhouette — the input its production work starts from,

@@ -407,6 +407,8 @@ def _run_workflow_case(case, game, client, fixture_paths: dict, out_root: Path,
         return done(verdicts.judge_tile(out, expect_size=spec["size"]), [out])
     if case.judge == "card":
         return done(verdicts.judge_card(out, expect=spec.get("expect")), [out])
+    if case.judge == "figure":
+        return done(verdicts.judge_figure(out, expect_size=spec["size"]), [out])
     if case.judge == "guide":
         return done(verdicts.judge_guide(fixture_paths["guide"], out, color=case.color), [out])
     if case.judge == "denoise":
@@ -426,8 +428,14 @@ def _run_workflow_case(case, game, client, fixture_paths: dict, out_root: Path,
         # A workflow mesh/refine case is judged on the one-body result
         # too — nothing else judges these routes' output. (The action
         # cases below keep the measurements-only reading; their drivers
-        # gate the shape they build.)
-        return done(verdicts.judge_mesh(out, one_body=True), [out])
+        # gate the shape they build.) A refine case is judged against
+        # the body it was fed as well (spec["mesh"]): the change is
+        # its claim, and an unchanged return must not pass (issue
+        # #1071). Mesh cases feed no mesh, so their reading is
+        # unchanged.
+        return done(verdicts.judge_mesh(
+            out, one_body=True,
+            before=fixture_paths[spec["mesh"]] if spec["mesh"] else None), [out])
     if case.judge == "mask":
         return done(verdicts.judge_mask(out, expect_size=spec["size"]), [out])
     if case.judge == "audio":
@@ -712,7 +720,16 @@ def _action_verdict(case, studio: _Studio, result: dict,
         glb = result.get("glb")
         if not glb:
             return {"verdict": "fail", "measurements": {}, "problems": ["the action kept no mesh"], "notProven": []}, []
-        return verdicts.judge_mesh(root / glb), [root / glb]
+        # The edit action's result names the body it refined (source);
+        # its verdict reads the kept copy against that body, the way
+        # the workflow refine cases are read against their fixture
+        # (issue #1071). A result without a source on record — the
+        # body/smooth actions, older results — keeps the plain
+        # mesh reading.
+        before = root / result["source"] if result.get("source") else None
+        return verdicts.judge_mesh(
+            root / glb,
+            before=before if before is not None and before.is_file() else None), [root / glb]
     outs = result.get("outs") or [a["path"] for a in result.get("added") or [] if a.get("path")]
     if not outs:
         what = "sound" if case.judge == "audio" else "picture"
