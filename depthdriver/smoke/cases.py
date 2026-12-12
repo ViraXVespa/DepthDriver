@@ -395,8 +395,13 @@ def _card_fixture(w: dict) -> str:
 # sentences naming what the setup was given, what it was asked to do,
 # and what a successful result shows. The words live here, as data,
 # beside the asks they sit next to. They are review material, not run
-# material, so they are deliberately NOT part of a case's fingerprint —
-# rewording a scenario does not stale a run. Kinds whose output is not
+# material — and because the review renders its verdict against
+# them, they are part of the fingerprint of every case the review
+# reads (issue #935): rewording a scenario stales the runs whose
+# reviews were rendered against the old words. Until #935 they were
+# deliberately excluded, and judging could change invisibly under
+# identical-looking state; the exclusion is reversed, and recorded
+# here where it stood. Kinds whose output is not
 # a picture (mesh, refine, video, audio) are judged through pictures
 # the review step makes of them — clay renders, sampled frames, the
 # drawn sound — so their scenarios say what those pictures show and
@@ -1097,8 +1102,11 @@ _TERRITORY_SCENARIO = {
 # read theirs from _ACTION_PURPOSE below, not from the catalog's
 # `about`, which describes the feature and was the substitute the
 # sweep caught standing in for intent). It is reader material, not
-# run material — like the scenario, it is deliberately NOT part of a
-# case's fingerprint: rewording a purpose does not stale a run.
+# run material — and unlike the scenario above, which the VL review
+# renders its verdict against and which is fingerprinted for the
+# cases the review reads (issue #935), no judge reads the purpose,
+# so it is deliberately NOT part of a case's fingerprint:
+# rewording a purpose does not stale a run.
 # Coverage carries it on the case's row, and the Smoke page shows it
 # on the case's face, so the statement stands wherever the result is
 # reviewed.
@@ -1741,10 +1749,11 @@ class Case:
                                  # what the fingerprint is made of, kept so a run can record
                                  # it and `dd smoke --why` can name the part that changed
     scenario: str = ""           # what the case tests, in plain words, for the VL review
-                                 # (see the scenario tables above); never fingerprinted
+                                 # (see the scenario tables above); fingerprinted for
+                                 # the cases the review reads (issue #935)
     purpose: str = ""            # what the case proves, in plain words, for the person
                                  # reviewing its result (see the purpose table above);
-                                 # never fingerprinted
+                                 # never fingerprinted — no judge reads it
 
 
 def declarations() -> dict:
@@ -1767,6 +1776,23 @@ def _file_hash(path: Path | None) -> str:
     if path is None or not path.is_file():
         return "missing"
     return hashlib.sha256(path.read_bytes()).hexdigest()[:16]
+
+
+def _scenario_part(judge: str, scenario: str) -> str | None:
+    """The scenario component of a case's fingerprint (issue #935):
+    the words the VL review judges the case's kept result against,
+    hashed from the words themselves — the case's own scenario, or
+    the generic scenario the review falls back to, exactly the text
+    review.assemble_prompt fills its template with. Only a case the
+    review reads carries the component, so a rewording stales
+    exactly the cases whose standing reviews were rendered against
+    the old words, and a case the review never reads keeps the
+    fingerprint it already had."""
+    from depthdriver.smoke import review
+
+    if judge not in review.REVIEWABLE_JUDGES:
+        return None
+    return _hash(scenario or GENERIC_SCENARIO)
 
 
 class _FixtureMaterial:
@@ -2087,6 +2113,14 @@ def _workflow_case(w: dict, decl: dict, material: _FixtureMaterial | None = None
                "row": row_part,
                "run": run, "decl": {k: v for k, v in decl.items() if k != "skip"},
                "fixtures": _fixture_hashes(material, fed), "judge": judgeid.part(judge)}
+    # The scenario the review judges against rides the same way
+    # (issue #935): for a case the review reads, the words are part
+    # of what the case tests, so rewording one stales the runs whose
+    # reviews were rendered against the old words.
+    scenario = _WORKFLOW_SCENARIO.get(w["id"]) or _KIND_SCENARIO.get(kind, "")
+    scenario_part = _scenario_part(judge, scenario)
+    if scenario_part is not None:
+        payload["scenario"] = scenario_part
     files = tuple((w.get("models") or {}).get("files") or [])
     return Case(id=f"workflow:{w['id']}", kind="workflow", label=w["label"],
                 workflows=(w["id"],), models=files, base=files[0] if files else None,
@@ -2098,7 +2132,7 @@ def _workflow_case(w: dict, decl: dict, material: _FixtureMaterial | None = None
                 color=bool(decl.get("color", True)),
                 skip=(decl.get("skip") or None),
                 run=run, fingerprint=_hash(payload), parts=payload,
-                scenario=_WORKFLOW_SCENARIO.get(w["id"]) or _KIND_SCENARIO.get(kind, ""),
+                scenario=scenario,
                 purpose=_WORKFLOW_PURPOSE.get(w["id"], ""))
 
 
@@ -2279,6 +2313,17 @@ def _action_case(decl: dict, case_id: str | None = None,
                "fixtures": _fixture_hashes(material, fed_fixtures),
                "input_files": fed_files, "action": row_part, "judge": judgeid.part(judge),
                "recipe_file": recipe_hash, "type_file": type_hash}
+    # A territory case carries its territory's own scenario (issue
+    # #1076); the action's own case reads the action tables.
+    scenario = (_TERRITORY_SCENARIO.get(case_id, "")
+                if case_id != f"action:{action}"
+                else _ACTION_SCENARIO.get(action, ""))
+    # The scenario the review judges against is part of the
+    # fingerprint for the cases the review reads (issue #935), on
+    # the workflow cases' rule above.
+    scenario_part = _scenario_part(judge, scenario)
+    if scenario_part is not None:
+        payload["scenario"] = scenario_part
     return Case(id=case_id, kind="action",
                 label=label, workflows=workflows,
                 models=models, base=bases.pop() if len(bases) == 1 else None,
@@ -2289,15 +2334,12 @@ def _action_case(decl: dict, case_id: str | None = None,
                 color=bool(decl.get("color", True)),
                 skip=(str(decl["skip"]) if decl.get("skip") else None),
                 fingerprint=_hash(payload), parts=payload,
-                # A territory case carries its territory's own scenario
-                # and purpose (issue #1076); the action's own case reads
-                # the action tables. The catalog `about` survives only
-                # as the fallback for an action the tables have not
+                # The purpose is the territory's own or the action's
+                # (issue #1076); the catalog `about` survives only as
+                # the fallback for an action the tables have not
                 # reached — the derived cases are pinned to the tables
                 # by the tests, so the fallback never fires on them.
-                scenario=(_TERRITORY_SCENARIO.get(case_id, "")
-                          if case_id != f"action:{action}"
-                          else _ACTION_SCENARIO.get(action, "")),
+                scenario=scenario,
                 purpose=(_TERRITORY_PURPOSE.get(case_id)
                          or _ACTION_PURPOSE.get(action)
                          or str(spec.get("about") or "")))
