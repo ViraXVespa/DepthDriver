@@ -178,7 +178,10 @@ class Client:
             raise ComfyError(f"ComfyUI is not answering at {self.url} ({exc.reason})") from exc
         if not raw:
             return {}
-        parsed = json.loads(raw)
+        try:
+            parsed = json.loads(raw)
+        except json.JSONDecodeError as exc:
+            raise ComfyError(f"ComfyUI {path} did not return JSON") from exc
         if not isinstance(parsed, dict):
             raise ComfyError(f"ComfyUI {path} did not return an object")
         return parsed
@@ -299,7 +302,7 @@ class Client:
         try:
             with self._open(self.ollama + "/api/ps", timeout=8) as resp:
                 payload = json.loads(resp.read() or b"{}")
-        except (urllib.error.URLError, TimeoutError, OSError):
+        except (urllib.error.URLError, TimeoutError, OSError, json.JSONDecodeError):
             return []
         rows = payload.get("models") or []
         return [str(r.get("name") or r.get("model")) for r in rows if isinstance(r, dict) and (r.get("name") or r.get("model"))]
@@ -390,9 +393,13 @@ class Client:
         req = urllib.request.Request(self.url + "/upload/image", data=body, headers={"Content-Type": ctype})
         try:
             with self._open(req, timeout=180) as resp:
-                parsed = json.loads(resp.read())
+                raw = resp.read()
         except urllib.error.URLError as exc:
             raise ComfyError(f"ComfyUI upload failed ({exc})") from exc
+        try:
+            parsed = json.loads(raw)
+        except json.JSONDecodeError as exc:
+            raise ComfyError("ComfyUI upload did not return JSON") from exc
         name = parsed.get("name") if isinstance(parsed, dict) else None
         if not isinstance(name, str) or not name:
             raise ComfyError(f"ComfyUI did not name {path.name}")
