@@ -402,6 +402,188 @@ class GuideCollapse(unittest.TestCase):
                 self.assertIsNone(collapse, name)
 
 
+def _two_figures(height=MASTER_H, size=SIZE):
+    """Two figures side by side on one sole line (issue #1195):
+    the bodies stand apart, the heads further — the shape a
+    generator's second-figure birth leaves in a drawing."""
+    im = Image.new("RGB", (size, size), BG)
+    d = ImageDraw.Draw(im)
+    sole = size - 60
+    crown = sole - height
+    head_h = int(height * 0.19)
+    hw = int(height * 0.16)
+    for cx in (size // 4, 3 * size // 4):
+        d.ellipse([cx - hw // 2, crown, cx + hw // 2, crown + head_h], fill=SKIN)
+        d.rectangle([cx - hw, crown + head_h, cx + hw, sole - int(height * 0.40)],
+                    fill=COAT)
+        lw = int(hw * 0.55)
+        d.rectangle([cx - lw, sole - int(height * 0.40), cx - 4, sole], fill=DARK)
+        d.rectangle([cx + 4, sole - int(height * 0.40), cx + lw, sole], fill=DARK)
+    return im
+
+
+def _figure_with_prop(height=MASTER_H, size=SIZE):
+    """One figure holding a wide prop overhead on a shaft (the
+    apex shape): the prop's mass joins the head's cluster through
+    the shaft, so the crown band still reads one head."""
+    im = _figure(height, size=size).convert("RGB")
+    d = ImageDraw.Draw(im)
+    sole = size - 60
+    crown = sole - height
+    cx = size // 2
+    d.rectangle([cx - 2, crown - 34, cx + 2, crown + 2], fill=DARK)
+    d.rectangle([cx - 20, crown - 40, cx + 20, crown - 28], fill=DARK)
+    return im
+
+
+class SecondFigure(unittest.TestCase):
+    """Issue #1195: a drawing that carries a second figure is
+    failed under that name — the landmark rows read across two
+    bodies are not a measurement of either, so the attempt is
+    never reported as a proportion miss."""
+
+    def test_the_read_names_two_heads_and_clears_one(self):
+        read = keyset._second_figure(_two_figures().convert("RGBA"))
+        self.assertIsNotNone(read)
+        self.assertEqual(len(read["heads"]), 2)
+        for head in read["heads"]:
+            self.assertGreaterEqual(head["share"],
+                                    keyset.SECOND_FIGURE_MIN_HEAD_SHARE)
+        self.assertIsNone(keyset._second_figure(_figure().convert("RGBA")))
+        self.assertIsNone(keyset._second_figure(_figure(BAD_H).convert("RGBA")))
+
+    def test_a_connected_overhead_prop_is_not_a_second_figure(self):
+        self.assertIsNone(keyset._second_figure(
+            _figure_with_prop().convert("RGBA")))
+
+    def test_a_two_figure_attempt_is_named_not_deviated(self):
+        res = keyset.generate_keyset(
+            _poses(_figure()), master=_figure(),
+            generate=lambda g, p, s: _two_figures(), seed=3)
+        self.assertFalse(res["ok"])
+        pose = res["poses"][0]
+        for attempt in pose["attempts"]:
+            self.assertIsNotNone(attempt["second_figure"], attempt)
+            self.assertIn("second figure", attempt["problems"][0])
+            # The merged rows' deviations are not this attempt's
+            # name: exactly one problem, and it is the naming one.
+            self.assertEqual(len(attempt["problems"]), 1, attempt)
+            self.assertEqual(attempt["unmeasured"], [])
+        text = " ".join(res["problems"])
+        self.assertIn("the drawing carries a second figure", text)
+        self.assertNotIn("does not sit on the master's", text)
+
+    def test_a_one_figure_drawing_outranks_a_two_figure_one(self):
+        calls = []
+
+        def births_then_lands(guide, pose, seed):
+            calls.append(seed)
+            return _two_figures() if len(calls) == 1 else guide.copy()
+
+        res = keyset.generate_keyset(_poses(_figure()), master=_figure(),
+                                     generate=births_then_lands, seed=3)
+        self.assertTrue(res["ok"], res["message"])
+        pose = res["poses"][0]
+        self.assertEqual(pose["kept_seed"], calls[1])
+        self.assertIsNotNone(pose["attempts"][0]["second_figure"])
+        self.assertIsNone(pose["attempts"][1]["second_figure"])
+
+
+class AttemptFeedback(unittest.TestCase):
+    """Issue #1195: a try's adherence reads change the next try's
+    conditioning — the loop's hands, not just its voice. The fake
+    generators capture the pose copies they are handed, so the
+    conditioning inputs of attempt 2 are read off the boundary
+    itself."""
+
+    def test_a_guide_miss_raises_the_next_attempts_strength(self):
+        seen = []
+
+        def miss_then_land(guide, pose, seed):
+            seen.append(dict(pose))
+            return (_full_frame(guide, pose, seed) if len(seen) == 1
+                    else guide.copy())
+
+        res = keyset.generate_keyset(_poses(_figure()), master=_figure(),
+                                     generate=miss_then_land, seed=3)
+        self.assertTrue(res["ok"], res["message"])
+        # Attempt 1 ran as shipped: no settings of the loop's.
+        self.assertEqual(seen[0].get("attempt_settings"), {})
+        self.assertEqual(seen[0].get("attempt_guide_form"), "sprite")
+        # Attempt 1 kept no guide, so attempt 2's conditioning
+        # inputs changed: the strength the loop asks the workflow
+        # for, recorded on the attempt with its cause.
+        self.assertEqual(seen[1].get("attempt_settings"), {"strength": 1.25})
+        first, second = res["poses"][0]["attempts"]
+        self.assertEqual(first["conditioning"],
+                         {"guide_form": "sprite", "strength": None})
+        self.assertIsNone(first["feedback"])
+        self.assertEqual(second["conditioning"],
+                         {"guide_form": "sprite", "strength": 1.25})
+        self.assertIn("kept no guide", second["feedback"])
+        self.assertIn("conditioning strength rises to 1.25", second["feedback"])
+
+    def test_the_ladder_ends_on_the_silhouette_form(self):
+        guides_seen = []
+
+        def never_lands(guide, pose, seed):
+            guides_seen.append(guide)
+            return _full_frame(guide, pose, seed)
+
+        res = keyset.generate_keyset(_poses(_figure()), master=_figure(),
+                                     generate=never_lands, attempts=4, seed=3)
+        attempts = res["poses"][0]["attempts"]
+        self.assertEqual([a["conditioning"] for a in attempts],
+                         [{"guide_form": "sprite", "strength": None},
+                          {"guide_form": "sprite", "strength": 1.25},
+                          {"guide_form": "sprite", "strength": 1.5},
+                          {"guide_form": "silhouette", "strength": 1.5}])
+        self.assertIn("silhouette form", attempts[3]["feedback"])
+        # The last attempt's guide really is the other form: the
+        # conditioned guide's own silhouette, flat-filled.
+        self.assertEqual(guides_seen[3].size, guides_seen[0].size)
+        self.assertNotEqual(guides_seen[3].tobytes(), guides_seen[0].tobytes())
+        sil = keyset._silhouette_form(res["guides"][0])
+        self.assertEqual(guides_seen[3].tobytes(), sil.tobytes())
+
+    def test_a_proportion_miss_alone_does_not_climb(self):
+        # The drawing kept its guide (overlap 0.81) and missed the
+        # master's proportions: conditioning is not that failure,
+        # so attempt 2 runs under attempt 1's conditioning.
+        seen = []
+
+        def off_then_land(guide, pose, seed):
+            seen.append(dict(pose))
+            return _figure(BAD_H) if len(seen) == 1 else guide.copy()
+
+        res = keyset.generate_keyset(_poses(_figure()), master=_figure(),
+                                     generate=off_then_land, seed=3)
+        self.assertTrue(res["ok"], res["message"])
+        self.assertEqual(seen[1].get("attempt_settings"), {})
+        second = res["poses"][0]["attempts"][1]
+        self.assertEqual(second["conditioning"],
+                         {"guide_form": "sprite", "strength": None})
+        self.assertIsNone(second["feedback"])
+
+    def test_feedback_off_is_the_loop_as_it_was(self):
+        seen = []
+
+        def never_lands(guide, pose, seed):
+            seen.append(pose)
+            return _full_frame(guide, pose, seed)
+
+        poses = _poses(_figure())
+        res = keyset.generate_keyset(poses, master=_figure(),
+                                     generate=never_lands, seed=3,
+                                     feedback=False)
+        # The caller's own pose dict, untouched, on every attempt.
+        self.assertTrue(all(p is poses[0] for p in seen))
+        for attempt in res["poses"][0]["attempts"]:
+            self.assertEqual(attempt["conditioning"],
+                             {"guide_form": "sprite", "strength": None})
+            self.assertIsNone(attempt["feedback"])
+
+
 class Refusals(unittest.TestCase):
     def test_no_poses(self):
         with self.assertRaises(ValueError):
