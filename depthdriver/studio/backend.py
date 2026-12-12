@@ -42,6 +42,7 @@ from depthdriver.studio.tiles import TilesMixin
 from depthdriver.studio.picchecks import PictureChecksMixin
 from depthdriver.studio.server_status import ServerStatusMixin
 from depthdriver.studio.reference import ReferenceMixin
+from depthdriver.studio.paths import PathsMixin
 
 UI_KEY = "studio"
 
@@ -152,7 +153,7 @@ def commands(game: Game) -> dict[str, dict]:
     return out
 
 
-class Backend(BenchmarksMixin, FeedbackMixin, RecipesMixin, ScenariosMixin, SubjectsMixin, MarksMixin, StepsMixin, ReferencesMixin, IngestMixin, JobsMixin, StillsMixin, PanelsMixin, TilesMixin, PictureChecksMixin, ServerStatusMixin, ReferenceMixin):
+class Backend(BenchmarksMixin, FeedbackMixin, RecipesMixin, ScenariosMixin, SubjectsMixin, MarksMixin, StepsMixin, ReferencesMixin, IngestMixin, JobsMixin, StillsMixin, PanelsMixin, TilesMixin, PictureChecksMixin, ServerStatusMixin, ReferenceMixin, PathsMixin):
     simulated = False
 
     def __init__(self, game: Game) -> None:
@@ -171,29 +172,6 @@ class Backend(BenchmarksMixin, FeedbackMixin, RecipesMixin, ScenariosMixin, Subj
 
     def _layout(self) -> Layout:
         return Layout.real(self.game)
-
-    # ---- paths ---------------------------------------------------------------
-    def wip(self) -> Path:
-        return self.layout.wip
-
-    def rel(self, path: Path) -> str:
-        return path.resolve().relative_to(self.root.resolve()).as_posix()
-
-    def hidden(self, name: str) -> bool:
-        return self.game.hidden(name)
-
-    def resolve_file(self, rel: str) -> Path:
-        """A game-relative path the page may read: scratch, export and subject files only."""
-        if not rel or rel.startswith(("/", "\\")) or ".." in Path(rel).parts:
-            raise ApiError(400, "bad path")
-        if self.hidden(Path(rel).name):
-            raise ApiError(404, "not presented")
-        path = (self.root / rel).resolve()
-        for base in (self.layout.wip, self.layout.export, self.layout.subjects):
-            base = base.resolve()
-            if path.is_file() and (base == path.parent or base in path.parents):
-                return path
-        raise ApiError(404, f"no file {rel}")
 
     # ---- info ----------------------------------------------------------------
     def info(self) -> dict:
