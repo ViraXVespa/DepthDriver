@@ -755,11 +755,16 @@ def hollow_pass_reason(explanation: str, content_words: set[str]) -> str | None:
 # "denoise" is a model workflow's picture, not a programmatic op: its
 # checker measures the card's flat-area noise exactly, but the picture
 # itself is a model's rendering and gets the VL look like the rest.
+# "inpaint" and "wangmask" are the same kind of gap (issue #1070):
+# their checkers prove the mask was honoured and the materials landed,
+# and they say in so many words that they do not prove what was painted
+# or that the join is invisible. That half is what the review looks at.
+# The scenarios for both already ride the cases.
 # "mesh", "video" and "audio" are generation results in other media:
 # the step reviews them through the pictures the media module makes of them —
 # clay renders, sampled frames, the drawn sound.)
 REVIEWABLE_JUDGES = {"picture", "tile", "wang", "guide", "anim", "card", "mask", "preview",
-                     "denoise", "mesh", "video", "audio"}
+                     "denoise", "inpaint", "wangmask", "mesh", "video", "audio"}
 
 # The kept-artifact kind each judge's run must have kept for the step
 # to have something to show the model. The picture judges keep
