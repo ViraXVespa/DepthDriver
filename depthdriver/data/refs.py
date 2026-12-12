@@ -1240,7 +1240,8 @@ def _style_record_path(store: Store, path: Path) -> str:
 
 def add_ref(store: Store, type_id: str, subject_id: str, source,
             family: str | None = None, slot: str | None = None,
-            source_kind: str = "provided", by: str | None = None) -> dict:
+            source_kind: str = "provided", by: str | None = None,
+            replace: bool = False) -> dict:
     """Add one picture to a subject's pool, placed in a slot when named.
 
     `source` is a picture's path on this machine. A picture already inside
@@ -1248,7 +1249,10 @@ def add_ref(store: Store, type_id: str, subject_id: str, source,
     the pool folder (`subjects/<type>/<id>/pool/`) — one canonical home,
     committed with the game. Adding the same picture again changes nothing
     when it already sits where it was asked to sit, and refuses in plain
-    words when it sits somewhere else (place it instead). Nothing is
+    words when it sits somewhere else (place it instead). A different
+    picture with the same file name is filed beside the one already there,
+    so the old bytes stay. `replace` writes the new bytes over that file
+    instead and keeps the same pool entry (issue #1212). Nothing is
     written on a refusal.
     """
     doc = _doc(store, type_id, subject_id)
@@ -1267,12 +1271,26 @@ def add_ref(store: Store, type_id: str, subject_id: str, source,
         pool_dir = folder / POOL_DIR
         pool_dir.mkdir(parents=True, exist_ok=True)
         dest = pool_dir / src.name
-        if dest.exists() and dest.read_bytes() != src.read_bytes():
+        collision = dest.exists() and dest.read_bytes() != src.read_bytes()
+        if collision and not replace:
             stem, suffix, n = src.stem, src.suffix, 2
             while dest.exists() and dest.read_bytes() != src.read_bytes():
                 dest = pool_dir / f"{stem}-{n}{suffix}"
                 n += 1
-        if not dest.exists():
+        if collision and replace:
+            # Refuse before writing when the file already sits in another
+            # slot. A correction replaces bytes; it does not move the entry.
+            entry_path = _rel(store, dest)
+            for entry in _refs_of(doc)["pool"]:
+                if entry.get("path") != entry_path:
+                    continue
+                if (entry.get("family"), entry.get("slot")) != (family, slot):
+                    where = (f"in {entry['family']}/{entry['slot']}" if entry.get("family")
+                             else "in the loose pool")
+                    raise ValueError(f"that picture is already in {subject_id}'s pool ({where}) — "
+                                     f"place it instead of adding it again")
+            shutil.copyfile(src, dest)
+        elif not dest.exists():
             shutil.copyfile(src, dest)
         entry_path = _rel(store, dest)
     refs = _refs_of(doc)

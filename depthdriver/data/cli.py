@@ -533,7 +533,8 @@ def cmd_refs_add(args) -> int:
     try:
         type_id, subject_id = _split(args.subject)
         doc = add_ref(_store(args), type_id, subject_id, Path(args.file).resolve(),
-                      family=args.family, slot=args.slot, source_kind=args.source, by=args.by)
+                      family=args.family, slot=args.slot, source_kind=args.source, by=args.by,
+                      replace=args.replace)
     except ValueError as exc:
         print(f"{NAME}: {exc}")
         return 1
@@ -545,7 +546,8 @@ def cmd_refs_add(args) -> int:
                   if Path(e["path"]).stem in (src.stem, src.stem + "-2", src.stem + "-3")
                   and Path(e["path"]).suffix == src.suffix), doc["refs"]["pool"][-1])
     where = f" in {entry['family']}/{entry['slot']}" if entry.get("family") else ""
-    print(f"added {entry['path']} to {type_id}/{subject_id}'s pool{where}")
+    verb = "replaced" if args.replace and Path(entry["path"]).name == src.name else "added"
+    print(f"{verb} {entry['path']} to {type_id}/{subject_id}'s pool{where}")
     return 0
 
 
@@ -1300,6 +1302,8 @@ def add_parser(sub) -> None:
     ra.add_argument("--slot", help="the slot in the family, for example front")
     ra.add_argument("--source", choices=SOURCES, default="provided",
                     help="where the picture came from (default: provided)")
+    ra.add_argument("--replace", action="store_true",
+                    help="write the new bytes over the pool file of the same name")
     ra.add_argument("--game", default=argparse.SUPPRESS)
     ra.add_argument("--by", help="who wrote it (default: [me] name in the host file)")
     ra.add_argument("--json", action="store_true", help="print the record's refs")
