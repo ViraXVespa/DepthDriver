@@ -1160,10 +1160,22 @@ def judge_normal(before: Path, after: Path) -> dict:
     return _out("fail" if problems else "pass", measurements, problems, NORMAL_NOT_PROVEN)
 
 
+# The lit preview's per-panel legibility floor (issue #1235): a panel's
+# figure must read at least this many brightness points above its own
+# ground, or the panel shows a person nothing to judge from that light.
+# Measured on the failure that filed the issue: the two dark panels'
+# figures read BELOW their ground (−6.6 and −7.5 points on the smoke
+# guide) while the lit panel read +13.7; with the preview lights'
+# intensities priced for their distance, the dark panels read +7.6 and
+# +11.0.
+PREVIEW_LEGIBILITY_FLOOR = 5.0
+
+
 def judge_material(before: Path, kept: list, roles: list) -> dict:
     """A material-map set: every companion present with its role recorded,
     each map the picture's own size with the picture's alpha, and the lit
-    preview a row of lit panels the picture's size. (No picture floors: the
+    preview a row of lit panels the picture's size, each panel legible —
+    its figure reading above its own ground. (No picture floors: the
     maps are grey or black by design, so only the preview is asked to be
     visibly lit.)"""
     from depthdriver.imaging import material as material_mod
@@ -1204,6 +1216,29 @@ def judge_material(before: Path, kept: list, roles: list) -> dict:
             measurements["preview_brightness_std"] = round(float(bright.std()), 3)
             if float(bright.std()) < BLANK_STD:
                 problems.append("the lit preview is blank (its brightness barely varies) — the lights lit nothing")
+            elif arr.shape[1] == want_w and arr.shape[0] == barr.shape[0]:
+                # Per-panel legibility (issue #1235): the preview is the
+                # surface the set is approved from, so each panel's figure
+                # must read against its own ground — a whole-strip read
+                # passes on the one lit panel while the others sit dark.
+                figure = barr[..., 3] >= 128
+                if figure.any():
+                    pw = barr.shape[1]
+                    for i, light in enumerate(material_mod.PREVIEW_LIGHTS):
+                        x0 = i * (pw + material_mod.PREVIEW_GAP)
+                        panel = bright[:, x0:x0 + pw]
+                        fig_mean = float(panel[figure].mean())
+                        gnd = panel[~figure]
+                        gnd_mean = float(gnd.mean()) if gnd.size else \
+                            float(np.mean(material_mod.PREVIEW_BACKDROP))
+                        measurements[f"preview_panel_{i + 1}_figure"] = round(fig_mean, 2)
+                        measurements[f"preview_panel_{i + 1}_ground"] = round(gnd_mean, 2)
+                        if fig_mean - gnd_mean < PREVIEW_LEGIBILITY_FLOOR:
+                            problems.append(
+                                f"the lit preview's {light[0]} panel is illegible: its figure "
+                                f"reads {fig_mean:.0f} against its ground's {gnd_mean:.0f} — the "
+                                f"figure must read at least {PREVIEW_LEGIBILITY_FLOOR:.0f} points "
+                                "above its ground for a person to judge that light's relief")
         else:
             if arr.shape != barr.shape:
                 problems.append(f"the {role} map changed size — a material map matches its picture")
