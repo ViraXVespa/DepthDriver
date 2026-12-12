@@ -225,6 +225,19 @@ Cases come from the catalogs, so coverage is automatic:
   TileSet file the dressed grid feeds. Coverage reports op cases as
   their own rows in their own section, with their own covered count,
   under the headline counts' rule for territory cases.
+- **A data command no workflow, action or op reaches gets a command case.**
+  `dd data export-dataset` is that command (issue #1080): it writes a
+  dataset from a game's approved pictures, and nothing in the smoke
+  system touched it. The case is declared in the same file's `commands:`
+  list, with the id `command:export-dataset`. It runs in-process on the
+  scratch game (no model, no ComfyUI job): the runner plants one approved
+  picture and one rejected picture, writes the dataset, and the judge
+  checks the manifest — the approved picture went in, the rejected one
+  is named with its reason, every left-out row has a reason, and the
+  manifest is schema `dd.dataset/1`. Coverage reports command cases as
+  their own rows in their own section, with their own covered count,
+  and they do not move the headline. This is a case, not a decision
+  that dataset export sits outside smoke.
 - **The programmatic picture operations get cases of their own** — pixel,
   frame, majority-vote, palette-snap, unfake, lone-cleanup, outline,
   shade-steps, normal-map, correct and proportion. Each feeds a picture

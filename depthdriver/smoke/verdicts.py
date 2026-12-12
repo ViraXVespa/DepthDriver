@@ -1468,4 +1468,74 @@ def judge_grid(got, expect, *, planted=None) -> dict:
                 GRID_NOT_PROVEN)
 
 
+DATASET_NOT_PROVEN = [
+    "Whether the pictures would train a LoRA well — the check proves the export's "
+    "accounting: the approved picture went in, what was left out is named with a "
+    "reason, and the manifest is the dataset schema.",
+]
+
+
+def judge_dataset(manifest, expect, folder=None) -> dict:
+    """The export-dataset command case: the scratch game's approved picture
+    came out as a dataset, and the manifest accounts for every picture.
+    The expected accounting is the case's own — how many went in, how many
+    were left out, and the reason the planted rejection carries — so a
+    change to what the case plants changes what a pass means. A manifest
+    that is not an object fails closed."""
+    if not isinstance(manifest, dict):
+        return _out("fail", {}, ["the dataset wrote no manifest"], DATASET_NOT_PROVEN)
+    expect = expect if isinstance(expect, dict) else {}
+    raw_entries = manifest.get("entries")
+    raw_excluded = manifest.get("excluded")
+    entries = raw_entries if isinstance(raw_entries, list) else []
+    excluded = raw_excluded if isinstance(raw_excluded, list) else []
+    problems: list[str] = []
+    if manifest.get("schema") != expect.get("schema"):
+        problems.append(f"the manifest schema is {manifest.get('schema')!r}, "
+                        f"not {expect.get('schema')!r}")
+    if not isinstance(raw_entries, list):
+        problems.append("the manifest lists no entries")
+    elif len(entries) != expect.get("entries"):
+        problems.append(f"{len(entries)} picture(s) went in, "
+                        f"not the {expect.get('entries')} the case planted")
+    if not isinstance(raw_excluded, list):
+        problems.append("the manifest lists no exclusions")
+    elif len(excluded) != expect.get("excluded"):
+        problems.append(f"{len(excluded)} picture(s) were left out, "
+                        f"not the {expect.get('excluded')} the case planted")
+    approved = expect.get("approved")
+    if approved and not any(isinstance(e, dict) and e.get("path") == approved for e in entries):
+        problems.append(f"the approved picture {approved} is not in the dataset")
+    rejected = expect.get("rejected")
+    reason = expect.get("rejected_reason")
+    rejected_rows = [e for e in excluded if isinstance(e, dict) and e.get("path") == rejected]
+    if rejected and not rejected_rows:
+        problems.append(f"the rejected picture {rejected} is not named in what was left out")
+    elif rejected_rows and reason and rejected_rows[0].get("reason") != reason:
+        problems.append(f"the rejected picture {rejected} was left out as "
+                        f"{rejected_rows[0].get('reason')!r}, not {reason!r}")
+    for row in excluded:
+        if not isinstance(row, dict) or not str(row.get("reason") or "").strip():
+            name = row.get("path") if isinstance(row, dict) else row
+            problems.append(f"a left-out picture has no reason ({name})")
+    if "quiet" in expect and manifest.get("quiet") != expect.get("quiet"):
+        problems.append(f"subjects with no pictures are {manifest.get('quiet')!r}, "
+                        f"not {expect.get('quiet')!r}")
+    measurements = {"entries": len(entries), "excluded": len(excluded)}
+    if folder is not None and isinstance(raw_entries, list):
+        missing = []
+        for row in entries:
+            if not isinstance(row, dict):
+                continue
+            for key in ("file", "caption_file", "mask"):
+                rel = row.get(key)
+                if not rel or not (Path(folder) / str(rel)).is_file():
+                    missing.append(str(rel or key))
+        if missing:
+            problems.append("the dataset is missing " + ", ".join(missing))
+        else:
+            measurements["files"] = len(entries) * 3
+    return _out("fail" if problems else "pass", measurements, problems, DATASET_NOT_PROVEN)
+
+
 GENERIC_NOT_PROVEN = [GENERIC]
