@@ -1560,6 +1560,19 @@ def _h_server_info(server: "Server", args: dict) -> dict:
 
 # ---- the server --------------------------------------------------------------
 
+def _tool_answer(result: object) -> dict:
+    """One tool's answer: the JSON text every client can read, and the same
+    object as structuredContent when the result is an object (issue #1217).
+
+    The text block stays, so a client that only reads text is unchanged.
+    A refusal is a sentence, not an object, and does not come through here.
+    """
+    answer = {"content": [{"type": "text", "text": json.dumps(result)}]}
+    if isinstance(result, dict):
+        answer["structuredContent"] = result
+    return answer
+
+
 class Server:
     """One MCP session on one game: the tools, the read-only gate, the protocol."""
 
@@ -1723,7 +1736,7 @@ class Server:
         except Exception as exc:  # keep the server alive; the traceback goes to stderr
             traceback.print_exc()
             return {"content": [{"type": "text", "text": _plain(exc)}], "isError": True}
-        return {"content": [{"type": "text", "text": json.dumps(result)}]}
+        return _tool_answer(result)
 
     def handle(self, line: str) -> str | None:
         """One input line: the response line, or None for a notification.
