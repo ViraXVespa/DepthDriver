@@ -1097,7 +1097,7 @@ def _catalog_tools() -> list[_Tool]:
               _args("id", id=_str("the scenario id")), _h_scenario),
         _Tool("find_scenarios", "Up to three scenario matches for the words, each with its resolve report. Not for listing every scenario, use scenarios; not for applying a scenario, use apply_scenario.",
               _args("query", query=_str("the words to match")), _h_find_scenarios),
-        _Tool("apply_scenario", "Apply one scenario: add what is missing and create its subjects, each stamped with its provenance. Needs --write. Not for finding scenarios by words, use find_scenarios.",
+        _Tool("apply_scenario", "Apply one scenario: add what is missing and create its subjects, each stamped with its provenance. Applying needs --write; a dry run only lists the files it would write. Not for finding scenarios by words, use find_scenarios.",
               _args("id", "name", id=_str("the scenario id"), name=_str("name for the first new subject"),
                      dry_run=_opt(_bool("only print the files it would write")),
                      keep_mine=_opt(_bool("keep this game's differing versions"))),
@@ -1131,13 +1131,13 @@ def _h_find_scenarios(server: "Server", args: dict) -> dict:
 
 
 def _h_apply_scenario(server: "Server", args: dict) -> dict:
-    server._need_write()
     scenario = scenarios_mod.get_scenario(server.backend.game.root, args["id"])
     if scenario is None:
         raise ValueError(f"no scenario {args['id']!r} — see the scenarios DepthDriver can list")
     if args.get("dry_run"):
         return scenarios_mod.plan_apply(server.backend.game, scenario, args["name"],
                                         keep_mine=bool(args.get("keep_mine")))
+    server._need_write()
     return scenarios_mod.apply_scenario(server.backend.game, server.backend.store, scenario, args["name"],
                                         keep_mine=bool(args.get("keep_mine")))
 
