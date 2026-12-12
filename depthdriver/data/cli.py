@@ -225,7 +225,7 @@ def cmd_set(args) -> int:
         type_id, subject_id = _split(args.subject)
         store = _store(args)
         doc = set_field(store, type_id, subject_id, args.path, _value(args.value), by=args.by)
-        flagged = linked_flags(store, subject_id)
+        flagged = linked_flags(store, subject_id, by=args.by)
     except ValueError as exc:
         print(f"{NAME}: {exc}")
         return 1
@@ -234,7 +234,10 @@ def cmd_set(args) -> int:
     else:
         print(f"set {args.subject} {args.path}")
         for row in flagged:
-            print(f"{row['name']} might need a look: linked {doc['name']} changed")
+            for flag in row["soft"]:
+                raised = flag.get("by")
+                who = f"raised by {raised}" if raised else "unattributed"
+                print(f"{row['name']} might need a look: linked {doc['name']} changed ({who})")
     return 0
 
 
