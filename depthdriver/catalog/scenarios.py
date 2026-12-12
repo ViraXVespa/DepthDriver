@@ -132,20 +132,39 @@ def _brick_rows(game_root: Path) -> list[dict]:
     return bricks_mod.list_bricks(game_root)["bricks"]
 
 
-def _starter_type_ids() -> set[str]:
-    """Type ids a game could add: the starter types `dd init` ships."""
+def _starter_types() -> dict[str, dict]:
+    """The starter types `dd init` ships, id -> the type document."""
     from depthdriver import PKG_DIR
     folder = PKG_DIR / "templates" / "game" / "depthdriver" / "types"
-    return {p.stem for p in folder.glob("*.yaml")} if folder.is_dir() else set()
+    if not folder.is_dir():
+        return {}
+    out: dict[str, dict] = {}
+    for path in sorted(folder.glob("*.yaml")):
+        try:
+            doc = yamlio.load(path)
+        except Exception:  # an unreadable starter is the starter tests' problem, not a scenario's
+            continue
+        if isinstance(doc, dict) and doc.get("id"):
+            out[str(doc["id"])] = doc
+    return out
 
 
-def _known_ops(game) -> set[str]:
+def _type_version(spec: dict | None) -> str:
+    """A type's version: the one its file declares, or 1.0.0 when it declares
+    none — the packs rule, so a type written before versions existed still
+    satisfies the @1 pins written against it."""
+    return str((spec or {}).get("version") or "1.0.0")
+
+
+def _known_ops(game) -> dict:
+    """The ops DepthDriver can run here, id -> the Op (whose version an op
+    pin checks against)."""
     from depthdriver import ops as dd_ops
     notes: list[str] = []
     try:
-        return set(dd_ops.available_ops(game, None, notes))
+        return dict(dd_ops.available_ops(game, None, notes))
     except Exception:  # a broken game ops folder is dd check's other lines' job
-        return set(dd_ops.builtin_ops())
+        return dict(dd_ops.builtin_ops())
 
 
 def validate_scenario(game, scenario: dict) -> list[str]:
@@ -162,7 +181,7 @@ def validate_scenario(game, scenario: dict) -> list[str]:
     uses = scenario.get("uses") or {}
     game_root = Path(game.root)
     bricks = _brick_rows(game_root)
-    starters = _starter_type_ids()
+    starters = _starter_types()
     known_ops = _known_ops(game)
 
     def check_pin(kind: str, ref: object, exists, versions) -> None:
@@ -178,24 +197,28 @@ def validate_scenario(game, scenario: dict) -> list[str]:
             have = ", ".join(sorted(versions(name))) or "none"
             out.append(f"{where}: {kind} {name!r} has no version @{major} (found major {have})")
 
+    def type_versions(name: str) -> set[str]:
+        # The game's own type answers first (it shadows a starter of the
+        # same id, as resolve reads it); a starter answers for a type the
+        # game could still add.
+        if name in game.types:
+            return {_major(_type_version(game.types[name]))}
+        if name in starters:
+            return {_major(_type_version(starters[name]))}
+        return set()
+
     for ref in uses.get("types") or []:
-        pin = parse_pin(ref)
-        if pin is None:
-            out.append(f"{where}: type {ref!r} is not a pin like 'name@1'")
-            continue
-        name, _major_pin = pin
-        if name not in game.types and name not in starters:
-            out.append(f"{where}: type {name!r} is not in any catalog DepthDriver can see")
+        check_pin("type", ref,
+                  lambda n: n in game.types or n in starters,
+                  type_versions)
     for ref in uses.get("bricks") or []:
         check_pin("brick", ref,
                   lambda n: any(b["id"] == n for b in bricks),
                   lambda n: {_major(b.get("version")) for b in bricks if b["id"] == n})
     for ref in uses.get("ops") or []:
-        pin = parse_pin(ref)
-        if pin is None:
-            out.append(f"{where}: op {ref!r} is not a pin like 'name@1'")
-        elif pin[0] not in known_ops:
-            out.append(f"{where}: op {pin[0]!r} is not in any catalog DepthDriver can see")
+        check_pin("op", ref,
+                  lambda n: n in known_ops,
+                  lambda n: {_major(known_ops[n].version)})
     for kind in uses.get("kinds") or []:
         if kind not in profiles.KINDS:
             out.append(f"{where}: workflow kind {kind!r} is not a kind DepthDriver knows")
@@ -295,7 +318,7 @@ def resolve_scenario(game, scenario: dict, profile: dict | None = None,
     conflicts: list[dict] = []
     not_available: list[dict] = []
     bricks = _brick_rows(game_root)
-    starters = _starter_type_ids()
+    starters = _starter_types()
     known_ops = _known_ops(game)
 
     for ref in uses.get("types") or []:
@@ -303,9 +326,21 @@ def resolve_scenario(game, scenario: dict, profile: dict | None = None,
         name, major = pin
         label = _type_label(game, name)
         if name in game.types:
-            have.append(_feature("type", ref, name, f"{label} type"))
+            version = _type_version(game.types[name])
+            if _major(version) == major:
+                have.append(_feature("type", ref, name, f"{label} type"))
+            else:
+                conflicts.append(_feature("type", ref, name,
+                                          f"{label} type: you have version {version}, "
+                                          f"this route was tested with @{major}"))
         elif name in starters:
-            would_add.append(_feature("type", ref, name, f"{label} type"))
+            version = _type_version(starters[name])
+            if _major(version) == major:
+                would_add.append(_feature("type", ref, name, f"{label} type"))
+            else:
+                conflicts.append(_feature("type", ref, name,
+                                          f"{label} type: version {version} is available, "
+                                          f"this route was tested with @{major}"))
         else:
             not_available.append(_feature("type", ref, name, f"{label} type"))
     for ref in uses.get("bricks") or []:
@@ -331,9 +366,15 @@ def resolve_scenario(game, scenario: dict, profile: dict | None = None,
             not_available.append(_feature("brick", ref, name, f"{label} brick"))
     for ref in uses.get("ops") or []:
         pin = parse_pin(ref) or (str(ref), "")
-        name = pin[0]
+        name, major = pin
         if name in known_ops:
-            have.append(_feature("op", ref, name, f"{name} tool"))
+            version = str(known_ops[name].version or "1.0.0")
+            if _major(version) == major:
+                have.append(_feature("op", ref, name, f"{name} tool"))
+            else:
+                conflicts.append(_feature("op", ref, name,
+                                          f"{name} tool: you have version {version}, "
+                                          f"this route was tested with @{major}"))
         else:
             not_available.append(_feature("op", ref, name, f"{name} tool"))
 
