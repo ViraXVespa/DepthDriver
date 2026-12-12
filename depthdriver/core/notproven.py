@@ -97,6 +97,7 @@ KEYSET_NOT_PROVEN = [
     "Whether a kept drawing is the right drawing beyond the two measurements — the guide check scores silhouette agreement with the conditioned guide and the landmark gate reads four rows of the silhouette; identity, drawn detail and style inside those numbers are the vision review's and the person's to judge.",
     "Whether the model actually drew over the conditioned guide's geometry in the places neither check reads — the gates measure the drawing's outline against the guide and its landmarks against the master, not every interior shape.",
     "Whether the keys' horizontal proportions agree — the landmark gate reads vertical shares only; a key drawn too wide or too narrow for its height is not measured here (the same limit the proportion check states).",
+    "Whether the conditioning the attempt-feedback ladder reaches for — a raised conditioning strength, the guide's silhouette form — makes the generator follow a guide it was ignoring: the loop records what it changed per attempt and the read that caused it, but only a live run's guide-overlap numbers can say the change worked.",
 ]
 
 # The prop-set gate (imaging/propset.py): the pieces of one tracked
