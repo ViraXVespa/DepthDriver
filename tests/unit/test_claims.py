@@ -457,7 +457,7 @@ class PullRequests(unittest.TestCase):
 class Config(unittest.TestCase):
     def test_repo_config_is_valid(self):
         cfg = cl.load_config()
-        self.assertEqual((cfg["warn_minutes"], cfg["release_minutes"], cfg["max_active_claims"]), (90, 150, 10))
+        self.assertEqual((cfg["warn_minutes"], cfg["release_minutes"], cfg["max_active_claims"]), (90, 150, 20))
         self.assertEqual(cfg["label"], "claimed")
         self.assertIn("OWNER", cfg["maintainer_associations"])
 
