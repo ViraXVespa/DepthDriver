@@ -923,6 +923,47 @@ class McpCase(unittest.TestCase):
         self.assertEqual(row["notes"][0]["run"]["verdict"], "pass")
         self.assertEqual(out["flagged"], 1)
 
+    def test_smoke_coverage_refuses_a_damaged_notes_file(self):
+        """Issue #1358: a damaged smoke notes file was swallowed and
+        coverage answered over an empty doc — every flag silently gone.
+        A damaged file refuses in plain words now; an absent one still
+        answers as empty, since load() itself returns the empty doc
+        for a file that is not there."""
+        import os
+        import tempfile
+
+        with tempfile.TemporaryDirectory() as td:
+            ledger_file = Path(td) / "smoke.json"
+            env = {"DD_SMOKE_FILE": str(ledger_file)}
+            with mock.patch.dict(os.environ, env):
+                out = self.call("smoke_coverage", {})
+                self.assertIn("workflows", out, "no notes file at all still answers")
+                (Path(td) / "smoke-notes.json").write_text("{torn", encoding="utf-8")
+                got = self.call("smoke_coverage", {})
+        self.assertTrue(got.get("isError"))
+        self.assertIn("damaged", got["text"])
+        self.assertIn("smoke notes", got["text"])
+
+    def test_generation_report_refuses_a_damaged_ledger(self):
+        """Issue #1358: a damaged smoke ledger was swallowed and the
+        generation report answered the zero-attempt answer — a damaged
+        record presented as an empty window. It refuses in plain words
+        now; an absent ledger still answers as an empty window."""
+        import os
+        import tempfile
+
+        with tempfile.TemporaryDirectory() as td:
+            ledger_file = Path(td) / "smoke.json"
+            env = {"DD_SMOKE_FILE": str(ledger_file)}
+            with mock.patch.dict(os.environ, env):
+                out = self.call("generation_report", {})
+                self.assertFalse(out.get("isError"), "no ledger at all still answers")
+                ledger_file.write_text("{torn", encoding="utf-8")
+                got = self.call("generation_report", {})
+        self.assertTrue(got.get("isError"))
+        self.assertIn("damaged", got["text"])
+        self.assertIn("smoke ledger", got["text"])
+
     def test_smoke_note_resolve_marks_a_flag_done(self):
         """The agent close-out for a smoke flag: smoke_note_resolve needs
         --write, needs an account of what was done, and afterwards the
