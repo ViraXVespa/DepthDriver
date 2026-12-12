@@ -332,6 +332,10 @@ def cmd_profiles(args) -> int:
             f = profiles.fit(prof, catalog.workflow(wid))
             print(f"      {kind:16} {wid:22} {f['words']}")
     print("* this machine ([gpu] profile in the host file)")
+    # List mode fails on the same problems --check prints. Say which, or the
+    # exit is a bare 1 (cmd_check and cmd_doctor both name what failed).
+    for p in bad:
+        print("problem:", p)
     return 1 if bad else 0
 
 
