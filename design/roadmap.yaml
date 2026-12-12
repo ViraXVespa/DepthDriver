@@ -1277,6 +1277,7 @@ items:
   - id: test-set-generation
     title: "MT test set: the game's own characters in the game's art style, generated through DD"
     milestone: M22
+    manual: "Tracked by the readiness program (#431): this item's tracker issue was deleted under the 2026-12-11 board ruling, and its function carries forward as the MT test set under that program's record"
     status: planned
     group: focused-test-set
     want: >-
