@@ -27,6 +27,41 @@ class Base(unittest.TestCase):
         cleanup(self.root)
 
 
+class Choose(Base):
+    """Issue #1022: asking the run for the animation step's own kind —
+    "clip", what the step makes — failed with "no workflow None for
+    clip", naming the empty pick instead of the problem. The refusal
+    now names the translation, and the packet composes under it."""
+
+    def test_a_clip_ask_names_the_video_workflow_kind(self):
+        with self.assertRaises(R.RunError) as caught:
+            R.choose(self.game, "clip")
+        words = str(caught.exception)
+        self.assertNotIn("None", words)
+        self.assertIn("not a workflow kind", words)
+        self.assertIn("'video'", words)
+
+    def test_a_sound_ask_names_the_audio_workflow_kind(self):
+        with self.assertRaisesRegex(R.RunError, "'audio'"):
+            R.choose(self.game, "sound")
+
+    def test_an_unknown_kind_names_the_workflow_kinds(self):
+        with self.assertRaises(R.RunError) as caught:
+            R.choose(self.game, "bogus")
+        words = str(caught.exception)
+        self.assertIn("not a workflow kind", words)
+        self.assertIn("still", words)
+
+    def test_the_clip_packet_composes_under_the_named_kind(self):
+        w = R.choose(self.game, "video")
+        self.assertEqual(w["id"], "wan2.2-ti2v-5b")
+
+    def test_a_plan_for_the_animation_step_in_clip_words_refuses_plainly(self):
+        with self.assertRaises(R.RunError) as caught:
+            R.plan(self.game, "clip", type_id="hero", step="animation")
+        self.assertIn("'video'", str(caught.exception))
+
+
 class Compose(Base):
     def test_order_and_dedupe(self):
         c = compose(self.game, "coin", "art", fields={"look": "Gold, worn edge."}, adjust="Brighter.")
