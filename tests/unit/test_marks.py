@@ -28,6 +28,17 @@ class Marks(unittest.TestCase):
         self.assertEqual(self.status.state("workflows", "qwen-int8"), "untested")
         self.assertFalse(self.status.path.exists())
 
+    def test_a_remark_without_a_name_drops_the_previous_author(self):
+        self.status.mark("workflows", "qwen-int8", state="broken", by="Vira")
+        row = self.status.mark("workflows", "qwen-int8", state="working")
+        self.assertEqual(row["state"], "working")
+        self.assertNotIn("by", row)
+        row = self.status.mark("workflows", "qwen-int8", note="Still checking.")
+        self.assertNotIn("by", row)
+        self.assertNotIn("by", row["notes"][-1])
+        row = self.status.mark("workflows", "qwen-int8", state="broken", by="Sam")
+        self.assertEqual(row["by"], "Sam")
+
     def test_mark_note_and_clear(self):
         self.status.mark("workflows", "qwen-int8", state="broken", note="Hands melt.")
         self.status.mark("workflows", "qwen-int8", note="Also too dark.")
