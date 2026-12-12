@@ -138,6 +138,23 @@ class ShippedTestbedTests(unittest.TestCase):
                     "sample/export/enemy/sample-slime.json"):
             self.assertTrue((dv.SOURCE / rel).is_file(), rel)
 
+    def test_every_shipped_json_record_reader_guards_on_existence(self):
+        # Issue #1391: the "read a JSON dictionary, {} if unusable"
+        # reader is hand-copied across the delivered scripts, and the
+        # self-check's copy had drifted — no file-exists guard, so a
+        # missing record file met engine error noise instead of the
+        # quiet {}. Every shipped copy carries the guard before the
+        # read; a future copy that drops it fails here.
+        godot = Path(dv.SOURCE).parent
+        readers = [dv.SOURCE / "dd_export_loader.gd", dv.SOURCE / "dd_testbed.gd",
+                   dv.SOURCE / "dd_self_check.gd", godot / "trial" / "dd_trial.gd",
+                   godot / "trial" / "dd_trial_check.gd"]
+        for path in readers:
+            text = path.read_text(encoding="utf-8")
+            self.assertIn("FileAccess.get_file_as_string", text, path.name)
+            self.assertLess(text.index("FileAccess.file_exists"),
+                            text.index("FileAccess.get_file_as_string"), path.name)
+
     def test_no_picture_files_ship_in_the_testbed(self):
         # The repo's picture rule: the sample art is drawn by the
         # setup step (sample_art.py), never stored as picture files.
