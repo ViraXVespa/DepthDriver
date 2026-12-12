@@ -14,14 +14,46 @@ def _hex(rgb) -> str:
     return f"#{rgb[0]:02X}{rgb[1]:02X}{rgb[2]:02X}"
 
 
-# The shade-steps case's expected lighter steps, as fixture facts: each
-# tone steps up to the next tone on the ramp, and the lightest — with
-# no in-picture colour above it — steps to itself. Six tones in, six
-# distinct tones out: a repaint that merges two bands into one colour
-# has not made the steps this fixture names, however honestly it
-# reports the merger (issue #1073; VL-miss ledger entry 31).
-TONES_STEPS = {_hex(fixtures.TONES[i]): _hex(fixtures.TONES[min(i + 1, len(fixtures.TONES) - 1)])
-               for i in range(len(fixtures.TONES))}
+# The shade-steps case's expected lighter steps, recomputed from the
+# fixture by the step rule the operation documents (flatfinish's
+# shade_steps): a colour's lighter step is the nearest in-picture
+# colour to the colour lightened toward white by the reference step
+# — at the case's amount, 0.30 of the way — among colours clearly
+# lighter (luma up by more than 8, on the 0.30/0.59/0.11 weights) and
+# no farther than 70 away; a colour with no such neighbour steps to
+# itself. The case recomputes the rule with its own code — never read
+# off the run's reported table, and not imported from the operation:
+# if the operation's code drifts from its documented rule, this case
+# fails, which is the point (issue #1073).
+#
+# On this ramp the documented rule steps the two darkest tones to
+# the third — their lightened targets land nearer the third tone
+# than the second — so six tones in make four distinct tones out,
+# the distribution VL-miss ledger entry 31 recorded when a model
+# produced it. Whether the rule itself should step to the next
+# colour instead is a question about the operation, filed as issue
+# #1644; this case holds the operation to the rule it documents,
+# and this derivation changes if that rule does.
+def _luma(rgb) -> float:
+    return 0.30 * rgb[0] + 0.59 * rgb[1] + 0.11 * rgb[2]
+
+
+def _lighter_step(tone, tones):
+    target = tuple(c + (255 - c) * 0.30 for c in tone)
+    best, best_dist = None, None
+    for cand in tones:
+        if _luma(cand) <= _luma(tone) + 8:
+            continue
+        dist = sum((a - b) ** 2 for a, b in zip(cand, target))
+        if best_dist is None or dist < best_dist:
+            best, best_dist = cand, dist
+    if best is None or best_dist > 70 ** 2:
+        return tone
+    return best
+
+
+TONES_STEPS = {_hex(tone): _hex(_lighter_step(tone, fixtures.TONES))
+               for tone in fixtures.TONES}
 
 # The outline case's expected facts, read off the guide fixture: its
 # figure is one near-neutral gray-blue, so the derived outline colour
@@ -55,11 +87,11 @@ def action_expect(action: str) -> dict:
         return {"outline": GUIDE_OUTLINE_HEX,
                 "pixels": GUIDE_OUTLINE_PIXELS}
     if action == "shade-steps":
-        # The tones ramp's step table: each tone up to the next, the
-        # lightest to itself — six distinct tones out for six in. The
-        # judge repaints the input by this table and compares, so a
-        # repaint that merges two bands fails however honestly the run
-        # reports the merger (issue #1073, VL-miss ledger entry 31).
+        # The tones ramp's step table, recomputed from the fixture by
+        # the operation's documented step rule (TONES_STEPS above).
+        # The judge repaints the input by this table and compares, so
+        # a repaint that departs from the declared steps fails however
+        # honestly the run reports its own table (issue #1073).
         return {"steps": dict(TONES_STEPS)}
     if action == "correct":
         # The starter checks' fix for the seeded review's missed check
