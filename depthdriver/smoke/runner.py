@@ -407,6 +407,8 @@ def _run_workflow_case(case, game, client, fixture_paths: dict, out_root: Path,
         return done(verdicts.judge_tile(out, expect_size=spec["size"]), [out])
     if case.judge == "card":
         return done(verdicts.judge_card(out, expect=spec.get("expect")), [out])
+    if case.judge == "figure":
+        return done(verdicts.judge_figure(out, expect_size=spec["size"]), [out])
     if case.judge == "guide":
         return done(verdicts.judge_guide(fixture_paths["guide"], out, color=case.color), [out])
     if case.judge == "denoise":

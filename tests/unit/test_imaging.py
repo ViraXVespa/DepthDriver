@@ -232,6 +232,97 @@ class Palette(unittest.TestCase):
             palette.load_palette("#nope")
 
 
+class Ladder(unittest.TestCase):
+    def _states(self):
+        # one sprite, two graded states: a gold ramp (plain) and a purple
+        # ramp (finished) over the same columns, on clear ground
+        plain = np.zeros((16, 16, 4), np.uint8)
+        fin = np.zeros((16, 16, 4), np.uint8)
+        for x in range(16):
+            plain[:, x] = (200 - 8 * x, 160 - 6 * x, 40, 255)
+            fin[:, x] = (120 + 4 * x, 60, 170 - 5 * x, 255)
+        return Image.fromarray(fin, "RGBA"), Image.fromarray(plain, "RGBA")
+
+    def test_ladder_endpoints_byte_identical_intermediates_between(self):
+        fin, plain = self._states()
+        states = palette.state_ladder(fin, plain)
+        self.assertEqual(len(states), len(palette.LADDER_TS))
+        self.assertEqual(states[0].tobytes(), plain.tobytes())
+        self.assertEqual(states[-1].tobytes(), fin.tobytes())
+
+        def dist(a, b):
+            x = np.asarray(a).astype(np.int32)
+            y = np.asarray(b).astype(np.int32)
+            return float(np.abs(x - y).sum())
+
+        full = dist(fin, plain)
+        self.assertGreater(full, 0)
+        from_plain = [dist(s, plain) for s in states]
+        to_fin = [dist(s, fin) for s in states]
+        for i in range(1, len(states)):
+            self.assertGreaterEqual(from_plain[i], from_plain[i - 1])
+            self.assertLessEqual(to_fin[i], to_fin[i - 1])
+        for s in states[1:-1]:
+            self.assertGreater(dist(s, plain), 0)
+            self.assertGreater(dist(s, fin), 0)
+            self.assertLess(dist(s, plain), full)
+            self.assertLess(dist(s, fin), full)
+
+    def test_ladder_given_palette_and_size_guard(self):
+        fin, plain = self._states()
+        cols = [(200, 160, 40), (120, 60, 170)]
+        states = palette.state_ladder(fin, plain, ts=(0.0, 0.5, 1.0), palette=cols)
+        self.assertEqual(states[0].tobytes(), plain.tobytes())
+        self.assertEqual(states[-1].tobytes(), fin.tobytes())
+        used = {tuple(px) for px in np.asarray(states[1]).reshape(-1, 4)[:, :3]}
+        self.assertLessEqual(used, set(cols))
+        with self.assertRaises(ValueError):
+            palette.state_ladder(fin, Image.new("RGBA", (8, 8)), ts=(0.5,))
+        with self.assertRaises(ValueError):
+            palette.lerp_state(fin, plain, 0.5, [])
+
+    def test_shared_palette_covers_both_states(self):
+        fin, plain = self._states()
+        cols = palette.shared_palette([fin, plain], extra=["#010203"])
+        self.assertIn((1, 2, 3), cols)
+        self.assertIn((200, 160, 40), cols)
+        self.assertIn((120, 60, 170), cols)
+        self.assertEqual(cols, sorted(cols))
+
+    def test_hue_band_moves_only_the_band(self):
+        from depthdriver.imaging import color
+        im = Image.new("RGBA", (8, 8), (0, 200, 0, 255))       # green, hue 120: outside
+        im.paste(solid((8, 2), (255, 0, 200)), (0, 0))          # magenta, hue ~313: in band
+        im.paste(solid((8, 2), (190, 30, 150)), (0, 2))         # magenta shade, hue ~315: in band
+        im.paste(solid((4, 2), (128, 128, 128)), (0, 4))        # grey: below the saturation floor
+        im.paste(solid((4, 2), (60, 0, 50)), (4, 4))            # dark magenta: below the value floor
+        before = np.asarray(im).copy()
+        out = palette.rotate_hue_band(im, 289, 347, 35)
+        after = np.asarray(out)
+        h0, _, _ = color.hsv(before[..., :3])
+        moved = (after[..., :3] != before[..., :3]).any(-1)
+        band = (h0 >= 289) & (h0 <= 347)
+        self.assertTrue(moved[:4].all())                        # both magenta rows moved
+        self.assertFalse(moved[4:].any())                       # green, grey, dark rows untouched
+        self.assertTrue((after[~band] == before[~band]).all())  # census outside the band: unchanged
+        h1, s1, v1 = color.hsv(after[..., :3])
+        _, s0, v0 = color.hsv(before[..., :3])
+        for y in (0, 2):
+            self.assertAlmostEqual(float(h1[y, 0]), float(h0[y, 0]) + 35, delta=2.0)
+            self.assertAlmostEqual(float(s1[y, 0]), float(s0[y, 0]), delta=0.02)
+            self.assertAlmostEqual(float(v1[y, 0]), float(v0[y, 0]), delta=0.02)
+
+    def test_hue_band_wraps_through_red(self):
+        from depthdriver.imaging import color
+        im = Image.new("RGBA", (4, 1), (0, 0, 0, 255))
+        im.paste(solid((2, 1), (255, 40, 30)), (0, 0))          # red, hue ~3
+        im.paste(solid((2, 1), (230, 20, 60)), (2, 0))          # crimson, hue ~348
+        out = palette.rotate_hue_band(im, 340, 20, 30)
+        h, _, _ = color.hsv(np.asarray(out)[..., :3])
+        self.assertAlmostEqual(float(h[0, 0]), 33.0, delta=2.0)
+        self.assertAlmostEqual(float(h[0, 2]), 18.0, delta=2.0)
+
+
 class Stack(unittest.TestCase):
     def test_restack_order_and_size_checks(self):
         a = Image.new("RGBA", (4, 4), (0, 0, 0, 0))
@@ -593,6 +684,7 @@ class Cli(Files):
             ("scale", sprite, "--size", "16", "--method", "nearest", "--alpha", "hard", "--out", out("scale.png")), ("alpha", sprite, "--out", out("alpha.png")),
             ("palette", sprite), ("snap", sprite, "--palette", "#000000,#ffffff", "--out", out("snap.png")),
             ("snap", sprite, "--quantize", "4", "--out", out("q.png")),
+            ("ladder", sprite, other, "--out-dir", out("lad")), ("hue-band", sprite, "--lo", "0", "--hi", "60", "--shift", "30", "--out", out("hb.png")),
             ("diff", sprite, other, "--heatmap", out("hm.png")), ("heatmap", sprite, other, "--out", out("hm2.png")),
             ("overlay", sprite, other, "--anchor-ref", "32,32", "--anchor-base", "32,32", "--rows", "--out", out("ov.png")),
             ("overlap", sprite, other, "--out", out("op.png")), ("onion", sprite, other, "--out", out("on.png")),
