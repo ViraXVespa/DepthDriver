@@ -566,6 +566,9 @@ def _ear_lobes(spans: list[int], top: int, neck_y: int) -> bool:
         if width < valley:
             valley = width
         rebound = max(rebound, width - valley)
+    # A lobe can widen after a dip and still stay under the skull's own
+    # width. That rebound is the same bulge the crude test uses.
+    return rebound >= bulge
 
 def _limb(runs: list[list[int]], top: int, height: int, start: float, stop: float) -> tuple[int, bool]:
     """Median width of the thicker leg in a height band, and whether the legs are two masses."""
