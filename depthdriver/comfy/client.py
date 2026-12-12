@@ -3,7 +3,8 @@
 DepthDriver never starts ComfyUI; the URL comes from the host file ([comfy] url, or DD_COMFY_URL).
 Before a queue the client asks what is loaded and frees the card only when this workflow needs a
 different weight file (one model family at a time, see docs/VRAM.md). An Ollama model counts as
-loaded too: a Comfy run stops it, and an Ollama call frees Comfy first.
+loaded too: a Comfy run stops it, and an Ollama call frees Comfy first. The stop is an unload
+request to Ollama's own HTTP API — client code never shells out to an external process.
 
 The resident notes live in the game's scratch folder (<wip>/_comfy/). They are a cache: a live answer
 from the server replaces them.
@@ -11,7 +12,6 @@ from the server replaces them.
 from __future__ import annotations
 
 import json
-import subprocess
 import time
 import urllib.error
 import urllib.parse
@@ -302,9 +302,21 @@ class Client:
         rows = payload.get("models") or []
         return [str(r.get("name") or r.get("model")) for r in rows if isinstance(r, dict) and (r.get("name") or r.get("model"))]
 
+    def stop_ollama(self, name: str) -> None:
+        """Unload one Ollama model: a generate request with keep_alive 0 is Ollama's own
+        unload. A server that is not answering counts as already stopped."""
+        req = urllib.request.Request(self.ollama + "/api/generate",
+                                     data=json.dumps({"model": name, "keep_alive": 0}).encode("utf-8"),
+                                     headers={"Content-Type": "application/json"})
+        try:
+            with self._open(req, timeout=30) as resp:
+                resp.read()
+        except (urllib.error.URLError, TimeoutError, OSError):
+            return
+
     def prepare(self, want: str, kind: str = "comfy") -> list[str]:
         return prepare(self.notes, want, kind, comfy_query=self.loaded, ollama_query=self.ollama_models,
-                       free_comfy=self.free, stop_ollama=lambda n: subprocess.run(["ollama", "stop", n], check=False))
+                       free_comfy=self.free, stop_ollama=self.stop_ollama)
 
     # -- queue and wait
     def queue(self, graph: dict) -> str:

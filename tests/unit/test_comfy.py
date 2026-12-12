@@ -117,6 +117,54 @@ class ClientNoServer(unittest.TestCase):
         with self.assertRaisesRegex(C.ComfyError, "not answering"):
             c.queue({})
 
+
+class ClientStopOllama(unittest.TestCase):
+    """Issue #952: unloading an Ollama model is a named operation on the client,
+    spoken to Ollama's own HTTP API — client code shells out to no process."""
+
+    def test_stop_unloads_over_the_api(self):
+        calls = []
+
+        def opener(req, timeout=0):
+            calls.append(req)
+            return FakeResp(b"{}")
+        c = C.Client("http://stub", ollama="http://ollama", opener=opener)
+        c.stop_ollama("vl:8b")
+        self.assertEqual(len(calls), 1)
+        self.assertEqual(calls[0].full_url, "http://ollama/api/generate")
+        self.assertEqual(json.loads(calls[0].data), {"model": "vl:8b", "keep_alive": 0})
+
+    def test_stop_on_a_silent_server_is_a_no_op(self):
+        import urllib.error
+
+        def opener(req, timeout=0):
+            raise urllib.error.URLError("refused")
+        c = C.Client("http://stub", ollama="http://ollama", opener=opener)
+        c.stop_ollama("vl:8b")  # a server that is not answering counts as already stopped
+
+    def test_prepare_stops_ollama_over_the_api(self):
+        calls = []
+
+        def opener(req, timeout=0):
+            url = req if isinstance(req, str) else req.full_url
+            if url.endswith("/system_stats"):
+                return FakeResp(json.dumps({"devices": [{"vram_total": 16 << 30, "vram_free": 15 << 30}]}).encode())
+            if url.endswith("/api/ps"):
+                return FakeResp(b'{"models": [{"name": "vl:8b"}]}')
+            if url.endswith("/api/generate"):
+                calls.append(json.loads(req.data))
+                return FakeResp(b"{}")
+            raise AssertionError(url)
+        with tempfile.TemporaryDirectory() as tmp:
+            c = C.Client("http://stub", notes_dir=Path(tmp) / "_comfy", ollama="http://ollama", opener=opener)
+            self.assertEqual(c.prepare(QWEN, "comfy"), ["vl:8b"])
+        self.assertEqual(calls, [{"model": "vl:8b", "keep_alive": 0}])
+
+    def test_client_code_never_shells_out(self):
+        source = Path(C.__file__).read_text(encoding="utf-8")
+        self.assertNotIn("subprocess", source)
+        self.assertNotIn("ollama\", \"stop", source)
+
     def test_a_non_json_body_is_not_answering(self):
         def opener(req, timeout=0):
             return FakeResp(b"<html>not json</html>")

@@ -132,6 +132,8 @@ carry the argument and return detail; this table is the complete name list.
 | `refs_fill_reject` | Reject one waiting generated fill, with the reason in the user's words: the reason is kept on the slot, the picture stays in the subject's refs folder as the attempt record and never joins the pool, and the slot is filled again only when a later fill run names it. Needs --write. |
 | `export_data` | Regenerate the game's data export (subjects, facets, links and pair records) in the export folder. Needs --write. |
 | `export_dataset` | Build a LoRA training dataset from the game's approved pictures only: matte squares at native buckets, a caption per picture from its subject's record, and a manifest of what went in and what was left out and why. Needs --write. |
+| `export_subject` | Export ONE subject as a portable bundle folder, for import into another project with import_subject: its record and every file it holds travel together, and the provenance (source project, game, subject, export stamp) rides in the bundle's envelope. The report names any pool file named but not on disk. Needs --write. Not for the whole game's data export, use export_data. |
+| `import_subject` | Import a subject bundle (from export_subject) into this game: it lands with its files; a link or pair record whose other end this game holds connects, one whose other end is absent is named in the report and flagged on the record, never invented; an id that already stands, or a file standing with different bytes, refuses the import and nothing is written. Needs --write. Not for creating a subject from scratch, use create. |
 | `catalog_actions` | The actions a step can offer: id, label, what it does, wired or not. Not for saved workflows, use catalog_workflows. |
 | `catalog_workflows` | The ComfyUI workflows in the catalog: id, label, kind, whether the workflow file is saved, fit for this machine. File presence only — marks are in status, run proof is in smoke_coverage. Not for step actions, use catalog_actions. |
 | `catalog_types` | The game's subject types: id, label, steps and facets. |
@@ -273,6 +275,8 @@ carry the argument and return detail; this table is the complete name list.
 | `conditions` | — | `{conditions: [...]}` — the game's named compound conditions from `progression.yaml`: the check trees (all/any/not over flag, history, picked and game-key checks) that content names by key and the game evaluates at runtime. Read-only. |
 | `export_data` | — | `{path, subjects}` — regenerates the game's data export (subjects, facets, links and pair records) in the export folder and reports where it landed and how many subjects it holds. Needs `--write`. |
 | `export_dataset` | `name?`, `out?`, `resolution?`, `trigger?`, `no_trigger?` | `{path, pictures, left_out, trigger}` — builds a LoRA training dataset from the game's approved pictures only (rejected and unapproved pictures never enter it): matte squares at native buckets, a caption file per picture from its subject's record, alpha masks, and a manifest naming what was left out and why. The same call as `dd data export-dataset`. Needs `--write`. |
+| `export_subject` | `type`, `id`, `out?` | the export report — writes ONE subject as a portable bundle folder (the whole record verbatim, facets whole, every file in the subject's own folder, the provenance in the bundle's envelope) for `import_subject` in another project, and names any pool file the record names but the disk does not hold. The same call as `dd data export-subject`. Needs `--write`. |
+| `import_subject` | `bundle` | `{subject, name, provenance, files_landed, files_already_there, files_not_in_manifest, links_connected, links_not_connected, pairs_connected, pairs_not_connected, ...}` — imports a bundle written by `export_subject`: the subject lands whole with its files; a link or pair record whose other end this game holds connects, one whose other end is absent is named in the report and flagged on the record, never invented; an id that already stands, or a file standing with different bytes, refuses the import and nothing is written. The same call as `dd data import-subject`. Needs `--write`. |
 
 **Reference tools.** A subject's reference pool against its planned tree (game-data.md §3.9): the
 same `depthdriver.data.refs` verbs as `dd data refs…`, on the same store.
@@ -464,7 +468,7 @@ kept hand-rolling. It only looks.
 **Read-only (default) vs `--write`.** Without `--write`, the server refuses before anything runs, in plain
 words — for example "read-only: start `dd mcp --write` to change anything" — and nothing is written. The
 writes are: `apply_scenario`, `audio_ingest`, `create`, `export_data`, `export_dataset`,
-`feedback_report`, `feedback_seen`, `job_cancel`, `job_start`, `link`, `mark`, `mark_note_delete`,
+`export_subject`, `feedback_report`, `feedback_seen`, `import_subject`, `job_cancel`, `job_start`, `link`, `mark`, `mark_note_delete`,
 `pair`, `pair_remove`, `refs_add`, `refs_family_remove`, `refs_family_set`, `refs_fill`,
 `refs_fill_approve`, `refs_fill_reject`, `refs_ingest`, `refs_lift_facet`, `refs_place`,
 `refs_remove`, `refs_rule_add`, `refs_rule_remove`, `refs_seed`, `refs_signature_add`,
