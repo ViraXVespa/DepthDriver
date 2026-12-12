@@ -14,82 +14,30 @@ only copy of the name list:
 - `python tools/mcp_doc.py --write` rewrites the table in place.
 
 Only the inventory table is generated; the group sections around it, with
-their argument and return detail, are hand-written. Those sections are a
-hand mirror of the registry, and a mirror guarded by review alone drifts
-(issue #930: whole tool families — the reference tools, the video and audio
-tools, the link and pair-record tools — were served for weeks before the
-prose named them, and the read-only section's lists trailed the server's
-own classification). So the check also holds the prose against the
-registry:
+their argument and return detail, are hand-written, and the check holds
+that prose against the registry too (issue #930).
 
-- every hand-registered tool must be *described* in the group sections —
-  a row in a prose table, or the subject of a bold-lead tool paragraph —
-  and every name so described must be a registered tool;
-- the read-only section's write list must name exactly the tools whose
-  handlers call the server's `_need_write` gate, its look-only picture
-  list exactly `IMG_LOOK_ONLY`, and its conditional list exactly the
-  names `_img_writes` branches on.
-
-The `img_*` tools need no prose of their own: the Picture tools section
-covers the family, and their arguments are the `dd img` tools' own.
-Run by tools/check_pr.py (the check; never the write).
+The guard's two halves live in sibling modules, split out for the file
+cap (issue #1624): tools/mcp_registry.py composes the registry from the
+server, and tools/mcp_prose.py reads the doc's prose and holds it against
+the registry. This module keeps the guard's public surface — the names
+its tests, tools/index_doc.py and tools/resolve_generated.py read — and
+the CLI. Run by tools/check_pr.py (the check; never the write).
 """
 from __future__ import annotations
 
 import argparse
-import inspect
-import re
 import sys
 from pathlib import Path
 
 REPO = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(REPO))
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+
+from mcp_prose import HEADER, check_prose, prose_described, table_block  # noqa: E402
+from mcp_registry import hand_tools, img_classification, registry_tools, registry_writers  # noqa: E402
 
 DOC = REPO / "design" / "mcp-server.md"
-HEADER = "| Tool | What it does |"
-
-
-def hand_tools() -> list:
-    """The hand-registered tools, composed exactly as the server composes them."""
-    from depthdriver.mcp import server as mcp_server
-
-    return (mcp_server._data_tools() + mcp_server._catalog_tools()
-            + mcp_server._build_tools() + mcp_server._check_tools()
-            + mcp_server._job_tools() + mcp_server._status_tools()
-            + mcp_server._feedback_tools() + mcp_server._server_tools())
-
-
-def registry_tools() -> list[tuple[str, str]]:
-    """(name, description) for every tool `dd mcp` serves, in tools/list order.
-
-    Composed exactly as depthdriver.mcp.server.Server composes its registry:
-    the hand-registered groups in order, then one `img_*` tool per `dd img`
-    tool. tests/unit/test_mcp_doc.py holds this list against a live server's
-    tools/list, so the composition itself cannot drift from the server.
-    """
-    from depthdriver.imaging.cli import TOOLS as IMG_TOOLS
-
-    rows = [(t.name, t.description) for t in hand_tools()]
-    rows += [(f"img_{name}", help_text) for _group, name, help_text, _setup, _run in IMG_TOOLS]
-    return rows
-
-
-def registry_writers() -> set[str]:
-    """The hand-registered tools that write: their handlers call the
-    server's own `_need_write` gate, so the gate is the source the
-    read-only section's write list is held against."""
-    return {t.name for t in hand_tools() if "_need_write" in inspect.getsource(t.handler)}
-
-
-def img_classification() -> tuple[set[str], set[str]]:
-    """(look-only, conditional) `dd img` tool names, from the server's own
-    classification: the `IMG_LOOK_ONLY` set, and the names `_img_writes`
-    branches on (they write only when their arguments ask for an output)."""
-    from depthdriver.mcp import server as mcp_server
-
-    conditional = set(re.findall(r'name == "([a-z0-9-]+)"',
-                                 inspect.getsource(mcp_server._img_writes)))
-    return set(mcp_server.IMG_LOOK_ONLY), conditional
 
 
 def render_table() -> list[str]:
@@ -99,117 +47,6 @@ def render_table() -> list[str]:
             raise RuntimeError(f"tool {name!r} has a description that cannot go in the table: {description!r}")
         lines.append(f"| `{name}` | {description} |")
     return lines
-
-
-def table_block(text: str) -> tuple[int, int] | None:
-    """(start, end) line indexes of the inventory table in mcp-server.md, or None."""
-    lines = text.splitlines()
-    for i, line in enumerate(lines):
-        if line.strip() == HEADER:
-            end = i + 1
-            while end < len(lines) and lines[end].startswith("|"):
-                end += 1
-            return i, end
-    return None
-
-
-def prose_described(text: str) -> set[str]:
-    """Tool names the hand-written group sections describe: the first cell
-    of a prose table row, or the subject of a bold-lead tool paragraph
-    ("**Check tool.** `check` ..."). The generated inventory table is
-    stripped first — being listed there is not being described."""
-    block = table_block(text)
-    lines = text.splitlines()
-    if block is not None:
-        start, end = block
-        lines = lines[:start] + lines[end:]
-    described: set[str] = set()
-    for line in lines:
-        m = re.match(r"\| `([a-z0-9_/-]+)` \|", line)
-        if m:
-            described.add(m.group(1))
-        m = re.match(r"\*\*[^*]*[Tt]ool[^*]*\.\*\* `([a-z0-9_/-]+)`", line)
-        if m:
-            described.add(m.group(1))
-    return described
-
-
-def _listed(text: str, anchor: str, terminator: str) -> set[str] | None:
-    """The backticked names between an anchor phrase and its terminator,
-    read on whitespace-collapsed text (the doc wraps its lines)."""
-    flat = re.sub(r"\s+", " ", text)
-    i = flat.find(anchor)
-    if i < 0:
-        return None
-    j = flat.find(terminator, i)
-    if j < 0:
-        return None
-    return set(re.findall(r"`([a-z0-9_/-]+)`", flat[i:j]))
-
-
-def check_prose(text: str) -> list[str]:
-    """The group sections and the read-only lists, held against the registry."""
-    problems: list[str] = []
-    registered = {name for name, _ in registry_tools()}
-    hand = {t.name for t in hand_tools()}
-    described = prose_described(text)
-    for name in sorted(hand - described):
-        problems.append(
-            f"design/mcp-server.md: {name} is a registered MCP tool but the group sections "
-            "never describe it; add its row or paragraph (issue #930)")
-    for name in sorted(described - registered):
-        problems.append(
-            f"design/mcp-server.md: the group sections describe {name}, which is not a "
-            "registered MCP tool; remove the row or register the tool")
-    writers = registry_writers()
-    listed_writes = _listed(text, "The writes are:", ", and every picture tool that writes a file.")
-    if listed_writes is None:
-        problems.append("design/mcp-server.md: the read-only section's write list "
-                        "('The writes are: ... and every picture tool that writes a file.') is missing")
-    else:
-        for name in sorted(writers - listed_writes):
-            problems.append(
-                f"design/mcp-server.md: {name} writes (its handler calls the server's write "
-                "gate) but the read-only section's write list never names it")
-        for name in sorted(listed_writes - writers):
-            problems.append(
-                f"design/mcp-server.md: the read-only section lists {name} as a write, but "
-                "its handler never calls the server's write gate")
-    look_only, conditional = img_classification()
-    listed_looks = _listed(text, "Among the picture tools, these only look:",
-                           " — plus the conditional ones")
-    if listed_looks is None:
-        problems.append("design/mcp-server.md: the read-only section's look-only picture "
-                        "list ('Among the picture tools, these only look: ...') is missing")
-    else:
-        for name in sorted(look_only - listed_looks):
-            problems.append(
-                f"design/mcp-server.md: img_{name} only looks (the server's IMG_LOOK_ONLY) "
-                "but the read-only section's look-only list never names it")
-        for name in sorted(listed_looks - look_only):
-            problems.append(
-                f"design/mcp-server.md: the read-only section lists {name} as a look-only "
-                "picture tool, but the server's IMG_LOOK_ONLY does not hold it")
-    listed_cond = _listed(text, "plus the conditional ones, which write only when "
-                          "their arguments ask for an output:",
-                          "Everything else under `img_`")
-    if listed_cond is None:
-        problems.append("design/mcp-server.md: the read-only section's conditional picture "
-                        "list is missing")
-    else:
-        from depthdriver.imaging.cli import TOOLS as IMG_TOOLS
-        img_names = {name for _group, name, _help, _setup, _run in IMG_TOOLS}
-        listed_cond &= img_names
-        for name in sorted(conditional - listed_cond):
-            problems.append(
-                f"design/mcp-server.md: img_{name} writes only when its arguments ask for "
-                "an output (the server's _img_writes branches on it) but the read-only "
-                "section's conditional list never names it")
-        for name in sorted(listed_cond - conditional):
-            problems.append(
-                f"design/mcp-server.md: the read-only section lists {name} as a conditional "
-                "picture tool, but the server's _img_writes does not branch on it")
-    return problems
 
 
 def check() -> int:
