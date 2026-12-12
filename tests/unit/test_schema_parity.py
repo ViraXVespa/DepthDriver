@@ -55,6 +55,60 @@ class RelationsParity(unittest.TestCase):
         relations = schema("relations")["properties"]["relations"]["items"]
         export = schema("data-export")["properties"]["relations"]["items"]
         self.assertEqual(relations, export)
+class BenchSizesParity(unittest.TestCase):
+    """#1410: benchmarks and sizes are one store design written twice.
+    The shared sub-definitions are identical; the divergences are the
+    writers' own shapes (bench/runner.py emits setups as a map of task
+    records; sizes/runner.py emits setups as a name map and puts task
+    records under results, beside pairs) and are allowlisted here —
+    the only sanctioned differences, so any new drift fails CI."""
+
+    SHARED_BATCH = ("at", "by", "fingerprint", "id", "machine", "profile", "seeds")
+    SIZES_RUN_EXTRA = {"draw_quality", "seam"}
+
+    def setUp(self):
+        self.bench = schema("benchmarks")["$defs"]
+        self.sizes = schema("sizes")["$defs"]
+
+    def test_task_is_identical(self):
+        self.assertEqual(self.bench["task"], self.sizes["task"])
+
+    def test_run_shared_properties_are_identical(self):
+        bench, sizes = self.bench["run"], self.sizes["run"]
+        self.assertEqual(set(sizes["properties"]) - set(bench["properties"]),
+                         self.SIZES_RUN_EXTRA)
+        self.assertEqual(set(bench["properties"]) - set(sizes["properties"]), set())
+        for name, definition in bench["properties"].items():
+            self.assertEqual(definition, sizes["properties"][name], name)
+        self.assertEqual(bench["required"], sizes["required"])
+        for key in bench:
+            if key != "properties":
+                self.assertEqual(bench[key], sizes[key], key)
+
+    def test_batch_shared_properties_are_identical(self):
+        bench, sizes = self.bench["batch"], self.sizes["batch"]
+        for name in self.SHARED_BATCH:
+            self.assertEqual(bench["properties"][name],
+                             sizes["properties"][name], name)
+
+    def test_batch_divergences_are_exactly_the_allowlist(self):
+        bench, sizes = self.bench["batch"], self.sizes["batch"]
+        # Only-in-sizes properties: pairs and results. setups is the
+        # one shared name carrying a different shape per store.
+        self.assertEqual(set(sizes["properties"]) - set(bench["properties"]),
+                         {"pairs", "results"})
+        self.assertEqual(set(bench["properties"]) - set(sizes["properties"]), set())
+        self.assertEqual(bench["properties"]["setups"],
+                         {"type": "object",
+                          "additionalProperties": {"type": "object",
+                                                   "additionalProperties": {"$ref": "#/$defs/task"}}})
+        self.assertEqual(sizes["properties"]["setups"],
+                         {"type": "object",
+                          "additionalProperties": {"type": "string"}})
+        self.assertEqual(bench["required"],
+                         ["id", "at", "fingerprint", "seeds", "setups"])
+        self.assertEqual(sizes["required"],
+                         ["id", "at", "fingerprint", "seeds", "pairs", "results"])
 class LoraParity(unittest.TestCase):
     """#1409: the LoRA entry shape lives once in config.schema.json's
     $defs (both config sites $ref it) and once in style.schema.json's
