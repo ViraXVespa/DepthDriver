@@ -515,7 +515,7 @@ class DerivationTests(unittest.TestCase):
         self.assertEqual(self.by_id["action:unfake"].run["expect"]["grid"],
                          list(fixtures.FAKE_GRID))
         lone = self.by_id["action:lone-cleanup"]
-        self.assertEqual(lone.run["expect"]["cleaned"], len(fixtures.SPECKLED_PLANTED))
+        self.assertEqual(lone.run["expect"]["cleaned"], len(fixtures.SPECKLED_CLEANED))
         correct = self.by_id["action:correct"]
         self.assertEqual(correct.run["inputs"]["from"], "review")
         self.assertTrue(correct.run["inputs"]["workflow"].startswith("workflow-file:"))
@@ -1904,6 +1904,8 @@ class VerdictTests(unittest.TestCase):
             px = im.convert("RGB").load()
             for x, y in fixtures.SPECKLED_PLANTED:
                 self.assertEqual(px[x, y], fixtures.SPECKLED_PLANT_COLOUR)
+            tx, ty = fixtures.SPECKLED_STRAY
+            self.assertEqual(px[tx, ty], fixtures.SPECKLED_STRAY_COLOUR)
             sx, sy = fixtures.SPECKLED_SPARED
             self.assertEqual(px[sx, sy], fixtures.SPECKLED_SPARED_COLOUR)
         _size, tones, _e = verdicts._colours(made["tones"])
@@ -2014,18 +2016,32 @@ class VerdictTests(unittest.TestCase):
                                                expect=fixtures.FAKE_GRID)["verdict"], "fail")
         with Image.open(made["speckled"]) as im:
             cleaned, n_cleaned = flatfinish.clean_lone_pixels(im.convert("RGB"))
-        self.assertEqual(n_cleaned, len(fixtures.SPECKLED_PLANTED))
+        self.assertEqual(n_cleaned, len(fixtures.SPECKLED_CLEANED))
         clean = self.dir / "clean.png"
         cleaned.save(clean)
         got = verdicts.judge_lone(made["speckled"], clean,
-                                  planted=[list(p) for p in fixtures.SPECKLED_PLANTED],
+                                  planted=[list(p) for p in fixtures.SPECKLED_CLEANED],
                                   spared=fixtures.SPECKLED_SPARED)
         self.assertEqual(got["verdict"], "pass", got)
+        self.assertEqual(got["measurements"]["remaining"], 0)
         # The un-cleaned input fails: its strays are still wearing the
         # planted colour, not their surroundings'.
         self.assertEqual(verdicts.judge_lone(made["speckled"], made["speckled"],
-                                             planted=[list(p) for p in fixtures.SPECKLED_PLANTED],
+                                             planted=[list(p) for p in fixtures.SPECKLED_CLEANED],
                                              spared=fixtures.SPECKLED_SPARED)["verdict"], "fail")
+        # The remainder read (issue #1233): an output whose planted
+        # strays are all cleaned but which carries one more stray the
+        # case never planted fails on the remainder count alone — the
+        # planted checks and the cleaned count cannot see it.
+        extra = cleaned.copy()
+        extra.load()[20, 200] = (*fixtures.SPECKLED_STRAY_COLOUR, 255)
+        extra_path = self.dir / "extra.png"
+        extra.save(extra_path)
+        got = verdicts.judge_lone(made["speckled"], extra_path,
+                                  planted=[list(p) for p in fixtures.SPECKLED_CLEANED],
+                                  spared=fixtures.SPECKLED_SPARED)
+        self.assertEqual(got["verdict"], "fail", got)
+        self.assertEqual(got["measurements"]["remaining"], 1)
 
     def test_outline_shades_normal_verdicts(self):
         from depthdriver.imaging import flatfinish, normal
