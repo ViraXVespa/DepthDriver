@@ -500,6 +500,15 @@ def _data_tools() -> list[_Tool]:
               _args("id", id=_str("the ingested audio's id"),
                     language=_opt(_str("the spoken language, when the provider takes one"))),
               _h_audio_transcribe),
+        _Tool("audio_embed", "Run the voice embedding step for one ingested audio source: a speaker embedding of its speech, written on the audio's record with the embedder that produced it named (model, library version, weights source). The step uses the embedding provider the host file configures (its [embedder] command); with none configured, the record says so and no vector is invented. Needs --write. Not for reading a record back, use audio_source; not for scoring a take against a voice profile, use audio_voicecheck.",
+              _args("id", id=_str("the ingested audio's id"),
+                    command=_opt(_str("the embedding command template for this run ({audio} and {out} are replaced); default: the host file's [embedder] command"))),
+              _h_audio_embed),
+        _Tool("audio_voicecheck", "The voice consistency read: build a profile-to-be from enrolment span citations of one voice (at least two, each cited as audio-id@MM:SS-MM:SS) and score the take's span against it, publishing both cosines — to the profile centroid, and to the profile's least-similar enrolment span — with the verdict band and the judge's identity. The profile is left proposed; a span with too little speech, and any cross-embedder comparison, read as UNMEASURED with the remedy named, never as a number. Uses the embedding provider the host file configures (its [embedder] command). Read-only: nothing is written. Not for embedding one source by itself, use audio_embed; not for reading a record back, use audio_source.",
+              _args("take", "enrol", take=_str("the take's span citation (audio-id@MM:SS-MM:SS)"),
+                    enrol=_strs("the enrolment span citations of one voice (audio-id@MM:SS-MM:SS each)"),
+                    command=_opt(_str("the embedding command template for this run ({audio} and {out} are replaced); default: the host file's [embedder] command"))),
+              _h_audio_voicecheck),
         _Tool("video_transcribe", "Run the transcript step for one ingested video: its speech as timestamped segments, written on the video's record. The step uses the transcription provider the host file configures (its [whisper] command); with none configured, the record says so and no words are invented. Needs --write. Not for reading a transcript back, use video_source; not for the words a video shows on screen, use video_screen_text.",
               _args("id", id=_str("the ingested video's id"),
                     language=_opt(_str("the spoken language, when the provider takes one")),
@@ -1192,6 +1201,22 @@ def _h_audio_transcribe(server: "Server", args: dict) -> dict:
                            language=args.get("language") or "")
     return {"id": rec["id"], "transcript": rec["transcript"],
             "segments": transcript_rows(rec)}
+
+
+def _h_audio_embed(server: "Server", args: dict) -> dict:
+    server._need_write()
+    from depthdriver.voice_embed import CommandEmbedder, embed_audio
+    provider = CommandEmbedder(args["command"]) if args.get("command") else None
+    rec = embed_audio(server.backend.store.game, args["id"], embedder=provider)
+    return {"id": rec["id"], "voice": rec["voice"]}
+
+
+def _h_audio_voicecheck(server: "Server", args: dict) -> dict:
+    from depthdriver.voice_embed import CommandEmbedder, voicecheck
+    provider = CommandEmbedder(args["command"]) if args.get("command") else None
+    return voicecheck(server.backend.store.game, args["take"],
+                      enrol=args.get("enrol") or [], embedder=provider,
+                      by=server.by)
 
 
 def _h_video_ingest(server: "Server", args: dict) -> dict:
