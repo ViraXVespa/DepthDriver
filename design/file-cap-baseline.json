@@ -362,7 +362,7 @@
   },
   {
     "path": "depthdriver/studio/backend.py",
-    "bytes": 254955
+    "bytes": 236966
   },
   {
     "path": "depthdriver/studio/fakes.py",
@@ -387,6 +387,10 @@
   {
     "path": "depthdriver/studio/sim.py",
     "bytes": 46333
+  },
+  {
+    "path": "depthdriver/studio/steps.py",
+    "bytes": 21049
   },
   {
     "path": "depthdriver/studio/subjects.py",
