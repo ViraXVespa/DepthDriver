@@ -9,6 +9,7 @@ import unittest
 from pathlib import Path
 
 from depthdriver.config.load import load_game
+from depthdriver.config.schema import validate as validate_schema
 from depthdriver.data.refs import SOURCES
 from depthdriver.core.check import run_check
 from depthdriver.core.store import Layout, Store
@@ -1581,6 +1582,42 @@ class DesignChanges(RefsBase):
         problems = ref_pool_problems(self.store)
         self.assertTrue(any("identity/front holds more than one current ref" in p
                             for p in problems), problems)
+
+
+class RefRulesSubjectSchema(unittest.TestCase):
+    """#1408: a subject record's refs.ref_rules, through the real
+    validate() entry. The item shape is the twin of a type
+    declaration's ref_rules (parity pinned in test_schema_parity.py).
+    A `when: {}` rule is ACCEPTED today on purpose: the schema says
+    minProperties: 1, but the validator never enforces minProperties —
+    that is #1268's fix, and this case pins current behaviour until
+    it lands."""
+
+    RULE = {"when": {"kind": "look"}, "use": ["hero"]}
+
+    def doc(self, rules):
+        return {"schema": "dd.subject/1", "id": "hero", "type": "hero",
+                "name": "Hero", "links": [],
+                "dirty": {"hard": [], "soft": []}, "sections": {},
+                "refs": {"ref_rules": rules}}
+
+    def test_a_valid_rule_is_accepted(self):
+        self.assertEqual(validate_schema(self.doc([self.RULE]), "subject"), [])
+
+    def test_an_empty_use_is_refused(self):
+        bad = {"when": {"kind": "look"}, "use": []}
+        self.assertTrue(validate_schema(self.doc([bad]), "subject"))
+
+    def test_a_when_with_an_unknown_key_is_refused(self):
+        bad = {"when": {"kind": "look", "zzz": 1}, "use": ["hero"]}
+        self.assertTrue(validate_schema(self.doc([bad]), "subject"))
+
+    def test_a_rule_missing_use_is_refused(self):
+        self.assertTrue(validate_schema(self.doc([{"when": {"kind": "look"}}]), "subject"))
+
+    def test_an_empty_when_is_accepted_until_1268(self):
+        doc = self.doc([{"when": {}, "use": ["hero"]}])
+        self.assertEqual(validate_schema(doc, "subject"), [])
 
 
 if __name__ == "__main__":
