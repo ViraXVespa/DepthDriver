@@ -29,7 +29,7 @@
   },
   {
     "path": "depthdriver/comfy/client.py",
-    "bytes": 19681
+    "bytes": 20376
   },
   {
     "path": "depthdriver/comfy/workflows.py",
@@ -415,6 +415,10 @@
   {
     "path": "tools/env_check.py",
     "bytes": 16667
+  },
+  {
+    "path": "tools/mcp_doc.py",
+    "bytes": 12354
   },
   {
     "path": "tools/meshset/construct.py",
