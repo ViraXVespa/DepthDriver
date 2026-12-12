@@ -425,6 +425,36 @@ class DerivationTests(unittest.TestCase):
             self.assertIn("outline and pose", case.scenario, wid)
             self.assertIn("outline and pose", case.purpose, wid)
 
+    def test_advertised_slots_are_fed_by_their_cases(self):
+        """The catalogued capabilities the sweep found fed by no case
+        (issue #1077, §S10): the SD repaint rows declare a second
+        picture slot — IPAdapter steering — and the Flux 3 edit row
+        declares three extra reference slots, but their cases fed
+        only the card, so every run spliced the advertised chains
+        out. The cases now feed them: the SD edits feed the card in
+        both slots (the stills steer by the card), the Flux 3 edit
+        feeds one distinct fixture per extra slot, and the texts name
+        the feeds. Rows declaring no such slot (sd3-edit) and rows
+        the issue does not name (klein-base-4b-edit) keep the feeds
+        they already had."""
+        card = {"sdxl-edit": "card1024", "sd15-edit": "card512"}
+        for wid, fixture in card.items():
+            case = self.by_id[f"workflow:{wid}"]
+            self.assertEqual(case.run["pictures"], [fixture, fixture], wid)
+            self.assertIn("IPAdapter", case.scenario, wid)
+            self.assertIn("IPAdapter", case.purpose, wid)
+        klein = self.by_id["workflow:flux3-klein-edit"]
+        self.assertEqual(klein.run["pictures"],
+                         ["card1024", "silhouette", "guide", "view_left"])
+        for name in ("silhouette", "guide", "profile"):
+            self.assertIn(name, klein.scenario)
+            self.assertIn(name, klein.purpose)
+        sd3 = self.by_id["workflow:sd3-edit"]
+        self.assertEqual(sd3.run["pictures"], ["card1024"])
+        self.assertNotIn("IPAdapter", sd3.scenario)
+        base_edit = self.by_id["workflow:klein-base-4b-edit"]
+        self.assertEqual(base_edit.run["pictures"], ["card1024"])
+
     def test_every_case_states_what_it_proves(self):
         """Every derived case carries a plain-words purpose (issue
         #1076, the Cutter smoke sweep's S9): what the case proves, in
@@ -563,10 +593,13 @@ class DerivationTests(unittest.TestCase):
         the card itself, feed it at the model's working size, and are
         judged on the output's regions against the card's own colours
         (the probe story is in smoke/cases.py: no described change takes
-        on the flat card at any strength). Krea's edit generates from a
-        reference instead, so its case feeds a subject picture and
-        describes the target picture. The instruction editors keep the
-        instruction, judged on the card they edit (issue #1068)."""
+        on the flat card at any strength). A row declaring a second
+        picture slot feeds the card there too — its IPAdapter steering
+        picture (issue #1077); sd3-edit declares none and feeds one.
+        Krea's edit generates from a reference instead, so its case feeds
+        a subject picture and describes the target picture. The
+        instruction editors keep the instruction, judged on the card
+        they edit (issue #1068)."""
         for cid, pic in (("workflow:sdxl-edit", "card1024"),
                          ("workflow:sd3-edit", "card1024"),
                          ("workflow:sd15-edit", "card512")):
@@ -574,7 +607,8 @@ class DerivationTests(unittest.TestCase):
             self.assertEqual(case.run["prompt"], cases_mod.REPAINT_PROMPT, cid)
             self.assertEqual(case.run["negative"], cases_mod.REPAINT_NEGATIVE, cid)
             self.assertEqual(case.judge, "card", cid)
-            self.assertEqual(case.run["pictures"], [pic], cid)
+            fed = [pic, pic] if cid != "workflow:sd3-edit" else [pic]
+            self.assertEqual(case.run["pictures"], fed, cid)
             self.assertEqual(case.run["expect"]["regions"],
                              dict(fixtures.CARD_REGION_COLOURS), cid)
             self.assertNotIn("changed", case.run["expect"], cid)
@@ -599,11 +633,14 @@ class DerivationTests(unittest.TestCase):
         # pair, Z-Image) because they redraw at the run's size, the
         # Qwen editors because their output follows the reference and
         # their encoder works at ~1MP. One working size keeps the
-        # family's shared ask shared.
+        # family's shared ask shared. The Flux 3 edit additionally
+        # feeds its declared extra reference slots (issue #1077).
         for cid in ("workflow:klein-base-4b-edit", "workflow:flux3-klein-edit",
                     "workflow:zimage-turbo-edit", "workflow:qwen-int8-edit",
                     "workflow:qwen-bf16-edit"):
-            self.assertEqual(self.by_id[cid].run["pictures"], ["card1024"], cid)
+            fed = (["card1024", "silhouette", "guide", "view_left"]
+                   if cid == "workflow:flux3-klein-edit" else ["card1024"])
+            self.assertEqual(self.by_id[cid].run["pictures"], fed, cid)
 
     def test_krea_edit_case_demands_and_judges_figure_preservation(self):
         """Issue #871: Krea's reference generation can redraw its

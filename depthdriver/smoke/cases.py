@@ -542,6 +542,24 @@ _REPAINT_SCENARIO = ("A repaint test: the setup was given the attached test card
                      "green background, flat and clean, with nothing extra in the "
                      "picture.")
 
+# The steered repaint rows (sdxl-edit, sd15-edit): the same card rides
+# in the second picture slot too, steering the repaint through
+# IPAdapter — the feed the catalog note promises and the case now makes
+# (issue #1077). sd3-edit declares no second slot and keeps the
+# unsteered text above.
+_REPAINT_STEERED_SCENARIO = ("A repaint test: the setup was given the attached test card and a "
+                     "description of the card it should come back as — flat shapes on a "
+                     "green background: a red square, a blue circle, a yellow triangle "
+                     "and a purple rectangle. The same card is attached a second time, "
+                     "in the second picture slot, steering the repaint through "
+                     "IPAdapter — the way the SD stills take the card as their "
+                     "reference picture. These workflows repaint toward a "
+                     "description rather than following an edit instruction, so the "
+                     "test asks for the described card itself. A successful result is "
+                     "that card: the four named shapes in their named colours on the "
+                     "green background, flat and clean, with nothing extra in the "
+                     "picture.")
+
 _WORKFLOW_SCENARIO = {
     # The FLUX 3 Klein workflows expand the ask with the model's own
     # prompt upsampler before the encoder sees it (the upsampler is saved
@@ -558,7 +576,10 @@ _WORKFLOW_SCENARIO = {
                     "picture contradicting what the prompt names."),
     "flux3-klein-edit": ("A picture-editing test: the setup was given the attached test card "
                          "— a red square, a blue circle, a yellow triangle and a purple "
-                         "rectangle on a green background — and the instruction below. This "
+                         "rectangle on a green background — and the instruction below. Three "
+                         "more pictures ride in the setup's extra reference slots: the "
+                         "figure's silhouette, its guide render and its profile, "
+                         "conditioning the redraw through its reference latents. This "
                          "setup redraws from the card as a reference rather than editing its "
                          "pixels, and its prompt upsampler first expands the instruction into "
                          "a description of the target card. A successful result is the same "
@@ -567,8 +588,8 @@ _WORKFLOW_SCENARIO = {
                          "allowing for a redrawn hand."),
     # The repaint-shaped edit workflows (PR #213) describe their target
     # instead of instructing, so the editing scenario would misjudge them.
-    "sdxl-edit": _REPAINT_SCENARIO,
-    "sd15-edit": _REPAINT_SCENARIO,
+    "sdxl-edit": _REPAINT_STEERED_SCENARIO,
+    "sd15-edit": _REPAINT_STEERED_SCENARIO,
     "sd3-edit": _REPAINT_SCENARIO,
     # The SD stills' reference cases: the card rides along as an
     # IPAdapter reference, so the generic still scenario ("given only
@@ -1189,7 +1210,10 @@ _WORKFLOW_PURPOSE = {
                          "one named change to the test card — the blue circle "
                          "becomes yellow — through a redraw: the setup redraws "
                          "from the card as a reference, with its upsampler "
-                         "expanding the instruction first. The result is right "
+                         "expanding the instruction first, and the figure's "
+                         "silhouette, guide render and profile ride in the "
+                         "extra reference slots the workflow declares, so the "
+                         "slots are exercised, not dropped. The result is right "
                          "when the card comes back recognisably the same card "
                          "with exactly that change; it is wrong when the change "
                          "is missing or the rest of the card is no longer itself."),
@@ -1237,16 +1261,24 @@ _WORKFLOW_PURPOSE = {
     "sdxl-edit": ("This case proves the SDXL edit workflow repaints the test card "
                   "from a description of the card itself — these workflows "
                   "describe their target instead of following an edit instruction. "
-                  "The result is right when the picture is the described card: the "
-                  "four named shapes in their named colours on the green "
-                  "background, flat and clean. It is wrong when a shape, a colour "
-                  "or the background differs, or anything extra appears."),
+                  "The card rides in both picture slots: the repaint's source, "
+                  "and in the second slot its IPAdapter steering reference, so "
+                  "the adapter chain the catalog advertises runs instead of "
+                  "being spliced out. The result is right when the picture is "
+                  "the described card: the four named shapes in their named "
+                  "colours on the green background, flat and clean. It is wrong "
+                  "when a shape, a colour or the background differs, or "
+                  "anything extra appears."),
     "sd15-edit": ("This case proves the SD 1.5 edit workflow repaints the test "
                   "card from a description of the card itself, at the size that "
-                  "model works at. The result is right when the picture is the "
-                  "described card — the four named shapes in their named colours "
-                  "on the green background — and wrong when a shape, a colour or "
-                  "the background differs, or anything extra appears."),
+                  "model works at. The card rides in both picture slots: the "
+                  "repaint's source, and in the second slot its IPAdapter "
+                  "steering reference, so the adapter chain the catalog "
+                  "advertises runs instead of being spliced out. The result is "
+                  "right when the picture is the described card — the four named "
+                  "shapes in their named colours on the green background — and "
+                  "wrong when a shape, a colour or the background differs, or "
+                  "anything extra appears."),
     "sd3-edit": ("This case proves the SD3 edit workflow repaints the test card "
                  "from a description of the card itself. The result is right when "
                  "the picture is the described card: the four named shapes in "
@@ -1920,6 +1952,17 @@ def _workflow_case(w: dict, decl: dict, material: _FixtureMaterial | None = None
         # re-proves the case, the way the review case's words do.
         run["pictures"] = [_card_fixture(w)]
         run["expect"] = {"regions": dict(fixtures.CARD_REGION_COLOURS)}
+        if "image2" in inputs:
+            # The row's second slot is its IPAdapter steering picture —
+            # the catalog note's promise ("a second picture can steer
+            # the repaint through IPAdapter, the way the still takes a
+            # reference"). The stills steer by the card, so the edit
+            # case feeds the card there too: the adapter chain runs
+            # instead of being spliced out of the graph for want of a
+            # picture. Until issue #1077 the slot went unfed on every
+            # run, so the advertised steering had no case. A repaint
+            # row declaring no second slot (sd3-edit) feeds none.
+            run["pictures"] = [_card_fixture(w), _card_fixture(w)]
     if w["id"] in CARD_SIZED_EDITS:
         # A straight edit must come back at the size it was fed (issue
         # #694): the card goes in at the family's working size — the
@@ -1937,6 +1980,17 @@ def _workflow_case(w: dict, decl: dict, material: _FixtureMaterial | None = None
         run["expect"] = {"regions": {**fixtures.CARD_REGION_COLOURS,
                                      "circle": "yellow"},
                          "changed": "circle"}
+    if w["id"] == "flux3-klein-edit":
+        # The extra reference slots the catalog row declares (DD:image2
+        # to DD:image4) are fed one distinct fixture each — the
+        # multi-ref vocabulary: the figure's silhouette, its guide
+        # render and its profile — so the ReferenceMultiLatent slots
+        # the row advertises are exercised instead of being dropped at
+        # run time for want of a picture (issue #1077). A slot the row
+        # does not declare is not fed.
+        extras = {"image2": "silhouette", "image3": "guide", "image4": "view_left"}
+        run["pictures"] = run["pictures"] + [name for slot, name in extras.items()
+                                             if slot in inputs]
     if w["id"] == "krea2-turbo-edit":
         # A reference generation: its reference is a subject picture —
         # the silhouette — the input its production work starts from,
