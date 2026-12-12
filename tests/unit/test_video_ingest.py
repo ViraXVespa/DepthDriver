@@ -405,6 +405,11 @@ class Times(unittest.TestCase):
         self.assertEqual(format_time(83.0), "01:23")
         self.assertEqual(format_time(83.5), "01:23.5")
         self.assertEqual(format_time(3723.5), "1:02:03.5")
+        self.assertEqual(format_time(83.94), "01:23.9")
+        self.assertEqual(format_time(83.97), "01:24")
+        self.assertEqual(format_time(59.96), "01:00")
+        self.assertEqual(format_time(3599.96), "1:00:00")
+        self.assertEqual(parse_time(format_time(83.97)), 84.0)
         self.assertEqual(parse_citation("appeal@01:23"), ("appeal", 83.0))
         self.assertEqual(citation("appeal", 83.0), "appeal@01:23")
         with self.assertRaises(ValueError):
