@@ -147,6 +147,24 @@ class Verbs(RefsBase):
                          ["subjects/hero/hero/pool/sheet.png",
                           "subjects/hero/hero/pool/sheet-2.png"])
 
+    def test_replace_overwrites_the_same_basename(self):
+        """Issue #1212: a correction can write new bytes over the pool
+        file of the same name. Without replace, the old file stays and
+        the new bytes land beside it."""
+        add_ref(self.store, "hero", "hero", self.pic("sheet.png", b"one"))
+        doc = add_ref(self.store, "hero", "hero", self.pic("sheet.png", b"two"), replace=True)
+        self.assertEqual([e["path"] for e in doc["refs"]["pool"]],
+                         ["subjects/hero/hero/pool/sheet.png"])
+        self.assertEqual((self.game.content / "subjects/hero/hero/pool/sheet.png").read_bytes(), b"two")
+        self.assertFalse((self.game.content / "subjects/hero/hero/pool/sheet-2.png").exists())
+
+    def test_replace_refuses_to_move_a_picture_that_sits_elsewhere(self):
+        add_ref(self.store, "hero", "hero", self.pic("sheet.png", b"one"), "identity", "front")
+        with self.assertRaisesRegex(ValueError, "place it instead"):
+            add_ref(self.store, "hero", "hero", self.pic("sheet.png", b"two"), replace=True)
+        self.assertEqual((self.game.content / "subjects/hero/hero/pool/sheet.png").read_bytes(), b"one")
+        self.assertFalse((self.game.content / "subjects/hero/hero/pool/sheet-2.png").exists())
+
     def test_add_refuses_what_is_not_a_picture(self):
         with self.assertRaisesRegex(ValueError, "references are pictures"):
             add_ref(self.store, "hero", "hero", self.pic("notes.txt"))
@@ -279,6 +297,16 @@ class Cli(RefsBase):
         self.assertEqual(code, 0, out)
         self.assertEqual(self.pool(), [])
 
+    def test_replace_from_the_command_line_overwrites_the_named_file(self):
+        first = self.pic("sheet.png", b"one")
+        self.assertEqual(run("data", "refs-add", "--game", str(self.root), "hero/hero", str(first))[0], 0)
+        code, out = run("data", "refs-add", "--game", str(self.root), "hero/hero",
+                        str(self.pic("sheet.png", b"two")), "--replace")
+        self.assertEqual(code, 0, out)
+        self.assertIn("replaced subjects/hero/hero/pool/sheet.png", out)
+        self.assertNotIn("sheet-2", out)
+        self.assertEqual((self.game.content / "subjects/hero/hero/pool/sheet.png").read_bytes(), b"two")
+
     def test_a_refusal_prints_plain_words_and_exits_1(self):
         code, out = run("data", "refs-add", "--game", str(self.root), "hero/hero",
                         str(self.outside / "gone.png"))
@@ -318,6 +346,16 @@ class Mcp(RefsBase):
         self.assertEqual(doc["refs"]["sample"], "subjects/hero/hero/pool/sheet.png")
         doc = self.call("refs_remove", {"type": "hero", "id": "hero", "name": "sheet.png"}, write=True)
         self.assertEqual(doc["refs"]["pool"], [])
+
+    def test_replace_overwrites_through_the_tool(self):
+        self.call("refs_add", {"type": "hero", "id": "hero",
+                               "file": str(self.pic("sheet.png", b"one"))}, write=True)
+        doc = self.call("refs_add", {"type": "hero", "id": "hero",
+                                     "file": str(self.pic("sheet.png", b"two")),
+                                     "replace": True}, write=True)
+        self.assertEqual([e["path"] for e in doc["refs"]["pool"]],
+                         ["subjects/hero/hero/pool/sheet.png"])
+        self.assertEqual((self.game.content / "subjects/hero/hero/pool/sheet.png").read_bytes(), b"two")
 
 
 class Studio(RefsBase):

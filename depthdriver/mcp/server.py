@@ -463,12 +463,13 @@ def _data_tools() -> list[_Tool]:
               _args("id", id=_str("the ingested video's id"),
                     by=_opt(_str("who is running the step"))),
               _h_video_screen_text),
-        _Tool("refs_add", "Add a picture to a subject's reference pool: a path on this machine, copied into the subject's pool folder unless it already lives in the subject's folder; placed in a family slot when family and slot say so, else loose. Needs --write. Not for moving a picture already in the pool, use refs_place.",
+        _Tool("refs_add", "Add a picture to a subject's reference pool: a path on this machine, copied into the subject's pool folder unless it already lives in the subject's folder; placed in a family slot when family and slot say so, else loose. A different picture with the same file name is filed beside the one already there, unless replace is set, which writes the new bytes over that file. Needs --write. Not for moving a picture already in the pool, use refs_place.",
               _args("type", "id", "file", type=_str("the subject type"), id=_str("the subject id"),
                     file=_str("the picture's path on this machine"),
                     family=_opt(_str("the reference family, for example identity (with slot)")),
                     slot=_opt(_str("the slot in the family, for example front")),
                     source=_opt(_str("where the picture came from: provided, generated, kept or external (default provided)")),
+                    replace=_opt(_bool("write the new bytes over the pool file of the same name; otherwise a different picture with that name is filed beside it")),
                     by=_opt(_str("who wrote it"))),
               _h_refs_add),
         _Tool("refs_place", "Move one pool picture into a family slot, or back into the loose pool (no family). The picture is named by its record path or its file name. Needs --write. Not for adding a new picture, use refs_add.",
@@ -666,7 +667,8 @@ def _h_refs_add(server: "Server", args: dict) -> dict:
     return add_ref(server.backend.store, args["type"], args["id"], args["file"],
                    family=args.get("family"), slot=args.get("slot"),
                    source_kind=args.get("source") or "provided",
-                   by=args.get("by") or server.by)
+                   by=args.get("by") or server.by,
+                   replace=bool(args.get("replace")))
 
 
 def _h_refs_place(server: "Server", args: dict) -> dict:
