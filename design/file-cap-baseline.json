@@ -417,6 +417,10 @@
     "bytes": 16667
   },
   {
+    "path": "tools/mcp_doc.py",
+    "bytes": 12354
+  },
+  {
     "path": "tools/meshset/construct.py",
     "bytes": 10045
   },
