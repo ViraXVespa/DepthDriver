@@ -386,7 +386,7 @@
   },
   {
     "path": "depthdriver/video_ingest.py",
-    "bytes": 28771
+    "bytes": 31131
   },
   {
     "path": "tools/affected_tests.py",
