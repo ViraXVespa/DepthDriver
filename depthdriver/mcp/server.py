@@ -37,6 +37,11 @@ from depthdriver.data import (add_link, add_pair_record, add_ref, add_ref_rule,
                               set_many, subject_fills, subject_ref_rules, tag_pool,
                               type_ref_rules, update_link, upload_lore,
                               workflow_ref_declaration, write_data_export)
+from depthdriver.data.voice import (add_voice_ref_rule, build_subject_profile,
+                                    confirm_subject_profile, profile_view,
+                                    recast_subject_voice, remove_voice_ref_rule,
+                                    seat_voice_ref, subject_voice_rules,
+                                    voice_rule_feed, voice_rule_words, voice_view)
 from depthdriver.data.progression import load_progression
 from depthdriver.imaging import NeedsOpenCV, NeedsTesseract
 from depthdriver.imaging.cli import TOOLS as IMG_TOOLS
@@ -616,6 +621,45 @@ def _data_tools() -> list[_Tool]:
                     reason=_str("why the fill is wrong, in the user's words"),
                     by=_opt(_str("who wrote it"))),
               _h_refs_fill_reject),
+        _Tool("voice", "A subject's voice block: its voice references with their citations and seats — current, superseded (history, never fed), and the current ones predating a design change — its voice Situations, its voice design changes, and its voice profile (proposed or confirmed, with its history) without the centroid vector. Read-only. Not for the reference pool, use refs; not for an audio record itself, use audio_source; not for changing the voice, use voice_add, voice_profile, voice_confirm or voice_recast.",
+              _args("type", "id", type=_str("the subject type"), id=_str("the subject id")),
+              lambda s, a: voice_view(s.backend.store, a["type"], a["id"])),
+        _Tool("voice_add", "Seat one voice reference on a subject: a span of ingested audio cited as audio-id@MM:SS-MM:SS, placed in a family slot (enrolment, performance or reference) or loose with neither. The citation is judged against the audio's record — the record must be in the store and the span inside it. Seating into an occupied slot supersedes its current entry (kept as history, never fed); superseding an enrolment reference is a voice design change — the other current references are stamped as predating it and a confirmed profile drops back to proposed. Seating a reference already in the block moves it to the named seat; a superseded reference seated again is current again. Needs --write. Not for adding a picture, use refs_add; not for ingesting audio, use audio_ingest.",
+              _args("type", "id", "citation", type=_str("the subject type"), id=_str("the subject id"),
+                    citation=_str("the span cited, as audio-id@MM:SS-MM:SS"),
+                    family=_opt(_str("the voice family, for example enrolment (with slot)")),
+                    slot=_opt(_str("the slot in the family, for example anchor")),
+                    source=_opt(_str("where the reference came from: provided, generated, kept or external (default provided)")),
+                    provenance=_opt(_str("where this reference came from, in words, recorded on the entry")),
+                    by=_opt(_str("who wrote it"))),
+              _h_voice_add),
+        _Tool("voice_profile", "Build a subject's voice profile from its current enrolment references and store it proposed: every enrolment span is embedded through the embedding provider the host file configures (its [embedder] command), and the profile is the centroid and scatter over them with the embedder named. Fewer than two enrolment spans, a span with too little speech, and spans embedded by different embedders are each refused by name. A profile already standing is superseded into the block's history with its stamp. The profile stands proposed until a person confirms it with voice_confirm. Needs --write. Not for scoring a take against a profile, use audio_voicecheck; not for confirming, use voice_confirm.",
+              _args("type", "id", type=_str("the subject type"), id=_str("the subject id"),
+                    by=_opt(_str("who wrote it"))),
+              _h_voice_profile),
+        _Tool("voice_confirm", "Confirm a subject's proposed voice profile: a person's word that it is the voice's enrolment anchor, the profile attribution claims may ground on. Only a proposed profile can be confirmed, and only under a name (the caller's, or the host file's [me] name) — an anonymous confirmation is refused. Needs --write. Not for building the profile, use voice_profile.",
+              _args("type", "id", type=_str("the subject type"), id=_str("the subject id"),
+                    by=_opt(_str("who is confirming"))),
+              _h_voice_confirm),
+        _Tool("voice_recast", "Record a voice design change on a subject by hand — a recast, a new synthetic voice, a new direction — with no reference moving: the change is recorded on the block, its current references are stamped as predating it, and a confirmed profile drops back to proposed, to be re-enrolled against the new voice. A subject with no voice references and no profile has no voice to recast. Needs --write. Not for seating a reference, use voice_add.",
+              _args("type", "id", "detail", type=_str("the subject type"), id=_str("the subject id"),
+                    detail=_str("what moved, in the user's words — for example 'recast: a new voice actor'"),
+                    by=_opt(_str("who wrote it"))),
+              _h_voice_recast),
+        _Tool("voice_rules", "A subject's voice Situations (selection rules): each read in words with the voice references it would feed from the subject's block right now. Not for the block itself, use voice; not for changing the rules, use voice_rule_add or voice_rule_remove.",
+              _args("type", "id", type=_str("the subject type"), id=_str("the subject id")),
+              _h_voice_rules),
+        _Tool("voice_rule_add", "Add one voice Situation to a subject: when names the run it is for (step, kind and/or workflow — at least one), use names the voice families or slots to feed, in order (enrolment, or enrolment/anchor). Every name is checked, and a refusal says in words what does not exist. Needs --write.",
+              _args("type", "id", "when", "use", type=_str("the subject type"), id=_str("the subject id"),
+                    when=_obj("the run the rule is for: {\"step\": ..., \"kind\": ..., \"workflow\": ...} — at least one"),
+                    use=_strs("the voice families or family/slot names to feed, in order"),
+                    by=_opt(_str("who wrote it"))),
+              _h_voice_rule_add),
+        _Tool("voice_rule_remove", "Take one voice Situation off a subject, by its number as voice_rules shows it (the first is 1). Needs --write.",
+              _args("type", "id", "number", type=_str("the subject type"), id=_str("the subject id"),
+                    number=_int("the rule's number, as voice_rules shows it (the first is 1)"),
+                    by=_opt(_str("who wrote it"))),
+              _h_voice_rule_remove),
         _Tool("export_data", "Regenerate the game's data export (subjects, facets, links and pair records) in the export folder. Needs --write.",
               _args(), _h_export_data),
         _Tool("export_dataset", "Build a LoRA training dataset from the game's approved pictures only: matte squares at native buckets, a caption per picture from its subject's record, and a manifest of what went in and what was left out and why. Needs --write.",
@@ -910,6 +954,76 @@ def _h_refs_fill_reject(server: "Server", args: dict) -> dict:
     server._need_write()
     return reject_fill(server.backend.store, args["type"], args["id"], args["name"],
                        args["reason"], by=args.get("by") or server.by)
+
+
+def _voice_out(doc: dict) -> dict:
+    """A saved record's voice block as the write tools answer with it:
+    the block whole, its profiles shown without their centroid vectors."""
+    block = dict(doc["voice"])
+    block["profile"] = profile_view(block.get("profile"))
+    block["profile_history"] = [profile_view(p)
+                                for p in block.get("profile_history") or []]
+    return {"voice": block}
+
+
+def _h_voice_add(server: "Server", args: dict) -> dict:
+    server._need_write()
+    doc = seat_voice_ref(server.backend.store, args["type"], args["id"],
+                         args["citation"], family=args.get("family"),
+                         slot=args.get("slot"),
+                         source_kind=args.get("source") or "provided",
+                         provenance=args.get("provenance"),
+                         by=args.get("by") or server.by)
+    return _voice_out(doc)
+
+
+def _h_voice_profile(server: "Server", args: dict) -> dict:
+    server._need_write()
+    doc = build_subject_profile(server.backend.store, args["type"], args["id"],
+                                by=args.get("by") or server.by)
+    return _voice_out(doc)
+
+
+def _h_voice_confirm(server: "Server", args: dict) -> dict:
+    server._need_write()
+    doc = confirm_subject_profile(server.backend.store, args["type"], args["id"],
+                                  by=args.get("by") or server.by)
+    return _voice_out(doc)
+
+
+def _h_voice_recast(server: "Server", args: dict) -> dict:
+    server._need_write()
+    doc = recast_subject_voice(server.backend.store, args["type"], args["id"],
+                               args["detail"], by=args.get("by") or server.by)
+    return _voice_out(doc)
+
+
+def _h_voice_rules(server: "Server", args: dict) -> dict:
+    store = server.backend.store
+    type_id, subject_id = args["type"], args["id"]
+
+    def shown(rule: dict) -> dict:
+        feed = voice_rule_feed(store, type_id, subject_id, rule)
+        return {"rule": rule, "words": voice_rule_words(store.game, type_id, rule),
+                "would_feed": [f["citation"] for f in feed["fed"]],
+                "empty": feed["empty"]}
+
+    return {"subject": [shown(r) for r in subject_voice_rules(store, type_id, subject_id)]}
+
+
+def _h_voice_rule_add(server: "Server", args: dict) -> dict:
+    server._need_write()
+    doc = add_voice_ref_rule(server.backend.store, args["type"], args["id"],
+                             {"when": args["when"], "use": args["use"]},
+                             by=args.get("by") or server.by)
+    return _voice_out(doc)
+
+
+def _h_voice_rule_remove(server: "Server", args: dict) -> dict:
+    server._need_write()
+    doc = remove_voice_ref_rule(server.backend.store, args["type"], args["id"],
+                                args["number"], by=args.get("by") or server.by)
+    return _voice_out(doc)
 
 
 def _h_export_data(server: "Server", args: dict) -> dict:

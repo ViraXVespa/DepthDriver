@@ -36,6 +36,11 @@ from depthdriver.data import (LORE_EXTS, SOURCES, add_link, add_pair_record, add
                               tag_pool, type_ref_rules,
                               update_link, upload_lore, use_words,
                               workflow_ref_declaration, write_data_export)
+from depthdriver.data.voice import (add_voice_ref_rule, build_subject_profile,
+                                    citation_of, confirm_subject_profile,
+                                    recast_subject_voice, remove_voice_ref_rule,
+                                    seat_voice_ref, subject_voice_rules,
+                                    voice_rule_feed, voice_rule_words, voice_view)
 from depthdriver.data.progression import load_progression
 from depthdriver.data.suggest import ollama_ask, suggest_tags
 
@@ -1058,6 +1063,214 @@ def cmd_refs_fill_reject(args) -> int:
     return 0
 
 
+def _show_voice(view: dict) -> None:
+    """The voice block in words: its seats, its history, its profile."""
+    counts = view["counts"]
+    print(f"{view['subject']['type']}/{view['subject']['id']}: {view['subject']['name']} — "
+          f"{counts['refs']} voice references, {counts['current']} current, "
+          f"{counts['superseded']} superseded, {counts['stale']} predating a design change")
+    for seat in view["seats"]:
+        entry = seat["entry"]
+        if entry is None:
+            print(f"  {seat['family']}/{seat['slot']}: nothing current")
+        else:
+            stale = (f" (predates the design change of {entry['predates_design']})"
+                     if entry.get("predates_design") else "")
+            print(f"  {seat['family']}/{seat['slot']}: {entry['citation']} "
+                  f"({entry.get('source', 'provided')}){stale}")
+    if view["loose"]:
+        print("  Loose (seated nowhere):")
+        for entry in view["loose"]:
+            mark = " (superseded)" if not entry["current"] else ""
+            print(f"    {entry['citation']} ({entry.get('source', 'provided')}){mark}")
+    for entry in view["refs"]:
+        if not entry["current"] and entry.get("family"):
+            sup = entry["superseded"]
+            print(f"  (superseded: {entry['citation']} — replaced by "
+                  f"{sup['replaced_by']})")
+    profile = view["profile"]
+    if profile is None:
+        print("  profile: none built")
+    else:
+        print(f"  profile: {profile['state']} — {profile['embedder']}, built from "
+              f"{profile['spread']['n_spans']} spans at {profile['built_at']}"
+              + (f", confirmed by {profile['confirmed_by']}" if profile.get("confirmed_by")
+                 else ""))
+    if view["profile_history"]:
+        print(f"  ({len(view['profile_history'])} earlier profile(s) in the history)")
+    if view["design_changes"]:
+        print("  design changes:")
+        for change in view["design_changes"]:
+            print(f"    {change['at']}: {change['detail']}")
+
+
+def cmd_voice(args) -> int:
+    try:
+        type_id, subject_id = _split(args.subject)
+        view = voice_view(_store(args), type_id, subject_id)
+    except ValueError as exc:
+        print(f"{NAME}: {exc}")
+        return 1
+    if args.json:
+        print(json.dumps(view, indent=1))
+    else:
+        _show_voice(view)
+    return 0
+
+
+def cmd_voice_add(args) -> int:
+    try:
+        type_id, subject_id = _split(args.subject)
+        store = _store(args)
+        doc = seat_voice_ref(store, type_id, subject_id, args.citation,
+                             family=args.family, slot=args.slot,
+                             source_kind=args.source, provenance=args.from_,
+                             by=args.by)
+    except ValueError as exc:
+        print(f"{NAME}: {exc}")
+        return 1
+    if args.json:
+        print(json.dumps(doc["voice"], indent=1))
+        return 0
+    from depthdriver import audio_ingest
+    audio_id, start, end = audio_ingest.parse_citation(args.citation)
+    span = audio_ingest.span_at(store.game, audio_id, start, end)
+    entry = next(e for e in doc["voice"]["refs"]
+                 if e["audio"] == audio_id
+                 and (e.get("span") or {}).get("start") == span["start"]
+                 and (e.get("span") or {}).get("end") == span["end"])
+    where = f" in {entry['family']}/{entry['slot']}" if entry.get("family") else ""
+    print(f"seated {citation_of(entry)} in {type_id}/{subject_id}'s voice block{where}")
+    return 0
+
+
+def cmd_voice_profile(args) -> int:
+    try:
+        type_id, subject_id = _split(args.subject)
+        doc = build_subject_profile(_store(args), type_id, subject_id, by=args.by)
+    except ValueError as exc:
+        print(f"{NAME}: {exc}")
+        return 1
+    if args.json:
+        print(json.dumps(doc["voice"], indent=1))
+        return 0
+    profile = doc["voice"]["profile"]
+    print(f"built {type_id}/{subject_id}'s voice profile: {profile['embedder']}, "
+          f"{profile['spread']['n_spans']} enrolment spans, state proposed — "
+          f"confirm it with voice-confirm when a person has heard it")
+    return 0
+
+
+def cmd_voice_confirm(args) -> int:
+    try:
+        type_id, subject_id = _split(args.subject)
+        doc = confirm_subject_profile(_store(args), type_id, subject_id, by=args.by)
+    except ValueError as exc:
+        print(f"{NAME}: {exc}")
+        return 1
+    if args.json:
+        print(json.dumps(doc["voice"], indent=1))
+        return 0
+    profile = doc["voice"]["profile"]
+    print(f"confirmed {type_id}/{subject_id}'s voice profile "
+          f"(by {profile['confirmed_by']})")
+    return 0
+
+
+def cmd_voice_recast(args) -> int:
+    try:
+        type_id, subject_id = _split(args.subject)
+        doc = recast_subject_voice(_store(args), type_id, subject_id, args.detail,
+                                   by=args.by)
+    except ValueError as exc:
+        print(f"{NAME}: {exc}")
+        return 1
+    if args.json:
+        print(json.dumps(doc["voice"], indent=1))
+        return 0
+    change = doc["voice"]["design_changes"][-1]
+    print(f"recorded on {type_id}/{subject_id}'s voice: {change['detail']} — its "
+          f"current references predate it, and its profile stands proposed again "
+          f"if it was confirmed")
+    return 0
+
+
+def _show_voice_rule(store, type_id, rule, feed) -> None:
+    """One voice Situation as voice-rules shows it: the sentence, then
+    the references it would feed from the subject's block right now."""
+    print(f"    {voice_rule_words(store.game, type_id, rule)}")
+    if feed["fed"]:
+        print(f"      feeds: {', '.join(f['citation'] for f in feed['fed'])}")
+    else:
+        print("      feeds: nothing right now")
+    for name in feed["empty"]:
+        print(f"      ({name} holds no current voice reference)")
+
+
+def cmd_voice_rules(args) -> int:
+    try:
+        type_id, subject_id = _split(args.subject)
+        store = _store(args)
+        own = subject_voice_rules(store, type_id, subject_id)
+    except ValueError as exc:
+        print(f"{NAME}: {exc}")
+        return 1
+    if args.json:
+        print(json.dumps({"subject": own}, indent=1))
+        return 0
+    print(f"{type_id}/{subject_id}'s voice Situations (selection rules):")
+    if own:
+        for i, rule in enumerate(own, 1):
+            print(f"  {i}.")
+            _show_voice_rule(store, type_id, rule,
+                             voice_rule_feed(store, type_id, subject_id, rule))
+    else:
+        print("  none of its own")
+    return 0
+
+
+def cmd_voice_rule_add(args) -> int:
+    when = {}
+    if args.step:
+        when["step"] = args.step
+    if args.kind:
+        when["kind"] = args.kind
+    if args.workflow:
+        when["workflow"] = args.workflow
+    rule = {"when": when, "use": [n.strip() for n in args.use.split(",") if n.strip()]}
+    try:
+        type_id, subject_id = _split(args.subject)
+        store = _store(args)
+        doc = add_voice_ref_rule(store, type_id, subject_id, rule, by=args.by)
+    except ValueError as exc:
+        print(f"{NAME}: {exc}")
+        return 1
+    if args.json:
+        print(json.dumps(doc["voice"], indent=1))
+        return 0
+    print(f"added to {type_id}/{subject_id}'s voice Situations: "
+          f"{voice_rule_words(store.game, type_id, doc['voice']['ref_rules'][-1])}")
+    return 0
+
+
+def cmd_voice_rule_remove(args) -> int:
+    try:
+        type_id, subject_id = _split(args.subject)
+        store = _store(args)
+        before = subject_voice_rules(store, type_id, subject_id)
+        doc = remove_voice_ref_rule(store, type_id, subject_id, args.number, by=args.by)
+    except ValueError as exc:
+        print(f"{NAME}: {exc}")
+        return 1
+    if args.json:
+        print(json.dumps(doc["voice"], indent=1))
+        return 0
+    gone = before[args.number - 1]
+    print(f"removed from {type_id}/{subject_id}'s voice Situations: "
+          f"{voice_rule_words(store.game, type_id, gone)}")
+    return 0
+
+
 def cmd_tags(args) -> int:
     try:
         type_id, subject_id = _split(args.subject)
@@ -1558,6 +1771,63 @@ def add_parser(sub) -> None:
     rfr.add_argument("--by", help="who wrote it (default: [me] name in the host file)")
     rfr.add_argument("--json", action="store_true", help="print the record's refs")
     rfr.set_defaults(fn=cmd_refs_fill_reject)
+    v = d.add_parser("voice", help="show a subject's voice block: its references and their seats, the references predating a design change, its Situations, and its voice profile")
+    v.add_argument("subject", help="the subject, as type/id")
+    v.add_argument("--game", default=argparse.SUPPRESS)
+    v.add_argument("--json", action="store_true", help="print the voice view as JSON")
+    v.set_defaults(fn=cmd_voice)
+    va = d.add_parser("voice-add", help="seat one voice reference on a subject: a span of ingested audio cited as audio-id@MM:SS-MM:SS, in a family slot (enrolment, performance or reference) or loose; seating into an occupied slot supersedes its current entry, and superseding an enrolment reference is a voice design change")
+    va.add_argument("subject", help="the subject, as type/id")
+    va.add_argument("citation", help="the span cited, as audio-id@MM:SS-MM:SS")
+    va.add_argument("--family", help="the voice family (with --slot): enrolment, performance or reference")
+    va.add_argument("--slot", help="the slot in the family, a name like anchor")
+    va.add_argument("--source", default="provided", help="where the reference came from: provided, generated, kept or external (default provided)")
+    va.add_argument("--from", dest="from_", help="where this reference came from, in words, recorded on the entry")
+    va.add_argument("--game", default=argparse.SUPPRESS)
+    va.add_argument("--by", help="who wrote it (default: [me] name in the host file)")
+    va.add_argument("--json", action="store_true", help="print the record's voice block")
+    va.set_defaults(fn=cmd_voice_add)
+    vp = d.add_parser("voice-profile", help="build a subject's voice profile from its current enrolment references (through the host file's [embedder] provider) and store it proposed, superseding any profile standing into the block's history")
+    vp.add_argument("subject", help="the subject, as type/id")
+    vp.add_argument("--game", default=argparse.SUPPRESS)
+    vp.add_argument("--by", help="who wrote it (default: [me] name in the host file)")
+    vp.add_argument("--json", action="store_true", help="print the record's voice block")
+    vp.set_defaults(fn=cmd_voice_profile)
+    vc = d.add_parser("voice-confirm", help="confirm a subject's proposed voice profile: a person's word that it is the voice's enrolment anchor")
+    vc.add_argument("subject", help="the subject, as type/id")
+    vc.add_argument("--game", default=argparse.SUPPRESS)
+    vc.add_argument("--by", help="who is confirming (default: [me] name in the host file)")
+    vc.add_argument("--json", action="store_true", help="print the record's voice block")
+    vc.set_defaults(fn=cmd_voice_confirm)
+    vr = d.add_parser("voice-recast", help="record a voice design change on a subject by hand — a recast, a new synthetic voice, a new direction: its current references are stamped as predating it and a confirmed profile drops back to proposed")
+    vr.add_argument("subject", help="the subject, as type/id")
+    vr.add_argument("detail", help="what moved, in your words — for example 'recast: a new voice actor'")
+    vr.add_argument("--game", default=argparse.SUPPRESS)
+    vr.add_argument("--by", help="who wrote it (default: [me] name in the host file)")
+    vr.add_argument("--json", action="store_true", help="print the record's voice block")
+    vr.set_defaults(fn=cmd_voice_recast)
+    vrl = d.add_parser("voice-rules", help="show a subject's voice Situations (selection rules), each in words, with the references it would feed from the subject's voice block right now")
+    vrl.add_argument("subject", help="the subject, as type/id")
+    vrl.add_argument("--game", default=argparse.SUPPRESS)
+    vrl.add_argument("--json", action="store_true", help="print the rules as JSON")
+    vrl.set_defaults(fn=cmd_voice_rules)
+    vra = d.add_parser("voice-rule-add", help="add one voice Situation to a subject: when the run matches, it is fed the named voice families or slots (comma-separated, in order)")
+    vra.add_argument("subject", help="the subject, as type/id")
+    vra.add_argument("--step", help="only for runs of this step of the subject's type")
+    vra.add_argument("--kind", help="only for runs of this kind (a workflow kind)")
+    vra.add_argument("--workflow", help="only for runs using this workflow")
+    vra.add_argument("--use", required=True, help="the voice families or slots to feed, comma-separated, like enrolment or enrolment/anchor,performance")
+    vra.add_argument("--game", default=argparse.SUPPRESS)
+    vra.add_argument("--by", help="who wrote it (default: [me] name in the host file)")
+    vra.add_argument("--json", action="store_true", help="print the record's voice block")
+    vra.set_defaults(fn=cmd_voice_rule_add)
+    vrr = d.add_parser("voice-rule-remove", help="take one voice Situation off a subject, by the number voice-rules shows")
+    vrr.add_argument("subject", help="the subject, as type/id")
+    vrr.add_argument("number", type=int, help="the Situation's number in voice-rules (the first is 1)")
+    vrr.add_argument("--game", default=argparse.SUPPRESS)
+    vrr.add_argument("--by", help="who wrote it (default: [me] name in the host file)")
+    vrr.add_argument("--json", action="store_true", help="print the record's voice block")
+    vrr.set_defaults(fn=cmd_voice_rule_remove)
     fl = d.add_parser("flags", help="show the game's progression flags (definitions in depthdriver/progression.yaml; which are set is the game's save state)")
     fl.add_argument("--game", default=argparse.SUPPRESS)
     fl.add_argument("--json", action="store_true")
