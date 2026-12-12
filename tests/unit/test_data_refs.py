@@ -9,6 +9,7 @@ import unittest
 from pathlib import Path
 
 from depthdriver.config.load import load_game
+from depthdriver.data.refs import SOURCES
 from depthdriver.core.check import run_check
 from depthdriver.core.store import Layout, Store
 from depthdriver.data import (add_ref, add_ref_rule, all_associations, assemble_refs,
@@ -22,7 +23,7 @@ from depthdriver.data import (add_ref, add_ref_rule, all_associations, assemble_
                               subject_ref_rules, type_ref_rules, validate_family,
                               validate_ref_declaration, validate_rule,
                               workflow_ref_declaration)
-from tests.helpers import cleanup, fresh_game
+from tests.helpers import REPO, cleanup, fresh_game
 
 PIC = b"a picture, honestly"
 
@@ -103,6 +104,16 @@ class Families(RefsBase):
 
 
 class Verbs(RefsBase):
+    def test_external_source_records_art_made_outside(self):
+        """Issue #1216: art made by a generator outside DepthDriver has
+        its own source value, and the subject schema lists the same set."""
+        import json
+        doc = add_ref(self.store, "hero", "hero", self.pic("sheet.png"), source_kind="external")
+        self.assertEqual(doc["refs"]["pool"][0]["source"], "external")
+        schema = json.loads((REPO / "schemas" / "subject.schema.json").read_text(encoding="utf-8"))
+        enum = schema["properties"]["refs"]["properties"]["pool"]["items"]["properties"]["source"]["enum"]
+        self.assertEqual(enum, list(SOURCES))
+
     def test_add_copies_the_picture_into_the_pool_folder(self):
         doc = add_ref(self.store, "hero", "hero", self.pic("sheet.png"))
         entry = doc["refs"]["pool"][0]

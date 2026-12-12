@@ -3,7 +3,7 @@
 The pool is the pictures a subject owns as references, kept as data on the
 record (`refs.pool`): each entry names a file (a path relative to the
 game's content folder), the family and slot it sits in when it is placed,
-and where it came from (`provided`, `generated`, `kept`). An entry with no
+and where it came from (`provided`, `generated`, `kept`, `external`). An entry with no
 family and slot is loose — in the pool, unplanned.
 
 The tree is planned, not stored: reference families (`dd.ref-families/1`)
@@ -65,7 +65,7 @@ FAMILIES_FILE = "ref-families.yaml"
 POOL_DIR = "pool"
 FILLS_DIR = "refs"
 PIC_EXTS = {".png", ".jpg", ".jpeg", ".webp"}
-SOURCES = ("provided", "generated", "kept")
+SOURCES = ("provided", "generated", "kept", "external")
 FILL_STATES = ("proposed", "approved", "rejected", "failed", "unjudged")
 
 
