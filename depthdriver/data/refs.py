@@ -614,6 +614,19 @@ def _seat(doc: dict, entry: dict, by: str | None) -> list[dict]:
     return out
 
 
+def _seat_and_note(doc: dict, entry: dict, family: str | None, slot: str | None,
+                   by: str | None) -> list[dict]:
+    """Seat an entry and note the design change when the seating retires
+    an identity picture: the seat-and-note every seating verb shares.
+    Returns the entries superseded, the way `_seat` does."""
+    displaced = _seat(doc, entry, by)
+    if family == "identity" and displaced:
+        note_design_change(doc, "refs",
+                           f"the identity/{slot} reference was superseded",
+                           by, cause=entry)
+    return displaced
+
+
 def note_design_change(doc: dict, what: str, detail: str, by: str | None = None,
                        cause: dict | None = None) -> dict:
     """Record a design change on a record being written (the caller saves).
@@ -1844,11 +1857,7 @@ def add_ref(store: Store, type_id: str, subject_id: str, source,
                     entry.pop("superseded", None)
                     displaced = []
                 else:
-                    displaced = _seat(doc, entry, by)
-                if family == "identity" and displaced:
-                    note_design_change(doc, "refs",
-                                       f"the identity/{slot} reference was superseded",
-                                       by, cause=entry)
+                    displaced = _seat_and_note(doc, entry, family, slot, by)
                 _sign(doc, by)
                 return store.save(doc, propagate=False)
             where = (f"in {entry['family']}/{entry['slot']}" if entry.get("family")
@@ -1865,11 +1874,7 @@ def add_ref(store: Store, type_id: str, subject_id: str, source,
         entry["slot"] = slot
     refs["pool"].append(entry)
     if family is not None:
-        displaced = _seat(doc, entry, by)
-        if family == "identity" and displaced:
-            note_design_change(doc, "refs",
-                               f"the identity/{slot} reference was superseded",
-                               by, cause=entry)
+        _seat_and_note(doc, entry, family, slot, by)
     _sign(doc, by)
     return store.save(doc, propagate=False)
 
@@ -1897,11 +1902,7 @@ def place_ref(store: Store, type_id: str, subject_id: str, name: str,
     else:
         entry["family"] = family
         entry["slot"] = slot
-        displaced = _seat(doc, entry, by)
-        if family == "identity" and displaced:
-            note_design_change(doc, "refs",
-                               f"the identity/{slot} reference was superseded",
-                               by, cause=entry)
+        _seat_and_note(doc, entry, family, slot, by)
     _sign(doc, by)
     return store.save(doc, propagate=False)
 
@@ -2019,11 +2020,7 @@ def seed_ref(store: Store, type_id: str, subject_id: str, name: str,
         _check_placement(store.game, type_id, "identity", slot)
         entry["family"] = "identity"
         entry["slot"] = slot
-        displaced = _seat(doc, entry, by)
-        if displaced:
-            note_design_change(doc, "refs",
-                               f"the identity/{slot} reference was superseded",
-                               by, cause=entry)
+        _seat_and_note(doc, entry, "identity", slot, by)
     _sign(doc, by)
     return store.save(doc, propagate=False)
 
@@ -2616,11 +2613,7 @@ def approve_fill(store: Store, type_id: str, subject_id: str, name: str,
     if fill.get("from"):
         entry["from"] = fill["from"]
     _refs_of(doc)["pool"].append(entry)
-    displaced = _seat(doc, entry, by)
-    if fill["family"] == "identity" and displaced:
-        note_design_change(doc, "refs",
-                           f"the identity/{fill['slot']} reference was superseded",
-                           by, cause=entry)
+    _seat_and_note(doc, entry, fill["family"], fill["slot"], by)
     fill["state"] = "approved"
     _sign(doc, by)
     return store.save(doc, propagate=False)

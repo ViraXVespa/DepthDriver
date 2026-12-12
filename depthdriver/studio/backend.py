@@ -27,10 +27,7 @@ from depthdriver.core.jobs import Cancelled, Job
 from depthdriver.core.backends import db_path_for
 from depthdriver.core.status import Status, now_minute
 from depthdriver.core.store import Layout, Store, now
-from depthdriver.data import LORE_EXTS, MAX_LORE_BYTES, linked_flags, load_relations, project_record
 from depthdriver.data.suggest import ollama_ask, suggest_tags as data_suggest_tags
-from depthdriver.data import graph as data_graph
-from depthdriver.data import upload_lore as data_upload_lore
 from depthdriver.data import add_ref as data_add_ref
 from depthdriver.data import place_ref as data_place_ref
 from depthdriver.data import ref_tree
@@ -39,10 +36,14 @@ from depthdriver.data import seed_ref as data_seed_ref
 from depthdriver.studio import hardware as studio_hardware
 from depthdriver.studio.benchmarks import BenchmarksMixin
 from depthdriver.studio.feedback import FeedbackMixin
+from depthdriver.studio.recipes import RecipesMixin
+from depthdriver.studio.scenarios import ScenariosMixin
+from depthdriver.studio.subjects import SubjectsMixin
+from depthdriver.studio.marks import MarksMixin
+from depthdriver.studio.steps import StepsMixin
 from depthdriver.studio import ref_families as studio_ref_families
 from depthdriver.studio import ref_fills as studio_ref_fills
 from depthdriver.studio import ref_rules as studio_ref_rules
-from depthdriver.studio.run_refs import run_refs
 from depthdriver.style import packs as packs_mod
 
 UI_KEY = "studio"
@@ -116,9 +117,6 @@ VIDEO_EXT = {".mp4", ".webm", ".mov"}
 MAX_UPLOAD = 25 * 1024 * 1024
 SETTING_KEYS = catalog.setting_keys()
 FLOAT_SETTING_KEYS = frozenset(f["name"] for f in catalog.adjust_fields() if f.get("float"))
-# What one workflow kind makes, in the words the Verify screen uses (the one
-# map lives with the catalog; the studio borrows it from there).
-KIND_WORDS = catalog.KIND_WORDS
 POST_HOSTS = {"x.com", "www.x.com", "twitter.com", "www.twitter.com", "mobile.twitter.com"}
 VIEWS = ("front", "side", "back", "other")
 TOKEN_VIEWS = {"front": "front", "side": "side", "left": "side", "right": "side", "back": "back"}
@@ -247,24 +245,6 @@ def patch_workflow_prompt(ui: dict, plan: dict) -> bool:
     return True
 
 
-def finish_message(row: dict) -> str:
-    lack = ", ".join(row.get("finish_missing") or [])
-    word = row.get("media_word") or "pictures"
-    return {
-        "pending": f"Some {word} on {row['label']} still need your OK.",
-        "rejected": f"Regenerate or hide the rejected {word} first.",
-        "fields": f"Fill in: {lack}.",
-        "empty": "Fill something in first.",
-        "no_approved": "Approve at least one picture first.",
-        "no_mesh": "Approve the 3D model first.",
-        "no_clips": f"Approve an animation for: {lack}.",
-        "no_panels": f"Approve a picture for: {lack}.",
-        "no_slot_place": f"Fill in the slot placement (slot x and slot y) for: {lack}.",
-        "no_slot_layers": f"Approve the behind picture and the mask for the slot panel: {lack}.",
-        "no_views": f"Approve a picture for the view(s): {lack}.",
-    }.get(row.get("finish_blocker") or "", "Not ready yet.")
-
-
 class ApiError(Exception):
     def __init__(self, status: int, message: str, **extra: object) -> None:
         super().__init__(message)
@@ -299,7 +279,7 @@ def commands(game: Game) -> dict[str, dict]:
     return out
 
 
-class Backend(BenchmarksMixin, FeedbackMixin):
+class Backend(BenchmarksMixin, FeedbackMixin, RecipesMixin, ScenariosMixin, SubjectsMixin, MarksMixin, StepsMixin):
     simulated = False
 
     def __init__(self, game: Game) -> None:
@@ -493,156 +473,6 @@ class Backend(BenchmarksMixin, FeedbackMixin):
         update_host(host_path(), {("me", "name"): name})
         self.host = load_host()
         return {"me": who(self.host)}
-
-    # ---- marks and the Build list -------------------------------------------------
-    def marks(self) -> dict:
-        try:
-            return self.status.load()
-        except ValueError as exc:
-            raise ApiError(500, f"The marks are damaged: {exc}") from None
-
-    def set_mark(self, body: dict) -> dict:
-        scope, key = str(body.get("scope") or ""), str(body.get("key") or "")
-        state = body.get("state") or None
-        try:
-            row = self.status.mark(scope, key, state=state, note=body.get("note"), by=(body.get("by") or who()))
-        except ValueError as exc:
-            raise ApiError(400, str(exc)) from None
-        self.write_build()
-        return {"scope": scope, "key": key, "row": row, "marks": self.marks()}
-
-    def delete_note(self, body: dict) -> dict:
-        scope, key = str(body.get("scope") or ""), str(body.get("key") or "")
-        try:
-            row = self.status.delete_note(scope, key, int(body.get("index", -1)))
-        except (TypeError, ValueError) as exc:
-            raise ApiError(400, str(exc)) from None
-        self.write_build()
-        return {"scope": scope, "key": key, "row": row, "marks": self.marks()}
-
-    def build_text(self) -> str:
-        return buildlist.game_markdown(self.game, self.marks())
-
-    def write_build(self) -> bool:
-        """Keep BUILD.md in step with the marks (the practice store writes its own copy under _sim)."""
-        return buildlist.write_if_changed(self.layout.build, self.build_text())
-
-    def build(self) -> dict:
-        marks = self.marks()
-        text = buildlist.game_markdown(self.game, marks)
-        on_disk = self.layout.build.read_text(encoding="utf-8") if self.layout.build.is_file() else None
-        return {"path": self.rel(self.layout.build), "markdown": text, "current": on_disk == text,
-                "marks": marks, **buildlist.game_rows(self.game, marks)}
-
-    def verify(self) -> dict:
-        """Pending checks for the Verify screen: saved workflows and this game's step actions nobody has
-        marked Working or Broken yet, each in plain words (what it is, what to do, what to look for).
-        Each row carries a `group` (the setup kind for workflows, the type and step for actions,
-        "Step kinds" for kinds) so the screen can fold the long list into sections.
-        `checked` counts the ones already marked, so the screen can say "X of Y marked".
-        A workflow whose file is missing is not a check to run — there is nothing to run —
-        but it is still counted in its group's total and named in `missing`, so the totals
-        never claim a group fully marked while one of its setups is absent.
-        `plan` holds the repo plan items waiting for someone with the hardware to confirm (status
-        pending-verification in design/roadmap.yaml): the studio cannot mark those, they are confirmed by updating
-        the plan, so they carry no mark buttons — only the words. Today that list is empty.
-        `groups` carries each group's own marked/total for the screen's group summaries, counted
-        here over the same sets the rows come from, and each pending row carries a `note`: the one
-        special thing about it (a setup's LoRA note, an action's not-set-up note), or empty."""
-        marks = self.marks()
-        wf_marks, act_marks = marks.get("workflows", {}), marks.get("actions", {})
-        pending, missing, checked = [], [], 0
-        group_counts: dict = {}
-
-        def count(group: str, marked: bool) -> None:
-            g = group_counts.setdefault(group, {"marked": 0, "total": 0})
-            g["total"] += 1
-            if marked:
-                g["marked"] += 1
-
-        for w in catalog.workflows():
-            group = KIND_WORDS.get(w["kind"], w["kind"])
-            state = (wf_marks.get(w["id"]) or {}).get("state")
-            if state in ("working", "broken"):
-                checked += 1
-                count(group, True)
-                continue
-            if catalog.workflow_file_state(w) == "missing":
-                count(group, False)
-                missing.append({"scope": "workflows", "key": w["id"], "kind": "workflow", "title": w["label"],
-                                "group": group,
-                                "about": "This setup has no saved workflow file, so there is nothing to run yet.",
-                                "how": "Save the setup's workflow file, and it becomes a check to run here."})
-                continue
-            note = ("It takes a LoRA from the style lock, so run it with a LoRA the lock names "
-                    "and check the look carries." if "DD:lora" in (w.get("inputs") or []) else "")
-            count(group, False)
-            pending.append({"scope": "workflows", "key": w["id"], "kind": "workflow", "title": w["label"],
-                            "group": group,
-                            "about": "",
-                            "specs": (w.get("models") or {}).get("plain") or "",
-                            "note": note,
-                            "how": f"Run a step that uses {w['label']} once, look at what it makes, then say if it worked."
-                            + (f" {note}" if note else "")})
-        acts = catalog.actions()
-        for t in self.game.type_ids():
-            for st in flow.plan(self.game, t):
-                where = f"{self.game.types[t]['label']} > {st['label']}"
-                for a in st["actions"]:
-                    key = f"{t}/{st['id']}/{a}"
-                    state = (act_marks.get(key) or {}).get("state")
-                    if state in ("working", "broken"):
-                        checked += 1
-                        count(where, True)
-                        continue
-                    spec = acts.get(a) or {}
-                    if not spec.get("wired"):
-                        base = ("Not set up yet in real mode, so it cannot be confirmed there. "
-                                "In practice mode it runs with made-up results")
-                        note = base + "."
-                        how = base + ": run it from the step and check the result looks right."
-                    elif spec.get("inputs"):
-                        note = ""
-                        how = f"Run it from the step ({spec['inputs']}) and check the result looks right."
-                    else:
-                        note = ""
-                        how = "Run it from the step and check the result looks right."
-                    count(where, False)
-                    pending.append({"scope": "actions", "key": key, "kind": "action", "group": where,
-                                    "title": f"{spec.get('label', a)} on {where}",
-                                    "about": spec.get("about", ""), "note": note, "how": how})
-        kind_marks = marks.get("kinds", {})
-        all_kinds = chain.kinds()
-        used, places = {}, {}
-        for t in self.game.type_ids():
-            for st in flow.plan(self.game, t):
-                where = f"{self.game.types[t]['label']} > {st['label']}"
-                for a in st["actions"]:
-                    kind = chain.kind_of(a)
-                    used.setdefault(kind, all_kinds[kind])
-                    if where not in places.setdefault(kind, []):
-                        places[kind].append(where)
-        for kind, spec in sorted(used.items()):
-            state = (kind_marks.get(kind) or {}).get("state")
-            if state in ("working", "broken"):
-                checked += 1
-                count("Step kinds", True)
-                continue
-            named = places.get(kind, [])
-            about = "Used on " + ", ".join(named[:3]) + (f" and {len(named) - 3} more" if len(named) > 3 else "")
-            count("Step kinds", False)
-            pending.append({"scope": "kinds", "key": kind, "kind": "kind", "group": "Step kinds",
-                            "title": spec["label"],
-                            "about": about, "note": "",
-                            "how": f"Run a step that uses {spec['label']} once, look at what it makes, then say if it worked."})
-        plan = [{"key": i["id"], "title": i["title"], "about": i["want"],
-                 "how": "Needs the real hardware to run or confirm. Confirm it by updating the plan in the repo."}
-                for i in roadmap.open_items() if i["status"] == "pending-verification"]
-        return {"checked": checked, "pending": pending, "missing": missing,
-                "total": checked + len(pending) + len(missing), "plan": plan,
-                "groups": group_counts,
-                "notProven": not_proven(VERIFY_NOT_PROVEN),
-                "new_reports": self.feedback_new_count()}
 
     # ---- smoke ------------------------------------------------------------------
     def _smoke_doc(self) -> dict:
@@ -1227,440 +1057,6 @@ class Backend(BenchmarksMixin, FeedbackMixin):
     def hardware_download(self, body: dict) -> dict:
         return studio_hardware.hardware_download(self, body)
 
-    # ---- recipes (the Build page's "open the recipe" door, §7.7.4) ------------
-
-    def _recipe_source(self, type_id: str, step: str) -> Path | None:
-        """The file a recipe read comes from, or None when the step has none.
-        Real mode reads the game's own recipe file; practice mode reads its
-        own saved copy first and falls back to the game's file."""
-        from depthdriver.config.load import recipe_file
-
-        real = recipe_file(self.game, type_id, step)
-        if self.simulated:
-            mine = self._practice_recipe_file(type_id, step)
-            if mine.is_file():
-                return mine
-        return real if real.is_file() else None
-
-    def _practice_recipe_file(self, type_id: str, step: str) -> Path:
-        """Practice mode's own recipe copies, under the practice store root —
-        a practice save never touches the game's real recipe files (the
-        _set_practice_model pattern)."""
-        return self.layout.subjects.parent / "recipes" / type_id / f"{step}.yaml"
-
-    def recipe(self, type_id: str, step: str) -> dict:
-        """One step's default recipe, for the viewer/editor sheet: the file's
-        contents in plain words (the words, the model pick, the counts of the
-        parts the sheet does not edit), the raw YAML the editor works on, and
-        the step's action labels — a missing recipe's sheet says what the
-        step's actions would fill it with. A step or type the game does not
-        have is a 404 in words."""
-        from depthdriver import yamlio
-        from depthdriver.config.load import recipe_file
-
-        if type_id not in self.game.types:
-            raise ApiError(404, f"This game has no type {type_id!r}.")
-        if step not in self.game.steps(type_id):
-            raise ApiError(404, f"{type_id} has no step {step!r}.")
-        spec = self.game.step_spec(type_id, step)
-        actions = [{"id": a, "label": (self.commands.get(a) or {}).get("label") or a}
-                   for a in spec.get("actions") or []]
-        source = self._recipe_source(type_id, step)
-        out: dict = {"type": type_id, "step": step,
-                     "type_label": self.game.types[type_id]["label"],
-                     "step_label": flow.label(self.game, type_id, step),
-                     "path": self.rel(recipe_file(self.game, type_id, step)),
-                     "actions": actions, "exists": source is not None,
-                     "simulated": self.simulated}
-        if source is None:
-            return out
-        try:
-            doc = yamlio.load(source)
-            text = source.read_text(encoding="utf-8")
-        except Exception as exc:  # a damaged file is read as words, not a crash
-            raise ApiError(500, f"The recipe file cannot be read: {exc}") from None
-        if not isinstance(doc, dict):
-            raise ApiError(500, "The recipe file is not a recipe: it does not hold a set of named settings.")
-        out.update({"text": text, "prompt": doc.get("prompt") or "",
-                    "negative": doc.get("negative") or "",
-                    "role": doc.get("role"), "model": doc.get("model"),
-                    "ops": len(doc.get("ops") or []),
-                    "views": sorted((doc.get("views") or {}).keys()),
-                    "prepare": len(doc.get("prepare") or []),
-                    "sheet": bool(doc.get("sheet"))})
-        return out
-
-    def save_recipe(self, type_id: str, step: str, body: dict) -> dict:
-        """Save one recipe from the editor: the YAML text the sheet sends is
-        parsed and written through the generation backend's recipe loading
-        (config.load.save_recipe — the recipe schema plus the ops-chain
-        checks). A recipe that would not load is refused with the reasons in
-        words and the file is left exactly as it was."""
-        import yaml
-
-        from depthdriver import yamlio
-        from depthdriver.config.load import save_recipe as write_recipe
-
-        text = body.get("text")
-        if not isinstance(text, str) or not text.strip():
-            raise ApiError(400, "The recipe is empty — there is nothing to save.")
-        try:
-            doc = yaml.safe_load(text)
-        except yaml.YAMLError as exc:
-            raise ApiError(400, f"The recipe cannot be saved: the YAML does not parse — {exc}") from None
-        target = self._practice_recipe_file(type_id, step) if self.simulated else None
-        try:
-            write_recipe(self.game, type_id, step, doc, path=target)
-        except ValueError as exc:
-            raise ApiError(400, str(exc)) from None
-        self.write_build()
-        return {"recipe": self.recipe(type_id, step), "build": self.build(),
-                "text": yamlio.dumps(doc)}
-
-    def lock_loras(self) -> list[dict]:
-        """The game-wide style lock's LoRAs, with the practice overlay in practice mode."""
-        from depthdriver.config.load import normalize_loras
-
-        practice = self._practice_loras()
-        if practice is not None:
-            return normalize_loras(practice)
-        return normalize_loras((self.game.config.get("style") or {}).get("loras"))
-
-    def _practice_loras(self) -> list[dict] | None:
-        return None
-
-    def effective_loras(self, type_id: str) -> list[dict]:
-        """The style lock's LoRAs for one type: the game-wide lock plus the type's own (extend, or replace), plus the pack's."""
-        from depthdriver.config.load import normalize_loras
-
-        style = self.game.config.get("style") or {}
-        over = (style.get("types") or {}).get(type_id) or {}
-        replace = over.get("mode") == "replace"
-        base = [] if replace and over.get("loras") else self.lock_loras()
-        pack_loras = [] if replace and over.get("loras") else list((self.active_pack() or {}).get("loras") or [])
-        return normalize_loras(list(base) + list(over.get("loras") or []) + pack_loras)
-
-    def active_pack_ref(self) -> str | None:
-        """The pack reference in force: the practice pick in practice mode, else the game's [style] pack."""
-        practice = self._practice_pack()
-        if practice is not None:
-            return practice.get("pack")
-        return (self.game.config.get("style") or {}).get("pack")
-
-    def active_pack(self) -> dict | None:
-        """The pack in force, resolved — None when the game names none, or when the named pack is gone."""
-        ref = self.active_pack_ref()
-        if not ref:
-            return None
-        try:
-            return packs_mod.resolve_pack(self.game.root, ref)
-        except ValueError:
-            return None
-
-    def _practice_pack(self) -> dict | None:
-        return None
-
-    def set_pack(self, body: dict) -> dict:
-        """Set the game-wide style pack: the game's [style] pack in real mode, a practice pick otherwise."""
-        from depthdriver.config.load import set_style_pack as write_pack
-
-        ref = body.get("pack")
-        if ref:
-            try:
-                pack = packs_mod.resolve_pack(self.game.root, ref)
-            except ValueError as exc:
-                raise ApiError(400, str(exc)) from None
-            if pack is None:
-                raise ApiError(400, f"no pack {ref!r} — see the packs DepthDriver can list")
-        else:
-            ref = None
-        if self.simulated:
-            self._set_practice_pack(ref)
-        else:
-            write_pack(self.game.root, ref)
-            self.game.config.setdefault("style", {})["pack"] = ref
-            self.game.pack = packs_mod.resolve_pack(self.game.root, ref) if ref else None
-        return {"registry": self.registry()}
-
-    def _set_practice_pack(self, ref: str | None) -> None:
-        raise ApiError(400, "style packs are not set up here")
-
-    # ---- scenarios ---------------------------------------------------------
-    def _scenario_marks(self) -> dict:
-        try:
-            return self.marks()
-        except ApiError:
-            # marks() turns a damaged file into ApiError. The scenario
-            # door degrades to no marks instead of answering 500.
-            return {}
-
-    def scenarios(self) -> dict:
-        """The scenario catalog for the studio: summaries plus broken files."""
-        from depthdriver.catalog import scenarios as scenarios_mod
-
-        found = scenarios_mod.list_scenarios(self.game.root)
-        return {"scenarios": [scenarios_mod.scenario_summary(s) for s in found["scenarios"]],
-                "broken": found["broken"]}
-
-    def _get_scenario(self, scenario_id: str):
-        from depthdriver.catalog import scenarios as scenarios_mod
-
-        scenario = scenarios_mod.get_scenario(self.game.root, scenario_id)
-        if scenario is None:
-            raise ApiError(404, f"no scenario {scenario_id!r} — see the scenarios DepthDriver can list")
-        return scenarios_mod, scenario
-
-    def scenario_report(self, scenario_id: str) -> dict:
-        """One scenario with its resolve report, the same report every surface reads."""
-        from depthdriver.catalog import scenarios as scenarios_mod
-
-        _, scenario = self._get_scenario(scenario_id)
-        report = scenarios_mod.resolve_scenario(self.game, scenario, profile=self.profile,
-                                                 marks=self._scenario_marks(), active_pack=self.active_pack())
-        return {**report, "scenario": scenarios_mod.public_scenario(scenario)}
-
-    def find_scenarios(self, query: str) -> dict:
-        """Up to three matches for the words, each with its resolve report."""
-        from depthdriver.catalog import scenarios as scenarios_mod
-
-        matches = scenarios_mod.find_scenarios(self.game, str(query or ""), profile=self.profile,
-                                               marks=self._scenario_marks(), active_pack=self.active_pack())
-        return {"matches": matches}
-
-    def scenario_preview(self, scenario_id: str, body: dict) -> dict:
-        """The Apply preview sheet's data: every file and subject, conflicts as choices."""
-        scenarios_mod, scenario = self._get_scenario(scenario_id)
-        name = str(body.get("name") or "").strip()
-        if not name:
-            raise ApiError(400, "Give the new subject a name first.")
-        return scenarios_mod.plan_apply(self.game, scenario, name, keep_mine=bool(body.get("keep_mine")))
-
-    def apply_scenario(self, scenario_id: str, body: dict) -> dict:
-        """Apply a scenario through this backend's store (the practice store in practice mode)."""
-        scenarios_mod, scenario = self._get_scenario(scenario_id)
-        name = str(body.get("name") or "").strip()
-        if not name:
-            raise ApiError(400, "Give the new subject a name first.")
-        try:
-            return scenarios_mod.apply_scenario(self.game, self.store, scenario, name,
-                                                keep_mine=bool(body.get("keep_mine")))
-        except ValueError as exc:
-            raise ApiError(400, str(exc)) from None
-
-    def set_style_loras(self, body: dict) -> dict:
-        """Set the game-wide style lock's LoRAs: the game's [style] loras in real mode, a practice pick otherwise."""
-        from depthdriver.config.load import set_style_loras as write_loras
-        from depthdriver.config.load import validate_loras
-
-        loras = validate_loras(body.get("loras"))
-        if self.simulated:
-            self._set_practice_loras(loras)
-        else:
-            write_loras(self.game.root, loras)
-            self.game.config.setdefault("style", {})["loras"] = loras
-        return {"registry": self.registry()}
-
-    def _set_practice_loras(self, loras: list[dict]) -> None:
-        raise ApiError(400, "style lock LoRAs are not set up here")
-
-    # ---- subjects ------------------------------------------------------------
-    def list_subjects(self) -> list[dict]:
-        rows = []
-        for row in self.store.list_subjects():
-            try:
-                doc = self.store.load(row["id"])
-            except ValueError:
-                rows.append({**row, "broken": True})
-                continue
-            rows.append({**row, "hard": len(doc["dirty"]["hard"]), "soft": len(doc["dirty"]["soft"]),
-                         "exported_at": doc.get("exported_at"), "pending": self._pending(doc)})
-        return rows
-
-    def _load(self, subject_id: str) -> dict:
-        try:
-            return self.store.load(subject_id)
-        except ValueError as exc:
-            raise ApiError(404, str(exc)) from None
-
-    def _exclude_streams(self, args: dict) -> list[str]:
-        """The stream names a job's args leave out of its run (`exclude_streams`:
-        a list of names, or one comma-joined string), or [] when the job names
-        none. A malformed ask refuses in plain words — a run that meant to
-        ablate must never silently run whole (issue #744)."""
-        raw = (args or {}).get("exclude_streams")
-        if raw is None or raw == "" or raw == []:
-            return []
-        if isinstance(raw, str):
-            names = [part.strip() for part in raw.split(",")]
-        elif isinstance(raw, (list, tuple)):
-            names = [str(part).strip() for part in raw]
-        else:
-            raise ApiError(400, "exclude_streams must be a list of stream names")
-        names = [name for name in names if name]
-        if not names:
-            raise ApiError(400, "exclude_streams names no streams")
-        return names
-
-    def _ref_pick(self, args: dict) -> tuple[list[str], list[str]]:
-        """The per-request reference pick a job's args carry (`pick_refs`:
-        pool entries the user chose for this run, leading its references;
-        `drop_refs`: refs the user left out of this run), each a list of
-        names in the user's order, or [] when the job names none. The pick
-        is spent with the run — the pool and the defaults underneath are
-        untouched (issue #766, design Job 7). A malformed ask refuses in
-        plain words, like the stream exclusion beside it."""
-        out: list[list[str]] = []
-        for key in ("pick_refs", "drop_refs"):
-            raw = (args or {}).get(key)
-            if raw is None or raw == "" or raw == []:
-                out.append([])
-                continue
-            if isinstance(raw, str):
-                names = [part.strip() for part in raw.split(",")]
-            elif isinstance(raw, (list, tuple)):
-                names = [str(part).strip() for part in raw]
-            else:
-                raise ApiError(400, f"{key} must be a list of reference names")
-            out.append([name for name in names if name])
-        return out[0], out[1]
-
-    def _load_for_run(self, subject_id: str, exclude: list[str]) -> dict:
-        """The record a generation run reads: whole, or — when the job leaves
-        streams out — the projection (see data.project_record), so the fields
-        the run picks come from the ablated copy. The stored record is never
-        altered, and a projection can never be saved, so a handler running
-        from it cannot write an ablated record back."""
-        doc = self._load(subject_id)
-        if not exclude:
-            return doc
-        try:
-            return project_record(self.game, doc, exclude)
-        except ValueError as exc:
-            raise ApiError(400, str(exc)) from None
-
-    def _ui(self, doc: dict) -> dict:
-        ui = doc.setdefault(UI_KEY, {})
-        ui.setdefault("schema", "dd.studio/1")
-        for key, empty in (("stills", []), ("approvals", {}), ("history", []), ("steps", {}), ("overrides", {})):
-            ui.setdefault(key, copy.deepcopy(empty))
-        return ui
-
-    def _pending(self, doc: dict) -> int:
-        return sum(1 for s in self.stills(doc) if s["state"] == "pending")
-
-    def show(self, subject_id: str, busy: dict[str, str] | None = None) -> dict:
-        doc = self._load(subject_id)
-        # Links are stored once, on the record that made them; the page shows
-        # both directions, with links in named by the inverse relation.
-        subject_graph = data_graph(self.store, doc["type"], subject_id)
-        links = [{"rel": n["rel"], "id": n["id"], **n["props"], "about": n["about"],
-                  "phase": n["phase"], "direction": n["direction"],
-                  "from_kind": n["from_kind"], "to_kind": n["to_kind"],
-                  "participation": n["participation"],
-                  "type": n["type"], "name": n["name"], "missing": n["type"] is None}
-                 for n in subject_graph["neighbours"]]
-        stills = self.stills(doc)
-        # An image field's value names a picture relative to the content
-        # root; the field editor's preview needs that root in the file
-        # route's game-relative form, so it rides on the field spec here
-        # (a copy — the type's own declaration is never annotated).
-        content_root = self.layout.subjects.parent.resolve()
-        try:
-            content_rel = content_root.relative_to(self.root.resolve()).as_posix()
-        except ValueError:
-            content_rel = ""
-        if content_rel == ".":
-            content_rel = ""
-        facets = [{"id": fid, "label": (spec.get("label") or fid), "kind": spec.get("kind") or "object",
-                   "fields": [{**f, **({"file_base": content_rel} if f.get("kind") == "image" else {})}
-                              for f in spec.get("fields") or []]}
-                  for fid in self.game.facets(doc["type"])
-                  for spec in [self.game.facet_spec(doc["type"], fid)] if spec is not None]
-        try:
-            relations = [r for r in load_relations(self.game)["relations"]
-                         if doc["type"] in (r.get("from") or [])]
-        except ValueError:
-            relations = []  # a broken relations.yaml is dd check's job; the page still opens
-        source = self.layout.subjects / doc["type"] / f"{doc['id']}.md"
-        steps = self.step_states(doc, stills, busy)
-        try:
-            inst_marks = self.status.load().get("instances") or {}
-        except ValueError:
-            inst_marks = {}  # damaged marks are the Build page's problem; the subject still opens
-        chain_info = {
-            "edits": copy.deepcopy((doc.get("chain") or {}).get("edits") or []),
-            "base": chain.base_instances(self.game, doc["type"]),
-            "kinds": [{"id": k, "label": v["label"], "takes": v["takes"], "gives": v["gives"],
-                       "actions": v["actions"]}
-                      for k, v in sorted(chain.kinds().items())],
-            "marked": [r["id"] for r in steps if f"{doc['type']}/{r['id']}" in inst_marks],
-            "preview": bool((doc.get(UI_KEY) or {}).get("preview")),
-        }
-        scenario_label = ""
-        if doc.get("scenario"):
-            from depthdriver.catalog import scenarios as scenarios_mod
-            scenario = scenarios_mod.get_scenario(self.game.root, str(doc["scenario"]).rpartition("@")[0])
-            scenario_label = (scenario or {}).get("label") or ""
-        return {"subject": doc, "links": links, "pair_records": subject_graph["pair_records"],
-                "subject_of": subject_graph["subject_of"],
-                "stills": stills, "reviews": self.reviews(doc),
-                "gates": self.gates(doc, stills), "steps": steps,
-                "facets": facets, "relations": relations, "chain_info": chain_info,
-                "scenario_label": scenario_label, "refs": self.refs_payload(doc, stills),
-                "source_file": self.rel(source) if source.is_file() else None,
-                "overrides": (doc.get(UI_KEY) or {}).get("overrides") or {}}
-
-    def set_chain(self, subject_id: str, body: dict) -> dict:
-        """Replace a subject's chain edits from the steps editor (the same edits
-        `dd data set ... chain.edits` writes). They must fit the chain — the first
-        problem is refused in plain words and nothing is saved."""
-        doc = self._load(subject_id)
-        edits = body.get("edits")
-        if edits in (None, []):
-            doc.pop("chain", None)
-        else:
-            if not isinstance(edits, list):
-                raise ApiError(400, "chain edits must be a list of changes")
-            _, problems = chain.apply_edits(self.game, doc["type"], edits)
-            if problems:
-                raise ApiError(400, problems[0])
-            doc["chain"] = {"edits": copy.deepcopy(edits)}
-        self.store.save(doc, propagate=False)
-        return self.show(subject_id)
-
-    def set_preview(self, subject_id: str, body: dict) -> dict:
-        """S9: per-step previews on or off for this subject. A debug view, off by
-        default: each step row then names the picture the chain holds after it."""
-        doc = self._load(subject_id)
-        ui = self._ui(doc)
-        if body.get("on"):
-            ui["preview"] = True
-        else:
-            ui.pop("preview", None)
-        self.store.save(doc, propagate=False)
-        return self.show(subject_id)
-
-    def upload_lore(self, body: dict) -> dict:
-        """A markdown file upload becomes a lore subject (data layer); anything else is refused in plain words."""
-        filename = str(body.get("filename") or "")
-        if Path(filename).suffix.lower() not in LORE_EXTS:
-            raise ApiError(400, "upload a markdown file (.md)")
-        try:
-            raw = base64.b64decode(str(body.get("data") or ""), validate=True)
-        except ValueError:
-            raise ApiError(400, "upload data is not base64") from None
-        if not raw or len(raw) > MAX_LORE_BYTES:
-            raise ApiError(400, "upload is empty or over 1 MB")
-        try:
-            text = raw.decode("utf-8")
-        except UnicodeDecodeError:
-            raise ApiError(400, "the file is not text") from None
-        try:
-            return data_upload_lore(self.store, filename, text,
-                                    name=(str(body.get("name") or "") or None), by=who())
-        except ValueError as exc:
-            raise ApiError(400, str(exc)) from None
-
     # ---- tag suggestions (question 42) ------------------------------------------
     def tag_ask(self):
         """The suggester for this backend: the machine's local model (Ollama).
@@ -1671,327 +1067,6 @@ class Backend(BenchmarksMixin, FeedbackMixin):
         """Tags the local model proposes for one subject, for a person to accept.
         Nothing is written; accepting saves through the data layer like any edit."""
         return data_suggest_tags(self.store, type_id, sid, self.tag_ask())
-
-    # ---- steps -----------------------------------------------------------------
-    def step_states(self, doc: dict, stills: list[dict] | None = None, busy: dict | None = None) -> list[dict]:
-        rows = flow.states(self.game, doc, self.stills(doc) if stills is None else stills, busy)
-        for row in rows:
-            row["not_ready"] = [a for a in row["actions"] if not flow.available(self.game, a, doc["type"], row["id"], self.simulated)[0]]
-            row["finish_message"] = finish_message(row) if row.get("finish_blocker") else None
-        if (doc.get(UI_KEY) or {}).get("preview"):
-            # S9 previews: the picture the chain holds after each step — the newest
-            # picture recorded on the step, or the one carried forward from before
-            # it (a switched-off step passes its picture through unchanged).
-            by_step: dict[str, list[dict]] = {}
-            for s in (self.stills(doc) if stills is None else stills):
-                if s.get("state") != "hidden" and s.get("kind", "still") == "still" and s.get("path"):
-                    by_step.setdefault(s.get("step") or "", []).append(s)
-            current: str | None = None
-            for row in rows:
-                mine = by_step.get(row["id"]) or []
-                if mine:
-                    current = mine[-1]["path"]
-                row["preview"] = current
-        return rows
-
-    def _step_row(self, doc: dict, step: str) -> dict:
-        row = next((s for s in self.step_states(doc) if s["id"] == step), None)
-        if row is None:
-            raise ApiError(404, f"no step {step} on a {doc['type']}")
-        return row
-
-    def require_open(self, doc: dict, step: str) -> dict:
-        """A step can change only when every earlier step is Done and it is not Done itself."""
-        row = self._step_row(doc, step)
-        if row.get("bypassed"):
-            raise ApiError(409, f"{row['label']} is switched off on this subject.", gate="bypassed", step=step)
-        if not row["available"]:
-            raise ApiError(409, f"Finish {row['blocked_by_label']} first.", gate="steps", step=step, blocked_by=row["blocked_by"])
-        if row["status"] == "done":
-            raise ApiError(409, f"{row['label']} is approved. Reopen it to change it.", gate="locked", step=step)
-        return row
-
-    def set_step(self, subject_id: str, step: str, body: dict) -> dict:
-        doc = self._load(subject_id)
-        action = body.get("action")
-        row = self._step_row(doc, step)
-        mark = self._ui(doc)["steps"].setdefault(step, {})
-        if action == "finish":
-            if step == "export":
-                raise ApiError(400, "Send to the game finishes this step.")
-            self.require_open(doc, step)
-            if row["finish_blocker"]:
-                raise ApiError(409, finish_message(row), gate="finish", reason=row["finish_blocker"], missing=row["finish_missing"], step=step)
-            mark["done_at"] = now()
-            mark.pop("reopened_at", None)
-        elif action == "autotune":
-            mark["autotune"] = bool(body.get("on"))
-        elif action == "reopen":
-            if row["status"] != "done":
-                raise ApiError(400, f"{row['label']} is not approved.")
-            if not row["available"]:
-                raise ApiError(409, f"Finish {row['blocked_by_label']} first.", gate="steps", step=step, blocked_by=row["blocked_by"])
-            mark.pop("done_at", None)
-            mark["reopened_at"] = now()
-        else:
-            raise ApiError(400, "action is finish, reopen or autotune")
-        self.store.save(doc, propagate=False)
-        return {"steps": self.step_states(doc)}
-
-    def set_overrides(self, subject_id: str, body: dict) -> dict:
-        doc = self._load(subject_id)
-        step = str(body.get("step") or "")
-        row = self._step_row(doc, step)
-        if not set(row.get("actions") or []) & flow.prompt_actions():
-            raise ApiError(400, f"{row['label']} has no prompt settings.")
-        self.require_open(doc, step)
-        ui = self._ui(doc)
-        if body.get("reset"):
-            ui["overrides"].pop(step, None)
-        else:
-            entry: dict = {}
-            for key in ("prompt", "negative"):
-                value = body.get(key)
-                if isinstance(value, str) and value.strip():
-                    entry[key] = value.strip()
-            settings = body.get("settings") or {}
-            if not isinstance(settings, dict):
-                raise ApiError(400, "settings must be an object")
-            clean = {}
-            for key in SETTING_KEYS:
-                value = settings.get(key)
-                if value in (None, ""):
-                    continue
-                try:
-                    clean[key] = float(value) if key in FLOAT_SETTING_KEYS else int(value)
-                except (TypeError, ValueError):
-                    raise ApiError(400, f"{key} must be a number") from None
-            if clean:
-                entry["settings"] = clean
-            if entry:
-                entry["at"] = now()
-                ui["overrides"][step] = entry
-            else:
-                ui["overrides"].pop(step, None)
-        self.store.save(doc, propagate=False)
-        return {"overrides": ui["overrides"]}
-
-    def overrides_for(self, subject_id: str, step: str) -> dict:
-        return ((self._load(subject_id).get(UI_KEY) or {}).get("overrides") or {}).get(step) or {}
-
-    def run_words(self, subject_id: str, step: str, args: dict) -> tuple[str | None, str | None, bool]:
-        """The words a run will use: (prompt, negative, for_this_run).
-
-        A job may carry its own words — the run form's "For this run only"
-        scope (§7.4): each of the job's prompt/negative wins over the step's
-        saved adjustment for this run alone, the resolution guide-redraw's
-        per-facing words first used (its job's prompt was once silently
-        dropped for the composed words — issue #289). The step's saved
-        adjustments are only read here, never written: a per-run change
-        leaves them exactly as they were, so the next run speaks with the
-        step's words again. `for_this_run` says either word came from the
-        job, so the run's record can say the words were adjusted for this
-        run."""
-        over = self.overrides_for(subject_id, step)
-        prompt = str(args.get("prompt") or "").strip() or (over.get("prompt") or None)
-        negative = str(args.get("negative") or "").strip() or (over.get("negative") or None)
-        own = bool(str(args.get("prompt") or "").strip() or str(args.get("negative") or "").strip())
-        return prompt, negative, own
-
-    def run_plan(self, subject_id: str, step: str, cmd: str,
-                 pick: list[str] | None = None, drop: list[str] | None = None,
-                 working: int = 0) -> dict:
-        """The resolved run record for the pre-flight card (design §7.4): the
-        setup a run of this action on this step would actually use — the
-        workflow the driver's own choose() picks (a recipe may name its own
-        model, which the registry alone cannot know) and the size the recipe
-        declares, with the step's saved settings overriding per side. A pure
-        read: nothing is queued and nothing is written. When no workflow can
-        be chosen (not set up yet, no pick for the kind), the plan is null
-        and the card falls back to the registry's words.
-
-        The plan also carries the run's reference assembly (issue #766):
-        what a run would be fed from the subject's pool and the style lock,
-        and who chose each ref — computed by the same `assemble_refs` the
-        driver's plan() runs, over the pick and drop the card sends, so the
-        card cannot promise what the run will not do. `working` is how many
-        of the workflow's picture slots the run's own pictures take (a
-        variant's source picture is one); the assembly's room is what is
-        left. A pick the assembly refuses is carried as the refs' `error`,
-        in the assembly's own plain words, for the card to show — and so
-        is a workflow whose file cannot be read, which is a different
-        thing from a workflow that takes no references at all."""
-        from depthdriver.drivers import run as runner
-
-        doc = self._load(subject_id)
-        kind = (self.commands.get(cmd) or {}).get("workflow_kind")
-        if not kind:
-            return {"plan": None}
-        recipe = self.game.recipe(doc["type"], step) or {}
-        try:
-            w = runner.choose(self.game, kind, recipe_model=recipe.get("model"), host=self.host)
-            size = runner.recipe_size(recipe)
-        except Exception:
-            return {"plan": None}
-        settings = self.overrides_for(subject_id, step).get("settings") or {}
-        width = settings.get("width") or (size[0] if size else None)
-        height = settings.get("height") or (size[1] if size else None)
-        plan = {"setup": w["label"], "model": (w.get("models") or {}).get("plain", ""),
-                "workflow": w["id"], "width": width, "height": height,
-                "refs": run_refs(self, doc, step, w, pick or [], drop or [], working)}
-        return {"plan": plan}
-
-    def compile_chain(self, subject_id: str) -> dict:
-        """S2's other half: the subject's chain as ONE ComfyUI workflow.
-
-        The steps stay separate saved workflows, run in sequence; this splices
-        the same files into a single workflow for the subject, each generative
-        step's saved picture feeding the next. Steps whose work is a
-        DepthDriver operation (pixelate, palette-snap, framing) cannot splice —
-        they stay operations between the generative steps and are named in the
-        result, as are steps whose workflow is not saved yet. The combined
-        file lands in the work-in-progress folder; practice mode does the same
-        file work and runs nothing.
-        """
-        doc = self._load(subject_id)
-        rows = flow.plan(self.game, doc["type"], (doc.get("chain") or {}).get("edits"))
-        parts: list[tuple[str, dict]] = []
-        spliced: list[dict] = []
-        ops: list[dict] = []
-        missing: list[dict] = []
-        for row in rows:
-            if row["id"] in ("start", "export") or row["bypassed"]:
-                continue
-            kind = next((catalog.actions()[a].get("workflow_kind") for a in row["actions"]
-                         if catalog.actions()[a].get("workflow_kind")), None)
-            if kind is None:
-                if row["actions"]:
-                    ops.append({"step": row["id"], "label": row["label"]})
-                continue
-            wid = self.setup_for(kind)
-            w = catalog.workflow(wid) if wid else None
-            if w is None or not w.get("file") or not (shared("workflows") / w["file"]).is_file():
-                missing.append({"step": row["id"], "label": row["label"],
-                                "setup": (w or {}).get("label") or wid or kind})
-                continue
-            try:
-                ui = comfy_workflows.load(shared("workflows") / w["file"])
-            except comfy_workflows.WorkflowError as exc:
-                raise ApiError(400, str(exc)) from None
-            parts.append((row["id"], ui))
-            spliced.append({"step": row["id"], "label": row["label"], "setup": w["label"]})
-        if not parts:
-            raise ApiError(400, "Nothing to put together yet: no step of this chain has a saved workflow. "
-                                "The steps still run one by one.")
-        try:
-            combined = comfy_workflows.splice(parts)
-        except comfy_workflows.WorkflowError as exc:
-            raise ApiError(400, str(exc)) from None
-        folder = self.wip() / "compiled"
-        folder.mkdir(parents=True, exist_ok=True)
-        out = folder / f"{subject_id}.json"
-        out.write_text(json.dumps(combined, indent=2) + "\n", encoding="utf-8")
-        return {"file": self.rel(out), "steps": spliced, "ops": ops, "missing": missing,
-                "simulated": self.simulated}
-
-    def check_overrides(self, cmd: str, subject_id: str, step: str) -> dict:
-        return self.overrides_for(subject_id, step) if cmd in flow.prompt_actions() else {}
-
-    def check_step_job(self, cmd: str, subject_id: str, step: str | None, args: dict | None = None) -> str:
-        doc = self._load(subject_id)
-        step = step or ("export" if cmd == "export" else "")
-        if not step:
-            raise ApiError(400, "step is required")
-        row = self.require_open(doc, step)
-        if cmd not in row["actions"]:
-            raise ApiError(400, f"{cmd} is not an action on {row['label']}")
-        ok, seam = flow.available(self.game, cmd, doc["type"], step, self.simulated)
-        if not ok:
-            raise NotWired(seam or cmd, f"{flow.action_labels()[cmd]} on {row['label']} is not set up yet.")
-        if cmd == "body":
-            self._require_body_pictures(subject_id, args or {})
-        if not self.simulated and cmd != "export":
-            block = self._cable_block(doc, step, cmd, args or {})
-            if block:
-                raise ApiError(400, block)
-        return step
-
-    def _cable_block(self, doc: dict, step: str, cmd: str, args: dict, stills: list[dict] | None = None) -> str | None:
-        """Why one action cannot run on one step (S4): what it takes is nowhere to be found —
-        not in the job's own fields, not in the subject's approved pictures and models, and not
-        in the reference picture. Practice mode never blocks: its jobs are made up. None when it can run."""
-        takes = chain.takes_of(cmd)
-        if not takes:
-            return None
-        have: set[str] = set()
-        spec = catalog.actions()[cmd]
-        for fd in spec.get("fields") or []:
-            kind = {"still": "picture", "glb": "mesh", "clip": "clip"}.get(fd.get("kind") or "")
-            if kind and (args.get(fd["name"]) not in (None, "", [], {})):
-                have.add(kind)
-        for s in self.stills(doc) if stills is None else stills:
-            if s.get("state") == "approved" and s.get("kind") in ("still", "mesh", "clip"):
-                have.add({"still": "picture", "mesh": "mesh", "clip": "clip"}[s["kind"]])
-        if (doc.get("studio") or {}).get("reference"):
-            have.add("picture")
-        if any(t in have for t in takes):
-            return None
-        need = " or ".join(chain.CABLE_WORDS[t] for t in takes)
-        text = f"{spec['label']} needs {need}, but this subject has none yet."
-        have_words = ", ".join(chain.CABLE_WORDS[t] for t in ("picture", "mesh", "clip", "sound") if t in have)
-        if have_words:
-            text += f" What it has so far: {have_words}."
-        return text
-
-    def create(self, body: dict) -> dict:
-        try:
-            return self.store.create(str(body.get("type") or ""), str(body.get("name") or ""), body.get("id") or None, body.get("template") or None)
-        except ValueError as exc:
-            raise ApiError(400, str(exc)) from None
-
-    def save_section(self, subject_id: str, section: str, body: dict) -> dict:
-        doc = self._load(subject_id)
-        if section not in doc["sections"]:
-            raise ApiError(404, f"no section {section}")
-        self.require_open(doc, section)
-        data = body.get("data")
-        if not isinstance(data, dict):
-            raise ApiError(400, "data must be an object")
-        doc["sections"][section]["data"] = data
-        self._ui(doc).setdefault("edited", {})[section] = now()
-        if section == "details" and body.get("name") is not None:
-            if not str(body["name"]).strip():
-                raise ApiError(400, "name is required")
-            doc["name"] = str(body["name"]).strip()
-        return self._save(doc)
-
-    def _save(self, doc: dict) -> dict:
-        try:
-            saved = self.store.save(doc)
-        except ValueError as exc:
-            raise ApiError(400, str(exc)) from None
-        return {"subject": saved, "flagged": linked_flags(self.store, saved["id"])}
-
-    def link(self, subject_id: str, body: dict) -> dict:
-        try:
-            return self.store.link(subject_id, str(body.get("rel") or ""), str(body.get("to") or ""))
-        except ValueError as exc:
-            raise ApiError(400, str(exc)) from None
-
-    def mark(self, subject_id: str, body: dict) -> dict:
-        reason = str(body.get("reason") or "").strip()
-        if not reason:
-            raise ApiError(400, "reason is required")
-        return self.store.mark_hard(subject_id, reason)
-
-    def clear_flag(self, subject_id: str, body: dict) -> dict:
-        kind, reason = body.get("kind"), str(body.get("reason") or "")
-        if kind not in ("hard", "soft"):
-            raise ApiError(400, "kind is hard or soft")
-        try:
-            return self.store.clear_flag(subject_id, kind=kind, reason=reason, all_soft=bool(body.get("all")))
-        except ValueError as exc:
-            raise ApiError(400, str(exc)) from None
 
     # ---- reference -----------------------------------------------------------
     def set_reference(self, subject_id: str, body: dict) -> dict:
@@ -3424,16 +2499,15 @@ class Backend(BenchmarksMixin, FeedbackMixin):
             out["tileset"] = self.rel(folder / written["tileset"])
         return out
 
-    def _frame(self, job: Job, subject_id: str, args: dict) -> dict:
-        """Trim empty edges, drop specks and centre the subject on the game canvas."""
+    def _picked_picture(self, args: dict, what: str):
+        """The picked picture, resolved and loaded: the opening the
+        picture steps share — refused in plain words when no picture is
+        picked (`what` says what the pick is for) or the file is not a
+        picture DepthDriver can open. Returns (source path, picture)."""
         from PIL import Image
 
-        from depthdriver.ops import chains
-        from depthdriver.ops.core import Context
-
-        job.emit("stage", "Trimming and centring", 30)
         if not args.get("image"):
-            raise ApiError(400, "pick a picture to frame first")
+            raise ApiError(400, f"pick a picture {what} first" if what else "pick a picture first")
         src = self.resolve_file(str(args.get("image")))
         try:
             with Image.open(src) as im:
@@ -3441,6 +2515,15 @@ class Backend(BenchmarksMixin, FeedbackMixin):
                 picture.load()
         except (OSError, ValueError):
             raise ApiError(400, f"{src.name} is not a picture DepthDriver can open") from None
+        return src, picture
+
+    def _frame(self, job: Job, subject_id: str, args: dict) -> dict:
+        """Trim empty edges, drop specks and centre the subject on the game canvas."""
+        from depthdriver.ops import chains
+        from depthdriver.ops.core import Context
+
+        job.emit("stage", "Trimming and centring", 30)
+        src, picture = self._picked_picture(args, "to frame")
         res = chains.run_chain([{"op": "trim"}, {"op": "despeckle"}, {"op": "fit", "size": "canvas"}],
                                [picture], Context.for_game(self.game))
         out = res.items[0]
@@ -3589,20 +2672,10 @@ class Backend(BenchmarksMixin, FeedbackMixin):
 
     def _normal_map(self, job: Job, subject_id: str, args: dict) -> dict:
         """Make a normal map from a picture itself: silhouette pillow plus shading relief."""
-        from PIL import Image
-
         from depthdriver.imaging import normal
 
         job.emit("stage", "Making the normal map", 30)
-        if not args.get("image"):
-            raise ApiError(400, "pick a picture to make a normal map from first")
-        src = self.resolve_file(str(args.get("image")))
-        try:
-            with Image.open(src) as im:
-                picture = im.convert("RGBA")
-                picture.load()
-        except (OSError, ValueError):
-            raise ApiError(400, f"{src.name} is not a picture DepthDriver can open") from None
+        src, picture = self._picked_picture(args, "to make a normal map from")
         try:
             strength = float(args.get("strength") or 2.0)
         except (TypeError, ValueError):
@@ -3626,20 +2699,10 @@ class Backend(BenchmarksMixin, FeedbackMixin):
         and emissive maps — plus a lit preview of the sprite under a few point
         lights, so the set can be judged the way an engine's 2D lights will use
         it. Every picture of the set is registered with its map role."""
-        from PIL import Image
-
         from depthdriver.imaging import imgio, material
 
         job.emit("stage", "Making the material maps", 30)
-        if not args.get("image"):
-            raise ApiError(400, "pick a picture to make material maps from first")
-        src = self.resolve_file(str(args.get("image")))
-        try:
-            with Image.open(src) as im:
-                picture = im.convert("RGBA")
-                picture.load()
-        except (OSError, ValueError):
-            raise ApiError(400, f"{src.name} is not a picture DepthDriver can open") from None
+        src, picture = self._picked_picture(args, "to make material maps from")
 
         def number(key, default, words):
             try:
@@ -3679,20 +2742,10 @@ class Backend(BenchmarksMixin, FeedbackMixin):
 
     def _unfake(self, job: Job, subject_id: str, args: dict) -> dict:
         """Recover the real pixel grid of a fake pixel-art picture and rebuild it at its native size."""
-        from PIL import Image
-
         from depthdriver.imaging import gridfix
 
         job.emit("stage", "Recovering the real pixel grid", 30)
-        if not args.get("image"):
-            raise ApiError(400, "pick a picture to recover the pixel grid of first")
-        src = self.resolve_file(str(args.get("image")))
-        try:
-            with Image.open(src) as im:
-                picture = im.convert("RGBA")
-                picture.load()
-        except (OSError, ValueError):
-            raise ApiError(400, f"{src.name} is not a picture DepthDriver can open") from None
+        src, picture = self._picked_picture(args, "to recover the pixel grid of")
         try:
             out, info = gridfix.recover(picture)
         except ValueError as exc:
@@ -3712,18 +2765,8 @@ class Backend(BenchmarksMixin, FeedbackMixin):
         """Shared shape of the flat-finish steps: load the picked picture, transform it
         deterministically, save and register the result. `transform` returns
         (picture, facts dict); the facts ride along in the job result."""
-        from PIL import Image
-
         job.emit("stage", stage, 30)
-        if not args.get("image"):
-            raise ApiError(400, "pick a picture first")
-        src = self.resolve_file(str(args.get("image")))
-        try:
-            with Image.open(src) as im:
-                picture = im.convert("RGBA")
-                picture.load()
-        except (OSError, ValueError):
-            raise ApiError(400, f"{src.name} is not a picture DepthDriver can open") from None
+        src, picture = self._picked_picture(args, "")
         try:
             out, facts = transform(picture, args)
         except ValueError as exc:
@@ -4740,6 +3783,20 @@ class Backend(BenchmarksMixin, FeedbackMixin):
                                                 **({"words": used["words"]} if used.get("words") else {})}]),
                 "used": [used]}
 
+    def _row_picture(self, row: dict):
+        """A still row's picture, loaded: the read both previews (real and
+        practice) share — refused in plain words when the file is not a
+        picture DepthDriver can open."""
+        from PIL import Image
+
+        try:
+            with Image.open(self.root / row["path"]) as im:
+                pic = im.convert("RGBA")
+                pic.load()
+            return pic
+        except (OSError, ValueError):
+            raise ApiError(400, f"{Path(row['path']).name} is not a picture DepthDriver can open") from None
+
     def _pick_changed(self, doc: dict, args: dict, rows: list[dict], pool: list[dict]) -> dict:
         """The picture a preview is about, picked the one way both previews
         pick it: the sheet's chosen picture when one is named (refused in
@@ -4782,19 +3839,10 @@ class Backend(BenchmarksMixin, FeedbackMixin):
                        and r.get("state") == "approved"
                        and (r.get("step"), self._still_view(r)) == slot), None)
 
-        def load(row: dict) -> Image.Image:
-            try:
-                with Image.open(self.root / row["path"]) as im:
-                    pic = im.convert("RGBA")
-                    pic.load()
-                return pic
-            except (OSError, ValueError):
-                raise ApiError(400, f"{Path(row['path']).name} is not a picture DepthDriver can open") from None
-
         job.emit("stage", "Composing the before and after", 50)
-        after_im = load(picked)
+        after_im = self._row_picture(picked)
         if before is not None:
-            before_im = load(before)
+            before_im = self._row_picture(before)
             before_rel: str | None = before["path"]
         else:
             before_im = Image.new("RGBA", after_im.size, (0, 0, 0, 0))

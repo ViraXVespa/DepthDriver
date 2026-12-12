@@ -124,6 +124,163 @@ class TestCleanLonePixels(unittest.TestCase):
         self.assertEqual(out.getpixel((2, 2)), (210, 55, 52, 255))
 
 
+# --- The pre-#955 per-pixel lone-pixel rule, kept as the pinned reference ---
+# clean_lone_pixels used to walk every pixel in Python and ask _lone_repaint
+# about it. The walk is gone (it cost ~12 s on a 1280x720 frame); the rule
+# below is that walk verbatim, and the vectorised pass must agree with it
+# pixel for pixel on every fixture — that agreement is the fix's licence.
+
+_REF_WEIGHTS = np.sqrt(np.array([0.30, 0.59, 0.11], dtype=np.float64))
+
+
+def _ref_weighted_dist(a, b):
+    return float(np.sqrt((((a - b) * _REF_WEIGHTS) ** 2).sum()))
+
+
+def _ref_flat_field(rgb, opaque, y, x, colour, radius):
+    h, w = opaque.shape
+    if y - radius < 0 or x - radius < 0 or y + radius >= h or x + radius >= w:
+        return False
+    block = rgb[y - radius:y + radius + 1, x - radius:x + radius + 1]
+    solid = opaque[y - radius:y + radius + 1, x - radius:x + radius + 1]
+    if not solid.all():
+        return False
+    same = (block == colour).all(axis=-1)
+    same[radius, radius] = True
+    return bool(same.all())
+
+
+def _ref_lone_repaint(rgb, opaque, y, x, spare_contrast, flat_radius):
+    if not opaque[y, x] or not (opaque[y - 1, x] and opaque[y + 1, x] and opaque[y, x - 1] and opaque[y, x + 1]):
+        return None
+    neigh = [rgb[y - 1, x], rgb[y + 1, x], rgb[y, x - 1], rgb[y, x + 1]]
+    own = rgb[y, x]
+    if any((n == own).all() for n in neigh):
+        return None
+    counts = {}
+    for n in neigh:
+        counts[tuple(n)] = counts.get(tuple(n), 0) + 1
+    best, best_n = max(counts.items(), key=lambda kv: kv[1])
+    if best_n < 2:
+        return None
+    best_arr = np.array(best)
+    if _ref_flat_field(rgb, opaque, y, x, best_arr, flat_radius):
+        return best_arr
+    if _ref_weighted_dist(own, best_arr) < spare_contrast:
+        return best_arr
+    return None
+
+
+def _ref_clean(im, spare_contrast=90.0, alpha_min=128, passes=2, flat_radius=3):
+    arr = np.array(im.convert("RGBA"))
+    arr[arr[..., 3] == 0] = 0
+    cleaned = 0
+    for _ in range(max(1, passes)):
+        rgb = arr[..., :3].astype(np.float64)
+        opaque = arr[..., 3] >= alpha_min
+        out = arr.copy()
+        changed = 0
+        h, w = opaque.shape
+        for y in range(1, h - 1):
+            for x in range(1, w - 1):
+                best = _ref_lone_repaint(rgb, opaque, y, x, spare_contrast, flat_radius)
+                if best is not None:
+                    out[y, x, :3] = best
+                    changed += 1
+        arr = out
+        cleaned += changed
+        if not changed:
+            break
+    return Image.fromarray(arr, "RGBA"), cleaned
+
+
+def _ref_strays(im, spare_contrast=90.0, alpha_min=128, flat_radius=3):
+    arr = np.array(im.convert("RGBA"))
+    arr[arr[..., 3] == 0] = 0
+    rgb = arr[..., :3].astype(np.float64)
+    opaque = arr[..., 3] >= alpha_min
+    h, w = opaque.shape
+    return [(x, y) for y in range(1, h - 1) for x in range(1, w - 1)
+            if _ref_lone_repaint(rgb, opaque, y, x, spare_contrast, flat_radius) is not None]
+
+
+def _messy_art(rng, h, w):
+    """Flat fields, a worked texture patch, alpha holes and strays: every
+    branch of the lone-pixel rule fires somewhere in this picture."""
+    arr = np.zeros((h, w, 4), dtype=np.uint8)
+    arr[:] = (180, 40, 40, 255)
+    arr[:, : w // 2] = (40, 40, 180, 255)
+    arr[h // 3: 2 * h // 3, w // 3: 2 * w // 3] = (40, 180, 60, 255)
+    for _ in range(h * w // 60):  # strays, some spared, some cleaned
+        y, x = rng.integers(0, h), rng.integers(0, w)
+        arr[y, x] = tuple(rng.integers(0, 256, 3)) + (255,)
+    for _ in range(h * w // 200):  # worked texture
+        y, x = rng.integers(h // 3, 2 * h // 3), rng.integers(w // 3, 2 * w // 3)
+        arr[y, x] = tuple(rng.integers(0, 256, 3)) + (255,)
+    for _ in range(h * w // 300):  # alpha holes, some at the alpha_min edge
+        y, x = rng.integers(0, h), rng.integers(0, w)
+        arr[y, x, 3] = int(rng.choice([0, 1, 127, 128, 200]))
+    return Image.fromarray(arr, "RGBA")
+
+
+class TestCleanLonePixelsVectorised(unittest.TestCase):
+    """Issue #955: the cleanup's per-pixel walk is vectorised; the outputs
+    must stay byte-identical to the walk, which survives above as the
+    reference these tests judge against."""
+
+    def assert_clean_matches(self, im, **kw):
+        got, got_n = flatfinish.clean_lone_pixels(im, **kw)
+        want, want_n = _ref_clean(im, **kw)
+        self.assertEqual(got_n, want_n)
+        self.assertEqual(np.array(got).tobytes(), np.array(want).tobytes())
+        self.assertEqual(flatfinish.lone_strays(im, **{k: v for k, v in kw.items() if k != "passes"}),
+                         _ref_strays(im, **{k: v for k, v in kw.items() if k != "passes"}))
+
+    def test_messy_art_at_several_sizes_and_parameters(self):
+        rng = np.random.default_rng(955)
+        for h, w in ((48, 64), (61, 47), (90, 120)):
+            im = _messy_art(rng, h, w)
+            self.assert_clean_matches(im)
+            self.assert_clean_matches(im, spare_contrast=0.0)
+            self.assert_clean_matches(im, spare_contrast=25.0, passes=1)
+            self.assert_clean_matches(im, passes=3, flat_radius=1)
+            self.assert_clean_matches(im, flat_radius=2)
+            self.assert_clean_matches(im, alpha_min=200)
+
+    def test_flat_radius_wider_than_the_picture(self):
+        rng = np.random.default_rng(12)
+        im = _messy_art(rng, 9, 11)
+        self.assert_clean_matches(im, flat_radius=8)
+
+    def test_tiny_and_clear_pictures(self):
+        for size in ((1, 1), (2, 2), (3, 3), (1, 9), (9, 1)):
+            im = Image.new("RGBA", size, (10, 20, 30, 255))
+            self.assert_clean_matches(im)
+        clear = Image.new("RGBA", (8, 8), (0, 0, 0, 0))
+        self.assert_clean_matches(clear)
+
+    def test_two_two_neighbour_ties_take_the_first_colour_in_rule_order(self):
+        # Up/down wear one colour, left/right another: the counts tie at
+        # two, and the per-pixel rule's dict order (up first) decides.
+        arr = np.zeros((7, 7, 4), dtype=np.uint8)
+        arr[:] = (90, 90, 90, 255)
+        arr[2, 3] = arr[4, 3] = (200, 0, 0, 255)
+        arr[3, 2] = arr[3, 4] = (0, 0, 200, 255)
+        arr[3, 3] = (205, 5, 5, 255)  # near the up/down colour, far from the other
+        self.assert_clean_matches(picture(arr))
+
+    def test_gameplay_scale_frame_cleans_fast(self):
+        # The per-pixel walk measured ~12 s on this fixture's shape
+        # (1280x720, issue #955); the vectorised pass must stay far
+        # under the walk's time even on slow hardware.
+        import time
+        rng = np.random.default_rng(4)
+        im = _messy_art(rng, 720, 1280)
+        start = time.perf_counter()
+        flatfinish.clean_lone_pixels(im)
+        self.assertLess(time.perf_counter() - start, 10.0)
+
+
 class TestOutline(unittest.TestCase):
     def test_outline_colour_is_dark_and_in_the_pictures_hue_family(self):
         arr = np.zeros((7, 7, 4), dtype=np.uint8)
