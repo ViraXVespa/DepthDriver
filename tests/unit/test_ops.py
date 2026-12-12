@@ -244,6 +244,34 @@ class RecipeOps(GameCase):
         self.assertTrue(validate({**doc, "ops": "trim"}, "recipe"))
         self.assertTrue(validate({**doc, "prepare_original": "no"}, "recipe"))
 
+    def test_a_prepare_entry_is_a_name_or_one_of_two_objects(self):
+        # Issue #1416: the object branch used to be any object, so a
+        # typo'd preset or ops value validated. The two forms are the
+        # ones view_chain accepts.
+        ok = {"schema": "dd.recipe/1", "prompt": "x", "prepare": [
+            "edges",
+            {"preset": "edges", "set": {"low": 20}, "name": "loose"},
+            {"name": "blurred", "ops": [{"op": "blur", "sigma": 2}]},
+        ]}
+        self.assertEqual(validate(ok, "recipe"), [])
+        for bad in ([{"preset": 3}], [{"ops": "x"}], [{"zzz": 1}],
+                    [{"preset": "edges", "low": 20}]):
+            problems = validate({**ok, "prepare": bad}, "recipe")
+            self.assertTrue(problems, bad)
+        checks = {"schema": "dd.checks/1", "roles": {
+            "isolated": {"checks": [{"id": "a", "fail_if": "x"}],
+                         "prepare": [{"preset": 3}]},
+        }}
+        self.assertTrue(validate(checks, "checks"))
+
+    def test_recipe_and_checks_prepare_items_are_the_same_shape(self):
+        from depthdriver.config.schema import schema
+
+        recipe_items = schema("recipe")["properties"]["prepare"]["items"]
+        checks_items = (schema("checks")["properties"]["roles"]["additionalProperties"]
+                        ["properties"]["prepare"]["items"])
+        self.assertEqual(recipe_items, checks_items)
+
 
 class Prepare(GameCase):
     def setUp(self):
