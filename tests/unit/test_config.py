@@ -246,6 +246,32 @@ class Loading(unittest.TestCase):
         self.assertEqual(load_game(Path(os.environ["DD_EXTRA_GAME"])).problems, [])
 
 
+class SchemaKeywords(unittest.TestCase):
+    """Issue #1268: the validator silently ignored minProperties and
+    propertyNames, both of which shipped schemas rely on."""
+
+    def test_an_empty_ref_rule_when_fails_min_properties(self):
+        doc = {"schema": "dd.type/1", "id": "t", "steps": [{"include": "base"}],
+               "ref_rules": [{"when": {}, "use": ["identity"]}]}
+        problems = validate(doc, "type")
+        self.assertTrue(any("needs at least 1" in p for p in problems), problems)
+        doc["ref_rules"][0]["when"] = {"kind": "still"}
+        self.assertEqual(validate(doc, "type"), [])
+
+    def test_an_unknown_model_kind_fails_property_names(self):
+        doc = {"schema": "dd.profile/1", "id": "p", "label": "P",
+               "status": "reference", "vram_gb": 16, "ram_gb": 32,
+               "models": {"bogus-kind": "some-workflow"}}
+        problems = validate(doc, "profile")
+        self.assertTrue(any("bogus-kind" in p for p in problems), problems)
+
+    def test_denoise_and_segment_models_validate(self):
+        doc = {"schema": "dd.profile/1", "id": "p", "label": "P",
+               "status": "reference", "vram_gb": 16, "ram_gb": 32,
+               "models": {"denoise": "a", "segment": "b", "still": "c"}}
+        self.assertEqual(validate(doc, "profile"), [])
+
+
 class ListsSchema(unittest.TestCase):
     """#1417: lists.schema.json pinned only the container — every value
     could be any array or any object, so a list of integers or a nested
@@ -972,10 +998,9 @@ class RefRulesTypeSchema(unittest.TestCase):
     """#1408: a type declaration's ref_rules, through the real
     validate() entry. The item shape is the twin of the subject
     record's refs.ref_rules (parity pinned in test_schema_parity.py).
-    A `when: {}` rule is ACCEPTED today on purpose: the schema says
-    minProperties: 1, but the validator never enforces minProperties —
-    that is #1268's fix, and this case pins current behaviour until
-    it lands."""
+    A `when: {}` rule was accepted while the validator never enforced
+    minProperties; #1268's fix landed that enforcement, and the case
+    below pins the refused behaviour now."""
 
     RULE = {"when": {"kind": "look"}, "use": ["hero"]}
 
@@ -997,8 +1022,9 @@ class RefRulesTypeSchema(unittest.TestCase):
     def test_a_rule_missing_use_is_refused(self):
         self.assertTrue(validate(self.doc([{"when": {"kind": "look"}}]), "type"))
 
-    def test_an_empty_when_is_accepted_until_1268(self):
-        self.assertEqual(validate(self.doc([{"when": {}, "use": ["hero"]}]), "type"), [])
+    def test_an_empty_when_is_refused(self):
+        problems = validate(self.doc([{"when": {}, "use": ["hero"]}]), "type")
+        self.assertTrue(any("needs at least 1" in p for p in problems), problems)
 
 
 class FacetKindSchema(unittest.TestCase):
