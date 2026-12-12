@@ -105,7 +105,7 @@ milestones:
   M19: "The refs system: planned ref trees and pools, scenario rules, generated gap fills"
   M20: "Stream exclusion: named datastreams a consumer can switch off at the store"
   M21: "The relation model completed: vocabulary, prop grammar, and queryable links"
-  M22: "The focused test set: Stankyverse characters in the game's art style, generated through DD and standing in the game"
+  M22: "The MT test set: the game's own characters in the game's art style, generated through DD and standing in the game"
 
 items:
   - id: closing-step-1-burn-down
@@ -1275,16 +1275,18 @@ items:
       Issue #776. Optional and last: stance/register as chips on the subject
       page. Lands only if the earlier slices leave it wanted.
   - id: test-set-generation
-    title: "Focused test set: Stankyverse characters in the game's art style, generated through DD"
+    title: "MT test set: the game's own characters in the game's art style, generated through DD"
     milestone: M22
-    issue: 777
     status: planned
     group: focused-test-set
     want: >-
-      Issue #777. The retarget's proof set: the established Stankyverse
-      characters locked to the consuming game's art style through DD end to
-      end — subjects, refs, generation, judging. The contest deadline
-      (2026-12-11 17:59 CST) paces its first fruits.
+      Tracked by the readiness program (#431). The proof set: the consuming
+      game's own cast, drawn from the game's own design, locked to the game's
+      art style through DD end to end — subjects, refs, generation, judging.
+      This item replaces the subject-specific test set whose tracker issue
+      was deleted under the 2026-12-11 board ruling; the function carries
+      forward as the MT test set. The January 1, 2027 release paces its
+      first fruits.
   - id: test-set-engine-implementation
     title: "Focused test set: the generated characters standing in the game engine"
     milestone: M22
