@@ -105,15 +105,15 @@ class CommandSplit(unittest.TestCase):
     def test_windows_split_keeps_backslashes_and_unquotes(self):
         import os
         from depthdriver.video_transcribe import _split_command
-        cmd = (r'"C:\Users\Vira\Muse\whisper-venv\Scripts\python.exe" '
-               r"C:\Users\Vira\Muse\dd-whisper.py "
-               r"C:\Users\Vira\AppData\Local\Temp\dd-transcribe-x\audio.wav "
-               r"C:\Users\Vira\AppData\Local\Temp\dd-transcribe-x\segments.json")
+        cmd = (r'"C:\Users\Vira\Muse\whisper-venv\Scripts\python.exe" '  # release-check: allow (test sample: real Windows path shapes are the subject)
+               r"C:\Users\Vira\Muse\dd-whisper.py "  # release-check: allow (test sample)
+               r"C:\Users\Vira\AppData\Local\Temp\dd-transcribe-x\audio.wav "  # release-check: allow (test sample)
+               r"C:\Users\Vira\AppData\Local\Temp\dd-transcribe-x\segments.json")  # release-check: allow (test sample)
         with mock.patch.object(os, "name", "nt"):
             parts = _split_command(cmd)
-        self.assertEqual(parts[0], r"C:\Users\Vira\Muse\whisper-venv\Scripts\python.exe")
+        self.assertEqual(parts[0], r"C:\Users\Vira\Muse\whisper-venv\Scripts\python.exe")  # release-check: allow (test sample)
         self.assertEqual(parts[2],
-                         r"C:\Users\Vira\AppData\Local\Temp\dd-transcribe-x\audio.wav")
+                         r"C:\Users\Vira\AppData\Local\Temp\dd-transcribe-x\audio.wav")  # release-check: allow (test sample)
         self.assertEqual(len(parts), 4)
 
     def test_posix_split_unchanged(self):
