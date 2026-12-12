@@ -9,6 +9,7 @@ import unittest
 from pathlib import Path
 
 from depthdriver.config.load import load_game
+from depthdriver.config.schema import validate as validate_schema
 from depthdriver.data.refs import SOURCES
 from depthdriver.core.check import run_check
 from depthdriver.core.store import Layout, Store
@@ -1581,6 +1582,91 @@ class DesignChanges(RefsBase):
         problems = ref_pool_problems(self.store)
         self.assertTrue(any("identity/front holds more than one current ref" in p
                             for p in problems), problems)
+
+
+class RefRulesSubjectSchema(unittest.TestCase):
+    """#1408: a subject record's refs.ref_rules, through the real
+    validate() entry. The item shape is the twin of a type
+    declaration's ref_rules (parity pinned in test_schema_parity.py).
+    A `when: {}` rule was accepted while the validator never enforced
+    minProperties; #1268's fix landed that enforcement, and the case
+    below pins the refused behaviour now."""
+
+    RULE = {"when": {"kind": "look"}, "use": ["hero"]}
+
+    def doc(self, rules):
+        return {"schema": "dd.subject/1", "id": "hero", "type": "hero",
+                "name": "Hero", "links": [],
+                "dirty": {"hard": [], "soft": []}, "sections": {},
+                "refs": {"ref_rules": rules}}
+
+    def test_a_valid_rule_is_accepted(self):
+        self.assertEqual(validate_schema(self.doc([self.RULE]), "subject"), [])
+
+    def test_an_empty_use_is_refused(self):
+        bad = {"when": {"kind": "look"}, "use": []}
+        self.assertTrue(validate_schema(self.doc([bad]), "subject"))
+
+    def test_a_when_with_an_unknown_key_is_refused(self):
+        bad = {"when": {"kind": "look", "zzz": 1}, "use": ["hero"]}
+        self.assertTrue(validate_schema(self.doc([bad]), "subject"))
+
+    def test_a_rule_missing_use_is_refused(self):
+        self.assertTrue(validate_schema(self.doc([{"when": {"kind": "look"}}]), "subject"))
+
+    def test_an_empty_when_is_refused(self):
+        doc = self.doc([{"when": {}, "use": ["hero"]}])
+        problems = validate_schema(doc, "subject")
+        self.assertTrue(any("needs at least 1" in p for p in problems), problems)
+
+
+class SubjectDrawScaleSchema(unittest.TestCase):
+    """#1414: draw_scale is {integer, minimum 1} in the type schema,
+    the subject schema, and the export schema (parity pinned in
+    test_schema_parity.py). The subject copy carried no floor, so
+    draw_scale: 0 validated against the record's own schema."""
+
+    def doc(self, draw_scale):
+        return {"schema": "dd.subject/1", "id": "hero", "type": "hero",
+                "name": "Hero", "links": [], "draw_scale": draw_scale,
+                "dirty": {"hard": [], "soft": []}, "sections": {}}
+
+    def test_a_valid_draw_scale_is_accepted(self):
+        self.assertEqual(validate_schema(self.doc(2), "subject"), [])
+
+    def test_a_zero_draw_scale_is_refused(self):
+        self.assertTrue(validate_schema(self.doc(0), "subject"))
+
+    def test_a_fractional_draw_scale_is_refused(self):
+        self.assertTrue(validate_schema(self.doc(1.5), "subject"))
+class SubjectLinkSchema(unittest.TestCase):
+    """#1413: a stored link's rel and id are strings, the same types the
+    export schema already requires. Qualifier keys stay allowed."""
+
+    def doc(self, link):
+        return {"schema": "dd.subject/1", "id": "hero", "type": "hero",
+                "name": "Hero", "links": [link],
+                "dirty": {"hard": [], "soft": []}, "sections": {}}
+
+    def test_a_string_link_keeps_its_qualifiers(self):
+        self.assertEqual(validate_schema(self.doc({
+            "rel": "drops", "id": "sword", "from_kind": True,
+        }), "subject"), [])
+
+    def test_a_mistyped_rel_or_id_is_refused(self):
+        problems = validate_schema(self.doc({"rel": 3, "id": "sword"}), "subject")
+        self.assertTrue(any("rel" in p and "string" in p for p in problems), problems)
+        problems = validate_schema(self.doc({"rel": "drops", "id": {"no": 1}}), "subject")
+        self.assertTrue(any("id" in p and "string" in p for p in problems), problems)
+
+    def test_rel_and_id_match_the_export_types(self):
+        from depthdriver.config.schema import schema
+
+        source = schema("subject")["properties"]["links"]["items"]["properties"]
+        exported = (schema("data-export")["properties"]["subjects"]["items"]
+                    ["properties"]["links"]["items"]["properties"])
+        self.assertEqual(source["rel"], exported["rel"])
+        self.assertEqual(source["id"], exported["id"])
 
 
 if __name__ == "__main__":

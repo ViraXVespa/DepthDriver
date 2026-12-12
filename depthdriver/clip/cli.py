@@ -2,7 +2,7 @@
 
 Same conventions as ``dd img``: a short plain result, or JSON with ``--json``; new files go under ./dd-clip-out/ unless
 ``--out`` says where. Exit codes: 0 done, 1 a check failed (an export over its target's limits, a verify that found
-drift), 2 a bad argument or unreadable clip, 3 ffmpeg is not installed.
+drift, a continuity read that found an internal cut), 2 a bad argument or unreadable clip, 3 ffmpeg is not installed.
 """
 from __future__ import annotations
 
@@ -51,6 +51,13 @@ def t_join(a):
 
 def t_verify(a):
     res = edit.verify_join(a.clip, a.manifest or None, a.tol)
+    if not res["ok"]:
+        res["fail"] = True
+    return res
+
+
+def t_continuity(a):
+    res = edit.continuity(a.clip)
     if not res["ok"]:
         res["fail"] = True
     return res
@@ -148,6 +155,10 @@ def _s_verify(p):
     p.add_argument("--tol", type=float, default=edit.VERIFY_TOL, help=f"seconds a boundary or total may differ before it counts as drift (default {edit.VERIFY_TOL})")
 
 
+def _s_continuity(p):
+    _clip(p)
+
+
 def _s_caption(p):
     _clip(p)
     p.add_argument("--text", help="one caption")
@@ -233,6 +244,7 @@ TOOLS = [
     ("trim", "keep part of a clip", t_trim, _s_trim),
     ("join", "join clips in order, with a plain cut or a crossfade, soundtracks joined too; writes the join's interval manifest (with each part's audio disposition) beside the output", t_join, _s_join),
     ("verify", "check a joined clip against the interval manifest its join published", t_verify, _s_verify),
+    ("continuity", "read a clip's internal continuity: the scene cuts, blends and palette shifts inside it, each with its time, and the palette of each scene", t_continuity, _s_continuity),
     ("caption", "write a caption, or timed captions, over a clip", t_caption, _s_caption),
     ("sbs", "two clips side by side (or stacked), with labels", t_sbs, _s_sbs),
     ("wipe", "before/after slider: a line sweeps across and reveals the second clip", t_wipe, _s_wipe),

@@ -264,6 +264,10 @@ def ingest_video(game, file, *, name: str | None = None, video_id: str | None = 
     on-screen text are separate steps over the same record (see
     `depthdriver.video_transcribe` / `depthdriver.video_text`); a fresh
     ingest's record names both as not run yet, never as empty results.
+
+    A failed ingest leaves nothing behind: the copied video and any
+    partial frames are removed before the error propagates, so the
+    store never holds unrecorded bytes under an uningested id.
     """
     src = Path(file)
     if not src.is_file():
@@ -279,28 +283,45 @@ def ingest_video(game, file, *, name: str | None = None, video_id: str | None = 
                          f"remove it first (dd video remove {vid}) or pick another id")
     folder.mkdir(parents=True, exist_ok=True)
     stored = folder / f"video{src.suffix.lower()}"
-    if src.resolve() != stored.resolve():
-        shutil.copyfile(src, stored)
-    frames = extract_frames(src, folder / "frames", interval=interval,
-                            diff_threshold=diff_threshold, sample_step=sample_step)
-    record = {
-        "schema": SCHEMA,
-        "id": vid,
-        "name": name or src.stem,
-        "provenance": {"file": src.name, "url": url, "post_id": post_id, "date": date,
-                       "ingested_at": now(), "ingested_by": by},
-        "video": {"stored": stored.name, "w": facts["w"], "h": facts["h"],
-                  "fps": facts["fps"], "sec": facts["sec"], "codec": facts["codec"],
-                  "audio": facts["audio"]},
-        "extraction": {"interval": interval, "diff_threshold": diff_threshold,
-                       "sample_step": sample_step},
-        "frames": frames,
-        "transcript": {"provider": None, "segments": [],
-                       "problem": "transcription has not been run for this video yet"},
-        "screen_text": {"provider": None, "entries": [], "frames_read": 0,
-                        "problem": "on-screen text has not been read for this video yet"},
-    }
-    _save(game, record)
+    copied = src.resolve() != stored.resolve()
+    try:
+        if copied:
+            shutil.copyfile(src, stored)
+        frames = extract_frames(src, folder / "frames", interval=interval,
+                                diff_threshold=diff_threshold, sample_step=sample_step)
+        record = {
+            "schema": SCHEMA,
+            "id": vid,
+            "name": name or src.stem,
+            "provenance": {"file": src.name, "url": url, "post_id": post_id, "date": date,
+                           "ingested_at": now(), "ingested_by": by},
+            "video": {"stored": stored.name, "w": facts["w"], "h": facts["h"],
+                      "fps": facts["fps"], "sec": facts["sec"], "codec": facts["codec"],
+                      "audio": facts["audio"]},
+            "extraction": {"interval": interval, "diff_threshold": diff_threshold,
+                           "sample_step": sample_step},
+            "frames": frames,
+            "transcript": {"provider": None, "segments": [],
+                           "problem": "transcription has not been run for this video yet"},
+            "screen_text": {"provider": None, "entries": [], "frames_read": 0,
+                            "problem": "on-screen text has not been read for this video yet"},
+        }
+        _save(game, record)
+    except BaseException:
+        # A failed ingest leaves nothing behind (issue #1260). No
+        # record was written — the duplicate check above guarantees
+        # none existed — so every byte in the folder is unrecorded:
+        # the copy and any partial frames. list_videos skips
+        # record-less folders, so leftovers would grow the store
+        # invisibly under an id every surface calls uningested.
+        # When the source already lived in the folder (no copy was
+        # made) it is the caller's file, not ours: only the frames
+        # this attempt extracted are removed.
+        if copied:
+            shutil.rmtree(folder, ignore_errors=True)
+        else:
+            shutil.rmtree(folder / "frames", ignore_errors=True)
+        raise
     return record
 
 

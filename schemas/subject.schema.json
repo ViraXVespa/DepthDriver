@@ -33,19 +33,29 @@
       ]
     },
     "draw_scale": {
-      "type": "integer"
+      "type": "integer",
+      "minimum": 1
     },
     "prompts": {
       "type": "object"
     },
     "links": {
       "type": "array",
+      "description": "Typed links this subject stores. rel and id are strings, the same as the exported link. Qualifiers and declared props may sit beside them.",
       "items": {
         "type": "object",
         "required": [
           "rel",
           "id"
-        ]
+        ],
+        "properties": {
+          "rel": {
+            "type": "string"
+          },
+          "id": {
+            "type": "string"
+          }
+        }
       }
     },
     "dirty": {
@@ -140,7 +150,7 @@
         },
         "ref_rules": {
           "type": "array",
-          "description": "The subject's own selection rules (Situations): when a run matches (a step, a kind of run, and/or a workflow), the run is fed the named families or slots of its pool, in order. The same shape as a type declaration's ref_rules.",
+          "description": "The subject's own selection rules (Situations): when a run matches (a step, a kind of run, and/or a workflow), the run is fed the named families or slots of its pool, in order. The item shape is identical to a type declaration's ref_rules; the twin is pinned by the parity test in tests/unit/test_schema_parity.py.",
           "items": {
             "type": "object",
             "required": [

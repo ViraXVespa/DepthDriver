@@ -21,7 +21,7 @@ own, and removing the trial is deleting this folder.
 | `game/` | A small, real DepthDriver game — a few generic subjects (a hero, two worn pieces, a slime) with drawn practice pictures, already approved and exported. Yours to experiment on. |
 | `game/depthdriver/export/` | The trial game's export: the data contract a game reads (DepthDriver's `docs/EXPORT.md`). |
 | `art/` | The trial subjects' pictures, laid out the way the testbed reads them (`art/<type>/<id>/front.png`, `layer-<slot>.png` for paperdoll pieces). Derived from the game — refreshed by re-running the setup step, not edited by hand. |
-| `trial.json` | Which subject is the paperdoll's hero, and which piece fills which slot. |
+| `trial.json` | Which subject is the paperdoll's hero, which piece fills which slot, and the cast the trial was built with — the headless check compares the export against that cast. |
 | `dd_*.gd`, `*.tscn`, `sample/` | The portable Godot testbed, placed by its own setup step (`dd godot testbed`) — the same scenes the trial scene builds on. Its own README is among them. |
 
 ## The loop

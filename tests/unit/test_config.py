@@ -4,6 +4,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
+from depthdriver import yamlio
 from depthdriver.config.find import GameNotFound, find_game
 from depthdriver.config.load import load_game
 from depthdriver.core import catalog
@@ -243,6 +244,64 @@ class Loading(unittest.TestCase):
     @unittest.skipUnless(os.environ.get("DD_EXTRA_GAME"), "set DD_EXTRA_GAME to also load a real game's config")
     def test_extra_game_clean(self):
         self.assertEqual(load_game(Path(os.environ["DD_EXTRA_GAME"])).problems, [])
+
+
+class SchemaKeywords(unittest.TestCase):
+    """Issue #1268: the validator silently ignored minProperties and
+    propertyNames, both of which shipped schemas rely on."""
+
+    def test_an_empty_ref_rule_when_fails_min_properties(self):
+        doc = {"schema": "dd.type/1", "id": "t", "steps": [{"include": "base"}],
+               "ref_rules": [{"when": {}, "use": ["identity"]}]}
+        problems = validate(doc, "type")
+        self.assertTrue(any("needs at least 1" in p for p in problems), problems)
+        doc["ref_rules"][0]["when"] = {"kind": "still"}
+        self.assertEqual(validate(doc, "type"), [])
+
+    def test_an_unknown_model_kind_fails_property_names(self):
+        doc = {"schema": "dd.profile/1", "id": "p", "label": "P",
+               "status": "reference", "vram_gb": 16, "ram_gb": 32,
+               "models": {"bogus-kind": "some-workflow"}}
+        problems = validate(doc, "profile")
+        self.assertTrue(any("bogus-kind" in p for p in problems), problems)
+
+    def test_denoise_and_segment_models_validate(self):
+        doc = {"schema": "dd.profile/1", "id": "p", "label": "P",
+               "status": "reference", "vram_gb": 16, "ram_gb": 32,
+               "models": {"denoise": "a", "segment": "b", "still": "c"}}
+        self.assertEqual(validate(doc, "profile"), [])
+
+
+class ListsSchema(unittest.TestCase):
+    """#1417: lists.schema.json pinned only the container — every value
+    could be any array or any object, so a list of integers or a nested
+    object passed load and failed later, away from the file that caused
+    it. The shipped lists are arrays of strings and the type fields
+    consume them as string option lists, so the schema pins that shape."""
+
+    def test_shipped_lists_validate(self):
+        for path in (TEMPLATE / "depthdriver" / "lists.yaml",
+                     MINIGAME / "depthdriver" / "lists.yaml"):
+            doc = yamlio.load(path)
+            self.assertEqual(validate(doc, "lists", "lists.yaml"), [], path)
+
+    def test_a_list_of_integers_fails(self):
+        doc = {"schema": "dd.lists/1", "slots": [1, 2, 3]}
+        self.assertTrue(validate(doc, "lists", "lists.yaml"))
+
+    def test_an_object_value_fails(self):
+        doc = {"schema": "dd.lists/1", "slots": {"weapon": "Weapon"}}
+        self.assertTrue(validate(doc, "lists", "lists.yaml"))
+
+    def test_a_bad_list_fails_at_load(self):
+        game = fresh_game()
+        try:
+            (game / "depthdriver" / "lists.yaml").write_text(
+                "schema: dd.lists/1\nclips: [1, 2]\n")
+            g = load_game(game)
+            self.assertIn("lists.yaml", "\n".join(g.problems))
+        finally:
+            cleanup(game)
 
 
 class StarterFacets(unittest.TestCase):
@@ -690,8 +749,32 @@ class ModelPicks(unittest.TestCase):
 
 class Catalogs(unittest.TestCase):
     def test_actions_and_workflows_validate(self):
-        self.assertEqual(validate({"schema": "dd.actions/1", "actions": catalog.actions()}, "actions"), [])
-        self.assertEqual(validate({"schema": "dd.workflows/1", "workflows": catalog.workflows()}, "workflows"), [])
+        # The files as written, schema line included (issue #1418).
+        # Rebuilding the wrapper and stamping the const would hide a move.
+        from depthdriver.core.check import catalog_problems
+
+        self.assertEqual(catalog_problems(), [])
+
+    def test_a_moved_catalog_schema_const_is_a_check_problem(self):
+        from depthdriver.core import check
+
+        real = catalog.read_catalog
+
+        def moved(name):
+            doc = dict(real(name))
+            if name == "actions":
+                doc["schema"] = "dd.actions/9"
+            return doc
+
+        catalog.read_catalog = moved
+        try:
+            problems = check.catalog_problems()
+        finally:
+            catalog.read_catalog = real
+        self.assertTrue(
+            any("actions catalog.schema: must be 'dd.actions/1'" in p for p in problems),
+            problems)
+        self.assertFalse(any("workflows catalog" in p for p in problems), problems)
 
     def test_roadmap_source_is_sound(self):
         # spec.yaml's replacement (issue #588): the roadmap's source of
@@ -911,6 +994,112 @@ class Catalogs(unittest.TestCase):
                 self.assertIn(s["workflow_kind"], kinds, a)
 
 
+class RefRulesTypeSchema(unittest.TestCase):
+    """#1408: a type declaration's ref_rules, through the real
+    validate() entry. The item shape is the twin of the subject
+    record's refs.ref_rules (parity pinned in test_schema_parity.py).
+    A `when: {}` rule was accepted while the validator never enforced
+    minProperties; #1268's fix landed that enforcement, and the case
+    below pins the refused behaviour now."""
+
+    RULE = {"when": {"kind": "look"}, "use": ["hero"]}
+
+    def doc(self, rules):
+        return {"schema": "dd.type/1", "id": "hero",
+                "steps": [{"id": "look", "fields": []}], "ref_rules": rules}
+
+    def test_a_valid_rule_is_accepted(self):
+        self.assertEqual(validate(self.doc([self.RULE]), "type"), [])
+
+    def test_an_empty_use_is_refused(self):
+        bad = {"when": {"kind": "look"}, "use": []}
+        self.assertTrue(validate(self.doc([bad]), "type"))
+
+    def test_a_when_with_an_unknown_key_is_refused(self):
+        bad = {"when": {"kind": "look", "zzz": 1}, "use": ["hero"]}
+        self.assertTrue(validate(self.doc([bad]), "type"))
+
+    def test_a_rule_missing_use_is_refused(self):
+        self.assertTrue(validate(self.doc([{"when": {"kind": "look"}}]), "type"))
+
+    def test_an_empty_when_is_refused(self):
+        problems = validate(self.doc([{"when": {}, "use": ["hero"]}]), "type")
+        self.assertTrue(any("needs at least 1" in p for p in problems), problems)
+
+
+class FieldFloorsSchema(unittest.TestCase):
+    """#1414: the same field, the same definition, in every schema
+    that declares it (parity pinned in test_schema_parity.py).
+    draw_scale is {integer, minimum 1} in type as in subject and
+    export; canvas_px/source_px floor at 8 in style's sizes as in
+    config's export block — the shipped-pack inventory behind the
+    floor is named in the PR (no shipped pack or template uses a
+    size below 64, so style's floor of 1 was the outlier)."""
+
+    def type_doc(self, draw_scale):
+        return {"schema": "dd.type/1", "id": "hero",
+                "steps": [{"id": "look", "fields": []}],
+                "draw_scale": draw_scale}
+
+    def test_type_draw_scale_accepts_an_integer(self):
+        self.assertEqual(validate(self.type_doc(2), "type"), [])
+
+    def test_type_draw_scale_refuses_zero_and_fractions(self):
+        self.assertTrue(validate(self.type_doc(0), "type"))
+        self.assertTrue(validate(self.type_doc(1.5), "type"))
+
+    def config_doc(self, sizes):
+        return {"schema": "dd.config/1", "name": "x", "export": sizes}
+
+    def test_config_sizes_accept_the_shipped_range(self):
+        self.assertEqual(validate(self.config_doc(
+            {"canvas_px": 64, "source_px": 128}), "config"), [])
+
+    def test_config_sizes_refuse_below_the_floor(self):
+        self.assertTrue(validate(self.config_doc({"canvas_px": 4}), "config"))
+        self.assertTrue(validate(self.config_doc({"source_px": 4}), "config"))
+
+    def style_doc(self, sizes):
+        return {"schema": "dd.style/1", "id": "x", "sizes": sizes}
+
+    def test_style_sizes_accept_the_shipped_range(self):
+        self.assertEqual(validate(self.style_doc(
+            {"canvas_px": 64, "source_px": 512}), "style"), [])
+
+    def test_style_sizes_refuse_below_the_aligned_floor(self):
+        # 4 and 7 both validated while style's floor was 1.
+        self.assertTrue(validate(self.style_doc({"canvas_px": 4}), "style"))
+        self.assertTrue(validate(self.style_doc({"source_px": 7}), "style"))
+
+
+class FacetKindSchema(unittest.TestCase):
+    """#1415: a facet is a list of words or an object of fields. The
+    store builds a list only when kind is "list" and an object
+    otherwise, and the studio names that default "object". The type
+    schema has to accept the word the studio already shows."""
+
+    def doc(self, facet):
+        return {"schema": "dd.type/1", "id": "hero",
+                "steps": [{"id": "look", "fields": []}],
+                "facets": [facet]}
+
+    def test_list_and_object_are_the_facet_kinds(self):
+        self.assertEqual(validate(self.doc({"id": "tags", "kind": "list"}), "type"), [])
+        self.assertEqual(validate(self.doc({
+            "id": "about", "kind": "object",
+            "fields": [{"key": "description", "label": "Description", "kind": "long"}],
+        }), "type"), [])
+        # Shipped types omit kind on an object facet. That stays valid.
+        self.assertEqual(validate(self.doc({
+            "id": "about",
+            "fields": [{"key": "description", "label": "Description", "kind": "long"}],
+        }), "type"), [])
+
+    def test_a_third_facet_kind_is_refused(self):
+        problems = validate(self.doc({"id": "about", "kind": "map"}), "type")
+        self.assertTrue(any("kind" in p and "map" in p for p in problems), problems)
+
+
 class ShippedSchemaKeywords(unittest.TestCase):
     def test_no_shipped_schema_uses_the_removed_conditional_keywords(self):
         # The validator's if/then/else engine came out (issue #1420): no
@@ -933,6 +1122,36 @@ class ShippedSchemaKeywords(unittest.TestCase):
         for path in sorted(SCHEMAS.glob("*.schema.json")):
             used = set(keys(json.loads(path.read_text(encoding="utf-8"))))
             self.assertTrue(used.isdisjoint({"if", "then", "else"}), path.name)
+
+
+class LoraEntrySchema(unittest.TestCase):
+    """#1409: the LoRA entry shape, through the real validate() entry
+    at all three sites it is declared: config's style block, config's
+    per-type style layer (both now $ref config's $defs/loras), and
+    the style pack schema (whose copy the parity test pins)."""
+
+    GOOD = [{"name": "hero.safetensors", "strength": 0.5}, {"name": "x"}]
+    BAD = [{"name": "a/b"}, {"name": "x", "strength": 1.5},
+           {"name": "x", "zzz": 1}]
+
+    def docs(self, loras):
+        return {
+            "config style": ({"schema": "dd.config/1", "name": "g",
+                              "style": {"loras": loras}}, "config"),
+            "config type layer": ({"schema": "dd.config/1", "name": "g",
+                                   "style": {"types": {"hero": {"loras": loras}}}}, "config"),
+            "style pack": ({"schema": "dd.style/1", "id": "p",
+                            "loras": loras}, "style"),
+        }
+
+    def test_good_entries_accepted_at_every_site(self):
+        for site, (doc, name) in self.docs(self.GOOD).items():
+            self.assertEqual(validate(doc, name), [], site)
+
+    def test_bad_entries_refused_at_every_site(self):
+        for entry in self.BAD:
+            for site, (doc, name) in self.docs([entry]).items():
+                self.assertTrue(validate(doc, name), f"{site}: {entry}")
 
 
 if __name__ == "__main__":

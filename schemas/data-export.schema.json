@@ -356,37 +356,86 @@
           "inverse"
         ],
         "properties": {
-          "id": {
-            "type": "string"
-          },
           "from": {
             "type": "array",
             "items": {
               "type": "string"
+            },
+            "minItems": 1
+          },
+          "id": {
+            "type": "string",
+            "pattern": "^[a-z0-9][a-z0-9_-]*$"
+          },
+          "interactions": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "pattern": "^[a-z0-9][a-z0-9_-]*$"
+            }
+          },
+          "inverse": {
+            "type": "string",
+            "pattern": "^[a-z0-9][a-z0-9_-]*$"
+          },
+          "max": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "props": {
+            "type": "object",
+            "additionalProperties": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "text",
+                    "number",
+                    "bool",
+                    "choice"
+                  ]
+                },
+                {
+                  "type": "object",
+                  "required": [
+                    "kind"
+                  ],
+                  "properties": {
+                    "required": {
+                      "type": "boolean"
+                    },
+                    "kind": {
+                      "enum": [
+                        "text",
+                        "number",
+                        "bool",
+                        "choice"
+                      ]
+                    },
+                    "many": {
+                      "type": "boolean"
+                    },
+                    "values": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      },
+                      "minItems": 1
+                    }
+                  },
+                  "additionalProperties": false
+                }
+              ]
             }
           },
           "to": {
             "type": "array",
             "items": {
               "type": "string"
-            }
-          },
-          "inverse": {
-            "type": "string"
-          },
-          "interactions": {
-            "type": "array",
-            "items": {
-              "type": "string"
-            }
-          },
-          "props": {
-            "type": "object"
-          },
-          "max": {
-            "type": "integer"
+            },
+            "minItems": 1
           }
-        }
+        },
+        "additionalProperties": false
       }
     },
     "subjects": {

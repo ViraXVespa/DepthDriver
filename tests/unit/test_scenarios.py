@@ -86,6 +86,28 @@ class TestValidate(unittest.TestCase):
         self.assertTrue(any("ghost" in p for p in problems), problems)
         self.assertTrue(any("nope" in p for p in problems), problems)
 
+    def test_type_and_op_pin_majors_are_checked(self):
+        # Issue #1281: the @major half of a type or op pin was parsed, then
+        # discarded — coin@99 validated exactly like coin@1. Bricks were
+        # the only features whose pins were checked against a version.
+        doc = sc.normalize_scenario({**BASE, "uses": {
+            "types": ["coin@99"], "ops": ["align@99"], "kinds": ["still"]}})
+        problems = sc.validate_scenario(self.game, doc)
+        self.assertTrue(any("coin" in p and "no version @99" in p for p in problems), problems)
+        self.assertTrue(any("align" in p and "no version @99" in p for p in problems), problems)
+
+    def test_a_versioned_type_satisfies_its_own_major(self):
+        path = self.root / "depthdriver" / "types" / "coin.yaml"
+        doc = yamlio.load(path)
+        doc["version"] = "2.0.0"
+        path.write_text(yamlio.dumps(doc), encoding="utf-8")
+        game = load_game(self.root)
+        ok = sc.normalize_scenario({**BASE, "uses": {"types": ["coin@2"], "kinds": ["still"]}})
+        self.assertEqual(sc.validate_scenario(game, ok), [])
+        old = sc.normalize_scenario({**BASE, "uses": {"types": ["coin@1"], "kinds": ["still"]}})
+        problems = sc.validate_scenario(game, old)
+        self.assertTrue(any("coin" in p and "no version @1" in p for p in problems), problems)
+
     def test_makes_type_must_be_pinned(self):
         doc = sc.normalize_scenario({**BASE, "makes": [{"type": "slime", "as": "slime"}]})
         problems = sc.validate_scenario(self.game, doc)
@@ -132,6 +154,36 @@ class TestResolveAndFind(unittest.TestCase):
         for feat in kind_feats:
             self.assertTrue(feat["words"].startswith("Pictures"), feat["words"])
             self.assertNotIn(" work (", feat["words"])
+
+    def test_type_and_op_pins_at_the_wrong_major_conflict(self):
+        # Issue #1281: a present feature at the wrong major is a conflict
+        # ("Different version"), not a silent "You have this" — the brick
+        # path's behaviour, now the type and op paths' too.
+        doc = sc.normalize_scenario({**BASE, "id": "future-route", "uses": {
+            "types": ["coin@99"], "ops": ["align@99"], "kinds": ["still"]}})
+        report = sc.resolve_scenario(self.game, doc)
+        conflicts = {(f["kind"], f["id"]) for f in report["conflicts"]}
+        self.assertIn(("type", "coin"), conflicts)
+        self.assertIn(("op", "align"), conflicts)
+        have = {(f["kind"], f["id"]) for f in report["have"]}
+        self.assertNotIn(("type", "coin"), have)
+        self.assertNotIn(("op", "align"), have)
+        words = {f["id"]: f["words"] for f in report["conflicts"]}
+        self.assertIn("you have version 1.0.0", words["coin"])
+        self.assertEqual(report["route_label"], sc.UNTESTED_LABEL)
+
+    def test_starter_pin_at_the_wrong_major_conflicts(self):
+        # npc is a starter the minigame does not have: at @1 it would-add;
+        # at @2 the available starter is a different version, not a promise.
+        doc = sc.normalize_scenario({**BASE, "id": "npc-future",
+                                     "makes": [{"type": "npc", "as": "guide"}],
+                                     "uses": {"types": ["npc@2"], "kinds": ["still"]}})
+        problems = sc.validate_scenario(self.game, doc)
+        self.assertTrue(any("npc" in p and "no version @2" in p for p in problems), problems)
+        report = sc.resolve_scenario(self.game, doc)
+        self.assertEqual([f["id"] for f in report["would_add"]], [])
+        (conflict,) = [f for f in report["conflicts"] if f["id"] == "npc"]
+        self.assertIn("version 1.0.0 is available", conflict["words"])
 
     def test_missing_brick_resolves_not_available(self):
         doc = sc.normalize_scenario({**BASE, "id": "needs-brick",

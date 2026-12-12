@@ -54,6 +54,14 @@ def make_clip(path: Path, size="160x90", sec=2, rate=12, src="testsrc2") -> Path
     return path
 
 
+def make_scene(path: Path, colour="red", sec=2, rate=12, size="160x90", move="x='10+t*30':y=35") -> Path:
+    """One quiet scene: a solid colour with a white block drifting across it — motion, but no scene change."""
+    clip.run(["-f", "lavfi", "-i", f"color=c={colour}:size={size}:rate={rate}:duration={sec}",
+              "-vf", f"drawbox={move}:w=20:h=20:color=white:t=fill",
+              "-pix_fmt", "yuv420p", "-c:v", "libx264", str(path)])
+    return path
+
+
 def make_tone_clip(path: Path, sec=2, freq=440, codec="aac", size="160x90", rate=12) -> Path:
     clip.run(["-f", "lavfi", "-i", f"testsrc2=size={size}:rate={rate}:duration={sec}",
               "-f", "lavfi", "-i", f"sine=frequency={freq}:duration={sec}",
@@ -162,6 +170,73 @@ class Clips(unittest.TestCase):
         self.assertFalse(res["ok"])
         self.assertTrue(any(p.startswith("part 1") and "runs from 1.5 s to 2.0 s" in p
                             for p in res["problems"]), res["problems"])
+
+    def test_continuity_names_an_internal_cut(self):
+        # Issue #1208: a clip that is two unrelated scenes under one file name must say so, with the
+        # cut's time — a consumer excerpting or looping it otherwise inherits a scene jump it cannot
+        # see. Two quiet scenes (a drifting block each) joined with a plain cut: the only hard change
+        # in the file is the scene change at the join.
+        a = make_scene(self.dir / "sa.mp4", colour="red")
+        b = make_scene(self.dir / "sb.mp4", colour="blue", move="x=70:y='5+t*30'")
+        out = edit.join([a, b], self.dir / "two-scenes.mp4")
+        res = edit.continuity(out)
+        self.assertFalse(res["ok"])
+        self.assertEqual(len(res["cuts"]), 1, res)
+        cut = res["cuts"][0]
+        self.assertEqual(cut["kind"], "cut")
+        self.assertAlmostEqual(cut["at"], 2.0, delta=0.3)
+        self.assertEqual(len(res["segments"]), 2)
+        self.assertGreater(res["segments"][0]["colour"][0], res["segments"][0]["colour"][2])  # the red scene
+        self.assertGreater(res["segments"][1]["colour"][2], res["segments"][1]["colour"][0])  # the blue scene
+        self.assertIn("a cut at 2 s", res["note"])
+
+    def test_continuity_passes_a_continuous_clip(self):
+        # Motion alone is not a scene change: one scene with a drifting block, four seconds of it,
+        # reads as one scene throughout.
+        one = make_scene(self.dir / "one.mp4", colour="green", sec=4)
+        res = edit.continuity(one)
+        self.assertTrue(res["ok"], res)
+        self.assertEqual(res["cuts"], [])
+        self.assertEqual(len(res["segments"]), 1)
+        self.assertIn("one scene throughout", res["note"])
+
+    def test_continuity_names_a_blend_and_the_cli_surfaces_it(self):
+        # A crossfade between two scenes is a scene change too, spread over the blend's run: the read
+        # names it as a blend with its span (the splice semantics of _measure_splice), and the CLI
+        # fails the check so a script can act on it.
+        a = make_scene(self.dir / "fa.mp4", colour="red")
+        b = make_scene(self.dir / "fb.mp4", colour="blue", move="x=70:y='5+t*30'")
+        out = edit.join([a, b], self.dir / "blended.mp4", fade=0.5, transition="fade")
+        res = edit.continuity(out)
+        self.assertFalse(res["ok"])
+        self.assertEqual(len(res["cuts"]), 1, res)
+        blend = res["cuts"][0]
+        self.assertEqual(blend["kind"], "blend")
+        self.assertAlmostEqual(blend["from"], 1.5, delta=0.35)
+        self.assertAlmostEqual(blend["to"], 2.0, delta=0.35)
+        text, _ = cli("continuity", str(out), "--json", expect=1)
+        self.assertEqual(json.loads(text)["cuts"][0]["kind"], "blend")
+        one = make_scene(self.dir / "one2.mp4", colour="green", sec=3)
+        text, _ = cli("continuity", str(one), "--json")
+        self.assertTrue(json.loads(text)["ok"])
+
+    def test_continuity_names_a_palette_shift(self):
+        # A generated clip can morph between scenes over a second or more: no single frame changes
+        # hard, so a frame-to-frame read alone passes it as one scene — but the palette travels the
+        # whole way (the clip cited in issue #1208 changes exactly like this). A slow crossfade
+        # between the two quiet scenes stands in for the morph: the read names it as a palette shift
+        # with the span of the palette's journey.
+        a = make_scene(self.dir / "ma.mp4", colour="red", sec=3)
+        b = make_scene(self.dir / "mb.mp4", colour="blue", sec=3, move="x=70:y='5+t*30'")
+        out = edit.join([a, b], self.dir / "morph.mp4", fade=1.5, transition="fade")
+        res = edit.continuity(out)
+        self.assertFalse(res["ok"])
+        self.assertEqual(len(res["cuts"]), 1, res)
+        shift = res["cuts"][0]
+        self.assertEqual(shift["kind"], "shift")
+        self.assertAlmostEqual(shift["from"], 1.5, delta=0.5)
+        self.assertAlmostEqual(shift["to"], 3.0, delta=0.5)
+        self.assertIn("a palette shift", res["note"])
 
     def test_join_manifest_plain_cut_and_cli_verify(self):
         out = edit.join([self.a, self.b], self.dir / "jp.mp4")
@@ -405,6 +480,76 @@ class ClipsAudio(unittest.TestCase):
         self.assertTrue(res["result"]["audio"])
         o, _ = cli("export", str(self.tone), "--to", "x", "--out", str(self.dir / "cx.mp4"), "--json")
         self.assertEqual(json.loads(o)["audio"], {"source": "present (aac)", "output": "present (aac)"})
+
+
+@needs_ffmpeg
+class ClipsDecodeCheck(unittest.TestCase):
+    """Issue #1378: decode_check measures the decode itself — every stream decoded and
+    reported, each length counted from the decoded frames/samples, never the
+    container's own duration claim."""
+
+    def setUp(self):
+        self._tmp = tempfile.TemporaryDirectory()
+        self.dir = Path(self._tmp.name)
+
+    def tearDown(self):
+        self._tmp.cleanup()
+
+    def test_every_stream_is_reported_with_its_decoded_length(self):
+        out = self.dir / "two.mp4"
+        clip.run(["-f", "lavfi", "-i", "testsrc2=size=160x90:rate=12:duration=3",
+                  "-f", "lavfi", "-i", "sine=frequency=440:duration=3",
+                  "-f", "lavfi", "-i", "sine=frequency=660:duration=2",
+                  "-map", "0:v", "-map", "1:a", "-map", "2:a",
+                  "-pix_fmt", "yuv420p", "-c:v", "libx264", "-c:a", "aac", str(out)])
+        chk = edit.decode_check(out)
+        self.assertTrue(chk["ok"], chk["problems"])
+        self.assertEqual([(s["type"], s["codec"]) for s in chk["streams"]],
+                         [("video", "h264"), ("audio", "aac"), ("audio", "aac")])
+        for got, want in zip(chk["streams"], (3.0, 3.0, 2.0)):
+            self.assertAlmostEqual(got["sec"], want, delta=0.25)
+        self.assertAlmostEqual(chk["sec"], 3.0, delta=0.25)
+        self.assertAlmostEqual(chk["audio_sec"], 3.0, delta=0.25)
+
+    def test_the_second_soundtrack_is_decoded_too(self):
+        # A soundtrack that is wreckage past the halfway mark: it probes as a
+        # stream, but decoding it reports errors. ffmpeg's default stream
+        # selection never decodes it (the intact soundtrack wins), so a check
+        # that does not map every stream calls this clip fine.
+        src = self.dir / "wreck_src.mp3"
+        clip.run(["-f", "lavfi", "-i", "sine=frequency=660:duration=3:sample_rate=22050",
+                  "-ac", "1", "-c:a", "libmp3lame", str(src)])
+        data = bytearray(src.read_bytes())
+        data[len(data) // 2:] = bytes(len(data) - len(data) // 2)
+        wreck = self.dir / "wreck.mp3"
+        wreck.write_bytes(bytes(data))
+        good = make_tone_clip(self.dir / "good.mp4", sec=3)
+        out = self.dir / "two_tracks.mp4"
+        clip.run(["-i", str(good), "-i", str(wreck), "-map", "0", "-map", "1:a",
+                  "-c", "copy", str(out)])
+        chk = edit.decode_check(out)
+        self.assertEqual(len(chk["streams"]), 3)
+        self.assertFalse(chk["ok"])
+        self.assertTrue(any("decoding reported" in p for p in chk["problems"]), chk["problems"])
+
+    def test_lengths_come_from_the_decode_not_the_containers_claim(self):
+        # A FLAC whose header claims 6 s of samples over 2 s of actual frames:
+        # the claim is a lie only the decode itself can catch.
+        flac = self.dir / "lie.flac"
+        clip.run(["-f", "lavfi", "-i", "sine=frequency=440:duration=2", "-c:a", "flac", str(flac)])
+        data = bytearray(flac.read_bytes())
+        self.assertEqual(bytes(data[:4]), b"fLaC")
+        si = 8   # STREAMINFO follows the magic and its own block header
+        rate = int.from_bytes(data[si + 10:si + 13], "big") >> 4
+        claim = rate * 6
+        data[si + 13] = (data[si + 13] & 0xF0) | ((claim >> 32) & 0x0F)
+        data[si + 14:si + 18] = (claim & 0xFFFFFFFF).to_bytes(4, "big")
+        flac.write_bytes(bytes(data))
+        claimed = float(clip.probe(flac)["streams"][0]["duration"])
+        self.assertAlmostEqual(claimed, 6.0, delta=0.1)   # the fixture really does lie
+        chk = edit.decode_check(flac)
+        self.assertTrue(chk["ok"], chk["problems"])
+        self.assertAlmostEqual(chk["audio_sec"], 2.0, delta=0.25)
 
 
 class WithoutFFmpeg(unittest.TestCase):

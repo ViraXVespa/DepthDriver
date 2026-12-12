@@ -17,6 +17,13 @@ The build is byte-deterministic (same source + locked dependencies in,
 same bundle out — the app's theme.css keeps the bundle itself out of
 Tailwind's content scan, which is what makes that true), so a diff is
 always a stale bundle, never build weather.
+
+The committed bundle stays (issue #1209: the laptop deploy pull and
+the wheel carry it, and Node never runs on the laptop), but it is a
+generated file under the repo's merge-driver regime (.gitattributes,
+tools/resolve_generated.py): merges never text-merge it, and a merge
+that stops on it is finished by regenerating the bundle from the
+merged sources — the same treatment the Pages demo already had.
 """
 from __future__ import annotations
 

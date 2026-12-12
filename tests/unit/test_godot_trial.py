@@ -62,6 +62,9 @@ class TrialTests(unittest.TestCase):
         doc = json.loads(self.dest("trial.json").read_text())
         self.assertEqual(doc["hero"], "trial-hero")
         self.assertEqual(doc["choices"], {"cape": "trial-cape", "hair": "trial-red-hair"})
+        # trial.json names the cast the trial was built with, so the
+        # headless check has an expected cast to compare against
+        self.assertEqual(doc["subjects"], [c["id"] for c in tr.CAST])
         # the finished build leaves its completion record in the game
         marker = json.loads(self.dest("game/.dd-trial-game.json").read_text())
         self.assertEqual(marker["schema"], "dd.trial-game/1")
@@ -222,6 +225,19 @@ class TrialTests(unittest.TestCase):
     def test_missing_folder_is_a_plain_refusal(self):
         with self.assertRaises(ValueError):
             tr.build_trial(self.root / "nope")
+
+    def test_the_check_compares_the_export_against_the_named_cast(self):
+        # Issue #1499: the headless check once asserted only that the
+        # export "has subjects" — an export holding part of the cast,
+        # with index and data.json in agreement, printed TRIAL OK.
+        # The check now reads the expected cast from trial.json's
+        # "subjects" and fails on any missing member. The check is
+        # GDScript, so pin its shape at the source: the cast read and
+        # the comparison are present, the hollow assertion is gone.
+        source = (tr.TRIAL_SOURCE / "dd_trial_check.gd").read_text(encoding="utf-8")
+        self.assertIn('trial.get("subjects", [])', source)
+        self.assertIn("the trial export holds the whole cast", source)
+        self.assertNotIn("the trial export has subjects", source)
 
     def test_no_picture_files_ship_in_the_kit(self):
         pictures = [p for p in tr.TRIAL_SOURCE.rglob("*")

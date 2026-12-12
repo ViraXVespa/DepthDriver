@@ -125,6 +125,10 @@
     "label": {
       "type": "string"
     },
+    "version": {
+      "pattern": "^[0-9]+(\\.[0-9]+)*$",
+      "type": "string"
+    },
     "note": {
       "type": "string"
     },
@@ -143,7 +147,7 @@
       "type": "boolean"
     },
     "ref_rules": {
-      "description": "Selection rules (Situations) every subject of this type follows: when a run matches (a step, a kind of run, and/or a workflow), the run is fed the named families or slots of the subject's reference pool, in order — between the subject's own Situations and the identity default. The same shape as a subject record's refs.ref_rules (docs/design/game-data.md §3.9).",
+      "description": "Selection rules (Situations) every subject of this type follows: when a run matches (a step, a kind of run, and/or a workflow), the run is fed the named families or slots of the subject's reference pool, in order — between the subject's own Situations and the identity default. The item shape is identical to a subject record's refs.ref_rules (docs/design/game-data.md §3.9); the twin is pinned by the parity test in tests/unit/test_schema_parity.py.",
       "type": "array",
       "items": {
         "type": "object",
@@ -199,8 +203,10 @@
             "type": "boolean"
           },
           "kind": {
+            "description": "list: a list of words. object: a set of fields. Absent means object, which is what the store builds and what the studio shows.",
             "enum": [
-              "list"
+              "list",
+              "object"
             ]
           },
           "fields": {
