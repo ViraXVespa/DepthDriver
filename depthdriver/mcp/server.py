@@ -496,6 +496,10 @@ def _data_tools() -> list[_Tool]:
                     kind=_opt(_str("what the audio is: take, reference, dialog-line, field or other (default other)")),
                     by=_opt(_str("who is ingesting, written on the record"))),
               _h_audio_ingest),
+        _Tool("audio_transcribe", "Run the transcript step for one ingested audio source: its speech as timestamped segments, written on the audio's record, each segment citable as audio-id@MM:SS-MM:SS. The step uses the transcription provider the host file configures (its [whisper] command); with none configured, the record says so and no words are invented. Needs --write. Not for reading a transcript back, use audio_source; not for transcribing a video, use video_transcribe.",
+              _args("id", id=_str("the ingested audio's id"),
+                    language=_opt(_str("the spoken language, when the provider takes one"))),
+              _h_audio_transcribe),
         _Tool("video_transcribe", "Run the transcript step for one ingested video: its speech as timestamped segments, written on the video's record. The step uses the transcription provider the host file configures (its [whisper] command); with none configured, the record says so and no words are invented. Needs --write. Not for reading a transcript back, use video_source; not for the words a video shows on screen, use video_screen_text.",
               _args("id", id=_str("the ingested video's id"),
                     language=_opt(_str("the spoken language, when the provider takes one")),
@@ -1154,6 +1158,15 @@ def _h_audio_ingest(server: "Server", args: dict) -> dict:
     return {"id": rec["id"], "name": rec["name"], "sec": rec["audio"]["sec"],
             "audio": rec["audio"], "measures": rec["measures"],
             "provenance": rec["provenance"]}
+
+
+def _h_audio_transcribe(server: "Server", args: dict) -> dict:
+    server._need_write()
+    from depthdriver.audio_transcribe import transcribe_audio, transcript_rows
+    rec = transcribe_audio(server.backend.store.game, args["id"],
+                           language=args.get("language") or "")
+    return {"id": rec["id"], "transcript": rec["transcript"],
+            "segments": transcript_rows(rec)}
 
 
 def _h_video_ingest(server: "Server", args: dict) -> dict:
