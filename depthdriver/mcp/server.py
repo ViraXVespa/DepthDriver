@@ -24,12 +24,15 @@ from depthdriver.core import status as status_mod
 from depthdriver.core.check import run_check
 from depthdriver.core.jobs import Registry
 from depthdriver.data import (add_link, add_pair_record, add_ref, add_ref_rule,
-                              all_associations, approve_fill, association_feed,
+                              add_signature, all_associations, approve_fill,
+                              association_feed,
                               association_words, brick_ref_declaration, create_subject,
                               families_with_origin, find, find_links, find_pair_records,
                               get, graph, ingest_cell_catalog, lift_facet_refs, place_ref,
-                              read_cell_catalog, ref_tree, reject_fill, remove_family, remove_pair_record,
-                              remove_ref, remove_ref_rule, rule_feed, rule_words,
+                              read_cell_catalog, ref_tree, reject_fill, remove_family,
+                              remove_pair_record,
+                              remove_ref, remove_ref_rule, remove_signature, rule_feed,
+                              rule_words,
                               seed_ref, set_family, set_field, set_fields,
                               set_many, subject_fills, subject_ref_rules, tag_pool,
                               type_ref_rules, update_link, upload_lore,
@@ -505,6 +508,18 @@ def _data_tools() -> list[_Tool]:
                     slot=_opt(_str("the identity slot the sample depicts (default front)")),
                     by=_opt(_str("who wrote it"))),
               _h_refs_seed),
+        _Tool("refs_signature_add", "Declare one signature expression of a subject's own: a free-form name beyond the expressions family's core vocabulary (which stays closed and checked), under which the subject's portraits can then be filed with refs_add or refs_place at family expressions, slot <name>. The name's shape is checked; its meaning never is. A name the family already has, or one the subject already declared, refuses in plain words. Needs --write. Not for a whole family, use refs_family_set; not for filing a picture, use refs_add.",
+              _args("type", "id", "name", type=_str("the subject type"), id=_str("the subject id"),
+                    name=_str("the signature's name, a word like work-mode or kek-laugh"),
+                    label=_opt(_str("the signature's label, as the tree shows it (default: the name)")),
+                    words=_opt(_str("the fill words a generated fill for the signature is made from")),
+                    by=_opt(_str("who wrote it"))),
+              _h_refs_signature_add),
+        _Tool("refs_signature_remove", "Take one of a subject's signature-expression declarations away: pictures filed under it stay in the pool and read with the loose pool, since the plan no longer knows their place. Needs --write. Not for taking a picture out, use refs_remove.",
+              _args("type", "id", "name", type=_str("the subject type"), id=_str("the subject id"),
+                    name=_str("the signature's name"),
+                    by=_opt(_str("who wrote it"))),
+              _h_refs_signature_remove),
         _Tool("refs_families", "The reference families in force for the game: the shipped set and the families the game itself declares, each with its origin (shipped, game, or game-replaces), the types it plans for, and its slots. Read-only. Not for one subject's pool against the plan, use refs; not for changing a family, use refs_family_set or refs_family_remove.",
               _args(),
               lambda s, a: {"families": families_with_origin(s.backend.store.game)}),
@@ -714,6 +729,19 @@ def _h_refs_seed(server: "Server", args: dict) -> dict:
     server._need_write()
     return seed_ref(server.backend.store, args["type"], args["id"], args["name"],
                     slot=args.get("slot") or "front", by=args.get("by") or server.by)
+
+
+def _h_refs_signature_add(server: "Server", args: dict) -> dict:
+    server._need_write()
+    return add_signature(server.backend.store, args["type"], args["id"], args["name"],
+                         label=args.get("label"), words=args.get("words"),
+                         by=args.get("by") or server.by)
+
+
+def _h_refs_signature_remove(server: "Server", args: dict) -> dict:
+    server._need_write()
+    return remove_signature(server.backend.store, args["type"], args["id"], args["name"],
+                            by=args.get("by") or server.by)
 
 
 def _h_refs_family_set(server: "Server", args: dict) -> dict:
