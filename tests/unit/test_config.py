@@ -4,6 +4,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
+from depthdriver import yamlio
 from depthdriver.config.find import GameNotFound, find_game
 from depthdriver.config.load import load_game
 from depthdriver.core import catalog
@@ -243,6 +244,38 @@ class Loading(unittest.TestCase):
     @unittest.skipUnless(os.environ.get("DD_EXTRA_GAME"), "set DD_EXTRA_GAME to also load a real game's config")
     def test_extra_game_clean(self):
         self.assertEqual(load_game(Path(os.environ["DD_EXTRA_GAME"])).problems, [])
+
+
+class ListsSchema(unittest.TestCase):
+    """#1417: lists.schema.json pinned only the container — every value
+    could be any array or any object, so a list of integers or a nested
+    object passed load and failed later, away from the file that caused
+    it. The shipped lists are arrays of strings and the type fields
+    consume them as string option lists, so the schema pins that shape."""
+
+    def test_shipped_lists_validate(self):
+        for path in (TEMPLATE / "depthdriver" / "lists.yaml",
+                     MINIGAME / "depthdriver" / "lists.yaml"):
+            doc = yamlio.load(path)
+            self.assertEqual(validate(doc, "lists", "lists.yaml"), [], path)
+
+    def test_a_list_of_integers_fails(self):
+        doc = {"schema": "dd.lists/1", "slots": [1, 2, 3]}
+        self.assertTrue(validate(doc, "lists", "lists.yaml"))
+
+    def test_an_object_value_fails(self):
+        doc = {"schema": "dd.lists/1", "slots": {"weapon": "Weapon"}}
+        self.assertTrue(validate(doc, "lists", "lists.yaml"))
+
+    def test_a_bad_list_fails_at_load(self):
+        game = fresh_game()
+        try:
+            (game / "depthdriver" / "lists.yaml").write_text(
+                "schema: dd.lists/1\nclips: [1, 2]\n")
+            g = load_game(game)
+            self.assertIn("lists.yaml", "\n".join(g.problems))
+        finally:
+            cleanup(game)
 
 
 class StarterFacets(unittest.TestCase):
@@ -911,6 +944,37 @@ class Catalogs(unittest.TestCase):
                 self.assertIn(s["workflow_kind"], kinds, a)
 
 
+class RefRulesTypeSchema(unittest.TestCase):
+    """#1408: a type declaration's ref_rules, through the real
+    validate() entry. The item shape is the twin of the subject
+    record's refs.ref_rules (parity pinned in test_schema_parity.py).
+    A `when: {}` rule is ACCEPTED today on purpose: the schema says
+    minProperties: 1, but the validator never enforces minProperties —
+    that is #1268's fix, and this case pins current behaviour until
+    it lands."""
+
+    RULE = {"when": {"kind": "look"}, "use": ["hero"]}
+
+    def doc(self, rules):
+        return {"schema": "dd.type/1", "id": "hero",
+                "steps": [{"id": "look", "fields": []}], "ref_rules": rules}
+
+    def test_a_valid_rule_is_accepted(self):
+        self.assertEqual(validate(self.doc([self.RULE]), "type"), [])
+
+    def test_an_empty_use_is_refused(self):
+        bad = {"when": {"kind": "look"}, "use": []}
+        self.assertTrue(validate(self.doc([bad]), "type"))
+
+    def test_a_when_with_an_unknown_key_is_refused(self):
+        bad = {"when": {"kind": "look", "zzz": 1}, "use": ["hero"]}
+        self.assertTrue(validate(self.doc([bad]), "type"))
+
+    def test_a_rule_missing_use_is_refused(self):
+        self.assertTrue(validate(self.doc([{"when": {"kind": "look"}}]), "type"))
+
+    def test_an_empty_when_is_accepted_until_1268(self):
+        self.assertEqual(validate(self.doc([{"when": {}, "use": ["hero"]}]), "type"), [])
 class ShippedSchemaKeywords(unittest.TestCase):
     def test_no_shipped_schema_uses_the_removed_conditional_keywords(self):
         # The validator's if/then/else engine came out (issue #1420): no
