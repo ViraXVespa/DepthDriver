@@ -1,0 +1,356 @@
+{
+  "$id": "https://github.com/ViraXVespa/DepthDriver/schemas/audio.schema.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "properties": {
+    "audio": {
+      "additionalProperties": false,
+      "properties": {
+        "channels": {
+          "minimum": 0,
+          "type": "integer"
+        },
+        "codec": {
+          "type": "string"
+        },
+        "rate": {
+          "minimum": 0,
+          "type": "integer"
+        },
+        "sec": {
+          "minimum": 0,
+          "type": "number"
+        },
+        "stored": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "stored",
+        "sec",
+        "rate",
+        "channels",
+        "codec"
+      ],
+      "type": "object"
+    },
+    "id": {
+      "pattern": "^[a-z0-9][a-z0-9_-]*$",
+      "type": "string"
+    },
+    "kind": {
+      "enum": [
+        "take",
+        "reference",
+        "dialog-line",
+        "field",
+        "other"
+      ],
+      "type": "string"
+    },
+    "measures": {
+      "additionalProperties": false,
+      "properties": {
+        "integrated_lufs": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "lra_lu": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "problem": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "provenance": {
+          "additionalProperties": false,
+          "properties": {
+            "by": {
+              "type": "string"
+            },
+            "commands": {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            },
+            "ffmpeg": {
+              "type": "string"
+            },
+            "silence_min_sec": {
+              "type": "number"
+            },
+            "silence_noise_db": {
+              "type": "number"
+            }
+          },
+          "required": [
+            "by",
+            "ffmpeg",
+            "commands",
+            "silence_noise_db",
+            "silence_min_sec"
+          ],
+          "type": [
+            "object",
+            "null"
+          ]
+        },
+        "silence": {
+          "items": {
+            "additionalProperties": false,
+            "properties": {
+              "end": {
+                "minimum": 0,
+                "type": "number"
+              },
+              "start": {
+                "minimum": 0,
+                "type": "number"
+              }
+            },
+            "required": [
+              "start",
+              "end"
+            ],
+            "type": "object"
+          },
+          "type": "array"
+        },
+        "speech": {
+          "items": {
+            "additionalProperties": false,
+            "properties": {
+              "end": {
+                "minimum": 0,
+                "type": "number"
+              },
+              "start": {
+                "minimum": 0,
+                "type": "number"
+              }
+            },
+            "required": [
+              "start",
+              "end"
+            ],
+            "type": "object"
+          },
+          "type": "array"
+        },
+        "true_peak_dbtp": {
+          "type": [
+            "number",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "integrated_lufs",
+        "true_peak_dbtp",
+        "lra_lu",
+        "speech",
+        "silence",
+        "problem",
+        "provenance"
+      ],
+      "type": "object"
+    },
+    "name": {
+      "type": "string"
+    },
+    "provenance": {
+      "additionalProperties": false,
+      "properties": {
+        "date": {
+          "type": "string"
+        },
+        "file": {
+          "type": "string"
+        },
+        "from": {
+          "type": "string"
+        },
+        "ingested_at": {
+          "type": "string"
+        },
+        "ingested_by": {
+          "type": "string"
+        },
+        "post_id": {
+          "type": "string"
+        },
+        "url": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "file",
+        "url",
+        "post_id",
+        "date",
+        "from",
+        "ingested_at",
+        "ingested_by"
+      ],
+      "type": "object"
+    },
+    "schema": {
+      "const": "dd.audio/1"
+    },
+    "subject": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "transcript": {
+      "additionalProperties": false,
+      "properties": {
+        "problem": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "provider": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "segments": {
+          "items": {
+            "properties": {
+              "end": {
+                "minimum": 0,
+                "type": "number"
+              },
+              "start": {
+                "minimum": 0,
+                "type": "number"
+              },
+              "text": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "start",
+              "end",
+              "text"
+            ],
+            "type": "object"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "provider",
+        "segments",
+        "problem"
+      ],
+      "type": "object"
+    },
+    "turns": {
+      "additionalProperties": false,
+      "properties": {
+        "problem": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "provider": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "turns": {
+          "items": {
+            "properties": {
+              "end": {
+                "minimum": 0,
+                "type": "number"
+              },
+              "speaker": {
+                "type": "string"
+              },
+              "start": {
+                "minimum": 0,
+                "type": "number"
+              }
+            },
+            "required": [
+              "start",
+              "end",
+              "speaker"
+            ],
+            "type": "object"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "provider",
+        "turns",
+        "problem"
+      ],
+      "type": "object"
+    },
+    "voice": {
+      "additionalProperties": false,
+      "properties": {
+        "embedding": {
+          "items": {
+            "type": "number"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "problem": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "provider": {
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "provider",
+        "embedding",
+        "problem"
+      ],
+      "type": "object"
+    }
+  },
+  "required": [
+    "schema",
+    "id",
+    "name",
+    "provenance",
+    "audio",
+    "subject",
+    "kind",
+    "measures",
+    "transcript",
+    "turns",
+    "voice"
+  ],
+  "title": "Audio source record (dd.audio/1): one ingested audio source — provenance, facts, measures, and the voice family's later legs",
+  "type": "object"
+}

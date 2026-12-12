@@ -1,4 +1,4 @@
-"""The `dd` command: init, check, doctor, migrate, profiles, studio, build-list, status, run, keyset, img, clip, mesh, ops, data, mcp, scenarios, smoke, bench, sizes, golden, ingest, video, glyphs, godot, setup, telemetry, version."""
+"""The `dd` command: init, check, doctor, migrate, profiles, studio, build-list, status, run, keyset, img, clip, mesh, ops, data, mcp, scenarios, smoke, bench, sizes, golden, ingest, video, audio, glyphs, godot, setup, telemetry, version."""
 from __future__ import annotations
 
 import argparse
@@ -780,6 +780,8 @@ def build_parser() -> argparse.ArgumentParser:
     add_ingest_parser(sub)
     from depthdriver.video_ingest import add_parser as add_video_parser
     add_video_parser(sub)
+    from depthdriver.audio_ingest import add_parser as add_audio_parser
+    add_audio_parser(sub)
     from depthdriver.glyphs import add_parser as add_glyphs_parser
     add_glyphs_parser(sub)
     from depthdriver.godot.cli import add_parser as add_godot_parser
