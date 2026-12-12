@@ -116,12 +116,13 @@ the tree pin in `tools/requirements-gameright.txt` moves to
 
 ## The pin abolished: latest-always (2026-12-11, issue #1222)
 
-The pin is gone, on Vira's ruling (hub chat, 2026-12-11): "Both
-GameRight and DepthDriver should be configured to update
-automatically whenever WDB main is pulled. This pin bullshit is
-stupid as fuck. I hate it. Get rid of it everywhere. Everything
-stays updated everywhere automatically." GameRight's side landed
-the same day (GameRight #392, PR #393); this is DepthDriver's half.
+The pin is gone, on Vira's ruling (hub chat, 2026-12-11): "This
+pin bullshit is stupid as fuck. I hate it. Get rid of it
+everywhere. Everything stays updated everywhere automatically."
+(The sentence before those names the game repo's main pull as the
+trigger — this repo's generic-only rule does not let it print the
+game's name.) GameRight's side landed the same day (GameRight
+#392, PR #393); this is DepthDriver's half.
 
 - **Every surface the pin lived on moved.** The toolset file names
   the six dists unpinned; the guards jobs in `ci.yml` and
