@@ -612,11 +612,11 @@ def _data_tools() -> list[_Tool]:
                     trigger=_opt(_str("the trigger word that begins every caption (default: <game>_style)")),
                     no_trigger=_opt(_bool("no trigger word in the captions"))),
               _h_export_dataset),
-        _Tool("export_subject", "Export ONE subject as a portable bundle folder, for import into another project with import_subject: the whole record verbatim (facets whole), every file in the subject's own folder, and the provenance (source project, game, subject, export stamp) in the bundle's envelope. The report names any pool file named but not on disk. Needs --write. Not for the whole game's data export, use export_data.",
+        _Tool("export_subject", "Export ONE subject as a portable bundle folder, for import into another project with import_subject: its record and every file it holds travel together, and the provenance (source project, game, subject, export stamp) rides in the bundle's envelope. The report names any pool file named but not on disk. Needs --write. Not for the whole game's data export, use export_data.",
               _args("type", "id", type=_str("the subject type"), id=_str("the subject id"),
                     out=_opt(_str("the bundle folder (default: <subject>.subject in the export folder)"))),
               _h_export_subject),
-        _Tool("import_subject", "Import a subject bundle (from export_subject) into this game: the subject lands whole with its files; a link or pair record whose other end this game holds connects, one whose other end is absent is named in the report and flagged on the record, never invented; an id that already stands, or a file standing with different bytes, refuses the import and nothing is written. Needs --write. Not for creating a subject from scratch, use create.",
+        _Tool("import_subject", "Import a subject bundle (from export_subject) into this game: it lands with its files; a link or pair record whose other end this game holds connects, one whose other end is absent is named in the report and flagged on the record, never invented; an id that already stands, or a file standing with different bytes, refuses the import and nothing is written. Needs --write. Not for creating a subject from scratch, use create.",
               _args("bundle", bundle=_str("the bundle folder export_subject wrote")),
               _h_import_subject),
     ]
