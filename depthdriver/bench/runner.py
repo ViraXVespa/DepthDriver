@@ -148,7 +148,14 @@ def _picture_task(setup, task: str, game, client, fixture_paths, base: Path,
     runs: list[dict] = []
     for seed in seeds:
         if not smoke_runner.wait_for_idle(client, wait_s, progress):
-            runs.append({"seed": seed, "verdict": "fail", "seconds": None, "vram_mib": None,
+            # Not made is not failed (issue #1341): the record carries
+            # "error" — the schema's word for a run with no judgment, the
+            # same word the tune task uses for a run that could not be
+            # made — never "fail", or the scores judge queue contention:
+            # a fully blocked setup would score accuracy 0.0 and earn a
+            # "Broken" mark candidate without producing a single picture.
+            # The CLI still exits 1: batch_failed counts "error" too.
+            runs.append({"seed": seed, "verdict": "error", "seconds": None, "vram_mib": None,
                          "measurements": {}, "notProven": [], "request": None, "artifacts": [],
                          "problems": ["ComfyUI stayed busy; the run was not made"]})
             continue
