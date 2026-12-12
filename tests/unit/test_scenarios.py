@@ -162,6 +162,21 @@ class TestApply(unittest.TestCase):
         self.assertEqual(self.store.list_subjects(), before)
         self.assertFalse(self.store.exists("wren"))
 
+    def test_a_skipped_first_outline_does_not_take_the_bare_name(self):
+        doc = sc.normalize_scenario({
+            **BASE, "id": "ghost-then-hero",
+            "makes": [{"type": "ghost", "as": "gone"},
+                      {"type": "hero", "as": "hero"},
+                      {"type": "coin", "as": "coin"}],
+            "uses": {"types": ["ghost@1", "hero@1", "coin@1"], "kinds": ["still"]}})
+        plan = sc.plan_apply(self.game, doc, "Wren")
+        result = sc.apply_scenario(self.game, self.store, doc, "Wren")
+        self.assertEqual([s["name"] for s in plan["subjects"]], ["Wren", "Wren coin"])
+        self.assertEqual([c["name"] for c in result["created"]], ["Wren", "Wren coin"])
+        self.assertEqual([s["type"] for s in result["skipped"]], ["ghost"])
+        self.assertEqual([s["name"] for s in result["subjects"]],
+                         [c["name"] for c in result["created"]])
+
     def test_apply_creates_stamped_linked_subjects(self):
         result = sc.apply_scenario(self.game, self.store, self.scenario, "Wren")
         self.assertEqual([c["id"] for c in result["created"]], ["wren", "wren-coin"])
