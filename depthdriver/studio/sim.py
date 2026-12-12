@@ -616,23 +616,9 @@ class SimBackend(Backend):
         return self._clip(job, sid, str(args["clip"]), f"{args['clip']}: pose and render each facing")
 
     def _sim_rig(self, job: Job, sid: str | None, args: dict) -> dict:
-        # The report in the real handler's shape, answered the way a
-        # practice machine answers: the riggers were not started, so the
-        # probe is blocked with no rigger facts, and a practice game
-        # keeps no body at the body step, so the build leg reports that
-        # state — the two answers the report judge holds a report to
-        # (issue #1073). The old stub returned a bare "not-run" summary
-        # and the judge passed it without either answer.
         self._step(job, "Looking for the riggers", 40)
         self._step(job, "Riggers were not started", 80)
-        build = ({"status": "no body",
-                  "reason": "no kept 3D body in the practice game — nothing to rig"}
-                 if sid else
-                 {"status": "no subject",
-                  "reason": "rigging builds one subject's body — pick a subject to rig"})
-        return {"ok": True, "simulated": True, "status": "blocked",
-                "reason": "the riggers were not started in practice mode",
-                "mia": False, "skin": False, "bones": False, "build": build}
+        return {"ok": True, "simulated": True, "summary": "not-run"}
 
     def _sim_cutout(self, job: Job, sid: str, args: dict) -> dict:
         from depthdriver.drivers.cutout import parse_parts, slug

@@ -25,6 +25,7 @@ from depthdriver.smoke import arbitrate as arbitrate_mod
 from depthdriver.smoke import artifacts as artifacts_mod
 from depthdriver.smoke import cases as cases_mod
 from depthdriver.smoke import coverage as coverage_mod
+from depthdriver.smoke import expects as expects_mod
 from depthdriver.smoke import fixtures, judgeid, ledger as ledger_mod
 from depthdriver.smoke import media as media_mod
 from depthdriver.smoke import notes as notes_mod
@@ -2659,10 +2660,10 @@ class VerdictTests(TempDirCase):
         # #1073): the honest outline passes on the fixture's colour and
         # ring count, which the run's facts happen to agree with.
         self.assertEqual((facts["outline"], facts["pixels"]),
-                         (fixtures.GUIDE_OUTLINE_HEX, fixtures.GUIDE_OUTLINE_PIXELS))
+                         (expects_mod.GUIDE_OUTLINE_HEX, expects_mod.GUIDE_OUTLINE_PIXELS))
         got = verdicts.judge_outline(made["guide"], out,
-                                     outline_hex=fixtures.GUIDE_OUTLINE_HEX,
-                                     pixels=fixtures.GUIDE_OUTLINE_PIXELS)
+                                     outline_hex=expects_mod.GUIDE_OUTLINE_HEX,
+                                     pixels=expects_mod.GUIDE_OUTLINE_PIXELS)
         self.assertEqual(got["verdict"], "pass", got)
         # A run that derives a different colour and reports it honestly
         # passed the old judge on its own report; it fails now, because
@@ -2671,8 +2672,8 @@ class VerdictTests(TempDirCase):
         black_out = self.dir / "black-outlined.png"
         black.save(black_out)
         got = verdicts.judge_outline(made["guide"], black_out,
-                                     outline_hex=fixtures.GUIDE_OUTLINE_HEX,
-                                     pixels=fixtures.GUIDE_OUTLINE_PIXELS)
+                                     outline_hex=expects_mod.GUIDE_OUTLINE_HEX,
+                                     pixels=expects_mod.GUIDE_OUTLINE_PIXELS)
         self.assertEqual(got["verdict"], "fail", got)
         self.assertTrue(any("ring pixels are not the derived colour" in p
                             for p in got["problems"]), got["problems"])
@@ -2683,16 +2684,16 @@ class VerdictTests(TempDirCase):
         # the fixture's table, not by the op.
         source = np.asarray(tones)
         arr = source.copy()
-        for src_hex, dst_hex in fixtures.TONES_STEPS.items():
+        for src_hex, dst_hex in expects_mod.TONES_STEPS.items():
             src = tuple(int(src_hex[i:i + 2], 16) for i in (1, 3, 5))
             dst = tuple(int(dst_hex[i:i + 2], 16) for i in (1, 3, 5))
             arr[np.all(source[..., :3] == src, axis=-1)] = (*dst, 255)
         stepped = self.dir / "stepped.png"
         Image.fromarray(arr, "RGBA").save(stepped)
-        got = verdicts.judge_shades(made["tones"], stepped, steps=fixtures.TONES_STEPS)
+        got = verdicts.judge_shades(made["tones"], stepped, steps=expects_mod.TONES_STEPS)
         self.assertEqual(got["verdict"], "pass", got)
         self.assertEqual(verdicts.judge_shades(made["tones"], made["tones"],
-                                               steps=fixtures.TONES_STEPS)["verdict"], "fail")
+                                               steps=expects_mod.TONES_STEPS)["verdict"], "fail")
         # The ledger-31 shape (issue #1073): the op's own repaint of
         # the ramp merges the two darkest tones into the third — six
         # bands in, four out. The old judge, reading its expectations
@@ -2700,7 +2701,7 @@ class VerdictTests(TempDirCase):
         # fails it and names the merged tones.
         flashed = self.dir / "flashed.png"
         flatfinish.shade_picture(tones, which="lighter").save(flashed)
-        got = verdicts.judge_shades(made["tones"], flashed, steps=fixtures.TONES_STEPS)
+        got = verdicts.judge_shades(made["tones"], flashed, steps=expects_mod.TONES_STEPS)
         self.assertEqual(got["verdict"], "fail", got)
         self.assertTrue(any("merged" in p and "#5A1414" in p for p in got["problems"]),
                         got["problems"])
@@ -2774,25 +2775,26 @@ class VerdictTests(TempDirCase):
         # measurements on the verdict are the judge's, read off the
         # picture.
         made = fixtures.build(self.dir / "fx-check")
-        gates = proportion.gates_for({"measures": [
+        data = {"measures": [
             {"id": "head", "view": "front", "min": 0.5, "max": 1.2},
-            {"id": "aspect", "view": "front", "min": 0.3, "max": 0.9}]})
-        mine = proportion.measure_image(made["silhouette"], gates)
+            {"id": "aspect", "view": "front", "min": 0.3, "max": 0.9}]}
+        mine = proportion.measure_image(made["silhouette"],
+                                        proportion.gates_for(data))
         honest = {"ok": True, **{k: mine[k] for k in
                                  ("head_ratio", "thigh_ratio", "calf_ratio", "aspect_ratio")}}
-        got = verdicts.judge_check(honest, image=made["silhouette"], gates=gates)
+        got = verdicts.judge_check(honest, image=made["silhouette"], data=data)
         self.assertEqual(got["verdict"], "pass", got)
         self.assertEqual(got["measurements"]["head_ratio"], mine["head_ratio"])
         # A report whose ratios are not the picture's fails, however
         # plausible they read — the old judge passed it unconditionally.
         got = verdicts.judge_check({**honest, "head_ratio": 0.99},
-                                   image=made["silhouette"], gates=gates)
+                                   image=made["silhouette"], data=data)
         self.assertEqual(got["verdict"], "fail", got)
         self.assertTrue(any("head_ratio" in p for p in got["problems"]), got["problems"])
         # And a report that omits a measure the picture makes fails:
         # the check must answer for every ratio it exists to read.
         short = {k: v for k, v in honest.items() if k != "head_ratio"}
-        got = verdicts.judge_check(short, image=made["silhouette"], gates=gates)
+        got = verdicts.judge_check(short, image=made["silhouette"], data=data)
         self.assertEqual(got["verdict"], "fail", got)
         wf = self.dir / "wf.json"
         doc = {"nodes": [

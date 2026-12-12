@@ -15,6 +15,14 @@ from PIL import Image
 
 from depthdriver.core.notproven import ANIM_QA_NOT_PROVEN, GENERIC, not_proven
 
+# The judges that read a handler's result rather than a picture live
+# in result_verdicts.py (split along the family's seam, issue #913's
+# ratchet) and are re-exported here — the runner and the judge
+# registry address them through this module, as they always have.
+from depthdriver.smoke.result_verdicts import (  # noqa: F401
+    judge_check, judge_describe, judge_mesh_check, judge_report,
+    judge_reviewed, judge_tune)
+
 # Every word a smoke run can end with. The judges in this module produce
 # JUDGED; the runner adds the rest (a run stopped on purpose, a run that
 # never started because ComfyUI stayed busy, a case declared skipped in
@@ -174,24 +182,6 @@ MATERIAL_NOT_PROVEN = [
 ]
 FRAME_NOT_PROVEN = [
     "Whether the framed picture sits well in the game's layout — the check proves it is centred on the canvas at canvas size, not that the size suits the subject.",
-]
-CHECK_NOT_PROVEN = [
-    "Whether the subject actually looks right — the check measures the silhouette's ratios against the gates the case declared, and nothing else.",
-]
-MESH_CHECK_NOT_PROVEN = [
-    "Whether the model looks like the subject it belongs to — the check proves the file is one clean piece of the right height and, when the subject lists measures, inside them, and nothing else.",
-]
-REPORT_NOT_PROVEN = [
-    "Whether a rigger is actually installed and ready on this machine, and whether a rig the build produced is any good — the report says what it measured itself, and a blocked report is the action working as designed; the case proves the action runs and reports, not what it reports.",
-]
-TUNE_NOT_PROVEN = [
-    "Whether the loop can fix a picture that fails — the case tunes a picture drawn to pass, so a healthy loop passes it on the first review; the fixing is the benchmarks' tune task's measure, not this case's.",
-]
-REVIEWED_NOT_PROVEN = [
-    "Whether the model's answers are right — the case proves the check job runs through the studio and the model answers the checklist for a real picture; the answers' correctness is the review workflow case's and a person's business, not this case's.",
-]
-DESCRIBE_NOT_PROVEN = [
-    "Whether the description is accurate — the case proves the describe job runs and stores what the model said about the picture; no machine check grades the words against the picture.",
 ]
 EXPORT_NOT_PROVEN = [
     "Whether the game loads and plays the exported document — the case proves the send wrote the subject's document in the export shape; loading it is the game's own tests' business.",
@@ -1312,7 +1302,7 @@ def judge_outline(before: Path, after: Path, *, outline_hex: str, pixels: int) -
     repainted in the derived colour, and every other pixel untouched.
     The colour and the ring count the output is held to are the case's
     expectation, derived from the fixture it feeds (see
-    cases._action_expect), never the run's own report: a run that
+    expects.action_expect), never the run's own report: a run that
     derives a different colour or ring and reports it honestly fails
     here, where the old judge — which read the expectation off the
     run's result — passed it (issue #1073). The ring geometry is
@@ -1369,18 +1359,21 @@ def judge_outline(before: Path, after: Path, *, outline_hex: str, pixels: int) -
     return _out("fail" if problems else "pass", measurements, problems, OUTLINE_NOT_PROVEN)
 
 
-def judge_shades(before: Path, after: Path, *, steps: dict) -> dict:
+def judge_shades(before: Path, after: Path, *, steps: dict,
+                 reported: dict | None = None) -> dict:
     """A shade-steps repaint: the output is the input repainted by the
     case's expected step table — every colour the picture uses moved to
-    the lighter step the case declares for it (see cases._action_expect,
+    the lighter step the case declares for it (see expects.action_expect,
     derived from the fixture), pixel for pixel, alpha untouched. The
-    run's own reported table is never consulted: a repaint that merges
-    two colours into one step differs from the expected repaint exactly
-    where the merger happened, however honestly the run reports it. The
-    old judge read its expectations off the run's result and so could
-    not see a merger at all — the six-band ramp that came back as four
-    visible bands machine-passed (VL-miss ledger entry 31, issue
-    #1073)."""
+    run's own reported table never sets the expectation: a repaint that
+    merges two colours into one step differs from the expected repaint
+    exactly where the merger happened, however honestly the run reports
+    it. The old judge read its expectations off the run's result and so
+    could not see a merger at all — the six-band ramp that came back as
+    four visible bands machine-passed (VL-miss ledger entry 31, issue
+    #1073). When the runner hands over the run's reported table, it is
+    held to the case's as well: a table naming different steps than the
+    case declares is a finding even beside a right picture."""
     result = judge_picture(after, declared=SHADES_NOT_PROVEN)
     if result["verdict"] == "fail":
         return result
@@ -1442,6 +1435,13 @@ def judge_shades(before: Path, after: Path, *, steps: dict) -> dict:
             result["problems"].append(
                 f"the output differs from the expected repaint in {int(wrong.sum())} "
                 "pixels — each colour must move to its own declared step, no other")
+    if reported is not None:
+        theirs = {str(k): (v or {}).get("lighter") for k, v in reported.items()}
+        if theirs != {str(k): v for k, v in steps.items()}:
+            result["verdict"] = "fail"
+            result["problems"].append("the run's reported step table is not the case's "
+                                      "expected one — the steps a run reports are the "
+                                      "steps the case declared, read off the fixture")
     return result
 
 
@@ -1680,166 +1680,6 @@ def judge_frame(after: Path, *, canvas: tuple[int, int]) -> dict:
         problems.append(f"the subject's centre sits at {cx:.0f},{cy:.0f} on a "
                         f"{w}x{h} canvas — not centred")
     return _out("fail" if problems else "pass", measurements, problems, FRAME_NOT_PROVEN)
-
-
-def judge_check(result: dict, *, image: Path, gates: dict) -> dict:
-    """A check action's verdict (proportion): the judge measures the
-    picture the case fed itself — with the proportion measure code,
-    against the gates the case declares — and holds the handler's
-    report to its own reading. The reported ratios must be the
-    picture's ratios, and the picture must pass the case's gates on the
-    judge's reading, not only on the handler's say-so: the old judge
-    recorded whatever the handler reported and passed unconditionally,
-    so a check that measured a different picture, or none, certified
-    itself (issue #1073). The handler's own ok stays a gate in
-    _action_verdict; this is the second, independent one."""
-    from depthdriver.drivers import proportion
-
-    try:
-        mine = proportion.measure_image(image, gates)
-    except (OSError, ValueError) as exc:
-        return _out("fail", {}, [f"the picture the case fed cannot be measured "
-                                 f"by the judge ({exc})"], CHECK_NOT_PROVEN)
-    measurements = {k: mine[k] for k in ("head_ratio", "thigh_ratio", "calf_ratio", "aspect_ratio")
-                    if isinstance(mine.get(k), (int, float))}
-    problems = []
-    for key, value in measurements.items():
-        reported = result.get(key)
-        if not isinstance(reported, (int, float)):
-            problems.append(f"the check reports no {key} — the picture measures {value}")
-        elif abs(float(reported) - float(value)) > 0.002:
-            problems.append(f"the check reports {key} {reported} but the picture "
-                            f"measures {value}")
-    if not mine.get("ok"):
-        problems.append(f"the picture fails the case's own gates on the judge's "
-                        f"reading: {mine.get('reason') or 'no reason recorded'}")
-    return _out("fail" if problems else "pass", measurements, problems, CHECK_NOT_PROVEN)
-
-
-def judge_mesh_check(result: dict) -> dict:
-    """The mesh check action's verdict: the handler's own ok is the gate
-    (a model that is not one clean piece, or is out of its measures,
-    reports not-ok and _action_verdict fails it before this is called),
-    so a pass here records the checker's numbers — pieces, the largest
-    piece's share, the vertex count."""
-    measurements = {k: result[k] for k in ("verts", "share", "pieces")
-                    if isinstance(result.get(k), (int, float))}
-    return _out("pass", measurements, [], MESH_CHECK_NOT_PROVEN)
-
-
-def judge_report(result: dict) -> dict:
-    """The rig action's verdict: the action reports — the external-rigger
-    probe, and the built-in build when a body was there to rig — and a
-    completed report passes, a blocked rigger included: both legs are
-    findings delivered the same way, never errors. But a report must
-    ANSWER, and answer consistently (issue #1073 — the old judge passed
-    every completed report unconditionally, a bare stub included):
-
-    - The probe's status must agree with its own rigger facts, by the
-      probe's own rule — ready exactly when a rigger can run (Make-It-
-      Animatable with its bones file, or SkinTokens) — and the facts
-      must be there to agree with: a report with no status has not
-      answered the probe's question at all.
-    - The build leg must name a state the action can be in. A claimed
-      build (status "pass") must carry the measurements a build cannot
-      lack — the weights method, a vertex coverage with nothing left
-      unweighted (the rig bridge refuses a build whose weights do not
-      cover, so a pass with uncovered vertices contradicts it), and
-      the motion proof — and the blend it registered. "No body" and
-      "no subject" are honest states and pass as what they are.
-
-    The verdict records what each leg said, the way it always has."""
-    measurements = {"status": str(result.get("status") or "")}
-    for k in ("mia", "skin", "bones"):
-        if isinstance(result.get(k), bool):
-            measurements[k] = result[k]
-    problems = []
-    status = measurements["status"]
-    if status not in ("ready", "blocked"):
-        problems.append(f"the report does not answer whether an external rigger can "
-                        f"run — its status reads {status!r}, not the probe's 'ready' "
-                        "or 'blocked'")
-    else:
-        facts = {k: result.get(k) for k in ("mia", "skin", "bones")}
-        if not all(isinstance(v, bool) for v in facts.values()):
-            problems.append("the report names a probe status but not the rigger facts "
-                            "it rests on (mia, skin, bones)")
-        else:
-            can_run = (facts["mia"] and facts["bones"]) or facts["skin"]
-            if (status == "ready") != can_run:
-                problems.append(f"the probe calls this machine {status!r} but its own "
-                                f"facts say otherwise (mia {facts['mia']}, skin "
-                                f"{facts['skin']}, bones {facts['bones']})")
-    build = result.get("build")
-    if not isinstance(build, dict) or not build.get("status"):
-        problems.append("the report does not answer the build question — it carries "
-                        "no build state (a built rig, or the honest 'no body' / "
-                        "'no subject')")
-    else:
-        measurements["build"] = str(build["status"])
-        if build.get("weights"):
-            measurements["weights"] = str(build["weights"])
-        coverage = build.get("coverage") or {}
-        if isinstance(coverage.get("unweighted"), int):
-            measurements["unweighted"] = coverage["unweighted"]
-        motion = build.get("motion") or {}
-        if isinstance(motion.get("max"), (int, float)):
-            measurements["motion_max"] = motion["max"]
-        if build["status"] == "pass":
-            if not build.get("weights"):
-                problems.append("the report claims a build but names no weights method")
-            verts = coverage.get("verts")
-            unweighted = coverage.get("unweighted")
-            if not isinstance(verts, int) or verts <= 0:
-                problems.append("the report claims a build but its coverage counts "
-                                "no vertices")
-            elif not isinstance(unweighted, int):
-                problems.append("the report claims a build but its coverage does not "
-                                "say how many vertices were left unweighted")
-            elif unweighted != 0:
-                problems.append(f"the report claims a build but {unweighted} of {verts} "
-                                "vertices were left unweighted — the rig bridge refuses "
-                                "a build whose weights do not cover")
-            if not isinstance(motion.get("max"), (int, float)):
-                problems.append("the report claims a build but carries no motion proof")
-            if not build.get("blend"):
-                problems.append("the report claims a build but registered no blend")
-        elif build["status"] not in ("no body", "no subject"):
-            problems.append(f"the build leg names a state the rig action never "
-                            f"reports: {build['status']!r}")
-    return _out("fail" if problems else "pass", measurements, problems, REPORT_NOT_PROVEN)
-
-
-def judge_tune(result: dict) -> dict:
-    """The tune action's verdict: the handler's ok is the gate — it is
-    true only when the loop's own reading ended in a pass — so a pass
-    here records how the loop ended and how many edits it took."""
-    measurements = {"status": str(result.get("status") or ""),
-                    "turns": int(result.get("turns") or 0)}
-    return _out("pass", measurements, [], TUNE_NOT_PROVEN)
-
-
-def judge_reviewed(result: dict) -> dict:
-    """The picture check action's verdict: the handler's ok is the
-    gate — it is true only when the checklist review itself passed —
-    so a pass here records that the review ran and was answered."""
-    measurements = {"verdict": str(result.get("verdict") or ""),
-                    "failed": len(result.get("failed") or [])}
-    return _out("pass", measurements, [], REVIEWED_NOT_PROVEN)
-
-
-def judge_describe(result: dict) -> dict:
-    """The reference action's verdict: a description came back from the
-    model and was stored on the subject's record. The handler raises
-    when no description can be read, so an ok result always carries
-    one; an empty one here would mean the record was written wrong."""
-    description = str(result.get("description") or "").strip()
-    if not description:
-        return _out("fail", {}, ["the run stored no description"], DESCRIBE_NOT_PROVEN)
-    measurements = {"description_chars": len(description),
-                    "body_notes": len(result.get("base") or []),
-                    "traits": len(result.get("traits") or [])}
-    return _out("pass", measurements, [], DESCRIBE_NOT_PROVEN)
 
 
 def judge_export(path: Path) -> dict:
