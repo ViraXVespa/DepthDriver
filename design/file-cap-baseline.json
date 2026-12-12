@@ -362,7 +362,7 @@
   },
   {
     "path": "depthdriver/studio/backend.py",
-    "bytes": 228392
+    "bytes": 220520
   },
   {
     "path": "depthdriver/studio/fakes.py",
