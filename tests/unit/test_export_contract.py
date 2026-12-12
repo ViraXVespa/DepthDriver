@@ -142,6 +142,46 @@ class ExportContractTests(unittest.TestCase):
                          [r["id"] for r in before["subjects"]])
 
 
+class ExportDrawScaleSchema(unittest.TestCase):
+    """#1414: the export schema's draw_scale was {type: number} while
+    the type and subject schemas declare an integer with minimum 1 —
+    and the writer behind it (core/store.py) builds the value with
+    int(...), so no fraction ever legitimately reaches an export
+    document. The export copy is now the same {integer, minimum 1}
+    (parity pinned in test_schema_parity.py)."""
+
+    def setUp(self):
+        self.root = fresh_game()
+        self.store = build_export(self.root)
+        self.export_dir = self.root / "export"
+
+    def tearDown(self):
+        cleanup(self.root)
+
+    def emitted_subject_doc(self):
+        for path in sorted(self.export_dir.rglob("*.json")):
+            if path.name in ("index.json", "data.json"):
+                continue
+            doc = json.loads(path.read_text(encoding="utf-8"))
+            if "draw_scale" in doc:
+                return doc
+        self.fail("no emitted subject document carries draw_scale")
+
+    def test_the_emitted_draw_scale_fits(self):
+        doc = self.emitted_subject_doc()
+        self.assertEqual(validate_schema(doc, "export", "export"), [])
+
+    def test_a_fractional_draw_scale_is_refused(self):
+        doc = self.emitted_subject_doc()
+        doc["draw_scale"] = 1.5
+        self.assertTrue(validate_schema(doc, "export", "export"))
+
+    def test_a_zero_draw_scale_is_refused(self):
+        doc = self.emitted_subject_doc()
+        doc["draw_scale"] = 0
+        self.assertTrue(validate_schema(doc, "export", "export"))
+
+
 class SchemaAgreementTests(unittest.TestCase):
     def test_schema_files_name_the_code_constants(self):
         self.assertEqual(load_schema("export")["properties"]["schema"]["const"],

@@ -56,7 +56,7 @@ class SchemaIds(unittest.TestCase):
         pinned = {
             "benchmarks.schema.json": "a44e7939ad95f80045b0fafec05b748b3694d21994da6a34c8d133cc74d0d975",
             "dataset.schema.json": "712d31b5cebe81d27a05e0bc387e65a7dddf00297fa7372d7a5aa7fdb60966b7",
-            "glyphs.schema.json": "09616b86167b04b6a915d8f70ad3981cb00915fe44a4675a35c32d0383abfade",
+            "glyphs.schema.json": "38b565eddca722fca9d265fc16755f421251e8977154e7d9c61eec9d0c1c98a1",
             "golden.schema.json": "f8c74f9ab4cb3d8d9226c0006ce3f64d5da416b2d2aee7187423419b7eaa69f0",
             "progression.schema.json": "4b059f01a3ae379274086f30c56022e0cd82fb0093e35928e4576efe8bd9a68f",
             "ref-families.schema.json": "6cb28c9185ac1b8f0a9b0a629fd161adb5b1863f6c80588a430c560404ba83f9",
