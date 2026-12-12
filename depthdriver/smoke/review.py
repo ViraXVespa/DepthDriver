@@ -1189,7 +1189,7 @@ def corroborate_review(case, entry: dict, review: dict, *, ledger_file: Path | N
         if review.get("outcome") == "fail":
             settled = corroborate_mod.corroborate(
                 review.get("explanation") or "", ctx, declared_parts=declared,
-                gates=gates, one_body=case.kind == "workflow")
+                gates=gates)
             suspicions.extend({**claim, "source": "vl"} for claim in settled)
             if not settled:
                 suspicions.append({
