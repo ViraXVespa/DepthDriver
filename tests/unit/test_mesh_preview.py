@@ -78,6 +78,59 @@ def dense_glb(nu: int = 200, nv: int = 130, tex: int = 1024) -> bytes:
             + struct.pack("<I4s", len(blob), b"BIN\x00") + blob)
 
 
+def strips_glb(n: int = 8, rows: int = 101) -> bytes:
+    """n separate triangle strips, 2 * (rows - 1) triangles each, no texture."""
+    parts, views, accs = [], [], []
+
+    def add(data, target=None):
+        pad = (-sum(len(p) for p in parts)) % 4
+        if pad:
+            parts.append(b"\x00" * pad)
+        off = sum(len(p) for p in parts)
+        parts.append(data)
+        view = {"buffer": 0, "byteOffset": off, "byteLength": len(data)}
+        if target:
+            view["target"] = target
+        views.append(view)
+        return len(views) - 1
+
+    def acc(view, ct, typ, count, lo=None, hi=None):
+        a = {"bufferView": view, "componentType": ct, "type": typ, "count": count}
+        if lo is not None:
+            a["min"], a["max"] = lo, hi
+        accs.append(a)
+        return len(accs) - 1
+
+    primitives = []
+    for p in range(n):
+        pts = []
+        for r in range(rows):
+            y = r / (rows - 1)
+            pts.append((float(p), y, 0.0))
+            pts.append((float(p) + 0.2, y, 0.0))
+        idx = []
+        for r in range(rows - 1):
+            a = 2 * r
+            idx += [(a, a + 1, a + 2), (a + 1, a + 3, a + 2)]
+        P = np.array(pts, np.float32)
+        I = np.array(idx, np.uint32).reshape(-1)
+        ip = acc(add(P.tobytes(), 34962), 5126, "VEC3", len(P),
+                 P.min(axis=0).tolist(), P.max(axis=0).tolist())
+        ii = acc(add(I.tobytes(), 34963), 5125, "SCALAR", len(I))
+        primitives.append({"attributes": {"POSITION": ip}, "indices": ii, "mode": 4})
+    doc = {"asset": {"version": "2.0", "generator": "test"},
+           "meshes": [{"primitives": primitives}],
+           "bufferViews": views, "accessors": accs,
+           "buffers": [{"byteLength": sum(len(part) for part in parts)}]}
+    blob = b"".join(parts)
+    js = json.dumps(doc, separators=(",", ":")).encode()
+    js += b" " * ((-len(js)) % 4)
+    blob += b"\x00" * ((-len(blob)) % 4)
+    return (b"glTF" + struct.pack("<II", 2, 12 + 8 + len(js) + 8 + len(blob))
+            + struct.pack("<I4s", len(js), b"JSON") + js
+            + struct.pack("<I4s", len(blob), b"BIN\x00") + blob)
+
+
 class PreviewBytes(unittest.TestCase):
     def test_a_dense_mesh_comes_back_under_budget_and_valid(self):
         data = dense_glb()
@@ -125,6 +178,21 @@ class PreviewBytes(unittest.TestCase):
     def test_junk_is_refused_in_plain_words(self):
         with self.assertRaises(ValueError):
             preview.preview_bytes(b"not a glb at all")
+
+    def test_many_primitives_stay_inside_the_total_budget(self):
+        # Eight strips of 200 triangles at a 1000 budget: a 128 floor on
+        # each would promise 1024. The floor yields, and the file comes
+        # back inside the total.
+        self.assertEqual(preview._shares([200] * 8, 1000), [125] * 8)
+        # Two primitives still keep the floor when the floors fit.
+        self.assertEqual(preview._shares([10_000, 50], 1000)[1], 128)
+        out = preview.preview_bytes(strips_glb(), max_tris=1000)
+        with tempfile.TemporaryDirectory() as d:
+            path = Path(d, "preview.glb")
+            path.write_bytes(out)
+            _verts, tris = glb.load(path)
+        self.assertLessEqual(len(tris), 1000)
+        self.assertGreater(len(tris), 0)
 
 
 class BuildPreview(unittest.TestCase):
