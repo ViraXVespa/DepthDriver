@@ -109,7 +109,7 @@
   },
   {
     "path": "depthdriver/drivers/proportion.py",
-    "bytes": 47692
+    "bytes": 50831
   },
   {
     "path": "depthdriver/drivers/ref_fill.py",
@@ -177,7 +177,7 @@
   },
   {
     "path": "depthdriver/imaging/flatfinish.py",
-    "bytes": 16596
+    "bytes": 17320
   },
   {
     "path": "depthdriver/imaging/gridfix.py",
