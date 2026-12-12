@@ -175,14 +175,3 @@ def resolve_brick(game_root: str | Path, ref: object) -> dict:
     matching.sort(key=lambda d: (d["_source"] != "game", tuple(-n for n in _version_key(d.get("version")))))
     return matching[0]
 
-
-def normalize_brick_refs(record: object) -> dict:
-    """Move a subject record's per-brick pins from `blocks:` to `bricks:`.
-
-    A subject record keeps which brick version each included brick started
-    with, so an upgrade can flag it. Old records pin under `blocks:`; they
-    load as `bricks:`.
-    """
-    if not isinstance(record, dict):
-        raise ValueError("a subject record must be a mapping")
-    return _rename_key(record, OLD_KEY, KEY)
