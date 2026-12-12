@@ -3,6 +3,15 @@ schema: dd.type/1
 id: area
 label: Area
 note: Overview, tiles, layout
+facets:
+- id: lore
+  label: About
+  fields:
+  - {key: description, label: Description, kind: long}
+  - {key: lore, label: Lore, kind: long}
+- id: tags
+  label: Tags
+  kind: list
 steps:
 - id: details
   fields:

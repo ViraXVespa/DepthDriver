@@ -69,6 +69,16 @@ ANIM_QA_NOT_PROVEN = [
     "Whether the art reads at game size beyond contrast and silhouette survival — the readability check measures those two at the downscaled size, not whether a player can tell what the sprite is.",
 ]
 
+# The staged-frame measures (imaging/stageqa.py check_stage): staging
+# claims about composited frames — soles, stations, height shares, and a
+# tracked object's path shape.
+STAGE_QA_NOT_PROVEN = [
+    "Whether the staging looks right — the measures read soles, stations, height shares and a path's shape off the silhouette and the named colour class; they do not judge the pose, the drawing or the composition.",
+    "Whether the floor line the frames share is the floor the scene intends — the check measures the soles' agreement with each other (or with a declared line), not whether that line is the right one for the set.",
+    "Whether the colour class tracked is the object it names in every frame — another object wearing the same colours inside the search region is counted as the tracked one.",
+    "Whether the object stayed on its measured path between the sampled frames — the read stands on the sampled frames only; what the object did between samples is unmeasured.",
+]
+
 # The key registration and proportion-stability check (imaging/keyreg.py):
 # pose keys measured and warped onto one master skeleton.
 KEYREG_NOT_PROVEN = [

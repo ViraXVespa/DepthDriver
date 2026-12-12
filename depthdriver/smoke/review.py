@@ -818,11 +818,15 @@ def hollow_pass_reason(explanation: str, content_words: set[str]) -> str | None:
 # and they say in so many words that they do not prove what was painted
 # or that the join is invisible. That half is what the review looks at.
 # The scenarios for both already ride the cases.
+# "figure" is the same shape again (issue #1068): its checker proves
+# the reference's silhouette survived and the cloak's colour is
+# present, and says it does not prove the drawing is any good — the
+# review's half. Its scenario already rides the case.
 # "mesh", "video" and "audio" are generation results in other media:
 # the step reviews them through the pictures the media module makes of them —
 # clay renders, sampled frames, the drawn sound.)
 REVIEWABLE_JUDGES = {"picture", "tile", "wang", "guide", "anim", "card", "mask", "preview",
-                     "denoise", "inpaint", "wangmask", "mesh", "video", "audio"}
+                     "denoise", "inpaint", "wangmask", "mesh", "video", "audio", "figure"}
 
 # The kept-artifact kind each judge's run must have kept for the step
 # to have something to show the model. The picture judges keep
