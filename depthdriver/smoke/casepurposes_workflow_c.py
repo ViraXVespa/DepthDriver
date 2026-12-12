@@ -1,0 +1,111 @@
+"""Split out of smoke/cases.py (issue #961): entries 'hunyuan-2.1' to 'sam3-segment' of the _WORKFLOW_PURPOSE table (split by entries for the file cap; the aggregator in casepurposes_workflow.py merges the parts)."""
+from __future__ import annotations
+
+
+
+_WORKFLOW_PURPOSE_C = {
+    "hunyuan-2.1": ("This case proves the Hunyuan 2.1 mesh workflow builds a "
+                    "coherent body from one reference picture. It takes in the "
+                    "silhouette, and the result is right when the clay views show "
+                    "one solid body of that figure's form and proportions. It is "
+                    "wrong when the body is incomplete, doubled, or collapsed or "
+                    "melted in any view."),
+    "hunyuan-2.0-mv": ("This case proves the Hunyuan 2.0 multi-view mesh workflow "
+                       "builds one body from four views of the same figure — "
+                       "front, left, back and right. The result is right when the "
+                       "clay views show one coherent body, the same body from "
+                       "every side; it is wrong when the views are stitched into "
+                       "a doubled, twisted or collapsed body."),
+    "hunyuan-2.0-mv-turbo": ("This case proves the Hunyuan 2.0 multi-view turbo "
+                             "workflow builds one body from four views of the same "
+                             "figure — front, left, back and right — at its "
+                             "turbo setting. The result is right when the clay "
+                             "views show one coherent body, the same from every "
+                             "side; it is wrong when the body comes back doubled, "
+                             "twisted or collapsed."),
+    "pixal3d-mv": ("This case proves the Pixal3D multi-view mesh workflow builds "
+                   "one body from four views of the same figure — front, left, "
+                   "back and right. The result is right when the clay views show "
+                   "one coherent body, the same body from every side; it is "
+                   "wrong when the views are stitched into a doubled, twisted or "
+                   "collapsed body."),
+    "hi3d-int8": ("This case proves the Hi3D int8 mesh workflow builds a coherent "
+                  "body from one reference picture. It takes in the silhouette, "
+                  "and the result is right when the clay views show one solid "
+                  "body of that figure's form and proportions. It is wrong when "
+                  "the body is incomplete, doubled, or collapsed or melted in "
+                  "any view."),
+    "direct3d-v3-1536": ("This case proves the Direct3D mesh workflow, at its "
+                         "1536 size, builds a coherent body from one reference "
+                         "picture. It takes in the silhouette, and the result is "
+                         "right when the clay views show one solid body of that "
+                         "figure's form and proportions. It is wrong when the "
+                         "body is incomplete, doubled, or collapsed or melted in "
+                         "any view."),
+    "scunet-denoise": ("This case proves the SCUNet denoise workflow cleans a "
+                       "noised picture without redrawing it. It takes in the "
+                       "noised test card — the workflow takes no text prompt — "
+                       "and the result is right when the same card comes back "
+                       "clean and sharp, its shapes, colours and places "
+                       "unchanged. It is wrong when anything is redrawn, moved "
+                       "or recoloured under the cleaning."),
+    "tile-seamless": ("This case proves the tile workflow makes a genuinely "
+                      "seamless texture. It takes in the ask for a seamless "
+                      "grass texture filling the whole frame; the result is "
+                      "right when the material runs edge to edge, even and "
+                      "clean, with no seam, streak or defect that would show "
+                      "when the texture repeats. It is wrong when an object or "
+                      "a border appears, or the join would show."),
+    "wang-masked-edit": ("This case proves the wang masked-edit workflow blends "
+                         "two materials into one seamless transition. It takes "
+                         "in the grass and stone pictures and a mask; the "
+                         "result is right when the two surfaces meet in a soft, "
+                         "gradual join with no hard edge and no leftover mask "
+                         "shape. It is wrong when the join is a hard line, or "
+                         "one material swallows the other."),
+    "frames-2d": ("This case proves the frames-2d workflow draws an animation "
+                  "strip that holds together as one figure in motion. It takes "
+                  "in the guide and asks for one horizontal strip of four "
+                  "frames; the result is right when every frame shows the same "
+                  "figure at the same size and in the same position, evenly "
+                  "spaced. It is wrong when the figure changes size, drifts, "
+                  "or is a different figure in any frame."),
+    "guide-redraw": ("This case proves the guide-redraw workflow turns a guide "
+                     "into a finished drawing that keeps the guide. It takes in "
+                     "the flat silhouette guide and the description below; the "
+                     "result is right when the drawing is that figure in that "
+                     "pose, keeping the guide's outline and proportions. It is "
+                     "wrong when the pose or proportions leave the guide."),
+    "wan2.2-ti2v-5b": ("This case proves the Wan 2.2 video workflow animates the "
+                       "first frame's subject without breaking it. It takes in "
+                       "the silhouette as the first frame and the walk-in-place "
+                       "ask; the result is right when the sampled frames show "
+                       "that subject walking in place, centred and whole in "
+                       "every one. It is wrong when the subject morphs into a "
+                       "different one, melts, or frames come back blank."),
+    "stable-audio-3": ("This case proves the Stable Audio workflow makes the "
+                       "sound it is asked for. It takes in the door ask — a "
+                       "short wooden door creak, then a soft thud — and the "
+                       "result is judged on the drawn sound, since it cannot be "
+                       "listened to here: right when a sound is really there "
+                       "with a shape plausible for that cue, beginning, "
+                       "sounding and ending within its length. It is wrong "
+                       "when the result is silence, a flat clipped block of "
+                       "noise, or a stub."),
+    "ace-step-1.5-turbo": ("This case proves the ACE-Step workflow makes the "
+                           "piece of music it is asked for. It takes in the "
+                           "ambient ask in the tags words that model reads, "
+                           "at a musical length; the result is right when the "
+                           "drawn sound is a filled, even piece that begins, "
+                           "sounds and ends within its length. It is wrong "
+                           "when it is silence, a stub, or a flat clipped "
+                           "block."),
+    "sam3-segment": ("This case proves the SAM3 segmentation workflow cuts out "
+                     "the part it is named. It takes in the silhouette and the "
+                     "words 'the head'; the result is right when the mask "
+                     "covers exactly the figure's head — the topmost part — "
+                     "and wrong when the mask covers the whole figure, the "
+                     "ground, or a different part. This is the cutout "
+                     "pipeline's foundation case: every later cut stands on "
+                     "the mask meaning what it names."),
+}

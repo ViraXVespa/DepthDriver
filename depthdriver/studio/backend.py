@@ -24,7 +24,6 @@ from depthdriver.core import buildlist, catalog, chain, flow, profiles, roadmap
 from depthdriver.core.backends import db_path_for
 from depthdriver.core.status import Status, now_minute
 from depthdriver.core.store import Layout, Store, now
-from depthdriver.data.suggest import ollama_ask, suggest_tags as data_suggest_tags
 from depthdriver.studio import hardware as studio_hardware
 from depthdriver.studio.benchmarks import BenchmarksMixin
 from depthdriver.studio.feedback import FeedbackMixin
@@ -46,6 +45,7 @@ from depthdriver.studio.paths import PathsMixin
 from depthdriver.studio.info import InfoMixin
 from depthdriver.studio.recording import RecordingMixin
 from depthdriver.studio.coverage import CoverageMixin
+from depthdriver.studio.tag_suggestions import TagSuggestionsMixin
 
 UI_KEY = "studio"
 
@@ -156,7 +156,7 @@ def commands(game: Game) -> dict[str, dict]:
     return out
 
 
-class Backend(BenchmarksMixin, FeedbackMixin, RecipesMixin, ScenariosMixin, SubjectsMixin, MarksMixin, StepsMixin, ReferencesMixin, IngestMixin, JobsMixin, StillsMixin, PanelsMixin, TilesMixin, PictureChecksMixin, ServerStatusMixin, ReferenceMixin, PathsMixin, InfoMixin, RecordingMixin, CoverageMixin):
+class Backend(BenchmarksMixin, FeedbackMixin, RecipesMixin, ScenariosMixin, SubjectsMixin, MarksMixin, StepsMixin, ReferencesMixin, IngestMixin, JobsMixin, StillsMixin, PanelsMixin, TilesMixin, PictureChecksMixin, ServerStatusMixin, ReferenceMixin, PathsMixin, InfoMixin, RecordingMixin, CoverageMixin, TagSuggestionsMixin):
     simulated = False
 
     def __init__(self, game: Game) -> None:
@@ -758,14 +758,3 @@ class Backend(BenchmarksMixin, FeedbackMixin, RecipesMixin, ScenariosMixin, Subj
 
     def hardware_download(self, body: dict) -> dict:
         return studio_hardware.hardware_download(self, body)
-
-    # ---- tag suggestions (question 42) ------------------------------------------
-    def tag_ask(self):
-        """The suggester for this backend: the machine's local model (Ollama).
-        Practice mode overrides this with the deterministic fake — no model runs."""
-        return ollama_ask(self.host)
-
-    def suggest_tags(self, type_id: str, sid: str) -> dict:
-        """Tags the local model proposes for one subject, for a person to accept.
-        Nothing is written; accepting saves through the data layer like any edit."""
-        return data_suggest_tags(self.store, type_id, sid, self.tag_ask())
