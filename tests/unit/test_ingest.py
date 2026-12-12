@@ -9,7 +9,7 @@ from PIL import Image
 from depthdriver import ingest
 from depthdriver.config.load import load_game
 from depthdriver.studio.server import make_api
-from tests.helpers import cleanup, fresh_game
+from tests.helpers import LoadedGameCase
 from tests.walk import Walk
 
 
@@ -103,17 +103,10 @@ def _upload(api, sid, name, image):
     return out
 
 
-class TestIngestStudio(unittest.TestCase):
+class TestIngestStudio(LoadedGameCase):
     """The fixture proof: a drawn sheet with known frames goes in through the
     studio's own doors, and the approval flow treats what lands exactly like
     made art."""
-
-    def setUp(self):
-        self.root = fresh_game()
-        self.game = load_game(self.root)
-
-    def tearDown(self):
-        cleanup(self.root)
 
     def _coin_on_art(self, simulate):
         api = make_api(self.game, simulate)
@@ -226,14 +219,7 @@ class TestIngestStudio(unittest.TestCase):
         self.assertEqual(stills[0]["ingested"], {"file": "one-coin.png", "grid": [1, 1], "frame": None})
 
 
-class TestIngestCli(unittest.TestCase):
-    def setUp(self):
-        self.root = fresh_game()
-        self.game = load_game(self.root)
-
-    def tearDown(self):
-        cleanup(self.root)
-
+class TestIngestCli(LoadedGameCase):
     def test_dd_ingest_registers_frames_waiting_for_an_ok(self):
         import argparse
 

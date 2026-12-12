@@ -7,6 +7,8 @@ import tempfile
 import unittest
 from pathlib import Path
 
+from tests.helpers import TempDirCase
+
 import numpy as np
 from PIL import Image, ImageFilter
 
@@ -43,15 +45,12 @@ def figure(w, h, *, head, chest, thigh, calf, side, gap=10):
     return mask
 
 
-class SourceMatch(unittest.TestCase):
+class SourceMatch(TempDirCase):
     """pose readings and the match sentences of drivers/proportion.source_match."""
 
     def setUp(self):
-        self.tmp = tempfile.TemporaryDirectory()
-        self.root = Path(self.tmp.name)
-
-    def tearDown(self):
-        self.tmp.cleanup()
+        super().setUp()
+        self.root = Path(self.td.name)
 
     def _figure(self, name, head_shift=0, leg_shift=0):
         from tests.unit.test_studio import figure

@@ -31,19 +31,10 @@ from pathlib import Path
 from depthdriver.config.load import load_game
 from depthdriver.studio.backend import Backend
 from depthdriver.studio.server import make_api
-from tests.helpers import REPO, cleanup, fresh_game
+from tests.helpers import RootCase, template_game
 from tests.unit.test_studio import FakeComfy
 from tests.walk import Walk
 
-TEMPLATE = REPO / "depthdriver" / "templates" / "game"
-
-
-def template_game() -> Path:
-    root = fresh_game(TEMPLATE)
-    cfg = root / "depthdriver.toml"
-    cfg.write_text(cfg.read_text(encoding="utf-8").replace("{name}", "Biome generate"),
-                   encoding="utf-8")
-    return root
 
 
 def queued_prompt(graph) -> str:
@@ -54,15 +45,12 @@ def queued_prompt(graph) -> str:
     raise AssertionError("no prompt input in the queued graph")
 
 
-class MaterialWords(unittest.TestCase):
+class MaterialWords(RootCase):
     """The helper's reading of the two tiles shapes, and of no tiles."""
 
     def setUp(self):
-        self.root = template_game()
+        self.root = template_game("Biome generate")
         self.backend = Backend(load_game(self.root))
-
-    def tearDown(self):
-        cleanup(self.root)
 
     def words(self, fields):
         return self.backend._material_words(fields)
@@ -90,19 +78,16 @@ class MaterialWords(unittest.TestCase):
         self.assertEqual(self.words({"look": "A wooden barrel"}), "")
 
 
-class BiomeArtGenerate(unittest.TestCase):
+class BiomeArtGenerate(RootCase):
     """End to end: a biome walked to its art step, generate queued."""
 
     def setUp(self):
-        self.root = template_game()
+        self.root = template_game("Biome generate")
         self.game = load_game(self.root)
         self.api = make_api(self.game, False)
         self.fake = FakeComfy()
         self.api.b.comfy_client = self.fake
         self.w = Walk(self.api, "biome-generate")
-
-    def tearDown(self):
-        cleanup(self.root)
 
     def open_art(self, sid: str) -> None:
         """Fill and finish every step before art, then fill art itself —

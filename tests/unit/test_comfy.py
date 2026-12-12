@@ -5,7 +5,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from tests.helpers import REPO  # noqa: F401  (sets DD_HOST_FILE)
+from tests.helpers import REPO, TempDirCase
 
 from depthdriver.comfy import client as C
 from depthdriver.comfy import workflows as W
@@ -27,15 +27,12 @@ class Weights(unittest.TestCase):
         self.assertEqual(C.weights_of(joined), "a.safetensors|b.safetensors")
 
 
-class Prepare(unittest.TestCase):
+class Prepare(TempDirCase):
     def setUp(self):
-        self.tmp = tempfile.TemporaryDirectory()
-        self.notes = C.Notes(Path(self.tmp.name))
+        super().setUp()
+        self.notes = C.Notes(Path(self.td.name))
         self.state = {"comfy": "", "ollama": []}
         self.freed, self.halted = [], []
-
-    def tearDown(self):
-        self.tmp.cleanup()
 
     def run_(self, want, kind):
         def free():

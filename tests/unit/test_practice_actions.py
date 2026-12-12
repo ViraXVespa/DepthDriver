@@ -30,7 +30,7 @@ from PIL import Image
 from depthdriver.config.load import load_game
 from depthdriver.core import catalog
 from depthdriver.studio.server import make_api
-from tests.helpers import cleanup, fresh_game
+from tests.helpers import GameCase, cleanup
 from tests.walk import Walk
 
 # One step per appetite: makers that take nothing run first on a step,
@@ -95,9 +95,9 @@ def _args(walk: Walk, cmd: str, still: str | None, glb: str | None) -> dict:
     return out
 
 
-class PracticeActions(unittest.TestCase):
+class PracticeActions(GameCase):
     def setUp(self):
-        self.root = fresh_game()
+        super().setUp()
         # palette-snap snaps to the style lock's palette; the fake game's
         # lock names none, so the gauntlet game sets one.
         cfg = self.root / "depthdriver.toml"
@@ -120,9 +120,6 @@ class PracticeActions(unittest.TestCase):
         self.assertEqual(code, 200, out)
         self.walk.finish("gaunt", "start")
         self.assertEqual(self.walk.bad, [])
-
-    def tearDown(self):
-        cleanup(self.root)
 
     def _run(self, cmd: str, step: str, still: str | None, glb: str | None) -> dict:
         code, job = self.walk.call("POST", "/jobs",

@@ -4,6 +4,7 @@ from __future__ import annotations
 import os
 import shutil
 import tempfile
+import unittest
 from pathlib import Path
 
 REPO = Path(__file__).resolve().parents[1]
@@ -43,3 +44,60 @@ def fresh_game(src: Path = MINIGAME) -> Path:
 
 def cleanup(path: Path) -> None:
     shutil.rmtree(path.parent, ignore_errors=True)
+
+
+TEMPLATE = REPO / "depthdriver" / "templates" / "game"
+
+
+def template_game(name: str, backend: str = "sqlite") -> Path:
+    """A fresh copy of the shipped template game, stamped with `name`
+    and, when a backend other than the template's own is named,
+    switched to that storage backend."""
+    root = fresh_game(TEMPLATE)
+    cfg = root / "depthdriver.toml"
+    text = cfg.read_text(encoding="utf-8").replace("{name}", name)
+    if backend != "sqlite":
+        text = text.replace('backend = "sqlite"', f'backend = "{backend}"')
+    cfg.write_text(text, encoding="utf-8")
+    return root
+
+
+# Shared setUp/tearDown shapes (issue #932): the classes below are the
+# one home for setup truth that used to be copied into hundreds of
+# test classes, so a fix to the shape lands in one place. A class with
+# extra setup of its own inherits the base and calls super().setUp().
+
+class RootCase(unittest.TestCase):
+    """A test case rooted at self.root: the temp dir the root sits in
+    is removed on tearDown, whichever helper built the root."""
+
+    def tearDown(self) -> None:
+        cleanup(self.root)
+
+
+class GameCase(RootCase):
+    """A fresh copy of the fake game at self.root for each test."""
+
+    def setUp(self) -> None:
+        self.root = fresh_game()
+
+
+class LoadedGameCase(GameCase):
+    """GameCase with the game loaded too: self.game."""
+
+    def setUp(self) -> None:
+        super().setUp()
+        from depthdriver.config.load import load_game
+
+        self.game = load_game(self.root)
+
+
+class TempDirCase(unittest.TestCase):
+    """A TemporaryDirectory at self.td for each test, cleaned up on
+    tearDown."""
+
+    def setUp(self) -> None:
+        self.td = tempfile.TemporaryDirectory()
+
+    def tearDown(self) -> None:
+        self.td.cleanup()
