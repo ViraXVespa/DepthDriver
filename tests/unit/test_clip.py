@@ -10,6 +10,7 @@ from unittest import mock
 from contextlib import redirect_stderr, redirect_stdout
 from pathlib import Path
 
+import numpy as np
 from PIL import Image
 
 from depthdriver import clip
@@ -67,6 +68,31 @@ def make_tone_clip(path: Path, sec=2, freq=440, codec="aac", size="160x90", rate
               "-f", "lavfi", "-i", f"sine=frequency={freq}:duration={sec}",
               "-pix_fmt", "yuv420p", "-c:v", "libx264", "-c:a", codec, str(path)])
     return path
+
+
+def frame_colour(n: int) -> tuple[int, int, int]:
+    """The colour that names frame n in an indexed fixture: channel steps of 32 and 24, far wider
+    than the codec's rounding, so a decoded frame's mean colour identifies the frame it was."""
+    return ((n % 8) * 32, (n // 8) * 24, 96)
+
+
+def make_indexed_segment(path: Path, frames_dir: Path, start: int, count: int, size: str, rate=12) -> Path:
+    """A segment whose frames name themselves (see frame_colour), encoded losslessly."""
+    frames_dir.mkdir(parents=True, exist_ok=True)
+    w, h = (int(x) for x in size.split("x"))
+    for k in range(count):
+        Image.new("RGB", (w, h), frame_colour(start + k)).save(frames_dir / f"f{k:03d}.png")
+    clip.run(["-framerate", str(rate), "-i", str(frames_dir / "f%03d.png"),
+              "-c:v", "libx264", "-qp", "0", "-pix_fmt", "yuv420p", str(path)])
+    return path
+
+
+def join_by_copy(parts, out: Path, list_path: Path) -> Path:
+    """Join segments by stream copy, the way an assembled file gets joined: the parts keep their
+    own parameters, so the joined file's parameters change mid-stream at each seam."""
+    list_path.write_text("".join(f"file '{p}'\n" for p in parts))
+    clip.run(["-f", "concat", "-safe", "0", "-i", str(list_path), "-c", "copy", str(out)])
+    return out
 
 
 def cli(*argv, expect=0):
@@ -587,6 +613,104 @@ class mock_env:
     def __exit__(self, *a):
         for k, v in self.old.items():
             os.environ.pop(k, None) if v is None else os.environ.__setitem__(k, v)
+
+
+@needs_ffmpeg
+class SeqExtract(unittest.TestCase):
+    """dd clip seqextract (issue #1090): frames by index, counted by a sequential decode."""
+
+    def setUp(self):
+        self._tmp = tempfile.TemporaryDirectory()
+        self.dir = Path(self._tmp.name)
+
+    def tearDown(self):
+        self._tmp.cleanup()
+
+    def _joined_size(self) -> Path:
+        """The hazard fixture: two 24-frame parts joined by stream copy, the second taller than
+        the first (160x90, then 160x120), so the file's parameters change mid-stream at frame 24."""
+        a = make_indexed_segment(self.dir / "sa.mp4", self.dir / "fa", 0, 24, "160x90")
+        b = make_indexed_segment(self.dir / "sb.mp4", self.dir / "fb", 24, 24, "160x120")
+        return join_by_copy([a, b], self.dir / "joined.mp4", self.dir / "list.txt")
+
+    def assert_frame_is(self, png: Path, n: int):
+        with Image.open(png) as im:
+            mean = np.asarray(im.convert("RGB"), dtype=np.int32).reshape(-1, 3).mean(axis=0)
+        want = np.array(frame_colour(n))
+        self.assertTrue(bool(np.all(np.abs(mean - want) <= 8)),
+                        f"{png.name}: mean colour {mean} is not frame {n}'s {want}")
+
+    def test_the_hazard_join_extracts_the_exact_frames_by_index(self):
+        # A frame-counting filter cannot pass this fixture: measured on a join built exactly this
+        # way, trim=end_frame=24 lets all 48 frames through (its counter restarts at the size
+        # change) and select=eq(n,30) returns nothing at all (neither part's count reaches 30) —
+        # so a filter-based extractor serves the wrong frames past the seam, or none. The indexes
+        # below straddle the seam at 24 and run to the last frame, and each extracted PNG is
+        # checked two ways: against the colour the fixture built into that frame, and byte for
+        # byte against a sequential ground-truth decode done here in the test.
+        joined = self._joined_size()
+        self.assertEqual(edit.frame_count(joined), 48)
+        want = [0, 23, 24, 30, 47]
+        res = edit.seqextract(joined, self.dir / "out", want)
+        self.assertEqual(res["frames"], want)
+        p = subprocess.run([clip.ffmpeg_path(), "-v", "error", "-i", str(joined), "-vsync", "0",
+                            "-f", "rawvideo", "-pix_fmt", "rgb24", "-"], capture_output=True)
+        fsz = 160 * 90 * 3
+        self.assertEqual(len(p.stdout) % fsz, 0)
+        truth = [np.frombuffer(p.stdout[i:i + fsz], dtype=np.uint8).reshape(90, 160, 3)
+                 for i in range(0, len(p.stdout), fsz)]
+        self.assertEqual(len(truth), 48)
+        for n in want:
+            png = self.dir / "out" / f"frame-{n:04d}.png"
+            self.assert_frame_is(png, n)
+            with Image.open(png) as im:
+                self.assertTrue(np.array_equal(np.asarray(im.convert("RGB")), truth[n]),
+                                f"frame {n} differs from the ground-truth decode")
+
+    def test_a_rate_change_join_extracts_true_indexes(self):
+        # The hazard in its other parameter: one size, the second part at another rate (10 fps,
+        # then 30). A decode under the default frame sync drops decoded frames to fit the
+        # timestamp grid — 62 of this file's 80 frames are served that way — so the counting has
+        # to pass every decoded frame through. The colours the fixture built in are the truth.
+        a = make_indexed_segment(self.dir / "ra.mp4", self.dir / "fra", 0, 20, "160x90", rate=10)
+        b = make_indexed_segment(self.dir / "rb.mp4", self.dir / "frb", 20, 60, "160x90", rate=30)
+        joined = join_by_copy([a, b], self.dir / "joined-rate.mp4", self.dir / "list2.txt")
+        self.assertEqual(edit.frame_count(joined), 80)
+        res = edit.seqextract(joined, self.dir / "out", [0, 19, 20, 79])
+        self.assertEqual(res["frames"], [0, 19, 20, 79])
+        for n in (0, 19, 20, 79):
+            self.assert_frame_is(self.dir / "out" / f"frame-{n:04d}.png", n)
+
+    def test_first_and_last_frames_of_a_plain_clip(self):
+        src = make_indexed_segment(self.dir / "plain.mp4", self.dir / "fp", 0, 12, "160x90")
+        res = edit.seqextract(src, self.dir / "out", [11, 0])  # unordered: the report is in index order
+        self.assertEqual(res["frames"], [0, 11])
+        self.assert_frame_is(self.dir / "out" / "frame-0000.png", 0)
+        self.assert_frame_is(self.dir / "out" / "frame-0011.png", 11)
+
+    def test_an_index_past_the_end_is_named_with_the_count(self):
+        joined = self._joined_size()
+        with self.assertRaisesRegex(edit.ClipError, r"frame 500 is past the end.*48 frames"):
+            edit.seqextract(joined, self.dir / "out", [500])
+        with self.assertRaisesRegex(edit.ClipError, r"frame 60, 500 are past the end.*48 frames"):
+            edit.seqextract(joined, self.dir / "out", [47, 60, 500])
+
+    def test_no_index_and_a_negative_index_are_refused_in_plain_words(self):
+        with self.assertRaisesRegex(ValueError, "at least one frame index"):
+            edit.seqextract(self.dir / "none.mp4", self.dir / "out", [])
+        with self.assertRaisesRegex(ValueError, "cannot be negative"):
+            edit.seqextract(self.dir / "none.mp4", self.dir / "out", [-1])
+
+    def test_the_cli_surfaces_it(self):
+        joined = self._joined_size()
+        text, _ = cli("seqextract", str(joined), "24", "30", "--out", str(self.dir / "cli-out"), "--json")
+        got = json.loads(text)
+        self.assertTrue(got["ok"])
+        self.assertEqual(got["indexes"], [24, 30])
+        self.assert_frame_is(self.dir / "cli-out" / "frame-0024.png", 24)
+        self.assert_frame_is(self.dir / "cli-out" / "frame-0030.png", 30)
+        cli("seqextract", str(joined), "500", "--json", expect=2)
+        cli("seqextract", str(joined), "soon", expect=2)
 
 
 if __name__ == "__main__":

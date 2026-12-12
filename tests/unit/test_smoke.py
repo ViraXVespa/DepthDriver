@@ -2385,6 +2385,58 @@ class VerdictTests(unittest.TestCase):
         self.assertEqual(got["verdict"], "pass", got)
         self.assertEqual(verdicts.judge_normal(made["guide"], made["guide"])["verdict"], "fail")
 
+    def test_derived_map_flat_census_verdicts(self):
+        """Issue #1234: the derived-map judges census the source's flat
+        interiors, per map. The unbounded pillow's map of a broad flat
+        silhouette passes the old form checks (its flat share is the
+        whole clear ground) while mottling the figure's interior, and
+        the census fails it by name; the bounded derivation's normal map
+        and material set pass with an empty census, and a height map
+        from the unbounded rise fails naming its role."""
+        from depthdriver.imaging import material, normal
+
+        src = Image.new("RGBA", (384, 384), (0, 0, 0, 0))
+        px = src.load()
+        for y in range(127, 257):
+            for x in range(42, 342):
+                px[x, y] = (70, 70, 75, 255)
+        before = self.dir / "flat-source.png"
+        src.save(before)
+
+        legacy = self.dir / "legacy-normal.png"
+        normal.normal_map(src, bevel=None).save(legacy)
+        got = verdicts.judge_normal(before, legacy)
+        self.assertEqual(got["verdict"], "fail", got)
+        self.assertTrue(any("flat areas do not stay flat" in p for p in got["problems"]),
+                        got["problems"])
+        self.assertGreater(got["measurements"]["flat_interior_deviating_share"], 0.05)
+
+        bounded = self.dir / "bounded-normal.png"
+        normal.normal_map(src).save(bounded)
+        got = verdicts.judge_normal(before, bounded)
+        self.assertEqual(got["verdict"], "pass", got)
+        self.assertEqual(got["measurements"]["flat_interior_deviating_share"], 0.0)
+
+        maps = material.material_maps(src)
+        kept = []
+        for role in ("height", "roughness", "emissive"):
+            path = self.dir / f"{role}.png"
+            maps[role].save(path)
+            kept.append(path)
+        lit = self.dir / "lit.png"
+        material.lit_preview(src).save(lit)
+        kept.append(lit)
+        order = ["height", "roughness", "emissive", "lit"]
+        got = verdicts.judge_material(before, kept, order)
+        self.assertEqual(got["verdict"], "pass", got)
+        self.assertEqual(got["measurements"]["height_flat_deviating_share"], 0.0)
+
+        material.height_map(src, bevel=None).save(self.dir / "height.png")
+        got = verdicts.judge_material(before, kept, order)
+        self.assertEqual(got["verdict"], "fail", got)
+        self.assertTrue(any("height map mottles" in p for p in got["problems"]),
+                        got["problems"])
+
     def test_check_and_correct_verdicts(self):
         import json
 
@@ -3796,7 +3848,9 @@ class TerritoryCaseTests(unittest.TestCase):
     PRE_1230_ACTION_FINGERPRINTS = _PRE_PINS["PRE_1230_ACTION_FINGERPRINTS"]
     PRE_1235_ACTION_FINGERPRINTS = _PRE_PINS["PRE_1235_ACTION_FINGERPRINTS"]
     PRE_1007_ACTION_FINGERPRINTS = _PRE_PINS["PRE_1007_ACTION_FINGERPRINTS"]
+    PRE_1234_ACTION_FINGERPRINTS = _PRE_PINS["PRE_1234_ACTION_FINGERPRINTS"]
     PRE_1233_ACTION_FINGERPRINTS = _PRE_PINS["PRE_1233_ACTION_FINGERPRINTS"]
+    PRE_1229_ACTION_FINGERPRINTS = _PRE_PINS["PRE_1229_ACTION_FINGERPRINTS"]
 
     # The fingerprint action:variant carried until the card judge
     # learned to read each region's colour as a number beside the
@@ -3827,6 +3881,18 @@ class TerritoryCaseTests(unittest.TestCase):
     PRE_1007_ACTION_FINGERPRINTS = {
         'action:body': '16f5dee214fdb195',
         'action:smooth': '0782ea0e616e424f',
+    }
+
+    # The fingerprints action:normal-map and action:material-maps
+    # carried until their judges learned the flatness census (issue
+    # #1234): the deviation of each derived map inside the regions
+    # the source holds flat, reported per map. Both judges' code is
+    # part of the fingerprint. Entries the laptop recorded under
+    # these read stale and are owed one re-run under the judges as
+    # they now stand.
+    PRE_1234_ACTION_FINGERPRINTS = {
+        'action:normal-map': '310b32157c406ca9',
+        'action:material-maps': 'df9c889d79430729',
     }
 
     def setUp(self):
@@ -3962,6 +4028,19 @@ class TerritoryCaseTests(unittest.TestCase):
         for case_id in old:
             self.assertEqual(cov["cases"][case_id], "stale", case_id)
 
+    def test_entries_recorded_before_the_1234_flat_census_read_stale(self):
+        """action:normal-map and action:material-maps entries from
+        before their judges learned the flatness census (issue
+        #1234) read stale: those judges' code is part of the
+        fingerprint, and that code moved."""
+        old = self.PRE_1234_ACTION_FINGERPRINTS
+        doc = {"schema": ledger_mod.SCHEMA, "cases": {
+            case_id: self._entry(fp, "pass") for case_id, fp in old.items()}}
+        self.assertEqual(ledger_mod.validate_doc(doc), [])
+        cov = coverage_mod.coverage(doc)
+        for case_id in old:
+            self.assertEqual(cov["cases"][case_id], "stale", case_id)
+
     def test_entries_recorded_before_the_1230_region_colour_read_stale(self):
         """action:variant entries from before the card judge learned
         to read each region's colour as a number beside the word
@@ -4010,6 +4089,19 @@ class TerritoryCaseTests(unittest.TestCase):
         #1235) read stale: the preview's rendering and that
         judge's code are part of the fingerprint, and both moved."""
         old = self.PRE_1235_ACTION_FINGERPRINTS
+        doc = {"schema": ledger_mod.SCHEMA, "cases": {
+            case_id: self._entry(fp, "pass") for case_id, fp in old.items()}}
+        self.assertEqual(ledger_mod.validate_doc(doc), [])
+        cov = coverage_mod.coverage(doc)
+        for case_id in old:
+            self.assertEqual(cov["cases"][case_id], "stale", case_id)
+
+    def test_entries_recorded_before_the_1229_calibration_read_stale(self):
+        """action:flatanim entries from before the landmark reader's
+        routes were extracted for calibration and its leg segment
+        defined once (issue #1229) read stale: the reader's code is
+        part of the fingerprint, and that code moved."""
+        old = self.PRE_1229_ACTION_FINGERPRINTS
         doc = {"schema": ledger_mod.SCHEMA, "cases": {
             case_id: self._entry(fp, "pass") for case_id, fp in old.items()}}
         self.assertEqual(ledger_mod.validate_doc(doc), [])
@@ -4557,6 +4649,5938 @@ class TerritoryCaseTests(unittest.TestCase):
             with self.assertRaises(ValueError) as caught:
                 _fingerprint_pins(records_dir)
         self.assertIn("035-9004.json", str(caught.exception))
+
+    def test_the_piece_case_declares_its_spread(self):
+        """The #487 shape, pinned at derivation: four variants in one
+        pass with the best picked, and a fingerprint that is not the
+        pre-#487 one (so the laptop's old entries read stale, above).
+        The action's own case keeps its single ask and no pick."""
+        piece = self.by_id[self.PIECE_ID]
+        self.assertEqual(piece.run["args"], {"count": 4})
+        self.assertEqual(piece.run["pick"], "best")
+        self.assertNotEqual(piece.fingerprint,
+                            self.PRE_487_ACTION_FINGERPRINTS[self.PIECE_ID])
+        own = self.by_id["action:generate"]
+        self.assertEqual(own.run["args"], {"count": 1})
+        self.assertIsNone(own.run["pick"])
+
+    def test_an_unknown_pick_is_refused(self):
+        """A pick word the runner does not know would be declared and
+        silently never happen; derivation refuses it in plain words,
+        naming the case and the one pick there is."""
+        from unittest import mock
+        decls = {"workflows": {}, "actions": [
+            {"action": "generate", "type": "item", "step": "art"},
+            {"action": "generate", "type": "customization", "step": "piece",
+             "pick": "first"},
+        ]}
+        with mock.patch.object(cases_mod, "declarations", return_value=decls):
+            with self.assertRaises(ValueError) as caught:
+                cases_mod.derive_cases()
+        self.assertIn(self.PIECE_ID, str(caught.exception))
+        self.assertIn("best", str(caught.exception))
+
+    def test_a_pick_on_a_non_picture_judge_is_refused(self):
+        """A pick belongs on a spread of pictures; on a case another
+        judge reads (body's judge reads a mesh) there is nothing to
+        pick from, so derivation refuses the declaration rather than
+        letting it sit there doing nothing."""
+        from unittest import mock
+        decls = {"workflows": {}, "actions": [
+            {"action": "body", "type": "character", "step": "body",
+             "pick": "best"},
+        ]}
+        with mock.patch.object(cases_mod, "declarations", return_value=decls):
+            with self.assertRaises(ValueError) as caught:
+                cases_mod.derive_cases()
+        self.assertIn("action:body", str(caught.exception))
+        self.assertIn("mesh", str(caught.exception))
+
+    def test_territory_rows_carry_notes_and_flags(self):
+        notes_doc = {"schema": "dd.smoke-notes/1", "cases": {self.PIECE_ID: [
+            {"id": "n1", "at": "2026-12-07T01:00:00-06:00", "by": None,
+             "text": "the nose sits too low", "flagged": True, "run": None}]}}
+        cov = coverage_mod.coverage({"schema": ledger_mod.SCHEMA, "cases": {}}, notes_doc)
+        row = next(r for r in cov["territory"] if r["id"] == self.PIECE_ID)
+        self.assertEqual(row["flagged"], 1)
+        self.assertEqual(len(row["notes"]), 1)
+        self.assertEqual(cov["flagged"], 1)
+        text = coverage_mod.render_text(cov)
+        self.assertIn("Territory cases", text)
+        self.assertIn(self.PIECE_ID, text)
+
+    def test_two_declarations_with_one_id_are_refused(self):
+        """Two territory declarations for the same action, type and step
+        would derive one id twice — the ledger would hold one entry for
+        two cases. Derivation refuses, naming the shared id."""
+        from unittest import mock
+        decls = {"workflows": {}, "actions": [
+            {"action": "generate", "type": "item", "step": "art"},
+            {"action": "generate", "type": "customization", "step": "piece"},
+            {"action": "generate", "type": "customization", "step": "piece"},
+        ]}
+        with mock.patch.object(cases_mod, "declarations", return_value=decls):
+            with self.assertRaises(ValueError) as caught:
+                cases_mod.derive_cases()
+        self.assertIn(self.PIECE_ID, str(caught.exception))
+
+    def test_a_setup_on_another_step_is_refused(self):
+        """A setup naming a step other than the case's own can never
+        run: setups run after the walk to the case's own step, and the
+        walk finishes every earlier step, so the setup's job would be
+        refused by the step lock — the self-conflict #464 fixed in i2v
+        and #472 in cutout. Derivation refuses the declaration, naming
+        the case and both steps, instead of the case failing 200+
+        seconds into a live run. The declaration below is cutout's old
+        shape, restored for the refusal."""
+        from unittest import mock
+        decls = {"workflows": {}, "actions": [
+            {"action": "cutout", "type": "character", "step": "animation",
+             "args": {"parts": "back arm, torso, head, front arm"},
+             "setup": [{"run": "generate", "step": "body",
+                        "args": {"count": 1}, "approve": "front"}]},
+        ]}
+        with mock.patch.object(cases_mod, "declarations", return_value=decls):
+            with self.assertRaises(ValueError) as caught:
+                cases_mod.derive_cases()
+        self.assertIn("action:cutout", str(caught.exception))
+        self.assertIn("body", str(caught.exception))
+        self.assertIn("animation", str(caught.exception))
+
+
+class CaselessWaveTests(unittest.TestCase):
+    """Issue #391: the coverage audit's gaps 2 and 4. Every catalog action
+    now carries its own case — the fourteen that had none (animate,
+    overlay, rig, keyframes, sheet, mesh, edit, guide-redraw, tune,
+    review, reference, export, ingest, and preview-run as a declared
+    disposition) — and the body pipelines of the other four body types,
+    the building's linked views and the story-scene's panels carry
+    territory cases. The derivations are pinned here; the runs are in
+    RunnerFakeTests."""
+
+    WAVE_IDS = (
+        "action:animate", "action:keyframes", "action:sheet", "action:rig",
+        "action:rig@character/animation",
+        "action:overlay", "action:mesh", "action:edit", "action:guide-redraw",
+        "action:tune", "action:review", "action:reference", "action:ingest",
+        "action:export", "action:preview-run",
+        "action:body@npc/body", "action:body@enemy/model",
+        "action:body@sub-boss/model", "action:body@boss/model",
+        "action:smooth@npc/body", "action:smooth@enemy/model",
+        "action:smooth@sub-boss/model", "action:smooth@boss/model",
+        "action:generate@building/views", "action:generate@story-scene/panels",
+    )
+
+    @classmethod
+    def setUpClass(cls):
+        cls.cases = cases_mod.derive_cases()
+        cls.by_id = {c.id: c for c in cls.cases}
+
+    def test_every_action_has_its_own_case(self):
+        from depthdriver.core import catalog
+
+        for aid in catalog.actions():
+            self.assertIn(f"action:{aid}", self.by_id, aid)
+
+    def test_the_wave_cases_exist(self):
+        for cid in self.WAVE_IDS:
+            self.assertIn(cid, self.by_id, cid)
+
+    def test_no_action_reads_uncovered_or_workflow_only(self):
+        """With an empty ledger every action reads never-run (it has a
+        case now) or skipped (preview-run's declared disposition) —
+        the two states the audit's gap 2 table existed to name are
+        gone from the report's vocabulary for actions."""
+        cov = coverage_mod.coverage({})
+        for row in cov["actions"]:
+            self.assertIn(row["state"], ("never", "skipped"), row)
+        states = {r["id"]: r["state"] for r in cov["actions"]}
+        self.assertEqual(states["preview-run"], "skipped")
+
+    def test_report_actions_carry_report_judges(self):
+        """The actions whose results are reports, not pictures, carry
+        the judges that read their reports — the mesh checker's
+        numbers, the probe's report, the tune loop's and the checklist
+        check's own verdicts, the stored description, the export file.
+        Edit's kept product is its refined model; guide-redraw is
+        judged against its guide, like its workflow case."""
+        judges = {"mesh": "mesh-check", "rig": "report", "tune": "tune",
+                  "review": "reviewed", "reference": "describe", "export": "export",
+                  "edit": "mesh", "guide-redraw": "guide"}
+        for action, judge in judges.items():
+            self.assertEqual(self.by_id[f"action:{action}"].judge, judge, action)
+
+    def test_animation_family_waives_the_colour_floor(self):
+        """The animate family's outputs are the block mannequin's clay
+        frames, palette-snapped — near-grayscale honestly (measured:
+        the real sheet's mean saturation is 0.003) — so their cases
+        declare the waiver the picture judge reads."""
+        for action in ("animate", "keyframes", "sheet"):
+            self.assertFalse(self.by_id[f"action:{action}"].color, action)
+        self.assertTrue(self.by_id["action:generate"].color)
+
+    def test_guide_redraw_waives_the_colour_floor(self):
+        """A guide redraw's correct output is a silhouette-style drawing —
+        near-grayscale by nature (measured: the passing run's mean
+        saturation was 0.006, under the 0.05 floor) — so both guide-redraw
+        cases declare the same waiver the animation family declares,
+        while the frames strip, a coloured drawing, keeps the floor."""
+        self.assertFalse(self.by_id["workflow:guide-redraw"].color)
+        self.assertFalse(self.by_id["action:guide-redraw"].color)
+        self.assertTrue(self.by_id["workflow:frames-2d"].color)
+
+    def test_preview_run_is_a_declared_disposition(self):
+        case = self.by_id["action:preview-run"]
+        self.assertTrue(case.skip)
+        self.assertIn("deferred", case.skip)
+        self.assertEqual(coverage_mod.case_state(case, {}), "skipped")
+
+    def test_reference_case_declares_its_fixture(self):
+        case = self.by_id["action:reference"]
+        self.assertEqual(case.run["reference"], "silhouette")
+        self.assertTrue(case.run["offer"])
+
+    def test_territory_cases_mirror_the_character_gates(self):
+        """The body territories declare the character body case's own
+        gates — what differs under test is the type's recipe and step
+        wiring, not the ranges the build is held to."""
+        own = self.by_id["action:body"]
+        for cid in ("action:body@npc/body", "action:body@enemy/model",
+                    "action:body@sub-boss/model", "action:body@boss/model"):
+            case = self.by_id[cid]
+            self.assertEqual(case.run["data"], own.run["data"], cid)
+            self.assertEqual(case.run["setup"], own.run["setup"], cid)
+            self.assertIn(case.run["type"], cid)
+        smooth = self.by_id["action:smooth"]
+        for cid in ("action:smooth@npc/body", "action:smooth@enemy/model",
+                    "action:smooth@sub-boss/model", "action:smooth@boss/model"):
+            self.assertEqual(self.by_id[cid].run["data"], smooth.run["data"], cid)
+
+    def test_building_views_case_links_its_views(self):
+        case = self.by_id["action:generate@building/views"]
+        views = {v["id"]: v for v in case.run["data"]["views"]}
+        self.assertEqual(views["hall"]["based_on"], "outside")
+        self.assertEqual(case.run["setup"][0]["args"]["view"], "outside")
+        self.assertEqual(case.run["args"]["view"], "hall")
+
+    def test_panels_case_declares_a_slot_panel(self):
+        case = self.by_id["action:generate@story-scene/panels"]
+        panels = {p["id"]: p for p in case.run["data"]["panels"]}
+        self.assertEqual(panels["threshold"]["player"], "slot")
+        self.assertEqual(case.run["args"]["panel"], "threshold")
+        self.assertEqual(case.run["setup"][0]["args"]["panel"], "arrival")
+
+    def test_rig_pipeline_case_sits_on_the_animation_step(self):
+        """The rig step joins the pipeline as a territory case: the
+        character's animation step, judged on the action's report — the
+        same judge as the action's own case on the item's art step."""
+        case = self.by_id["action:rig@character/animation"]
+        self.assertEqual(case.judge, "report")
+        self.assertEqual(case.run["type"], "character")
+        self.assertEqual(case.run["step"], "animation")
+        self.assertEqual(self.by_id["action:rig"].run["type"], "item")
+
+    def test_report_judges(self):
+        """The new verdicts, at the unit level: each reads its handler's
+        report the way judge_check reads the proportion result."""
+        got = verdicts.judge_mesh_check({"ok": True, "verts": 1200, "share": 0.97, "pieces": 1})
+        self.assertEqual(got["verdict"], "pass")
+        self.assertEqual(got["measurements"], {"verts": 1200, "share": 0.97, "pieces": 1})
+        got = verdicts.judge_report({"status": "blocked", "mia": False, "skin": False,
+                                     "bones": False, "reason": "not set in the host file"})
+        self.assertEqual(got["verdict"], "pass")
+        self.assertEqual(got["measurements"]["status"], "blocked")
+        # The rig report's build leg rides along: a run that built records the
+        # build's own measurements — the weights method it used, the vertices
+        # left uncovered, the motion proof — and a run with nothing to rig
+        # records the state it reported instead.
+        got = verdicts.judge_report({
+            "status": "blocked", "mia": False, "skin": False, "bones": False,
+            "build": {"status": "pass", "weights": "proximity",
+                      "coverage": {"verts": 90, "unweighted": 0},
+                      "motion": {"max": 0.3, "mean": 0.1, "moved_fraction": 1.0}}})
+        self.assertEqual(got["verdict"], "pass")
+        self.assertEqual(got["measurements"]["build"], "pass")
+        self.assertEqual(got["measurements"]["weights"], "proximity")
+        self.assertEqual(got["measurements"]["unweighted"], 0)
+        self.assertEqual(got["measurements"]["motion_max"], 0.3)
+        got = verdicts.judge_report({"status": "ready", "mia": True, "skin": True,
+                                     "bones": True, "build": {"status": "no body"}})
+        self.assertEqual(got["measurements"]["build"], "no body")
+        self.assertNotIn("weights", got["measurements"])
+        got = verdicts.judge_tune({"status": "pass", "turns": 0})
+        self.assertEqual(got["verdict"], "pass")
+        self.assertEqual(got["measurements"]["turns"], 0)
+        got = verdicts.judge_reviewed({"verdict": "pass", "failed": []})
+        self.assertEqual(got["verdict"], "pass")
+        got = verdicts.judge_describe({"description": "A standing figure on magenta.",
+                                       "base": ["full body"], "traits": []})
+        self.assertEqual(got["verdict"], "pass")
+        self.assertEqual(verdicts.judge_describe({"description": "  "})["verdict"], "fail")
+
+    def test_export_judge_reads_the_written_document(self):
+        with tempfile.TemporaryDirectory() as td:
+            path = Path(td) / "export.json"
+            self.assertEqual(verdicts.judge_export(path)["verdict"], "fail")
+            path.write_text(json.dumps({"id": "smoke-export", "areas": ["details", "art"]}),
+                            encoding="utf-8")
+            got = verdicts.judge_export(path)
+            self.assertEqual(got["verdict"], "pass")
+            self.assertEqual(got["measurements"]["areas"], 2)
+            path.write_text(json.dumps({"areas": []}), encoding="utf-8")
+            self.assertEqual(verdicts.judge_export(path)["verdict"], "fail")
+
+
+class FingerprintPrincipleTests(unittest.TestCase):
+    """The staleness principle, pinned component by component (issue #344):
+    a case goes stale exactly when what it tests changed. PR #340 pinned
+    the one instance that bit — the declaration's `skip`, scheduling state
+    hashed as if it were test content. This class audits every component
+    that feeds a fingerprint — the workflow file's bytes, the catalog
+    row's hashed subset, the case declaration, the derived run dict — and
+    pins, per component, the changes that MUST stale the case (they change
+    what a run does or what it is judged against) and the changes that
+    MUST NOT (administrative edits: display wording, measurements,
+    estimates, notes, file layout). Two components the audit found missing
+    rather than wrong — the fixture material a case feeds, and the action
+    row / fed workflow bytes on the action path — were filed as issues
+    #346 and #347 and landed with the recipe/type currency of issue #386
+    in PR #389. A third missing component — the judge itself — was found
+    by gap audit 2 (issues #458/#459/#460): a case judged by a different
+    judge is a different test, and the fingerprint had never carried it.
+    A fourth — the judge's identity, not only its name — was found by
+    the post-#688 re-run wave (issue #717): the fingerprint carried
+    which judge, never which version of it, so a measure fix left the
+    old judge's verdicts standing. The missing components' pins are the
+    last tests in this class."""
+
+    def setUp(self):
+        from depthdriver.core import catalog
+        self.catalog = catalog
+        self.row = next(w for w in catalog.workflows() if w["id"] == "klein-base-4b")
+        self.base = cases_mod._workflow_case(self.row, {})
+
+    def _row_with(self, **changes):
+        row = copy.deepcopy(self.row)
+        row.update(changes)
+        return row
+
+    def _entry(self, case, verdict="pass"):
+        return {"at": "2026-12-07T00:00:00-06:00", "machine": "testbox", "profile": "rtx3080-16gb",
+                "verdict": verdict, "seconds": 12.5, "vram_mib": 8000,
+                "fingerprint": case.fingerprint, "measurements": {}, "problems": [], "notProven": [],
+                "request": {"prompt": "a brass compass", "negative": None, "seed": 4242,
+                            "size": [512, 512], "workflow": "klein-base-4b",
+                            "models": [], "settings": {}}}
+
+    def test_workflow_row_fields_that_change_the_run_stale_the_case(self):
+        """The hashed row subset is the parts that change what a run does
+        or loads: the kind (a different driver and judge), the file (a
+        different graph), the inputs (different fixtures fed), the native
+        size (a different run size), and the weight files (different
+        models loaded). Each one, changed alone, moves the fingerprint."""
+        models = {**self.row["models"], "files": ["a-different-checkpoint.safetensors"]}
+        for changes in ({"kind": "still"}, {"file": "still/another-graph.json"},
+                        {"inputs": ["DD:prompt"]}, {"native_px": 777}, {"models": models}):
+            case = cases_mod._workflow_case(self._row_with(**changes), {})
+            self.assertNotEqual(case.fingerprint, self.base.fingerprint, changes)
+
+    def test_workflow_row_display_and_bookkeeping_fields_do_not_stale(self):
+        """The rest of the row is presentation and bookkeeping: the label,
+        the milestone port, the family grouping, the GPU need, the VRAM
+        figures a measurement recorded (PR #241's edits were exactly
+        these, and its passes stayed fresh), a free-text note, a heavy
+        flag. None of it reaches a run, so none of it moves the
+        fingerprint — including the models dict's `plain`, the display
+        name the studio and the build list show for the setup's weights:
+        it was hashed as part of the whole dict until issue #344, so
+        rewording it staled the case it merely labelled."""
+        for changes in ({"label": "A totally different label"}, {"needs": "cpu"},
+                        {"port": "M9"}, {"family": "another-family"}, {"vram_mib": 1},
+                        {"vram_est_mib": 12345}, {"note": "a brand new note"}, {"heavy": True}):
+            case = cases_mod._workflow_case(self._row_with(**changes), {})
+            self.assertEqual(case.fingerprint, self.base.fingerprint, changes)
+        plain = {**self.row["models"], "plain": "The same weights, renamed for display"}
+        renamed = cases_mod._workflow_case(self._row_with(models=plain), {})
+        self.assertEqual(renamed.fingerprint, self.base.fingerprint)
+        doc = {"cases": {self.base.id: self._entry(self.base)}}
+        self.assertEqual(coverage_mod.case_state(renamed, doc), "pass")
+
+    def test_workflow_decl_size_stales_but_declaration_layout_does_not(self):
+        """A declared size override changes the run, so it stales the
+        case (the #340 test pins the skip the same way from the other
+        side). Layout does not: the same declaration or row written with
+        its keys in another order — a reformatted smoke.yaml, a regrouped
+        catalog file — is the same case."""
+        resized = cases_mod._workflow_case(self.row, {"size": [256, 256]})
+        self.assertNotEqual(resized.fingerprint, self.base.fingerprint)
+        reordered_row = {k: self.row[k] for k in reversed(list(self.row.keys()))}
+        self.assertEqual(cases_mod._workflow_case(reordered_row, {}).fingerprint,
+                         self.base.fingerprint)
+        sized = cases_mod._workflow_case(self.row, {"size": [512, 512], "skip": "a reason"})
+        reordered_decl = cases_mod._workflow_case(self.row, {"skip": "a reason", "size": [512, 512]})
+        self.assertEqual(reordered_decl.fingerprint, sized.fingerprint)
+        self.assertNotEqual(sized.fingerprint, self.base.fingerprint)
+
+    def test_the_ask_is_fingerprinted_but_the_scenario_is_not(self):
+        """The prompt is run material — the model works from it, so a new
+        ask re-proves the case. The scenario is review material — the
+        words the VL review judges a kept result against, kept beside the
+        asks in cases.py under a header saying they are deliberately not
+        fingerprinted — so rewording one leaves every run it describes
+        exactly as fresh as it was."""
+        from unittest import mock
+        prompt, negative = cases_mod._KIND_ASK["multi-ref-still"]
+        with mock.patch.dict(cases_mod._KIND_ASK,
+                             {"multi-ref-still": ("An entirely different ask.", negative)}):
+            self.assertNotEqual(cases_mod._workflow_case(self.row, {}).fingerprint,
+                                self.base.fingerprint)
+        with mock.patch.dict(cases_mod._KIND_SCENARIO,
+                             {"multi-ref-still": "Entirely reworded review words."}):
+            self.assertEqual(cases_mod._workflow_case(self.row, {}).fingerprint,
+                             self.base.fingerprint)
+
+    def test_fixture_constants_the_judges_hold_are_fingerprinted(self):
+        """Where a judge's expectation is derived from a fixture, the
+        expectation rides in the run dict, so retuning the fixture
+        re-proves the case: the card's region colours for the repaint
+        cases, the noise level for the denoise case. (The drawings
+        themselves are hashed too, since issue #346 — the last tests in
+        this class pin that half.)"""
+        from unittest import mock
+        repaint_row = next(w for w in self.catalog.workflows() if w["id"] == "sdxl-edit")
+        repaint = cases_mod._workflow_case(repaint_row, {})
+        colours = {**fixtures.CARD_REGION_COLOURS, "circle": "green"}
+        with mock.patch.object(fixtures, "CARD_REGION_COLOURS", colours):
+            self.assertNotEqual(cases_mod._workflow_case(repaint_row, {}).fingerprint,
+                                repaint.fingerprint)
+        denoise_row = next(w for w in self.catalog.workflows() if w["id"] == "scunet-denoise")
+        denoise = cases_mod._workflow_case(denoise_row, {})
+        with mock.patch.object(fixtures, "NOISE_SIGMA", fixtures.NOISE_SIGMA + 1.0):
+            self.assertNotEqual(cases_mod._workflow_case(denoise_row, {}).fingerprint,
+                                denoise.fingerprint)
+
+    def test_workflow_file_bytes_are_fingerprinted(self):
+        """The graph itself is the largest part of what a workflow case
+        tests: rewriting the saved file with the same bytes (a touch, a
+        re-save) keeps the fingerprint, and changing one byte moves it.
+        A path with no file hashes as the plain word `missing`."""
+        import shutil
+        from unittest import mock
+
+        from depthdriver import shared
+        self.assertEqual(cases_mod._file_hash(Path("/nonexistent/nothing.json")), "missing")
+        with tempfile.TemporaryDirectory() as tmp:
+            tree = Path(tmp) / "workflows"
+            shutil.copytree(shared("workflows"), tree)
+            real = cases_mod.shared
+            patched = lambda name: tree if name == "workflows" else real(name)
+            with mock.patch.object(cases_mod, "shared", patched):
+                before = cases_mod._workflow_case(self.row, {})
+                target = tree / self.row["file"]
+                target.write_bytes(target.read_bytes())
+                self.assertEqual(cases_mod._workflow_case(self.row, {}).fingerprint,
+                                 before.fingerprint)
+                target.write_bytes(target.read_bytes() + b" ")
+                self.assertNotEqual(cases_mod._workflow_case(self.row, {}).fingerprint,
+                                    before.fingerprint)
+
+    def _action_decl(self, action):
+        return next(d for d in cases_mod.declarations()["actions"] if d["action"] == action)
+
+    def test_action_decl_fields_stale_the_case(self):
+        """Every field an action declaration carries feeds its run — the
+        studio type and step it runs on, the job args, the step data set
+        first, the setup jobs, the fixture inputs, the model steer, the
+        offer that lends the action to a step, the palette a snap holds
+        to — so changing any one of them, on the declarations that carry
+        it, moves the fingerprint."""
+        tile = self._action_decl("tile")
+        base = cases_mod._action_case(copy.deepcopy(tile))
+        for changes in ({"type": "item"}, {"step": "other-step"}, {"args": {"kind": "wall"}},
+                        {"data": {"tiles": []}}):
+            decl = copy.deepcopy(tile)
+            decl.update(changes)
+            self.assertNotEqual(cases_mod._action_case(decl).fingerprint, base.fingerprint, changes)
+        wang = self._action_decl("wang")
+        wang_base = cases_mod._action_case(copy.deepcopy(wang))
+        decl = copy.deepcopy(wang)
+        decl["setup"] = list(decl["setup"]) + [dict(decl["setup"][0])]
+        self.assertNotEqual(cases_mod._action_case(decl).fingerprint, wang_base.fingerprint)
+        variant = self._action_decl("variant")
+        variant_base = cases_mod._action_case(copy.deepcopy(variant))
+        for changes in ({"offer": False}, {"model": "sd15-edit"}, {"inputs": {"image": "card512"}},
+                        {"args": {"text": "Change the red square to a blue square."}}):
+            decl = copy.deepcopy(variant)
+            decl.update(changes)
+            self.assertNotEqual(cases_mod._action_case(decl).fingerprint,
+                                variant_base.fingerprint, changes)
+        snap = self._action_decl("palette-snap")
+        snap_base = cases_mod._action_case(copy.deepcopy(snap))
+        decl = copy.deepcopy(snap)
+        decl["palette"] = [[1, 2, 3]] + list(decl["palette"][1:])
+        self.assertNotEqual(cases_mod._action_case(decl).fingerprint, snap_base.fingerprint)
+
+    def test_action_decl_layout_does_not_stale_the_case(self):
+        """The same declaration with its keys in another order — a
+        reformatted smoke.yaml — is the same case."""
+        tile = self._action_decl("tile")
+        base = cases_mod._action_case(copy.deepcopy(tile))
+        reordered = {k: tile[k] for k in reversed(list(tile.keys()))}
+        self.assertEqual(cases_mod._action_case(reordered).fingerprint, base.fingerprint)
+
+    def test_action_family_is_a_set_not_a_list(self):
+        """An action case covers its workflow family as a set: a new
+        workflow joining the family changes what the case may run, so it
+        stales the case — but the order the family sits in the catalog
+        file is layout, and reordering it stales nothing (the models
+        beside the family were always a sorted set; the workflow ids
+        were hashed in file order until issue #344)."""
+        from unittest import mock
+        variant = self._action_decl("variant")
+        base = cases_mod._action_case(copy.deepcopy(variant))
+        real = self.catalog.workflows
+        with mock.patch.object(self.catalog, "workflows", lambda: list(reversed(real()))):
+            self.assertEqual(cases_mod._action_case(copy.deepcopy(variant)).fingerprint,
+                             base.fingerprint)
+        member = copy.deepcopy(next(w for w in real() if w["id"] == "sdxl-edit"))
+        member["id"] = "a-new-edit-workflow"
+        with mock.patch.object(self.catalog, "workflows", lambda: real() + [member]):
+            self.assertNotEqual(cases_mod._action_case(copy.deepcopy(variant)).fingerprint,
+                                base.fingerprint)
+
+    def test_action_family_models_are_a_set(self):
+        """The family's weight files are hashed as a sorted set: the same
+        files listed in another order within their rows changes nothing,
+        and a file joining or leaving the set re-proves the case."""
+        from unittest import mock
+        variant = self._action_decl("variant")
+        base = cases_mod._action_case(copy.deepcopy(variant))
+        real = self.catalog.workflows
+
+        def flipped():
+            rows = copy.deepcopy(real())
+            for w in rows:
+                files = (w.get("models") or {}).get("files")
+                if files:
+                    w["models"]["files"] = list(reversed(files))
+            return rows
+        with mock.patch.object(self.catalog, "workflows", flipped):
+            self.assertEqual(cases_mod._action_case(copy.deepcopy(variant)).fingerprint,
+                             base.fingerprint)
+
+        def grown():
+            rows = copy.deepcopy(real())
+            row = next(w for w in rows if w["id"] == "sdxl-edit")
+            row["models"]["files"] = list(row["models"]["files"]) + ["an-extra-lora.safetensors"]
+            return rows
+        with mock.patch.object(self.catalog, "workflows", grown):
+            self.assertNotEqual(cases_mod._action_case(copy.deepcopy(variant)).fingerprint,
+                                base.fingerprint)
+
+    def test_action_expect_constants_are_fingerprinted(self):
+        """An ops case's expectation is derived from the fixture it
+        feeds, so retuning the fixture re-proves the case — here the
+        speckle blocks the majority-vote judge holds a run to."""
+        from unittest import mock
+        decl = self._action_decl("majority-vote")
+        base = cases_mod._action_case(copy.deepcopy(decl))
+        # The patched value stays a colour: the fixture is rendered for
+        # its material hash as well now (issue #346), so a nonsense
+        # stand-in would fail the drawing instead of moving the case.
+        with mock.patch.object(fixtures, "BLOCKS_SPECKLE", (1, 2, 3)):
+            self.assertNotEqual(cases_mod._action_case(copy.deepcopy(decl)).fingerprint,
+                                base.fingerprint)
+
+    def test_action_workflow_inputs_name_the_file_they_feed(self):
+        """A `workflow:<id>` input resolves to that workflow's saved
+        file, and the resolved name is fingerprinted: pointing the
+        workflow at a different file re-proves the case that feeds it.
+        (The file's bytes are hashed on the action path too, since
+        issue #347 — pinned with the other currency tests below.)"""
+        from unittest import mock
+        decl = {"action": "tile", "type": "area", "step": "art",
+                "inputs": {"graph": "workflow:tile-seamless"}}
+        base = cases_mod._action_case(copy.deepcopy(decl))
+        self.assertEqual(base.run["inputs"], {"graph": "workflow-file:tile/tile-seamless.json"})
+        real_workflow = self.catalog.workflow
+
+        def renamed(wid):
+            row = real_workflow(wid)
+            if wid == "tile-seamless" and row:
+                return {**row, "file": "tile/a-renamed-graph.json"}
+            return row
+        with mock.patch.object(self.catalog, "workflow", renamed):
+            self.assertNotEqual(cases_mod._action_case(copy.deepcopy(decl)).fingerprint,
+                                base.fingerprint)
+
+    def test_fixture_drawings_are_fingerprinted(self):
+        """The fixture material a case feeds is hashed from the drawings
+        themselves (issue #346): redraw a fixture and the cases feeding
+        it stale; a fixture the case does not feed costs it nothing.
+        Until this landed, only a fixture's name was fingerprinted, so
+        redrawing the test card left a dozen cases reading as fresh
+        passes on a picture they never saw."""
+        from unittest import mock
+        edit_row = next(w for w in self.catalog.workflows() if w["id"] == "klein-base-4b-edit")
+        base = cases_mod._workflow_case(edit_row, {})
+
+        def redrawn_card(path, size=fixtures.SIZE):
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_bytes(b"the card, redrawn")
+            return path
+        with mock.patch.object(fixtures, "card", redrawn_card):
+            self.assertNotEqual(cases_mod._workflow_case(edit_row, {}).fingerprint,
+                                base.fingerprint)
+        # The wang case feeds grass, stone and the mask, not the card:
+        # redrawing the card leaves it exactly as fresh as it was.
+        wang_row = next(w for w in self.catalog.workflows() if w["id"] == "wang-masked-edit")
+        wang = cases_mod._workflow_case(wang_row, {})
+        with mock.patch.object(fixtures, "card", redrawn_card):
+            self.assertEqual(cases_mod._workflow_case(wang_row, {}).fingerprint,
+                             wang.fingerprint)
+
+        def redrawn_grass(path):
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_bytes(b"the grass, redrawn")
+            return path
+        with mock.patch.object(fixtures, "grass", redrawn_grass):
+            self.assertNotEqual(cases_mod._workflow_case(wang_row, {}).fingerprint,
+                                wang.fingerprint)
+
+    def test_action_fixture_drawings_are_fingerprinted(self):
+        """The same on the action path: the majority-vote case feeds the
+        blocks fixture, so redrawing blocks stales it — over and above
+        the speckle constant its expectation already carried."""
+        from unittest import mock
+        decl = self._action_decl("majority-vote")
+        base = cases_mod._action_case(copy.deepcopy(decl))
+
+        def redrawn_blocks(path):
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_bytes(b"the blocks, redrawn")
+            return path
+        with mock.patch.object(fixtures, "blocks", redrawn_blocks):
+            self.assertNotEqual(cases_mod._action_case(copy.deepcopy(decl)).fingerprint,
+                                base.fingerprint)
+
+    def test_action_row_run_relevant_fields_stale_the_case(self):
+        """An action case fingerprints its action's catalog row by the
+        parts that change what a run does (issue #347): the op chain an
+        ops action executes, what it makes, its workflow kind, its job
+        fields' functional shape. The display and bookkeeping parts —
+        label, about prose, milestone port, family grouping, inputs
+        prose, the GPU need — change no run, so they stale nothing, the
+        way a workflow row's label and needs stale nothing."""
+        from unittest import mock
+        decl = self._action_decl("tile")
+        base = cases_mod._action_case(copy.deepcopy(decl))
+        real_actions = self.catalog.actions
+
+        def with_row(changes):
+            rows = copy.deepcopy(real_actions())
+            rows["tile"].update(changes)
+            return rows
+        for changes in ({"ops": ["seamless"]}, {"makes": "mesh"},
+                        {"workflow_kind": "still"}, {"fields": []}):
+            with mock.patch.object(self.catalog, "actions",
+                                   lambda c=changes: with_row(c)):
+                self.assertNotEqual(cases_mod._action_case(copy.deepcopy(decl)).fingerprint,
+                                    base.fingerprint, changes)
+        for changes in ({"label": "A different label"}, {"about": "Different prose."},
+                        {"port": "M9"}, {"family": "other"}, {"inputs": "other inputs"},
+                        {"needs": "cpu"}, {"gpu": False}):
+            with mock.patch.object(self.catalog, "actions",
+                                   lambda c=changes: with_row(c)):
+                self.assertEqual(cases_mod._action_case(copy.deepcopy(decl)).fingerprint,
+                                 base.fingerprint, changes)
+
+    def test_action_fed_workflow_bytes_are_fingerprinted(self):
+        """A workflow file an action case feeds is hashed by its bytes,
+        not only named (issue #347): the `correct` case feeds a saved
+        workflow, and editing that graph re-proves the case — the same
+        rule the workflow path always had."""
+        import shutil
+        from unittest import mock
+
+        from depthdriver import shared
+        decl = self._action_decl("correct")
+        base = cases_mod._action_case(copy.deepcopy(decl))
+        fed = self.catalog.workflow("qwen-int8")["file"]
+        with tempfile.TemporaryDirectory() as tmp:
+            tree = Path(tmp) / "workflows"
+            shutil.copytree(shared("workflows"), tree)
+            real = cases_mod.shared
+            patched = lambda name: tree if name == "workflows" else real(name)
+            with mock.patch.object(cases_mod, "shared", patched):
+                self.assertEqual(cases_mod._action_case(copy.deepcopy(decl)).fingerprint,
+                                 base.fingerprint)
+                target = tree / fed
+                target.write_bytes(target.read_bytes() + b" ")
+                self.assertNotEqual(cases_mod._action_case(copy.deepcopy(decl)).fingerprint,
+                                    base.fingerprint)
+
+    def test_action_recipe_and_type_files_are_fingerprinted(self):
+        """An action case runs through its type's recipe in the starter
+        template (the runner copies the template fresh for the scratch
+        game), so the recipe file and the type file are fingerprinted
+        (issue #386): editing the body recipe stales the body case and
+        no other type's case; editing the type file stales its cases
+        too."""
+        import shutil
+        from unittest import mock
+        decl = self._action_decl("body")
+        base = cases_mod._action_case(copy.deepcopy(decl))
+        tile = cases_mod._action_case(copy.deepcopy(self._action_decl("tile")))
+        template = cases_mod.PKG_DIR / "templates" / "game" / "depthdriver"
+        with tempfile.TemporaryDirectory() as tmp:
+            pkg = Path(tmp)
+            dest = pkg / "templates" / "game" / "depthdriver"
+            shutil.copytree(template / "recipes", dest / "recipes")
+            shutil.copytree(template / "types", dest / "types")
+            with mock.patch.object(cases_mod, "PKG_DIR", pkg):
+                self.assertEqual(cases_mod._action_case(copy.deepcopy(decl)).fingerprint,
+                                 base.fingerprint)
+                recipe = dest / "recipes" / "character" / "body.yaml"
+                recipe.write_bytes(recipe.read_bytes() + b"\n# a tuning edit\n")
+                edited = cases_mod._action_case(copy.deepcopy(decl))
+                self.assertNotEqual(edited.fingerprint, base.fingerprint)
+                # Another type's recipe is not this case's material:
+                # the tile case (area/art) is exactly as fresh as it was.
+                self.assertEqual(cases_mod._action_case(
+                    copy.deepcopy(self._action_decl("tile"))).fingerprint, tile.fingerprint)
+                type_file = dest / "types" / "character.yaml"
+                type_file.write_bytes(type_file.read_bytes() + b"\n# an edit\n")
+                self.assertNotEqual(cases_mod._action_case(copy.deepcopy(decl)).fingerprint,
+                                    edited.fingerprint)
+
+    def test_the_judge_is_fingerprinted(self):
+        """The judge is part of what a case tests — the third component
+        the audits found missing (gap audit 2, issues #458/#459/#460,
+        after #346/#347): the same workflow case derived under a
+        different judge is a different test, so its fingerprint moves
+        and an entry recorded under the old judge reads stale; the same
+        holds on the action path."""
+        from unittest import mock
+
+        with mock.patch.dict(cases_mod._WORKFLOW_JUDGE, {self.row["id"]: "inpaint"}):
+            rejudged = cases_mod._workflow_case(self.row, {})
+        self.assertEqual(rejudged.judge, "inpaint")
+        self.assertNotEqual(rejudged.fingerprint, self.base.fingerprint)
+        doc = {"cases": {self.base.id: self._entry(self.base)}}
+        self.assertEqual(coverage_mod.case_state(rejudged, doc), "stale")
+        # The action path's judge map lives inside _action_case, so its
+        # pin is the payload itself: the judge rides in the parts the
+        # fingerprint is made of, for every action case (and the
+        # TerritoryCaseTests pins record what its arrival cost).
+        for case in cases_mod.derive_cases():
+            self.assertEqual(case.parts["judge"]["kind"], case.judge, case.id)
+
+    def test_the_judges_identity_is_fingerprinted(self):
+        """The judge part is an identity, not only a name (issue #717):
+        which judge, a hash of the code behind its verdict, and — for
+        the cases the VL review reads — the review's identity. A judge
+        whose code changed is a different judge, so its cases re-prove;
+        before the identity arrived, the part was the bare name and a
+        measure fix (issue #688's chest yardstick) left verdicts the
+        broken ruler gave standing as covered passes.
+
+        The entries below are recorded the pre-identity way — the same
+        payload with the bare name in the judge part's place, hashed
+        the way the old derivation hashed it — and they read stale
+        under the new derivation, on the workflow path and on the
+        action path alike. That one-time wave is the mechanism working:
+        every standing verdict is re-proved once under the judge as it
+        now stands, and from then on a judge change stales exactly the
+        cases that judge reads."""
+        from depthdriver.smoke import judgeid
+
+        part = self.base.parts["judge"]
+        self.assertEqual(part["kind"], self.base.judge)
+        self.assertEqual(part["code"], judgeid.machine_identity(self.base.judge))
+        self.assertEqual(part["review"], judgeid.review_identity())
+        body = cases_mod._action_case(copy.deepcopy(self._action_decl("body")))
+        self.assertEqual(body.parts["judge"]["code"], judgeid.machine_identity("mesh"))
+        for case in (self.base, body):
+            old_parts = {**case.parts, "judge": case.judge}
+            entry = {**self._entry(case),
+                     "fingerprint": cases_mod._hash(old_parts), "parts": old_parts}
+            doc = {"cases": {case.id: entry}}
+            self.assertEqual(coverage_mod.case_state(case, doc), "stale", case.id)
+
+
+class NotesTests(unittest.TestCase):
+    """Smoke notes: a person's comments and flags on smoke results. Their
+    own store beside the ledger — the ledger is machine proof and is never
+    written by a note; a note snapshots the run it was made on, so a flag
+    stays attached to that run when the case runs again."""
+
+    def setUp(self):
+        self.td = tempfile.TemporaryDirectory()
+        self.file = Path(self.td.name) / "smoke-notes.json"
+        self.cases = cases_mod.derive_cases()
+        self.case = next(c for c in self.cases if c.id == "workflow:klein-base-4b")
+        self.entry = {"at": "2026-12-07T00:00:00-06:00", "verdict": "pass",
+                      "fingerprint": self.case.fingerprint,
+                      "request": {"prompt": "a brass compass", "negative": None, "seed": 4242,
+                                  "size": [512, 512], "workflow": "klein-base-4b",
+                                  "models": [], "settings": {}}}
+
+    def tearDown(self):
+        self.td.cleanup()
+
+    def test_notes_live_beside_the_ledger(self):
+        import os
+        from unittest import mock
+
+        from depthdriver.smoke import notes as notes_mod
+
+        ledger_file = Path(self.td.name) / "deep" / "smoke.json"
+        with mock.patch.dict(os.environ, {"DD_SMOKE_FILE": str(ledger_file)}):
+            self.assertEqual(notes_mod.notes_path(), ledger_file.parent / "smoke-notes.json")
+
+    def test_add_edit_remove_roundtrip(self):
+        from depthdriver.smoke import notes as notes_mod
+
+        doc = notes_mod.load(self.file)
+        self.assertEqual(doc["cases"], {})
+        note = notes_mod.add(doc, self.case.id, "The knight's sword is bent.",
+                             flagged=True, by="Vira", entry=self.entry)
+        self.assertEqual(note["run"], {"at": self.entry["at"],
+                                       "fingerprint": self.case.fingerprint, "verdict": "pass"})
+        notes_mod.save(doc, self.file)
+        doc = notes_mod.load(self.file)
+        (saved,) = notes_mod.for_case(doc, self.case.id)
+        self.assertEqual(saved["text"], "The knight's sword is bent.")
+        self.assertTrue(saved["flagged"])
+        self.assertEqual(saved["by"], "Vira")
+        self.assertEqual(notes_mod.flagged_count(doc), 1)
+
+        edited = notes_mod.edit(doc, self.case.id, note["id"], text="Bent and doubled.",
+                                flagged=False)
+        self.assertEqual(edited["text"], "Bent and doubled.")
+        self.assertFalse(edited["flagged"])
+        self.assertIn("edited_at", edited)
+        self.assertEqual(edited["run"]["fingerprint"], self.case.fingerprint)  # the run never moves
+        self.assertEqual(notes_mod.flagged_count(doc), 0)
+
+        notes_mod.remove(doc, self.case.id, note["id"])
+        self.assertEqual(notes_mod.for_case(doc, self.case.id), [])
+        notes_mod.save(doc, self.file)
+        self.assertEqual(notes_mod.load(self.file)["cases"], {})  # empty cases are dropped
+
+    def test_note_without_a_run_snapshots_nothing(self):
+        from depthdriver.smoke import notes as notes_mod
+
+        doc = notes_mod.load(self.file)
+        note = notes_mod.add(doc, self.case.id, "Run this one next.", entry=None)
+        self.assertIsNone(note["run"])
+        self.assertIsNone(note["by"])
+
+    def test_words_are_required_and_bounded(self):
+        from depthdriver.smoke import notes as notes_mod
+
+        doc = notes_mod.load(self.file)
+        with self.assertRaises(ValueError):
+            notes_mod.add(doc, self.case.id, "   ")
+        with self.assertRaises(ValueError):
+            notes_mod.add(doc, self.case.id, "x" * (notes_mod.MAX_TEXT + 1))
+        note = notes_mod.add(doc, self.case.id, "fine")
+        with self.assertRaises(ValueError):
+            notes_mod.edit(doc, self.case.id, "no-such-id", text="x")
+        with self.assertRaises(ValueError):
+            notes_mod.remove(doc, self.case.id, "no-such-id")
+        self.assertEqual(notes_mod.for_case(doc, self.case.id)[0]["id"], note["id"])
+
+    def test_a_flag_needs_no_words_but_a_comment_still_does(self):
+        from depthdriver.smoke import notes as notes_mod
+
+        doc = notes_mod.load(self.file)
+        # One tap, no words: the flag itself is the message (#491).
+        note = notes_mod.add(doc, self.case.id, "", flagged=True)
+        self.assertEqual(note["text"], "")
+        self.assertTrue(note["flagged"])
+        self.assertEqual(notes_mod.flagged_count(doc), 1)
+        # Words are addable after, through the edit flow.
+        edited = notes_mod.edit(doc, self.case.id, note["id"], text="The sword is bent.")
+        self.assertEqual(edited["text"], "The sword is bent.")
+        # An edit may also leave the words empty while the flag stands.
+        edited = notes_mod.edit(doc, self.case.id, note["id"], text="")
+        self.assertEqual(edited["text"], "")
+        self.assertTrue(edited["flagged"])
+        # But words and flag cleared together leave a note that says
+        # nothing: still refused, like a wordless comment.
+        with self.assertRaises(ValueError):
+            notes_mod.edit(doc, self.case.id, note["id"], text="", flagged=False)
+        with self.assertRaises(ValueError):
+            notes_mod.add(doc, self.case.id, "", flagged=False)
+
+    def test_damaged_notes_file_is_a_plain_error(self):
+        from depthdriver.smoke import notes as notes_mod
+
+        self.file.write_text('{"schema": "dd.smoke-notes/1", "cases": []}', encoding="utf-8")
+        with self.assertRaises(ValueError):
+            notes_mod.load(self.file)
+
+    def test_coverage_carries_notes_and_the_flagged_total(self):
+        from depthdriver.smoke import notes as notes_mod
+
+        doc = {"schema": ledger_mod.SCHEMA,
+               "cases": {self.case.id: {**self.entry, "machine": "testbox", "profile": "p",
+                                        "seconds": 1.0, "vram_mib": 1, "measurements": {},
+                                        "problems": [], "notProven": []}}}
+        notes_doc = {"schema": notes_mod.SCHEMA, "cases": {}}
+        notes_mod.add(notes_doc, self.case.id, "Passed, but the pose is wrong.",
+                      flagged=True, entry=self.entry)
+        cov = coverage_mod.coverage(doc, notes_doc)
+        row = next(r for r in cov["workflows"] if r["id"] == "klein-base-4b")
+        self.assertEqual(row["state"], "pass")
+        self.assertEqual(row["flagged"], 1)
+        self.assertEqual(row["notes"][0]["text"], "Passed, but the pose is wrong.")
+        self.assertEqual(cov["flagged"], 1)
+        text = coverage_mod.render_text(cov, {})
+        # The note is worded, so it is also the person's verdict on
+        # the pass (issue #849): the row reads as a person fail, and
+        # the flagged total still counts the flag itself.
+        self.assertIn("person fail (by no name): Passed, but the pose is wrong.", text)
+        self.assertIn("Flagged for a look by a person: 1 note", text)
+        # Without a notes document the rows carry no judgment at all.
+        plain = coverage_mod.coverage(doc)
+        self.assertEqual(plain["flagged"], 0)
+        self.assertEqual(next(r for r in plain["workflows"]
+                              if r["id"] == "klein-base-4b")["notes"], [])
+
+    def test_resolve_marks_a_note_done_and_keeps_it_as_history(self):
+        from depthdriver.smoke import notes as notes_mod
+
+        doc = notes_mod.load(self.file)
+        note = notes_mod.add(doc, self.case.id, "Passed, but the pose is wrong.",
+                             flagged=True, by="Vira", entry=self.entry)
+        self.assertEqual(notes_mod.flagged_count(doc), 1)
+        done = notes_mod.resolve(doc, self.case.id, note["id"],
+                                 resolution="Fixed in the triage pass; the re-run poses right.",
+                                 by="Muse")
+        self.assertEqual(done["resolution"]["text"],
+                         "Fixed in the triage pass; the re-run poses right.")
+        self.assertEqual(done["resolution"]["by"], "Muse")
+        self.assertIn("at", done["resolution"])
+        # The note, its flag and its run all stay — only the counting moves.
+        self.assertTrue(done["flagged"])
+        self.assertEqual(done["run"]["fingerprint"], self.case.fingerprint)
+        self.assertEqual(notes_mod.flagged_count(doc), 0)
+        self.assertEqual(notes_mod.resolved_count(doc), 1)
+        notes_mod.save(doc, self.file)
+        doc = notes_mod.load(self.file)
+        (saved,) = notes_mod.for_case(doc, self.case.id)
+        self.assertTrue(notes_mod.is_resolved(saved))
+        self.assertFalse(notes_mod.is_outstanding(saved))
+        # Editing the words afterwards never un-resolves it.
+        notes_mod.edit(doc, self.case.id, note["id"], text="Pose was wrong.")
+        self.assertTrue(notes_mod.is_resolved(notes_mod.for_case(doc, self.case.id)[0]))
+
+    def test_resolve_needs_an_account_of_what_was_done(self):
+        from depthdriver.smoke import notes as notes_mod
+
+        doc = notes_mod.load(self.file)
+        note = notes_mod.add(doc, self.case.id, "Needs a look.", flagged=True, entry=self.entry)
+        for empty in ("", "   "):
+            with self.assertRaises(ValueError) as caught:
+                notes_mod.resolve(doc, self.case.id, note["id"], resolution=empty)
+            self.assertIn("say what was done", str(caught.exception))
+        with self.assertRaises(ValueError):
+            notes_mod.resolve(doc, self.case.id, note["id"],
+                              resolution="x" * (notes_mod.MAX_TEXT + 1))
+        with self.assertRaises(ValueError):
+            notes_mod.resolve(doc, self.case.id, "no-such-id", resolution="done")
+        # A refused resolve leaves the note outstanding.
+        self.assertEqual(notes_mod.flagged_count(doc), 1)
+        self.assertNotIn("resolution", notes_mod.for_case(doc, self.case.id)[0])
+
+    def test_a_notes_file_from_before_resolving_loads_unchanged(self):
+        from depthdriver.smoke import notes as notes_mod
+
+        # The pre-change shape: notes carry no resolution key at all.
+        old = {"schema": "dd.smoke-notes/1",
+               "cases": {self.case.id: [
+                   {"id": "abcd1234", "at": "2026-12-07T00:00:00-06:00", "by": "Vira",
+                    "text": "Passed, but the pose is wrong.", "flagged": True,
+                    "run": {"at": self.entry["at"], "fingerprint": self.case.fingerprint,
+                            "verdict": "pass"}}]}}
+        self.file.write_text(json.dumps(old), encoding="utf-8")
+        doc = notes_mod.load(self.file)
+        (note,) = notes_mod.for_case(doc, self.case.id)
+        self.assertFalse(notes_mod.is_resolved(note))
+        self.assertTrue(notes_mod.is_outstanding(note))
+        self.assertEqual(notes_mod.flagged_count(doc), 1)
+        self.assertEqual(notes_mod.resolved_count(doc), 0)
+
+    def test_coverage_stops_counting_a_resolved_flag(self):
+        from depthdriver.smoke import notes as notes_mod
+
+        doc = {"schema": ledger_mod.SCHEMA,
+               "cases": {self.case.id: {**self.entry, "machine": "testbox", "profile": "p",
+                                        "seconds": 1.0, "vram_mib": 1, "measurements": {},
+                                        "problems": [], "notProven": []}}}
+        notes_doc = {"schema": notes_mod.SCHEMA, "cases": {}}
+        note = notes_mod.add(notes_doc, self.case.id, "Passed, but the pose is wrong.",
+                             flagged=True, entry=self.entry)
+        notes_mod.resolve(notes_doc, self.case.id, note["id"],
+                          resolution="Answered: the pose is the guide's, by design.", by="Muse")
+        cov = coverage_mod.coverage(doc, notes_doc)
+        row = next(r for r in cov["workflows"] if r["id"] == "klein-base-4b")
+        self.assertEqual(row["flagged"], 0)
+        self.assertEqual(cov["flagged"], 0)
+        self.assertEqual(cov["resolved"], 1)
+        # The note itself still rides on the row, resolution and all.
+        self.assertEqual(row["notes"][0]["resolution"]["text"],
+                         "Answered: the pose is the guide's, by design.")
+        text = coverage_mod.render_text(cov, {})
+        self.assertIn("marked done: 1", text)
+
+    def _passed_doc(self):
+        return {"schema": ledger_mod.SCHEMA,
+                "cases": {self.case.id: {**self.entry, "machine": "testbox", "profile": "p",
+                                         "seconds": 1.0, "vram_mib": 1, "measurements": {},
+                                         "problems": [], "notProven": []}}}
+
+    def test_a_persons_worded_note_on_a_pass_is_her_fail_verdict(self):
+        # Issue #849: the note she wrote before the rule existed was a
+        # plain comment — no flag — and it counts the same: the words
+        # are the verdict. The run state stays pass (the machine's
+        # record is not rewritten); the verdict rides on the row, and
+        # the failed figure names the person as its source.
+        from depthdriver.smoke import notes as notes_mod
+
+        notes_doc = {"schema": notes_mod.SCHEMA, "cases": {}}
+        notes_mod.add(notes_doc, self.case.id, "Passed, but the pose is wrong.",
+                      by="Vira", entry=self.entry)
+        cov = coverage_mod.coverage(self._passed_doc(), notes_doc)
+        row = next(r for r in cov["workflows"] if r["id"] == "klein-base-4b")
+        self.assertEqual(row["state"], "pass")
+        self.assertIsNotNone(row["person_fail"])
+        self.assertEqual(row["person_fail"]["text"], "Passed, but the pose is wrong.")
+        self.assertEqual(row["person_fail"]["by"], "Vira")
+        self.assertEqual(coverage_mod.person_fail(row), row["person_fail"])
+        self.assertEqual(cov["person_failed"], 1)
+        text = coverage_mod.render_text(cov, {})
+        self.assertIn("Failed in all: 1 (0 machine, 1 person)", text)
+        self.assertIn("person fail (by Vira): Passed, but the pose is wrong.", text)
+
+    def test_a_flagged_worded_note_on_a_pass_is_also_a_person_fail(self):
+        from depthdriver.smoke import notes as notes_mod
+
+        notes_doc = {"schema": notes_mod.SCHEMA, "cases": {}}
+        notes_mod.add(notes_doc, self.case.id, "The corner is clipped.",
+                      flagged=True, by="Vira", entry=self.entry)
+        cov = coverage_mod.coverage(self._passed_doc(), notes_doc)
+        row = next(r for r in cov["workflows"] if r["id"] == "klein-base-4b")
+        self.assertIsNotNone(row["person_fail"])
+        self.assertEqual(cov["person_failed"], 1)
+
+    def test_a_wordless_flag_on_a_pass_is_not_a_verdict(self):
+        # Issue #693 stands: a flag alone says "needs another look" —
+        # it counts as a flag, never as a fail verdict.
+        from depthdriver.smoke import notes as notes_mod
+
+        notes_doc = {"schema": notes_mod.SCHEMA, "cases": {}}
+        notes_mod.add(notes_doc, self.case.id, "", flagged=True, by="Vira", entry=self.entry)
+        cov = coverage_mod.coverage(self._passed_doc(), notes_doc)
+        row = next(r for r in cov["workflows"] if r["id"] == "klein-base-4b")
+        self.assertIsNone(row["person_fail"])
+        self.assertEqual(cov["person_failed"], 0)
+        self.assertEqual(row["flagged"], 1)
+        self.assertEqual(row["vl_flagged"], 0)
+
+    def test_a_machines_worded_note_on_a_pass_is_not_a_person_fail(self):
+        # The VL review's flag is a model's opinion, however it is
+        # worded: it asks for a look, it is not a person's verdict.
+        from depthdriver.smoke import notes as notes_mod
+
+        notes_doc = {"schema": notes_mod.SCHEMA, "cases": {}}
+        notes_mod.add(notes_doc, self.case.id,
+                      "VL review flagged this result — the reviewing model answered No.",
+                      flagged=True, by="VL review", entry=self.entry)
+        notes_mod.add(notes_doc, self.case.id,
+                      "Mesh corroboration flagged this result — a claim was backed.",
+                      flagged=True, by="Mesh corroboration", entry=self.entry)
+        cov = coverage_mod.coverage(self._passed_doc(), notes_doc)
+        row = next(r for r in cov["workflows"] if r["id"] == "klein-base-4b")
+        self.assertIsNone(row["person_fail"])
+        self.assertEqual(cov["person_failed"], 0)
+        self.assertEqual(cov["vl_flagged"], 2)
+        self.assertEqual(row["flagged"], 2)
+        self.assertEqual(row["vl_flagged"], 2)
+
+    def test_the_row_flag_split_names_a_mixture_as_a_mixture(self):
+        # Issue #1058: the row carries its own author split beside
+        # its flag count, so the face can name the author when the
+        # flags are one author's — and a mixture reads as neither
+        # author's alone (the person's word stands for it).
+        from depthdriver.smoke import notes as notes_mod
+
+        notes_doc = {"schema": notes_mod.SCHEMA, "cases": {}}
+        notes_mod.add(notes_doc, self.case.id,
+                      "VL review flagged this result — the reviewing model answered No.",
+                      flagged=True, by="VL review", entry=self.entry)
+        notes_mod.add(notes_doc, self.case.id, "the pose is wrong",
+                      flagged=True, by="Vira", entry=self.entry)
+        cov = coverage_mod.coverage(self._passed_doc(), notes_doc)
+        row = next(r for r in cov["workflows"] if r["id"] == "klein-base-4b")
+        self.assertEqual(row["flagged"], 2)
+        self.assertEqual(row["vl_flagged"], 1)
+
+    def test_resolving_the_note_restores_the_machine_standing(self):
+        # The deliberate close-out is the escape: the verdict lifts and
+        # the case is simply passed again, everywhere the rule reads.
+        from depthdriver.smoke import notes as notes_mod
+
+        notes_doc = {"schema": notes_mod.SCHEMA, "cases": {}}
+        note = notes_mod.add(notes_doc, self.case.id, "Passed, but the pose is wrong.",
+                             by="Vira", entry=self.entry)
+        before = coverage_mod.coverage(self._passed_doc(), notes_doc)
+        self.assertEqual(before["person_failed"], 1)
+        notes_mod.resolve(notes_doc, self.case.id, note["id"],
+                          resolution="Re-posed and re-run: it stands right now.", by="Muse")
+        cov = coverage_mod.coverage(self._passed_doc(), notes_doc)
+        row = next(r for r in cov["workflows"] if r["id"] == "klein-base-4b")
+        self.assertIsNone(row["person_fail"])
+        self.assertEqual(cov["person_failed"], 0)
+        text = coverage_mod.render_text(cov, {})
+        self.assertNotIn("person fail", text)
+        self.assertNotIn("person)", text.split("Covered:")[1].split("\n")[0])
+
+    def test_a_verdict_speaks_only_for_the_run_it_was_written_on(self):
+        # A fresh run is a new result: a note written on an earlier
+        # run does not fail it. The note rides forward only as what
+        # it also is — a flag, when it was flagged — asking for a
+        # look at the new evidence (issue #646's rule for flags).
+        from depthdriver.smoke import notes as notes_mod
+
+        older = {**self.entry, "at": "2026-12-06T00:00:00-06:00"}
+        notes_doc = {"schema": notes_mod.SCHEMA, "cases": {}}
+        notes_mod.add(notes_doc, self.case.id, "Passed, but the pose is wrong.",
+                      flagged=True, by="Vira", entry=older)
+        cov = coverage_mod.coverage(self._passed_doc(), notes_doc)
+        row = next(r for r in cov["workflows"] if r["id"] == "klein-base-4b")
+        self.assertEqual(row["state"], "pass")
+        self.assertIsNone(row["person_fail"])
+        self.assertEqual(cov["person_failed"], 0)
+        self.assertEqual(row["flagged"], 1)
+
+    def test_a_persons_note_on_a_failed_case_is_not_a_person_fail(self):
+        # The rule is for results the checkers passed: a note on a
+        # machine failure adds words to a failure that already stands.
+        from depthdriver.smoke import notes as notes_mod
+
+        doc = self._passed_doc()
+        doc["cases"][self.case.id] = {**doc["cases"][self.case.id], "verdict": "fail"}
+        notes_doc = {"schema": notes_mod.SCHEMA, "cases": {}}
+        notes_mod.add(notes_doc, self.case.id, "And the pose is wrong too.",
+                      by="Vira", entry=self.entry)
+        cov = coverage_mod.coverage(doc, notes_doc)
+        row = next(r for r in cov["workflows"] if r["id"] == "klein-base-4b")
+        self.assertEqual(row["state"], "fail")
+        self.assertIsNone(row["person_fail"])
+        self.assertEqual(cov["person_failed"], 0)
+        text = coverage_mod.render_text(cov, {})
+        self.assertIn("1 failed", text)
+        self.assertNotIn("machine, ", text)
+
+    def test_a_persons_note_on_a_stale_case_waits_for_the_fresh_run(self):
+        # A stale case is owed a run, not a verdict (issue #646): the
+        # note rides forward and speaks when the fresh run lands.
+        from depthdriver.smoke import notes as notes_mod
+
+        doc = self._passed_doc()
+        doc["cases"][self.case.id] = {**doc["cases"][self.case.id],
+                                      "fingerprint": "an older shape of the case"}
+        notes_doc = {"schema": notes_mod.SCHEMA, "cases": {}}
+        notes_mod.add(notes_doc, self.case.id, "Passed, but the pose is wrong.",
+                      by="Vira", entry=self.entry)
+        cov = coverage_mod.coverage(doc, notes_doc)
+        row = next(r for r in cov["workflows"] if r["id"] == "klein-base-4b")
+        self.assertEqual(row["state"], "stale")
+        self.assertIsNone(row["person_fail"])
+        self.assertEqual(cov["person_failed"], 0)
+
+    def test_review_and_skip_records_roundtrip(self):
+        from depthdriver.smoke import notes as notes_mod
+
+        doc = notes_mod.load(self.file)
+        self.assertIsNone(notes_mod.review_of(doc, self.case.id, self.entry))
+        self.assertIsNone(notes_mod.skip_of(doc, self.case.id, self.entry))
+        skip = notes_mod.record_skip(doc, self.case.id, by="Vira", entry=self.entry)
+        self.assertEqual(skip["run"], {"at": self.entry["at"],
+                                       "fingerprint": self.case.fingerprint, "verdict": "pass"})
+        self.assertEqual(notes_mod.skip_of(doc, self.case.id, self.entry), skip)
+        review = notes_mod.record_review(doc, self.case.id, by="Vira", entry=self.entry)
+        self.assertEqual(notes_mod.review_of(doc, self.case.id, self.entry), review)
+        # A review settles the queue position: the skip is gone.
+        self.assertIsNone(notes_mod.skip_of(doc, self.case.id, self.entry))
+        notes_mod.save(doc, self.file)
+        doc = notes_mod.load(self.file)
+        self.assertEqual(notes_mod.review_of(doc, self.case.id, self.entry)["by"], "Vira")
+        self.assertEqual(doc["skips"], {})
+        # Skipping a case already reviewed for this run is refused —
+        # it has left the queue, and there is nothing to send back.
+        with self.assertRaises(ValueError):
+            notes_mod.record_skip(doc, self.case.id, entry=self.entry)
+
+    def test_review_and_skip_speak_only_about_their_run(self):
+        from depthdriver.smoke import notes as notes_mod
+
+        doc = notes_mod.load(self.file)
+        notes_mod.record_review(doc, self.case.id, entry=self.entry)
+        notes_mod.record_skip(doc, "workflow:qwen-int8", entry=self.entry)
+        later = {**self.entry, "at": "2026-12-08T00:00:00-06:00"}
+        self.assertIsNone(notes_mod.review_of(doc, self.case.id, later))
+        self.assertIsNone(notes_mod.skip_of(doc, "workflow:qwen-int8", later))
+        # A record made before the case had run matches only while the
+        # case still has no run; the first run makes it history.
+        notes_mod.record_skip(doc, "workflow:sdxl", entry=None)
+        self.assertIsNotNone(notes_mod.skip_of(doc, "workflow:sdxl", None))
+        self.assertIsNone(notes_mod.skip_of(doc, "workflow:sdxl", self.entry))
+
+    def test_known_issue_records_roundtrip(self):
+        from depthdriver.smoke import notes as notes_mod
+
+        doc = notes_mod.load(self.file)
+        self.assertIsNone(notes_mod.known_of(doc, self.case.id, self.entry))
+        record = notes_mod.attach_issue(doc, self.case.id, 607,
+                                        title="Proportion measurer degenerates",
+                                        by="Vira", entry=self.entry)
+        self.assertEqual(record["run"], {"at": self.entry["at"],
+                                         "fingerprint": self.case.fingerprint,
+                                         "verdict": "pass"})
+        self.assertEqual([i["number"] for i in record["issues"]], [607])
+        self.assertEqual(record["issues"][0]["by"], "Vira")
+        self.assertIsNone(record["parked"])
+        # A second attach joins the same record; re-attaching a number
+        # already there only fills in its title.
+        notes_mod.attach_issue(doc, self.case.id, "608", by="Vira", entry=self.entry)
+        record = notes_mod.attach_issue(doc, self.case.id, "#608",
+                                        title="Masked-edit mask does not hold",
+                                        entry=self.entry)
+        self.assertEqual([i["number"] for i in record["issues"]], [607, 608])
+        self.assertEqual(record["issues"][1]["title"], "Masked-edit mask does not hold")
+        # Park, un-park, park again: the park is a stamp, the issues stay.
+        record = notes_mod.park_known(doc, self.case.id, by="Vira", entry=self.entry)
+        self.assertEqual(record["parked"]["by"], "Vira")
+        record = notes_mod.unpark_known(doc, self.case.id, entry=self.entry)
+        self.assertIsNone(record["parked"])
+        notes_mod.park_known(doc, self.case.id, entry=self.entry)
+        notes_mod.save(doc, self.file)
+        doc = notes_mod.load(self.file)
+        record = notes_mod.known_of(doc, self.case.id, self.entry)
+        self.assertEqual([i["number"] for i in record["issues"]], [607, 608])
+        self.assertIsNotNone(record["parked"])
+        # Detaching one issue keeps the record and the park; detaching
+        # the last removes the record whole — the case is a queue case.
+        record = notes_mod.detach_issue(doc, self.case.id, 607)
+        self.assertEqual([i["number"] for i in record["issues"]], [608])
+        self.assertIsNotNone(record["parked"])
+        self.assertIsNone(notes_mod.detach_issue(doc, self.case.id, 608))
+        self.assertIsNone(notes_mod.known_of(doc, self.case.id, self.entry))
+        self.assertEqual(doc["known"], {})
+
+    def test_known_issue_refusals(self):
+        from depthdriver.smoke import notes as notes_mod
+
+        doc = notes_mod.load(self.file)
+        # Parking takes an attached issue first.
+        with self.assertRaises(ValueError):
+            notes_mod.park_known(doc, self.case.id, entry=self.entry)
+        # Un-parking takes a park; detaching takes an attachment.
+        with self.assertRaises(ValueError):
+            notes_mod.unpark_known(doc, self.case.id, entry=self.entry)
+        with self.assertRaises(ValueError):
+            notes_mod.detach_issue(doc, self.case.id, 607)
+        # An issue is its number: anything else is refused in plain words.
+        for bad in ("", "abc", "12.5", 0, -3, None, True):
+            with self.assertRaises(ValueError, msg=repr(bad)):
+                notes_mod.attach_issue(doc, self.case.id, bad, entry=self.entry)
+        notes_mod.attach_issue(doc, self.case.id, 607, entry=self.entry)
+        with self.assertRaises(ValueError):
+            notes_mod.detach_issue(doc, self.case.id, 608)
+        # A reviewed case has left the queue: parking it is refused,
+        # like skipping it is.
+        notes_mod.record_review(doc, self.case.id, entry=self.entry)
+        with self.assertRaises(ValueError):
+            notes_mod.park_known(doc, self.case.id, entry=self.entry)
+
+    def test_known_issue_speaks_only_about_its_run(self):
+        from depthdriver.smoke import notes as notes_mod
+
+        doc = notes_mod.load(self.file)
+        notes_mod.attach_issue(doc, self.case.id, 607, entry=self.entry)
+        notes_mod.park_known(doc, self.case.id, entry=self.entry)
+        later = {**self.entry, "at": "2026-12-08T00:00:00-06:00"}
+        self.assertIsNone(notes_mod.known_of(doc, self.case.id, later))
+        # Attaching against the new run starts a fresh record for it:
+        # the old run's issues and park do not speak for the new result.
+        record = notes_mod.attach_issue(doc, self.case.id, 622, entry=later)
+        self.assertEqual([i["number"] for i in record["issues"]], [622])
+        self.assertIsNone(record["parked"])
+        self.assertEqual(notes_mod.known_of(doc, self.case.id, later), record)
+
+    def test_coverage_carries_the_known_record(self):
+        from depthdriver.smoke import notes as notes_mod
+
+        doc = {"schema": ledger_mod.SCHEMA,
+               "cases": {self.case.id: {**self.entry, "machine": "testbox", "profile": "p",
+                                        "seconds": 1.0, "vram_mib": 1, "measurements": {},
+                                        "problems": [], "notProven": []}}}
+        notes_doc = {"schema": notes_mod.SCHEMA, "cases": {}}
+        row = next(r for r in coverage_mod.coverage(doc, notes_doc)["workflows"]
+                   if r["id"] == "klein-base-4b")
+        self.assertIsNone(row["known"])
+        notes_mod.attach_issue(notes_doc, self.case.id, 607, entry=self.entry)
+        notes_mod.park_known(notes_doc, self.case.id, entry=self.entry)
+        row = next(r for r in coverage_mod.coverage(doc, notes_doc)["workflows"]
+                   if r["id"] == "klein-base-4b")
+        self.assertEqual([i["number"] for i in row["known"]["issues"]], [607])
+        self.assertIsNotNone(row["known"]["parked"])
+
+    def test_coverage_carries_the_queue_facts_and_the_proof_boundary(self):
+        from depthdriver.smoke import notes as notes_mod
+
+        fail_entry = {**self.entry, "verdict": "fail",
+                      "problems": ["the picture is blank (its brightness barely varies)"]}
+        doc = {"schema": ledger_mod.SCHEMA,
+               "cases": {self.case.id: {**fail_entry, "machine": "testbox", "profile": "p",
+                                         "seconds": 1.0, "vram_mib": 1, "measurements": {},
+                                        "problems": fail_entry["problems"], "notProven": []}}}
+        notes_doc = {"schema": notes_mod.SCHEMA, "cases": {}}
+        cov = coverage_mod.coverage(doc, notes_doc)
+        row = next(r for r in cov["workflows"] if r["id"] == "klein-base-4b")
+        # A fresh judged failure is proven on its face: no eyes needed.
+        self.assertEqual(row["state"], "fail")
+        self.assertTrue(row["proof_failed"])
+        self.assertTrue(coverage_mod.proof_failed(row))
+        self.assertIsNone(row["review"])
+        self.assertIsNone(row["skip"])
+        # A pass is not a proof of anything, and neither is an
+        # unjudged run — both still take a person's judgement.
+        for verdict in ("pass", "unjudged"):
+            doc["cases"][self.case.id] = {**self.entry, "verdict": verdict,
+                                          "machine": "testbox", "profile": "p",
+                                          "seconds": 1.0, "vram_mib": 1, "measurements": {},
+                                          "problems": [], "notProven": []}
+            row = next(r for r in coverage_mod.coverage(doc, notes_doc)["workflows"]
+                       if r["id"] == "klein-base-4b")
+            self.assertFalse(row["proof_failed"], verdict)
+        # The review and skip recorded for the run ride on the row;
+        # recorded against an earlier run, they do not.
+        doc["cases"][self.case.id] = {**self.entry, "machine": "testbox", "profile": "p",
+                                      "seconds": 1.0, "vram_mib": 1, "measurements": {},
+                                      "problems": [], "notProven": []}
+        notes_mod.record_skip(notes_doc, self.case.id, entry=self.entry)
+        row = next(r for r in coverage_mod.coverage(doc, notes_doc)["workflows"]
+                   if r["id"] == "klein-base-4b")
+        self.assertIsNotNone(row["skip"])
+        notes_mod.record_review(notes_doc, self.case.id, entry=self.entry)
+        row = next(r for r in coverage_mod.coverage(doc, notes_doc)["workflows"]
+                   if r["id"] == "klein-base-4b")
+        self.assertIsNotNone(row["review"])
+        self.assertIsNone(row["skip"])  # the review cleared it
+
+
+def _fake_case(cid: str, base: str | None, models: tuple[str, ...]) -> cases_mod.Case:
+    return cases_mod.Case(id=cid, kind="workflow", label=cid, workflows=(), models=models,
+                          base=base, judge="picture")
+
+
+class ScheduleTests(unittest.TestCase):
+    def test_mixed_models_come_out_grouped(self):
+        cases = [_fake_case("workflow:a1", "a.safetensors", ("a.safetensors", "vae-a.safetensors")),
+                 _fake_case("workflow:b1", "b.safetensors", ("b.safetensors",)),
+                 _fake_case("workflow:a2", "a.safetensors", ("a.safetensors", "vae-a.safetensors")),
+                 _fake_case("workflow:b2", "b.safetensors", ("b.safetensors", "enc-b.safetensors")),
+                 _fake_case("workflow:a3", "a.safetensors", ("a.safetensors", "vae-b.safetensors"))]
+        ordered = schedule_mod.schedule(cases)
+        bases = [c.base for c in ordered]
+        self.assertEqual(bases, ["a.safetensors"] * 3 + ["b.safetensors"] * 2)
+        # Inside the a group, the two cases sharing auxiliaries sit together.
+        a_ids = [c.id for c in ordered if c.base == "a.safetensors"]
+        self.assertEqual(set(a_ids[:2]), {"workflow:a1", "workflow:a2"})
+        self.assertEqual(schedule_mod.count_changes(cases), {"base": 4, "aux": 0})
+        self.assertEqual(schedule_mod.count_changes(ordered), {"base": 1, "aux": 2})
+
+    def test_change_counting(self):
+        same = [_fake_case("workflow:x", "a.safetensors", ("a.safetensors",)),
+                _fake_case("workflow:y", "a.safetensors", ("a.safetensors",))]
+        self.assertEqual(schedule_mod.count_changes(same), {"base": 0, "aux": 0})
+        self.assertEqual(schedule_mod.count_changes(same[:1]), {"base": 0, "aux": 0})
+        self.assertEqual(schedule_mod.count_changes([]), {"base": 0, "aux": 0})
+        unknown = [_fake_case("action:g", None, ("m1.safetensors",)),
+                   _fake_case("action:h", None, ("m2.safetensors",))]
+        # Unknown bases group together: no base swap, one auxiliary change.
+        self.assertEqual(schedule_mod.count_changes(schedule_mod.schedule(unknown)),
+                         {"base": 0, "aux": 1})
+
+    def test_states_put_untested_work_ahead_of_prompt_redos(self):
+        """With coverage states supplied, owed-ness ranks before model
+        grouping: a never-run case runs before a prompt-redo even when the
+        redo's model group would sort first — and the redo is still in the
+        order when it is the only thing owed."""
+        redo = _fake_case("workflow:redo", "a.safetensors", ("a.safetensors",))
+        never = _fake_case("workflow:never", "z.safetensors", ("z.safetensors",))
+        states = {redo.id: "no-prompt", never.id: "never"}
+        self.assertEqual([c.id for c in schedule_mod.schedule([redo, never], states=states)],
+                         ["workflow:never", "workflow:redo"])
+        self.assertEqual([c.id for c in schedule_mod.schedule([redo], states=states)],
+                         ["workflow:redo"])
+        # The subset property holds with states too.
+        failed = _fake_case("workflow:failed", "m.safetensors", ("m.safetensors",))
+        states = {**states, failed.id: "fail"}
+        full = [c.id for c in schedule_mod.schedule([redo, never, failed], states=states)]
+        self.assertEqual(full, ["workflow:never", "workflow:failed", "workflow:redo"])
+        subset = [c.id for c in schedule_mod.schedule([redo, failed], states=states)]
+        self.assertEqual(subset, [cid for cid in full if cid != "workflow:never"])
+
+    def test_subset_keeps_relative_order(self):
+        """The resumability property: scheduling a filtered subset gives the
+        full order with the other cases removed — never a re-scramble."""
+        cases = [_fake_case(f"workflow:{n}", base, (base,))
+                 for n, base in (("a", "m2"), ("b", "m1"), ("c", "m2"), ("d", "m3"), ("e", "m1"))]
+        full = [c.id for c in schedule_mod.schedule(cases)]
+        subset = [c for c in cases if c.id in ("workflow:b", "workflow:c", "workflow:e")]
+        self.assertEqual([c.id for c in schedule_mod.schedule(subset)],
+                         [cid for cid in full if cid in ("workflow:b", "workflow:c", "workflow:e")])
+
+
+class SelectTests(unittest.TestCase):
+    def setUp(self):
+        self.cases = cases_mod.derive_cases()
+        self.case = next(c for c in self.cases if c.id == "workflow:klein-base-4b")
+        entry = {"fingerprint": self.case.fingerprint, "verdict": "pass",
+                 "request": {"prompt": "a brass compass", "negative": None, "seed": 4242,
+                             "size": [512, 512], "workflow": "klein-base-4b",
+                             "models": [], "settings": {}}}
+        self.doc = {"schema": ledger_mod.SCHEMA, "cases": {self.case.id: entry}}
+
+    def test_default_skips_fresh_passes(self):
+        picked = select(self.cases, self.doc)
+        self.assertNotIn(self.case, picked)
+        self.assertTrue(any(c.id == "workflow:sdxl" for c in picked))  # never run: owed
+
+    def test_missing_and_stale_filters(self):
+        self.assertNotIn(self.case, select(self.cases, self.doc, missing=True))
+        stale_doc = {"schema": ledger_mod.SCHEMA,
+                     "cases": {self.case.id: {"fingerprint": "old", "verdict": "pass"}}}
+        self.assertIn(self.case, select(self.cases, stale_doc, stale=True))
+        self.assertNotIn(self.case, select(self.cases, stale_doc, missing=True))
+
+    def test_named_and_unknown(self):
+        self.assertEqual(select(self.cases, self.doc, names=("klein-base-4b",)), [self.case])
+        self.assertIsNone(select(self.cases, self.doc, names=("nope",)))
+
+
+class RunnerFakeTests(unittest.TestCase):
+    """Whole cases through the runner against the fake: the ledger gains real
+    entries, VRAM is recorded from the poll, and the founding path — the tile
+    action — passes on a seamless, saturated fake tile."""
+
+    def setUp(self):
+        self.td = tempfile.TemporaryDirectory()
+        self.base = Path(self.td.name)
+        made = fixtures.build(self.base / "fx")
+        self.fake = FakeComfy(made["mesh"])
+        self.ledger_file = self.base / "smoke.json"
+        self.cases = {c.id: c for c in cases_mod.derive_cases()}
+
+    def tearDown(self):
+        self.td.cleanup()
+
+    def _run(self, *ids):
+        return runner_mod.run_cases([self.cases[i] for i in ids], client=self.fake,
+                                    ledger_file=self.ledger_file, wait_s=0,
+                                    progress=lambda s: None, scratch_base=self.base / "run")
+
+    def test_workflow_case_passes_and_ledgers(self):
+        outcome = self._run("workflow:qwen-int8")
+        row = outcome["results"][0]
+        self.assertEqual(row["verdict"], "pass", row)
+        self.assertEqual(row["vram_mib"], 8192)
+        doc = ledger_mod.load(self.ledger_file)
+        self.assertEqual(doc["cases"]["workflow:qwen-int8"]["verdict"], "pass")
+        self.assertEqual(outcome["changes"], {"base": 0, "aux": 0})
+
+    def test_a_run_records_the_fingerprints_parts(self):
+        """The entry carries the parts the case's fingerprint is made of,
+        recorded at run time, so `dd smoke --why` can later name the part
+        that changed instead of leaving it a hand diff (issue #356)."""
+        self._run("workflow:qwen-int8")
+        entry = ledger_mod.load(self.ledger_file)["cases"]["workflow:qwen-int8"]
+        self.assertEqual(entry["parts"],
+                         cases_mod.fingerprint_parts(self.cases["workflow:qwen-int8"]))
+
+    def test_tile_action_case_passes(self):
+        outcome = self._run("action:tile")
+        row = outcome["results"][0]
+        self.assertEqual(row["verdict"], "pass", row)
+
+    def test_wang_action_case_passes(self):
+        outcome = self._run("action:wang")
+        row = outcome["results"][0]
+        self.assertEqual(row["verdict"], "pass", row)
+
+    def test_piece_territory_case_passes_and_ledgers(self):
+        """The first territory case end to end (issue #353): generate on
+        the customization type's piece step — the case PR #329 landed
+        without — runs and records under its own id, and the action's
+        own case gains no entry from its run."""
+        outcome = self._run("action:generate@customization/piece")
+        row = outcome["results"][0]
+        self.assertEqual(row["verdict"], "pass", row)
+        doc = ledger_mod.load(self.ledger_file)
+        entry = doc["cases"]["action:generate@customization/piece"]
+        self.assertEqual(entry["verdict"], "pass")
+        self.assertNotIn("action:generate", doc["cases"])
+        # The recorded ask names the piece the case declares, in the
+        # composed prompt — not the walk's field filler.
+        self.assertIn("straight nose", entry["request"]["prompt"])
+        # The #487 shape end to end: the run made a spread of four
+        # variants in one pass, and the entry records the whole
+        # spread — four judged, the pick named — with all four kept.
+        m = entry["measurements"]
+        self.assertEqual(m["spread_candidates"], 4)
+        self.assertEqual(m["spread_verdicts"], ["pass"] * 4)
+        self.assertEqual(len(m["spread_elsewhere_share"]), 4)
+        self.assertIn(m["spread_picked"], range(4))
+        self.assertEqual(len(entry["artifacts"]), 4)
+        # And the pick is a real pick: on the subject the run left
+        # behind, exactly one of the piece step's four stills stands
+        # approved, and it is one of the kept variants.
+        from depthdriver.config.load import load_game
+        from depthdriver.studio.server import make_api
+        game = load_game(self.base / "run" / "game")
+        backend = make_api(game, False).b
+        summary = next(s for s in backend.store.list_subjects()
+                       if "customization/piece" in s["name"])
+        doc2 = backend.store.load(summary["id"])
+        stills = [s for s in backend.stills(doc2) if s.get("step") == "piece"]
+        self.assertEqual(len(stills), 4)
+        approved = [s for s in stills if s["state"] == "approved"]
+        self.assertEqual(len(approved), 1)
+        kept_names = {a["name"] for a in entry["artifacts"]}
+        self.assertIn(Path(approved[0]["path"]).name, kept_names)
+
+    def _spread_verdict(self, files):
+        """The piece case's verdict over planted pictures: a stub
+        studio whose game root holds them, and a result naming them
+        as the action's outs — the shape the picture handler returns."""
+        from types import SimpleNamespace
+        root = self.base / "spread-game"
+        root.mkdir(exist_ok=True)
+        outs = []
+        for name, painter in files:
+            painter(root / name)
+            outs.append(name)
+        studio = SimpleNamespace(game=SimpleNamespace(root=root, export={}))
+        case = self.cases["action:generate@customization/piece"]
+        return runner_mod._action_verdict(case, studio, {"ok": True, "outs": outs})
+
+    def test_the_pick_lands_on_the_drawn_variant(self):
+        """The heart of #487: a spread whose first variant is the
+        blank magenta field #467 kept returning is judged on its
+        best variant, not its first — the drawn one is picked, the
+        verdict is its pass, and the whole spread is on record."""
+        def blank(path):
+            Image.new("RGB", (256, 256), (255, 0, 255)).save(path)
+        verdict, kept = self._spread_verdict(
+            [("v1.png", blank), ("v2.png", _checker), ("v3.png", blank)])
+        self.assertEqual(verdict["verdict"], "pass", verdict)
+        m = verdict["measurements"]
+        self.assertEqual(m["spread_candidates"], 3)
+        self.assertEqual(m["spread_verdicts"], ["fail", "pass", "fail"])
+        self.assertEqual(m["spread_picked"], 1)
+        self.assertEqual(verdict["picked"], "v2.png")
+        self.assertEqual(len(kept), 3)
+
+    def test_an_all_blank_spread_fails_on_its_best(self):
+        """The honest other side: when every variant comes back
+        blank, the case fails — on the best of them, with the spread
+        recorded, not silently and not on first-variant luck."""
+        def blank(path):
+            Image.new("RGB", (256, 256), (255, 0, 255)).save(path)
+        verdict, _kept = self._spread_verdict([("v1.png", blank), ("v2.png", blank)])
+        self.assertEqual(verdict["verdict"], "fail", verdict)
+        self.assertTrue(any("flat colour" in p for p in verdict["problems"]),
+                        verdict["problems"])
+        m = verdict["measurements"]
+        self.assertEqual(m["spread_candidates"], 2)
+        self.assertEqual(m["spread_verdicts"], ["fail", "fail"])
+        self.assertEqual(m["spread_elsewhere_share"], [0.0, 0.0])
+
+    def test_generate_territory_cases_pass_and_ledger(self):
+        """Gap audit 2's generate territories end to end (issues
+        #450–#454): each runs on its own type's art step and records
+        under its own id, and the recorded ask names the concrete
+        thing the case's Look declares — not the walk's field filler."""
+        ids = ("action:generate@decoration/art", "action:generate@projectile/art",
+               "action:generate@resource/art", "action:generate@ui/art",
+               "action:generate@biome/art")
+        # All five in one call, a sweep's shape: a call shares one
+        # scratch game, and the runner names each case's subject for
+        # the case (issue #469), so same-action cases no longer
+        # collide on the name.
+        outcome = self._run(*ids)
+        rows = {r["case"]: r for r in outcome["results"]}
+        for cid in ids:
+            self.assertEqual(rows[cid]["verdict"], "pass", rows[cid])
+        doc = ledger_mod.load(self.ledger_file)
+        for cid in ids:
+            self.assertEqual(doc["cases"][cid]["verdict"], "pass", cid)
+        self.assertNotIn("action:generate", doc["cases"])
+        entry = doc["cases"]["action:generate@decoration/art"]
+        self.assertIn("barrel", entry["request"]["prompt"])
+
+    def test_same_action_cases_share_one_call(self):
+        """Two cases for one action in ONE run_cases call (issue #469):
+        the action's own case and its piece territory case. A call
+        shares one scratch game, and the runner used to name every
+        action case's subject "Smoke <action>", so the second case's
+        subject creation was refused as a duplicate and that case
+        failed. Both now run and ledger under their own ids."""
+        outcome = self._run("action:generate", "action:generate@customization/piece")
+        rows = {r["case"]: r for r in outcome["results"]}
+        for cid in ("action:generate", "action:generate@customization/piece"):
+            self.assertEqual(rows[cid]["verdict"], "pass", rows[cid])
+        doc = ledger_mod.load(self.ledger_file)
+        self.assertEqual(doc["cases"]["action:generate"]["verdict"], "pass")
+        self.assertEqual(doc["cases"]["action:generate@customization/piece"]["verdict"], "pass")
+
+    def test_edit_case_records_the_card_it_was_given(self):
+        outcome = self._run("workflow:qwen-int8-edit")
+        self.assertEqual(outcome["results"][0]["verdict"], "pass", outcome["results"][0])
+        entry = ledger_mod.load(self.ledger_file)["cases"]["workflow:qwen-int8-edit"]
+        # The case feeds the card at its working size (issue #694);
+        # the recorded role is the card's plain words either way.
+        self.assertEqual([(r["role"], r["name"]) for r in entry["inputs"]],
+                         [("The test card", "card-1024.png")])
+        self.assertIsNotNone(artifacts_mod.locate(entry["inputs"][0], self.ledger_file))
+        self.assertEqual(entry["fail_inputs"], [])
+
+    def test_still_case_records_that_it_was_fed_nothing(self):
+        self._run("workflow:qwen-int8")
+        entry = ledger_mod.load(self.ledger_file)["cases"]["workflow:qwen-int8"]
+        self.assertIn("inputs", entry)
+        self.assertEqual(entry["inputs"], [])
+
+    def test_refine_case_records_its_picture_and_mesh(self):
+        self._run("workflow:hi3d-int8")
+        entry = ledger_mod.load(self.ledger_file)["cases"]["workflow:hi3d-int8"]
+        self.assertEqual([(r["role"], r["name"]) for r in entry["inputs"]],
+                         [("The picture it refined from", "silhouette.png"),
+                          ("The mesh it worked on", "figure-mesh.glb")])
+
+    def test_failed_body_case_keeps_its_judged_mesh_for_review(self):
+        """Issue #781: a body build the machine gates fail inside the
+        studio job used to leave a ledger entry with no artifacts at
+        all — the failed job raised through the runner before its
+        outputs were collected, and the review path (which reads the
+        entry's artifacts) had nothing to locate, so exactly the
+        meshes most needing a second judge were silently
+        unreviewable. The fake's strip mesh fails the body case's
+        declared gates (see test_the_body_cases_gates_still_bite), so
+        this run is that failure end to end: the verdict stays the
+        machine fail, and the mesh that was judged is the run's kept
+        output, reachable through the review path."""
+        outcome = self._run("action:body@boss/model")
+        row = outcome["results"][0]
+        self.assertEqual(row["verdict"], "fail", row)
+        self.assertIn("the body job ended failed", row["problems"][0])
+        case = self.cases["action:body@boss/model"]
+        entry = ledger_mod.load(self.ledger_file)["cases"][case.id]
+        mesh_refs = [r for r in entry["artifacts"] if r["kind"] == "mesh"]
+        self.assertEqual(len(mesh_refs), 1, entry)
+        self.assertIsNotNone(artifacts_mod.locate(mesh_refs[0], self.ledger_file))
+        fail_refs = [r for r in entry["fail_artifacts"] if r["kind"] == "mesh"]
+        self.assertEqual(len(fail_refs), 1, entry)
+        self.assertIsNotNone(artifacts_mod.locate(fail_refs[0], self.ledger_file))
+        # The review path proper: the run is owed a review, and the
+        # panels it would show the reviewer build from the kept mesh.
+        doc = ledger_mod.load(self.ledger_file)
+        self.assertTrue(review_mod.review_owed(case, doc))
+        shown = review_mod.result_panels(case, entry, sheet_dir=self.base / "panels",
+                                         ledger_file=self.ledger_file)
+        self.assertIsNotNone(shown)
+        panels, _captions = shown
+        self.assertTrue(panels)
+        self.assertTrue(all(p.is_file() for p in panels))
+
+    def test_passed_mesh_case_keeps_its_mesh_as_before(self):
+        """The other side of #781: a mesh run that passes keeps its
+        mesh exactly as it always has — the kept GLB in the latest
+        slot, nothing in the failing slot, and the review owed."""
+        outcome = self._run("workflow:hunyuan-2.1")
+        row = outcome["results"][0]
+        self.assertEqual(row["verdict"], "pass", row)
+        case = self.cases["workflow:hunyuan-2.1"]
+        entry = ledger_mod.load(self.ledger_file)["cases"][case.id]
+        mesh_refs = [r for r in entry["artifacts"] if r["kind"] == "mesh"]
+        self.assertEqual(len(mesh_refs), 1, entry)
+        self.assertEqual(mesh_refs[0]["slot"], "latest")
+        self.assertIsNotNone(artifacts_mod.locate(mesh_refs[0], self.ledger_file))
+        self.assertEqual(entry["fail_artifacts"], [])
+        self.assertTrue(review_mod.review_owed(case, ledger_mod.load(self.ledger_file)))
+
+    def test_no_prompt_cases_record_that_they_sent_no_prompt(self):
+        """The denoise, mesh and refine kinds take no text prompt, so
+        plan() sends none — and the ledger record must say so (issue
+        #629). Before the fix the recording fell back to the composed
+        text, so these entries carried the full item composition
+        ("Game art, one clear subject … This object, centered,
+        three-quarter view …") as if a model had been sent it."""
+        for cid in ("workflow:scunet-denoise", "workflow:hi3d-int8",
+                    "workflow:hunyuan-2.1"):
+            with self.subTest(case=cid):
+                self._run(cid)
+                entry = ledger_mod.load(self.ledger_file)["cases"][cid]
+                request = entry["request"]
+                self.assertIn("prompt", request)
+                self.assertIsNone(request["prompt"])
+                self.assertIsNone(request["negative"])
+                self.assertNotIn("Game art", json.dumps(request))
+
+    def test_a_prompt_case_records_exactly_what_it_sent(self):
+        """The other side of #629: a prompt-carrying kind's record is
+        the prompt the filled workflow actually held — the style lock
+        in front of the case's ask, the case's negative alongside —
+        unchanged by the no-prompt fix."""
+        self._run("workflow:qwen-int8")
+        entry = ledger_mod.load(self.ledger_file)["cases"]["workflow:qwen-int8"]
+        request = entry["request"]
+        self.assertTrue(request["prompt"].startswith("Game art, one clear subject"))
+        self.assertIn(cases_mod.STILL_PROMPT, request["prompt"])
+        self.assertEqual(request["negative"], cases_mod.STILL_NEGATIVE)
+
+    def test_request_record_keeps_a_sent_empty_prompt_distinct(self):
+        """None and "" are different facts (issue #629): a run whose
+        workflow took no prompt records None; a run that sent an empty
+        prompt records the empty string it sent. Neither falls back to
+        the composed text."""
+        from types import SimpleNamespace
+
+        def plan(sent):
+            return SimpleNamespace(
+                used={}, sent=sent,
+                composed={"prompt": "composed words", "negative": "composed avoid"},
+                workflow={"id": "fake", "models": {"files": []}})
+
+        req = runner_mod._request_from_plan(None, plan({}))
+        self.assertIsNone(req["prompt"])
+        self.assertIsNone(req["negative"])
+        req = runner_mod._request_from_plan(None, plan({"prompt": "", "negative": ""}))
+        self.assertEqual(req["prompt"], "")
+        self.assertEqual(req["negative"], "")
+
+    def test_a_no_prompt_runs_review_prompt_says_no_prompt_was_sent(self):
+        """End to end for #629: a real recorded denoise entry reaches
+        the VL review assembly, which must present its NO_PROMPT text —
+        never the composed words no model saw, under a template line
+        claiming they were sent."""
+        self._run("workflow:scunet-denoise")
+        case = self.cases["workflow:scunet-denoise"]
+        entry = ledger_mod.load(self.ledger_file)["cases"][case.id]
+        text = review_mod.assemble_prompt(case, entry, [], result_count=1)
+        self.assertIn(review_mod.NO_PROMPT, text)
+        self.assertNotIn("This object, centered, three-quarter view", text)
+        self.assertNotIn("One object, centered, plain background", text)
+
+    def test_failing_case_keeps_what_it_was_given(self):
+        # The fake's output does not follow the guide, so the guide judge
+        # fails the run — and the failing run's guide is kept with it.
+        outcome = self._run("workflow:guide-redraw")
+        self.assertEqual(outcome["results"][0]["verdict"], "fail", outcome["results"][0])
+        entry = ledger_mod.load(self.ledger_file)["cases"]["workflow:guide-redraw"]
+        self.assertEqual([(r["role"], r["name"]) for r in entry["fail_inputs"]],
+                         [("The guide it had to follow", "guide.png")])
+        self.assertIsNotNone(artifacts_mod.locate(entry["fail_inputs"][0], self.ledger_file))
+
+    def test_wang_case_records_what_its_setups_made(self):
+        self._run("action:wang")
+        entry = ledger_mod.load(self.ledger_file)["cases"]["action:wang"]
+        self.assertTrue(entry["inputs"], entry)
+        self.assertTrue(all(r["role"] == "Made by a setup job, then fed to this action"
+                            for r in entry["inputs"]))
+        for ref in entry["inputs"]:
+            self.assertIsNotNone(artifacts_mod.locate(ref, self.ledger_file))
+    def test_picture_operation_cases_pass(self):
+        """The picture-operation cases end to end against the fake: the
+        handlers are programmatic, so each runs for real in process and
+        is judged on its own effect — the seeded fixture in, the known
+        property out."""
+        ids = ("action:pixel", "action:frame", "action:majority-vote", "action:palette-snap",
+               "action:unfake", "action:lone-cleanup", "action:outline", "action:shade-steps",
+               "action:normal-map", "action:correct", "action:proportion")
+        outcome = runner_mod.run_cases([self.cases[i] for i in ids], client=self.fake,
+                                       ledger_file=self.ledger_file, wait_s=0,
+                                       progress=lambda s: None, scratch_base=self.base / "run")
+        for row in outcome["results"]:
+            self.assertEqual(row["verdict"], "pass", row)
+
+
+    def test_variant_action_case_recolours_the_card(self):
+        """The variant case end to end: steered to the SD repaint
+        workflow, the colour change is made exactly — the fake is never
+        queued a graph — the card judge passes it with the change
+        named, and the recorded request carries the run's own note
+        that no model ran."""
+        outcome = self._run("action:variant")
+        row = outcome["results"][0]
+        self.assertEqual(row["verdict"], "pass", row)
+        self.assertEqual(self.fake.queued, [])
+        entry = ledger_mod.load(self.ledger_file)["cases"]["action:variant"]
+        self.assertEqual(entry["request"]["workflow"], "sdxl-edit")
+        self.assertIn("without a model run", entry["request"]["note"])
+
+    def test_skipped_case_is_reported_not_recorded(self):
+        # No workflow case is skip-declared any more, so the test declares one
+        # on the spot: a skipped case is reported as skipped and the ledger
+        # gains no entry for it.
+        self.cases["workflow:qwen-bf16"].skip = "declared untested, for this test"
+        outcome = self._run("workflow:qwen-bf16")
+        self.assertEqual(outcome["results"][0]["verdict"], "skipped")
+        self.assertFalse(self.ledger_file.is_file())
+
+    def test_run_keeps_outputs_and_the_entry_references_them(self):
+        """The scratch game is rebuilt by the next sweep, so the run copies
+        what it judged into the kept store beside the ledger, and the entry
+        points at the copies."""
+        outcome = self._run("workflow:qwen-int8")
+        row = outcome["results"][0]
+        self.assertEqual(row["verdict"], "pass", row)
+        refs = row["artifacts"]
+        self.assertEqual(len(refs), 1, refs)
+        self.assertEqual(refs[0]["kind"], "image")
+        kept = self.base / refs[0]["path"]
+        self.assertTrue(kept.is_file(), refs)
+        self.assertEqual(artifacts_mod.locate(refs[0], self.ledger_file), kept)
+        doc = ledger_mod.load(self.ledger_file)
+        self.assertEqual(doc["cases"]["workflow:qwen-int8"]["artifacts"], refs)
+
+    def test_workflow_case_records_what_was_asked(self):
+        """The entry carries the request that was sent — the composed prompt
+        from the run's own Plan — and it is the prompt inside the graph the
+        fake server was actually given, not a recipe read back afterwards."""
+        outcome = self._run("workflow:qwen-int8")
+        self.assertEqual(outcome["results"][0]["verdict"], "pass", outcome)
+        doc = ledger_mod.load(self.ledger_file)
+        req = doc["cases"]["workflow:qwen-int8"]["request"]
+        self.assertTrue(req["prompt"])
+        sent = json.dumps(self.fake.queued)
+        self.assertIn(req["prompt"], sent)
+        if req["negative"]:
+            self.assertIn(req["negative"], sent)
+        self.assertEqual(req["seed"], cases_mod.SEED)
+        self.assertEqual(req["workflow"], "qwen-int8")
+        self.assertTrue(req["models"])
+        self.assertIsNone(doc["cases"]["workflow:qwen-int8"]["fail_request"])
+
+    def test_tile_action_records_what_was_asked(self):
+        """An action case records the handler-composed prompt from the job
+        result's used entries — again, the text inside the submitted graph.
+        The ask names the material being made: the tile action composes
+        its prompt with the tiles table's name for the piece in it."""
+        outcome = self._run("action:tile")
+        self.assertEqual(outcome["results"][0]["verdict"], "pass", outcome)
+        doc = ledger_mod.load(self.ledger_file)
+        req = doc["cases"]["action:tile"]["request"]
+        self.assertEqual(req["action"], "tile")
+        self.assertTrue(req["prompt"])
+        self.assertIn(req["prompt"], json.dumps(self.fake.queued))
+        self.assertEqual(req["workflow"], "tile-seamless")
+        self.assertIn("smoke grass", req["prompt"])
+
+    def test_generate_action_records_the_composed_prompt(self):
+        """The generate handler composes the prompt from the recipe, the
+        style lock and the subject's fields: the record is that composed
+        text — the words inside the submitted graph — not the recipe."""
+        outcome = self._run("action:generate")
+        self.assertEqual(outcome["results"][0]["verdict"], "pass", outcome)
+        doc = ledger_mod.load(self.ledger_file)
+        req = doc["cases"]["action:generate"]["request"]
+        self.assertEqual(req["action"], "generate")
+        self.assertIn(req["prompt"], json.dumps(self.fake.queued))
+        # The case declaration names the canonical object in the subject's
+        # Look, and that — not the step fill's "Look sample" — is composed in.
+        self.assertIn("red glass potion bottle", req["prompt"])
+        self.assertNotIn("Look sample", req["prompt"])
+
+    def test_wang_action_records_its_setup_requests(self):
+        """A case with setup jobs records those requests too: the body's
+        input picture and the Wang materials are part of what was asked."""
+        outcome = self._run("action:wang")
+        self.assertEqual(outcome["results"][0]["verdict"], "pass", outcome)
+        doc = ledger_mod.load(self.ledger_file)
+        req = doc["cases"]["action:wang"]["request"]
+        self.assertEqual(req["action"], "wang")
+        self.assertTrue(req["prompt"])
+        self.assertEqual(len(req["setups"]), 2)
+        self.assertTrue(all(s["prompt"] for s in req["setups"]))
+        # The two setup tiles are made from different asks: each names its
+        # own material, so grass and stone cannot come out the same tile.
+        self.assertIn("smoke grass", req["setups"][0]["prompt"])
+        self.assertIn("smoke stone", req["setups"][1]["prompt"])
+
+    def test_sound_action_case_runs_unjudged(self):
+        """The sound action's own case: the handler runs the audio workflow
+        through the studio the way a person drives it and registers the
+        file that comes back. The audio judge proves the wiring and the
+        file (existence, plausible bytes) only — the verdict is unjudged
+        by design, never dressed up as a pass — and the recorded request
+        is the sheet's description, the words inside the submitted graph."""
+        outcome = self._run("action:sound")
+        row = outcome["results"][0]
+        self.assertEqual(row["verdict"], "unjudged", row)
+        self.assertGreater(row["measurements"].get("bytes", 0), 512)
+        refs = row["artifacts"]
+        self.assertEqual([r["kind"] for r in refs], ["sound"], refs)
+        doc = ledger_mod.load(self.ledger_file)
+        entry = doc["cases"]["action:sound"]
+        self.assertEqual(entry["verdict"], "unjudged")
+        self.assertIsNone(entry["fail_request"])
+        req = entry["request"]
+        self.assertEqual(req["action"], "sound")
+        self.assertEqual(req["args"].get("cue"), "door")
+        self.assertIn("wooden door creak", req["prompt"])
+        self.assertIn(req["prompt"], json.dumps(self.fake.queued))
+        self.assertEqual(req["workflow"], "stable-audio-3")
+        # #610: the recorded request carries the cue's length — the sound
+        # action's declared default (2 seconds, the workflow case's length),
+        # not the graph's saved default that stretched this cue to ~8 s.
+        self.assertEqual(req["settings"].get("seconds"), 2.0)
+
+    def test_preview_action_case_passes(self):
+        """The preview action's own case: the walk to the export step makes
+        the item's pictures and approves them, the preview pairs the newer
+        against the one before it, and the judge reads the sheet as exactly
+        that pair's montage."""
+        outcome = self._run("action:preview")
+        row = outcome["results"][0]
+        self.assertEqual(row["verdict"], "pass", row)
+        self.assertIn("cell", row["measurements"])
+        self.assertEqual([r["kind"] for r in row["artifacts"]], ["image"], row["artifacts"])
+        doc = ledger_mod.load(self.ledger_file)
+        entry = doc["cases"]["action:preview"]
+        self.assertEqual(entry["verdict"], "pass")
+        self.assertEqual(entry["request"]["action"], "preview")
+
+    def test_flatanim_action_case_passes(self):
+        """The flatanim handler's own case: its strip ask is exercised end
+        to end (key picture approved by the setup, strip drawn, sliced,
+        sheet judged as the packed sheet it is — against the strip spec
+        the handler recorded, with the anim judge over its frames)."""
+        outcome = self._run("action:flatanim")
+        row = outcome["results"][0]
+        self.assertEqual(row["verdict"], "pass", row)
+        # The setup's key picture is a no-size generate, so it is made at
+        # Klein's native pool (#616) and the handler scales it to its own
+        # 512 cap — the cell is 512, not the saved latent's old 256.
+        self.assertEqual(row["measurements"]["sheet_cell"], [512, 512])
+        self.assertEqual(row["measurements"]["frames"], 4)
+        req = row["request"]
+        self.assertEqual(req["action"], "flatanim")
+        # The recorded ask is the handler's strip composition: the
+        # subject's words first, then the strip shape Batch 6 settled.
+        self.assertIn("glowing blue sparks", req["prompt"])
+        self.assertIn("one horizontal strip of 4 animation frames", req["prompt"])
+
+    def test_smooth_case_gets_past_the_views_refusal(self):
+        """The starter body recipe carries a `views:` block, so the smooth
+        case no longer dies on "this recipe has no views" — it runs into
+        the handler. The measure gates it used to die on next are read
+        correctly now (the gates take the form's picked names and bands),
+        and the case declares sane ranges of its own rather than the
+        sample fill's exactly-1 pin, so the recorded problem must be
+        neither refusal: what remains is downstream of both — the
+        handler's own checks."""
+        outcome = self._run("action:smooth")
+        row = outcome["results"][0]
+        text = " ".join(row.get("problems") or [])
+        self.assertNotIn("no views", text, row)
+        self.assertNotIn("measures[0] needs an id", text, row)
+
+    def test_i2v_case_walks_past_the_measure_gates(self):
+        """The i2v case's walk crosses the body step the way a person does
+        (the runner builds and approves the mesh a mesh-needing step
+        finishes on), so it reaches the body build rather than dying on
+        the walk — and the build reads the scratch subject's measures
+        instead of refusing them: the recorded problem is neither
+        "approve the 3D model first" nor the gates' old refusal. (In this
+        fake the build still keeps no mesh — the fake mesh is a flat
+        strip whose side view has nothing to measure, so the walk's
+        build is refused there. The sample-filled bands it is judged
+        against are real ranges now, not the exactly-1 pin they were.)"""
+        outcome = self._run("action:i2v")
+        row = outcome["results"][0]
+        text = " ".join(row.get("problems") or [])
+        self.assertNotIn("Approve the 3D model first", text, row)
+        self.assertNotIn("measures[0] needs an id", text, row)
+
+    def test_the_failing_runs_request_is_kept_until_a_pass(self):
+        """fail_request follows the failing outputs' rule: a fail sets it,
+        a run that judges nothing leaves it, a pass clears it."""
+        from unittest import mock
+
+        case = self.cases["workflow:qwen-int8"]
+
+        def fake_run(verdict, prompt):
+            return ({"verdict": verdict, "measurements": {}, "problems": [], "notProven": [],
+                     "request": {"prompt": prompt, "negative": None, "seed": 1, "size": None,
+                                 "workflow": "qwen-int8", "models": [], "settings": {}}}, [])
+
+        with mock.patch.object(runner_mod, "_run_workflow_case",
+                               side_effect=lambda *a, **kw: fake_run("fail", "first ask")):
+            runner_mod.run_cases([case], client=self.fake, ledger_file=self.ledger_file,
+                                 wait_s=0, progress=lambda s: None, scratch_base=self.base / "run")
+        entry = ledger_mod.load(self.ledger_file)["cases"][case.id]
+        self.assertEqual(entry["fail_request"]["prompt"], "first ask")
+        with mock.patch.object(runner_mod, "_run_workflow_case",
+                               side_effect=lambda *a, **kw: fake_run("unjudged", "second ask")):
+            runner_mod.run_cases([case], client=self.fake, ledger_file=self.ledger_file,
+                                 wait_s=0, progress=lambda s: None, scratch_base=self.base / "run")
+        entry = ledger_mod.load(self.ledger_file)["cases"][case.id]
+        self.assertEqual(entry["request"]["prompt"], "second ask")
+        self.assertEqual(entry["fail_request"]["prompt"], "first ask")
+        with mock.patch.object(runner_mod, "_run_workflow_case",
+                               side_effect=lambda *a, **kw: fake_run("pass", "third ask")):
+            runner_mod.run_cases([case], client=self.fake, ledger_file=self.ledger_file,
+                                 wait_s=0, progress=lambda s: None, scratch_base=self.base / "run")
+        entry = ledger_mod.load(self.ledger_file)["cases"][case.id]
+        self.assertIsNone(entry["fail_request"])
+
+    def test_a_prompt_redo_records_the_prompt_and_clears_the_state(self):
+        """The redo loop closes: an entry recorded without a request reads
+        no-prompt and is selected; after the case runs again (recording its
+        request this time) the state is a plain pass."""
+        case = self.cases["workflow:qwen-int8"]
+        ledger_mod.record(case.id, {"at": "2026-12-07T00:00:00-06:00", "verdict": "pass",
+                                    "fingerprint": case.fingerprint, "seconds": 1.0,
+                                    "vram_mib": None, "measurements": {}, "problems": [],
+                                    "notProven": []}, self.ledger_file)
+        doc = ledger_mod.load(self.ledger_file)
+        self.assertEqual(coverage_mod.case_state(case, doc), "no-prompt")
+        self.assertIn(case, select([case], doc))
+        outcome = self._run("workflow:qwen-int8")
+        self.assertEqual(outcome["results"][0]["verdict"], "pass", outcome)
+        doc = ledger_mod.load(self.ledger_file)
+        self.assertTrue(doc["cases"][case.id]["request"]["prompt"])
+        self.assertEqual(coverage_mod.case_state(case, doc), "pass")
+
+    def test_tile_action_keeps_its_tile(self):
+        outcome = self._run("action:tile")
+        row = outcome["results"][0]
+        self.assertEqual(row["verdict"], "pass", row)
+        self.assertTrue(row["artifacts"], row)
+        self.assertTrue((self.base / row["artifacts"][0]["path"]).is_file())
+
+    def test_back_to_back_calls_rebuild_the_scratch_game(self):
+        """The watch calls run_cases once per case, and every call rebuilds
+        the scratch game — the second call must survive the first call's
+        studio having held the scratch store open (on Windows an open
+        SQLite file cannot be deleted; run_cases closes the store)."""
+        first = self._run("action:tile")
+        self.assertEqual(first["results"][0]["verdict"], "pass", first)
+        second = self._run("action:tile")
+        self.assertEqual(second["results"][0]["verdict"], "pass", second)
+
+    def test_scratch_game_held_by_another_process_is_plain_words(self):
+        """Issue #619: a second DepthDriver process (the resident watcher
+        mid-pass) holds the scratch game's store, so the delete cannot
+        happen — the setup must say so in plain words (SmokeError) instead
+        of dying with a raw PermissionError traceback. The lock itself
+        cannot be reproduced portably (an open file blocks deletion only
+        on Windows), so the delete is made to fail the way it fails there."""
+        with tempfile.TemporaryDirectory() as td:
+            base = Path(td)
+            dest = base / "game"
+            (dest / "depthdriver").mkdir(parents=True)
+            locked = dest / "depthdriver" / "subjects.sqlite"
+            locked.write_bytes(b"held")
+            failure = PermissionError(32, "The process cannot access the file "
+                                          "because it is being used by another process",
+                                      str(locked))
+            with mock.patch.object(runner_mod, "_DELETE_ATTEMPTS", 2), \
+                    mock.patch.object(runner_mod, "_DELETE_WAIT_S", 0), \
+                    mock.patch.object(runner_mod.shutil, "rmtree", side_effect=failure):
+                with self.assertRaises(runner_mod.SmokeError) as caught:
+                    runner_mod.scratch_game(base)
+            words = str(caught.exception)
+            self.assertIn("in use", words)
+            self.assertIn(str(locked), words)
+            self.assertIn("another DepthDriver process", words)
+
+    def test_scratch_game_names_the_resident_watcher(self):
+        """When the holder is the resident watcher — the #619 case — the
+        plain words name it, from the watch's own lock record: its pid and
+        the case it is working on."""
+        with tempfile.TemporaryDirectory() as td:
+            home = Path(td)
+            base = home / "smoke-run"
+            dest = base / "game"
+            dest.mkdir(parents=True)
+            locked = dest / "depthdriver" / "subjects.sqlite"
+            failure = PermissionError(32, "The process cannot access the file "
+                                          "because it is being used by another process",
+                                      str(locked))
+            live = {"pid": 4242, "started": "2026-12-09T01:00:00-06:00",
+                    "activity": {"kind": "running", "case": "workflow:sdxl"}}
+            with mock.patch.object(ledger_mod, "ledger_path",
+                                   return_value=home / "smoke-ledger.json"), \
+                    mock.patch.object(watch_mod, "status", return_value=live), \
+                    mock.patch.object(runner_mod, "_DELETE_ATTEMPTS", 1), \
+                    mock.patch.object(runner_mod.shutil, "rmtree", side_effect=failure):
+                with self.assertRaises(runner_mod.SmokeError) as caught:
+                    runner_mod.scratch_game(base)
+            words = str(caught.exception)
+            self.assertIn("the smoke watcher is running (pid 4242", words)
+            self.assertIn("running workflow:sdxl now", words)
+
+    def test_scratch_game_survives_a_holder_on_its_way_out(self):
+        """A holder that lets go while the delete retries — a store mid-
+        close — costs a retry, not the run: the scratch game still builds."""
+        with tempfile.TemporaryDirectory() as td:
+            base = Path(td)
+            dest = base / "game"
+            dest.mkdir(parents=True)
+            (dest / "stale.txt").write_text("the old scratch game", encoding="utf-8")
+            real_rmtree = runner_mod.shutil.rmtree
+            attempts = []
+
+            def flaky(path, *args, **kwargs):
+                attempts.append(path)
+                if len(attempts) == 1:
+                    raise PermissionError(32, "The process cannot access the file "
+                                              "because it is being used by another process",
+                                          str(dest / "depthdriver" / "subjects.sqlite"))
+                return real_rmtree(path, *args, **kwargs)
+
+            with mock.patch.object(runner_mod, "_DELETE_WAIT_S", 0), \
+                    mock.patch.object(runner_mod.shutil, "rmtree", side_effect=flaky):
+                game = runner_mod.scratch_game(base)
+            self.assertEqual(len(attempts), 2)
+            self.assertTrue((dest / "depthdriver.toml").is_file())
+            self.assertFalse((dest / "stale.txt").exists())
+            self.assertFalse(game.problems)
+
+    # ---- the #391 wave's runs -------------------------------------------------
+
+    def test_ingest_case_passes(self):
+        """Ingest is programmatic: the card goes in as the outside sheet
+        and comes back sliced and packed, judged as the card it was."""
+        outcome = self._run("action:ingest")
+        row = outcome["results"][0]
+        self.assertEqual(row["verdict"], "pass", row)
+
+    def test_overlay_case_passes(self):
+        """Overlay's plain path runs for real in process: the setup's
+        approved picture is fitted and placed for the four facings."""
+        outcome = self._run("action:overlay")
+        row = outcome["results"][0]
+        self.assertEqual(row["verdict"], "pass", row)
+
+    def test_mesh_case_passes(self):
+        """The mesh checker on the strip fixture — the mesh built to
+        pass the mesh checks — with no measures listed on its step."""
+        outcome = self._run("action:mesh")
+        row = outcome["results"][0]
+        self.assertEqual(row["verdict"], "pass", row)
+        self.assertEqual(row["measurements"]["pieces"], 1)
+
+    def test_rig_case_passes_on_its_report(self):
+        """The probe runs for real and reports; whatever it reports
+        about this machine, a completed report is the case passing.
+        The case's subject has no kept body, so the build leg reports
+        that state and the verdict records it."""
+        outcome = self._run("action:rig")
+        row = outcome["results"][0]
+        self.assertEqual(row["verdict"], "pass", row)
+        self.assertIn(row["measurements"]["status"], ("ready", "blocked"))
+        self.assertEqual(row["measurements"]["build"], "no body")
+
+    def test_rig_pipeline_case_walks_to_the_body_build(self):
+        """The pipeline rig case sits on the character's animation step,
+        and the walk there crosses the body step — which finishes on a
+        built mesh. Against the fake that build is refused, the same
+        known limit the animation family's walk records, so the case
+        stops at the walk's build, downstream of its declaration, the
+        step walk and every refusal on the way in. Its judged run is
+        the live sweep's to make, where the walk's body is real and
+        the rig builds from it."""
+        outcome = self._run("action:rig@character/animation")
+        row = outcome["results"][0]
+        self.assertEqual(row["verdict"], "fail", row)
+        text = " ".join(row.get("problems") or [])
+        self.assertIn("the body job ended failed", text, row)
+        self.assertNotIn("no step called", text, row)
+        self.assertNotIn("is not an action on", text, row)
+
+    def test_animation_family_walks_to_the_body_build(self):
+        """Animate, keyframes and sheet sit on the character's animation
+        step, and the walk there crosses the body step — which finishes
+        on a built mesh. Against the fake that build is refused (the
+        fake's meshes are fixtures the body gates cannot measure — the
+        same known limit the i2v case's walk records), so all three
+        cases stop at the walk's build, downstream of their
+        declarations, the step walk and every refusal on the way in.
+        Their judged runs are the live sweep's to make: the animation
+        path itself was live-proven in Batch 6, and the studio tests
+        prove the handlers with Blender faked."""
+        for cid in ("action:animate", "action:keyframes", "action:sheet"):
+            outcome = self._run(cid)
+            row = outcome["results"][0]
+            self.assertEqual(row["verdict"], "fail", row)
+            text = " ".join(row.get("problems") or [])
+            self.assertIn("the body job ended failed", text, row)
+            self.assertNotIn("no step called", text, row)
+            self.assertNotIn("is not an action on", text, row)
+
+    def test_a_failed_jobs_reason_reaches_the_case_entry(self):
+        """Issue #462's planted failure: the body build the animation
+        walk crosses fails against the fake (its meshes cannot pass
+        the body gates), and the case entry must carry the job's own
+        reason — the words the build itself gave — not the bare
+        'no reason given' the sweep recorded when the reason still
+        died with the job record in the scratch game."""
+        outcome = self._run("action:animate")
+        row = outcome["results"][0]
+        self.assertEqual(row["verdict"], "fail", row)
+        text = " ".join(row.get("problems") or [])
+        self.assertIn("the body job ended failed: ", text, row)
+        self.assertNotIn("no reason given", text, row)
+        reason = text.split("the body job ended failed: ", 1)[1].strip()
+        self.assertTrue(reason, row)
+        entry = ledger_mod.load(self.ledger_file)["cases"]["action:animate"]
+        self.assertIn(reason, " ".join(entry.get("problems") or []), entry)
+
+    def test_export_case_passes(self):
+        """The walk finishes the item's earlier steps — the export's own
+        gate — so the send runs and the written document is judged."""
+        outcome = self._run("action:export")
+        row = outcome["results"][0]
+        self.assertEqual(row["verdict"], "pass", row)
+        entry = ledger_mod.load(self.ledger_file)["cases"]["action:export"]
+        self.assertTrue(entry["artifacts"], entry)
+
+    def test_review_family_cases_pass_with_a_fake_asker(self):
+        """Review, tune and reference run through the vision driver, so
+        the fake here is the asker: it answers exactly the checks each
+        ask names, all passing (the silhouette is drawn to pass the
+        isolated checklist), and describes the reference in the
+        describe reply's own shape. The cases then prove the studio
+        jobs' wiring — the review is answered and written, the tune
+        loop passes its picture on the first review, the description
+        lands on the subject's record."""
+        import re
+        from unittest import mock
+
+        from depthdriver.drivers import review as review_driver
+
+        def fake_asker(game, *, client=None, workflow=None, timeout=480, key="checks",
+                       cancelled=None):
+            def ask(picture, text):
+                if key == "":
+                    return json.dumps({
+                        "description": "A standing figure on a flat magenta field.",
+                        "body": ["full body, facing the camera"], "traits": []})
+                ids = re.findall(r"^- ([a-z_]+): Fail if:", text, re.M)
+                return json.dumps({"verdict": "pass", "checks": [
+                    {"id": i, "pass": True, "reason": "seen"} for i in ids]})
+            return ask
+
+        with mock.patch.object(review_driver, "comfy_asker", fake_asker):
+            outcome = runner_mod.run_cases(
+                [self.cases[i] for i in ("action:review", "action:tune", "action:reference")],
+                client=self.fake, ledger_file=self.ledger_file, wait_s=0,
+                progress=lambda s: None, scratch_base=self.base / "run")
+        for row in outcome["results"]:
+            self.assertEqual(row["verdict"], "pass", row)
+        tune = ledger_mod.load(self.ledger_file)["cases"]["action:tune"]
+        self.assertEqual(tune["measurements"]["turns"], 0)
+
+    def test_building_views_territory_case_passes(self):
+        """The judged run makes the hall from the setup's approved
+        outside picture — the linked set the views step exists for."""
+        outcome = self._run("action:generate@building/views")
+        row = outcome["results"][0]
+        self.assertEqual(row["verdict"], "pass", row)
+
+    def test_panels_territory_case_passes(self):
+        """The story-scene's first case: the setup makes the plain
+        panel, the judged run makes the slot panel's behind layer."""
+        outcome = self._run("action:generate@story-scene/panels")
+        row = outcome["results"][0]
+        self.assertEqual(row["verdict"], "pass", row)
+
+    def test_body_territory_cases_reach_their_builds(self):
+        """The four body territories run their own types' steps: against
+        the fake each stops downstream of its wiring — the build's own
+        refusal on the fake mesh, like the character body case — never
+        on a missing step, an unoffered action or the gates' reading."""
+        for cid in ("action:body@npc/body", "action:body@enemy/model",
+                    "action:body@sub-boss/model", "action:body@boss/model"):
+            outcome = self._run(cid)
+            row = outcome["results"][0]
+            text = " ".join(row.get("problems") or [])
+            self.assertNotIn("no step called", text, row)
+            self.assertNotIn("is not an action on", text, row)
+            self.assertNotIn("measures[0] needs an id", text, row)
+            self.assertNotIn("Approve a front picture first", text, row)
+
+    def test_smooth_territory_cases_get_past_the_views_refusal(self):
+        """Every body type's recipe carries the views block smooth
+        reads (PR #343), so the territory cases run into their
+        handlers the way the character case does."""
+        for cid in ("action:smooth@npc/body", "action:smooth@enemy/model",
+                    "action:smooth@sub-boss/model", "action:smooth@boss/model"):
+            outcome = self._run(cid)
+            row = outcome["results"][0]
+            text = " ".join(row.get("problems") or [])
+            self.assertNotIn("no views", text, row)
+            self.assertNotIn("measures[0] needs an id", text, row)
+            self.assertNotIn("no step called", text, row)
+
+    def test_edit_case_chains_its_body_build(self):
+        """Edit's case builds the mesh it refines (issue #388): the
+        declaration feeds no fixture — its setup generates the front
+        picture, approves it as the front view, builds the body and
+        approves the kept mesh, and the judged run names neither
+        picture nor mesh, so the handler refines the build's mesh
+        through its own picks. Against the fake the build is what
+        stops the case: the fake mesh fails the declared gates, so
+        the body job ends failed on its own judging — the body case's
+        own stop, downstream of the generation, the approval and the
+        build dispatch, never a refusal on the way in. The live run
+        refines the real build the same chain produces."""
+        case = self.cases["action:edit"]
+        self.assertEqual(case.run["inputs"], {}, case.run)
+        self.assertEqual([(s["run"], s.get("approve")) for s in case.run["setup"]],
+                         [("generate", "front"), ("body", True)], case.run)
+        outcome = self._run("action:edit")
+        row = outcome["results"][0]
+        self.assertEqual(row["verdict"], "fail", row)
+        text = " ".join(row.get("problems") or [])
+        self.assertIn("the body job ended failed", text, row)
+        self.assertNotIn("Approve a front picture first", text, row)
+        self.assertNotIn("no 3D model to change yet", text, row)
+        self.assertNotIn("no whole-body picture", text, row)
+        self.assertNotIn("no step called", text, row)
+        self.assertNotIn("is not an action on", text, row)
+
+    def test_guide_redraw_case_reaches_its_handler(self):
+        """Against the fake the kept drawing does not hold the guide
+        (the fake draws a periodic pattern), so — like its workflow
+        case — the action case fails on the guide judge, downstream
+        of the wiring: the recorded problem is the guide reading, not
+        a refusal on the way in."""
+        outcome = self._run("action:guide-redraw")
+        row = outcome["results"][0]
+        self.assertEqual(row["verdict"], "fail", row)
+        text = " ".join(row.get("problems") or [])
+        self.assertNotIn("pick the guide render", text, row)
+
+class ArtifactTests(unittest.TestCase):
+    """The kept store's retention rule: latest is replaced by every run that
+    made something; a failing run's outputs are kept until a pass supersedes
+    them; a run that made nothing replaces nothing."""
+
+    def setUp(self):
+        self.td = tempfile.TemporaryDirectory()
+        self.dir = Path(self.td.name)
+        self.ledger_file = self.dir / "smoke.json"
+        self.src = self.dir / "src"
+        self.src.mkdir()
+
+    def tearDown(self):
+        self.td.cleanup()
+
+    def _made(self, name: str, text: str = "x") -> Path:
+        p = self.src / name
+        p.write_text(text, encoding="utf-8")
+        return p
+
+    def _keep(self, verdict: str, files, prev=None, at: str = "2026-12-07T05:00:00-06:00"):
+        return artifacts_mod.keep("workflow:demo", files, verdict, prev,
+                                  at=at, ledger_file=self.ledger_file)
+
+    def _slot(self, slot: str) -> list[str]:
+        d = self.dir / "smoke-artifacts" / "workflow--demo" / slot
+        return sorted(p.name for p in d.iterdir()) if d.is_dir() else []
+
+    def test_refs_are_relative_and_typed(self):
+        fields = self._keep("pass", [self._made("a.png"), self._made("b.glb"), self._made("c.txt")])
+        by_name = {r["name"]: r for r in fields["artifacts"]}
+        self.assertEqual(by_name["a.png"]["kind"], "image")
+        self.assertEqual(by_name["b.glb"]["kind"], "mesh")
+        self.assertEqual(by_name["c.txt"]["kind"], "text")
+        self.assertEqual(by_name["a.png"]["path"], "smoke-artifacts/workflow--demo/latest/a.png")
+        self.assertEqual(by_name["a.png"]["slot"], "latest")
+        self.assertTrue(artifacts_mod.file_url(by_name["a.png"]).startswith("/api/studio/smoke-file?"))
+        self.assertEqual(fields["fail_artifacts"], [])
+        self.assertIsNone(fields["fail_at"])
+
+    def test_latest_is_replaced_not_accumulated(self):
+        self._keep("pass", [self._made("one.png")])
+        self._keep("pass", [self._made("two.png")])
+        self.assertEqual(self._slot("latest"), ["two.png"])
+
+    def test_failing_run_is_kept_until_a_pass_supersedes_it(self):
+        failed = self._keep("fail", [self._made("bad.png")], at="2026-12-07T05:00:00-06:00")
+        self.assertEqual([r["name"] for r in failed["fail_artifacts"]], ["bad.png"])
+        self.assertEqual(failed["fail_at"], "2026-12-07T05:00:00-06:00")
+        self.assertEqual(self._slot("failing"), ["bad.png"])
+        # An unjudged run does not supersede the failure: it is carried.
+        unjudged = self._keep("unjudged", [self._made("sound.wav")], prev=failed,
+                              at="2026-12-07T06:00:00-06:00")
+        self.assertEqual(unjudged["fail_artifacts"], failed["fail_artifacts"])
+        self.assertEqual(self._slot("failing"), ["bad.png"])
+        # A newer failure replaces the kept one.
+        failed2 = self._keep("fail", [self._made("worse.png")], prev=unjudged,
+                             at="2026-12-07T07:00:00-06:00")
+        self.assertEqual([r["name"] for r in failed2["fail_artifacts"]], ["worse.png"])
+        self.assertEqual(self._slot("failing"), ["worse.png"])
+        # A pass supersedes: the kept failure goes away.
+        passed = self._keep("pass", [self._made("good.png")], prev=failed2,
+                            at="2026-12-07T08:00:00-06:00")
+        self.assertEqual(passed["fail_artifacts"], [])
+        self.assertIsNone(passed["fail_at"])
+        self.assertEqual(self._slot("failing"), [])
+
+    def test_a_run_that_made_nothing_replaces_nothing(self):
+        failed = self._keep("fail", [self._made("bad.png")])
+        crashed = self._keep("fail", [], prev=failed, at="2026-12-07T09:00:00-06:00")
+        self.assertEqual(crashed["artifacts"], [])
+        self.assertEqual(crashed["fail_artifacts"], failed["fail_artifacts"])
+        self.assertEqual(self._slot("latest"), ["bad.png"])
+        self.assertEqual(self._slot("failing"), ["bad.png"])
+
+    def test_missing_kept_file_degrades_to_none(self):
+        fields = self._keep("pass", [self._made("a.png")])
+        ref = fields["artifacts"][0]
+        self.assertIsNotNone(artifacts_mod.locate(ref, self.ledger_file))
+        (self.dir / ref["path"]).unlink()
+        self.assertIsNone(artifacts_mod.locate(ref, self.ledger_file))
+
+    def test_resolve_serves_only_kept_files(self):
+        self._keep("pass", [self._made("a.png")])
+        got = artifacts_mod.resolve("workflow--demo", "latest", "a.png", self.ledger_file)
+        self.assertEqual(got.name, "a.png")
+        for key, slot, name in (("workflow--demo", "sideways", "a.png"),
+                                ("workflow--demo", "latest", "../smoke.json"),
+                                ("workflow--demo", "latest", "missing.png"),
+                                ("..--..", "latest", "a.png")):
+            with self.assertRaises(ValueError, msg=(key, slot, name)):
+                artifacts_mod.resolve(key, slot, name, self.ledger_file)
+
+    def test_resolve_refuses_a_key_that_steps_out_of_the_store(self):
+        # A file sitting in a slot-named folder OUTSIDE the kept store is
+        # not the store's to serve, however the key that reaches it is
+        # spelled — relative steps, a separator, or an absolute path (a
+        # Path division honours an absolute right side by discarding the
+        # store root). The key arrives as a query parameter, so this is
+        # the caller's spelling to refuse, not a missing file to report.
+        outside = self.dir / "outside" / "latest"
+        outside.mkdir(parents=True)
+        (outside / "a.png").write_bytes(b"not kept")
+        for key in ("../outside", "..", ".", "a/b", str(self.dir / "outside")):
+            with self.assertRaises(ValueError, msg=key):
+                artifacts_mod.resolve(key, "latest", "a.png", self.ledger_file)
+
+    def test_preview_cache_path_refuses_parts_that_step_out(self):
+        # The preview path is written to: its parts get the same refusal
+        # as the read path's, so a bad key cannot put a built preview
+        # outside the store either.
+        for key, slot, name in (("../outside", "latest", "a.png"),
+                                ("workflow--demo", "sideways", "a.png"),
+                                ("workflow--demo", "latest", "../a.png")):
+            with self.assertRaises(ValueError, msg=(key, slot, name)):
+                artifacts_mod.preview_cache_path(key, slot, name, "fp123", self.ledger_file)
+        good = artifacts_mod.preview_cache_path("workflow--demo", "latest", "a.png",
+                                                "fp123", self.ledger_file)
+        self.assertEqual(good.name, "a.fp123.glb")
+        self.assertIn(artifacts_mod.root(self.ledger_file), good.parents)
+
+    def _keep_inputs(self, verdict, labelled, prev=None):
+        return artifacts_mod.keep_inputs("workflow:demo", labelled, verdict, prev,
+                                         ledger_file=self.ledger_file)
+
+    def test_input_refs_carry_their_role_and_resolve(self):
+        fields = self._keep_inputs("pass", [("The test card", self._made("card.png")),
+                                            ("The mask", self._made("mask.png"))])
+        by_name = {r["name"]: r for r in fields["inputs"]}
+        self.assertEqual(by_name["card.png"]["role"], "The test card")
+        self.assertEqual(by_name["card.png"]["kind"], "image")
+        self.assertEqual(by_name["card.png"]["slot"], "inputs")
+        self.assertEqual(by_name["card.png"]["path"],
+                         "smoke-artifacts/workflow--demo/inputs/card.png")
+        self.assertTrue(artifacts_mod.file_url(by_name["mask.png"]).startswith("/api/studio/smoke-file?"))
+        got = artifacts_mod.resolve("workflow--demo", "inputs", "card.png", self.ledger_file)
+        self.assertEqual(got.name, "card.png")
+        self.assertEqual(fields["fail_inputs"], [])
+
+    def test_inputs_follow_the_output_retention_rule(self):
+        card = [("The test card", self._made("card.png"))]
+        failed = self._keep_inputs("fail", card)
+        self.assertEqual([r["name"] for r in failed["fail_inputs"]], ["card.png"])
+        self.assertEqual(self._slot("failing-inputs"), ["card.png"])
+        # An unjudged run replaces the latest inputs but leaves the kept
+        # failing ones in place.
+        unjudged = self._keep_inputs("unjudged", [("The guide it had to follow",
+                                                   self._made("guide.png"))], prev=failed)
+        self.assertEqual([r["name"] for r in unjudged["inputs"]], ["guide.png"])
+        self.assertEqual(unjudged["fail_inputs"], failed["fail_inputs"])
+        self.assertEqual(self._slot("inputs"), ["guide.png"])
+        self.assertEqual(self._slot("failing-inputs"), ["card.png"])
+        # A pass supersedes: the kept failing inputs go away.
+        passed = self._keep_inputs("pass", card, prev=unjudged)
+        self.assertEqual(passed["fail_inputs"], [])
+        self.assertEqual(self._slot("failing-inputs"), [])
+
+    def test_interrupted_run_carries_inputs_and_fed_nothing_records_empty(self):
+        first = self._keep_inputs("pass", [("The test card", self._made("card.png"))])
+        carried = self._keep_inputs("interrupted", None, prev=first)
+        self.assertEqual(carried["inputs"], first["inputs"])
+        self.assertEqual(carried["fail_inputs"], first["fail_inputs"])
+        self.assertEqual(self._slot("inputs"), ["card.png"])
+        # A run that was fed nothing records an empty list — a recorded
+        # fact, not a missing record — and the old copies go.
+        empty = self._keep_inputs("pass", [], prev=carried)
+        self.assertEqual(empty["inputs"], [])
+        self.assertEqual(self._slot("inputs"), [])
+
+    def test_a_fail_fed_nothing_keeps_the_previous_failing_inputs(self):
+        card = [("The test card", self._made("card.png"))]
+        failed = self._keep_inputs("fail", card)
+        again = self._keep_inputs("fail", [], prev=failed)
+        self.assertEqual(again["fail_inputs"], failed["fail_inputs"])
+        self.assertEqual(self._slot("failing-inputs"), ["card.png"])
+        # The latest-inputs rule is separate: fed nothing records an empty list.
+        self.assertEqual(again["inputs"], [])
+        self.assertEqual(self._slot("inputs"), [])
+
+
+class WatchFakeComfy(FakeComfy):
+    """FakeComfy plus the queue and history a watcher reads, and a wait in
+    the real client's shape: it polls `cancelled`, and a True answer
+    interrupts the running prompt — always the watch's own, never the
+    foreign one — and raises ComfyCancelled. Foreign work the test parks
+    in the pending queue 'runs' (moves to history) whenever none of the
+    watch's prompts is running, the way the real queue drains behind us."""
+
+    def __init__(self, mesh_path: Path):
+        super().__init__(mesh_path)
+        self.running_own: str | None = None
+        self.foreign_pending: list[str] = []
+        self.history: set[str] = set()
+        self.interrupted: list[str] = []
+        self.freed = 0
+        self.first_queue_at: float | None = None
+        self.clock = None  # the test's fake clock, for first_queue_at
+        self.on_wait_poll = None  # callable(fake, prompt_id, poll_no): the scenario script
+
+    def queue(self, graph):
+        pid = super().queue(graph)
+        self.running_own = pid
+        if self.first_queue_at is None and self.clock is not None:
+            self.first_queue_at = self.clock()
+        return pid
+
+    def queue_ids(self):
+        if self.foreign_pending and self.running_own is None:
+            self.history.update(self.foreign_pending)
+            self.foreign_pending = []
+        running = [self.running_own] if self.running_own else []
+        return running, list(self.foreign_pending)
+
+    def history_ids(self, limit=100):
+        return set(self.history)
+
+    def queue_depth(self):
+        running, pending = self.queue_ids()
+        return len(running) + len(pending)
+
+    def wait(self, prompt_id, timeout=1200, poll=5, cancelled=None):
+        n = 0
+        while True:
+            n += 1
+            if self.on_wait_poll is not None:
+                self.on_wait_poll(self, prompt_id, n)
+            if cancelled is not None and cancelled():
+                self.interrupted.append(self.running_own)
+                self.running_own = None
+                self.history.add(prompt_id)
+                raise ComfyCancelled("Cancelled")
+            if n >= 2:
+                break
+        self.history.add(prompt_id)
+        self.running_own = None
+        return {"prompt_id": prompt_id, "outputs": {}}
+
+    def free(self):
+        self.freed += 1
+
+
+class FakeClock:
+    """A clock the test advances by sleeping; scheduled events fire as
+    their time passes, so a scenario can land foreign work mid-gate."""
+
+    def __init__(self):
+        self.now = 0.0
+        self.events: list[tuple[float, object]] = []
+
+    def __call__(self) -> float:
+        return self.now
+
+    def at(self, when: float, fn) -> None:
+        self.events.append((when, fn))
+
+    def sleep(self, seconds: float) -> None:
+        self.now += seconds
+        due = [e for e in self.events if e[0] <= self.now]
+        self.events = [e for e in self.events if e[0] > self.now]
+        for _when, fn in due:
+            fn()
+
+
+class WatchTests(unittest.TestCase):
+    def setUp(self):
+        self.td = tempfile.TemporaryDirectory()
+        self.base = Path(self.td.name)
+        made = fixtures.build(self.base / "fx")
+        self.fake = WatchFakeComfy(made["mesh"])
+        self.clock = FakeClock()
+        self.fake.clock = self.clock
+        self.ledger_file = self.base / "smoke.json"
+        self.lines: list[str] = []
+        self.watcher = None
+
+    def tearDown(self):
+        self.td.cleanup()
+
+    def _progress(self, line: str) -> None:
+        self.lines.append(line)
+
+    def _make_watcher(self, **kw) -> watch_mod.Watcher:
+        kw.setdefault("idle_seconds", 10)
+        kw.setdefault("poll_seconds", 5)
+        kw.setdefault("recheck_seconds", 10)
+        kw.setdefault("remote_stamp", None)
+        watcher = watch_mod.Watcher(self.fake, clock=self.clock, sleep=self.clock.sleep,
+                                    progress=self._progress, ledger_file=self.ledger_file,
+                                    scratch_base=self.base / "run", **kw)
+        self.watcher = watcher
+        return watcher
+
+    def _only(self, watcher: watch_mod.Watcher, case_id: str) -> None:
+        """Restrict the watch to one case by passing everything else."""
+        real = watcher.owed_cases
+        watcher.owed_cases = lambda: [c for c in real() if c.id == case_id]
+
+    def test_foreign_job_mid_case_yields_and_ledgers_interrupted(self):
+        watcher = self._make_watcher()
+        self._only(watcher, "workflow:qwen-int8")
+        injected = []
+
+        def script(fake, prompt_id, n):
+            if not injected:
+                injected.append(prompt_id)
+                fake.foreign_pending.append("foreign-1")  # someone else's work arrives
+
+        self.fake.on_wait_poll = script
+        seen = {}
+
+        def progress(line):
+            self._progress(line)
+            if "yielded during" in line:
+                doc = ledger_mod.load(self.ledger_file)
+                seen["verdict"] = doc["cases"]["workflow:qwen-int8"]["verdict"]
+                watcher.stop()
+
+        watcher.progress = progress
+        watcher.run()
+        # The case was interrupted, not failed — and it is owed again.
+        self.assertEqual(seen.get("verdict"), "interrupted")
+        doc = ledger_mod.load(self.ledger_file)
+        case = next(c for c in cases_mod.derive_cases() if c.id == "workflow:qwen-int8")
+        self.assertEqual(coverage_mod.case_state(case, doc), "interrupted")
+        self.assertIn(case, select(cases_mod.derive_cases(), doc))
+        # Only the watch's own prompt was interrupted; the card was freed.
+        self.assertEqual(self.fake.interrupted, [injected[0]])
+        self.assertNotIn("foreign-1", self.fake.interrupted)
+        self.assertGreaterEqual(self.fake.freed, 1)
+
+    def test_idle_timer_resets_on_foreign_history(self):
+        watcher = self._make_watcher(idle_seconds=30)
+        self._only(watcher, "workflow:qwen-int8")
+        # Foreign work comes and goes at t=18, inside the first window:
+        # visible only as a new history entry. The case must not start
+        # until a full 30 s of quiet has passed after it.
+        self.clock.at(18, lambda: self.fake.history.add("foreign-quick"))
+
+        def progress(line):
+            self._progress(line)
+            if line.startswith("PASS"):
+                watcher.stop()
+
+        watcher.progress = progress
+        watcher.run()
+        self.assertIsNotNone(self.fake.first_queue_at)
+        self.assertGreaterEqual(self.fake.first_queue_at, 48)
+
+    def test_resume_picks_next_owed_in_schedule_order(self):
+        watcher = self._make_watcher()
+        wanted = {"workflow:klein-base-4b", "workflow:qwen-int8"}
+        real = watcher.owed_cases
+        watcher.owed_cases = lambda: [c for c in real() if c.id in wanted]
+        injected = []
+
+        def script(fake, prompt_id, n):
+            if not injected:  # interrupt only the very first case
+                injected.append(prompt_id)
+                fake.foreign_pending.append("foreign-1")
+
+        self.fake.on_wait_poll = script
+        started = []
+
+        def progress(line):
+            self._progress(line)
+            if line.startswith("smoke watch: running "):
+                started.append(line.split(" — ")[0].removeprefix("smoke watch: running "))
+            if "checking again later" in line:
+                watcher.stop()
+
+        watcher.progress = progress
+        watcher.run()
+        # klein schedules before qwen (base-model order); the interrupted
+        # klein is owed again and resumes in its scheduled place, then qwen.
+        self.assertEqual(started, ["workflow:klein-base-4b", "workflow:klein-base-4b",
+                                   "workflow:qwen-int8"])
+        doc = ledger_mod.load(self.ledger_file)
+        for cid in wanted:
+            self.assertEqual(doc["cases"][cid]["verdict"], "pass", cid)
+
+    def test_a_case_that_cannot_run_does_not_kill_the_watch(self):
+        """A setup failure inside one case's run (the scratch game would
+        not rebuild, a store would not open) is reported and the watch
+        moves on — a background tool must not die on one bad case."""
+        watcher = self._make_watcher()
+        self._only(watcher, "workflow:qwen-int8")
+        real_run = runner_mod.run_cases
+        calls = []
+
+        def flaky(selected, **kw):
+            calls.append(selected[0].id)
+            if len(calls) == 1:
+                raise RuntimeError("the scratch game would not rebuild")
+            return real_run(selected, **kw)
+
+        def progress(line):
+            self._progress(line)
+            if line.startswith("PASS"):
+                watcher.stop()
+
+        watcher.progress = progress
+        try:
+            runner_mod.run_cases = flaky
+            outcome = watcher.run()
+        finally:
+            runner_mod.run_cases = real_run
+        self.assertEqual(calls, ["workflow:qwen-int8", "workflow:qwen-int8"])
+        self.assertTrue(any("could not run" in line for line in self.lines), self.lines)
+        self.assertEqual(outcome["ran"], 1)
+
+    def test_a_failed_case_is_set_aside_not_retried_in_a_loop(self):
+        """A recorded fail is owed by design, but the watch must not spin
+        on it: after action:tile fails, the watch moves on to the next
+        owed case and never comes back to tile this session. The universe
+        is cut to two cases by narrowing the watch's own select, so the
+        real owed_cases (with the set-aside) is what runs."""
+        watcher = self._make_watcher()
+        wanted = {"action:tile", "workflow:qwen-int8"}
+        real_select = watch_mod.select
+
+        def narrow(cases, doc, names=None):
+            picked = real_select(cases, doc) if names is None else real_select(cases, doc, names=names)
+            return [c for c in (picked or []) if c.id in wanted]
+
+        real_run = runner_mod.run_cases
+        calls = []
+
+        def stub(selected, **kw):
+            case = selected[0]
+            calls.append(case.id)
+            if case.id == "action:tile":
+                ledger_mod.record(case.id, {
+                    "at": ledger_mod.now_iso(), "verdict": "fail",
+                    "fingerprint": case.fingerprint, "seconds": 0.5,
+                    "vram_mib": None, "measurements": {},
+                    "problems": ["stub failure"], "notProven": [],
+                }, kw["ledger_file"])
+                return {"results": [{"case": case.id, "verdict": "fail"}],
+                        "changes": 0, "changes_unscheduled": 0}
+            return real_run(selected, **kw)
+
+        def progress(line):
+            self._progress(line)
+            if "tried this session and set aside" in line:
+                watcher.stop()
+
+        watcher.progress = progress
+        try:
+            watch_mod.select = narrow
+            runner_mod.run_cases = stub
+            watcher.run()
+        finally:
+            watch_mod.select = real_select
+            runner_mod.run_cases = real_run
+        self.assertEqual(calls, ["action:tile", "workflow:qwen-int8"])
+        doc = ledger_mod.load(self.ledger_file)
+        tile = next(c for c in cases_mod.derive_cases() if c.id == "action:tile")
+        self.assertEqual(coverage_mod.case_state(tile, doc), "fail")
+
+    def test_the_owed_phrase_names_its_parts(self):
+        """Issue #811: the watch's owed figure is spent in the named
+        parts of the accounting vocabulary — awaiting a run, failed
+        verdicts, awaiting judgement — never one bare "owed" total
+        summed over different questions (the incident: coverage read
+        "0 stale" while the watch read "11 cases still owed")."""
+        watcher = self._make_watcher()
+        never = next(c for c in cases_mod.derive_cases() if c.id == "workflow:qwen-int8")
+        failed = next(c for c in cases_mod.derive_cases() if c.id == "workflow:klein-base-4b")
+        reviewable = next(c for c in cases_mod.derive_cases() if c.id == "workflow:sd3")
+        ledger_mod.record(failed.id, {
+            "at": ledger_mod.now_iso(), "verdict": "fail",
+            "fingerprint": failed.fingerprint, "seconds": 0.5,
+            "vram_mib": None, "measurements": {},
+            "problems": ["stub failure"], "notProven": [],
+        }, self.ledger_file)
+        self._record_reviewable(reviewable)
+        self.assertEqual(watcher._owed_phrase([never, failed], [reviewable]),
+                         "1 awaiting a run, 1 failed verdict, 1 awaiting judgement")
+        self.assertEqual(watcher._owed_phrase([never], []), "1 awaiting a run")
+        self.assertEqual(watcher._owed_phrase([], []), "")
+
+    def test_the_gate_and_running_lines_name_the_owed_parts(self):
+        """Issue #811, in the log itself: the idle-gate line and the
+        running line carry the named parts, not a bare owed count."""
+        watcher = self._make_watcher()
+        self._only(watcher, "workflow:qwen-int8")
+
+        def progress(line):
+            self._progress(line)
+            if line.startswith("PASS"):
+                watcher.stop()
+
+        watcher.progress = progress
+        watcher.run()
+        gate = [line for line in self.lines if "quiet — resuming" in line]
+        self.assertTrue(gate, self.lines)
+        self.assertTrue(all("(1 awaiting a run)" in line for line in gate), gate)
+        running = [line for line in self.lines if line.startswith("smoke watch: running")]
+        self.assertTrue(running, self.lines)
+        self.assertTrue(all("(1 awaiting a run)" in line for line in running), running)
+        self.assertFalse(any("cases owed" in line or "(1 owed)" in line
+                             for line in self.lines), self.lines)
+
+    def test_the_idle_line_names_a_review_that_could_not_run(self):
+        """Issue #811: when the only work left is a review that could
+        not run and was set aside for the session, the idle line says
+        exactly that. It does not claim nothing is owed and every case
+        is covered while a review stands unrun — the falsehood of the
+        same family as the incident."""
+        watcher = self._make_watcher(
+            review_ask=lambda p, t: (_ for _ in ()).throw(RuntimeError("no review workflow")))
+        case = next(c for c in cases_mod.derive_cases() if c.id == "workflow:qwen-int8")
+        self._record_reviewable(case)
+        watcher.owed_cases = lambda: []  # generation is caught up; the review is the work
+
+        def progress(line):
+            self._progress(line)
+            if "could not run this session and set aside" in line:
+                watcher.stop()
+
+        watcher.progress = progress
+        watcher.run()
+        idle = [line for line in self.lines if "could not run this session" in line]
+        self.assertEqual(len(idle), 1, self.lines)
+        self.assertIn("nothing is awaiting a run or a review", idle[0])
+        self.assertIn("1 review could not run", idle[0])
+        self.assertFalse(any("nothing owed" in line for line in self.lines), self.lines)
+
+    def _record_reviewable(self, case) -> None:
+        """A kept, judged run on the ledger, in the runner's own shape —
+        the entry a case carries when the watch owes it a review."""
+        kept = self.base / "smoke-artifacts" / artifacts_mod.case_key(case.id) / "latest"
+        kept.mkdir(parents=True, exist_ok=True)
+        _checker(kept / "out.png", size=(128, 128))
+        ledger_mod.record(case.id, {
+            "at": "2026-12-07T10:00:00+00:00", "machine": "testbox", "by": None,
+            "verdict": "pass", "fingerprint": case.fingerprint,
+            "problems": [], "measurements": {}, "notProven": [],
+            "profile": "profile-16gb", "vram_mib": None, "seconds": 1.0,
+            "request": {"prompt": cases_mod.STILL_PROMPT, "negative": None,
+                        "seed": cases_mod.SEED, "size": [512, 512],
+                        "workflow": "fake", "settings": {}, "models": []},
+            "artifacts": [{"name": "out.png", "kind": "image", "slot": "latest",
+                           "path": f"smoke-artifacts/{artifacts_mod.case_key(case.id)}/latest/out.png"}],
+            "fail_artifacts": [], "fail_at": None, "fail_request": None,
+        }, self.ledger_file)
+
+    def test_a_code_change_returns_a_blocked_review_but_not_a_failed_verdict(self):
+        """Issue #812: a review that could not run is set aside under the
+        code that blocked it. While the code stands, the return check
+        clears nothing; when the checkout moves under the watch, the
+        set-aside returns the case to the review queue, named in the
+        log with its reason. A generation case's recorded fail — a
+        verdict, not a blockage — earns no such return."""
+        current = ["a" * 40]
+        watcher = self._make_watcher(
+            stamp=lambda: current[0],
+            review_ask=lambda p, t: (_ for _ in ()).throw(RuntimeError("no review workflow")))
+        case = next(c for c in cases_mod.derive_cases() if c.id == "workflow:qwen-int8")
+        self._record_reviewable(case)
+        # the review cannot run: set aside, and out of the review queue
+        self.assertFalse(watcher._run_one_review(case))
+        self.assertIn(case.id, watcher.session_review_failed)
+        self.assertNotIn(case.id, [c.id for c in watcher.review_owed_cases()])
+        # the code has not changed: nothing returns
+        watcher._return_review_set_asides()
+        self.assertIn(case.id, watcher.session_review_failed)
+        self.assertFalse(any("returned to the queue" in line for line in self.lines),
+                         self.lines)
+        # a generation verdict set-aside rides beside it
+        tile = next(c for c in cases_mod.derive_cases() if c.id == "action:tile")
+        watcher.session_failed.add(tile.id)
+        # the code changes under the watch: the blocked review returns,
+        # named; the verdict set-aside does not move
+        current[0] = "b" * 40
+        watcher._return_review_set_asides()
+        self.assertNotIn(case.id, watcher.session_review_failed)
+        self.assertIn(case.id, [c.id for c in watcher.review_owed_cases()])
+        returned = [line for line in self.lines if "returned to the queue" in line]
+        self.assertEqual(len(returned), 1, self.lines)
+        self.assertIn(case.id, returned[0])
+        self.assertIn("the review code changed under the watcher", returned[0])
+        self.assertIn(tile.id, watcher.session_failed)
+
+    def test_a_contract_move_returns_a_failed_to_judge_case_to_the_watch(self):
+        """Issue #812, end to end: a case whose review failed to judge
+        before the review contract existed is owed again under the
+        current contract. The watch names the return in its log and
+        reviews the case — no restart, no human — and the new review
+        carries the current contract."""
+        case = next(c for c in cases_mod.derive_cases() if c.id == "workflow:qwen-int8")
+        self._record_reviewable(case)
+        doc = ledger_mod.load(self.ledger_file)
+        entry = doc["cases"][case.id]
+        entry["review"] = {"at": "2026-12-07T10:05:00+00:00",
+                           "fingerprint": entry["fingerprint"],
+                           "workflow": "qwen3-vl-int8", "model": "m.gguf",
+                           "outcome": "unparseable", "answers": None,
+                           "explanation": ""}
+        ledger_mod.record(case.id, entry, self.ledger_file)
+        watcher = self._make_watcher(review_ask=lambda p, t: "1. Yes\n2. Yes\n3. Yes")
+        watcher.owed_cases = lambda: []  # generation is caught up; reviews are the work
+
+        def progress(line):
+            self._progress(line)
+            if "VL PASS" in line:
+                watcher.stop()
+
+        watcher.progress = progress
+        watcher.run()
+        returned = [line for line in self.lines if "returned to the queue" in line]
+        self.assertEqual(len(returned), 1, self.lines)
+        self.assertIn(case.id, returned[0])
+        self.assertIn("failed-to-judge", returned[0])
+        self.assertIn("the review code changed under the watcher", returned[0])
+        entry = ledger_mod.load(self.ledger_file)["cases"][case.id]
+        self.assertEqual(entry["review"]["outcome"], "pass")
+        self.assertEqual(entry["review"]["contract"], review_mod.CONTRACT_VERSION)
+
+    def test_clean_stop_during_the_gate_runs_nothing(self):
+        watcher = self._make_watcher(idle_seconds=30)
+        self._only(watcher, "workflow:qwen-int8")
+        self.clock.at(7, watcher.stop)
+        watcher.run()
+        self.assertIsNone(self.fake.first_queue_at)
+        self.assertFalse(self.ledger_file.is_file())
+
+    def test_activity_writes_only_on_transitions(self):
+        """The activity record is a state, not a log: the same work
+        continuing writes nothing more, and its `since` stays the moment
+        the work began — a new case, or waiting, is a new record."""
+        records: list[dict] = []
+        watcher = self._make_watcher(activity=records.append)
+        case = next(c for c in cases_mod.derive_cases() if c.id == "workflow:qwen-int8")
+        watcher._set_activity("waiting")
+        watcher._set_activity("waiting")
+        watcher._set_activity("running", case)
+        watcher._set_activity("running", case)
+        watcher._set_activity("reviewing", case)
+        watcher._set_activity("waiting")
+        self.assertEqual([r["kind"] for r in records],
+                         ["waiting", "running", "reviewing", "waiting"])
+        self.assertEqual(records[1]["case"], "workflow:qwen-int8")
+        self.assertEqual(records[1]["label"], case.label)
+        self.assertIn("since", records[1])
+        self.assertNotIn("case", records[0])
+
+    def test_activity_reason_updates_keep_the_waiting_since(self):
+        """Issue #1039: a waiting record carries its blocker as
+        `reason`. A changed reason is a transition and is written —
+        but the waiting's `since`, the moment the wait began (which
+        the studio ages the stall from), is preserved across reason
+        updates; the same reason re-announced writes nothing, and a
+        cleared reason is written as a record without one."""
+        records: list[dict] = []
+        watcher = self._make_watcher(activity=records.append)
+        watcher._set_activity("waiting", reason="ComfyUI is busy (2 in the queue)")
+        watcher._set_activity("waiting", reason="ComfyUI is busy (2 in the queue)")
+        watcher._set_activity("waiting", reason="Other work just ran on ComfyUI")
+        watcher._set_activity("waiting")
+        self.assertEqual([r.get("reason") for r in records],
+                         ["ComfyUI is busy (2 in the queue)",
+                          "Other work just ran on ComfyUI", None])
+        self.assertEqual(len({r["since"] for r in records}), 1)
+        self.assertNotIn("reason", records[-1])
+
+    def test_the_gate_records_its_blocker_as_the_waiting_reason(self):
+        """End to end through the idle gate: while the server's queue
+        stays busy, the waiting record names the blocker in the
+        watch's own plain words — the fact the studio's watcher line
+        speaks (issue #1039)."""
+        records: list[dict] = []
+        watcher = self._make_watcher(activity=records.append, idle_seconds=30)
+
+        class BusyGuard:
+            def _queue_ids(self):
+                return ([], ["foreign-1", "foreign-2"])
+
+            def _history_ids(self):
+                return set()
+
+        watcher.guard = BusyGuard()
+        self.clock.at(3, watcher.stop)
+        self.assertFalse(watcher._wait_for_idle_window("2 owed a run"))
+        waiting = [r for r in records if r["kind"] == "waiting"]
+        self.assertTrue(waiting)
+        self.assertEqual(waiting[-1].get("reason"),
+                         "ComfyUI is busy (2 in the queue)")
+
+    def test_the_gate_records_its_countdown_as_the_waiting_reason(self):
+        """Issue #1057: a quiet gate is not a causeless wait. While
+        the window counts down — nothing in the queue, nothing new
+        in history — the waiting record names the posture in plain
+        words, so the studio's line can tell a watcher counting
+        down its quiet window from one stuck waiting for a cause it
+        cannot name; the gate still opens when the window
+        completes."""
+        records: list[dict] = []
+        watcher = self._make_watcher(activity=records.append, idle_seconds=10)
+        self.assertTrue(watcher._wait_for_idle_window("2 owed a run"))
+        waiting = [r for r in records if r["kind"] == "waiting"]
+        self.assertTrue(waiting)
+        self.assertEqual(waiting[-1].get("reason"),
+                         "nothing is blocking — the quiet window is "
+                         "counting down")
+
+    def test_activity_names_the_case_while_it_runs(self):
+        """End to end: the gate's wait is recorded first, then the case
+        itself, named, while it runs — the record the studio's Smoke
+        page words for the user."""
+        records: list[dict] = []
+        watcher = self._make_watcher(activity=records.append)
+        self._only(watcher, "workflow:qwen-int8")
+
+        def progress(line):
+            self._progress(line)
+            if line.startswith("PASS"):
+                watcher.stop()
+
+        watcher.progress = progress
+        watcher.run()
+        kinds = [(r["kind"], r.get("case")) for r in records]
+        self.assertEqual(kinds[0], ("waiting", None))
+        self.assertIn(("running", "workflow:qwen-int8"), kinds)
+
+    def test_a_moved_checkout_head_restarts_the_watch_between_cases(self):
+        """The 2026-12-08 incident, pinned: the checkout moves WHILE a
+        case is running. The case in flight finishes and is recorded
+        exactly as it would have been — a reload never corrupts a run —
+        and the watch then stops for a restart instead of deriving one
+        more case with the old code."""
+        current = ["a" * 40]
+        watcher = self._make_watcher(stamp=lambda: current[0])
+        wanted = {"workflow:klein-base-4b", "workflow:qwen-int8"}
+        real_select = watch_mod.select
+
+        def narrow(cases, doc, names=None):
+            picked = real_select(cases, doc) if names is None else real_select(cases, doc, names=names)
+            return [c for c in (picked or []) if c.id in wanted]
+
+        real_run = runner_mod.run_cases
+        started = []
+
+        def flipping(selected, **kw):
+            started.append(selected[0].id)
+            current[0] = "b" * 40  # the pull lands mid-case
+            return real_run(selected, **kw)
+
+        def progress(line):
+            self._progress(line)
+            if "nothing owed" in line or line.startswith("smoke watch: running workflow:qwen"):
+                watcher.stop()  # reached only if the restart did NOT happen
+
+        watcher.progress = progress
+        try:
+            watch_mod.select = narrow
+            runner_mod.run_cases = flipping
+            outcome = watcher.run()
+        finally:
+            watch_mod.select = real_select
+            runner_mod.run_cases = real_run
+        # Exactly one case ran; it completed and was recorded as a pass,
+        # not interrupted by the reload that followed it.
+        self.assertEqual(started, ["workflow:klein-base-4b"])
+        self.assertEqual(outcome["ran"], 1)
+        doc = ledger_mod.load(self.ledger_file)
+        self.assertEqual(doc["cases"]["workflow:klein-base-4b"]["verdict"], "pass")
+        self.assertNotIn("workflow:qwen-int8", doc["cases"])
+        # The outcome asks the caller to re-exec, naming both HEADs, and
+        # the log says why in plain words.
+        self.assertTrue(outcome.get("reload"))
+        self.assertEqual(outcome["from"], "a" * 40)
+        self.assertEqual(outcome["to"], "b" * 40)
+        stale_lines = [line for line in self.lines if "MY CODE IS STALE" in line]
+        self.assertEqual(len(stale_lines), 1, self.lines)
+        self.assertIn("a" * 12, stale_lines[0])
+        self.assertIn("b" * 12, stale_lines[0])
+
+    def test_an_unmoved_head_never_restarts(self):
+        watcher = self._make_watcher(stamp=lambda: "c" * 40)
+        self._only(watcher, "workflow:qwen-int8")
+
+        def progress(line):
+            self._progress(line)
+            if "checking again later" in line:
+                watcher.stop()
+
+        watcher.progress = progress
+        outcome = watcher.run()
+        self.assertFalse(outcome.get("reload"))
+        self.assertFalse(any("STALE" in line for line in self.lines), self.lines)
+        self.assertTrue(any("my code is from checkout" in line
+                            for line in self.lines), self.lines)
+        doc = ledger_mod.load(self.ledger_file)
+        self.assertEqual(doc["cases"]["workflow:qwen-int8"]["verdict"], "pass")
+
+    def test_an_unreadable_head_is_announced_and_never_restarts(self):
+        """Installed code (or no git): the watch cannot check its own
+        currency, so it says so at startup — loudly, once — and then
+        just runs; unknowable must never read as stale."""
+        watcher = self._make_watcher(stamp=lambda: None)
+        self._only(watcher, "workflow:qwen-int8")
+
+        def progress(line):
+            self._progress(line)
+            if "checking again later" in line:
+                watcher.stop()
+
+        watcher.progress = progress
+        outcome = watcher.run()
+        self.assertFalse(outcome.get("reload"))
+        self.assertTrue(any("cannot tell whether my code is current" in line
+                            for line in self.lines), self.lines)
+        doc = ledger_mod.load(self.ledger_file)
+        self.assertEqual(doc["cases"]["workflow:qwen-int8"]["verdict"], "pass")
+
+    def test_a_stale_checkout_refuses_the_start(self):
+        """Issue #833, the 2026-12-09 evening pinned: the checkout
+        already stands behind current main when the watch starts. The
+        moved-head check can never see this — the loaded stamp IS the
+        stale HEAD, so nothing ever moves — so the start is checked
+        against origin/main, and a positive mismatch refuses: not one
+        case runs, and the log says the checkout is stale, in those
+        words, naming both stamps."""
+        watcher = self._make_watcher(stamp=lambda: "a" * 40,
+                                     remote_stamp=lambda: "b" * 40)
+        outcome = watcher.run()
+        self.assertTrue(outcome.get("stale"))
+        self.assertEqual(outcome["from"], "a" * 40)
+        self.assertEqual(outcome["to"], "b" * 40)
+        self.assertEqual(outcome["ran"], 0)
+        stale = [line for line in self.lines if "the checkout is stale" in line]
+        self.assertEqual(len(stale), 1, self.lines)
+        self.assertIn("a" * 12, stale[0])
+        self.assertIn("b" * 12, stale[0])
+        # Nothing ran: the ledger was never written.
+        self.assertFalse(self.ledger_file.exists())
+
+    def test_a_current_checkout_starts_and_runs(self):
+        """The same check, answered current: the watch starts and works
+        exactly as an unwired one does."""
+        watcher = self._make_watcher(stamp=lambda: "d" * 40,
+                                     remote_stamp=lambda: "d" * 40)
+        self._only(watcher, "workflow:qwen-int8")
+
+        def progress(line):
+            self._progress(line)
+            if "checking again later" in line:
+                watcher.stop()
+
+        watcher.progress = progress
+        outcome = watcher.run()
+        self.assertFalse(outcome.get("stale"))
+        self.assertFalse(any("the checkout is stale" in line
+                             for line in self.lines), self.lines)
+        doc = ledger_mod.load(self.ledger_file)
+        self.assertEqual(doc["cases"]["workflow:qwen-int8"]["verdict"], "pass")
+
+    def test_an_unreadable_remote_never_refuses(self):
+        """A wired probe that cannot read origin/main is honest
+        ignorance, not a mismatch: the watch says it could not check
+        and works — unknowable must never read as stale."""
+        watcher = self._make_watcher(stamp=lambda: "e" * 40,
+                                     remote_stamp=lambda: None)
+        self._only(watcher, "workflow:qwen-int8")
+
+        def progress(line):
+            self._progress(line)
+            if "checking again later" in line:
+                watcher.stop()
+
+        watcher.progress = progress
+        outcome = watcher.run()
+        self.assertFalse(outcome.get("stale"))
+        self.assertTrue(any("could not check my checkout" in line
+                            for line in self.lines), self.lines)
+        doc = ledger_mod.load(self.ledger_file)
+        self.assertEqual(doc["cases"]["workflow:qwen-int8"]["verdict"], "pass")
+
+    def test_the_code_note_records_the_loaded_stamp(self):
+        """The holder's code is recorded through the seam at startup —
+        the lock's note_code in production — so the surfaces that
+        report on the watch can name the code it is running."""
+        recorded: list[str] = []
+        watcher = self._make_watcher(stamp=lambda: "f" * 40,
+                                     code_note=recorded.append)
+        self._only(watcher, "workflow:qwen-int8")
+
+        def progress(line):
+            self._progress(line)
+            if "checking again later" in line:
+                watcher.stop()
+
+        watcher.progress = progress
+        watcher.run()
+        self.assertEqual(recorded, ["f" * 40])
+
+
+class CheckoutHeadTests(unittest.TestCase):
+    """The code-currency probe and the re-exec, against real git."""
+
+    def setUp(self):
+        self.td = tempfile.TemporaryDirectory()
+        self.base = Path(self.td.name)
+
+    def tearDown(self):
+        self.td.cleanup()
+
+    def _git(self, *args: str) -> str:
+        done = subprocess.run(["git", "-C", str(self.base), *args],
+                              capture_output=True, text=True, check=True)
+        return done.stdout.strip()
+
+    def test_checkout_head_reads_a_real_repo_and_moves_with_it(self):
+        self._git("init", "-q")
+        (self.base / "code.py").write_text("one\n", encoding="utf-8")
+        self._git("add", ".")
+        self._git("-c", "user.email=t@t", "-c", "user.name=t",
+                  "commit", "-q", "-m", "one")
+        first = watch_mod.checkout_head(self.base)
+        self.assertEqual(first, self._git("rev-parse", "HEAD"))
+        (self.base / "code.py").write_text("two\n", encoding="utf-8")
+        self._git("add", ".")
+        self._git("-c", "user.email=t@t", "-c", "user.name=t",
+                  "commit", "-q", "-m", "two")
+        moved = watch_mod.checkout_head(self.base)
+        self.assertEqual(moved, self._git("rev-parse", "HEAD"))
+        self.assertNotEqual(first, moved)
+
+    def test_checkout_head_is_none_where_there_is_no_checkout(self):
+        self.assertIsNone(watch_mod.checkout_head(self.base))
+        self.assertIsNone(watch_mod.checkout_head(self.base / "missing"))
+
+    def _git_in(self, root: Path, *args: str) -> str:
+        done = subprocess.run(["git", "-C", str(root), *args],
+                              capture_output=True, text=True, check=True)
+        return done.stdout.strip()
+
+    def test_checkout_remote_head_reads_origin_main_and_follows_it(self):
+        """The stale-start probe against real git: a clone's origin/main
+        is the source repo's HEAD, and after the source moves and the
+        probe fetches, the probe reads the new HEAD — the movement a
+        starting watch must be able to see."""
+        source = self.base / "source"
+        source.mkdir()
+        self._git_in(source, "init", "-q", "-b", "main")
+        (source / "code.py").write_text("one\n", encoding="utf-8")
+        self._git_in(source, "add", ".")
+        self._git_in(source, "-c", "user.email=t@t", "-c", "user.name=t",
+                     "commit", "-q", "-m", "one")
+        clone = self.base / "clone"
+        subprocess.run(["git", "clone", "-q", str(source), str(clone)],
+                       capture_output=True, text=True, check=True)
+        first = watch_mod.checkout_remote_head(clone)
+        self.assertEqual(first, self._git_in(source, "rev-parse", "HEAD"))
+        (source / "code.py").write_text("two\n", encoding="utf-8")
+        self._git_in(source, "add", ".")
+        self._git_in(source, "-c", "user.email=t@t", "-c", "user.name=t",
+                     "commit", "-q", "-m", "two")
+        moved = watch_mod.checkout_remote_head(clone)
+        self.assertEqual(moved, self._git_in(source, "rev-parse", "HEAD"))
+        self.assertNotEqual(first, moved)
+
+    def test_checkout_remote_head_is_none_without_an_origin(self):
+        self._git("init", "-q")
+        (self.base / "code.py").write_text("one\n", encoding="utf-8")
+        self._git("add", ".")
+        self._git("-c", "user.email=t@t", "-c", "user.name=t",
+                  "commit", "-q", "-m", "one")
+        self.assertIsNone(watch_mod.checkout_remote_head(self.base))
+        self.assertIsNone(watch_mod.checkout_remote_head(self.base / "missing"))
+
+    def test_reexec_replays_the_same_command(self):
+        with mock.patch.object(watch_mod.os, "execv") as execv:
+            watch_mod.reexec()
+        execv.assert_called_once_with(sys.executable, [sys.executable, *sys.argv])
+
+
+class CheckoutStateTests(unittest.TestCase):
+    """Issue #1116: the currency probe, against real git fixtures.
+
+    The probe never fetches: the origin comparison is against the
+    origin/main ref the checkout itself records, so the fixtures move
+    that ref the way a fetch would — by fetching — and the probe's
+    reads are taken from local state alone."""
+
+    def setUp(self):
+        self.td = tempfile.TemporaryDirectory()
+        self.base = Path(self.td.name)
+
+    def tearDown(self):
+        self.td.cleanup()
+
+    def _git_in(self, root: Path, *args: str) -> str:
+        done = subprocess.run(["git", "-C", str(root), *args],
+                              capture_output=True, text=True, check=True)
+        return done.stdout.strip()
+
+    def _commit(self, root: Path, text: str) -> None:
+        (root / "code.py").write_text(text, encoding="utf-8")
+        self._git_in(root, "add", ".")
+        self._git_in(root, "-c", "user.email=t@t", "-c", "user.name=t",
+                     "commit", "-q", "-m", text.strip())
+
+    def _source_and_clone(self) -> tuple[Path, Path]:
+        source = self.base / "source"
+        source.mkdir()
+        self._git_in(source, "init", "-q", "-b", "main")
+        self._commit(source, "one\n")
+        clone = self.base / "clone"
+        subprocess.run(["git", "clone", "-q", str(source), str(clone)],
+                       capture_output=True, text=True, check=True)
+        return source, clone
+
+    def test_a_current_checkout_reads_current(self):
+        _source, clone = self._source_and_clone()
+        state = watch_mod.checkout_state(clone)
+        self.assertIsNotNone(state)
+        self.assertEqual(state["head"], self._git_in(clone, "rev-parse", "HEAD"))
+        self.assertEqual(state["branch"], "main")
+        self.assertFalse(state["detached"])
+        self.assertFalse(state["dirty"])
+        self.assertEqual(state["changed"], 0)
+        self.assertEqual(state["origin_main"], state["head"])
+        self.assertEqual(state["behind"], 0)
+        self.assertEqual(state["ahead"], 0)
+
+    def test_a_lagging_checkout_counts_its_lag(self):
+        source, clone = self._source_and_clone()
+        self._commit(source, "two\n")
+        self._commit(source, "three\n")
+        # The recorded ref has not moved: without a fetch the lag is
+        # honestly invisible to the probe, and the counts say so.
+        state = watch_mod.checkout_state(clone)
+        self.assertEqual(state["behind"], 0)
+        self._git_in(clone, "fetch", "-q", "origin")
+        state = watch_mod.checkout_state(clone)
+        self.assertEqual(state["behind"], 2)
+        self.assertEqual(state["ahead"], 0)
+        self.assertEqual(state["origin_main"],
+                         self._git_in(source, "rev-parse", "HEAD"))
+
+    def test_a_dirty_checkout_counts_its_changes(self):
+        _source, clone = self._source_and_clone()
+        (clone / "code.py").write_text("edited\n", encoding="utf-8")
+        (clone / "new.py").write_text("new\n", encoding="utf-8")
+        state = watch_mod.checkout_state(clone)
+        self.assertTrue(state["dirty"])
+        self.assertEqual(state["changed"], 2)
+
+    def test_a_detached_checkout_names_no_branch(self):
+        _source, clone = self._source_and_clone()
+        head = self._git_in(clone, "rev-parse", "HEAD")
+        self._git_in(clone, "checkout", "-q", head)
+        state = watch_mod.checkout_state(clone)
+        self.assertTrue(state["detached"])
+        self.assertIsNone(state["branch"])
+        self.assertEqual(state["head"], head)
+
+    def test_a_checkout_without_origin_cannot_compare(self):
+        repo = self.base / "lonely"
+        repo.mkdir()
+        self._git_in(repo, "init", "-q", "-b", "main")
+        self._commit(repo, "one\n")
+        state = watch_mod.checkout_state(repo)
+        self.assertIsNotNone(state)
+        self.assertIsNone(state["origin_main"])
+        self.assertIsNone(state["behind"])
+        self.assertIsNone(state["ahead"])
+
+    def test_no_checkout_is_honest_ignorance(self):
+        self.assertIsNone(watch_mod.checkout_state(self.base))
+        self.assertIsNone(watch_mod.checkout_state(self.base / "missing"))
+
+
+class GuardTests(unittest.TestCase):
+    """The yield guard's safety rule, without a whole case around it."""
+
+    def setUp(self):
+        self.td = tempfile.TemporaryDirectory()
+        made = fixtures.build(Path(self.td.name) / "fx")
+        self.fake = WatchFakeComfy(made["mesh"])
+        self.tracked = watch_mod.TrackedClient(self.fake)
+        self.guard = watch_mod.YieldGuard(self.tracked, clock=FakeClock())
+
+    def tearDown(self):
+        self.td.cleanup()
+
+    def test_never_fires_while_a_foreign_prompt_is_running(self):
+        own = self.tracked.queue({})
+        self.fake.running_own = None  # ours is only pending, theirs is running
+        self.fake.foreign_pending = []
+        self.guard.begin_case()
+        # Model a foreign prompt in the running slot directly.
+        self.fake.running_own = None
+        orig = self.fake.queue_ids
+        self.fake.queue_ids = lambda: (["foreign-9"], [own])
+        try:
+            self.assertFalse(self.guard.cancelled())
+        finally:
+            self.fake.queue_ids = orig
+
+    def test_fires_when_our_prompt_runs_and_foreign_waits(self):
+        own = self.tracked.queue({})
+        self.fake.foreign_pending = ["foreign-1"]
+        self.guard.begin_case()
+        self.assertTrue(self.guard.cancelled())
+        self.assertEqual(self.fake.running_own, own)
+
+
+class LockTests(unittest.TestCase):
+    def setUp(self):
+        self.td = tempfile.TemporaryDirectory()
+        self.path = Path(self.td.name) / "smoke-watch.lock"
+
+    def tearDown(self):
+        self.td.cleanup()
+
+    def test_second_watch_refused_while_holder_lives(self):
+        first = watch_mod.WatchLock(self.path)
+        self.assertIsNone(first.acquire())
+        second = watch_mod.WatchLock(self.path)
+        refusal = second.acquire()
+        self.assertIsNotNone(refusal)
+        self.assertIn("already running", refusal)
+        first.release()
+        self.assertFalse(self.path.exists())
+        self.assertIsNone(second.acquire())  # and after release it can start
+        second.release()
+
+    def test_lock_creates_a_missing_folder(self):
+        """A fresh machine may not have the ledger's folder yet; acquiring
+        the lock (often the watch's first act there) must create it."""
+        deep = Path(self.td.name) / "not" / "there" / "smoke-watch.lock"
+        lock = watch_mod.WatchLock(deep)
+        self.assertIsNone(lock.acquire())
+        self.assertTrue(deep.is_file())
+        lock.release()
+
+    def test_stale_lock_is_taken_over(self):
+        import subprocess
+        import sys
+
+        proc = subprocess.Popen([sys.executable, "-c", "pass"])
+        proc.wait()
+        self.path.write_text(json.dumps({"pid": proc.pid, "started": "earlier"}), encoding="utf-8")
+        lock = watch_mod.WatchLock(self.path)
+        self.assertIsNone(lock.acquire())
+        lock.release()
+
+    def test_activity_is_recorded_in_the_lock(self):
+        """The holder's activity rides in its own lock — what it is doing
+        now, beside the pid and the start it began with — so a reader of
+        the lock (the studio's Smoke page) can name the watch's present
+        work instead of guessing from the ledger."""
+        lock = watch_mod.WatchLock(self.path)
+        self.assertIsNone(lock.acquire())
+        lock.note_activity({"kind": "running", "case": "workflow:qwen-int8",
+                            "label": "Qwen image, int8",
+                            "since": "2026-12-08T10:00:00-06:00"})
+        doc = json.loads(self.path.read_text(encoding="utf-8"))
+        self.assertEqual(doc["pid"], os.getpid())
+        self.assertIn("started", doc)
+        self.assertEqual(doc["activity"]["kind"], "running")
+        self.assertEqual(doc["activity"]["case"], "workflow:qwen-int8")
+        lock.note_activity({"kind": "waiting", "since": "2026-12-08T10:05:00-06:00"})
+        doc = json.loads(self.path.read_text(encoding="utf-8"))
+        self.assertEqual(doc["activity"],
+                         {"kind": "waiting", "since": "2026-12-08T10:05:00-06:00"})
+        lock.release()
+
+    def test_code_is_recorded_in_the_lock(self):
+        """The holder's code stamp rides in its lock beside the pid and
+        the activity (issue #833), and status() hands it to the lock's
+        readers — the Smoke page names the watch's code beside its own
+        figures, so two surfaces on different code stop presenting as
+        one contradiction with no visible cause."""
+        ledger = Path(self.td.name) / "smoke.json"
+        lock = watch_mod.WatchLock(self.path)
+        self.assertIsNone(lock.acquire())
+        lock.note_code("e" * 40)
+        doc = json.loads(self.path.read_text(encoding="utf-8"))
+        self.assertEqual(doc["code"], "e" * 40)
+        self.assertEqual(doc["pid"], os.getpid())
+        self.assertIn("started", doc)
+        # Recording activity afterwards keeps the code, and vice versa.
+        lock.note_activity({"kind": "waiting", "since": "2026-12-08T10:05:00-06:00"})
+        doc = json.loads(self.path.read_text(encoding="utf-8"))
+        self.assertEqual(doc["code"], "e" * 40)
+        self.assertEqual(doc["activity"]["kind"], "waiting")
+        self.assertEqual(watch_mod.status(ledger)["code"], "e" * 40)
+        lock.release()
+
+    def test_code_from_a_non_holder_writes_nothing(self):
+        lock = watch_mod.WatchLock(self.path)
+        lock.note_code("e" * 40)
+        self.assertFalse(self.path.exists())
+
+    def test_activity_from_a_non_holder_writes_nothing(self):
+        """Only the holder records: a lock this process never acquired is
+        not written, and no file appears."""
+        lock = watch_mod.WatchLock(self.path)
+        lock.note_activity({"kind": "waiting", "since": "2026-12-08T10:05:00-06:00"})
+        self.assertFalse(self.path.exists())
+
+    def test_status_reads_the_live_watch(self):
+        ledger = Path(self.td.name) / "smoke.json"
+        self.assertIsNone(watch_mod.status(ledger))  # no lock at all
+        lock = watch_mod.WatchLock(self.path)
+        self.assertIsNone(lock.acquire())
+        lock.note_activity({"kind": "waiting", "since": "2026-12-08T10:05:00-06:00"})
+        doc = watch_mod.status(ledger)
+        self.assertIsNotNone(doc)
+        self.assertEqual(doc["activity"]["kind"], "waiting")
+        lock.release()
+        self.assertIsNone(watch_mod.status(ledger))  # released: no watch
+
+    def test_status_of_a_dead_holder_is_no_watch(self):
+        """A stale lock's activity is not a live watch's work: a holder
+        whose pid is gone reads as no watch, however fresh its record
+        claims to be."""
+        proc = subprocess.Popen([sys.executable, "-c", "pass"])
+        proc.wait()
+        self.path.write_text(json.dumps(
+            {"pid": proc.pid, "started": "earlier",
+             "activity": {"kind": "running", "case": "workflow:qwen-int8",
+                          "label": "Qwen image, int8", "since": "earlier"}}),
+            encoding="utf-8")
+        self.assertIsNone(watch_mod.status(Path(self.td.name) / "smoke.json"))
+
+
+class ReviewTests(unittest.TestCase):
+    """The VL review follow-up, offline: the template assembled with and
+    without its reference section, the reply parsing (clean, messy,
+    unparseable), the owed-ness rules, and whole review phases against a
+    fake asker — a No flags the entry under the review's own name, an
+    all-Yes does not, and a re-run makes the review owed again."""
+
+    ALL_YES = "1. Yes\n2. Yes\n3. Yes"
+    ONE_NO = ("1. Yes\n2. No\n3. Yes\n"
+              "The circle is still blue — the requested change was not made, "
+              "and the edges are smeared.")
+
+    def setUp(self):
+        self.td = tempfile.TemporaryDirectory()
+        self.base = Path(self.td.name)
+        self.made = fixtures.build(self.base / "fx")
+        self.fake = FakeComfy(self.made["mesh"])
+        self.ledger_file = self.base / "smoke.json"
+        self.notes_file = self.base / "smoke-notes.json"
+        self.cases = {c.id: c for c in cases_mod.derive_cases()}
+
+    def tearDown(self):
+        self.td.cleanup()
+
+    # -- a kept run on the ledger, in the runner's own shape
+    def _record(self, case_id: str, *, verdict: str = "pass", request="default",
+                artifacts="image", inputs=None, fingerprint=None) -> dict:
+        case = self.cases[case_id]
+        entry = {"at": "2026-12-07T10:00:00+00:00", "machine": "testbox", "by": None,
+                 "verdict": verdict, "fingerprint": fingerprint or case.fingerprint,
+                 "problems": [], "measurements": {}, "notProven": [],
+                 "profile": "profile-16gb", "vram_mib": None, "seconds": 1.0,
+                 "request": ({"prompt": cases_mod.STILL_PROMPT, "negative": None,
+                              "seed": cases_mod.SEED, "size": [512, 512],
+                              "workflow": "fake", "settings": {}, "models": []}
+                             if request == "default" else request),
+                 "artifacts": [], "fail_artifacts": [], "fail_at": None, "fail_request": None}
+        if artifacts == "image":
+            kept = self.base / "smoke-artifacts" / artifacts_mod.case_key(case_id) / "latest"
+            kept.mkdir(parents=True, exist_ok=True)
+            _checker(kept / "out.png", size=(128, 128))
+            entry["artifacts"] = [{"name": "out.png", "kind": "image", "slot": "latest",
+                                   "path": f"smoke-artifacts/{artifacts_mod.case_key(case_id)}/latest/out.png"}]
+        elif artifacts in ("mesh", "video", "sound"):
+            kept = self.base / "smoke-artifacts" / artifacts_mod.case_key(case_id) / "latest"
+            kept.mkdir(parents=True, exist_ok=True)
+            name, kind = {"mesh": ("out.glb", "mesh"), "video": ("out.mp4", "video"),
+                          "sound": ("out.wav", "sound")}[artifacts]
+            if artifacts == "mesh":
+                (kept / name).write_bytes(self.made["mesh"].read_bytes())
+            elif artifacts == "sound":
+                _tone_wav(kept / name)
+            else:  # a video's bytes: owed-ness reads only the reference
+                (kept / name).write_bytes(b"\x00" * 2048)
+            entry["artifacts"] = [{"name": name, "kind": kind, "slot": "latest",
+                                   "path": f"smoke-artifacts/{artifacts_mod.case_key(case_id)}/latest/{name}"}]
+        if inputs is not None:
+            entry["inputs"] = inputs
+        ledger_mod.record(case_id, entry, self.ledger_file)
+        return entry
+
+    def _reviews(self, *case_ids, ask):
+        picked = [self.cases[i] for i in case_ids]
+        return review_mod.run_reviews(picked, client=object(), ledger_file=self.ledger_file,
+                                      notes_file=self.notes_file, progress=lambda s: None,
+                                      scratch_base=self.base / "run", ask=ask)
+
+    # -- the template
+    def test_template_without_references(self):
+        case = self.cases["workflow:qwen-int8"]
+        entry = self._record(case.id)
+        text = review_mod.assemble_prompt(case, entry, [], result_count=1)
+        self.assertIn(case.scenario, text)
+        self.assertIn(cases_mod.STILL_PROMPT, text)
+        self.assertNotIn("additional attached media", text)
+        # Vira's template words stand; the reply contract (#559) closes
+        # the prompt: the labelled final answer first, a short
+        # defect-first explanation per No, no restating, /no_think.
+        self.assertIn("include an explaination of why you answered No.", text)
+        self.assertIn("Final Answer: <Yes or No>, <Yes or No>, <Yes or No>", text)
+        self.assertIn("Do not restate the scenario, the prompt, or the questions", text)
+        self.assertTrue(text.endswith("/no_think"))
+
+    def test_template_with_references(self):
+        case = self.cases["workflow:qwen-int8-edit"]
+        entry = self._record(case.id)
+        text = review_mod.assemble_prompt(case, entry, [(Path("card.png"), "the test card.")],
+                                          result_count=1)
+        self.assertIn("The additional attached media is what was sent to the model for reference:\n"
+                      "Attachment 2: the test card. (a reference, not a result)", text)
+
+    def test_template_names_a_promptless_run_plainly(self):
+        case = self.cases["workflow:scunet-denoise"]
+        entry = self._record(case.id, request={"prompt": None, "workflow": "scunet-denoise"})
+        text = review_mod.assemble_prompt(case, entry, [], result_count=1)
+        self.assertIn(review_mod.NO_PROMPT, text)
+
+    # -- the reply parsing
+    def test_parse_clean_numbered(self):
+        answers, explanation = review_mod.parse_reply(self.ALL_YES)
+        self.assertEqual(answers, {"performed": True, "looks_correct": True, "clear": True})
+        self.assertEqual(explanation, "")
+
+    def test_parse_no_with_explanation(self):
+        answers, explanation = review_mod.parse_reply(self.ONE_NO)
+        self.assertEqual(answers, {"performed": True, "looks_correct": False, "clear": True})
+        self.assertIn("circle is still blue", explanation)
+
+    def test_parse_messy_prose(self):
+        answers, explanation = review_mod.parse_reply(
+            "Looking at the picture: yes, the edit was attempted. Yes, it resembles "
+            "the card. No — the circle stayed blue and the triangle melted.")
+        self.assertEqual(answers, {"performed": True, "looks_correct": True, "clear": False})
+        self.assertIn("circle stayed blue", explanation)
+
+    def test_parse_unparseable(self):
+        answers, _ = review_mod.parse_reply("I cannot determine this from the image.")
+        self.assertIsNone(answers)
+        answers, _ = review_mod.parse_reply("Yes. Yes.")
+        self.assertIsNone(answers)
+        answers, _ = review_mod.parse_reply("")
+        self.assertIsNone(answers)
+
+    # The recorded explanation of the FLUX 3 edit case's review (issue
+    # #254), recovered verbatim from the laptop's smoke ledger: the
+    # tail of a reply whose parsed answers recorded No, No, Yes while
+    # the reply itself states Yes to every question it reaches and
+    # concludes with its final answer. Parsed whole, the final answer
+    # is the verdict.
+    FLUX3_TAIL = ("2. Does the result look correct? — Yes.\n"
+                  "3. Is the image clear of any generation errors and evidence of model failures? — Yes.\n"
+                  "\n"
+                  "The result image is a clean, clear redraw of the reference card with only the "
+                  "requested change: the blue circle is now yellow. All other elements are "
+                  "identical. There are no generation errors or model failures visible.\n"
+                  "\n"
+                  "Final Answer: Yes, Yes, Yes.")
+
+    def test_parse_final_answer_overrides_deliberation(self):
+        # The deliberation's own words, read in order, give No, Yes, No;
+        # the reply's stated final answer gives Yes three times, and
+        # the stated answer is the one recorded.
+        answers, _ = review_mod.parse_reply(
+            "No, the circle is not blue any more — wait, let me look again. "
+            "Yes, the requested change was made. No smearing or melting anywhere.\n\n"
+            "Final Answer: Yes, Yes, Yes")
+        self.assertEqual(answers, {"performed": True, "looks_correct": True, "clear": True})
+
+    def test_parse_recovered_flux3_tail(self):
+        answers, explanation = review_mod.parse_reply(self.FLUX3_TAIL)
+        self.assertEqual(answers, {"performed": True, "looks_correct": True, "clear": True})
+        # The stored explanation shrinks to nothing (#559): the tail's
+        # prose sits before the Final Answer label — deliberation, not
+        # a No's reasons — and an all-Yes reply needs no explanation.
+        # Before the contract, the whole recitation was stored.
+        self.assertEqual(explanation, "")
+
+    # A recorded-style reply in the NEW shape the reply contract asks
+    # for (#559): the labelled final answer, then one short
+    # defect-first explanation for the No — defect, where it appears,
+    # what was expected.
+    NEW_SHAPE_NO = ("Final Answer: Yes, No, Yes\n"
+                    "Panel 1: the circle is still blue; the edit was asked to make it yellow.")
+
+    def test_parse_new_shape_stores_only_the_defect_explanation(self):
+        answers, explanation = review_mod.parse_reply(self.NEW_SHAPE_NO)
+        self.assertEqual(answers, {"performed": True, "looks_correct": False, "clear": True})
+        self.assertEqual(explanation,
+                         "Panel 1: the circle is still blue; the edit was asked to make it yellow.")
+
+    def test_parse_new_shape_ignores_deliberation_before_the_label(self):
+        # Even when a reply deliberates before its label despite the
+        # contract, the stored explanation is only what follows the
+        # answers — the recitation no longer reaches the record.
+        answers, explanation = review_mod.parse_reply(
+            "The scenario asked for the circle to become yellow. The prompt sent "
+            "to the model said to change the blue circle to yellow. Looking at "
+            "panel 1 again: is the circle yellow? No, it is not.\n\n" + self.NEW_SHAPE_NO)
+        self.assertEqual(answers, {"performed": True, "looks_correct": False, "clear": True})
+        self.assertNotIn("scenario asked", explanation)
+        self.assertIn("circle is still blue", explanation)
+
+    def test_parse_final_answer_variants(self):
+        for text in ("final answer: yes, no, yes",
+                     "**Final Answer:** Yes, No, Yes",
+                     "Final Answers — Yes / No / Yes",
+                     "Final Answer: 1. Yes 2. No 3. Yes",
+                     "Final Answer:\nYes, No, Yes",
+                     "Final Answer:\n1. Yes\n2. No\n3. Yes"):
+            answers, _ = review_mod.parse_reply(text)
+            self.assertEqual(answers, {"performed": True, "looks_correct": False, "clear": True}, text)
+
+    def test_parse_final_answer_no_keeps_the_prose_as_its_explanation(self):
+        answers, explanation = review_mod.parse_reply(
+            "The circle is still blue, so the requested change did not happen.\n\n"
+            "Final Answer: No, No, Yes")
+        self.assertEqual(answers, {"performed": False, "looks_correct": False, "clear": True})
+        self.assertIn("circle is still blue", explanation)
+
+    def test_parse_unreadable_final_answer_is_not_a_prose_guess(self):
+        # A labelled final answer that does not carry three answers is
+        # a failure to judge — even when the prose before it holds
+        # three Yes/No words a scan could have harvested.
+        answers, _ = review_mod.parse_reply(
+            "Yes, the change was attempted. Yes, it resembles the card. "
+            "No errors are visible.\n\nFinal Answer: Yes, Yes")
+        self.assertIsNone(answers)
+        answers, _ = review_mod.parse_reply("It went fine.\n\nFinal Answer: see above.")
+        self.assertIsNone(answers)
+
+    # -- the contact sheet
+    def test_sheet_composes_numbered_panels(self):
+        panels = []
+        for i, colour in enumerate([(200, 40, 40), (40, 200, 40), (40, 40, 200)]):
+            p = self.base / f"panel{i}.png"
+            Image.new("RGBA" if i == 1 else "RGB", (100, 80), colour + ((128,) if i == 1 else ())).save(p)
+            panels.append(p)
+        out = review_mod.build_sheet(panels, self.base / "sheet.png",
+                                     captions=["RESULT", "REFERENCE — the test card", "REFERENCE — the mask"])
+        with Image.open(out) as im:
+            self.assertEqual(im.mode, "RGB")
+            # 2x2 cells of 512, each with its 40px caption band
+            self.assertEqual(im.size, (1024, 1104))
+
+    # -- owed-ness
+    def test_review_owed_matrix(self):
+        case = self.cases["workflow:qwen-int8"]
+        doc = ledger_mod.load(self.ledger_file)
+        self.assertFalse(review_mod.review_owed(case, doc))  # never ran
+        entry = self._record(case.id)
+        doc = ledger_mod.load(self.ledger_file)
+        self.assertTrue(review_mod.review_owed(case, doc))
+        review_mod.record_review(case.id, {"at": "2026-12-07T10:05:00+00:00",
+                                           "fingerprint": entry["fingerprint"],
+                                           "workflow": "qwen3-vl-int8", "model": "qwen3-vl-int8.gguf",
+                                           "outcome": "pass",
+                                           "answers": {"performed": True, "looks_correct": True, "clear": True},
+                                           "explanation": ""}, self.ledger_file)
+        doc = ledger_mod.load(self.ledger_file)
+        self.assertFalse(review_mod.review_owed(case, doc))  # this run is reviewed
+
+    def test_review_owed_refusals(self):
+        still = self.cases["workflow:qwen-int8"]
+        self._record(still.id, fingerprint="someone-elses-run")
+        self.assertFalse(review_mod.review_owed(still, ledger_mod.load(self.ledger_file)))
+        self._record(still.id, verdict="blocked")
+        self.assertFalse(review_mod.review_owed(still, ledger_mod.load(self.ledger_file)))
+        self._record(still.id, request=None)
+        self.assertFalse(review_mod.review_owed(still, ledger_mod.load(self.ledger_file)))
+        # A media case that kept the wrong kind of result — a picture
+        # where its judge produced a mesh — has nothing to show.
+        mesh = self.cases["workflow:hunyuan-2.0-mv"]
+        self._record(mesh.id, artifacts="image")
+        self.assertFalse(review_mod.review_owed(mesh, ledger_mod.load(self.ledger_file)))
+        # A programmatic picture operation is judged exactly by its own
+        # checker; it is not a generation result and is never owed one.
+        imgop = self.cases["action:palette-snap"]
+        self.assertNotEqual(imgop.judge, "picture")
+        self._record(imgop.id)
+        self.assertFalse(review_mod.review_owed(imgop, ledger_mod.load(self.ledger_file)))
+
+    def test_review_owed_includes_denoise(self):
+        """The denoise case's output is a model workflow's picture, so a
+        fresh judged run of it is owed the VL review like the other
+        picture workflows — the review machinery already carries its
+        scenario and its no-prompt wording (see the template tests)."""
+        case = self.cases["workflow:scunet-denoise"]
+        self.assertEqual(case.judge, "denoise")
+        self.assertIn("denoise", review_mod.REVIEWABLE_JUDGES)
+        self.assertTrue(case.scenario)
+        self._record(case.id, request={"prompt": None, "workflow": "scunet-denoise"})
+        self.assertTrue(review_mod.review_owed(case, ledger_mod.load(self.ledger_file)))
+
+    def test_review_owed_includes_inpaint_and_wangmask(self):
+        """Issue #1070: the masked workflow cases' checkers prove the
+        mask was honoured and the materials landed, and they name what
+        they do not prove. A fresh judged run is owed the VL review of
+        that half, and coverage reads the same set, so the gap is
+        visible as a review still owed."""
+        from depthdriver.smoke import coverage as coverage_mod
+
+        inpaint = self.cases["workflow:proportion-fix"]
+        self.assertEqual(inpaint.judge, "inpaint")
+        self.assertIn("inpaint", review_mod.REVIEWABLE_JUDGES)
+        self.assertIn("plain green", inpaint.scenario)
+        self._record(inpaint.id)
+        doc = ledger_mod.load(self.ledger_file)
+        self.assertTrue(review_mod.review_owed(inpaint, doc))
+        self.assertEqual(coverage_mod.review_state(inpaint, doc), "awaiting")
+        wang = self.cases["workflow:wang-masked-edit"]
+        self.assertEqual(wang.judge, "wangmask")
+        self.assertIn("wangmask", review_mod.REVIEWABLE_JUDGES)
+        self.assertIn("soft, gradual join", wang.scenario)
+        self._record(wang.id)
+        doc = ledger_mod.load(self.ledger_file)
+        self.assertTrue(review_mod.review_owed(wang, doc))
+        self.assertEqual(coverage_mod.review_state(wang, doc), "awaiting")
+
+    # -- the media judges: meshes, video and audio are owed, and are
+    # reviewed through the pictures the review step makes of them
+    def test_review_owed_includes_the_media_judges(self):
+        """A mesh, video or audio case whose freshest run is judged and
+        kept its result is owed the VL review like a picture case —
+        the review sees the result through the pictures the media module makes
+        of it. The video and audio machine verdicts are `unjudged`,
+        which is a judged word: the case ran, and its result is
+        exactly what the review exists to look at."""
+        mesh = self.cases["workflow:hunyuan-2.0-mv"]
+        self.assertEqual(mesh.judge, "mesh")
+        self.assertTrue(mesh.scenario)
+        self._record(mesh.id, artifacts="mesh")
+        self.assertTrue(review_mod.review_owed(mesh, ledger_mod.load(self.ledger_file)))
+        video = self.cases["workflow:wan2.2-ti2v-5b"]
+        self.assertEqual(video.judge, "video")
+        self._record(video.id, verdict="unjudged", artifacts="video")
+        self.assertTrue(review_mod.review_owed(video, ledger_mod.load(self.ledger_file)))
+        audio = self.cases["workflow:stable-audio-3"]
+        self.assertEqual(audio.judge, "audio")
+        self._record(audio.id, verdict="unjudged", artifacts="sound")
+        self.assertTrue(review_mod.review_owed(audio, ledger_mod.load(self.ledger_file)))
+        for judge in ("mesh", "video", "audio"):
+            self.assertIn(judge, review_mod.REVIEWABLE_JUDGES)
+
+    def test_mesh_review_asks_over_clay_renders(self):
+        case = self.cases["workflow:hunyuan-2.0-mv"]
+        self._record(case.id, artifacts="mesh")
+        seen = {}
+
+        def ask(picture, prompt):
+            seen["picture"], seen["prompt"] = picture, prompt
+            seen["sheet_exists"] = Path(picture).is_file()
+            return self.ALL_YES
+
+        outcome = self._reviews(case.id, ask=ask)
+        self.assertEqual(outcome["results"][0]["outcome"], "pass")
+        # the four clay views went up as one numbered sheet, captioned
+        # as what they are, under the mesh scenario's words
+        self.assertTrue(seen["sheet_exists"])
+        self.assertTrue(seen["picture"].name.endswith("-sheet.png"))
+        self.assertIn("plain grey clay", seen["prompt"])
+        entry = ledger_mod.load(self.ledger_file)["cases"][case.id]
+        self.assertEqual(entry["review"]["outcome"], "pass")
+
+    def test_mesh_review_no_without_a_checkable_claim_does_not_flag(self):
+        # Since #799 a mesh No raises suspicions, not a flag: this
+        # reply's explanation names no defect a geometry check can
+        # settle (it is a picture edit's complaint, about a circle and
+        # smeared edges), so the fail records, the suspicion stands
+        # unverified on the review record, and no note is written.
+        # (Before corroboration, a mesh No flagged exactly like a
+        # picture No — the unmediated step #791 located as the disease.
+        # The corroborated-flag and structural-flag paths are covered
+        # in tests/unit/test_mesh_review.py.)
+        case = self.cases["workflow:hunyuan-2.0-mv"]
+        self._record(case.id, artifacts="mesh")
+        outcome = self._reviews(case.id, ask=lambda p, t: self.ONE_NO)
+        self.assertEqual(outcome["results"][0]["outcome"], "fail")
+        self.assertFalse(outcome["results"][0]["flagged"])
+        self.assertEqual(notes_mod.for_case(notes_mod.load(self.notes_file), case.id), [])
+        entry = ledger_mod.load(self.ledger_file)["cases"][case.id]
+        block = entry["review"]["corroboration"]
+        self.assertEqual(block["state"], "unverified")
+        self.assertFalse(block["flag_written"])
+
+    # The opening of the hunyuan-2.1 mesh review's recorded reply
+    # (issue #709), trimmed: all three questions answered, in prose
+    # sentences, with no Final Answer statement — the shape that
+    # recorded as "couldn't judge" on a run the model had plainly
+    # judged. The parser still refuses it (no guessing from prose,
+    # issue #559); the review step's answer is to ask once more.
+    ESSAY_NO = ("No, the test did not successfully perform the requested work.\n\n"
+                "The result does not look correct, and the image contains generation "
+                "errors and evidence of model failures.\n\n"
+                "Explanation:\n\n"
+                "1. The model failed to generate a coherent, single 3D body. Instead, "
+                "it produced four separate, disconnected views that are not part of a "
+                "single, unified mesh.")
+
+    def test_parse_essay_answers_stay_unread(self):
+        answers, _ = review_mod.parse_reply(self.ESSAY_NO)
+        self.assertIsNone(answers)
+
+    def test_unreadable_reply_is_asked_once_more(self):
+        case = self.cases["workflow:hunyuan-2.0-mv"]
+        self._record(case.id, artifacts="mesh")
+        seen = []
+
+        def ask(picture, prompt):
+            seen.append(prompt)
+            return self.ESSAY_NO if len(seen) == 1 else self.ALL_YES
+
+        outcome = self._reviews(case.id, ask=ask)
+        self.assertEqual(outcome["results"][0]["outcome"], "pass")
+        self.assertEqual(len(seen), 2)
+        # the second ask is the same review, with the note that the
+        # first reply could not be read, carried before /no_think
+        self.assertIn("could not be read", seen[1])
+        self.assertIn("Final Answer", seen[1])
+        self.assertTrue(seen[1].endswith("/no_think"))
+        entry = ledger_mod.load(self.ledger_file)["cases"][case.id]
+        self.assertEqual(entry["review"]["outcome"], "pass")
+        self.assertEqual(entry["review"]["asks"], 2)
+
+    def test_a_second_unreadable_reply_records_unparseable(self):
+        case = self.cases["workflow:hunyuan-2.0-mv"]
+        self._record(case.id, artifacts="mesh")
+        seen = []
+
+        def ask(picture, prompt):
+            seen.append(prompt)
+            return self.ESSAY_NO
+
+        outcome = self._reviews(case.id, ask=ask)
+        self.assertEqual(outcome["results"][0]["outcome"], "unparseable")
+        self.assertEqual(len(seen), 2)
+        entry = ledger_mod.load(self.ledger_file)["cases"][case.id]
+        self.assertEqual(entry["review"]["asks"], 2)
+
+    # The recorded no-verdict replies of issue #810, recovered verbatim
+    # from the laptop's smoke ledger (the unparseable review records of
+    # 2026-12-08, kept in the live ledger and the #709 proof copy; the
+    # hunyuan-2.1 reply is trimmed — opening and loop tail — the way
+    # ESSAY_NO above is trimmed). Every one judged substantively — an
+    # all-No verdict with real defect descriptions — and every one
+    # ignored the reply contract's form entirely: no Final Answer
+    # statement, no answer-shaped lines, the overall No stated as a
+    # prose sentence. That is model reply-shape drift, not a parser
+    # near-miss: the parser accepts every shape the contract names
+    # (test_parse_final_answer_variants) and prose whose lines answer
+    # (test_parse_messy_prose); these replies use none of them. The
+    # sentence-form overall No is deliberately not taken at face value
+    # either — a sentence opening on "No" is ambiguous in a reviewer's
+    # mouth ("No errors are visible" is a pass sentiment), and the
+    # bare-No exception is reserved for the bare word. The treatment
+    # for drift is the one #709 built: ask once more. These fixtures
+    # pin the classification — the recorded replies stay unread by the
+    # parser, and the review step's answer stays the re-ask.
+    RECORDED_NO_VERDICT = {
+        "workflow:hunyuan-2.0-mv-turbo": """No, the test did not successfully perform the requested work.
+
+The result does not look correct, and there is clear evidence of generation errors and model failures.
+
+Here is why:
+
+1.  **The results are not coherent 3D bodies.** The 3D models shown in panels 1, 2, 3, and 4 are not solid, coherent representations of a single, unified body. They appear to be separate, disconnected parts or malformed geometry. For example, the "left view" (panel 2) shows a torso that is unnaturally thin and elongated, with legs that are not connected to the torso in a natural way. The "back view" (panel 3) has a torso that is too wide and a head that is misaligned. The "top view" (panel 4) shows a torso that is not centered and has an unnatural, asymmetrical shape.
+
+2.  **The results do not match the reference views.** The 3D models are clearly incorrect in their proportions and structure compared to the reference images (5, 6, 7, 8). The reference images show a simple, stylized figure with a consistent, clean silhouette. The 3D results fail to capture this simplicity and consistency. For instance, the reference front view (5) shows a figure with a square torso and straight legs, while the result (1) has a more complex, blocky torso and legs that appear to be misaligned.
+
+3.  **The results contain generation errors.** The 3D models show signs of model failure, such as collapsed geometry, paper-thin surfaces, and missing parts. The "left view" (2) has a torso that appears to be melting or collapsing, and the "back view" (3) has a torso that is too wide and a head that is misaligned. The "top view" (4) shows a torso that is not centered and has an unnatural, asymmetrical shape.
+
+In summary, the test did not successfully perform the requested work because the 3D results are not coherent, do not match the reference views, and contain generation errors.""",
+        "workflow:pixal3d-mv": """No, the test did not successfully perform the requested work.
+
+The results (1-4) are not coherent 3D bodies. They are flat, 2D silhouettes or wireframe-like representations, not solid 3D meshes as requested. The “mesh” in the results is not a volumetric, solid object but rather a flat projection or a wireframe outline. The prompt specifically asked for a “three-dimensional body” with “no collapsed, melted or paper-thin geometry,” which these results fail to achieve.
+
+The results do not match the reference views (5-8) in terms of form or perspective. For example:
+- Result 1 (front) is a flat silhouette with arms extended, while Reference 5 (front) shows a more compact, upright figure with one arm extended.
+- Result 2 (left) is a flat silhouette with legs spread, while Reference 6 (left) shows a more upright, narrow figure.
+- Result 3 (back) is a flat silhouette with arms extended, while Reference 7 (back) shows a more compact, upright figure.
+- Result 4 (top) is a flat, wireframe-like representation, while Reference 5-8 are solid, 2D silhouettes.
+
+The results are not clear of generation errors. They are not solid 3D bodies, but rather flat, 2D representations. The prompt specifically asked for a “three-dimensional body,” which these results do not fulfill.
+
+In summary, the results are not coherent 3D bodies, do not match the reference views, and are not solid 3D meshes as requested. Therefore, the test did not successfully perform the requested work.""",
+        "action:smooth@boss/model": """No, the test did not successfully perform the requested work.
+
+The result does not look correct, and the image contains generation errors and evidence of model failures.
+
+Explanation:
+
+The prompt specifically requested a “smooth action” — a process that should have taken the existing 3D body and smoothed it while preserving its form and proportions. The results, however, show that the smoothing was not applied correctly. Instead of a clean, even shape, the model has distorted the original mesh significantly.
+
+- In the front view (1), the torso and limbs appear unnaturally elongated and misshapen, with the arms and legs looking stretched and the overall silhouette distorted.
+- In the left view (2), the body is compressed and the proportions are off, with the head and upper torso appearing to collapse inward.
+- In the back view (3), the back is severely warped, with the spine and shoulder blades appearing to melt or collapse into the torso.
+- In the top view (4), the entire body is flattened and distorted, with the limbs appearing to merge and the head being crushed.
+
+These are clear signs of model failure — the smoothing process did not preserve the original shape but instead caused deformation, pinching, and collapse. The result is not a “cleaner, more even shape” as requested, but rather a distorted, melted version of the original mesh. The prompt asked for a “clean readable silhouette” and “consistent lighting,” which are also compromised by the severe distortions.
+
+Therefore, the test failed to perform the requested work, the result is incorrect, and the image contains clear generation errors.""",
+    }
+    RECORDED_LOOP_NO_VERDICT = """No, the test did not successfully perform the requested work.
+
+The result does not look correct, and the image contains generation errors and evidence of model failures.
+
+Explanation:
+
+1.  The model failed to generate a coherent, single 3D body. Instead, it produced four separate, disconnected views (front, left, back, top) that are not part of a single, unified mesh. The prompt asked for a 3D body, and the results show four distinct renderings, not a single 3D model.
+
+2.  The model misinterpreted the reference image. The reference (image 5) shows a simple, flat, 2D silhouette of a person with one arm extended. The model's output (images 1-4) is a 3D model, but it does not match the reference. The reference shows a person with one arm extended to the side, while the model's front view (image 1) shows the arm extended to the side, but the back view (image 3) shows the arm extended to the side as well, which is inconsistent with the refer
+
+[…the reply loops from here, repeating one sentence for tens of thousands of characters; its recorded tail reads:]
+
+… 3D body with the correct proportions and shape. The model also failed to generate a 3D body with the correct proportions and shape. The model also failed to generate a 3D body with the correct proportions and shape. The model also failed to generate a 3D body with the correct proportions and shape. The model also failed to generate a 3D body with the correct proportions and shape. The model also failed to generate a"""
+
+    def test_recorded_no_verdict_replies_stay_unread(self):
+        for case_id, reply in self.RECORDED_NO_VERDICT.items():
+            answers, _ = review_mod.parse_reply(reply)
+            self.assertIsNone(answers, case_id)
+            self.assertIsNone(review_mod.summary_verdict(reply), case_id)
+        answers, _ = review_mod.parse_reply(self.RECORDED_LOOP_NO_VERDICT)
+        self.assertIsNone(answers)
+        self.assertIsNone(review_mod.summary_verdict(self.RECORDED_LOOP_NO_VERDICT))
+
+    def test_a_recorded_no_verdict_reply_is_asked_once_more(self):
+        # The case's own recorded drift reply, answered by an in-form
+        # second reply: the review judges, and the record shows both
+        # asks — the #709 treatment applied to #810's evidence.
+        case = self.cases["workflow:hunyuan-2.0-mv-turbo"]
+        self._record(case.id, artifacts="mesh")
+        seen = []
+
+        def ask(picture, prompt):
+            seen.append(prompt)
+            return (self.RECORDED_NO_VERDICT["workflow:hunyuan-2.0-mv-turbo"]
+                    if len(seen) == 1 else self.ALL_YES)
+
+        outcome = self._reviews(case.id, ask=ask)
+        self.assertEqual(outcome["results"][0]["outcome"], "pass")
+        self.assertEqual(len(seen), 2)
+        entry = ledger_mod.load(self.ledger_file)["cases"][case.id]
+        self.assertEqual(entry["review"]["asks"], 2)
+
+    def test_a_bare_overall_no_is_not_asked_again(self):
+        # The bare-No exception stands on the first reply: it is a
+        # failed review on its face, and the retry is only for a
+        # reply that stated nothing readable at all.
+        case = self.cases["workflow:hunyuan-2.0-mv"]
+        self._record(case.id, artifacts="mesh")
+        seen = []
+
+        def ask(picture, prompt):
+            seen.append(prompt)
+            return "No.\n\nThe body is wrong in every view."
+
+        outcome = self._reviews(case.id, ask=ask)
+        self.assertEqual(outcome["results"][0]["outcome"], "fail")
+        self.assertEqual(len(seen), 1)
+
+    def test_mesh_scenarios_carry_the_clay_views_note(self):
+        # Every mesh-judged case's review prompt carries the words
+        # that preempt the three recorded misreads (issue #709): the
+        # four panels are one body, a view shows only its side, and
+        # the clay has no face or features to miss.
+        for case_id in ("workflow:hunyuan-2.1", "workflow:hi3d-int8",
+                        "action:body", "action:smooth", "action:edit"):
+            case = self.cases[case_id]
+            entry = self._record(case.id)
+            text = review_mod.assemble_prompt(case, entry, [], result_count=4)
+            self.assertIn("ONE single body", text, case_id)
+            self.assertIn("not separate results", text, case_id)
+            self.assertIn("front three-quarter", text, case_id)
+            self.assertIn("never a face", text, case_id)
+            self.assertIn("pose done right", text, case_id)
+            self.assertIn("no face, no features", text, case_id)
+
+    def test_a_new_shape_no_flags_with_the_defect_not_the_recitation(self):
+        # The flag a new-shape No raises (#559): its Why line is the
+        # short defect explanation — the scenario and the verbatim
+        # prompt the model was shown never reach the note.
+        case = self.cases["workflow:qwen-int8-edit"]
+        self._record(case.id)
+        outcome = self._reviews(case.id, ask=lambda p, t: self.NEW_SHAPE_NO)
+        self.assertEqual(outcome["results"][0]["outcome"], "fail")
+        self.assertTrue(outcome["results"][0]["flagged"])
+        entry = ledger_mod.load(self.ledger_file)["cases"][case.id]
+        self.assertEqual(entry["review"]["explanation"],
+                         "Panel 1: the circle is still blue; the edit was asked to make it yellow.")
+        notes = notes_mod.for_case(notes_mod.load(self.notes_file), case.id)
+        self.assertEqual(len(notes), 1)
+        self.assertIn("Why: Panel 1: the circle is still blue", notes[0]["text"])
+        self.assertNotIn(case.scenario, notes[0]["text"])
+        self.assertNotIn(cases_mod.STILL_PROMPT, notes[0]["text"])
+
+    def test_audio_review_asks_over_the_drawn_sound(self):
+        case = self.cases["workflow:stable-audio-3"]
+        self._record(case.id, verdict="unjudged", artifacts="sound")
+        seen = {}
+
+        def ask(picture, prompt):
+            seen["picture"], seen["prompt"] = picture, prompt
+            return self.ALL_YES
+
+        outcome = self._reviews(case.id, ask=ask)
+        self.assertEqual(outcome["results"][0]["outcome"], "pass")
+        # one result panel and no references: the drawn sound itself
+        # is the picture sent, and the prompt carries the audio
+        # scenario's own statement of what cannot be judged from it
+        self.assertEqual(seen["picture"].name, "audio.png")
+        self.assertIn("cannot be listened to here", seen["prompt"])
+        self.assertIn("cannot be judged from this picture", seen["prompt"])
+
+    def test_video_review_asks_over_sampled_frames(self):
+        """End to end, with ffmpeg's own moving test source as the
+        clip: the review is asked over a sheet of frames the sampler
+        picked from across the clip, under the video scenario."""
+        from depthdriver.clip import have_ffmpeg
+
+        if not have_ffmpeg():
+            self.skipTest("ffmpeg not installed")
+        import subprocess
+
+        from depthdriver.clip import ffmpeg_path
+
+        case = self.cases["workflow:wan2.2-ti2v-5b"]
+        self._record(case.id, verdict="unjudged", artifacts="video")
+        kept = (self.base / "smoke-artifacts" / artifacts_mod.case_key(case.id)
+                / "latest" / "out.mp4")
+        subprocess.run([ffmpeg_path(), "-hide_banner", "-loglevel", "error", "-y",
+                        "-f", "lavfi", "-i", "testsrc2=duration=2:size=128x128:rate=10",
+                        "-c:v", "libx264", "-pix_fmt", "yuv420p", str(kept)], check=True)
+        seen = {}
+
+        def ask(picture, prompt):
+            seen["picture"], seen["prompt"] = picture, prompt
+            return self.ALL_YES
+
+        outcome = self._reviews(case.id, ask=ask)
+        self.assertEqual(outcome["results"][0]["outcome"], "pass")
+        self.assertTrue(seen["picture"].name.endswith("-sheet.png"))
+        self.assertIn("frames sampled from across the finished clip", seen["prompt"])
+
+    def test_a_video_review_that_cannot_sample_is_an_error_and_stays_owed(self):
+        """Sampling needs ffmpeg; without it the review could not run —
+        an error about the review step, recorded as such, with the
+        case still owed. Never a silent pass."""
+        from unittest import mock
+
+        from depthdriver.clip import NeedsFFmpeg
+
+        case = self.cases["workflow:wan2.2-ti2v-5b"]
+        self._record(case.id, verdict="unjudged", artifacts="video")
+        with mock.patch("depthdriver.clip.probe", return_value={"format": {"duration": "2.0"}}), \
+                mock.patch("depthdriver.clip.edit.frames",
+                           side_effect=NeedsFFmpeg("ffmpeg is not installed")):
+            outcome = self._reviews(case.id, ask=lambda p, t: self.ALL_YES)
+        self.assertEqual(outcome["results"][0]["outcome"], "error")
+        entry = ledger_mod.load(self.ledger_file)["cases"][case.id]
+        self.assertNotIn("review", entry)
+        self.assertTrue(review_mod.review_owed(case, ledger_mod.load(self.ledger_file)))
+
+    # -- references: recorded inputs win; fixtures fill the gap
+    def test_recorded_inputs_are_the_references(self):
+        case = self.cases["workflow:guide-redraw"]
+        kept = self.base / "smoke-artifacts" / artifacts_mod.case_key(case.id) / "inputs"
+        kept.mkdir(parents=True, exist_ok=True)
+        _checker(kept / "guide.png", size=(64, 64))
+        entry = self._record(case.id, inputs=[{"name": "guide.png", "kind": "image", "slot": "inputs",
+                                               "path": f"smoke-artifacts/{artifacts_mod.case_key(case.id)}/inputs/guide.png",
+                                               "role": "The guide it had to follow"}])
+        refs = review_mod.reference_images(case, entry, ledger_file=self.ledger_file,
+                                           fixture_paths=self.made)
+        self.assertEqual(len(refs), 1)
+        self.assertEqual(refs[0][0], kept / "guide.png")
+        self.assertEqual(refs[0][1], "the guide it had to follow.")
+
+    def test_fixture_fallback_for_entries_without_inputs(self):
+        case = self.cases["workflow:qwen-int8-edit"]
+        entry = self._record(case.id)
+        self.assertNotIn("inputs", entry)
+        refs = review_mod.reference_images(case, entry, ledger_file=self.ledger_file,
+                                           fixture_paths=self.made)
+        # The fallback rebuilds the fixture the case feeds — the card
+        # at its working size (issue #694) — under the card's words.
+        self.assertEqual([(p.name, d) for p, d in refs], [("card-1024.png", "the test card.")])
+
+    # -- whole phases against a fake asker
+    def test_all_yes_records_a_pass_and_no_flag(self):
+        case = self.cases["workflow:qwen-int8"]
+        self._record(case.id)
+        seen = {}
+
+        def ask(picture, prompt):
+            seen["picture"], seen["prompt"] = picture, prompt
+            return self.ALL_YES
+
+        outcome = self._reviews(case.id, ask=ask)
+        self.assertEqual(outcome["results"][0]["outcome"], "pass")
+        self.assertFalse(outcome["results"][0]["flagged"])
+        entry = ledger_mod.load(self.ledger_file)["cases"][case.id]
+        self.assertEqual(entry["review"]["outcome"], "pass")
+        self.assertEqual(entry["review"]["fingerprint"], entry["fingerprint"])
+        self.assertEqual(entry["verdict"], "pass")  # the checkers' word stands
+        self.assertEqual(notes_mod.for_case(notes_mod.load(self.notes_file), case.id), [])
+        # one result and no references: the original picture is sent, unsheeted
+        self.assertEqual(seen["picture"].name, "out.png")
+
+    def test_a_no_flags_the_entry_under_the_reviews_name(self):
+        case = self.cases["workflow:qwen-int8-edit"]
+        self._record(case.id)
+        seen = {}
+
+        def ask(picture, prompt):
+            seen["picture"], seen["prompt"] = picture, prompt
+            return self.ONE_NO
+
+        outcome = self._reviews(case.id, ask=ask)
+        row = outcome["results"][0]
+        self.assertEqual(row["outcome"], "fail")
+        self.assertTrue(row["flagged"])
+        entry = ledger_mod.load(self.ledger_file)["cases"][case.id]
+        self.assertEqual(entry["review"]["answers"]["looks_correct"], False)
+        # the result and the card went up as one numbered sheet
+        self.assertTrue(seen["picture"].name.endswith("-sheet.png"))
+        self.assertIn("Attachment 2: the test card.", seen["prompt"])
+        notes = notes_mod.for_case(notes_mod.load(self.notes_file), case.id)
+        self.assertEqual(len(notes), 1)
+        note = notes[0]
+        self.assertTrue(note["flagged"])
+        self.assertEqual(note["by"], "VL review")
+        self.assertEqual(note["run"]["fingerprint"], entry["fingerprint"])
+        self.assertIn("circle is still blue", note["text"])
+        # and the coverage counts split the flag out as the review's
+        cov = coverage_mod.coverage(ledger_mod.load(self.ledger_file),
+                                    notes_mod.load(self.notes_file))
+        self.assertEqual(cov["vl_flagged"], 1)
+        self.assertEqual(cov["flagged"], 1)
+        self.assertIn("Flagged by the VL review: 1", coverage_mod.render_text(cov))
+
+    def test_encode_safe_streams_lets_a_cp1252_console_print_model_prose(self):
+        """The reference PC's console is cp1252, which has no arrow: a
+        bare print of model prose raises UnicodeEncodeError there. After
+        the CLI's stream guard, the same print lands as an escape."""
+        import io
+        import sys
+        from unittest import mock
+
+        raw = io.BytesIO()
+        console = io.TextIOWrapper(raw, encoding="cp1252")
+        with mock.patch.object(sys, "stdout", console):
+            with self.assertRaises(UnicodeEncodeError):
+                print("the circle → stayed blue", flush=True)
+            cli_mod._encode_safe_streams()
+            print("the circle → stayed blue", flush=True)  # must not raise
+        self.assertIn(rb"the circle \u2192 stayed blue", raw.getvalue())
+
+    def test_review_phase_survives_unencodable_prose_on_a_cp1252_console(self):
+        """The live failure of 2026-12-08: a review whose explanation
+        held an arrow crashed the progress print on the laptop's cp1252
+        console after the review was recorded, and the job exited 1
+        over the printing. With the stream guard in place the phase
+        completes, the review is on the entry, and the outcome the
+        exit code is built from is the review's own."""
+        import io
+        import sys
+        from unittest import mock
+
+        case = self.cases["workflow:qwen-int8-edit"]
+        self._record(case.id)
+        reply = ("1. Yes\n2. No\n3. Yes\n"
+                 "The requested change was not made: the circle → stayed blue.")
+        raw = io.BytesIO()
+        console = io.TextIOWrapper(raw, encoding="cp1252")
+        with mock.patch.object(sys, "stdout", console):
+            cli_mod._encode_safe_streams()
+            outcome = review_mod.run_reviews(
+                [case], client=object(), ledger_file=self.ledger_file,
+                notes_file=self.notes_file, progress=print,
+                scratch_base=self.base / "run", ask=lambda p, t: reply)
+            console.flush()
+        row = outcome["results"][0]
+        self.assertEqual(row["outcome"], "fail")
+        self.assertTrue(row["flagged"])
+        entry = ledger_mod.load(self.ledger_file)["cases"][case.id]
+        self.assertEqual(entry["review"]["outcome"], "fail")
+        self.assertIn(rb"\u2192", raw.getvalue())
+
+    def test_review_phase_guards_a_cp1252_console_itself(self):
+        """Issue #809: the live failure in the watch's log — a review
+        whose explanation held an arrow crashed on the laptop's cp1252
+        console and the case was set aside for the session. The test
+        above calls the CLI's stream guard by hand first; this one
+        does not: the phase must guard the streams itself, because a
+        caller (a resident watch started before the guard existed, or
+        any non-CLI caller) may never have run the entry point. The
+        explanation carries a battery of characters cp1252 cannot
+        encode; the review completes, records, and flags."""
+        import io
+        import sys
+        from unittest import mock
+
+        case = self.cases["workflow:qwen-int8-edit"]
+        self._record(case.id)
+        reply = ("1. Yes\n2. No\n3. Yes\n"
+                 "The circle → stayed blue: ↔ ✓ ★ ☃ 𝄞 all unmoved.")
+        raw = io.BytesIO()
+        console = io.TextIOWrapper(raw, encoding="cp1252")
+        with mock.patch.object(sys, "stdout", console):
+            outcome = review_mod.run_reviews(
+                [case], client=object(), ledger_file=self.ledger_file,
+                notes_file=self.notes_file, progress=print,
+                scratch_base=self.base / "run", ask=lambda p, t: reply)
+            console.flush()
+        row = outcome["results"][0]
+        self.assertEqual(row["outcome"], "fail")
+        self.assertTrue(row["flagged"])
+        entry = ledger_mod.load(self.ledger_file)["cases"][case.id]
+        self.assertEqual(entry["review"]["outcome"], "fail")
+        self.assertIn("→", entry["review"]["explanation"])
+        self.assertIn(rb"\u2192", raw.getvalue())
+
+    def test_a_bare_overall_no_is_a_failed_review_and_flags(self):
+        """The shape the live model actually answers in when a result is
+        bad: a bare overall "No." and then prose. No per-question split
+        can be read, so the answers stay unread — but an overall No is
+        a No, and the review fails and flags on its face."""
+        case = self.cases["workflow:qwen-int8-edit"]
+        self._record(case.id)
+        reply = ("No.\n\nThe test did not successfully perform the requested work. "
+                 "The result shows only a yellow circle on a green background; the "
+                 "other shapes are gone.")
+        outcome = self._reviews(case.id, ask=lambda p, t: reply)
+        row = outcome["results"][0]
+        self.assertEqual(row["outcome"], "fail")
+        self.assertTrue(row["flagged"])
+        entry = ledger_mod.load(self.ledger_file)["cases"][case.id]
+        self.assertIsNone(entry["review"]["answers"])
+        notes = notes_mod.for_case(notes_mod.load(self.notes_file), case.id)
+        self.assertEqual(len(notes), 1)
+        self.assertIn("answered No overall", notes[0]["text"])
+        self.assertIn("other shapes are gone", notes[0]["text"])
+
+    def test_a_bare_overall_yes_is_not_a_pass(self):
+        """Passing is earned in the asked form — three answers. A bare
+        overall Yes with prose is recorded as failed to judge, and
+        never flags."""
+        case = self.cases["workflow:qwen-int8"]
+        self._record(case.id)
+        outcome = self._reviews(case.id, ask=lambda p, t: "Yes.\n\nEverything looks right.")
+        self.assertEqual(outcome["results"][0]["outcome"], "unparseable")
+        self.assertEqual(notes_mod.for_case(notes_mod.load(self.notes_file), case.id), [])
+
+    def test_unparseable_is_recorded_as_itself_and_never_flags(self):
+        case = self.cases["workflow:qwen-int8"]
+        self._record(case.id)
+        outcome = self._reviews(case.id, ask=lambda p, t: "The image is interesting.")
+        self.assertEqual(outcome["results"][0]["outcome"], "unparseable")
+        entry = ledger_mod.load(self.ledger_file)["cases"][case.id]
+        self.assertEqual(entry["review"]["outcome"], "unparseable")
+        self.assertIsNone(entry["review"]["answers"])
+        self.assertEqual(notes_mod.for_case(notes_mod.load(self.notes_file), case.id), [])
+        # an unparseable review still answers the owed-ness: no re-ask loop
+        self.assertFalse(review_mod.review_owed(case, ledger_mod.load(self.ledger_file)))
+
+    # The recorded hollow pass (issue #684), verbatim from the ledger:
+    # the biome/art run of 2026-12-09 06:51, machine-failed as blank,
+    # whose review answered all three questions Yes and explained
+    # itself with the tail of the review prompt's own reply contract.
+    HOLLOW_PASS = ("Final Answer: Yes, Yes, Yes — your three answers, "
+                   "in the order the questions were asked.")
+    BIOME_PROMPT = ("One seamless texture: a grassy meadow floor of dense green "
+                    "grass blades and soft clover, top-down, filling the whole frame.")
+
+    def test_the_recorded_hollow_pass_records_unparseable(self):
+        """The recorded case itself: the run is the machine-failed
+        blank, the reply is the recorded one, and the review must no
+        longer stand as a pass — it records as failed to judge, its
+        answers unread, the hollow text kept as the evidence, and it
+        is not re-asked (a parsed verdict never is)."""
+        case = self.cases["action:generate@biome/art"]
+        self._record(case.id, verdict="fail",
+                     request={"prompt": self.BIOME_PROMPT, "negative": None,
+                              "seed": cases_mod.SEED, "size": [512, 512],
+                              "workflow": "fake", "settings": {}, "models": []})
+        seen = []
+
+        def ask(picture, prompt):
+            seen.append(prompt)
+            return self.HOLLOW_PASS
+
+        outcome = self._reviews(case.id, ask=ask)
+        self.assertEqual(outcome["results"][0]["outcome"], "unparseable")
+        self.assertEqual(len(seen), 1)  # a parsed pass is never re-asked
+        entry = ledger_mod.load(self.ledger_file)["cases"][case.id]
+        review = entry["review"]
+        self.assertEqual(review["outcome"], "unparseable")
+        self.assertIsNone(review["answers"])
+        self.assertEqual(review["explanation"],
+                         "your three answers, in the order the questions were asked.")
+        self.assertIn("repeats the review prompt's own words", review["hollow"])
+        self.assertEqual(entry["verdict"], "fail")  # the checkers' word stands
+        self.assertEqual(notes_mod.for_case(notes_mod.load(self.notes_file), case.id), [])
+        # the failed judgement still answers the owed-ness: no loop
+        self.assertFalse(review_mod.review_owed(case, ledger_mod.load(self.ledger_file)))
+
+    def test_a_content_bearing_pass_stands_clean(self):
+        """A pass whose explanation accounts for the picture — it
+        names what the run was asked to show and where it sits —
+        stands as a pass, exactly as the silent contract pass does."""
+        case = self.cases["workflow:qwen-int8"]
+        self._record(case.id)
+        reply = ("Final Answer: Yes, Yes, Yes\n"
+                 "The potion bottle stands centred on the plain background, "
+                 "the cork seated and the glass unbroken, with no smearing "
+                 "at the edges.")
+        outcome = self._reviews(case.id, ask=lambda p, t: reply)
+        self.assertEqual(outcome["results"][0]["outcome"], "pass")
+        entry = ledger_mod.load(self.ledger_file)["cases"][case.id]
+        self.assertEqual(entry["review"]["outcome"], "pass")
+        self.assertEqual(entry["review"]["answers"],
+                         {"performed": True, "looks_correct": True, "clear": True})
+        self.assertNotIn("hollow", entry["review"])
+        self.assertEqual(notes_mod.for_case(notes_mod.load(self.notes_file), case.id), [])
+
+    def test_a_pass_explanation_that_engages_nothing_is_hollow(self):
+        """A pass explained only in the review's own meta-words —
+        nothing the picture was asked to show, no place in the frame —
+        is the same failure in other words: recorded as failed to
+        judge, never as a clean pass."""
+        case = self.cases["workflow:qwen-int8"]
+        self._record(case.id)
+        reply = "Final Answer: Yes, Yes, Yes\nEverything looks correct and clear."
+        outcome = self._reviews(case.id, ask=lambda p, t: reply)
+        self.assertEqual(outcome["results"][0]["outcome"], "unparseable")
+        entry = ledger_mod.load(self.ledger_file)["cases"][case.id]
+        self.assertIn("names nothing the picture was asked to show",
+                      entry["review"]["hollow"])
+        self.assertIsNone(entry["review"]["answers"])
+
+    def test_the_mesh_path_is_not_validated(self):
+        """The boundary: the same hollow reply on a mesh case records
+        exactly as it did before this change — the mesh review path
+        is being rebuilt under #791, and this fix does not touch it."""
+        case = self.cases["workflow:hunyuan-2.0-mv"]
+        self._record(case.id, artifacts="mesh")
+        outcome = self._reviews(case.id, ask=lambda p, t: self.HOLLOW_PASS)
+        self.assertEqual(outcome["results"][0]["outcome"], "pass")
+        entry = ledger_mod.load(self.ledger_file)["cases"][case.id]
+        self.assertEqual(entry["review"]["outcome"], "pass")
+        self.assertNotIn("hollow", entry["review"])
+
+    def test_a_fail_is_not_validated(self):
+        """The validation guards passes only: a No stands on its
+        answer and flags, whatever its explanation does — un-flagging
+        a bad result over a badly explained No would invert the
+        failure this fix exists for."""
+        case = self.cases["workflow:qwen-int8-edit"]
+        self._record(case.id)
+        reply = ("Final Answer: Yes, No, Yes\n"
+                 "your three answers, in the order the questions were asked.")
+        outcome = self._reviews(case.id, ask=lambda p, t: reply)
+        self.assertEqual(outcome["results"][0]["outcome"], "fail")
+        self.assertTrue(outcome["results"][0]["flagged"])
+        entry = ledger_mod.load(self.ledger_file)["cases"][case.id]
+        self.assertNotIn("hollow", entry["review"])
+
+    def test_hollow_pass_reason_edges(self):
+        """The validator's own edges, directly: silence is the
+        contract's pass shape and is never hollow; with no content
+        words to test against (a run that sent no prompt), engagement
+        goes untested rather than failed — but the prompt's own words
+        are hollow at any vocabulary."""
+        vocab = review_mod._content_words({"request": {"prompt": self.BIOME_PROMPT}}, [])
+        self.assertIsNone(review_mod.hollow_pass_reason("", vocab))
+        self.assertIsNone(review_mod.hollow_pass_reason(
+            "Everything looks correct and clear.", set()))
+        self.assertIsNotNone(review_mod.hollow_pass_reason(
+            "your three answers, in the order the questions were asked.", set()))
+        self.assertIsNone(review_mod.hollow_pass_reason(
+            "Panel 2 matches the card: the grass runs to every edge.", vocab))
+
+    def test_force_re_reviews_a_reviewed_run(self):
+        """A run carrying its review is not owed — until forced: re-asking
+        after the review step itself changed is what --force is for, and
+        the new review replaces the old on the same run."""
+        case = self.cases["workflow:qwen-int8"]
+        self._record(case.id)
+        self._reviews(case.id, ask=lambda p, t: self.ALL_YES)
+        outcome = self._reviews(case.id, ask=lambda p, t: self.ONE_NO)
+        self.assertEqual(outcome["results"][0]["outcome"], "not-owed")
+        forced = review_mod.run_reviews([case], client=object(), ledger_file=self.ledger_file,
+                                        notes_file=self.notes_file, progress=lambda s: None,
+                                        scratch_base=self.base / "run3",
+                                        ask=lambda p, t: self.ONE_NO, force=True)
+        self.assertEqual(forced["results"][0]["outcome"], "fail")
+        entry = ledger_mod.load(self.ledger_file)["cases"][case.id]
+        self.assertEqual(entry["review"]["outcome"], "fail")
+
+    def test_a_review_that_cannot_run_is_recorded_on_the_entry(self):
+        """Issue #466: a review whose making fails — here the drawn
+        sound's ffmpeg step, planted with the laptop's own error —
+        leaves the failure on the case entry (the review was
+        attempted, it failed, and why) instead of only in the log,
+        while the case stays owed; a later review that runs clears
+        the record by replacing it with itself."""
+        from unittest import mock
+
+        from depthdriver.clip import ClipError
+
+        case = self.cases["workflow:stable-audio-3"]
+        self._record(case.id, artifacts="sound")
+        planted = ClipError("ffmpeg failed: Error opening output files: No such file or directory")
+        with mock.patch.object(media_mod, "audio_picture", side_effect=planted):
+            outcome = self._reviews(case.id, ask=lambda p, t: self.ALL_YES)
+        self.assertEqual(outcome["results"][0]["outcome"], "error")
+        entry = ledger_mod.load(self.ledger_file)["cases"][case.id]
+        self.assertNotIn("review", entry, entry)
+        failure = entry.get("review_error") or {}
+        self.assertEqual(failure.get("fingerprint"), entry["fingerprint"], entry)
+        self.assertIn("Error opening output files",
+                      " ".join(failure.get("problems") or []), entry)
+        # the record is a trace, not a verdict: the case stays owed
+        self.assertTrue(review_mod.review_owed(case, ledger_mod.load(self.ledger_file)))
+        # and a review that does run supersedes the failure record
+        outcome = self._reviews(case.id, ask=lambda p, t: self.ALL_YES)
+        self.assertEqual(outcome["results"][0]["outcome"], "pass")
+        entry = ledger_mod.load(self.ledger_file)["cases"][case.id]
+        self.assertEqual(entry["review"]["outcome"], "pass")
+        self.assertNotIn("review_error", entry, entry)
+
+    def test_a_failed_to_judge_review_carries_the_contract(self):
+        """Issue #812: a review that failed to judge records the review
+        contract that failed it — the version is the record's own word
+        for which review path produced it — and, under that same
+        contract, the case is settled: no loop."""
+        case = self.cases["workflow:qwen-int8"]
+        self._record(case.id)
+        outcome = self._reviews(case.id, ask=lambda p, t: "I cannot determine this from the image.")
+        self.assertEqual(outcome["results"][0]["outcome"], "unparseable")
+        entry = ledger_mod.load(self.ledger_file)["cases"][case.id]
+        self.assertEqual(entry["review"]["outcome"], "unparseable")
+        self.assertEqual(entry["review"]["contract"], review_mod.CONTRACT_VERSION)
+        doc = ledger_mod.load(self.ledger_file)
+        self.assertFalse(review_mod.review_owed(case, doc))
+        self.assertFalse(review_mod.contract_returned(case, doc))
+
+    def test_a_moved_contract_reopens_a_failed_to_judge_review_only(self):
+        """Issue #812: when the review path's version moves — a fix to
+        the prompt, the parse, the validations — a case whose review
+        failed to judge under the old contract is owed a review the
+        new path can judge. Genuine verdicts are not un-judged by the
+        move: a pass still stands, and a fail still stands (a failed
+        verdict is not a blockage and must not loop)."""
+        from unittest import mock
+
+        unjudged = self.cases["workflow:qwen-int8"]
+        self._record(unjudged.id)
+        self._reviews(unjudged.id, ask=lambda p, t: "I cannot determine this from the image.")
+        passed = self.cases["workflow:qwen-int8-edit"]
+        self._record(passed.id)
+        self._reviews(passed.id, ask=lambda p, t: self.ALL_YES)
+        failed = self.cases["workflow:sdxl"]
+        self._record(failed.id)
+        self._reviews(failed.id, ask=lambda p, t: self.ONE_NO)
+        doc = ledger_mod.load(self.ledger_file)
+        for case in (unjudged, passed, failed):
+            self.assertFalse(review_mod.review_owed(case, doc), case.id)
+        with mock.patch.object(review_mod, "CONTRACT_VERSION",
+                               review_mod.CONTRACT_VERSION + 1):
+            doc = ledger_mod.load(self.ledger_file)
+            self.assertTrue(review_mod.review_owed(unjudged, doc))
+            self.assertTrue(review_mod.contract_returned(unjudged, doc))
+            self.assertFalse(review_mod.review_owed(passed, doc))
+            self.assertFalse(review_mod.contract_returned(passed, doc))
+            self.assertFalse(review_mod.review_owed(failed, doc))
+            self.assertFalse(review_mod.contract_returned(failed, doc))
+
+    def test_a_pre_version_failed_to_judge_review_reopens(self):
+        """Issue #812: ledgers written before the contract version
+        existed carry reviews with no version at all. A failed-to-judge
+        one reads as older than any current contract — which is the
+        truth — so the case is owed again under the current code; a
+        pre-version verdict still stands."""
+        case = self.cases["workflow:qwen-int8"]
+        entry = self._record(case.id)
+        review = {"at": "2026-12-07T10:05:00+00:00", "fingerprint": entry["fingerprint"],
+                  "workflow": "qwen3-vl-int8", "model": "m.gguf",
+                  "outcome": "unparseable", "answers": None, "explanation": ""}
+        review_mod.record_review(case.id, review, self.ledger_file)
+        doc = ledger_mod.load(self.ledger_file)
+        self.assertTrue(review_mod.review_owed(case, doc))
+        self.assertTrue(review_mod.contract_returned(case, doc))
+        verdict = self.cases["workflow:qwen-int8-edit"]
+        entry = self._record(verdict.id)
+        review = {"at": "2026-12-07T10:05:00+00:00", "fingerprint": entry["fingerprint"],
+                  "workflow": "qwen3-vl-int8", "model": "m.gguf",
+                  "outcome": "fail",
+                  "answers": {"performed": False, "looks_correct": True, "clear": True},
+                  "explanation": "Nothing was drawn."}
+        review_mod.record_review(verdict.id, review, self.ledger_file)
+        doc = ledger_mod.load(self.ledger_file)
+        self.assertFalse(review_mod.review_owed(verdict, doc))
+        self.assertFalse(review_mod.contract_returned(verdict, doc))
+
+    def test_a_review_error_carries_the_contract(self):
+        """Issue #812: the review-that-could-not-run record names the
+        contract too, so the failure's trace says which review path
+        failed, not just that one did."""
+        from unittest import mock
+
+        from depthdriver.clip import ClipError
+
+        case = self.cases["workflow:stable-audio-3"]
+        self._record(case.id, artifacts="sound")
+        planted = ClipError("ffmpeg failed: Error opening output files")
+        with mock.patch.object(media_mod, "audio_picture", side_effect=planted):
+            outcome = self._reviews(case.id, ask=lambda p, t: self.ALL_YES)
+        self.assertEqual(outcome["results"][0]["outcome"], "error")
+        entry = ledger_mod.load(self.ledger_file)["cases"][case.id]
+        self.assertEqual(entry["review_error"]["contract"], review_mod.CONTRACT_VERSION)
+
+    def test_one_flag_per_failed_review(self):
+        case = self.cases["workflow:qwen-int8"]
+        entry = self._record(case.id)
+        review = {"at": "2026-12-07T10:05:00+00:00", "fingerprint": entry["fingerprint"],
+                  "workflow": "qwen3-vl-int8", "model": "m.gguf", "outcome": "fail",
+                  "answers": {"performed": False, "looks_correct": True, "clear": True},
+                  "explanation": "Nothing was drawn."}
+        self.assertIsNotNone(review_mod.flag_review(case, entry, review, notes_file=self.notes_file))
+        self.assertIsNone(review_mod.flag_review(case, entry, review, notes_file=self.notes_file))
+        self.assertEqual(len(notes_mod.for_case(notes_mod.load(self.notes_file), case.id)), 1)
+
+    def test_a_rerun_makes_the_review_owed_again_and_may_flag_again(self):
+        case = self.cases["workflow:qwen-int8"]
+        self._record(case.id)
+        self._reviews(case.id, ask=lambda p, t: self.ONE_NO)
+        self.assertEqual(len(notes_mod.for_case(notes_mod.load(self.notes_file), case.id)), 1)
+        # the case runs again (the fake runner): the new entry carries no
+        # review — the old one left with the run it judged
+        outcome = runner_mod.run_cases([case], client=self.fake, ledger_file=self.ledger_file,
+                                       wait_s=0, progress=lambda s: None,
+                                       scratch_base=self.base / "run2")
+        self.assertEqual(outcome["results"][0]["verdict"], "pass", outcome)
+        entry = ledger_mod.load(self.ledger_file)["cases"][case.id]
+        self.assertNotIn("review", entry)
+        self.assertTrue(review_mod.review_owed(case, ledger_mod.load(self.ledger_file)))
+        self._reviews(case.id, ask=lambda p, t: self.ONE_NO)
+        self.assertEqual(len(notes_mod.for_case(notes_mod.load(self.notes_file), case.id)), 2)
+
+    # -- the watch's review seat
+    def test_watch_reviews_and_sets_aside_a_broken_review(self):
+        case = self.cases["workflow:qwen-int8"]
+        self._record(case.id)
+        watcher = watch_mod.Watcher(self.fake, ledger_file=self.ledger_file,
+                                    scratch_base=self.base / "watchrun",
+                                    progress=lambda s: None,
+                                    review_ask=lambda p, t: self.ALL_YES,
+                                    remote_stamp=None)
+        self.assertIn(case.id, [c.id for c in watcher.review_owed_cases()])
+        self.assertTrue(watcher._run_one_review(case))
+        entry = ledger_mod.load(self.ledger_file)["cases"][case.id]
+        self.assertEqual(entry["review"]["outcome"], "pass")
+        # a review that cannot run is set aside, not retried in a hot loop
+        self._record(case.id)
+        broken = watch_mod.Watcher(self.fake, ledger_file=self.ledger_file,
+                                   scratch_base=self.base / "watchrun2",
+                                   progress=lambda s: None,
+                                   review_ask=lambda p, t: (_ for _ in ()).throw(RuntimeError("no review workflow")),
+                                   remote_stamp=None)
+        self.assertFalse(broken._run_one_review(case))
+        self.assertIn(case.id, broken.session_review_failed)
+        self.assertNotIn(case.id, [c.id for c in broken.review_owed_cases()])
+
+    def test_watch_review_survives_unencodable_prose_on_a_cp1252_console(self):
+        """Issue #809 through the seat that actually crashed: the
+        watch's own review step, printing with the real print onto a
+        cp1252 console, with no stream guard applied by any entry
+        point first. The review records and the case is NOT set aside
+        as a review that could not run."""
+        import io
+        import sys
+        from unittest import mock
+
+        case = self.cases["workflow:qwen-int8-edit"]
+        self._record(case.id)
+        reply = ("1. Yes\n2. No\n3. Yes\n"
+                 "The circle → stayed blue: ↔ ✓ ★ ☃ 𝄞 all unmoved.")
+        watcher = watch_mod.Watcher(self.fake, ledger_file=self.ledger_file,
+                                    scratch_base=self.base / "watchrun809",
+                                    progress=print,
+                                    review_ask=lambda p, t: reply,
+                                    remote_stamp=None)
+        raw = io.BytesIO()
+        console = io.TextIOWrapper(raw, encoding="cp1252")
+        with mock.patch.object(sys, "stdout", console):
+            self.assertTrue(watcher._run_one_review(case))
+            console.flush()
+        self.assertNotIn(case.id, watcher.session_review_failed)
+        entry = ledger_mod.load(self.ledger_file)["cases"][case.id]
+        self.assertEqual(entry["review"]["outcome"], "fail")
+        self.assertIn(rb"\u2192", raw.getvalue())
+
+    # -- the animation family's asks (issue #877)
+    def _record_strips(self, case_id: str, *, names, request, inputs=()) -> dict:
+        """A kept animation-family run on the ledger, in the runner's
+        shape: the named pictures as its results, and — when given —
+        the named strips as its recorded inputs (what a setup job
+        made and fed forward). Each picture is a 256×64 strip of
+        four square frames."""
+        case = self.cases[case_id]
+        key = artifacts_mod.case_key(case_id)
+        entry = {"at": "2026-12-07T10:00:00+00:00", "machine": "testbox", "by": None,
+                 "verdict": "pass", "fingerprint": case.fingerprint,
+                 "problems": [], "measurements": {}, "notProven": [],
+                 "profile": "profile-16gb", "vram_mib": None, "seconds": 1.0,
+                 "request": request, "artifacts": [],
+                 "fail_artifacts": [], "fail_at": None, "fail_request": None}
+
+        def _refs(slot, names, role=None):
+            folder = self.base / "smoke-artifacts" / key / slot
+            folder.mkdir(parents=True, exist_ok=True)
+            out = []
+            for name in names:
+                Image.new("RGBA", (256, 64), (200, 180, 160, 255)).save(folder / name)
+                ref = {"name": name, "kind": "image", "slot": slot,
+                       "path": f"smoke-artifacts/{key}/{slot}/{name}"}
+                if role:
+                    ref["role"] = role
+                out.append(ref)
+            return out
+
+        entry["artifacts"] = _refs("latest", names)
+        if inputs:
+            entry["inputs"] = _refs("inputs", inputs,
+                                    role="Made by a setup job, then fed to this action")
+        ledger_mod.record(case_id, entry, self.ledger_file)
+        return entry
+
+    def test_strip_sheet_stacks_panels_whole_and_numbers_frames(self):
+        # A strip keeps its native size in the stack (never fitted
+        # into a square cell), a row of square frames is numbered
+        # beneath it, and a panel that is not such a row gets no
+        # numbers — only its caption band.
+        strip = self.base / "down-sheet.png"
+        Image.new("RGBA", (256, 64), (200, 180, 160, 255)).save(strip)
+        plain = self.base / "plain.png"
+        Image.new("RGB", (100, 80), (40, 40, 200)).save(plain)
+        out = review_mod.build_strip_sheet(
+            [strip, plain], self.base / "stack.png",
+            captions=["RESULT — the down facing's strip", "RESULT"])
+        with Image.open(out) as im:
+            self.assertEqual(im.mode, "RGB")
+            # width: the widest panel's own; height: strip 64 + its
+            # number row 30 + caption 40, then plain 80 + caption 40
+            self.assertEqual(im.size, (256, 64 + 30 + 40 + 80 + 40))
+
+    def test_result_captions_name_the_animation_panels(self):
+        self.assertEqual(review_mod._result_caption(Path("down_left-sheet.png")),
+                         "RESULT — the down-left facing's strip of frames, "
+                         "in order left to right")
+        self.assertEqual(review_mod._result_caption(Path("subject-sheet-walk.png")),
+                         "RESULT — the packed sheet of the 'walk' clip's frames, "
+                         "in order left to right")
+        self.assertEqual(review_mod._result_caption(Path("out.png")), "RESULT")
+
+    def test_animate_review_asks_over_labelled_strips_at_full_width(self):
+        case = self.cases["action:animate"]
+        self._record_strips(
+            case.id,
+            names=["down-sheet.png", "left-sheet.png", "up-sheet.png"],
+            request={"action": "animate", "args": {"clip": "walk"}, "prompt": None,
+                     "negative": None, "seed": None, "size": None, "workflow": None,
+                     "models": [], "settings": {}})
+        seen = {}
+
+        def ask(picture, prompt):
+            # the sheet lives in the phase's scratch, which the phase
+            # removes when it ends — read its size here, inside the ask
+            with Image.open(picture) as im:
+                seen["size"] = im.size
+            seen["prompt"] = prompt
+            return self.ALL_YES
+
+        outcome = self._reviews(case.id, ask=ask)
+        self.assertEqual(outcome["results"][0]["outcome"], "pass")
+        # the ask is the strip stack: the strips at their own width,
+        # each with its frame numbers and its naming caption
+        self.assertEqual(seen["size"], (256, 3 * (64 + 30 + 40)))
+        text = seen["prompt"]
+        # the prompt slot says what produced the result — no stand-in
+        self.assertIn("the animate action takes no prompt", text)
+        self.assertIn("Blender rendered the 'walk' clip", text)
+        self.assertNotIn(review_mod.NO_PROMPT, text)
+        # and names every panel by its facing
+        self.assertIn("Panel 1 is the down facing's strip of frames", text)
+        self.assertIn("Panel 2 is the left facing's strip of frames", text)
+        self.assertIn("Panel 3 is the up facing's strip of frames", text)
+
+    def test_sheet_review_names_the_packed_sheet_and_its_source_strips(self):
+        case = self.cases["action:sheet"]
+        self._record_strips(
+            case.id, names=["subject-sheet-walk.png"],
+            request={"action": "sheet", "args": {}, "prompt": None, "negative": None,
+                     "seed": None, "size": None, "workflow": None, "models": [],
+                     "settings": {},
+                     "setups": [{"action": "animate", "args": {"clip": "walk"},
+                                 "prompt": None, "negative": None, "seed": None,
+                                 "size": None, "workflow": None, "models": [],
+                                 "settings": {}}]},
+            inputs=["down-sheet.png", "left-sheet.png"])
+        seen = {}
+
+        def ask(picture, prompt):
+            with Image.open(picture) as im:
+                seen["size"] = im.size
+            seen["prompt"] = prompt
+            return self.ALL_YES
+
+        outcome = self._reviews(case.id, ask=ask)
+        self.assertEqual(outcome["results"][0]["outcome"], "pass")
+        self.assertEqual(seen["size"], (256, 3 * (64 + 30 + 40)))
+        text = seen["prompt"]
+        self.assertIn("the sheet action takes no prompt", text)
+        self.assertIn("packed the frames of the approved 'walk' clip", text)
+        self.assertNotIn(review_mod.NO_PROMPT, text)
+        self.assertIn("Panel 1 is the packed sheet of the 'walk' clip's frames", text)
+        self.assertIn("Panel 2 is the down facing's strip of frames, in order "
+                      "left to right, from the setup animate run", text)
+        # the panel list names the references; the generic section
+        # does not repeat the same recorded role for each of them
+        self.assertNotIn("additional attached media", text)
+        self.assertNotIn("fed to this action", text)
+
+    def test_a_no_on_an_animation_case_flags_with_the_defect_first(self):
+        case = self.cases["action:animate"]
+        self._record_strips(
+            case.id, names=["down-sheet.png", "left-sheet.png"],
+            request={"action": "animate", "args": {"clip": "walk"}, "prompt": None,
+                     "negative": None, "seed": None, "size": None, "workflow": None,
+                     "models": [], "settings": {}})
+        reply = ("Final Answer: Yes, No, Yes\n"
+                 "Panel 2, frame 3: the figure's head is missing; every frame "
+                 "should show the whole figure.")
+        outcome = self._reviews(case.id, ask=lambda p, t: reply)
+        self.assertEqual(outcome["results"][0]["outcome"], "fail")
+        self.assertTrue(outcome["results"][0]["flagged"])
+        notes = notes_mod.for_case(notes_mod.load(self.notes_file), case.id)
+        self.assertEqual(len(notes), 1)
+        text = notes[0]["text"]
+        # the evidence leads; the answers follow, compactly; the
+        # questions are nowhere recited
+        self.assertLess(text.index("Why: Panel 2, frame 3"), text.index("Answers:"))
+        self.assertIn("Answers: Performed Yes · Looks correct No · Clear of errors Yes", text)
+        self.assertNotIn("Did the test successfully perform", text)
+        self.assertNotIn("Does the result look correct?", text)
+
+    # -- the flag text's shape (issue #877)
+    def test_flag_text_leads_with_the_evidence(self):
+        text = review_mod._flag_text(
+            {"answers": {"performed": True, "looks_correct": False, "clear": True},
+             "explanation": "Panel 1: the circle is still blue."})
+        lines = text.splitlines()
+        self.assertEqual(lines[0],
+                         "VL review flagged this result — the reviewing model answered No.")
+        self.assertEqual(lines[1], "Why: Panel 1: the circle is still blue.")
+        self.assertEqual(lines[2],
+                         "Answers: Performed Yes · Looks correct No · Clear of errors Yes")
+        self.assertNotIn("Did the test successfully perform the requested work?", text)
+
+    def test_flag_text_truncation_spends_the_limit_on_the_evidence(self):
+        # A long explanation is trimmed to the store's limit — and
+        # what survives is the verdict and the answers whole, with
+        # the evidence cut, not the other way round.
+        text = review_mod._flag_text(
+            {"answers": {"performed": False, "looks_correct": False, "clear": True},
+             "explanation": "defect " * 600})
+        self.assertLessEqual(len(text), notes_mod.MAX_TEXT)
+        self.assertTrue(text.startswith("VL review flagged this result"))
+        self.assertIn("Answers: Performed No · Looks correct No · Clear of errors Yes", text)
+        self.assertIn("…", text)
+
+    def test_flag_text_without_a_split_keeps_its_shape(self):
+        text = review_mod._flag_text({"answers": None, "explanation": "The body is wrong."})
+        self.assertIn("answered No overall", text)
+        self.assertIn("Why: The body is wrong.", text)
+        self.assertNotIn("Answers:", text)
+
+    # -- arbitration (issue #1236): a failed review's measurable
+    # claims, settled against the measurements in the case's own
+    # entry — the VL-miss ledger's opposite-sign class (entries
+    # 32–37) as fixtures: the guide readings are entries 33/34's own
+    # (guide_iou 0.9346, box IoU 0.9883), the noise pair entry 35's
+    # (17.5 going in, 1.88 made).
+
+    def _record_measured(self, case_id: str, measurements: dict, *, verdict: str = "pass") -> dict:
+        entry = self._record(case_id, verdict=verdict)
+        entry["measurements"] = measurements
+        ledger_mod.record(case_id, entry, self.ledger_file)
+        return entry
+
+    def _failed_review(self, explanation: str) -> dict:
+        return {"outcome": "fail",
+                "answers": {"performed": False, "looks_correct": False, "clear": True},
+                "explanation": explanation}
+
+    def test_arbitration_guide_claim_refuted_by_the_measurements(self):
+        case = self.cases["workflow:guide-redraw"]
+        entry = {"measurements": {"guide_iou": 0.9346, "guide_box_iou": 0.9883,
+                                  "guide_centroid_shift": 0.012}}
+        block = review_mod.arbitrate_review(case, entry, self._failed_review(
+            "The proportions are distorted and the silhouette is wrong. "
+            "The left arm is raised instead of lowered."))
+        self.assertEqual(block["state"], "contradicted")
+        refuted = [c for c in block["claims"] if c["outcome"] == arbitrate_mod.REFUTED]
+        self.assertEqual(len(refuted), 2)
+        self.assertEqual(refuted[0]["measurements"]["guide_iou"], 0.9346)
+        self.assertTrue(all(c["source"] == "vl" for c in block["claims"]))
+
+    def test_arbitration_guide_claim_corroborated_below_the_judges_lines(self):
+        case = self.cases["workflow:guide-redraw"]
+        entry = {"measurements": {"guide_iou": 0.42, "guide_box_iou": 0.51,
+                                  "guide_centroid_shift": 0.2}}
+        block = review_mod.arbitrate_review(case, entry, self._failed_review(
+            "The proportions are distorted — the figure does not keep its guide."))
+        self.assertEqual(block["state"], "corroborated")
+        self.assertEqual(block["claims"][0]["outcome"], arbitrate_mod.CORROBORATED)
+
+    def test_arbitration_without_measurements_settles_nothing(self):
+        case = self.cases["workflow:guide-redraw"]
+        block = review_mod.arbitrate_review(case, {"measurements": {}}, self._failed_review(
+            "The proportions are distorted."))
+        self.assertEqual(block["state"], "unarbitrated")
+        self.assertEqual(block["claims"][0]["outcome"], arbitrate_mod.INDETERMINATE)
+
+    def test_arbitration_denoise_claim_against_the_noise_pair(self):
+        case = self.cases["workflow:scunet-denoise"]
+        entry = {"measurements": {"noise_before": 17.5, "noise_after": 1.88}}
+        block = review_mod.arbitrate_review(case, entry, self._failed_review(
+            "The denoise failed — the shapes are still grainy."))
+        self.assertEqual(block["state"], "contradicted")
+        self.assertEqual(block["claims"][0]["measurements"]["noise_after"], 1.88)
+        entry = {"measurements": {"noise_before": 17.5, "noise_after": 12.4}}
+        block = review_mod.arbitrate_review(case, entry, self._failed_review(
+            "The output is still full of noise."))
+        self.assertEqual(block["state"], "corroborated")
+
+    def test_arbitration_wang_seam_claim_against_the_seam_score(self):
+        case = self.cases["action:wang"]
+        entry = {"measurements": {"action_seam_verdict": "ok", "action_seam_worst": 1.21}}
+        block = review_mod.arbitrate_review(case, entry, self._failed_review(
+            "The tileset is broken and misaligned, and the joins do not line up."))
+        self.assertEqual(block["state"], "contradicted")
+        self.assertEqual(block["claims"][0]["class"], "seam")
+
+    def test_arbitration_mask_coverage_claim(self):
+        case = self.cases["workflow:sam3-segment"]
+        entry = {"measurements": {"coverage": 0.21, "width": 512, "height": 512}}
+        block = review_mod.arbitrate_review(case, entry, self._failed_review(
+            "The mask is empty — nothing was segmented."))
+        self.assertEqual(block["state"], "contradicted")
+        self.assertIn("21%", block["claims"][0]["reason"])
+
+    def test_arbitration_picture_claims_can_split(self):
+        case = self.cases["workflow:qwen-int8"]
+        entry = {"measurements": {"brightness_std": 61.0, "elsewhere_share": 0.42,
+                                  "saturation": 0.01}}
+        block = review_mod.arbitrate_review(case, entry, self._failed_review(
+            "The picture is blank and grayscale."))
+        self.assertEqual(block["state"], "mixed")
+        outcomes = {c["class"]: c["outcome"] for c in block["claims"]}
+        self.assertEqual(outcomes["blank picture"], arbitrate_mod.REFUTED)
+        self.assertEqual(outcomes["colour"], arbitrate_mod.CORROBORATED)
+
+    def test_arbitration_names_a_claim_free_no_as_unarbitrated(self):
+        case = self.cases["workflow:qwen-int8"]
+        entry = {"measurements": {"brightness_std": 61.0, "elsewhere_share": 0.42,
+                                  "saturation": 0.31}}
+        block = review_mod.arbitrate_review(case, entry, self._failed_review(
+            "The circle is still blue — the requested change was not made."))
+        self.assertEqual(block["state"], "unarbitrated")
+        self.assertEqual(len(block["claims"]), 1)
+        self.assertIsNone(block["claims"][0]["class"])
+        self.assertEqual(block["claims"][0]["outcome"], arbitrate_mod.INDETERMINATE)
+
+    def test_arbitration_only_speaks_on_a_failed_review(self):
+        case = self.cases["workflow:guide-redraw"]
+        entry = {"measurements": {"guide_iou": 0.42, "guide_box_iou": 0.51}}
+        block = review_mod.arbitrate_review(
+            case, entry, {"outcome": "pass", "explanation": "The proportions are distorted."})
+        self.assertEqual(block, {"state": "unarbitrated", "claims": [], "flag_written": False})
+
+    def test_a_contradicted_flag_still_flags_and_carries_its_measurements(self):
+        # The flag stands — a person settles flags, not the
+        # arbitration — but the record marks it contradicted and the
+        # note carries the measurement beside the claim.
+        case = self.cases["workflow:guide-redraw"]
+        self._record_measured(case.id, {"guide_iou": 0.9346, "guide_box_iou": 0.9883,
+                                        "guide_centroid_shift": 0.012})
+        reply = ("Final Answer: No, No, Yes\n"
+                 "The proportions are distorted and the silhouette does not match the guide.")
+        outcome = self._reviews(case.id, ask=lambda p, t: reply)
+        row = outcome["results"][0]
+        self.assertEqual(row["outcome"], "fail")
+        self.assertTrue(row["flagged"])
+        self.assertEqual(row["arbitration"], "contradicted")
+        entry = ledger_mod.load(self.ledger_file)["cases"][case.id]
+        block = entry["review"]["arbitration"]
+        self.assertEqual(block["state"], "contradicted")
+        self.assertTrue(block["flag_written"])
+        notes = notes_mod.for_case(notes_mod.load(self.notes_file), case.id)
+        self.assertEqual(len(notes), 1)
+        self.assertIn("Why: The proportions are distorted", notes[0]["text"])
+        self.assertIn("This flag is contradicted by the case's own measurements",
+                      notes[0]["text"])
+        self.assertIn("guide_iou 0.935", notes[0]["text"])
+
+    def test_an_unmeasured_claim_flags_as_before_with_the_block_on_record(self):
+        case = self.cases["workflow:qwen-int8"]
+        self._record_measured(case.id, {"brightness_std": 61.0, "elsewhere_share": 0.42,
+                                        "saturation": 0.31})
+        outcome = self._reviews(case.id, ask=lambda p, t: self.ONE_NO)
+        row = outcome["results"][0]
+        self.assertTrue(row["flagged"])
+        self.assertEqual(row["arbitration"], "unarbitrated")
+        entry = ledger_mod.load(self.ledger_file)["cases"][case.id]
+        self.assertEqual(entry["review"]["arbitration"]["state"], "unarbitrated")
+        notes = notes_mod.for_case(notes_mod.load(self.notes_file), case.id)
+        self.assertEqual(len(notes), 1)
+        self.assertNotIn("contradicted by the case's own measurements", notes[0]["text"])
+
+    def test_flag_text_carries_the_arbitration_beside_the_claim(self):
+        review = {"answers": {"performed": False, "looks_correct": False, "clear": True},
+                  "explanation": "The proportions are distorted.",
+                  "arbitration": {"state": "contradicted", "flag_written": True, "claims": [
+                      {"source": "vl", "class": "guide fidelity",
+                       "text": "The proportions are distorted",
+                       "outcome": arbitrate_mod.REFUTED,
+                       "reason": "the guide checker measured the drawing keeping its guide",
+                       "measurements": {"guide_iou": 0.9346, "guide_box_iou": 0.9883}}]}}
+        text = review_mod._flag_text(review)
+        self.assertIn("Why: The proportions are distorted.", text)
+        self.assertIn("This flag is contradicted by the case's own measurements:", text)
+        self.assertIn("guide_iou 0.935", text)
+
+    def test_flag_text_spends_arbitration_before_the_evidence(self):
+        review = {"answers": {"performed": False, "looks_correct": False, "clear": True},
+                  "explanation": "defect " * 600,
+                  "arbitration": {"state": "contradicted", "flag_written": True, "claims": [
+                      {"source": "vl", "class": "guide fidelity", "text": "x",
+                       "outcome": arbitrate_mod.REFUTED,
+                       "reason": "the guide checker measured the drawing keeping its guide",
+                       "measurements": {"guide_iou": 0.9346}}]}}
+        text = review_mod._flag_text(review)
+        self.assertLessEqual(len(text), notes_mod.MAX_TEXT)
+        self.assertIn("Answers: Performed No · Looks correct No · Clear of errors Yes", text)
+
+    # -- the envelope (issue #1236, entry 37's leg): the review
+    # prompt must carry the run's prompt whole
+
+    def test_envelope_problems_names_a_shortfall_and_passes_a_whole_one(self):
+        case = self.cases["workflow:qwen-int8"]
+        entry = self._record(case.id)
+        whole = review_mod.assemble_prompt(case, entry, [], result_count=1)
+        self.assertEqual(review_mod.envelope_problems(case, entry, whole), [])
+        problems = review_mod.envelope_problems(case, entry, "The prompt was sent: (cut)")
+        self.assertEqual(len(problems), 1)
+        self.assertIn("envelope defect", problems[0])
+
+    def test_a_judged_review_certifies_the_envelope_carried_the_prompt_whole(self):
+        case = self.cases["workflow:qwen-int8"]
+        self._record(case.id)
+        outcome = self._reviews(case.id, ask=lambda p, t: self.ALL_YES)
+        self.assertEqual(outcome["results"][0]["outcome"], "pass")
+        entry = ledger_mod.load(self.ledger_file)["cases"][case.id]
+        self.assertTrue(entry["review"]["prompt_whole"])
+
+    def test_a_truncated_envelope_is_a_defect_and_the_case_stays_owed(self):
+        case = self.cases["workflow:qwen-int8"]
+        self._record(case.id)
+        asked = []
+
+        def ask(picture, prompt):
+            asked.append(prompt)
+            return self.ALL_YES
+
+        with mock.patch.object(review_mod, "assemble_prompt",
+                               lambda case, entry, references, **kw: "a shortened envelope"):
+            outcome = self._reviews(case.id, ask=ask)
+        self.assertEqual(outcome["results"][0]["outcome"], "error")
+        self.assertEqual(asked, [])  # no ask was made on the truncated envelope
+        entry = ledger_mod.load(self.ledger_file)["cases"][case.id]
+        self.assertNotIn("review", entry)
+        self.assertIn("envelope defect", entry["review_error"]["problems"][0])
+        doc = ledger_mod.load(self.ledger_file)
+        self.assertTrue(review_mod.review_owed(case, doc))
+        self.assertEqual(notes_mod.for_case(notes_mod.load(self.notes_file), case.id), [])
+
+
+class MediaTests(unittest.TestCase):
+    """The pictures the review step makes of non-picture results
+    (the smoke media module): clay renders of a known body, the frame-diff
+    sampler's picking, the drawn sound of a tone and of silence."""
+
+    def setUp(self):
+        self.td = tempfile.TemporaryDirectory()
+        self.base = Path(self.td.name)
+
+    def tearDown(self):
+        self.td.cleanup()
+
+    def _two_box_glb(self) -> Path:
+        """A tall body with a smaller block stuck on its right side:
+        asymmetric, so its views cannot all read the same."""
+        import numpy as np
+
+        from depthdriver.mesh import glb
+
+        def box(cx, cy, cz, sx, sy, sz):
+            x0, x1 = cx - sx / 2, cx + sx / 2
+            y0, y1 = cy - sy / 2, cy + sy / 2
+            z0, z1 = cz - sz / 2, cz + sz / 2
+            v = [(x0, y0, z0), (x1, y0, z0), (x1, y1, z0), (x0, y1, z0),
+                 (x0, y0, z1), (x1, y0, z1), (x1, y1, z1), (x0, y1, z1)]
+            f = [(0, 1, 2), (0, 2, 3), (4, 6, 5), (4, 7, 6), (0, 4, 1), (1, 4, 5),
+                 (1, 5, 2), (2, 5, 6), (2, 6, 3), (3, 6, 7), (3, 7, 0), (0, 7, 4)]
+            return v, f
+
+        v1, f1 = box(0, 1.0, 0, 0.6, 2.0, 0.4)
+        v2, f2 = box(0.55, 1.4, 0, 0.5, 0.5, 0.4)
+        points = np.array(v1 + v2, dtype=np.float64)
+        faces = np.array(f1 + [(a + 8, b + 8, c + 8) for a, b, c in f2], dtype=np.int64)
+        return glb.write_glb(self.base / "body.glb", points, faces)
+
+    def test_clay_views_of_a_known_body(self):
+        import numpy as np
+
+        views = media_mod.mesh_views(self._two_box_glb(), self.base / "views")
+        self.assertEqual([c for _p, c in views],
+                         ["the mesh from the front three-quarter",
+                          "the mesh from the front", "the mesh from the left",
+                          "the mesh from the back", "the mesh from above"])
+        arrays = []
+        for path, _c in views:
+            with Image.open(path) as im:
+                self.assertEqual(im.size, (768, 768))
+                arrays.append(np.asarray(im.convert("L"), dtype=float))
+            self.assertGreater(arrays[-1].std(), 1.0)  # a body, not a blank field
+        # the asymmetric body reads differently from the front and the side
+        self.assertGreater(float(np.abs(arrays[1] - arrays[2]).mean()), 1.0)
+
+    def test_clay_views_of_an_unloadable_mesh_are_none(self):
+        bad = self.base / "bad.glb"
+        bad.write_bytes(b"this is not a glb")
+        self.assertEqual(media_mod.mesh_views(bad, self.base / "views"), [])
+
+    def test_pick_frames_drops_the_still_stretch(self):
+        import numpy as np
+
+        base = np.zeros((48, 48), dtype=np.float32)
+        sigs = [base.copy() for _ in range(5)]
+        for i in range(5, 12):
+            s = base.copy()
+            s[10:30, 5 + i:15 + i] = 200.0
+            sigs.append(s)
+        picked = media_mod.pick_frames(sigs, max_frames=12)
+        # the four still duplicates after the first are dropped; every
+        # moved frame is a survivor
+        self.assertEqual(picked, [0, 5, 6, 7, 8, 9, 10, 11])
+
+    def test_pick_frames_thins_evenly_and_keeps_the_ends(self):
+        import numpy as np
+
+        sigs = []
+        for i in range(20):
+            s = np.zeros((48, 48), dtype=np.float32)
+            s[:, :i + 1] = 200.0
+            sigs.append(s)
+        picked = media_mod.pick_frames(sigs, max_frames=5)
+        self.assertEqual(len(picked), 5)
+        self.assertEqual(picked[0], 0)
+        self.assertEqual(picked[-1], 19)
+        gaps = [b - a for a, b in zip(picked, picked[1:])]
+        self.assertLessEqual(max(gaps) - min(gaps), 1)
+
+    def test_drawn_sound_shows_a_tone_and_flat_silence(self):
+        import numpy as np
+
+        tone = media_mod.audio_picture(_tone_wav(self.base / "tone.wav"),
+                                       self.base / "tone.png")
+        silent_wav = self.base / "silent.wav"
+        import wave as wave_mod
+
+        with wave_mod.open(str(silent_wav), "wb") as w:
+            w.setnchannels(1)
+            w.setsampwidth(2)
+            w.setframerate(22050)
+            w.writeframes(b"\x00\x00" * 11025)
+        silence = media_mod.audio_picture(silent_wav, self.base / "silence.png")
+        for path in (tone, silence):
+            with Image.open(path) as im:
+                self.assertEqual(im.size, (1024, 640))
+        with Image.open(tone) as im:
+            tone_arr = np.asarray(im.convert("L"), dtype=float)
+        with Image.open(silence) as im:
+            sil_arr = np.asarray(im.convert("L"), dtype=float)
+        # the waveform band (rows 52..300): the tone fills it, the
+        # silence leaves it flat — the gross fault the picture exists
+        # to show
+        self.assertGreater(tone_arr[52:300].std(), sil_arr[52:300].std() + 5)
+        # and the spectrogram band: absolute levels, so the tone draws
+        # its pitch dark somewhere while the silence stays white
+        # throughout — a low tone on a full-range axis is a thin band,
+        # so this reads the darkest pixel, not the band's mean
+        self.assertLess(tone_arr[348:612].min(), 128)
+        self.assertEqual(sil_arr[348:612].min(), 255)
+
+    def test_waveform_frac_is_a_decibel_scale_against_full_scale(self):
+        # 0 dB fills the half band, the -60 dB floor sits on the centre
+        # line, silence is exactly on it, and the scale is absolute:
+        # the same amplitude reads the same whatever file it sits in
+        frac = media_mod._waveform_frac
+        self.assertEqual(frac(0.0), 0.0)
+        self.assertEqual(frac(1.0), 1.0)
+        self.assertEqual(frac(-1.0), -1.0)
+        self.assertAlmostEqual(frac(10 ** (-30.0 / 20.0)), 0.5)
+        self.assertAlmostEqual(frac(-(10 ** (-30.0 / 20.0))), -0.5)
+        self.assertEqual(frac(1e-4), 0.0)  # -80 dB: below the floor
+
+    def test_drawn_sound_shows_a_quiet_sustained_pad_as_sustained(self):
+        """Issue #636: the ace-step artifact's shape — 25 s of quiet
+        sustained pad (per-second RMS -31..-37 dBFS, two louder
+        seconds) and a 5 s silent tail. On the old linear scale the
+        pad drew at ~4% of the half height and the VL review twice
+        failed the file as 'two brief bursts, then silence'; on the
+        decibel scale the pad must stand visibly sustained while the
+        true-silence tail still draws exactly flat."""
+        import math
+        import wave as wave_mod
+
+        import numpy as np
+
+        rate = 22050
+        samples = np.zeros(rate * 30)
+        for sec in range(25):
+            t = np.arange(rate) / rate
+            swell = 0.75 + 0.25 * math.sin(2 * math.pi * sec / 4.0)
+            tone = (np.sin(2 * np.pi * 110 * (t + sec))
+                    + 0.6 * np.sin(2 * np.pi * 165 * (t + sec)))
+            amp = 0.42 if sec in (7, 18) else 0.055 * swell
+            samples[sec * rate:(sec + 1) * rate] = amp * tone / 1.6
+        specimen = self.base / "specimen.wav"
+        with wave_mod.open(str(specimen), "wb") as w:
+            w.setnchannels(1)
+            w.setsampwidth(2)
+            w.setframerate(rate)
+            w.writeframes((np.clip(samples, -1.0, 1.0) * 32767).astype("<i2").tobytes())
+        picture = media_mod.audio_picture(specimen, self.base / "specimen.png")
+        with Image.open(picture) as im:
+            arr = np.asarray(im.convert("RGB"), dtype=int)
+        # per-column excursion of the waveform's blue in its band
+        band = arr[52:300, 16:1008]
+        is_blue = np.all(np.abs(band - np.array([30, 60, 140])) < 12, axis=2)
+        mid = band.shape[0] / 2.0
+        excursion = np.zeros(band.shape[1])
+        for x in range(band.shape[1]):
+            ys = np.nonzero(is_blue[:, x])[0]
+            if len(ys):
+                excursion[x] = np.abs(ys - mid).max()
+        per_sec = band.shape[1] / 30.0
+        sustained = excursion[int(per_sec):int(25 * per_sec)]
+        tail = excursion[int(26 * per_sec):]
+        # the pad stands: its median column reaches past a quarter of
+        # the half height (the linear drawing managed ~4%)
+        self.assertGreater(np.median(sustained), mid / 4.0)
+        # and the silent tail is still exactly flat — the gross fault
+        # the picture exists to show survives the rescale
+        self.assertEqual(tail.max(), 0.0)
+
+    def test_drawn_sound_still_pins_a_clipped_block_to_its_rails(self):
+        """The other gross fault survives the decibel scale: a
+        full-scale clipped block reaches the waveform band's edges."""
+        import wave as wave_mod
+
+        import numpy as np
+
+        rate = 22050
+        clipped = self.base / "clipped.wav"
+        with wave_mod.open(str(clipped), "wb") as w:
+            w.setnchannels(1)
+            w.setsampwidth(2)
+            w.setframerate(rate)
+            w.writeframes(b"".join(
+                (32767 if i % 2 else -32768).to_bytes(2, "little", signed=True)
+                for i in range(rate // 2)))
+        picture = media_mod.audio_picture(clipped, self.base / "clipped.png")
+        with Image.open(picture) as im:
+            arr = np.asarray(im.convert("RGB"), dtype=int)
+        band = arr[52:300, 16:1008]
+        is_blue = np.all(np.abs(band - np.array([30, 60, 140])) < 12, axis=2)
+        mid = band.shape[0] / 2.0
+        excursion = np.zeros(band.shape[1])
+        for x in range(band.shape[1]):
+            ys = np.nonzero(is_blue[:, x])[0]
+            if len(ys):
+                excursion[x] = np.abs(ys - mid).max()
+        self.assertGreater(excursion.max(), mid * 0.95)
+
+    def test_video_frames_sample_a_moving_clip(self):
+        from depthdriver.clip import ffmpeg_path, have_ffmpeg
+
+        if not have_ffmpeg():
+            self.skipTest("ffmpeg not installed")
+        import subprocess
+
+        clip = self.base / "clip.mp4"
+        subprocess.run([ffmpeg_path(), "-hide_banner", "-loglevel", "error", "-y",
+                        "-f", "lavfi", "-i", "testsrc2=duration=2:size=128x128:rate=10",
+                        "-c:v", "libx264", "-pix_fmt", "yuv420p", str(clip)], check=True)
+        frames = media_mod.video_frames(clip, self.base / "frames")
+        self.assertGreaterEqual(len(frames), 2)
+        self.assertLessEqual(len(frames), 6)
+        for path, caption in frames:
+            self.assertTrue(path.is_file())
+            self.assertIn("seconds into the clip", caption)
+        self.assertIn("0.0 seconds", frames[0][1])
+
+    def test_the_sound_conversion_is_written_to_a_temp_folder(self):
+        """Issue #466: the sound conversion's ffmpeg output lands in a
+        system temp folder — ffmpeg's writes into the review's own
+        tree are what failed on the laptop — and the samples are read
+        back from there."""
+        import tempfile as tempfile_mod
+        from unittest import mock
+
+        from depthdriver import clip as clip_mod
+
+        seen = {}
+
+        def fake_run(args):
+            target = Path(args[-1])
+            seen["target"] = target
+            _tone_wav(target)
+
+        with mock.patch.object(clip_mod, "have_ffmpeg", return_value=True), \
+                mock.patch.object(clip_mod, "run", side_effect=fake_run):
+            samples, rate = media_mod.decode_audio(_tone_wav(self.base / "tone.wav"))
+        self.assertGreater(len(samples), 0)
+        self.assertEqual(rate, 22050)
+        target = seen["target"]
+        self.assertIn("dd-smoke-sound-", target.parent.name)
+        self.assertIn(Path(tempfile_mod.gettempdir()), target.parents)
+        self.assertFalse(target.exists())  # the temp folder is cleaned up
+
+    def test_video_frames_are_copied_out_of_the_temp_stage(self):
+        """Issue #466: ffmpeg extracts the frames into a temp folder
+        and Python copies the picked ones into the caller's folder —
+        the returned files live there, not in the stage that is about
+        to be cleaned up."""
+        from unittest import mock
+
+        from depthdriver import clip as clip_mod
+        from depthdriver.clip import edit as clip_edit
+
+        clip = self.base / "clip.mp4"
+        clip.write_bytes(b"\x00" * 64)
+        staged = {}
+
+        def fake_frames(src, out_dir, every=0.0):
+            staged["dir"] = Path(out_dir)
+            names = []
+            for n in range(3):
+                p = Path(out_dir) / f"frame-{n:04d}.png"
+                Image.new("RGB", (32, 32), (40 + n * 60, 0, 0)).save(p)
+                names.append(p.name)
+            return names
+
+        with mock.patch.object(clip_mod, "probe", return_value={"format": {"duration": 1.0}}), \
+                mock.patch.object(clip_edit, "frames", side_effect=fake_frames):
+            frames = media_mod.video_frames(clip, self.base / "frames")
+        self.assertTrue(frames)
+        self.assertNotEqual(staged["dir"], self.base / "frames")
+        self.assertIn("dd-smoke-frames-", staged["dir"].name)
+        for path, _caption in frames:
+            self.assertEqual(path.parent, self.base / "frames")
+            self.assertTrue(path.is_file())
+
+
+class LedgerForwardCompatTests(unittest.TestCase):
+    """Forward-compatible ledger reads (issue #1517): the watcher
+    advances on its own clock, a deployed reader on a human's, so a
+    schema addition lands in the ledger before an older reader's
+    schema knows its name. The older reader must degrade — read what
+    it knows, name the rest, keep it untouched — never refuse the
+    whole document the way the pre-generations studio did."""
+
+    def setUp(self):
+        self.td = tempfile.TemporaryDirectory()
+        self.file = Path(self.td.name) / "smoke.json"
+
+    def tearDown(self):
+        self.td.cleanup()
+
+    def _write_ahead(self, **over):
+        """A ledger as a newer build writes it: the sections this
+        build knows, plus one it does not."""
+        doc = {"schema": ledger_mod.SCHEMA, "cases": {},
+               "future_section": [{"kept": "live accounting"}]}
+        doc.update(over)
+        self.file.write_text(json.dumps(doc), encoding="utf-8")
+        return doc
+
+    def test_a_newer_ledgers_unknown_section_is_named_not_refused(self):
+        self._write_ahead()
+        doc = ledger_mod.load(self.file)
+        self.assertEqual(doc["cases"], {})
+        self.assertEqual(ledger_mod.unknown_sections(doc), ["future_section"])
+        # The foreign section is the newer build's live data: the
+        # load keeps it, exactly as written.
+        self.assertEqual(doc["future_section"], [{"kept": "live accounting"}])
+
+    def test_a_current_ledger_has_no_unknown_sections(self):
+        self._write_ahead()
+        doc = ledger_mod.load(self.file)
+        known_only = {k: v for k, v in doc.items() if k != "future_section"}
+        self.assertEqual(ledger_mod.unknown_sections(known_only), [])
+
+    def test_an_older_builds_write_keeps_the_newer_section(self):
+        self._write_ahead()
+        case = next(c for c in cases_mod.derive_cases()
+                    if c.id == "workflow:klein-base-4b")
+        entry = {"at": "2026-12-11T00:00:00-06:00", "machine": "testbox",
+                 "profile": "rtx3080-16gb", "verdict": "pass", "seconds": 1.0,
+                 "vram_mib": 1, "fingerprint": case.fingerprint,
+                 "measurements": {}, "problems": [], "notProven": [],
+                 "request": None}
+        ledger_mod.record(case.id, entry, self.file)
+        saved = json.loads(self.file.read_text(encoding="utf-8"))
+        self.assertEqual(saved["future_section"], [{"kept": "live accounting"}])
+        self.assertIn(case.id, saved["cases"])
+
+    def test_damage_in_a_known_section_still_refuses_the_load(self):
+        self._write_ahead(cases={"workflow:x": {"verdict": "sideways"}})
+        with self.assertRaises(ValueError):
+            ledger_mod.load(self.file)
+
+    def test_a_bad_entry_is_still_refused_at_the_write(self):
+        self._write_ahead()
+        with self.assertRaises(ValueError):
+            ledger_mod.record("workflow:x", {"verdict": "sideways"}, self.file)
+
+
+if __name__ == "__main__":
+    unittest.main()
+
+
+    def test_the_flatanim_entry_recorded_before_the_1194_derivation_reads_stale(self):
+        """action:flatanim entries from before the landmark reader
+        learned to derive a feature's drift window from its tones
+        (issue #1194) read stale: the strip judge's code is part of
+        the case's fingerprint, and that code moved."""
+        old = self.PRE_1194_ACTION_FINGERPRINTS
+        doc = {"schema": ledger_mod.SCHEMA, "cases": {
+            case_id: self._entry(fp, "pass") for case_id, fp in old.items()}}
+        self.assertEqual(ledger_mod.validate_doc(doc), [])
+        cov = coverage_mod.coverage(doc)
+        for case_id in old:
+            self.assertEqual(cov["cases"][case_id], "stale", case_id)
+
+    def test_existing_ids_and_action_fingerprints_are_unchanged(self):
+        """The migration pin: every pre-extension case still derives,
+        under the same id, and every action case carries the fingerprint
+        the current derivation gives it — re-pinned only for the
+        deliberate moves recorded in the class docstring, so an entry
+        recorded under a current fingerprint reads fresh."""
+        for case_id in self.BASELINE_IDS:
+            self.assertIn(case_id, self.by_id, case_id)
+        for case_id, fingerprint in self.BASELINE_ACTION_FINGERPRINTS.items():
+            self.assertEqual(self.by_id[case_id].fingerprint, fingerprint, case_id)
+        # And the extension added exactly one case at its landing; the
+        # #391 wave (CaselessWaveTests) later added its own on top, under
+        # the same discipline — the baseline above is the part that must
+        # never move.
+        self.assertIn(self.PIECE_ID, set(self.by_id) - set(self.BASELINE_IDS))
+
+    def test_a_real_shaped_ledger_reads_the_same_states(self):
+        """Entries recorded under the current ids and fingerprints read
+        through coverage with exactly the states they had: a pass is a
+        pass, a fail is a fail, an entry under an older shape is stale, a
+        pass with no prompt on record is owed its redo. The territory
+        case, which no old ledger can hold an entry for, reads never
+        run; and when its own entry arrives, neither the action's row
+        nor the headline counts move."""
+        fp = self.BASELINE_ACTION_FINGERPRINTS
+        klein = self.by_id["workflow:klein-base-4b"]
+        entries = {
+            "action:generate": self._entry(fp["action:generate"], "pass"),
+            "action:tile": self._entry(fp["action:tile"], "fail"),
+            "action:sound": self._entry(fp["action:sound"], "unjudged"),
+            "action:pixel": self._entry(fp["action:pixel"], "pass", with_request=False),
+            "action:frame": self._entry("recorded-under-an-older-shape", "pass"),
+            "workflow:klein-base-4b": self._entry(klein.fingerprint, "pass"),
+        }
+        doc = {"schema": ledger_mod.SCHEMA, "cases": dict(entries)}
+        self.assertEqual(ledger_mod.validate_doc(doc), [])
+        cov = coverage_mod.coverage(doc)
+        states = cov["cases"]
+        self.assertEqual(states["action:generate"], "pass")
+        self.assertEqual(states["action:tile"], "fail")
+        self.assertEqual(states["action:sound"], "unjudged")
+        self.assertEqual(states["action:pixel"], "no-prompt")
+        self.assertEqual(states["action:frame"], "stale")
+        self.assertEqual(states["workflow:klein-base-4b"], "pass")
+        self.assertEqual(states[self.PIECE_ID], "never")
+        generate_row = next(r for r in cov["actions"] if r["id"] == "generate")
+        self.assertEqual(generate_row["case"], "action:generate")
+        self.assertEqual(generate_row["state"], "pass")
+        territory_row = next(r for r in cov["territory"] if r["id"] == self.PIECE_ID)
+        self.assertEqual(territory_row["state"], "never")
+        self.assertEqual(territory_row["action"], "generate")
+        self.assertEqual(territory_row["type"], "customization")
+        self.assertEqual(territory_row["step"], "piece")
+        self.assertEqual(cov["counts"]["pass"], 2)
+        self.assertEqual(cov["counts"]["fail"], 1)
+        # The territory case's own entry arrives: its row reads the new
+        # state, and nothing else in the report moves.
+        piece = self.by_id[self.PIECE_ID]
+        entries[self.PIECE_ID] = self._entry(piece.fingerprint, "pass")
+        cov2 = coverage_mod.coverage({"schema": ledger_mod.SCHEMA, "cases": entries})
+        territory_row2 = next(r for r in cov2["territory"] if r["id"] == self.PIECE_ID)
+        self.assertEqual(territory_row2["state"], "pass")
+        self.assertEqual(cov2["counts"], cov["counts"])
+        generate_row2 = next(r for r in cov2["actions"] if r["id"] == "generate")
+        self.assertEqual(generate_row2["state"], "pass")
+        self.assertEqual(generate_row2["entry"]["fingerprint"], fp["action:generate"])
+
+    def test_entries_recorded_before_the_currency_fix_read_stale(self):
+        """The other side of the re-pin: an entry the laptop recorded
+        under a pre-currency action fingerprint — a pass, earned fairly
+        under the old shape — reads stale through the new derivation.
+        That is the designed read for a case whose definition changed
+        (the entry is owed one re-run, not distrusted), and it is what
+        every recorded action pass does exactly once when the currency
+        fix lands."""
+        old = self.PRE_CURRENCY_ACTION_FINGERPRINTS
+        doc = {"schema": ledger_mod.SCHEMA, "cases": {
+            "action:generate": self._entry(old["action:generate"], "pass"),
+            "action:tile": self._entry(old["action:tile"], "pass")}}
+        self.assertEqual(ledger_mod.validate_doc(doc), [])
+        cov = coverage_mod.coverage(doc)
+        self.assertEqual(cov["cases"]["action:generate"], "stale")
+        self.assertEqual(cov["cases"]["action:tile"], "stale")
+
+    def test_entries_recorded_before_the_judge_move_read_stale(self):
+        """The same designed read for the fifth move: entries recorded
+        under pre-judge fingerprints read stale under the new
+        derivation — including action:generate's and action:tile's,
+        whose judges never changed. The judge component is part of
+        every case's fingerprint, so its arrival re-proves every case
+        once; what the move buys is that the three cases whose judges
+        did change (inpaint, the Wang blend, flatanim) cannot keep
+        verdicts the picture judge gave."""
+        old = self.PRE_JUDGE_ACTION_FINGERPRINTS
+        doc = {"schema": ledger_mod.SCHEMA, "cases": {
+            "action:generate": self._entry(old["action:generate"], "pass"),
+            "action:tile": self._entry(old["action:tile"], "pass"),
+            "action:flatanim": self._entry(old["action:flatanim"], "pass")}}
+        self.assertEqual(ledger_mod.validate_doc(doc), [])
+        cov = coverage_mod.coverage(doc)
+        self.assertEqual(cov["cases"]["action:generate"], "stale")
+        self.assertEqual(cov["cases"]["action:tile"], "stale")
+        self.assertEqual(cov["cases"]["action:flatanim"], "stale")
+
+    def test_entries_recorded_before_the_judge_identity_move_read_stale(self):
+        """The same designed read for the fourteenth move: entries
+        recorded under pre-identity fingerprints read stale under the
+        new derivation — every action case, including the ones whose
+        judge's code never changed, because the judge part's shape
+        changed under all of them. What the move buys is the read
+        this issue exists for: a verdict the old judge gave — the
+        body cases' passes under the pre-#688 ruler are the standing
+        example — can no longer read covered after its judge is
+        fixed; it reads stale and is owed a re-run under the judge
+        as it now stands."""
+        old = self.PRE_717_ACTION_FINGERPRINTS
+        doc = {"schema": ledger_mod.SCHEMA, "cases": {
+            case_id: self._entry(fingerprint, "pass")
+            for case_id, fingerprint in old.items()}}
+        self.assertEqual(ledger_mod.validate_doc(doc), [])
+        cov = coverage_mod.coverage(doc)
+        for case_id in old:
+            self.assertEqual(cov["cases"][case_id], "stale", case_id)
+
+    def test_the_i2v_entry_recorded_before_the_464_fix_reads_stale(self):
+        """The same designed read for the one-case move: the laptop's
+        action:i2v entry — the 409 fail the old declaration produced —
+        was recorded under the pre-#464 fingerprint, so under the new
+        derivation it reads stale and the case is owed the re-run that
+        proves the fix, rather than the fail standing as its state."""
+        old = self.PRE_464_ACTION_FINGERPRINTS
+        doc = {"schema": ledger_mod.SCHEMA, "cases": {
+            "action:i2v": self._entry(old["action:i2v"], "fail")}}
+        self.assertEqual(ledger_mod.validate_doc(doc), [])
+        cov = coverage_mod.coverage(doc)
+        self.assertEqual(cov["cases"]["action:i2v"], "stale")
+
+    def test_the_cutout_entry_recorded_before_the_472_fix_reads_stale(self):
+        """The same designed read for cutout's move: the laptop's
+        action:cutout entry — the walk finding its runs record on
+        their way in, under the declaration whose setup could never
+        have run — was recorded under the pre-#472 fingerprint, so
+        under the new derivation it reads stale and the case is owed
+        the re-run that proves the fix, rather than the old state
+        standing."""
+        old = self.PRE_472_ACTION_FINGERPRINTS
+        doc = {"schema": ledger_mod.SCHEMA, "cases": {
+            "action:cutout": self._entry(old["action:cutout"], "fail")}}
+        self.assertEqual(ledger_mod.validate_doc(doc), [])
+        cov = coverage_mod.coverage(doc)
+        self.assertEqual(cov["cases"]["action:cutout"], "stale")
+
+    def test_the_flatanim_entry_recorded_before_the_864_scene_configuration_reads_stale(self):
+        """The same designed read for the sixteenth move: the laptop's
+        action:flatanim entry was recorded under the strip judge
+        before anim-qa gained its scene configuration, so under the
+        new derivation it reads stale and the case is owed one re-run
+        under the judge as it now stands — the fourteenth move's
+        rule, that a change to a judge's code re-proves the cases
+        that judge reads, even when its defaults did not move."""
+        old = self.PRE_864_ACTION_FINGERPRINTS
+        doc = {"schema": ledger_mod.SCHEMA, "cases": {
+            "action:flatanim": self._entry(old["action:flatanim"], "pass")}}
+        self.assertEqual(ledger_mod.validate_doc(doc), [])
+        cov = coverage_mod.coverage(doc)
+        self.assertEqual(cov["cases"]["action:flatanim"], "stale")
+
+    def test_the_flatanim_entry_recorded_before_the_1092_proportions_gate_reads_stale(self):
+        """The same designed read for the eighteenth move: the laptop's
+        action:flatanim entry was recorded under the strip judge
+        before anim-qa gained its opt-in proportion-stability gate,
+        so under the new derivation it reads stale and the case is
+        owed one re-run under the judge as it now stands — the
+        fourteenth move's rule, that a change to a judge's code
+        re-proves the cases that judge reads, even when the judge
+        never turns the new gate on."""
+        old = self.PRE_1092_ACTION_FINGERPRINTS
+        doc = {"schema": ledger_mod.SCHEMA, "cases": {
+            "action:flatanim": self._entry(old["action:flatanim"], "pass")}}
+        self.assertEqual(ledger_mod.validate_doc(doc), [])
+        cov = coverage_mod.coverage(doc)
+        self.assertEqual(cov["cases"]["action:flatanim"], "stale")
+
+    def test_the_flatanim_entry_recorded_before_the_1134_provenance_gating_reads_stale(self):
+        """The same designed read for the twentieth move: the laptop's
+        action:flatanim entry was recorded under the strip judge
+        before its proportion gate learned to compare a landmark
+        line only across consistent provenance routes, so under
+        the new derivation it reads stale and the case is owed
+        one re-run under the judge as it now stands — the
+        fourteenth move's rule, that a change to a judge's code
+        re-proves the cases that judge reads, even when the
+        judge never turns the new gate on."""
+        old = self.PRE_1134_ACTION_FINGERPRINTS
+        doc = {"schema": ledger_mod.SCHEMA, "cases": {
+            "action:flatanim": self._entry(old["action:flatanim"], "pass")}}
+        self.assertEqual(ledger_mod.validate_doc(doc), [])
+        cov = coverage_mod.coverage(doc)
+        self.assertEqual(cov["cases"]["action:flatanim"], "stale")
+
+    def test_the_flatanim_entry_recorded_before_the_1147_warp_basis_fix_reads_stale(self):
+        """The same designed read for the twenty-fourth move: the
+        laptop's action:flatanim entry was recorded under the strip
+        judge before its proportion gate's warp learned to keep a
+        key's silhouette basis (and its landmark rows learned to
+        publish that basis), so under the new derivation it reads
+        stale and the case is owed one re-run under the judge as
+        it now stands — the fourteenth move's rule, that a change
+        to a judge's code re-proves the cases that judge reads,
+        even when the judge never turns the new gate on."""
+        old = self.PRE_1147_ACTION_FINGERPRINTS
+        doc = {"schema": ledger_mod.SCHEMA, "cases": {
+            "action:flatanim": self._entry(old["action:flatanim"], "pass")}}
+        self.assertEqual(ledger_mod.validate_doc(doc), [])
+        cov = coverage_mod.coverage(doc)
+        self.assertEqual(cov["cases"]["action:flatanim"], "stale")
+
+    def test_entries_recorded_before_the_1083_clip_audio_carry_read_stale(self):
+        """The same designed read for the twenty-first move: entries the
+        laptop recorded for the eleven reviewed action cases under
+        their pre-#1083 fingerprints — verdicts the VL review gave
+        when the clip probe in its identity closure reported only a
+        format duration — read stale under the new derivation, so
+        each case is owed one re-run and re-review under the review
+        as it now stands, whose media path reads kept videos through
+        the clip tools as they now stand."""
+        old = self.PRE_1083_ACTION_FINGERPRINTS
+        doc = {"schema": ledger_mod.SCHEMA, "cases": {
+            case_id: self._entry(fp, "pass") for case_id, fp in old.items()}}
+        self.assertEqual(ledger_mod.validate_doc(doc), [])
+        cov = coverage_mod.coverage(doc)
+        for case_id in old:
+            self.assertEqual(cov["cases"][case_id], "stale", case_id)
+
+    def test_the_flatanim_entry_recorded_before_the_1137_figure_mask_reads_stale(self):
+        """The same designed read for the twenty-third move: the
+        laptop's action:flatanim entry was recorded under the strip
+        judge before it learned to read the figure only and to
+        refuse a verdict on scene-shaped frames, so under the new
+        derivation it reads stale and the case is owed one re-run
+        under the judge as it now stands — the fourteenth move's
+        rule, that a change to a judge's code re-proves the cases
+        that judge reads, even when the judge never turns the new
+        gate on."""
+        old = self.PRE_1137_ACTION_FINGERPRINTS
+        doc = {"schema": ledger_mod.SCHEMA, "cases": {
+            "action:flatanim": self._entry(old["action:flatanim"], "pass")}}
+        self.assertEqual(ledger_mod.validate_doc(doc), [])
+        cov = coverage_mod.coverage(doc)
+        self.assertEqual(cov["cases"]["action:flatanim"], "stale")
+
+    def test_the_flatanim_entry_recorded_before_the_1149_feature_classes_reads_stale(self):
+        """The same designed read for the twenty-fifth move: the
+        laptop's action:flatanim entry was recorded under the strip
+        judge before its landmark reader learned to match feature
+        colours as colour classes and hue windows, so under the new
+        derivation it reads stale and the case is owed one re-run
+        under the judge as it now stands — the fourteenth move's
+        rule, that a change to a judge's code re-proves the cases
+        that judge reads, even when the judge never supplies a
+        feature."""
+        old = self.PRE_1149_ACTION_FINGERPRINTS
+        doc = {"schema": ledger_mod.SCHEMA, "cases": {
+            "action:flatanim": self._entry(old["action:flatanim"], "pass")}}
+        self.assertEqual(ledger_mod.validate_doc(doc), [])
+        cov = coverage_mod.coverage(doc)
+        self.assertEqual(cov["cases"]["action:flatanim"], "stale")
+
+    def test_the_flatanim_entry_recorded_before_the_1105_feature_reader_reads_stale(self):
+        """The same designed read for the nineteenth move: the laptop's
+        action:flatanim entry was recorded under the strip judge
+        before its landmark reader learned caller-supplied feature
+        landmarks, so under the new derivation it reads stale and
+        the case is owed one re-run under the judge as it now
+        stands — the fourteenth move's rule, that a change to a
+        judge's code re-proves the cases that judge reads, even
+        when the judge never supplies a feature."""
+        old = self.PRE_1105_ACTION_FINGERPRINTS
+        doc = {"schema": ledger_mod.SCHEMA, "cases": {
+            "action:flatanim": self._entry(old["action:flatanim"], "pass")}}
+        self.assertEqual(ledger_mod.validate_doc(doc), [])
+        cov = coverage_mod.coverage(doc)
+        self.assertEqual(cov["cases"]["action:flatanim"], "stale")
+
+    def test_entries_recorded_before_the_1055_brightness_measure_read_stale(self):
+        """The same designed read for the seventeenth move: entries the
+        laptop recorded for the fifteen baseline action cases under
+        their pre-#1055 fingerprints — verdicts given before the
+        picture measure learned the mean brightness — read stale under
+        the new derivation, so each case is owed one re-run under the
+        judge as it now stands, the re-run whose measurements carry
+        brightness_mean."""
+        old = self.PRE_1055_ACTION_FINGERPRINTS
+        doc = {"schema": ledger_mod.SCHEMA, "cases": {
+            case_id: self._entry(fp, "pass") for case_id, fp in old.items()}}
+        self.assertEqual(ledger_mod.validate_doc(doc), [])
+        cov = coverage_mod.coverage(doc)
+        for case_id in old:
+            self.assertEqual(cov["cases"][case_id], "stale", case_id)
+
+    def test_entries_recorded_before_the_628_lock_declaration_read_stale(self):
+        """The same designed read for the ninth move: entries the
+        laptop recorded for the two area/art action cases under their
+        pre-#628 fingerprints — runs composed under the style lock's
+        subject demand — read stale under the new derivation, so each
+        case is owed one re-run under the lock-free composition rather
+        than the old state standing."""
+        old = self.PRE_628_ACTION_FINGERPRINTS
+        doc = {"schema": ledger_mod.SCHEMA, "cases": {
+            case_id: self._entry(fp, "pass") for case_id, fp in old.items()}}
+        self.assertEqual(ledger_mod.validate_doc(doc), [])
+        cov = coverage_mod.coverage(doc)
+        for case_id in old:
+            self.assertEqual(cov["cases"][case_id], "stale", case_id)
+
+    def test_entries_recorded_before_the_721_starter_facets_read_stale(self):
+        """The same designed read for the eleventh move: entries the
+        laptop recorded for the five body-family action cases under
+        their pre-#721 fingerprints — runs through the facetless
+        character type — read stale under the new derivation, so each
+        case is owed one re-run under the faceted template rather
+        than the old state standing."""
+        old = self.PRE_721_ACTION_FINGERPRINTS
+        doc = {"schema": ledger_mod.SCHEMA, "cases": {
+            case_id: self._entry(fp, "pass") for case_id, fp in old.items()}}
+        self.assertEqual(ledger_mod.validate_doc(doc), [])
+        cov = coverage_mod.coverage(doc)
+        for case_id in old:
+            self.assertEqual(cov["cases"][case_id], "stale", case_id)
+
+    def test_entries_recorded_before_the_752_surface_words_read_stale(self):
+        """The same designed read for the twelfth move: entries the
+        laptop recorded for the two area/art action cases under their
+        pre-#752 fingerprints — including the flat Wang fails the fix
+        answers — read stale under the new derivation, so each case
+        is owed one re-run under the new ask rather than the old
+        state standing."""
+        old = self.PRE_752_ACTION_FINGERPRINTS
+        doc = {"schema": ledger_mod.SCHEMA, "cases": {
+            case_id: self._entry(fp, "pass") for case_id, fp in old.items()}}
+        self.assertEqual(ledger_mod.validate_doc(doc), [])
+        cov = coverage_mod.coverage(doc)
+        for case_id in old:
+            self.assertEqual(cov["cases"][case_id], "stale", case_id)
+
+    def test_entries_recorded_before_the_724_shape_neutral_starter_read_stale(self):
+        """The same designed read for the thirteenth move: entries the
+        laptop recorded for the five body-family action cases under
+        their pre-#724 fingerprints — runs through the character type
+        whose portrait crop offered only head/bust and whose clips
+        hard-required walk — read stale under the new derivation, so
+        each case is owed one re-run under the shape-neutral template
+        rather than the old state standing."""
+        old = self.PRE_724_ACTION_FINGERPRINTS
+        doc = {"schema": ledger_mod.SCHEMA, "cases": {
+            case_id: self._entry(fp, "pass") for case_id, fp in old.items()}}
+        self.assertEqual(ledger_mod.validate_doc(doc), [])
+        cov = coverage_mod.coverage(doc)
+        for case_id in old:
+            self.assertEqual(cov["cases"][case_id], "stale", case_id)
+
+    def test_the_piece_entry_recorded_before_the_487_shape_reads_stale(self):
+        """The same designed read for the piece case's move: the
+        laptop's entry for it — the blank-field fails the single ask
+        earned — was recorded under the pre-#487 fingerprint, so under
+        the new derivation it reads stale and the case is owed the
+        re-run that proves the spread shape, rather than the old fail
+        standing as its state."""
+        old = self.PRE_487_ACTION_FINGERPRINTS
+        doc = {"schema": ledger_mod.SCHEMA, "cases": {
+            self.PIECE_ID: self._entry(old[self.PIECE_ID], "fail")}}
+        self.assertEqual(ledger_mod.validate_doc(doc), [])
+        cov = coverage_mod.coverage(doc)
+        self.assertEqual(cov["cases"][self.PIECE_ID], "stale")
+
+    def test_entries_recorded_before_the_618_card_redraw_read_stale(self):
+        """The same designed read for the sixth move: entries the
+        laptop recorded for the three card-feeding action cases under
+        their pre-#618 fingerprints read stale under the new
+        derivation — the redrawn card is a changed definition, so each
+        case is owed one re-run against it, rather than the old state
+        standing."""
+        old = self.PRE_618_ACTION_FINGERPRINTS
+        doc = {"schema": ledger_mod.SCHEMA, "cases": {
+            case_id: self._entry(fp, "pass") for case_id, fp in old.items()}}
+        self.assertEqual(ledger_mod.validate_doc(doc), [])
+        cov = coverage_mod.coverage(doc)
+        for case_id in old:
+            self.assertEqual(cov["cases"][case_id], "stale", case_id)
+
+    def test_the_sound_entry_recorded_before_the_610_fix_reads_stale(self):
+        """The same designed read for the sound case's move: the laptop's
+        action:sound entry — the ~8-second mostly-silent fail the graph's
+        saved default produced — was recorded under the pre-#610
+        fingerprint, so under the new derivation it reads stale and the
+        case is owed the re-run that proves the fix, rather than the old
+        fail standing as its state."""
+        old = self.PRE_610_ACTION_FINGERPRINTS
+        doc = {"schema": ledger_mod.SCHEMA, "cases": {
+            "action:sound": self._entry(old["action:sound"], "fail")}}
+        self.assertEqual(ledger_mod.validate_doc(doc), [])
+        cov = coverage_mod.coverage(doc)
+        self.assertEqual(cov["cases"]["action:sound"], "stale")
+
+    def test_the_frames_strip_entry_recorded_before_the_611_fix_reads_stale(self):
+        """The same designed read for the frames strip's move: the
+        laptop's workflow:frames-2d entry — the grayscale strip the
+        colourless prompt earned (saturation 0.0106 against the 0.05
+        floor) — was recorded under the pre-#611 fingerprint, so under
+        the new derivation it reads stale and the case is owed the
+        re-run that proves the coloured prompt, rather than the old
+        fail standing as its state."""
+        old = self.PRE_611_WORKFLOW_FINGERPRINTS
+        self.assertNotEqual(self.by_id["workflow:frames-2d"].fingerprint,
+                            old["workflow:frames-2d"])
+        doc = {"schema": ledger_mod.SCHEMA, "cases": {
+            "workflow:frames-2d": self._entry(old["workflow:frames-2d"], "fail")}}
+        self.assertEqual(ledger_mod.validate_doc(doc), [])
+        cov = coverage_mod.coverage(doc)
+        self.assertEqual(cov["cases"]["workflow:frames-2d"], "stale")
 
     def test_the_piece_case_declares_its_spread(self):
         """The #487 shape, pinned at derivation: four variants in one
