@@ -140,12 +140,19 @@ def measure_glb(mesh_path: Path, reference_path: Path | None = None,
     the machine judge reads. Everything here is recomputed by
     verify_entry; a number that moved names the entry stale."""
     pts, faces = glb.load(Path(mesh_path))
-    share, pieces = glb.largest_share(faces, len(pts))
+    if len(faces):
+        share, pieces = glb.largest_share(faces, len(pts))
+        share_out: float | None = round(float(share), 4)
+    else:
+        # No triangles: there are no pieces, and the share is unmeasured
+        # (None) — never the vacuous 1.0 a point cloud would otherwise
+        # enrol as, a perfectly unified body that has no pieces at all.
+        pieces, share_out = 0, None
     out: dict = {
         "verts": int(len(pts)),
         "faces": int(len(faces)),
         "pieces": int(pieces),
-        "largest_share": round(float(share), 4),
+        "largest_share": share_out,
     }
     ctx = cor.load_context(Path(mesh_path), reference_path)
     out["head_step"] = cor._head_step(ctx["front"])
