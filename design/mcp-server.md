@@ -36,7 +36,11 @@ otherwise the host file's `[me]` name, like `dd data`.
 - `notifications/initialized` — a notification, so no answer.
 - `tools/list` — every tool with its name, a plain-words description, and its input shape.
 - `tools/call` — `{name, arguments}`; the answer is `{content: [{type: "text", text: "<the result as
-  JSON>"}]}`.
+  JSON>"}], structuredContent: <the same object>}`. When the result is an object, `structuredContent`
+  carries that object, so a client reads the record without parsing the text a second time. The text
+  block stays, and a result that is not an object has no `structuredContent`. A client that only reads
+  the text block is unchanged. The protocol version stays `2024-11-05`; the extra field is ignored by a
+  client that does not know it.
 - `ping` — answers `{}`.
 - Anything else the server does not know is a JSON-RPC error: no such method `-32601`, a message that is not
   JSON `-32700`, arguments that do not fit a tool `-32602`, all in plain words. A tool that cannot run (bad

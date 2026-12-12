@@ -319,6 +319,21 @@ class McpCase(unittest.TestCase):
         self.assertFalse(self.store.exists("new-hero"))
         self.assertEqual(self.backend.feedback_list(), [])
 
+    def test_tool_result_carries_structured_content(self):
+        """Issue #1217: a data tool keeps its JSON text block and also
+        returns that object as structuredContent. A refusal stays a
+        sentence, with no structured object beside it."""
+        row = self.drive(self.req(1, "tools/call", {"name": "get", "arguments": {
+            "type": "hero", "id": "hero"}}))[1]["result"]
+        payload = json.loads(row["content"][0]["text"])
+        self.assertEqual(payload["name"], "Hero")
+        self.assertEqual(row["structuredContent"], payload)
+        refused = self.drive(self.req(2, "tools/call", {"name": "set", "arguments": {
+            "type": "hero", "id": "hero", "path": "tags", "value": "x"}}))[2]["result"]
+        self.assertTrue(refused.get("isError"))
+        self.assertNotIn("structuredContent", refused)
+        self.assertIn("read-only", refused["content"][0]["text"])
+
     def test_write_mode_allows_set_and_link(self):
         doc = self.call("set", {"type": "hero", "id": "hero", "path": "lore.description",
                                 "value": "A brave keeper."}, write=True)
