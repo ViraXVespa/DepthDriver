@@ -3179,6 +3179,25 @@ class TerritoryCaseTests(unittest.TestCase):
     ones read stale and are owed one re-run under the measure as
     it now stands. The old values are kept below as
     PRE_1459_ACTION_FINGERPRINTS so that read is pinned too.
+
+    Another move is one case's, and it is the lone-pixel rule
+    and its judge that moved (issue #1233). The cleanup spared
+    every high-contrast lone pixel as detail, so the white pixel
+    the speckled card plants inside the red square — the one
+    stray a viewer sees — survived every run, and the case
+    certified the survival: the fixture planted it as the detail
+    to keep. A lone pixel interrupting a flat field is now a
+    stray at any contrast, the fixture replants the white pixel
+    as a fourth stray with the spared detail moved to the blue
+    circle's edge, and the lone judge counts the strays
+    remaining in the output beside the cleaned count. The case's
+    fixture, its expectation and its judge all moved, so
+    action:lone-cleanup's fingerprint moved and no other
+    baseline case's did. The entry the laptop holds under the
+    old one — the pass that left the white pixel standing —
+    reads stale and is owed one re-run under the rule as it now
+    stands. The old value is kept below as
+    PRE_1233_ACTION_FINGERPRINTS so that read is pinned too.
     """
 
     PIECE_ID = "action:generate@customization/piece"
@@ -3322,7 +3341,7 @@ class TerritoryCaseTests(unittest.TestCase):
         'action:majority-vote': '3644946ef7e2ec3b',
         'action:palette-snap': 'd9a3435c4e0c6f5a',
         'action:unfake': '4c6211161a0ac684',
-        'action:lone-cleanup': '378dc99380f8e9c7',
+        'action:lone-cleanup': 'b88a254f3d994002',
         'action:outline': '738c43e87c73fc46',
         'action:shade-steps': 'b7122920a2a862e6',
         'action:normal-map': '310b32157c406ca9',
@@ -3811,6 +3830,15 @@ class TerritoryCaseTests(unittest.TestCase):
         'action:smooth': 'ebf4bdd47babc1d2',
     }
 
+    # The fingerprint action:lone-cleanup carried until a lone
+    # pixel interrupting a flat field counted as a stray and its
+    # judge learned to count the strays remaining (issue #1233).
+    # Entries the laptop recorded under it read stale and are owed
+    # one re-run under the rule as it now stands.
+    PRE_1233_ACTION_FINGERPRINTS = {
+        'action:lone-cleanup': '378dc99380f8e9c7',
+    }
+
     def setUp(self):
         self.cases = cases_mod.derive_cases()
         self.by_id = {c.id: c for c in self.cases}
@@ -3924,6 +3952,20 @@ class TerritoryCaseTests(unittest.TestCase):
         (issue #1306) read stale: those cases' fingerprints carry
         the proportion measure, and that code moved."""
         old = self.PRE_1306_ACTION_FINGERPRINTS
+        doc = {"schema": ledger_mod.SCHEMA, "cases": {
+            case_id: self._entry(fp, "pass") for case_id, fp in old.items()}}
+        self.assertEqual(ledger_mod.validate_doc(doc), [])
+        cov = coverage_mod.coverage(doc)
+        for case_id in old:
+            self.assertEqual(cov["cases"][case_id], "stale", case_id)
+
+    def test_entries_recorded_before_the_1233_flat_field_read_stale(self):
+        """action:lone-cleanup entries from before a lone pixel
+        interrupting a flat field counted as a stray, and before
+        its judge counted the strays remaining (issue #1233), read
+        stale: the case's fixture, expectation and judge code are
+        part of the fingerprint, and all three moved."""
+        old = self.PRE_1233_ACTION_FINGERPRINTS
         doc = {"schema": ledger_mod.SCHEMA, "cases": {
             case_id: self._entry(fp, "pass") for case_id, fp in old.items()}}
         self.assertEqual(ledger_mod.validate_doc(doc), [])
