@@ -336,7 +336,8 @@ def _verdict_fns() -> dict:
             "palette": verdicts.judge_palette, "unfake": verdicts.judge_unfake,
             "lone": verdicts.judge_lone, "outline": verdicts.judge_outline,
             "shades": verdicts.judge_shades, "normal": verdicts.judge_normal,
-            "material": verdicts.judge_material, "grid": verdicts.judge_grid}
+            "material": verdicts.judge_material, "grid": verdicts.judge_grid,
+            "dataset": verdicts.judge_dataset}
 
 
 def known_judges() -> tuple[str, ...]:

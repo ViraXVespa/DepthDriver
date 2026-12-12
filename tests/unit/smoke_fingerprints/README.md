@@ -41,7 +41,7 @@ has moved.
      moved, and the read an entry under the old values is owed. This
      replaces the old practice of appending a paragraph to the class
      docstring in `test_smoke.py`; that docstring is the history of
-     the first thirty-six moves and is not extended.
+     the first thirty-seven moves and is not extended.
    - `supersedes`: the fingerprint each moved case carried *before*
      the move, as recorded against the base the change forked from.
    - `values`: the fingerprint each moved case carries *after* the
@@ -92,7 +92,8 @@ fold of the migrated records equals the old
 moves (#1230, #1235) landed in the old style while the migration
 was in flight; they were absorbed as records 035 and 036 when the
 migration merged them in, verified the same way against the merged
-tree's baseline. Two things the migration surfaced, recorded on the
+tree's baseline. A third (#1007) landed the same way and was
+absorbed as record 037. Two things the migration surfaced, recorded on the
 records themselves (`migration_note`): move 9's branch-only values
 were never kept (moves 9 and 10 carry the one merged derivation, as
 the old baseline comment stated), and moves 30/31 are a second,

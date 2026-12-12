@@ -57,6 +57,57 @@ def write_plaque(path):
                   f + extra_f + [(0, len(v), len(v) + 1)] + rungs)
 
 
+def _join(verts_faces, coords):
+    """Append one box (coords are box()'s six bounds) to a growing
+    (verts, faces) pair, with a joining triangle so the stack stays
+    one piece, as a generated mesh is one surface."""
+    v, f = verts_faces
+    base = len(v)
+    ev, ef = box(base, *coords)
+    join = [(0, base, base + 1)] if base else []
+    return v + ev, f + ef + join
+
+
+def _ladder(v, f, y1=2.0, n=12):
+    """Vertices down the figure's centre so every height band holds
+    some, as a real mesh's surface does (the one-body check fails a
+    mesh with an empty band). They sit inside every fixture's
+    extents, so no read moves."""
+    base = len(v)
+    pts = [(0.0, y1 * (i + 0.5) / n, 0.0) for i in range(n)]
+    tris = [(0, base + i, base + i + 1) for i in range(n - 1)]
+    return v + pts, f + tris
+
+
+def write_fin(path):
+    """A figure column with a wide thin sheet fused to its side,
+    rising to mid-height — the #1007 specimen's shape, one piece."""
+    v, f = box(0, -0.2, 0.2, 0.0, 2.0, -0.2, 0.2)
+    v, f = _join((v, f), (0.2, 1.05, 0.0, 1.0, -0.05, 0.05))
+    v, f = _ladder(v, f)
+    glb.write_glb(path, v, f)
+
+
+def write_dress(path):
+    """A figure in a floor-length dress: the flare is all below the
+    mid bands (hem), the mid-height is waist and torso."""
+    v, f = box(0, -0.31, 0.31, 0.0, 0.8, -0.16, 0.16)
+    v, f = _join((v, f), (-0.2, 0.2, 0.8, 1.1, -0.12, 0.12))
+    v, f = _join((v, f), (-0.22, 0.22, 1.1, 1.7, -0.13, 0.13))
+    v, f = _join((v, f), (-0.1, 0.1, 1.7, 2.0, -0.1, 0.1))
+    v, f = _ladder(v, f)
+    glb.write_glb(path, v, f)
+
+
+def write_cape(path):
+    """A figure with a cape: backward spread at mid-height, spanning
+    far less of the height than a sheet does."""
+    v, f = box(0, -0.2, 0.2, 0.0, 2.0, -0.2, 0.2)
+    v, f = _join((v, f), (-0.18, 0.18, 0.3, 1.9, -0.55, -0.2))
+    v, f = _ladder(v, f)
+    glb.write_glb(path, v, f)
+
+
 class Plate(unittest.TestCase):
     def test_largest_mass_and_span(self):
         im = Image.new("RGBA", (200, 200), (0, 0, 0, 0))
@@ -109,6 +160,34 @@ class Judge(unittest.TestCase):
         path = Path(self.root) / "tower.glb"
         write_tower(path)
         self.assertTrue(M.judge(path)["ok"])
+
+    def test_a_fused_sheet_fails_with_the_appendage_reason(self):
+        """Issue #1007: the kept smith body carried a curved sheet
+        rising half its height from a ground sheet at its feet — one
+        piece with the body, so the one-body check passed it, and the
+        asset listed no measures, so no silhouette read ran at all.
+        The flare read runs without measures: a column with a wide
+        thin sheet fused to its side up to mid-height fails, naming
+        the sheet."""
+        path = Path(self.root) / "fin.glb"
+        write_fin(path)
+        got = M.judge(path)
+        self.assertFalse(got["ok"])
+        self.assertIn("attached sheet", got["reason"])
+        self.assertIn("appendage", got)
+        self.assertEqual(got["appendage"]["axis"], "front")
+
+    def test_a_dress_and_a_cape_pass_the_appendage_read(self):
+        """The flare read's stated limits: a floor-length dress flares
+        below the mid bands, not through them, and a cape's backward
+        spread at mid-height spans far less of the height than a
+        sheet does — both are figures, and both pass."""
+        dress = Path(self.root) / "dress.glb"
+        write_dress(dress)
+        self.assertTrue(M.judge(dress)["ok"], M.judge(dress))
+        cape = Path(self.root) / "cape.glb"
+        write_cape(cape)
+        self.assertTrue(M.judge(cape)["ok"], M.judge(cape))
 
 
 class Runs(unittest.TestCase):
