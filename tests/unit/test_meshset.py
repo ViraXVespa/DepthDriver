@@ -224,6 +224,29 @@ class Harness(unittest.TestCase):
         self.assertFalse(score["bar_passed"])
         self.assertTrue(any("missing_part" in line for line in score["bar_failures"]))
 
+    def test_each_expected_class_is_counted_on_its_own(self):
+        # A reading that corroborates one expected class must not be
+        # scored as catching the other. Harvest enrols constructions
+        # whose claims are duplicated_part and detachment together.
+        entry = _entry(
+            "defect-both", kind="defect",
+            expected={"verdict": "flagged",
+                      "claims": ["duplicated_part", "detachment"]})
+        only_detachment = {
+            "state": "flagged",
+            "suspicions": [{"outcome": cor.CORROBORATED, "class": "detachment",
+                            "source": "structural"}],
+            "flag_written": True}
+        rows = [self._row(entry, _fail_review("The part is detached."), only_detachment)
+                for _ in range(3)]
+        score = run.score_configuration(rows, [entry])
+        self.assertFalse(score["bar_passed"])
+        self.assertEqual(score["classes"]["detachment"][0]["caught"], 3)
+        self.assertEqual(score["classes"]["duplicated_part"][0]["caught"], 0)
+        self.assertTrue(any("class duplicated_part" in line and "unflagged" in line
+                            for line in score["bar_failures"]))
+        self.assertFalse(any("class detachment" in line for line in score["bar_failures"]))
+
     def test_a_recorded_review_uses_the_stored_parse(self):
         row = {"outcome": "fail", "answers": {"performed": True},
                "explanation": "The head is missing.", "replies": ["raw"]}

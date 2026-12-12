@@ -481,9 +481,16 @@ def score_configuration(rows: list[dict], entries: list[dict]) -> dict:
             record["caught"] = len(caught)
             record["required"] = _required_catch(n) if n else 0
             record["expected_claims"] = sorted(expected)
+            # Each class is counted from the readings that corroborated
+            # that class. A reading that caught a different expected
+            # class does not count toward this one.
             for cls in expected:
+                caught_cls = [r for r in flagged
+                              if any(s.get("outcome") == cor.CORROBORATED
+                                     and s.get("class") == cls
+                                     for s in r["judged"]["suspicions"])]
                 class_record.setdefault(cls, []).append(
-                    {"entry": entry_id, "caught": len(caught), "readings": n})
+                    {"entry": entry_id, "caught": len(caught_cls), "readings": n})
         entry_record[entry_id] = record
     lines: list[str] = []
     if good_flags:

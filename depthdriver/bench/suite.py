@@ -118,17 +118,33 @@ def setup_by_id(setups: list[Setup], name: str) -> Setup | None:
     return None
 
 
+def tune_reviewer() -> str | None:
+    """The review workflow the tune task asks: the first saved review
+    workflow in the catalog. None when none is saved.
+
+    The batch fingerprint records this id. Adding or reordering a review
+    workflow so a different one is first changes who judges the tune
+    task, and the fingerprint moves with it."""
+    from depthdriver.core import catalog
+
+    row = next((w for w in catalog.workflows()
+                if w["kind"] == "review" and w.get("file")), None)
+    return None if row is None else str(row["id"])
+
+
 def fingerprint(setups: list[Setup], tasks: tuple[str, ...], seeds: tuple[int, ...]) -> str:
     """What a batch tested: the setups' case fingerprints, the task list,
     the seed set, and the bench-only fixtures (lock words and palette, the
-    tune role). Two batches with different fingerprints are never compared
-    as if they were one suite."""
+    tune role, the review workflow, and the checklist it is given). Two
+    batches with different fingerprints are never compared as if they
+    were one suite."""
     payload = {
         "cases": {s.id: s.case.fingerprint for s in setups if s.case is not None},
         "tasks": list(tasks), "seeds": list(seeds),
         "style": {"prompt": STYLE_PROMPT, "negative": STYLE_NEGATIVE,
                   "palette": list(STYLE_PALETTE)},
-        "tune": {"role": TUNE_ROLE, "seed": TUNE_SEED, "turns": TUNE_TURNS},
+        "tune": {"role": TUNE_ROLE, "seed": TUNE_SEED, "turns": TUNE_TURNS,
+                 "reviewer": tune_reviewer(), "checks": tune_checks()},
     }
     return hashlib.sha256(json.dumps(payload, sort_keys=True).encode("utf-8")).hexdigest()[:16]
 

@@ -169,11 +169,36 @@ class PlanFiles(unittest.TestCase):
         self.assertTrue(all("krea" in r["source"]["page"] for r in rows))
 
     def test_recorded_source_beats_an_unrecorded_one_in_either_order(self):
-        # #1360: tile-seamless lists the three Qwen Image files with no
-        # download entry at all; qwen-int8 records full sources for the
-        # identical files. Whichever the plan visits first, the recorded
-        # source governs — a source-less listing never flips a downloadable
-        # file to "get it by hand".
+        # #1360: a workflow that records no source for a file never
+        # overrides one that does — a source-less listing never flips a
+        # downloadable file to "get it by hand", in either plan order.
+        # Pinned on a stubbed catalog so the resolver behaviour is tested
+        # as core's own, whatever the shipped catalog records (since
+        # #1480 every workflow listing these files records the source).
+        src = {"repo": "Example/Repo", "path": "vae/f.safetensors", "folder": "vae",
+               "size": 3, "license": "MIT", "page": "https://example.invalid",
+               "gated": False}
+        fake = {
+            "bare": {"id": "bare", "models": {"files": ["f.safetensors"]}},
+            "recorded": {"id": "recorded",
+                         "models": {"files": ["f.safetensors"],
+                                    "download": {"f.safetensors": src}}},
+        }
+        with mock.patch.object(core.catalog, "workflow",
+                               side_effect=lambda wid: fake.get(wid)):
+            for ids in (["bare", "recorded"], ["recorded", "bare"]):
+                rows = {r["file"]: r for r in core.plan_files(ids, self.models)}
+                row = rows["f.safetensors"]
+                self.assertEqual(row["source"], src, ids)
+                self.assertEqual(row["dest"], self.models / "vae" / "f.safetensors")
+                self.assertEqual(row["source_conflicts"], [])
+
+    def test_shared_qwen_files_resolve_identically_in_either_order(self):
+        # The three Qwen Image files are listed by qwen-int8, tile-seamless
+        # and wang-masked-edit, all recording the identical source (#1480
+        # recorded the entries on the two tile workflows; before that,
+        # this pair was #1360's recorded-vs-unrecorded case). In either
+        # plan order the one source governs, with no conflict named.
         for ids in (["tile-seamless", "qwen-int8"], ["qwen-int8", "tile-seamless"]):
             rows = {r["file"]: r for r in core.plan_files(ids, self.models)}
             row = rows["qwen_image_2.1_vae_bf16.safetensors"]
@@ -181,6 +206,24 @@ class PlanFiles(unittest.TestCase):
             self.assertEqual(row["source"]["repo"], "Comfy-Org/Qwen-Image-2.1")
             self.assertEqual(row["dest"], self.models / "vae" / "qwen_image_2.1_vae_bf16.safetensors")
             self.assertEqual(row["source_conflicts"], [])
+
+    def test_tile_workflows_carry_the_qwen_sources_themselves(self):
+        # #1480: a plan whose only listing of the three Qwen Image files
+        # is tile-seamless or wang-masked-edit (e.g. a Studio download
+        # set picked by hand) still plans them as downloadable — each
+        # file's source the identical entry qwen-int8 records, so the
+        # copies cannot drift into a #1360-style conflict unnoticed.
+        ref = {r["file"]: r["source"]
+               for r in core.plan_files(["qwen-int8"], self.models)}
+        self.assertEqual(len(ref), 3)
+        for wid in ("tile-seamless", "wang-masked-edit"):
+            rows = {r["file"]: r for r in core.plan_files([wid], self.models)}
+            self.assertEqual(set(rows), set(ref), wid)
+            for fname, row in rows.items():
+                self.assertEqual(row["source"], ref[fname], (wid, fname))
+                self.assertEqual(row["dest"],
+                                 self.models / ref[fname]["folder"] / fname)
+                self.assertEqual(row["source_conflicts"], [])
 
     def test_agreeing_sources_are_not_a_conflict(self):
         # qwen-int8 and qwen-int8-edit record identical download entries for

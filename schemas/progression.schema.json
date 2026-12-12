@@ -166,54 +166,144 @@
   "properties": {
     "conditions": {
       "items": {
-        "additionalProperties": false,
-        "properties": {
-          "all": {
-            "items": {
-              "$ref": "#/$defs/node"
+        "anyOf": [
+          {
+            "additionalProperties": false,
+            "properties": {
+              "all": {
+                "items": {
+                  "$ref": "#/$defs/node"
+                },
+                "minItems": 1,
+                "type": "array"
+              },
+              "id": {
+                "pattern": "^[a-z0-9][a-z0-9_-]*$",
+                "type": "string"
+              }
             },
-            "minItems": 1,
-            "type": "array"
+            "required": [
+              "id",
+              "all"
+            ],
+            "type": "object"
           },
-          "any": {
-            "items": {
-              "$ref": "#/$defs/node"
+          {
+            "additionalProperties": false,
+            "properties": {
+              "any": {
+                "items": {
+                  "$ref": "#/$defs/node"
+                },
+                "minItems": 1,
+                "type": "array"
+              },
+              "id": {
+                "pattern": "^[a-z0-9][a-z0-9_-]*$",
+                "type": "string"
+              }
             },
-            "minItems": 1,
-            "type": "array"
+            "required": [
+              "id",
+              "any"
+            ],
+            "type": "object"
           },
-          "at": {
-            "pattern": "^[a-z0-9][a-z0-9_-]*$",
-            "type": "string"
+          {
+            "additionalProperties": false,
+            "properties": {
+              "id": {
+                "pattern": "^[a-z0-9][a-z0-9_-]*$",
+                "type": "string"
+              },
+              "not": {
+                "$ref": "#/$defs/node"
+              }
+            },
+            "required": [
+              "id",
+              "not"
+            ],
+            "type": "object"
           },
-          "flag": {
-            "pattern": "^[a-z0-9][a-z0-9_-]*$",
-            "type": "string"
+          {
+            "additionalProperties": false,
+            "properties": {
+              "at": {
+                "pattern": "^[a-z0-9][a-z0-9_-]*$",
+                "type": "string"
+              },
+              "flag": {
+                "pattern": "^[a-z0-9][a-z0-9_-]*$",
+                "type": "string"
+              },
+              "id": {
+                "pattern": "^[a-z0-9][a-z0-9_-]*$",
+                "type": "string"
+              },
+              "stage": {
+                "pattern": "^[a-z0-9][a-z0-9_-]*$",
+                "type": "string"
+              }
+            },
+            "required": [
+              "id",
+              "flag"
+            ],
+            "type": "object"
           },
-          "history": {
-            "$ref": "#/$defs/history"
+          {
+            "additionalProperties": false,
+            "properties": {
+              "history": {
+                "$ref": "#/$defs/history"
+              },
+              "id": {
+                "pattern": "^[a-z0-9][a-z0-9_-]*$",
+                "type": "string"
+              }
+            },
+            "required": [
+              "id",
+              "history"
+            ],
+            "type": "object"
           },
-          "id": {
-            "pattern": "^[a-z0-9][a-z0-9_-]*$",
-            "type": "string"
+          {
+            "additionalProperties": false,
+            "properties": {
+              "id": {
+                "pattern": "^[a-z0-9][a-z0-9_-]*$",
+                "type": "string"
+              },
+              "key": {
+                "pattern": "^.+$",
+                "type": "string"
+              }
+            },
+            "required": [
+              "id",
+              "key"
+            ],
+            "type": "object"
           },
-          "key": {
-            "pattern": "^.+$",
-            "type": "string"
-          },
-          "not": {
-            "$ref": "#/$defs/node"
-          },
-          "picked": {
-            "$ref": "#/$defs/picked"
-          },
-          "stage": {
-            "pattern": "^[a-z0-9][a-z0-9_-]*$",
-            "type": "string"
+          {
+            "additionalProperties": false,
+            "properties": {
+              "id": {
+                "pattern": "^[a-z0-9][a-z0-9_-]*$",
+                "type": "string"
+              },
+              "picked": {
+                "$ref": "#/$defs/picked"
+              }
+            },
+            "required": [
+              "id",
+              "picked"
+            ],
+            "type": "object"
           }
-        },
-        "required": [
-          "id"
         ],
         "type": "object"
       },
