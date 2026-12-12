@@ -1559,6 +1559,59 @@ class VerdictTests(unittest.TestCase):
         self.assertEqual(got["verdict"], "fail")
         self.assertTrue(any("full set" in p for p in got["problems"]), got["problems"])
 
+    def test_material_preview_legibility_verdicts(self):
+        """Issue #1235: the lit preview is the surface the set is approved
+        from, so each panel's figure must read above its own ground. The
+        renderer's own preview passes with per-panel readings recorded;
+        the same preview with the fill and low panels' figures sunk to
+        the backdrop fails naming those lights — even though the strip
+        as a whole still varies plenty, which is all the old whole-strip
+        read ever measured."""
+        import numpy as np
+
+        from depthdriver.imaging import material
+
+        w = h = 64
+        before_im = Image.new("RGBA", (w, h), (0, 0, 0, 0))
+        draw = ImageDraw.Draw(before_im)
+        draw.ellipse([12, 8, 52, 56], fill=(140, 90, 60, 255))
+        draw.ellipse([20, 15, 38, 38], fill=(180, 130, 85, 255))
+        draw.ellipse([38, 33, 50, 52], fill=(90, 60, 40, 255))
+        before = self.dir / "before.png"
+        before_im.save(before)
+        maps = {}
+        for role, im in material.material_maps(before_im).items():
+            path = self.dir / f"{role}.png"
+            im.save(path)
+            maps[role] = path
+        lit = material.lit_preview(before_im)
+        lit_path = self.dir / "lit.png"
+        lit.save(lit_path)
+        maps["lit"] = lit_path
+        order = ["height", "roughness", "emissive", "lit"]
+        got = verdicts.judge_material(before, [maps[r] for r in order], order)
+        self.assertEqual(got["verdict"], "pass", got)
+        self.assertIn("preview_panel_2_figure", got["measurements"])
+
+        arr = np.asarray(lit).astype(np.int64)
+        figure = np.asarray(before_im)[..., 3] >= 128
+        for i in (1, 2):
+            x0 = i * (w + material.PREVIEW_GAP)
+            panel = arr[:, x0:x0 + w]
+            panel[figure] = material.PREVIEW_BACKDROP
+            arr[:, x0:x0 + w] = panel
+        dark = self.dir / "lit-dark.png"
+        Image.fromarray(arr.astype(np.uint8), "RGB").save(dark)
+        maps["lit"] = dark
+        got = verdicts.judge_material(before, [maps[r] for r in order], order)
+        self.assertEqual(got["verdict"], "fail")
+        self.assertTrue(any("cool fill" in p and "illegible" in p
+                            for p in got["problems"]), got["problems"])
+        self.assertTrue(any("low light" in p and "illegible" in p
+                            for p in got["problems"]), got["problems"])
+        self.assertFalse(any("warm key" in p for p in got["problems"]),
+                         got["problems"])
+
     def test_mesh_verdicts(self):
         made = fixtures.build(self.dir / "fx")
         got = verdicts.judge_mesh(made["mesh"])
@@ -3357,6 +3410,24 @@ class TerritoryCaseTests(unittest.TestCase):
     the old one read stale and are owed one re-run under the
     judge as it now stands. The old value is kept below as
     PRE_1230_ACTION_FINGERPRINTS so that read is pinned too.
+
+    Another move is one case's, and it is the material judge and
+    the lit preview that moved (issue #1235). The preview's fill
+    and low lights stand far outside the frame, and at the one
+    shared intensity they arrived too weak to read — their
+    figures sat at the backdrop's own brightness, so a person
+    approving a set from the preview approved two of its three
+    lights blind. Each light's intensity is now priced for its
+    distance, and the material judge reads each panel's
+    legibility — its figure against its own ground — instead of
+    the strip's variation as a whole. The preview's rendering
+    and the material judge are both part of
+    action:material-maps' fingerprint, so that case moved and
+    no other baseline case did. Entries the laptop recorded
+    under the old one read stale and are owed one re-run under
+    the preview and judge as they now stand. The old value is
+    kept below as PRE_1235_ACTION_FINGERPRINTS so that read is
+    pinned too.
     """
 
     PIECE_ID = "action:generate@customization/piece"
@@ -3504,7 +3575,7 @@ class TerritoryCaseTests(unittest.TestCase):
         'action:outline': '738c43e87c73fc46',
         'action:shade-steps': 'b7122920a2a862e6',
         'action:normal-map': '310b32157c406ca9',
-        'action:material-maps': '35c0d2a0203b7b23',
+        'action:material-maps': 'df9c889d79430729',
         'action:correct': '67b846034bb073d2',
         'action:proportion': '6e581d54b68a0d13',
     }
@@ -3998,6 +4069,17 @@ class TerritoryCaseTests(unittest.TestCase):
         'action:variant': '6d9a1e1e906770f8',
     }
 
+    # The fingerprint action:material-maps carried until the lit
+    # preview's lights were priced for their distance and the
+    # material judge learned to read each panel's legibility
+    # (issue #1235). The preview's rendering and that judge are
+    # both in the case's closure. Entries the laptop recorded
+    # under this read stale and are owed one re-run under the
+    # preview and judge as they now stand.
+    PRE_1235_ACTION_FINGERPRINTS = {
+        'action:material-maps': '35c0d2a0203b7b23',
+    }
+
     def setUp(self):
         self.cases = cases_mod.derive_cases()
         self.by_id = {c.id: c for c in self.cases}
@@ -4137,6 +4219,20 @@ class TerritoryCaseTests(unittest.TestCase):
         (issue #1230) read stale: the card judge's code is part of
         the fingerprint, and that code moved."""
         old = self.PRE_1230_ACTION_FINGERPRINTS
+        doc = {"schema": ledger_mod.SCHEMA, "cases": {
+            case_id: self._entry(fp, "pass") for case_id, fp in old.items()}}
+        self.assertEqual(ledger_mod.validate_doc(doc), [])
+        cov = coverage_mod.coverage(doc)
+        for case_id in old:
+            self.assertEqual(cov["cases"][case_id], "stale", case_id)
+
+    def test_entries_recorded_before_the_1235_legibility_read_stale(self):
+        """action:material-maps entries from before the lit
+        preview's lights were priced for their distance and the
+        material judge learned each panel's legibility (issue
+        #1235) read stale: the preview's rendering and that
+        judge's code are part of the fingerprint, and both moved."""
+        old = self.PRE_1235_ACTION_FINGERPRINTS
         doc = {"schema": ledger_mod.SCHEMA, "cases": {
             case_id: self._entry(fp, "pass") for case_id, fp in old.items()}}
         self.assertEqual(ledger_mod.validate_doc(doc), [])
