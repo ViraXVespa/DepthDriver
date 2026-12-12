@@ -2129,7 +2129,15 @@ class VerdictTests(TempDirCase):
                     d = base + (i + 1) * nv + (j + 1) % nv
                     faces += [(a, c, b), (b, c, d)]
             if base:
-                faces.append((88, base, 89))
+                # One bridge face per part, reaching back to the part
+                # before it (its first two vertices) so the parts read
+                # as one piece. (The face this replaced named vertices
+                # 88 and 89 for every part — for the second part it was
+                # degenerate, and the first part stood unjoined: the
+                # figure read two pieces at a 0.83 share, which the
+                # 0.6 one-body line waved through and the #1077 line
+                # refuses.)
+                faces.append((base - 88, base, base - 87))
         return glb.write_glb(self.dir / name, np.array(pts), np.array(faces))
 
     def test_refine_verdicts(self):
@@ -3439,11 +3447,13 @@ class LedgerCoverageTests(TempDirCase):
         self.assertEqual(rows["sdxl"]["ask"], rows["sdxl-turbo"]["ask"])
         edits = [r for r in cov["workflows"] if r["kind"] == "edit"]
         self.assertGreater(len(edits), 1)
-        # The edit kind carries three asks, one per mechanism: the
-        # instruction editors share theirs, the SD repaints share theirs
-        # (identical rows where the working size matches), and Krea's
-        # reference generation stands alone — the page groups by the
-        # ask itself, so each mechanism's rows group together.
+        # The edit kind carries its asks one per mechanism: the
+        # instruction editors share theirs, the SD repaints split by
+        # steering (the two IPAdapter rows feed the card twice, at
+        # their own working sizes; sd3-edit keeps the single feed),
+        # and Krea's reference generation stands alone — the page
+        # groups by the ask itself, so each mechanism's rows group
+        # together.
         instruction = rows["qwen-int8-edit"]["ask"]
         self.assertEqual(instruction["prompt"], cases_mod.EDIT_PROMPT)
         # The card at the family's working size (issue #694): the
@@ -3454,8 +3464,18 @@ class LedgerCoverageTests(TempDirCase):
         self.assertEqual(rows["zimage-turbo-edit"]["ask"], instruction)
         repaint = rows["sdxl-edit"]["ask"]
         self.assertEqual(repaint["prompt"], cases_mod.REPAINT_PROMPT)
-        self.assertEqual(rows["sd3-edit"]["ask"], repaint)
+        # The steered repaints (issue #1077): the card rides in the
+        # second picture slot too, so the steered rows' asks carry it
+        # twice — SDXL at its working size here, SD 1.5 at its own
+        # below — while sd3-edit declares no second slot and keeps
+        # the unsteered ask the three once shared.
+        self.assertEqual(repaint["pictures"], ["card1024", "card1024"])
         self.assertEqual(rows["sd15-edit"]["ask"]["prompt"], cases_mod.REPAINT_PROMPT)
+        self.assertEqual(rows["sd15-edit"]["ask"]["pictures"], ["card512", "card512"])
+        unsteered = rows["sd3-edit"]["ask"]
+        self.assertEqual(unsteered["prompt"], cases_mod.REPAINT_PROMPT)
+        self.assertEqual(unsteered["pictures"], ["card1024"])
+        self.assertNotEqual(unsteered, repaint)
         krea = rows["krea2-turbo-edit"]["ask"]
         self.assertEqual(krea["prompt"], cases_mod.KREA_REF_PROMPT)
         self.assertEqual(krea["pictures"], ["silhouette"])
@@ -4500,6 +4520,8 @@ class TerritoryCaseTests(unittest.TestCase):
     PRE_1073_ACTION_FINGERPRINTS = _PRE_PINS["PRE_1073_ACTION_FINGERPRINTS"]
     PRE_923_ACTION_FINGERPRINTS = _PRE_PINS["PRE_923_ACTION_FINGERPRINTS"]
     PRE_1072_ACTION_FINGERPRINTS = _PRE_PINS["PRE_1072_ACTION_FINGERPRINTS"]
+    PRE_1077_ACTION_FINGERPRINTS = _PRE_PINS["PRE_1077_ACTION_FINGERPRINTS"]
+    PRE_1077_WORKFLOW_FINGERPRINTS = _PRE_PINS["PRE_1077_WORKFLOW_FINGERPRINTS"]
 
     # The fingerprint action:variant carried until the card judge
     # learned to read each region's colour as a number beside the
@@ -4864,6 +4886,39 @@ class TerritoryCaseTests(unittest.TestCase):
         code moved. The cases stand outside the tracked baseline, so
         the move's record is the only home their old values have."""
         old = self.PRE_1072_ACTION_FINGERPRINTS
+        doc = {"schema": ledger_mod.SCHEMA, "cases": {
+            case_id: self._entry(fp, "pass") for case_id, fp in old.items()}}
+        self.assertEqual(ledger_mod.validate_doc(doc), [])
+        cov = coverage_mod.coverage(doc)
+        for case_id in old:
+            self.assertEqual(cov["cases"][case_id], "stale", case_id)
+
+    def test_entries_recorded_before_the_1077_one_body_line_read_stale(self):
+        """action:body and action:smooth entries from before the mesh
+        one-body line was drawn where the scenarios promise (issue
+        #1077) read stale: the line stood at 0.6, so a body whose
+        second piece held 39% of the vertices passed a scenario that
+        promises no extra bodies; the line stands at 0.9 now, the mesh
+        judge's code is part of these cases' fingerprints, and that
+        code moved."""
+        old = self.PRE_1077_ACTION_FINGERPRINTS
+        doc = {"schema": ledger_mod.SCHEMA, "cases": {
+            case_id: self._entry(fp, "pass") for case_id, fp in old.items()}}
+        self.assertEqual(ledger_mod.validate_doc(doc), [])
+        cov = coverage_mod.coverage(doc)
+        for case_id in old:
+            self.assertEqual(cov["cases"][case_id], "stale", case_id)
+
+    def test_workflow_entries_recorded_before_the_1077_moves_read_stale(self):
+        """The nine workflow entries from before issue #1077 read
+        stale: six mesh cases carry the mesh judge whose one-body
+        line moved, and the three edit cases (sdxl-edit, sd15-edit,
+        flux3-klein-edit) now feed the slots their catalog rows
+        declare — the second picture the IPAdapter steering rides,
+        the extra reference slots — where their runs once fed only
+        the card, so the runs those entries record never exercised
+        the advertised chains."""
+        old = self.PRE_1077_WORKFLOW_FINGERPRINTS
         doc = {"schema": ledger_mod.SCHEMA, "cases": {
             case_id: self._entry(fp, "pass") for case_id, fp in old.items()}}
         self.assertEqual(ledger_mod.validate_doc(doc), [])
