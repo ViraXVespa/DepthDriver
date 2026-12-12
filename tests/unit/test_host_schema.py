@@ -124,6 +124,22 @@ class Schema(unittest.TestCase):
         self.assertTrue(validate({"schema": "nope"}, "recipe"))
         self.assertEqual(validate({"schema": "dd.recipe/1", "prompt": "x"}, "recipe"), [])
 
+    def test_anyof_failure_names_the_closest_shapes_problems(self):
+        # Issue #1419: the branch errors were computed and thrown away, so a
+        # malformed condition reported only "does not match any allowed shape".
+        bad = validate(
+            {"schema": "dd.progression/1",
+             "conditions": [{"id": "c1", "all": [{"all": "notalist", "bogus": 1}]}]},
+            "progression", "p.yaml")
+        self.assertTrue(any("does not match any allowed shape" in b for b in bad), bad)
+        self.assertTrue(any("should be array" in b for b in bad), bad)
+        self.assertTrue(any("unknown key bogus" in b for b in bad), bad)
+
+    def test_anyof_match_still_passes(self):
+        ok = {"schema": "dd.progression/1",
+              "conditions": [{"id": "c1", "all": [{"flag": "met_npc"}]}]}
+        self.assertEqual(validate(ok, "progression", "p.yaml"), [])
+
 
 class SingleSource(unittest.TestCase):
     """Finding 12: the host defaults are written once (DEFAULTS). The

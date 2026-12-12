@@ -38,13 +38,26 @@ def _check(value: object, sch: dict, root: dict, where: str, out: list[str]) -> 
         _check(value, node, root, where, out)  # type: ignore[arg-type]
         return
     if "anyOf" in sch:
+        closest: list[str] | None = None
+        closest_rank: tuple[int, int] | None = None
         for option in sch["anyOf"]:
             trial: list[str] = []
             _check(value, option, root, where, trial)
             if not trial:
                 break
+            # The closest shape is the one validation got furthest into
+            # the value with — its problems sit deepest — because a shape
+            # that shares the value's keys fails late and long, while a
+            # shape missing them fails at once, shallow and short. Ties
+            # go to the shape with the fewest problems.
+            rank = (max(len(err.split(": ", 1)[0]) for err in trial), -len(trial))
+            if closest_rank is None or rank > closest_rank:
+                closest, closest_rank = trial, rank
         else:
             out.append(f"{where}: does not match any allowed shape")
+            if closest:
+                out.append(f"{where}: the closest allowed shape fails with:")
+                out.extend(closest)
             return
     kinds = sch.get("type")
     if kinds:

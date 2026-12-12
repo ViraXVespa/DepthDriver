@@ -51,7 +51,9 @@ user agent either; a report is exactly `{event, app_version, props}`.
 Reports are not posted the moment they happen. Each one is appended, as
 the exact JSON body that will be posted, to a spool file beside your host
 file (`telemetry-spool.jsonl`). Sending drains the spool in the
-background, oldest first.
+background, oldest first. The spool is never trimmed or capped: a
+spooled report waits there until it is sent or you clear it — nothing
+already spooled is discarded silently.
 
 ```sh
 dd telemetry            # status: on/off, endpoint, how many reports wait

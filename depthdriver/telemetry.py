@@ -12,7 +12,12 @@ fields each event defines.
 Every report is readable before it is sent: reports are appended, as the
 exact JSON bodies that will be posted, to a spool file beside the host
 file (telemetry-spool.jsonl). `dd telemetry` shows what is pending,
-`dd telemetry send` posts it, `dd telemetry clear` drops it unsent.
+`dd telemetry send` posts it, `dd telemetry clear` drops it unsent. The
+spool is never trimmed: a spooled report stays there until a flush sends
+it or the user clears it — nothing already spooled is ever discarded
+silently. (Until #1258 the spool silently kept only the newest 500
+lines, dropping the oldest unsent reports; the promise above is the
+contract, so the trim went, not the promise.)
 
 Sending is fire-and-forget: a flush posts with a 3-second timeout, stops
 at the first failure and keeps what it could not send for the next flush.
@@ -39,7 +44,6 @@ _TIMEOUT_S = 3.0
 _MAX_EVENT_CHARS = 64
 _MAX_PROPS_BYTES = 4096
 _MAX_BODY_BYTES = 8192
-_MAX_SPOOL_LINES = 500
 _FLUSH_LIMIT = 50
 
 _lock = threading.Lock()
@@ -143,7 +147,6 @@ def report(event: str, props: dict | None = None, *, host: dict | None = None, k
             if path.is_file():
                 lines = path.read_text(encoding="utf-8").splitlines()
             lines.append(json.dumps(body))
-            lines = lines[-_MAX_SPOOL_LINES:]
             path.parent.mkdir(parents=True, exist_ok=True)
             _write_spool(path, "\n".join(lines) + "\n")
     except Exception:

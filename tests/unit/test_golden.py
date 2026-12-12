@@ -7,12 +7,15 @@ SimBackend only; the live capture is the reference PC's act
 from __future__ import annotations
 
 import copy
+import io
 import os
 import tempfile
 import unittest
+from contextlib import redirect_stdout
 from pathlib import Path
 from unittest import mock
 
+from depthdriver.cli.main import main
 from depthdriver.golden import runner as runner_mod
 from depthdriver.golden import store as store_mod
 from depthdriver.golden import suite
@@ -141,6 +144,45 @@ class CompareCase(unittest.TestCase):
         self.assertEqual(suite.compare_shape("generate", self.golden, replay), [])
 
 
+class PreviewShapeCase(unittest.TestCase):
+    """#1346: the preview flow owes a film. _preview_shape used to
+    record zero outputs in silence when the run named no video or
+    the named file was not on disk — and an output count of 0
+    compares equal to 0 forever, so the archived preview could
+    never fail on outputs again. Both silences are refusals now,
+    each naming its own cause; a film that is on disk is recorded."""
+
+    def _api(self, root: Path):
+        from types import SimpleNamespace
+
+        return SimpleNamespace(api=SimpleNamespace(
+            b=SimpleNamespace(root=root)))
+
+    def test_a_preview_that_names_no_video_is_refused(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            with self.assertRaises(runner_mod.GoldenError) as caught:
+                runner_mod._preview_shape(self._api(Path(tmp)), {"ok": True}, 1.0)
+        self.assertIn("named no video", str(caught.exception))
+
+    def test_a_preview_whose_film_is_not_on_disk_is_refused(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            result = {"ok": True, "video": "wip/preview.mp4"}
+            with self.assertRaises(runner_mod.GoldenError) as caught:
+                runner_mod._preview_shape(self._api(Path(tmp)), result, 1.0)
+        self.assertIn("wip/preview.mp4", str(caught.exception))
+        self.assertIn("not on disk", str(caught.exception))
+
+    def test_a_preview_with_its_film_on_disk_records_it(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            film = Path(tmp) / "wip" / "preview.mp4"
+            film.parent.mkdir(parents=True)
+            film.write_bytes(b"not a real film; the shape records its presence")
+            result = {"ok": True, "video": "wip/preview.mp4"}
+            shape = runner_mod._preview_shape(self._api(Path(tmp)), result, 1.0)
+        self.assertEqual(len(shape["outputs"]), 1)
+        self.assertEqual(shape["outputs"][0]["kind"], "clip")
+
+
 class CaptureCase(unittest.TestCase):
     """#1345: the capture refuses a film it could not probe — the one
     moment (reference PC, human watching) where the failure can be
@@ -192,6 +234,96 @@ class ReplayCase(unittest.TestCase):
         self.assertEqual(problems, [],
                          "practice mode has drifted from the golden live runs:\n"
                          + "\n".join(problems))
+
+
+def _archive(fingerprint: str | None = None) -> dict:
+    """Both flows, with one fingerprint. None means the suite's current one."""
+    doc = _doc()
+    fp = suite.fingerprint() if fingerprint is None else fingerprint
+    doc["flows"]["generate"]["fingerprint"] = fp
+    preview = copy.deepcopy(doc["flows"]["generate"])
+    preview["flow"] = "preview"
+    preview["fingerprint"] = fp
+    doc["flows"]["preview"] = preview
+    return doc
+
+
+def _run(*argv) -> tuple[int, str]:
+    out = io.StringIO()
+    with redirect_stdout(out):
+        code = main(list(argv))
+    return code, out.getvalue()
+
+
+class RefusalCase(unittest.TestCase):
+    """The two reasons run_check refuses to compare, without replaying."""
+
+    def test_a_missing_flow_is_named_and_not_compared(self):
+        doc = _doc()  # generate only; preview has no golden run
+        replay = {"generate": copy.deepcopy(doc["flows"]["generate"]), "preview": {}}
+        with mock.patch.object(runner_mod, "run_flows", return_value=replay):
+            problems = runner_mod.run_check(Path("."), doc)
+        self.assertEqual(problems, [
+            "preview: the archive has no golden run for this flow — "
+            "capture one (`dd golden --capture` on the reference PC)"])
+
+    def test_a_stale_fingerprint_is_named_and_not_compared(self):
+        doc = _archive("not-this-suite")
+        with mock.patch.object(runner_mod, "run_flows", return_value={}) as replay:
+            with mock.patch.object(suite, "compare_shape", return_value=["drift"]) as compared:
+                problems = runner_mod.run_check(Path("."), doc)
+        replay.assert_called_once()
+        compared.assert_not_called()
+        self.assertEqual(problems, [
+            f"{flow}: the golden run was captured against a different "
+            "flow definition — capture a fresh golden run "
+            "(`dd golden --capture` on the reference PC)"
+            for flow in suite.FLOWS])
+
+
+class GoldenExitCase(unittest.TestCase):
+    """cmd_golden's exit codes: 0 match, 1 drift, 2 cannot check."""
+
+    def test_no_archive_exits_2(self):
+        with mock.patch("depthdriver.golden.cli.store_mod.load", return_value=None):
+            code, out = _run("golden", "--check")
+        self.assertEqual(code, 2)
+        self.assertIn("No golden archive has been committed yet", out)
+        self.assertNotIn("Traceback", out)
+
+    def test_a_broken_archive_exits_2(self):
+        with mock.patch("depthdriver.golden.cli.store_mod.load",
+                        side_effect=ValueError("archive.json could not be read")):
+            code, out = _run("golden", "--check")
+        self.assertEqual(code, 2)
+        self.assertIn("golden: archive.json could not be read", out)
+
+    def test_a_machine_that_cannot_run_the_flows_exits_2(self):
+        doc = _archive()
+        with mock.patch("depthdriver.golden.cli.store_mod.load", return_value=doc), \
+             mock.patch.object(runner_mod, "run_flows",
+                               side_effect=runner_mod.GoldenError("the machine cannot run the flows")):
+            code, out = _run("golden", "--check")
+        self.assertEqual(code, 2)
+        self.assertIn("golden: the machine cannot run the flows", out)
+
+    def test_drift_exits_1(self):
+        doc = _archive("not-this-suite")
+        with mock.patch("depthdriver.golden.cli.store_mod.load", return_value=doc), \
+             mock.patch.object(runner_mod, "run_flows", return_value={}):
+            code, out = _run("golden", "--check")
+        self.assertEqual(code, 1)
+        self.assertIn("different flow definition", out)
+        self.assertIn("Golden check:", out)
+
+    def test_a_match_exits_0(self):
+        doc = _archive()
+        replay = {flow: copy.deepcopy(shape) for flow, shape in doc["flows"].items()}
+        with mock.patch("depthdriver.golden.cli.store_mod.load", return_value=doc), \
+             mock.patch.object(runner_mod, "run_flows", return_value=replay):
+            code, out = _run("golden", "--check")
+        self.assertEqual(code, 0)
+        self.assertIn("the practice replay matches the golden live runs", out)
 
 
 if __name__ == "__main__":
