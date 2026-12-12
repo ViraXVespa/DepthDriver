@@ -179,6 +179,271 @@ def shim_surface() -> set[tuple[str, str]]:
     return surface
 
 
+# ---- the behavioural differential ------------------------------------------
+# The node driver: loads the shim with the browser globals it touches
+# stubbed (window, location, and a fetch that serves the snapshot), then
+# plays a JSON script of API calls through the shim's own fetch wrapper
+# and prints the answers as JSON. One driver run is one demo session:
+# the shim's state persists across the script's calls, like a page visit.
+DRIVER_JS = r"""
+import fs from "node:fs";
+const [dataFile, shimFile, scriptFile] = process.argv.slice(2);
+const snapshot = fs.readFileSync(dataFile, "utf8");
+globalThis.location = { href: "http://demo.test/index.html" };
+globalThis.window = globalThis;
+globalThis.fetch = async (url) => {
+  if (String(url).includes("demo-data.json")) {
+    return new Response(snapshot, { status: 200, headers: { "Content-Type": "application/json" } });
+  }
+  return new Response("{}", { status: 404 });
+};
+eval(fs.readFileSync(shimFile, "utf8"));
+const calls = JSON.parse(fs.readFileSync(scriptFile, "utf8"));
+const out = [];
+for (const c of calls) {
+  const opts = { method: c.method };
+  if (c.body !== undefined) opts.body = JSON.stringify(c.body);
+  const res = await window.fetch("http://demo.test/api/studio" + c.path, opts);
+  let data = null;
+  try { data = await res.json(); } catch (e) { data = { "<non-json>": String(e) }; }
+  out.push({ status: res.status, data });
+}
+console.log(JSON.stringify(out));
+"""
+
+STEP_COLS = ("id", "label", "kind", "group", "stage", "source", "status", "available",
+             "blocked_by", "blocked_by_label", "can_finish", "finish_blocker",
+             "finish_missing", "finish_message", "media_word", "pictures", "pending",
+             "approved", "bypassed", "stale", "stale_because", "not_ready",
+             "done_at", "job", "autotune", "link")
+
+
+def steps_of(show: dict) -> list[dict]:
+    return [{k: row.get(k) for k in STEP_COLS} for row in show.get("steps", [])]
+
+
+def whole(data):
+    return data
+
+
+def subject_doc(data):
+    return data.get("subject")
+
+
+def steps_payload(data):
+    return steps_of(data)
+
+
+def show_payload(data):
+    return {"steps": steps_of(data), "chain_info": data.get("chain_info")}
+
+
+def chain_payload(data):
+    return {"steps": steps_of(data), "chain_info": data.get("chain_info"),
+            "chain": (data.get("subject") or {}).get("chain")}
+
+
+def subject_rows(data):
+    rows = [{k: row.get(k) for k in ("id", "type", "name", "hard", "soft", "pending", "exported_at")}
+            for row in data.get("subjects", [])]
+    return sorted(rows, key=lambda r: r["id"])
+
+
+def feedback_rows(data):
+    rows = [{k: row.get(k) for k in ("kind", "words", "trait", "checker_said", "state", "where")}
+            for row in data.get("reports", [])]
+    return sorted(rows, key=lambda r: r["words"])
+
+
+def build_payload(data):
+    sections = {sec["id"]: sorted((row.get("scope"), row.get("key"), row.get("state"))
+                                   for row in sec.get("rows", []))
+                for sec in data.get("sections", [])}
+    return {"counts": data.get("counts"), "sections": sections}
+
+
+def verify_payload(data):
+    return {"checked": data.get("checked"), "total": data.get("total"),
+            "pending": sorted((row.get("scope"), row.get("key")) for row in data.get("pending", [])),
+            "groups": data.get("groups")}
+
+
+def mark_result(data):
+    row = data.get("row") or {}
+    return {"scope": data.get("scope"), "key": data.get("key"),
+            "row": {"state": row.get("state"),
+                    "notes": [n.get("text") for n in row.get("notes") or []]}}
+
+
+def reference_result(data):
+    ref = data.get("reference") or {}
+    return {"reference": {k: ref.get(k) for k in ("kind", "url", "path")}}
+
+
+# One script, played against both sides in order. Each entry: a label,
+# the call, and the projection both answers are compared under (the full
+# scrubbed body where the sides should agree outright; a named
+# projection where a fabrication legitimately differs — feedback report
+# ids are random on the backend and rewritten by the build, so the
+# feedback comparison projects them out). "{still}" in a body is each
+# side's own path for sim-hero's first picture: the snapshot rewrites
+# file paths for static hosting, so the two sides name it differently.
+SCRIPT = [
+    ("subject list", "GET", "/subjects", None, subject_rows),
+    ("feedback list", "GET", "/feedback", None, feedback_rows),
+    ("verify before", "GET", "/verify", None, verify_payload),
+    ("create hero", "POST", "/subjects", {"type": "hero", "name": "Probe Hero", "id": "probe-hero"}, subject_doc),
+    ("fresh hero steps", "GET", "/subjects/probe-hero", None, show_payload),
+    ("finish a gated step", "POST", "/subjects/probe-hero/steps/body", {"action": "finish"}, whole),
+    ("save a section on a gated step", "POST", "/subjects/probe-hero/sections/details",
+     {"data": {"summary": "A small knight."}}, whole),
+    ("reference with a bad link", "POST", "/subjects/probe-hero/reference",
+     {"kind": "url", "value": "not-a-link"}, whole),
+    ("reference with a link", "POST", "/subjects/probe-hero/reference",
+     {"kind": "url", "value": "https://example.com/ref.png"}, reference_result),
+    ("finish start", "POST", "/subjects/probe-hero/steps/start", {"action": "finish"}, steps_payload),
+    ("save the details section", "POST", "/subjects/probe-hero/sections/details",
+     {"data": {"summary": "A small knight."}},
+     lambda d: {"flagged": d.get("flagged"), "subject": (d.get("subject") or {}).get("id")}),
+    ("finish details", "POST", "/subjects/probe-hero/steps/details", {"action": "finish"}, steps_payload),
+    ("finish body without a mesh", "POST", "/subjects/probe-hero/steps/body", {"action": "finish"}, whole),
+    ("bypass animation", "POST", "/subjects/probe-hero/chain",
+     {"edits": [{"op": "bypass", "step": "animation"}]}, chain_payload),
+    ("bypass a step that is not there", "POST", "/subjects/probe-hero/chain",
+     {"edits": [{"op": "bypass", "step": "nosuch"}]}, whole),
+    ("finish a bypassed step", "POST", "/subjects/probe-hero/steps/animation", {"action": "finish"}, whole),
+    ("overrides on a step with no prompt settings", "POST", "/subjects/probe-hero/overrides",
+     {"step": "details", "prompt": "A mossy knight"}, whole),
+    ("overrides on body", "POST", "/subjects/probe-hero/overrides",
+     {"step": "body", "prompt": "A mossy knight", "settings": {"seed": 7}},
+     lambda d: d.get("overrides")),
+    ("tag suggestions from the name", "GET", "/data/hero/probe-hero/tag-suggestions", None, whole),
+    ("give the hero a tag", "POST", "/data/hero/probe-hero", {"path": "tags", "value": ["knight"]},
+     lambda d: {"flagged": d.get("flagged"), "facets": (d.get("subject") or {}).get("facets")}),
+    ("tag suggestions with a tag held", "GET", "/data/hero/probe-hero/tag-suggestions", None, whole),
+    ("scenario find", "GET", "/scenarios/find?q=hero with a coin", None, whole),
+    ("scenario preview", "POST", "/scenarios/hero-and-coin/preview", {"name": "Brave"}, whole),
+    ("mark an action broken", "POST", "/status",
+     {"scope": "actions", "key": "hero/body/generate", "state": "broken", "note": "probe note"}, mark_result),
+    ("build list after the mark", "GET", "/build", None, build_payload),
+    ("job with an unknown command", "POST", "/jobs", {"cmd": "nosuch"}, whole),
+    ("job on a finished step", "POST", "/jobs",
+     {"cmd": "generate", "subject": "probe-hero", "step": "details"}, whole),
+    ("job on a bypassed step", "POST", "/jobs",
+     {"cmd": "generate", "subject": "probe-hero", "step": "animation"}, whole),
+    ("job with a command the step does not run", "POST", "/jobs",
+     {"cmd": "wang", "subject": "probe-hero", "step": "body"}, whole),
+    ("judge a picture on a gated step", "POST", "/subjects/sim-hero/stills",
+     {"path": "{still}", "state": "approved"}, whole),
+    ("mark the hero", "POST", "/subjects/probe-hero/mark", {"reason": "changed my mind"},
+     lambda d: (d.get("subject") or {}).get("dirty")),
+    ("clear the mark", "POST", "/subjects/probe-hero/clear", {"kind": "hard", "reason": "changed my mind"},
+     lambda d: (d.get("subject") or {}).get("dirty")),
+    ("a subject that is not there", "GET", "/subjects/nosuch", None, whole),
+    ("create with no name", "POST", "/subjects", {"type": "hero", "name": ""}, whole),
+]
+
+
+def seed_like_the_build(backend: SimBackend, api: Api) -> None:
+    """The demo build's seeds (tools/build_pages_demo.py build()), applied
+    to the test's own backend so its world is the snapshot's world: a
+    lore subject, a generated picture and its review on the hero, two
+    filed reports, one working mark, and tags on the three fixture
+    subjects. If the build's seeds change, this list must change with
+    them — that is the point of writing them out here."""
+    from depthdriver.core.jobs import Job
+    from depthdriver.data import set_field as data_set
+    from depthdriver.studio import fakes
+
+    backend.store.create("lore", "Demo Lore", "sim-lore")
+    job = Job("generate", "sim-hero", {}, gpu=False, simulated=True)
+    job.id = "dead00000001"  # fixed, like the build's
+    job.step = "body"
+    still = fakes.still_png(backend.wip() / "gen" / "sim-hero-sim-front.png",
+                            label="Sim Hero", view="front", seed=11)
+    backend.register("sim-hero", [still], job, extras=[{"seed": 11, "settings": {}}])
+    review = fakes.review(backend._checks("isolated"), seed=11)
+    backend._write_review(backend.rel(still), "isolated", review)
+    backend.file_feedback({"kind": "gap", "words": "Demo report: the hero's front picture is missing a sword.",
+                           "location": {"subject_id": "sim-hero", "step_id": "body"}})
+    backend.file_feedback({"kind": "checker-miss", "trait": "Exactly one subject", "checker_said": "passed",
+                           "words": "Demo report: the checker passed this, but there are two figures in the picture.",
+                           "location": {"subject_id": "sim-hero", "step_id": "body", "image": backend.rel(still)}})
+    _status, info = api.handle("GET", "/api/studio/info", {})
+    first_setup = next(iter(info["registry"]["setups"]))
+    backend.set_mark({"scope": "workflows", "key": first_setup, "state": "working",
+                      "note": "Demo mark: this setup works in practice mode."})
+    data_set(backend.store, "hero", "sim-hero", "tags", ["hero", "tiny"])
+    data_set(backend.store, "slime", "sim-slime", "tags", ["slime", "tiny"])
+    data_set(backend.store, "coin", "sim-coin", "tags", ["coin", "shiny"])
+
+
+@unittest.skipUnless(shutil.which("node"), "node not available to drive the demo shim")
+class DemoFidelityTest(unittest.TestCase):
+    """The scripted differential: the same calls, the same order, both
+    sides scrubbed of volatile values (the build's own scrub), compared
+    call by call. A divergence names the call that drifted."""
+
+    @classmethod
+    def setUpClass(cls) -> None:
+        cls.tmp = Path(tempfile.mkdtemp(prefix="pages-demo-fidelity-"))
+        cls.out = cls.tmp / "demo"
+        builder.build(cls.out, GAME)
+        game_root = cls.tmp / "game"
+        shutil.copytree(GAME, game_root)
+        cls.api, cls.backend = make_api(game_root)
+        seed_like_the_build(cls.backend, cls.api)
+
+    @classmethod
+    def tearDownClass(cls) -> None:
+        shutil.rmtree(cls.tmp, ignore_errors=True)
+
+    def run_backend(self, calls: list[dict]) -> list[dict]:
+        out = []
+        for c in calls:
+            status, data = self.api.handle(c["method"], "/api/studio" + c["path"], c.get("body") or {})
+            out.append({"status": status, "data": data})
+        return out
+
+    def run_shim(self, calls: list[dict]) -> list[dict]:
+        driver = self.tmp / "driver.mjs"
+        driver.write_text(DRIVER_JS, encoding="utf-8")
+        script = self.tmp / "calls.json"
+        script.write_text(json.dumps(calls), encoding="utf-8")
+        proc = subprocess.run(
+            ["node", str(driver), str(self.out / "demo-data.json"), str(SHIM), str(script)],
+            capture_output=True, text=True)
+        self.assertEqual(proc.returncode, 0, proc.stderr)
+        return json.loads(proc.stdout)
+
+    def test_the_shim_answers_like_the_backend(self) -> None:
+        # Each side's own path for sim-hero's first picture (the snapshot
+        # rewrites paths for static hosting).
+        _s, hero = self.api.handle("GET", "/api/studio/subjects/sim-hero", {})
+        real_still = hero["stills"][0]["path"]
+        shim_hero = self.run_shim([{"method": "GET", "path": "/subjects/sim-hero"}])[0]["data"]
+        shim_still = shim_hero["stills"][0]["path"]
+
+        def calls_for(still_path: str) -> list[dict]:
+            calls = []
+            for _label, method, path, body, _proj in SCRIPT:
+                call = {"method": method, "path": path}
+                if body is not None:
+                    call["body"] = json.loads(json.dumps(body).replace("{still}", still_path))
+                calls.append(call)
+            return calls
+
+        real = self.run_backend(calls_for(real_still))
+        shim = self.run_shim(calls_for(shim_still))
+        for (label, _m, _p, _b, project), r, s in zip(SCRIPT, real, shim):
+            with self.subTest(call=label):
+                self.assertEqual(r["status"], s["status"],
+                                 f"{label}: backend {r['status']} != shim {s['status']}")
+                self.assertEqual(builder.scrub(project(r["data"]), ""),
+                                 builder.scrub(project(s["data"]), ""),
+                                 f"{label}: the shim's answer differs from the backend's")
+
+
 class RouteParityTest(unittest.TestCase):
     def test_the_shim_answers_only_real_routes(self) -> None:
         phantom = shim_surface() - backend_surface()
