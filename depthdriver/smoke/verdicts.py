@@ -100,6 +100,30 @@ MESH_ONE_BODY_NOT_PROVEN = [
 # small detached speck above the line passes, the way the checker reads
 # it; a mesh split into comparable pieces fails.
 ONE_BODY_MIN_SHARE = 0.6
+# What a refine verdict still does not prove, on top of the mesh
+# lists: the before/after read measures that the shape moved and
+# stayed the fed body's size, never that it moved toward the
+# reference — that direction is the VL review's call.
+REFINE_NOT_PROVEN = (
+    "Whether the refined body is closer to the subject than the body it was fed — "
+    "the check measures that the shape moved by a real amount and stayed the fed "
+    "body's size, not that it moved toward the reference; the VL review judges "
+    "that against the reference picture.")
+# A refinement must move the body's silhouette by at least this
+# share of the two silhouettes' union (front and side projections
+# together) to count as a refinement at all (issue #1071). Measured
+# on the fed fixture body, the coarse box figure: returning it
+# untouched reads 0.000; widening every vertex by half a percent of
+# its height — about one raster cell of outline — reads 0.044; the
+# same figure with its boxes rounded to ellipsoids, the least a
+# real refine does to a box body, reads 0.213. The line sits
+# between the nudge and the rounding.
+REFINE_MIN_SILHOUETTE_DELTA = 0.10
+# And the refined body must stay the fed body's size while it
+# moves: an axis extent outside this band of the fed body's is a
+# different body, not a refinement of it.
+REFINE_EXTENT_MIN = 0.75
+REFINE_EXTENT_MAX = 1.33
 CARD_NOT_PROVEN = [
     "Whether the repaint kept the card's edges, shading and fine detail — the check reads the colour at each shape's centre, not the drawing's quality.",
     "Whether the model repaints a real subject this faithfully — the smoke proves it on the test card, whose layout is fixed and known.",
@@ -805,7 +829,7 @@ def judge_guide(guide_path: Path, out_path: Path, *, expect_size: tuple[int, int
     return result
 
 
-def judge_mesh(path: Path, *, one_body: bool = False) -> dict:
+def judge_mesh(path: Path, *, one_body: bool = False, before: Path | None = None) -> dict:
     """A mesh: the file exists, parses as a .glb, and has vertices and faces.
 
     With `one_body` — the workflow mesh/refine cases — the one-body result
@@ -814,8 +838,19 @@ def judge_mesh(path: Path, *, one_body: bool = False) -> dict:
     judges their output. Without it — the body/smooth action cases, whose
     drivers already gate the shape they build — the one-body numbers are
     recorded as measurements only: on a synthetic input its pass/fail is
-    information, not the verdict."""
+    information, not the verdict.
+
+    With `before` — the refine cases, workflow and edit action alike —
+    the body it was fed is read against the body that came back
+    (drivers/proportion.refine_reading): a refine's claim is the
+    change, so a return that moved nothing, or that came back a
+    different size, fails here even though it passes every mesh
+    check above. Before this read existed, a refine returning its
+    input byte-for-byte passed both judging layers in full
+    (issue #1071)."""
     declared = MESH_ONE_BODY_NOT_PROVEN if one_body else MESH_NOT_PROVEN
+    if before is not None:
+        declared = declared + [REFINE_NOT_PROVEN]
     if not Path(path).is_file():
         return _out("fail", {}, [f"no mesh was saved at {Path(path).name}"], declared)
     from depthdriver.mesh import glb
@@ -842,6 +877,35 @@ def judge_mesh(path: Path, *, one_body: bool = False) -> dict:
             problems.append(f"the mesh came back in {pieces} pieces — the largest holds "
                             f"{share:.0%} of it, under the {ONE_BODY_MIN_SHARE:.0%} one-body "
                             "line; a body should come back as one piece")
+    if before is not None and not problems:
+        from depthdriver.drivers import proportion
+
+        try:
+            reading = proportion.refine_reading(Path(before), Path(path))
+        except Exception as exc:  # a bad fed .glb is a finding, not a crash
+            problems.append(f"the body it was fed does not parse as a .glb ({exc}) "
+                            "— the change the refine made is unmeasured")
+        else:
+            measurements.update({
+                "fed_verts": reading["verts_before"], "fed_faces": reading["faces_before"],
+                "silhouette_delta": reading["silhouette_delta"],
+                "silhouette_front": reading["silhouette_front"],
+                "silhouette_side": reading["silhouette_side"],
+                "extent_x": reading["extent_x"], "extent_y": reading["extent_y"],
+                "extent_z": reading["extent_z"]})
+            if reading["silhouette_delta"] < REFINE_MIN_SILHOUETTE_DELTA:
+                problems.append(
+                    f"the body came back unchanged — its front and side silhouettes differ "
+                    f"from the fed body's in {reading['silhouette_delta']:.1%} of their area, "
+                    f"under the {REFINE_MIN_SILHOUETTE_DELTA:.0%} a refinement must move; "
+                    "a refine that returns its input has not refined anything")
+            for axis in ("x", "y", "z"):
+                ratio = reading[f"extent_{axis}"]
+                if ratio < REFINE_EXTENT_MIN or ratio > REFINE_EXTENT_MAX:
+                    problems.append(
+                        f"the refined body's {axis} extent is {ratio:.2f}x the fed body's — "
+                        f"outside the {REFINE_EXTENT_MIN}–{REFINE_EXTENT_MAX} band a refinement "
+                        "of the same body stays in; this is a different body, not the fed one refined")
     return _out("fail" if problems else "pass", measurements, problems, declared)
 
 
