@@ -1,6 +1,29 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://github.com/ViraXVespa/DepthDriver/schemas/config.schema.json",
+  "$defs": {
+    "loras": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "name"
+        ],
+        "properties": {
+          "name": {
+            "type": "string",
+            "pattern": "^[^/\\\\]+$"
+          },
+          "strength": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 1
+          }
+        }
+      }
+    }
+  },
   "title": "DepthDriver game config (depthdriver.toml)",
   "type": "object",
   "required": [
@@ -115,25 +138,7 @@
           }
         },
         "loras": {
-          "type": "array",
-          "items": {
-            "type": "object",
-            "additionalProperties": false,
-            "required": [
-              "name"
-            ],
-            "properties": {
-              "name": {
-                "type": "string",
-                "pattern": "^[^/\\\\]+$"
-              },
-              "strength": {
-                "type": "number",
-                "minimum": 0,
-                "maximum": 1
-              }
-            }
-          }
+          "$ref": "#/$defs/loras"
         },
         "types": {
           "type": "object",
@@ -163,25 +168,7 @@
                 "type": "string"
               },
               "loras": {
-                "type": "array",
-                "items": {
-                  "type": "object",
-                  "additionalProperties": false,
-                  "required": [
-                    "name"
-                  ],
-                  "properties": {
-                    "name": {
-                      "type": "string",
-                      "pattern": "^[^/\\\\]+$"
-                    },
-                    "strength": {
-                      "type": "number",
-                      "minimum": 0,
-                      "maximum": 1
-                    }
-                  }
-                }
+                "$ref": "#/$defs/loras"
               }
             }
           }
