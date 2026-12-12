@@ -138,8 +138,18 @@ class Wiring(unittest.TestCase):
         code, text = self.run_cli("profiles", "--check")
         self.assertEqual((code, text.strip()), (0, "OK"))
         code, text = self.run_cli("profiles", env={"DD_GPU_PROFILE": "24gb"})
+        self.assertEqual(code, 0)
         self.assertIn("* 24gb", text)
         self.assertIn("direct3d-v3-1536", text)
+        self.assertNotIn("problem:", text)
+
+    def test_list_mode_prints_the_problems_it_fails_on(self):
+        bad = ["6gb names a workflow that is not in the catalog"]
+        with mock.patch.object(profiles, "problems", return_value=bad):
+            code, text = self.run_cli("profiles", env={"DD_GPU_PROFILE": "16gb"})
+        self.assertEqual(code, 1)
+        self.assertIn("problem: 6gb names a workflow that is not in the catalog", text)
+        self.assertIn("* 16gb", text)
 
     def test_studio_shows_fit_and_picks(self):
         with mock.patch.dict(os.environ, {"DD_GPU_PROFILE": "8gb"}):
