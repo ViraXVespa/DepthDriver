@@ -120,7 +120,7 @@ def pr_modules(files: list[str]) -> set[str]:
 #   the index they score against is their subject, not a freshness guard.
 GUARD_INPUTS: dict[str, tuple[str, ...]] = {
     # design/roadmap.yaml and its renders (ROADMAP.md, roadmap-badge.json),
-    # judged by the pinned GameRight tooling. README.md is not an input:
+    # judged by the GameRight tooling. README.md is not an input:
     # its progress block is one render among three, and the block's own
     # staleness is caught by the full run on main; scoping it in would put
     # the roadmap guard on every README-currency change for no verdict the
@@ -137,6 +137,12 @@ GUARD_INPUTS: dict[str, tuple[str, ...]] = {
                 "design/mcp-server.md", "tools/mcp_doc.py"),
     # The CLI command table in docs/CLI.md, from the parser.
     "cli_doc": ("depthdriver/cli/", "docs/CLI.md", "tools/cli_doc.py"),
+    # The what-it-does index (docs/INDEX.md), from the parser, the feature
+    # tour, and the MCP registry (issue #562).
+    "index_doc": ("docs/INDEX.md", "docs/FEATURES.md", "tools/index_doc.py",
+                  "tools/cli_doc.py", "tools/mcp_doc.py", "tools/build_showcase.py",
+                  "depthdriver/cli/", "depthdriver/mcp/",
+                  "depthdriver/imaging/cli.py"),
     # The showcase page, from FEATURES.md, README's failure-honesty words,
     # the style packs, the example pictures, and the CLI/MCP counts.
     "showcase": ("docs/FEATURES.md", "README.md", "styles/", "docs/media/",

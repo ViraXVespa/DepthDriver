@@ -33,6 +33,8 @@ class Registry(unittest.TestCase):
         for path in ["tests/fixtures/minigame/depthdriver/BUILD.md",
                      "demo/demo-data.json",
                      "demo/js/views_smoke.js",
+                     "depthdriver/studio/app/dist/index.html",
+                     "depthdriver/studio/app/dist/assets/index-abc123.js",
                      "workflows/api/klein-base-4b.json",
                      "docs/CLI.md",
                      "design/mcp-server.md"]:
@@ -75,6 +77,19 @@ class Registry(unittest.TestCase):
         self.assertEqual(resolve_generated.blocked_by(entry, unmerged),
                          ["depthdriver/core/buildlist.py"])
 
+    def test_a_conflicted_app_source_refuses_the_bundle(self):
+        entry = resolve_generated.entry_for("depthdriver/studio/app/dist/index.html")
+        unmerged = ["depthdriver/studio/app/dist/index.html",
+                    "depthdriver/studio/app/src/router.tsx"]
+        self.assertEqual(resolve_generated.blocked_by(entry, unmerged),
+                         ["depthdriver/studio/app/src/router.tsx"])
+        # The bundle's own files never block it (they are what is being
+        # resolved), and neither does the rest of the studio tree.
+        unmerged = ["depthdriver/studio/app/dist/index.html",
+                    "depthdriver/studio/app/dist/assets/index-abc123.js",
+                    "depthdriver/studio/server.py"]
+        self.assertEqual(resolve_generated.blocked_by(entry, unmerged), [])
+
     def test_an_entry_is_not_blocked_by_its_own_outputs(self):
         entry = resolve_generated.entry_for("workflows/api/x.json")
         unmerged = ["workflows/api/x.json", "workflows/api/y.json"]
@@ -82,6 +97,25 @@ class Registry(unittest.TestCase):
         unmerged.append("workflows/edit/a-workflow.json")
         self.assertEqual(resolve_generated.blocked_by(entry, unmerged),
                          ["workflows/edit/a-workflow.json"])
+
+
+class DeletedByOneSide(unittest.TestCase):
+    def test_modify_delete_shapes_refuse(self):
+        # Base plus exactly one side: one branch deleted a file the
+        # other changed — whether it should exist is a person's call.
+        self.assertTrue(resolve_generated.deleted_by_one_side({1, 2}))
+        self.assertTrue(resolve_generated.deleted_by_one_side({1, 3}))
+
+    def test_regeneration_shapes_do_not_refuse(self):
+        # {1}: both sides deleted it, or renamed it away — the studio
+        # bundle's hashed assets when both sides rebuilt (issue #1209).
+        self.assertFalse(resolve_generated.deleted_by_one_side({1}))
+        # {2} / {3}: one side's new output under a new (hashed) name.
+        self.assertFalse(resolve_generated.deleted_by_one_side({2}))
+        self.assertFalse(resolve_generated.deleted_by_one_side({3}))
+        # Plain both-sides-changed and add/add were never refusals.
+        self.assertFalse(resolve_generated.deleted_by_one_side({1, 2, 3}))
+        self.assertFalse(resolve_generated.deleted_by_one_side({2, 3}))
 
 
 class TableSplice(unittest.TestCase):

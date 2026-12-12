@@ -198,5 +198,44 @@ class FlowTests(unittest.TestCase):
         self.assertEqual(flow.available(self.game, "export", "coin", "export", False), (True, None))
 
 
+class ProjectFieldTests(unittest.TestCase):
+    """#1244 at the store: the stamp, the template copy, the validation."""
+
+    def setUp(self):
+        self.root = fresh_game()
+        self.game = load_game(self.root)
+        self.store = Store(self.game, Layout.real(self.game))
+
+    def tearDown(self):
+        cleanup(self.root)
+
+    def test_blank_stamps_the_games_name(self):
+        self.assertEqual(self.store.blank("hero", "new-hero", "New Hero")["project"], "Minigame")
+
+    def test_a_template_copy_keeps_the_templates_project(self):
+        # A copy is a copy of that project's design until someone states
+        # otherwise — copying does not silently re-home it.
+        base = self.store.create("coin", "Token", "token")
+        base["project"] = "Elsewhere"
+        self.store.save(base, propagate=False)
+        copy_doc = self.store.create("coin", "Token Two", "token-two", template="token")
+        self.assertEqual(copy_doc["project"], "Elsewhere")
+
+    def test_validate_refuses_a_project_that_is_not_words(self):
+        doc = self.store.create("coin", "Gold", "gold")
+        doc["project"] = 5
+        with self.assertRaisesRegex(ValueError, "project must be"):
+            self.store.save(doc, propagate=False)
+        doc["project"] = "  "
+        with self.assertRaisesRegex(ValueError, "project must be"):
+            self.store.save(doc, propagate=False)
+
+    def test_validate_accepts_an_absent_project(self):
+        doc = self.store.create("coin", "Gold", "gold")
+        del doc["project"]
+        saved = self.store.save(doc, propagate=False)
+        self.assertNotIn("project", saved)
+
+
 if __name__ == "__main__":
     unittest.main()

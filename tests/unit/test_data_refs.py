@@ -20,7 +20,7 @@ from depthdriver.data import (add_ref, add_ref_rule, all_associations, approve_f
                               fill_picture_path, fill_targets, game_families,
                               identity_entries, image_field_problems,
                               lift_facet_refs, load_families, place_ref, record_fill,
-                              ref_pool_notes,
+                              ref_pool_notes, ref_primary_notes,
                               ref_sets, ref_pool_problems, ref_tree, remove_family,
                               remove_ref, remove_ref_rule, rule_feed, rule_words, run_pool,
                               seed_ref, set_family, set_field, set_ref_rules,
@@ -226,6 +226,68 @@ class Verbs(RefsBase):
         self.assertIsNone(doc["refs"]["sample"])
 
 
+class VideoPool(RefsBase):
+    """Issue #1213: pools accepted pictures only, so a subject's motion
+    references — an idle loop, a walk cycle — had no pool home: the
+    file sat loose in the subject folder, unregistered, invisible to
+    the needs map. A video now files like a picture (copied into the
+    pool folder, or named where it sits in the subject's folder),
+    carries kind: video on its entry, can be slotted and surfaces in
+    the tree — and is never fed to a run, whose references are
+    pictures: run_pool leaves it out the way it leaves out a
+    superseded picture."""
+
+    def vid(self, name: str, body: bytes = b"a video, honestly") -> Path:
+        return self.pic(name, body)
+
+    def test_a_video_files_into_the_pool_like_a_picture(self):
+        doc = add_ref(self.store, "hero", "hero", self.vid("idle.mp4"))
+        entry = doc["refs"]["pool"][-1]
+        self.assertTrue(entry["path"].endswith("pool/idle.mp4"), entry)
+        self.assertEqual(entry["kind"], "video")
+        self.assertTrue((self.game.content / entry["path"]).is_file(), entry["path"])
+
+    def test_a_video_in_the_subject_folder_is_named_where_it_sits(self):
+        from depthdriver.data import subject_folder
+        folder = subject_folder(self.store, "hero", "hero")
+        folder.mkdir(parents=True, exist_ok=True)
+        sitting = folder / "ikael-idle.mp4"
+        sitting.write_bytes(b"a video, honestly")
+        doc = add_ref(self.store, "hero", "hero", sitting)
+        entry = doc["refs"]["pool"][-1]
+        self.assertTrue(entry["path"].endswith("hero/ikael-idle.mp4"), entry)
+        self.assertNotIn("pool/", entry["path"])
+        self.assertEqual(entry["kind"], "video")
+
+    def test_a_video_can_be_slotted_and_the_tree_shows_it(self):
+        add_ref(self.store, "hero", "hero", self.vid("idle.mp4"), "identity", "front")
+        tree = ref_tree(self.store, "hero", "hero")
+        identity = next(f for f in tree["families"] if f["id"] == "identity")
+        front = next(s for s in identity["slots"] if s["id"] == "front")
+        self.assertEqual(front["state"], "filled")
+        self.assertEqual(tree["pool"][-1]["kind"], "video")
+
+    def test_a_video_is_never_fed_to_a_run(self):
+        add_ref(self.store, "hero", "hero", self.pic("sheet.png"))
+        add_ref(self.store, "hero", "hero", self.vid("idle.mp4"), "identity", "front")
+        fed = run_pool(self.store, "hero", "hero")
+        self.assertEqual([e["name"] for e in fed], ["sheet.png"])
+        self.assertEqual(identity_entries(self.store, "hero", "hero"), [])
+
+    def test_an_unnamed_video_in_the_pool_folder_is_named_by_the_sweep(self):
+        add_ref(self.store, "hero", "hero", self.pic("sheet.png"))
+        from depthdriver.data import subject_folder
+        pool_dir = subject_folder(self.store, "hero", "hero") / "pool"
+        (pool_dir / "stray.mp4").write_bytes(b"a video, honestly")
+        notes = ref_pool_notes(self.store)
+        self.assertTrue(any("stray.mp4" in p for p in notes), notes)
+
+    def test_a_file_that_is_no_reference_is_still_refused(self):
+        with self.assertRaisesRegex(ValueError, "pictures or videos"):
+            add_ref(self.store, "hero", "hero", self.pic("notes.txt"))
+
+
+
 class Tree(RefsBase):
     def test_slot_states_come_from_the_plan_and_the_pool(self):
         add_ref(self.store, "hero", "hero", self.pic("front.png"), "identity", "front")
@@ -268,6 +330,41 @@ class Sweep(RefsBase):
         (self.game.content / "subjects/hero/hero/pool/front.png").unlink()
         texts = [e["text"] for e in run_check(self.game)["entries"] if e["kind"] == "problem"]
         self.assertTrue(any("ref subjects/hero/hero/pool/front.png" in t for t in texts), texts)
+
+    def test_a_pool_only_subject_is_flagged_for_no_primary(self):
+        add_ref(self.store, "hero", "hero", self.pic("crop-a.png"))
+        add_ref(self.store, "hero", "hero", self.pic("crop-b.png"))
+        notes = ref_primary_notes(self.store)
+        self.assertEqual(len(notes), 1)
+        self.assertIn("hero/hero", notes[0])
+        self.assertIn("no primary (identity) reference", notes[0])
+
+    def test_a_designated_primary_is_not_flagged(self):
+        add_ref(self.store, "hero", "hero", self.pic("front.png"), "identity", "front")
+        add_ref(self.store, "hero", "hero", self.pic("crop.png"))
+        self.assertEqual(ref_primary_notes(self.store), [])
+
+    def test_a_subject_with_no_refs_is_not_flagged(self):
+        self.assertEqual(ref_primary_notes(self.store), [])
+
+    def test_a_type_the_identity_family_does_not_plan_for_is_not_flagged(self):
+        (self.game.content).mkdir(exist_ok=True)
+        (self.game.content / "ref-families.yaml").write_text(
+            "schema: dd.ref-families/1\nfamilies:\n"
+            "- id: identity\n  label: Identity\n  types: [hero]\n"
+            "  slots:\n  - {id: front, label: Front, core: true, words: 'the front'}\n",
+            encoding="utf-8")
+        self.store.create("slime", "Slime", "slime")
+        add_ref(self.store, "slime", "slime", self.pic("blob.png"))
+        add_ref(self.store, "hero", "hero", self.pic("crop.png"))
+        notes = ref_primary_notes(self.store)
+        self.assertEqual(len(notes), 1)
+        self.assertIn("hero/hero", notes[0])
+
+    def test_check_reports_the_primary_note(self):
+        add_ref(self.store, "hero", "hero", self.pic("crop.png"))
+        texts = [e["text"] for e in run_check(self.game)["entries"] if e["kind"] == "note"]
+        self.assertTrue(any("no primary (identity) reference" in t for t in texts), texts)
 
 
 def run(*argv):
@@ -1588,10 +1685,9 @@ class RefRulesSubjectSchema(unittest.TestCase):
     """#1408: a subject record's refs.ref_rules, through the real
     validate() entry. The item shape is the twin of a type
     declaration's ref_rules (parity pinned in test_schema_parity.py).
-    A `when: {}` rule is ACCEPTED today on purpose: the schema says
-    minProperties: 1, but the validator never enforces minProperties —
-    that is #1268's fix, and this case pins current behaviour until
-    it lands."""
+    A `when: {}` rule was accepted while the validator never enforced
+    minProperties; #1268's fix landed that enforcement, and the case
+    below pins the refused behaviour now."""
 
     RULE = {"when": {"kind": "look"}, "use": ["hero"]}
 
@@ -1615,11 +1711,31 @@ class RefRulesSubjectSchema(unittest.TestCase):
     def test_a_rule_missing_use_is_refused(self):
         self.assertTrue(validate_schema(self.doc([{"when": {"kind": "look"}}]), "subject"))
 
-    def test_an_empty_when_is_accepted_until_1268(self):
+    def test_an_empty_when_is_refused(self):
         doc = self.doc([{"when": {}, "use": ["hero"]}])
-        self.assertEqual(validate_schema(doc, "subject"), [])
+        problems = validate_schema(doc, "subject")
+        self.assertTrue(any("needs at least 1" in p for p in problems), problems)
 
 
+class SubjectDrawScaleSchema(unittest.TestCase):
+    """#1414: draw_scale is {integer, minimum 1} in the type schema,
+    the subject schema, and the export schema (parity pinned in
+    test_schema_parity.py). The subject copy carried no floor, so
+    draw_scale: 0 validated against the record's own schema."""
+
+    def doc(self, draw_scale):
+        return {"schema": "dd.subject/1", "id": "hero", "type": "hero",
+                "name": "Hero", "links": [], "draw_scale": draw_scale,
+                "dirty": {"hard": [], "soft": []}, "sections": {}}
+
+    def test_a_valid_draw_scale_is_accepted(self):
+        self.assertEqual(validate_schema(self.doc(2), "subject"), [])
+
+    def test_a_zero_draw_scale_is_refused(self):
+        self.assertTrue(validate_schema(self.doc(0), "subject"))
+
+    def test_a_fractional_draw_scale_is_refused(self):
+        self.assertTrue(validate_schema(self.doc(1.5), "subject"))
 class SubjectLinkSchema(unittest.TestCase):
     """#1413: a stored link's rel and id are strings, the same types the
     export schema already requires. Qualifier keys stay allowed."""

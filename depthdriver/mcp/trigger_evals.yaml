@@ -248,3 +248,7 @@ prompts:
 - {prompt: "Translate this paragraph of prose into French", type: none, expect: []}
 - {prompt: "Calculate the monthly mortgage payment on a thirty year house loan", type: none, expect: []}
 - {prompt: "Put on a jazz playlist in the kitchen", type: none, expect: []}
+- {prompt: "Set several fields on this one subject in a single call, all-or-nothing, so a refusal leaves the record untouched", type: should, expect: [set_fields]}
+- {prompt: "Write this subject's whole field set at once — a list of path and value pairs applied atomically, rolling back if any one is refused", type: should, expect: [set_fields]}
+- {prompt: "I'm new to this MCP server — what families of tools does it have, and what is each family for?", type: should, expect: [orient]}
+- {prompt: "Give me the map of this server's tools: the families they fall into, how many tools each family holds, and every member's name.", type: should, expect: [orient]}

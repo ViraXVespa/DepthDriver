@@ -18,6 +18,7 @@ from unittest import mock
 from PIL import Image, ImageDraw
 
 from depthdriver.comfy.client import ComfyCancelled
+from depthdriver.smoke import arbitrate as arbitrate_mod
 from depthdriver.smoke import artifacts as artifacts_mod
 from depthdriver.smoke import cases as cases_mod
 from depthdriver.smoke import coverage as coverage_mod
@@ -1558,6 +1559,59 @@ class VerdictTests(unittest.TestCase):
         self.assertEqual(got["verdict"], "fail")
         self.assertTrue(any("full set" in p for p in got["problems"]), got["problems"])
 
+    def test_material_preview_legibility_verdicts(self):
+        """Issue #1235: the lit preview is the surface the set is approved
+        from, so each panel's figure must read above its own ground. The
+        renderer's own preview passes with per-panel readings recorded;
+        the same preview with the fill and low panels' figures sunk to
+        the backdrop fails naming those lights — even though the strip
+        as a whole still varies plenty, which is all the old whole-strip
+        read ever measured."""
+        import numpy as np
+
+        from depthdriver.imaging import material
+
+        w = h = 64
+        before_im = Image.new("RGBA", (w, h), (0, 0, 0, 0))
+        draw = ImageDraw.Draw(before_im)
+        draw.ellipse([12, 8, 52, 56], fill=(140, 90, 60, 255))
+        draw.ellipse([20, 15, 38, 38], fill=(180, 130, 85, 255))
+        draw.ellipse([38, 33, 50, 52], fill=(90, 60, 40, 255))
+        before = self.dir / "before.png"
+        before_im.save(before)
+        maps = {}
+        for role, im in material.material_maps(before_im).items():
+            path = self.dir / f"{role}.png"
+            im.save(path)
+            maps[role] = path
+        lit = material.lit_preview(before_im)
+        lit_path = self.dir / "lit.png"
+        lit.save(lit_path)
+        maps["lit"] = lit_path
+        order = ["height", "roughness", "emissive", "lit"]
+        got = verdicts.judge_material(before, [maps[r] for r in order], order)
+        self.assertEqual(got["verdict"], "pass", got)
+        self.assertIn("preview_panel_2_figure", got["measurements"])
+
+        arr = np.asarray(lit).astype(np.int64)
+        figure = np.asarray(before_im)[..., 3] >= 128
+        for i in (1, 2):
+            x0 = i * (w + material.PREVIEW_GAP)
+            panel = arr[:, x0:x0 + w]
+            panel[figure] = material.PREVIEW_BACKDROP
+            arr[:, x0:x0 + w] = panel
+        dark = self.dir / "lit-dark.png"
+        Image.fromarray(arr.astype(np.uint8), "RGB").save(dark)
+        maps["lit"] = dark
+        got = verdicts.judge_material(before, [maps[r] for r in order], order)
+        self.assertEqual(got["verdict"], "fail")
+        self.assertTrue(any("cool fill" in p and "illegible" in p
+                            for p in got["problems"]), got["problems"])
+        self.assertTrue(any("low light" in p and "illegible" in p
+                            for p in got["problems"]), got["problems"])
+        self.assertFalse(any("warm key" in p for p in got["problems"]),
+                         got["problems"])
+
     def test_mesh_verdicts(self):
         made = fixtures.build(self.dir / "fx")
         got = verdicts.judge_mesh(made["mesh"])
@@ -1683,6 +1737,64 @@ class VerdictTests(unittest.TestCase):
         self.assertEqual(got["verdict"], "fail")
         self.assertTrue(any("square" in p for p in got["problems"]), got["problems"])
 
+    def _repainted_card(self, name: str, box: list, rgb: tuple) -> Path:
+        """The fixture card with one shape repainted in an exact colour —
+        the picture a drifted edit comes back as."""
+        made = fixtures.build(self.dir / f"fx-{name}")
+        im = Image.open(made["card"]).convert("RGB")
+        ImageDraw.Draw(im).rectangle(box, fill=rgb)
+        path = self.dir / name
+        im.save(path)
+        return path
+
+    def test_card_region_colour_drift_fails(self):
+        """Issue #1230: the word read passes a hue that rotates inside
+        its band — the ledger's edit cases drifted the card's purple
+        (150, 40, 200) to (180, 69, 203) and its red (230, 40, 30) to
+        (250, 53, 38), machine-passed. The measured region read fails
+        both, naming the region and the two colours."""
+        expect = {"regions": dict(fixtures.CARD_REGION_COLOURS)}
+        drifted = self._repainted_card("drift-purple.png", [150, 180, 240, 225],
+                                       (180, 69, 203))
+        got = verdicts.judge_card(drifted, expect=expect)
+        self.assertEqual(got["measurements"]["region_rectangle"], "purple")
+        self.assertEqual(got["measurements"]["region_rectangle_rgb"], "180, 69, 203")
+        self.assertEqual(got["verdict"], "fail")
+        self.assertTrue(any("rectangle" in p and "150, 40, 200" in p
+                            for p in got["problems"]), got["problems"])
+        drifted = self._repainted_card("drift-red.png", [16, 16, 110, 110],
+                                       (250, 53, 38))
+        got = verdicts.judge_card(drifted, expect=expect)
+        self.assertEqual(got["verdict"], "fail")
+        self.assertTrue(any("square" in p and "drifted" in p
+                            for p in got["problems"]), got["problems"])
+
+    def test_card_region_colour_within_tolerance_passes(self):
+        """A repaint a few points off the card's colour is still that
+        colour: the read's line is the ledger's drifts, not exactness."""
+        expect = {"regions": dict(fixtures.CARD_REGION_COLOURS)}
+        near = self._repainted_card("near-purple.png", [150, 180, 240, 225],
+                                    (158, 47, 193))
+        got = verdicts.judge_card(near, expect=expect)
+        self.assertEqual(got["verdict"], "pass", got)
+
+    def test_card_changed_region_colour_must_land(self):
+        """The changed region is measured against the named colour's
+        exact card colour: a yellow 20 points off is the word but not
+        the colour the ask named."""
+        expect = {"regions": {**fixtures.CARD_REGION_COLOURS, "circle": "yellow"},
+                  "changed": "circle"}
+        made = fixtures.build(self.dir / "fx-drift-change")
+        im = Image.open(made["card"]).convert("RGB")
+        ImageDraw.Draw(im).ellipse([140, 30, 235, 125], fill=(225, 190, 40))
+        path = self.dir / "drift-change.png"
+        im.save(path)
+        got = verdicts.judge_card(path, expect=expect)
+        self.assertEqual(got["measurements"]["region_circle"], "yellow")
+        self.assertEqual(got["verdict"], "fail")
+        self.assertTrue(any("circle" in p and "245, 200, 25" in p
+                            for p in got["problems"]), got["problems"])
+
     def _strip(self, name: str, cells: list) -> Path:
         """A horizontal strip from per-cell pictures (the silhouette
         fixture, or a blank/texture stand-in), at the frames-2d run size."""
@@ -1801,10 +1913,38 @@ class VerdictTests(unittest.TestCase):
         self.assertTrue(any("does not match the field" in p for p in got["problems"]),
                         got["problems"])
 
+    def _wang_blend(self, g, s, region, width):
+        """A composite of the two Wang materials across the mask's
+        edge: the stone's share ramps linearly from 0 to 1 over
+        `width` pixels on each side of the edge; width=None pastes it
+        in whole — the stencil."""
+        import numpy as np
+
+        from depthdriver.imaging._mask import erode
+        if width is None:
+            return np.where(region[..., None], s, g).astype(np.uint8)
+        dist = np.zeros(region.shape, dtype=float)
+        cur = region
+        for d in range(1, width + 1):
+            nxt = erode(cur, 1)
+            dist[cur & ~nxt] = d
+            cur = nxt
+        dist[cur] = width + 1
+        cur = ~region
+        for d in range(1, width + 1):
+            nxt = erode(cur, 1)
+            dist[cur & ~nxt] = -d
+            cur = nxt
+        dist[cur] = -(width + 1)
+        alpha = np.clip((dist + width) / (2 * width), 0, 1)
+        out = alpha[..., None] * s.astype(float) + (1 - alpha[..., None]) * g.astype(float)
+        return out.astype(np.uint8)
+
     def test_wangmask_verdicts(self):
         """The Wang placement judge: an honest blend passes (the stone
-        inside the disc, the grass outside); the materials swapped fail
-        on both sides, and an all-grass output fails inside the mask."""
+        inside the disc, the grass outside, the join ramped across the
+        blend band); the materials swapped fail on both sides, and an
+        all-grass output fails inside the mask."""
         import numpy as np
 
         made = fixtures.build(self.dir / "fx-wang")
@@ -1813,7 +1953,7 @@ class VerdictTests(unittest.TestCase):
         g = np.asarray(Image.open(grass).convert("RGB"))
         s = np.asarray(Image.open(stone).convert("RGB"))
         good = self.dir / "wang-good.png"
-        Image.fromarray(np.where(region[..., None], s, g).astype(np.uint8), "RGB").save(good)
+        Image.fromarray(self._wang_blend(g, s, region, 10), "RGB").save(good)
         got = verdicts.judge_wangmask(grass, stone, mask, good, expect_size=(256, 256))
         self.assertEqual(got["verdict"], "pass", got)
         self.assertGreater(got["measurements"]["inside_grey_share"], 0.9)
@@ -1832,6 +1972,68 @@ class VerdictTests(unittest.TestCase):
                         got["problems"])
         got = verdicts.judge_wangmask(grass, stone, mask, stone)
         self.assertEqual(got["verdict"], "fail")
+
+    def test_wangmask_blend_verdicts(self):
+        """Issue #1232: placement is not transition. A stencil paste —
+        the stone set into the grass whole, its character intact —
+        passes placement and fails the blend reads: the edge is a
+        traceable line and the band carries no intermix. A ramp too
+        narrow to intermingle across the band fails the intermix read
+        alone; a washed-out inset (flattened, lifted stone, honestly
+        ramped) fails the character reads alone; a ramp across most
+        of the band passes everything."""
+        import numpy as np
+
+        made = fixtures.build(self.dir / "fx-wang-blend")
+        grass, stone, mask = made["grass"], made["stone"], made["mask"]
+        region = np.asarray(Image.open(mask).convert("RGB"))[..., 0] >= 128
+        g = np.asarray(Image.open(grass).convert("RGB"))
+        s = np.asarray(Image.open(stone).convert("RGB"))
+
+        stencil = self.dir / "wang-stencil.png"
+        Image.fromarray(self._wang_blend(g, s, region, None), "RGB").save(stencil)
+        got = verdicts.judge_wangmask(grass, stone, mask, stencil)
+        self.assertEqual(got["verdict"], "fail")
+        self.assertTrue(any("still a line in the output" in p for p in got["problems"]),
+                        got["problems"])
+        self.assertTrue(any("do not intermingle" in p for p in got["problems"]),
+                        got["problems"])
+        self.assertFalse(any("character did not survive" in p for p in got["problems"]),
+                         got["problems"])
+        self.assertGreater(got["measurements"]["edge_step_share"], 0.9)
+        self.assertEqual(got["measurements"]["inside_band_green_share"], 0.0)
+
+        narrow = self.dir / "wang-narrow.png"
+        Image.fromarray(self._wang_blend(g, s, region, 3), "RGB").save(narrow)
+        got = verdicts.judge_wangmask(grass, stone, mask, narrow)
+        self.assertEqual(got["verdict"], "fail")
+        self.assertTrue(any("do not intermingle" in p for p in got["problems"]),
+                        got["problems"])
+        self.assertFalse(any("still a line in the output" in p for p in got["problems"]),
+                         got["problems"])
+
+        flat = 0.4 * (s.astype(float) - s.astype(float).mean(axis=(0, 1))) \
+            + s.astype(float).mean(axis=(0, 1)) + 42
+        washed = self.dir / "wang-washed.png"
+        Image.fromarray(self._wang_blend(g, flat.astype(np.uint8), region, 10),
+                        "RGB").save(washed)
+        got = verdicts.judge_wangmask(grass, stone, mask, washed)
+        self.assertEqual(got["verdict"], "fail")
+        self.assertTrue(any("character did not survive" in p for p in got["problems"]),
+                        got["problems"])
+        self.assertTrue(any("colour did not survive" in p for p in got["problems"]),
+                        got["problems"])
+        self.assertFalse(any("still a line in the output" in p for p in got["problems"]),
+                         got["problems"])
+        self.assertFalse(any("do not intermingle" in p for p in got["problems"]),
+                         got["problems"])
+        self.assertLess(got["measurements"]["inside_contrast_ratio"], 0.6)
+        self.assertGreater(got["measurements"]["inside_colour_shift"], 0.75)
+
+        mid = self.dir / "wang-mid.png"
+        Image.fromarray(self._wang_blend(g, s, region, 6), "RGB").save(mid)
+        got = verdicts.judge_wangmask(grass, stone, mask, mid)
+        self.assertEqual(got["verdict"], "pass", got)
 
     def test_sheet_verdicts(self):
         """The sheet judge: a packed sheet that matches the spec the
@@ -2337,6 +2539,39 @@ class LedgerCoverageTests(unittest.TestCase):
         self.assertEqual(cov["code"], {"checkout": None})
         text = coverage_mod.render_text(cov, {})
         self.assertIn("did not come from a readable git checkout", text)
+
+    def test_coverage_names_judge_identities_under_two_cases(self):
+        """Issue #1081: the report names a judge identity one case
+        exercises, and stays quiet about one many cases exercise.
+        A skipped case does not count, and two cases lift the floor."""
+        cov = coverage_mod.coverage({"schema": ledger_mod.SCHEMA, "cases": {}},
+                                    stamp=lambda: None)
+        by_name = {name: row for row in cov["thin_judges"] for name in row["judges"]}
+        self.assertEqual(by_name["pixel"]["cases"], 1)
+        self.assertEqual(len(by_name["pixel"]["identity"]), 16)
+        self.assertNotIn("picture", by_name)
+        text = coverage_mod.render_text(cov, {})
+        self.assertIn("Judge identities exercised by fewer than two cases:", text)
+        self.assertIn(f"pixel — exercised by 1 case ({by_name['pixel']['identity']})", text)
+        self.assertNotIn("picture — exercised by", text)
+
+        class _Case:
+            def __init__(self, judge, skip=None):
+                self.judge = judge
+                self.skip = skip
+
+        from depthdriver.smoke import judgeid
+        doubled = [_Case(key) for key in judgeid.known_judges() for _i in range(2)]
+        self.assertEqual(coverage_mod.thin_judges(doubled), [])
+        skipped = [_Case("pixel"), _Case("pixel", skip="declared out")]
+        names = {name for row in coverage_mod.thin_judges(skipped) for name in row["judges"]}
+        self.assertIn("pixel", names)
+        self.assertEqual(next(row["cases"] for row in coverage_mod.thin_judges(skipped)
+                              if "pixel" in row["judges"]), 1)
+        empty = coverage_mod.render_text(
+            {"workflows": [], "actions": [], "models": [], "counts": {},
+             "code": {"checkout": None}, "thin_judges": []}, {})
+        self.assertIn("Judge identities exercised by fewer than two cases:\n  none", empty)
 
     def test_coverage_with_cases_handed_in_never_derives(self):
         """A caller that already holds the case definitions (the studio
@@ -3198,6 +3433,36 @@ class TerritoryCaseTests(unittest.TestCase):
     reads stale and is owed one re-run under the rule as it now
     stands. The old value is kept below as
     PRE_1233_ACTION_FINGERPRINTS so that read is pinned too.
+
+    Another move is one case's, and it is the card judge's new
+    per-region colour read that moved (issue #1230). judge_card
+    now measures each named region's interior colour against the
+    card's exact colour within a stated tolerance, beside the
+    colour word it always read — a hue could rotate inside its
+    band invisibly before, and the ledger's edit cases did. The
+    card judge reaches that read, so action:variant moved and no
+    other baseline case did. Entries the laptop recorded under
+    the old one read stale and are owed one re-run under the
+    judge as it now stands. The old value is kept below as
+    PRE_1230_ACTION_FINGERPRINTS so that read is pinned too.
+
+    Another move is one case's, and it is the material judge and
+    the lit preview that moved (issue #1235). The preview's fill
+    and low lights stand far outside the frame, and at the one
+    shared intensity they arrived too weak to read — their
+    figures sat at the backdrop's own brightness, so a person
+    approving a set from the preview approved two of its three
+    lights blind. Each light's intensity is now priced for its
+    distance, and the material judge reads each panel's
+    legibility — its figure against its own ground — instead of
+    the strip's variation as a whole. The preview's rendering
+    and the material judge are both part of
+    action:material-maps' fingerprint, so that case moved and
+    no other baseline case did. Entries the laptop recorded
+    under the old one read stale and are owed one re-run under
+    the preview and judge as they now stand. The old value is
+    kept below as PRE_1235_ACTION_FINGERPRINTS so that read is
+    pinned too.
     """
 
     PIECE_ID = "action:generate@customization/piece"
@@ -3326,7 +3591,7 @@ class TerritoryCaseTests(unittest.TestCase):
     BASELINE_ACTION_FINGERPRINTS = {
         'action:generate': '102570635ee08e0d',
         'action:icon': '119452af15208247',
-        'action:variant': '6d9a1e1e906770f8',
+        'action:variant': 'e5f2c7930c9cc961',
         'action:tile': 'd0047ae3035fe20a',
         'action:wang': '5da59e07e65444bb',
         'action:body': '16f5dee214fdb195',
@@ -3345,7 +3610,7 @@ class TerritoryCaseTests(unittest.TestCase):
         'action:outline': '738c43e87c73fc46',
         'action:shade-steps': 'b7122920a2a862e6',
         'action:normal-map': '310b32157c406ca9',
-        'action:material-maps': '35c0d2a0203b7b23',
+        'action:material-maps': 'df9c889d79430729',
         'action:correct': '67b846034bb073d2',
         'action:proportion': '6e581d54b68a0d13',
     }
@@ -3839,6 +4104,26 @@ class TerritoryCaseTests(unittest.TestCase):
         'action:lone-cleanup': '378dc99380f8e9c7',
     }
 
+    # The fingerprint action:variant carried until the card judge
+    # learned to read each region's colour as a number beside the
+    # word (issue #1230). The card judge reaches that read.
+    # Entries the laptop recorded under this read stale and are
+    # owed one re-run under the judge as it now stands.
+    PRE_1230_ACTION_FINGERPRINTS = {
+        'action:variant': '6d9a1e1e906770f8',
+    }
+
+    # The fingerprint action:material-maps carried until the lit
+    # preview's lights were priced for their distance and the
+    # material judge learned to read each panel's legibility
+    # (issue #1235). The preview's rendering and that judge are
+    # both in the case's closure. Entries the laptop recorded
+    # under this read stale and are owed one re-run under the
+    # preview and judge as they now stand.
+    PRE_1235_ACTION_FINGERPRINTS = {
+        'action:material-maps': '35c0d2a0203b7b23',
+    }
+
     def setUp(self):
         self.cases = cases_mod.derive_cases()
         self.by_id = {c.id: c for c in self.cases}
@@ -3979,6 +4264,33 @@ class TerritoryCaseTests(unittest.TestCase):
         vacuous (1.0, 0) (issue #1459) read stale: the mesh judge's
         code is part of the fingerprint, and that code moved."""
         old = self.PRE_1459_ACTION_FINGERPRINTS
+        doc = {"schema": ledger_mod.SCHEMA, "cases": {
+            case_id: self._entry(fp, "pass") for case_id, fp in old.items()}}
+        self.assertEqual(ledger_mod.validate_doc(doc), [])
+        cov = coverage_mod.coverage(doc)
+        for case_id in old:
+            self.assertEqual(cov["cases"][case_id], "stale", case_id)
+
+    def test_entries_recorded_before_the_1230_region_colour_read_stale(self):
+        """action:variant entries from before the card judge learned
+        to read each region's colour as a number beside the word
+        (issue #1230) read stale: the card judge's code is part of
+        the fingerprint, and that code moved."""
+        old = self.PRE_1230_ACTION_FINGERPRINTS
+        doc = {"schema": ledger_mod.SCHEMA, "cases": {
+            case_id: self._entry(fp, "pass") for case_id, fp in old.items()}}
+        self.assertEqual(ledger_mod.validate_doc(doc), [])
+        cov = coverage_mod.coverage(doc)
+        for case_id in old:
+            self.assertEqual(cov["cases"][case_id], "stale", case_id)
+
+    def test_entries_recorded_before_the_1235_legibility_read_stale(self):
+        """action:material-maps entries from before the lit
+        preview's lights were priced for their distance and the
+        material judge learned each panel's legibility (issue
+        #1235) read stale: the preview's rendering and that
+        judge's code are part of the fingerprint, and both moved."""
+        old = self.PRE_1235_ACTION_FINGERPRINTS
         doc = {"schema": ledger_mod.SCHEMA, "cases": {
             case_id: self._entry(fp, "pass") for case_id, fp in old.items()}}
         self.assertEqual(ledger_mod.validate_doc(doc), [])
@@ -9349,6 +9661,216 @@ Explanation:
         self.assertIn("answered No overall", text)
         self.assertIn("Why: The body is wrong.", text)
         self.assertNotIn("Answers:", text)
+
+    # -- arbitration (issue #1236): a failed review's measurable
+    # claims, settled against the measurements in the case's own
+    # entry — the VL-miss ledger's opposite-sign class (entries
+    # 32–37) as fixtures: the guide readings are entries 33/34's own
+    # (guide_iou 0.9346, box IoU 0.9883), the noise pair entry 35's
+    # (17.5 going in, 1.88 made).
+
+    def _record_measured(self, case_id: str, measurements: dict, *, verdict: str = "pass") -> dict:
+        entry = self._record(case_id, verdict=verdict)
+        entry["measurements"] = measurements
+        ledger_mod.record(case_id, entry, self.ledger_file)
+        return entry
+
+    def _failed_review(self, explanation: str) -> dict:
+        return {"outcome": "fail",
+                "answers": {"performed": False, "looks_correct": False, "clear": True},
+                "explanation": explanation}
+
+    def test_arbitration_guide_claim_refuted_by_the_measurements(self):
+        case = self.cases["workflow:guide-redraw"]
+        entry = {"measurements": {"guide_iou": 0.9346, "guide_box_iou": 0.9883,
+                                  "guide_centroid_shift": 0.012}}
+        block = review_mod.arbitrate_review(case, entry, self._failed_review(
+            "The proportions are distorted and the silhouette is wrong. "
+            "The left arm is raised instead of lowered."))
+        self.assertEqual(block["state"], "contradicted")
+        refuted = [c for c in block["claims"] if c["outcome"] == arbitrate_mod.REFUTED]
+        self.assertEqual(len(refuted), 2)
+        self.assertEqual(refuted[0]["measurements"]["guide_iou"], 0.9346)
+        self.assertTrue(all(c["source"] == "vl" for c in block["claims"]))
+
+    def test_arbitration_guide_claim_corroborated_below_the_judges_lines(self):
+        case = self.cases["workflow:guide-redraw"]
+        entry = {"measurements": {"guide_iou": 0.42, "guide_box_iou": 0.51,
+                                  "guide_centroid_shift": 0.2}}
+        block = review_mod.arbitrate_review(case, entry, self._failed_review(
+            "The proportions are distorted — the figure does not keep its guide."))
+        self.assertEqual(block["state"], "corroborated")
+        self.assertEqual(block["claims"][0]["outcome"], arbitrate_mod.CORROBORATED)
+
+    def test_arbitration_without_measurements_settles_nothing(self):
+        case = self.cases["workflow:guide-redraw"]
+        block = review_mod.arbitrate_review(case, {"measurements": {}}, self._failed_review(
+            "The proportions are distorted."))
+        self.assertEqual(block["state"], "unarbitrated")
+        self.assertEqual(block["claims"][0]["outcome"], arbitrate_mod.INDETERMINATE)
+
+    def test_arbitration_denoise_claim_against_the_noise_pair(self):
+        case = self.cases["workflow:scunet-denoise"]
+        entry = {"measurements": {"noise_before": 17.5, "noise_after": 1.88}}
+        block = review_mod.arbitrate_review(case, entry, self._failed_review(
+            "The denoise failed — the shapes are still grainy."))
+        self.assertEqual(block["state"], "contradicted")
+        self.assertEqual(block["claims"][0]["measurements"]["noise_after"], 1.88)
+        entry = {"measurements": {"noise_before": 17.5, "noise_after": 12.4}}
+        block = review_mod.arbitrate_review(case, entry, self._failed_review(
+            "The output is still full of noise."))
+        self.assertEqual(block["state"], "corroborated")
+
+    def test_arbitration_wang_seam_claim_against_the_seam_score(self):
+        case = self.cases["action:wang"]
+        entry = {"measurements": {"action_seam_verdict": "ok", "action_seam_worst": 1.21}}
+        block = review_mod.arbitrate_review(case, entry, self._failed_review(
+            "The tileset is broken and misaligned, and the joins do not line up."))
+        self.assertEqual(block["state"], "contradicted")
+        self.assertEqual(block["claims"][0]["class"], "seam")
+
+    def test_arbitration_mask_coverage_claim(self):
+        case = self.cases["workflow:sam3-segment"]
+        entry = {"measurements": {"coverage": 0.21, "width": 512, "height": 512}}
+        block = review_mod.arbitrate_review(case, entry, self._failed_review(
+            "The mask is empty — nothing was segmented."))
+        self.assertEqual(block["state"], "contradicted")
+        self.assertIn("21%", block["claims"][0]["reason"])
+
+    def test_arbitration_picture_claims_can_split(self):
+        case = self.cases["workflow:qwen-int8"]
+        entry = {"measurements": {"brightness_std": 61.0, "elsewhere_share": 0.42,
+                                  "saturation": 0.01}}
+        block = review_mod.arbitrate_review(case, entry, self._failed_review(
+            "The picture is blank and grayscale."))
+        self.assertEqual(block["state"], "mixed")
+        outcomes = {c["class"]: c["outcome"] for c in block["claims"]}
+        self.assertEqual(outcomes["blank picture"], arbitrate_mod.REFUTED)
+        self.assertEqual(outcomes["colour"], arbitrate_mod.CORROBORATED)
+
+    def test_arbitration_names_a_claim_free_no_as_unarbitrated(self):
+        case = self.cases["workflow:qwen-int8"]
+        entry = {"measurements": {"brightness_std": 61.0, "elsewhere_share": 0.42,
+                                  "saturation": 0.31}}
+        block = review_mod.arbitrate_review(case, entry, self._failed_review(
+            "The circle is still blue — the requested change was not made."))
+        self.assertEqual(block["state"], "unarbitrated")
+        self.assertEqual(len(block["claims"]), 1)
+        self.assertIsNone(block["claims"][0]["class"])
+        self.assertEqual(block["claims"][0]["outcome"], arbitrate_mod.INDETERMINATE)
+
+    def test_arbitration_only_speaks_on_a_failed_review(self):
+        case = self.cases["workflow:guide-redraw"]
+        entry = {"measurements": {"guide_iou": 0.42, "guide_box_iou": 0.51}}
+        block = review_mod.arbitrate_review(
+            case, entry, {"outcome": "pass", "explanation": "The proportions are distorted."})
+        self.assertEqual(block, {"state": "unarbitrated", "claims": [], "flag_written": False})
+
+    def test_a_contradicted_flag_still_flags_and_carries_its_measurements(self):
+        # The flag stands — a person settles flags, not the
+        # arbitration — but the record marks it contradicted and the
+        # note carries the measurement beside the claim.
+        case = self.cases["workflow:guide-redraw"]
+        self._record_measured(case.id, {"guide_iou": 0.9346, "guide_box_iou": 0.9883,
+                                        "guide_centroid_shift": 0.012})
+        reply = ("Final Answer: No, No, Yes\n"
+                 "The proportions are distorted and the silhouette does not match the guide.")
+        outcome = self._reviews(case.id, ask=lambda p, t: reply)
+        row = outcome["results"][0]
+        self.assertEqual(row["outcome"], "fail")
+        self.assertTrue(row["flagged"])
+        self.assertEqual(row["arbitration"], "contradicted")
+        entry = ledger_mod.load(self.ledger_file)["cases"][case.id]
+        block = entry["review"]["arbitration"]
+        self.assertEqual(block["state"], "contradicted")
+        self.assertTrue(block["flag_written"])
+        notes = notes_mod.for_case(notes_mod.load(self.notes_file), case.id)
+        self.assertEqual(len(notes), 1)
+        self.assertIn("Why: The proportions are distorted", notes[0]["text"])
+        self.assertIn("This flag is contradicted by the case's own measurements",
+                      notes[0]["text"])
+        self.assertIn("guide_iou 0.935", notes[0]["text"])
+
+    def test_an_unmeasured_claim_flags_as_before_with_the_block_on_record(self):
+        case = self.cases["workflow:qwen-int8"]
+        self._record_measured(case.id, {"brightness_std": 61.0, "elsewhere_share": 0.42,
+                                        "saturation": 0.31})
+        outcome = self._reviews(case.id, ask=lambda p, t: self.ONE_NO)
+        row = outcome["results"][0]
+        self.assertTrue(row["flagged"])
+        self.assertEqual(row["arbitration"], "unarbitrated")
+        entry = ledger_mod.load(self.ledger_file)["cases"][case.id]
+        self.assertEqual(entry["review"]["arbitration"]["state"], "unarbitrated")
+        notes = notes_mod.for_case(notes_mod.load(self.notes_file), case.id)
+        self.assertEqual(len(notes), 1)
+        self.assertNotIn("contradicted by the case's own measurements", notes[0]["text"])
+
+    def test_flag_text_carries_the_arbitration_beside_the_claim(self):
+        review = {"answers": {"performed": False, "looks_correct": False, "clear": True},
+                  "explanation": "The proportions are distorted.",
+                  "arbitration": {"state": "contradicted", "flag_written": True, "claims": [
+                      {"source": "vl", "class": "guide fidelity",
+                       "text": "The proportions are distorted",
+                       "outcome": arbitrate_mod.REFUTED,
+                       "reason": "the guide checker measured the drawing keeping its guide",
+                       "measurements": {"guide_iou": 0.9346, "guide_box_iou": 0.9883}}]}}
+        text = review_mod._flag_text(review)
+        self.assertIn("Why: The proportions are distorted.", text)
+        self.assertIn("This flag is contradicted by the case's own measurements:", text)
+        self.assertIn("guide_iou 0.935", text)
+
+    def test_flag_text_spends_arbitration_before_the_evidence(self):
+        review = {"answers": {"performed": False, "looks_correct": False, "clear": True},
+                  "explanation": "defect " * 600,
+                  "arbitration": {"state": "contradicted", "flag_written": True, "claims": [
+                      {"source": "vl", "class": "guide fidelity", "text": "x",
+                       "outcome": arbitrate_mod.REFUTED,
+                       "reason": "the guide checker measured the drawing keeping its guide",
+                       "measurements": {"guide_iou": 0.9346}}]}}
+        text = review_mod._flag_text(review)
+        self.assertLessEqual(len(text), notes_mod.MAX_TEXT)
+        self.assertIn("Answers: Performed No · Looks correct No · Clear of errors Yes", text)
+
+    # -- the envelope (issue #1236, entry 37's leg): the review
+    # prompt must carry the run's prompt whole
+
+    def test_envelope_problems_names_a_shortfall_and_passes_a_whole_one(self):
+        case = self.cases["workflow:qwen-int8"]
+        entry = self._record(case.id)
+        whole = review_mod.assemble_prompt(case, entry, [], result_count=1)
+        self.assertEqual(review_mod.envelope_problems(case, entry, whole), [])
+        problems = review_mod.envelope_problems(case, entry, "The prompt was sent: (cut)")
+        self.assertEqual(len(problems), 1)
+        self.assertIn("envelope defect", problems[0])
+
+    def test_a_judged_review_certifies_the_envelope_carried_the_prompt_whole(self):
+        case = self.cases["workflow:qwen-int8"]
+        self._record(case.id)
+        outcome = self._reviews(case.id, ask=lambda p, t: self.ALL_YES)
+        self.assertEqual(outcome["results"][0]["outcome"], "pass")
+        entry = ledger_mod.load(self.ledger_file)["cases"][case.id]
+        self.assertTrue(entry["review"]["prompt_whole"])
+
+    def test_a_truncated_envelope_is_a_defect_and_the_case_stays_owed(self):
+        case = self.cases["workflow:qwen-int8"]
+        self._record(case.id)
+        asked = []
+
+        def ask(picture, prompt):
+            asked.append(prompt)
+            return self.ALL_YES
+
+        with mock.patch.object(review_mod, "assemble_prompt",
+                               lambda case, entry, references, **kw: "a shortened envelope"):
+            outcome = self._reviews(case.id, ask=ask)
+        self.assertEqual(outcome["results"][0]["outcome"], "error")
+        self.assertEqual(asked, [])  # no ask was made on the truncated envelope
+        entry = ledger_mod.load(self.ledger_file)["cases"][case.id]
+        self.assertNotIn("review", entry)
+        self.assertIn("envelope defect", entry["review_error"]["problems"][0])
+        doc = ledger_mod.load(self.ledger_file)
+        self.assertTrue(review_mod.review_owed(case, doc))
+        self.assertEqual(notes_mod.for_case(notes_mod.load(self.notes_file), case.id), [])
 
 
 class MediaTests(unittest.TestCase):
