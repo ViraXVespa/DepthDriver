@@ -67,10 +67,22 @@ def _action_label(game: Game, key: str) -> str:
 
 
 def _known(game: Game, scope: str, key: str) -> bool:
+    """Whether a mark key still names something this game can build.
+
+    A marks file can outlive a rename. A short key, a type or step this
+    game does not have, or an action id the catalog dropped is unknown —
+    the Build list skips it instead of crashing on the split or the lookup.
+    """
     parts = key.split("/")
-    if parts[0] not in game.types:
+    if len(parts) < 2 or parts[0] not in game.types:
         return False
-    return any(r["id"] == parts[1] for r in flow.plan(game, parts[0]))
+    if not any(r["id"] == parts[1] for r in flow.plan(game, parts[0])):
+        return False
+    if scope == "actions":
+        return len(parts) == 3 and parts[2] in catalog.actions()
+    if scope in ("instances", "steps"):
+        return len(parts) == 2
+    return True
 
 
 def _workflow_line(w: dict, picks: dict[str, list[str]], port: bool = False) -> str:
@@ -146,7 +158,9 @@ def game_rows(game: Game, status: dict) -> dict:
         else:
             unmarked.append(_row(_workflow_line(w, picks), "workflow", w["label"], **wf(w, mark)))
     for key, mark in sorted(act_marks.items()):
-        if mark.get("state") == "broken" and _known(game, "actions", key):
+        if not _known(game, "actions", key):
+            continue  # a renamed or dropped action leaves a stale mark behind
+        if mark.get("state") == "broken":
             broken.append(_row(f"- **{_action_label(game, key)}** (`{key}`, action)", "action", _action_label(game, key),
                                scope="actions", key=key, state="broken", needs=_action_needs(key.split("/")[2]),
                                notes=list(mark.get("notes") or [])))
@@ -185,7 +199,9 @@ def game_rows(game: Game, status: dict) -> dict:
             notes.append(_row(f"- **{w['label']}** (`{w['id']}`, workflow, {_mark_words(mark.get('state'))})", "workflow",
                               w["label"], **wf(w, mark)))
     for key, mark in sorted(act_marks.items()):
-        if mark.get("state") != "broken" and mark.get("notes") and _known(game, "actions", key):
+        if not _known(game, "actions", key):
+            continue
+        if mark.get("state") != "broken" and mark.get("notes"):
             notes.append(_row(f"- **{_action_label(game, key)}** (`{key}`, action, {_mark_words(mark.get('state'))})", "action",
                               _action_label(game, key), scope="actions", key=key, state=mark.get("state") or "untested",
                               needs=_action_needs(key.split("/")[2]), notes=list(mark["notes"])))
