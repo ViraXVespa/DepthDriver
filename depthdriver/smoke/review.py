@@ -79,6 +79,33 @@ the audit trail and the reviewer-reliability evidence (presented in
 the queue by #800), and a machine-failed case gains no flag from
 corroboration — its fail already stands on the machine verdict.
 
+The other judges' flags are arbitrated, not gated (issue #1236).
+Between the review record and the flag, smoke/arbitrate.py settles
+a failed review's measurable claims against the measurements
+standing in the case's own entry — the guide overlap a redraw was
+judged on, the noise a denoise was judged on, the seam score, the
+mask's coverage, the picture judge's blank/flat/colour gates — each
+at the judge's own lines. Every settled claim rides on the review
+record with its outcome and its measurements; a claim the
+measurements refute marks the flag as contradicted on the record,
+and the flag note carries the measurement beside the claim. The
+flag text stands — arbitration changes a flag's standing, never
+its words — because the reviewer's prose is also the audit trail of
+what the reviewer said, and a person settling the flag reads both
+the claim and the number against it.
+
+The envelope is certified before any of that: the review prompt
+must carry the run's recorded prompt whole (issue #1236, the
+ledger's entry-37 leg). A review assembled on a truncated ask
+would judge a different ask than the run was given — the recorded
+flags called elements extraneous that the prompt's own closing
+sentence asked for — so review_entry checks the assembled prompt
+against the prompt on record before asking, and a shortfall is an
+envelope defect: the review records as one that could not run,
+naming the defect, and the case stays owed. A review that does
+judge a run that sent a prompt carries `prompt_whole` on its
+record.
+
 Scheduling treats reviews as the lowest-priority owed work: a case is
 review-owed when its freshest run is fresh, judged, has its prompt on
 record, kept the result its judge produced (a picture, a mesh, a
@@ -130,6 +157,7 @@ from depthdriver.core import catalog
 from depthdriver.drivers import proportion, turnaround
 from depthdriver.mesh import corroborate as corroborate_mod
 
+from . import arbitrate as arbitrate_mod
 from . import artifacts as artifacts_mod
 from . import cases as cases_mod
 from . import fixtures as fixtures_mod
@@ -510,6 +538,36 @@ def assemble_prompt(case, entry: dict, references: list[tuple[Path, str]],
         section = ("\nThe additional attached media is what was sent to the model for reference:\n"
                    + "\n".join(lines) + "\n")
     return TEMPLATE.format(scenario=scenario, prompt=prompt, references=section)
+
+
+# ---- the envelope: the prompt, whole --------------------------------------------------------
+
+class EnvelopeDefect(ValueError):
+    """The assembled review prompt does not carry the run's recorded
+    prompt whole: the review would judge a different ask than the
+    run was given. Raised by review_entry before any ask; the phase
+    records it as a review that could not run (record_review_error),
+    so the case stays owed and no verdict stands on the truncated
+    ask (issue #1236)."""
+
+
+def envelope_problems(case, entry: dict, prompt_text: str) -> list[str]:
+    """The assembled review prompt against the prompt on record: the
+    run's prompt must appear in the envelope whole, verbatim — the
+    template carries it in its own slot, and anything that cuts it
+    (a template change, a slot filled from a shortened record) makes
+    the review a judgement of a different ask than the run was
+    given. A run that sent no prompt has nothing to carry: the
+    stand-in text is the honest fill, and the check passes."""
+    sent = (entry.get("request") or {}).get("prompt")
+    if not sent:
+        return []
+    if sent in prompt_text:
+        return []
+    return [f"the review envelope does not carry the run's prompt whole: the prompt on "
+            f"record is {len(sent)} characters and does not appear complete in the "
+            f"{len(prompt_text)}-character review prompt — a verdict reached on a "
+            f"truncated ask is an envelope defect, not a judgement of this run"]
 
 
 # ---- the reply ----------------------------------------------------------------------------
@@ -977,6 +1035,14 @@ def review_entry(case, entry: dict, *, ask, sheet_dir: Path,
                               cell=768 if case.judge == "mesh" else 512)
     prompt = assemble_prompt(case, entry, references, result_count=len(images),
                              panel_words=panel_words)
+    # The envelope check stands before the ask: a prompt that does
+    # not carry the run's prompt whole would judge a different ask
+    # than the run was given, and no verdict may stand on it — the
+    # defect is the envelope's, named as one, and the case stays
+    # owed (issue #1236).
+    problems = envelope_problems(case, entry, prompt)
+    if problems:
+        raise EnvelopeDefect(problems[0])
     reply = ask(picture, prompt)
     answers, explanation = parse_reply(reply)
     asks = 1
@@ -1031,6 +1097,11 @@ def review_entry(case, entry: dict, *, ask, sheet_dir: Path,
         record["asks"] = asks
     if hollow is not None:
         record["hollow"] = hollow
+    if (entry.get("request") or {}).get("prompt"):
+        # The envelope carried the run's prompt whole (checked before
+        # the ask, above): the record certifies it, so a verdict can
+        # be told apart from one reached on a truncated ask.
+        record["prompt_whole"] = True
     return record
 
 
@@ -1071,6 +1142,37 @@ def record_review_error(case_id: str, fingerprint: str | None, problems: list[st
 _ANSWER_LABELS = ("Performed", "Looks correct", "Clear of errors")
 
 
+def _arbitration_lines(review: dict) -> list[str]:
+    """A flag's arbitration, as the lines the note carries after the
+    answers: each settled claim with the measurement that settled
+    it — the measurement beside the claim, in the note, the way a
+    corroborated mesh flag carries its numbers. A flag every settled
+    claim of which the measurements refuted is headed as what it is:
+    contradicted. The mark is the standing change issue #1236 asks
+    for, in the place the flag is read; the flag's own words above
+    it stand untouched."""
+    block = review.get("arbitration") or {}
+    claims = [c for c in block.get("claims") or []
+              if c.get("outcome") != arbitrate_mod.INDETERMINATE]
+    if not claims:
+        return []
+    refuted = [c for c in claims if c.get("outcome") == arbitrate_mod.REFUTED]
+    backed = [c for c in claims if c.get("outcome") == arbitrate_mod.CORROBORATED]
+    if refuted and not backed:
+        lines = ["This flag is contradicted by the case's own measurements:"]
+    elif backed and not refuted:
+        lines = ["The case's own measurements back this flag:"]
+    else:
+        lines = ["The case's own measurements split on this flag:"]
+    for claim in claims:
+        line = f"{claim.get('class') or 'claim'} — {claim.get('reason') or ''}".rstrip()
+        measured = _measurement_words(claim.get("measurements") or {})
+        if measured:
+            line += f" [{measured}]"
+        lines.append(line)
+    return lines
+
+
 def _flag_text(review: dict) -> str:
     """A failed review's flag text: the verdict first, then the
     reviewer's evidence — the explanation is the useful data, so it
@@ -1081,7 +1183,9 @@ def _flag_text(review: dict) -> str:
     questions verbatim with their answers, and only then the Why:
     the input restated ahead of the evidence, and the truncation
     cut the evidence's tail while the recitation survived whole
-    (issue #877)."""
+    (issue #877). An arbitrated flag (issue #1236) carries its
+    arbitration after the answers; under the store's limit the
+    arbitration lines are spent before the evidence is."""
     answers = review.get("answers")
     if answers:
         lines = ["VL review flagged this result — the reviewing model answered No."]
@@ -1097,11 +1201,15 @@ def _flag_text(review: dict) -> str:
         split = " · ".join(f"{label} {'Yes' if answers.get(key) else 'No'}"
                             for key, label in zip(ANSWER_KEYS, _ANSWER_LABELS))
         lines.append(f"Answers: {split}")
-    text = "\n".join(lines)
+    arbitration = _arbitration_lines(review)
+    text = "\n".join(lines + arbitration)
+    while arbitration and len(text) > notes_mod.MAX_TEXT:
+        arbitration.pop()
+        text = "\n".join(lines + arbitration)
     if len(text) > notes_mod.MAX_TEXT and why_at is not None:
         keep = notes_mod.MAX_TEXT - (len(text) - len(explanation)) - 1
         lines[why_at] = f"Why: {explanation[:max(keep, 0)].rstrip()}…"
-        text = "\n".join(lines)
+        text = "\n".join(lines + arbitration)
     return text
 
 
@@ -1285,6 +1393,36 @@ def flag_corroborated(case, entry: dict, review: dict, *,
     return note
 
 
+# ---- arbitration: between the review record and the flag, for the measured judges (#1236) ----
+
+def arbitrate_review(case, entry: dict, review: dict) -> dict:
+    """Settle a failed review's measurable claims against the case's
+    own deterministic measurements (smoke/arbitrate.py) — the
+    counterpart of mesh corroboration for the other judges, with
+    the opposite hand: a mesh flag is gated on corroboration, but
+    an arbitrated flag's text stands and its standing changes.
+
+    Returns the arbitration block the review record gains:
+    {"state", "claims", "flag_written"} — the state is
+    "contradicted" when every settled claim was refuted by the
+    measurements, "corroborated" when the measurements back the
+    settled claims, "mixed" when they split, and "unarbitrated"
+    when no claim could be settled (the review named nothing the
+    deterministic layer measures, or the entry carries no
+    measurements to settle against). Every claim, settled or not,
+    is recorded with its measurements: the unverified ones are the
+    audit trail, as a mesh review's uncorroborated suspicions are.
+    Only a failed review is arbitrated — arbitration is about
+    flags, and no other outcome raises one."""
+    if review.get("outcome") != "fail":
+        return {"state": "unarbitrated", "claims": [], "flag_written": False}
+    settled = arbitrate_mod.arbitrate(case.judge, review.get("explanation") or "",
+                                      entry.get("measurements") or {})
+    return {"state": settled["state"],
+            "claims": [{**claim, "source": "vl"} for claim in settled["claims"]],
+            "flag_written": False}
+
+
 # ---- the phase --------------------------------------------------------------------------------
 
 def run_reviews(selected: list, *, client=None, ledger_file: Path | None = None,
@@ -1384,12 +1522,22 @@ def run_reviews(selected: list, *, client=None, ledger_file: Path | None = None,
                 block["flag_written"] = note is not None
                 record_review(case.id, review, ledger_file)
             else:
-                record_review(case.id, review, ledger_file)
+                # Arbitration stands between the record and the flag:
+                # the block rides on the review record, and the flag
+                # note carries the settled claims' measurements
+                # beside them (issue #1236).
+                if review["outcome"] == "fail":
+                    review["arbitration"] = arbitrate_review(case, entry, review)
                 note = flag_review(case, entry, review, notes_file=notes_path)
+                if "arbitration" in review:
+                    review["arbitration"]["flag_written"] = note is not None
+                record_review(case.id, review, ledger_file)
             row = {"case": case.id, "outcome": review["outcome"],
                    "review": review, "flagged": note is not None}
             if case.judge == "mesh":
                 row["corroboration"] = review["corroboration"]["state"]
+            if "arbitration" in review:
+                row["arbitration"] = review["arbitration"]["state"]
             results.append(row)
             words = {"pass": "VL PASS", "fail": "VL FLAG", "unparseable": "VL NO VERDICT"}
             detail = ""
@@ -1403,6 +1551,15 @@ def run_reviews(selected: list, *, client=None, ledger_file: Path | None = None,
                     detail = " — no claim corroborated; recorded as unverified suspicions, no flag"
                 elif review.get("explanation"):
                     detail = f" — {review['explanation'].splitlines()[0][:120]}"
+            elif (review["outcome"] == "fail"
+                    and (review.get("arbitration") or {}).get("state") == "contradicted"):
+                first = next(c for c in review["arbitration"]["claims"]
+                             if c["outcome"] == arbitrate_mod.REFUTED)
+                detail = (f" — the case's own measurements contradict this flag: "
+                          f"{first.get('reason') or ''}")[:160]
+            elif (review["outcome"] == "fail"
+                    and (review.get("arbitration") or {}).get("state") == "mixed"):
+                detail = " — the case's own measurements split on this flag (see the review record)"
             elif review["outcome"] == "fail" and review.get("explanation"):
                 detail = f" — {review['explanation'].splitlines()[0][:120]}"
             elif review["outcome"] == "unparseable" and review.get("hollow"):
