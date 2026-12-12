@@ -1317,8 +1317,14 @@ def _h_smoke_coverage(server: "Server", args: dict) -> dict:
 
     try:
         notes_doc = smoke_notes.load()
-    except ValueError:
-        notes_doc = {}
+    except ValueError as exc:
+        # A missing notes file already answered as the empty doc inside
+        # load(); a ValueError here means the file is there and damaged.
+        # Refuse in plain words — answering over an empty doc would
+        # silently erase every flag, the triage signal this read exists
+        # to carry.
+        raise ValueError(f"the smoke notes file is damaged, so coverage cannot be "
+                         f"read from it: {exc}") from None
     cov = smoke_coverage.coverage(notes_doc=notes_doc)
     for row in cov["workflows"] + cov["actions"]:
         row.pop("entry", None)
@@ -1334,8 +1340,13 @@ def _h_generation_report(server: "Server", args: dict) -> dict:
 
     try:
         attempts = smoke_ledger.load_generations()
-    except ValueError:
-        attempts = []
+    except ValueError as exc:
+        # As in smoke_coverage: an absent ledger already answered as an
+        # empty one inside load(); a ValueError means a damaged ledger.
+        # Refuse — the zero-attempt answer over a swallowed error would
+        # present a damaged record as an empty window.
+        raise ValueError(f"the smoke ledger is damaged, so the generation report "
+                         f"cannot be read from it: {exc}") from None
     return genacct.report(attempts, route=args.get("route"),
                           subject=args.get("subject"),
                           since=args.get("since"), until=args.get("until"))
