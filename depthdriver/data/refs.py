@@ -1351,6 +1351,10 @@ def assemble_refs(store: Store, type_id: str, subject_id: str, style_refs,
             if len(fed) <= room:
                 break
         dropped.reverse()
+        for entry in dropped:
+            warnings.append(
+                f"{entry['name']} was left out of this run — the workflow takes "
+                f"{room} reference picture(s)")
     return {"fed": fed, "dropped": dropped, "warnings": warnings}
 
 
