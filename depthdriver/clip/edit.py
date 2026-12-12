@@ -594,6 +594,11 @@ def check_limits(got: dict, target: dict) -> list[str]:
         bad.append(f"longer than {target['max_sec']:g} s")
     if target.get("max_mb") and got["mb"] > target["max_mb"]:
         bad.append(f"{got['mb']:.1f} MB is over the {target['max_mb']:g} MB limit")
+    # info() always measures fps. A dict without it still names the other
+    # limits; it is not over a rate that was never measured.
+    rate = got.get("fps")
+    if target.get("max_fps") and rate is not None and rate > target["max_fps"]:
+        bad.append(f"faster than {target['max_fps']:g} fps")
     return bad
 
 
