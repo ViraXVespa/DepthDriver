@@ -253,7 +253,13 @@ def _drifted(measure: dict, ref: dict, deltas: dict) -> dict[str, float]:
     found: dict[str, float] = {}
     for key, limit in deltas.items():
         field = _RATIO[key]["field"]
-        if abs(float(measure.get(field, 0)) - float(ref.get(field, 0))) > float(limit):
+        # A field the stored still never recorded is not a drift. Treating
+        # the absence as zero both mis-fires and crashes on the read-back
+        # (issue #1302): an aspect delta against a front reference that
+        # predates aspect_ratio.
+        if field not in ref or field not in measure:
+            continue
+        if abs(float(measure[field]) - float(ref[field])) > float(limit):
             found[field] = float(ref[field])
     return found
 
@@ -750,7 +756,12 @@ def with_reference(
     if measure.get("ok") and drifted:
         failed.append("proportion_mismatch")
     elif measure.get("ok") and not holds:
-        blob[kind] = {key: measure[key] for key in ("ok", "view", "head_ratio", "thigh_ratio", "calf_ratio")}
+        kept = ("ok", "view", "head_ratio", "thigh_ratio", "calf_ratio")
+        blob[kind] = {key: measure[key] for key in kept}
+        # aspect_ratio is a gated field. Leaving it out means an aspect
+        # gate can never hold this still, so drift never fires (issue #1302).
+        if "aspect_ratio" in measure:
+            blob[kind]["aspect_ratio"] = measure["aspect_ratio"]
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_text(json.dumps(blob, indent=2) + "\n", encoding="utf-8")
     out = dict(measure)

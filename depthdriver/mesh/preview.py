@@ -334,6 +334,18 @@ def _write(prims: list[dict], images: list[tuple[bytes, str]]) -> bytes:
             + struct.pack("<I4s", len(blob), b"BIN\x00") + blob)
 
 
+def _shares(counts: list[int], max_tris: int) -> list[int]:
+    """Triangles each primitive may keep. The share is proportional, and at
+    least 128 when those floors still fit the budget. When the floors alone
+    would pass it, the floor yields: the preview promises a total, and a
+    file of many primitives must not buy its way past that total."""
+    total = sum(counts)
+    if not total:
+        return [max_tris for _ in counts]
+    floor = 128 if 128 * len(counts) <= max_tris else 0
+    return [max(floor, round(max_tris * count / total)) for count in counts]
+
+
 def preview_bytes(data: bytes, *, max_tris: int = MAX_TRIS,
                   max_texture: int = MAX_TEXTURE) -> bytes:
     """The preview-grade GLB for a GLB's bytes. When the source already
@@ -350,10 +362,8 @@ def preview_bytes(data: bytes, *, max_tris: int = MAX_TRIS,
             shrunk = shrunk or changed
     if total <= max_tris and not shrunk:
         return data
-    out = []
-    for prim in prims:
-        share = max(128, round(max_tris * len(prim["idx"]) / total)) if total else max_tris
-        out.append(_decimate(prim, share))
+    out = [_decimate(prim, share)
+           for prim, share in zip(prims, _shares([len(p["idx"]) for p in prims], max_tris))]
     kept = [p for p in out if len(p["idx"])]
     if kept:
         out = kept
