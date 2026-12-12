@@ -38,6 +38,7 @@ prompts:
 - {prompt: "Everything this subject still needs, art-wise, in one call: which steps are missing what kind of artifact, the prompt packet for each gap a generated picture can close, and the needs no picture generation can satisfy named plainly as blockers", type: should, expect: [art_needs]}
 - {prompt: "Give me this subject's art-needs map: the step states, the reference slots still empty, and what stands in the way that generating pictures cannot fix", type: should, expect: [art_needs]}
 - {prompt: "Add a picture from a file on this machine to a subject's reference pool, copied into the pool folder and placed in a family slot", type: should, expect: [refs_add]}
+- {prompt: "File this harvested cell catalog — a CSV with a row per cell naming its subject, its picture file and its provenance — into the subjects' reference pools in bulk, and report which cells landed and which were refused", type: should, expect: [refs_ingest]}
 - {prompt: "Move one of the pool's pictures into a different slot — I will name it by its file name", type: should, expect: [refs_place]}
 - {prompt: "Take one picture out of a subject's pool for good, deleting the copy the pool folder holds", type: should, expect: [refs_remove]}
 - {prompt: "Name this pool picture as the subject's sample source, the picture generated fills are made from", type: should, expect: [refs_seed]}
@@ -248,3 +249,7 @@ prompts:
 - {prompt: "Translate this paragraph of prose into French", type: none, expect: []}
 - {prompt: "Calculate the monthly mortgage payment on a thirty year house loan", type: none, expect: []}
 - {prompt: "Put on a jazz playlist in the kitchen", type: none, expect: []}
+- {prompt: "Set several fields on this one subject in a single call, all-or-nothing, so a refusal leaves the record untouched", type: should, expect: [set_fields]}
+- {prompt: "Write this subject's whole field set at once — a list of path and value pairs applied atomically, rolling back if any one is refused", type: should, expect: [set_fields]}
+- {prompt: "I'm new to this MCP server — what families of tools does it have, and what is each family for?", type: should, expect: [orient]}
+- {prompt: "Give me the map of this server's tools: the families they fall into, how many tools each family holds, and every member's name.", type: should, expect: [orient]}

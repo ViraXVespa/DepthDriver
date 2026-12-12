@@ -2092,6 +2092,15 @@
         ]
       },
       {
+        "kind": "denoise",
+        "setups": [
+          {
+            "id": "scunet-denoise",
+            "label": "Clean noise and grain from a picture (SCUNet)"
+          }
+        ]
+      },
+      {
         "kind": "review",
         "setups": [
           {
@@ -2184,6 +2193,15 @@
           {
             "id": "wan2.2-ti2v-5b",
             "label": "Short video from a picture (Wan 2.2 5B)"
+          }
+        ]
+      },
+      {
+        "kind": "segment",
+        "setups": [
+          {
+            "id": "sam3-segment",
+            "label": "Find a named part (SAM 3)"
           }
         ]
       }
@@ -10057,6 +10075,7 @@
         "links": [],
         "name": "Sim Coin",
         "pair_records": [],
+        "project": "Minigame",
         "prompts": {
           "detail": "",
           "steps": {}
@@ -11838,6 +11857,7 @@
         ],
         "name": "Sim Hero",
         "pair_records": [],
+        "project": "Minigame",
         "prompts": {
           "detail": "",
           "steps": {}
@@ -13272,6 +13292,7 @@
         "links": [],
         "name": "Demo Lore",
         "pair_records": [],
+        "project": "Minigame",
         "prompts": {
           "detail": "",
           "steps": {}
@@ -14933,6 +14954,7 @@
         "links": [],
         "name": "Sim Slime",
         "pair_records": [],
+        "project": "Minigame",
         "prompts": {
           "detail": "",
           "steps": {}
@@ -15807,6 +15829,7 @@
       "action:unfake": "never",
       "action:variant": "never",
       "action:wang": "never",
+      "command:export-dataset": "never",
       "op:layout-rules@layout-cleanup": "never",
       "op:layout-rules@layout-connect": "never",
       "op:layout-rules@layout-grow": "never",
@@ -16490,6 +16513,10 @@
       {
         "case": "action:unfake",
         "label": "Recover the real pixel grid (studio action)"
+      },
+      {
+        "case": "command:export-dataset",
+        "label": "export-dataset (data command)"
       },
       {
         "case": "op:layout-rules@layout-cleanup",
@@ -17252,6 +17279,7 @@
       }
     ],
     "total": 74,
+    "unknown_sections": [],
     "vl_flagged": 0,
     "watcher": null,
     "workflows": [

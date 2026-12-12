@@ -97,7 +97,11 @@ def judge(path: Path, gates: dict | None = None, **glb_kw) -> dict:
     The panel check (drivers/proportion.py) runs whether or not the asset
     lists measures: a mesh carrying its background as a plaque (#641) is
     not a body, and its verdict names the panel instead of reading the
-    plaque's shape as proportion failures."""
+    plaque's shape as proportion failures. The appendage check runs
+    either way too (#1007): a sheet or train fused to the body is one
+    piece with it, so it passed every gate that ran — and when the
+    asset lists no measures, no silhouette read of any kind stood
+    between it and a keep."""
     rep = glb.check(path, **glb_kw)
     out = {"ok": bool(rep["ok"]), "mesh": str(path), "verts": rep.get("verts"), "share": rep.get("share"),
            "pieces": rep.get("pieces"), "reason": rep.get("reason", "")}
@@ -111,6 +115,11 @@ def judge(path: Path, gates: dict | None = None, **glb_kw) -> dict:
         if panel:
             out["ok"], out["reason"] = False, panel["reason"]
             out["panel"] = panel
+    if out["ok"]:
+        appendage = proportion.appendage_verdict(Path(path))
+        if appendage:
+            out["ok"], out["reason"] = False, appendage["reason"]
+            out["appendage"] = appendage
     return out
 
 

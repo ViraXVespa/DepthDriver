@@ -27,14 +27,21 @@ from PIL import Image
 
 from . import normal
 
-# The lit preview's panels: (words for the log, light colour, position).
-# A position is (x, y, z) in picture space — x and y as fractions of the
-# picture's size measured from its centre (y down the picture), z toward
-# the viewer in units of the picture's larger side.
+# The lit preview's panels: (words for the log, light colour, position,
+# intensity). A position is (x, y, z) in picture space — x and y as
+# fractions of the picture's size measured from its centre (y down the
+# picture), z toward the viewer in units of the picture's larger side.
+# The intensities are priced from the positions: each is set so a flat
+# front-facing surface at the picture's centre receives the same light
+# from every lamp, after the distance falloff and the grazing angle are
+# paid. The fill and the low light stand far outside the frame, so at
+# one shared intensity they arrived too weak to read — their panels sat
+# at the backdrop's own brightness and the figure vanished into it
+# (issue #1235) — so they burn brighter to arrive equal.
 PREVIEW_LIGHTS = (
-    ("warm key from the upper left", (1.0, 0.9, 0.78), (-0.35, -0.45, 0.9)),
-    ("cool fill from the right", (0.75, 0.85, 1.0), (1.35, 0.1, 0.8)),
-    ("low light from below", (0.95, 0.95, 1.0), (-0.2, 1.4, 0.55)),
+    ("warm key from the upper left", (1.0, 0.9, 0.78), (-0.35, -0.45, 0.9), 1.0),
+    ("cool fill from the right", (0.75, 0.85, 1.0), (1.35, 0.1, 0.8), 2.8),
+    ("low light from below", (0.95, 0.95, 1.0), (-0.2, 1.4, 0.55), 3.7),
 )
 PREVIEW_BACKDROP = (26, 26, 30)
 PREVIEW_GAP = 4
@@ -147,7 +154,7 @@ def material_maps(im: Image.Image, *, pillow: float = 1.0,
 
 
 def _lit_panel(albedo_rgba: np.ndarray, normals: np.ndarray, rough: np.ndarray,
-               emissive: np.ndarray, light_rgb, pos) -> np.ndarray:
+               emissive: np.ndarray, light_rgb, pos, intensity: float = 1.0) -> np.ndarray:
     """One panel of the preview: the sprite under a single point light.
 
     Diffuse from the normal map, a Blinn-Phong highlight whose width and
@@ -171,7 +178,7 @@ def _lit_panel(albedo_rgba: np.ndarray, normals: np.ndarray, rough: np.ndarray,
     ndh = np.clip((nx * hx + ny * hy + nz * hz) / hnorm, 0.0, None)
     shininess = 8.0 + (1.0 - rough) * 120.0
     spec = np.power(ndh, shininess) * (1.0 - rough)
-    light = np.asarray(light_rgb, dtype=np.float64)[None, None, :]
+    light = np.asarray(light_rgb, dtype=np.float64)[None, None, :] * intensity
     colour = albedo_rgba[..., :3] * (AMBIENT + light * (diffuse * atten)[..., None]) \
         + light * (spec * atten)[..., None] + emissive
     alpha = albedo_rgba[..., 3:4]
@@ -205,8 +212,8 @@ def lit_preview(im: Image.Image, *, strength: float = 2.0, pillow: float = 1.0,
                          bevel=bevel)
     rough = np.asarray(maps["roughness"]).astype(np.float64)[..., 0] / 255.0
     emissive = np.asarray(maps["emissive"]).astype(np.float64)[..., :3] / 255.0
-    panels = [_lit_panel(albedo, normals, rough, emissive, rgb, pos)
-              for _, rgb, pos in PREVIEW_LIGHTS]
+    panels = [_lit_panel(albedo, normals, rough, emissive, rgb, pos, intensity)
+              for _, rgb, pos, intensity in PREVIEW_LIGHTS]
     h, w = albedo.shape[:2]
     strip = np.zeros((h, w * len(panels) + PREVIEW_GAP * (len(panels) - 1), 3), dtype=np.float64)
     strip[:] = np.asarray(PREVIEW_BACKDROP, dtype=np.float64)[None, None, :] / 255.0

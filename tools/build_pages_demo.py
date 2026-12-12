@@ -49,7 +49,9 @@ TIME_KEYS = {"at", "created", "finished", "exported_at", "done_at", "reopened_at
 # exactly: None where a nameless build writes None, dropped where it omits.
 # Anything less leaks the builder's name into the committed demo on a local
 # rebuild; a null `updated_by` would still differ from a nameless build byte
-# for byte.
+# for byte. Those keys are the ones the studio writes today. A snapshot
+# field added later is not on the list, so scrub also clears any string
+# whose whole value is the builder's name (issue #979).
 IDENTITY_NONE_KEYS = {"by", "seen_by", "me"}
 IDENTITY_DROP_KEYS = {"updated_by"}
 IMAGE_EXTS = (".png", ".jpg", ".jpeg", ".webp", ".glb", ".wav")
@@ -113,9 +115,25 @@ class DemoFiles:
         return self.files_dir / name
 
 
-def scrub(value):
+def scrub(value, identity: str | None = None):
     """Replace volatile values so rebuilds are stable: fixed timestamps, zero
-    mtimes, no builder name. The demo data is made up; its dates do not matter."""
+    mtimes, no builder name. The demo data is made up; its dates do not matter.
+
+    `identity` is the builder's name. None, the default, reads it from the
+    host file — the call the demo build makes. A string is used as given,
+    and "" applies only the known-key rules. Besides those keys, every
+    string whose whole value is the builder's name is cleared, so a snapshot
+    field the key list has not met yet cannot carry the name out (issue
+    #979). A longer string that merely mentions the name is left alone.
+    """
+    if identity is None:
+        from depthdriver.config.host import who
+
+        identity = who() or ""
+    return _scrub(value, identity.strip())
+
+
+def _scrub(value, identity: str):
     if isinstance(value, dict):
         out = {}
         for key, val in value.items():
@@ -128,10 +146,12 @@ def scrub(value):
             elif key in IDENTITY_NONE_KEYS:
                 out[key] = None
             else:
-                out[key] = scrub(val)
+                out[key] = _scrub(val, identity)
         return out
     if isinstance(value, list):
-        return [scrub(v) for v in value]
+        return [_scrub(v, identity) for v in value]
+    if isinstance(value, str) and identity and value.strip() == identity:
+        return None
     return value
 
 

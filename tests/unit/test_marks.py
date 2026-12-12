@@ -238,9 +238,10 @@ class Marks(unittest.TestCase):
         # The gate's required mode (ROADMAP_CHECK_REQUIRED, issue #996)
         # is the workflows' contract, not this test's: CI sets it on the
         # check steps, under which this suite also runs, so it is
-        # cleared here — a machine whose install is absent or unpinned
-        # must not fail this test for its environment rather than its
-        # tree. Required mode itself is pinned in test_roadmap_check.
+        # cleared here — a machine whose install is absent or cannot
+        # name its version must not fail this test for its environment
+        # rather than its tree. Required mode itself is pinned in
+        # test_roadmap_check.
         import importlib.util
         import os
         from unittest import mock

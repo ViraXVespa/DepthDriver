@@ -5,7 +5,7 @@ import unittest
 from pathlib import Path
 
 import numpy as np
-from PIL import Image
+from PIL import Image, ImageDraw
 
 from depthdriver.config.load import load_game
 from depthdriver.core import catalog, chain
@@ -132,6 +132,29 @@ class TestLitPreview(unittest.TestCase):
         upper_left = panel[8:16, 8:16].mean()
         lower_right = panel[25:33, 25:33].mean()
         self.assertGreater(upper_left, lower_right + 12)
+
+    def test_every_light_actually_lights(self):
+        # Issue #1235: a mid-tone figure with lit and shadowed masses.
+        # Every panel's figure must read clearly above its own ground —
+        # the fill and the low light used to arrive so weak (far outside
+        # the frame, at the one shared intensity) that their figures sat
+        # at the backdrop's own brightness and vanished into it.
+        im = Image.new("RGBA", (128, 128), (0, 0, 0, 0))
+        d = ImageDraw.Draw(im)
+        d.ellipse([24, 16, 104, 112], fill=(140, 90, 60, 255))
+        d.ellipse([40, 30, 75, 75], fill=(180, 130, 85, 255))
+        d.ellipse([75, 65, 100, 105], fill=(90, 60, 40, 255))
+        out = np.asarray(material.lit_preview(im)).astype(np.float64)
+        bright = out.mean(axis=-1)
+        figure = np.asarray(im)[..., 3] >= 128
+        w = 128
+        for i, (words, *_rest) in enumerate(material.PREVIEW_LIGHTS):
+            panel = bright[:, i * (w + material.PREVIEW_GAP):
+                           i * (w + material.PREVIEW_GAP) + w]
+            margin = panel[figure].mean() - panel[~figure].mean()
+            self.assertGreater(margin, 5.0,
+                               f"the {words} panel's figure reads {margin:.1f} "
+                               "points above its ground — the light lit nothing")
 
     def test_emissive_glows_the_same_under_every_light(self):
         # A flat black sprite with one white-hot pixel: nothing for the

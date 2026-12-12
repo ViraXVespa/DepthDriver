@@ -79,11 +79,11 @@
       "additionalProperties": false,
       "properties": {
         "canvas_px": {
-          "minimum": 1,
+          "minimum": 8,
           "type": "integer"
         },
         "source_px": {
-          "minimum": 1,
+          "minimum": 8,
           "type": "integer"
         }
       },
