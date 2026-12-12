@@ -65,8 +65,14 @@ def root(ledger_file: Path | None = None) -> Path:
 
 def case_key(case_id: str) -> str:
     """A case id as a folder name: `workflow:klein-base-4b` becomes
-    `workflow--klein-base-4b`. Anything outside the id alphabet becomes a dash."""
-    return re.sub(r"[^a-z0-9._-]+", "-", case_id.replace(":", "--").lower()).strip("-") or "case"
+    `workflow--klein-base-4b`. Anything outside the id alphabet becomes a dash.
+    `.` and `..` would step out of the store, so they fall back to `case`,
+    the same default an empty result already uses. `..-x` is one component
+    and stays."""
+    key = re.sub(r"[^a-z0-9._-]+", "-", case_id.replace(":", "--").lower()).strip("-")
+    if key in ("", ".", ".."):
+        return "case"
+    return key
 
 
 def kind_of(name: str) -> str:
