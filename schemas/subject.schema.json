@@ -40,12 +40,21 @@
     },
     "links": {
       "type": "array",
+      "description": "Typed links this subject stores. rel and id are strings, the same as the exported link. Qualifiers and declared props may sit beside them.",
       "items": {
         "type": "object",
         "required": [
           "rel",
           "id"
-        ]
+        ],
+        "properties": {
+          "rel": {
+            "type": "string"
+          },
+          "id": {
+            "type": "string"
+          }
+        }
       }
     },
     "dirty": {
