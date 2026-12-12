@@ -12,6 +12,7 @@ from __future__ import annotations
 import argparse
 import json
 import sys
+import threading
 import traceback
 
 from depthdriver import __version__
@@ -34,12 +35,11 @@ from depthdriver.data import (add_link, add_pair_record, add_ref, add_ref_rule,
                               type_ref_rules, update_link, upload_lore,
                               workflow_ref_declaration, write_data_export)
 from depthdriver.data.progression import load_progression
-from depthdriver.video_ingest import frame_at as video_frame_at
-from depthdriver.video_ingest import list_videos, load_video
 from depthdriver.imaging import NeedsOpenCV, NeedsTesseract
 from depthdriver.imaging.cli import TOOLS as IMG_TOOLS
 from depthdriver.studio.api import Api
 from depthdriver.studio.backend import ApiError, Backend
+from depthdriver.studio.substrate import Substrate
 
 PROTOCOL_VERSION = "2024-11-05"
 READ_ONLY_MESSAGE = "read-only: start `dd mcp --write` to change anything"
@@ -1016,16 +1016,26 @@ def _h_art_needs(server: "Server", args: dict) -> dict:
 
 
 def _h_video_sources(server: "Server", args: dict) -> dict:
+    # video_ingest is imported here, not at module level: it pulls the
+    # clip stack (and numpy with it), and every server spawn — most of
+    # them one-shot reads that never touch a video tool — paid that
+    # import as cold-start latency (issue #1214).
+    from depthdriver.video_ingest import list_videos
+
     rows = list_videos(server.backend.store.game)
     page, total, limit, offset = _page(rows, args)
     return {"videos": page, "total": total, "limit": limit, "offset": offset}
 
 
 def _h_video_source(server: "Server", args: dict) -> dict:
+    from depthdriver.video_ingest import load_video
+
     return load_video(server.backend.store.game, args["id"])
 
 
 def _h_video_frame(server: "Server", args: dict) -> dict:
+    from depthdriver.video_ingest import frame_at as video_frame_at
+
     return video_frame_at(server.backend.store.game, args["id"], args["at"])
 
 
@@ -1670,7 +1680,7 @@ class Server:
         # The job lifecycle is the studio's own: the same registry file the studio
         # server keeps, and the same Api that starts, watches and cancels its jobs.
         self.jobs = Registry(backend.layout.wip / "_studio" / "jobs.json")
-        self.api = Api(backend, self.jobs)
+        self._api: Api | None = None
         self._tools: dict[str, _Tool] = {}
         # The family each tool registered under (issue #1210), recorded
         # as the tools register so orientation() can compose the map
@@ -1689,6 +1699,20 @@ class Server:
             imaging.append(f"img_{name}")
         self._families.append({"family": "imaging", "purpose": _IMAGING_PURPOSE,
                                "tools": imaging})
+
+    @property
+    def api(self) -> Api:
+        """The studio Api, built on first use: only the job tools need
+        it, and building it at startup made every spawn — most of them
+        one-shot reads — pay for the whole job surface before its
+        first answer (issue #1214). Its substrate stamp is this
+        server's own loaded stamp, handed in through its seam: the
+        stamp is one fact about the process, captured once at start,
+        however late the Api itself is built."""
+        if self._api is None:
+            self._api = Api(self.backend, self.jobs,
+                            substrate=Substrate(stamp=lambda: self.loaded_stamp))
+        return self._api
 
     def _need_write(self) -> None:
         if not self.write:
@@ -1907,27 +1931,43 @@ def serve(backend: Backend, write: bool = False, by: str | None = None,
     # resident server's log names what it is from its first line. The
     # checkout's currency rides in the same line (issue #1116): a
     # server that starts already lagging origin says so here, where
-    # its log is read, not only when someone thinks to ask.
+    # its log is read, not only when someone thinks to ask. The line is
+    # composed and printed by announce() below, on its own thread
+    # (issue #1214).
     loaded = server.loaded_stamp
     where = f"checkout {loaded[:12]}" if loaded else "code with no readable checkout"
-    standing = server._state()
-    note = ""
-    if standing is not None:
-        bits = []
-        if standing["detached"]:
-            bits.append("detached HEAD")
-        elif standing["branch"]:
-            bits.append(f"branch {standing['branch']}")
-        if standing["behind"]:
-            bits.append(f"{standing['behind']} behind origin/main")
-        if standing["dirty"]:
-            bits.append("uncommitted changes")
-        if bits:
-            note = " (" + ", ".join(bits) + ")"
-    print(f"dd mcp: DepthDriver {__version__} from {where}{note} "
-          f"(interpreter {sys.executable}), "
-          f"{'writes on' if write else 'read-only'}.",
-          file=err, flush=True)
+
+    def announce() -> None:
+        # The currency half of the line costs a full checkout-state
+        # probe (half a dozen git reads), so it runs on its own thread
+        # while the request loop serves: a one-shot spawn's caller
+        # never waits on it, and a resident server's log still carries
+        # the line from startup (issue #1214). A probe that fails
+        # outright loses only the currency note, never the line.
+        try:
+            standing = server._state()
+        except Exception:
+            standing = None
+        note = ""
+        if standing is not None:
+            bits = []
+            if standing["detached"]:
+                bits.append("detached HEAD")
+            elif standing["branch"]:
+                bits.append(f"branch {standing['branch']}")
+            if standing["behind"]:
+                bits.append(f"{standing['behind']} behind origin/main")
+            if standing["dirty"]:
+                bits.append("uncommitted changes")
+            if bits:
+                note = " (" + ", ".join(bits) + ")"
+        print(f"dd mcp: DepthDriver {__version__} from {where}{note} "
+              f"(interpreter {sys.executable}), "
+              f"{'writes on' if write else 'read-only'}.",
+              file=err, flush=True)
+
+    announcer = threading.Thread(target=announce, daemon=True)
+    announcer.start()
     for line in inp:
         if not line.strip():
             continue
@@ -1939,4 +1979,5 @@ def serve(backend: Backend, write: bool = False, by: str | None = None,
         if response is not None:
             out.write(response + "\n")
             out.flush()
+    announcer.join()
     return 0
