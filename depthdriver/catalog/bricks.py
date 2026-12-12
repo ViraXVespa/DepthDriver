@@ -13,6 +13,8 @@ from __future__ import annotations
 
 from pathlib import Path
 
+import yaml
+
 from depthdriver import shared, yamlio
 
 SCHEMA = "dd.bricks/1"
@@ -47,8 +49,18 @@ def normalize_brick(doc: object) -> dict:
 
 
 def load_brick(path: str | Path) -> dict:
-    """Load a brick file from disk and return it in the new spelling."""
-    return normalize_brick(yamlio.load(Path(path)))
+    """Load a brick file from disk and return it in the new spelling.
+
+    A file that is not valid YAML is a ValueError in plain words, the same
+    refusal a wrong schema already is, so a list and an include record the
+    problem instead of crashing the load.
+    """
+    path = Path(path)
+    try:
+        doc = yamlio.load(path)
+    except yaml.YAMLError as exc:
+        raise ValueError(f"{path.name} is not valid YAML ({exc})") from None
+    return normalize_brick(doc)
 
 
 def _scan(root: Path, source: str, prefix: str, seen: set, bricks: list, broken: list) -> None:

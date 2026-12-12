@@ -6610,6 +6610,16 @@ class ArtifactTests(unittest.TestCase):
         self.assertEqual(empty["inputs"], [])
         self.assertEqual(self._slot("inputs"), [])
 
+    def test_a_fail_fed_nothing_keeps_the_previous_failing_inputs(self):
+        card = [("The test card", self._made("card.png"))]
+        failed = self._keep_inputs("fail", card)
+        again = self._keep_inputs("fail", [], prev=failed)
+        self.assertEqual(again["fail_inputs"], failed["fail_inputs"])
+        self.assertEqual(self._slot("failing-inputs"), ["card.png"])
+        # The latest-inputs rule is separate: fed nothing records an empty list.
+        self.assertEqual(again["inputs"], [])
+        self.assertEqual(self._slot("inputs"), [])
+
 
 class WatchFakeComfy(FakeComfy):
     """FakeComfy plus the queue and history a watcher reads, and a wait in

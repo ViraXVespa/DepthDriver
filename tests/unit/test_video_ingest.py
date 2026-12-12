@@ -139,6 +139,35 @@ class ShortClipSampling(unittest.TestCase):
         self.assertEqual(rows[0]["why"], "first")
 
 
+class FrameNameOrder(unittest.TestCase):
+    """ffmpeg's %04d names widen, and a string sort would play frame 10000
+    before frame 9999 (issue #1256)."""
+
+    def test_names_past_four_digits_stay_in_time_order(self):
+        from depthdriver import video_ingest as vi
+
+        def fake_info(_path):
+            return {"sec": 12000.0}
+
+        def fake_frames(_src, out, every=0.0, at=None, scale_w=0):
+            _png(Path(out) / "frame-9999.png", "red")
+            _png(Path(out) / "frame-10000.png", "blue")
+            _png(Path(out) / "frame-10001.png", "green")
+            return ["frame-10000.png", "frame-9999.png", "frame-10001.png"]
+
+        with tempfile.TemporaryDirectory() as d, \
+                mock.patch.object(vi._clip_edit, "info", fake_info), \
+                mock.patch.object(vi._clip_edit, "frames", fake_frames):
+            rows = vi.extract_frames(Path("long.mp4"), Path(d),
+                                     interval=0.5, diff_threshold=None, sample_step=1.0)
+            self.assertEqual([r["t"] for r in rows], [0.0, 1.0, 2.0])
+            expect = {"frame-0001.png": (255, 0, 0), "frame-0002.png": (0, 0, 255),
+                      "frame-0003.png": (0, 128, 0)}
+            for name, colour in expect.items():
+                with Image.open(Path(d) / name) as im:
+                    self.assertEqual(im.getpixel((0, 0)), colour)
+
+
 def make_segments(path: Path, segments=("red", "blue", "green"), sec=2) -> Path:
     args = []
     for colour in segments:
