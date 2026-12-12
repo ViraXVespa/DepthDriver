@@ -321,6 +321,7 @@ same `depthdriver.data.refs` verbs as `dd data refs…`, on the same store.
 | `audio_source` | `id` | one audio source's whole record: its provenance, the audio's facts, the measures taken at ingest (integrated loudness, true peak, loudness range, the silence map and the speech spans, with the measuring commands named), and the later legs (transcript, speaker turns, voice embedding), each stated as not run yet until its step has run. Read-only. |
 | `audio_span` | `id`, `at`, `end?` | the cited stretch of one audio source: its times, its citation written back, the stored file's path, and the speech and silence spans the record's measures hold inside it. Read-only. |
 | `audio_ingest` | `file?`, `from_video?`, `id?`, `name?`, `url?`, `post_id?`, `date?`, `subject?`, `kind?`, `by?` | `{id, name, sec, ...}` — one audio file stored under `sources/audio` with its provenance, measured as it lands (integrated loudness, true peak, loudness range and silence map published on the record). A video file's audio leg is stored instead of the file; an already-ingested video's soundtrack is promoted by naming its id as `from_video`. Needs `--write`. |
+| `audio_transcribe` | `id`, `language?` | `{id, transcript, segments}` — the transcript step run for one audio source: its speech as timestamped segments, written on the audio's record, each segment citable as `audio-id@MM:SS-MM:SS` with its words attached (the segment rows carry the citations). The step uses the transcription provider the host file configures; with none configured, the record says so and no words are invented. Needs `--write`. |
 
 **Driving DepthDriver without the local AI system (issue #1018).** DepthDriver's primary layer is
 organizing data and maintaining resilient prompts; the local AI system (ComfyUI on a GPU) is the
@@ -468,7 +469,7 @@ kept hand-rolling. It only looks.
 
 **Read-only (default) vs `--write`.** Without `--write`, the server refuses before anything runs, in plain
 words — for example "read-only: start `dd mcp --write` to change anything" — and nothing is written. The
-writes are: `apply_scenario`, `audio_ingest`, `create`, `export_data`, `export_dataset`,
+writes are: `apply_scenario`, `audio_ingest`, `audio_transcribe`, `create`, `export_data`, `export_dataset`,
 `export_subject`, `feedback_report`, `feedback_seen`, `import_subject`, `job_cancel`, `job_start`, `link`, `mark`, `mark_note_delete`,
 `pair`, `pair_remove`, `refs_add`, `refs_family_remove`, `refs_family_set`, `refs_fill`,
 `refs_fill_approve`, `refs_fill_reject`, `refs_ingest`, `refs_lift_facet`, `refs_place`,
