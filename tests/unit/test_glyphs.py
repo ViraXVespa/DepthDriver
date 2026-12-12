@@ -105,6 +105,46 @@ class NormalizeTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "not a hex colour"):
             glyphs.normalize_set(pack)
 
+    def test_a_missing_geometry_number_is_refused(self):
+        pack = minimal_pack()
+        ident = pack["glyphs"][0]["id"]
+        entry = drawn(ident)
+        del entry["draw"][0]["r"]
+        pack["glyphs"][0] = entry
+        with self.assertRaisesRegex(ValueError, "needs a number for r"):
+            glyphs.normalize_set(pack)
+        entry["draw"][0]["r"] = 10
+        entry["draw"][0]["cx"] = None
+        with self.assertRaisesRegex(ValueError, "needs a number for cx"):
+            glyphs.normalize_set(pack)
+
+    def test_a_non_number_is_still_refused_as_a_type(self):
+        pack = minimal_pack()
+        ident = pack["glyphs"][0]["id"]
+        entry = drawn(ident)
+        entry["draw"][0]["r"] = "wide"
+        pack["glyphs"][0] = entry
+        with self.assertRaisesRegex(ValueError, "r must be a number"):
+            glyphs.normalize_set(pack)
+
+    def test_a_missing_geometry_number_is_listed_not_fatal(self):
+        with tempfile.TemporaryDirectory() as d:
+            root = Path(d)
+            folder = root / "test-set"
+            folder.mkdir()
+            pack = minimal_pack()
+            ident = pack["glyphs"][0]["id"]
+            entry = drawn(ident)
+            del entry["draw"][0]["cx"]
+            pack["glyphs"][0] = entry
+            (folder / glyphs.FILE).write_text(yaml.safe_dump(pack), encoding="utf-8")
+            packs: list = []
+            broken: list = []
+            glyphs._scan(root, "game", "glyphs", set(), packs, broken)
+            self.assertEqual(packs, [])
+            self.assertEqual(len(broken), 1)
+            self.assertIn("needs a number for cx", broken[0]["problem"])
+
     def test_bad_schema_is_refused(self):
         pack = minimal_pack()
         pack["schema"] = "dd.glyphs/99"
