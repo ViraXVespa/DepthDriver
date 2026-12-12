@@ -13,7 +13,7 @@
   },
   {
     "path": "depthdriver/cli/main.py",
-    "bytes": 39076
+    "bytes": 44478
   },
   {
     "path": "depthdriver/clip/cli.py",
@@ -105,11 +105,11 @@
   },
   {
     "path": "depthdriver/drivers/proportion.py",
-    "bytes": 46220
+    "bytes": 48320
   },
   {
     "path": "depthdriver/drivers/ref_fill.py",
-    "bytes": 16265
+    "bytes": 16329
   },
   {
     "path": "depthdriver/drivers/review.py",
@@ -338,11 +338,11 @@
   },
   {
     "path": "depthdriver/smoke/runner.py",
-    "bytes": 60743
+    "bytes": 61613
   },
   {
     "path": "depthdriver/smoke/verdicts.py",
-    "bytes": 103574
+    "bytes": 107394
   },
   {
     "path": "depthdriver/smoke/watch.py",
@@ -358,7 +358,7 @@
   },
   {
     "path": "depthdriver/studio/backend.py",
-    "bytes": 300446
+    "bytes": 300567
   },
   {
     "path": "depthdriver/studio/fakes.py",
