@@ -296,6 +296,39 @@ def _is_magenta(red: int, green: int, blue: int) -> bool:
     return gap <= _MAGENTA_GAP and sat >= _MAGENTA_SAT and value >= 0.12
 
 
+def _magenta_field(rgb):
+    """_is_magenta for every pixel of an H x W x 3 integer RGB array at once,
+    as a bool H x W field. The arithmetic is _magenta_gap's, expression for
+    expression, in float64: each elementary operation (subtract, divide,
+    multiply, modulo) is a correctly rounded IEEE 754 double operation in
+    numpy exactly as in CPython, and the branch order is the scalar rule's
+    (grey first, then red, green, blue), so the field agrees with the
+    per-pixel predicate everywhere — the equivalence is pinned by
+    tests/unit/test_proportion.py (issue #955)."""
+    import numpy as np
+
+    red = rgb[..., 0].astype(np.float64)
+    green = rgb[..., 1].astype(np.float64)
+    blue = rgb[..., 2].astype(np.float64)
+    peak_i = rgb.max(axis=-1)
+    floor_i = rgb.min(axis=-1)
+    peak = peak_i.astype(np.float64)
+    span = peak - floor_i.astype(np.float64)
+    with np.errstate(divide="ignore", invalid="ignore"):
+        sat = span / peak
+        hue_red = (60.0 * ((green - blue) / span)) % 360.0
+        hue_green = 60.0 * ((blue - red) / span) + 120.0
+        hue_blue = 60.0 * ((red - green) / span) + 240.0
+    hue = np.select([peak_i == floor_i, peak_i == rgb[..., 0], peak_i == rgb[..., 1]],
+                    [0.0, hue_red, hue_green], default=hue_blue)
+    dark = peak_i == 0  # the scalar rule returns (0, 0, 0) outright there
+    sat = np.where(dark, 0.0, sat)
+    hue = np.where(dark, 0.0, hue)
+    gap = np.abs(hue - 300.0)
+    gap = np.where(gap > 180.0, 360.0 - gap, gap)
+    return (gap <= _MAGENTA_GAP) & (sat >= _MAGENTA_SAT) & (peak / 255.0 >= 0.12)
+
+
 def _field_mask(im: Image.Image, w: int, h: int, border_clear: bool) -> bytearray:
     """Foreground is distance from a smooth background field fitted to the border.
 
@@ -402,53 +435,85 @@ def _mask(im: Image.Image) -> tuple[bytearray, int, int]:
             if edge is not None and _plausible(edge, w, h):
                 mask = edge
         return _largest(mask, w, h), w, h
-    mask = bytearray(w * h)
-    for y in range(h):
-        row = y * w
-        for x in range(w):
-            if border_clear and pix[x, y][3] < 128:
-                continue
-            red, green, blue = pix[x, y][:3]
-            if uneven:
-                if not _is_magenta(red, green, blue):
-                    mask[row + x] = 1
-                continue
-            dist = (red - bg[0]) ** 2 + (green - bg[1]) ** 2 + (blue - bg[2]) ** 2
-            if dist > limit:
-                mask[row + x] = 1
+    import numpy as np
+
+    arr = np.asarray(rgba)
+    if uneven:
+        on = ~_magenta_field(arr[..., :3])
+    else:
+        rgb = arr[..., :3].astype(np.int64)
+        dist = ((rgb - np.array(bg, dtype=np.int64)) ** 2).sum(axis=-1)
+        on = dist > limit
+    if border_clear:
+        on &= arr[..., 3] >= 128
+    mask = bytearray(on.astype(np.uint8).tobytes())
     return _largest(mask, w, h), w, h
 
 
 def _largest(mask: bytearray, w: int, h: int) -> bytearray:
-    """Keep the largest 8-connected mass so a speck cannot set the bbox."""
-    seen = bytearray(w * h)
-    best: list[int] = []
-    for start in range(w * h):
-        if seen[start] or not mask[start]:
+    """Keep the largest 8-connected mass so a speck cannot set the bbox.
+
+    The masses are found by run-length union-find instead of a per-pixel
+    flood fill (issue #955: the fill cost ~1.2-1.7 s on a 1280x720 mask).
+    Each row's runs of set pixels are labelled; a run is unioned with the
+    runs of the row above whose spans touch its own span widened by one
+    pixel either side — the 8-connectivity reach. The winning mass is
+    the largest, ties going to the mass whose first pixel comes first in
+    scan order: exactly the flood fill's verdict (it met the masses in
+    scan order and kept the first of a tied size), pinned pixel for
+    pixel by tests/unit/test_proportion.py."""
+    import numpy as np
+
+    if w <= 0 or h <= 0 or not any(mask):
+        return bytearray(w * h)
+    grid = (np.frombuffer(mask, dtype=np.uint8).reshape(h, w) != 0).astype(np.uint8)
+    padded = np.zeros((h, w + 2), dtype=np.uint8)
+    padded[:, 1:-1] = grid
+    steps = np.diff(padded.astype(np.int16), axis=1)
+    s_rows, s_cols = np.nonzero(steps == 1)
+    _e_rows, e_cols = np.nonzero(steps == -1)
+    starts = s_cols.tolist()
+    ends = (e_cols - 1).tolist()
+    n_runs = len(starts)
+    parent = list(range(n_runs))
+
+    def find(a: int) -> int:
+        while parent[a] != a:
+            parent[a] = parent[parent[a]]
+            a = parent[a]
+        return a
+
+    rows: list[list[int]] = [[] for _ in range(h)]
+    for i, y in enumerate(s_rows.tolist()):
+        rows[y].append(i)
+    for y in range(1, h):
+        prev = rows[y - 1]
+        if not prev:
             continue
-        stack = [start]
-        seen[start] = 1
-        comp: list[int] = []
-        while stack:
-            cur = stack.pop()
-            comp.append(cur)
-            cy, cx = divmod(cur, w)
-            for ny in range(cy - 1, cy + 2):
-                if ny < 0 or ny >= h:
-                    continue
-                for nx in range(cx - 1, cx + 2):
-                    if nx < 0 or nx >= w:
-                        continue
-                    nxt = ny * w + nx
-                    if not seen[nxt] and mask[nxt]:
-                        seen[nxt] = 1
-                        stack.append(nxt)
-        if len(comp) > len(best):
-            best = comp
-    out = bytearray(w * h)
-    for index in best:
-        out[index] = 1
-    return out
+        j = 0
+        for i in rows[y]:
+            s, e = starts[i], ends[i]
+            while j < len(prev) and ends[prev[j]] < s - 1:
+                j += 1
+            k = j
+            while k < len(prev) and starts[prev[k]] <= e + 1:
+                a, b = find(i), find(prev[k])
+                if a != b:
+                    parent[max(a, b)] = min(a, b)
+                k += 1
+    roots = np.array([find(i) for i in range(n_runs)])
+    lengths = np.array([ends[i] - starts[i] + 1 for i in range(n_runs)], dtype=np.int64)
+    sizes = np.bincount(roots, weights=lengths, minlength=n_runs)
+    first = s_rows.astype(np.int64) * w + np.array(starts, dtype=np.int64)
+    min_index = np.full(n_runs, w * h + 1, dtype=np.int64)
+    np.minimum.at(min_index, roots, first)
+    tied = np.nonzero(sizes == sizes.max())[0]
+    winner = int(tied[np.argmin(min_index[tied])])
+    out = np.zeros((h, w), dtype=np.uint8)
+    for i in np.nonzero(roots == winner)[0]:
+        y = int(s_rows[i])
+        out[y, starts[i]:ends[i] + 1] = 1
+    return bytearray(out.tobytes())
 
 
 def _row_stats(mask: bytearray, w: int, h: int) -> tuple[list[int], list[list[int]]]:
