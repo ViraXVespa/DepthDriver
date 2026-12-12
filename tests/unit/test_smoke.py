@@ -425,6 +425,36 @@ class DerivationTests(unittest.TestCase):
             self.assertIn("outline and pose", case.scenario, wid)
             self.assertIn("outline and pose", case.purpose, wid)
 
+    def test_advertised_slots_are_fed_by_their_cases(self):
+        """The catalogued capabilities the sweep found fed by no case
+        (issue #1077, §S10): the SD repaint rows declare a second
+        picture slot — IPAdapter steering — and the Flux 3 edit row
+        declares three extra reference slots, but their cases fed
+        only the card, so every run spliced the advertised chains
+        out. The cases now feed them: the SD edits feed the card in
+        both slots (the stills steer by the card), the Flux 3 edit
+        feeds one distinct fixture per extra slot, and the texts name
+        the feeds. Rows declaring no such slot (sd3-edit) and rows
+        the issue does not name (klein-base-4b-edit) keep the feeds
+        they already had."""
+        card = {"sdxl-edit": "card1024", "sd15-edit": "card512"}
+        for wid, fixture in card.items():
+            case = self.by_id[f"workflow:{wid}"]
+            self.assertEqual(case.run["pictures"], [fixture, fixture], wid)
+            self.assertIn("IPAdapter", case.scenario, wid)
+            self.assertIn("IPAdapter", case.purpose, wid)
+        klein = self.by_id["workflow:flux3-klein-edit"]
+        self.assertEqual(klein.run["pictures"],
+                         ["card1024", "silhouette", "guide", "view_left"])
+        for name in ("silhouette", "guide", "profile"):
+            self.assertIn(name, klein.scenario)
+            self.assertIn(name, klein.purpose)
+        sd3 = self.by_id["workflow:sd3-edit"]
+        self.assertEqual(sd3.run["pictures"], ["card1024"])
+        self.assertNotIn("IPAdapter", sd3.scenario)
+        base_edit = self.by_id["workflow:klein-base-4b-edit"]
+        self.assertEqual(base_edit.run["pictures"], ["card1024"])
+
     def test_every_case_states_what_it_proves(self):
         """Every derived case carries a plain-words purpose (issue
         #1076, the Cutter smoke sweep's S9): what the case proves, in
@@ -563,10 +593,13 @@ class DerivationTests(unittest.TestCase):
         the card itself, feed it at the model's working size, and are
         judged on the output's regions against the card's own colours
         (the probe story is in smoke/cases.py: no described change takes
-        on the flat card at any strength). Krea's edit generates from a
-        reference instead, so its case feeds a subject picture and
-        describes the target picture. The instruction editors keep the
-        instruction, judged on the card they edit (issue #1068)."""
+        on the flat card at any strength). A row declaring a second
+        picture slot feeds the card there too — its IPAdapter steering
+        picture (issue #1077); sd3-edit declares none and feeds one.
+        Krea's edit generates from a reference instead, so its case feeds
+        a subject picture and describes the target picture. The
+        instruction editors keep the instruction, judged on the card
+        they edit (issue #1068)."""
         for cid, pic in (("workflow:sdxl-edit", "card1024"),
                          ("workflow:sd3-edit", "card1024"),
                          ("workflow:sd15-edit", "card512")):
@@ -574,7 +607,8 @@ class DerivationTests(unittest.TestCase):
             self.assertEqual(case.run["prompt"], cases_mod.REPAINT_PROMPT, cid)
             self.assertEqual(case.run["negative"], cases_mod.REPAINT_NEGATIVE, cid)
             self.assertEqual(case.judge, "card", cid)
-            self.assertEqual(case.run["pictures"], [pic], cid)
+            fed = [pic, pic] if cid != "workflow:sd3-edit" else [pic]
+            self.assertEqual(case.run["pictures"], fed, cid)
             self.assertEqual(case.run["expect"]["regions"],
                              dict(fixtures.CARD_REGION_COLOURS), cid)
             self.assertNotIn("changed", case.run["expect"], cid)
@@ -599,11 +633,14 @@ class DerivationTests(unittest.TestCase):
         # pair, Z-Image) because they redraw at the run's size, the
         # Qwen editors because their output follows the reference and
         # their encoder works at ~1MP. One working size keeps the
-        # family's shared ask shared.
+        # family's shared ask shared. The Flux 3 edit additionally
+        # feeds its declared extra reference slots (issue #1077).
         for cid in ("workflow:klein-base-4b-edit", "workflow:flux3-klein-edit",
                     "workflow:zimage-turbo-edit", "workflow:qwen-int8-edit",
                     "workflow:qwen-bf16-edit"):
-            self.assertEqual(self.by_id[cid].run["pictures"], ["card1024"], cid)
+            fed = (["card1024", "silhouette", "guide", "view_left"]
+                   if cid == "workflow:flux3-klein-edit" else ["card1024"])
+            self.assertEqual(self.by_id[cid].run["pictures"], fed, cid)
 
     def test_krea_edit_case_demands_and_judges_figure_preservation(self):
         """Issue #871: Krea's reference generation can redraw its
@@ -1536,6 +1573,65 @@ class OpCaseTests(unittest.TestCase):
         self.assertEqual(verdicts.judge_grid(None, expect)["verdict"], "fail")
         self.assertEqual(verdicts.judge_grid([[1, 0]], expect)["verdict"], "fail")
 
+    def test_grid_judge_reads_the_tileset(self):
+        """The marching-squares case's TileSet leg (issue #1077): the
+        scenario claims the wang TileSet file is written, so the judge
+        reads the very text the runner writes — the honest export
+        passes and records its tile count; an export missing a tile
+        entry, carrying the wrong tile size, missing a terrain name or
+        not a TileSet resource at all fails by name, where the grid's
+        word alone once passed all four."""
+        from depthdriver.imaging import marching
+
+        case = self.cases["op:marching-squares"]
+        text = marching.tileset_for(case.run["expect"], "res://smoke/marching-tileset.png",
+                                    32, "first", "second")
+        leg = {"text": text, "size": 32, "tiles": 16, "terrains": ("first", "second")}
+        got = verdicts.judge_grid(case.run["expect"], case.run["expect"], tileset=leg)
+        self.assertEqual(got["verdict"], "pass", got)
+        self.assertEqual(got["measurements"]["tileset_tiles"], 16)
+
+        def fails(broken_text: str, needle: str):
+            bad = verdicts.judge_grid(case.run["expect"], case.run["expect"],
+                                      tileset={**leg, "text": broken_text})
+            self.assertEqual(bad["verdict"], "fail", bad)
+            self.assertTrue(any(needle in p for p in bad["problems"]), bad["problems"])
+
+        fails(text.replace("3:3/0 = 0\n", ""), "15 tile entries")
+        fails(text.replace("Vector2i(32, 32)", "Vector2i(16, 16)"), "tile size")
+        fails(text.replace('"second"', '"other"'), "'second' terrain")
+        fails("not a tileset at all", "not a TileSet resource")
+
+    def test_marching_case_fails_on_a_broken_tileset_export(self):
+        """The negative control through the runner (issue #1077): with
+        the TileSet export broken — one tile entry dropped — the
+        marching case's verdict fails on the TileSet leg even though
+        the dressed grid is exactly right, and the file it kept is the
+        broken text the judge read."""
+        from unittest import mock
+
+        from depthdriver.imaging import marching
+
+        case = self.cases["op:marching-squares"]
+        real = marching.tileset_for
+
+        def broken(grid, path, size, first, second):
+            return real(grid, path, size, first, second).replace("3:3/0 = 0\n", "")
+
+        td = tempfile.TemporaryDirectory()
+        self.addCleanup(td.cleanup)
+        base = Path(td.name)
+        made = fixtures.build(base / "fx")
+        with mock.patch.object(marching, "tileset_for", broken):
+            outcome = runner_mod.run_cases([case], client=FakeComfy(made["mesh"]),
+                                           ledger_file=base / "smoke.json", wait_s=0,
+                                           progress=lambda s: None, scratch_base=base / "run")
+        row = outcome["results"][0]
+        self.assertEqual(row["verdict"], "fail", row)
+        self.assertTrue(any("TileSet" in p for p in row["problems"]), row["problems"])
+        kept = [a["name"] for a in row["artifacts"]]
+        self.assertIn("tileset.tres", kept)
+
     def test_op_cases_run_through_the_runner_and_ledger(self):
         """Whole op cases through the runner against the fake: every one
         passes, the ledger entry carries a request (so coverage reads the
@@ -1950,6 +2046,55 @@ class VerdictTests(TempDirCase):
         self.assertTrue(any("pieces" in p for p in got["problems"]), got["problems"])
         self.assertEqual(verdicts.judge_mesh(frag)["verdict"], "pass")
 
+    def test_mesh_one_body_line_refuses_a_comparable_second_piece(self):
+        """The one-body line's planted pair (issue #1077): the mesh
+        scenarios promise "no extra bodies", but the old 0.6 line passed
+        a second piece holding 38% of the vertices — a body, not the
+        "small detached speck" its comment claimed. A two-piece mesh
+        whose largest piece holds 62% now fails by name, and one whose
+        largest holds 96% — a speck beside the body — still passes.
+        The suite's honest mesh outputs read 1.0, so the 0.9 line
+        passes them with the full margin the fixtures can show."""
+        import numpy as np
+
+        from depthdriver.mesh import glb
+
+        def strip(rungs: int, x0: float):
+            pts = []
+            for i in range(rungs + 1):
+                pts.append((x0, (i + 0.5) / (rungs + 1), 0.0))
+                pts.append((x0 + 0.1, (i + 0.5) / (rungs + 1), 0.0))
+            faces = []
+            for i in range(rungs):
+                a, b, c, d = 2 * i, 2 * i + 1, 2 * i + 2, 2 * i + 3
+                faces.append((a, b, c))
+                faces.append((b, d, c))
+            return pts, faces
+
+        def two_piece(name: str, big_rungs: int, small_rungs: int):
+            pts_a, faces_a = strip(big_rungs, 0.0)
+            pts_b, faces_b = strip(small_rungs, 5.0)
+            off = len(pts_a)
+            return glb.write_glb(
+                self.dir / name, np.array(pts_a + pts_b),
+                np.array(faces_a + [(a + off, b + off, c + off) for a, b, c in faces_b]))
+
+        # 62 of 100 vertices in the largest piece: the second piece is
+        # 38% of the body — over the old line's tolerance, under no
+        # honest reading of "no extra bodies".
+        comparable = two_piece("comparable.glb", 30, 18)
+        got = verdicts.judge_mesh(comparable, one_body=True)
+        self.assertEqual(got["verdict"], "fail", got)
+        self.assertEqual(got["measurements"]["pieces"], 2)
+        self.assertEqual(got["measurements"]["one_body_share"], 0.62)
+        self.assertTrue(any("62%" in p and "90%" in p for p in got["problems"]),
+                        got["problems"])
+        # 96 of 100: a detached speck beside one body passes.
+        speck = two_piece("speck.glb", 47, 1)
+        got = verdicts.judge_mesh(speck, one_body=True)
+        self.assertEqual(got["verdict"], "pass", got)
+        self.assertEqual(got["measurements"]["one_body_share"], 0.96)
+
     # The fed figure's parts, as fixtures.figure_mesh builds them:
     # (centre, size) per box — head, torso, raised arm, lowered arm,
     # two legs.
@@ -2003,7 +2148,15 @@ class VerdictTests(TempDirCase):
                     d = base + (i + 1) * nv + (j + 1) % nv
                     faces += [(a, c, b), (b, c, d)]
             if base:
-                faces.append((88, base, 89))
+                # One bridge face per part, reaching back to the part
+                # before it (its first two vertices) so the parts read
+                # as one piece. (The face this replaced named vertices
+                # 88 and 89 for every part — for the second part it was
+                # degenerate, and the first part stood unjoined: the
+                # figure read two pieces at a 0.83 share, which the
+                # 0.6 one-body line waved through and the #1077 line
+                # refuses.)
+                faces.append((base - 88, base, base - 87))
         return glb.write_glb(self.dir / name, np.array(pts), np.array(faces))
 
     def test_refine_verdicts(self):
@@ -3313,11 +3466,13 @@ class LedgerCoverageTests(TempDirCase):
         self.assertEqual(rows["sdxl"]["ask"], rows["sdxl-turbo"]["ask"])
         edits = [r for r in cov["workflows"] if r["kind"] == "edit"]
         self.assertGreater(len(edits), 1)
-        # The edit kind carries three asks, one per mechanism: the
-        # instruction editors share theirs, the SD repaints share theirs
-        # (identical rows where the working size matches), and Krea's
-        # reference generation stands alone — the page groups by the
-        # ask itself, so each mechanism's rows group together.
+        # The edit kind carries its asks one per mechanism: the
+        # instruction editors share theirs, the SD repaints split by
+        # steering (the two IPAdapter rows feed the card twice, at
+        # their own working sizes; sd3-edit keeps the single feed),
+        # and Krea's reference generation stands alone — the page
+        # groups by the ask itself, so each mechanism's rows group
+        # together.
         instruction = rows["qwen-int8-edit"]["ask"]
         self.assertEqual(instruction["prompt"], cases_mod.EDIT_PROMPT)
         # The card at the family's working size (issue #694): the
@@ -3328,8 +3483,18 @@ class LedgerCoverageTests(TempDirCase):
         self.assertEqual(rows["zimage-turbo-edit"]["ask"], instruction)
         repaint = rows["sdxl-edit"]["ask"]
         self.assertEqual(repaint["prompt"], cases_mod.REPAINT_PROMPT)
-        self.assertEqual(rows["sd3-edit"]["ask"], repaint)
+        # The steered repaints (issue #1077): the card rides in the
+        # second picture slot too, so the steered rows' asks carry it
+        # twice — SDXL at its working size here, SD 1.5 at its own
+        # below — while sd3-edit declares no second slot and keeps
+        # the unsteered ask the three once shared.
+        self.assertEqual(repaint["pictures"], ["card1024", "card1024"])
         self.assertEqual(rows["sd15-edit"]["ask"]["prompt"], cases_mod.REPAINT_PROMPT)
+        self.assertEqual(rows["sd15-edit"]["ask"]["pictures"], ["card512", "card512"])
+        unsteered = rows["sd3-edit"]["ask"]
+        self.assertEqual(unsteered["prompt"], cases_mod.REPAINT_PROMPT)
+        self.assertEqual(unsteered["pictures"], ["card1024"])
+        self.assertNotEqual(unsteered, repaint)
         krea = rows["krea2-turbo-edit"]["ask"]
         self.assertEqual(krea["prompt"], cases_mod.KREA_REF_PROMPT)
         self.assertEqual(krea["pictures"], ["silhouette"])
@@ -4374,6 +4539,8 @@ class TerritoryCaseTests(unittest.TestCase):
     PRE_1073_ACTION_FINGERPRINTS = _PRE_PINS["PRE_1073_ACTION_FINGERPRINTS"]
     PRE_923_ACTION_FINGERPRINTS = _PRE_PINS["PRE_923_ACTION_FINGERPRINTS"]
     PRE_1072_ACTION_FINGERPRINTS = _PRE_PINS["PRE_1072_ACTION_FINGERPRINTS"]
+    PRE_1077_ACTION_FINGERPRINTS = _PRE_PINS["PRE_1077_ACTION_FINGERPRINTS"]
+    PRE_1077_WORKFLOW_FINGERPRINTS = _PRE_PINS["PRE_1077_WORKFLOW_FINGERPRINTS"]
     PRE_1074_ACTION_FINGERPRINTS = _PRE_PINS["PRE_1074_ACTION_FINGERPRINTS"]
     PRE_1074_SHEET_ACTION_FINGERPRINTS = _PRE_PINS["PRE_1074_SHEET_ACTION_FINGERPRINTS"]
 
@@ -4759,6 +4926,39 @@ class TerritoryCaseTests(unittest.TestCase):
         code moved. The cases stand outside the tracked baseline, so
         the move's record is the only home their old values have."""
         old = self.PRE_1072_ACTION_FINGERPRINTS
+        doc = {"schema": ledger_mod.SCHEMA, "cases": {
+            case_id: self._entry(fp, "pass") for case_id, fp in old.items()}}
+        self.assertEqual(ledger_mod.validate_doc(doc), [])
+        cov = coverage_mod.coverage(doc)
+        for case_id in old:
+            self.assertEqual(cov["cases"][case_id], "stale", case_id)
+
+    def test_entries_recorded_before_the_1077_one_body_line_read_stale(self):
+        """action:body and action:smooth entries from before the mesh
+        one-body line was drawn where the scenarios promise (issue
+        #1077) read stale: the line stood at 0.6, so a body whose
+        second piece held 39% of the vertices passed a scenario that
+        promises no extra bodies; the line stands at 0.9 now, the mesh
+        judge's code is part of these cases' fingerprints, and that
+        code moved."""
+        old = self.PRE_1077_ACTION_FINGERPRINTS
+        doc = {"schema": ledger_mod.SCHEMA, "cases": {
+            case_id: self._entry(fp, "pass") for case_id, fp in old.items()}}
+        self.assertEqual(ledger_mod.validate_doc(doc), [])
+        cov = coverage_mod.coverage(doc)
+        for case_id in old:
+            self.assertEqual(cov["cases"][case_id], "stale", case_id)
+
+    def test_workflow_entries_recorded_before_the_1077_moves_read_stale(self):
+        """The nine workflow entries from before issue #1077 read
+        stale: six mesh cases carry the mesh judge whose one-body
+        line moved, and the three edit cases (sdxl-edit, sd15-edit,
+        flux3-klein-edit) now feed the slots their catalog rows
+        declare — the second picture the IPAdapter steering rides,
+        the extra reference slots — where their runs once fed only
+        the card, so the runs those entries record never exercised
+        the advertised chains."""
+        old = self.PRE_1077_WORKFLOW_FINGERPRINTS
         doc = {"schema": ledger_mod.SCHEMA, "cases": {
             case_id: self._entry(fp, "pass") for case_id, fp in old.items()}}
         self.assertEqual(ledger_mod.validate_doc(doc), [])
