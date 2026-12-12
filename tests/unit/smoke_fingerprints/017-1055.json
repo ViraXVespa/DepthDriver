@@ -1,0 +1,42 @@
+{
+  "issues": [
+    "#1055"
+  ],
+  "note": "The fingerprints the fifteen baseline action cases carried\nuntil the picture measure learned the mean brightness (issue\n#1055): picture_stats gained brightness_mean, and every judge\nwhose verdict path reaches that measure \u2014 the picture judge\nand the tile, wang, card, pixel, palette, majority, lone,\nshades, unfake, preview and downsheet judges delegating to\nit \u2014 carries the new code in its identity. Entries the laptop\nrecorded under one of these read stale under the new\nderivation and are owed one re-run under the judge as it now\nstands, whose measurements carry the new number (see the\nclass docstring). The nine baseline cases those judges never\nread did not move, so they are not kept here.",
+  "pin": "PRE_1055_ACTION_FINGERPRINTS",
+  "seq": 17,
+  "supersedes": {
+    "action:cutout": "3ea663abf5934df5",
+    "action:flatanim": "d7056a67f0de359c",
+    "action:generate": "fa3444a2cd65199b",
+    "action:i2v": "fc721d2a0323e654",
+    "action:icon": "3fb4e021286182a7",
+    "action:lone-cleanup": "02895863473d284a",
+    "action:majority-vote": "2cd2d78a05d875b8",
+    "action:palette-snap": "8332f969eff42c82",
+    "action:pixel": "e0b0984a13a4c01b",
+    "action:preview": "08e251e4505b89bb",
+    "action:shade-steps": "2c96506724701a64",
+    "action:tile": "05616fd95ca53dc6",
+    "action:unfake": "148bfb397d2a10fa",
+    "action:variant": "76f8e2778fc51b4c",
+    "action:wang": "6c7d234941b4874a"
+  },
+  "values": {
+    "action:cutout": "3689ac236b71f4f6",
+    "action:flatanim": "fa60ef726fb62258",
+    "action:generate": "7c4c253198e748bc",
+    "action:i2v": "f85922483fd1c800",
+    "action:icon": "164cff211f6378cd",
+    "action:lone-cleanup": "378dc99380f8e9c7",
+    "action:majority-vote": "3644946ef7e2ec3b",
+    "action:palette-snap": "d9a3435c4e0c6f5a",
+    "action:pixel": "4c0980de0295839f",
+    "action:preview": "29022d137c1b679d",
+    "action:shade-steps": "b7122920a2a862e6",
+    "action:tile": "701af66beda1f3a3",
+    "action:unfake": "4c6211161a0ac684",
+    "action:variant": "d83b20d06f7fe2d5",
+    "action:wang": "b9eaa58670af7151"
+  }
+}

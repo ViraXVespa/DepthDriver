@@ -1,0 +1,14 @@
+{
+  "issues": [
+    "#610"
+  ],
+  "note": "The fingerprint action:sound carried until the #610 fix gave the\nsound action a declared cue length (a `seconds` field, default\n2.0) and the handler started carrying it into the audio run: an\nentry the laptop recorded under it (the ~8-second mostly-silent\nfail) reads stale under the new derivation and is owed the re-run\nthat proves the fix.",
+  "pin": "PRE_610_ACTION_FINGERPRINTS",
+  "seq": 7,
+  "supersedes": {
+    "action:sound": "29124637dfab98ec"
+  },
+  "values": {
+    "action:sound": "0e41154a25c07776"
+  }
+}

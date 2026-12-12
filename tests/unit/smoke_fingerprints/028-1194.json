@@ -1,0 +1,14 @@
+{
+  "issues": [
+    "#1194"
+  ],
+  "note": "The fingerprint action:flatanim carried until the landmark\nreader learned to derive a feature definition's drift window\nfrom its declared tones and to read a band edge from a mass\n(issue #1194). The strip judge supplies no features, so its\nreads are unchanged; its code moved, so the fingerprint did.\nThe entry the laptop recorded under this reads stale and is\nowed one re-run.",
+  "pin": "PRE_1194_ACTION_FINGERPRINTS",
+  "seq": 28,
+  "supersedes": {
+    "action:flatanim": "c8cc3ea0c5edf006"
+  },
+  "values": {
+    "action:flatanim": "2c2fc07bcba02bc4"
+  }
+}

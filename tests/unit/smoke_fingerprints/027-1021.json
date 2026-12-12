@@ -1,0 +1,16 @@
+{
+  "issues": [
+    "#1021"
+  ],
+  "note": "The fingerprints action:cutout and action:i2v carried until\nthe character animation step gained its recipe (issue #1021).\nBoth cases run through that file, which the fingerprint\nhashed as missing. Entries the laptop recorded under these\nread stale and are owed one re-run.",
+  "pin": "PRE_1021_ACTION_FINGERPRINTS",
+  "seq": 27,
+  "supersedes": {
+    "action:cutout": "09f3be683b2d3354",
+    "action:i2v": "cf3079563a1e50b9"
+  },
+  "values": {
+    "action:cutout": "ee33ac9e6fcbe40f",
+    "action:i2v": "fcdc3fdd3a4acebc"
+  }
+}
