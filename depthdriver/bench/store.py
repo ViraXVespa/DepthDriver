@@ -48,7 +48,10 @@ def load(path: Path | None = None) -> dict:
     path = path or store_path()
     if not path.is_file():
         return {"schema": SCHEMA, "batches": []}
-    doc = json.loads(path.read_text(encoding="utf-8"))
+    try:
+        doc = json.loads(path.read_text(encoding="utf-8"))
+    except json.JSONDecodeError as exc:
+        raise ValueError(f"{path.name}: not a benchmark store (schema {SCHEMA})") from exc
     if not isinstance(doc, dict) or not isinstance(doc.get("batches"), list):
         raise ValueError(f"{path.name}: not a benchmark store (schema {SCHEMA})")
     doc.setdefault("schema", SCHEMA)
@@ -61,7 +64,10 @@ def load(path: Path | None = None) -> dict:
 def record(batch: dict, path: Path | None = None) -> dict:
     """Append one finished batch and save. Returns the saved batch. The
     batch is checked against the schema before anything is written, so a
-    bad verdict word fails here, at the write, in plain words."""
+    bad verdict word fails here, at the write, in plain words.
+
+    A store that will not load is left untouched. The finished batch is
+    not written over a file a person can still repair."""
     path = path or store_path()
     doc = load(path)
     doc["batches"] = [b for b in doc["batches"] if b.get("id") != batch.get("id")]
