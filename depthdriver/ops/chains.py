@@ -97,7 +97,10 @@ def expand(chain: list, presets: dict, ops: dict[str, Op], where: str = "chain",
             raise OpError(f"{at}: no filter preset called {name!r} (known: {', '.join(sorted(presets))})")
         if name in _trail:
             raise OpError(f"{at}: preset {name} includes itself ({' > '.join(_trail + (name,))})")
-        sub = expand(presets[name].get("ops") or [], presets, ops, f"preset {name}", _trail + (name,))
+        preset = presets[name]
+        if not isinstance(preset, dict):
+            raise OpError(f"{at}: filter preset {name!r} should be a mapping with an ops list (check style/filters.yaml)")
+        sub = expand(preset.get("ops") or [], presets, ops, f"preset {name}", _trail + (name,))
         override = step.get("set") or {}
         if not isinstance(override, dict):
             raise OpError(f"{at}: set is a mapping of setting names to values")
@@ -310,6 +313,9 @@ def check_game(game, ops: dict[str, Op] | None = None) -> list[str]:
         from depthdriver.config.schema import validate
         problems += validate(mine, "filters", "style/filters.yaml")
     for pid, preset in presets.items():
+        if not isinstance(preset, dict):
+            problems.append(f"filter preset {pid}: should be a mapping like {{label: ..., ops: [...]}} (style/filters.yaml)")
+            continue
         problems += validate_chain(preset.get("ops") or [], presets, ops, ctx, f"filter preset {pid}")
     for key, recipe in game.recipes.items():
         problems += check_recipe(game, key, recipe, ops)
