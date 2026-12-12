@@ -785,6 +785,45 @@ class McpCase(unittest.TestCase):
         self.assertTrue(out.get("isError"))
         self.assertIn("read-only", out["text"])
 
+    def test_apply_scenario_dry_run_does_not_need_write(self):
+        from depthdriver.mcp import server as server_mod
+        writes = []
+
+        class Gate:
+            write = False
+
+            def _need_write(self):
+                writes.append("write")
+                raise ValueError("read-only")
+
+        class Backend:
+            class game:
+                root = "game-root"
+            store = object()
+
+        gate = Gate()
+        gate.backend = Backend()
+        scenario = {"id": "inn", "version": 1, "makes": []}
+        plan = {"files": [], "subjects": []}
+        args = {"id": "inn", "name": "Mara", "dry_run": True, "keep_mine": True}
+        with mock.patch.object(server_mod.scenarios_mod, "get_scenario", return_value=scenario) as got, \
+                mock.patch.object(server_mod.scenarios_mod, "plan_apply", return_value=plan) as planned:
+            out = server_mod._h_apply_scenario(gate, args)
+        self.assertEqual(out, plan)
+        self.assertEqual(writes, [])
+        got.assert_called_once_with("game-root", "inn")
+        planned.assert_called_once_with(gate.backend.game, scenario, "Mara", keep_mine=True)
+        with mock.patch.object(server_mod.scenarios_mod, "get_scenario", return_value=scenario):
+            with self.assertRaises(ValueError) as caught:
+                server_mod._h_apply_scenario(gate, {"id": "inn", "name": "Mara"})
+        self.assertIn("read-only", str(caught.exception))
+        self.assertEqual(writes, ["write"])
+        with mock.patch.object(server_mod.scenarios_mod, "get_scenario", return_value=None):
+            with self.assertRaises(ValueError) as missing:
+                server_mod._h_apply_scenario(gate, {"id": "gone", "name": "Mara", "dry_run": True})
+        self.assertIn("no scenario", str(missing.exception))
+        self.assertEqual(writes, ["write"])
+
     def test_job_start_refuses_an_unknown_command_and_job_an_unknown_id(self):
         from depthdriver.studio.sim import SimBackend
         server = Server(SimBackend(self.game), write=True)
@@ -922,6 +961,47 @@ class McpCase(unittest.TestCase):
         self.assertEqual(row["notes"][0]["text"], "Passed, but the pose is wrong.")
         self.assertEqual(row["notes"][0]["run"]["verdict"], "pass")
         self.assertEqual(out["flagged"], 1)
+
+    def test_smoke_coverage_refuses_a_damaged_notes_file(self):
+        """Issue #1358: a damaged smoke notes file was swallowed and
+        coverage answered over an empty doc — every flag silently gone.
+        A damaged file refuses in plain words now; an absent one still
+        answers as empty, since load() itself returns the empty doc
+        for a file that is not there."""
+        import os
+        import tempfile
+
+        with tempfile.TemporaryDirectory() as td:
+            ledger_file = Path(td) / "smoke.json"
+            env = {"DD_SMOKE_FILE": str(ledger_file)}
+            with mock.patch.dict(os.environ, env):
+                out = self.call("smoke_coverage", {})
+                self.assertIn("workflows", out, "no notes file at all still answers")
+                (Path(td) / "smoke-notes.json").write_text("{torn", encoding="utf-8")
+                got = self.call("smoke_coverage", {})
+        self.assertTrue(got.get("isError"))
+        self.assertIn("damaged", got["text"])
+        self.assertIn("smoke notes", got["text"])
+
+    def test_generation_report_refuses_a_damaged_ledger(self):
+        """Issue #1358: a damaged smoke ledger was swallowed and the
+        generation report answered the zero-attempt answer — a damaged
+        record presented as an empty window. It refuses in plain words
+        now; an absent ledger still answers as an empty window."""
+        import os
+        import tempfile
+
+        with tempfile.TemporaryDirectory() as td:
+            ledger_file = Path(td) / "smoke.json"
+            env = {"DD_SMOKE_FILE": str(ledger_file)}
+            with mock.patch.dict(os.environ, env):
+                out = self.call("generation_report", {})
+                self.assertFalse(out.get("isError"), "no ledger at all still answers")
+                ledger_file.write_text("{torn", encoding="utf-8")
+                got = self.call("generation_report", {})
+        self.assertTrue(got.get("isError"))
+        self.assertIn("damaged", got["text"])
+        self.assertIn("smoke ledger", got["text"])
 
     def test_smoke_note_resolve_marks_a_flag_done(self):
         """The agent close-out for a smoke flag: smoke_note_resolve needs

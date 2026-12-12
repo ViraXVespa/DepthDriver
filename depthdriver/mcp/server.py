@@ -1097,7 +1097,7 @@ def _catalog_tools() -> list[_Tool]:
               _args("id", id=_str("the scenario id")), _h_scenario),
         _Tool("find_scenarios", "Up to three scenario matches for the words, each with its resolve report. Not for listing every scenario, use scenarios; not for applying a scenario, use apply_scenario.",
               _args("query", query=_str("the words to match")), _h_find_scenarios),
-        _Tool("apply_scenario", "Apply one scenario: add what is missing and create its subjects, each stamped with its provenance. Needs --write. Not for finding scenarios by words, use find_scenarios.",
+        _Tool("apply_scenario", "Apply one scenario: add what is missing and create its subjects, each stamped with its provenance. Applying needs --write; a dry run only lists the files it would write. Not for finding scenarios by words, use find_scenarios.",
               _args("id", "name", id=_str("the scenario id"), name=_str("name for the first new subject"),
                      dry_run=_opt(_bool("only print the files it would write")),
                      keep_mine=_opt(_bool("keep this game's differing versions"))),
@@ -1131,13 +1131,13 @@ def _h_find_scenarios(server: "Server", args: dict) -> dict:
 
 
 def _h_apply_scenario(server: "Server", args: dict) -> dict:
-    server._need_write()
     scenario = scenarios_mod.get_scenario(server.backend.game.root, args["id"])
     if scenario is None:
         raise ValueError(f"no scenario {args['id']!r} — see the scenarios DepthDriver can list")
     if args.get("dry_run"):
         return scenarios_mod.plan_apply(server.backend.game, scenario, args["name"],
                                         keep_mine=bool(args.get("keep_mine")))
+    server._need_write()
     return scenarios_mod.apply_scenario(server.backend.game, server.backend.store, scenario, args["name"],
                                         keep_mine=bool(args.get("keep_mine")))
 
@@ -1317,8 +1317,14 @@ def _h_smoke_coverage(server: "Server", args: dict) -> dict:
 
     try:
         notes_doc = smoke_notes.load()
-    except ValueError:
-        notes_doc = {}
+    except ValueError as exc:
+        # A missing notes file already answered as the empty doc inside
+        # load(); a ValueError here means the file is there and damaged.
+        # Refuse in plain words — answering over an empty doc would
+        # silently erase every flag, the triage signal this read exists
+        # to carry.
+        raise ValueError(f"the smoke notes file is damaged, so coverage cannot be "
+                         f"read from it: {exc}") from None
     cov = smoke_coverage.coverage(notes_doc=notes_doc)
     for row in cov["workflows"] + cov["actions"]:
         row.pop("entry", None)
@@ -1334,8 +1340,13 @@ def _h_generation_report(server: "Server", args: dict) -> dict:
 
     try:
         attempts = smoke_ledger.load_generations()
-    except ValueError:
-        attempts = []
+    except ValueError as exc:
+        # As in smoke_coverage: an absent ledger already answered as an
+        # empty one inside load(); a ValueError means a damaged ledger.
+        # Refuse — the zero-attempt answer over a swallowed error would
+        # present a damaged record as an empty window.
+        raise ValueError(f"the smoke ledger is damaged, so the generation report "
+                         f"cannot be read from it: {exc}") from None
     return genacct.report(attempts, route=args.get("route"),
                           subject=args.get("subject"),
                           since=args.get("since"), until=args.get("until"))

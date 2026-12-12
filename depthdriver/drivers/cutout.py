@@ -136,6 +136,13 @@ def build_rig(game, image_path: Path, parts: list[str], *, dest: Path, type_id: 
         raise CutoutError("name the parts first, in back-to-front draw order")
     if len(parts) > 24:
         raise CutoutError("at most 24 parts in one rig")
+    seen_slugs: dict[str, str] = {}
+    for part in parts:
+        key = slug(part)
+        if key in seen_slugs:
+            raise CutoutError(f"{part!r} and {seen_slugs[key]!r} would be written to the same "
+                              f"layer file ({key}.png) — name them so each part keeps its own")
+        seen_slugs[key] = part
     dest = Path(dest)
     work = dest / "work"
     work.mkdir(parents=True, exist_ok=True)

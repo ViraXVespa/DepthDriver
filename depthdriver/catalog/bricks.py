@@ -77,7 +77,18 @@ def _scan(root: Path, source: str, prefix: str, seen: set, bricks: list, broken:
         except (OSError, ValueError) as exc:
             broken.append({"path": rel, "problem": str(exc)})
             continue
-        bid = str(doc.get("id") or folder.name)
+        named = doc.get("id")
+        # resolve_brick finds a brick by its folder, then refuses a document
+        # id that names something else. Listing that id would offer a brick
+        # no include line can load (issue #1280). Leave it out of the list,
+        # and out of `seen`, so a real brick of that id can still fill in.
+        if named not in (None, "") and str(named) != folder.name:
+            broken.append({
+                "path": rel,
+                "problem": f"the brick inside is called {named!r}, not {folder.name!r}",
+            })
+            continue
+        bid = str(named or folder.name)
         if bid in seen:
             continue  # an earlier tier already named this brick; the game is found first
         seen.add(bid)

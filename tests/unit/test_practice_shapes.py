@@ -59,6 +59,20 @@ class PracticeShapes(unittest.TestCase):
         self.assertEqual(set(got) - {"simulated", "target"}, set(real))
         self.assertEqual(got["target"], "still.png")
 
+    def test_proportion_can_produce_every_failure_it_names(self):
+        # #1333: the head draw stopped at 1.1 while head_wide needs a ratio
+        # above 1.2, so that failure was unreachable by construction and a
+        # practice flow meant to exercise it exercised nothing. Sweep the
+        # seeds and hold the fake to its whole named vocabulary.
+        seen = set()
+        oks = 0
+        for seed in range(2000):
+            got = fakes.proportion(seed)
+            seen.update(got["failed"])
+            oks += bool(got["ok"])
+        self.assertTrue({"head_wide", "head_narrow", "thigh_thick", "calf_thick"} <= seen, seen)
+        self.assertGreater(oks, 0, "the fake never passes either")
+
     def test_mesh_report_uses_the_real_analysis_keys(self):
         ys = np.linspace(0.0, 1.0, 20)
         points = np.stack([np.zeros(20), ys, np.zeros(20)], axis=1)
