@@ -4,6 +4,15 @@ id: customization
 label: Customization
 note: Pieces a character wears — eyes, brows, nose, mouth, ears
 parent_field: place.parent
+facets:
+- id: lore
+  label: About
+  fields:
+  - {key: description, label: Description, kind: long}
+  - {key: lore, label: Lore, kind: long}
+- id: tags
+  label: Tags
+  kind: list
 steps:
 - id: details
   fields:
