@@ -35,6 +35,125 @@ def _game(args) -> "object":
 
 
 # ---- init ---------------------------------------------------------------------------
+def _yaml_block(lines: list[str], key: str) -> tuple[int, int] | None:
+    """Where a top-level `key:` block ends in a block-style YAML text, and
+    how deep its entries sit: (line index to insert at, entry indent).
+    None when the key has no block of its own."""
+    import re
+
+    start = None
+    for i, line in enumerate(lines):
+        if re.fullmatch(rf"{re.escape(key)}:\s*(#.*)?", line):
+            start = i
+            break
+    if start is None:
+        return None
+    indent = 2
+    last = start
+    for i in range(start + 1, len(lines)):
+        line = lines[i]
+        if not line.strip():
+            continue
+        if line[0].isspace() or line.startswith("#"):
+            if last == start and line[0].isspace():
+                indent = len(line) - len(line.lstrip())
+            last = i
+        else:
+            break
+    return last + 1, indent
+
+
+def _yaml_fragment(entries: dict, indent: int) -> list[str]:
+    """Starter entries as block-style YAML lines at the given indent, in
+    the shape the shipped checks.yaml itself uses."""
+    from depthdriver import yamlio
+
+    pad = " " * indent
+    out: list[str] = []
+    for name, doc in entries.items():
+        for line in yamlio.dumps({name: doc}).splitlines():
+            out.append(pad + line if line.strip() else line)
+    return out
+
+
+def _add_missing_starter_checks(dest: Path) -> list[str]:
+    """Bring an existing game's checklist file up to the starter's: the
+    roles the starter ships that the game lacks are added to its
+    style/checks.yaml, with any fix-library entries those roles name —
+    and nothing the game already has is touched. This is the update
+    path for a game made before a role landed (issue #950): its fill
+    pipeline refuses until the role is there, and adding files alone
+    never brought it, because the file itself already exists. The
+    game's own text is preserved — the new entries are spliced into
+    its blocks, and the result is parsed and validated before it is
+    written; a file whose layout is not the starter's block style is
+    left exactly as it was, with the gap named. Returns the lines to
+    report; empty when the game is already current."""
+    import yaml
+
+    from depthdriver import yamlio
+    from depthdriver.config.schema import validate
+
+    rel = "depthdriver/style/checks.yaml"
+    path = dest / "depthdriver" / "style" / "checks.yaml"
+    starter_path = TEMPLATE_DIR / "depthdriver" / "style" / "checks.yaml"
+    if not path.is_file() or not starter_path.is_file():
+        return []
+    game_doc = yamlio.load(path)
+    starter_doc = yamlio.load(starter_path)
+    if not isinstance(game_doc, dict) or not isinstance(starter_doc, dict):
+        return []
+    game_roles = game_doc.get("roles") or {}
+    starter_roles = starter_doc.get("roles") or {}
+    missing = {name: starter_roles[name] for name in starter_roles if name not in game_roles}
+    if not missing:
+        return []
+    game_fixes = game_doc.get("fix_library") or {}
+    starter_fixes = starter_doc.get("fix_library") or {}
+    wanted = {row.get("id") for role in missing.values() for row in role.get("checks") or []}
+    fixes = {fid: starter_fixes[fid] for fid in sorted(wanted)
+             if fid not in game_fixes and fid in starter_fixes}
+
+    lines = path.read_text(encoding="utf-8").split("\n")
+    splices: list[tuple[int, list[str]]] = []
+    for key, entries in (("fix_library", fixes), ("roles", missing)):
+        if not entries:
+            continue
+        span = _yaml_block(lines, key)
+        if span is None and game_doc.get(key):
+            return [f"{rel}: its {key} section is not in the starter's block style, "
+                    f"so the starter roles it is missing ({', '.join(missing)}) were "
+                    f"not added — the file was left unchanged"]
+        if span is None:
+            at = len(lines) - 1 if lines and lines[-1] == "" else len(lines)
+            splices.append((at, [key + ":"] + _yaml_fragment(entries, 2)))
+        else:
+            at, indent = span
+            splices.append((at, _yaml_fragment(entries, indent)))
+    for at, fragment in sorted(splices, key=lambda s: s[0], reverse=True):
+        lines[at:at] = fragment
+    doc = yaml.safe_load("\n".join(lines))
+    kept = (isinstance(doc, dict)
+            and all((doc.get("roles") or {}).get(name) == role
+                    for name, role in game_roles.items())
+            and all((doc.get("roles") or {}).get(name) == role
+                    for name, role in missing.items())
+            and all((doc.get("fix_library") or {}).get(fid) == entry
+                    for fid, entry in fixes.items())
+            and not validate(doc, "checks", path.name))
+    if not kept:
+        return [f"{rel}: the starter roles it is missing ({', '.join(missing)}) "
+                f"could not be added without disturbing what it already holds — "
+                f"the file was left unchanged"]
+    path.write_text("\n".join(lines), encoding="utf-8")
+    line = (f"Added the starter's checklist role(s) to {rel}: "
+            f"{', '.join(missing)} (the game predates them; its own roles "
+            f"and fixes were not touched)")
+    if fixes:
+        line += f"; with the fix-library entries they name: {', '.join(fixes)}"
+    return [line]
+
+
 def cmd_init(args) -> int:
     dest = Path(args.path or ".").resolve()
     name = args.name or dest.name
@@ -45,7 +164,7 @@ def cmd_init(args) -> int:
             print("No starter type called: " + ", ".join(unknown))
             return 2
     if (dest / CONFIG_NAME).exists() and not args.force:
-        print(f"{dest / CONFIG_NAME} already exists. Nothing changed (use --force to add missing starter files).")
+        print(f"{dest / CONFIG_NAME} already exists. Nothing changed (use --force to add missing starter files and checklist roles).")
         return 1
     made = []
     for src in sorted(TEMPLATE_DIR.rglob("*")):
@@ -75,6 +194,8 @@ def cmd_init(args) -> int:
         out.write_text(text, encoding="utf-8")
         made.append(rel.as_posix())
     print(f"Set up {name} in {dest}: {len(made)} files.")
+    for line in _add_missing_starter_checks(dest):
+        print(line)
     hp = host_path()
     if not hp.exists() and not args.no_host:
         write_template(hp)
@@ -680,7 +801,7 @@ def build_parser() -> argparse.ArgumentParser:
     s.add_argument("path", nargs="?")
     s.add_argument("--name")
     s.add_argument("--types", nargs="*", help="only these starter types")
-    s.add_argument("--force", action="store_true", help="add missing starter files to an existing setup")
+    s.add_argument("--force", action="store_true", help="add missing starter files and checklist roles to an existing setup")
     s.add_argument("--no-host", action="store_true", help="do not write this machine's host file")
     s.set_defaults(fn=cmd_init)
     for name, fn, text in (("check", cmd_check, "validate the game's config, types, recipes and lists (offline)"),
