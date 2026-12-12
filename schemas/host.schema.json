@@ -3,21 +3,77 @@
   "$id": "https://github.com/ViraXVespa/DepthDriver/schemas/host.schema.json",
   "title": "Host file (per machine, not in any repo)",
   "type": "object",
+  "additionalProperties": false,
   "properties": {
     "comfy": {
-      "type": "object"
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "url": {
+          "type": "string"
+        },
+        "root": {
+          "type": "string"
+        },
+        "output": {
+          "type": "string"
+        },
+        "models": {
+          "type": "string"
+        }
+      }
     },
     "blender": {
-      "type": "object"
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "path": {
+          "type": "string"
+        }
+      }
     },
     "godot": {
-      "type": "object"
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "path": {
+          "type": "string"
+        }
+      }
+    },
+    "rig": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "make_it_animatable": {
+          "type": "string"
+        },
+        "skintokens": {
+          "type": "string"
+        }
+      }
     },
     "ollama": {
-      "type": "object"
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "url": {
+          "type": "string"
+        }
+      }
+    },
+    "whisper": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "command": {
+          "type": "string"
+        }
+      }
     },
     "gpu": {
       "type": "object",
+      "additionalProperties": false,
       "properties": {
         "vram_gb": {
           "type": "integer",
@@ -32,10 +88,23 @@
       }
     },
     "studio": {
-      "type": "object"
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "host": {
+          "type": "string"
+        },
+        "port": {
+          "type": "integer"
+        },
+        "pin": {
+          "type": "string"
+        }
+      }
     },
     "me": {
       "type": "object",
+      "additionalProperties": false,
       "description": "Your name, written on marks and notes you set in the studio. Empty means omit by.",
       "properties": {
         "name": {
@@ -43,8 +112,30 @@
         }
       }
     },
+    "telemetry": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "enabled": {
+          "type": "boolean"
+        },
+        "endpoint": {
+          "type": "string"
+        }
+      }
+    },
+    "github": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "repo": {
+          "type": "string"
+        }
+      }
+    },
     "ops": {
       "type": "object",
+      "additionalProperties": false,
       "description": "Ops from outside DepthDriver. Off by default. Both switches live here (not in a game repo) so a cloned repo cannot enable its own code.",
       "properties": {
         "allow": {
