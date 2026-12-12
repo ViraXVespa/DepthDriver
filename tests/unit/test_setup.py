@@ -36,6 +36,40 @@ class PollGpu(unittest.TestCase):
         with mock.patch.object(core.shutil, "which", return_value=None):
             self.assertIsNone(core.poll_gpu())
 
+    def test_a_single_card_has_no_others(self):
+        with mock.patch.object(core.shutil, "which", return_value="/usr/bin/nvidia-smi"):
+            gpu = core.poll_gpu(runner=_runner("NVIDIA GeForce RTX 3080 Laptop GPU, 16384 MiB\n"))
+        self.assertEqual(gpu["others"], [])
+
+    def test_multiple_cards_profile_for_the_largest_and_name_the_rest(self):
+        # #1362: nvidia-smi answers one line per card. A small display card
+        # listed first must not win over the larger compute card — and the
+        # smaller card is named in `others`, not silently dropped.
+        out = ("NVIDIA GeForce GTX 1650, 4096 MiB\n"
+               "NVIDIA GeForce RTX 4090, 24576 MiB\n")
+        with mock.patch.object(core.shutil, "which", return_value="/usr/bin/nvidia-smi"):
+            gpu = core.poll_gpu(runner=_runner(out))
+        self.assertEqual(gpu["name"], "NVIDIA GeForce RTX 4090")
+        self.assertEqual(gpu["vram_mib"], 24576)
+        self.assertEqual(gpu["vram_gb"], 24.0)
+        self.assertEqual([o["name"] for o in gpu["others"]], ["NVIDIA GeForce GTX 1650"])
+        self.assertEqual(gpu["others"][0]["vram_mib"], 4096)
+
+    def test_multiple_cards_largest_first_still_names_the_rest(self):
+        out = ("NVIDIA GeForce RTX 4090, 24576 MiB\n"
+               "NVIDIA GeForce GTX 1650, 4096 MiB\n")
+        with mock.patch.object(core.shutil, "which", return_value="/usr/bin/nvidia-smi"):
+            gpu = core.poll_gpu(runner=_runner(out))
+        self.assertEqual(gpu["name"], "NVIDIA GeForce RTX 4090")
+        self.assertEqual([o["name"] for o in gpu["others"]], ["NVIDIA GeForce GTX 1650"])
+
+    def test_equal_cards_take_the_first_and_name_the_other(self):
+        out = "Card A, 16384 MiB\nCard B, 16384 MiB\n"
+        with mock.patch.object(core.shutil, "which", return_value="/usr/bin/nvidia-smi"):
+            gpu = core.poll_gpu(runner=_runner(out))
+        self.assertEqual(gpu["name"], "Card A")
+        self.assertEqual([o["name"] for o in gpu["others"]], ["Card B"])
+
 
 class Assess(unittest.TestCase):
     def test_reference_card_takes_the_tested_profile(self):
@@ -248,7 +282,7 @@ def _fake_fetch(source, dest, token=None):
 
 
 class SetupCli(unittest.TestCase):
-    def run_setup(self, argv, gpu_gb, answers=(), comfy_root=True, preplace=()):
+    def run_setup(self, argv, gpu_gb, answers=(), comfy_root=True, preplace=(), gpu_others=()):
         tmp = tempfile.TemporaryDirectory()
         self.addCleanup(tmp.cleanup)
         root = Path(tmp.name)
@@ -273,7 +307,8 @@ class SetupCli(unittest.TestCase):
         os.chdir(root)
         try:
             with mock.patch.dict("os.environ", {"DD_HOST_FILE": str(host), "DD_GAME": ""}), \
-                 mock.patch.object(core, "poll_gpu", return_value={"name": "Fake", "vram_mib": int(gpu_gb * 1024), "vram_gb": float(gpu_gb)}), \
+                 mock.patch.object(core, "poll_gpu", return_value={"name": "Fake", "vram_mib": int(gpu_gb * 1024), "vram_gb": float(gpu_gb),
+                                                                   "others": [{"name": n, "vram_mib": int(g * 1024), "vram_gb": float(g)} for n, g in gpu_others]}), \
                  mock.patch.object(core, "fetch", side_effect=fetch), \
                  mock.patch.object(core, "comfy_up", return_value=True), \
                  mock.patch("builtins.input", side_effect=list(answers)) as ask:
@@ -326,6 +361,16 @@ class SetupCli(unittest.TestCase):
         self.assertEqual(code, 1)
         self.assertIn("Studio", out)
         self.assertEqual(fetches, [])
+
+    def test_a_second_card_is_named_not_silently_ignored(self):
+        # #1362: the poll profiled for the 16 GB card and saw a second,
+        # smaller card. Setup says so in the open, and the host file still
+        # records the card that was profiled for.
+        code, out, host, fetches = self.run_setup([], 16, gpu_others=(("Little Display Card", 4),))
+        self.assertEqual(code, 0, out)
+        self.assertIn("Little Display Card", out)
+        self.assertIn("also in this machine", out)
+        self.assertEqual(load_host({"DD_HOST_FILE": str(host)})["gpu"]["vram_gb"], 16)
 
     def test_missing_comfyui_is_plain_and_installs_nothing(self):
         code, out, host, fetches = self.run_setup([], 16, comfy_root=False)
