@@ -42,7 +42,8 @@ from depthdriver.data.refs import (  # noqa: F401  (the data layer's refs surfac
     auto_accept_families, brick_ref_declaration, facet_ref_note,
     families_for_type, families_with_origin, family_for, fill_picture_path,
     fill_targets, game_families,
-    identity_entries, lift_facet_refs, load_families, place_ref, record_fill,
+    identity_entries, is_current, lift_facet_refs, load_families,
+    note_design_change, place_ref, record_fill,
     ref_pool_notes, ref_pool_problems, ref_sets, ref_tree, reject_fill,
     remove_family, remove_ref, remove_ref_rule,
     rule_feed, rule_matches, rule_words, run_pool, seed_ref, set_family,
@@ -55,6 +56,15 @@ from depthdriver import yamlio
 # Facet fields that carry a subject's words about itself: a change to one of
 # these is "a description or lore line changes" (game-data.md §3.3a/§3.6).
 WORDS_FIELDS = ("description", "lore")
+
+# Facet and step fields whose words the pictures follow: setting one to new
+# words is a design change (issue #1100) — the About prose (description,
+# and an appearance field where a game declares one), the lore line
+# itself, and the body step's shape, whose shipped field help calls it
+# "plain description the pictures follow". A design change is recorded on
+# the record and stamps the subject's refs as predating it
+# (data.refs.note_design_change).
+DESIGN_FIELDS = ("description", "appearance", "lore", "shape")
 
 RELATIONS_SCHEMA = "dd.relations/1"
 RELATIONS_FILE = "relations.yaml"
@@ -576,8 +586,14 @@ def set_section_field(store: Store, type_id: str, subject_id: str, step: str,
         raise ValueError(f"{type_id} step {step} has no field {field_key!r}")
     check_value(field, value, f"{step}.{field_key}")
     section = doc.setdefault("sections", {}).setdefault(step, {"data": {}})
-    section.setdefault("data", {})[field_key] = value
+    data = section.setdefault("data", {})
+    # A design field set to the words it already holds changes nothing,
+    # so it records nothing (the set_field rule, #1100).
+    design_changed = field_key in DESIGN_FIELDS and data.get(field_key) != value
+    data[field_key] = value
     _sign(doc, by)
+    if design_changed:
+        note_design_change(doc, "prose", f"sections.{step}.{field_key} was rewritten", by)
     return store.save(doc, propagate=False)
 
 
@@ -620,6 +636,7 @@ def set_field(store: Store, type_id: str, subject_id: str, path: str,
         raise ValueError(f"{type_id} has no facet {facet_id!r}")
     facets = doc.setdefault("facets", {})
     words_changed = False
+    design_changed = False
     if spec.get("kind") == "list":
         if field_key is not None:
             raise ValueError(f"{facet_id} is a list of words: set the whole list, not {path!r}")
@@ -640,8 +657,11 @@ def set_field(store: Store, type_id: str, subject_id: str, path: str,
         # A description or lore field set to the words it already holds
         # changes nothing, so it flags nothing.
         words_changed = field_key in WORDS_FIELDS and holder.get(field_key) != value
+        design_changed = field_key in DESIGN_FIELDS and holder.get(field_key) != value
         holder[field_key] = value
     _sign(doc, by)
+    if design_changed:
+        note_design_change(doc, "prose", f"{facet_id}.{field_key} was rewritten", by)
     saved = store.save(doc, propagate=False)
     if words_changed and store.game.flag_linked(type_id):
         # The type opted in (game-data.md §3.6): the subjects linked to this

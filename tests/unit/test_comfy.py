@@ -125,6 +125,23 @@ class ClientNoServer(unittest.TestCase):
         with self.assertRaisesRegex(C.ComfyError, "not answering"):
             c.queue({})
 
+    def test_a_non_json_body_is_not_answering(self):
+        def opener(req, timeout=0):
+            return FakeResp(b"<html>not json</html>")
+        c = C.Client("http://stub", opener=opener)
+        self.assertEqual(c.loaded(), "")
+        self.assertIsNone(c.device_vram())
+        self.assertIsNone(c.device_name())
+        self.assertIsNone(c.queue_depth())
+        self.assertIsNone(c.queue_ids())
+        self.assertIsNone(c.history_ids())
+        self.assertEqual(c.ollama_models(), [])
+        with tempfile.TemporaryDirectory() as tmp:
+            src = Path(tmp) / "a.png"
+            src.write_bytes(b"png")
+            with self.assertRaisesRegex(C.ComfyError, "did not return JSON"):
+                c.upload(src)
+
 
 class WaitCancel(unittest.TestCase):
     def _client(self, calls: list, completed: bool = False):
@@ -352,6 +369,17 @@ class SavedWorkflows(unittest.TestCase):
                 for name, value in zip(names, values):
                     if name in performed and isinstance(value, str):
                         self.assertFalse(value.strip(), f"{path.name}: {name} saved with words in it")
+
+    def test_picture_inputs_sort_in_slot_order(self):
+        ui = {"nodes": [
+            {"type": "LoadImage", "title": "DD:image10"},
+            {"type": "LoadImage", "title": "DD:image2"},
+            {"type": "CLIPTextEncode", "title": "DD:prompt"},
+            {"type": "LoadImage", "title": "DD:image"},
+            {"type": "LoadImageMask", "title": "DD:mask10"},
+            {"type": "LoadImageMask", "title": "DD:mask2"},
+        ]}
+        self.assertEqual(W.inputs(ui), ["DD:image", "DD:image2", "DD:image10", "DD:mask2", "DD:mask10", "DD:prompt"])
 
     def test_catalog_inputs_match_the_files(self):
         for w in catalog.workflows():

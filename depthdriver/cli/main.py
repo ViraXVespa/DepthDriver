@@ -493,7 +493,10 @@ def cmd_run(args) -> int:
     size = None
     if args.size:
         w, _, h = args.size.lower().partition("x")
-        size = (int(w), int(h or w))
+        try:
+            size = (int(w), int(h or w))
+        except ValueError:
+            raise SystemExit(f"{NAME}: --size wants pixels as 512 or 512x768, got {args.size!r}") from None
     settings = {}
     if args.steps is not None:
         settings["steps"] = args.steps

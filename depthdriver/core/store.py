@@ -83,8 +83,12 @@ def empty_refs() -> dict:
     generated gap fills (slice 4, #768): each names its family and slot, the
     picture it made when one survived the checks, and where it stands —
     proposed, approved into the pool, rejected, or an attempt the checks
-    turned back. A fresh dict each call — records never share the lists."""
-    return {"pool": [], "ref_rules": [], "slots": [], "sample": None, "fills": []}
+    turned back. `design_changes` is the record of the subject's design
+    changes (#1100): each names when, by whom, and what moved — the prose
+    or the primary refs — so the pool entries that predate the change can
+    carry the stamp. A fresh dict each call — records never share the lists."""
+    return {"pool": [], "ref_rules": [], "slots": [], "sample": None, "fills": [],
+            "design_changes": []}
 
 
 class ProjectedRecord(dict):
@@ -277,11 +281,15 @@ class Store:
             refs = doc["refs"] = empty_refs()
         if not isinstance(refs, dict):
             raise ValueError("refs must be an object")
-        for key in ("pool", "ref_rules", "slots", "fills"):
+        for key in ("pool", "ref_rules", "slots", "fills", "design_changes"):
             if refs.get(key) is None:
                 refs[key] = []
             if not isinstance(refs[key], list):
                 raise ValueError(f"refs.{key} must be a list")
+        for change in refs["design_changes"]:
+            if not isinstance(change, dict) or not isinstance(change.get("at"), str) \
+                    or not isinstance(change.get("what"), str):
+                raise ValueError("each design change needs its stamp (at) and what moved")
         for fill in refs["fills"]:
             if not isinstance(fill, dict) or not isinstance(fill.get("family"), str) \
                     or not isinstance(fill.get("slot"), str) \
@@ -293,9 +301,15 @@ class Store:
         for entry in refs["pool"]:
             if not isinstance(entry, dict) or not isinstance(entry.get("path"), str) or not entry["path"].strip():
                 raise ValueError("each ref in the pool needs a path")
-            for key in ("family", "slot", "source", "from"):
+            for key in ("family", "slot", "source", "from", "predates_design"):
                 if key in entry and not isinstance(entry[key], str):
                     raise ValueError(f"a ref's {key} must be words")
+            if "superseded" in entry:
+                sup = entry["superseded"]
+                if not isinstance(sup, dict) or not isinstance(sup.get("at"), str) \
+                        or not isinstance(sup.get("replaced_by"), str):
+                    raise ValueError("a ref's superseded mark needs its stamp (at) "
+                                     "and the entry that replaced it (replaced_by)")
         for rule in refs["ref_rules"]:
             if not isinstance(rule, dict) or not isinstance(rule.get("when"), dict) \
                     or not isinstance(rule.get("use"), list) \

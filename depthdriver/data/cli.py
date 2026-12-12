@@ -495,8 +495,13 @@ def _show_tree(tree: dict) -> None:
         print(f"  {fam['label']}")
         for slot in fam["slots"]:
             if slot["state"] == "filled":
-                names = ", ".join(Path(e["path"]).name for e in slot["entries"])
+                current = [e for e in slot["entries"] if not e.get("superseded")]
+                names = ", ".join(Path(e["path"]).name for e in current)
                 print(f"    {slot['label']}: {names}")
+                for e in current:
+                    if e.get("predates_design"):
+                        print(f"      ({Path(e['path']).name} predates the design "
+                              f"change of {e['predates_design']})")
             elif slot["state"] == "awaiting":
                 waiting = slot["fills"][0]
                 name = Path(waiting["path"]).name if waiting.get("path") else "a fill"
@@ -505,6 +510,10 @@ def _show_tree(tree: dict) -> None:
                 print(f"    {slot['label']}: gap — nothing there yet")
             else:
                 print(f"    {slot['label']}: proposed")
+            for e in slot["entries"]:
+                if e.get("superseded"):
+                    print(f"      (superseded: {Path(e['path']).name} — replaced by "
+                          f"{Path(e['superseded']['replaced_by']).name})")
             if slot.get("attempt"):
                 print(f"      (last try: {_attempt_words(slot['attempt'])})")
     if tree["loose"]:
