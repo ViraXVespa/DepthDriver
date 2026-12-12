@@ -80,6 +80,15 @@
         }
       }
     },
+    "diarizer": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "command": {
+          "type": "string"
+        }
+      }
+    },
     "gpu": {
       "type": "object",
       "additionalProperties": false,

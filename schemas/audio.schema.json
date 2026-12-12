@@ -261,6 +261,12 @@
     "turns": {
       "additionalProperties": false,
       "properties": {
+        "diarizer": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
         "problem": {
           "type": [
             "string",
@@ -339,6 +345,154 @@
       "required": [
         "provider",
         "embedding",
+        "problem"
+      ],
+      "type": "object"
+    },
+    "attribution": {
+      "additionalProperties": false,
+      "properties": {
+        "cast": {
+          "items": {
+            "properties": {
+              "note": {
+                "type": "string"
+              },
+              "state": {
+                "type": "string"
+              },
+              "subject": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "subject",
+              "state"
+            ],
+            "type": "object"
+          },
+          "type": "array"
+        },
+        "claims": {
+          "items": {
+            "properties": {
+              "band": {
+                "type": "string"
+              },
+              "basis": {
+                "type": "string"
+              },
+              "candidates": {
+                "items": {
+                  "properties": {
+                    "cos": {
+                      "type": "number"
+                    },
+                    "subject": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "subject",
+                    "cos"
+                  ],
+                  "type": "object"
+                },
+                "type": "array"
+              },
+              "citation": {
+                "type": "string"
+              },
+              "confidence": {
+                "type": [
+                  "number",
+                  "null"
+                ]
+              },
+              "end": {
+                "minimum": 0,
+                "type": "number"
+              },
+              "speaker": {
+                "type": "string"
+              },
+              "start": {
+                "minimum": 0,
+                "type": "number"
+              },
+              "status": {
+                "enum": [
+                  "attributed",
+                  "unattributed",
+                  "ambiguous",
+                  "unmeasured"
+                ],
+                "type": "string"
+              },
+              "subject": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "turn": {
+                "minimum": 0,
+                "type": "integer"
+              }
+            },
+            "required": [
+              "turn",
+              "start",
+              "end",
+              "speaker",
+              "citation",
+              "status",
+              "subject",
+              "candidates",
+              "basis",
+              "confidence",
+              "band"
+            ],
+            "type": "object"
+          },
+          "type": "array"
+        },
+        "embedder": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "judge": {
+          "properties": {
+            "code": {
+              "type": "string"
+            },
+            "kind": {
+              "type": "string"
+            }
+          },
+          "type": [
+            "object",
+            "null"
+          ]
+        },
+        "problem": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "provider": {
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "provider",
+        "claims",
         "problem"
       ],
       "type": "object"
