@@ -35,6 +35,17 @@ class ConditionGrammarParity(unittest.TestCase):
                          self.export["properties"]["flags"])
 
 
+class RefRulesParity(unittest.TestCase):
+    """#1408: the ref_rules item shape is one definition in
+    subject.schema.json (refs.ref_rules) and type.schema.json
+    (ref_rules)."""
+
+    def test_ref_rules_items_are_identical(self):
+        subject = schema("subject")["properties"]["refs"]["properties"]["ref_rules"]
+        type_ = schema("type")["properties"]["ref_rules"]
+        self.assertEqual(subject["items"], type_["items"])
+
+
 class BenchSizesParity(unittest.TestCase):
     """#1410: benchmarks and sizes are one store design written twice.
     The shared sub-definitions are identical; the divergences are the

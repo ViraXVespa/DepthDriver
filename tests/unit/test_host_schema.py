@@ -124,6 +124,22 @@ class Schema(unittest.TestCase):
         self.assertTrue(validate({"schema": "nope"}, "recipe"))
         self.assertEqual(validate({"schema": "dd.recipe/1", "prompt": "x"}, "recipe"), [])
 
+    def test_anyof_failure_names_the_closest_shapes_problems(self):
+        # Issue #1419: the branch errors were computed and thrown away, so a
+        # malformed condition reported only "does not match any allowed shape".
+        bad = validate(
+            {"schema": "dd.progression/1",
+             "conditions": [{"id": "c1", "all": [{"all": "notalist", "bogus": 1}]}]},
+            "progression", "p.yaml")
+        self.assertTrue(any("does not match any allowed shape" in b for b in bad), bad)
+        self.assertTrue(any("should be array" in b for b in bad), bad)
+        self.assertTrue(any("unknown key bogus" in b for b in bad), bad)
+
+    def test_anyof_match_still_passes(self):
+        ok = {"schema": "dd.progression/1",
+              "conditions": [{"id": "c1", "all": [{"flag": "met_npc"}]}]}
+        self.assertEqual(validate(ok, "progression", "p.yaml"), [])
+
 
 class SingleSource(unittest.TestCase):
     """Finding 12: the host defaults are written once (DEFAULTS). The
@@ -151,6 +167,20 @@ class SingleSource(unittest.TestCase):
 
         self.assertEqual(DEFAULT_URL, DEFAULTS["comfy"]["url"])
         self.assertEqual(DEFAULT_OLLAMA, DEFAULTS["ollama"]["url"])
+
+    def test_schema_pins_the_defaults_and_refuses_a_bad_host(self):
+        # The schema is the one mirror of DEFAULTS that doctor checks.
+        # A string where a bool belongs, a misspelled key, a wrong-typed
+        # repo, and an unknown section are all named (issue #1271).
+        self.assertEqual(validate(DEFAULTS, "host", "host file"), [])
+        problems = validate({"telemetry": {"enabled": "yes"}}, "host", "host file")
+        self.assertTrue(any("enabled" in p and "boolean" in p for p in problems), problems)
+        problems = validate({"studio": {"prot": 1234}}, "host", "host file")
+        self.assertTrue(any("unknown key prot" in p for p in problems), problems)
+        problems = validate({"github": {"repo": 12}}, "host", "host file")
+        self.assertTrue(any("repo" in p and "string" in p for p in problems), problems)
+        problems = validate({"rigging": {}}, "host", "host file")
+        self.assertTrue(any("unknown key rigging" in p for p in problems), problems)
 
     def test_no_other_module_restates_the_service_addresses(self):
         from depthdriver import PKG_DIR
