@@ -855,6 +855,70 @@ class MirroredLinks(unittest.TestCase):
         self.write_links("hero", [{"rel": "uses", "id": "gold"}, {"rel": "uses", "id": "nobody"}])
         self.assertEqual(find_mirrored_links(self.store), [])
 
+    def test_a_qualified_link_first_on_the_copy_side_does_not_hide_the_copy(self):
+        # The copy side's first link is a genuine about-qualified link and
+        # the bare copy sits second: the finder must judge the bare identity
+        # on its own, not read the pair through the first link it meets.
+        self.write_links("hero", [{"rel": "owes", "id": "gold", "note": "lent in spring"}])
+        self.write_links("gold", [{"rel": "owes", "id": "hero", "about": "slime/green-slime"},
+                                  {"rel": "owes", "id": "hero"}])
+        self.assertEqual(find_mirrored_links(self.store),
+                         [{"keep": "hero", "drop": "gold", "rel": "owes"}])
+        removed = migrate_mirrored_links(self.store)
+        self.assertEqual(len(removed), 1)
+        self.assertEqual(self.store.load("gold")["links"],
+                         [{"rel": "owes", "id": "hero", "about": "slime/green-slime"}],
+                         "the qualified link is a distinct link and survives; only the copy goes")
+        self.assertEqual(self.store.load("hero")["links"],
+                         [{"rel": "owes", "id": "gold", "note": "lent in spring"}])
+        self.assertEqual(find_mirrored_links(self.store), [], "the migration is idempotent")
+
+    def test_migration_deletes_only_the_copy_not_the_pairs_other_links(self):
+        # The drop record holds a qualified link beside the bare identity
+        # being migrated: the delete names one identity, so the qualified
+        # link — a separate link under the model's identity rule — stays.
+        self.write_links("hero", [{"rel": "owes", "id": "gold"},
+                                  {"rel": "owes", "id": "gold", "about": "slime/green-slime"}])
+        self.write_links("gold", [{"rel": "owes", "id": "hero"}])
+        migrate_mirrored_links(self.store)
+        self.assertEqual(self.store.load("hero")["links"],
+                         [{"rel": "owes", "id": "gold", "about": "slime/green-slime"}],
+                         "no qualified link is lost to the migration")
+        self.assertEqual(self.store.load("gold")["links"], [{"rel": "owes", "id": "hero"}],
+                         "the link itself stands, on the side the standing rule keeps")
+
+    def test_a_phased_link_on_the_copy_side_survives(self):
+        self.write_links("hero", [{"rel": "owes", "id": "gold", "note": "lent in spring"}])
+        self.write_links("gold", [{"rel": "owes", "id": "hero", "phase": {"seq": 1}},
+                                  {"rel": "owes", "id": "hero"}])
+        self.assertEqual(find_mirrored_links(self.store),
+                         [{"keep": "hero", "drop": "gold", "rel": "owes"}])
+        migrate_mirrored_links(self.store)
+        self.assertEqual(self.store.load("gold")["links"],
+                         [{"rel": "owes", "id": "hero", "phase": {"seq": 1}}],
+                         "the phase at seq 1 is a distinct link and survives")
+
+    def test_an_about_qualified_mirror_is_found_by_its_identity(self):
+        # The same qualified link stored on both records is one link and
+        # its copy, judged under its own identity — the entry names the
+        # about, and the migration removes the copy only.
+        self.write_links("hero", [{"rel": "owes", "id": "gold", "about": "slime/green-slime"}])
+        self.write_links("gold", [{"rel": "owes", "id": "hero", "about": "slime/green-slime"}])
+        self.assertEqual(find_mirrored_links(self.store),
+                         [{"keep": "gold", "drop": "hero", "rel": "owes",
+                           "about": "slime/green-slime"}])
+        migrate_mirrored_links(self.store)
+        self.assertEqual(self.store.load("hero")["links"], [])
+        self.assertEqual(self.store.load("gold")["links"],
+                         [{"rel": "owes", "id": "hero", "about": "slime/green-slime"}])
+
+    def test_two_propped_about_qualified_links_are_two_links(self):
+        self.write_links("hero", [{"rel": "owes", "id": "gold", "about": "slime/green-slime",
+                                   "note": "lent"}])
+        self.write_links("gold", [{"rel": "owes", "id": "hero", "about": "slime/green-slime",
+                                   "note": "borrowed"}])
+        self.assertEqual(find_mirrored_links(self.store), [])
+
     def test_save_stores_once_and_flags_both_directions(self):
         self.store.link("hero", "uses", "gold")
         self.assertEqual(self.store.load("gold")["links"], [], "no mirror copy is written")
