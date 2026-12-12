@@ -128,9 +128,7 @@ class SimBackend(Backend):
         return str(data.get("profile") or super()._hw_active_id())
 
     def _hw_apply_active(self, pid: str) -> None:
-        path = self._practice_profile_path()
-        path.parent.mkdir(parents=True, exist_ok=True)
-        path.write_text(json.dumps({"profile": pid}, indent=2) + "\n", encoding="utf-8")
+        self._write_practice_doc("profile.json", {"profile": pid})
 
     def hardware_download(self, body: dict) -> dict:
         # 409, on purpose, like bench_run above: the page asks for the
@@ -198,15 +196,24 @@ class SimBackend(Backend):
         """Practice tag suggestions are faked deterministically; no model runs."""
         return fake_ask
 
-    def _practice_models_path(self) -> Path:
-        return self.layout.subjects.parent / "models.json"
+    def _practice_doc(self, name: str, kind: type, default):
+        """A practice-state JSON file beside the subjects: the parsed
+        value when it is there and of the expected kind, else the
+        caller's default — a missing or damaged file is a fresh state,
+        never an error."""
+        try:
+            data = json.loads((self.layout.subjects.parent / name).read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            return default
+        return data if isinstance(data, kind) else default
+
+    def _write_practice_doc(self, name: str, data) -> None:
+        path = self.layout.subjects.parent / name
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(json.dumps(data, indent=2) + "\n", encoding="utf-8")
 
     def _practice_models(self) -> dict:
-        try:
-            data = json.loads(self._practice_models_path().read_text(encoding="utf-8"))
-        except (OSError, ValueError):
-            return {}
-        return data if isinstance(data, dict) else {}
+        return self._practice_doc("models.json", dict, {})
 
     def _set_practice_model(self, kind: str, wid: str | None) -> None:
         models = self._practice_models()
@@ -214,39 +221,19 @@ class SimBackend(Backend):
             models.pop(kind, None)
         else:
             models[kind] = wid
-        path = self._practice_models_path()
-        path.parent.mkdir(parents=True, exist_ok=True)
-        path.write_text(json.dumps(models, indent=2) + "\n", encoding="utf-8")
-
-    def _practice_loras_path(self) -> Path:
-        return self.layout.subjects.parent / "loras.json"
+        self._write_practice_doc("models.json", models)
 
     def _practice_loras(self) -> list[dict] | None:
-        try:
-            data = json.loads(self._practice_loras_path().read_text(encoding="utf-8"))
-        except (OSError, ValueError):
-            return None
-        return data if isinstance(data, list) else None
+        return self._practice_doc("loras.json", list, None)
 
     def _set_practice_loras(self, loras: list[dict]) -> None:
-        path = self._practice_loras_path()
-        path.parent.mkdir(parents=True, exist_ok=True)
-        path.write_text(json.dumps(loras, indent=2) + "\n", encoding="utf-8")
-
-    def _practice_pack_path(self) -> Path:
-        return self.layout.subjects.parent / "pack.json"
+        self._write_practice_doc("loras.json", loras)
 
     def _practice_pack(self) -> dict | None:
-        try:
-            data = json.loads(self._practice_pack_path().read_text(encoding="utf-8"))
-        except (OSError, ValueError):
-            return None
-        return data if isinstance(data, dict) else None
+        return self._practice_doc("pack.json", dict, None)
 
     def _set_practice_pack(self, ref: str | None) -> None:
-        path = self._practice_pack_path()
-        path.parent.mkdir(parents=True, exist_ok=True)
-        path.write_text(json.dumps({"pack": ref}, indent=2) + "\n", encoding="utf-8")
+        self._write_practice_doc("pack.json", {"pack": ref})
 
     def body_for(self, cmd: str, subject_id: str | None, args: dict):
         fn = getattr(self, f"_sim_{cmd.replace('-', '_')}", None)
@@ -558,30 +545,27 @@ class SimBackend(Backend):
                                       **self._run_words_mark(job, sid, args)}])
         return self._sim_finish(job, sid, args, panel, layer, made, used)
 
-    def _sim_icon(self, job: Job, sid: str, args: dict) -> dict:
-        size = int(self.game.export.get("icon_px") or 128)
-        self._step(job, f"Icon at {size} on clear", 50)
-        tag = f"{job.step}-icon"
+    def _sim_used_still(self, job: Job, sid: str, args: dict, tag: str, kind: str) -> dict:
+        """One generated still with its used record — the result the icon
+        and tile fakes share: the picture, registered with the seed and
+        settings it was made with riding in the extras."""
         seed = self._gen_seed(job, sid, tag)
         still = self._still(job, sid, "front", tag, seed)
-        used = [{"path": self.rel(still), "seed": seed, "settings": self._gen_settings(job, sid, "still"),
+        used = [{"path": self.rel(still), "seed": seed, "settings": self._gen_settings(job, sid, kind),
                  **self._run_words_mark(job, sid, args)}]
         return {"ok": True, "added": self.register(sid, [still], job,
                                                     extras=[{"seed": seed, "settings": used[0]["settings"],
                                                              **({"words": used[0]["words"]} if used[0].get("words") else {})}]),
                 "used": used, "simulated": True}
 
+    def _sim_icon(self, job: Job, sid: str, args: dict) -> dict:
+        size = int(self.game.export.get("icon_px") or 128)
+        self._step(job, f"Icon at {size} on clear", 50)
+        return self._sim_used_still(job, sid, args, f"{job.step}-icon", "still")
+
     def _sim_tile(self, job: Job, sid: str, args: dict) -> dict:
         self._step(job, f"Seamless {args.get('kind')} tile", 50)
-        tag = f"{job.step}-tile-{args.get('kind')}"
-        seed = self._gen_seed(job, sid, tag)
-        still = self._still(job, sid, "front", tag, seed)
-        used = [{"path": self.rel(still), "seed": seed, "settings": self._gen_settings(job, sid, "tile"),
-                 **self._run_words_mark(job, sid, args)}]
-        return {"ok": True, "added": self.register(sid, [still], job,
-                                                    extras=[{"seed": seed, "settings": used[0]["settings"],
-                                                             **({"words": used[0]["words"]} if used[0].get("words") else {})}]),
-                "used": used, "simulated": True}
+        return self._sim_used_still(job, sid, args, f"{job.step}-tile-{args.get('kind')}", "tile")
 
     def _sim_wang(self, job: Job, sid: str, args: dict) -> dict:
         kind, a, b = str(args.get("kind") or "wang-corner-16"), str(args.get("from") or "a"), str(args.get("to") or "b")
@@ -616,9 +600,26 @@ class SimBackend(Backend):
         return self._clip(job, sid, str(args["clip"]), f"{args['clip']}: pose and render each facing")
 
     def _sim_rig(self, job: Job, sid: str | None, args: dict) -> dict:
+        # The real report's shape (Backend._rig), the way _sim_preview's
+        # is, so the smoke report judge reads a practice run as it reads
+        # a real one (issue #1642): practice starts no riggers — and
+        # never reads the machine's host file — so the probe is blocked
+        # on no facts, and a practice store keeps no body at the path
+        # the rig bridge reads, so the build leg names that state, in
+        # the real handler's own words.
         self._step(job, "Looking for the riggers", 40)
         self._step(job, "Riggers were not started", 80)
-        return {"ok": True, "simulated": True, "summary": "not-run"}
+        build: dict = {"status": "no subject",
+                       "reason": "rigging builds one subject's body — pick a subject to rig"}
+        if sid:
+            build = {"status": "no body",
+                     "reason": f"no kept 3D body for {sid} yet — nothing to rig. "
+                               "Build the 3D body first (the body step keeps it); "
+                               "the posed blend animate renders from is rigged from it."}
+        return {"ok": True, "status": "blocked",
+                "reason": "the riggers were not started in practice mode",
+                "mia": False, "skin": False, "bones": False, "build": build,
+                "blend": None, "added": [], "simulated": True}
 
     def _sim_cutout(self, job: Job, sid: str, args: dict) -> dict:
         from depthdriver.drivers.cutout import parse_parts, slug
@@ -659,22 +660,26 @@ class SimBackend(Backend):
         return {"ok": True, "added": self.register(sid, [frame], job), "simulated": True,
                 "guide": str(guide), "verify": result, "next": result["next"]}
 
+    def _sim_one_still(self, job: Job, sid: str, msg: str, tag: str) -> dict:
+        """One fake picture, registered — the result the still-only
+        practice actions share (pixel, palette snap, normal map, …):
+        a stage line, the picture, nothing else claimed."""
+        self._step(job, msg, 50)
+        return {"ok": True, "added": self.register(sid, [self._still(job, sid, "front", f"{job.step}-{tag}")], job), "simulated": True}
+
     def _sim_pixel(self, job: Job, sid: str, args: dict) -> dict:
         size = int(self.game.export.get("canvas_px") or 128)
-        self._step(job, f"Shrink to {size} and keep the palette", 50)
-        return {"ok": True, "added": self.register(sid, [self._still(job, sid, "front", f"{job.step}-pixel")], job), "simulated": True}
+        return self._sim_one_still(job, sid, f"Shrink to {size} and keep the palette", "pixel")
 
     def _sim_palette_snap(self, job: Job, sid: str, args: dict) -> dict:
         doc = self._load(sid) if sid else None
         spec = (self.game.style_for(doc["type"], pack=self.active_pack()).get("palette") if doc else None) or None
         if not spec:
             raise ApiError(400, "no palette to snap to — set one in the style lock first")
-        self._step(job, "Snap to the palette", 50)
-        return {"ok": True, "added": self.register(sid, [self._still(job, sid, "front", f"{job.step}-snap")], job), "simulated": True}
+        return self._sim_one_still(job, sid, "Snap to the palette", "snap")
 
     def _sim_normal_map(self, job: Job, sid: str, args: dict) -> dict:
-        self._step(job, "Make the normal map", 50)
-        return {"ok": True, "added": self.register(sid, [self._still(job, sid, "front", f"{job.step}-normal")], job), "simulated": True}
+        return self._sim_one_still(job, sid, "Make the normal map", "normal")
 
     def _sim_material_maps(self, job: Job, sid: str, args: dict) -> dict:
         self._step(job, "Make the material maps", 50)
@@ -684,24 +689,19 @@ class SimBackend(Backend):
         return {"ok": True, "added": added, "simulated": True}
 
     def _sim_unfake(self, job: Job, sid: str, args: dict) -> dict:
-        self._step(job, "Recover the real pixel grid", 50)
-        return {"ok": True, "added": self.register(sid, [self._still(job, sid, "front", f"{job.step}-unfake")], job), "simulated": True}
+        return self._sim_one_still(job, sid, "Recover the real pixel grid", "unfake")
 
     def _sim_majority_vote(self, job: Job, sid: str, args: dict) -> dict:
-        self._step(job, "Downscale by majority vote", 50)
-        return {"ok": True, "added": self.register(sid, [self._still(job, sid, "front", f"{job.step}-majority")], job), "simulated": True}
+        return self._sim_one_still(job, sid, "Downscale by majority vote", "majority")
 
     def _sim_lone_cleanup(self, job: Job, sid: str, args: dict) -> dict:
-        self._step(job, "Clean lone pixels", 50)
-        return {"ok": True, "added": self.register(sid, [self._still(job, sid, "front", f"{job.step}-lone")], job), "simulated": True}
+        return self._sim_one_still(job, sid, "Clean lone pixels", "lone")
 
     def _sim_outline(self, job: Job, sid: str, args: dict) -> dict:
-        self._step(job, "Add the derived outline", 50)
-        return {"ok": True, "added": self.register(sid, [self._still(job, sid, "front", f"{job.step}-outline")], job), "simulated": True}
+        return self._sim_one_still(job, sid, "Add the derived outline", "outline")
 
     def _sim_shade_steps(self, job: Job, sid: str, args: dict) -> dict:
-        self._step(job, "Make the shade steps", 50)
-        return {"ok": True, "added": self.register(sid, [self._still(job, sid, "front", f"{job.step}-shades")], job), "simulated": True}
+        return self._sim_one_still(job, sid, "Make the shade steps", "shades")
 
     def _sim_ingest(self, job: Job, sid: str, args: dict) -> dict:
         """Practice ingest: the slicing and registering are the real ones (they
