@@ -93,15 +93,6 @@ export function markRow({ scope, key, title, sub, about, onChange }) {
     markChip(cur.state));
 }
 
-// A mark chip that is also the way in: tapping it opens the same mark sheet as
-// everywhere else, so a chip is never a dead label. Used where a full markRow
-// does not fit (the model picker's rows).
-export function markChipButton({ scope, key, title, about, onChange }) {
-  const cur = markOf(scope, key);
-  return h("button", { class: "chip mark-" + cur.state, "aria-label": `Mark for ${title}: ${MARK[cur.state]}. Tap to change.`,
-    onclick: (ev) => { ev.stopPropagation(); markSheet({ scope, key, title, about, onChange }); } }, MARK[cur.state]);
-}
-
 // Notes on a step (no mark: steps hold notes only).
 export function stepNotes(key, onChange) {
   const box = noteBox("A note about this step, for whoever builds it next");

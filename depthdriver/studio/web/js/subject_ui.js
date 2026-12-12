@@ -3,7 +3,7 @@
 import { fileUrl, get, post } from "./api.js";
 import * as jobs from "./jobs.js";
 import { app, go } from "./state.js";
-import { basename, choose, closeSheet, h, holdable, openSheet, showError, toast } from "./ui.js";
+import { choose, closeSheet, h, holdable, openSheet, showError, toast } from "./ui.js";
 import { badge, stateWord } from "./states.js";
 
 export const STATUS = { not_started: stateWord("not_started"), in_progress: stateWord("in_progress"), needs_ok: stateWord("needs_ok"), done: stateWord("done"), bypassed: "Switched off" };
@@ -160,8 +160,6 @@ export function details(summary, ...kids) {
 export function techRows(rows) {
   return h("dl", { class: "kv small" }, rows.filter(Boolean).map(([k, v]) => [h("dt", {}, k), h("dd", { class: "mono" }, typeof v === "object" ? JSON.stringify(v) : String(v))]));
 }
-
-export const pictureName = (still) => basename(still.path);
 
 // A subject's face: its latest approved picture, else the latest one waiting,
 // else the latest picture of any state. Stills arrive newest first.
