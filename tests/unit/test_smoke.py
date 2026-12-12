@@ -6663,6 +6663,7 @@ class WatchTests(unittest.TestCase):
         kw.setdefault("idle_seconds", 10)
         kw.setdefault("poll_seconds", 5)
         kw.setdefault("recheck_seconds", 10)
+        kw.setdefault("remote_stamp", None)
         watcher = watch_mod.Watcher(self.fake, clock=self.clock, sleep=self.clock.sleep,
                                     progress=self._progress, ledger_file=self.ledger_file,
                                     scratch_base=self.base / "run", **kw)
@@ -8719,7 +8720,8 @@ Explanation:
         watcher = watch_mod.Watcher(self.fake, ledger_file=self.ledger_file,
                                     scratch_base=self.base / "watchrun",
                                     progress=lambda s: None,
-                                    review_ask=lambda p, t: self.ALL_YES)
+                                    review_ask=lambda p, t: self.ALL_YES,
+                                    remote_stamp=None)
         self.assertIn(case.id, [c.id for c in watcher.review_owed_cases()])
         self.assertTrue(watcher._run_one_review(case))
         entry = ledger_mod.load(self.ledger_file)["cases"][case.id]
@@ -8729,7 +8731,8 @@ Explanation:
         broken = watch_mod.Watcher(self.fake, ledger_file=self.ledger_file,
                                    scratch_base=self.base / "watchrun2",
                                    progress=lambda s: None,
-                                   review_ask=lambda p, t: (_ for _ in ()).throw(RuntimeError("no review workflow")))
+                                   review_ask=lambda p, t: (_ for _ in ()).throw(RuntimeError("no review workflow")),
+                                   remote_stamp=None)
         self.assertFalse(broken._run_one_review(case))
         self.assertIn(case.id, broken.session_review_failed)
         self.assertNotIn(case.id, [c.id for c in broken.review_owed_cases()])
@@ -8751,7 +8754,8 @@ Explanation:
         watcher = watch_mod.Watcher(self.fake, ledger_file=self.ledger_file,
                                     scratch_base=self.base / "watchrun809",
                                     progress=print,
-                                    review_ask=lambda p, t: reply)
+                                    review_ask=lambda p, t: reply,
+                                    remote_stamp=None)
         raw = io.BytesIO()
         console = io.TextIOWrapper(raw, encoding="cp1252")
         with mock.patch.object(sys, "stdout", console):
