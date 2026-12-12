@@ -99,6 +99,25 @@ class Registry(unittest.TestCase):
                          ["workflows/edit/a-workflow.json"])
 
 
+class DeletedByOneSide(unittest.TestCase):
+    def test_modify_delete_shapes_refuse(self):
+        # Base plus exactly one side: one branch deleted a file the
+        # other changed — whether it should exist is a person's call.
+        self.assertTrue(resolve_generated.deleted_by_one_side({1, 2}))
+        self.assertTrue(resolve_generated.deleted_by_one_side({1, 3}))
+
+    def test_regeneration_shapes_do_not_refuse(self):
+        # {1}: both sides deleted it, or renamed it away — the studio
+        # bundle's hashed assets when both sides rebuilt (issue #1209).
+        self.assertFalse(resolve_generated.deleted_by_one_side({1}))
+        # {2} / {3}: one side's new output under a new (hashed) name.
+        self.assertFalse(resolve_generated.deleted_by_one_side({2}))
+        self.assertFalse(resolve_generated.deleted_by_one_side({3}))
+        # Plain both-sides-changed and add/add were never refusals.
+        self.assertFalse(resolve_generated.deleted_by_one_side({1, 2, 3}))
+        self.assertFalse(resolve_generated.deleted_by_one_side({2, 3}))
+
+
 class TableSplice(unittest.TestCase):
     def conflicted(self, table_hunk=True):
         lines = ["# The dd commands", "", "Prose before the table."]
