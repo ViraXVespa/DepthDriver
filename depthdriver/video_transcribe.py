@@ -84,9 +84,10 @@ class CommandTranscriber:
 
 def _split_command(cmd: str) -> list[str]:
     """The template as an argv list. POSIX splitting eats the backslashes
-    out of Windows paths (C:\\Users\\… comes back C:Users…), which is one
-    reason the live route never ran on the laptop: there, split without
-    POSIX rules and take one layer of quoting off each token instead."""
+    out of Windows paths (a drive-letter path comes back with every
+    backslash gone), which is one reason the live route never ran on the
+    laptop: there, split without POSIX rules and take one layer of
+    quoting off each token instead."""
     if os.name != "nt":
         return shlex.split(cmd)
     parts = []
