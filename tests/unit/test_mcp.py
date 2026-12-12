@@ -539,6 +539,30 @@ class McpCase(unittest.TestCase):
                     ("steps_filled", "steps_gap", "steps_blocked"))
         self.assertEqual(total, len(needs["steps"]))
 
+    def test_art_needs_names_refs_stale_after_a_design_change(self):
+        """Issue #1100: after the design prose moves, art_needs tells the
+        filled slots apart from the stale ones — a stale slot is a
+        picture need carrying the change's stamp, where before the
+        change the same slot read as plainly filled."""
+        self.call("refs_add", {"type": "hero", "id": "hero", "file": str(self.pic),
+                               "family": "identity", "slot": "front"}, write=True)
+        needs = self.call("art_needs", {"type": "hero", "id": "hero"})
+        identity = next(f for f in needs["refs"]["families"] if f["id"] == "identity")
+        front = next(s for s in identity["slots"] if s["id"] == "front")
+        self.assertEqual((front["state"], front["needs_kind"]), ("filled", None))
+        self.assertNotIn("stale", front)
+        self.assertEqual(needs["counts"]["ref_slots_stale"], 0)
+        self.call("set", {"type": "hero", "id": "hero", "path": "lore.description",
+                          "value": "Now she wears a pinned badge."}, write=True)
+        needs = self.call("art_needs", {"type": "hero", "id": "hero"})
+        identity = next(f for f in needs["refs"]["families"] if f["id"] == "identity")
+        front = next(s for s in identity["slots"] if s["id"] == "front")
+        self.assertEqual(front["state"], "filled")
+        self.assertEqual(front["needs_kind"], "picture")
+        self.assertEqual(len(front["stale"]), 1)
+        self.assertTrue(front["stale"][0]["since"])
+        self.assertEqual(needs["counts"]["ref_slots_stale"], 1)
+
     def test_art_needs_unknown_subject_is_a_plain_error(self):
         got = self.call("art_needs", {"type": "hero", "id": "nobody"})
         self.assertTrue(got.get("isError"))

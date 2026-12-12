@@ -18,10 +18,6 @@ from .imgio import hex_of, parse_box, parse_color, parse_point, parse_size
 OUT_DIR = "dd-img-out"
 
 
-class Fail(Exception):
-    """A check failed; the result is still printed. Exit code 1."""
-
-
 def _out(args, src, tool: str, suffix: str = ".png") -> Path:
     if getattr(args, "out", None):
         return Path(args.out)
@@ -277,7 +273,7 @@ def t_rewrite(a):
     try:
         grid, report = rewrite.apply_brick(rewrite.grid_from_picture(im), a.brick, seed=a.seed)
     except ValueError as exc:
-        raise Fail(str(exc)) from None
+        return {"fail": True, "message": str(exc)}
     out = rewrite.grid_to_picture(grid, cell=a.cell)
     return {**report, "grid": grid, "outputs": [_save(out, _out(a, a.image, "rewrite"))]}
 
@@ -289,7 +285,7 @@ def t_marching(a):
     try:
         grid = marching.dress(points)
     except ValueError as exc:
-        raise Fail(str(exc)) from None
+        return {"fail": True, "message": str(exc)}
     first, second = _material(a.first) or (90, 120, 80), _material(a.second) or (140, 105, 60)
     from . import wfc
     outs = [_save(wfc.render_layout("wang-corner-16", grid, a.size, first, second, a.feather),
