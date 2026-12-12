@@ -1,0 +1,14 @@
+{
+  "issues": [
+    "#1230"
+  ],
+  "note": "The fingerprint action:variant carried until the card judge\nlearned to read each region's colour as a number beside the\nword (issue #1230). The card judge reaches that read.\nEntries the laptop recorded under this read stale and are\nowed one re-run under the judge as it now stands.",
+  "pin": "PRE_1230_ACTION_FINGERPRINTS",
+  "seq": 35,
+  "supersedes": {
+    "action:variant": "6d9a1e1e906770f8"
+  },
+  "values": {
+    "action:variant": "e5f2c7930c9cc961"
+  }
+}

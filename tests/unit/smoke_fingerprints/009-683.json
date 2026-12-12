@@ -1,0 +1,17 @@
+{
+  "issues": [
+    "#683"
+  ],
+  "migration_note": "Values as migrated (issue #1239): this move's branch-only values were never kept \u2014 when move 10 (#628) landed on the same two recipe files, tile and wang were pinned as the one merged derivation, so this record carries that merged value, exactly as the baseline's own comment recorded it.",
+  "note": "The fingerprints action:tile and action:wang carried until\nthe #683 fix rewrote the biome art step's fill recipe (a\nseamless texture with a named surface in place of \"one\nseamless material\"): entries the laptop recorded under these\nread stale under the new derivation and are owed the re-runs\nthat prove the fix.",
+  "pin": "PRE_683_ACTION_FINGERPRINTS",
+  "seq": 9,
+  "supersedes": {
+    "action:tile": "7aabcf1aafaa7457",
+    "action:wang": "d1102014447b2f79"
+  },
+  "values": {
+    "action:tile": "d99a3a1087a9c4f6",
+    "action:wang": "889d5c9175ca41ef"
+  }
+}

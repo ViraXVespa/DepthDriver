@@ -1,0 +1,13 @@
+{
+  "issues": [
+    "#611"
+  ],
+  "note": "The fingerprint workflow:frames-2d carried until the #611 fix\ngave its strip prompt a source of colour (a bright red tunic\nand blue trousers, warm vivid colours): an entry the laptop\nrecorded under it (the grayscale strip, saturation 0.0106\nagainst the 0.05 floor) reads stale under the new derivation\nand is owed the re-run that proves the fix.",
+  "pin": "PRE_611_WORKFLOW_FINGERPRINTS",
+  "seq": 8,
+  "supersedes": {
+    "workflow:frames-2d": "7a2b3e3402f56f95"
+  },
+  "values": {},
+  "values_unrecorded": true
+}

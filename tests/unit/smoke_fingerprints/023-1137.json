@@ -1,0 +1,14 @@
+{
+  "issues": [
+    "#1137"
+  ],
+  "note": "The fingerprint action:flatanim carried until the #1137\nfigure-masked aggregate changed the strip judge's code\n(imaging/animqa gained the figure-masked mode and the\nscene-shaped refusal; the judge does not ask for masks\nand its frames are lone figures, so its verdicts are\nunchanged): an entry the laptop recorded under this\nreads stale under the new derivation and is owed one\nre-run under the judge as it now stands (see the class\ndocstring). No other baseline case is read by the strip\njudge, so no other value is kept here. The value kept\nhere is the one the case carried immediately before this\nmove in landing order \u2014 the post-#1141 value; as drafted\nthis dict held df48672dc01afd3e, the value from before\nthe #1141 move landed first, and that value stays pinned\nbelow as PRE_1141_ACTION_FINGERPRINTS, so no read in the\nchain is lost.",
+  "pin": "PRE_1137_ACTION_FINGERPRINTS",
+  "seq": 23,
+  "supersedes": {
+    "action:flatanim": "1780a608e1be3732"
+  },
+  "values": {
+    "action:flatanim": "fb0ebdb822eb4ae5"
+  }
+}

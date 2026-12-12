@@ -1,0 +1,16 @@
+{
+  "issues": [
+    "#1371"
+  ],
+  "note": "The fingerprints action:body and action:smooth carried until\nthe #1371 mesh check refused a triangle-less mesh: entries\nrecorded under one of these read stale under the new derivation\nand are owed one re-run under the check as it now stands (see\nthe class docstring).",
+  "pin": "PRE_1371_ACTION_FINGERPRINTS",
+  "seq": 33,
+  "supersedes": {
+    "action:body": "7eb41aaa07f53731",
+    "action:smooth": "8a33696ca001e682"
+  },
+  "values": {
+    "action:body": "9b96181c90a9a429",
+    "action:smooth": "ebf4bdd47babc1d2"
+  }
+}

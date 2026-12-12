@@ -1,0 +1,22 @@
+{
+  "issues": [
+    "#724"
+  ],
+  "note": "The fingerprints the five body-family action cases carried\nuntil the #724 fix made the starter's declarations\nshape-neutral: the character type file these cases run through\ngained `full` as a portrait crop and lost the clips field's\nwalk requirement. Entries the laptop recorded under one of\nthese read stale under the new derivation and are owed one\nre-run under the new template (see the class docstring).",
+  "pin": "PRE_724_ACTION_FINGERPRINTS",
+  "seq": 13,
+  "supersedes": {
+    "action:body": "35f4ab3b2f330d6b",
+    "action:cutout": "9e6f4fbe3619498d",
+    "action:i2v": "c690eceb4d385931",
+    "action:proportion": "7677cba0571d5869",
+    "action:smooth": "6e0ccb02c1b17af1"
+  },
+  "values": {
+    "action:body": "53af09781569f767",
+    "action:cutout": "91278b32d7336349",
+    "action:i2v": "6e46582fdbeb7f7d",
+    "action:proportion": "05841df07e3df2cf",
+    "action:smooth": "a8a11c2713024a9a"
+  }
+}
