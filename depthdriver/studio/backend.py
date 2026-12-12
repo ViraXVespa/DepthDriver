@@ -4703,6 +4703,7 @@ class Backend:
         unkept = None if kept else self._unkept_mesh(report)
         job.emit("log", f"edit: drew {edited.name}; refine {'kept ' + report['glb'] if kept else 'did not pass'}")
         return {"ok": kept is not None, "still": self.rel(edited), "glb": self.rel(kept) if kept else None,
+                "source": self.rel(source),
                 "failed_glb": self.rel(unkept) if unkept else None,
                 "text": text, "reason": "" if kept else str(last.get("reason") or last.get("error") or ""),
                 "added": self.register(subject_id, made, job)}
