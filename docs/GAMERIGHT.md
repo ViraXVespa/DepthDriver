@@ -494,9 +494,10 @@ baseline: wrote 26 standing over-budget doc(s) to design/docs-baseline.json
 RESULT PASS files=77 over=26 limit=8000 tiers="['door', 'spec']" over_by_tier="{'spec': 8, 'door': 3, 'default': 15}" baseline=design/docs-baseline.json baselined=26
 
 $ gameright prove prove --root . --range origin/main...HEAD
+prove: 7 changed path(s) in the range origin/main...HEAD, 2 check(s) selected
 check load-graph: PASS
 check docs-size: PASS
-RESULT PASS (the umbrella's verdict over this change; the full line stands in the PR record)
+RESULT PASS changed=7 checks=2 failed=0 ruleset=design/prove_rules.yaml failed_classes=[]
 ```
 
 Enforcement, probed on the landing tree before the PR opened,
