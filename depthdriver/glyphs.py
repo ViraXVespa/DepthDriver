@@ -25,6 +25,7 @@ lack a button.
 from __future__ import annotations
 
 import re
+from functools import lru_cache
 from pathlib import Path
 
 from depthdriver import shared, yamlio
@@ -293,7 +294,12 @@ def _rgba(value: str) -> tuple[int, int, int, int]:
     return (int(value[1:3], 16), int(value[3:5], 16), int(value[5:7], 16), 255)
 
 
+@lru_cache(maxsize=None)
 def _font(size_px: int, bold: bool):
+    """A DejaVu face at one size, loaded once per (size, bold): the contact
+    sheet's shrink-to-fit loop asks per step per cell, and reloading the
+    font file each time cost ~600 loads for one 60-glyph sheet. Fonts are
+    only ever read (measured and drawn with), never mutated."""
     from PIL import ImageFont
 
     names = (["DejaVuSans-Bold.ttf"] if bold else ["DejaVuSans.ttf"])

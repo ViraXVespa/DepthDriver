@@ -13,11 +13,11 @@
   },
   {
     "path": "depthdriver/catalog/scenarios.py",
-    "bytes": 29223
+    "bytes": 29596
   },
   {
     "path": "depthdriver/cli/main.py",
-    "bytes": 44583
+    "bytes": 46596
   },
   {
     "path": "depthdriver/clip/cli.py",
@@ -45,15 +45,15 @@
   },
   {
     "path": "depthdriver/core/backends.py",
-    "bytes": 24974
+    "bytes": 25841
   },
   {
     "path": "depthdriver/core/buildlist.py",
-    "bytes": 16552
+    "bytes": 17208
   },
   {
     "path": "depthdriver/core/chain.py",
-    "bytes": 25534
+    "bytes": 26280
   },
   {
     "path": "depthdriver/core/flow.py",
@@ -129,7 +129,7 @@
   },
   {
     "path": "depthdriver/glyphs.py",
-    "bytes": 25236
+    "bytes": 25580
   },
   {
     "path": "depthdriver/godot/trial.py",
