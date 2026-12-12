@@ -8,10 +8,28 @@ from __future__ import annotations
 
 import math
 
-# The pose_spec figure's full height: pose.py's mannequin parts run from the feet's bottom (foot part
-# centre z 0.05, half-height 0.05) to the head's top (centre z 1.50, half-height 0.18) — 0.0 to 1.68.
-# The skeleton scales to the mesh by this height so rigging never re-proportions an approved body.
+# Fallback when a spec carries no figure_height. The live value is the span of
+# drivers/animate.py pose_spec's part boxes (feet bottom to head top, 0.0 to
+# 1.68 today). pose_spec records that span; this constant must stay equal to
+# it, which the rig-math test pins. The skeleton scales to the mesh by this
+# height so rigging never re-proportions an approved body.
 FIGURE_HEIGHT = 1.68
+
+
+def figure_span(parts: list[dict]) -> float:
+    """The figure's full height from its part boxes: highest top minus lowest bottom.
+
+    A part's box is `at` (centre) and `size` (full extents). pose_spec's
+    parts are the geometry; the height the skeleton is fitted by is this
+    span, not a second copy of the numbers."""
+    if not parts:
+        raise ValueError("a figure with no parts has no height")
+    bottom = min(float(part["at"][2]) - float(part["size"][2]) / 2.0 for part in parts)
+    top = max(float(part["at"][2]) + float(part["size"][2]) / 2.0 for part in parts)
+    height = top - bottom
+    if height <= 0:
+        raise ValueError("a figure's parts have no height")
+    return height
 
 # The lit clay (issue #486, Variant A): colour and roughness live here, the one source both Blender
 # scripts read. capture.py replaces every mesh's materials with this clay before it renders, so its
@@ -163,6 +181,6 @@ def motion_verdict(stats: dict, mesh_height: float) -> dict:
     return {"ok": True, "reason": ""}
 
 
-__all__ = ["FIGURE_HEIGHT", "WEIGHT_EPS", "MAX_DISP_FLOOR", "MOVED_FRACTION_FLOOR", "MOVED_EPS",
+__all__ = ["FIGURE_HEIGHT", "figure_span", "WEIGHT_EPS", "MAX_DISP_FLOOR", "MOVED_FRACTION_FLOOR", "MOVED_EPS",
            "fit_transform", "fit_point", "fit_skeleton", "segment_distance", "proximity_weights",
            "coverage", "motion_stats", "motion_verdict"]

@@ -63,6 +63,21 @@ class Fit(unittest.TestCase):
         # The figure's top lands on the mesh's top.
         self.assertAlmostEqual(R.fit_point((0.0, 0.0, R.FIGURE_HEIGHT), fit)[2], 0.99)
 
+    def test_figure_height_is_the_pose_spec_span(self):
+        # The skeleton is fitted by pose_spec's part boxes. FIGURE_HEIGHT is
+        # only the fallback, and it has to stay the same span (issue #1382).
+        from depthdriver.drivers.animate import pose_spec
+
+        spec = pose_spec("hero", "hero.blend", {
+            "camera": {"ortho_scale": 3.2, "location": [0.0, -8.0, 1.2], "euler_x": 1.4},
+        })
+        span = R.figure_span(spec["parts"])
+        self.assertAlmostEqual(span, 1.68)
+        self.assertAlmostEqual(spec["figure_height"], span)
+        self.assertAlmostEqual(R.FIGURE_HEIGHT, span)
+        with self.assertRaises(ValueError):
+            R.figure_span([])
+
     def test_fit_skeleton_keeps_names_and_parents(self):
         rows = [{"name": "thigh.L", "head": [0.12, 0.0, 0.85], "tail": [0.12, 0.0, 0.45], "parent": ""},
                 {"name": "shin.L", "head": [0.12, 0.0, 0.45], "tail": [0.12, 0.0, 0.08], "parent": "thigh.L"}]
