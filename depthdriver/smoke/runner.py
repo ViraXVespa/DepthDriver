@@ -673,9 +673,19 @@ def _action_verdict(case, studio: _Studio, result: dict,
                 "problems": [f"the action reported not-ok: {result.get('reason') or 'no reason given'}"],
                 "notProven": []}, []
     if case.judge == "check":
-        # A check action (proportion): the handler's ok above is the gate;
-        # the verdict records the measurements it made.
-        return verdicts.judge_check(result), []
+        # A check action (proportion): the handler's ok above is the
+        # first gate; the judge then measures the seeded picture itself,
+        # against the gates the case declares in its data, and holds the
+        # report to its own reading (issue #1073).
+        source = seeded.get("image")
+        if source is None:
+            return {"verdict": "fail", "measurements": {},
+                    "problems": ["the case fed no picture for the check to be "
+                                 "measured against"], "notProven": []}, []
+        from depthdriver.drivers import proportion
+
+        gates = proportion.gates_for(case.run.get("data") or {})
+        return verdicts.judge_check(result, image=source, gates=gates), []
     if case.judge == "correct":
         out = result.get("out")
         if not out:
@@ -791,10 +801,29 @@ def _action_verdict(case, studio: _Studio, result: dict,
                                       f"the input plants exactly {expect.get('cleaned')} strays")
         return judged, kept
     if case.judge == "outline":
-        return verdicts.judge_outline(source, first, outline_hex=str(result.get("outline") or ""),
-                                      pixels=int(result.get("pixels") or 0)), kept
+        # The expectation is the case's — the guide fixture's derived
+        # colour and ring, declared in the case's expect — never the
+        # run's own reported facts (issue #1073).
+        return verdicts.judge_outline(source, first,
+                                      outline_hex=str(expect.get("outline") or ""),
+                                      pixels=int(expect.get("pixels") or 0)), kept
     if case.judge == "shades":
-        return verdicts.judge_shades(source, first, shades=result.get("shades") or {}), kept
+        # The judge repaints the input by the case's expected step
+        # table; the run's reported table is then checked against the
+        # case's too — a table that names different steps than the case
+        # declares is a finding even beside a right picture, the way
+        # the lone branch holds the reported cleaned count to the
+        # case's planted count (issue #1073).
+        judged = verdicts.judge_shades(source, first, steps=expect.get("steps") or {})
+        reported = {str(k): (v or {}).get("lighter")
+                    for k, v in (result.get("shades") or {}).items()}
+        expected_steps = {str(k): v for k, v in (expect.get("steps") or {}).items()}
+        if reported != expected_steps:
+            judged["verdict"] = "fail"
+            judged["problems"].append("the run's reported step table is not the case's "
+                                      "expected one — the steps a run reports are the "
+                                      "steps the case declared, read off the fixture")
+        return judged, kept
     if case.judge == "normal":
         return verdicts.judge_normal(source, first), kept
     if case.judge == "material":

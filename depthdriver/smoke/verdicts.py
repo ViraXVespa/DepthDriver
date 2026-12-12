@@ -1307,11 +1307,19 @@ def judge_lone(before: Path, after: Path, *, planted: list, spared: tuple) -> di
 
 
 def judge_outline(before: Path, after: Path, *, outline_hex: str, pixels: int) -> dict:
-    """A derived outline: the ring the run reports is present in the
-    output in the derived colour, and the body's own dominant colour is
-    untouched — the ring goes outside the body, so no body pixel is lost.
-    (No picture floors: the guide the case feeds is a gray figure, so the
-    output is legitimately near-grayscale.)"""
+    """A derived outline: the output is the input with exactly the ring
+    its own silhouette makes — the clear pixels 4-adjacent to the body —
+    repainted in the derived colour, and every other pixel untouched.
+    The colour and the ring count the output is held to are the case's
+    expectation, derived from the fixture it feeds (see
+    cases._action_expect), never the run's own report: a run that
+    derives a different colour or ring and reports it honestly fails
+    here, where the old judge — which read the expectation off the
+    run's result — passed it (issue #1073). The ring geometry is
+    recomputed from the input in this judge, as plain adjacency over
+    the alpha channel; nothing of the derivation is reused but numpy.
+    (No picture floors: the guide the case feeds is a gray figure, so
+    the output is legitimately near-grayscale.)"""
     try:
         with Image.open(before) as im:
             barr = np.asarray(im.convert("RGBA"))
@@ -1326,55 +1334,114 @@ def judge_outline(before: Path, after: Path, *, outline_hex: str, pixels: int) -
                     OUTLINE_NOT_PROVEN)
     hexs = str(outline_hex).lstrip("#")
     colour = tuple(int(hexs[i:i + 2], 16) for i in (0, 2, 4))
-    ring = int((np.all(aarr[..., :3] == colour, axis=-1) & (aarr[..., 3] >= 128)).sum())
-    body = barr[barr[..., 3] >= 128][:, :3]
-    colours, counts = np.unique(body, axis=0, return_counts=True)
-    dominant = colours[counts.argmax()]
-    kept = int((np.all(aarr[..., :3] == dominant, axis=-1) & (aarr[..., 3] >= 128)).sum())
-    measurements.update({"outline_pixels": ring, "outline_colour": outline_hex})
+    opaque = barr[..., 3] >= 128
+    near = np.zeros(opaque.shape, dtype=bool)
+    near[1:, :] |= opaque[:-1, :]
+    near[:-1, :] |= opaque[1:, :]
+    near[:, 1:] |= opaque[:, :-1]
+    near[:, :-1] |= opaque[:, 1:]
+    ring = near & ~opaque
+    measurements.update({"outline_pixels": int(ring.sum()), "outline_colour": outline_hex})
     problems = []
-    if ring != int(pixels):
-        problems.append(f"the run reports {pixels} outline pixels but the output "
-                        f"holds {ring} in the outline colour")
-    if kept != int(counts.max()):
-        problems.append("the body's dominant colour lost pixels — the outline "
-                        "must ring the body, not repaint it")
+    if not ring.any():
+        problems.append("the input has no clear ring around its body for an outline to occupy — "
+                        "the case's fixture is not the picture this judge was written for")
+        return _out("fail", measurements, problems, OUTLINE_NOT_PROVEN)
+    if int(ring.sum()) != int(pixels):
+        problems.append(f"the case expects a ring of {pixels} pixels but this input's silhouette "
+                        f"makes {int(ring.sum())} — the case's expectation and its fixture disagree")
+    expected = barr.copy()
+    expected[ring] = (*colour, 255)
+    wrong = np.any(aarr != expected, axis=-1)
+    if wrong.any():
+        on_ring = int((wrong & ring).sum())
+        on_body = int((wrong & opaque).sum())
+        elsewhere = int(wrong.sum()) - on_ring - on_body
+        parts = []
+        if on_ring:
+            parts.append(f"{on_ring} ring pixels are not the derived colour {outline_hex}")
+        if on_body:
+            parts.append(f"{on_body} body pixels changed — the outline must ring the body, "
+                         "not repaint it")
+        if elsewhere:
+            parts.append(f"{elsewhere} clear pixels outside the ring changed")
+        problems.append("the output is not the expected outline: " + "; ".join(parts))
     return _out("fail" if problems else "pass", measurements, problems, OUTLINE_NOT_PROVEN)
 
 
-def judge_shades(before: Path, after: Path, *, shades: dict) -> dict:
-    """A shade-steps repaint: a step is recorded for every colour the
-    picture uses, every output colour is one of those steps (never an
-    invented colour), and the darkest colour stepped up — it is gone."""
+def judge_shades(before: Path, after: Path, *, steps: dict) -> dict:
+    """A shade-steps repaint: the output is the input repainted by the
+    case's expected step table — every colour the picture uses moved to
+    the lighter step the case declares for it (see cases._action_expect,
+    derived from the fixture), pixel for pixel, alpha untouched. The
+    run's own reported table is never consulted: a repaint that merges
+    two colours into one step differs from the expected repaint exactly
+    where the merger happened, however honestly the run reports it. The
+    old judge read its expectations off the run's result and so could
+    not see a merger at all — the six-band ramp that came back as four
+    visible bands machine-passed (VL-miss ledger entry 31, issue
+    #1073)."""
     result = judge_picture(after, declared=SHADES_NOT_PROVEN)
     if result["verdict"] == "fail":
         return result
-    _bs, bcols, _be = _colours(before)
-    _as, acols, _ae = _colours(after)
+    try:
+        with Image.open(before) as im:
+            barr = np.asarray(im.convert("RGBA"))
+        with Image.open(after) as im:
+            aarr = np.asarray(im.convert("RGBA"))
+    except (OSError, ValueError) as exc:
+        result["verdict"] = "fail"
+        result["problems"].append(f"the pictures are not both readable ({exc})")
+        return result
+    if aarr.shape != barr.shape:
+        result["verdict"] = "fail"
+        result["problems"].append("the repaint changed size — a step repaint repaints "
+                                  "pixels, it does not resize")
+        return result
 
     def unhex(word: str) -> tuple:
-        word = word.lstrip("#")
+        word = str(word).lstrip("#")
         return tuple(int(word[i:i + 2], 16) for i in (0, 2, 4))
 
-    steps = {unhex(pair["lighter"]) for pair in shades.values()}
-    result["measurements"].update({"colours": len(shades)})
-    if len(shades) != len(bcols):
+    def hexof(rgb) -> str:
+        return f"#{rgb[0]:02X}{rgb[1]:02X}{rgb[2]:02X}"
+
+    table = {unhex(src): unhex(dst) for src, dst in steps.items()}
+    opaque = barr[..., 3] >= 128
+    colours, inverse = np.unique(barr[opaque][:, :3], axis=0, return_inverse=True)
+    result["measurements"].update({"colours": len(colours)})
+    missing = [tuple(int(v) for v in c) for c in colours
+               if tuple(int(v) for v in c) not in table]
+    if missing:
         result["verdict"] = "fail"
-        result["problems"].append(f"steps were recorded for {len(shades)} colours but the "
-                                  f"picture uses {len(bcols)}")
-    invented = acols - steps
-    if invented:
+        result["problems"].append(f"the case's step table names no step for "
+                                  f"{[hexof(c) for c in missing[:3]]} — the case's "
+                                  "expectation and its fixture disagree")
+        return result
+    expected = barr.copy()
+    repainted = np.array([table[tuple(int(v) for v in c)] for c in colours],
+                         dtype=np.uint8)
+    expected[opaque] = np.concatenate(
+        [repainted[inverse], barr[opaque][:, 3:4]], axis=1)
+    wrong = np.any(aarr != expected, axis=-1)
+    if wrong.any():
+        # Name the mergers and the strays separately: a colour the
+        # repaint should have produced two of is a merger; anything
+        # else is a pixel off the expected repaint.
+        _as, acols, _ae = _colours(after)
+        merged = sorted({hexof(c) for c in colours
+                         if table[tuple(int(v) for v in c)] != tuple(int(v) for v in c)
+                         and tuple(int(v) for v in c) not in acols})
         result["verdict"] = "fail"
-        result["problems"].append(f"the output uses colours that are no colour's lighter step "
-                                  f"({sorted(invented)[:3]}…) — a step repaint cannot invent a colour")
-    if bcols:
-        darkest = min(bcols, key=lambda c: 0.30 * c[0] + 0.59 * c[1] + 0.11 * c[2])
-        entry = shades.get(f"#{darkest[0]:02X}{darkest[1]:02X}{darkest[2]:02X}") or {}
-        lighter = entry.get("lighter")
-        if darkest in acols and lighter and unhex(lighter) != darkest:
-            result["verdict"] = "fail"
-            result["problems"].append("the darkest colour is still there — its lighter step "
-                                      "is another colour, so the repaint did not happen")
+        if merged:
+            result["problems"].append(
+                f"the repaint merged {merged} into their neighbours' steps — "
+                f"{int(wrong.sum())} pixels differ from the expected repaint, and a "
+                "colour the picture uses is gone")
+        else:
+            result["problems"].append(
+                f"the output differs from the expected repaint in {int(wrong.sum())} "
+                "pixels — each colour must move to its own declared step, no other")
     return result
 
 
@@ -1615,13 +1682,38 @@ def judge_frame(after: Path, *, canvas: tuple[int, int]) -> dict:
     return _out("fail" if problems else "pass", measurements, problems, FRAME_NOT_PROVEN)
 
 
-def judge_check(result: dict) -> dict:
-    """A check action's verdict (proportion): the handler's own ok is the
-    gate — _action_verdict fails a not-ok result before this is called —
-    so a pass here records the measurements the check made."""
-    measurements = {k: result[k] for k in ("head_ratio", "thigh_ratio", "calf_ratio", "aspect_ratio")
-                    if isinstance(result.get(k), (int, float))}
-    return _out("pass", measurements, [], CHECK_NOT_PROVEN)
+def judge_check(result: dict, *, image: Path, gates: dict) -> dict:
+    """A check action's verdict (proportion): the judge measures the
+    picture the case fed itself — with the proportion measure code,
+    against the gates the case declares — and holds the handler's
+    report to its own reading. The reported ratios must be the
+    picture's ratios, and the picture must pass the case's gates on the
+    judge's reading, not only on the handler's say-so: the old judge
+    recorded whatever the handler reported and passed unconditionally,
+    so a check that measured a different picture, or none, certified
+    itself (issue #1073). The handler's own ok stays a gate in
+    _action_verdict; this is the second, independent one."""
+    from depthdriver.drivers import proportion
+
+    try:
+        mine = proportion.measure_image(image, gates)
+    except (OSError, ValueError) as exc:
+        return _out("fail", {}, [f"the picture the case fed cannot be measured "
+                                 f"by the judge ({exc})"], CHECK_NOT_PROVEN)
+    measurements = {k: mine[k] for k in ("head_ratio", "thigh_ratio", "calf_ratio", "aspect_ratio")
+                    if isinstance(mine.get(k), (int, float))}
+    problems = []
+    for key, value in measurements.items():
+        reported = result.get(key)
+        if not isinstance(reported, (int, float)):
+            problems.append(f"the check reports no {key} — the picture measures {value}")
+        elif abs(float(reported) - float(value)) > 0.002:
+            problems.append(f"the check reports {key} {reported} but the picture "
+                            f"measures {value}")
+    if not mine.get("ok"):
+        problems.append(f"the picture fails the case's own gates on the judge's "
+                        f"reading: {mine.get('reason') or 'no reason recorded'}")
+    return _out("fail" if problems else "pass", measurements, problems, CHECK_NOT_PROVEN)
 
 
 def judge_mesh_check(result: dict) -> dict:
@@ -1639,17 +1731,51 @@ def judge_report(result: dict) -> dict:
     """The rig action's verdict: the action reports — the external-rigger
     probe, and the built-in build when a body was there to rig — and a
     completed report passes, a blocked rigger included: both legs are
-    findings delivered the same way, never errors. The verdict records
-    what each leg said: the probe's verdict, and the build's state —
-    when the build ran, its measurements ride along (the weights method,
-    the vertices left uncovered, the motion proof); when it did not run,
-    the state it reported (no body, no subject) is the measurement."""
+    findings delivered the same way, never errors. But a report must
+    ANSWER, and answer consistently (issue #1073 — the old judge passed
+    every completed report unconditionally, a bare stub included):
+
+    - The probe's status must agree with its own rigger facts, by the
+      probe's own rule — ready exactly when a rigger can run (Make-It-
+      Animatable with its bones file, or SkinTokens) — and the facts
+      must be there to agree with: a report with no status has not
+      answered the probe's question at all.
+    - The build leg must name a state the action can be in. A claimed
+      build (status "pass") must carry the measurements a build cannot
+      lack — the weights method, a vertex coverage with nothing left
+      unweighted (the rig bridge refuses a build whose weights do not
+      cover, so a pass with uncovered vertices contradicts it), and
+      the motion proof — and the blend it registered. "No body" and
+      "no subject" are honest states and pass as what they are.
+
+    The verdict records what each leg said, the way it always has."""
     measurements = {"status": str(result.get("status") or "")}
     for k in ("mia", "skin", "bones"):
         if isinstance(result.get(k), bool):
             measurements[k] = result[k]
+    problems = []
+    status = measurements["status"]
+    if status not in ("ready", "blocked"):
+        problems.append(f"the report does not answer whether an external rigger can "
+                        f"run — its status reads {status!r}, not the probe's 'ready' "
+                        "or 'blocked'")
+    else:
+        facts = {k: result.get(k) for k in ("mia", "skin", "bones")}
+        if not all(isinstance(v, bool) for v in facts.values()):
+            problems.append("the report names a probe status but not the rigger facts "
+                            "it rests on (mia, skin, bones)")
+        else:
+            can_run = (facts["mia"] and facts["bones"]) or facts["skin"]
+            if (status == "ready") != can_run:
+                problems.append(f"the probe calls this machine {status!r} but its own "
+                                f"facts say otherwise (mia {facts['mia']}, skin "
+                                f"{facts['skin']}, bones {facts['bones']})")
     build = result.get("build")
-    if isinstance(build, dict) and build.get("status"):
+    if not isinstance(build, dict) or not build.get("status"):
+        problems.append("the report does not answer the build question — it carries "
+                        "no build state (a built rig, or the honest 'no body' / "
+                        "'no subject')")
+    else:
         measurements["build"] = str(build["status"])
         if build.get("weights"):
             measurements["weights"] = str(build["weights"])
@@ -1659,7 +1785,29 @@ def judge_report(result: dict) -> dict:
         motion = build.get("motion") or {}
         if isinstance(motion.get("max"), (int, float)):
             measurements["motion_max"] = motion["max"]
-    return _out("pass", measurements, [], REPORT_NOT_PROVEN)
+        if build["status"] == "pass":
+            if not build.get("weights"):
+                problems.append("the report claims a build but names no weights method")
+            verts = coverage.get("verts")
+            unweighted = coverage.get("unweighted")
+            if not isinstance(verts, int) or verts <= 0:
+                problems.append("the report claims a build but its coverage counts "
+                                "no vertices")
+            elif not isinstance(unweighted, int):
+                problems.append("the report claims a build but its coverage does not "
+                                "say how many vertices were left unweighted")
+            elif unweighted != 0:
+                problems.append(f"the report claims a build but {unweighted} of {verts} "
+                                "vertices were left unweighted — the rig bridge refuses "
+                                "a build whose weights do not cover")
+            if not isinstance(motion.get("max"), (int, float)):
+                problems.append("the report claims a build but carries no motion proof")
+            if not build.get("blend"):
+                problems.append("the report claims a build but registered no blend")
+        elif build["status"] not in ("no body", "no subject"):
+            problems.append(f"the build leg names a state the rig action never "
+                            f"reports: {build['status']!r}")
+    return _out("fail" if problems else "pass", measurements, problems, REPORT_NOT_PROVEN)
 
 
 def judge_tune(result: dict) -> dict:
