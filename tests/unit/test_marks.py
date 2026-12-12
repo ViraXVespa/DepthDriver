@@ -246,6 +246,27 @@ class Marks(unittest.TestCase):
         for i in roadmap.items():
             self.assertNotIn(i["title"], text, i["id"])
 
+    def test_a_stale_action_mark_is_skipped(self):
+        # A marks file can name an action the catalog dropped, or a key too
+        # short to be an action. The API refuses those on the way in; this
+        # is the file already on disk. The Build list skips them.
+        status = {
+            "actions": {
+                "hero/body/generate": {"state": "working"},
+                "hero/body/retired": {"state": "broken", "notes": [{"text": "gone"}]},
+                "hero/body/also-gone": {"state": "working", "notes": [{"text": "also gone"}]},
+                "hero/body": {"state": "broken"},
+                "hero": {"state": "working"},
+                "nope/body/generate": {"state": "working"},
+            }
+        }
+        rows = buildlist.game_rows(self.game, status)
+        self.assertEqual(rows["counts"]["working"], 1)
+        self.assertEqual(rows["counts"]["broken"], 0)
+        notes = [r for s in rows["sections"] if s["id"] == "notes" for r in s["rows"]]
+        self.assertNotIn("hero/body/also-gone", [r.get("key") for r in notes])
+        self.assertNotIn("hero/body/retired", [r.get("key") for r in notes])
+
 
 class DidThatWork(unittest.TestCase):
     def setUp(self):
