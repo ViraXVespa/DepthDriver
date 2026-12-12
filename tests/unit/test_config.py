@@ -723,8 +723,32 @@ class ModelPicks(unittest.TestCase):
 
 class Catalogs(unittest.TestCase):
     def test_actions_and_workflows_validate(self):
-        self.assertEqual(validate({"schema": "dd.actions/1", "actions": catalog.actions()}, "actions"), [])
-        self.assertEqual(validate({"schema": "dd.workflows/1", "workflows": catalog.workflows()}, "workflows"), [])
+        # The files as written, schema line included (issue #1418).
+        # Rebuilding the wrapper and stamping the const would hide a move.
+        from depthdriver.core.check import catalog_problems
+
+        self.assertEqual(catalog_problems(), [])
+
+    def test_a_moved_catalog_schema_const_is_a_check_problem(self):
+        from depthdriver.core import check
+
+        real = catalog.read_catalog
+
+        def moved(name):
+            doc = dict(real(name))
+            if name == "actions":
+                doc["schema"] = "dd.actions/9"
+            return doc
+
+        catalog.read_catalog = moved
+        try:
+            problems = check.catalog_problems()
+        finally:
+            catalog.read_catalog = real
+        self.assertTrue(
+            any("actions catalog.schema: must be 'dd.actions/1'" in p for p in problems),
+            problems)
+        self.assertFalse(any("workflows catalog" in p for p in problems), problems)
 
     def test_roadmap_source_is_sound(self):
         # spec.yaml's replacement (issue #588): the roadmap's source of
