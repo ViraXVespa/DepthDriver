@@ -28,6 +28,15 @@ from depthdriver.catalog import scenarios as scenarios_mod
 from depthdriver.style import packs as packs_mod
 
 
+def catalog_problems() -> list[str]:
+    """Problems in the shipped action and workflow catalogs, as the files
+    declare them. The schema const is the file's own line (issue #1418)."""
+    out: list[str] = []
+    for name in ("actions", "workflows"):
+        out += validate(catalog.read_catalog(name), name, f"{NAME} {name} catalog")
+    return out
+
+
 def check_ops(game) -> tuple[list[str], list[str]]:
     """Problems and notes in recipe `ops`, `prepare` lists and filter presets."""
     from depthdriver import ops as dd_ops
@@ -103,10 +112,8 @@ def run_check(game, how: str = "") -> dict:
         problem(f"{b['path']}: {b['problem']}")
     for p in scenarios_mod.check_problems(game):
         problem(p)
-    for name, doc in (("actions", {"schema": "dd.actions/1", "actions": catalog.actions()}),
-                      ("workflows", {"schema": "dd.workflows/1", "workflows": catalog.workflows()})):
-        for p in validate(doc, name, f"{NAME} {name} catalog"):
-            problem(p)
+    for p in catalog_problems():
+        problem(p)
     from depthdriver.comfy.variants import workflow_variant_problems
 
     for p in workflow_variant_problems():
