@@ -884,7 +884,7 @@ def _run_op_case(case, game, out_root: Path) -> tuple[dict, list[Path]]:
     and judged by exact grid equality. The kept outputs are the op's own
     output picture and, for marching-squares, the wang TileSet file the
     dressed grid feeds."""
-    from depthdriver.imaging import marching, rewrite
+    from depthdriver.imaging import marching, rewrite, wang
     from depthdriver.ops import chains as ops_chains
     from depthdriver.ops.core import Context, builtin_ops
 
@@ -903,7 +903,19 @@ def _run_op_case(case, game, out_root: Path) -> tuple[dict, list[Path]]:
         out_path = folder / "result.png"
         result.items[0].save(out_path)
         kept.append(out_path)
-    verdict = verdicts.judge_grid(got, spec["expect"], planted=planted)
+    # The marching-squares case's scenario claims the wang TileSet file
+    # the dressed grid feeds: the text is made before the verdict so the
+    # judge reads the very file the case then keeps (issue #1077 — the
+    # file was written and counted for years, but no verdict read it).
+    ts_text = None
+    tileset = None
+    if spec["op"] == "marching-squares" and got is not None:
+        ts_text = marching.tileset_for(got, "res://smoke/marching-tileset.png", 32,
+                                       "first", "second")
+        tileset = {"text": ts_text, "size": 32,
+                   "tiles": len(wang.masks("wang-corner-16")),
+                   "terrains": ("first", "second")}
+    verdict = verdicts.judge_grid(got, spec["expect"], planted=planted, tileset=tileset)
     if spec["op"] == "layout-rules":
         # The brick's own report rides in the measurements: how much the
         # run changed, and for the composed cleanup brick each stage's
@@ -913,13 +925,10 @@ def _run_op_case(case, game, out_root: Path) -> tuple[dict, list[Path]]:
         stages = {p["brick"]: p["changed"] for p in data.get("passes") or [] if "brick" in p}
         if stages:
             verdict["measurements"]["stages"] = stages
-    if spec["op"] == "marching-squares" and got is not None:
-        text = marching.tileset_for(got, "res://smoke/marching-tileset.png", 32,
-                                    "first", "second")
+    if ts_text is not None:
         ts_path = folder / "tileset.tres"
-        ts_path.write_text(text, encoding="utf-8")
+        ts_path.write_text(ts_text, encoding="utf-8")
         kept.append(ts_path)
-        verdict["measurements"]["tileset_tiles"] = text.count("/0 = 0")
     verdict["request"] = {"op": spec["op"], "brick": spec["brick"], "grid": spec["grid"],
                           "seed": spec["seed"], "settings": dict(spec["settings"])}
     return verdict, kept

@@ -257,7 +257,7 @@
   },
   {
     "path": "depthdriver/mesh/corroborate.py",
-    "bytes": 37863
+    "bytes": 38074
   },
   {
     "path": "depthdriver/mesh/glb.py",
@@ -301,7 +301,7 @@
   },
   {
     "path": "depthdriver/smoke/cases.py",
-    "bytes": 179160
+    "bytes": 182966
   },
   {
     "path": "depthdriver/smoke/cli.py",
@@ -342,11 +342,11 @@
   },
   {
     "path": "depthdriver/smoke/runner.py",
-    "bytes": 64631
+    "bytes": 65109
   },
   {
     "path": "depthdriver/smoke/verdicts.py",
-    "bytes": 113725
+    "bytes": 116766
   },
   {
     "path": "depthdriver/smoke/watch.py",
