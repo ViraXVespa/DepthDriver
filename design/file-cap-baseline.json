@@ -334,7 +334,7 @@
   },
   {
     "path": "depthdriver/smoke/result_verdicts.py",
-    "bytes": 11276
+    "bytes": 15660
   },
   {
     "path": "depthdriver/smoke/review.py",
@@ -346,7 +346,7 @@
   },
   {
     "path": "depthdriver/smoke/verdicts.py",
-    "bytes": 113321
+    "bytes": 113725
   },
   {
     "path": "depthdriver/smoke/watch.py",
