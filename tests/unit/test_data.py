@@ -18,7 +18,7 @@ from depthdriver.data import (add_link, add_pair_record, create_subject, data_ex
 from depthdriver.mcp.server import serve
 from depthdriver.studio.backend import Backend
 from depthdriver.studio.server import make_api
-from tests.helpers import cleanup, fresh_game
+from tests.helpers import GameCase, RootCase, cleanup, fresh_game
 from tests.walk import Walk
 
 
@@ -29,17 +29,14 @@ def run(*argv):
     return code, out.getvalue()
 
 
-class DataLayer(unittest.TestCase):
+class DataLayer(GameCase):
     def setUp(self):
-        self.root = fresh_game()
+        super().setUp()
         self.game = load_game(self.root)
         self.store = Store(self.game, Layout.real(self.game))
         self.store.create("hero", "Hero", "hero")
         self.store.create("slime", "Green Slime", "green-slime")
         self.store.create("coin", "Gold", "gold")
-
-    def tearDown(self):
-        cleanup(self.root)
 
     def test_blank_records_start_with_empty_facets(self):
         doc = self.store.load("hero")
@@ -394,7 +391,7 @@ class DataLayer(unittest.TestCase):
         self.assertTrue(any("worn_by" in p for p in run_check(game, "test")["problems"]))
 
 
-class PropGrammar(unittest.TestCase):
+class PropGrammar(GameCase):
     """The object-form prop declaration (relation-model slice 2, #773;
     design §3.2): a choice kind with a declared list of values, `many`
     (the value is a list of the kind) and `required` (a link must carry
@@ -416,7 +413,7 @@ relations:
 """
 
     def setUp(self):
-        self.root = fresh_game()
+        super().setUp()
         self.game = load_game(self.root)
         self.store = Store(self.game, Layout.real(self.game))
         self.store.create("hero", "Hero", "hero")
@@ -425,9 +422,6 @@ relations:
         (Path(self.root) / "depthdriver" / "relations.yaml").write_text(self.RELATIONS)
         self.game = load_game(self.root)
         self.store = Store(self.game, Layout.real(self.game))
-
-    def tearDown(self):
-        cleanup(self.root)
 
     def link(self, props, target="slime/green-slime"):
         return add_link(self.store, "hero", "hero", "guards", target, props)
@@ -489,14 +483,8 @@ relations:
             add_link(self.store, "slime", "green-slime", "drops", "coin/gold", {"chance": "often"})
 
 
-class PropDeclarations(unittest.TestCase):
+class PropDeclarations(GameCase):
     """Malformed object-form declarations refuse at load, in plain words."""
-
-    def setUp(self):
-        self.root = fresh_game()
-
-    def tearDown(self):
-        cleanup(self.root)
 
     def load_with_props(self, props_yaml: str):
         (Path(self.root) / "depthdriver" / "relations.yaml").write_text(
@@ -539,17 +527,14 @@ class PropDeclarations(unittest.TestCase):
         self.assertEqual(rel["props"]["stance"]["values"], ["dutiful", "lethal"])
 
 
-class DataCli(unittest.TestCase):
+class DataCli(GameCase):
     def setUp(self):
-        self.root = fresh_game()
+        super().setUp()
         game = load_game(self.root)
         store = Store(game, Layout.real(game))
         store.create("hero", "Hero", "hero")
         store.create("slime", "Green Slime", "green-slime")
         store.create("coin", "Gold", "gold")
-
-    def tearDown(self):
-        cleanup(self.root)
 
     def test_get_find_set_link_graph(self):
         code, out = run("data", "set", "--game", str(self.root), "hero/hero", "lore.description", "A brave keeper.")
@@ -650,7 +635,7 @@ class DataCli(unittest.TestCase):
         self.assertIn("upload a markdown file", out)
 
 
-class DataCliReadParity(unittest.TestCase):
+class DataCliReadParity(GameCase):
     """The CLI read presents the same record the MCP read returns (#736):
     facets, every step's section data, prompts and links in the
     plain read, and the stream `exclude` projection identical on both
@@ -669,7 +654,7 @@ streams:
 """
 
     def setUp(self):
-        self.root = fresh_game()
+        super().setUp()
         self.game = load_game(self.root)
         self.store = Store(self.game, Layout.real(self.game))
         self.store.create("hero", "Hero", "hero")
@@ -687,9 +672,6 @@ streams:
         doc["assets"] = {"portrait": {"kind": "picture", "path": "art/hero.png"}}  # a pre-#771 record's key
         self.store.save(doc, propagate=False)
         self.backend = Backend(self.game)
-
-    def tearDown(self):
-        cleanup(self.root)
 
     def mcp(self, name, args=None):
         req = {"jsonrpc": "2.0", "id": 1, "method": "tools/call",
@@ -764,13 +746,7 @@ streams:
         self.assertIn("unknown stream 'nope'", out)
 
 
-class DataApi(unittest.TestCase):
-    def setUp(self):
-        self.root = fresh_game()
-
-    def tearDown(self):
-        cleanup(self.root)
-
+class DataApi(GameCase):
     def test_routes_use_the_same_shapes(self):
         w = Walk(make_api(load_game(self.root), True), "data")
         code, found = w.call("GET", "/data")
@@ -831,21 +807,18 @@ class DataApi(unittest.TestCase):
         self.assertIn("not base64", body["error"])
 
 
-class MirroredLinks(unittest.TestCase):
+class MirroredLinks(GameCase):
     """Records written before the data layer hold mirrored link copies: saving
     a subject copied each link onto the other record. The migration removes
     the copies; the link stays on the record that made it."""
 
     def setUp(self):
-        self.root = fresh_game()
+        super().setUp()
         self.game = load_game(self.root)
         self.store = Store(self.game, Layout.real(self.game))
         self.store.create("hero", "Hero", "hero")
         self.store.create("slime", "Green Slime", "green-slime")
         self.store.create("coin", "Gold", "gold")
-
-    def tearDown(self):
-        cleanup(self.root)
 
     def write_links(self, sid, links):
         doc = self.store.load(sid)
@@ -994,7 +967,7 @@ class MirroredLinks(unittest.TestCase):
         self.assertIn("Nothing to migrate", out)
 
 
-class StoredLinkSweep(unittest.TestCase):
+class StoredLinkSweep(GameCase):
     """The `dd check` stored-link sweep (relation-model slice 3, #774;
     design §4): reads never re-check a stored link, so a declaration
     narrowed after the fact — a type removed, a prop dropped, a choice
@@ -1019,15 +992,12 @@ relations:
 """
 
     def setUp(self):
-        self.root = fresh_game()
+        super().setUp()
         self.game = load_game(self.root)
         self.store = Store(self.game, Layout.real(self.game))
         self.store.create("hero", "Hero", "hero")
         self.store.create("slime", "Green Slime", "green-slime")
         self.store.create("coin", "Gold", "gold")
-
-    def tearDown(self):
-        cleanup(self.root)
 
     def write_links(self, sid, links):
         doc = self.store.load(sid)
@@ -1183,7 +1153,7 @@ relations:
             cleanup(root)
 
 
-class FindLinks(unittest.TestCase):
+class FindLinks(GameCase):
     """Whole-game link queries (relation-model slice 4, #775; design
     §3.4): `find_links` in the data layer, wrapped by `dd data links`
     and the MCP `links` tool the way `graph` already is. The filters
@@ -1205,7 +1175,7 @@ relations:
 """
 
     def setUp(self):
-        self.root = fresh_game()
+        super().setUp()
         (Path(self.root) / "depthdriver" / "relations.yaml").write_text(self.RELATIONS)
         self.game = load_game(self.root)
         self.store = Store(self.game, Layout.real(self.game))
@@ -1218,9 +1188,6 @@ relations:
         add_link(self.store, "hero", "hero-2", "guards", "hero/hero",
                  {"stance": ["dutiful"], "source": "audit"})
         add_link(self.store, "slime", "green-slime", "drops", "coin/gold", {"chance": 0.25})
-
-    def tearDown(self):
-        cleanup(self.root)
 
     def pairs(self, rows):
         return [(r["from"]["id"], r["rel"], r["to"]["id"]) for r in rows]
@@ -1332,7 +1299,7 @@ relations:
         self.assertIn("No links match.", out)
 
 
-class PairRecords(unittest.TestCase):
+class PairRecords(RootCase):
     """Pair records (relation-model extension slice 1, #838; design §1):
     checked statements about a pair of subjects that are NOT links. A
     link asserts; a pair record records that a pair was checked and what
@@ -1383,9 +1350,6 @@ class PairRecords(unittest.TestCase):
                                     ("character", "watcher"), ("lore", "hauling-company")):
             self.store.create(type_id, subject_id.replace("-", " ").title(), subject_id)
         self.backend = Backend(self.game)
-
-    def tearDown(self):
-        cleanup(self.root)
 
     def add_five(self):
         for type_id, subject_id, record in self.FIVE:
@@ -1658,7 +1622,7 @@ class PairRecords(unittest.TestCase):
                          [("in", "unattested"), ("out", "distinct")])
 
 
-class AboutQualifier(unittest.TestCase):
+class AboutQualifier(GameCase):
     """The `about` qualifier (relation-model extension slice 2, #839;
     design §2): a link may name a third subject it is about — its subject
     matter, never an end of it. The reporter's shape drives the fixture:
@@ -1680,7 +1644,7 @@ relations:
 """
 
     def setUp(self):
-        self.root = fresh_game()
+        super().setUp()
         (Path(self.root) / "depthdriver" / "relations.yaml").write_text(self.RELATIONS)
         self.game = load_game(self.root)
         self.store = Store(self.game, Layout.real(self.game))
@@ -1688,9 +1652,6 @@ relations:
             self.store.create("hero", subject_id.title(), subject_id)
         self.store.create("coin", "Gold", "gold")
         self.store.create("coin", "Silver", "silver")
-
-    def tearDown(self):
-        cleanup(self.root)
 
     def report(self, about, note="a report"):
         return add_link(self.store, "hero", "herald", "reports", "hero/captain",
@@ -1845,7 +1806,7 @@ relations:
                          [("herald", "reports", "captain")])
 
 
-class AboutAcceptance(unittest.TestCase):
+class AboutAcceptance(RootCase):
     """The design's §2.4 acceptance, on a starter-shaped game with this
     repo's neutral stand-in names: a commander's order to a courier about
     a captive, and two reporters to one captain about one scout."""
@@ -1873,9 +1834,6 @@ class AboutAcceptance(unittest.TestCase):
         add_link(self.store, "character", "captain", "protects", "character/scout",
                  {"stance": ["dutiful"]})
         self.backend = Backend(self.game)
-
-    def tearDown(self):
-        cleanup(self.root)
 
     def triples(self, rows):
         return [(r["from"]["id"], r["rel"], r["to"]["id"]) for r in rows]
@@ -1956,7 +1914,7 @@ class AboutAcceptance(unittest.TestCase):
                             for p in result["problems"]), result["problems"])
 
 
-class PhasedLinks(unittest.TestCase):
+class PhasedLinks(GameCase):
     """The `phase` qualifier (relation-model extension slice 3, #840;
     design §3): a pair whose state changed over time stores one link
     per phase — each an ordinary link with its own relation, stance,
@@ -1987,7 +1945,7 @@ relations:
 """
 
     def setUp(self):
-        self.root = fresh_game()
+        super().setUp()
         (Path(self.root) / "depthdriver" / "relations.yaml").write_text(self.RELATIONS)
         self.game = load_game(self.root)
         self.store = Store(self.game, Layout.real(self.game))
@@ -1995,9 +1953,6 @@ relations:
             self.store.create("hero", subject_id.title(), subject_id)
         self.store.create("coin", "Gold", "gold")
         self.store.create("coin", "Silver", "silver")
-
-    def tearDown(self):
-        cleanup(self.root)
 
     def arc(self):
         add_link(self.store, "hero", "elder", "watches", "hero/stepper",
@@ -2186,7 +2141,7 @@ relations:
         self.assertEqual(stored_qualifier_fit(self.store), ([], []))
 
 
-class PhaseAcceptance(unittest.TestCase):
+class PhaseAcceptance(RootCase):
     """The design's §3.4 acceptance on a starter-shaped game with this
     repo's neutral stand-in names: a herald who first guarded the
     captain, then was dispatched by her — and the surfaces answering
@@ -2210,9 +2165,6 @@ class PhaseAcceptance(unittest.TestCase):
                  {"note": "sent out with her orders"},
                  phase={"seq": 2, "scope": "the second telling"})
         self.backend = Backend(self.game)
-
-    def tearDown(self):
-        cleanup(self.root)
 
     def mcp(self, name, args=None, write=False):
         req = {"jsonrpc": "2.0", "id": 1, "method": "tools/call",
@@ -2292,7 +2244,7 @@ class PhaseAcceptance(unittest.TestCase):
                             for p in result["problems"]), result["problems"])
 
 
-class KindEndpoints(unittest.TestCase):
+class KindEndpoints(GameCase):
     """The kind-endpoint and participation qualifiers (relation-model
     extension slice 4, #841; design §4): an end of a link may name a
     kind rather than the individual, and a link may state that its
@@ -2315,7 +2267,7 @@ relations:
 """
 
     def setUp(self):
-        self.root = fresh_game()
+        super().setUp()
         (Path(self.root) / "depthdriver" / "relations.yaml").write_text(self.RELATIONS)
         self.game = load_game(self.root)
         self.store = Store(self.game, Layout.real(self.game))
@@ -2324,9 +2276,6 @@ relations:
             self.store.create(type_id, subject_id.title(), subject_id)
         for subject_id in ("gold", "silver"):
             self.store.create("coin", subject_id.title(), subject_id)
-
-    def tearDown(self):
-        cleanup(self.root)
 
     def ambush(self):
         return add_link(self.store, "slime", "lurker", "hunts", "hero/sibling",
@@ -2532,7 +2481,7 @@ relations:
             "the export carries links whole, qualifiers with them")
 
 
-class KindAcceptance(unittest.TestCase):
+class KindAcceptance(RootCase):
     """The design's §4.4/§4.5 acceptance on a starter-shaped game with
     this repo's neutral stand-in names: a beast whose kind ambushed a
     sibling in part — never the beast alone — and the surfaces
@@ -2558,9 +2507,6 @@ class KindAcceptance(unittest.TestCase):
         add_link(self.store, "enemy", "lurker", "hunts", "character/warden",
                  {"note": "it stalks the warden itself"})
         self.backend = Backend(self.game)
-
-    def tearDown(self):
-        cleanup(self.root)
 
     def mcp(self, name, args=None, write=False):
         req = {"jsonrpc": "2.0", "id": 1, "method": "tools/call",
@@ -2643,7 +2589,7 @@ class KindAcceptance(unittest.TestCase):
                         result["problems"])
 
 
-class SymmetricRelations(unittest.TestCase):
+class SymmetricRelations(GameCase):
     """A symmetric relation (its inverse is itself — the minigame's `related`,
     lore to lore) is the one link from both sides: adding it from the other
     side stores no second copy, reading shows the neighbour once from each
@@ -2652,7 +2598,7 @@ class SymmetricRelations(unittest.TestCase):
     `dd migrate` had to clean up (issue #723)."""
 
     def setUp(self):
-        self.root = fresh_game()
+        super().setUp()
         self.game = load_game(self.root)
         self.store = Store(self.game, Layout.real(self.game))
         self.store.create("lore", "Fall of Ash", "fall-of-ash")
@@ -2660,9 +2606,6 @@ class SymmetricRelations(unittest.TestCase):
         self.store.create("hero", "Hero", "hero")
         self.store.create("coin", "Gold", "gold")
         self.store.create("slime", "Green Slime", "green-slime")
-
-    def tearDown(self):
-        cleanup(self.root)
 
     def write_links(self, sid, links):
         doc = self.store.load(sid)
@@ -2778,7 +2721,7 @@ class SymmetricRelations(unittest.TestCase):
                          "an asymmetric pair keeps reading exactly as it did")
 
 
-class UpdateLink(unittest.TestCase):
+class UpdateLink(GameCase):
     """A stored link's values are corrected in place (issue #828):
     `add_link` refuses different values on an existing link by design,
     and no surface exposed even the remove half of a remove-and-re-add —
@@ -2788,15 +2731,12 @@ class UpdateLink(unittest.TestCase):
     correction leaves the link exactly as it was."""
 
     def setUp(self):
-        self.root = fresh_game()
+        super().setUp()
         self.game = load_game(self.root)
         self.store = Store(self.game, Layout.real(self.game))
         self.store.create("hero", "Hero", "hero")
         self.store.create("slime", "Green Slime", "green-slime")
         self.store.create("coin", "Gold", "gold")
-
-    def tearDown(self):
-        cleanup(self.root)
 
     def rewrite_relations(self, text):
         (Path(self.root) / "depthdriver" / "relations.yaml").write_text(text)
@@ -2954,7 +2894,7 @@ class UpdateLink(unittest.TestCase):
         self.assertIn("does not link carries to gold", out)
 
 
-class LinkedReviewFlags(unittest.TestCase):
+class LinkedReviewFlags(GameCase):
     """The per-type opt-in (game-data.md §3.6): a description or lore change
     through the data layer marks linked subjects "Might need a look" only
     when the changed subject's type opted in (`flag_linked: true` in its
@@ -2963,7 +2903,7 @@ class LinkedReviewFlags(unittest.TestCase):
     flag the same way."""
 
     def setUp(self):
-        self.root = fresh_game()
+        super().setUp()
         self.game = load_game(self.root)
         self.store = Store(self.game, Layout.real(self.game))
         self.store.create("hero", "Hero", "hero")
@@ -2974,9 +2914,6 @@ class LinkedReviewFlags(unittest.TestCase):
         add_link(self.store, "slime", "green-slime", "drops", "coin/gold", {"chance": 0.25})
         add_link(self.store, "lore", "the-fall", "describes", "hero/hero")
         self.clear_all()
-
-    def tearDown(self):
-        cleanup(self.root)
 
     def clear_all(self):
         for sid in ("hero", "green-slime", "gold", "the-fall"):
@@ -3032,7 +2969,7 @@ class LinkedReviewFlags(unittest.TestCase):
         self.assertEqual(saved["flagged"][0]["name"], "Sim Coin")
 
 
-class LinkedFlagAttribution(unittest.TestCase):
+class LinkedFlagAttribution(GameCase):
     """Issue #1248: in a multi-agent session every editor's changes flag the
     same linked records, so an unattributed "Might need a look" flag reads as
     noise on records the editor in front of it never touched. A propagated
@@ -3043,7 +2980,7 @@ class LinkedFlagAttribution(unittest.TestCase):
     attribution existed carries no name and still surfaces, unnamed."""
 
     def setUp(self):
-        self.root = fresh_game()
+        super().setUp()
         self.game = load_game(self.root)
         self.store = Store(self.game, Layout.real(self.game))
         self.store.create("hero", "Hero", "hero")
@@ -3053,9 +2990,6 @@ class LinkedFlagAttribution(unittest.TestCase):
         add_link(self.store, "hero", "hero", "carries", "coin/gold")
         add_link(self.store, "lore", "the-fall", "describes", "hero/hero")
         self.clear_all()
-
-    def tearDown(self):
-        cleanup(self.root)
 
     def clear_all(self):
         for sid in ("hero", "green-slime", "gold", "the-fall"):
@@ -3136,19 +3070,16 @@ class LinkedFlagAttribution(unittest.TestCase):
         self.assertIn("Gold might need a look: linked Hero changed (unattributed)", out)
 
 
-class DataExport(unittest.TestCase):
+class DataExport(GameCase):
     """`dd data export`: the game's data as one generated file the game loads."""
 
     def setUp(self):
-        self.root = fresh_game()
+        super().setUp()
         self.game = load_game(self.root)
         self.store = Store(self.game, Layout.real(self.game))
         self.store.create("hero", "Hero", "hero")
         self.store.create("slime", "Green Slime", "green-slime")
         self.store.create("coin", "Gold", "gold")
-
-    def tearDown(self):
-        cleanup(self.root)
 
     def test_export_document(self):
         set_field(self.store, "hero", "hero", "lore.description", "A brave keeper.")
@@ -3217,18 +3148,15 @@ class DataExport(unittest.TestCase):
                              or p.startswith("the data export is") for p in problems), problems)
 
 
-class ChainEditsThroughData(unittest.TestCase):
+class ChainEditsThroughData(GameCase):
     """`dd data set ... chain.edits`: a subject's step changes through the data layer."""
 
     def setUp(self):
-        self.root = fresh_game()
+        super().setUp()
         self.game = load_game(self.root)
         self.store = Store(self.game, Layout.real(self.game))
         self.store.create("hero", "Hero", "hero")
         self.store.create("coin", "Gold", "gold")
-
-    def tearDown(self):
-        cleanup(self.root)
 
     def test_set_and_clear(self):
         edits = [{"op": "insert", "step": "extra-look", "kind": "generate", "to": "body"},
@@ -3274,17 +3202,14 @@ class ChainEditsThroughData(unittest.TestCase):
         self.assertFalse(any(p.startswith("hero/hero:") for p in problems), problems)
 
 
-class ProjectIdentity(unittest.TestCase):
+class ProjectIdentity(GameCase):
     """#1244: a record states its project; resolving a name binds within
     the caller's project or names the crossing — never silently."""
 
     def setUp(self):
-        self.root = fresh_game()
+        super().setUp()
         self.game = load_game(self.root)
         self.store = Store(self.game, Layout.real(self.game))
-
-    def tearDown(self):
-        cleanup(self.root)
 
     def _pair(self):
         # One character, two projects' designs, one store: the home

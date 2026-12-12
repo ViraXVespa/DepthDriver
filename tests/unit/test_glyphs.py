@@ -25,9 +25,8 @@ from depthdriver.config.load import load_game
 from depthdriver.core.check import run_check
 from depthdriver.core.store import Layout, Store
 from depthdriver.data import write_data_export
-from tests.helpers import REPO, cleanup, fresh_game
+from tests.helpers import cleanup, template_game
 
-TEMPLATE = REPO / "depthdriver" / "templates" / "game"
 
 
 def minimal_pack(**overrides) -> dict:
@@ -230,16 +229,6 @@ class RenderTests(unittest.TestCase):
             self.assertGreater(sheet.height, 0)
 
 
-def template_game(backend: str):
-    root = fresh_game(TEMPLATE)
-    cfg = root / "depthdriver.toml"
-    text = cfg.read_text(encoding="utf-8").replace("{name}", "Glyphs")
-    if backend != "sqlite":
-        text = text.replace('backend = "sqlite"', f'backend = "{backend}"')
-    cfg.write_text(text, encoding="utf-8")
-    return root
-
-
 class AdoptTests(unittest.TestCase):
     def setUp(self):
         self.roots: list[Path] = []
@@ -249,7 +238,7 @@ class AdoptTests(unittest.TestCase):
             cleanup(root)
 
     def game(self, backend: str):
-        root = template_game(backend)
+        root = template_game("Glyphs", backend)
         self.roots.append(root)
         return root
 
