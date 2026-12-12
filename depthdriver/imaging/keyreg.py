@@ -22,7 +22,16 @@ in the Verify shape with the numbers published.
   marker gate's table, matched in HSV — a generated drawing's tones
   drift from the master's measured ones by more than any honest
   tolerance, and the class window is what still catches them (issue
-  #1149). Where neither a supplied feature nor
+  #1149). A tone declared without a class or window of its own now
+  derives that window itself, centred on the tone with published
+  spreads, so one definition reads the picture it was measured
+  from and the drawings made from it on a single basis (issue
+  #1194); an explicitly declared class or window still wins — no
+  window is derived beside one. And a band edge is read from a
+  mass, not a scatter: a row counts toward the edge only when its
+  neighbourhood carries a stated density of the feature's colour,
+  so a trailing strip of stray pixels cannot mint an edge the
+  garment never had. Where neither a supplied feature nor
   the profile reads a line (a robe, a merged torso) the landmark
   falls back to a fixed share of the figure's height; the crown and
   sole never do. Every shoulder and hip line carries its
@@ -119,6 +128,35 @@ FEATURE_ZONE_BOTTOM_SHARE = 0.42
 FEATURE_HEAD_SPAN_SHARE = 0.15
 FEATURE_ZONE_MARGIN = 35
 FEATURE_MIN_PIXELS = 25
+# The drift tolerance a bare tone derives for itself (issue #1194):
+# a generated drawing's tones wander from the plate tones they were
+# prompted from, and the measured wander — on the key set that
+# motivated this — ran to about a quarter-turn of hue at most for a
+# colour whose family survived, three tenths of saturation, and a
+# third of value. The derived window is centred on the declared
+# tone with these spreads. A drift past them is not a wider window's
+# business: the proof set's coat moved families entirely (plum to
+# magenta-red, hue +40–90°, saturation 0.22 → 0.85), and a window
+# wide enough to chase that would match colours that are not the
+# garment at all — the line stays unmeasured there, honestly.
+FEATURE_DERIVED_HUE_SPREAD = 25.0   # degrees of hue, each side
+FEATURE_DERIVED_SAT_SPREAD = 0.30   # saturation share, each side
+FEATURE_DERIVED_VAL_SPREAD = 0.35   # value share, each side
+# A tone at or under this saturation carries its character in its
+# brightness, not its hue — below it, hue is arithmetically
+# unstable (a few steps of channel noise swing it across the wheel;
+# the marker gate's pale classes are hue-free for the same reason).
+# Its derived window therefore binds saturation and value only.
+FEATURE_DERIVED_PALE_SAT = 0.20
+# A feature's band edge is the extreme row of a mass (issue #1194):
+# a row counts toward the edge only when the row itself carries
+# this share of the figure's height in pixels of the feature's
+# colour (never under the floor). The record's own waist-cloth
+# edge was a 9-pixel trailing strip some 40 rows below the coat's
+# mass; a generated drawing's drift scatter runs at a few pixels
+# per row where a real garment edge's rows carry tens to hundreds.
+FEATURE_EDGE_ROW_SHARE = 0.02
+FEATURE_EDGE_MIN_ROW_PX = 3
 # The waist pinch: the narrowest row of the torso band inside this
 # window of the shoulder-to-sole span. The band's columns are taken
 # at the shoulder line, so an extended arm cannot hold the width up.
@@ -431,6 +469,45 @@ def _hsv(im: Image.Image) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
     return hsv[:, :, 0] * (360.0 / 255.0), hsv[:, :, 1] / 255.0, hsv[:, :, 2] / 255.0
 
 
+def _derived_window(tone: tuple) -> dict:
+    """The HSV window one measured tone derives for itself (issue
+    #1194): centred on the tone's own hue, saturation and value,
+    read in the matcher gate's space through the same `_hsv` read
+    the matcher uses, widened by the published FEATURE_DERIVED_*
+    spreads. A pale tone (saturation at or under
+    FEATURE_DERIVED_PALE_SAT) derives no hue range at all — its
+    character is its brightness — the shape the marker gate's pale
+    classes (bone, white) already take."""
+    h, s, v = _hsv(Image.new("RGB", (1, 1), tone))
+    hue, sat, val = float(h[0, 0]), float(s[0, 0]), float(v[0, 0])
+    win = {"sat": [max(0.0, sat - FEATURE_DERIVED_SAT_SPREAD),
+                   min(1.0, sat + FEATURE_DERIVED_SAT_SPREAD)],
+           "val": [max(0.0, val - FEATURE_DERIVED_VAL_SPREAD),
+                   min(1.0, val + FEATURE_DERIVED_VAL_SPREAD)]}
+    if sat > FEATURE_DERIVED_PALE_SAT:
+        lo = hue - FEATURE_DERIVED_HUE_SPREAD
+        hi = hue + FEATURE_DERIVED_HUE_SPREAD
+        if lo < 0.0:
+            win["hue"] = [[lo + 360.0, 360.0], [0.0, hi]]
+        elif hi > 360.0:
+            win["hue"] = [[lo, 360.0], [0.0, hi - 360.0]]
+        else:
+            win["hue"] = [[lo, hi]]
+    return win
+
+
+def _describe_window(win: dict) -> str:
+    """One window in plain words, for a definition's derived
+    statements and the proportions report: its hue ranges (or its
+    hue-freedom), saturation and value ranges."""
+    if "hue" in win:
+        hue = "hue " + " or ".join(f"{lo:.0f}–{hi:.0f}" for lo, hi in win["hue"])
+    else:
+        hue = "any hue (the tone is pale; hue is not its character)"
+    return (f"{hue}, sat {win['sat'][0]:.2f}–{win['sat'][1]:.2f}, "
+            f"val {win['val'][0]:.2f}–{win['val'][1]:.2f}")
+
+
 def feature(name, colors, *, landmark="shoulder", tolerance=0, edge="bottom",
             zone=(0.0, FEATURE_ZONE_BOTTOM_SHARE), zone_cols="head",
             zone_margin=FEATURE_ZONE_MARGIN, min_pixels=FEATURE_MIN_PIXELS) -> dict:
@@ -442,22 +519,46 @@ def feature(name, colors, *, landmark="shoulder", tolerance=0, edge="bottom",
     HSV window {hue, sat, val}, or a tone carrying a class or window
     ({"rgb": tone, "class": name}) that matches either — the tone
     where a drawing kept it, the class window where its tones
-    drifted. A single colour may be given bare instead of in a list.
+    drifted. A tone declared WITHOUT a class or window of its own
+    derives one (issue #1194): it also matches the HSV window
+    centred on itself with the published FEATURE_DERIVED_* spreads,
+    so a definition measured from one picture reads that picture
+    and its generated drawings on a single basis — the derivation
+    is stated in the definition's `derived` list and in the
+    proportions report. An explicitly declared class or window
+    wins: no window is derived beside one. A single colour may be
+    given bare instead of in a list.
     `landmark` is the line it anchors ("shoulder" or "hip"); `edge`
-    is which edge of the band — "bottom" (the lowest matching row in
-    the zone: a chin line from skin tones) or "top". The zone is a
-    row window as shares of the figure's height from the crown; its
-    columns are the silhouette's span over its top rows widened by
-    `zone_margin` px ("head", the default — a face is narrower than
-    the hat above it, and the hands share the skin tones but stand
-    outside the zone), the silhouette's whole span ("figure"), or
-    every column ("all"). A zone holding fewer than `min_pixels`
-    matches is not a reading."""
+    is which edge of the band — "bottom" (the lowest row of the
+    band's mass in the zone: a chin line from skin tones) or "top".
+    The zone is a row window as shares of the figure's height from
+    the crown; its columns are the silhouette's span over its top
+    rows widened by `zone_margin` px ("head", the default — a face
+    is narrower than the hat above it, and the hands share the skin
+    tones but stand outside the zone), the silhouette's whole span
+    ("figure"), or every column ("all"). A zone holding fewer than
+    `min_pixels` matches is not a reading."""
     if isinstance(colors, (str, dict)):
         colors = [colors]
     cols: list = []
+    derived: list = []
     for c in colors:
-        cols.extend(_expand_entry(c))
+        expanded = _expand_entry(c)
+        cols.extend(expanded)
+        # A class or window declared beside the tone wins over the
+        # derived form; only a tone standing alone derives one.
+        explicit = (isinstance(c, str) and "," not in c) or (
+            isinstance(c, dict) and ("class" in c or "window" in c
+                                     or "rgb" not in c))
+        if explicit:
+            continue
+        for spec in expanded:
+            if isinstance(spec, tuple):
+                win = _derived_window(spec)
+                cols.append(win)
+                derived.append(
+                    f"tone {spec} also matches its derived window: "
+                    f"{_describe_window(win)}")
     if not cols:
         raise ValueError("a feature needs at least one colour")
     if landmark not in ("shoulder", "hip"):
@@ -467,7 +568,8 @@ def feature(name, colors, *, landmark="shoulder", tolerance=0, edge="bottom",
     return {"name": str(name), "colors": cols, "landmark": landmark,
             "tolerance": int(tolerance), "edge": edge,
             "zone": (float(zone[0]), float(zone[1])), "zone_cols": zone_cols,
-            "zone_margin": int(zone_margin), "min_pixels": int(min_pixels)}
+            "zone_margin": int(zone_margin), "min_pixels": int(min_pixels),
+            "derived": derived}
 
 
 def _feature_hit(rgba: Image.Image, feat: dict) -> np.ndarray:
@@ -495,7 +597,14 @@ def _feature_hit(rgba: Image.Image, feat: dict) -> np.ndarray:
 def _feature_row(rgba: Image.Image, mask: np.ndarray, feat: dict,
                  crown: int, height: int) -> int | None:
     """The absolute row one feature's band edge sits on, or None when
-    its search zone holds too few of its colours to read."""
+    its search zone holds too few of its colours to read. The edge
+    is the extreme row of a MASS of the feature's colour: a row
+    counts toward the edge only when the row itself carries the
+    FEATURE_EDGE_ROW_SHARE density — a scatter of stray matches
+    trailing below a garment (the record's waist-cloth edge was
+    nine pixels of coat colour some forty rows under the coat)
+    is not an edge, and neither is the drift scatter a derived
+    window picks up across a zone (issue #1194)."""
     hit = _feature_hit(rgba, feat)
     hit &= mask
     z0, z1 = feat.get("zone", (0.0, FEATURE_ZONE_BOTTOM_SHARE))
@@ -518,9 +627,14 @@ def _feature_row(rgba: Image.Image, mask: np.ndarray, feat: dict,
     zone = hit[top:bottom + 1, lo:hi]
     if int(zone.sum()) < int(feat.get("min_pixels", FEATURE_MIN_PIXELS)):
         return None
-    rows = np.flatnonzero(zone.any(axis=1))
-    return top + (int(rows.max()) if feat.get("edge", "bottom") == "bottom"
-                  else int(rows.min()))
+    counts = zone.sum(axis=1)
+    floor = max(FEATURE_EDGE_MIN_ROW_PX,
+                round(FEATURE_EDGE_ROW_SHARE * height))
+    dense = np.flatnonzero(counts >= floor)
+    if not len(dense):
+        return None
+    return top + (int(dense.max()) if feat.get("edge", "bottom") == "bottom"
+                  else int(dense.min()))
 
 
 def _pinch_hip(mask: np.ndarray, crown: int, shoulder: int, sole: int,
@@ -943,18 +1057,28 @@ def proportions_report(frames, *, master=None, max_spread: float | None = None,
             message += (f" {listing} is a fallback estimate — a fixed share of the "
                         f"figure's height, not a measurement; supply the figure's "
                         f"feature colours to measure it.")
-    return {"ok": check["ok"], "fail": not check["ok"],
-            "checked": ["per-key landmarks (crown, shoulder, hip, sole) and each "
-                        "fallible line's provenance",
-                        "the spread of the figure's share of the frame and of the "
-                        "segment shares, across the keys as generated",
-                        "the post-registration residuals: every key's re-measured "
-                        "landmarks against the master's"],
-            "message": message, "keys": m["keys"], "after": m["after"],
-            "spreads": m["spreads"], "residuals": m["residuals"],
-            "band": m["band"], "master_index": m["master_index"],
-            "fallbacks": fallbacks,
-            "notProven": not_proven(KEYREG_NOT_PROVEN)}
+    report = {"ok": check["ok"], "fail": not check["ok"],
+              "checked": ["per-key landmarks (crown, shoulder, hip, sole) and each "
+                          "fallible line's provenance",
+                          "the spread of the figure's share of the frame and of the "
+                          "segment shares, across the keys as generated",
+                          "the post-registration residuals: every key's re-measured "
+                          "landmarks against the master's"],
+              "message": message, "keys": m["keys"], "after": m["after"],
+              "spreads": m["spreads"], "residuals": m["residuals"],
+              "band": m["band"], "master_index": m["master_index"],
+              "fallbacks": fallbacks,
+              "notProven": not_proven(KEYREG_NOT_PROVEN)}
+    if features:
+        # The definitions the reads ran under, with every window a
+        # bare tone derived for itself stated in plain words — the
+        # provenance of the feature routes in the key table (issue
+        # #1194: one definition reads master and drawings on a
+        # single basis, and the report says what that basis is).
+        report["features"] = [
+            {"name": f.get("name"), "landmark": f.get("landmark"),
+             "derived": list(f.get("derived", []))} for f in features]
+    return report
 
 
 # ---------------------------------------------------------------- registration
