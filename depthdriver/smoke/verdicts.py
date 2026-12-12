@@ -1685,7 +1685,10 @@ def judge_frame(after: Path, *, canvas: tuple[int, int]) -> dict:
 def judge_export(path: Path) -> dict:
     """An export: the document the send wrote exists, parses, and is the
     game's export shape — it names the subject it exports and carries
-    its areas list."""
+    its areas list, and the list is not empty: an export of no areas
+    wrote none of the subject's work, whatever its shape (issue
+    #1072: the old judge let an empty areas list pass against a case
+    whose claim is that the send writes everything approved)."""
     import json
 
     if not Path(path).is_file():
@@ -1699,6 +1702,9 @@ def judge_export(path: Path) -> dict:
         problems.append("the export names no subject")
     if not isinstance((doc or {}).get("areas"), list):
         problems.append("the export carries no areas list")
+    elif not doc["areas"]:
+        problems.append("the export's areas list is empty — the send wrote "
+                        "none of the subject's work")
     measurements = {"areas": len(doc["areas"])} if not problems else {}
     return _out("fail" if problems else "pass", measurements, problems, EXPORT_NOT_PROVEN)
 
