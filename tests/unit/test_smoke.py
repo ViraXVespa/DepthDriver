@@ -4373,6 +4373,7 @@ class TerritoryCaseTests(unittest.TestCase):
     PRE_955_ACTION_FINGERPRINTS = _PRE_PINS["PRE_955_ACTION_FINGERPRINTS"]
     PRE_1073_ACTION_FINGERPRINTS = _PRE_PINS["PRE_1073_ACTION_FINGERPRINTS"]
     PRE_923_ACTION_FINGERPRINTS = _PRE_PINS["PRE_923_ACTION_FINGERPRINTS"]
+    PRE_1072_ACTION_FINGERPRINTS = _PRE_PINS["PRE_1072_ACTION_FINGERPRINTS"]
     PRE_1074_ACTION_FINGERPRINTS = _PRE_PINS["PRE_1074_ACTION_FINGERPRINTS"]
     PRE_1074_SHEET_ACTION_FINGERPRINTS = _PRE_PINS["PRE_1074_SHEET_ACTION_FINGERPRINTS"]
 
@@ -4740,6 +4741,24 @@ class TerritoryCaseTests(unittest.TestCase):
         in the reviewable set, so their judge parts moved."""
         old = {**self.PRE_1074_ACTION_FINGERPRINTS,
                **self.PRE_1074_SHEET_ACTION_FINGERPRINTS}
+        doc = {"schema": ledger_mod.SCHEMA, "cases": {
+            case_id: self._entry(fp, "pass") for case_id, fp in old.items()}}
+        self.assertEqual(ledger_mod.validate_doc(doc), [])
+        cov = coverage_mod.coverage(doc)
+        for case_id in old:
+            self.assertEqual(cov["cases"][case_id], "stale", case_id)
+
+    def test_entries_recorded_before_the_1072_report_reads_stale(self):
+        """The four report cases' entries from before their judges
+        learned to read the reports they are handed (issue #1072) read
+        stale: three of the judges passed every completed report on
+        the handler's ok alone, and the export judge let an export of
+        nothing pass, so the runs those entries record were never held
+        to their own reports' contents. The judges read the reports
+        now, their code is part of these cases' fingerprints, and that
+        code moved. The cases stand outside the tracked baseline, so
+        the move's record is the only home their old values have."""
+        old = self.PRE_1072_ACTION_FINGERPRINTS
         doc = {"schema": ledger_mod.SCHEMA, "cases": {
             case_id: self._entry(fp, "pass") for case_id, fp in old.items()}}
         self.assertEqual(ledger_mod.validate_doc(doc), [])
@@ -5547,9 +5566,30 @@ class CaselessWaveTests(unittest.TestCase):
     def test_report_judges(self):
         """The new verdicts, at the unit level: each reads its handler's
         report the way judge_check reads the proportion result."""
-        got = verdicts.judge_mesh_check({"ok": True, "verts": 1200, "share": 0.97, "pieces": 1})
+        # One piece holds every vertex the triangles use, so an
+        # honest one-piece report's share is the whole (the fixture
+        # here once paired one piece with a 0.97 share — a report the
+        # piece analysis cannot produce, unexercised while the judge
+        # recorded the numbers without reading them).
+        got = verdicts.judge_mesh_check({"ok": True, "verts": 1200, "share": 1.0, "pieces": 1})
         self.assertEqual(got["verdict"], "pass")
-        self.assertEqual(got["measurements"], {"verts": 1200, "share": 0.97, "pieces": 1})
+        self.assertEqual(got["measurements"], {"verts": 1200, "share": 1.0, "pieces": 1})
+        # The mesh check must answer in its numbers (issue #1072): the
+        # old judge passed every completed report, so an ok carrying no
+        # numbers, or numbers that contradict the check they rode in
+        # on, passed the case. A model in two pieces whose largest
+        # holds most of it still passes — that bar is the checker's
+        # own minimum share, not the judge's.
+        got = verdicts.judge_mesh_check({"ok": True, "verts": 1200, "share": 0.97, "pieces": 2})
+        self.assertEqual(got["verdict"], "pass", got)
+        self.assertEqual(verdicts.judge_mesh_check({"ok": True})["verdict"], "fail")
+        got = verdicts.judge_mesh_check({"ok": True, "verts": 1200, "share": 1.0, "pieces": 0})
+        self.assertEqual(got["verdict"], "fail", got)
+        self.assertTrue(any("no triangles" in p for p in got["problems"]), got["problems"])
+        got = verdicts.judge_mesh_check({"ok": True, "verts": 1200, "share": 0.4, "pieces": 1})
+        self.assertEqual(got["verdict"], "fail", got)
+        self.assertTrue(any("one piece holds them all" in p for p in got["problems"]),
+                        got["problems"])
         got = verdicts.judge_report({"status": "blocked", "mia": False, "skin": False,
                                      "bones": False, "reason": "not set in the host file",
                                      "build": {"status": "no body"}})
@@ -5595,8 +5635,25 @@ class CaselessWaveTests(unittest.TestCase):
         got = verdicts.judge_tune({"status": "pass", "turns": 0})
         self.assertEqual(got["verdict"], "pass")
         self.assertEqual(got["measurements"]["turns"], 0)
+        # The tune report must agree with its ok (issue #1072): the
+        # handler's ok is true only when the loop ended in a pass, so
+        # a report naming any other ending — or none — contradicts
+        # the gate it rode in on, and the old judge passed it anyway.
+        got = verdicts.judge_tune({"status": "limit", "turns": 2})
+        self.assertEqual(got["verdict"], "fail", got)
+        self.assertTrue(any("'limit'" in p for p in got["problems"]), got["problems"])
+        self.assertEqual(verdicts.judge_tune({"turns": 0})["verdict"], "fail")
         got = verdicts.judge_reviewed({"verdict": "pass", "failed": []})
         self.assertEqual(got["verdict"], "pass")
+        # The review's report must agree with its ok the same way: a
+        # verdict of fail, or a pass with failures standing against
+        # it, is not the review the ok claims (issue #1072).
+        got = verdicts.judge_reviewed({"verdict": "fail", "failed": ["outline"]})
+        self.assertEqual(got["verdict"], "fail", got)
+        got = verdicts.judge_reviewed({"verdict": "pass", "failed": ["outline"]})
+        self.assertEqual(got["verdict"], "fail", got)
+        self.assertTrue(any("standing against it" in p for p in got["problems"]),
+                        got["problems"])
         got = verdicts.judge_describe({"description": "A standing figure on magenta.",
                                        "base": ["full body"], "traits": []})
         self.assertEqual(got["verdict"], "pass")
@@ -5611,6 +5668,14 @@ class CaselessWaveTests(unittest.TestCase):
             got = verdicts.judge_export(path)
             self.assertEqual(got["verdict"], "pass")
             self.assertEqual(got["measurements"]["areas"], 2)
+            # An export of no areas wrote none of the subject's work
+            # (issue #1072): under its subject's name it still fails.
+            path.write_text(json.dumps({"id": "smoke-export", "areas": []}),
+                            encoding="utf-8")
+            got = verdicts.judge_export(path)
+            self.assertEqual(got["verdict"], "fail", got)
+            self.assertTrue(any("areas list is empty" in p for p in got["problems"]),
+                            got["problems"])
             path.write_text(json.dumps({"areas": []}), encoding="utf-8")
             self.assertEqual(verdicts.judge_export(path)["verdict"], "fail")
 
@@ -7008,6 +7073,98 @@ class RunnerFakeTests(TempDirCase):
         studio = SimpleNamespace(game=SimpleNamespace(root=root, export={}))
         case = self.cases["action:generate@customization/piece"]
         return runner_mod._action_verdict(case, studio, {"ok": True, "outs": outs})
+
+    def _report_verdict(self, case_id, result, files=None):
+        """A report case's verdict over a planted result: a stub
+        studio whose game root holds any planted files, and the
+        result the handler is made to have returned — judged by the
+        runner's own dispatch, the path a real run's report takes."""
+        from types import SimpleNamespace
+        root = self.base / "report-game"
+        root.mkdir(exist_ok=True)
+        for name, text in (files or {}).items():
+            (root / name).write_text(text, encoding="utf-8")
+        studio = SimpleNamespace(game=SimpleNamespace(root=root, export={}))
+        return runner_mod._action_verdict(self.cases[case_id], studio, result)
+
+    def test_report_cases_reject_planted_reports(self):
+        """Issue #1072's negative controls: every report action's
+        case, fed through the runner a report its judge must reject —
+        a bare stub, numbers that contradict the check they rode in
+        on, a loop or review whose own ending is not the pass its ok
+        claims, an export that wrote nothing — fails by name, while
+        the honest report for the same case passes the same path. A
+        checker that approves everything passes none of these."""
+        # rig: the probe's status contradicts its own facts, and the
+        # bare stub the pre-#1073 judge passed; the honest blocked
+        # report passes.
+        verdict, _ = self._report_verdict("action:rig", {
+            "ok": True, "status": "ready", "mia": False, "skin": False,
+            "bones": False, "build": {"status": "no body"}})
+        self.assertEqual(verdict["verdict"], "fail", verdict)
+        self.assertTrue(any("its own facts" in p for p in verdict["problems"]), verdict)
+        verdict, _ = self._report_verdict("action:rig", {"ok": True, "summary": "not-run"})
+        self.assertEqual(verdict["verdict"], "fail", verdict)
+        verdict, _ = self._report_verdict("action:rig", {
+            "ok": True, "status": "blocked", "mia": False, "skin": False,
+            "bones": False, "build": {"status": "no body"}})
+        self.assertEqual(verdict["verdict"], "pass", verdict)
+        # mesh: an ok carrying no numbers, and one whose single piece
+        # holds less than the whole; the checker's own numbers pass.
+        verdict, _ = self._report_verdict("action:mesh", {"ok": True})
+        self.assertEqual(verdict["verdict"], "fail", verdict)
+        self.assertTrue(any("no verts" in p for p in verdict["problems"]), verdict)
+        verdict, _ = self._report_verdict("action:mesh", {
+            "ok": True, "verts": 1200, "share": 0.4, "pieces": 1})
+        self.assertEqual(verdict["verdict"], "fail", verdict)
+        verdict, _ = self._report_verdict("action:mesh", {
+            "ok": True, "verts": 1200, "share": 1.0, "pieces": 1})
+        self.assertEqual(verdict["verdict"], "pass", verdict)
+        # tune: the loop's own ending is the limit, not the pass its
+        # ok claims; a first-review pass passes.
+        verdict, _ = self._report_verdict("action:tune", {
+            "ok": True, "status": "limit", "turns": 2})
+        self.assertEqual(verdict["verdict"], "fail", verdict)
+        self.assertTrue(any("'limit'" in p for p in verdict["problems"]), verdict)
+        verdict, _ = self._report_verdict("action:tune", {
+            "ok": True, "status": "pass", "turns": 0})
+        self.assertEqual(verdict["verdict"], "pass", verdict)
+        # review: the review's own verdict is fail, and a claimed
+        # pass with a failure standing against it; a clean pass
+        # passes.
+        verdict, _ = self._report_verdict("action:review", {
+            "ok": True, "verdict": "fail", "failed": ["outline"]})
+        self.assertEqual(verdict["verdict"], "fail", verdict)
+        verdict, _ = self._report_verdict("action:review", {
+            "ok": True, "verdict": "pass", "failed": ["outline"]})
+        self.assertEqual(verdict["verdict"], "fail", verdict)
+        verdict, _ = self._report_verdict("action:review", {
+            "ok": True, "verdict": "pass", "failed": []})
+        self.assertEqual(verdict["verdict"], "pass", verdict)
+        # reference: nothing was stored; a stored description passes.
+        # (Whether the words describe the picture is the case's
+        # declared not-proven — no machine check grades them.)
+        verdict, _ = self._report_verdict("action:reference", {
+            "ok": True, "description": "  ", "base": [], "traits": []})
+        self.assertEqual(verdict["verdict"], "fail", verdict)
+        verdict, _ = self._report_verdict("action:reference", {
+            "ok": True, "description": "A standing figure on magenta.",
+            "base": ["full body"], "traits": []})
+        self.assertEqual(verdict["verdict"], "pass", verdict)
+        # export: the written document names its subject but carries
+        # no areas — the send wrote none of its work; a document
+        # carrying the subject's areas passes.
+        verdict, _ = self._report_verdict("action:export", {
+            "ok": True, "export": "export.json"},
+            files={"export.json": json.dumps({"id": "smoke-export", "areas": []})})
+        self.assertEqual(verdict["verdict"], "fail", verdict)
+        self.assertTrue(any("areas list is empty" in p for p in verdict["problems"]),
+                        verdict)
+        verdict, _ = self._report_verdict("action:export", {
+            "ok": True, "export": "export.json"},
+            files={"export.json": json.dumps({"id": "smoke-export",
+                                              "areas": ["details", "art"]})})
+        self.assertEqual(verdict["verdict"], "pass", verdict)
 
     def test_the_pick_lands_on_the_drawn_variant(self):
         """The heart of #487: a spread whose first variant is the
@@ -11788,9 +11945,30 @@ class CaselessWaveTests(unittest.TestCase):
     def test_report_judges(self):
         """The new verdicts, at the unit level: each reads its handler's
         report the way judge_check reads the proportion result."""
-        got = verdicts.judge_mesh_check({"ok": True, "verts": 1200, "share": 0.97, "pieces": 1})
+        # One piece holds every vertex the triangles use, so an
+        # honest one-piece report's share is the whole (the fixture
+        # here once paired one piece with a 0.97 share — a report the
+        # piece analysis cannot produce, unexercised while the judge
+        # recorded the numbers without reading them).
+        got = verdicts.judge_mesh_check({"ok": True, "verts": 1200, "share": 1.0, "pieces": 1})
         self.assertEqual(got["verdict"], "pass")
-        self.assertEqual(got["measurements"], {"verts": 1200, "share": 0.97, "pieces": 1})
+        self.assertEqual(got["measurements"], {"verts": 1200, "share": 1.0, "pieces": 1})
+        # The mesh check must answer in its numbers (issue #1072): the
+        # old judge passed every completed report, so an ok carrying no
+        # numbers, or numbers that contradict the check they rode in
+        # on, passed the case. A model in two pieces whose largest
+        # holds most of it still passes — that bar is the checker's
+        # own minimum share, not the judge's.
+        got = verdicts.judge_mesh_check({"ok": True, "verts": 1200, "share": 0.97, "pieces": 2})
+        self.assertEqual(got["verdict"], "pass", got)
+        self.assertEqual(verdicts.judge_mesh_check({"ok": True})["verdict"], "fail")
+        got = verdicts.judge_mesh_check({"ok": True, "verts": 1200, "share": 1.0, "pieces": 0})
+        self.assertEqual(got["verdict"], "fail", got)
+        self.assertTrue(any("no triangles" in p for p in got["problems"]), got["problems"])
+        got = verdicts.judge_mesh_check({"ok": True, "verts": 1200, "share": 0.4, "pieces": 1})
+        self.assertEqual(got["verdict"], "fail", got)
+        self.assertTrue(any("one piece holds them all" in p for p in got["problems"]),
+                        got["problems"])
         got = verdicts.judge_report({"status": "blocked", "mia": False, "skin": False,
                                      "bones": False, "reason": "not set in the host file",
                                      "build": {"status": "no body"}})
@@ -11836,8 +12014,25 @@ class CaselessWaveTests(unittest.TestCase):
         got = verdicts.judge_tune({"status": "pass", "turns": 0})
         self.assertEqual(got["verdict"], "pass")
         self.assertEqual(got["measurements"]["turns"], 0)
+        # The tune report must agree with its ok (issue #1072): the
+        # handler's ok is true only when the loop ended in a pass, so
+        # a report naming any other ending — or none — contradicts
+        # the gate it rode in on, and the old judge passed it anyway.
+        got = verdicts.judge_tune({"status": "limit", "turns": 2})
+        self.assertEqual(got["verdict"], "fail", got)
+        self.assertTrue(any("'limit'" in p for p in got["problems"]), got["problems"])
+        self.assertEqual(verdicts.judge_tune({"turns": 0})["verdict"], "fail")
         got = verdicts.judge_reviewed({"verdict": "pass", "failed": []})
         self.assertEqual(got["verdict"], "pass")
+        # The review's report must agree with its ok the same way: a
+        # verdict of fail, or a pass with failures standing against
+        # it, is not the review the ok claims (issue #1072).
+        got = verdicts.judge_reviewed({"verdict": "fail", "failed": ["outline"]})
+        self.assertEqual(got["verdict"], "fail", got)
+        got = verdicts.judge_reviewed({"verdict": "pass", "failed": ["outline"]})
+        self.assertEqual(got["verdict"], "fail", got)
+        self.assertTrue(any("standing against it" in p for p in got["problems"]),
+                        got["problems"])
         got = verdicts.judge_describe({"description": "A standing figure on magenta.",
                                        "base": ["full body"], "traits": []})
         self.assertEqual(got["verdict"], "pass")
@@ -11852,6 +12047,14 @@ class CaselessWaveTests(unittest.TestCase):
             got = verdicts.judge_export(path)
             self.assertEqual(got["verdict"], "pass")
             self.assertEqual(got["measurements"]["areas"], 2)
+            # An export of no areas wrote none of the subject's work
+            # (issue #1072): under its subject's name it still fails.
+            path.write_text(json.dumps({"id": "smoke-export", "areas": []}),
+                            encoding="utf-8")
+            got = verdicts.judge_export(path)
+            self.assertEqual(got["verdict"], "fail", got)
+            self.assertTrue(any("areas list is empty" in p for p in got["problems"]),
+                            got["problems"])
             path.write_text(json.dumps({"areas": []}), encoding="utf-8")
             self.assertEqual(verdicts.judge_export(path)["verdict"], "fail")
 
@@ -13249,6 +13452,98 @@ class RunnerFakeTests(TempDirCase):
         studio = SimpleNamespace(game=SimpleNamespace(root=root, export={}))
         case = self.cases["action:generate@customization/piece"]
         return runner_mod._action_verdict(case, studio, {"ok": True, "outs": outs})
+
+    def _report_verdict(self, case_id, result, files=None):
+        """A report case's verdict over a planted result: a stub
+        studio whose game root holds any planted files, and the
+        result the handler is made to have returned — judged by the
+        runner's own dispatch, the path a real run's report takes."""
+        from types import SimpleNamespace
+        root = self.base / "report-game"
+        root.mkdir(exist_ok=True)
+        for name, text in (files or {}).items():
+            (root / name).write_text(text, encoding="utf-8")
+        studio = SimpleNamespace(game=SimpleNamespace(root=root, export={}))
+        return runner_mod._action_verdict(self.cases[case_id], studio, result)
+
+    def test_report_cases_reject_planted_reports(self):
+        """Issue #1072's negative controls: every report action's
+        case, fed through the runner a report its judge must reject —
+        a bare stub, numbers that contradict the check they rode in
+        on, a loop or review whose own ending is not the pass its ok
+        claims, an export that wrote nothing — fails by name, while
+        the honest report for the same case passes the same path. A
+        checker that approves everything passes none of these."""
+        # rig: the probe's status contradicts its own facts, and the
+        # bare stub the pre-#1073 judge passed; the honest blocked
+        # report passes.
+        verdict, _ = self._report_verdict("action:rig", {
+            "ok": True, "status": "ready", "mia": False, "skin": False,
+            "bones": False, "build": {"status": "no body"}})
+        self.assertEqual(verdict["verdict"], "fail", verdict)
+        self.assertTrue(any("its own facts" in p for p in verdict["problems"]), verdict)
+        verdict, _ = self._report_verdict("action:rig", {"ok": True, "summary": "not-run"})
+        self.assertEqual(verdict["verdict"], "fail", verdict)
+        verdict, _ = self._report_verdict("action:rig", {
+            "ok": True, "status": "blocked", "mia": False, "skin": False,
+            "bones": False, "build": {"status": "no body"}})
+        self.assertEqual(verdict["verdict"], "pass", verdict)
+        # mesh: an ok carrying no numbers, and one whose single piece
+        # holds less than the whole; the checker's own numbers pass.
+        verdict, _ = self._report_verdict("action:mesh", {"ok": True})
+        self.assertEqual(verdict["verdict"], "fail", verdict)
+        self.assertTrue(any("no verts" in p for p in verdict["problems"]), verdict)
+        verdict, _ = self._report_verdict("action:mesh", {
+            "ok": True, "verts": 1200, "share": 0.4, "pieces": 1})
+        self.assertEqual(verdict["verdict"], "fail", verdict)
+        verdict, _ = self._report_verdict("action:mesh", {
+            "ok": True, "verts": 1200, "share": 1.0, "pieces": 1})
+        self.assertEqual(verdict["verdict"], "pass", verdict)
+        # tune: the loop's own ending is the limit, not the pass its
+        # ok claims; a first-review pass passes.
+        verdict, _ = self._report_verdict("action:tune", {
+            "ok": True, "status": "limit", "turns": 2})
+        self.assertEqual(verdict["verdict"], "fail", verdict)
+        self.assertTrue(any("'limit'" in p for p in verdict["problems"]), verdict)
+        verdict, _ = self._report_verdict("action:tune", {
+            "ok": True, "status": "pass", "turns": 0})
+        self.assertEqual(verdict["verdict"], "pass", verdict)
+        # review: the review's own verdict is fail, and a claimed
+        # pass with a failure standing against it; a clean pass
+        # passes.
+        verdict, _ = self._report_verdict("action:review", {
+            "ok": True, "verdict": "fail", "failed": ["outline"]})
+        self.assertEqual(verdict["verdict"], "fail", verdict)
+        verdict, _ = self._report_verdict("action:review", {
+            "ok": True, "verdict": "pass", "failed": ["outline"]})
+        self.assertEqual(verdict["verdict"], "fail", verdict)
+        verdict, _ = self._report_verdict("action:review", {
+            "ok": True, "verdict": "pass", "failed": []})
+        self.assertEqual(verdict["verdict"], "pass", verdict)
+        # reference: nothing was stored; a stored description passes.
+        # (Whether the words describe the picture is the case's
+        # declared not-proven — no machine check grades them.)
+        verdict, _ = self._report_verdict("action:reference", {
+            "ok": True, "description": "  ", "base": [], "traits": []})
+        self.assertEqual(verdict["verdict"], "fail", verdict)
+        verdict, _ = self._report_verdict("action:reference", {
+            "ok": True, "description": "A standing figure on magenta.",
+            "base": ["full body"], "traits": []})
+        self.assertEqual(verdict["verdict"], "pass", verdict)
+        # export: the written document names its subject but carries
+        # no areas — the send wrote none of its work; a document
+        # carrying the subject's areas passes.
+        verdict, _ = self._report_verdict("action:export", {
+            "ok": True, "export": "export.json"},
+            files={"export.json": json.dumps({"id": "smoke-export", "areas": []})})
+        self.assertEqual(verdict["verdict"], "fail", verdict)
+        self.assertTrue(any("areas list is empty" in p for p in verdict["problems"]),
+                        verdict)
+        verdict, _ = self._report_verdict("action:export", {
+            "ok": True, "export": "export.json"},
+            files={"export.json": json.dumps({"id": "smoke-export",
+                                              "areas": ["details", "art"]})})
+        self.assertEqual(verdict["verdict"], "pass", verdict)
 
     def test_the_pick_lands_on_the_drawn_variant(self):
         """The heart of #487: a spread whose first variant is the
