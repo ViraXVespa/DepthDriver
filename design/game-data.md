@@ -36,6 +36,15 @@ mostly prose in `design/`.
   what its steps produce (pictures, a model, clips, sounds). The type is the template for that outline; the
   steps are how each asset gets made. Every thing is a subject record (`type`, `id`, `name`, steps, facets).
   No second store.
+- **A record states its project (shipped, #1244).** One store can hold one character's records for
+  several projects, so a record carries `project`: the project its design belongs to. A new record is
+  stamped with the store's own project (the game's name); a record filed for another project says so
+  through the data layer (the `project` set path, §3.5), and a record written before the field existed
+  states none. Binding a name to a record (the data layer's `resolve_subject` — the binding a
+  generation or anchoring step acts on) binds the caller's project's record and states the binding:
+  same-name records passed over are named in the answer's note, a lone record from another project
+  binds with the crossing named, and a name spanning projects with none in the caller's — or several
+  in it — is refused with every candidate named, never guessed.
 - **Subjects interact through associations.** Typed links (below) say how one thing relates to another: an enemy
   drops an item, an outfit is worn by a character, an NPC lives in an area, an item uses an icon. The same links
   drive the studio ("Drops: Wolf pelt"), consistency ("Might need a look" when a linked thing changes), routing
@@ -228,10 +237,12 @@ mostly prose in `design/`.
   document kind beside the records, `status.json` in a file store, a document in the database under
   SQLite with its changes in the change record. Vira's call, issue #193 overruling #188.)
 - Localized text: the record holds the **source language** text and a stable key
-  (`item.ash_bell.desc`); translations live in `.po` files that DepthDriver reads and writes
-  (`depthdriver/locale/<lang>.po`, or the game's own `scripts/data/locale/` via a path in `[locale]`).
+  (`item.ash_bell.desc`); translations live in `.po` files that DepthDriver will read and write
+  (`depthdriver/locale/<lang>.po`, or the game's own `scripts/data/locale/` via a path in `[locale]`) —
+  not built yet: nothing reads or writes `.po` files (§3.7).
   Keys never change once shipped (the reference game's `en.po` rule).
-- `dd check` validates facets, relation endpoints (types and `max`), dangling links, missing translations.
+- `dd check` validates facets, relation endpoints (types and `max`) and dangling links. Translations
+  are not validated: nothing reads them yet (above).
 
 ## 3.5 How agents read and write it
 
@@ -400,6 +411,9 @@ mostly prose in `design/`.
 - A subject's step changes are data too: `dd data set <type>/<id> chain.edits '<json list>'` replaces the
   subject's chain edits (the same list the studio's steps editor writes), checked against the chain before
   anything is written; `dd check` sweeps every subject's edits and names the ones that no longer fit.
+- A record's project is a set path too: `dd data set <type>/<id> project "<name>"` states the project
+  the record's design belongs to (shipped, #1244; §3.3). Creation stamps the store's own project, so
+  this is how a record filed for another project says so; an empty value clears the statement.
 - A step's own data is writable too: `dd data set <type>/<id> sections.<step>.<field> <value>` sets one
   field of the record's section for that step (the dialog step's lines, the animation step's clips),
   checked against the field the step declares with the same validation a facet field goes through;
@@ -791,3 +805,31 @@ notes become data:
   reported as skipped with the reason. The lift is a report, not a refusal: one empty note
   never stops a run over many subjects. The facet itself is left as written — it stays
   harmless if never lifted, and the report says exactly what was taken from it.
+
+Extensions after the six slices (shipped):
+
+- **Motion references (#1213).** A pool entry may be a video (`.mp4`) — a subject's idle loops and
+  walk cycles are references too — filed with `kind: video` on its entry, through the same surfaces
+  as a picture (`add_ref`; `dd data refs-add`, MCP `refs_add`). A video fills nothing: the tree and
+  the checks ask what a slot holds, and a video does not count. Seating one supersedes nothing and
+  records no design change — it sits alongside the slot's pictures, displacing neither a picture nor
+  an earlier video, and retiring one is a removal by hand. The video itself is never fed to a run; a
+  run is fed pictures, so `run_pool` expands a current video entry into frames derived from it, in
+  the video's own pool place. The pool, the tree and the sweep treat the video itself as a
+  first-class file.
+- **Signature expressions (#1215).** The expressions family's slots are a closed core vocabulary;
+  beside them a subject may declare signature expressions of its own — free-form names the
+  vocabulary cannot hold, the faces that are hers and no one else's — recorded in the record's
+  `refs.slots`. A declared signature is a slot of that subject's expressions family for every
+  purpose here: filing, the tree, Situations, fills. Only the expressions family takes signatures;
+  a signature's name is checked for shape only, never for meaning. Surfaces: the data layer's
+  `add_signature` / `remove_signature`, reached as `dd data refs-signature-add` and
+  `refs-signature-remove` and the MCP `refs_signature_add` / `refs_signature_remove` tools.
+  Removing a declaration leaves its pictures in the pool, reading with the loose pool.
+- **Bulk ingest (#1246).** A harvested cell catalog — a CSV whose rows name a subject, a cell
+  picture file and the cell's provenance — files into the subjects' pools in bulk
+  (`ingest_cell_catalog`; `dd data refs-ingest`, MCP `refs_ingest`): every cell goes through the
+  same path as `refs_add`, loose in its subject's pool, marked `external` with its provenance on
+  the entry, and the report names each cell as landed, already there, or refused with its reason
+  (no such subject, no picture at the path, a row naming no subject or no cell). One refused cell
+  never stops the batch.
