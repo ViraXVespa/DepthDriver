@@ -99,6 +99,19 @@ class DemoFiles:
             shutil.copy2(src, dest)
         return f"files/{name}"
 
+    def reserve(self, name: str) -> Path:
+        """A file the demo writes itself, not a copy of a game file.
+
+        The picture pool is written after the snapshot copy. A snapshot
+        picture that already took this name must not be overwritten by the
+        placeholder: the snapshot would then serve the pool file under the
+        picture's path (issue #1475)."""
+        if name in self._taken:
+            raise RuntimeError(
+                f"pages demo: {name} is already a snapshot picture, so the pool cannot write it")
+        self._taken.add(name)
+        return self.files_dir / name
+
 
 def scrub(value):
     """Replace volatile values so rebuilds are stable: fixed timestamps, zero
@@ -256,13 +269,13 @@ def build(out: Path, game_dir: Path) -> dict:
             ("slime-1", "Sim Slime", 31, "front", "sim-slime"),
             ("coin-1", "Sim Coin", 41, "front", "sim-coin"),
         ]:
-            path = fakes.still_png(files_dir / f"{name}.png", label=label, view=view, seed=seed)
+            path = fakes.still_png(demo_files.reserve(f"{name}.png"), label=label, view=view, seed=seed)
             pool.append({"path": f"files/{name}.png", "label": label, "seed": seed,
                          "view": view, "subject": sid, "size": path.stat().st_size})
-        fakes.tpose_glb(files_dir / "body.glb")
-        fakes.silent_wav(files_dir / "sound.wav")
-        fakes.wang_sheet(files_dir / "wang-sheet.png", kind="wang-corner-16", a="a", b="b", size=128, seed=51)
-        fakes.wang_preview(files_dir / "wang-preview.png", kind="wang-corner-16", seed=51)
+        fakes.tpose_glb(demo_files.reserve("body.glb"))
+        fakes.silent_wav(demo_files.reserve("sound.wav"))
+        fakes.wang_sheet(demo_files.reserve("wang-sheet.png"), kind="wang-corner-16", a="a", b="b", size=128, seed=51)
+        fakes.wang_preview(demo_files.reserve("wang-preview.png"), kind="wang-corner-16", seed=51)
         data["files"] = {"stills": pool, "glb": "files/body.glb", "wav": "files/sound.wav",
                          "wang_sheet": "files/wang-sheet.png", "wang_preview": "files/wang-preview.png"}
 
