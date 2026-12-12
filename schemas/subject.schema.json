@@ -81,7 +81,7 @@
     },
     "refs": {
       "type": "object",
-      "description": "The subject's reference pictures: a pool of entries (each a content-relative path, its family and slot when placed, and where it came from), the subject's selection rules (ref_rules), its own added slots, the sample source the pool was seeded from, and the record of generated gap fills (fills) — each fill names its family and slot, the picture it made when one survived the ref-fill checks, and where it stands: proposed, approved, rejected, failed or unjudged. The planned tree the pool is organised by is computed from the reference families, never stored.",
+      "description": "The subject's reference pictures: a pool of entries (each a content-relative path, its family and slot when placed, and where it came from), the subject's selection rules (ref_rules), its own added slots, the sample source the pool was seeded from, and the record of generated gap fills (fills) — each fill names its family and slot, the picture it made when one survived the ref-fill checks, and where it stands: proposed, approved, rejected, failed or unjudged — and the record of design changes (design_changes), against which pool entries carry their superseded and predates-design marks. The planned tree the pool is organised by is computed from the reference families, never stored.",
       "properties": {
         "pool": {
           "type": "array",
@@ -111,6 +111,29 @@
               },
               "from": {
                 "type": "string"
+              },
+              "superseded": {
+                "type": "object",
+                "description": "Present when a newer entry took this entry's slot (#1100): the stamp of the change, who seated the replacement, and the replacing entry's path. A superseded entry stays in the pool as history; it is never fed to a run and does not fill its slot.",
+                "required": [
+                  "at",
+                  "replaced_by"
+                ],
+                "properties": {
+                  "at": {
+                    "type": "string"
+                  },
+                  "by": {
+                    "type": "string"
+                  },
+                  "replaced_by": {
+                    "type": "string"
+                  }
+                }
+              },
+              "predates_design": {
+                "type": "string",
+                "description": "The stamp of the design change this entry predates (#1100): the picture was filed before the subject's design moved, so it stands as a regeneration need until a fresh picture supersedes it."
               }
             }
           }
@@ -204,6 +227,35 @@
                 "type": "boolean"
               },
               "at": {
+                "type": "string"
+              }
+            }
+          }
+        },
+        "design_changes": {
+          "type": "array",
+          "description": "The subject's design changes (#1100), in the order they were recorded: the design prose set to new words, or a primary (identity) reference superseded or replaced. Each change stamps the pool entries that predate it, and the latest change is the design of record the pool is read against.",
+          "items": {
+            "type": "object",
+            "required": [
+              "at",
+              "what"
+            ],
+            "properties": {
+              "at": {
+                "type": "string"
+              },
+              "by": {
+                "type": "string"
+              },
+              "what": {
+                "type": "string",
+                "enum": [
+                  "prose",
+                  "refs"
+                ]
+              },
+              "detail": {
                 "type": "string"
               }
             }
