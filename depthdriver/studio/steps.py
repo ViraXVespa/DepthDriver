@@ -10,13 +10,14 @@ saving one of its sections, links, and the hard / soft flags).
 
 The methods live on StepsMixin and Backend composes it, so the routes
 and the practice backend meet exactly where they always did. ApiError,
-NotWired and UI_KEY are imported inside the methods that use them, the
-way studio/hardware.py does it: backend imports this module at its top
-level, so a module-level import back would be a cycle. The family's
-other names come from their true homes — the core flow, catalog and
-chain modules, the store's `now`, the data layer's linked flags, the
-run's reference assembly, the ComfyUI workflow tools and the shared
-paths. The setting-key lists are derived from the catalog here, the
+NotWired, UI_KEY and the shared-paths helper are imported inside the
+methods that use them, the way studio/hardware.py does it: backend
+imports this module at its top level, so a module-level import back
+would be a cycle — and the shared-paths helper stays read through the
+backend module, where the studio's tests patch it. The family's other
+names come from their true homes — the core flow, catalog and chain
+modules, the store's `now`, the data layer's linked flags, the run's
+reference assembly and the ComfyUI workflow tools. The setting-key lists are derived from the catalog here, the
 way drivers/run.py derives its own; backend keeps its copies for its
 info payload, and the catalog is the one source both read.
 finish_message, the finish-blocker words, moves with the family:
@@ -27,7 +28,6 @@ from __future__ import annotations
 
 import json
 
-from depthdriver import shared
 from depthdriver.comfy import workflows as comfy_workflows
 from depthdriver.core import catalog, chain, flow
 from depthdriver.core.store import now
@@ -249,7 +249,7 @@ class StepsMixin:
         file lands in the work-in-progress folder; practice mode does the same
         file work and runs nothing.
         """
-        from depthdriver.studio.backend import ApiError
+        from depthdriver.studio.backend import ApiError, shared
         doc = self._load(subject_id)
         rows = flow.plan(self.game, doc["type"], (doc.get("chain") or {}).get("edits"))
         parts: list[tuple[str, dict]] = []
