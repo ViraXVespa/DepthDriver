@@ -13,6 +13,13 @@ import math
 # The skeleton scales to the mesh by this height so rigging never re-proportions an approved body.
 FIGURE_HEIGHT = 1.68
 
+# The lit clay (issue #486, Variant A): colour and roughness live here, the one source both Blender
+# scripts read. capture.py replaces every mesh's materials with this clay before it renders, so its
+# clay is the one a clip wears; pose.py dresses the posed blend in the same clay so previewing the
+# blend shows the clip's material. Retune here and both move; neither script carries its own copy.
+CLAY_COLOR = (0.72, 0.64, 0.55)
+CLAY_ROUGHNESS = 0.92
+
 # A vertex group weight at or below this is not a weight: automatic weights leave exact zeros and
 # dust-level values on vertices the solver never reached, and dust must not read as coverage.
 WEIGHT_EPS = 1e-4

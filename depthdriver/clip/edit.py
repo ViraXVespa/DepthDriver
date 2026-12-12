@@ -11,6 +11,7 @@ import subprocess
 import tempfile
 from pathlib import Path
 
+import numpy as np
 from PIL import Image, ImageDraw, ImageFont
 
 from . import ClipError, ffmpeg_path, ffprobe_path, probe, run
@@ -315,13 +316,91 @@ def join_plan(srcs: list, infos: list, fade: float, auds: list | None = None) ->
     return plan
 
 
+# ---------------------------------------------------------------- measuring a join in the clip itself
+# verify_join's span and boundary checks used to be the manifest's arithmetic checked against itself
+# (issue #1377): `end - start` against the manifest's own `sec`, one manifest timestamp subtracted from
+# another — nothing in the clip at those times was sampled. The measure below decodes small grey
+# thumbnails around each claimed boundary and reads the splice off the change between frames: a plain
+# cut is one frame that changes hard, a fade is a run of frames that change more than the motion around
+# them while the blend progresses. It is a picture measure, with a picture measure's limit — two parts
+# that meet with no visible change (near-identical content across the splice) show no splice to read,
+# and a change inside a part as hard as a splice can be mistaken for one; a boundary the frames do not
+# settle is reported in the part's note as unmeasured, never silently passed as measured.
+
+SPLICE_SIZE = (64, 36)  # the thumbnails a splice is measured on: a cut is plain at this size, and seconds of video decode in a blink
+
+
+def _splice_diffs(path, t0: float, t1: float, fps: float) -> list[tuple[float, float]]:
+    """[(time, change)] for the frames of the clip in (t0, t1]: each frame's mean absolute difference
+    from the frame before it, on SPLICE_SIZE grey thumbnails decoded over just that window (a few frames
+    before t0 are decoded too, so the first frame inside the window has a predecessor to differ from).
+    A frame's time is counted from the decode's start at the clip's frame rate — input seeking lands on
+    the first frame at or after the seek, so a time can be a frame out, far inside any tolerance verify
+    works to."""
+    w, h = SPLICE_SIZE
+    start = max(0.0, t0 - 3.0 / fps)
+    p = subprocess.run([ffmpeg_path(), "-hide_banner", "-loglevel", "error",
+                        "-ss", f"{start:.3f}", "-t", f"{t1 - start:.3f}", "-i", str(path),
+                        "-vf", f"scale={w}:{h},format=gray", "-f", "rawvideo", "-"],
+                       capture_output=True)
+    if p.returncode != 0:
+        raise ClipError(f"cannot decode {path} to measure its splices")
+    raw = np.frombuffer(p.stdout, dtype=np.uint8)
+    n = raw.size // (w * h)
+    if n < 2:
+        return []
+    frames = raw[:n * w * h].reshape(n, w * h).astype(np.int32)
+    diffs = np.abs(np.diff(frames, axis=0)).mean(axis=1)
+    return [(start + (k + 1) / fps, float(d)) for k, d in enumerate(diffs) if start + (k + 1) / fps > t0]
+
+
+def _measure_splice(path, cs: float, ce: float, lo: float, hi: float, fps: float, tol: float,
+                    others: list[tuple[float, float]]) -> tuple[float, float] | None:
+    """Where the transition the manifest claims at [cs, ce] actually is in the clip, searched in (lo, hi]:
+    (start, end) of the splice the frames show — one instant for a plain cut, the blend's run for a fade —
+    or None when the clip shows no readable splice there. A run of frames that matches a neighbouring
+    boundary's claim (within `tol`) is that boundary's splice, not this one's, and is not taken."""
+    samples = _splice_diffs(path, lo, hi, fps)
+    if len(samples) < 2:
+        return None
+    base = float(np.percentile([d for _, d in samples], 75))
+    thresh = max(2.0 * base, base + 1.5)
+    runs: list[list[tuple[float, float]]] = []
+    for t, d in samples:
+        if d > thresh:
+            if runs and t - runs[-1][-1][0] <= 1.5 / fps:
+                runs[-1].append((t, d))
+            else:
+                runs.append([(t, d)])
+
+    def interval(run: list[tuple[float, float]]) -> tuple[float, float]:
+        peak = max(d for _, d in run)
+        core = [t for t, d in run if d >= 0.5 * peak]  # the splice's heart, without a motion tail either side
+        return (core[0], core[0]) if len(core) == 1 else (core[0] - 1.0 / fps, core[-1])
+
+    cands = []
+    for r in runs:
+        iv = interval(r)
+        if any(abs(iv[0] - o[0]) <= tol and abs(iv[1] - o[1]) <= tol for o in others):
+            continue
+        cands.append(iv)
+    if not cands:
+        return None
+    return min(cands, key=lambda iv: abs(iv[0] - cs) + abs(iv[1] - ce))
+
+
 def verify_join(path, manifest=None, tol: float = VERIFY_TOL) -> dict:
     """Check a joined clip against the manifest its join published. Re-probes the clip: its total against the
     manifest's, each part's span against its recorded length, each boundary against the recorded fade, the last
     part's end against the total, and — where a part's source is still on disk — the source's length against the
-    span it was given. The soundtrack is checked too: a manifest that records audio fails a clip whose audio
-    stream is gone or does not run the full length (decode-verified), and a manifest that records none fails
-    a clip that has gained one. Returns a report dict; `ok` is False and `problems` names every part that moved."""
+    span it was given. The spans and boundaries are measured in the clip itself, not just checked against the
+    manifest's own arithmetic: the frames around every claimed boundary are decoded and the splice read off
+    them (see _measure_splice), so a manifest that is self-consistent but wrong about the clip — a boundary
+    moved, the total kept — fails, naming the part. A boundary whose splice the frames do not show is named
+    in the part's note as unmeasured. The soundtrack is checked too: a manifest that records audio fails a
+    clip whose audio stream is gone or does not run the full length (decode-verified), and a manifest that
+    records none fails a clip that has gained one. Returns a report dict; `ok` is False and `problems`
+    names every part that moved."""
     path = Path(path)
     mpath = Path(manifest) if manifest else join_manifest_path(path)
     if not mpath.is_file():
@@ -338,10 +417,23 @@ def verify_join(path, manifest=None, tol: float = VERIFY_TOL) -> dict:
     problems: list[str] = []
     if abs(got["sec"] - total) > tol:
         problems.append(f"the clip is {got['sec']} s long but the manifest's total is {total} s")
+    # Each interior boundary measured in the clip itself, once, before the per-part checks use the measures:
+    # boundary i (between parts i and i+1) maps to the (start, end) of the splice the frames show there.
+    splices: dict[int, tuple[float, float] | None] = {}
+    if got["fps"] > 0:
+        reach = max(2.0, 4 * tol)
+        claims = [(float(p["start"]), float(p["end"])) for p in parts]
+        for i in range(len(parts) - 1):
+            cs, ce = claims[i + 1][0], claims[i][1]
+            lo = max(claims[i - 1][1] if i else 0.0, cs - reach)
+            hi = min(claims[i + 2][0] if i + 2 < len(parts) else got["sec"], ce + reach)
+            others = [(claims[j + 1][0], claims[j][1]) for j in (i - 1, i + 1) if 0 <= j < len(parts) - 1]
+            splices[i] = (_measure_splice(path, cs, ce, lo, hi, got["fps"], tol, others)
+                          if hi - lo > 2 / got["fps"] else None)
     checked = []
     for i, part in enumerate(parts):
         name = f"part {part.get('index', i + 1)} ({Path(str(part.get('source', ''))).name})"
-        errs, note = [], ""
+        errs, notes = [], []
         start, end, sec = float(part["start"]), float(part["end"]), float(part["sec"])
         if i == 0 and abs(start) > tol:
             errs.append(f"starts at {start} s, not at 0")
@@ -353,6 +445,27 @@ def verify_join(path, manifest=None, tol: float = VERIFY_TOL) -> dict:
                 errs.append(f"it overlaps the next part by {round(overlap, 3)} s, not the {fade} s fade")
         elif abs(end - total) > tol:
             errs.append(f"it ends at {end} s, not at the manifest's total of {total} s")
+        # The clip's own account of this part: where its splices are in the frames, and the span they give it.
+        mstart = 0.0 if i == 0 else (splices[i - 1][0] if splices.get(i - 1) else None)
+        mend = got["sec"] if i == len(parts) - 1 else (splices[i][1] if splices.get(i) else None)
+        if i + 1 < len(parts):
+            meas = splices.get(i)
+            if meas is None:
+                notes.append("its splice with the next part is not readable in the clip; that boundary is unmeasured")
+            elif abs(meas[0] - float(parts[i + 1]["start"])) > tol or abs(meas[1] - end) > tol:
+                if fade == 0 and meas[0] == meas[1]:
+                    errs.append(f"the clip cuts to the next part at {round(meas[0], 3)} s, "
+                                f"not the {float(parts[i + 1]['start'])} s the manifest records")
+                else:
+                    errs.append(f"the clip's transition to the next part runs from {round(meas[0], 3)} s "
+                                f"to {round(meas[1], 3)} s, not the {float(parts[i + 1]['start'])} s "
+                                f"to {end} s the manifest records")
+        if mstart is not None and mend is not None:
+            if abs((mend - mstart) - sec) > tol:
+                errs.append(f"its span in the clip is {round(mend - mstart, 3)} s, "
+                            f"not its recorded length of {sec} s")
+        elif len(parts) > 1:
+            notes.append("its span could not be measured in the clip")
         src = Path(str(part.get("source", "")))
         if src.is_file():
             ssec = info(src)["sec"]
@@ -365,10 +478,15 @@ def verify_join(path, manifest=None, tol: float = VERIFY_TOL) -> dict:
                 elif part["audio"] == "absent" and snow:
                     errs.append("the manifest recorded it as silent but its source carries audio now")
         else:
-            note = "source not on disk; its length is unchecked"
+            notes.append("source not on disk; its length is unchecked")
         problems += [f"{name}: {e}" for e in errs]
-        checked.append({"index": part.get("index", i + 1), "source": part.get("source"), "start": part["start"],
-                        "end": part["end"], "problems": errs, **({"note": note} if note else {})})
+        entry = {"index": part.get("index", i + 1), "source": part.get("source"), "start": part["start"],
+                 "end": part["end"], "problems": errs, **({"note": "; ".join(notes)} if notes else {})}
+        if mstart is not None:
+            entry["clip_start"] = round(mstart, 3)
+        if mend is not None:
+            entry["clip_end"] = round(mend, 3)
+        checked.append(entry)
     acct = data.get("audio")
     if acct is None:
         audio_res = {"state": "unrecorded",

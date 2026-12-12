@@ -7,5 +7,5 @@ label: claimed
 warn_minutes: 90        # idle minutes before the holder gets a "still on it?" warning
 release_minutes: 150    # idle minutes before the claim is released (must be more than warn_minutes; the gap
                         # spans a full hourly sweep interval, so a warning always lands before a release)
-max_active_claims: 10   # open claims one person may hold at once
+max_active_claims: 20   # open claims one person may hold at once
 maintainer_associations: [OWNER, MEMBER, COLLABORATOR]   # may /release anyone's claim
