@@ -12,6 +12,29 @@ import unittest
 from depthdriver.config.schema import schema
 
 
+class ConditionGrammarParity(unittest.TestCase):
+    """#1407: the condition grammar (history/node/picked + conditions +
+    flags) is one grammar in progression.schema.json and
+    data-export.schema.json."""
+
+    def setUp(self):
+        self.progression = schema("progression")
+        self.export = schema("data-export")
+
+    def test_defs_are_identical(self):
+        for name in ("history", "node", "picked"):
+            self.assertEqual(self.progression["$defs"][name],
+                             self.export["$defs"][name], name)
+
+    def test_conditions_are_identical(self):
+        self.assertEqual(self.progression["properties"]["conditions"],
+                         self.export["properties"]["conditions"])
+
+    def test_flags_are_identical(self):
+        self.assertEqual(self.progression["properties"]["flags"],
+                         self.export["properties"]["flags"])
+
+
 class RefRulesParity(unittest.TestCase):
     """#1408: the ref_rules item shape is one definition in
     subject.schema.json (refs.ref_rules) and type.schema.json

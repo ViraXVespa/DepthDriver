@@ -177,6 +177,25 @@ class TestApply(unittest.TestCase):
         self.assertEqual([s["name"] for s in result["subjects"]],
                          [c["name"] for c in result["created"]])
 
+    def test_a_would_add_type_is_not_promised_as_a_file(self):
+        # npc is a starter the minigame does not have, so resolve calls it
+        # would-add. Apply never writes that type file and skips its outline.
+        doc = sc.normalize_scenario({
+            **BASE, "id": "npc-and-hero",
+            "makes": [{"type": "npc", "as": "guide"},
+                      {"type": "hero", "as": "hero"}],
+            "uses": {"types": ["npc@1", "hero@1"], "kinds": ["still"]}})
+        report = sc.resolve_scenario(self.game, doc)
+        self.assertIn("npc", [f["id"] for f in report["would_add"]])
+        plan = sc.plan_apply(self.game, doc, "Wren")
+        self.assertFalse(any("types/" in f["path"] for f in plan["files"]), plan["files"])
+        self.assertEqual([(s["type"], s["name"]) for s in plan["subjects"]], [("hero", "Wren")])
+        result = sc.apply_scenario(self.game, self.store, doc, "Wren")
+        self.assertFalse((self.root / "depthdriver" / "types" / "npc.yaml").exists())
+        self.assertFalse(any(str(p).startswith("depthdriver/types/") for p in result["files_written"]))
+        self.assertEqual([c["type"] for c in result["created"]], ["hero"])
+        self.assertEqual([s["type"] for s in result["skipped"]], ["npc"])
+
     def test_apply_creates_stamped_linked_subjects(self):
         result = sc.apply_scenario(self.game, self.store, self.scenario, "Wren")
         self.assertEqual([c["id"] for c in result["created"]], ["wren", "wren-coin"])

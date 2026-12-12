@@ -1,15 +1,19 @@
 #!/usr/bin/env python3
-"""Keep docs/CLI.md's command table equal to the commands the parser defines.
+"""Keep the hand-kept command lists equal to the commands the parser defines.
 
-The table is generated from `depthdriver.cli.main.build_parser()`: every
-top-level command's name and the help string its parser carries. The doc once
-claimed to list every `dd` command while omitting 7 of the 18 (including
-`data`, `mcp` and `run`) because the table was a second, hand-kept copy of
-the parser. Now the parser is the only copy:
+The table in docs/CLI.md is generated from
+`depthdriver.cli.main.build_parser()`: every top-level command's name and
+the help string its parser carries. The doc once claimed to list every
+`dd` command while omitting 7 of the 18 (including `data`, `mcp` and
+`run`) because the table was a second, hand-kept copy of the parser. Now
+the parser is the only copy that is kept by hand nowhere:
 
-- `python tools/cli_doc.py` checks the table in docs/CLI.md against the
-  parser and fails when they differ.
-- `python tools/cli_doc.py --write` rewrites the table in place.
+- `python tools/cli_doc.py` checks the table in docs/CLI.md AND the
+  command list in cli/main.py's own module docstring against the parser
+  and fails when either differs (issue #1289: the docstring had drifted
+  to 10 of 28 commands, a surviving second copy this check did not
+  cover).
+- `python tools/cli_doc.py --write` rewrites both in place.
 
 Only the table is generated; the prose around it in CLI.md is hand-written.
 Run by tools/check_pr.py (the check; never the write).
@@ -24,6 +28,7 @@ REPO = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(REPO))
 
 CLI_MD = REPO / "docs" / "CLI.md"
+MAIN_PY = REPO / "depthdriver" / "cli" / "main.py"
 HEADER = "| Command | What it does |"
 
 
@@ -58,7 +63,63 @@ def table_block(text: str) -> tuple[int, int] | None:
     return None
 
 
+def docstring_commands(path: Path | None = None) -> list[str] | None:
+    """The command names cli/main.py's module docstring enumerates, in
+    its order, or None when the docstring does not enumerate any."""
+    import ast
+
+    tree = ast.parse((path or MAIN_PY).read_text(encoding="utf-8"))
+    doc = ast.get_docstring(tree) or ""
+    for line in doc.splitlines():
+        line = line.strip()
+        if line.startswith("The `dd` command:"):
+            listed = line.split(":", 1)[1].strip().rstrip(".")
+            return [name.strip() for name in listed.split(",") if name.strip()]
+    return None
+
+
+def check_docstring() -> int:
+    listed = docstring_commands()
+    if listed is None:
+        print("cli_doc: cli/main.py's docstring enumerates no commands; nothing to check")
+        return 0
+    wanted = [name for name, _help in commands()]
+    if listed == wanted:
+        print(f"cli_doc: cli/main.py's docstring lists all {len(wanted)} dd commands, as the parser defines them")
+        return 0
+    for name in wanted:
+        if name not in listed:
+            print(f"cli_doc: {name} is a dd command but is missing from cli/main.py's docstring")
+    for name in listed:
+        if name not in wanted:
+            print(f"cli_doc: cli/main.py's docstring lists {name}, which is not a dd command")
+    if set(listed) == set(wanted):
+        print("cli_doc: cli/main.py's docstring names every command but not in the parser's order")
+    print("cli_doc: run `python tools/cli_doc.py --write` to regenerate the docstring list")
+    return 1
+
+
+def write_docstring() -> int:
+    text = MAIN_PY.read_text(encoding="utf-8")
+    wanted = ", ".join(name for name, _help in commands())
+    lines = text.splitlines()
+    for i, line in enumerate(lines):
+        if line.startswith('"""The `dd` command:'):
+            lines[i] = f'"""The `dd` command: {wanted}."""'
+            MAIN_PY.write_text("\n".join(lines) + "\n", encoding="utf-8")
+            print("cli_doc: cli/main.py's docstring list regenerated from the parser")
+            return 0
+    print("cli_doc: cli/main.py's docstring enumerates no commands; not writing")
+    return 0
+
+
 def check() -> int:
+    table_rc = check_table()
+    docstring_rc = check_docstring()
+    return 1 if (table_rc or docstring_rc) else 0
+
+
+def check_table() -> int:
     text = CLI_MD.read_text(encoding="utf-8")
     block = table_block(text)
     if block is None:
@@ -93,11 +154,11 @@ def write() -> int:
     lines[start:end] = render_table()
     CLI_MD.write_text("\n".join(lines) + "\n", encoding="utf-8")
     print(f"cli_doc: docs/CLI.md's table regenerated from the parser ({len(lines)} lines total)")
-    return 0
+    return write_docstring()
 
 
 def main() -> int:
-    ap = argparse.ArgumentParser(description="Check (or --write) the generated command table in docs/CLI.md.")
+    ap = argparse.ArgumentParser(description="Check (or --write) the generated command table in docs/CLI.md and the command list in cli/main.py's docstring.")
     ap.add_argument("--write", action="store_true", help="rewrite the table from the parser instead of checking it")
     args = ap.parse_args()
     return write() if args.write else check()

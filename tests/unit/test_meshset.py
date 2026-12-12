@@ -63,6 +63,26 @@ def _pass_review():
             "explanation": ""}
 
 
+class Measure(unittest.TestCase):
+    def test_a_point_cloud_enrols_with_its_share_unmeasured(self):
+        # Issue #1459: a vertex-only GLB enrolled as faces 0 / pieces 0 /
+        # largest_share 1.0 — a body with no pieces reading as perfectly
+        # unified, self-consistent under verify_entry's recompute.
+        points, _faces = figure()
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "cloud.glb"
+            glb.write_glb(path, points, None)
+            out = setlib.measure_glb(path)
+        self.assertEqual(out["faces"], 0)
+        self.assertEqual(out["pieces"], 0)
+        self.assertIsNone(out["largest_share"])
+
+    def test_largest_share_refuses_an_empty_face_array(self):
+        import numpy as np
+        with self.assertRaisesRegex(ValueError, "no triangles"):
+            glb.largest_share(np.zeros((0, 3), int), 8)
+
+
 class Manifest(unittest.TestCase):
     def test_a_well_formed_set_validates(self):
         self.assertEqual(setlib.validate_manifest(_doc(_entry())), [])
@@ -203,6 +223,29 @@ class Harness(unittest.TestCase):
         score = run.score_configuration(rows, [self.defect])
         self.assertFalse(score["bar_passed"])
         self.assertTrue(any("missing_part" in line for line in score["bar_failures"]))
+
+    def test_each_expected_class_is_counted_on_its_own(self):
+        # A reading that corroborates one expected class must not be
+        # scored as catching the other. Harvest enrols constructions
+        # whose claims are duplicated_part and detachment together.
+        entry = _entry(
+            "defect-both", kind="defect",
+            expected={"verdict": "flagged",
+                      "claims": ["duplicated_part", "detachment"]})
+        only_detachment = {
+            "state": "flagged",
+            "suspicions": [{"outcome": cor.CORROBORATED, "class": "detachment",
+                            "source": "structural"}],
+            "flag_written": True}
+        rows = [self._row(entry, _fail_review("The part is detached."), only_detachment)
+                for _ in range(3)]
+        score = run.score_configuration(rows, [entry])
+        self.assertFalse(score["bar_passed"])
+        self.assertEqual(score["classes"]["detachment"][0]["caught"], 3)
+        self.assertEqual(score["classes"]["duplicated_part"][0]["caught"], 0)
+        self.assertTrue(any("class duplicated_part" in line and "unflagged" in line
+                            for line in score["bar_failures"]))
+        self.assertFalse(any("class detachment" in line for line in score["bar_failures"]))
 
     def test_a_recorded_review_uses_the_stored_parse(self):
         row = {"outcome": "fail", "answers": {"performed": True},
