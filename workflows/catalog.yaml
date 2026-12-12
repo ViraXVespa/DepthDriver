@@ -289,7 +289,7 @@ workflows:
   label: Check a picture (Qwen3-VL)
   file: review/qwen3-vl-int8.json
   port: M4
-  models: {plain: Qwen3-VL 8B int8, files: [qwen3vl_8b_int8_convrot.safetensors], download: {"qwen3vl_8b_int8_convrot.safetensors": {repo: Comfy-Org/Qwen3-VL, path: text_encoders/qwen3vl_8b_int8_convrot.safetensors, folder: text_encoders, size: 9350798360, license: "Apache-2.0", page: "https://huggingface.co/Comfy-Org/Qwen3-VL", gated: false}}}
+  models: {plain: Qwen3-VL 8B int8, files: [qwen3vl_8b_int8_convrot.safetensors], download: {"qwen3vl_8b_int8_convrot.safetensors": {repo: Comfy-Org/Qwen-Image-2.1, path: text_encoders/qwen3vl_8b_int8_convrot.safetensors, folder: text_encoders, size: 9350798360, license: "Apache-2.0", page: "https://huggingface.co/Comfy-Org/Qwen-Image-2.1", gated: false}}}
   family: vision
   vram_mib: 12502
   inputs: [DD:image, DD:max_length, DD:prompt, DD:save]
