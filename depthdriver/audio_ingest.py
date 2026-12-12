@@ -212,10 +212,14 @@ def ingest_audio(game, file=None, *, name: str | None = None, audio_id: str | No
                 "measures": measures,
                 "transcript": {"provider": None, "segments": [],
                                "problem": "transcription has not been run for this audio yet"},
-                "turns": {"provider": None, "turns": [],
+                "turns": {"provider": None, "diarizer": None, "turns": [],
                           "problem": "speaker turns have not been read for this audio yet"},
                 "voice": {"provider": None, "embedder": None, "embedding": None,
                           "problem": "no voice embedding has been taken for this audio yet"},
+                "attribution": {"provider": None, "embedder": None, "cast": [],
+                                "claims": [],
+                                "problem": "the turns of this audio have not been "
+                                           "attributed to a cast yet"},
             }
             _save(game, record)
         except Exception:
@@ -387,6 +391,26 @@ def _cmd_show(args) -> int:
                  if v.get("embedder") and v["embedding"] else ""))
     else:
         print(f"  voice: {v['problem']}")
+    t = rec["turns"]
+    if t["provider"]:
+        print(f"  turns: {len(t['turns'])} turn(s) via {t['provider']}"
+              + (f" ({t['diarizer']})" if t.get("diarizer") else ""))
+        for turn in t["turns"]:
+            print(f"    {citation(rec['id'], turn['start'], turn['end'])} {turn['speaker']}")
+    else:
+        print(f"  turns: {t['problem']}")
+    a = rec.get("attribution") or {"claims": [], "problem": "the turns of this audio "
+                                       "have not been attributed to a cast yet"}
+    if a["claims"] or a.get("provider"):
+        print(f"  attribution: {len(a['claims'])} claim(s) via {a['provider']}"
+              + (f" ({a['embedder']})" if a.get("embedder") else ""))
+        for claim in a["claims"]:
+            who = claim["subject"] or (" / ".join(c["subject"] for c in claim["candidates"])
+                                       if claim["candidates"] else "—")
+            print(f"    {claim['citation']} {claim['speaker']}: {claim['status']} {who}"
+                  f" — {claim['basis']}")
+    else:
+        print(f"  attribution: {a['problem']}")
     return 0
 
 
@@ -477,6 +501,65 @@ def _cmd_voicecheck(args) -> int:
     return 0 if result["ok"] else 1
 
 
+def _cmd_diarize(args) -> int:
+    game = _game_or_none(args)
+    if game is None:
+        return 1
+    from depthdriver.audio_diarize import (CommandDiarizer, DiarizationError,
+                                           diarize_audio, light_diarize)
+    from depthdriver.voice_embed import CommandEmbedder, EmbeddingError
+    try:
+        if args.light:
+            embedder = CommandEmbedder(args.embed_command) if args.embed_command else None
+            rec = light_diarize(game, args.id, embedder=embedder)
+        else:
+            provider = CommandDiarizer(args.command) if args.command else None
+            rec = diarize_audio(game, args.id, diarizer=provider)
+    except (ValueError, DiarizationError, EmbeddingError) as exc:
+        print(str(exc))
+        return 1
+    t = rec["turns"]
+    if t["provider"] is None:
+        print(f"{rec['id']}: {t['problem']}")
+        return 0
+    print(f"{rec['id']}: {len(t['turns'])} turn(s) via {t['provider']} ({t['diarizer']})")
+    for turn in t["turns"]:
+        print(f"  {citation(rec['id'], turn['start'], turn['end'])} {turn['speaker']}")
+    return 0
+
+
+def _cmd_attribute(args) -> int:
+    game = _game_or_none(args)
+    if game is None:
+        return 1
+    from depthdriver.audio_diarize import attribute_turns
+    from depthdriver.voice_embed import CommandEmbedder, EmbeddingError
+    provider = CommandEmbedder(args.command) if args.command else None
+    try:
+        rec = attribute_turns(game, args.id, args.cast or [], embedder=provider,
+                              by=args.by or "")
+    except (ValueError, EmbeddingError) as exc:
+        print(str(exc))
+        return 1
+    a = rec["attribution"]
+    if args.json:
+        print(json.dumps(a, indent=1))
+        return 0
+    if a["provider"] is None:
+        print(f"{rec['id']}: {a['problem']}")
+        return 0
+    print(f"{rec['id']}: {len(a['claims'])} claim(s) via {a['provider']} ({a['embedder']})")
+    for member in a["cast"]:
+        if member.get("note"):
+            print(f"  cast: {member['subject']} — {member['note']}")
+    for claim in a["claims"]:
+        who = claim["subject"] or (" / ".join(c["subject"] for c in claim["candidates"])
+                                    if claim["candidates"] else "—")
+        print(f"  {claim['citation']} {claim['speaker']}: {claim['status']} {who}"
+              f" — {claim['basis']}")
+    return 0
+
+
 def _cmd_remove(args) -> int:
     game = _game_or_none(args)
     if game is None:
@@ -547,6 +630,23 @@ def add_parser(sub) -> None:
     s.add_argument("--by", default=None, help="who is building the profile, written on it")
     s.add_argument("--json", action="store_true", help="print the whole read as JSON")
     s.set_defaults(fn=_cmd_voicecheck)
+
+    s = vs.add_parser("diarize", help="run the diarization step for one ingested audio source: its speaker turns (spans and labels, never names) land on the record (needs a diarization provider: the host file's [diarizer] command, or --command; or the light diarizer with --light, which needs only the [embedder] command)")
+    s.add_argument("--game", default=None, help="the game folder (default: search upward from here)")
+    s.add_argument("id", help="the audio's stored id")
+    s.add_argument("--command", default=None, help="the diarization command template for this run ({audio} and {out} are replaced); default: the host file's [diarizer] command")
+    s.add_argument("--light", action="store_true", help="run the light diarizer instead: the record's own speech spans, embedded and clustered — no diarization provider needed")
+    s.add_argument("--embed-command", default=None, help="with --light, the embedding command template for this run ({audio} and {out} are replaced); default: the host file's [embedder] command")
+    s.set_defaults(fn=_cmd_diarize)
+
+    s = vs.add_parser("attribute", help="attribute one ingested audio source's diarized turns against a closed cast of established subjects (each named as type/subject): every turn lands as a claim with its basis and confidence — only confirmed voice profiles ground claims, and a turn matching no cast member stays unattributed (needs an embedding provider: the host file's [embedder] command, or --command)")
+    s.add_argument("--game", default=None, help="the game folder (default: search upward from here)")
+    s.add_argument("id", help="the audio's stored id")
+    s.add_argument("--cast", action="append", default=None, help="a cast member, as type/subject (repeatable; at least one)")
+    s.add_argument("--command", default=None, help="the embedding command template for this run ({audio} and {out} are replaced); default: the host file's [embedder] command")
+    s.add_argument("--by", default=None, help="who is running the attribution, written on the claims' record")
+    s.add_argument("--json", action="store_true", help="print the attribution block as JSON")
+    s.set_defaults(fn=_cmd_attribute)
 
     s = vs.add_parser("remove", help="take one ingested audio source out of the store")
     s.add_argument("--game", default=None, help="the game folder (default: search upward from here)")
