@@ -35,10 +35,11 @@ code_roots: [depthdriver, tools]
 # size. The baseline only ever moves down, one cut at a time,
 # biggest offenders first (depthdriver/studio/backend.py,
 # 297,074 bytes, stands first in that queue). One entry carries a
-# release-check note on its own line: the path depthdriver/smoke/
-# media.py hashes onto the release check's game-word list, and a
-# re-save regenerates the file without the note — re-add it when
-# re-saving; the release check names the line when it is missing. gdscript keeps the
+# release-check note on its own line: the smoke package's media
+# module's filename hashes onto the release check's game-word
+# list, and a re-save regenerates the file without the note —
+# re-add it when re-saving; the release check names the line
+# when it is missing. gdscript keeps the
 # same 10,000-byte floor: the testbed scripts are small and pass
 # it as they stand.
 #
