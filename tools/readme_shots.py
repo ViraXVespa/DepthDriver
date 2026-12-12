@@ -121,17 +121,27 @@ def main() -> int:
         pg.wait_for_url("**/pic?**")
         pg.wait_for_timeout(600)
         shot("review")
-        pg.evaluate("""async ([sid]) => { const jobs = await import('/js/jobs.js');
-            await jobs.start('generate', sid, { count: 2 }, { step: 'description', ackSoft: true }); }""", [golem])
-        pg.wait_for_selector("#sheet:has-text('Did that work?')", timeout=30000)
+        jid = pg.evaluate("""async ([sid]) => { const jobs = await import('/js/jobs.js');
+            const job = await jobs.start('generate', sid, { count: 2 }, { step: 'description', ackSoft: true });
+            return job && job.id; }""", [golem])
+        job = r.wait_job(jid)
+        # "Did that work?" is a card on the job screen now, asked once the
+        # run's pictures all carry a verdict — judge them through the same
+        # API the picture screen posts to, then open the job screen.
+        for pic in job.get("pictures") or []:
+            if pic.get("state") == "pending":
+                st, resp = r.api(f"/subjects/{golem}/stills", {"path": pic["path"], "state": "approved"})
+                assert st == 200, resp
+        go(f"/job/{jid}", ".ask-card")
         pg.wait_for_timeout(400)
         shot("did-that-work")
-        pg.click("#sheet button.good:has-text('It worked')")
+        pg.click(".ask-card button.good:has-text('It worked')")
         pg.wait_for_timeout(3500)  # let the toast go
         go("/coverage?show=build", ".build-sec")
         shot("build-list")
-        go("/build?show=setups", ".profile-card")
-        pg.evaluate("document.querySelector('.profile-card').scrollIntoView({block: 'start'}); window.scrollBy(0, -70)")
+        # Hardware profiles moved to their own page (#/hardware); its top
+        # card is this PC, which is what this shot has always shown.
+        go("/hardware", "section.card:has-text('Hardware profiles')")
         pg.wait_for_timeout(400)
         shot("this-pc")
         browser.close()
