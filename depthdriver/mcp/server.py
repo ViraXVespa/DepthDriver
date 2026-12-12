@@ -1580,11 +1580,54 @@ def _server_tools() -> list[_Tool]:
         _Tool("server_info", "What this server itself is: the DepthDriver version, the checkout its code loaded from, the branch that checkout stands on, whether it has uncommitted changes, how far it stands behind or ahead of origin/main, the interpreter it runs under, and whether that checkout has moved since the server started. Not for the game's status, use status; not for the game's data, use find or get.",
               _args(),
               _h_server_info),
+        _Tool("orient", "The map of this server's tools: the families they fall into, how many tools each family holds, what each family is for, and every member's name — composed from the live registry, so it cannot drift from the tools actually served. Call it first when the surface is new to you. Not for the game's data, use find; not for what this server is, use server_info.",
+              _args(),
+              lambda s, a: s.orientation()),
     ]
 
 
 def _h_server_info(server: "Server", args: dict) -> dict:
     return server.substrate()
+
+
+# The tool families (issue #1210): the surface is large and flat, and a
+# cold caller had no cheap way to learn what families of tools exist
+# before enumerating everything — so callers hand-rolled operations
+# the server already provides (the imaging suite went unfound for a
+# full production round). The families are the builders' own grouping,
+# recorded as the tools register, and both orientation surfaces — the
+# orient tool and the initialize instructions — compose from this
+# table and the live registry, so the map cannot drift from the
+# territory.
+_FAMILIES = (
+    ("subjects", _data_tools,
+     "Subject records and their references: find, read, create and edit "
+     "the game's subjects, their facets, links and reference pictures."),
+    ("catalog", _catalog_tools,
+     "The catalogs: step actions, saved workflows, subject types, "
+     "bricks and art style packs."),
+    ("build", _build_tools,
+     "Building: run a subject's build steps, and read the roadmap."),
+    ("checks", _check_tools,
+     "Validation and proof: check a subject or the game, smoke "
+     "coverage, generation and bench reports."),
+    ("jobs", _job_tools,
+     "Long-running jobs: start, watch and cancel the studio's jobs."),
+    ("status", _status_tools,
+     "Marks and verification state: the game's status, its marks and "
+     "the verify reads."),
+    ("feedback", _feedback_tools,
+     "The feedback ledger: record and read what play and review found."),
+    ("server", _server_tools,
+     "The server itself: what it is, what code it loaded from, and "
+     "the map of its tools."),
+)
+
+_IMAGING_PURPOSE = (
+    "Image files, worked directly: split, snap, key, stack, trim and "
+    "measure pictures and sheets. Check here before hand-rolling an "
+    "image operation in another tool — the operation is probably "
+    "already one of these.")
 
 
 # ---- the server --------------------------------------------------------------
@@ -1629,12 +1672,23 @@ class Server:
         self.jobs = Registry(backend.layout.wip / "_studio" / "jobs.json")
         self.api = Api(backend, self.jobs)
         self._tools: dict[str, _Tool] = {}
-        for tool in (_data_tools() + _catalog_tools() + _build_tools() + _check_tools()
-                     + _job_tools() + _status_tools() + _feedback_tools() + _server_tools()):
-            self._tools[tool.name] = tool
+        # The family each tool registered under (issue #1210), recorded
+        # as the tools register so orientation() can compose the map
+        # from the live registry.
+        self._families: list[dict] = []
+        for family, builder, purpose in _FAMILIES:
+            tools = builder()
+            self._families.append({"family": family, "purpose": purpose,
+                                   "tools": [t.name for t in tools]})
+            for tool in tools:
+                self._tools[tool.name] = tool
+        imaging: list[str] = []
         for _group, name, help_, setup, run in IMG_TOOLS:
             schema, handler = _make_img_handler(name, setup, run)
             self._tools[f"img_{name}"] = _Tool(f"img_{name}", help_, schema, handler)
+            imaging.append(f"img_{name}")
+        self._families.append({"family": "imaging", "purpose": _IMAGING_PURPOSE,
+                               "tools": imaging})
 
     def _need_write(self) -> None:
         if not self.write:
@@ -1728,6 +1782,48 @@ class Server:
                 "interpreter": sys.executable, "write": self.write,
                 "words": words}
 
+    def orientation(self) -> dict:
+        """The map of this server's tools (issue #1210): the families
+        they fall into, what each family is for, how many tools it
+        holds and every member's name — composed from the live
+        registry at the moment of the call, so the map is the
+        territory as served, never a written list gone stale. The
+        words carry the two things a cold caller cannot guess: that
+        reading a subject starts with find (get needs the exact type,
+        and the type taxonomy is the store's, not the caller's), and
+        that the imaging family already does the sheet work callers
+        kept hand-rolling."""
+        families = [{"family": fam["family"], "purpose": fam["purpose"],
+                     "count": len(fam["tools"]), "tools": list(fam["tools"])}
+                    for fam in self._families]
+        total = sum(fam["count"] for fam in families)
+        listing = "; ".join(f"{fam['family']} ({fam['count']})" for fam in families)
+        words = (f"This server holds {total} tools in {len(families)} families: "
+                 f"{listing}. To read a subject, call find first: find returns "
+                 "the subject's type and id, and get needs that exact type — "
+                 "a get under the wrong type is refused and names the right "
+                 "one, but the round trip is the expensive unit, so find "
+                 "first. Before hand-rolling an image operation, check the "
+                 "imaging family: splitting, snapping, keying, stacking and "
+                 "trimming sheets are already tools there.")
+        return {"families": families, "total": total, "words": words}
+
+    def _instructions(self) -> str:
+        """The initialize answer's orientation (issue #1210): the same
+        map as orientation(), compressed to the handshake — family
+        names and counts, the find-first rule, and the imaging
+        pointer — so a caller's first exchange buys the map instead
+        of the territory."""
+        listing = "; ".join(f"{fam['family']} ({len(fam['tools'])})"
+                            for fam in self._families)
+        total = sum(len(fam["tools"]) for fam in self._families)
+        return (f"DepthDriver's tools: {total} in {len(self._families)} "
+                f"families — {listing}. Call the orient tool for what each "
+                "family is for and every tool's name. To read a subject, "
+                "use find first to learn its type and id; get needs the "
+                "exact type. Before hand-rolling an image operation, "
+                "check the imaging family (img_*).")
+
     def _error(self, mid: object, code: int, message: str) -> str:
         return json.dumps({"jsonrpc": "2.0", "id": mid, "error": {"code": code, "message": message}})
 
@@ -1735,7 +1831,8 @@ class Server:
         """One request's result (raises _ParamsError for argument problems)."""
         if method == "initialize":
             return {"protocolVersion": PROTOCOL_VERSION, "capabilities": {"tools": {}},
-                    "serverInfo": {"name": "depthdriver", "version": __version__}}
+                    "serverInfo": {"name": "depthdriver", "version": __version__},
+                    "instructions": self._instructions()}
         if method == "ping":
             return {}
         if method == "tools/list":
