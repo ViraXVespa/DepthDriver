@@ -106,6 +106,23 @@ class TelemetryCase(unittest.TestCase):
         self.assertFalse(telemetry.report("e" * 65, {}, host=host, kick=False))
         self.assertEqual(telemetry.pending(host), [])
 
+    def test_spool_is_never_trimmed(self) -> None:
+        # #1258: report() used to keep only the newest 500 spool lines,
+        # silently discarding the oldest *unsent* reports — in the one
+        # module whose promise is that every report is readable before
+        # it is sent, and a flush keeps what it could not send. The
+        # spool is never trimmed now: spool well past the old cap with
+        # the endpoint unreachable (kick=False: nothing sends) and every
+        # report must still be pending, oldest first.
+        host = _host(self.folder, enabled=True)
+        total = 525  # the old silent cap was 500 lines
+        for n in range(total):
+            self.assertTrue(telemetry.report("model_run", {"n": n}, host=host, kick=False))
+        bodies = telemetry.pending(host)
+        self.assertEqual([b["props"]["n"] for b in bodies], list(range(total)))
+        lines = telemetry.spool_path(host).read_text(encoding="utf-8").splitlines()
+        self.assertEqual(len(lines), total)
+
     def test_clear_drops_pending_unsent(self) -> None:
         host = _host(self.folder, enabled=True)
         telemetry.report("a", host=host, kick=False)
