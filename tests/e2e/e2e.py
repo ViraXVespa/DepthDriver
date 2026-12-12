@@ -5107,6 +5107,11 @@ def real_mode_scenario(p, browser, game: Path, shots: Path, tag: str, runs: list
         # screen.
         assert "owed a run" in line, line
         assert "still to run" not in line, line
+        # The line names the queue in the watcher's order, and the
+        # last case that finished with its outcome (issue #861).
+        # This ledger's one recorded run passed.
+        assert "Next owed:" in line, line
+        assert f"Last completed: {one.label}, passed" in line, line
         spa_open_status(pg)
         assert "still to run" in pg.locator(".smoke-verdict").inner_text()
         pg.screenshot(path=str(shots / "58-smoke-status-blocked.png"), full_page=True)
@@ -5145,6 +5150,8 @@ def real_mode_scenario(p, browser, game: Path, shots: Path, tag: str, runs: list
         assert "waiting for a quiet moment" in reasoned_line, reasoned_line
         assert "ComfyUI is busy (2 in the queue)" in reasoned_line, reasoned_line
         assert "owed a run" in reasoned_line, reasoned_line
+        assert "Next owed:" in reasoned_line, reasoned_line
+        assert f"Last completed: {one.label}, passed" in reasoned_line, reasoned_line
 
 
     def status_complete_ticker():
@@ -5180,6 +5187,8 @@ def real_mode_scenario(p, browser, game: Path, shots: Path, tag: str, runs: list
         watch_line = panel.locator(".smoke-watch-line")
         watch_line.wait_for()
         assert "0 owed a run" in watch_line.inner_text(), watch_line.inner_text()
+        assert "Last completed:" in watch_line.inner_text(), watch_line.inner_text()
+        assert "Next owed:" not in watch_line.inner_text(), watch_line.inner_text()
         assert ticker.get_attribute("aria-expanded") == "true"
         pg.screenshot(path=str(shots / "58c-ticker-popout.png"))
         ticker.locator("xpath=ancestor::span[1]").locator("> span[aria-hidden='true']").click()
