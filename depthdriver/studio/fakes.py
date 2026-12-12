@@ -171,17 +171,54 @@ def review(checks: list[dict], *, seed: int, fail_rate: float = 0.25, force_pass
 
 
 def proportion(seed: int) -> dict:
+    """The keys a real silhouette measure returns (drivers/proportion._apply), plus simulated.
+
+    The widths are stand-ins: practice mode does not read a mask. The fail ids are the
+    same words the real measure writes when a ratio leaves its band."""
     rnd = random.Random(seed)
-    head, thigh, calf = round(rnd.uniform(0.7, 1.1), 3), round(rnd.uniform(0.35, 0.52), 3), round(rnd.uniform(0.22, 0.34), 3)
-    ok = 0.73 <= head <= 1.2 and thigh <= 0.5 and calf <= 0.32
+    head = round(rnd.uniform(0.7, 1.1), 3)
+    thigh = round(rnd.uniform(0.35, 0.52), 3)
+    calf = round(rnd.uniform(0.22, 0.34), 3)
+    aspect = round(rnd.uniform(0.40, 0.80), 3)
+    chest_px = 36
+    failed = []
+    if head > 1.2:
+        failed.append("head_wide")
+    elif head < 0.73:
+        failed.append("head_narrow")
+    if thigh > 0.5:
+        failed.append("thigh_thick")
+    if calf > 0.32:
+        failed.append("calf_thick")
+    ok = not failed
     reason = "in band" if ok else "a measure is out of band"
-    return {"head_ratio": head, "thigh_ratio": thigh, "calf_ratio": calf, "ok": ok, "reason": f"(simulated) {reason}", "simulated": True}
+    return {
+        "ok": ok, "view": "front", "failed": failed, "reason": f"(simulated) {reason}",
+        "head_ratio": head, "thigh_ratio": thigh, "calf_ratio": calf, "aspect_ratio": aspect,
+        "head_px": max(1, round(head * chest_px)), "chest_px": chest_px,
+        "thigh_px": max(1, round(thigh * chest_px)), "calf_px": max(1, round(calf * chest_px)),
+        "simulated": True,
+    }
 
 
 def mesh_report(seed: int) -> dict:
+    """The keys a real mesh analysis returns (mesh/glb.analyse), plus simulated.
+
+    `bands` is one count per height band, the way the real report lists them.
+    An int there used to teach the studio that a band count was a single number."""
     rnd = random.Random(seed)
-    return {"verts": rnd.randrange(30000, 60000), "span": round(rnd.uniform(1.85, 1.98), 4), "empty": [], "bands": 12,
-            "ok": True, "reason": "", "simulated": True}
+    verts = rnd.randrange(30000, 60000)
+    bands_n = 10
+    base, extra = divmod(verts, bands_n)
+    counts = [base + (1 if i < extra else 0) for i in range(bands_n)]
+    span = round(rnd.uniform(1.85, 1.98), 4)
+    return {
+        "verts": verts, "span": span, "range": [0.0, span], "bands": counts, "empty": [],
+        "ok": True, "reason": "", "triangles": rnd.randrange(50000, 90000),
+        "share": 1.0, "pieces": 1,
+        "bbox": [[0.0, 0.0, 0.0], [round(span, 4), round(span, 4), round(span, 4)]],
+        "simulated": True,
+    }
 
 
 def silent_wav(dest: Path, seconds: float = 0.3) -> Path:
@@ -242,11 +279,22 @@ def _wang_tile(size: int, kind: str, mask: int, a: tuple, b: tuple) -> Image.Ima
     return img
 
 
+def _material_rgba(name: str) -> tuple[int, int, int, int]:
+    """A flat colour for a material name. The same name always paints the same colour."""
+    n = 2166136261
+    for ch in str(name):
+        n ^= ord(ch)
+        n = (n * 16777619) & 0xFFFFFFFF
+    return (40 + (n % 180), 40 + ((n >> 8) % 180), 40 + ((n >> 16) % 180), 255)
+
+
 def wang_sheet(dest: Path, *, kind: str, a: str, b: str, size: int = 128, seed: int = 0) -> tuple[Path, int, int]:
-    """A placeholder sheet for one Wang variant: every tile in order, two flat colours for the two materials."""
-    rnd = random.Random(seed)
-    ca = (rnd.randrange(40, 110), rnd.randrange(40, 110), rnd.randrange(40, 110), 255)
-    cb = (rnd.randrange(140, 230), rnd.randrange(120, 210), rnd.randrange(60, 160), 255)
+    """A placeholder sheet for one Wang variant: every tile in order, one flat colour per material.
+
+    The colours follow the material names, the way the real sheet paints the first
+    material and the second. `seed` no longer recolours them."""
+    del seed  # the sheet is the materials, not a fresh roll of colours
+    ca, cb = _material_rgba(a), _material_rgba(b)
     count, cols = WANG_LAYOUT[kind]
     masks = list(range(16)) if count == 16 else _blob_masks() if count == 47 else [0]
     rows = (count + cols - 1) // cols
@@ -262,25 +310,38 @@ def wang_sheet(dest: Path, *, kind: str, a: str, b: str, size: int = 128, seed: 
     return dest, count, cols
 
 
+def _preview_grid(seed: int, cells: int) -> list[list[bool]]:
+    rnd = random.Random(seed + 7)
+    return [[rnd.random() < 0.45 for _ in range(cells + 1)] for _ in range(cells + 1)]
+
+
+def _preview_cell_mask(kind: str, grid: list[list[bool]], x: int, y: int, cells: int) -> int:
+    """The mask one preview cell wears. A blob corner counts only when both neighbouring sides do,
+    the same rule as `_blob_masks` and `imaging.wang`."""
+    if kind == "wang-corner-16":
+        return grid[y][x] * 1 | grid[y][x + 1] * 2 | grid[y + 1][x + 1] * 4 | grid[y + 1][x] * 8
+    if kind == "seamless":
+        return 0
+    if not grid[y][x]:
+        return 0
+    n = y > 0 and grid[y - 1][x]
+    e = x < cells - 1 and grid[y][x + 1]
+    s = y < cells - 1 and grid[y + 1][x]
+    w = x > 0 and grid[y][x - 1]
+    mask = (n and 1) | (e and 2) | (s and 4) | (w and 8)
+    if kind == "blob-47":
+        mask |= (16 if n and e else 0) | (32 if s and e else 0) | (64 if s and w else 0) | (128 if n and w else 0)
+    return mask or 0
+
+
 def wang_preview(dest: Path, *, kind: str, seed: int = 0, cells: int = 8, cell: int = 48) -> Path:
     """A small random map drawn with the variant's matching rule, so seams can be eyeballed."""
-    rnd = random.Random(seed + 7)
     ca, cb = (70, 80, 90, 255), (190, 170, 110, 255)
-    grid = [[rnd.random() < 0.45 for _ in range(cells + 1)] for _ in range(cells + 1)]
+    grid = _preview_grid(seed, cells)
     img = Image.new("RGBA", (cells * cell, cells * cell + 24), (0, 0, 0, 0))
     for y in range(cells):
         for x in range(cells):
-            if kind == "wang-corner-16":
-                m = grid[y][x] * 1 | grid[y][x + 1] * 2 | grid[y + 1][x + 1] * 4 | grid[y + 1][x] * 8
-            elif kind == "seamless":
-                m = 0
-            else:
-                c = grid[y][x]
-                m = 0
-                if c:
-                    n, e, s, w = y > 0 and grid[y - 1][x], x < cells - 1 and grid[y][x + 1], y < cells - 1 and grid[y + 1][x], x > 0 and grid[y][x - 1]
-                    m = (n and 1) | (e and 2) | (s and 4) | (w and 8)
-                    m = m or 0
+            m = _preview_cell_mask(kind, grid, x, y, cells)
             img.paste(_wang_tile(cell, kind, m, ca, cb), (x * cell, y * cell + 24))
     d = ImageDraw.Draw(img)
     d.rectangle((0, 0, img.width, 23), fill=(20, 20, 30, 230))
