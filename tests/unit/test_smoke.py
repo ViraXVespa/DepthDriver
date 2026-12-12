@@ -661,6 +661,25 @@ class DerivationTests(unittest.TestCase):
         self.assertEqual(flat.parts["judge"]["kind"], "downsheet")
         self.assertEqual(flat.run["args"]["frames"], cases_mod.FRAMES_COUNT)
 
+    def test_sheet_cases_carry_the_sheet_judge(self):
+        """The sheet action's case carries the sheet judge under its
+        own judge kind (issue #1074): the judge reads each packed
+        sheet against the per-clip spec the handler recorded — the
+        frame count, the cell geometry, a whole figure in every
+        cell — not as one plain picture, and "sheet" stays distinct
+        from flatanim's "downsheet" in every judge-keyed surface.
+        Both packed-sheet judges stand in the reviewable set, so
+        both cases' judge parts carry the review's identity: the
+        sheet case was reviewed under the picture judge and is
+        still, and flatanim's scenario is read at last."""
+        sheet = self.by_id["action:sheet"]
+        self.assertEqual(sheet.judge, "sheet")
+        self.assertEqual(sheet.parts["judge"]["kind"], "sheet")
+        self.assertIsNotNone(sheet.parts["judge"]["review"])
+        flat = self.by_id["action:flatanim"]
+        self.assertEqual(flat.judge, "downsheet")
+        self.assertIsNotNone(flat.parts["judge"]["review"])
+
     def test_denoise_case_feeds_the_noised_card(self):
         """The denoise case never feeds the clean card: its input is the
         noised card, its judge is the noise comparison, and the noise
@@ -4354,6 +4373,8 @@ class TerritoryCaseTests(unittest.TestCase):
     PRE_955_ACTION_FINGERPRINTS = _PRE_PINS["PRE_955_ACTION_FINGERPRINTS"]
     PRE_1073_ACTION_FINGERPRINTS = _PRE_PINS["PRE_1073_ACTION_FINGERPRINTS"]
     PRE_923_ACTION_FINGERPRINTS = _PRE_PINS["PRE_923_ACTION_FINGERPRINTS"]
+    PRE_1074_ACTION_FINGERPRINTS = _PRE_PINS["PRE_1074_ACTION_FINGERPRINTS"]
+    PRE_1074_SHEET_ACTION_FINGERPRINTS = _PRE_PINS["PRE_1074_SHEET_ACTION_FINGERPRINTS"]
 
     # The fingerprint action:variant carried until the card judge
     # learned to read each region's colour as a number beside the
@@ -4700,6 +4721,25 @@ class TerritoryCaseTests(unittest.TestCase):
         and measures the file now, its code is part of this case's
         fingerprint, and that code moved."""
         old = self.PRE_923_ACTION_FINGERPRINTS
+        doc = {"schema": ledger_mod.SCHEMA, "cases": {
+            case_id: self._entry(fp, "pass") for case_id, fp in old.items()}}
+        self.assertEqual(ledger_mod.validate_doc(doc), [])
+        cov = coverage_mod.coverage(doc)
+        for case_id in old:
+            self.assertEqual(cov["cases"][case_id], "stale", case_id)
+
+    def test_entries_recorded_before_the_1074_sheet_wiring_read_stale(self):
+        """action:sheet and action:flatanim entries from before the
+        sheet judge was wired to the sheet action (issue #1074) read
+        stale: the sheet entry was recorded under the picture judge,
+        which reads the packed sheet as one picture and was never
+        held to the packing — the cell count, the geometry, a whole
+        figure in every cell — and the flatanim entry under a judge
+        part that carried no review, its scenario unread by any
+        judge. The sheet judge reads both cases now and both stand
+        in the reviewable set, so their judge parts moved."""
+        old = {**self.PRE_1074_ACTION_FINGERPRINTS,
+               **self.PRE_1074_SHEET_ACTION_FINGERPRINTS}
         doc = {"schema": ledger_mod.SCHEMA, "cases": {
             case_id: self._entry(fp, "pass") for case_id, fp in old.items()}}
         self.assertEqual(ledger_mod.validate_doc(doc), [])
@@ -6801,6 +6841,117 @@ class RunnerFakeTests(TempDirCase):
         outcome = self._run("action:wang")
         row = outcome["results"][0]
         self.assertEqual(row["verdict"], "pass", row)
+
+    # -- the sheet action's judge (issue #1074)
+
+    def _sheet_cell(self, arm_dy=0):
+        """One 256px animation frame in the frames-2d shape — the
+        VerdictTests cell, carried here so a sheet packed from these
+        cells passes the sheet judge's animation QA whole."""
+        im = Image.new("RGB", (256, 256), (210, 210, 205))
+        d = ImageDraw.Draw(im)
+        d.ellipse([108, 12, 148, 52], fill=(200, 160, 120))
+        d.rectangle([96, 52, 160, 140], fill=(40, 50, 120))
+        d.rectangle([96, 52, 160, 72], fill=(205, 35, 35))
+        d.rectangle([160, 60 + arm_dy, 236, 84 + arm_dy], fill=(200, 160, 120))
+        d.rectangle([100, 140, 120, 212], fill=(60, 60, 60))
+        d.rectangle([136, 140, 156, 212], fill=(60, 60, 60))
+        d.rectangle([96, 212, 124, 224], fill=(20, 20, 20))
+        d.rectangle([132, 212, 160, 224], fill=(20, 20, 20))
+        return im
+
+    def _sheet_strip(self, cells):
+        """A packed sheet in the handler's shape: the cells in one
+        row on the background the frames were drawn on."""
+        im = Image.new("RGB", (256 * len(cells), 256), (210, 210, 205))
+        for i, cell in enumerate(cells):
+            im.paste(cell, (i * 256, 0))
+        return im
+
+    def _sheet_verdict(self, sheets):
+        """The sheet case's verdict over planted packed sheets: a
+        stub studio whose game root holds them, and a result in the
+        real handler's shape — a recorded sheet path and a recorded
+        per-clip spec per clip, the kept files named as the action's
+        added rows. `sheets` maps a clip name to (strip, spec)."""
+        from types import SimpleNamespace
+        root = self.base / "sheet-game"
+        root.mkdir(exist_ok=True)
+        result = {"ok": True, "sheets": {}, "frames": {}, "added": []}
+        for clip, (strip, spec) in sheets.items():
+            rel = f"gen/subject-sheet-{clip}.png"
+            dest = root / rel
+            dest.parent.mkdir(parents=True, exist_ok=True)
+            strip.save(dest)
+            result["sheets"][clip] = rel
+            result["frames"][clip] = spec
+            result["added"].append({"path": rel})
+        studio = SimpleNamespace(game=SimpleNamespace(root=root, export={}))
+        case = self.cases["action:sheet"]
+        return runner_mod._action_verdict(case, studio, result)
+
+    def test_sheet_action_case_passes_on_an_honest_sheet(self):
+        """The sheet case through its own judge (issue #1074): an
+        honest packed sheet — every cell holding the whole figure,
+        at the recorded spec's geometry — passes, with the sheet
+        judge's cell reading on record under its clip's name."""
+        cells = [self._sheet_cell(dy) for dy in (0, 12, 24, 12)]
+        spec = {"count": 4, "columns": 4, "w": 256, "h": 256, "origin": [0, 0]}
+        verdict, kept = self._sheet_verdict({"walk": (self._sheet_strip(cells), spec)})
+        self.assertEqual(verdict["verdict"], "pass", verdict)
+        self.assertEqual(verdict["measurements"]["walk_sheet_cell"], [256, 256])
+        self.assertEqual(len(kept), 1)
+
+    def test_sheet_action_case_fails_the_defective_sheets_by_name(self):
+        """The defects the picture judge could not see (issue
+        #1074): each defective sheet passes the picture judge whole
+        — it is a plausible picture — and the sheet judge fails it,
+        naming the defect and the clip it rode in on."""
+        spec = {"count": 4, "columns": 4, "w": 256, "h": 256, "origin": [0, 0]}
+        cells = [self._sheet_cell(dy) for dy in (0, 12, 24, 12)]
+        blank = Image.new("RGB", (256, 256), (210, 210, 205))
+        doubled = Image.new("RGB", (256, 256), (210, 210, 205))
+        small = self._sheet_cell(12).resize((128, 256))
+        doubled.paste(small, (0, 0))
+        doubled.paste(small, (128, 0))
+        spilled = Image.new("RGB", (1024, 256), (210, 210, 205))
+        spilled.paste(cells[0], (0, 0))
+        spilled.paste(cells[1], (256, 0))
+        spilled.paste(cells[3], (768, 0))
+        spilled.paste(cells[2], (622, 0))
+        plants = {
+            "an empty cell": (self._sheet_strip([cells[0], blank, cells[2], cells[3]]),
+                              spec, "hold no figure"),
+            "a doubled cell": (self._sheet_strip([cells[0], doubled, cells[2], cells[3]]),
+                               spec, "grid of pictures"),
+            "a figure cut off at its cell's edge": (spilled, spec, "stray piece"),
+            "a count the file does not hold": (self._sheet_strip(cells),
+                                               {**spec, "count": 3}, "does not slice"),
+        }
+        for name, (strip, sp, problem) in plants.items():
+            with self.subTest(defect=name):
+                verdict, kept = self._sheet_verdict({"walk": (strip, sp)})
+                self.assertEqual(verdict["verdict"], "fail", verdict)
+                self.assertTrue(any(p.startswith("walk:") and problem in p
+                                    for p in verdict["problems"]), verdict["problems"])
+                self.assertEqual(verdicts.judge_picture(kept[0])["verdict"], "pass")
+
+    def test_sheet_action_case_folds_every_clips_sheet(self):
+        """Two clips, two sheets (issue #1074): the honest sheet
+        passes its reading and the defective one fails the case, its
+        problem carrying its own clip's name — judging only the
+        first sheet would leave the other clip's packing unread."""
+        spec = {"count": 4, "columns": 4, "w": 256, "h": 256, "origin": [0, 0]}
+        cells = [self._sheet_cell(dy) for dy in (0, 12, 24, 12)]
+        blank = Image.new("RGB", (256, 256), (210, 210, 205))
+        verdict, kept = self._sheet_verdict({
+            "walk": (self._sheet_strip(cells), spec),
+            "idle": (self._sheet_strip([cells[0], blank, cells[2], cells[3]]), spec)})
+        self.assertEqual(verdict["verdict"], "fail", verdict)
+        self.assertTrue(any(p.startswith("idle:") and "hold no figure" in p
+                            for p in verdict["problems"]), verdict["problems"])
+        self.assertEqual(verdict["measurements"]["walk_sheet_cell"], [256, 256])
+        self.assertEqual(len(kept), 2)
 
     def test_piece_territory_case_passes_and_ledgers(self):
         """The first territory case end to end (issue #353): generate on
@@ -10330,6 +10481,30 @@ Explanation:
         # does not repeat the same recorded role for each of them
         self.assertNotIn("additional attached media", text)
         self.assertNotIn("fed to this action", text)
+
+    def test_flatanim_review_reads_the_strip_against_its_scenario(self):
+        """The flatanim case's review (issue #1074): the downsheet
+        judge proves the packing — the count against the recorded
+        spec, the cell geometry, a whole figure in every cell — and
+        its declaration names what it does not prove, the drawing
+        itself; until now that half went unread, the judge not
+        standing in the reviewable set, so the case's scenario rode
+        it judged by no one. The case is owed its review like the
+        other generation results, and a recorded pass is read
+        against its scenario end to end."""
+        case = self.cases["action:flatanim"]
+        self._record(case.id)
+        doc = ledger_mod.load(self.ledger_file)
+        self.assertTrue(review_mod.review_owed(case, doc))
+        seen = {}
+
+        def ask(picture, prompt):
+            seen["prompt"] = prompt
+            return self.ALL_YES
+
+        outcome = self._reviews(case.id, ask=ask)
+        self.assertEqual(outcome["results"][0]["outcome"], "pass")
+        self.assertIn(case.scenario, seen["prompt"])
 
     def test_a_no_on_an_animation_case_flags_with_the_defect_first(self):
         case = self.cases["action:animate"]
@@ -12908,6 +13083,117 @@ class RunnerFakeTests(TempDirCase):
         row = outcome["results"][0]
         self.assertEqual(row["verdict"], "pass", row)
 
+    # -- the sheet action's judge (issue #1074)
+
+    def _sheet_cell(self, arm_dy=0):
+        """One 256px animation frame in the frames-2d shape — the
+        VerdictTests cell, carried here so a sheet packed from these
+        cells passes the sheet judge's animation QA whole."""
+        im = Image.new("RGB", (256, 256), (210, 210, 205))
+        d = ImageDraw.Draw(im)
+        d.ellipse([108, 12, 148, 52], fill=(200, 160, 120))
+        d.rectangle([96, 52, 160, 140], fill=(40, 50, 120))
+        d.rectangle([96, 52, 160, 72], fill=(205, 35, 35))
+        d.rectangle([160, 60 + arm_dy, 236, 84 + arm_dy], fill=(200, 160, 120))
+        d.rectangle([100, 140, 120, 212], fill=(60, 60, 60))
+        d.rectangle([136, 140, 156, 212], fill=(60, 60, 60))
+        d.rectangle([96, 212, 124, 224], fill=(20, 20, 20))
+        d.rectangle([132, 212, 160, 224], fill=(20, 20, 20))
+        return im
+
+    def _sheet_strip(self, cells):
+        """A packed sheet in the handler's shape: the cells in one
+        row on the background the frames were drawn on."""
+        im = Image.new("RGB", (256 * len(cells), 256), (210, 210, 205))
+        for i, cell in enumerate(cells):
+            im.paste(cell, (i * 256, 0))
+        return im
+
+    def _sheet_verdict(self, sheets):
+        """The sheet case's verdict over planted packed sheets: a
+        stub studio whose game root holds them, and a result in the
+        real handler's shape — a recorded sheet path and a recorded
+        per-clip spec per clip, the kept files named as the action's
+        added rows. `sheets` maps a clip name to (strip, spec)."""
+        from types import SimpleNamespace
+        root = self.base / "sheet-game"
+        root.mkdir(exist_ok=True)
+        result = {"ok": True, "sheets": {}, "frames": {}, "added": []}
+        for clip, (strip, spec) in sheets.items():
+            rel = f"gen/subject-sheet-{clip}.png"
+            dest = root / rel
+            dest.parent.mkdir(parents=True, exist_ok=True)
+            strip.save(dest)
+            result["sheets"][clip] = rel
+            result["frames"][clip] = spec
+            result["added"].append({"path": rel})
+        studio = SimpleNamespace(game=SimpleNamespace(root=root, export={}))
+        case = self.cases["action:sheet"]
+        return runner_mod._action_verdict(case, studio, result)
+
+    def test_sheet_action_case_passes_on_an_honest_sheet(self):
+        """The sheet case through its own judge (issue #1074): an
+        honest packed sheet — every cell holding the whole figure,
+        at the recorded spec's geometry — passes, with the sheet
+        judge's cell reading on record under its clip's name."""
+        cells = [self._sheet_cell(dy) for dy in (0, 12, 24, 12)]
+        spec = {"count": 4, "columns": 4, "w": 256, "h": 256, "origin": [0, 0]}
+        verdict, kept = self._sheet_verdict({"walk": (self._sheet_strip(cells), spec)})
+        self.assertEqual(verdict["verdict"], "pass", verdict)
+        self.assertEqual(verdict["measurements"]["walk_sheet_cell"], [256, 256])
+        self.assertEqual(len(kept), 1)
+
+    def test_sheet_action_case_fails_the_defective_sheets_by_name(self):
+        """The defects the picture judge could not see (issue
+        #1074): each defective sheet passes the picture judge whole
+        — it is a plausible picture — and the sheet judge fails it,
+        naming the defect and the clip it rode in on."""
+        spec = {"count": 4, "columns": 4, "w": 256, "h": 256, "origin": [0, 0]}
+        cells = [self._sheet_cell(dy) for dy in (0, 12, 24, 12)]
+        blank = Image.new("RGB", (256, 256), (210, 210, 205))
+        doubled = Image.new("RGB", (256, 256), (210, 210, 205))
+        small = self._sheet_cell(12).resize((128, 256))
+        doubled.paste(small, (0, 0))
+        doubled.paste(small, (128, 0))
+        spilled = Image.new("RGB", (1024, 256), (210, 210, 205))
+        spilled.paste(cells[0], (0, 0))
+        spilled.paste(cells[1], (256, 0))
+        spilled.paste(cells[3], (768, 0))
+        spilled.paste(cells[2], (622, 0))
+        plants = {
+            "an empty cell": (self._sheet_strip([cells[0], blank, cells[2], cells[3]]),
+                              spec, "hold no figure"),
+            "a doubled cell": (self._sheet_strip([cells[0], doubled, cells[2], cells[3]]),
+                               spec, "grid of pictures"),
+            "a figure cut off at its cell's edge": (spilled, spec, "stray piece"),
+            "a count the file does not hold": (self._sheet_strip(cells),
+                                               {**spec, "count": 3}, "does not slice"),
+        }
+        for name, (strip, sp, problem) in plants.items():
+            with self.subTest(defect=name):
+                verdict, kept = self._sheet_verdict({"walk": (strip, sp)})
+                self.assertEqual(verdict["verdict"], "fail", verdict)
+                self.assertTrue(any(p.startswith("walk:") and problem in p
+                                    for p in verdict["problems"]), verdict["problems"])
+                self.assertEqual(verdicts.judge_picture(kept[0])["verdict"], "pass")
+
+    def test_sheet_action_case_folds_every_clips_sheet(self):
+        """Two clips, two sheets (issue #1074): the honest sheet
+        passes its reading and the defective one fails the case, its
+        problem carrying its own clip's name — judging only the
+        first sheet would leave the other clip's packing unread."""
+        spec = {"count": 4, "columns": 4, "w": 256, "h": 256, "origin": [0, 0]}
+        cells = [self._sheet_cell(dy) for dy in (0, 12, 24, 12)]
+        blank = Image.new("RGB", (256, 256), (210, 210, 205))
+        verdict, kept = self._sheet_verdict({
+            "walk": (self._sheet_strip(cells), spec),
+            "idle": (self._sheet_strip([cells[0], blank, cells[2], cells[3]]), spec)})
+        self.assertEqual(verdict["verdict"], "fail", verdict)
+        self.assertTrue(any(p.startswith("idle:") and "hold no figure" in p
+                            for p in verdict["problems"]), verdict["problems"])
+        self.assertEqual(verdict["measurements"]["walk_sheet_cell"], [256, 256])
+        self.assertEqual(len(kept), 2)
+
     def test_piece_territory_case_passes_and_ledgers(self):
         """The first territory case end to end (issue #353): generate on
         the customization type's piece step — the case PR #329 landed
@@ -16436,6 +16722,30 @@ Explanation:
         # does not repeat the same recorded role for each of them
         self.assertNotIn("additional attached media", text)
         self.assertNotIn("fed to this action", text)
+
+    def test_flatanim_review_reads_the_strip_against_its_scenario(self):
+        """The flatanim case's review (issue #1074): the downsheet
+        judge proves the packing — the count against the recorded
+        spec, the cell geometry, a whole figure in every cell — and
+        its declaration names what it does not prove, the drawing
+        itself; until now that half went unread, the judge not
+        standing in the reviewable set, so the case's scenario rode
+        it judged by no one. The case is owed its review like the
+        other generation results, and a recorded pass is read
+        against its scenario end to end."""
+        case = self.cases["action:flatanim"]
+        self._record(case.id)
+        doc = ledger_mod.load(self.ledger_file)
+        self.assertTrue(review_mod.review_owed(case, doc))
+        seen = {}
+
+        def ask(picture, prompt):
+            seen["prompt"] = prompt
+            return self.ALL_YES
+
+        outcome = self._reviews(case.id, ask=ask)
+        self.assertEqual(outcome["results"][0]["outcome"], "pass")
+        self.assertIn(case.scenario, seen["prompt"])
 
     def test_a_no_on_an_animation_case_flags_with_the_defect_first(self):
         case = self.cases["action:animate"]
