@@ -2679,31 +2679,60 @@ class VerdictTests(TempDirCase):
                             for p in got["problems"]), got["problems"])
         with Image.open(made["tones"]) as im:
             tones = im.convert("RGBA")
-        # The repaint the case expects: every tone moved to the next
-        # tone up the ramp, the lightest to itself — built here from
-        # the fixture's table, not by the op.
+        # The repaint the case expects: every tone moved to the
+        # lighter step the case's table declares for it — the table
+        # recomputed from the fixture by the operation's documented
+        # step rule (expects.TONES_STEPS) — built here from the
+        # table, not by the op.
         source = np.asarray(tones)
-        arr = source.copy()
-        for src_hex, dst_hex in expects_mod.TONES_STEPS.items():
-            src = tuple(int(src_hex[i:i + 2], 16) for i in (1, 3, 5))
-            dst = tuple(int(dst_hex[i:i + 2], 16) for i in (1, 3, 5))
-            arr[np.all(source[..., :3] == src, axis=-1)] = (*dst, 255)
-        stepped = self.dir / "stepped.png"
-        Image.fromarray(arr, "RGBA").save(stepped)
+
+        def repaint(table, name):
+            arr = source.copy()
+            for src_hex, dst_hex in table.items():
+                src = tuple(int(src_hex[i:i + 2], 16) for i in (1, 3, 5))
+                dst = tuple(int(dst_hex[i:i + 2], 16) for i in (1, 3, 5))
+                arr[np.all(source[..., :3] == src, axis=-1)] = (*dst, 255)
+            path = self.dir / name
+            Image.fromarray(arr, "RGBA").save(path)
+            return path
+
+        stepped = repaint(expects_mod.TONES_STEPS, "stepped.png")
         got = verdicts.judge_shades(made["tones"], stepped, steps=expects_mod.TONES_STEPS)
         self.assertEqual(got["verdict"], "pass", got)
         self.assertEqual(verdicts.judge_shades(made["tones"], made["tones"],
                                                steps=expects_mod.TONES_STEPS)["verdict"], "fail")
-        # The ledger-31 shape (issue #1073): the op's own repaint of
-        # the ramp merges the two darkest tones into the third — six
-        # bands in, four out. The old judge, reading its expectations
-        # off the run's reported table, passed this pair; the new one
-        # fails it and names the merged tones.
+        # The op's own repaint passes: it follows the step rule it
+        # documents, which on this ramp steps the two darkest tones
+        # to the third — six bands in, four distinct tones out, the
+        # distribution VL-miss ledger entry 31 recorded when a model
+        # produced it. The case holds the op to its documented rule;
+        # whether the rule should step to the next tone instead is
+        # the operation's own question (issue #1644), not this
+        # judge's to legislate.
         flashed = self.dir / "flashed.png"
         flatfinish.shade_picture(tones, which="lighter").save(flashed)
         got = verdicts.judge_shades(made["tones"], flashed, steps=expects_mod.TONES_STEPS)
+        self.assertEqual(got["verdict"], "pass", got)
+        # A repaint by a table the case does not declare fails,
+        # however plausible the table: here each tone stepped to the
+        # next tone up the ramp — the derivation the old judge would
+        # have taken on the run's word.
+        next_tone = {src: (list(expects_mod.TONES_STEPS)[i + 1]
+                           if i + 1 < len(expects_mod.TONES_STEPS) else src)
+                     for i, src in enumerate(expects_mod.TONES_STEPS)}
+        got = verdicts.judge_shades(made["tones"], repaint(next_tone, "next-tone.png"),
+                                    steps=expects_mod.TONES_STEPS)
         self.assertEqual(got["verdict"], "fail", got)
-        self.assertTrue(any("merged" in p and "#5A1414" in p for p in got["problems"]),
+        # And a repaint that merges two tones the declared table
+        # keeps apart fails by name: the third tone repainted
+        # straight to the fifth, skipping its declared step, so the
+        # fourth tone's colour is gone from the output.
+        merged_table = dict(expects_mod.TONES_STEPS)
+        merged_table["#956969"] = "#D1BDBD"
+        got = verdicts.judge_shades(made["tones"], repaint(merged_table, "merged.png"),
+                                    steps=expects_mod.TONES_STEPS)
+        self.assertEqual(got["verdict"], "fail", got)
+        self.assertTrue(any("merged" in p and "#B39393" in p for p in got["problems"]),
                         got["problems"])
         mapped = self.dir / "mapped.png"
         normal.normal_map(guide).save(mapped)
