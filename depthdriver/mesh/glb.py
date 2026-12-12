@@ -169,18 +169,27 @@ def height_report(points: np.ndarray, up: str = "y", bands: int = 10, min_span: 
 
 def analyse(points: np.ndarray, faces: np.ndarray, up: str = "y", bands: int = 10, min_span: float = 0.0, min_verts: int = 1,
             min_share: float = 0.6) -> dict:
-    """The full check on positions and triangles. `ok` false carries a `reason`."""
+    """The full check on positions and triangles. `ok` false carries a `reason`.
+
+    A mesh with no triangles is not a body at all — it fails however
+    its vertices read, because there is nothing in the file to be one
+    piece *of*."""
     rep = height_report(points, up, bands, min_span, min_verts)
     rep["triangles"] = int(len(faces))
     if len(points):
         p = np.asarray(points, np.float64)
         rep["bbox"] = [[round(float(v), 4) for v in p.min(axis=0)], [round(float(v), 4) for v in p.max(axis=0)]]
-    # No triangles: the piece measure has nothing to count, and the
-    # historical empty report stays. Triangles the height leg already
-    # refused were never measured — publishing 1.0 / 1 there told a
-    # consumer the body was one solid piece.
+    # No triangles: the piece count is honestly zero, and the share has
+    # nothing to be a share of, so it stays unmeasured (None) — the
+    # historical 1.0 / 0 pair certified a point cloud as one body
+    # whenever the height leg passed on the vertices alone. Triangles
+    # the height leg already refused were never measured either —
+    # publishing 1.0 / 1 there told a consumer the body was one solid
+    # piece.
     if len(faces) == 0:
-        rep["share"], rep["pieces"] = 1.0, 0
+        rep["share"], rep["pieces"] = None, 0
+        if rep["ok"]:
+            rep["ok"], rep["reason"] = False, "no triangles"
     elif rep["ok"]:
         share, n_pieces = largest_share(faces, len(points))
         rep["share"], rep["pieces"] = round(share, 4), n_pieces

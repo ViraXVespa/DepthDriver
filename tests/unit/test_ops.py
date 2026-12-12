@@ -96,6 +96,13 @@ class Registry(unittest.TestCase):
             self.assertFalse(chains.run_op(op, [two], core.Context()).ok)
             self.assertTrue(chains.run_op(op, [one], core.Context()).ok)
 
+    def test_a_point_cloud_fails_the_glb_check_op(self):
+        with tempfile.TemporaryDirectory() as d:
+            pts, _faces = strip(0, 2)
+            cloud = glb.write_glb(Path(d, "cloud.glb"), pts)        # vertices, no triangles
+            op = core.builtin_ops()["glb-check"]
+            self.assertFalse(chains.run_op(op, [cloud], core.Context()).ok)
+
     def test_actions_only_name_ops_that_exist(self):
         reg = core.builtin_ops()
         listed = {a: spec["ops"] for a, spec in catalog.actions().items() if spec.get("ops")}
