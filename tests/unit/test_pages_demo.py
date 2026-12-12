@@ -29,15 +29,22 @@ _spec.loader.exec_module(builder)
 
 
 class PagesDemoTest(unittest.TestCase):
-    def setUp(self) -> None:
-        self.tmp = tempfile.TemporaryDirectory(prefix="pages-demo-")
-        self.out = Path(self.tmp.name) / "demo"
-        self.build(self.out)
+    # The demo build is a subprocess run of some seconds, and every test in
+    # this class only reads the built tree (the two build-comparison tests
+    # build their own extra copies), so it is built once per class instead
+    # of once per test (F-006).
+    @classmethod
+    def setUpClass(cls) -> None:
+        cls.tmp = tempfile.TemporaryDirectory(prefix="pages-demo-")
+        cls.out = Path(cls.tmp.name) / "demo"
+        cls.build(cls.out)
 
-    def tearDown(self) -> None:
-        self.tmp.cleanup()
+    @classmethod
+    def tearDownClass(cls) -> None:
+        cls.tmp.cleanup()
 
-    def build(self, out: Path, env: dict | None = None) -> None:
+    @staticmethod
+    def build(out: Path, env: dict | None = None) -> None:
         subprocess.run(
             [sys.executable, str(BUILD), "--out", str(out), "--game", str(GAME)],
             cwd=REPO, check=True, capture_output=True, text=True, env=env,
