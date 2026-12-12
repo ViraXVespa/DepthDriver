@@ -431,5 +431,68 @@ class ExportAndCheck(unittest.TestCase):
         self.assertIn("rivalry-scene-ready", out)
 
 
+class ConditionGrammarSchemaParity(unittest.TestCase):
+    """#1407: one condition grammar, enforced identically by the
+    progression schema (authoring) and the data-export schema
+    (contract). Every case runs through the real validate() entry for
+    BOTH schema names, so a renamed or unloaded schema fails the case
+    instead of passing it vacuously."""
+
+    HISTORY = {"rel": "knows", "interaction": "talked",
+               "from": "hero/ash", "to": "hero/bryn"}
+    GOOD = [
+        {"id": "compound", "all": [{"flag": "main-quest", "stage": "started"},
+                                   {"not": {"flag": "town-alarmed"}}]},
+        {"id": "met-twice", "history": HISTORY},
+        {"id": "chose", "picked": {"subject": "hero/ash",
+                                   "decision": "join-the-guild",
+                                   "option": "yes"}},
+        {"id": "keyed", "key": "ash.mood"},
+    ]
+
+    def doc(self, name, conditions, flags=None):
+        doc = {"flags": [{"id": "main-quest", "stages": ["started"]}] if flags is None else flags,
+               "conditions": conditions}
+        if name == "progression":
+            doc["schema"] = "dd.progression/1"
+        else:
+            doc.update({"schema": "dd.data-export/1", "generated": "now",
+                        "subjects": []})
+        return doc
+
+    def check_both(self, conditions, flags=None):
+        return {name: validate_schema(self.doc(name, conditions, flags), name)
+                for name in ("progression", "data-export")}
+
+    def test_well_formed_conditions_accepted_by_both(self):
+        for name, errors in self.check_both(self.GOOD).items():
+            self.assertEqual(errors, [], name)
+
+    def test_uppercase_condition_id_refused_by_both(self):
+        for name, errors in self.check_both([{"id": "Bad", "flag": "a"}]).items():
+            self.assertTrue(errors, name)
+
+    def test_history_with_an_extra_key_refused_by_both(self):
+        bad = {"id": "h", "history": dict(self.HISTORY, zzz=1)}
+        for name, errors in self.check_both([bad]).items():
+            self.assertTrue(errors, name)
+
+    def test_history_with_an_uppercase_rel_refused_by_both(self):
+        bad = {"id": "h", "history": dict(self.HISTORY, rel="Knows")}
+        for name, errors in self.check_both([bad]).items():
+            self.assertTrue(errors, name)
+
+    def test_zero_stage_flag_refused_by_both(self):
+        flags = [{"id": "a", "stages": []}]
+        for name, errors in self.check_both([], flags).items():
+            self.assertTrue(errors, name)
+
+    def test_combined_flag_all_not_refused_by_both(self):
+        bad = {"id": "c", "flag": "a", "all": [{"flag": "a"}],
+               "not": {"flag": "a"}}
+        for name, errors in self.check_both([bad]).items():
+            self.assertTrue(errors, name)
+
+
 if __name__ == "__main__":
     unittest.main()
