@@ -237,7 +237,7 @@ class Tree(RefsBase):
         self.assertEqual([e["path"] for e in tree["loose"]],
                          ["subjects/hero/hero/pool/loose.png"])
         self.assertEqual(tree["counts"], {"pool": 2, "filled": 1, "gaps": 1, "proposed": 7,
-                                          "awaiting": 0})
+                                          "awaiting": 0, "stale": 0})
 
     def test_an_entry_says_whether_its_file_is_there(self):
         add_ref(self.store, "hero", "hero", self.pic("front.png"), "identity", "front")
