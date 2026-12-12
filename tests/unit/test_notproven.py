@@ -20,7 +20,7 @@ from depthdriver.core import notproven as NP
 from depthdriver.core.check import run_check
 from depthdriver.drivers import review as R
 from depthdriver.imaging import seamproof, wang, wfc
-from tests.helpers import cleanup, fresh_game
+from tests.helpers import LoadedGameCase, RootCase, fresh_game
 
 
 class Helper(unittest.TestCase):
@@ -38,14 +38,7 @@ class Helper(unittest.TestCase):
         self.assertEqual(NP.attach({})["notProven"], [NP.GENERIC])
 
 
-class RunCheck(unittest.TestCase):
-    def setUp(self):
-        self.root = fresh_game()
-        self.game = load_game(self.root)
-
-    def tearDown(self):
-        cleanup(self.root)
-
+class RunCheck(LoadedGameCase):
     def test_run_check_carries_what_it_does_not_prove(self):
         result = run_check(self.game, "test")
         self.assertTrue(result["notProven"])
@@ -95,16 +88,13 @@ class VerifyShapedCheckers(unittest.TestCase):
         self.assertNotIn("|", help_of["seam-proof"])
 
 
-class StudioSurfaces(unittest.TestCase):
+class StudioSurfaces(RootCase):
     def setUp(self):
         from depthdriver.studio.backend import Backend
 
         self.root = fresh_game()
         self.game = load_game(self.root)
         self.backend = Backend(self.game)
-
-    def tearDown(self):
-        cleanup(self.root)
 
     def test_verify_list_carries_the_list(self):
         self.assertTrue(self.backend.verify()["notProven"])
@@ -139,14 +129,7 @@ class StudioSurfaces(unittest.TestCase):
                 "reverified": "maybe", "location": {"route": "/verify"}})
 
 
-class TaxonomyTraits(unittest.TestCase):
-    def setUp(self):
-        self.root = fresh_game()
-        self.game = load_game(self.root)
-
-    def tearDown(self):
-        cleanup(self.root)
-
+class TaxonomyTraits(LoadedGameCase):
     def test_the_new_traits_are_checklist_rows_in_the_existing_format(self):
         checks = self.game.checks
         isolated = checks["roles"]["isolated"]["checks"]

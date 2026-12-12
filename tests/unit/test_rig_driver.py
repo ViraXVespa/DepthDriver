@@ -12,7 +12,7 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
-from tests.helpers import cleanup, fresh_game
+from tests.helpers import GameCase
 
 from depthdriver.config.load import load_game
 from depthdriver.drivers import animate as A
@@ -39,14 +39,11 @@ def proximity_verdict() -> dict:
     }
 
 
-class BuildBlend(unittest.TestCase):
+class BuildBlend(GameCase):
     def setUp(self):
-        self.root = fresh_game()
+        super().setUp()
         self.game = load_game(self.root)
         self.calls: list[dict] = []
-
-    def tearDown(self):
-        cleanup(self.root)
 
     def _kept_body(self, subject: str = "hero") -> Path:
         glb = Path(self.game.wip) / "gen" / f"{subject}-body.glb"
