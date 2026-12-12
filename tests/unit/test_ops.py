@@ -385,6 +385,19 @@ class ThirdParty(GameCase):
         self.assertIn("not an Op", text)
         self.assertNotIn("never loaded", text)
 
+    def test_a_plugin_op_that_breaks_the_registry_invariants_is_reported_and_skipped(self):
+        self.write("depthdriver/ops/sideways.py", PLUGIN.replace('id="my-grey"', 'id="my-sideways"').replace('params=()', 'params=(), takes="sideways"'))
+        self.write("depthdriver/ops/badkind.py", PLUGIN.replace('id="my-grey"', 'id="my-bad-kind"').replace('params=()', 'params=(Param("speed", "sideways"),)'))
+        notes: list = []
+        found = ops.available_ops(self.game(), self.host_on(), notes)
+        self.assertNotIn("my-sideways", found)
+        self.assertNotIn("my-bad-kind", found)
+        text = "\n".join(notes)
+        self.assertIn("my-sideways", text)
+        self.assertIn("takes is one of", text)
+        self.assertIn("my-bad-kind", text)
+        self.assertIn("unknown kind sideways", text)
+
     def test_package_ops_need_an_allow_list_entry(self):
         op = core.Op(id="pkg-op", label="Pkg", about="From a package.", group="Mine", run=lambda ctx, im, **kw: im)
         ep = mock.Mock()

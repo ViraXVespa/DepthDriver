@@ -63,6 +63,10 @@ def _take(ops_list, source: str, found: dict[str, Op], notes: list[str], label: 
         if op.id in builtin or op.id in found:
             notes.append(f"{label}: op {op.id!r} skipped, the id is already used")
             continue
+        bad = core.check_op(op)
+        if bad is not None:
+            notes.append(f"{label}: op {op.id!r} skipped, {bad}")
+            continue
         op.source = source
         found[op.id] = op
 
