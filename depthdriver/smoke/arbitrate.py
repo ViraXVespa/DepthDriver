@@ -1,0 +1,335 @@
+"""Arbitration: a VL flag's measurable claims, settled against the
+case's own deterministic measurements (issue #1236).
+
+The mesh path has its court (mesh/corroborate.py, issue #791): a mesh
+review's No is a suspicion, settled against the judged mesh before it
+may flag. The other judges had no equivalent: a failed review flagged
+on its prose alone, and the flag stood in the case record
+unarbitrated — even when the deterministic judge had measured the
+very property the flag asserted, and measured it healthy. The
+VL-miss ledger's opposite-sign class (entries 32–37) is the
+evidence: guide redraws flagged for distorted proportions beside
+guide_iou 0.9346/0.9598 and box IoU 0.9883 in the same records; a
+denoise flagged as failed beside noise measured 17.5 → 1.88; a sound
+tileset flagged broken and misaligned five times over two days,
+repetition making the case look five times as suspect.
+
+This module is the other judges' court. A failed review's
+explanation is decomposed into claims, sentence by sentence, in the
+mesh module's manner; a claim is arbitrable only when it asserts a
+property the case's deterministic layer actually measures — guide
+fidelity (the guide checker's overlap readings), residual noise
+(the denoise judge's flat-area readings), seam visibility (the seam
+score the wang and tile verdicts fold in), mask coverage (the mask
+judge's share of the picture), and the picture judge's own
+blank/flat/colour gates. Each claim is settled against the
+measurements standing in the case's entry, at the judge's own
+lines — the lines the verdict itself was drawn at; no second set is
+invented here — and ends corroborated, refuted or indeterminate
+(the mesh module's words), with the measurements behind the outcome.
+
+What a claim cannot reach, arbitration does not touch: a mask's
+placement is not measured (the mask judge says so in its
+notProven), so a placement claim raises no claim here, and a
+picture's content — what it shows, whether an element belongs — is
+not a measurement either. The flag text always stands: arbitration
+changes a flag's standing, never its words. The review record
+carries the arbitration, and the flag note carries each settled
+claim's measurement beside it (smoke/review.py wires both).
+"""
+from __future__ import annotations
+
+import re
+
+from depthdriver.imaging.guidecheck import MIN_BOX_IOU, MIN_IOU
+from depthdriver.mesh.corroborate import CORROBORATED, INDETERMINATE, REFUTED
+
+from . import verdicts as verdicts_mod
+
+__all__ = ["CORROBORATED", "INDETERMINATE", "REFUTED", "arbitrate", "classify", "settle"]
+
+# The denoise judge's own pass line (verdicts.judge_denoise): the
+# flat areas must come back at most half as noisy as they went in.
+_NOISE_PASS_SHARE = 0.5
+
+# The mask judge's own whole-picture line (verdicts.judge_mask): a
+# mask claiming at least this share found nothing in particular.
+_MASK_WHOLE_SHARE = 0.98
+
+
+def _tokens(sentence: str) -> list[str]:
+    return re.findall(r"[a-z0-9]+(?:-[a-z0-9]+)?", sentence.lower())
+
+
+def _has(low: str, phrases: tuple[str, ...]) -> bool:
+    return any(p in low for p in phrases)
+
+
+# ---- the claim vocabulary -------------------------------------------------
+#
+# The words are the ledger flags' own, kept narrow: a sentence raises
+# a claim only when it names the measured property, so arbitration
+# settles the claims the reviewer actually made about the property —
+# never a defect of another kind that happens to share a sentence
+# with it.
+
+_GUIDE_WORDS = ("proportion", "distort", "silhouette", "pose", "posture")
+_GUIDE_PHRASES = ("does not match the guide", "doesn't match the guide",
+                  "not match the guide", "off-guide", "off guide",
+                  "deviates from the guide", "differs from the guide")
+_LIMBS = ("arm", "leg", "hand", "head", "foot", "limb")
+_LIMB_POSITIONS = ("raised", "lowered", "bent", "extended", "pointing", "stretched")
+
+_NOISE_WORDS = ("noise", "noisy", "grain", "grainy", "speckle", "speckled")
+_NOISE_PHRASES = ("denoise failed", "denoising failed", "not denoised",
+                  "still noisy", "noise remains", "full of noise")
+
+_SEAM_WORDS = ("seam", "misalign", "join", "joins", "tiling", "wrap")
+_SEAM_PHRASES = ("edges do not match", "edges don't match", "does not tile",
+                 "doesn't tile", "not tileable", "tiles do not line up",
+                 "tiles don't line up")
+
+_MASK_EMPTY_PHRASES = ("mask is empty", "empty mask", "mask is missing", "missing mask",
+                       "no mask", "mask found nothing", "nothing was segmented",
+                       "no segmentation")
+_MASK_WHOLE_PHRASES = ("whole picture", "entire picture", "whole image", "entire image",
+                       "covers everything", "all of the picture", "full picture")
+
+_BLANK_PHRASES = ("blank", "black screen", "completely black", "all black",
+                  "nothing in the picture", "nothing in the image", "no content",
+                  "empty frame", "blank canvas", "blank image", "blank picture")
+_COLOUR_WORDS = ("grayscale", "greyscale", "monochrome", "colourless", "colorless")
+_COLOUR_PHRASES = ("black and white", "no colour", "no color")
+
+
+def classify(sentence: str, judge: str) -> list[dict]:
+    """The arbitrable claims one sentence raises, for the case's
+    judge. A claim is {class, text}; the class names the measured
+    property in plain words. A sentence asserting nothing the
+    deterministic layer measures returns []."""
+    text = " ".join(sentence.split())
+    low = text.lower()
+    tokens = _tokens(low)
+    claims: list[dict] = []
+
+    def add(cls: str):
+        claim = {"class": cls, "text": text}
+        if claim not in claims:
+            claims.append(claim)
+
+    if judge == "guide":
+        if (any(w in low for w in _GUIDE_WORDS) or _has(low, _GUIDE_PHRASES)
+                or (any(t in _LIMBS for t in tokens)
+                    and any(t in _LIMB_POSITIONS for t in tokens))):
+            add("guide fidelity")
+    elif judge == "denoise":
+        if any(w in low for w in _NOISE_WORDS) or _has(low, _NOISE_PHRASES):
+            add("noise")
+    elif judge in ("wang", "tile"):
+        if any(w in low for w in _SEAM_WORDS) or _has(low, _SEAM_PHRASES):
+            add("seam")
+    elif judge == "mask":
+        if _has(low, _MASK_EMPTY_PHRASES):
+            add("mask coverage")
+        if "mask" in low and _has(low, _MASK_WHOLE_PHRASES):
+            add("mask coverage")
+    elif judge == "picture":
+        if _has(low, _BLANK_PHRASES):
+            add("blank picture")
+        if any(w in low for w in _COLOUR_WORDS) or _has(low, _COLOUR_PHRASES):
+            add("colour")
+    return claims
+
+
+def classify_text(text: str, judge: str) -> list[dict]:
+    """Every arbitrable claim in a review explanation, sentence by
+    sentence, for the case's judge."""
+    out: list[dict] = []
+    for sentence in re.split(r"[.!?\n]+", text or ""):
+        if sentence.strip():
+            out.extend(classify(sentence, judge))
+    return out
+
+
+# ---- the settlements --------------------------------------------------------
+
+
+def _result(outcome: str, reason: str, measurements: dict) -> dict:
+    return {"outcome": outcome, "reason": reason, "measurements": measurements}
+
+
+def _settle_guide(measurements: dict) -> dict:
+    iou, box = measurements.get("guide_iou"), measurements.get("guide_box_iou")
+    carried = {k: measurements[k] for k in ("guide_iou", "guide_box_iou", "guide_centroid_shift")
+               if measurements.get(k) is not None}
+    if iou is None or box is None:
+        return _result(INDETERMINATE,
+                       "the entry carries no guide overlap measurements to settle the claim against",
+                       carried)
+    if iou >= MIN_IOU and box >= MIN_BOX_IOU:
+        return _result(REFUTED,
+                       f"the guide checker measured the drawing keeping its guide — silhouette "
+                       f"overlap {iou:.0%}, box agreement {box:.0%}, both over the lines the "
+                       f"judge passes at ({MIN_IOU:.0%} and {MIN_BOX_IOU:.0%})",
+                       carried)
+    return _result(CORROBORATED,
+                   f"the guide checker measured the drawing off its guide — silhouette overlap "
+                   f"{iou:.0%}, box agreement {box:.0%}, under the lines the judge passes at "
+                   f"({MIN_IOU:.0%} and {MIN_BOX_IOU:.0%})",
+                   carried)
+
+
+def _settle_noise(measurements: dict) -> dict:
+    before, after = measurements.get("noise_before"), measurements.get("noise_after")
+    carried = {k: measurements[k] for k in ("noise_before", "noise_after")
+               if measurements.get(k) is not None}
+    if before is None or after is None:
+        return _result(INDETERMINATE,
+                       "the entry carries no noise measurements to settle the claim against",
+                       carried)
+    if after <= _NOISE_PASS_SHARE * before:
+        return _result(REFUTED,
+                       f"the denoise judge measured the flat areas at {after} against {before} "
+                       f"going in — under the half-the-noise line the judge passes at",
+                       carried)
+    return _result(CORROBORATED,
+                   f"the denoise judge measured the flat areas at {after} against {before} "
+                   f"going in — over the half-the-noise line the judge passes at",
+                   carried)
+
+
+def _settle_seam(measurements: dict) -> dict:
+    verdict = measurements.get("action_seam_verdict") or measurements.get("seam_verdict")
+    worst = measurements.get("action_seam_worst")
+    if worst is None:
+        worst = measurements.get("seam_worst")
+    carried = {}
+    if verdict is not None:
+        carried["seam_verdict"] = verdict
+    if worst is not None:
+        carried["seam_worst"] = worst
+    if verdict is None:
+        return _result(INDETERMINATE,
+                       "the entry carries no seam score to settle the claim against",
+                       carried)
+    if verdict == "seam":
+        return _result(CORROBORATED,
+                       f"the seam score found a visible seam (worst edge step {worst}× the "
+                       f"usual step inside the picture)",
+                       carried)
+    return _result(REFUTED,
+                   f"the seam score read the wrap as {verdict!r} (worst edge step {worst}× "
+                   f"the usual step inside the picture) — no visible seam at the line the "
+                   f"judge fails at",
+                   carried)
+
+
+def _settle_mask(claim: dict, measurements: dict) -> dict:
+    coverage = measurements.get("coverage")
+    carried = {k: measurements[k] for k in ("coverage", "width", "height")
+               if measurements.get(k) is not None}
+    if coverage is None:
+        return _result(INDETERMINATE,
+                       "the entry carries no mask coverage measurement to settle the claim against",
+                       carried)
+    low = claim["text"].lower()
+    if _has(low, _MASK_WHOLE_PHRASES) and not _has(low, _MASK_EMPTY_PHRASES):
+        if coverage >= _MASK_WHOLE_SHARE:
+            return _result(CORROBORATED,
+                           f"the mask judge measured the mask claiming {coverage:.0%} of the "
+                           f"picture — at the whole-picture line the judge fails at",
+                           carried)
+        return _result(REFUTED,
+                       f"the mask judge measured the mask claiming {coverage:.0%} of the "
+                       f"picture, not the whole of it",
+                       carried)
+    if coverage <= 0.0:
+        return _result(CORROBORATED,
+                       "the mask judge measured coverage 0 — the mask is empty",
+                       carried)
+    return _result(REFUTED,
+                   f"the mask judge measured the mask claiming {coverage:.0%} of the picture",
+                   carried)
+
+
+def _settle_blank(measurements: dict) -> dict:
+    std, elsewhere = measurements.get("brightness_std"), measurements.get("elsewhere_share")
+    carried = {k: measurements[k] for k in ("brightness_std", "elsewhere_share")
+               if measurements.get(k) is not None}
+    if std is None or elsewhere is None:
+        return _result(INDETERMINATE,
+                       "the entry carries no picture measurements to settle the claim against",
+                       carried)
+    if std >= verdicts_mod.BLANK_STD and elsewhere >= verdicts_mod.FLAT_MIN_ELSEWHERE:
+        return _result(REFUTED,
+                       f"the picture judge measured brightness spread {std} and {elsewhere:.1%} "
+                       f"of pixels off the modal colour — a drawn picture, over the blank and "
+                       f"flat lines the judge fails at",
+                       carried)
+    return _result(CORROBORATED,
+                   f"the picture judge measured brightness spread {std} and {elsewhere:.1%} "
+                   f"of pixels off the modal colour — under the blank or flat line the judge "
+                   f"fails at",
+                   carried)
+
+
+def _settle_colour(measurements: dict) -> dict:
+    saturation = measurements.get("saturation")
+    carried = {"saturation": saturation} if saturation is not None else {}
+    if saturation is None:
+        return _result(INDETERMINATE,
+                       "the entry carries no saturation measurement to settle the claim against",
+                       carried)
+    if saturation >= verdicts_mod.SATURATION_FLOOR:
+        return _result(REFUTED,
+                       f"the picture judge measured mean saturation {saturation} — colour, "
+                       f"over the floor the judge fails grayscale at",
+                       carried)
+    return _result(CORROBORATED,
+                   f"the picture judge measured mean saturation {saturation} — under the "
+                   f"floor the judge fails grayscale at",
+                   carried)
+
+
+_SETTLERS = {"guide fidelity": _settle_guide, "noise": _settle_noise, "seam": _settle_seam,
+             "blank picture": _settle_blank, "colour": _settle_colour}
+
+
+def settle(claim: dict, measurements: dict) -> dict:
+    """One claim, settled against the entry's measurements: the claim
+    plus its outcome, the plain-words reason, and the measurements
+    the outcome stands on."""
+    if claim["class"] == "mask coverage":
+        settled = _settle_mask(claim, measurements)
+    else:
+        settled = _SETTLERS[claim["class"]](measurements)
+    return {**claim, **settled}
+
+
+def arbitrate(judge: str, explanation: str, measurements: dict) -> dict:
+    """Settle every arbitrable claim in a failed review's explanation
+    against the case's measurements. Returns {"state", "claims"}:
+    the state is "contradicted" when every settled claim was refuted,
+    "corroborated" when the measurements back every settled claim,
+    "mixed" when they split, and "unarbitrated" when no claim could
+    be settled — the review named nothing the deterministic layer
+    measures, or the entry carries no measurements to settle
+    against. A review that named no arbitrable claim at all is
+    recorded as one claim-free entry, indeterminate by construction,
+    so the record says why the flag stands unarbitrated."""
+    claims = [settle(claim, measurements) for claim in classify_text(explanation, judge)]
+    if not claims:
+        claims = [{"class": None, "text": "", "outcome": INDETERMINATE,
+                   "reason": "the review answered No but named no claim the case's "
+                             "deterministic layer measures",
+                   "measurements": {}}]
+    settled = [c for c in claims if c["outcome"] != INDETERMINATE]
+    if not settled:
+        state = "unarbitrated"
+    elif all(c["outcome"] == REFUTED for c in settled):
+        state = "contradicted"
+    elif all(c["outcome"] == CORROBORATED for c in settled):
+        state = "corroborated"
+    else:
+        state = "mixed"
+    return {"state": state, "claims": claims}

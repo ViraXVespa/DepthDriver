@@ -243,6 +243,17 @@ def _colour_name(rgb) -> str:
     return colour_name(rgb)
 
 
+# How far a repaint may move a region's interior colour, worst channel,
+# and still be the same colour (issue #1230). The word read cannot see
+# inside a hue band, and the VL-miss ledger's edit cases drifted inside
+# one: the card's purple (150, 40, 200) came back (180, 69, 203),
+# (120, 43, 212) and (116, 44, 210) across runs and workflows — worst
+# channels 30, 30 and 34 — and its red moved 20, every one of them
+# machine-passed. A faithful repaint of a flat interior sits well
+# inside this line; the ledger's drifts all cross it.
+REGION_RGB_TOLERANCE = 16
+
+
 def judge_card(path: Path, *, expect: dict | None = None) -> dict:
     """A repaint of the test card (an img2img edit): the picture checks,
     then the card's own regions — each shape's centre and the ground must
@@ -250,27 +261,58 @@ def judge_card(path: Path, *, expect: dict | None = None) -> dict:
     card's own colours: the repaint must come back with the same layout
     and colours, redrawn). A repaint never promised pixel-exact keeping,
     so the centres are what is checked, not the edges. The case carries
-    the expectation, the way the review case carries its words."""
+    the expectation, the way the review case carries its words.
+
+    Each region is read twice: as a colour word (the layout check) and
+    as a measured interior colour against the card's exact colour (or,
+    for the changed region, the named colour's exact card colour),
+    within REGION_RGB_TOLERANCE on the worst channel — the word cannot
+    see a hue rotate inside its band, and the ledger's edit cases did
+    exactly that (issue #1230). The measured colours are reported
+    beside the picture's aggregates as region_<name>_rgb."""
     result = judge_picture(path, declared=CARD_NOT_PROVEN)
     if result["verdict"] == "fail":
         return result
     regions = (expect or {}).get("regions") or {}
     if not regions:
         return result
-    from depthdriver.smoke.fixtures import CARD_REGIONS
+    from depthdriver.smoke.fixtures import CARD_REGION_COLOURS, CARD_REGION_RGB, CARD_REGIONS
 
     with Image.open(path) as im:
         rgb = np.asarray(im.convert("RGB"), dtype=np.uint8)
     height, width = rgb.shape[:2]
     radius = max(2, round(width * 0.03))
     changed = (expect or {}).get("changed")
+    palette_rgb = {word: CARD_REGION_RGB[region]
+                   for region, word in CARD_REGION_COLOURS.items()}
     for name, want in regions.items():
         found = []
+        means = []
         for fx, fy in CARD_REGIONS[name]:
             cx, cy = round(fx * (width - 1)), round(fy * (height - 1))
             patch = rgb[max(0, cy - radius):cy + radius + 1, max(0, cx - radius):cx + radius + 1]
-            found.append(_colour_name(patch.reshape(-1, 3).mean(axis=0)))
+            mean = patch.reshape(-1, 3).mean(axis=0)
+            means.append(mean)
+            found.append(_colour_name(mean))
         result["measurements"][f"region_{name}"] = ", ".join(found)
+        measured = tuple(int(round(c)) for c in np.mean(means, axis=0))
+        result["measurements"][f"region_{name}_rgb"] = ", ".join(str(c) for c in measured)
+        want_rgb = palette_rgb.get(want) if name == changed else CARD_REGION_RGB[name]
+        if want_rgb is not None:
+            delta = max(abs(m - w) for m, w in zip(measured, want_rgb))
+            if delta > REGION_RGB_TOLERANCE:
+                if name == changed:
+                    result["problems"].append(
+                        f"the {name} should be {want} {want_rgb} — its colour reads "
+                        f"{measured}, {delta} points off on the worst channel, past the "
+                        f"{REGION_RGB_TOLERANCE}-point line: the repaint named the change "
+                        "but did not land its colour")
+                else:
+                    result["problems"].append(
+                        f"the {name}'s colour drifted: it reads {measured} against the "
+                        f"card's {want_rgb} — {delta} points on the worst channel, past "
+                        f"the {REGION_RGB_TOLERANCE}-point line a repaint may move a "
+                        "colour by and still be the same colour")
         if any(got != want for got in found):
             got = next(g for g in found if g != want)
             if name == changed:
@@ -1160,10 +1202,22 @@ def judge_normal(before: Path, after: Path) -> dict:
     return _out("fail" if problems else "pass", measurements, problems, NORMAL_NOT_PROVEN)
 
 
+# The lit preview's per-panel legibility floor (issue #1235): a panel's
+# figure must read at least this many brightness points above its own
+# ground, or the panel shows a person nothing to judge from that light.
+# Measured on the failure that filed the issue: the two dark panels'
+# figures read BELOW their ground (−6.6 and −7.5 points on the smoke
+# guide) while the lit panel read +13.7; with the preview lights'
+# intensities priced for their distance, the dark panels read +7.6 and
+# +11.0.
+PREVIEW_LEGIBILITY_FLOOR = 5.0
+
+
 def judge_material(before: Path, kept: list, roles: list) -> dict:
     """A material-map set: every companion present with its role recorded,
     each map the picture's own size with the picture's alpha, and the lit
-    preview a row of lit panels the picture's size. (No picture floors: the
+    preview a row of lit panels the picture's size, each panel legible —
+    its figure reading above its own ground. (No picture floors: the
     maps are grey or black by design, so only the preview is asked to be
     visibly lit.)"""
     from depthdriver.imaging import material as material_mod
@@ -1204,6 +1258,29 @@ def judge_material(before: Path, kept: list, roles: list) -> dict:
             measurements["preview_brightness_std"] = round(float(bright.std()), 3)
             if float(bright.std()) < BLANK_STD:
                 problems.append("the lit preview is blank (its brightness barely varies) — the lights lit nothing")
+            elif arr.shape[1] == want_w and arr.shape[0] == barr.shape[0]:
+                # Per-panel legibility (issue #1235): the preview is the
+                # surface the set is approved from, so each panel's figure
+                # must read against its own ground — a whole-strip read
+                # passes on the one lit panel while the others sit dark.
+                figure = barr[..., 3] >= 128
+                if figure.any():
+                    pw = barr.shape[1]
+                    for i, light in enumerate(material_mod.PREVIEW_LIGHTS):
+                        x0 = i * (pw + material_mod.PREVIEW_GAP)
+                        panel = bright[:, x0:x0 + pw]
+                        fig_mean = float(panel[figure].mean())
+                        gnd = panel[~figure]
+                        gnd_mean = float(gnd.mean()) if gnd.size else \
+                            float(np.mean(material_mod.PREVIEW_BACKDROP))
+                        measurements[f"preview_panel_{i + 1}_figure"] = round(fig_mean, 2)
+                        measurements[f"preview_panel_{i + 1}_ground"] = round(gnd_mean, 2)
+                        if fig_mean - gnd_mean < PREVIEW_LEGIBILITY_FLOOR:
+                            problems.append(
+                                f"the lit preview's {light[0]} panel is illegible: its figure "
+                                f"reads {fig_mean:.0f} against its ground's {gnd_mean:.0f} — the "
+                                f"figure must read at least {PREVIEW_LEGIBILITY_FLOOR:.0f} points "
+                                "above its ground for a person to judge that light's relief")
         else:
             if arr.shape != barr.shape:
                 problems.append(f"the {role} map changed size — a material map matches its picture")
@@ -1466,6 +1543,76 @@ def judge_grid(got, expect, *, planted=None) -> dict:
                 [f"{len(differing)} cell{'s' if len(differing) != 1 else ''} differ "
                  f"from the expected grid: {named}{more}"],
                 GRID_NOT_PROVEN)
+
+
+DATASET_NOT_PROVEN = [
+    "Whether the pictures would train a LoRA well — the check proves the export's "
+    "accounting: the approved picture went in, what was left out is named with a "
+    "reason, and the manifest is the dataset schema.",
+]
+
+
+def judge_dataset(manifest, expect, folder=None) -> dict:
+    """The export-dataset command case: the scratch game's approved picture
+    came out as a dataset, and the manifest accounts for every picture.
+    The expected accounting is the case's own — how many went in, how many
+    were left out, and the reason the planted rejection carries — so a
+    change to what the case plants changes what a pass means. A manifest
+    that is not an object fails closed."""
+    if not isinstance(manifest, dict):
+        return _out("fail", {}, ["the dataset wrote no manifest"], DATASET_NOT_PROVEN)
+    expect = expect if isinstance(expect, dict) else {}
+    raw_entries = manifest.get("entries")
+    raw_excluded = manifest.get("excluded")
+    entries = raw_entries if isinstance(raw_entries, list) else []
+    excluded = raw_excluded if isinstance(raw_excluded, list) else []
+    problems: list[str] = []
+    if manifest.get("schema") != expect.get("schema"):
+        problems.append(f"the manifest schema is {manifest.get('schema')!r}, "
+                        f"not {expect.get('schema')!r}")
+    if not isinstance(raw_entries, list):
+        problems.append("the manifest lists no entries")
+    elif len(entries) != expect.get("entries"):
+        problems.append(f"{len(entries)} picture(s) went in, "
+                        f"not the {expect.get('entries')} the case planted")
+    if not isinstance(raw_excluded, list):
+        problems.append("the manifest lists no exclusions")
+    elif len(excluded) != expect.get("excluded"):
+        problems.append(f"{len(excluded)} picture(s) were left out, "
+                        f"not the {expect.get('excluded')} the case planted")
+    approved = expect.get("approved")
+    if approved and not any(isinstance(e, dict) and e.get("path") == approved for e in entries):
+        problems.append(f"the approved picture {approved} is not in the dataset")
+    rejected = expect.get("rejected")
+    reason = expect.get("rejected_reason")
+    rejected_rows = [e for e in excluded if isinstance(e, dict) and e.get("path") == rejected]
+    if rejected and not rejected_rows:
+        problems.append(f"the rejected picture {rejected} is not named in what was left out")
+    elif rejected_rows and reason and rejected_rows[0].get("reason") != reason:
+        problems.append(f"the rejected picture {rejected} was left out as "
+                        f"{rejected_rows[0].get('reason')!r}, not {reason!r}")
+    for row in excluded:
+        if not isinstance(row, dict) or not str(row.get("reason") or "").strip():
+            name = row.get("path") if isinstance(row, dict) else row
+            problems.append(f"a left-out picture has no reason ({name})")
+    if "quiet" in expect and manifest.get("quiet") != expect.get("quiet"):
+        problems.append(f"subjects with no pictures are {manifest.get('quiet')!r}, "
+                        f"not {expect.get('quiet')!r}")
+    measurements = {"entries": len(entries), "excluded": len(excluded)}
+    if folder is not None and isinstance(raw_entries, list):
+        missing = []
+        for row in entries:
+            if not isinstance(row, dict):
+                continue
+            for key in ("file", "caption_file", "mask"):
+                rel = row.get(key)
+                if not rel or not (Path(folder) / str(rel)).is_file():
+                    missing.append(str(rel or key))
+        if missing:
+            problems.append("the dataset is missing " + ", ".join(missing))
+        else:
+            measurements["files"] = len(entries) * 3
+    return _out("fail" if problems else "pass", measurements, problems, DATASET_NOT_PROVEN)
 
 
 GENERIC_NOT_PROVEN = [GENERIC]
