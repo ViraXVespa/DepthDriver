@@ -33,7 +33,32 @@
       status: status || 200, headers: { "Content-Type": "application/json" },
     });
   }
-  function err(message, status) { return json({ error: message }, status || 400); }
+  function err(message, status, extra) {
+    var body = { error: message };
+    if (extra) for (var k in extra) body[k] = extra[k];
+    return json(body, status || 400);
+  }
+
+  // The backend's step gate (Backend.require_open): a write to a step
+  // that is switched off, not yet open, or already approved is refused
+  // with a 409 whose body carries the gate's shape. The row must be
+  // freshly recomputed. Returns the refusal, or null when the step is
+  // open for changes.
+  function gateError(show, row) {
+    if (row.bypassed) {
+      return err(row.label + " is switched off on this subject.", 409,
+                 { gate: "bypassed", step: row.id });
+    }
+    if (!row.available) {
+      return err("Finish " + (row.blocked_by_label || "the earlier steps") + " first.", 409,
+                 { gate: "steps", step: row.id, blocked_by: row.blocked_by });
+    }
+    if (row.status === "done") {
+      return err(row.label + " is approved. Reopen it to change it.", 409,
+                 { gate: "locked", step: row.id });
+    }
+    return null;
+  }
   function hexId(n) {
     var b = new Uint8Array(n);
     crypto.getRandomValues(b);
@@ -233,10 +258,13 @@
   function createSubject(body) {
     var type = String(body.type || "");
     var name = String(body.name || "").trim();
-    if (!S.info.types.includes(type)) return err("no type " + type, 400);
+    if (!S.info.types.includes(type)) return err("unknown type '" + type + "'", 400);
     if (!name) return err("name is required", 400);
     var id = String(body.id || "").trim() || slug(name);
-    if (S.shows[id]) return err("a subject called " + id + " already exists", 400);
+    if ((S.info.reserved || []).indexOf(id) !== -1) {
+      return err(id + " is reserved in this game. Pick another name.", 400);
+    }
+    if (S.shows[id]) return err("subject " + id + " already exists", 400);
     var made = spawnSubject(type, name, id);
     if (!made) return err("no type " + type, 400);
     return json({ subject: made });
@@ -250,13 +278,26 @@
     Object.keys(S.shows).forEach(function (sid) {
       if (!template && S.shows[sid].subject.type === type) template = S.shows[sid];
     });
-    if (!template) return err("no type " + type, 400);
+    if (!template) return null;
     var show = clone(template);
     var doc = show.subject;
     doc.id = id;
     doc.type = type;
     doc.name = name;
+    // A fresh record, shaped the way the store's blank record is: the
+    // facet skeleton (a list facet starts empty, the rest as empty
+    // objects), empty sections, an empty reference pool, and no studio
+    // block until something needs one.
+    doc.template_of = null;
+    doc.project = (S.info.game || {}).name || doc.project;
+    doc.prompts = { detail: "", steps: {} };
+    doc.pair_records = [];
+    doc.refs = { design_changes: [], fills: [], pool: [], ref_rules: [], sample: null, slots: [] };
+    doc.review = {};
     doc.facets = {};
+    Object.keys(template.subject.facets || {}).forEach(function (k) {
+      doc.facets[k] = Array.isArray(template.subject.facets[k]) ? [] : {};
+    });
     doc.sections = {};
     Object.keys(template.subject.sections || {}).forEach(function (k) {
       doc.sections[k] = { data: {} };
@@ -264,7 +305,9 @@
     doc.links = [];
     doc.dirty = { hard: [], soft: [] };
     doc.exported_at = null;
-    doc.studio = { schema: "dd.studio/1", stills: [], approvals: {}, history: [], steps: {}, overrides: {} };
+    doc.updated = FIXED_AT;
+    delete doc.studio;
+    delete doc.scenario;
     show.links = [];
     show.stills = [];
     show.reviews = [];
@@ -286,34 +329,90 @@
     return json(rep);
   }
 
-  function findScenarios(query) {
-    var q = String(query || "").toLowerCase();
-    var matches = [];
-    if (S.scenarios && S.scenarios.reports) {
-      Object.keys(S.scenarios.reports).forEach(function (id) {
-        var rep = S.scenarios.reports[id];
-        var sc = rep.scenario || {};
-        var hit = (sc.asks || []).some(function (a) { return q.indexOf(String(a).toLowerCase()) !== -1; }) ||
-          String(sc.label || "").toLowerCase().split(/[^a-z0-9]+/).filter(function (w) { return w.length > 2; })
-            .some(function (w) { return q.indexOf(w) !== -1; });
-        if (hit) matches.push(rep);
-      });
-    }
-    return json({ matches: matches.slice(0, 3) });
+  function scenarioSummary(id) {
+    var sums = (S.scenarios && S.scenarios.scenarios) || [];
+    for (var i = 0; i < sums.length; i++) if (sums[i].id === id) return sums[i];
+    return null;
   }
 
+  function wordSet(text) {
+    var out = {};
+    (String(text || "").toLowerCase().match(/[a-z0-9]+/g) || []).forEach(function (w) { out[w] = true; });
+    return out;
+  }
+
+  // The backend's find (catalog/scenarios.py find_scenarios): matched
+  // asks first, then a label match, then measured fit for this profile,
+  // then id order — and each match is the resolve report with the
+  // scenario projected to its summary, not the full document the
+  // snapshot stores.
+  function findScenarios(query) {
+    var ql = String(query || "").toLowerCase();
+    var qWords = wordSet(query);
+    var profileId = S.info.profile && S.info.profile.id;
+    var scored = [];
+    Object.keys((S.scenarios && S.scenarios.reports) || {}).forEach(function (id) {
+      var rep = S.scenarios.reports[id];
+      var sc = rep.scenario || {};
+      var phrase = (sc.asks || []).filter(function (a) {
+        return typeof a === "string" && a.trim() && ql.indexOf(a.trim().toLowerCase()) !== -1;
+      }).length;
+      var labelWords = wordSet(sc.label || "");
+      var labelCount = Object.keys(labelWords).length;
+      var shared = Object.keys(labelWords).filter(function (w) { return qWords[w]; }).length;
+      var labelHit = shared && shared >= Math.min(2, labelCount) ? 1 : 0;
+      if (!phrase && !labelHit) return;
+      var fitsHit = profileId && (sc.fits || []).indexOf(profileId) !== -1 ? 1 : 0;
+      scored.push({ phrase: phrase, label: labelHit, fits: fitsHit, id: id, rep: rep });
+    });
+    scored.sort(function (a, b) {
+      return b.phrase - a.phrase || b.label - a.label || b.fits - a.fits ||
+        (a.id < b.id ? -1 : a.id > b.id ? 1 : 0);
+    });
+    var matches = scored.slice(0, 3).map(function (s) {
+      var rep = clone(s.rep);
+      var sum = scenarioSummary(s.id);
+      if (sum) rep.scenario = sum;
+      return rep;
+    });
+    return json({ matches: matches });
+  }
+
+  function typeLabel(type) {
+    return ((S.info.type_meta || {})[type] || {}).label || type;
+  }
+
+  // The backend's preview (plan_apply): brick files first, then one
+  // entry per outline whose type this game has — a skipped outline does
+  // not take the bare name.
   function scenarioPlan(id, body) {
     var rep = S.scenarios && S.scenarios.reports && S.scenarios.reports[id];
     if (!rep) return null;
     var name = String((body || {}).name || "").trim();
+    var keepMine = !!(body || {}).keep_mine;
     var files = [];
-    (rep.makes || []).forEach(function (o, i) {
-      files.push({ path: "subjects/" + o.type + "/<new>.json",
-        words: "New " + o.type + ": " + (i === 0 ? name : name + " " + o.type) });
+    (rep.would_add || []).forEach(function (f) {
+      if (f.kind !== "brick") return;
+      files.push({ path: "depthdriver/bricks/" + f.id + "/brick.yaml", words: "Add the " + f.words });
     });
-    return { scenario: rep.scenario, files: files, subjects: rep.makes || [],
+    var subjects = [];
+    var made = false;
+    (rep.makes || []).forEach(function (o) {
+      var type = String(o.type || "");
+      if ((S.info.types || []).indexOf(type) === -1) return;
+      var label = typeLabel(type);
+      var sname = made ? name + " " + label.toLowerCase() : name;
+      made = true;
+      subjects.push({ as: o.as, type: o.type, name: sname, many: !!o.many, link: o.link || null });
+      files.push({ path: "subjects/" + type + "/<new>.json",
+        words: "New " + label.toLowerCase() + ": " + sname });
+    });
+    var sum = scenarioSummary(id);
+    return { scenario: sum || rep.scenario, files: files, subjects: subjects,
       conflicts: rep.conflicts || [], not_available: rep.not_available || [],
-      route_label: rep.route_label || "", provenance: id + "@" + (rep.scenario || {}).version };
+      route_label: (((rep.conflicts || []).length && keepMine) || rep.route_label)
+        ? "Built from parts, untested together" : "",
+      provenance: id + "@" + ((sum || rep.scenario || {}).version) };
   }
 
   function scenarioPreview(id, body) {
@@ -328,22 +427,33 @@
     if (!name) return err("Give the new subject a name first.", 400);
     var plan = scenarioPlan(id, body);
     if (!plan) return err("no scenario " + id, 404);
+    var rep = S.scenarios.reports[id];
     var created = [];
+    var skipped = [];
     var byAs = {};
-    (plan.subjects || []).forEach(function (o, i) {
-      var sname = i === 0 ? name : name + " " + o.type;
+    (rep.makes || []).forEach(function (o) {
+      var type = String(o.type || "");
+      var label = typeLabel(type);
+      // The first subject actually created keeps the bare name; a
+      // skipped outline does not take it (the backend's rule).
+      var sname = Object.keys(byAs).length ? name + " " + label.toLowerCase() : name;
+      if ((S.info.types || []).indexOf(type) === -1) {
+        skipped.push({ as: o.as, type: type,
+          reason: "the " + label + " type is not in this game yet — it is on the Build list as not set up yet" });
+        return;
+      }
       var sid = slug(sname);
       var n = 2;
       while (S.shows[sid]) { sid = slug(sname) + "-" + (n++); }
-      var doc = spawnSubject(o.type, sname, sid);
+      var doc = spawnSubject(type, sname, sid);
       if (!doc) return;
       doc.scenario = plan.provenance;
       var madeShow = showOf(doc.id);
       if (madeShow) madeShow.scenario_label = (plan.scenario && plan.scenario.label) || "";
       byAs[o.as] = doc;
-      created.push({ id: doc.id, type: o.type, name: doc.name, scenario: plan.provenance });
+      created.push({ id: doc.id, type: type, name: doc.name, scenario: plan.provenance });
     });
-    (plan.subjects || []).forEach(function (o) {
+    (rep.makes || []).forEach(function (o) {
       if (!o.link || !byAs[o.as] || !byAs[o.link.to]) return;
       var mine = byAs[o.as], other = byAs[o.link.to];
       var link = { rel: o.link.rel, id: other.id, type: other.type, name: other.name };
@@ -352,7 +462,7 @@
       var show = showOf(mine.id);
       if (show) { show.links.push(Object.assign({}, link, { missing: false })); showInverse(showOf(other.id), o.link.rel, show); }
     });
-    return json(Object.assign({}, plan, { created: created, skipped: [], copied: [],
+    return json(Object.assign({}, plan, { created: created, skipped: skipped, copied: [],
       files_written: created.map(function (c) { return "subjects/" + c.type + "/" + c.id + ".json"; }) }));
   }
 
@@ -394,6 +504,36 @@
     if (!(row.fields || []).some(function (fd) { return fd.key === "clips"; })) return [];
     return ((data || {}).clips || []).map(String);
   }
+  function wantedPanels(row, data) {
+    if (!(row.fields || []).some(function (fd) { return fd.key === "panels"; })) return [];
+    var out = [];
+    ((data || {}).panels || []).forEach(function (r) {
+      var pid = r && typeof r === "object" ? r.id : null;
+      if (pid && out.indexOf(String(pid)) === -1) out.push(String(pid));
+    });
+    return out;
+  }
+  function slotPanels(row, data) {
+    if (!(row.fields || []).some(function (fd) { return fd.key === "panels"; })) return [];
+    return ((data || {}).panels || []).filter(function (r) {
+      return r && typeof r === "object" && String(r.id || "").trim() &&
+        String(r.player || "absent") === "slot";
+    });
+  }
+  function placedNum(v) {
+    if (typeof v === "boolean") return false;
+    if (typeof v === "number") return true;
+    if (typeof v === "string") return v.trim() !== "" && !isNaN(Number(v));
+    return false;
+  }
+  function wantedViews(row, data) {
+    if (!(row.fields || []).some(function (fd) { return fd.key === "views"; })) return [];
+    var out = [];
+    ((data || {}).views || []).forEach(function (v) {
+      if (v && typeof v === "object" && String(v.id || "").trim()) out.push(String(v.id).trim());
+    });
+    return out;
+  }
   function stepBlocker(row, mine, data, facets) {
     if (row.kind === "start" || row.kind === "export") return { blocker: null, missing: [] };
     var live = mine.filter(function (s) { return s.state !== "hidden"; });
@@ -411,18 +551,46 @@
       var lack = wantedClips(row, data).filter(function (c) { return !have[c]; });
       if (lack.length) return { blocker: "no_clips", missing: lack };
     }
+    if ((row.needs || []).indexOf("panels") !== -1) {
+      var slots = slotPanels(row, data);
+      var unplaced = slots.filter(function (r) { return !(placedNum(r.slot_x) && placedNum(r.slot_y)); })
+        .map(function (r) { return String(r.id).trim(); });
+      if (unplaced.length) return { blocker: "no_slot_place", missing: unplaced };
+      var layered = {};
+      approved.forEach(function (s) { if (s.kind === "still") layered[s.panel + "|" + s.layer] = true; });
+      var short = slots.filter(function (r) {
+        var pid = String(r.id).trim();
+        return ["behind", "mask"].some(function (layer) { return !layered[pid + "|" + layer]; });
+      }).map(function (r) { return String(r.id).trim(); });
+      if (short.length) return { blocker: "no_slot_layers", missing: short };
+      var haveP = {};
+      approved.forEach(function (s) { if (s.kind === "still") haveP[s.panel] = true; });
+      var lackP = wantedPanels(row, data).filter(function (p) { return !haveP[p]; });
+      if (lackP.length) return { blocker: "no_panels", missing: lackP };
+    }
+    if ((row.needs || []).indexOf("views") !== -1) {
+      var haveV = {};
+      approved.forEach(function (s) { if (s.kind === "still") haveV[s.view_for] = true; });
+      var lackV = wantedViews(row, data).filter(function (v) { return !haveV[v]; });
+      if (lackV.length) return { blocker: "no_views", missing: lackV };
+    }
     return { blocker: null, missing: [] };
   }
   function finishMessage(row) {
     var lack = (row.finish_missing || []).join(", ");
+    var word = row.media_word || "pictures";
     var map = {
-      pending: "Some pictures on " + row.label + " still need your OK.",
-      rejected: "Regenerate or hide the rejected pictures first.",
+      pending: "Some " + word + " on " + row.label + " still need your OK.",
+      rejected: "Regenerate or hide the rejected " + word + " first.",
       fields: "Fill in: " + lack + ".",
       empty: "Fill something in first.",
       no_approved: "Approve at least one picture first.",
       no_mesh: "Approve the 3D model first.",
-      no_clips: "Approve an animation for: " + lack + "."
+      no_clips: "Approve an animation for: " + lack + ".",
+      no_panels: "Approve a picture for: " + lack + ".",
+      no_slot_place: "Fill in the slot placement (slot x and slot y) for: " + lack + ".",
+      no_slot_layers: "Approve the behind picture and the mask for the slot panel: " + lack + ".",
+      no_views: "Approve a picture for the view(s): " + lack + "."
     };
     return map[row.finish_blocker || ""] || "Not ready yet.";
   }
@@ -465,6 +633,13 @@
       row.can_finish = gate === null && !doneAt && !row.bypassed && !b.blocker && row.id !== "export";
       row.finish_blocker = b.blocker;
       row.finish_missing = b.missing;
+      row.media_word = live.length && live.every(function (s) { return s.kind === "sound"; }) ? "sounds" : "pictures";
+      row.finish_message = b.blocker ? finishMessage(row) : null;
+      // The demo always runs in practice mode, where the backend's
+      // availability check passes for every action.
+      row.not_ready = [];
+      row.stale = false;
+      row.stale_because = null;
       row.autotune = !!mark.autotune;
       var lastInGroup = row.group && (i + 1 >= (show.steps || []).length || (show.steps || [])[i + 1].group !== row.group);
       if (row.group) {
@@ -475,6 +650,22 @@
         }
       } else if (!doneAt && !row.bypassed && blockedBy === null) {
         blockedBy = row.id;
+      }
+    });
+    // A finished step goes stale when an earlier step (outside its own
+    // group) is unfinished or was finished after it.
+    (show.steps || []).forEach(function (row, i) {
+      if (row.status !== "done") return;
+      var prevs = (show.steps || []).slice(0, i);
+      for (var j = 0; j < prevs.length; j++) {
+        var prev = prevs[j];
+        if (prev.status === "bypassed") continue;
+        if (row.group && prev.group === row.group) continue;
+        if (prev.status !== "done" || (prev.done_at || "") > (row.done_at || "")) {
+          row.stale = true;
+          row.stale_because = prev.label;
+          break;
+        }
       }
     });
     // S9 previews, as the backend derives them: the picture the chain holds
@@ -507,16 +698,18 @@
     if (action === "finish") {
       if (step === "export") return err("Send to the game finishes this step.", 400);
       recomputeSteps(show);
-      if (!row.available) return err("Finish " + (row.blocked_by_label || "the earlier steps") + " first.", 409);
-      if (row.status === "done") return err(row.label + " is approved. Reopen it to change it.", 409);
-      if (row.finish_blocker) return err(finishMessage(row), 409);
+      var gate = gateError(show, row);
+      if (gate) return gate;
+      if (row.finish_blocker) return err(finishMessage(row), 409,
+        { gate: "finish", reason: row.finish_blocker, missing: row.finish_missing, step: step });
       row.status = "done";
       mark.done_at = FIXED_AT;
       delete mark.reopened_at;
     } else if (action === "reopen") {
       recomputeSteps(show);
       if (row.status !== "done") return err(row.label + " is not approved.", 400);
-      if (!row.available) return err("Finish " + (row.blocked_by_label || "the earlier steps") + " first.", 409);
+      if (!row.available) return err("Finish " + (row.blocked_by_label || "the earlier steps") + " first.", 409,
+        { gate: "steps", step: step, blocked_by: row.blocked_by });
       row.status = "open";
       delete mark.done_at;
       mark.reopened_at = FIXED_AT;
@@ -533,7 +726,18 @@
     var show = showOf(sid);
     if (!show) return err("no subject " + sid, 404);
     var step = String(body.step || "");
-    if (!(show.steps || []).some(function (s) { return s.id === step; })) return err("no step " + step, 404);
+    var row = (show.steps || []).filter(function (s) { return s.id === step; })[0];
+    if (!row) return err("no step " + step + " on a " + show.subject.type, 404);
+    var promptCmds = {};
+    Object.keys(S.info.commands || {}).forEach(function (id) {
+      if (S.info.commands[id].prompt) promptCmds[id] = true;
+    });
+    if (!(row.actions || []).some(function (a) { return promptCmds[a]; })) {
+      return err(row.label + " has no prompt settings.", 400);
+    }
+    recomputeSteps(show);
+    var gate = gateError(show, row);
+    if (gate) return gate;
     var overrides = show.overrides || (show.overrides = {});
     if (body.reset) {
       delete overrides[step];
@@ -542,10 +746,19 @@
       if (typeof body.prompt === "string" && body.prompt.trim()) entry.prompt = body.prompt.trim();
       if (typeof body.negative === "string" && body.negative.trim()) entry.negative = body.negative.trim();
       var settings = body.settings || {};
+      if (typeof settings !== "object" || Array.isArray(settings)) return err("settings must be an object", 400);
+      var floatKeys = {};
+      (S.info.adjust_fields || []).forEach(function (f) { if (f.float) floatKeys[f.name] = true; });
       var clean = {};
-      ["seed", "steps", "strength", "width", "height"].forEach(function (k) {
-        if (settings[k] !== undefined && settings[k] !== null && settings[k] !== "") clean[k] = settings[k];
+      var badKey = null;
+      (S.info.setting_keys || []).forEach(function (k) {
+        var v = settings[k];
+        if (v === undefined || v === null || v === "") return;
+        var n = Number(v);
+        if (typeof v === "boolean" || isNaN(n)) { badKey = badKey || k; return; }
+        clean[k] = floatKeys[k] ? n : Math.trunc(n);
       });
+      if (badKey) return err(badKey + " must be a number", 400);
       if (Object.keys(clean).length) entry.settings = clean;
       if (Object.keys(entry).length) { entry.at = FIXED_AT; overrides[step] = entry; }
       else delete overrides[step];
@@ -742,6 +955,12 @@
     var doc = docOf(sid);
     if (!doc) return err("no subject " + sid, 404);
     if (!doc.sections || !doc.sections[sec]) return err("no section " + sec, 404);
+    var show = showOf(sid);
+    recomputeSteps(show);
+    var row = (show.steps || []).filter(function (s) { return s.id === sec; })[0];
+    if (!row) return err("no step " + sec + " on a " + doc.type, 404);
+    var gate = gateError(show, row);
+    if (gate) return gate;
     if (body.data === undefined || body.data === null || typeof body.data !== "object") return err("data must be an object", 400);
     doc.sections[sec].data = body.data;
     if (sec === "details" && body.name !== undefined && body.name !== null) {
@@ -779,7 +998,8 @@
     var reason = String(body.reason || "").trim();
     if (!reason) return err("reason is required", 400);
     doc.dirty = doc.dirty || { hard: [], soft: [] };
-    doc.dirty.hard.push({ reason: reason, at: FIXED_AT });
+    // The store's hard flags are plain reason strings, deduplicated.
+    if (doc.dirty.hard.indexOf(reason) === -1) doc.dirty.hard.push(reason);
     return json({ subject: doc });
   }
 
@@ -787,9 +1007,16 @@
     var doc = docOf(sid);
     if (!doc) return err("no subject " + sid, 404);
     if (body.kind !== "hard" && body.kind !== "soft") return err("kind is hard or soft", 400);
+    var reason = String(body.reason || "");
     doc.dirty = doc.dirty || { hard: [], soft: [] };
-    if (body.kind === "soft" && body.all) doc.dirty.soft = [];
-    else doc.dirty[body.kind] = (doc.dirty[body.kind] || []).filter(function (f) { return f.reason !== body.reason; });
+    if (body.kind === "hard") {
+      // An empty reason clears nothing on the hard side.
+      if (reason) doc.dirty.hard = doc.dirty.hard.filter(function (r) { return r !== reason; });
+    } else if (body.all || !reason) {
+      doc.dirty.soft = [];
+    } else {
+      doc.dirty.soft = (doc.dirty.soft || []).filter(function (f) { return f.reason !== reason; });
+    }
     return json({ subject: doc });
   }
 
@@ -799,17 +1026,34 @@
     var kind = body.kind;
     var ref = { kind: kind, at: FIXED_AT };
     if (kind === "upload") {
-      if (body.filename) ref.filename = String(body.filename);
-    } else if (kind === "url") {
-      if (body.url) ref.url = String(body.url);
-    } else if (kind !== "clear") {
-      return err("kind is upload, url or clear", 400);
+      var name = String(body.filename || "reference.png").replace(/[^A-Za-z0-9._-]+/g, "-")
+        .replace(/^[-.]+|[-.]+$/g, "") || "reference.png";
+      if (!/\.(png|jpe?g|webp)$/i.test(name)) return err("upload a png, jpg or webp", 400);
+      var data = String(body.data || "");
+      if (!/^[A-Za-z0-9+/]*={0,2}$/.test(data.replace(/\s/g, ""))) return err("upload data is not base64", 400);
+      var rawLen = 0;
+      try { rawLen = window.atob(data).length; } catch (e) { return err("upload data is not base64", 400); }
+      if (!rawLen || rawLen > 25 * 1024 * 1024) return err("upload is empty or over 25 MB", 400);
+      ref.path = "wip/ref/" + sid + "/" + name;
+    } else if (kind === "url" || kind === "post") {
+      var value = String(body.value || "").trim();
+      var u = null;
+      try { u = new URL(value); } catch (e) { /* not a link at all */ }
+      if (!u || (u.protocol !== "http:" && u.protocol !== "https:") || !u.host) {
+        return err("enter a full http(s) link", 400);
+      }
+      if (kind === "post" && (["x.com", "www.x.com", "twitter.com", "www.twitter.com", "mobile.twitter.com"]
+          .indexOf(u.hostname.toLowerCase()) === -1 || u.pathname.indexOf("/status/") === -1)) {
+        return err("a post link looks like https://x.com/NAME/status/ID", 400);
+      }
+      ref.url = value;
+    } else {
+      return err("kind is upload, url or post", 400);
     }
     doc.studio = doc.studio || {};
-    if (kind === "clear") delete doc.studio.reference;
-    else doc.studio.reference = ref;
+    doc.studio.reference = ref;
     recomputeSteps(showOf(sid));
-    return json({ reference: doc.studio.reference || null });
+    return json({ reference: ref });
   }
 
   function setStillState(sid, body) {
@@ -822,19 +1066,62 @@
     }
     var still = (show.stills || []).filter(function (s) { return s.path === rel; })[0];
     if (!still) return err("no such still on this subject", 404);
-    still.state = state;
-    if (body.view) still.view = body.view;
-    if (body.step) still.step = body.step;
+    recomputeSteps(show);
+    var stepRow = function (id) {
+      return (show.steps || []).filter(function (s) { return s.id === id; })[0];
+    };
+    if (body.step) {
+      var target = stepRow(body.step);
+      if (!target) return err("no step " + body.step + " on a " + show.subject.type, 404);
+      var holds = target.kind === "pictures" ||
+        (still.kind === "sound" && (target.actions || []).indexOf("sound") !== -1);
+      if (!holds) {
+        return err(target.label + " does not hold " + (still.kind === "sound" ? "sounds" : "pictures") + ".", 400);
+      }
+      var gateT = gateError(show, target);
+      if (gateT) return gateT;
+    }
+    if (still.step) {
+      var current = stepRow(still.step);
+      if (!current) return err("no step " + still.step + " on a " + show.subject.type, 404);
+      var gateC = gateError(show, current);
+      if (gateC) return gateC;
+    }
+    var hasView = body.view !== undefined && body.view !== null && body.view !== "";
+    var view = hasView ? normalizeView(body.view) : null;
+    if (hasView && !view) return err("view is front, side, back or other", 400);
     var doc = show.subject;
     doc.studio = doc.studio || {};
     var approvals = doc.studio.approvals || (doc.studio.approvals = {});
-    var entry = approvals[rel] || (approvals[rel] = {});
-    entry.state = state;
-    entry.at = FIXED_AT;
-    if (body.view) entry.view = body.view;
-    if (body.step) entry.step = body.step;
+    var key = still.kept_from || rel;
+    var old = approvals[key] || {};
+    var entry = { state: state, at: FIXED_AT };
+    if (view || old.view) entry.view = view || old.view;
+    if (body.step || old.step) entry.step = body.step || old.step;
+    if (state === "approved") {
+      // The backend copies the file beside the subject's record; the
+      // demo names the place it would land.
+      entry.kept = old.kept || ("subjects/" + doc.type + "/" + sid + "/" + key.split("/").pop());
+    }
+    approvals[key] = entry;
+    still.state = state;
+    if (entry.view) still.view = entry.view;
+    if (entry.step) still.step = entry.step;
     recomputeSteps(show);
-    return json({ path: rel, state: state, view: still.view || "front", kept: null });
+    return json({ path: rel, state: state, view: entry.view || inferView(rel), kept: entry.kept || null });
+  }
+
+  var TOKEN_VIEWS = { front: "front", side: "side", left: "side", right: "side", back: "back" };
+  function normalizeView(value) {
+    var v = String(value).toLowerCase().trim();
+    return TOKEN_VIEWS[v] || (["front", "side", "back", "other"].indexOf(v) !== -1 ? v : null);
+  }
+  function inferView(path) {
+    var stem = String(path || "").split("/").pop().replace(/\.[^.]*$/, "").toLowerCase().replace(/_/g, "-");
+    var found = {};
+    stem.split(/-+/).forEach(function (tok) { if (TOKEN_VIEWS[tok]) found[TOKEN_VIEWS[tok]] = true; });
+    var keys = Object.keys(found);
+    return keys.length === 1 ? keys[0] : null;
   }
 
   // ---- game data -----------------------------------------------------------
@@ -1004,6 +1291,9 @@
     } else if (state) {
       row.state = state;
       row.at = FIXED_AT;
+      // A re-mark with no name is not the previous author's claim: the
+      // backend drops the by-line, and the demo's host is unnamed.
+      delete row.by;
     }
     if (note) {
       row.notes = (row.notes || []).concat([{ at: FIXED_AT, text: note }]);
@@ -1540,15 +1830,49 @@
 
   function startJob(body) {
     var cmd = String(body.cmd || "");
+    var argsIn = body.args || {};
+    if (typeof argsIn !== "object" || Array.isArray(argsIn)) return err("args must be an object", 400);
     var spec = (S.info.commands || {})[cmd];
     if (!spec) return err("unknown command " + cmd, 400);
     var sid = body.subject || null;
     var show = sid ? showOf(sid) : null;
     if (sid && !show) return err("no subject " + sid, 404);
     var step = body.step || null;
-    if (sid && !step && cmd !== "export") return err("step is required", 400);
-    if (sid && step && !(show.steps || []).some(function (s) { return s.id === step; })) {
-      return err("no step " + step, 400);
+    if (sid) {
+      // The backend's step check (Backend.check_step_job): the step
+      // gate first, then whether the step runs this action at all.
+      if (!step && cmd === "export") step = "export";
+      if (!step) return err("step is required", 400);
+      var row = (show.steps || []).filter(function (s) { return s.id === step; })[0];
+      if (!row) return err("no step " + step + " on a " + show.subject.type, 404);
+      recomputeSteps(show);
+      var gate = gateError(show, row);
+      if (gate) return gate;
+      if ((row.actions || []).indexOf(cmd) === -1) {
+        return err(cmd + " is not an action on " + row.label, 400);
+      }
+      // The dirty-soft gate: making more on a flagged subject needs the
+      // caller's acknowledgement first.
+      var SOFT_CMDS = { review: 1, correct: 1, tune: 1, frame: 1, smooth: 1, body: 1, edit: 1 };
+      var soft = (show.subject.dirty || {}).soft || [];
+      if (SOFT_CMDS[cmd] && soft.length) {
+        if (!body.ack_soft) {
+          return err("Something earlier changed. Check these pictures still fit before making more.",
+                     409, { soft: clone(soft) });
+        }
+        show.subject.dirty.soft = [];
+      }
+    }
+    if (spec.gpu) {
+      var busyJob = null;
+      jobs.forEach(function (j) {
+        if (j.gpu && (j.status === "queued" || j.status === "running")) busyJob = j;
+      });
+      if (busyJob) {
+        return err(((S.info.action_labels || {})[busyJob.cmd] || busyJob.cmd) +
+          " is running. One model job runs at a time; try again when it finishes.",
+          409, { busy: jobRow(busyJob) });
+      }
     }
     var job = { id: hexId(6), cmd: cmd, subject: sid, args: body.args || {}, status: "queued",
       stage: "", pct: 0, simulated: true, gpu: !!spec.gpu, step: step || null,
@@ -1623,6 +1947,7 @@
           var row = clone(rows[about[pair[0]]] || {});
           row.state = state;
           row.at = FIXED_AT;
+          delete row.by;
           if (note) row.notes = (row.notes || []).concat([{ at: FIXED_AT, text: note }]);
           rows[about[pair[0]]] = row;
         }
