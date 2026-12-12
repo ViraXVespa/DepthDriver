@@ -119,6 +119,16 @@ class KeyFigureTests(unittest.TestCase):
         self.assertIn("lower part is missing", joined)
         self.assertLess(check["measurements"]["protected_coverage"], 0.98)
 
+    def test_check_extraction_has_no_tol_parameter(self):
+        """Issue #1314: check_extraction accepted the caller's ground
+        tolerance and never read it — the completeness verdict was
+        identical whatever --tol the caller tuned. The parameter is
+        gone; the tolerance that grades protected colours is each
+        spec's own (DEFAULT_PROTECT_TOL), and key_figure's tol drives
+        only its seed, as its docstring says."""
+        import inspect
+        self.assertNotIn("tol", inspect.signature(figurekey.check_extraction).parameters)
+
     def test_empty_protect_spec_is_named_unprotected(self):
         """Issue #1225: a keying with no protect spec must say so.
         A plain pass used to omit coverage, so it read the same as a
