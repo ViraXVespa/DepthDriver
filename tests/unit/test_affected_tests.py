@@ -109,7 +109,7 @@ class Selector(unittest.TestCase):
         self.assertEqual(set(at.GUARD_INPUTS), {
             "roadmap", "vram", "mcp_doc", "cli_doc", "index_doc", "showcase", "docs",
             "profiles", "game_list", "dd_check", "meshset", "fresh_init",
-            "app_bundle",
+            "verb_registration", "app_bundle",
             "wheel", "code_map", "load_graph", "file_cap", "contracts"})
         self.assertEqual(at.ALL_GUARDS, set(at.GUARD_INPUTS) | {"release"})
 
@@ -124,7 +124,7 @@ class Selector(unittest.TestCase):
         self.assertIn("release", needed)    # always
         for guard in ("roadmap", "vram", "mcp_doc", "cli_doc", "index_doc", "showcase",
                       "profiles", "game_list", "dd_check", "meshset",
-                      "fresh_init",
+                      "fresh_init", "verb_registration",
                       "app_bundle", "wheel", "code_map", "load_graph",
                       "file_cap", "contracts"):
             self.assertNotIn(guard, needed, guard)
