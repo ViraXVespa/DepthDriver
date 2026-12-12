@@ -12,6 +12,7 @@ from pathlib import Path
 import yaml
 from PIL import Image
 
+from depthdriver.config.schema import validate as validate_schema
 from depthdriver.sizes import measure, report as report_mod, runner, store as store_mod, suite
 from depthdriver.smoke import runner as smoke_runner
 
@@ -362,6 +363,50 @@ class RunnerTests(unittest.TestCase):
                 runner.run_batch(None, ["portrait"], (101,), client=_FakeClient(),
                                  store_file=Path(td) / "sizes.json",
                                  progress=lambda *a: None)
+
+
+class SizesStoreSchema(unittest.TestCase):
+    """#1410: the sizes store document, through the real validate()
+    entry. The shared batch/run/task definitions are the benchmarks
+    store's twins (parity pinned in test_schema_parity.py); sizes'
+    own divergences — task records under results beside pairs, and
+    setups a name map that is not required — are pinned here."""
+
+    TASK = {"runs": [{"verdict": "pass"}], "scores": {}}
+
+    def doc(self, batch):
+        return {"schema": "dd.sizes/1", "batches": [batch]}
+
+    def batch(self, **over):
+        batch = {"id": "b1", "at": "t", "fingerprint": "f", "seeds": [1],
+                 "pairs": [{"draw": 1, "make": 2}],
+                 "results": {"s": {"look": self.TASK}},
+                 "setups": {"look": "s"}}
+        batch.update(over)
+        return batch
+
+    def test_a_minimal_batch_is_accepted(self):
+        self.assertEqual(validate_schema(self.doc(self.batch()), "sizes"), [])
+
+    def test_an_unknown_verdict_is_refused(self):
+        task = {"runs": [{"verdict": "great"}], "scores": {}}
+        doc = self.doc(self.batch(results={"s": {"look": task}}))
+        self.assertTrue(validate_schema(doc, "sizes"))
+
+    def test_a_batch_missing_fingerprint_is_refused(self):
+        batch = self.batch()
+        del batch["fingerprint"]
+        self.assertTrue(validate_schema(self.doc(batch), "sizes"))
+
+    def test_a_batch_without_setups_is_accepted(self):
+        batch = self.batch()
+        del batch["setups"]
+        self.assertEqual(validate_schema(self.doc(batch), "sizes"), [])
+
+    def test_a_batch_without_pairs_is_refused(self):
+        batch = self.batch()
+        del batch["pairs"]
+        self.assertTrue(validate_schema(self.doc(batch), "sizes"))
 
 
 if __name__ == "__main__":
