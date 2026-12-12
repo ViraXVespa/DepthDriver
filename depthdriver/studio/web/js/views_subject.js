@@ -1256,8 +1256,6 @@ export async function subject({ params }) {
   return { title: doc.name, node, back: `#/type/${doc.type}`, tab: "home" };
 }
 
-export const jobWord = (s) => stateWord(jobStateKey(s));
-
 // ---- step screen -------------------------------------------------------------------
 // The workbench (§7.3), always in this order: the standing line, the
 // primary slot, what waits, the step's fields, the other actions as a
