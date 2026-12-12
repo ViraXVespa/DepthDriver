@@ -14,7 +14,7 @@ from depthdriver.studio import fakes
 from depthdriver.studio.backend import Backend
 from depthdriver.studio.fastapi_server import make_fastapi_server
 from depthdriver.studio.server import APP_DIST_DIR, WEB_DIR, make_api, simulate_on
-from tests.helpers import REPO, cleanup, fresh_game
+from tests.helpers import GameCase, LoadedGameCase, REPO, RootCase, cleanup, fresh_game
 from tests.walk import Walk
 
 
@@ -389,13 +389,7 @@ class ReviewComfy(FakeComfy):
         return [figure(folder / f"fake-edit-{self.runs}.png", shift=30)]
 
 
-class PracticeWalk(unittest.TestCase):
-    def setUp(self):
-        self.root = fresh_game()
-
-    def tearDown(self):
-        cleanup(self.root)
-
+class PracticeWalk(GameCase):
     def test_every_type_reaches_the_game(self):
         w = Walk(make_api(load_game(self.root), True), "minigame")
         made = w.every_type()
@@ -593,7 +587,6 @@ class PracticeWalk(unittest.TestCase):
         prompts = w.call("GET", "/prompts")[1]
         self.assertEqual(prompts["types"]["coin"], "One shiny coin.")
 
-
     def test_run_plan_resolves_recipe_model_size_and_settings(self):
         # The pre-flight card's setup line reads the resolved run record:
         # a recipe naming its own model and size wins over the registry,
@@ -620,15 +613,12 @@ class PracticeWalk(unittest.TestCase):
         self.assertEqual(w.bad, [])
 
 
-class Gates(unittest.TestCase):
+class Gates(GameCase):
     def setUp(self):
-        self.root = fresh_game()
+        super().setUp()
         self.api = make_api(load_game(self.root), True)
         row = self.api.b.store.list_subjects()[0]
         self.doc = self.api.b.store.load(row["id"])
-
-    def tearDown(self):
-        cleanup(self.root)
 
     def test_the_mesh_gate_is_computed_from_the_subjects_models(self):
         # #1332: the mesh gate shipped hard-coded satisfied, so the "Check
@@ -649,15 +639,12 @@ class Gates(unittest.TestCase):
         self.assertEqual(approved["mesh"], {"ok": True, "needed": ["mesh"], "missing": []})
 
 
-class RunRefsLoadFailure(unittest.TestCase):
+class RunRefsLoadFailure(GameCase):
     def setUp(self):
-        self.root = fresh_game()
+        super().setUp()
         self.api = make_api(load_game(self.root), True)
         row = self.api.b.store.list_subjects()[0]
         self.doc = self.api.b.store.load(row["id"])
-
-    def tearDown(self):
-        cleanup(self.root)
 
     def test_a_workflow_that_fails_to_load_is_an_error_not_no_references(self):
         # #1334: run_refs returned None both for "the workflow takes no
@@ -683,13 +670,13 @@ class RunRefsLoadFailure(unittest.TestCase):
         self.assertIsNone(takes_none, "a kind that takes no pictures at all is still None")
 
 
-class RunRefsPreview(unittest.TestCase):
+class RunRefsPreview(GameCase):
     """Issue #766: the pre-flight card's refs line reads the same assembly
     the run will use — run-plan carries what a run would be fed, who chose
     each ref, and the pool the card can offer for this run."""
 
     def setUp(self):
-        self.root = fresh_game()
+        super().setUp()
         self.w = Walk(make_api(load_game(self.root), True), "refs")
         w = self.w
         w.call("POST", "/subjects", {"type": "coin", "name": "Gold"})
@@ -706,9 +693,6 @@ class RunRefsPreview(unittest.TestCase):
         up("side.png", "identity", "side")
         up("grin.png", "detail", "face")
         self.assertEqual(w.bad, [])
-
-    def tearDown(self):
-        cleanup(self.root)
 
     def refs(self, query=""):
         code, out = self.w.call("GET", f"/subjects/gold/run-plan?step=art&cmd=generate{query}")
@@ -738,13 +722,13 @@ class RunRefsPreview(unittest.TestCase):
                          ["front.png", "side.png", "grin.png"])
 
 
-class RunRefsRecord(unittest.TestCase):
+class RunRefsRecord(GameCase):
     """Issue #766: a made picture's record names the references it was fed
     and who chose each — the answer to "was it even shown the right refs?"
     stands on the run's own record, not in anyone's memory."""
 
     def setUp(self):
-        self.root = fresh_game()
+        super().setUp()
         self.game = load_game(self.root)
         self.api = make_api(self.game, False)
         self.fake = FakeComfy()
@@ -764,9 +748,6 @@ class RunRefsRecord(unittest.TestCase):
             path.write_bytes(b"pic")
             add_ref(self.api.b.store, "coin", "gold", path, family, slot)
         self.assertEqual(w.bad, [])
-
-    def tearDown(self):
-        cleanup(self.root)
 
     def test_a_generate_records_what_it_was_fed_and_who_chose_it(self):
         code, job = self.w.call("POST", "/jobs", {"cmd": "generate", "subject": "gold",
@@ -788,7 +769,7 @@ class RunRefsRecord(unittest.TestCase):
         self.assertEqual(self.fake.uploaded, ["grin.png", "front.png", "side.png"])
 
 
-class PerRunWords(unittest.TestCase):
+class PerRunWords(RootCase):
     """Issue #492: a generate job may carry its own words — the run form's
     'For this run only' scope (§7.4). Each of the job's prompt/negative wins
     over the step's saved adjustments for that run alone; the saved
@@ -804,9 +785,6 @@ class PerRunWords(unittest.TestCase):
         self.fake = FakeComfy()
         self.api.b.comfy_client = self.fake
         self.w = Walk(self.api, "perrun")
-
-    def tearDown(self):
-        cleanup(self.root)
 
     def _job(self, sid, cmd, step, args):
         w = self.w
@@ -900,7 +878,7 @@ class PerRunWords(unittest.TestCase):
         self.assertNotIn("STEP-SCOPED AVOID", used["negative"])
 
 
-class PanelArt(unittest.TestCase):
+class PanelArt(RootCase):
     """Story-scene panel art (issue #228, docs/design/story-scenes.md): the
     panels step makes one picture per panel row — the row's words as the
     prompt's core, the recipe's cinematic size, the type's replace-mode lock —
@@ -922,9 +900,6 @@ class PanelArt(unittest.TestCase):
         self.fake = FakeComfy()
         self.api.b.comfy_client = self.fake
         self.w = Walk(self.api, "panels")
-
-    def tearDown(self):
-        cleanup(self.root)
 
     def _job(self, sid, cmd, step, args, w=None):
         w = w or self.w
@@ -1276,7 +1251,7 @@ class PanelArt(unittest.TestCase):
             self.assertTrue((self.root / path).is_file(), f"panel {panel} art kept at {path}")
 
 
-class PanelSlotArt(unittest.TestCase):
+class PanelSlotArt(RootCase):
     """Character-slot panels (issue #230, docs/design/story-scenes.md): a
     panel framed `slot` is made in full-canvas layers (behind, front, mask)
     around a named slot, each layer approved on its own; the step finishes
@@ -1300,9 +1275,6 @@ class PanelSlotArt(unittest.TestCase):
         self.fake = FakeComfy()
         self.api.b.comfy_client = self.fake
         self.w = Walk(self.api, "panels")
-
-    def tearDown(self):
-        cleanup(self.root)
 
     def _job(self, sid, cmd, step, args):
         code, job = self.w.call("POST", "/jobs", {"cmd": cmd, "subject": sid, "step": step,
@@ -1457,7 +1429,7 @@ class PanelSlotArt(unittest.TestCase):
             self.assertTrue((self.root / row["kept"]).is_file(), f"layer art kept at {row['kept']}")
 
 
-class PanelSlotPractice(unittest.TestCase):
+class PanelSlotPractice(RootCase):
     """The same slot story in practice mode: layers are faked under the same
     rules, so a practice scene can finish a slot panel exactly as far as a
     real one can — and its refusals match."""
@@ -1471,9 +1443,6 @@ class PanelSlotPractice(unittest.TestCase):
         self.game = load_game(self.root)
         self.api = make_api(self.game, True)
         self.w = Walk(self.api, "panels")
-
-    def tearDown(self):
-        cleanup(self.root)
 
     def _job(self, sid, cmd, step, args):
         code, job = self.w.call("POST", "/jobs", {"cmd": cmd, "subject": sid, "step": step,
@@ -1523,7 +1492,7 @@ class PanelSlotPractice(unittest.TestCase):
         self.assertEqual(w.row(sid, "panels")["status"], "done")
 
 
-class TraitsAndPieces(unittest.TestCase):
+class TraitsAndPieces(RootCase):
     """Issue #323: the character's traits step (renamed from looks) declares
     what the player can change and which subject supplies each category; the
     piece art itself is generated on the customization subject's piece step,
@@ -1537,9 +1506,6 @@ class TraitsAndPieces(unittest.TestCase):
         self.api = make_api(self.game, False)
         self.api.b.comfy_client = FakeComfy()
         self.w = Walk(self.api, "traits")
-
-    def tearDown(self):
-        cleanup(self.root)
 
     def _job(self, sid, cmd, step, args):
         w = self.w
@@ -1602,14 +1568,7 @@ class TraitsAndPieces(unittest.TestCase):
         self.assertTrue(result["ok"])
 
 
-class Guards(unittest.TestCase):
-    def setUp(self):
-        self.root = fresh_game()
-        self.game = load_game(self.root)
-
-    def tearDown(self):
-        cleanup(self.root)
-
+class Guards(LoadedGameCase):
     def test_protected_subject(self):
         api = make_api(self.game, True)
         api.b.store.save(api.b.store.blank("hero", "keeper", "Keeper"), propagate=False)
@@ -2566,7 +2525,7 @@ class Guards(unittest.TestCase):
         self.assertFalse(simulate_on({}))
 
 
-class WiredActions(unittest.TestCase):
+class WiredActions(LoadedGameCase):
     """The exhaustive wired guard (single-source audit, Finding 9).
 
     "Is this action wired?" is written three times: the catalog's `wired`
@@ -2579,13 +2538,6 @@ class WiredActions(unittest.TestCase):
     does not. The handlers are only constructed here, never run — so the
     next action to land cannot flip one copy and forget the other.
     """
-
-    def setUp(self):
-        self.root = fresh_game()
-        self.game = load_game(self.root)
-
-    def tearDown(self):
-        cleanup(self.root)
 
     def test_every_action_reaches_a_handler_iff_the_catalog_says_wired(self):
         from depthdriver.core import catalog
@@ -2610,16 +2562,9 @@ class WiredActions(unittest.TestCase):
                         f"{action_id}: body_for has a handler but the catalog does not say wired")
 
 
-class Sound(unittest.TestCase):
+class Sound(LoadedGameCase):
     """M8 in real mode: the sound action runs the audio workflow for one cue and
     the file that comes back is registered on the subject as its sound."""
-
-    def setUp(self):
-        self.root = fresh_game()
-        self.game = load_game(self.root)
-
-    def tearDown(self):
-        cleanup(self.root)
 
     def _stats_open(self, api, w):
         """A coin walked to its stats step (art made and approved), with the
@@ -2770,17 +2715,10 @@ class Sound(unittest.TestCase):
         self.assertIn("say what it sounds like", job["error"])
 
 
-class Preview(unittest.TestCase):
+class Preview(LoadedGameCase):
     """M8 in real mode: the preview action pairs the picture waiting for an
     OK with the one approved for its slot before it, composes the pair into
     a before/after sheet and registers the sheet on the subject."""
-
-    def setUp(self):
-        self.root = fresh_game()
-        self.game = load_game(self.root)
-
-    def tearDown(self):
-        cleanup(self.root)
 
     def _coin_with_pair(self, api, w):
         """A coin walked to its export step holding two approved art
@@ -2871,20 +2809,13 @@ class Preview(unittest.TestCase):
         self.assertIn("not one of this subject's pictures", job["error"])
 
 
-class PreviewPractice(unittest.TestCase):
+class PreviewPractice(LoadedGameCase):
     """M8 in practice mode: the preview action's simulator returns the
     real result's shape — the same keys, the same value kinds, plus
     `simulated` — and pairs pictures the shared way, so a practice run
     reads to every consumer (the smoke preview judge among them) exactly
     as a real one does. Issue #407: the simulator used to return only
     {ok, added, simulated} over a fabricated still."""
-
-    def setUp(self):
-        self.root = fresh_game()
-        self.game = load_game(self.root)
-
-    def tearDown(self):
-        cleanup(self.root)
 
     def _coin_with_pair(self, api, w):
         """The Preview class's walk, in whichever mode `api` runs: a coin
@@ -2975,20 +2906,13 @@ class PreviewPractice(unittest.TestCase):
         self.assertIn("no pictures yet", caught.exception.message)
 
 
-class PreviewRun(unittest.TestCase):
+class PreviewRun(LoadedGameCase):
     """M8 in real mode: the preview run packs the changed picture — picked
     the same way the Preview sheet picks it — into a copy of the game,
     films it there, and registers the film on the subject. The driver is
     stubbed here (its own tests drive it against a stand-in Godot); what
     is pinned is the studio half: the pick, the registration as a video,
     and the plain-words refusals."""
-
-    def setUp(self):
-        self.root = fresh_game()
-        self.game = load_game(self.root)
-
-    def tearDown(self):
-        cleanup(self.root)
 
     def _coin_with_pair(self, api, w):
         w.call("POST", "/subjects", {"type": "coin", "name": "Gold"})
@@ -3085,17 +3009,10 @@ class PreviewRun(unittest.TestCase):
         self.assertEqual([s for s in w.subject("gold")["stills"] if s.get("cmd") == "preview-run"], [])
 
 
-class Tiles(unittest.TestCase):
+class Tiles(LoadedGameCase):
     """M6 in real mode: the tile action runs the tile workflow and measures the seam; the
     wang action paints one masked-edit tile per mask from two approved materials and packs
     the sheet (plus the Godot TileSet for the terrain layouts)."""
-
-    def setUp(self):
-        self.root = fresh_game()
-        self.game = load_game(self.root)
-
-    def tearDown(self):
-        cleanup(self.root)
 
     def _coin_art_open(self, api, w):
         w.call("POST", "/subjects", {"type": "coin", "name": "Gold"})
@@ -3257,19 +3174,12 @@ class Tiles(unittest.TestCase):
         self.assertEqual(len(fake.queued), runs_before, "a seamless set paints no masked tiles")
 
 
-class GuideRedraw(unittest.TestCase):
+class GuideRedraw(LoadedGameCase):
     """The guide loop in real mode: the action runs the guide-redraw workflow over the
     guide, checks the drawing with the real guide checker, and redraws on failure — a new
     seed each time, the better drawing kept, the worse one discarded, never warped.
     Driven through body_for with a real Job (the practice loop's pattern), because the
     fixture's steps do not list the action."""
-
-    def setUp(self):
-        self.root = fresh_game()
-        self.game = load_game(self.root)
-
-    def tearDown(self):
-        cleanup(self.root)
 
     def _run(self, failures, job_prompt=None, override_prompt="a knight in crimson armor",
              facing="down"):
@@ -3464,19 +3374,13 @@ class TurnaroundSheet(unittest.TestCase):
         self.assertIn("no sheet", str(caught.exception))
 
 
-class AnimationActions(unittest.TestCase):
+class AnimationActions(LoadedGameCase):
+
     """M7 in real mode: animate renders through the animate driver (Blender faked the
     way test_animate fakes it), flatanim runs the frames-2d workflow and slices its
     strip, i2v writes a seed and a prompt and stops, and overlay places one picture
     by the offsets table or restacks captured piece sheets. Driven through body_for
     with real Jobs, like the guide-redraw tests."""
-
-    def setUp(self):
-        self.root = fresh_game()
-        self.game = load_game(self.root)
-
-    def tearDown(self):
-        cleanup(self.root)
 
     def _backend(self):
         api = make_api(self.game, False)
@@ -3955,17 +3859,10 @@ class AnimationActions(unittest.TestCase):
         self.assertEqual(px.getpixel((20, 20)), (40, 40, 220, 255))   # coat over body
 
 
-class CutoutActions(unittest.TestCase):
+class CutoutActions(LoadedGameCase):
     """The cutout action end to end on a fake ComfyUI (CutoutComfy answers the
     driver's segment and edit runs): approved picture in, part layers, rest
     layer, stack and parts data registered out."""
-
-    def setUp(self):
-        self.root = fresh_game()
-        self.game = load_game(self.root)
-
-    def tearDown(self):
-        cleanup(self.root)
 
     def _backend(self):
         api = make_api(self.game, False)
@@ -4048,16 +3945,13 @@ class CutoutActions(unittest.TestCase):
             self._run(backend, "cutout", {"parts": "head, torso"})
 
 
-class CompileChain(unittest.TestCase):
+class CompileChain(GameCase):
     """S2: a subject's chain compiled into one ComfyUI workflow (practice mode: file work only)."""
 
     def setUp(self):
-        self.root = fresh_game()
+        super().setUp()
         self.api = make_api(load_game(self.root), True)
         self.api.handle("POST", "/api/studio/subjects", {"type": "hero", "name": "Hero"})
-
-    def tearDown(self):
-        cleanup(self.root)
 
     def test_compile_splices_what_it_can_and_names_the_rest(self):
         code, out = self.api.handle("POST", "/api/studio/subjects/hero/compile", {})
@@ -4121,16 +4015,13 @@ class CompileChain(unittest.TestCase):
         self.assertEqual([m["step"] for m in out["missing"]], ["seams"])
 
 
-class ChainEditor(unittest.TestCase):
+class ChainEditor(GameCase):
     """The steps editor's endpoints: replace a subject's chain edits, previews on/off."""
 
     def setUp(self):
-        self.root = fresh_game()
+        super().setUp()
         self.api = make_api(load_game(self.root), True)
         self.api.handle("POST", "/api/studio/subjects", {"type": "hero", "name": "Hero"})
-
-    def tearDown(self):
-        cleanup(self.root)
 
     def show(self):
         return self.api.handle("GET", "/api/studio/subjects/hero", {})[1]
@@ -4196,14 +4087,11 @@ class ChainEditor(unittest.TestCase):
         self.assertIn("Nothing to put together yet", out["error"])
 
 
-class Picker(unittest.TestCase):
+class Picker(GameCase):
     def setUp(self):
-        self.root = fresh_game()
+        super().setUp()
         self.game = load_game(self.root)
         self.toml = self.root / "depthdriver.toml"
-
-    def tearDown(self):
-        cleanup(self.root)
 
     def _pick(self, api, kind, workflow):
         return api.handle("POST", "/api/studio/models", {"kind": kind, "workflow": workflow})
@@ -4272,14 +4160,11 @@ class Picker(unittest.TestCase):
         self.assertEqual(again.b.info()["registry"]["picks"]["still"], {"id": "zimage-turbo", "by": "game"})
 
 
-class StyleLoras(unittest.TestCase):
+class StyleLoras(GameCase):
     def setUp(self):
-        self.root = fresh_game()
+        super().setUp()
         self.game = load_game(self.root)
         self.toml = self.root / "depthdriver.toml"
-
-    def tearDown(self):
-        cleanup(self.root)
 
     def _set(self, api, loras):
         return api.handle("POST", "/api/studio/style/loras", {"loras": loras})
@@ -4363,14 +4248,11 @@ class StyleLoras(unittest.TestCase):
         self.assertEqual(still["settings"], {"lora": "tiny-test-style.safetensors", "lora_strength": 0.7})
 
 
-class CableRefusal(unittest.TestCase):
+class CableRefusal(GameCase):
     def setUp(self):
-        self.root = fresh_game()
+        super().setUp()
         self.game = load_game(self.root)
         self.b = make_api(self.game, False).b  # real mode: the refusal applies
-
-    def tearDown(self):
-        cleanup(self.root)
 
     def _open_body(self, backend):
         """Finish Start and Details so Body is the open step."""
@@ -4421,14 +4303,11 @@ class CableRefusal(unittest.TestCase):
                                           [{"kind": "still", "state": "pending"}]) or "")
 
 
-class ChainEdits(unittest.TestCase):
+class ChainEdits(GameCase):
     def setUp(self):
-        self.root = fresh_game()
+        super().setUp()
         self.game = load_game(self.root)
         self.b = make_api(self.game, True).b  # practice mode: gating does not depend on it
-
-    def tearDown(self):
-        cleanup(self.root)
 
     def test_bypassed_step_does_not_gate_later_steps(self):
         from depthdriver.core.store import Layout, Store
@@ -4459,14 +4338,11 @@ class ChainEdits(unittest.TestCase):
         self.assertIn("there is no step 'nope' on a hero", str(ctx.exception))
 
 
-class Verify(unittest.TestCase):
+class Verify(GameCase):
     def setUp(self):
-        self.root = fresh_game()
+        super().setUp()
         self.game = load_game(self.root)
         self.w = Walk(make_api(self.game, True))
-
-    def tearDown(self):
-        cleanup(self.root)
 
     def _verify(self):
         code, out = self.w.call("GET", "/verify")
@@ -4611,14 +4487,11 @@ class Verify(unittest.TestCase):
         self.assertIn("real hardware", v["plan"][0]["how"])
 
 
-class Feedback(unittest.TestCase):
+class Feedback(GameCase):
     def setUp(self):
-        self.root = fresh_game()
+        super().setUp()
         self.game = load_game(self.root)
         self.w = Walk(make_api(self.game, True))
-
-    def tearDown(self):
-        cleanup(self.root)
 
     def _file(self, api=None, **body):
         w = api or self.w
@@ -4769,20 +4642,17 @@ class Feedback(unittest.TestCase):
         self.assertEqual(after["marks"], before["marks"])
 
 
-class RealPictureChecks(unittest.TestCase):
+class RealPictureChecks(GameCase):
     """The M4 picture checks in real mode: review, correct, tune and reference run
     on the review/tune drivers over a fake ComfyUI that answers vision asks."""
 
     def setUp(self):
-        self.root = fresh_game()
+        super().setUp()
         self.game = load_game(self.root)
         self.api = make_api(self.game, False)
         self.fake = ReviewComfy()
         self.api.b.comfy_client = self.fake
         self.w = Walk(self.api, "real")
-
-    def tearDown(self):
-        cleanup(self.root)
 
     def _hero_on_body(self):
         self.w.call("POST", "/subjects", {"type": "hero", "name": "Hero"})
@@ -4908,17 +4778,14 @@ class RealPictureChecks(unittest.TestCase):
         self.assertEqual(doc["studio"]["reference"]["ingest"]["base"], ["upright, arms at its sides"])
 
 
-class AskPictures(unittest.TestCase):
+class AskPictures(GameCase):
     """The single-job view carries the job's pictures and their check reviews,
     so the \"Did that work?\" sheet can show them (PR #38)."""
 
     def setUp(self):
-        self.root = fresh_game()
+        super().setUp()
         self.game = load_game(self.root)
         self.w = Walk(make_api(self.game, True))
-
-    def tearDown(self):
-        cleanup(self.root)
 
     def _walk_to(self, sid, step):
         for row in self.w.subject(sid)["steps"]:
@@ -5857,16 +5724,13 @@ class ShellContractWrites(unittest.TestCase):
         self.assertIn("the-fall", json.dumps(fall))
 
 
-class PlainWordsAndGroups(unittest.TestCase):
+class PlainWordsAndGroups(GameCase):
     """The UX pass: check results speak the checklist's own plain words (never a raw id),
     and the Verify queue arrives grouped so the screen can fold it into sections."""
 
     def setUp(self):
-        self.root = fresh_game()
+        super().setUp()
         self.backend = Backend(load_game(self.root))
-
-    def tearDown(self):
-        cleanup(self.root)
 
     def test_check_labels_come_from_the_checklist(self):
         labels = self.backend.check_labels()
@@ -7130,15 +6994,9 @@ class QueueFakeComfy:
         return self.ids
 
 
-class ComfyTicker(unittest.TestCase):
+class ComfyTicker(GameCase):
     """The header ticker's read: GET /comfy says what the generation server
     is up to, in the states the header can show."""
-
-    def setUp(self):
-        self.root = fresh_game()
-
-    def tearDown(self):
-        cleanup(self.root)
 
     def read(self, api):
         code, out = api.handle("GET", "/api/studio/comfy", {})
@@ -7270,7 +7128,7 @@ class ComfyTicker(unittest.TestCase):
         self.assertNotIn("watcher", status)
 
 
-class RecipeDoor(unittest.TestCase):
+class RecipeDoor(GameCase):
     """The Build page's "open the recipe" door (issue #497, design §7.7.4):
     a recipe reads in plain words and edits through the generation backend's
     recipe loading — a save that would not load is refused, in words, with
@@ -7279,12 +7137,6 @@ class RecipeDoor(unittest.TestCase):
     NEW = ("schema: dd.recipe/1\nrole: isolated\n"
            "prompt: One hero body, front view, full body.\n"
            "negative: extra subject, text\nmodel: null\n")
-
-    def setUp(self):
-        self.root = fresh_game()
-
-    def tearDown(self):
-        cleanup(self.root)
 
     def test_read_existing_recipe_in_words(self):
         w = Walk(make_api(load_game(self.root), True), "recipe")

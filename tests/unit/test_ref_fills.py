@@ -21,7 +21,7 @@ from depthdriver.data import (add_ref, approve_fill, auto_accept_families,
                               ref_tree, reject_fill, seed_ref, set_ref_rules,
                               subject_fills)
 from depthdriver.drivers import ref_fill
-from tests.helpers import cleanup, fresh_game
+from tests.helpers import GameCase, RootCase, fresh_game
 from tests.unit.test_data_refs import run
 
 
@@ -31,9 +31,9 @@ def png(path: Path, size: int = 8) -> Path:
     return path
 
 
-class FillsBase(unittest.TestCase):
+class FillsBase(GameCase):
     def setUp(self):
-        self.root = fresh_game()
+        super().setUp()
         self.game = load_game(self.root)
         self.store = Store(self.game, Layout.real(self.game))
         self.store.create("hero", "Hero", "hero")
@@ -42,9 +42,6 @@ class FillsBase(unittest.TestCase):
         self.sample = png(self.outside / "sheet.png")
         add_ref(self.store, "hero", "hero", self.sample)
         seed_ref(self.store, "hero", "hero", "sheet.png")
-
-    def tearDown(self):
-        cleanup(self.root)
 
     def fills(self):
         return subject_fills(self.store, "hero", "hero")
@@ -250,7 +247,7 @@ def copying_edit(prompt, negatives, turn, current, target):
 TEMPLATE = Path(__file__).resolve().parents[2] / "depthdriver" / "templates" / "game"
 
 
-class TemplateBase(unittest.TestCase):
+class TemplateBase(RootCase):
     """The shipped template game: a character plans the full shipped tree
     (identity, expressions, reactions, actions, detail), its steps have
     recipes (body declares the matched views), and its checks carry the
@@ -269,9 +266,6 @@ class TemplateBase(unittest.TestCase):
         self.sample = png(self.outside / "sheet.png")
         add_ref(self.store, "character", "hero", self.sample)
         seed_ref(self.store, "character", "hero", "sheet.png")
-
-    def tearDown(self):
-        cleanup(self.root)
 
     def fills(self):
         return subject_fills(self.store, "character", "hero")

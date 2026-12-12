@@ -4,7 +4,6 @@ from __future__ import annotations
 import numpy as np
 from PIL import Image
 
-from .crop import bbox
 
 
 def restack(layers: list[Image.Image], offsets: list[tuple[int, int]] | None = None, size: tuple[int, int] | None = None) -> Image.Image:
@@ -176,10 +175,3 @@ def align(frames: list[Image.Image], mode: str = "baseline", ref: Image.Image | 
               "problems": problems, "message": message}
     return out, report
 
-
-def content_box(frames: list[Image.Image], alpha_min: int = 1) -> tuple[int, int, int, int] | None:
-    """The box that holds the opaque pixels of every frame (to trim a whole animation by one common box)."""
-    boxes = [b for b in (bbox(f, alpha_min) for f in frames) if b]
-    if not boxes:
-        return None
-    return (min(b[0] for b in boxes), min(b[1] for b in boxes), max(b[2] for b in boxes), max(b[3] for b in boxes))

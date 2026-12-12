@@ -9,7 +9,7 @@ from unittest import mock
 
 from PIL import Image
 
-from tests.helpers import cleanup, fresh_game
+from tests.helpers import LoadedGameCase
 
 from depthdriver.config.load import load_game
 from depthdriver.drivers import animate as A
@@ -93,14 +93,7 @@ class Pure(unittest.TestCase):
         self.assertNotIn("ShaderNodeEmission", pose)
 
 
-class WithGame(unittest.TestCase):
-    def setUp(self):
-        self.root = fresh_game()
-        self.game = load_game(self.root)
-
-    def tearDown(self):
-        cleanup(self.root)
-
+class WithGame(LoadedGameCase):
     def test_render_clip_finishes_frames_with_a_fake_blender(self):
         blend = Path(self.game.wip) / "blend" / "hero.blend"
         blend.parent.mkdir(parents=True, exist_ok=True)

@@ -5,12 +5,12 @@ from depthdriver.core.store import Layout, Store
 from depthdriver.data import add_link, get, set_field, tag_pool
 from depthdriver.data.suggest import clean_tags, fake_ask, ollama_ask, suggest_tags, tag_context
 from depthdriver.studio.server import make_api
-from tests.helpers import cleanup, fresh_game
+from tests.helpers import GameCase
 
 
-class SuggestTags(unittest.TestCase):
+class SuggestTags(GameCase):
     def setUp(self):
-        self.root = fresh_game()
+        super().setUp()
         self.game = load_game(self.root)
         self.store = Store(self.game, Layout.real(self.game))
         self.store.create("hero", "Hero", "hero")
@@ -18,9 +18,6 @@ class SuggestTags(unittest.TestCase):
         set_field(self.store, "lore", "the-fall", "lore.lore",
                   "Ash covered the city, grey and still.")
         set_field(self.store, "hero", "hero", "tags", ["brave"])
-
-    def tearDown(self):
-        cleanup(self.root)
 
     def test_fake_suggestions_are_deterministic_and_write_nothing(self):
         first = suggest_tags(self.store, "lore", "the-fall", fake_ask)

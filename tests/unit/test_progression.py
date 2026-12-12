@@ -21,7 +21,7 @@ from depthdriver.data import (dialog_decisions, export_data, export_problems,
                               load_relations, write_data_export)
 from depthdriver.data.progression import (check_condition, condition_for, load_progression,
                                           progression_problems)
-from tests.helpers import REPO, cleanup, fresh_game
+from tests.helpers import REPO, RootCase, cleanup, fresh_game
 
 RELATIONS = """schema: dd.relations/1
 relations:
@@ -138,7 +138,7 @@ class RelationsInteractions(unittest.TestCase):
             load_relations(game)
 
 
-class ConditionChecks(unittest.TestCase):
+class ConditionChecks(RootCase):
     """check_condition against the worked example's catalogs, no store needed
     until subject existence is asked about."""
 
@@ -146,9 +146,6 @@ class ConditionChecks(unittest.TestCase):
         self.root, self.game, self.store = game_with()
         self.progression = load_progression(self.game)
         self.relations = load_relations(self.game)
-
-    def tearDown(self):
-        cleanup(self.root)
 
     def check(self, definition, subjects=None):
         check_condition(self.game, definition, self.progression, self.relations, subjects)
@@ -207,7 +204,7 @@ class ConditionChecks(unittest.TestCase):
             self.check({"id": "c"})
 
 
-class PickedLeaves(unittest.TestCase):
+class PickedLeaves(RootCase):
     """check_condition on picked leaves (docs/design/dialogue-choices.md):
     the leaf's shape, and its references resolving against the named
     subject's authored decisions and options when the index is given."""
@@ -220,9 +217,6 @@ class PickedLeaves(unittest.TestCase):
         self.root, self.game, self.store = game_with()
         self.progression = load_progression(self.game)
         self.relations = load_relations(self.game)
-
-    def tearDown(self):
-        cleanup(self.root)
 
     def check(self, definition, subjects=None, dialogs=None):
         check_condition(self.game, definition, self.progression, self.relations,
@@ -293,7 +287,7 @@ ASH_DIALOG = {
 }
 
 
-class PickedRoundTrip(unittest.TestCase):
+class PickedRoundTrip(RootCase):
     """Authored tables + a condition using the leaf: dd check is quiet,
     the export carries the tree, and a dangling reference is refused."""
 
@@ -302,9 +296,6 @@ class PickedRoundTrip(unittest.TestCase):
         doc = self.store.load("ash")
         doc["facets"]["dialog"] = dict(ASH_DIALOG)
         self.store.save(doc)
-
-    def tearDown(self):
-        cleanup(self.root)
 
     def rewrite(self, text):
         (self.root / "depthdriver" / "progression.yaml").write_text(text, encoding="utf-8")
