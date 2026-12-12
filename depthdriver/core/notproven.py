@@ -163,7 +163,7 @@ ANCHORS_NOT_PROVEN = [
 # and the completeness read every extraction carries.
 FIGURE_KEY_NOT_PROVEN = [
     "Whether the protected set is the figure's true palette — protection is the caller's declaration; a colour the figure wears that nobody declared can still be keyed away where it sits inside the ground's distance.",
-    "Whether the extracted silhouette is the right drawing — the completeness read measures coverage of the declared colours, the extraction's extent against theirs, and landmark plausibility; it does not judge pose, identity or drawing quality.",
+    "Whether the extracted silhouette is the right drawing — the completeness read measures coverage of the declared colours, the extraction's extent against theirs, landmark plausibility, and the protected-colour share of the kept mass (how much of that colour touches the frame border); it does not judge pose, identity or drawing quality, and a border-connected share does not itself fail the key.",
     "Whether a kept component is truly held — paint-out's keep list and tabletop rule are colour and geometry declarations; a piece of set dressing that matches them is kept as if it were held.",
 ]
 
