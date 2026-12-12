@@ -125,6 +125,23 @@ class ClientNoServer(unittest.TestCase):
         with self.assertRaisesRegex(C.ComfyError, "not answering"):
             c.queue({})
 
+    def test_a_non_json_body_is_not_answering(self):
+        def opener(req, timeout=0):
+            return FakeResp(b"<html>not json</html>")
+        c = C.Client("http://stub", opener=opener)
+        self.assertEqual(c.loaded(), "")
+        self.assertIsNone(c.device_vram())
+        self.assertIsNone(c.device_name())
+        self.assertIsNone(c.queue_depth())
+        self.assertIsNone(c.queue_ids())
+        self.assertIsNone(c.history_ids())
+        self.assertEqual(c.ollama_models(), [])
+        with tempfile.TemporaryDirectory() as tmp:
+            src = Path(tmp) / "a.png"
+            src.write_bytes(b"png")
+            with self.assertRaisesRegex(C.ComfyError, "did not return JSON"):
+                c.upload(src)
+
 
 class WaitCancel(unittest.TestCase):
     def _client(self, calls: list, completed: bool = False):
