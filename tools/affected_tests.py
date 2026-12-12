@@ -134,20 +134,23 @@ GUARD_INPUTS: dict[str, tuple[str, ...]] = {
     # The MCP tool inventory in design/mcp-server.md, from the registry
     # (the server's tool groups plus the dd img tool list).
     "mcp_doc": ("depthdriver/mcp/", "depthdriver/imaging/cli.py",
-                "design/mcp-server.md", "tools/mcp_doc.py"),
+                "design/mcp-server.md", "tools/mcp_doc.py",
+                "tools/mcp_prose.py", "tools/mcp_registry.py"),
     # The CLI command table in docs/CLI.md, from the parser.
     "cli_doc": ("depthdriver/cli/", "docs/CLI.md", "tools/cli_doc.py"),
     # The what-it-does index (docs/INDEX.md), from the parser, the feature
     # tour, and the MCP registry (issue #562).
     "index_doc": ("docs/INDEX.md", "docs/FEATURES.md", "tools/index_doc.py",
-                  "tools/cli_doc.py", "tools/mcp_doc.py", "tools/build_showcase.py",
+                  "tools/cli_doc.py", "tools/mcp_doc.py", "tools/mcp_prose.py",
+                  "tools/mcp_registry.py", "tools/build_showcase.py",
                   "depthdriver/cli/", "depthdriver/mcp/",
                   "depthdriver/imaging/cli.py"),
     # The showcase page, from FEATURES.md, README's failure-honesty words,
     # the style packs, the example pictures, and the CLI/MCP counts.
     "showcase": ("docs/FEATURES.md", "README.md", "styles/", "docs/media/",
                  "showcase/", "tools/build_showcase.py",
-                 "tools/cli_doc.py", "tools/mcp_doc.py",
+                 "tools/cli_doc.py", "tools/mcp_doc.py", "tools/mcp_prose.py",
+                 "tools/mcp_registry.py",
                  "depthdriver/cli/", "depthdriver/mcp/",
                  "depthdriver/imaging/cli.py"),
     # The docs copies (tools/docs_check.py): workflow notes and the

@@ -362,7 +362,7 @@
   },
   {
     "path": "depthdriver/studio/backend.py",
-    "bytes": 39856
+    "bytes": 38286
   },
   {
     "path": "depthdriver/studio/fakes.py",
@@ -430,7 +430,7 @@
   },
   {
     "path": "tools/affected_tests.py",
-    "bytes": 21145
+    "bytes": 21337
   },
   {
     "path": "tools/build_pages_demo.py",
@@ -455,10 +455,6 @@
   {
     "path": "tools/env_check.py",
     "bytes": 16667
-  },
-  {
-    "path": "tools/mcp_doc.py",
-    "bytes": 12354
   },
   {
     "path": "tools/meshset/construct.py",
