@@ -2184,3 +2184,48 @@ def ref_pool_notes(store: Store) -> list[str]:
                 out.append(f"{doc['type']}/{doc['id']}: {path.name} sits in the pool folder "
                            f"but no ref names it — add it or take it out")
     return out
+
+
+def ref_primary_notes(store: Store) -> list[str]:
+    """Plain-words notes on subjects with refs but no primary, for `dd check`.
+
+    The primary references are the identity family's entries — structural,
+    never a flag — and they lead every run fed references: the assembly's
+    default layer is the subject's identity entries, so a subject whose
+    pool holds refs but seats none of them in the identity family leaves
+    that layer empty, and what a run looks at is whatever crop a consumer
+    picks by hand (#1245). A note, not a problem: a loose pool is a
+    designed state, and a subject mid-harvest may be pool-only on its way
+    somewhere — but the gap is named here, at filing time, instead of
+    surfacing at generation time. A subject with no current refs at all
+    is unstarted, not pool-only, and stays silent; a type the identity
+    family does not plan for is out of scope — the model says the
+    designation does not apply to it. Records are read as written, as in
+    the pool sweep above.
+    """
+    families = load_families(store.game)
+    fam = family_for(families, "identity")
+    if fam is None:
+        return []
+    planned = {t for t in store.game.types if fam in families_for_type(families, t)}
+    out: list[str] = []
+    for entry_row in store.list_subjects():
+        try:
+            doc = store.load_raw(entry_row["id"])
+        except (ValueError, OSError):
+            continue
+        if doc.get("type") not in planned:
+            continue
+        refs = doc.get("refs")
+        if not isinstance(refs, dict) or not isinstance(refs.get("pool"), list):
+            continue
+        current = [e for e in refs["pool"] if isinstance(e, dict) and is_current(e)]
+        if not current:
+            continue
+        if any(e.get("family") == fam["id"] for e in current):
+            continue
+        n = len(current)
+        out.append(f"{doc['type']}/{doc['id']}: no primary (identity) reference among "
+                   f"its {n} ref{'s' if n != 1 else ''} — a run fed its references has "
+                   f"no designated primary to lead with; place one in the identity family")
+    return out
