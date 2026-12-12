@@ -91,6 +91,7 @@ async function clearFlag(doc, kind, reason, refresh) {
 
 export function gateText(gate) {
   if (!gate || gate.ok) return null;
+  if (gate.missing.includes("mesh")) return "Needs an approved 3D model first.";
   return "Needs an approved " + gate.missing.map((m) => VIEW_WORD[m].toLowerCase()).join(" and ") + " picture first.";
 }
 

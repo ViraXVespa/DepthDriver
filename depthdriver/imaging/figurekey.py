@@ -367,7 +367,7 @@ _UNMEASURED_COMPOSITION = {
 
 
 def check_extraction(source: Image.Image, sprite: Image.Image, protect=(), *,
-                     tol: float = DEFAULT_TOL, min_coverage: float = MIN_COVERAGE,
+                     min_coverage: float = MIN_COVERAGE,
                      min_segment: float = MIN_SEGMENT,
                      protect_px: np.ndarray | None = None) -> dict:
     """The completeness read: an extraction (same frame as the
@@ -930,7 +930,7 @@ def key_figure(im: Image.Image, ground=None, protect=(), *, tol: float = DEFAULT
     arr[:, :, 3] = np.where(alpha, 255, 0).astype(np.uint8)
     arr[~alpha] = 0
     full = Image.fromarray(arr, "RGBA")
-    check = check_extraction(src, full, protect, tol=tol)
+    check = check_extraction(src, full, protect)
     if ground_protected:
         check["problems"].insert(0,
             f"the ground colour {hex_of(ground)} itself matches the protected spec — "

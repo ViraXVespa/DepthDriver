@@ -598,6 +598,35 @@ class PracticeWalk(unittest.TestCase):
         self.assertEqual(w.bad, [])
 
 
+class Gates(unittest.TestCase):
+    def setUp(self):
+        self.root = fresh_game()
+        self.api = make_api(load_game(self.root), True)
+        row = self.api.b.store.list_subjects()[0]
+        self.doc = self.api.b.store.load(row["id"])
+
+    def tearDown(self):
+        cleanup(self.root)
+
+    def test_the_mesh_gate_is_computed_from_the_subjects_models(self):
+        # #1332: the mesh gate shipped hard-coded satisfied, so the "Check
+        # the 3D model" action was never gated even for a subject with no
+        # model at all. It reads the subject's stills like the body gate
+        # reads them for its front picture: an approved mesh satisfies it,
+        # anything less does not.
+        b = self.api.b
+        none = b.gates(self.doc, [])
+        self.assertEqual(none["mesh"], {"ok": False, "needed": ["mesh"], "missing": ["mesh"]})
+        self.assertEqual(none["body"], {"ok": False, "needed": ["front"], "missing": ["front"]})
+        pending = b.gates(self.doc, [{"kind": "mesh", "state": "pending"}])
+        self.assertFalse(pending["mesh"]["ok"])
+        picture = b.gates(self.doc, [{"kind": "still", "state": "approved", "view": "front"}])
+        self.assertTrue(picture["body"]["ok"])
+        self.assertFalse(picture["mesh"]["ok"], "an approved picture is not a model")
+        approved = b.gates(self.doc, [{"kind": "mesh", "state": "approved"}])
+        self.assertEqual(approved["mesh"], {"ok": True, "needed": ["mesh"], "missing": []})
+
+
 class RunRefsPreview(unittest.TestCase):
     """Issue #766: the pre-flight card's refs line reads the same assembly
     the run will use — run-plan carries what a run would be fed, who chose

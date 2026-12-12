@@ -176,7 +176,10 @@ def proportion(seed: int) -> dict:
     The widths are stand-ins: practice mode does not read a mask. The fail ids are the
     same words the real measure writes when a ratio leaves its band."""
     rnd = random.Random(seed)
-    head = round(rnd.uniform(0.7, 1.1), 3)
+    # The head draw spans both of its bands (narrow below 0.73, wide above
+    # 1.2) with the same margin on each side, so a practice run can land on
+    # either failure — a draw that stops at 1.1 makes head_wide unreachable.
+    head = round(rnd.uniform(0.6, 1.33), 3)
     thigh = round(rnd.uniform(0.35, 0.52), 3)
     calf = round(rnd.uniform(0.22, 0.34), 3)
     aspect = round(rnd.uniform(0.40, 0.80), 3)

@@ -277,6 +277,54 @@ class Masks(unittest.TestCase):
             second = P.with_reference(Path(tmp), "hero", drifted, self.gates["deltas"], gates=self.gates)
             self.assertIn("proportion_mismatch", second["failed"])
 
+    def test_an_aspect_gate_holds_and_names_aspect_drift(self):
+        gates = P.gates_for({
+            "measures": [
+                {"id": "head", "view": "front", "min": 0.5, "max": 1.5},
+                {"id": "aspect", "view": "front", "min": 0.2, "max": 2.0},
+            ],
+            "deltas": {"head": 0.15, "aspect": 0.05},
+        })
+        first = {
+            "ok": True, "view": "front", "head_ratio": 1.0, "thigh_ratio": 0.4,
+            "calf_ratio": 0.2, "aspect_ratio": 0.7, "failed": [],
+        }
+        with tempfile.TemporaryDirectory() as tmp:
+            saved = P.with_reference(Path(tmp), "hero", first, gates["deltas"], gates=gates)
+            self.assertTrue(saved["ok"])
+            blob = json.loads((Path(tmp) / "gen" / "hero-proportion-ref.json").read_text(encoding="utf-8"))
+            self.assertEqual(blob["front"]["aspect_ratio"], 0.7)
+            moved = dict(first, aspect_ratio=0.9)
+            second = P.with_reference(Path(tmp), "hero", moved, gates["deltas"], gates=gates)
+            self.assertIn("proportion_mismatch", second["failed"])
+            self.assertEqual(second["reference"]["aspect_ratio"], 0.7)
+
+    def test_a_stored_front_still_without_aspect_does_not_crash(self):
+        # Head is gated on the front and aspect on the side, which gates_for
+        # accepts, and the delta still names aspect. An older reference file
+        # has no aspect_ratio. That absence is not zero, and it is not a crash.
+        gates = P.gates_for({
+            "measures": [
+                {"id": "head", "view": "front", "min": 0.5, "max": 1.5},
+                {"id": "aspect", "view": "side", "min": 0.2, "max": 2.0},
+            ],
+            "deltas": {"head": 0.15, "aspect": 0.05},
+        })
+        measure = {
+            "ok": True, "view": "front", "head_ratio": 1.0, "thigh_ratio": 0.4,
+            "calf_ratio": 0.2, "aspect_ratio": 0.7, "failed": [],
+        }
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "gen" / "hero-proportion-ref.json"
+            path.parent.mkdir(parents=True)
+            path.write_text(json.dumps({"front": {
+                "ok": True, "view": "front", "head_ratio": 1.0,
+                "thigh_ratio": 0.4, "calf_ratio": 0.2,
+            }}) + "\n", encoding="utf-8")
+            out = P.with_reference(Path(tmp), "hero", measure, gates["deltas"], gates=gates)
+            self.assertTrue(out["ok"])
+            self.assertNotIn("reference", out)
+
 
 def clay_plate(side, grain=3.5, seed=607):
     """A normally-proportioned figure as a realistic lit-clay render: the same

@@ -8,11 +8,16 @@ smaller canvas so the guide checker's fit search stays cheap), and
 the master is taken both as a picture and as a landmark table — the
 interface the proportion gate itself consumes, so the loop inherits
 the landmark reader's accuracy as the reader improves (#1105)."""
+import io
+import tempfile
 import unittest
+from pathlib import Path
+from types import SimpleNamespace
+from unittest import mock
 
 from PIL import Image, ImageDraw
 
-from tests.helpers import REPO  # noqa: F401  (sets DD_HOST_FILE)
+from tests.helpers import MINIGAME, REPO  # noqa: F401  (sets DD_HOST_FILE)
 
 from depthdriver.drivers import keyset
 from depthdriver.imaging import keyreg
@@ -610,6 +615,139 @@ class Refusals(unittest.TestCase):
         with self.assertRaises(ValueError):
             keyset.generate_keyset(_poses(_figure()), master=_figure(),
                                    generate=lambda guide, pose, seed: None)
+
+
+def _png_bytes(image):
+    buf = io.BytesIO()
+    image.convert("RGBA").save(buf, format="PNG")
+    return buf.getvalue()
+
+
+class GuideRedrawFeed(unittest.TestCase):
+    """The production generator (`guide_redraw_generator`) feeds the
+    workflow a guide FILE from a folder that outlives the run —
+    `cmd_keyset` reuses the same runs folder verbatim on every
+    re-run. The file must hold *this* call's guide: a re-run with a
+    corrected guide (or a fixed master) under the same pose name and
+    form must draw over the new guide, never the cached file an
+    earlier run left behind (issue #1303). The fake workflow reads
+    the fed file's bytes at call time, so what the workflow would
+    have drawn over is exactly what is asserted."""
+
+    def _generate(self, folder, fed):
+        def fake_run(game, kind, **kw):
+            fed.append(Path(kw["images"][0]).read_bytes())
+            made = Path(kw["dest"]) / f"drawing-{len(fed)}.png"
+            Image.new("RGBA", (8, 8), (10, 20, 30, 255)).save(made)
+            return SimpleNamespace(dest=made)
+
+        generate = keyset.guide_redraw_generator(
+            None, folder=folder, type_id="figure", step="keys")
+        return generate, fake_run
+
+    def test_a_rerun_sends_this_runs_guide_not_the_cached_file(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            fed = []
+            generate, fake_run = self._generate(Path(tmp), fed)
+            first = Image.new("RGBA", (16, 16), (200, 30, 30, 255))
+            second = Image.new("RGBA", (16, 16), (30, 30, 200, 255))
+            with mock.patch("depthdriver.drivers.run.run", side_effect=fake_run):
+                generate(first, {"name": "strike"}, seed=1)
+                generate(second, {"name": "strike"}, seed=2)
+            self.assertEqual(fed, [_png_bytes(first), _png_bytes(second)])
+
+    def test_a_rerun_in_a_guide_form_sends_this_runs_guide(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            fed = []
+            generate, fake_run = self._generate(Path(tmp), fed)
+            pose = {"name": "strike", "attempt_guide_form": "silhouette"}
+            first = Image.new("RGBA", (16, 16), (200, 30, 30, 255))
+            second = Image.new("RGBA", (16, 16), (30, 30, 200, 255))
+            with mock.patch("depthdriver.drivers.run.run", side_effect=fake_run):
+                generate(first, pose, seed=1)
+                generate(second, pose, seed=2)
+            self.assertEqual(fed, [_png_bytes(first), _png_bytes(second)])
+
+
+class KeysetCliFeatures(unittest.TestCase):
+    """Issue #1304: the loop's features remedy (#1149) was unreachable
+    from `dd keyset` — the only production entry point: its parser
+    had no feature options and `cmd_keyset` never passed `features`,
+    so a subject whose lines read as fallback was permanently
+    blocked by a command whose own remedy text named an input it
+    did not accept. The flags are `dd img`'s `--feature-*` set,
+    shared with it, and what they build is what the driver expects."""
+
+    def _parse(self, *extra, master="master.png", guide="strike=guide.png"):
+        from depthdriver.cli.main import build_parser
+        return build_parser().parse_args(
+            ["keyset", "--game", str(MINIGAME), "--subject", "hero",
+             "--step", "keys", "--master", master,
+             "--guide", guide, *extra])
+
+    def test_repeated_feature_flags_build_the_feature_the_driver_expects(self):
+        from depthdriver.imaging.cli import _features
+        args = self._parse("--feature-color", "200,160,120",
+                           "--feature-color", "bone",
+                           "--feature-name", "skin",
+                           "--feature-landmark", "hip",
+                           "--feature-tolerance", "3")
+        self.assertEqual(_features(args),
+                         [keyreg.feature("skin", ["200,160,120", "bone"],
+                                         landmark="hip", tolerance=3)])
+
+    def test_no_feature_flags_means_no_features(self):
+        from depthdriver.imaging.cli import _features
+        self.assertIsNone(_features(self._parse()))
+
+    def _run_cmd_keyset(self, tmp, *extra):
+        """Drive cmd_keyset with the generation seam faked: the
+        redraw generator is a sentinel and generate_keyset records
+        what the command handed it, returning a held set."""
+        from depthdriver.cli.main import cmd_keyset
+        master = Path(tmp) / "master.png"
+        guide = Path(tmp) / "guide.png"
+        _figure().convert("RGBA").save(master)
+        _figure().convert("RGBA").save(guide)
+        args = self._parse("--out", str(Path(tmp) / "out"), *extra,
+                           master=str(master), guide=f"strike={guide}")
+        doc = {"type": "figure", "sections": {"keys": {"data": {}}}}
+        captured = {}
+
+        def fake_generate_keyset(poses, **kw):
+            captured.update(kw)
+            return {"ok": True, "message": "the set held", "problems": [],
+                    "band": 3.0, "master": {}, "poses": poses,
+                    "keys": [_figure().convert("RGBA") for _ in poses],
+                    "landmarks": [], "notProven": [],
+                    "set_check": {"ok": True}}
+
+        with mock.patch("depthdriver.cli.main.Store") as store, \
+                mock.patch.object(keyset, "guide_redraw_generator",
+                                  return_value=object()), \
+                mock.patch.object(keyset, "generate_keyset",
+                                  side_effect=fake_generate_keyset):
+            store.return_value.load.return_value = doc
+            code = cmd_keyset(args)
+        return code, captured, Path(tmp) / "out"
+
+    def test_cmd_keyset_passes_supplied_features_to_the_loop(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            code, captured, out = self._run_cmd_keyset(
+                tmp, "--feature-color", "200,160,120",
+                "--feature-color", "bone", "--feature-name", "skin",
+                "--feature-landmark", "hip", "--feature-tolerance", "3")
+            self.assertTrue((out / "keyset-report.json").is_file())
+        self.assertEqual(code, 0)
+        self.assertEqual(captured["features"],
+                         [keyreg.feature("skin", ["200,160,120", "bone"],
+                                         landmark="hip", tolerance=3)])
+
+    def test_cmd_keyset_without_feature_flags_passes_none(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            code, captured, _out = self._run_cmd_keyset(tmp)
+        self.assertEqual(code, 0)
+        self.assertIsNone(captured["features"])
 
 
 if __name__ == "__main__":

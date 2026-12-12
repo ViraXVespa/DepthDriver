@@ -62,12 +62,25 @@ class Glb(unittest.TestCase):
         self.assertFalse(rep["ok"])
         self.assertIn("empty height band", rep["reason"])
         self.assertTrue(rep["empty"])
+        self.assertIsNone(rep["share"])
+        self.assertIsNone(rep["pieces"])
 
     def test_small_or_sparse_meshes_fail(self):
         pts, faces = strip(0, 0.2)
-        self.assertEqual(glb.analyse(pts, faces, min_span=1.0)["reason"], "height span is short")
+        short = glb.analyse(pts, faces, min_span=1.0)
+        self.assertEqual(short["reason"], "height span is short")
+        self.assertIsNone(short["share"])
+        self.assertIsNone(short["pieces"])
         pts, faces = strip(0, 2, rows=3)
-        self.assertEqual(glb.analyse(pts, faces, bands=2, min_verts=100)["reason"], "too few vertices")
+        sparse = glb.analyse(pts, faces, bands=2, min_verts=100)
+        self.assertEqual(sparse["reason"], "too few vertices")
+        self.assertIsNone(sparse["share"])
+        self.assertIsNone(sparse["pieces"])
+
+    def test_a_mesh_with_no_triangles_keeps_the_empty_piece_report(self):
+        pts, _ = strip(0, 2)
+        rep = glb.analyse(pts, np.zeros((0, 3), int))
+        self.assertEqual((rep["pieces"], rep["share"]), (0, 1.0))
 
     def test_the_up_axis_is_configurable(self):
         pts, faces = strip(0, 2)

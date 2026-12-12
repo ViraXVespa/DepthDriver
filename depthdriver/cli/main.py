@@ -548,6 +548,7 @@ def cmd_keyset(args) -> int:
     from PIL import Image
 
     from depthdriver.drivers import keyset
+    from depthdriver.imaging.cli import _features
 
     game, _how = _game(args)
     try:
@@ -580,7 +581,8 @@ def cmd_keyset(args) -> int:
         prompt=args.prompt, negative=args.negative)
     try:
         res = keyset.generate_keyset(poses, master=master, generate=generate,
-                                     attempts=args.attempts, seed=args.seed)
+                                     attempts=args.attempts, seed=args.seed,
+                                     features=_features(args))
     except ValueError as exc:
         print(f"{NAME}: {exc}")
         return 1
@@ -722,6 +724,8 @@ def build_parser() -> argparse.ArgumentParser:
     s.add_argument("--prompt", help="replace the recipe prompt for every pose")
     s.add_argument("--negative", help="replace the recipe avoid-list")
     s.add_argument("--out", help="folder for the keys and keyset-report.json (default <wip>/gen/<subject>-<step>-keyset)")
+    from depthdriver.imaging.cli import _feature_args as _keyset_feature_args
+    _keyset_feature_args(s)  # the --feature-* flags, shared with dd img (issue #1304)
     s.set_defaults(fn=cmd_keyset)
     from depthdriver.imaging.cli import add_parser as add_img_parser
     add_img_parser(sub)
