@@ -220,6 +220,40 @@ class VideoIngest(unittest.TestCase):
         self.assertIn(2.0, times)
         self.assertIn(4.0, times)
 
+    def test_a_failed_extraction_leaves_nothing_behind(self):
+        # Issue #1260: the copy is made before extraction, so a failed
+        # extraction used to leave the copied video and partial frames
+        # in a record-less folder no surface names. The failure still
+        # propagates; the folder does not survive it, and the same id
+        # ingests cleanly on retry.
+        from depthdriver import video_ingest as vi
+        folder = (self.root / "depthdriver" / "sources" / "video" / "appeal")
+        with mock.patch.object(vi, "extract_frames",
+                               side_effect=RuntimeError("produced no frames")):
+            with self.assertRaises(RuntimeError):
+                ingest_video(self.game, self.src, video_id="appeal")
+        self.assertFalse(folder.exists())
+        self.assertEqual(list_videos(self.game), [])
+        rec = ingest_video(self.game, self.src, video_id="appeal",
+                           interval=2.0, diff_threshold=None, sample_step=0.5)
+        self.assertEqual(rec["id"], "appeal")
+
+    def test_a_failed_ingest_keeps_a_source_that_lived_in_the_folder(self):
+        # The no-copy path: the source already sits at the stored
+        # path, so cleanup removes only the frames this attempt
+        # extracted — never the caller's own file.
+        from depthdriver import video_ingest as vi
+        folder = (self.root / "depthdriver" / "sources" / "video" / "appeal")
+        folder.mkdir(parents=True)
+        inside = folder / "video.mp4"
+        inside.write_bytes(self.src.read_bytes())
+        with mock.patch.object(vi, "extract_frames",
+                               side_effect=RuntimeError("produced no frames")):
+            with self.assertRaises(RuntimeError):
+                ingest_video(self.game, inside, video_id="appeal")
+        self.assertTrue(inside.is_file())
+        self.assertFalse((folder / "frames").exists())
+
     def test_both_controls_off_is_refused(self):
         with self.assertRaises(ValueError):
             ingest_video(self.game, self.src, video_id="appeal",
