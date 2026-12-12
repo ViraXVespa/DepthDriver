@@ -323,7 +323,7 @@ def judge_mask(path: Path, *, expect_size: tuple[int, int] | None = None) -> dic
 
 
 INPAINT_NOT_PROVEN = [
-    "Whether the repaint inside the mask looks right, or matches the ask's words — the check proves the change stayed inside the mask and the masked region was repainted, not what it was repainted with.",
+    "Whether the repaint inside the mask looks right, or matches the ask's words — the check proves the change stayed inside the mask, the masked content was replaced, and the fill reads as the covered region's own ground colour within the re-encode distance; it does not prove the words, a seamless texture, or that a keeper the mask crosses survived.",
     "Whether the model honours a mask on a real picture this exactly — the smoke proves the rigging on the test card, whose pixels are known.",
 ]
 WANGMASK_NOT_PROVEN = [
@@ -368,8 +368,9 @@ def judge_inpaint(before: Path, mask_path: Path, after: Path, *,
                   expect_size: tuple[int, int] | None = None) -> dict:
     """An inpaint run: the picture checks on the output, plus the mask
     adherence the case exists for — outside the mask the output must be
-    the input again (within re-encode tolerance), and inside it what
-    the mask covered must be gone, replaced by the fill."""
+    the input again (within re-encode tolerance), inside it what the
+    mask covered must be gone, and the fill must read as that covered
+    region's own ground colour (issue #1231)."""
     result = judge_picture(after, expect_size=expect_size, declared=INPAINT_NOT_PROVEN)
     if result["verdict"] == "fail":
         return result
@@ -414,11 +415,17 @@ def judge_inpaint(before: Path, mask_path: Path, after: Path, *,
     content = core_in & (np.abs(src - ground).max(axis=2) > MASK_CHANGE_TOLERANCE)
     content_share = float(content.sum() / core_in.sum())
     content_changed = float(changed[content].mean()) if content.any() else 0.0
+    # The fill's colour, against the covered region's own ground — the
+    # colour the ask fills with (issue #1231). A disc in a different
+    # green changes the covered content and still fails this.
+    field_match = np.abs(out - ground).max(axis=2) <= MASK_CHANGE_TOLERANCE
+    field_share = float(field_match[core_in].mean())
     result["measurements"].update({"mask_share": round(float(inside.mean()), 4),
                                    "outside_changed_share": round(outside_share, 4),
                                    "inside_changed_share": round(float(changed[inside].mean()), 4),
                                    "content_share": round(content_share, 4),
-                                   "content_changed_share": round(content_changed, 4)})
+                                   "content_changed_share": round(content_changed, 4),
+                                   "field_match_share": round(field_share, 4)})
     if outside_share > INPAINT_OUTSIDE_MAX:
         result["verdict"] = "fail"
         result["problems"].append(f"the run repainted outside the mask: {outside_share:.1%} of the "
@@ -434,6 +441,12 @@ def judge_inpaint(before: Path, mask_path: Path, after: Path, *,
                                   f"{content_changed:.1%} of the covered content's pixels changed "
                                   f"— the fill did not replace them (at least "
                                   f"{INPAINT_CONTENT_MIN:.0%} must)")
+    if field_share < INPAINT_CONTENT_MIN:
+        colour = tuple(int(v) for v in ground)
+        result["verdict"] = "fail"
+        result["problems"].append(f"the fill does not match the field: only {field_share:.1%} of the "
+                                  f"masked core is the covered region's own colour {colour} "
+                                  f"(at least {INPAINT_CONTENT_MIN:.0%} must)")
     return result
 
 
