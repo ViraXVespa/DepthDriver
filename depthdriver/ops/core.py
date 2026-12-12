@@ -56,6 +56,7 @@ class Op:
     needs: tuple[str, ...] = ()                 # optional programs or packages: "opencv", "tesseract"
     source: str = "built-in"
     cli: str = ""                               # the matching command, for docs
+    version: str = "1.0.0"                      # what a scenario's op pin (id@major) checks against
 
     def param(self, name: str) -> Param | None:
         return next((p for p in self.params if p.name == name), None)
