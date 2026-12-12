@@ -33,9 +33,11 @@ MIN_SPEECH_SEC seconds of speech, and any cross-embedder comparison,
 read as UNMEASURED with the remedy named — never as a number. Cosine
 similarity measures voice likeness as the embedder sees it; it cannot
 prove the same human or TTS voice produced a take, and it does not
-judge performance. The verdict bands below are named provisional
-constants from field practice, until calibration on the store's own
-material (the keycal pattern) replaces them with measured ones.
+judge performance. The verdict bands below are measured constants:
+calibration on labelled fixture material (the keycal pattern) fitted
+them to the reader's own separation — the calibration record, its
+distributions and its stated band rule live in
+`depthdriver.voicecal`, and a test pins the constants to it.
 """
 from __future__ import annotations
 
@@ -56,11 +58,15 @@ from depthdriver.video_transcribe import _split_command
 # The read's gates and bands, named (they ride in the judge's identity):
 # a span needs at least this much speech to embed a voice from; a span
 # under SHORT_SPAN_SEC is measured but labelled short; the verdict
-# bands over cosine-to-centroid are provisional field-practice values.
+# bands over cosine-to-centroid are the calibrated values from
+# depthdriver.voicecal (issue #1586, slice 5): fitted inside the
+# measured separation gap of the labelled fixture set — same-voice
+# floor 0.870, different-voice ceiling 0.375 — by the rule stated
+# there, and pinned to that record by the calibration test.
 MIN_SPEECH_SEC = 2.0
 SHORT_SPAN_SEC = 5.0
-BAND_SAME = 0.60
-BAND_DRIFT = 0.40
+BAND_SAME = 0.746
+BAND_DRIFT = 0.499
 # A profile needs at least two enrolment spans: one span has no
 # scatter to publish, and the scatter is half of what a profile is.
 MIN_PROFILE_SPANS = 2
