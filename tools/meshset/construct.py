@@ -219,5 +219,4 @@ def verify_construction(recipe: str, glb_path: Path, reference_path: Path | None
              "side": side if recipe == "limb_removed" else None,
              "direction": "high" if cls == "proportion" else None,
              "view": None, "text": f"construction recipe {recipe}"}
-    return cor.check_claim(claim, ctx, declared_parts=declared_parts, gates=gates,
-                           one_body=True)
+    return cor.check_claim(claim, ctx, declared_parts=declared_parts, gates=gates)
