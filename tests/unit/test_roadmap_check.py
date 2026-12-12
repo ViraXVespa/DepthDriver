@@ -280,5 +280,70 @@ class ClosureDerived(unittest.TestCase):
             "1 roadmap problem(s):\n- item x: `status:` is 'bogus'\n"))
 
 
+BLANKED = (
+    "roadmap ok: 12 milestone(s), 114 item(s), 65 done\n"
+    "state NOT derived: the issue(s) cited by item agent-subject-creation "
+    "(issue 720) could not be read on ViraXVespa/DepthDriver through `gh` "
+    "— the issue(s) may not exist; the state shown is the source's stored "
+    "status — source-state, UNMEASURED against the board\n"
+    "RESULT INFO action=check problems=0\n")
+
+OFFLINE = (
+    "roadmap ok: 12 milestone(s), 114 item(s), 65 done\n"
+    "state NOT derived: the GitHub CLI (`gh`) is not on PATH; the derivation "
+    "was not run; the state shown is the source's stored status — "
+    "source-state, UNMEASURED against the board\n"
+    "RESULT INFO action=check problems=0\n")
+
+
+class BlankedDerivation(unittest.TestCase):
+    """Issue #956, read with #1310. A cited issue the purge deleted used
+    to make the check exit 0 and compare the renders to stored status,
+    so the public block could show a milestone at 0 done while its
+    slice issues were closed. #1310's closure excuse never ran, because
+    the check did not fail. The gate fails that shape. An offline run,
+    which says the derivation was not run, still passes."""
+
+    def _run(self, body: str) -> tuple[int, str]:
+        import io
+        from contextlib import redirect_stdout
+
+        version = mock.Mock(returncode=0, stdout="gameright 9.9.9\n", stderr="")
+        check = mock.Mock(returncode=0, stdout=body, stderr="")
+
+        def run(args, **_kwargs):
+            if "--version" in args:
+                return version
+            return check
+
+        out = io.StringIO()
+        with mock.patch.object(gate, "find_gameright", return_value="gameright"), \
+                mock.patch.object(gate.subprocess, "run", side_effect=run), \
+                redirect_stdout(out):
+            code = gate.main()
+        return code, out.getvalue()
+
+    def test_an_unreadable_citation_blanking_derivation_fails(self):
+        code, out = self._run(BLANKED)
+        self.assertEqual(code, 1)
+        self.assertIn("UNMEASURED", out)
+        self.assertIn("issue #956", out)
+        self.assertIn("issue #1310", out)
+
+    def test_an_offline_unmeasured_run_still_passes(self):
+        code, _out = self._run(OFFLINE)
+        self.assertEqual(code, 0)
+        self.assertFalse(gate.derivation_blanked(OFFLINE))
+
+    def test_a_live_derivation_is_not_blanked(self):
+        live = ("state derived live from GitHub issues: every cited "
+                "item's derived state agrees with the source\n"
+                "RESULT PASS action=check problems=0\n")
+        code, _out = self._run(live)
+        self.assertEqual(code, 0)
+        self.assertFalse(gate.derivation_blanked(live))
+        self.assertTrue(gate.derivation_blanked(BLANKED))
+
+
 if __name__ == "__main__":
     unittest.main()

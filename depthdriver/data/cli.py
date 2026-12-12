@@ -25,8 +25,10 @@ from depthdriver.data import (LORE_EXTS, SOURCES, add_link, add_pair_record, add
                               association_feed,
                               association_words, brick_ref_declaration, create_subject,
                               families_with_origin, find,
-                              find_links, find_pair_records, get, graph, lift_facet_refs,
-                              linked_flags, place_ref, ref_tree, reject_fill, remove_family,
+                              find_links, find_pair_records, get, graph, ingest_cell_catalog,
+                              lift_facet_refs,
+                              linked_flags, place_ref, read_cell_catalog, ref_tree,
+                              reject_fill, remove_family,
                               remove_pair_record, remove_ref, remove_ref_rule,
                               remove_signature, rule_feed,
                               rule_words, seed_ref, set_family, set_field,
@@ -749,6 +751,33 @@ def cmd_refs_lift_facet(args) -> int:
     return 0
 
 
+def cmd_refs_ingest(args) -> int:
+    try:
+        catalog = Path(args.catalog)
+        rows = read_cell_catalog(catalog)
+        report = ingest_cell_catalog(_store(args), args.type, rows, catalog.parent,
+                                     by=args.by)
+    except ValueError as exc:
+        print(f"{NAME}: {exc}")
+        return 1
+    if args.json:
+        print(json.dumps(report, indent=1))
+        return 0
+    print(f"ingested {args.catalog} into the {args.type} pools:")
+    for row in report["landed"]:
+        print(f"  filed {row['path']} into {row['subject']}'s pool (cell {row['cell']})")
+    for row in report["already"]:
+        print(f"  already there: {row['path']} in {row['subject']}'s pool (cell {row['cell']})")
+    for row in report["refused"]:
+        who = f"{row['subject']}: " if row["subject"] else ""
+        print(f"  refused {who}{row['cell']} — {row['why']}")
+    if not any(report[key] for key in ("landed", "already", "refused")):
+        print("  the catalog names no cells")
+    print(f"  {len(report['landed'])} filed, {len(report['already'])} already there, "
+          f"{len(report['refused'])} refused")
+    return 0
+
+
 def _show_rule(store, type_id: str, rule: dict, feed: dict) -> None:
     """One Situation in words, with what it would feed from the pool now."""
     print(f"    {rule_words(store.game, type_id, rule)}")
@@ -1414,6 +1443,13 @@ def add_parser(sub) -> None:
     rlf.add_argument("--by", help="who wrote it (default: [me] name in the host file)")
     rlf.add_argument("--json", action="store_true", help="print the lift report")
     rlf.set_defaults(fn=cmd_refs_lift_facet)
+    rig = d.add_parser("refs-ingest", help="file a harvested cell catalog (a CSV of subject, cell file and provenance rows) into the subjects' reference pools in bulk: every cell is reported as filed, already there, or refused with its reason")
+    rig.add_argument("type", help="the type the catalog's subjects belong to, for example character")
+    rig.add_argument("catalog", help="the cell catalog CSV (subject/character and file_path/cell columns; the remaining columns are each cell's provenance)")
+    rig.add_argument("--game", default=argparse.SUPPRESS)
+    rig.add_argument("--by", help="who wrote it (default: [me] name in the host file)")
+    rig.add_argument("--json", action="store_true", help="print the ingest report")
+    rig.set_defaults(fn=cmd_refs_ingest)
     rl = d.add_parser("refs-rules", help="show a subject's Situations (selection rules) — its own and its type's — each in words, with the pictures it would feed")
     rl.add_argument("subject", help="the subject, as type/id")
     rl.add_argument("--game", default=argparse.SUPPRESS)

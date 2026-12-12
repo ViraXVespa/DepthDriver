@@ -27,6 +27,9 @@ Op cases (a programmatic op on a planted grid, `op:<op-id>` /
 `op:<op-id>@<brick>`) are reported the same way — their own rows in their
 own section, with their own states and entries, and their own covered
 count in the text report; the headline counts stay workflows and actions.
+Command cases (a data command on the scratch game, `command:<command>`)
+are reported the same way again — their own section and covered count,
+never a move of the headline.
 
 The accounting vocabulary (issue #811): one name per state, the same name
 on every surface — this read, the watcher's log, the studio Smoke page —
@@ -372,6 +375,13 @@ def coverage(doc: dict | None = None, notes_doc: dict | None = None,
                     "brick": case.run["brick"], "state": case_state(case, doc),
                     "case": case.id, "ask": None, "purpose": case.purpose or None,
                     "entry": entry, "entry_current": _entry_current(case, entry)})
+    commands = []
+    for case in (c for c in all_cases if c.kind == "command"):
+        entry = (doc.get("cases") or {}).get(case.id)
+        commands.append({"id": case.id, "label": case.label,
+                         "command": case.run["command"], "state": case_state(case, doc),
+                         "case": case.id, "ask": None, "purpose": case.purpose or None,
+                         "entry": entry, "entry_current": _entry_current(case, entry)})
     models: dict[str, dict] = {}
     for row in workflows:
         w = catalog.workflow(row["id"]) or {}
@@ -388,13 +398,13 @@ def coverage(doc: dict | None = None, notes_doc: dict | None = None,
                 break
     # The headline counts are over workflows and actions — the units they
     # have always counted. Territory cases are extra proof for an action
-    # already counted, so they carry notes and flags like any row but
-    # never move the counts.
+    # already counted, and op and command cases are their own sections,
+    # so they carry notes and flags like any row but never move the counts.
     counts: dict[str, int] = {}
     for row in workflows + actions:
         counts[row["state"]] = counts.get(row["state"], 0) + 1
     by_id = {c.id: c for c in all_cases}
-    for row in workflows + actions + territory + ops:
+    for row in workflows + actions + territory + ops + commands:
         row_notes = notes_mod.for_case(notes_doc, row["case"]) if row.get("case") else []
         row["notes"] = row_notes
         row["flagged"] = sum(1 for n in row_notes if notes_mod.is_outstanding(n))
@@ -443,7 +453,7 @@ def coverage(doc: dict | None = None, notes_doc: dict | None = None,
             reviews["total"] += 1
             reviews[row["review_state"]] += 1
     return {"workflows": workflows, "actions": actions, "territory": territory,
-            "ops": ops, "code": {"checkout": code},
+            "ops": ops, "commands": commands, "code": {"checkout": code},
             "models": [models[k] for k in sorted(models)], "counts": counts,
             "reviews": reviews,
             "flagged": notes_mod.flagged_count(notes_doc),
@@ -452,8 +462,9 @@ def coverage(doc: dict | None = None, notes_doc: dict | None = None,
             # The headline person-fail count, over the same population
             # the counts headline (workflows and actions): how many
             # passed cases stand failed on a person's note (issue
-            # #849). Territory and op rows carry their own person_fail
-            # on the row, like their notes, but never move this figure.
+            # #849). Territory, op and command rows carry their own
+            # person_fail on the row, like their notes, but never move
+            # this figure.
             "person_failed": sum(1 for r in workflows + actions if r["person_fail"]),
             "cases": {c.id: case_state(c, doc) for c in all_cases},
             "thin_judges": thin_judges(all_cases)}
@@ -632,6 +643,9 @@ def render_text(cov: dict, skip_reasons: dict[str, str] | None = None) -> str:
     if cov.get("ops"):
         lines += ["", "Op cases (a programmatic op on a planted grid):"]
         lines += [_line(r, skip_reasons) for r in cov["ops"]]
+    if cov.get("commands"):
+        lines += ["", "Command cases (a data command on the scratch game):"]
+        lines += [_line(r, skip_reasons) for r in cov["commands"]]
     lines += ["", "Models:"]
     for m in cov["models"]:
         lines.append(f"  [{_STATE_WORDS.get(m['state'], m['state'])}] {m['file']} (in {', '.join(m['workflows'])})")
@@ -666,6 +680,14 @@ def render_text(cov: dict, skip_reasons: dict[str, str] | None = None) -> str:
         op_parts = _accounting_parts(op_states)
         lines.append(f"Op cases covered: {op_states.get('pass', 0)} of {len(cov['ops'])}"
                      + (f" — {'; '.join(op_parts)}." if op_parts else "."))
+    if cov.get("commands"):
+        command_states: dict[str, int] = {}
+        for r in cov["commands"]:
+            command_states[r["state"]] = command_states.get(r["state"], 0) + 1
+        command_parts = _accounting_parts(command_states)
+        lines.append(f"Command cases covered: {command_states.get('pass', 0)} of "
+                     f"{len(cov['commands'])}"
+                     + (f" — {'; '.join(command_parts)}." if command_parts else "."))
     person_flagged = cov.get("flagged", 0) - cov.get("vl_flagged", 0)
     if person_flagged:
         lines.append(f"Flagged for a look by a person: {person_flagged} note{'s' if person_flagged != 1 else ''} "
