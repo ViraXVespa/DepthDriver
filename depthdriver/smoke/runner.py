@@ -848,6 +848,51 @@ def _run_op_case(case, game, out_root: Path) -> tuple[dict, list[Path]]:
     return verdict, kept
 
 
+def _run_command_case(case, game, out_root: Path) -> tuple[dict, list[Path]]:
+    """One command case: export-dataset, in-process, on the scratch game.
+    The case plants one approved picture and one rejected picture, writes
+    the dataset, and the manifest is judged for its accounting. No model
+    and no ComfyUI job — the same footing as an op case. The store is
+    closed before returning: it is SQLite, and the next scratch game
+    cannot delete the file on Windows while this process holds it."""
+    from PIL import Image
+
+    from depthdriver.core.store import Layout, Store
+    from depthdriver.data.dataset import write_dataset
+
+    spec = case.run
+    store = Store(game, Layout.real(game))
+    try:
+        store.create(spec["type"], spec["name"], spec["subject"])
+        root = Path(game.root)
+        for rel, colour in ((spec["approved"], (220, 60, 60, 255)),
+                            (spec["rejected"], (40, 80, 200, 255))):
+            path = root / rel
+            path.parent.mkdir(parents=True, exist_ok=True)
+            image = Image.new("RGBA", (64, 64), (0, 0, 0, 0))
+            image.paste(colour, (16, 16, 48, 48))
+            image.save(path)
+        doc = store.load(spec["subject"])
+        ui = doc.setdefault("studio", {})
+        ui["stills"] = [{"path": spec["approved"], "cmd": "generate"},
+                        {"path": spec["rejected"], "cmd": "generate"}]
+        ui["approvals"] = {spec["approved"]: {"state": "approved", "view": "front"},
+                           spec["rejected"]: {"state": "rejected"}}
+        store.save(doc, propagate=False)
+        folder = out_root / artifacts_mod.case_key(case.id) / "dataset"
+        _written, manifest = write_dataset(
+            store, folder, name=spec["dataset"], resolution=int(spec["resolution"]),
+            no_trigger=bool(spec["no_trigger"]))
+        verdict = verdicts.judge_dataset(manifest, spec["expect"], folder)
+        verdict["request"] = {"command": spec["command"], "subject": spec["subject"],
+                              "approved": spec["approved"], "rejected": spec["rejected"],
+                              "resolution": spec["resolution"], "no_trigger": spec["no_trigger"]}
+        manifest_path = folder / "manifest.json"
+        return verdict, [manifest_path] if manifest_path.is_file() else []
+    finally:
+        store.close()
+
+
 def _run_action_case(case, studio: _Studio, fixture_paths: dict) -> tuple[dict, list[Path], list]:
     spec = case.run
     game = studio.game
@@ -1063,10 +1108,11 @@ def run_cases(selected: list, *, client=None, ledger_file: Path | None = None,
             continue
         progress(f"run  {case.id} — {case.label}")
         poll = _VramPoll(client)
-        if case.kind != "op":
-            # An op case loads no model: the card's ambient usage while it
-            # runs would be recorded as the case's own peak, which it is
-            # not — its entry honestly records the peak as unknown.
+        if case.kind not in ("op", "command"):
+            # An op case and a command case load no model: the card's
+            # ambient usage while they run would be recorded as the
+            # case's own peak, which it is not — the entry honestly
+            # records the peak as unknown.
             poll.start()
         started = time.time()
         outputs: list[Path] = []
@@ -1079,6 +1125,8 @@ def run_cases(selected: list, *, client=None, ledger_file: Path | None = None,
                 verdict, outputs, inputs = _run_action_case(case, studio, fixture_paths)
             elif case.kind == "op":
                 verdict, outputs = _run_op_case(case, game, game.wip / "gen")
+            elif case.kind == "command":
+                verdict, outputs = _run_command_case(case, game, game.wip / "gen")
             else:
                 # A workflow case's inputs are known before it runs — the
                 # fixture files its definition feeds, and the very files

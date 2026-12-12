@@ -1383,6 +1383,116 @@ class OpCaseTests(unittest.TestCase):
                          len(cov["workflows"]) + len(cov["actions"]))
 
 
+class CommandCaseTests(unittest.TestCase):
+    """export-dataset had no smoke reach at any level (issue #1080). The
+    command case plants one approved picture and one rejected picture on
+    the scratch game and judges the manifest's accounting. It is not an
+    op case and it does not reuse the picture-export judge."""
+
+    CASE_ID = "command:export-dataset"
+
+    @classmethod
+    def setUpClass(cls):
+        cls.cases = {c.id: c for c in cases_mod.derive_cases()}
+
+    def test_the_command_case_derives(self):
+        case = self.cases[self.CASE_ID]
+        self.assertEqual(case.kind, "command")
+        self.assertEqual(case.judge, "dataset")
+        self.assertEqual(case.workflows, ())
+        self.assertEqual(case.models, ())
+        self.assertIsNone(case.skip)
+        self.assertEqual(case.run["command"], "export-dataset")
+        self.assertEqual(case.run["expect"]["entries"], 1)
+        self.assertEqual(case.run["expect"]["excluded"], 1)
+        self.assertEqual(case.run["expect"]["rejected_reason"], "rejected in review")
+        self.assertEqual(case.run["expect"]["schema"], "dd.dataset/1")
+        self.assertNotEqual(case.parts["dataset"]["file"], "missing")
+        self.assertTrue(case.scenario)
+
+    def test_derivation_is_deterministic(self):
+        again = {c.id: c.fingerprint for c in cases_mod.derive_cases()}
+        self.assertEqual(again[self.CASE_ID], self.cases[self.CASE_ID].fingerprint)
+
+    def test_a_changed_declaration_changes_the_fingerprint(self):
+        decl = {"command": "export-dataset", "type": "item", "subject": "keeper",
+                "name": "Keeper", "approved": "depthdriver/wip/gen/keeper-front.png",
+                "rejected": "depthdriver/wip/gen/keeper-bad.png"}
+        base = cases_mod._command_case(decl)
+        other = cases_mod._command_case({**decl, "subject": "coin"})
+        self.assertNotEqual(base.fingerprint, other.fingerprint)
+
+    def test_an_unsettled_command_is_refused(self):
+        with self.assertRaisesRegex(ValueError, "not 'export'"):
+            cases_mod._command_case({"command": "export", "type": "item",
+                                     "subject": "keeper", "name": "Keeper",
+                                     "approved": "a.png", "rejected": "b.png"})
+
+    def test_a_path_outside_the_game_is_refused(self):
+        decl = {"command": "export-dataset", "type": "item", "subject": "keeper",
+                "name": "Keeper", "approved": "../keeper.png",
+                "rejected": "depthdriver/wip/gen/keeper-bad.png"}
+        with self.assertRaisesRegex(ValueError, "inside the scratch game"):
+            cases_mod._command_case(decl)
+
+    def test_dataset_judge(self):
+        expect = {"schema": "dd.dataset/1", "entries": 1, "excluded": 1,
+                  "approved": "in.png", "rejected": "out.png",
+                  "rejected_reason": "rejected in review", "quiet": []}
+        good = {"schema": "dd.dataset/1",
+                "entries": [{"path": "in.png", "file": "a.png", "caption_file": "a.txt",
+                             "mask": "masks/a.png"}],
+                "excluded": [{"path": "out.png", "reason": "rejected in review"}],
+                "quiet": []}
+        self.assertEqual(verdicts.judge_dataset(good, expect)["verdict"], "pass")
+        self.assertEqual(verdicts.judge_dataset(None, expect)["verdict"], "fail")
+        self.assertIn("no manifest", verdicts.judge_dataset("nope", expect)["problems"][0])
+        missing_reason = {**good, "excluded": [{"path": "out.png", "reason": ""}]}
+        refused = verdicts.judge_dataset(missing_reason, expect)
+        self.assertEqual(refused["verdict"], "fail")
+        self.assertTrue(any("no reason" in p for p in refused["problems"]))
+        wrong = verdicts.judge_dataset({**good, "schema": "dd.dataset/0"}, expect)
+        self.assertEqual(wrong["verdict"], "fail")
+        self.assertIn("schema", wrong["problems"][0])
+
+    def test_the_command_case_runs_through_the_runner(self):
+        """The case through the runner against the fake: it passes, the
+        ledger keeps the manifest, and no VRAM peak is claimed for a run
+        that loaded no model."""
+        td = tempfile.TemporaryDirectory()
+        self.addCleanup(td.cleanup)
+        base = Path(td.name)
+        made = fixtures.build(base / "fx")
+        fake = FakeComfy(made["mesh"])
+        ledger_file = base / "smoke.json"
+        case = self.cases[self.CASE_ID]
+        outcome = runner_mod.run_cases([case], client=fake, ledger_file=ledger_file,
+                                       wait_s=0, progress=lambda s: None,
+                                       scratch_base=base / "run")
+        row = outcome["results"][0]
+        self.assertEqual(row["verdict"], "pass", row)
+        self.assertIsNone(row["vram_mib"])
+        self.assertEqual(row["measurements"]["entries"], 1)
+        self.assertEqual(row["measurements"]["excluded"], 1)
+        doc = ledger_mod.load(ledger_file)
+        kept = [a["name"] for a in doc["cases"][self.CASE_ID]["artifacts"]]
+        self.assertIn("manifest.json", kept)
+        cov = coverage_mod.coverage(doc)
+        states = {r["id"]: r["state"] for r in cov["commands"]}
+        self.assertEqual(states[self.CASE_ID], "pass")
+
+    def test_the_command_case_is_owed_on_a_fresh_ledger(self):
+        cov = coverage_mod.coverage({"schema": ledger_mod.SCHEMA, "cases": {}})
+        self.assertEqual([r["id"] for r in cov["commands"]], [self.CASE_ID])
+        self.assertEqual(cov["commands"][0]["state"], "never")
+        text = coverage_mod.render_text(cov, {})
+        self.assertIn("Command cases (a data command on the scratch game):", text)
+        self.assertIn("Command cases covered: 0 of 1", text)
+        self.assertIn("Op cases covered: 0 of 7", text)
+        self.assertEqual(sum(cov["counts"].values()),
+                         len(cov["workflows"]) + len(cov["actions"]))
+
+
 class VerdictTests(unittest.TestCase):
     def setUp(self):
         self.td = tempfile.TemporaryDirectory()
@@ -3428,6 +3538,19 @@ class TerritoryCaseTests(unittest.TestCase):
     the preview and judge as they now stand. The old value is
     kept below as PRE_1235_ACTION_FINGERPRINTS so that read is
     pinned too.
+
+    Another move is two cases', and it is the mesh judge's new
+    appendage read that moved (issue #1007). The judge now reads
+    a mesh's mid-height width against its upper body whether or
+    not the asset lists measures — a sheet or train fused to a
+    body is one piece with it and passed every gate that ran,
+    and a subject listing no measures had no silhouette read of
+    any kind standing between it and a keep. The mesh judge
+    reaches that read, so action:body and action:smooth moved
+    and no other baseline case did. Entries the laptop recorded
+    under the old ones read stale and are owed one re-run under
+    the judge as it now stands. The old values are kept below
+    as PRE_1007_ACTION_FINGERPRINTS so that read is pinned too.
     """
 
     PIECE_ID = "action:generate@customization/piece"
@@ -3559,10 +3682,10 @@ class TerritoryCaseTests(unittest.TestCase):
         'action:variant': 'e5f2c7930c9cc961',
         'action:tile': 'd0047ae3035fe20a',
         'action:wang': '5da59e07e65444bb',
-        'action:body': '16f5dee214fdb195',
+        'action:body': 'fe96d108408b6e63',
         'action:sound': '102106fbe3a9135e',
         'action:preview': '98979b19f2aa43f7',
-        'action:smooth': '0782ea0e616e424f',
+        'action:smooth': '90248a0b87f5079b',
         'action:flatanim': '2c2fc07bcba02bc4',
         'action:cutout': '48cadd9e042fc294',
         'action:i2v': '4b522dc2b150d2be',
@@ -4080,6 +4203,17 @@ class TerritoryCaseTests(unittest.TestCase):
         'action:material-maps': '35c0d2a0203b7b23',
     }
 
+    # The fingerprints action:body and action:smooth carried until
+    # the mesh judge learned to read a mesh's mid-height flare
+    # whether or not the asset lists measures (issue #1007). The
+    # mesh judge reaches that read. Entries the laptop recorded
+    # under these read stale and are owed one re-run under the
+    # judge as it now stands.
+    PRE_1007_ACTION_FINGERPRINTS = {
+        'action:body': '16f5dee214fdb195',
+        'action:smooth': '0782ea0e616e424f',
+    }
+
     def setUp(self):
         self.cases = cases_mod.derive_cases()
         self.by_id = {c.id: c for c in self.cases}
@@ -4219,6 +4353,20 @@ class TerritoryCaseTests(unittest.TestCase):
         (issue #1230) read stale: the card judge's code is part of
         the fingerprint, and that code moved."""
         old = self.PRE_1230_ACTION_FINGERPRINTS
+        doc = {"schema": ledger_mod.SCHEMA, "cases": {
+            case_id: self._entry(fp, "pass") for case_id, fp in old.items()}}
+        self.assertEqual(ledger_mod.validate_doc(doc), [])
+        cov = coverage_mod.coverage(doc)
+        for case_id in old:
+            self.assertEqual(cov["cases"][case_id], "stale", case_id)
+
+    def test_entries_recorded_before_the_1007_appendage_read_stale(self):
+        """action:body and action:smooth entries from before the
+        mesh judge learned to read a mesh's mid-height flare
+        whether or not the asset lists measures (issue #1007)
+        read stale: the mesh judge's code is part of the
+        fingerprint, and that code moved."""
+        old = self.PRE_1007_ACTION_FINGERPRINTS
         doc = {"schema": ledger_mod.SCHEMA, "cases": {
             case_id: self._entry(fp, "pass") for case_id, fp in old.items()}}
         self.assertEqual(ledger_mod.validate_doc(doc), [])
