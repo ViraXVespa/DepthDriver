@@ -3130,6 +3130,17 @@ class TerritoryCaseTests(unittest.TestCase):
     under the old ones read stale and are owed one re-run under the
     check as it now stands. The old values are kept below as
     PRE_1372_ACTION_FINGERPRINTS so that read is pinned too.
+
+    Another move is three cases', and it is the proportion measure's
+    no-silhouette path that moved (issue #1306). A blank plate
+    measured under a forced back view now fails as a back view
+    instead of being relabelled front. The proportion measure is
+    part of the body, smooth and proportion cases' fingerprints, and
+    that code moved, so all three moved and no other baseline case
+    did. Entries the laptop recorded under the old ones read stale
+    and are owed one re-run under the measure as it now stands. The
+    old values are kept below as PRE_1306_ACTION_FINGERPRINTS so
+    that read is pinned too.
     """
 
     PIECE_ID = "action:generate@customization/piece"
@@ -3259,10 +3270,10 @@ class TerritoryCaseTests(unittest.TestCase):
         'action:variant': '6d9a1e1e906770f8',
         'action:tile': 'd0047ae3035fe20a',
         'action:wang': '5da59e07e65444bb',
-        'action:body': 'a334829fe21a8748',
+        'action:body': '7eb41aaa07f53731',
         'action:sound': '102106fbe3a9135e',
         'action:preview': '98979b19f2aa43f7',
-        'action:smooth': 'f1b6ee9272573cc4',
+        'action:smooth': '8a33696ca001e682',
         'action:flatanim': '2c2fc07bcba02bc4',
         'action:cutout': '48cadd9e042fc294',
         'action:i2v': '4b522dc2b150d2be',
@@ -3277,7 +3288,7 @@ class TerritoryCaseTests(unittest.TestCase):
         'action:normal-map': '310b32157c406ca9',
         'action:material-maps': '35c0d2a0203b7b23',
         'action:correct': '67b846034bb073d2',
-        'action:proportion': 'fe40df54d551ef98',
+        'action:proportion': '6e581d54b68a0d13',
     }
 
     # The fingerprints action:cutout and action:i2v carried until
@@ -3728,6 +3739,18 @@ class TerritoryCaseTests(unittest.TestCase):
         'action:smooth': '23c62c32e549cf82',
     }
 
+    # The fingerprints action:body, action:smooth and
+    # action:proportion carried until a blank plate under a forced
+    # back view stopped failing as a front view (issue #1306). The
+    # proportion measure is part of those cases' fingerprints.
+    # Entries the laptop recorded under these read stale and are
+    # owed one re-run under the measure as it now stands.
+    PRE_1306_ACTION_FINGERPRINTS = {
+        'action:body': 'a334829fe21a8748',
+        'action:smooth': 'f1b6ee9272573cc4',
+        'action:proportion': 'fe40df54d551ef98',
+    }
+
     def setUp(self):
         self.cases = cases_mod.derive_cases()
         self.by_id = {c.id: c for c in self.cases}
@@ -3815,6 +3838,19 @@ class TerritoryCaseTests(unittest.TestCase):
         unmeasured piece count was left absent (issue #1372) read
         stale: the mesh judge's code is part of the fingerprint."""
         old = self.PRE_1372_ACTION_FINGERPRINTS
+        doc = {"schema": ledger_mod.SCHEMA, "cases": {
+            case_id: self._entry(fp, "pass") for case_id, fp in old.items()}}
+        self.assertEqual(ledger_mod.validate_doc(doc), [])
+        cov = coverage_mod.coverage(doc)
+        for case_id in old:
+            self.assertEqual(cov["cases"][case_id], "stale", case_id)
+
+    def test_entries_recorded_before_the_1306_back_view_read_stale(self):
+        """action:body, action:smooth and action:proportion entries
+        from before a blank back-view plate stopped failing as front
+        (issue #1306) read stale: those cases' fingerprints carry
+        the proportion measure, and that code moved."""
+        old = self.PRE_1306_ACTION_FINGERPRINTS
         doc = {"schema": ledger_mod.SCHEMA, "cases": {
             case_id: self._entry(fp, "pass") for case_id, fp in old.items()}}
         self.assertEqual(ledger_mod.validate_doc(doc), [])
