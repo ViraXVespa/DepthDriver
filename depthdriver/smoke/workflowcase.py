@@ -1,7 +1,6 @@
 """Split out of smoke/cases.py (issue #961): the workflow-case builder — one case derived per saved workflow, its run shaped by workflowcase_run and workflowcase_solo."""
 from __future__ import annotations
 
-from depthdriver import shared
 from depthdriver.smoke import fixtures, judgeid
 from depthdriver.smoke.caseasks import (_KIND_ASK, _KIND_JUDGE,
                                         _WORKFLOW_ASK, _WORKFLOW_JUDGE,
@@ -38,6 +37,12 @@ def _run_size(w: dict, decl: dict) -> tuple[int, int] | None:
     return (512, 512)
 
 def _workflow_case(w: dict, decl: dict, material: _FixtureMaterial | None = None) -> Case:
+    # The workflows tree is resolved through the cases module's
+    # `shared`: that is the seam the fingerprint-principle tests patch
+    # to redirect the tree, and it stayed on cases.py when the builders
+    # moved out under #961 — so it is read there, at call time.
+    from depthdriver.smoke import cases as cases_mod
+
     kind = w["kind"]
     inputs = {i[3:] for i in w.get("inputs") or []}
     pictures = _run_pictures(w, kind, inputs)
@@ -95,7 +100,7 @@ def _workflow_case(w: dict, decl: dict, material: _FixtureMaterial | None = None
     # #717): the code behind the verdict and, for reviewed cases, the
     # review's model and contract, so a judge fix stales the cases the
     # judge reads instead of leaving its old verdicts standing.
-    payload = {"file": _file_hash(shared("workflows") / w["file"]) if w.get("file") else "missing",
+    payload = {"file": _file_hash(cases_mod.shared("workflows") / w["file"]) if w.get("file") else "missing",
                "row": row_part,
                "run": run, "decl": {k: v for k, v in decl.items() if k != "skip"},
                "fixtures": _fixture_hashes(material, fed), "judge": judgeid.part(judge)}

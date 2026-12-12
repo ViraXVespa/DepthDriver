@@ -1,7 +1,6 @@
 """Split out of smoke/cases.py (issue #961): the action-case builder — one case derived per declared action (and one per territory declaration), its inputs and declaration checks in actioncase_parts."""
 from __future__ import annotations
 
-from depthdriver import PKG_DIR
 from depthdriver.core import catalog
 from depthdriver.smoke import expects, judgeid
 from depthdriver.smoke.actioncase_parts import (_check_declaration,
@@ -17,6 +16,11 @@ from depthdriver.smoke.casescenarios_territory import _TERRITORY_SCENARIO
 
 def _action_case(decl: dict, case_id: str | None = None,
                  material: _FixtureMaterial | None = None) -> Case:
+    # The starter template is resolved through the cases module's
+    # `PKG_DIR` — the seam the fingerprint-principle tests patch, read
+    # there at call time (see workflowcase._workflow_case).
+    from depthdriver.smoke import cases as cases_mod
+
     action = str(decl["action"])
     if case_id is None:
         # A declaration built on its own is the action's own case;
@@ -72,7 +76,7 @@ def _action_case(decl: dict, case_id: str | None = None,
     # hash both, the _file_hash way — a step with no recipe hashes as
     # "missing", so a recipe being written for it stales the case too
     # (coverage audit gap 6, issue #386).
-    template = PKG_DIR / "templates" / "game" / "depthdriver"
+    template = cases_mod.PKG_DIR / "templates" / "game" / "depthdriver"
     recipe_hash = _file_hash(template / "recipes" / str(decl["type"]) / f"{decl['step']}.yaml")
     type_hash = _file_hash(template / "types" / f"{decl['type']}.yaml")
     # The family is a set — the models beside it are already a

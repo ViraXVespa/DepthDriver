@@ -1,11 +1,15 @@
 """Split out of smoke/cases.py (issue #961): the action case's declared inputs and its declaration checks — the setup and pick refusals. Lifted verbatim out of _action_case."""
 from __future__ import annotations
 
-from depthdriver import shared
 from depthdriver.core import catalog
 from depthdriver.smoke.casecore import _file_hash
 
 def _declared_inputs(decl: dict, action: str) -> tuple[dict, list, dict]:
+    # The workflows tree is resolved through the cases module's
+    # `shared` — the seam the fingerprint-principle tests patch, read
+    # there at call time (see workflowcase._workflow_case).
+    from depthdriver.smoke import cases as cases_mod
+
     # Declared inputs: an argument fed from a fixture, or from a saved
     # workflow file ("workflow:<id>", resolved to its file here so the
     # fingerprint names it). The runner copies the file into the scratch
@@ -24,7 +28,7 @@ def _declared_inputs(decl: dict, action: str) -> tuple[dict, list, dict]:
             # bytes now are too — editing the graph an action case feeds
             # re-proves the case, the way it does on the workflow path
             # (issue #347).
-            fed_files[str(arg)] = _file_hash(shared("workflows") / row["file"])
+            fed_files[str(arg)] = _file_hash(cases_mod.shared("workflows") / row["file"])
         else:
             inputs[str(arg)] = source
             fed_fixtures.append(source)
