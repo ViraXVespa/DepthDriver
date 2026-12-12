@@ -18,6 +18,32 @@ class SchemaIds(unittest.TestCase):
                 "https://github.com/ViraXVespa/DepthDriver/schemas/" + path.name,
                 path.name)
 
+    def test_the_provenance_header_agrees_in_every_copy(self):
+        """The {at, by, machine, profile} header is copied into five
+        documents across four schemas (the validator's $ref walks one
+        document, so the set cannot share a single definition). The
+        copies must stay identical: smoke's entry once forbade the
+        profile: null its four twins allow (issue #1411)."""
+        folder = REPO / "schemas"
+
+        def load(name):
+            return json.loads((folder / name).read_text(encoding="utf-8"))
+
+        def header(node):
+            props = node["properties"]
+            return {key: props[key] for key in ("at", "by", "machine", "profile")}
+
+        smoke = load("smoke.schema.json")
+        copies = [
+            header(smoke["$defs"]["entry"]),
+            header(smoke["$defs"]["generation"]),
+            header(load("benchmarks.schema.json")["$defs"]["batch"]),
+            header(load("sizes.schema.json")["$defs"]["batch"]),
+            header(load("golden.schema.json")["properties"]["captured"]),
+        ]
+        for copy_ in copies[1:]:
+            self.assertEqual(copy_, copies[0])
+
     def test_a_glyph_set_still_declares_its_own_schema(self):
         doc = json.loads((REPO / "schemas" / "glyphs.schema.json").read_text(encoding="utf-8"))
         self.assertEqual(doc["properties"]["schema"]["const"], "dd.glyphs/1")
