@@ -87,6 +87,33 @@ class Host(unittest.TestCase):
             self.assertEqual(h["gpu"]["vram_gb"], DEFAULTS["gpu"]["vram_gb"])
             self.assertEqual(h["me"]["name"], "Vira")
 
+    def test_update_host_keeps_a_header_comment_and_a_one_space_comment(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "host.toml"
+            path.write_text(
+                '[comfy]\nurl = "http://127.0.0.1:8188"\n'
+                '[studio]  # mine\n'
+                'port = 8189 # LAN only\n',
+                encoding="utf-8")
+            update_host(path, {("studio", "port"): 9000})
+            text = path.read_text(encoding="utf-8")
+            self.assertEqual(text.count("[studio]"), 1)
+            self.assertIn("[studio]  # mine", text)
+            self.assertIn("port = 9000 # LAN only", text)
+            self.assertIn('url = "http://127.0.0.1:8188"', text)
+            h = load_host({"DD_HOST_FILE": str(path)})
+            self.assertEqual(h["studio"]["port"], 9000)
+            self.assertEqual(h["_problems"], [])
+
+    def test_update_host_keeps_a_hash_inside_a_quoted_value(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "host.toml"
+            path.write_text('[me]\nname = "a # b"  # note\n', encoding="utf-8")
+            update_host(path, {("me", "name"): "Vira"})
+            text = path.read_text(encoding="utf-8")
+            self.assertIn('name = "Vira"  # note', text)
+            self.assertEqual(who(load_host({"DD_HOST_FILE": str(path)})), "Vira")
+
 
 class Schema(unittest.TestCase):
     def test_reports_paths(self):

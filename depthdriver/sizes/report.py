@@ -1,7 +1,8 @@
 """The size report: a batch read back as Q34's decision table.
 
 Read-only — this module never runs a model. The order is the manual Q34
-test pack's decision order: failures first, then draw-size quality
+test pack's decision order: failures first (a run that was never made is
+named as not made, never as a failure), then draw-size quality
 (what survives at the size the game draws), then cost. It closes with
 what the recorded runs support so far, assembled from the batch's own
 numbers, and with the standing line that the defaults do not move on a
@@ -18,7 +19,8 @@ def rows(batch: dict) -> dict:
     out: dict = {"batch": batch.get("id"), "at": batch.get("at"),
                  "by": batch.get("by"), "machine": batch.get("machine"),
                  "profile": batch.get("profile"), "seeds": batch.get("seeds") or [],
-                 "setups": batch.get("setups") or {}, "pairs": {}, "failures": []}
+                 "setups": batch.get("setups") or {}, "pairs": {}, "failures": [],
+                 "not_made": []}
     results = batch.get("results") or {}
     for pair in batch.get("pairs") or []:
         pid = f"{pair['draw']}-{pair['make']}"
@@ -29,7 +31,15 @@ def rows(batch: dict) -> dict:
                 continue
             entry["asks"][ask.id] = task.get("scores") or {}
             for run in task.get("runs") or []:
-                if run.get("verdict") != "pass":
+                if run.get("verdict") == "error":
+                    # A run that was never made (ComfyUI stayed busy) is
+                    # missing evidence, not a failure — it is named in its
+                    # own list so no decision line can be built on it.
+                    out["not_made"].append({
+                        "pair": pid, "ask": ask.id, "seed": run.get("seed"),
+                        "verdict": run.get("verdict"),
+                        "problems": run.get("problems") or []})
+                elif run.get("verdict") != "pass":
                     out["failures"].append({
                         "pair": pid, "ask": ask.id, "seed": run.get("seed"),
                         "verdict": run.get("verdict"),
@@ -94,6 +104,13 @@ def _support_lines(table: dict) -> list[str]:
         names = ", ".join(_pair_name(pid, table) for pid, _ in ordered if pid in failed_pairs)
         lines.append(f"Runs failed at {names}; that evidence is not "
                      "clean until those failures are understood.")
+    not_made_pairs = {f["pair"] for f in table["not_made"]}
+    if not_made_pairs:
+        names = ", ".join(_pair_name(pid, table) for pid, _ in ordered
+                          if pid in not_made_pairs)
+        lines.append(f"Runs were not made at {names} (ComfyUI stayed busy), so "
+                     "the evidence from there is incomplete — a run that never "
+                     "ran is not a failure.")
     for ask in suite.ASKS:
         s = (small["asks"].get(ask.id) or {}).get("draw_quality") or {}
         b = (big["asks"].get(ask.id) or {}).get("draw_quality") or {}
@@ -140,6 +157,11 @@ def render_text(batch: dict | None) -> str:
             lines.append(f"  {_pair_name(f['pair'], table)} {f['ask']} seed {f['seed']}: {why}")
     else:
         lines.append("  No run failed at either pair.")
+    if table["not_made"]:
+        lines += ["", "Not made"]
+        for f in table["not_made"]:
+            why = "; ".join(f["problems"]) or f["verdict"]
+            lines.append(f"  {_pair_name(f['pair'], table)} {f['ask']} seed {f['seed']}: {why}")
     lines += ["", "Draw-size quality (what survives at the size the game draws)"]
     for ask in suite.ASKS:
         cells = []

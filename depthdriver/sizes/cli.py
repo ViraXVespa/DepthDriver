@@ -79,7 +79,9 @@ def cmd_sizes(a) -> int:
         return 2
     print(f"\nSize batch {batch['id']} recorded: {store_mod.store_path()}")
     print(report_mod.render_text(batch))
-    failed = any(r.get("verdict") == "fail"
+    # Exit 1 covers both halves of the word above: a run that failed
+    # outright, and a run that was never made (verdict "error", #1349).
+    failed = any(r.get("verdict") in ("fail", "error")
                  for pair in batch["results"].values() for t in pair.values()
                  for r in t["runs"])
     return 1 if failed else 0
