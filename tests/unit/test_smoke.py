@@ -1683,6 +1683,64 @@ class VerdictTests(unittest.TestCase):
         self.assertEqual(got["verdict"], "fail")
         self.assertTrue(any("square" in p for p in got["problems"]), got["problems"])
 
+    def _repainted_card(self, name: str, box: list, rgb: tuple) -> Path:
+        """The fixture card with one shape repainted in an exact colour —
+        the picture a drifted edit comes back as."""
+        made = fixtures.build(self.dir / f"fx-{name}")
+        im = Image.open(made["card"]).convert("RGB")
+        ImageDraw.Draw(im).rectangle(box, fill=rgb)
+        path = self.dir / name
+        im.save(path)
+        return path
+
+    def test_card_region_colour_drift_fails(self):
+        """Issue #1230: the word read passes a hue that rotates inside
+        its band — the ledger's edit cases drifted the card's purple
+        (150, 40, 200) to (180, 69, 203) and its red (230, 40, 30) to
+        (250, 53, 38), machine-passed. The measured region read fails
+        both, naming the region and the two colours."""
+        expect = {"regions": dict(fixtures.CARD_REGION_COLOURS)}
+        drifted = self._repainted_card("drift-purple.png", [150, 180, 240, 225],
+                                       (180, 69, 203))
+        got = verdicts.judge_card(drifted, expect=expect)
+        self.assertEqual(got["measurements"]["region_rectangle"], "purple")
+        self.assertEqual(got["measurements"]["region_rectangle_rgb"], "180, 69, 203")
+        self.assertEqual(got["verdict"], "fail")
+        self.assertTrue(any("rectangle" in p and "150, 40, 200" in p
+                            for p in got["problems"]), got["problems"])
+        drifted = self._repainted_card("drift-red.png", [16, 16, 110, 110],
+                                       (250, 53, 38))
+        got = verdicts.judge_card(drifted, expect=expect)
+        self.assertEqual(got["verdict"], "fail")
+        self.assertTrue(any("square" in p and "drifted" in p
+                            for p in got["problems"]), got["problems"])
+
+    def test_card_region_colour_within_tolerance_passes(self):
+        """A repaint a few points off the card's colour is still that
+        colour: the read's line is the ledger's drifts, not exactness."""
+        expect = {"regions": dict(fixtures.CARD_REGION_COLOURS)}
+        near = self._repainted_card("near-purple.png", [150, 180, 240, 225],
+                                    (158, 47, 193))
+        got = verdicts.judge_card(near, expect=expect)
+        self.assertEqual(got["verdict"], "pass", got)
+
+    def test_card_changed_region_colour_must_land(self):
+        """The changed region is measured against the named colour's
+        exact card colour: a yellow 20 points off is the word but not
+        the colour the ask named."""
+        expect = {"regions": {**fixtures.CARD_REGION_COLOURS, "circle": "yellow"},
+                  "changed": "circle"}
+        made = fixtures.build(self.dir / "fx-drift-change")
+        im = Image.open(made["card"]).convert("RGB")
+        ImageDraw.Draw(im).ellipse([140, 30, 235, 125], fill=(225, 190, 40))
+        path = self.dir / "drift-change.png"
+        im.save(path)
+        got = verdicts.judge_card(path, expect=expect)
+        self.assertEqual(got["measurements"]["region_circle"], "yellow")
+        self.assertEqual(got["verdict"], "fail")
+        self.assertTrue(any("circle" in p and "245, 200, 25" in p
+                            for p in got["problems"]), got["problems"])
+
     def _strip(self, name: str, cells: list) -> Path:
         """A horizontal strip from per-cell pictures (the silhouette
         fixture, or a blank/texture stand-in), at the frames-2d run size."""
