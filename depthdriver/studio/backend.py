@@ -3749,16 +3749,15 @@ class Backend:
             out["tileset"] = self.rel(folder / written["tileset"])
         return out
 
-    def _frame(self, job: Job, subject_id: str, args: dict) -> dict:
-        """Trim empty edges, drop specks and centre the subject on the game canvas."""
+    def _picked_picture(self, args: dict, what: str):
+        """The picked picture, resolved and loaded: the opening the
+        picture steps share — refused in plain words when no picture is
+        picked (`what` says what the pick is for) or the file is not a
+        picture DepthDriver can open. Returns (source path, picture)."""
         from PIL import Image
 
-        from depthdriver.ops import chains
-        from depthdriver.ops.core import Context
-
-        job.emit("stage", "Trimming and centring", 30)
         if not args.get("image"):
-            raise ApiError(400, "pick a picture to frame first")
+            raise ApiError(400, f"pick a picture {what} first" if what else "pick a picture first")
         src = self.resolve_file(str(args.get("image")))
         try:
             with Image.open(src) as im:
@@ -3766,6 +3765,15 @@ class Backend:
                 picture.load()
         except (OSError, ValueError):
             raise ApiError(400, f"{src.name} is not a picture DepthDriver can open") from None
+        return src, picture
+
+    def _frame(self, job: Job, subject_id: str, args: dict) -> dict:
+        """Trim empty edges, drop specks and centre the subject on the game canvas."""
+        from depthdriver.ops import chains
+        from depthdriver.ops.core import Context
+
+        job.emit("stage", "Trimming and centring", 30)
+        src, picture = self._picked_picture(args, "to frame")
         res = chains.run_chain([{"op": "trim"}, {"op": "despeckle"}, {"op": "fit", "size": "canvas"}],
                                [picture], Context.for_game(self.game))
         out = res.items[0]
@@ -3914,20 +3922,10 @@ class Backend:
 
     def _normal_map(self, job: Job, subject_id: str, args: dict) -> dict:
         """Make a normal map from a picture itself: silhouette pillow plus shading relief."""
-        from PIL import Image
-
         from depthdriver.imaging import normal
 
         job.emit("stage", "Making the normal map", 30)
-        if not args.get("image"):
-            raise ApiError(400, "pick a picture to make a normal map from first")
-        src = self.resolve_file(str(args.get("image")))
-        try:
-            with Image.open(src) as im:
-                picture = im.convert("RGBA")
-                picture.load()
-        except (OSError, ValueError):
-            raise ApiError(400, f"{src.name} is not a picture DepthDriver can open") from None
+        src, picture = self._picked_picture(args, "to make a normal map from")
         try:
             strength = float(args.get("strength") or 2.0)
         except (TypeError, ValueError):
@@ -3951,20 +3949,10 @@ class Backend:
         and emissive maps — plus a lit preview of the sprite under a few point
         lights, so the set can be judged the way an engine's 2D lights will use
         it. Every picture of the set is registered with its map role."""
-        from PIL import Image
-
         from depthdriver.imaging import imgio, material
 
         job.emit("stage", "Making the material maps", 30)
-        if not args.get("image"):
-            raise ApiError(400, "pick a picture to make material maps from first")
-        src = self.resolve_file(str(args.get("image")))
-        try:
-            with Image.open(src) as im:
-                picture = im.convert("RGBA")
-                picture.load()
-        except (OSError, ValueError):
-            raise ApiError(400, f"{src.name} is not a picture DepthDriver can open") from None
+        src, picture = self._picked_picture(args, "to make material maps from")
 
         def number(key, default, words):
             try:
@@ -4004,20 +3992,10 @@ class Backend:
 
     def _unfake(self, job: Job, subject_id: str, args: dict) -> dict:
         """Recover the real pixel grid of a fake pixel-art picture and rebuild it at its native size."""
-        from PIL import Image
-
         from depthdriver.imaging import gridfix
 
         job.emit("stage", "Recovering the real pixel grid", 30)
-        if not args.get("image"):
-            raise ApiError(400, "pick a picture to recover the pixel grid of first")
-        src = self.resolve_file(str(args.get("image")))
-        try:
-            with Image.open(src) as im:
-                picture = im.convert("RGBA")
-                picture.load()
-        except (OSError, ValueError):
-            raise ApiError(400, f"{src.name} is not a picture DepthDriver can open") from None
+        src, picture = self._picked_picture(args, "to recover the pixel grid of")
         try:
             out, info = gridfix.recover(picture)
         except ValueError as exc:
@@ -4037,18 +4015,8 @@ class Backend:
         """Shared shape of the flat-finish steps: load the picked picture, transform it
         deterministically, save and register the result. `transform` returns
         (picture, facts dict); the facts ride along in the job result."""
-        from PIL import Image
-
         job.emit("stage", stage, 30)
-        if not args.get("image"):
-            raise ApiError(400, "pick a picture first")
-        src = self.resolve_file(str(args.get("image")))
-        try:
-            with Image.open(src) as im:
-                picture = im.convert("RGBA")
-                picture.load()
-        except (OSError, ValueError):
-            raise ApiError(400, f"{src.name} is not a picture DepthDriver can open") from None
+        src, picture = self._picked_picture(args, "")
         try:
             out, facts = transform(picture, args)
         except ValueError as exc:
@@ -5065,6 +5033,20 @@ class Backend:
                                                 **({"words": used["words"]} if used.get("words") else {})}]),
                 "used": [used]}
 
+    def _row_picture(self, row: dict):
+        """A still row's picture, loaded: the read both previews (real and
+        practice) share — refused in plain words when the file is not a
+        picture DepthDriver can open."""
+        from PIL import Image
+
+        try:
+            with Image.open(self.root / row["path"]) as im:
+                pic = im.convert("RGBA")
+                pic.load()
+            return pic
+        except (OSError, ValueError):
+            raise ApiError(400, f"{Path(row['path']).name} is not a picture DepthDriver can open") from None
+
     def _pick_changed(self, doc: dict, args: dict, rows: list[dict], pool: list[dict]) -> dict:
         """The picture a preview is about, picked the one way both previews
         pick it: the sheet's chosen picture when one is named (refused in
@@ -5107,19 +5089,10 @@ class Backend:
                        and r.get("state") == "approved"
                        and (r.get("step"), self._still_view(r)) == slot), None)
 
-        def load(row: dict) -> Image.Image:
-            try:
-                with Image.open(self.root / row["path"]) as im:
-                    pic = im.convert("RGBA")
-                    pic.load()
-                return pic
-            except (OSError, ValueError):
-                raise ApiError(400, f"{Path(row['path']).name} is not a picture DepthDriver can open") from None
-
         job.emit("stage", "Composing the before and after", 50)
-        after_im = load(picked)
+        after_im = self._row_picture(picked)
         if before is not None:
-            before_im = load(before)
+            before_im = self._row_picture(before)
             before_rel: str | None = before["path"]
         else:
             before_im = Image.new("RGBA", after_im.size, (0, 0, 0, 0))

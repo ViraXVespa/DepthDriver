@@ -1124,6 +1124,40 @@ def _check_about(store: Store, about: str, type_id: str, subject_id: str,
     return f"{about_type}/{about_id}"
 
 
+def _link_pair(store: Store, type_id: str, subject_id: str, rel_id: str,
+               target: str, verb: str) -> tuple[str, str, str, dict, dict]:
+    """The two records a link write names, with the relation tidied and
+    the target read as (type, id): the head add_link, remove_link and
+    update_link share — the relation named (the refusal speaks the
+    caller's own `verb`), the target parsed, both records loaded and
+    the target's stated type checked against its record."""
+    if not rel_id or not rel_id.strip():
+        raise ValueError(f"say which relation to {verb}, for example drops")
+    rel_id = rel_id.strip()
+    target_type, target_id = _parse_target(store, target)
+    doc = get(store, type_id, subject_id)
+    other = store.load(target_id)
+    if other["type"] != target_type:
+        raise ValueError(f"{target_id} is a {other['type']}, not a {target_type}")
+    return rel_id, target_type, target_id, doc, other
+
+
+def _link_relation(store: Store, rel_id: str, type_id: str,
+                   target_type: str) -> dict | None:
+    """The declared relation a link write runs under, or None when the
+    game declares no such relation: a declared relation binds both ends
+    to its declared types, refused in plain words when either end is
+    outside them."""
+    relations = load_relations(store.game)
+    rel = relation_for(relations, rel_id)
+    if rel is not None:
+        if type_id not in (rel.get("from") or []):
+            raise ValueError(f"relation {rel_id!r} does not start from {type_id}")
+        if target_type not in (rel.get("to") or []):
+            raise ValueError(f"relation {rel_id!r} does not point at {target_type}")
+    return rel
+
+
 def add_link(store: Store, type_id: str, subject_id: str, rel_id: str,
              target: str, props: dict | None = None, by: str | None = None,
              about: str | None = None, phase: dict | None = None,
@@ -1186,21 +1220,9 @@ def add_link(store: Store, type_id: str, subject_id: str, rel_id: str,
     up. Asking for it with different values than the stored link carries is
     refused, the same as adding the same link twice with different values.
     """
-    if not rel_id or not rel_id.strip():
-        raise ValueError("say which relation to link with, for example drops")
-    rel_id = rel_id.strip()
-    target_type, target_id = _parse_target(store, target)
-    doc = get(store, type_id, subject_id)
-    other = store.load(target_id)
-    if other["type"] != target_type:
-        raise ValueError(f"{target_id} is a {other['type']}, not a {target_type}")
-    relations = load_relations(store.game)
-    rel = relation_for(relations, rel_id)
-    if rel is not None:
-        if type_id not in (rel.get("from") or []):
-            raise ValueError(f"relation {rel_id!r} does not start from {type_id}")
-        if target_type not in (rel.get("to") or []):
-            raise ValueError(f"relation {rel_id!r} does not point at {target_type}")
+    rel_id, target_type, target_id, doc, other = _link_pair(
+        store, type_id, subject_id, rel_id, target, "link with")
+    rel = _link_relation(store, rel_id, type_id, target_type)
     if props is not None and not isinstance(props, dict):
         raise ValueError("link props must be an object")
     _refuse_qualifier_props(props or {})
@@ -1321,14 +1343,8 @@ def remove_link(store: Store, type_id: str, subject_id: str, rel_id: str,
     its phases (#840); removing one phase leaves the pair's others,
     and the sequence keeps its remaining seqs (nothing is renumbered).
     """
-    if not rel_id or not rel_id.strip():
-        raise ValueError("say which relation to unlink, for example drops")
-    rel_id = rel_id.strip()
-    target_type, target_id = _parse_target(store, target)
-    doc = get(store, type_id, subject_id)
-    other = store.load(target_id)
-    if other["type"] != target_type:
-        raise ValueError(f"{target_id} is a {other['type']}, not a {target_type}")
+    rel_id, target_type, target_id, doc, other = _link_pair(
+        store, type_id, subject_id, rel_id, target, "unlink")
     own_matches = [l for l in doc["links"] if l.get("rel") == rel_id and l.get("id") == target_id]
     back_matches = ([l for l in other["links"]
                      if l.get("rel") == rel_id and l.get("id") == subject_id]
@@ -1386,21 +1402,9 @@ def update_link(store: Store, type_id: str, subject_id: str, rel_id: str,
     tell apart — about different subjects, or at different phases — and
     no qualifier names the one meant.
     """
-    if not rel_id or not rel_id.strip():
-        raise ValueError("say which relation to update, for example drops")
-    rel_id = rel_id.strip()
-    target_type, target_id = _parse_target(store, target)
-    doc = get(store, type_id, subject_id)
-    other = store.load(target_id)
-    if other["type"] != target_type:
-        raise ValueError(f"{target_id} is a {other['type']}, not a {target_type}")
-    relations = load_relations(store.game)
-    rel = relation_for(relations, rel_id)
-    if rel is not None:
-        if type_id not in (rel.get("from") or []):
-            raise ValueError(f"relation {rel_id!r} does not start from {type_id}")
-        if target_type not in (rel.get("to") or []):
-            raise ValueError(f"relation {rel_id!r} does not point at {target_type}")
+    rel_id, target_type, target_id, doc, other = _link_pair(
+        store, type_id, subject_id, rel_id, target, "update")
+    rel = _link_relation(store, rel_id, type_id, target_type)
     if props is not None and not isinstance(props, dict):
         raise ValueError("link props must be an object")
     _refuse_qualifier_props(props or {})

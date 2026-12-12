@@ -166,17 +166,23 @@ _BOUND = {
 }
 
 
-def bound_map(measure: dict, gates: dict) -> dict[str, str]:
-    """One small correction per open ratio. The number is this still, so the next miss reads differently."""
-    failed = {str(item) for item in measure.get("failed") or []}
-    view = str(measure.get("view") or "")
-    out: dict[str, str] = {}
+def _ratio_items(gates: dict, view: str):
+    """The gates' ratio measures that speak to `view` (or to any view),
+    each with its field name: the filter every ratio read shares."""
     for item in gates.get("measures") or []:
         if not isinstance(item, dict) or item.get("kind") != "ratio":
             continue
         if view and item.get("view") not in (view, "any"):
             continue
-        field = str(item.get("field") or "")
+        yield item, str(item.get("field") or "")
+
+
+def bound_map(measure: dict, gates: dict) -> dict[str, str]:
+    """One small correction per open ratio. The number is this still, so the next miss reads differently."""
+    failed = {str(item) for item in measure.get("failed") or []}
+    view = str(measure.get("view") or "")
+    out: dict[str, str] = {}
+    for item, field in _ratio_items(gates, view):
         if field not in measure:
             continue
         value = float(measure[field])
@@ -188,12 +194,7 @@ def bound_map(measure: dict, gates: dict) -> dict[str, str]:
             out[str(high)] = _bound_sentence(str(item["id"]), value, "at most", float(item["max"]), wider=False)
     if "proportion_mismatch" in failed and isinstance(measure.get("reference"), dict):
         lines = []
-        for item in gates.get("measures") or []:
-            if not isinstance(item, dict) or item.get("kind") != "ratio":
-                continue
-            if view and item.get("view") not in (view, "any"):
-                continue
-            field = str(item.get("field") or "")
+        for item, field in _ratio_items(gates, view):
             target = measure["reference"].get(field)
             if field not in measure or target is None:
                 continue
@@ -231,12 +232,7 @@ def _ref_holds(ref: dict, gates: dict | None) -> bool:
     if not isinstance(gates, dict):
         return True
     view = str(ref.get("view") or "")
-    for item in gates.get("measures") or []:
-        if not isinstance(item, dict) or item.get("kind") != "ratio":
-            continue
-        if view and item.get("view") not in (view, "any"):
-            continue
-        field = str(item.get("field") or "")
+    for item, field in _ratio_items(gates, view):
         if field not in ref:
             return False
         value = float(ref[field])
