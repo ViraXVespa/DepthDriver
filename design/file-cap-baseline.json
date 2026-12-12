@@ -358,7 +358,7 @@
   },
   {
     "path": "depthdriver/studio/backend.py",
-    "bytes": 296991
+    "bytes": 286497
   },
   {
     "path": "depthdriver/studio/fakes.py",
@@ -367,6 +367,10 @@
   {
     "path": "depthdriver/studio/fastapi_server.py",
     "bytes": 32802
+  },
+  {
+    "path": "depthdriver/studio/feedback.py",
+    "bytes": 11783
   },
   {
     "path": "depthdriver/studio/hardware.py",
