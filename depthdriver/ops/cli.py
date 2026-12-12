@@ -47,6 +47,27 @@ def _used_by(op_id: str, game=None) -> list[str]:
         for key, recipe in game.recipes.items():
             if any(s.get("op") == op_id for s in recipe.get("ops") or [] if isinstance(s, dict)):
                 out.append(f"recipe {key}")
+    presets = chains.presets_for(game)
+
+    def preset_ops(pid: str, seen: frozenset) -> set:
+        if pid in seen:
+            return set()
+        preset = presets.get(pid)
+        if not isinstance(preset, dict):
+            return set()
+        found = set()
+        for step in preset.get("ops") or []:
+            if not isinstance(step, dict):
+                continue
+            if step.get("op"):
+                found.add(step["op"])
+            elif step.get("preset"):
+                found |= preset_ops(step["preset"], seen | {pid})
+        return found
+
+    for pid in presets:
+        if op_id in preset_ops(pid, frozenset()):
+            out.append(f"filter preset {pid}")
     return out
 
 
