@@ -7,10 +7,12 @@ two-tier family loading is tested.
 """
 import unittest
 from pathlib import Path
+from unittest import mock
 
+from depthdriver import clip
 from depthdriver.config.load import load_game
 from depthdriver.config.schema import validate as validate_schema
-from depthdriver.data.refs import SOURCES
+from depthdriver.data.refs import DERIVED_FRAME_CAP, SOURCES
 from depthdriver.core.check import run_check
 from depthdriver.core.store import Layout, Store
 from depthdriver.data import (add_ref, add_ref_rule, add_signature, all_associations,
@@ -54,6 +56,29 @@ class RefsBase(unittest.TestCase):
 
     def pool(self):
         return self.store.load("hero")["refs"]["pool"]
+
+    def fake_frames(self, count=3):
+        """A stand-in for video_ingest.extract_frames, in the sampler's
+        own shape: writes real PNG frames into the output folder and
+        returns its rows, recording the files it was called on — so
+        derivation (the cache, the cap, the provenance) is judged
+        without ffmpeg in the loop. Returns (patcher, calls)."""
+        from PIL import Image
+        calls = []
+
+        def extract(src, out_dir, **_controls):
+            calls.append(Path(src))
+            out_dir = Path(out_dir)
+            out_dir.mkdir(parents=True, exist_ok=True)
+            rows = []
+            for i in range(count):
+                name = f"frame-{i + 1:04d}.png"
+                Image.new("RGB", (8, 8), (200, 30, 30)).save(out_dir / name)
+                rows.append({"n": i + 1, "t": float(i), "file": name,
+                             "why": "first" if i == 0 else "diff", "diff": None})
+            return rows
+
+        return mock.patch("depthdriver.video_ingest.extract_frames", extract), calls
 
 
 class RecordShape(RefsBase):
@@ -236,9 +261,8 @@ class VideoPool(RefsBase):
     the needs map. A video now files like a picture (copied into the
     pool folder, or named where it sits in the subject's folder),
     carries kind: video on its entry, can be slotted and surfaces in
-    the tree — and is never fed to a run, whose references are
-    pictures: run_pool leaves it out the way it leaves out a
-    superseded picture.
+    the tree. A run is fed pictures, so at this stage run_pool leaves
+    the video itself out the way it leaves out a superseded picture.
 
     Stage 1 of the fix (Vira's ruling: "Fix it properly — build the
     consumption path, then test the benefit.") repairs the two harms
@@ -248,7 +272,15 @@ class VideoPool(RefsBase):
     over identity pictures superseded them, recorded a design change
     and stamped the pool stale (supersession damage). Now a video
     fills nothing — the tree's states and gap counts are computed on
-    current pictures only — and a video seating supersedes nothing."""
+    current pictures only — and a video seating supersedes nothing.
+
+    Stage 2 (the VideoConsumption class below) builds the consumption
+    path itself: run_pool expands a current video into derived
+    frames. Two tests here change their run-read assertions with it —
+    the A3 replay and the never-fed test — because a working path
+    *adds* the video's frames to a run; what stage 1 pinned, and
+    what still holds, is that the seating costs the pictures
+    nothing."""
 
     def vid(self, name: str, body: bytes = b"a video, honestly") -> Path:
         return self.pic(name, body)
@@ -314,8 +346,15 @@ class VideoPool(RefsBase):
         self.assertNotIn("superseded", pool["idle.mp4"])
         self.assertEqual(doc["refs"]["design_changes"], [])
         self.assertFalse(any("predates_design" in e for e in pool.values()), pool)
-        self.assertEqual([e["name"] for e in run_pool(self.store, "hero", "hero")],
+        patcher, _calls = self.fake_frames()
+        with patcher:
+            fed_after = run_pool(self.store, "hero", "hero")
+        # Stage 2: the run now also gains the video's derived frames —
+        # the seating's harm is gone, not the video's presence: both
+        # pictures are still fed, in their order, the frames added.
+        self.assertEqual([e["name"] for e in fed_after if not e.get("derived_from")],
                          fed_before)
+        self.assertTrue(any(e.get("derived_from") for e in fed_after), fed_after)
         tree = ref_tree(self.store, "hero", "hero")
         self.assertEqual(self.slot(tree, "identity", "front")["state"], "filled")
 
@@ -337,12 +376,23 @@ class VideoPool(RefsBase):
         self.assertFalse(any("more than one current" in p for p in problems),
                          problems)
 
-    def test_a_video_is_never_fed_to_a_run(self):
+    def test_a_video_itself_is_never_fed_only_its_frames(self):
+        # Stage 2's reading of this stage-1 test: the .mp4 itself is
+        # never a run row — a run is fed pictures — but its derived
+        # frames are, in its pool place, and the identity layer reads
+        # them like the slot's own pictures.
         add_ref(self.store, "hero", "hero", self.pic("sheet.png"))
         add_ref(self.store, "hero", "hero", self.vid("idle.mp4"), "identity", "front")
-        fed = run_pool(self.store, "hero", "hero")
-        self.assertEqual([e["name"] for e in fed], ["sheet.png"])
-        self.assertEqual(identity_entries(self.store, "hero", "hero"), [])
+        patcher, _calls = self.fake_frames()
+        with patcher:
+            fed = run_pool(self.store, "hero", "hero")
+            identity = identity_entries(self.store, "hero", "hero")
+        self.assertFalse(any(e["path"].endswith(".mp4") for e in fed), fed)
+        self.assertEqual([e["name"] for e in fed if not e.get("derived_from")],
+                         ["sheet.png"])
+        frames = [e for e in fed if e.get("derived_from")]
+        self.assertEqual(len(frames), 3)
+        self.assertEqual(identity, frames)
 
     def test_an_unnamed_video_in_the_pool_folder_is_named_by_the_sweep(self):
         add_ref(self.store, "hero", "hero", self.pic("sheet.png"))
@@ -356,6 +406,271 @@ class VideoPool(RefsBase):
         with self.assertRaisesRegex(ValueError, "pictures or videos"):
             add_ref(self.store, "hero", "hero", self.pic("notes.txt"))
 
+
+class VideoConsumption(RefsBase):
+    """Issue #1213, stage 2 of the fix: the consumption path. A run is
+    fed pictures, so a pooled video reaches one as frames extracted
+    from it — run_pool expands each current video entry into derived
+    frame rows in the video's own pool place, carrying derived_from
+    and at as their provenance. The remedy test's arms are the
+    before-state these tests answer: A1 (filed loose) and A2 (seated
+    in a slot) left the packet byte-identical to baseline, and A4 (a
+    run picking the video by name) refused. Derivation is judged
+    with a stand-in sampler (fake_frames) except the last test,
+    which runs the real extractor over a real clip."""
+
+    def vid(self, name: str, body: bytes = b"a video, honestly") -> Path:
+        return self.pic(name, body)
+
+    def frames_of(self, rows):
+        return [e for e in rows if e.get("derived_from")]
+
+    def test_frames_stand_in_the_videos_pool_place_with_provenance(self):
+        add_ref(self.store, "hero", "hero", self.pic("sheet.png"))
+        doc = add_ref(self.store, "hero", "hero", self.vid("idle.mp4"),
+                      "identity", "front", source_kind="kept")
+        add_ref(self.store, "hero", "hero", self.pic("side.png"), "identity", "side")
+        video_path = doc["refs"]["pool"][1]["path"]
+        patcher, calls = self.fake_frames()
+        with patcher:
+            fed = run_pool(self.store, "hero", "hero")
+        self.assertEqual(len(calls), 1)
+        # Pool order: the loose picture, then the video's frames where
+        # the video sits, then the side picture. The video itself is
+        # never a row.
+        self.assertEqual([e["name"] for e in fed if not e.get("derived_from")],
+                         ["sheet.png", "side.png"])
+        self.assertEqual(fed[0]["name"], "sheet.png")
+        self.assertEqual(fed[-1]["name"], "side.png")
+        frames = self.frames_of(fed)
+        self.assertEqual(len(frames), 3)
+        self.assertEqual([f["name"] for f in frames],
+                         ["frame-0001.png", "frame-0002.png", "frame-0003.png"])
+        for frame in frames:
+            self.assertEqual(frame["derived_from"], video_path)
+            self.assertEqual((frame["family"], frame["slot"]), ("identity", "front"))
+            self.assertEqual(frame["source"], "kept")
+            self.assertTrue(frame["exists"])
+            self.assertTrue(frame["file"].is_file())
+            self.assertIn("/pool/frames/", frame["path"])
+        # The first frame is the video's first moment, and each frame
+        # names its moment in the citation shape.
+        self.assertEqual([f["at"] for f in frames], ["00:00", "00:01", "00:02"])
+
+    def test_the_derived_set_is_capped(self):
+        add_ref(self.store, "hero", "hero", self.vid("idle.mp4"), "identity", "front")
+        patcher, _calls = self.fake_frames(count=7)
+        with patcher:
+            fed = run_pool(self.store, "hero", "hero")
+        frames = self.frames_of(fed)
+        self.assertEqual(len(frames), DERIVED_FRAME_CAP)
+        self.assertEqual([f["at"] for f in frames],
+                         ["00:00", "00:01", "00:02", "00:03"])
+
+    def test_the_packet_gains_the_frames_and_only_the_frames(self):
+        add_ref(self.store, "hero", "hero", self.pic("front.png"), "identity", "front")
+        add_ref(self.store, "hero", "hero", self.pic("side.png"), "identity", "side")
+        baseline = assemble_refs(self.store, "hero", "hero", [])
+        doc = add_ref(self.store, "hero", "hero", self.vid("idle.mp4"),
+                      "identity", "front")
+        video_path = doc["refs"]["pool"][-1]["path"]
+        patcher, _calls = self.fake_frames()
+        with patcher:
+            packet = assemble_refs(self.store, "hero", "hero", [])
+        base_paths = [e["path"] for e in baseline["fed"]]
+        fed_paths = [e["path"] for e in packet["fed"]]
+        self.assertNotEqual(fed_paths, base_paths)
+        gained = [p for p in fed_paths if p not in base_paths]
+        self.assertEqual(len(gained), 3)
+        self.assertTrue(all("/pool/frames/" in p for p in gained), gained)
+        # Nothing the baseline fed is lost, and the gained rows carry
+        # their provenance into the packet.
+        self.assertTrue(all(p in fed_paths for p in base_paths))
+        for entry in packet["fed"]:
+            if entry["path"] in gained:
+                self.assertEqual(entry["derived_from"], video_path)
+                self.assertIn("at", entry)
+
+    def test_frames_count_against_the_room(self):
+        add_ref(self.store, "hero", "hero", self.vid("idle.mp4"), "identity", "front")
+        patcher, _calls = self.fake_frames()
+        with patcher:
+            packet = assemble_refs(self.store, "hero", "hero", [], room=2)
+        self.assertEqual([e["name"] for e in packet["fed"]],
+                         ["frame-0001.png", "frame-0002.png"])
+        self.assertEqual([e["name"] for e in packet["dropped"]], ["frame-0003.png"])
+        self.assertTrue(any("frame-0003.png" in w for w in packet["warnings"]),
+                        packet["warnings"])
+
+    def test_a4_the_pick_resolves_a_named_video_to_its_frames(self):
+        # Remedy-test arm A4, replayed: a run picking the video by
+        # name refused — "no ref 'ikael-idle.mp4' in ikael's pool" —
+        # because the pick resolved against a pool the video was
+        # excluded from. Now the name resolves to the frames.
+        add_ref(self.store, "hero", "hero", self.pic("sheet.png"))
+        doc = add_ref(self.store, "hero", "hero", self.vid("idle.mp4"))
+        video_path = doc["refs"]["pool"][-1]["path"]
+        patcher, _calls = self.fake_frames()
+        with patcher:
+            by_name = assemble_refs(self.store, "hero", "hero", [], pick=["idle.mp4"])
+            by_path = assemble_refs(self.store, "hero", "hero", [], pick=[video_path])
+        for packet in (by_name, by_path):
+            frames = self.frames_of(packet["fed"])
+            self.assertEqual(len(frames), 3)
+            self.assertTrue(all(e["chose"] == "pick" for e in frames), packet["fed"])
+            self.assertEqual([e["name"] for e in packet["fed"]
+                              if not e.get("derived_from")], [])
+            with self.assertRaisesRegex(ValueError, "no ref 'nope.mp4'"):
+                assemble_refs(self.store, "hero", "hero", [], pick=["nope.mp4"])
+
+    def test_a_drop_naming_a_video_drops_its_frames(self):
+        add_ref(self.store, "hero", "hero", self.vid("idle.mp4"), "identity", "front")
+        patcher, _calls = self.fake_frames()
+        with patcher:
+            packet = assemble_refs(self.store, "hero", "hero", [], drop=["idle.mp4"])
+            self.assertEqual(packet["fed"], [])
+            with self.assertRaisesRegex(ValueError, "named both"):
+                assemble_refs(self.store, "hero", "hero", [],
+                              pick=["idle.mp4"], drop=["idle.mp4"])
+
+    def test_a_superseded_video_derives_nothing(self):
+        add_ref(self.store, "hero", "hero", self.vid("idle.mp4"), "identity", "front")
+        doc = add_ref(self.store, "hero", "hero", self.pic("front.png"),
+                      "identity", "front")
+        video = next(e for e in doc["refs"]["pool"] if e.get("kind") == "video")
+        self.assertIn("superseded", video)
+        patcher, calls = self.fake_frames()
+        with patcher:
+            fed = run_pool(self.store, "hero", "hero")
+        self.assertEqual(calls, [])
+        self.assertEqual([e["name"] for e in fed], ["front.png"])
+
+    def test_a_missing_video_derives_nothing_and_is_named(self):
+        doc = add_ref(self.store, "hero", "hero", self.vid("idle.mp4"),
+                      "identity", "front")
+        video_path = doc["refs"]["pool"][-1]["path"]
+        (self.game.content / video_path).unlink()
+        fed = run_pool(self.store, "hero", "hero")
+        # The video stays in the read as itself, not there — no frames.
+        self.assertEqual(len(fed), 1)
+        self.assertEqual(fed[0]["path"], video_path)
+        self.assertFalse(fed[0]["exists"])
+        self.assertNotIn("derived_from", fed[0])
+        packet = assemble_refs(self.store, "hero", "hero", [])
+        self.assertEqual(packet["fed"], [])
+        self.assertTrue(any("idle.mp4" in w and "not there" in w
+                            for w in packet["warnings"]), packet["warnings"])
+        with self.assertRaisesRegex(ValueError, "names a file that is not there"):
+            assemble_refs(self.store, "hero", "hero", [], pick=["idle.mp4"])
+
+    def test_an_unreadable_video_refuses_the_read_in_plain_words(self):
+        add_ref(self.store, "hero", "hero", self.vid("idle.mp4"), "identity", "front")
+        with self.assertRaisesRegex(ValueError, "could not be read for the frames"):
+            run_pool(self.store, "hero", "hero")
+
+    def test_the_cache_is_reused_and_a_byte_replacement_rederives(self):
+        from depthdriver.data import subject_folder
+        doc = add_ref(self.store, "hero", "hero", self.vid("idle.mp4"))
+        video_path = doc["refs"]["pool"][-1]["path"]
+        patcher, calls = self.fake_frames()
+        with patcher:
+            first = run_pool(self.store, "hero", "hero")
+            second = run_pool(self.store, "hero", "hero")
+            self.assertEqual(len(calls), 1)
+            self.assertEqual([e["path"] for e in first], [e["path"] for e in second])
+            # The cached frames are the pool folder's own machinery:
+            # the sweep that names unnamed pool files stays silent.
+            notes = ref_pool_notes(self.store)
+            self.assertFalse(any("frame-" in n for n in notes), notes)
+            pool_copy = self.game.content / video_path
+            pool_copy.write_bytes(b"a different, longer video, honestly")
+            third = run_pool(self.store, "hero", "hero")
+        self.assertEqual(len(calls), 2)
+        self.assertNotEqual([e["path"] for e in third], [e["path"] for e in first])
+        frames_root = subject_folder(self.store, "hero", "hero") / "pool" / "frames"
+        self.assertEqual(len([d for d in frames_root.iterdir() if d.is_dir()]), 2)
+
+    def test_removing_a_video_drops_its_frame_cache(self):
+        from depthdriver.data import subject_folder
+        add_ref(self.store, "hero", "hero", self.vid("idle.mp4"))
+        patcher, _calls = self.fake_frames()
+        with patcher:
+            run_pool(self.store, "hero", "hero")
+        frames_root = subject_folder(self.store, "hero", "hero") / "pool" / "frames"
+        self.assertTrue(any(d.is_dir() for d in frames_root.iterdir()))
+        remove_ref(self.store, "hero", "hero", "idle.mp4")
+        self.assertEqual([d for d in frames_root.iterdir() if d.is_dir()], [])
+
+    def test_a2_a_video_in_a_core_slot_feeds_its_step_but_fills_nothing(self):
+        # Remedy-test arm A2, replayed against the working path: the
+        # video sits in the empty core slot actions/idle. The tree
+        # still reports the gap (stage 1: derivation is a run read,
+        # not a fill), and a Situation naming the slot now feeds the
+        # run the video's frames — before the fix it fed nothing and
+        # the step read blocked on a slot the tree called filled.
+        (self.game.content).mkdir(exist_ok=True)
+        (self.game.content / "ref-families.yaml").write_text(
+            "schema: dd.ref-families/1\nfamilies:\n"
+            "- id: actions\n  label: Actions\n  types: [hero]\n"
+            "  slots:\n  - {id: idle, label: Idle, core: true, words: 'standing idle'}\n",
+            encoding="utf-8")
+        before = ref_tree(self.store, "hero", "hero")
+        add_ref(self.store, "hero", "hero", self.vid("idle.mp4"), "actions", "idle")
+        tree = ref_tree(self.store, "hero", "hero")
+        actions = next(f for f in tree["families"] if f["id"] == "actions")
+        self.assertEqual(actions["slots"][0]["state"], "gap")
+        self.assertEqual(tree["counts"]["gaps"], before["counts"]["gaps"])
+        self.assertEqual(tree["counts"]["filled"], before["counts"]["filled"])
+        patcher, _calls = self.fake_frames()
+        with patcher:
+            feed = rule_feed(self.store, "hero", "hero",
+                             {"when": {"step": "portrait"}, "use": ["actions/idle"]})
+        self.assertEqual(feed["empty"], [])
+        self.assertEqual(len(feed["fed"]), 3)
+        self.assertTrue(all(e.get("derived_from") for e in feed["fed"]), feed)
+        self.assertTrue(all((e["family"], e["slot"]) == ("actions", "idle")
+                            for e in feed["fed"]), feed)
+
+
+@unittest.skipUnless(clip.have_ffmpeg(), "ffmpeg not installed")
+class VideoConsumptionRealClip(RefsBase):
+    """The real extractor over a real clip: two solid segments (red,
+    then blue, two seconds each), so the sampler's controls have a
+    known change at a known time — the first frame, then the cut."""
+
+    def make_clip(self, path: Path) -> Path:
+        args = []
+        for colour in ("red", "blue"):
+            args += ["-f", "lavfi", "-i",
+                     f"color=c={colour}:size=160x90:rate=12:duration=2"]
+        args += ["-filter_complex", "[0][1]concat=n=2:v=1:a=0",
+                 "-pix_fmt", "yuv420p", "-c:v", "libx264", str(path)]
+        clip.run(args)
+        return path
+
+    def test_a_real_video_derives_real_frames(self):
+        from PIL import Image
+        clip_file = self.make_clip(self.outside / "idle.mp4")
+        add_ref(self.store, "hero", "hero", clip_file, "identity", "front")
+        fed = run_pool(self.store, "hero", "hero")
+        frames = [e for e in fed if e.get("derived_from")]
+        self.assertEqual([f["name"] for f in frames],
+                         ["frame-0001.png", "frame-0002.png"])
+        self.assertEqual([f["at"] for f in frames], ["00:00", "00:02"])
+        with Image.open(frames[0]["file"]) as im:
+            r, _g, b = im.convert("RGB").getpixel((5, 5))
+        self.assertGreater(r, 150)
+        self.assertLess(b, 100)
+        with Image.open(frames[1]["file"]) as im:
+            r, _g, b = im.convert("RGB").getpixel((5, 5))
+        self.assertGreater(b, 150)
+        self.assertLess(r, 100)
+        # And the packet a run is fed carries them, provenance and all.
+        packet = assemble_refs(self.store, "hero", "hero", [])
+        gained = [e for e in packet["fed"] if e.get("derived_from")]
+        self.assertEqual(len(gained), 2)
+        self.assertTrue(all(e["derived_from"].endswith("pool/idle.mp4")
+                            for e in gained), gained)
 
 
 class Tree(RefsBase):
