@@ -191,9 +191,9 @@ def keep_inputs(case_id: str, sources, verdict: str, prev_entry: dict | None, *,
     if verdict == "fail":
         if labelled:
             out["fail_inputs"] = _fill_labelled(base / key / "failing-inputs", labelled)
-        else:
-            shutil.rmtree(base / key / "failing-inputs", ignore_errors=True)
-            out["fail_inputs"] = []
+        # A failing run that was fed nothing judged no new inputs. The kept
+        # failing inputs stay until a pass supersedes them; `out` already
+        # carries the previous entry's list.
     elif verdict == "pass":
         shutil.rmtree(base / key / "failing-inputs", ignore_errors=True)
         out["fail_inputs"] = []
