@@ -77,7 +77,7 @@
   },
   {
     "path": "depthdriver/data/cli.py",
-    "bytes": 75907
+    "bytes": 78751
   },
   {
     "path": "depthdriver/data/dataset.py",
@@ -253,7 +253,7 @@
   },
   {
     "path": "depthdriver/mcp/server.py",
-    "bytes": 133686
+    "bytes": 135553
   },
   {
     "path": "depthdriver/mesh/corroborate.py",
@@ -415,6 +415,10 @@
   {
     "path": "tools/env_check.py",
     "bytes": 16667
+  },
+  {
+    "path": "tools/mcp_doc.py",
+    "bytes": 12354
   },
   {
     "path": "tools/meshset/construct.py",
