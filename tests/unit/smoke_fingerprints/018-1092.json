@@ -1,0 +1,14 @@
+{
+  "issues": [
+    "#1092"
+  ],
+  "note": "The fingerprint action:flatanim carried until the #1092\nproportion-stability gate changed the strip judge's code\n(imaging/animqa gained an opt-in proportions check; the\njudge does not ask for it, so its verdicts are unchanged):\nan entry the laptop recorded under this reads stale under\nthe new derivation and is owed one re-run under the judge\nas it now stands (see the class docstring). No other\nbaseline case is read by the strip judge, so no other\nvalue is kept here.",
+  "pin": "PRE_1092_ACTION_FINGERPRINTS",
+  "seq": 18,
+  "supersedes": {
+    "action:flatanim": "fa60ef726fb62258"
+  },
+  "values": {
+    "action:flatanim": "a9982d21ed437e12"
+  }
+}

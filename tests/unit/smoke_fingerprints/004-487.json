@@ -1,0 +1,13 @@
+{
+  "issues": [
+    "#487"
+  ],
+  "note": "The fingerprint the piece case carried until the #487 disposition\nchanged its shape \u2014 one lone ask at 256x256, proven unfulfillable\nin #467 \u2014 to a variant spread at the recipe's declared 1024x1024\nwith the best picked: an entry the laptop recorded under it (the\nblank-field fails) reads stale under the new derivation and is\nowed the re-run that proves the new shape (see the class\ndocstring).",
+  "pin": "PRE_487_ACTION_FINGERPRINTS",
+  "seq": 4,
+  "supersedes": {
+    "action:generate@customization/piece": "867e0729f01f9ed7"
+  },
+  "values": {},
+  "values_unrecorded": true
+}

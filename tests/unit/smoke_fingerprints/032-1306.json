@@ -1,0 +1,18 @@
+{
+  "issues": [
+    "#1306"
+  ],
+  "note": "The fingerprints action:body, action:smooth and\naction:proportion carried until a blank plate under a forced\nback view stopped failing as a front view (issue #1306). The\nproportion measure is part of those cases' fingerprints.\nEntries the laptop recorded under these read stale and are\nowed one re-run under the measure as it now stands.",
+  "pin": "PRE_1306_ACTION_FINGERPRINTS",
+  "seq": 32,
+  "supersedes": {
+    "action:body": "a334829fe21a8748",
+    "action:proportion": "fe40df54d551ef98",
+    "action:smooth": "f1b6ee9272573cc4"
+  },
+  "values": {
+    "action:body": "7eb41aaa07f53731",
+    "action:proportion": "6e581d54b68a0d13",
+    "action:smooth": "8a33696ca001e682"
+  }
+}

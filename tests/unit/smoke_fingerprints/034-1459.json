@@ -1,0 +1,16 @@
+{
+  "issues": [
+    "#1459"
+  ],
+  "note": "The fingerprints action:body and action:smooth carried until\nlargest_share stopped answering an empty face array with a\nvacuous (1.0, 0) (issue #1459). The mesh judge reaches that\nfunction. Entries the laptop recorded under these read stale\nand are owed one re-run under the measure as it now stands.",
+  "pin": "PRE_1459_ACTION_FINGERPRINTS",
+  "seq": 34,
+  "supersedes": {
+    "action:body": "9b96181c90a9a429",
+    "action:smooth": "ebf4bdd47babc1d2"
+  },
+  "values": {
+    "action:body": "16f5dee214fdb195",
+    "action:smooth": "0782ea0e616e424f"
+  }
+}
