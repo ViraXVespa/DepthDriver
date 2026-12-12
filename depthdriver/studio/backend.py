@@ -28,11 +28,6 @@ from depthdriver.core.backends import db_path_for
 from depthdriver.core.status import Status, now_minute
 from depthdriver.core.store import Layout, Store, now
 from depthdriver.data.suggest import ollama_ask, suggest_tags as data_suggest_tags
-from depthdriver.data import add_ref as data_add_ref
-from depthdriver.data import place_ref as data_place_ref
-from depthdriver.data import ref_tree
-from depthdriver.data import remove_ref as data_remove_ref
-from depthdriver.data import seed_ref as data_seed_ref
 from depthdriver.studio import hardware as studio_hardware
 from depthdriver.studio.benchmarks import BenchmarksMixin
 from depthdriver.studio.feedback import FeedbackMixin
@@ -41,9 +36,7 @@ from depthdriver.studio.scenarios import ScenariosMixin
 from depthdriver.studio.subjects import SubjectsMixin
 from depthdriver.studio.marks import MarksMixin
 from depthdriver.studio.steps import StepsMixin
-from depthdriver.studio import ref_families as studio_ref_families
-from depthdriver.studio import ref_fills as studio_ref_fills
-from depthdriver.studio import ref_rules as studio_ref_rules
+from depthdriver.studio.references import ReferencesMixin
 from depthdriver.style import packs as packs_mod
 
 UI_KEY = "studio"
@@ -279,7 +272,7 @@ def commands(game: Game) -> dict[str, dict]:
     return out
 
 
-class Backend(BenchmarksMixin, FeedbackMixin, RecipesMixin, ScenariosMixin, SubjectsMixin, MarksMixin, StepsMixin):
+class Backend(BenchmarksMixin, FeedbackMixin, RecipesMixin, ScenariosMixin, SubjectsMixin, MarksMixin, StepsMixin, ReferencesMixin):
     simulated = False
 
     def __init__(self, game: Game) -> None:
@@ -1100,98 +1093,6 @@ class Backend(BenchmarksMixin, FeedbackMixin, RecipesMixin, ScenariosMixin, Subj
         self._ui(doc)["reference"] = ref
         self.store.save(doc, propagate=False)
         return ref
-
-    # ---- references (the pool) ---------------------------------------------------
-    def refs_payload(self, doc: dict, stills: list[dict] | None = None) -> dict:
-        """The References door's payload: the subject's pool against its plan.
-
-        The tree comes from the data layer (computed from the families, never
-        stored); this adds what the page needs to show it — a display path per
-        entry whose file is there (the file route's game-relative form), and
-        the pictures in the subject's own folder that no entry names yet, so
-        one can be added where it sits instead of uploaded a second time.
-        (The stills list is the page's scratch pictures, not the committed
-        folder, so the folder is read directly.)
-        """
-        from depthdriver.data import REF_EXTS
-
-        tree = ref_tree(self.store, doc["type"], doc["id"])
-        # Entry paths are relative to the content root of THIS layout (the
-        # real content folder, or practice mode's simulated one) — the same
-        # root the data layer resolves them against.
-        content_root = self.layout.subjects.parent
-        pooled = set()
-        for entry in tree["pool"]:
-            pooled.add((content_root / entry["path"]).resolve())
-            entry["name"] = Path(entry["path"]).name
-            entry["file"] = self.rel(content_root / entry["path"]) if entry["exists"] else None
-        folder = self.layout.subjects / doc["type"] / doc["id"]
-        addable = []
-        if folder.is_dir():
-            for path in sorted(folder.rglob("*")):
-                if (path.is_file() and path.suffix.lower() in REF_EXTS
-                        and not self.hidden(path.name) and path.resolve() not in pooled):
-                    addable.append({"path": self.rel(path), "name": path.name})
-        tree["addable"] = addable
-        tree["situations"] = studio_ref_rules.rules_payload(self, doc)
-        tree["fills"] = studio_ref_fills.fills_payload(self, doc)
-        tree["families_editor"] = studio_ref_families.families_payload(self)
-        tree["facet_note"] = studio_ref_families.facet_note(self, doc)
-        return tree
-
-    def refs_add_upload(self, subject_id: str, body: dict) -> dict:
-        """An uploaded picture joins the pool: the upload is scratch, the pool
-        copy the data layer makes is the keeper — placed automatically, which
-        is the common case Vira named (uploaded via the studio)."""
-        doc = self._load(subject_id)
-        name = re.sub(r"[^A-Za-z0-9._-]+", "-", str(body.get("filename") or "reference.png")).strip("-.") or "reference.png"
-        if Path(name).suffix.lower() not in STILL_EXT:
-            raise ApiError(400, "upload a png, jpg or webp")
-        try:
-            raw = base64.b64decode(str(body.get("data") or ""), validate=True)
-        except ValueError:
-            raise ApiError(400, "upload data is not base64") from None
-        if not raw or len(raw) > MAX_UPLOAD:
-            raise ApiError(400, "upload is empty or over 25 MB")
-        scratch = self.wip() / "ref-upload" / subject_id / name
-        scratch.parent.mkdir(parents=True, exist_ok=True)
-        scratch.write_bytes(raw)
-        try:
-            data_add_ref(self.store, doc["type"], subject_id, scratch,
-                         family=body.get("family") or None, slot=body.get("slot") or None,
-                         source_kind="provided")
-        finally:
-            scratch.unlink(missing_ok=True)
-        return self.show(subject_id)
-
-    def refs_add_kept(self, subject_id: str, body: dict) -> dict:
-        """One of the subject's own kept pictures joins the pool where it sits."""
-        doc = self._load(subject_id)
-        src = self.resolve_file(str(body.get("path") or ""))
-        folder = (self.layout.subjects / doc["type"] / subject_id).resolve()
-        if src.parent != folder and folder not in src.parents:
-            raise ApiError(400, "that picture is not in this subject's folder")
-        data_add_ref(self.store, doc["type"], subject_id, src,
-                     family=body.get("family") or None, slot=body.get("slot") or None,
-                     source_kind="kept")
-        return self.show(subject_id)
-
-    def refs_place(self, subject_id: str, body: dict) -> dict:
-        doc = self._load(subject_id)
-        data_place_ref(self.store, doc["type"], subject_id, str(body.get("name") or ""),
-                       family=body.get("family") or None, slot=body.get("slot") or None)
-        return self.show(subject_id)
-
-    def refs_remove(self, subject_id: str, body: dict) -> dict:
-        doc = self._load(subject_id)
-        data_remove_ref(self.store, doc["type"], subject_id, str(body.get("name") or ""))
-        return self.show(subject_id)
-
-    def refs_seed(self, subject_id: str, body: dict) -> dict:
-        doc = self._load(subject_id)
-        data_seed_ref(self.store, doc["type"], subject_id, str(body.get("name") or ""),
-                      slot=str(body.get("slot") or "front"))
-        return self.show(subject_id)
 
     # ---- ingest (outside art) --------------------------------------------------
     def ingest_source(self, subject_id: str, body: dict) -> dict:
