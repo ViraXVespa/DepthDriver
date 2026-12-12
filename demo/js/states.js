@@ -91,7 +91,6 @@ export function stateOf(key) {
 }
 
 export const stateWord = (key) => stateOf(key).word;
-export const stateTone = (key) => stateOf(key).tone;
 
 // A badge: the canonical word in its meaning's tint. Never tappable
 // (design §6) — it is a display, so it renders as a span, always.
@@ -108,14 +107,3 @@ const JOB_KEYS = {
   error: "stopped", cancelled: "cancelled", lost: "stopped",
 };
 export const jobStateKey = (status) => JOB_KEYS[status] || "unknown";
-
-// Fit is a property, not a case state (design §3): it renders in words
-// with its consequence, coloured only where a decision turns on it.
-// A fit claim with no measured size behind it is not rendered at all.
-export function fitWords(fit) {
-  if (!fit) return null;
-  if (fit.level === "fits") return { word: "Fits", tone: null };
-  if (fit.level === "tight") return { word: "Tight — runs, some work moves to the CPU", tone: "warn" };
-  if (fit.level === "no") return { word: "Doesn't fit", tone: "fail" };
-  return null;
-}

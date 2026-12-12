@@ -42,13 +42,6 @@ KINDS = ("good", "defect")
 VERDICTS = ("clean", "flagged")
 
 
-def default_home() -> Path:
-    """The set home: beside the smoke ledger, where reviews run."""
-    from depthdriver.smoke import artifacts
-
-    return artifacts.home(None) / "mesh-set"
-
-
 def load_manifest(path: Path) -> dict:
     doc = yaml.safe_load(Path(path).read_text(encoding="utf-8"))
     if not isinstance(doc, dict):
