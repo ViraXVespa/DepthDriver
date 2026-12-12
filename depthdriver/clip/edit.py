@@ -515,6 +515,145 @@ def verify_join(path, manifest=None, tol: float = VERIFY_TOL) -> dict:
             "problems": problems}
 
 
+# ---------------------------------------------------------------- a clip's internal continuity
+# A generated clip is one file but not necessarily one scene (issue #1208): a generated clip can pass
+# from one unrelated scene to another mid-clip — scene, palette, lighting and camera all change — and
+# nothing in the file's metadata says so, so a consumer that loops or excerpts the clip inherits a
+# scene jump it cannot see coming. The read below scans the whole clip the way _measure_splice reads
+# a splice: small thumbnails decoded at a few frames a second, measured two ways against the clip
+# itself. The frame-to-frame change finds the fast boundaries: one frame that changes hard is a cut;
+# a run of frames that change more than the motion around them is a blend. The palette each frame
+# holds finds the slow ones: a generated clip often morphs between its scenes over a second or more,
+# no single frame changing much, while the palette travels the whole way — so each frame's mean
+# colour is also compared with the palette a second earlier, and a stretch where that distance stays
+# high, between two settled palettes that differ, is a shift, its span read off the palette's own
+# journey. (A flash fails that test honestly: the palette leaves and returns to the same anchor, so
+# there is no second scene to name.) Each scene the scan finds is reported with the palette it
+# holds, so the boundaries a clip carries become part of its record and an excerpt can be chosen
+# knowingly. It is a picture measure, with a picture measure's limits: a change between two
+# near-identical scenes shows nothing to read, and a change inside a scene as hard as a cut (a whip
+# pan) reads as one — a boundary the frames do not show is not reported, never invented.
+
+CONTINUITY_RATE = 8  # thumbnails a second the scan reads: a cut is plain at this rate, and even a long clip decodes in seconds
+
+
+def _continuity_frames(path, rate: int) -> tuple[list[float], np.ndarray]:
+    """(times, frames) of a whole clip as SPLICE_SIZE colour thumbnails sampled `rate` times a second:
+    frame k is the picture at k / rate seconds, so the change into it is read at that time."""
+    w, h = SPLICE_SIZE
+    p = subprocess.run([ffmpeg_path(), "-hide_banner", "-loglevel", "error", "-i", str(path),
+                        "-vf", f"fps={rate},scale={w}:{h},format=rgb24", "-f", "rawvideo", "-"],
+                       capture_output=True)
+    if p.returncode != 0:
+        raise ClipError(f"cannot decode {path} to read its continuity")
+    raw = np.frombuffer(p.stdout, dtype=np.uint8)
+    n = raw.size // (w * h * 3)
+    frames = raw[:n * w * h * 3].reshape(n, w * h, 3).astype(np.int32)
+    return [k / rate for k in range(n)], frames
+
+
+def continuity(path, rate: int = CONTINUITY_RATE) -> dict:
+    """Read a clip's internal continuity: the scene boundaries inside it, each with its time, and the
+    scenes between them, each with the palette it holds (its mean colour and brightness). A boundary
+    is a `cut` — one frame changes hard — a `blend` — a run of frames changes more than the motion
+    around them, the way a crossfade between two scenes does — or a `shift` — the palette travels
+    from one settled palette to a different one over a span of frames, the way a generated clip
+    morphs between scenes; a boundary's `change` is the size of the change in its own measure (the
+    peak frame-to-frame change for a cut or blend, the palette distance travelled for a shift).
+    Returns a report dict; `ok` is True when the clip is one scene throughout, and `note` says the
+    read in plain words."""
+    if rate < 1:
+        raise ValueError("rate must be at least 1 frame a second")
+    path = Path(path)
+    got = info(path)
+    times, frames = _continuity_frames(path, rate)
+    if len(frames) < 2:
+        return {"ok": True, "clip": str(path), "sec": got["sec"], "fps": got["fps"], "cuts": [],
+                "segments": [], "note": "the clip is too short to read for internal cuts"}
+    means = frames.mean(axis=1)  # each frame's mean colour, (n, 3)
+    diffs = np.abs(np.diff(frames, axis=0)).mean(axis=(1, 2))  # diffs[k - 1] is the change into frame k
+    base = float(np.percentile(diffs, 75))
+    thresh = max(2.0 * base, base + 1.5)
+    runs: list[list[int]] = []  # runs of step indexes; step k is the change into frame k, at times[k]
+    for k, d in enumerate(diffs, start=1):
+        if d > thresh:
+            if runs and k - runs[-1][-1] <= 2:  # adjacent, or one quiet step inside a blend
+                runs[-1].append(k)
+            else:
+                runs.append([k])
+    cuts = []
+    for r in runs:
+        peak = round(float(max(diffs[k - 1] for k in r)), 1)
+        if len(r) == 1:
+            cuts.append({"kind": "cut", "at": round(times[r[0]], 3), "change": peak})
+        else:
+            cuts.append({"kind": "blend", "from": round(times[r[0] - 1], 3), "to": round(times[r[-1]], 3),
+                         "change": peak})
+    # The slow boundaries, from the palette's own journey: each frame's mean colour against the
+    # palette a second (rate frames) earlier. Inside one scene that distance stays near the clip's
+    # own wobble however busy the motion is; while the palette travels it stays high for the whole
+    # journey plus the look-back, so a region's anchors — the settled palettes either side — decide
+    # whether a second scene exists at all, and the journey's 10%-to-90% stretch is its span.
+    look = rate
+    dist = np.array([np.abs(means[k] - means[k - look]).mean() if k >= look else 0.0
+                     for k in range(len(means))])
+    dbase = float(np.median(dist))
+    dthresh = max(4.0 * dbase, dbase + 8.0)
+    regions: list[list[int]] = []
+    for k, d in enumerate(dist):
+        if d > dthresh:
+            if regions and k - regions[-1][-1] <= 2:
+                regions[-1].append(k)
+            else:
+                regions.append([k])
+    for r in regions:
+        before = means[max(0, r[0] - look):r[0]]
+        after = means[r[-1] + 1:r[-1] + 1 + look]
+        if not len(before) or not len(after):
+            continue
+        anchor_b, anchor_a = before.mean(axis=0), after.mean(axis=0)
+        travel = float(np.abs(anchor_a - anchor_b).mean())
+        if travel < dthresh + 4.0:  # the palette came back to its anchor (a flash, a dip): no second scene
+            continue
+        journey = [float(np.abs(m - anchor_b).mean()) / travel for m in means]
+        lo_k = next((k for k in range(max(0, r[0] - look), r[-1] + 1) if journey[k] >= 0.1), r[0])
+        hi_k = next((k for k in range(lo_k, min(len(means), r[-1] + look + 1)) if journey[k] >= 0.9), r[-1])
+        s_from, s_to = times[lo_k], times[hi_k]
+        # The fast read may already hold this boundary (a cut or blend fires the palette read too).
+        if any(not (s_to < (c["at"] if c["kind"] == "cut" else c["from"]) - 1.0 / rate
+                    or s_from > (c["at"] if c["kind"] == "cut" else c["to"]) + 1.0 / rate) for c in cuts):
+            continue
+        cuts.append({"kind": "shift", "from": round(s_from, 3), "to": round(s_to, 3),
+                     "change": round(travel, 1)})
+    cuts.sort(key=lambda c: c["at"] if c["kind"] == "cut" else c["from"])
+    spans, start = [], 0.0
+    for c in cuts:
+        lo, hi = (c["at"], c["at"]) if c["kind"] == "cut" else (c["from"], c["to"])
+        spans.append((start, lo))
+        start = hi
+    spans.append((start, float(got["sec"])))
+    segments = []
+    for s, e in spans:
+        sel = [m for t, m in zip(times, means) if s <= t < e]
+        if not sel:  # a scene shorter than the sampling step: the frame nearest its start stands for it
+            sel = [means[min(range(len(times)), key=lambda k: abs(times[k] - s))]]
+        avg = np.mean(sel, axis=0)
+        segments.append({"start": round(s, 3), "end": round(e, 3),
+                         "colour": [int(round(c)) for c in avg], "brightness": round(float(avg.mean()), 1)})
+
+    def named(c) -> str:
+        if c["kind"] == "cut":
+            return f"a cut at {c['at']:g} s"
+        if c["kind"] == "blend":
+            return f"a blend from {c['from']:g} s to {c['to']:g} s"
+        return f"a palette shift from {c['from']:g} s to {c['to']:g} s"
+
+    note = ("one scene throughout: no internal cut, blend or palette shift" if not cuts
+            else f"{len(segments)} scenes: " + "; ".join(named(c) for c in cuts))
+    return {"ok": not cuts, "clip": str(path), "sec": got["sec"], "fps": got["fps"],
+            "cuts": cuts, "segments": segments, "note": note}
+
+
 def caption(src, out, text: str = "", start: float = 0.0, end: float = 0.0, pos: str = "bottom", font: str = "",
             cues: list | None = None) -> Path:
     """One caption (`text`, shown from `start` to `end`; end 0 = to the end) or timed `cues` [(start, end, text), ...]."""
