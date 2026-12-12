@@ -52,7 +52,7 @@ def t_join(a):
 
 
 def t_verify(a):
-    res = edit.verify_join(a.clip, a.manifest or None, a.tol)
+    res = edit.verify_join(a.clip, a.manifest or None, a.tol, exit_frame=a.exit_frame or None)
     if not res["ok"]:
         res["fail"] = True
     return res
@@ -193,6 +193,7 @@ def _s_verify(p):
     _clip(p)
     p.add_argument("--manifest", help="the join manifest to check against (default: <clip name>-join.json beside the clip)")
     p.add_argument("--tol", type=float, default=edit.VERIFY_TOL, help=f"seconds a boundary or total may differ before it counts as drift (default {edit.VERIFY_TOL})")
+    p.add_argument("--exit-frame", help="an image file holding the expected exit frame: the clip's last frame must match it pixel for pixel (max diff 0)")
 
 
 def _s_audiocheck(p):
