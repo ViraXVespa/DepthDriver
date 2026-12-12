@@ -137,6 +137,16 @@ class Clips(unittest.TestCase):
         self.assertGreaterEqual(len(names), 3)
         self.assertTrue(all((self.dir / "fr" / n).is_file() for n in names))
 
+    def test_every_mode_drops_frames_a_previous_run_left_behind(self):
+        folder = self.dir / "fr"
+        edit.frames(self.a, folder, every=0.5)
+        (folder / "frame-0099.png").write_bytes(b"stale")
+        names = edit.frames(self.a, folder, every=1.0)
+        self.assertNotIn("frame-0099.png", names)
+        self.assertFalse((folder / "frame-0099.png").exists())
+        self.assertTrue(names)
+        self.assertTrue(all((folder / n).is_file() for n in names))
+
     def test_export_for_x_and_gif(self):
         big = make_clip(self.dir / "big.mp4", size="1920x1080", sec=1, rate=24)
         out, over = edit.export(big, self.dir / "x.mp4", "x")
