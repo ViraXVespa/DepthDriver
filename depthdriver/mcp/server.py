@@ -472,6 +472,29 @@ def _data_tools() -> list[_Tool]:
                     sample_step=_opt(_num("seconds between candidate frames the controls judge")),
                     by=_opt(_str("who is ingesting, written on the record"))),
               _h_video_ingest),
+        _Tool("audio_sources", "The audio source material ingested into this game: each source's id, name, length, kind, the subject it is a take of when it is one, its integrated loudness, and whether its transcript has been read. A damaged record lists with its problem named. Read-only. Not for one source's whole record, use audio_source; not for bringing audio in, use audio_ingest.",
+              _args(**_paging({})),
+              _h_audio_sources),
+        _Tool("audio_source", "One ingested audio source's whole record: its provenance, the audio's facts, the measures taken at ingest (integrated loudness, true peak, loudness range, the silence map and the speech spans, with the measuring commands named), and the later legs — transcript, speaker turns, voice embedding — each stated as not run yet until its step has run. Read-only. Not for listing the game's audio, use audio_sources; not for one cited stretch, use audio_span.",
+              _args("id", id=_str("the ingested audio's id")),
+              _h_audio_source),
+        _Tool("audio_span", "The cited stretch of an ingested audio source: its times, its citation written back, the stored file's path, and the speech and silence spans the record's measures hold inside it — cite it as audio-id@MM:SS or audio-id@MM:SS-MM:SS. Read-only. Not for the source's whole record, use audio_source.",
+              _args("id", "at", id=_str("the ingested audio's id"),
+                    at=_str("the cited time or span start: seconds, or MM:SS, or H:MM:SS"),
+                    end=_opt(_str("the span's end, in the same shapes; omit for a moment"))),
+              _h_audio_span),
+        _Tool("audio_ingest", "Bring one audio file into the game as citable source material: the file is stored under sources/audio with its provenance (the url, post id and date it was published as, when given) and measured as it lands — ffmpeg's integrated loudness, true peak, loudness range and silence map are published on the record. A video file's audio leg is stored instead of the file; an already-ingested video's soundtrack is promoted by naming its id as from_video. Needs --write. Not for listing or reading ingested audio, use audio_sources or audio_source.",
+              _args(file=_opt(_str("the audio file's path on this machine (or a video file's — its audio leg is stored)")),
+                    from_video=_opt(_str("the id of an already-ingested video whose soundtrack to promote, instead of a file")),
+                    id=_opt(_str("the stored id (default: from the name or the file)")),
+                    name=_opt(_str("the audio's name (default: the file's name)")),
+                    url=_opt(_str("where the audio was published, recorded as provenance")),
+                    post_id=_opt(_str("the post it was published as, recorded as provenance")),
+                    date=_opt(_str("when it was published, recorded as provenance")),
+                    subject=_opt(_str("the subject this audio is a take of, when it is one")),
+                    kind=_opt(_str("what the audio is: take, reference, dialog-line, field or other (default other)")),
+                    by=_opt(_str("who is ingesting, written on the record"))),
+              _h_audio_ingest),
         _Tool("video_transcribe", "Run the transcript step for one ingested video: its speech as timestamped segments, written on the video's record. The step uses the transcription provider the host file configures (its [whisper] command); with none configured, the record says so and no words are invented. Needs --write. Not for reading a transcript back, use video_source; not for the words a video shows on screen, use video_screen_text.",
               _args("id", id=_str("the ingested video's id"),
                     language=_opt(_str("the spoken language, when the provider takes one")),
@@ -1093,6 +1116,43 @@ def _h_video_frame(server: "Server", args: dict) -> dict:
     from depthdriver.video_ingest import frame_at as video_frame_at
 
     return video_frame_at(server.backend.store.game, args["id"], args["at"])
+
+
+def _h_audio_sources(server: "Server", args: dict) -> dict:
+    from depthdriver.audio_ingest import list_audios
+
+    rows = list_audios(server.backend.store.game)
+    page, total, limit, offset = _page(rows, args)
+    return {"audios": page, "total": total, "limit": limit, "offset": offset}
+
+
+def _h_audio_source(server: "Server", args: dict) -> dict:
+    from depthdriver.audio_ingest import load_audio
+
+    return load_audio(server.backend.store.game, args["id"])
+
+
+def _h_audio_span(server: "Server", args: dict) -> dict:
+    from depthdriver.audio_ingest import span_at as audio_span_at
+
+    return audio_span_at(server.backend.store.game, args["id"], args["at"],
+                         args.get("end"))
+
+
+def _h_audio_ingest(server: "Server", args: dict) -> dict:
+    server._need_write()
+    from depthdriver.audio_ingest import ingest_audio
+    rec = ingest_audio(server.backend.store.game, args.get("file"),
+                       name=args.get("name"), audio_id=args.get("id"),
+                       url=args.get("url") or "", post_id=args.get("post_id") or "",
+                       date=args.get("date") or "",
+                       subject=args.get("subject"),
+                       kind=args.get("kind") or "other",
+                       from_video=args.get("from_video"),
+                       by=args.get("by") or server.by)
+    return {"id": rec["id"], "name": rec["name"], "sec": rec["audio"]["sec"],
+            "audio": rec["audio"], "measures": rec["measures"],
+            "provenance": rec["provenance"]}
 
 
 def _h_video_ingest(server: "Server", args: dict) -> dict:
