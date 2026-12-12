@@ -132,6 +132,8 @@ carry the argument and return detail; this table is the complete name list.
 | `refs_fill_reject` | Reject one waiting generated fill, with the reason in the user's words: the reason is kept on the slot, the picture stays in the subject's refs folder as the attempt record and never joins the pool, and the slot is filled again only when a later fill run names it. Needs --write. |
 | `export_data` | Regenerate the game's data export (subjects, facets, links and pair records) in the export folder. Needs --write. |
 | `export_dataset` | Build a LoRA training dataset from the game's approved pictures only: matte squares at native buckets, a caption per picture from its subject's record, and a manifest of what went in and what was left out and why. Needs --write. |
+| `export_subject` | Export ONE subject as a portable bundle folder, for import into another project with import_subject: the whole record verbatim (facets whole), every file in the subject's own folder, and the provenance (source project, game, subject, export stamp) in the bundle's envelope. The report names any pool file named but not on disk. Needs --write. Not for the whole game's data export, use export_data. |
+| `import_subject` | Import a subject bundle (from export_subject) into this game: the subject lands whole with its files; a link or pair record whose other end this game holds connects, one whose other end is absent is named in the report and flagged on the record, never invented; an id that already stands, or a file standing with different bytes, refuses the import and nothing is written. Needs --write. Not for creating a subject from scratch, use create. |
 | `catalog_actions` | The actions a step can offer: id, label, what it does, wired or not. Not for saved workflows, use catalog_workflows. |
 | `catalog_workflows` | The ComfyUI workflows in the catalog: id, label, kind, whether the workflow file is saved, fit for this machine. File presence only — marks are in status, run proof is in smoke_coverage. Not for step actions, use catalog_actions. |
 | `catalog_types` | The game's subject types: id, label, steps and facets. |
@@ -390,7 +392,7 @@ its remedy (issue #1116). It only looks, so it runs read-only.
 
 **Read-only (default) vs `--write`.** Without `--write`, the server refuses before anything runs, in plain
 words — for example "read-only: start `dd mcp --write` to change anything" — and nothing is written. The
-writes are: `create`, `set`, `set_many`, `link`, `upload_lore`, `export_data`, `export_dataset`, `apply_scenario`, `set_pack`,
+writes are: `create`, `set`, `set_many`, `link`, `upload_lore`, `export_data`, `export_dataset`, `export_subject`, `import_subject`, `apply_scenario`, `set_pack`,
 `mark`, `mark_note_delete`, `feedback_report`, `feedback_seen`, `job_start`, `job_cancel`, and
 every picture tool that writes a file. These tools only look, so they run read-only: `check`, `bricks`, `job`,
 `jobs`, `server_info`, `info`, `probe`,
