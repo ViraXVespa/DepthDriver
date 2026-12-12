@@ -12,8 +12,23 @@ from depthdriver.config.find import GameNotFound, find_game
 from depthdriver.config.load import load_game
 from depthdriver.mcp.server import serve
 from depthdriver.studio.backend import Backend
-from depthdriver.studio.server import simulate_on
-from depthdriver.studio.sim import SimBackend
+
+# The environment keys studio.server's simulate_on reads. They are
+# named here only as the gate for the lazy import below: when neither
+# the flag nor any key is set, a plain spawn never imports the studio
+# server stack at all (issue #1214). simulate_on itself still decides.
+_SIMULATE_ENVS = ("DD_SIMULATE", "WDB_PIPELINE_SIMULATE")
+
+
+def _simulate(args) -> bool:
+    import os
+
+    if not (args.simulate
+            or any(str(os.environ.get(k, "")).strip() for k in _SIMULATE_ENVS)):
+        return False
+    from depthdriver.studio.server import simulate_on
+
+    return bool(args.simulate or simulate_on())
 
 
 def cmd_mcp(args) -> int:
@@ -23,7 +38,12 @@ def cmd_mcp(args) -> int:
         print(f"{NAME}: {exc}", file=sys.stderr)
         return 1
     game = load_game(root)
-    backend = SimBackend(game) if (args.simulate or simulate_on()) else Backend(game)
+    if _simulate(args):
+        from depthdriver.studio.sim import SimBackend
+
+        backend = SimBackend(game)
+    else:
+        backend = Backend(game)
     return serve(backend, write=args.write, by=args.by)
 
 

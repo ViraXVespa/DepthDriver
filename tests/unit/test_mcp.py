@@ -1191,6 +1191,54 @@ class ServerSubstrate(unittest.TestCase):
         self.assertIsNone(got["current"])
         self.assertIn("cannot compare the checkout with origin", got["words"])
 
+    def test_the_first_reply_does_not_wait_for_the_state_probe(self):
+        # Issue #1214: the announcement's checkout-state probe runs on
+        # its own thread; a caller gets its first answer while the
+        # probe is still running, and the line still lands before
+        # serve() returns.
+        import threading as _threading
+
+        gate = _threading.Event()
+        out = io.StringIO()
+        err = io.StringIO()
+        req = {"jsonrpc": "2.0", "id": 1, "method": "ping"}
+        done = []
+
+        def state():
+            gate.wait(30)
+            return self._state(behind=5)
+
+        def run():
+            done.append(serve(self.backend, inp=io.StringIO(json.dumps(req) + "\n"),
+                              out=out, err=err, stamp=lambda: "c" * 40,
+                              state=state))
+
+        worker = _threading.Thread(target=run)
+        worker.start()
+        try:
+            for _ in range(300):
+                if out.getvalue():
+                    break
+                _threading.Event().wait(0.01)
+            self.assertIn('"id": 1', out.getvalue())
+            self.assertEqual(done, [])  # serve() still waits on the probe
+        finally:
+            gate.set()
+            worker.join(30)
+        self.assertEqual(done, [0])
+        self.assertIn("5 behind origin/main", err.getvalue())
+
+    def test_the_job_api_is_built_on_first_use_with_the_loaded_stamp(self):
+        # Issue #1214: Server construction does not build the studio
+        # Api; the first job call builds it, stamped with the stamp
+        # the server itself loaded under — one probe, not two.
+        server = Server(self.backend, stamp=lambda: "d" * 40,
+                        state=lambda: self._state())
+        self.assertIsNone(server._api)
+        api = server.api
+        self.assertIs(api, server.api)
+        self.assertEqual(api.substrate.checkout, "d" * 40)
+
     def test_serve_announces_a_lagging_checkout_on_stderr(self):
         err = io.StringIO()
         out = io.StringIO()
