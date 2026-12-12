@@ -27,7 +27,8 @@ from depthdriver.data import (LORE_EXTS, SOURCES, add_link, add_pair_record, add
                               families_with_origin, find,
                               find_links, find_pair_records, get, graph, ingest_cell_catalog,
                               lift_facet_refs,
-                              linked_flags, place_ref, read_cell_catalog, ref_tree,
+                              linked_flags, place_ref, read_cell_catalog,
+                              ref_drift, ref_tree,
                               reject_fill, remove_family,
                               remove_pair_record, remove_ref, remove_ref_rule,
                               remove_signature, rule_feed,
@@ -550,6 +551,41 @@ def cmd_refs(args) -> int:
     else:
         _show_tree(tree)
     return 0
+
+
+def _show_drift(report: dict) -> None:
+    """The drift report in words: the basis, then each picture's
+    departures (or its clean read), with the unmeasured classes."""
+    print(f"{report['subject']}: measured against {report['anchor_basis']}")
+    for row in report["rows"]:
+        tag = " (locked reference)" if row["anchor"] else ""
+        if row["drift"]:
+            print(f"  {row['name']}{tag}: DRIFTED")
+            for word in row["departures"]:
+                print(f"    - {word}")
+            for path in row["evidence"]:
+                print(f"    evidence: {path}")
+        else:
+            print(f"  {row['name']}{tag}: holds")
+        for note in row["unmeasured"]:
+            print(f"    (not measured: {note})")
+    print(report["message"])
+
+
+def cmd_refs_drift(args) -> int:
+    try:
+        type_id, subject_id = _split(args.subject)
+        report = ref_drift(_store(args), type_id, subject_id,
+                           candidates=args.candidate or (),
+                           out_dir=args.out)
+    except ValueError as exc:
+        print(f"{NAME}: {exc}")
+        return 2
+    if args.json:
+        print(json.dumps(report, indent=1))
+    else:
+        _show_drift(report)
+    return 1 if report["fail"] else 0
 
 
 def cmd_refs_add(args) -> int:
@@ -1633,6 +1669,15 @@ def add_parser(sub) -> None:
     r.add_argument("--game", default=argparse.SUPPRESS)
     r.add_argument("--json", action="store_true", help="print the whole tree")
     r.set_defaults(fn=cmd_refs)
+    rd = d.add_parser("refs-drift", help="measure a subject's reference pool — and any candidate pictures — against its locked references (the sample source and the identity family): palette, style register and face identity, with the departures named and the evidence shown; exits 1 when a picture has drifted")
+    rd.add_argument("subject", help="the subject, as type/id")
+    rd.add_argument("--candidate", action="append", metavar="FILE",
+                    help="a picture not in the pool to measure against the locked references (repeatable)")
+    rd.add_argument("--out", metavar="DIR",
+                    help="write a drift heatmap for each drifting picture into this folder")
+    rd.add_argument("--game", default=argparse.SUPPRESS)
+    rd.add_argument("--json", action="store_true", help="print the whole report")
+    rd.set_defaults(fn=cmd_refs_drift)
     ra = d.add_parser("refs-add", help="add a picture to a subject's reference pool (copied into the subject's pool folder unless it already lives in the subject folder)")
     ra.add_argument("subject", help="the subject, as type/id")
     ra.add_argument("file", help="the picture's path on this machine")
