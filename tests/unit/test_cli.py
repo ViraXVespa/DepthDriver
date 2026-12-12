@@ -110,6 +110,22 @@ class Cli(unittest.TestCase):
         self.assertIn("[me] name", out)
         self.assertEqual(code, 1)  # no host file, no ComfyUI
 
+    def test_doctor_machine_half_needs_no_game(self):
+        # The machine half stands alone: setup's finishing check calls
+        # it on a fresh machine, before any game exists (issue #1361).
+        # Machine lines only, no game section, and its fixes carry the
+        # exit code.
+        from depthdriver.cli.main import doctor_machine
+        env = {"DD_HOST_FILE": "/nonexistent/none.toml", "DD_COMFY_URL": "http://127.0.0.1:9"}
+        out = io.StringIO()
+        with mock.patch.dict("os.environ", env):
+            with redirect_stdout(out):
+                code = doctor_machine()
+        text = out.getvalue()
+        self.assertIn("This machine", text)
+        self.assertNotIn("This game", text)
+        self.assertEqual(code, 1)  # no host file, no ComfyUI
+
     def test_doctor_mentions_a_set_name(self):
         with tempfile.TemporaryDirectory() as tmp, mock.patch.dict("os.environ", {
             "DD_HOST_FILE": str(Path(tmp) / "host.toml"), "DD_COMFY_URL": "http://127.0.0.1:9",
