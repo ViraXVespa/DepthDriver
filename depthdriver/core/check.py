@@ -2,7 +2,8 @@
 
 `run_check` is the whole composition `dd check` prints: the game's own
 problems, the catalogs validated, the recipe ops, the relations file, the
-streams file, the subject records (their chain edits swept, authored
+streams file, the subject records (each validated against the
+published subject schema, their chain edits swept, authored
 dialog decisions, their named subject references, mirrored links,
 stored links swept against the relation declarations and the data
 export) and the marks file.
@@ -68,6 +69,30 @@ def subject_chain_problems(store: Store) -> list[str]:
             continue
         for p in chain.validate_subject_chain(store.game, doc["type"], edits):
             out.append(f"{doc['type']}/{doc['id']}: {p}")
+    return out
+
+
+def subject_schema_problems(store: Store) -> list[str]:
+    """Every subject record against the published subject schema
+    (schemas/subject.schema.json). `Store.validate()` is the write path's
+    law and it is game-aware — it knows the game's types, facets and
+    steps — but the published schema is the shape exports and external
+    consumers trust, and until this sweep nothing validated a record
+    against it: the two could drift apart silently (#927). Records are
+    read as written, so a record that breaks the published shape is
+    named here even though it loads. The schema is the structural
+    floor, not the whole law: a blank name, an empty link rel or an
+    undeclared type stays `Store.validate()`'s to refuse, and this
+    sweep does not repeat those."""
+    out: list[str] = []
+    for entry in store.list_subjects():
+        try:
+            doc = store.load_raw(entry["id"])
+        except (ValueError, OSError):
+            continue
+        where = f"{doc.get('type') or entry.get('type')}/{doc.get('id') or entry['id']}"
+        for p in validate(doc, "subject", where):
+            out.append(p)
     return out
 
 
@@ -163,6 +188,8 @@ def run_check(game, how: str = "") -> dict:
         for p in image_field_problems(store):
             problem(p)
         for p in subject_chain_problems(store):
+            problem(p)
+        for p in subject_schema_problems(store):
             problem(p)
         for pair in find_mirrored_links(store):
             problem(f"{pair['drop']} holds a mirrored copy of the {pair['rel']} link "
