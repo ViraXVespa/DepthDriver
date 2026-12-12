@@ -122,6 +122,9 @@ class Status:
             row.update({"state": state, "at": stamp})
             if by:
                 row["by"] = by
+            else:
+                # A re-mark with no name is not the previous author's claim.
+                row.pop("by", None)
         if text:
             entry = {"at": stamp, "text": text}
             if by:

@@ -3,6 +3,7 @@ files, and the host-file writer. Everything is faked — no GPU, no network,
 no real downloads (the fake fetch writes sparse files of the recorded size).
 """
 import io
+import os
 import tempfile
 import unittest
 from contextlib import redirect_stdout
@@ -189,19 +190,28 @@ class SetupCli(unittest.TestCase):
             with open(p, "wb") as fh:
                 fh.truncate(1)
         host = root / "host.toml"
-        host.write_text(f'[comfy]\nroot = "{root}"\n' if comfy_root else "", encoding="utf-8")
+        # as_posix: a Windows temp path's backslashes are not legal TOML.
+        host.write_text(f'[comfy]\nroot = "{root.as_posix()}"\n' if comfy_root else "", encoding="utf-8")
         out = io.StringIO()
         fetches = []
         def fetch(source, dest, token=None):
             fetches.append(dest.name)
             return _fake_fetch(source, dest, token)
-        with mock.patch.dict("os.environ", {"DD_HOST_FILE": str(host)}), \
-             mock.patch.object(core, "poll_gpu", return_value={"name": "Fake", "vram_mib": int(gpu_gb * 1024), "vram_gb": float(gpu_gb)}), \
-             mock.patch.object(core, "fetch", side_effect=fetch), \
-             mock.patch.object(core, "comfy_up", return_value=True), \
-             mock.patch("builtins.input", side_effect=list(answers)) as ask:
-            with redirect_stdout(out):
-                code = main(["setup", *argv])
+        # Setup runs the doctor when find_game can see a game. The suite's
+        # cwd is not part of this test; run from the temp dir, which has
+        # no depthdriver.toml, so the exit code is the download's own.
+        old = os.getcwd()
+        os.chdir(root)
+        try:
+            with mock.patch.dict("os.environ", {"DD_HOST_FILE": str(host), "DD_GAME": ""}), \
+                 mock.patch.object(core, "poll_gpu", return_value={"name": "Fake", "vram_mib": int(gpu_gb * 1024), "vram_gb": float(gpu_gb)}), \
+                 mock.patch.object(core, "fetch", side_effect=fetch), \
+                 mock.patch.object(core, "comfy_up", return_value=True), \
+                 mock.patch("builtins.input", side_effect=list(answers)) as ask:
+                with redirect_stdout(out):
+                    code = main(["setup", *argv])
+        finally:
+            os.chdir(old)
         return code, out.getvalue(), host, fetches
 
     def test_16gb_auto_flow_downloads_everything(self):

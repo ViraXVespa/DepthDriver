@@ -64,6 +64,11 @@ class ChangeRecord(unittest.TestCase):
         self.assertIn("note added on workflows/qwen-int8", marks[0]["lines"])
         self.assertIn("workflows/qwen-int8 marked working (was broken)", marks[1]["lines"])
         self.assertEqual(marks[0]["by"], "Vira")
+        status.mark("workflows", "zimage-turbo", state="working", by="Vira")
+        status.mark("workflows", "zimage-turbo", state="broken")
+        unnamed = [c for c in self.store.changes() if c["type"] == "marks"][-1]
+        self.assertIn("zimage-turbo marked broken", unnamed["lines"][0])
+        self.assertIsNone(unnamed["by"])
 
     def test_the_files_store_refuses_a_change_record(self):
         root = game_with("files")
