@@ -16322,6 +16322,404 @@
         "vl_flagged": 0
       }
     ],
+    "owed_next": [
+      {
+        "case": "action:animate",
+        "label": "Make the animation (studio action)"
+      },
+      {
+        "case": "action:cutout",
+        "label": "Cut into a 2D rig (studio action)"
+      },
+      {
+        "case": "action:export",
+        "label": "Send to the game (studio action)"
+      },
+      {
+        "case": "action:frame",
+        "label": "Center and trim a picture (studio action)"
+      },
+      {
+        "case": "action:ingest",
+        "label": "Bring in outside art (studio action)"
+      },
+      {
+        "case": "action:keyframes",
+        "label": "Make reference frames (studio action)"
+      },
+      {
+        "case": "action:lone-cleanup",
+        "label": "Clean lone pixels (studio action)"
+      },
+      {
+        "case": "action:majority-vote",
+        "label": "Downscale by majority vote (studio action)"
+      },
+      {
+        "case": "action:material-maps",
+        "label": "Make material maps (studio action)"
+      },
+      {
+        "case": "action:mesh",
+        "label": "Check the 3D model (studio action)"
+      },
+      {
+        "case": "action:normal-map",
+        "label": "Make a normal map (studio action)"
+      },
+      {
+        "case": "action:outline",
+        "label": "Add a derived outline (studio action)"
+      },
+      {
+        "case": "action:overlay",
+        "label": "Make the worn pictures (studio action)"
+      },
+      {
+        "case": "action:palette-snap",
+        "label": "Snap to a palette (studio action)"
+      },
+      {
+        "case": "action:pixel",
+        "label": "Turn into pixel art (studio action)"
+      },
+      {
+        "case": "action:preview",
+        "label": "Preview in the game (studio action)"
+      },
+      {
+        "case": "action:proportion",
+        "label": "Measure proportions (studio action)"
+      },
+      {
+        "case": "action:rig",
+        "label": "Rig the 3D body (studio action)"
+      },
+      {
+        "case": "action:rig@character/animation",
+        "label": "Rig the 3D body (studio action, character / animation)"
+      },
+      {
+        "case": "action:shade-steps",
+        "label": "Shade steps (studio action)"
+      },
+      {
+        "case": "action:sheet",
+        "label": "Pack the frames for the game (studio action)"
+      },
+      {
+        "case": "action:unfake",
+        "label": "Recover the real pixel grid (studio action)"
+      },
+      {
+        "case": "op:layout-rules@layout-cleanup",
+        "label": "Clean up a tile layout (layout brick, via the layout-rules op)"
+      },
+      {
+        "case": "op:layout-rules@layout-connect",
+        "label": "Connect a tile layout (layout brick, via the layout-rules op)"
+      },
+      {
+        "case": "op:layout-rules@layout-grow",
+        "label": "Grow a tile layout (layout brick, via the layout-rules op)"
+      },
+      {
+        "case": "op:layout-rules@layout-retract",
+        "label": "Retract dead ends (layout brick, via the layout-rules op)"
+      },
+      {
+        "case": "op:layout-rules@layout-smooth",
+        "label": "Smooth a tile layout (layout brick, via the layout-rules op)"
+      },
+      {
+        "case": "op:layout-rules@layout-sprinkle",
+        "label": "Sprinkle a tile layout (layout brick, via the layout-rules op)"
+      },
+      {
+        "case": "op:marching-squares",
+        "label": "Dress a region map into tiles (op)"
+      },
+      {
+        "case": "workflow:direct3d-v3-1536",
+        "label": "Refine a 3D model from a picture (Direct3D-V3)"
+      },
+      {
+        "case": "action:variant",
+        "label": "Make a variant (studio action)"
+      },
+      {
+        "case": "action:generate",
+        "label": "Make pictures (studio action)"
+      },
+      {
+        "case": "action:generate@biome/art",
+        "label": "Make pictures (studio action, biome / art)"
+      },
+      {
+        "case": "action:generate@building/views",
+        "label": "Make pictures (studio action, building / views)"
+      },
+      {
+        "case": "action:generate@customization/piece",
+        "label": "Make pictures (studio action, customization / piece)"
+      },
+      {
+        "case": "action:generate@decoration/art",
+        "label": "Make pictures (studio action, decoration / art)"
+      },
+      {
+        "case": "action:generate@projectile/art",
+        "label": "Make pictures (studio action, projectile / art)"
+      },
+      {
+        "case": "action:generate@resource/art",
+        "label": "Make pictures (studio action, resource / art)"
+      },
+      {
+        "case": "action:generate@story-scene/panels",
+        "label": "Make pictures (studio action, story-scene / panels)"
+      },
+      {
+        "case": "action:generate@ui/art",
+        "label": "Make pictures (studio action, ui / art)"
+      },
+      {
+        "case": "action:icon",
+        "label": "Make the inventory icon (studio action)"
+      },
+      {
+        "case": "action:smooth",
+        "label": "Make the four body pictures (studio action)"
+      },
+      {
+        "case": "action:smooth@boss/model",
+        "label": "Make the four body pictures (studio action, boss / model)"
+      },
+      {
+        "case": "action:smooth@enemy/model",
+        "label": "Make the four body pictures (studio action, enemy / model)"
+      },
+      {
+        "case": "action:smooth@npc/body",
+        "label": "Make the four body pictures (studio action, npc / body)"
+      },
+      {
+        "case": "action:smooth@sub-boss/model",
+        "label": "Make the four body pictures (studio action, sub-boss / model)"
+      },
+      {
+        "case": "action:sound",
+        "label": "Make a sound (studio action)"
+      },
+      {
+        "case": "action:edit",
+        "label": "Change something (studio action)"
+      },
+      {
+        "case": "action:edit@character/model",
+        "label": "Change something (studio action, character / model)"
+      },
+      {
+        "case": "action:body",
+        "label": "Build the 3D body (studio action)"
+      },
+      {
+        "case": "action:body@boss/model",
+        "label": "Build the 3D body (studio action, boss / model)"
+      },
+      {
+        "case": "action:body@character/model",
+        "label": "Build the 3D body (studio action, character / model)"
+      },
+      {
+        "case": "action:body@enemy/model",
+        "label": "Build the 3D body (studio action, enemy / model)"
+      },
+      {
+        "case": "action:body@npc/body",
+        "label": "Build the 3D body (studio action, npc / body)"
+      },
+      {
+        "case": "action:body@sub-boss/model",
+        "label": "Build the 3D body (studio action, sub-boss / model)"
+      },
+      {
+        "case": "workflow:ace-step-1.5-turbo",
+        "label": "Music and ambience (ACE-Step 1.5 Turbo)"
+      },
+      {
+        "case": "workflow:klein-base-4b",
+        "label": "Picture from a description (Flux 2 Klein)"
+      },
+      {
+        "case": "workflow:klein-base-4b-edit",
+        "label": "Change a picture (Flux 2 Klein)"
+      },
+      {
+        "case": "workflow:flux3-klein",
+        "label": "Picture from a description (Flux 3 Klein)"
+      },
+      {
+        "case": "workflow:flux3-klein-edit",
+        "label": "Change a picture (Flux 3 Klein)"
+      },
+      {
+        "case": "workflow:hi3d-int8",
+        "label": "Refine a 3D model from a picture (Hi3D)"
+      },
+      {
+        "case": "workflow:hunyuan-2.0-mv-turbo",
+        "label": "Faster 3D model from four pictures (Hunyuan3D 2.0 turbo)"
+      },
+      {
+        "case": "workflow:hunyuan-2.0-mv",
+        "label": "3D model from four pictures (Hunyuan3D 2.0)"
+      },
+      {
+        "case": "workflow:hunyuan-2.1",
+        "label": "3D model from a front picture (Hunyuan3D 2.1)"
+      },
+      {
+        "case": "workflow:krea2-turbo-edit",
+        "label": "Change a picture (Krea 2 Turbo)"
+      },
+      {
+        "case": "workflow:krea2-turbo",
+        "label": "Picture from a description (Krea 2 Turbo)"
+      },
+      {
+        "case": "workflow:pixal3d-mv",
+        "label": "3D model from four pictures (Pixal3D)"
+      },
+      {
+        "case": "action:correct",
+        "label": "Correct (studio action)"
+      },
+      {
+        "case": "action:reference",
+        "label": "Read the reference picture (studio action)"
+      },
+      {
+        "case": "action:review",
+        "label": "Check a picture (studio action)"
+      },
+      {
+        "case": "action:tune",
+        "label": "Auto-tune a picture (studio action)"
+      },
+      {
+        "case": "workflow:qwen3-vl-int8",
+        "label": "Check a picture (Qwen3-VL)"
+      },
+      {
+        "case": "workflow:qwen-bf16",
+        "label": "Picture from a description (Qwen Image, full size)"
+      },
+      {
+        "case": "workflow:qwen-bf16-edit",
+        "label": "Change a picture (Qwen Image, full size)"
+      },
+      {
+        "case": "action:tile",
+        "label": "Make a seamless tile (studio action)"
+      },
+      {
+        "case": "action:wang",
+        "label": "Make Wang tileset (studio action)"
+      },
+      {
+        "case": "workflow:proportion-fix",
+        "label": "Fix proportions with a masked change"
+      },
+      {
+        "case": "workflow:qwen-int8",
+        "label": "Picture from a description (Qwen Image)"
+      },
+      {
+        "case": "workflow:qwen-int8-edit",
+        "label": "Change a picture (Qwen Image)"
+      },
+      {
+        "case": "workflow:tile-seamless",
+        "label": "Seamless tile"
+      },
+      {
+        "case": "workflow:wang-masked-edit",
+        "label": "One Wang tile from two seamless materials and a mask"
+      },
+      {
+        "case": "workflow:sam3-segment",
+        "label": "Find a named part (SAM 3)"
+      },
+      {
+        "case": "workflow:scunet-denoise",
+        "label": "Clean noise and grain from a picture (SCUNet)"
+      },
+      {
+        "case": "workflow:sd3",
+        "label": "Picture from a description (Stable Diffusion 3.5)"
+      },
+      {
+        "case": "workflow:sd3-edit",
+        "label": "Change a picture (Stable Diffusion 3.5)"
+      },
+      {
+        "case": "workflow:sdxl",
+        "label": "Picture from a description (Stable Diffusion XL)"
+      },
+      {
+        "case": "workflow:sdxl-edit",
+        "label": "Change a picture (Stable Diffusion XL)"
+      },
+      {
+        "case": "workflow:sdxl-turbo",
+        "label": "Picture from a description (Stable Diffusion XL Turbo)"
+      },
+      {
+        "case": "workflow:stable-audio-3",
+        "label": "Sound effect (Stable Audio)"
+      },
+      {
+        "case": "workflow:sd15",
+        "label": "Picture from a description (Stable Diffusion 1.5)"
+      },
+      {
+        "case": "workflow:sd15-edit",
+        "label": "Change a picture (Stable Diffusion 1.5)"
+      },
+      {
+        "case": "action:i2v",
+        "label": "Prepare a video seed (studio action)"
+      },
+      {
+        "case": "workflow:wan2.2-ti2v-5b",
+        "label": "Short video from a picture (Wan 2.2 5B)"
+      },
+      {
+        "case": "action:flatanim",
+        "label": "Make flat frames (studio action)"
+      },
+      {
+        "case": "action:guide-redraw",
+        "label": "Redraw over a guide render (studio action)"
+      },
+      {
+        "case": "workflow:frames-2d",
+        "label": "Frames for a flat effect or object"
+      },
+      {
+        "case": "workflow:guide-redraw",
+        "label": "Redraw a frame over its guide render"
+      },
+      {
+        "case": "workflow:zimage-turbo",
+        "label": "Picture from a description (Z-Image Turbo)"
+      },
+      {
+        "case": "workflow:zimage-turbo-edit",
+        "label": "Change a picture (Z-Image Turbo)"
+      }
+    ],
     "reviewers": [],
     "reviews": {
       "awaiting": 0,

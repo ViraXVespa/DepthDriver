@@ -5761,6 +5761,29 @@ class SmokePage(unittest.TestCase):
             self.assertIn("state", row)
             self.assertFalse(row["expects_inputs"])
 
+    def test_owed_next_is_the_watchers_run_order(self):
+        """Issue #861: the page cannot sort owed cases the way the
+        watcher runs them — a row does not carry the case's model
+        footprint — so the payload carries that order, from the same
+        selection and schedule the watch uses. A case with a current
+        pass is not in it."""
+        from depthdriver.smoke import cli as smoke_cli
+        from depthdriver.smoke import coverage as coverage_mod
+        from depthdriver.smoke import ledger as ledger_mod
+        from depthdriver.smoke import schedule as schedule_mod
+
+        status, data = self.api.handle("GET", "/api/studio/smoke", {})
+        self.assertEqual(status, 200)
+        cases = self.api.b._smoke_cases()
+        doc = ledger_mod.load(self.ledger_file)
+        picked = [c for c in (smoke_cli.select(cases, doc) or []) if not c.skip]
+        states = {c.id: coverage_mod.case_state(c, doc) for c in picked}
+        ordered = schedule_mod.schedule(picked, states=states)
+        self.assertEqual([(item["case"], item["label"]) for item in data["owed_next"]],
+                         [(c.id, c.label) for c in ordered])
+        self.assertNotIn(self.CASE, [item["case"] for item in data["owed_next"]])
+        self.assertTrue(data["owed_next"])
+
     def test_payload_carries_picture_brightness(self):
         """Issue #1055: every kept picture the payload serves carries its
         measured mean brightness (picture_stats' brightness_mean) — the

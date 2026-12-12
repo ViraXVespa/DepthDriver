@@ -1069,7 +1069,25 @@ class Backend:
                 "workflows": rows(cov["workflows"]), "actions": rows(cov["actions"]),
                 "territory": rows(cov["territory"]), "ops": rows(cov["ops"]),
                 "models": cov["models"], "cases": cov["cases"],
-                "skip_reasons": {c.id: c.skip for c in cases if c.skip}}
+                "skip_reasons": {c.id: c.skip for c in cases if c.skip},
+                # The watcher's run order (issue #861). A row does not
+                # carry the case's model footprint, so the page cannot
+                # sort owed cases the way the watcher runs them.
+                "owed_next": self._owed_next(doc, cases)}
+
+    def _owed_next(self, doc: dict, cases: list) -> list[dict]:
+        """The cases a smoke watch will run, in the order it will run
+        them. The same selection and schedule as the watch's own
+        owed_cases, minus the set-asides a live watch keeps only in
+        memory: the page cannot see those, and it does not pretend to."""
+        from depthdriver.smoke import cli as smoke_cli
+        from depthdriver.smoke import coverage as smoke_coverage
+        from depthdriver.smoke import schedule as smoke_schedule
+
+        picked = [c for c in (smoke_cli.select(cases, doc) or []) if not c.skip]
+        states = {c.id: smoke_coverage.case_state(c, doc) for c in picked}
+        ordered = smoke_schedule.schedule(picked, states=states)
+        return [{"case": c.id, "label": c.label} for c in ordered]
 
     def _smoke_entry(self, entry: dict | None) -> dict | None:
         if not entry:
