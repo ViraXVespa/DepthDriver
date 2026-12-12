@@ -1558,6 +1558,59 @@ class VerdictTests(unittest.TestCase):
         self.assertEqual(got["verdict"], "fail")
         self.assertTrue(any("full set" in p for p in got["problems"]), got["problems"])
 
+    def test_material_preview_legibility_verdicts(self):
+        """Issue #1235: the lit preview is the surface the set is approved
+        from, so each panel's figure must read above its own ground. The
+        renderer's own preview passes with per-panel readings recorded;
+        the same preview with the fill and low panels' figures sunk to
+        the backdrop fails naming those lights — even though the strip
+        as a whole still varies plenty, which is all the old whole-strip
+        read ever measured."""
+        import numpy as np
+
+        from depthdriver.imaging import material
+
+        w = h = 64
+        before_im = Image.new("RGBA", (w, h), (0, 0, 0, 0))
+        draw = ImageDraw.Draw(before_im)
+        draw.ellipse([12, 8, 52, 56], fill=(140, 90, 60, 255))
+        draw.ellipse([20, 15, 38, 38], fill=(180, 130, 85, 255))
+        draw.ellipse([38, 33, 50, 52], fill=(90, 60, 40, 255))
+        before = self.dir / "before.png"
+        before_im.save(before)
+        maps = {}
+        for role, im in material.material_maps(before_im).items():
+            path = self.dir / f"{role}.png"
+            im.save(path)
+            maps[role] = path
+        lit = material.lit_preview(before_im)
+        lit_path = self.dir / "lit.png"
+        lit.save(lit_path)
+        maps["lit"] = lit_path
+        order = ["height", "roughness", "emissive", "lit"]
+        got = verdicts.judge_material(before, [maps[r] for r in order], order)
+        self.assertEqual(got["verdict"], "pass", got)
+        self.assertIn("preview_panel_2_figure", got["measurements"])
+
+        arr = np.asarray(lit).astype(np.int64)
+        figure = np.asarray(before_im)[..., 3] >= 128
+        for i in (1, 2):
+            x0 = i * (w + material.PREVIEW_GAP)
+            panel = arr[:, x0:x0 + w]
+            panel[figure] = material.PREVIEW_BACKDROP
+            arr[:, x0:x0 + w] = panel
+        dark = self.dir / "lit-dark.png"
+        Image.fromarray(arr.astype(np.uint8), "RGB").save(dark)
+        maps["lit"] = dark
+        got = verdicts.judge_material(before, [maps[r] for r in order], order)
+        self.assertEqual(got["verdict"], "fail")
+        self.assertTrue(any("cool fill" in p and "illegible" in p
+                            for p in got["problems"]), got["problems"])
+        self.assertTrue(any("low light" in p and "illegible" in p
+                            for p in got["problems"]), got["problems"])
+        self.assertFalse(any("warm key" in p for p in got["problems"]),
+                         got["problems"])
+
     def test_mesh_verdicts(self):
         made = fixtures.build(self.dir / "fx")
         got = verdicts.judge_mesh(made["mesh"])
