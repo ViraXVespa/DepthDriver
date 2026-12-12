@@ -60,26 +60,6 @@ def peering(kind: str, mask: int) -> list[tuple[str, int]]:
     return []
 
 
-def neighbour_mask(kind: str, grid: list[list[bool]], x: int, y: int) -> int:
-    """The tile a map cell needs. Corner kinds read a (h+1)x(w+1) corner grid; side kinds read the cell grid."""
-    if kind == "wang-corner-16":
-        return (1 if grid[y][x] else 0) | (2 if grid[y][x + 1] else 0) | (4 if grid[y + 1][x + 1] else 0) | (8 if grid[y + 1][x] else 0)
-    if kind == "seamless":
-        return 0
-    h, w = len(grid), len(grid[0])
-    here = grid[y][x]
-    n = y > 0 and grid[y - 1][x]
-    e = x < w - 1 and grid[y][x + 1]
-    s = y < h - 1 and grid[y + 1][x]
-    wst = x > 0 and grid[y][x - 1]
-    mask = 0
-    if here:
-        mask |= (1 if n else 0) | (2 if e else 0) | (4 if s else 0) | (8 if wst else 0)
-        if kind == "blob-47":
-            mask |= (16 if n and e else 0) | (32 if s and e else 0) | (64 if s and wst else 0) | (128 if n and wst else 0)
-    return mask
-
-
 def pack(kind: str, tiles: dict[int, Image.Image]) -> Image.Image:
     """The atlas: one tile per mask in sheet order. Every tile must be present and the same square size."""
     order = masks(kind)
@@ -126,15 +106,20 @@ def tres(kind: str, *, texture: str, size: int, first: str, second: str,
 
 
 def write(kind: str, tiles: dict[int, Image.Image], folder: Path, name: str, *, res_folder: str,
-          first: str, second: str) -> dict:
-    """Pack and write <name>-sheet.png and <name>.tres into folder. res_folder is folder's res:// path."""
+          first: str, second: str, with_tres: bool = True) -> dict:
+    """Pack and write <name>-sheet.png into folder, and <name>.tres beside it unless
+    with_tres is false (a caller that wants the sheet alone). res_folder is folder's res:// path.
+    The returned record names the sheet always, and the tileset only when one was written."""
     sheet = pack(kind, tiles)
     folder.mkdir(parents=True, exist_ok=True)
     sheet_path = folder / f"{name}-sheet.png"
     sheet.save(sheet_path)
     size = next(iter(tiles.values())).size[0]
-    tres_path = folder / f"{name}.tres"
-    tres_path.write_text(tres(kind, texture=f"{res_folder.rstrip('/')}/{sheet_path.name}", size=size,
-                              first=first, second=second), encoding="utf-8")
-    return {"kind": kind, "size": size, "columns": LAYOUT[kind][1], "tiles": [{"index": i, "mask": m} for i, m in enumerate(masks(kind))],
-            "sheet": sheet_path.name, "tileset": tres_path.name}
+    doc = {"kind": kind, "size": size, "columns": LAYOUT[kind][1], "tiles": [{"index": i, "mask": m} for i, m in enumerate(masks(kind))],
+           "sheet": sheet_path.name}
+    if with_tres:
+        tres_path = folder / f"{name}.tres"
+        tres_path.write_text(tres(kind, texture=f"{res_folder.rstrip('/')}/{sheet_path.name}", size=size,
+                                  first=first, second=second), encoding="utf-8")
+        doc["tileset"] = tres_path.name
+    return doc
