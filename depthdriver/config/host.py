@@ -154,6 +154,50 @@ def write_template(path: Path) -> Path:
     return path
 
 
+def _trailing_comment(line: str) -> str:
+    """The comment on a line, including the spaces before its #.
+
+    A # inside quotes belongs to the value. The spaces before the mark
+    stay, so one space and two spaces are both kept."""
+    quote = ""
+    escape = False
+    for i, ch in enumerate(line):
+        if quote:
+            if quote == '"' and escape:
+                escape = False
+                continue
+            if quote == '"' and ch == "\\":
+                escape = True
+                continue
+            if ch == quote:
+                quote = ""
+            continue
+        if ch in ("'", '"'):
+            quote = ch
+            continue
+        if ch == "#":
+            j = i
+            while j > 0 and line[j - 1] == " ":
+                j -= 1
+            return line[j:]
+    return ""
+
+
+def _section_name(line: str) -> str | None:
+    """The table name when this line is a header, comments included.
+
+    `[studio]  # mine` is the studio table. A line that is not a header
+    returns None."""
+    stripped = line.strip()
+    if not stripped.startswith("["):
+        return None
+    comment = _trailing_comment(stripped)
+    head = stripped[:len(stripped) - len(comment)].strip() if comment else stripped
+    if head.startswith("[") and head.endswith("]"):
+        return head[1:-1].strip()
+    return None
+
+
 def update_host(path: Path, values: dict[tuple[str, str], object]) -> Path:
     """Set (section, key) values in the host file, keeping its comments and
     every other line. A missing file starts from the template; a missing key
@@ -177,17 +221,16 @@ def update_host(path: Path, values: dict[tuple[str, str], object]) -> Path:
                 del pending[(sec, key)]
 
     for line in lines:
-        stripped = line.strip()
-        if stripped.startswith("[") and stripped.endswith("]"):
+        name = _section_name(line)
+        if name is not None:
             flush_section()
-            section = stripped[1:-1].strip()
+            section = name
             out.append(line)
             continue
+        stripped = line.strip()
         key = stripped.split("=", 1)[0].strip() if "=" in stripped and not stripped.startswith("#") else None
         if section is not None and key and (section, key) in pending:
-            comment = ""
-            if "  #" in line:
-                comment = "  #" + line.split("  #", 1)[1]
+            comment = _trailing_comment(line)
             out.append(f"{key} = {_toml_value(pending.pop((section, key)))}{comment}")
             continue
         out.append(line)
