@@ -227,6 +227,68 @@ class Verbs(RefsBase):
         self.assertIsNone(doc["refs"]["sample"])
 
 
+class VideoPool(RefsBase):
+    """Issue #1213: pools accepted pictures only, so a subject's motion
+    references — an idle loop, a walk cycle — had no pool home: the
+    file sat loose in the subject folder, unregistered, invisible to
+    the needs map. A video now files like a picture (copied into the
+    pool folder, or named where it sits in the subject's folder),
+    carries kind: video on its entry, can be slotted and surfaces in
+    the tree — and is never fed to a run, whose references are
+    pictures: run_pool leaves it out the way it leaves out a
+    superseded picture."""
+
+    def vid(self, name: str, body: bytes = b"a video, honestly") -> Path:
+        return self.pic(name, body)
+
+    def test_a_video_files_into_the_pool_like_a_picture(self):
+        doc = add_ref(self.store, "hero", "hero", self.vid("idle.mp4"))
+        entry = doc["refs"]["pool"][-1]
+        self.assertTrue(entry["path"].endswith("pool/idle.mp4"), entry)
+        self.assertEqual(entry["kind"], "video")
+        self.assertTrue((self.game.content / entry["path"]).is_file(), entry["path"])
+
+    def test_a_video_in_the_subject_folder_is_named_where_it_sits(self):
+        from depthdriver.data import subject_folder
+        folder = subject_folder(self.store, "hero", "hero")
+        folder.mkdir(parents=True, exist_ok=True)
+        sitting = folder / "ikael-idle.mp4"
+        sitting.write_bytes(b"a video, honestly")
+        doc = add_ref(self.store, "hero", "hero", sitting)
+        entry = doc["refs"]["pool"][-1]
+        self.assertTrue(entry["path"].endswith("hero/ikael-idle.mp4"), entry)
+        self.assertNotIn("pool/", entry["path"])
+        self.assertEqual(entry["kind"], "video")
+
+    def test_a_video_can_be_slotted_and_the_tree_shows_it(self):
+        add_ref(self.store, "hero", "hero", self.vid("idle.mp4"), "identity", "front")
+        tree = ref_tree(self.store, "hero", "hero")
+        identity = next(f for f in tree["families"] if f["id"] == "identity")
+        front = next(s for s in identity["slots"] if s["id"] == "front")
+        self.assertEqual(front["state"], "filled")
+        self.assertEqual(tree["pool"][-1]["kind"], "video")
+
+    def test_a_video_is_never_fed_to_a_run(self):
+        add_ref(self.store, "hero", "hero", self.pic("sheet.png"))
+        add_ref(self.store, "hero", "hero", self.vid("idle.mp4"), "identity", "front")
+        fed = run_pool(self.store, "hero", "hero")
+        self.assertEqual([e["name"] for e in fed], ["sheet.png"])
+        self.assertEqual(identity_entries(self.store, "hero", "hero"), [])
+
+    def test_an_unnamed_video_in_the_pool_folder_is_named_by_the_sweep(self):
+        add_ref(self.store, "hero", "hero", self.pic("sheet.png"))
+        from depthdriver.data import subject_folder
+        pool_dir = subject_folder(self.store, "hero", "hero") / "pool"
+        (pool_dir / "stray.mp4").write_bytes(b"a video, honestly")
+        notes = ref_pool_notes(self.store)
+        self.assertTrue(any("stray.mp4" in p for p in notes), notes)
+
+    def test_a_file_that_is_no_reference_is_still_refused(self):
+        with self.assertRaisesRegex(ValueError, "pictures or videos"):
+            add_ref(self.store, "hero", "hero", self.pic("notes.txt"))
+
+
+
 class Tree(RefsBase):
     def test_slot_states_come_from_the_plan_and_the_pool(self):
         add_ref(self.store, "hero", "hero", self.pic("front.png"), "identity", "front")

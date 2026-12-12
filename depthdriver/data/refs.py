@@ -75,6 +75,13 @@ FAMILIES_FILE = "ref-families.yaml"
 POOL_DIR = "pool"
 FILLS_DIR = "refs"
 PIC_EXTS = {".png", ".jpg", ".jpeg", ".webp"}
+# Motion references (issue #1213): a subject's idle loops and walk
+# cycles are references too, filed in the same pool with kind: video
+# on their entries. Runs are fed pictures, so the assembly never sees
+# them (run_pool leaves them out); the pool, the tree and the sweep
+# treat them as first-class files.
+VID_EXTS = {".mp4"}
+REF_EXTS = PIC_EXTS | VID_EXTS
 SOURCES = ("provided", "generated", "kept", "external")
 FILL_STATES = ("proposed", "approved", "rejected", "failed", "unjudged")
 
@@ -589,11 +596,15 @@ def run_pool(store: Store, type_id: str, subject_id: str) -> list[dict]:
     (absolute) and whether it is there. Pool order is the record's order.
     A superseded entry is pool history (#1100): it is left out here, so no
     layer of the assembly — pick, association, Situation, default — can
-    feed a picture the subject has replaced."""
+    feed a picture the subject has replaced. A video entry (#1213) is
+    left out the same way: motion references are filed for the record
+    and the needs map, and a run's references are pictures."""
     doc = _doc(store, type_id, subject_id)
     out = []
     for entry in _refs_of(doc)["pool"]:
         if not is_current(entry):
+            continue
+        if Path(str(entry.get("path") or "")).suffix.lower() in VID_EXTS:
             continue
         path = str(entry.get("path") or "")
         file = _abs(store, path)
@@ -1413,9 +1424,10 @@ def add_ref(store: Store, type_id: str, subject_id: str, source,
             family: str | None = None, slot: str | None = None,
             source_kind: str = "provided", by: str | None = None,
             replace: bool = False, provenance: str | None = None) -> dict:
-    """Add one picture to a subject's pool, placed in a slot when named.
+    """Add one picture — or one video, a motion reference (#1213) — to a
+    subject's pool, placed in a slot when named.
 
-    `source` is a picture's path on this machine. A picture already inside
+    `source` is the file's path on this machine. A file already inside
     the subject's folder is named where it sits; any other is copied into
     the pool folder (`subjects/<type>/<id>/pool/`) — one canonical home,
     committed with the game. Adding the same picture again changes nothing
@@ -1444,8 +1456,8 @@ def add_ref(store: Store, type_id: str, subject_id: str, source,
     src = Path(source)
     if not src.is_file():
         raise ValueError(f"no picture at {source}")
-    if src.suffix.lower() not in PIC_EXTS:
-        raise ValueError("references are pictures: add a png, jpg or webp")
+    if src.suffix.lower() not in REF_EXTS:
+        raise ValueError("references are pictures or videos: add a png, jpg, webp or mp4")
     folder = subject_folder(store, type_id, subject_id)
     if folder.resolve() in src.resolve().parents or src.resolve().parent == folder.resolve():
         entry_path = _rel(store, src)
@@ -1513,6 +1525,8 @@ def add_ref(store: Store, type_id: str, subject_id: str, source,
     entry = {"path": entry_path, "source": source_kind}
     if provenance:
         entry["from"] = provenance
+    if src.suffix.lower() in VID_EXTS:
+        entry["kind"] = "video"
     if family is not None:
         entry["family"] = family
         entry["slot"] = slot
@@ -2359,7 +2373,7 @@ def ref_pool_notes(store: Store) -> list[str]:
         if not pool_dir.is_dir():
             continue
         for path in sorted(pool_dir.iterdir()):
-            if path.is_file() and path.suffix.lower() in PIC_EXTS and _rel(store, path) not in named:
+            if path.is_file() and path.suffix.lower() in REF_EXTS and _rel(store, path) not in named:
                 out.append(f"{doc['type']}/{doc['id']}: {path.name} sits in the pool folder "
                            f"but no ref names it — add it or take it out")
     return out
