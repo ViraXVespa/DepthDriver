@@ -121,6 +121,9 @@ class ReportTests(unittest.TestCase):
         self.assertIn("klein-base-4b", text)
         self.assertIn("Mark candidate: Working.", text)
 
+    def test_rows_of_no_batch_are_empty(self):
+        self.assertEqual(report_mod.rows(None), [])
+
 
 class StoreTests(unittest.TestCase):
     def test_round_trip_and_latest(self):
