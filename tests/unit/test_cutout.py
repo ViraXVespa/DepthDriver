@@ -151,6 +151,11 @@ class BuildRig(unittest.TestCase):
         self.assertEqual(len([c for c in fake.calls if c[0] == "edit"]), 3)
         self.assertEqual(report["parts"][1]["visible_px"], 23 * 51)  # torso fully visible
 
+    def test_parts_that_share_a_layer_file_are_refused(self):
+        with self.assertRaisesRegex(cutout.CutoutError, "left-arm.png"):
+            self.build(FakeRunner(), parts=["left arm", "left-arm"])
+        self.assertFalse((self.tmp / "rig").exists())
+
     def test_missing_part_is_a_plain_failure(self):
         with self.assertRaisesRegex(cutout.CutoutError, "no cape"):
             self.build(FakeRunner(empty="cape"), parts=["torso", "cape"])
