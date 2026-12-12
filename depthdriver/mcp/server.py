@@ -616,6 +616,13 @@ def _data_tools() -> list[_Tool]:
                     trigger=_opt(_str("the trigger word that begins every caption (default: <game>_style)")),
                     no_trigger=_opt(_bool("no trigger word in the captions"))),
               _h_export_dataset),
+        _Tool("export_subject", "Export ONE subject as a portable bundle folder, for import into another project with import_subject: its record and every file it holds travel together, and the provenance (source project, game, subject, export stamp) rides in the bundle's envelope. The report names any pool file named but not on disk. Needs --write. Not for the whole game's data export, use export_data.",
+              _args("type", "id", type=_str("the subject type"), id=_str("the subject id"),
+                    out=_opt(_str("the bundle folder (default: <subject>.subject in the export folder)"))),
+              _h_export_subject),
+        _Tool("import_subject", "Import a subject bundle (from export_subject) into this game: it lands with its files; a link or pair record whose other end this game holds connects, one whose other end is absent is named in the report and flagged on the record, never invented; an id that already stands, or a file standing with different bytes, refuses the import and nothing is written. Needs --write. Not for creating a subject from scratch, use create.",
+              _args("bundle", bundle=_str("the bundle folder export_subject wrote")),
+              _h_import_subject),
     ]
 
 
@@ -913,6 +920,24 @@ def _h_export_dataset(server: "Server", args: dict) -> dict:
                                 trigger=args.get("trigger"), no_trigger=bool(args.get("no_trigger")))
     return {"path": str(folder), "pictures": len(doc["entries"]), "left_out": len(doc["excluded"]),
             "trigger": doc["trigger"]}
+
+
+def _h_export_subject(server: "Server", args: dict) -> dict:
+    server._need_write()
+    from pathlib import Path
+
+    from depthdriver.data.travel import export_subject
+    _folder, report = export_subject(server.backend.store, args["type"], args["id"],
+                                     Path(args["out"]) if args.get("out") else None)
+    return report
+
+
+def _h_import_subject(server: "Server", args: dict) -> dict:
+    server._need_write()
+    from pathlib import Path
+
+    from depthdriver.data.travel import import_subject
+    return import_subject(server.backend.store, Path(args["bundle"]))
 
 
 def _prompt_packet(server: "Server", type_id: str, subject_id: str, step: str, kind: str,

@@ -29,7 +29,7 @@
   },
   {
     "path": "depthdriver/comfy/client.py",
-    "bytes": 19681
+    "bytes": 20376
   },
   {
     "path": "depthdriver/comfy/workflows.py",
@@ -77,7 +77,7 @@
   },
   {
     "path": "depthdriver/data/cli.py",
-    "bytes": 75907
+    "bytes": 78751
   },
   {
     "path": "depthdriver/data/dataset.py",
@@ -253,7 +253,7 @@
   },
   {
     "path": "depthdriver/mcp/server.py",
-    "bytes": 134769
+    "bytes": 136597
   },
   {
     "path": "depthdriver/mesh/corroborate.py",
@@ -327,7 +327,10 @@
     "path": "depthdriver/smoke/ledger.py",
     "bytes": 10645
   },
-  {"path": "depthdriver/smoke/media.py", "bytes": 17885, "note": "release-check: allow"},
+  {
+    "path": "depthdriver/smoke/media.py",
+    "bytes": 17885
+  },
   {
     "path": "depthdriver/smoke/notes.py",
     "bytes": 17115
@@ -446,6 +449,6 @@
   },
   {
     "path": "tools/verb_registration.py",
-    "bytes": 23381
+    "bytes": 23973
   }
 ]
