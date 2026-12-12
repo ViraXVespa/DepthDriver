@@ -586,8 +586,11 @@ def set_field(store: Store, type_id: str, subject_id: str, path: str,
     """Set one facet field (`lore.description`) or a whole list facet (`tags`).
 
     The value must fit the field the type declares; anything else is refused
-    in plain words and nothing is written. The path `chain.edits` sets the
-    subject's chain edits instead (a list of changes; see `set_chain_edits`),
+    in plain words and nothing is written. A facet is addressed without a
+    `facets.` prefix (`lore.description`, not `facets.lore.description`);
+    a path that starts with that prefix is refused with the path written
+    the accepted way. The path `chain.edits` sets the subject's chain edits
+    instead (a list of changes; see `set_chain_edits`),
     `sections.<step>.<field>` sets one field of a step's section (see
     `set_section_field`), and `sections.pictures.pictures` sets the
     subject's picture registry (see `set_pictures`).
@@ -602,6 +605,12 @@ def set_field(store: Store, type_id: str, subject_id: str, path: str,
             raise ValueError(f"{path!r} does not name a section field: say sections.<step>.<field>, "
                              "for example sections.dialog.lines")
         return set_section_field(store, type_id, subject_id, parts[1], parts[2], value, by=by)
+    if parts[0] == "facets":
+        # The record stores facets under that key, so a path copied from
+        # the JSON starts with it. The set grammar does not (issue #1219).
+        rest = ".".join(part for part in parts[1:] if part)
+        shown = rest or "lore.description"
+        raise ValueError(f"facets are addressed without the prefix: {shown}")
     if len(parts) > 2:
         raise ValueError(f"{path!r} is too deep: set one facet field, for example lore.description")
     doc = get(store, type_id, subject_id)
