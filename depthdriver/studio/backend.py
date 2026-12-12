@@ -37,6 +37,7 @@ from depthdriver.studio.subjects import SubjectsMixin
 from depthdriver.studio.marks import MarksMixin
 from depthdriver.studio.steps import StepsMixin
 from depthdriver.studio.references import ReferencesMixin
+from depthdriver.studio.ingest import IngestMixin
 from depthdriver.style import packs as packs_mod
 
 UI_KEY = "studio"
@@ -272,7 +273,7 @@ def commands(game: Game) -> dict[str, dict]:
     return out
 
 
-class Backend(BenchmarksMixin, FeedbackMixin, RecipesMixin, ScenariosMixin, SubjectsMixin, MarksMixin, StepsMixin, ReferencesMixin):
+class Backend(BenchmarksMixin, FeedbackMixin, RecipesMixin, ScenariosMixin, SubjectsMixin, MarksMixin, StepsMixin, ReferencesMixin, IngestMixin):
     simulated = False
 
     def __init__(self, game: Game) -> None:
@@ -1093,70 +1094,6 @@ class Backend(BenchmarksMixin, FeedbackMixin, RecipesMixin, ScenariosMixin, Subj
         self._ui(doc)["reference"] = ref
         self.store.save(doc, propagate=False)
         return ref
-
-    # ---- ingest (outside art) --------------------------------------------------
-    def ingest_source(self, subject_id: str, body: dict) -> dict:
-        """Store an uploaded sprite sheet (or single picture) in the subject's
-        ingest folder, uncommitted: nothing is registered until the ingest job
-        runs. Returns where it landed and its size, so the page can ask for the
-        slicing preview. The stored name is the upload's own name, sanitised —
-        it is the name the provenance record will carry."""
-        self._load(subject_id)
-        name = re.sub(r"[^A-Za-z0-9._-]+", "-", str(body.get("filename") or "sheet.png")).strip("-.") or "sheet.png"
-        if Path(name).suffix.lower() not in STILL_EXT:
-            raise ApiError(400, "upload a png, jpg or webp")
-        try:
-            raw = base64.b64decode(str(body.get("data") or ""), validate=True)
-        except ValueError:
-            raise ApiError(400, "upload data is not base64") from None
-        if not raw or len(raw) > MAX_UPLOAD:
-            raise ApiError(400, "upload is empty or over 25 MB")
-        dest = self.wip() / "ingest" / subject_id / name
-        dest.parent.mkdir(parents=True, exist_ok=True)
-        dest.write_bytes(raw)
-        try:
-            from PIL import Image
-
-            with Image.open(dest) as im:
-                width, height = im.size
-        except (OSError, ValueError):
-            dest.unlink(missing_ok=True)
-            raise ApiError(400, f"{name} is not a picture DepthDriver can open") from None
-        return {"source": self.rel(dest), "name": name, "width": width, "height": height}
-
-    def ingest_preview(self, subject_id: str, body: dict) -> dict:
-        """Slice a stored sheet by the declared grid and write the slices where
-        the page can show them — the slicing is shown before it is committed.
-        Preview files are scratch only: they are never registered, and the
-        ingest job re-slices from the sheet itself when it runs."""
-        from PIL import Image
-
-        from depthdriver import ingest as ingest_mod
-
-        self._load(subject_id)
-        src = self.resolve_file(str(body.get("source") or ""))
-        try:
-            cols, rows = int(body.get("cols") or 1), int(body.get("rows") or 1)
-        except (TypeError, ValueError):
-            raise ApiError(400, "columns and rows must be whole numbers") from None
-        try:
-            with Image.open(src) as im:
-                picture = im.convert("RGBA")
-                picture.load()
-            out = ingest_mod.slice_grid(picture, cols, rows)
-        except (OSError, ValueError) as exc:
-            raise ApiError(400, str(exc)) from None
-        folder = self.wip() / "ingest" / subject_id / "preview"
-        folder.mkdir(parents=True, exist_ok=True)
-        for old in folder.glob("frame-*.png"):
-            old.unlink()
-        frames = []
-        for i, frame in enumerate(out["frames"]):
-            path = folder / f"frame-{i:02d}.png"
-            frame.save(path)
-            frames.append(self.rel(path))
-        return {"source": self.rel(src), "width": picture.width, "height": picture.height,
-                "cell": list(out["cell"]), "frames": frames, "skipped": out["skipped"]}
 
     # ---- stills and reviews ----------------------------------------------------
     def _scan(self, subject_id: str) -> list[Path]:
