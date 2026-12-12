@@ -2644,6 +2644,8 @@ class VerdictTests(TempDirCase):
         self.assertEqual(got["measurements"]["remaining"], 1)
 
     def test_outline_shades_normal_verdicts(self):
+        import numpy as np
+
         from depthdriver.imaging import flatfinish, normal
 
         made = fixtures.build(self.dir / "fx")
@@ -2652,20 +2654,56 @@ class VerdictTests(TempDirCase):
         outlined, facts = flatfinish.apply_outline(guide)
         out = self.dir / "outlined.png"
         outlined.save(out)
-        got = verdicts.judge_outline(made["guide"], out, outline_hex=facts["outline"],
-                                     pixels=facts["pixels"])
+        # The judge is held to the case's expectation — the guide
+        # fixture's own facts — not the run's reported ones (issue
+        # #1073): the honest outline passes on the fixture's colour and
+        # ring count, which the run's facts happen to agree with.
+        self.assertEqual((facts["outline"], facts["pixels"]),
+                         (fixtures.GUIDE_OUTLINE_HEX, fixtures.GUIDE_OUTLINE_PIXELS))
+        got = verdicts.judge_outline(made["guide"], out,
+                                     outline_hex=fixtures.GUIDE_OUTLINE_HEX,
+                                     pixels=fixtures.GUIDE_OUTLINE_PIXELS)
         self.assertEqual(got["verdict"], "pass", got)
-        self.assertEqual(verdicts.judge_outline(made["guide"], out, outline_hex=facts["outline"],
-                                                pixels=facts["pixels"] + 1)["verdict"], "fail")
+        # A run that derives a different colour and reports it honestly
+        # passed the old judge on its own report; it fails now, because
+        # the output is not the outline the case expects.
+        black, _facts = flatfinish.apply_outline(guide, colour=(0, 0, 0))
+        black_out = self.dir / "black-outlined.png"
+        black.save(black_out)
+        got = verdicts.judge_outline(made["guide"], black_out,
+                                     outline_hex=fixtures.GUIDE_OUTLINE_HEX,
+                                     pixels=fixtures.GUIDE_OUTLINE_PIXELS)
+        self.assertEqual(got["verdict"], "fail", got)
+        self.assertTrue(any("ring pixels are not the derived colour" in p
+                            for p in got["problems"]), got["problems"])
         with Image.open(made["tones"]) as im:
             tones = im.convert("RGBA")
-        steps = flatfinish.shade_steps(tones)
-        flashed = self.dir / "flashed.png"
-        flatfinish.shade_picture(tones, which="lighter").save(flashed)
-        got = verdicts.judge_shades(made["tones"], flashed, shades=steps)
+        # The repaint the case expects: every tone moved to the next
+        # tone up the ramp, the lightest to itself — built here from
+        # the fixture's table, not by the op.
+        source = np.asarray(tones)
+        arr = source.copy()
+        for src_hex, dst_hex in fixtures.TONES_STEPS.items():
+            src = tuple(int(src_hex[i:i + 2], 16) for i in (1, 3, 5))
+            dst = tuple(int(dst_hex[i:i + 2], 16) for i in (1, 3, 5))
+            arr[np.all(source[..., :3] == src, axis=-1)] = (*dst, 255)
+        stepped = self.dir / "stepped.png"
+        Image.fromarray(arr, "RGBA").save(stepped)
+        got = verdicts.judge_shades(made["tones"], stepped, steps=fixtures.TONES_STEPS)
         self.assertEqual(got["verdict"], "pass", got)
         self.assertEqual(verdicts.judge_shades(made["tones"], made["tones"],
-                                              shades=steps)["verdict"], "fail")
+                                               steps=fixtures.TONES_STEPS)["verdict"], "fail")
+        # The ledger-31 shape (issue #1073): the op's own repaint of
+        # the ramp merges the two darkest tones into the third — six
+        # bands in, four out. The old judge, reading its expectations
+        # off the run's reported table, passed this pair; the new one
+        # fails it and names the merged tones.
+        flashed = self.dir / "flashed.png"
+        flatfinish.shade_picture(tones, which="lighter").save(flashed)
+        got = verdicts.judge_shades(made["tones"], flashed, steps=fixtures.TONES_STEPS)
+        self.assertEqual(got["verdict"], "fail", got)
+        self.assertTrue(any("merged" in p and "#5A1414" in p for p in got["problems"]),
+                        got["problems"])
         mapped = self.dir / "mapped.png"
         normal.normal_map(guide).save(mapped)
         got = verdicts.judge_normal(made["guide"], mapped)
@@ -2727,9 +2765,35 @@ class VerdictTests(TempDirCase):
     def test_check_and_correct_verdicts(self):
         import json
 
-        got = verdicts.judge_check({"ok": True, "head_ratio": 0.65, "aspect_ratio": 0.5})
-        self.assertEqual(got["verdict"], "pass")
-        self.assertEqual(got["measurements"]["head_ratio"], 0.65)
+        from depthdriver.drivers import proportion
+
+        # The check judge measures the picture the case fed itself and
+        # holds the report to its own reading (issue #1073): the
+        # silhouette fixture against the proportion case's declared
+        # gates, with the handler's faithful report, passes — and the
+        # measurements on the verdict are the judge's, read off the
+        # picture.
+        made = fixtures.build(self.dir / "fx-check")
+        gates = proportion.gates_for({"measures": [
+            {"id": "head", "view": "front", "min": 0.5, "max": 1.2},
+            {"id": "aspect", "view": "front", "min": 0.3, "max": 0.9}]})
+        mine = proportion.measure_image(made["silhouette"], gates)
+        honest = {"ok": True, **{k: mine[k] for k in
+                                 ("head_ratio", "thigh_ratio", "calf_ratio", "aspect_ratio")}}
+        got = verdicts.judge_check(honest, image=made["silhouette"], gates=gates)
+        self.assertEqual(got["verdict"], "pass", got)
+        self.assertEqual(got["measurements"]["head_ratio"], mine["head_ratio"])
+        # A report whose ratios are not the picture's fails, however
+        # plausible they read — the old judge passed it unconditionally.
+        got = verdicts.judge_check({**honest, "head_ratio": 0.99},
+                                   image=made["silhouette"], gates=gates)
+        self.assertEqual(got["verdict"], "fail", got)
+        self.assertTrue(any("head_ratio" in p for p in got["problems"]), got["problems"])
+        # And a report that omits a measure the picture makes fails:
+        # the check must answer for every ratio it exists to read.
+        short = {k: v for k, v in honest.items() if k != "head_ratio"}
+        got = verdicts.judge_check(short, image=made["silhouette"], gates=gates)
+        self.assertEqual(got["verdict"], "fail", got)
         wf = self.dir / "wf.json"
         doc = {"nodes": [
             {"title": "DD:prompt", "widgets_values": ["A hero. A flat magenta background."]},
@@ -5240,7 +5304,8 @@ class CaselessWaveTests(unittest.TestCase):
         self.assertEqual(got["verdict"], "pass")
         self.assertEqual(got["measurements"], {"verts": 1200, "share": 0.97, "pieces": 1})
         got = verdicts.judge_report({"status": "blocked", "mia": False, "skin": False,
-                                     "bones": False, "reason": "not set in the host file"})
+                                     "bones": False, "reason": "not set in the host file",
+                                     "build": {"status": "no body"}})
         self.assertEqual(got["verdict"], "pass")
         self.assertEqual(got["measurements"]["status"], "blocked")
         # The rig report's build leg rides along: a run that built records the
@@ -5251,7 +5316,8 @@ class CaselessWaveTests(unittest.TestCase):
             "status": "blocked", "mia": False, "skin": False, "bones": False,
             "build": {"status": "pass", "weights": "proximity",
                       "coverage": {"verts": 90, "unweighted": 0},
-                      "motion": {"max": 0.3, "mean": 0.1, "moved_fraction": 1.0}}})
+                      "motion": {"max": 0.3, "mean": 0.1, "moved_fraction": 1.0},
+                      "blend": "smoke-rig.blend"}})
         self.assertEqual(got["verdict"], "pass")
         self.assertEqual(got["measurements"]["build"], "pass")
         self.assertEqual(got["measurements"]["weights"], "proximity")
@@ -5261,6 +5327,24 @@ class CaselessWaveTests(unittest.TestCase):
                                      "bones": True, "build": {"status": "no body"}})
         self.assertEqual(got["measurements"]["build"], "no body")
         self.assertNotIn("weights", got["measurements"])
+        # The report must answer, and answer consistently (issue
+        # #1073): the old judge passed every completed report — a bare
+        # stub with neither leg, a probe whose status contradicts its
+        # own facts, and a claimed build the bridge would have refused
+        # all fail now.
+        self.assertEqual(verdicts.judge_report({"ok": True, "summary": "not-run"})["verdict"],
+                         "fail")
+        got = verdicts.judge_report({"status": "ready", "mia": False, "skin": False,
+                                     "bones": False, "build": {"status": "no body"}})
+        self.assertEqual(got["verdict"], "fail", got)
+        self.assertTrue(any("its own facts" in p for p in got["problems"]), got["problems"])
+        got = verdicts.judge_report({
+            "status": "blocked", "mia": False, "skin": False, "bones": False,
+            "build": {"status": "pass", "weights": "proximity",
+                      "coverage": {"verts": 90, "unweighted": 12},
+                      "motion": {"max": 0.3}, "blend": "smoke-rig.blend"}})
+        self.assertEqual(got["verdict"], "fail", got)
+        self.assertTrue(any("unweighted" in p for p in got["problems"]), got["problems"])
         got = verdicts.judge_tune({"status": "pass", "turns": 0})
         self.assertEqual(got["verdict"], "pass")
         self.assertEqual(got["measurements"]["turns"], 0)
@@ -11137,7 +11221,8 @@ class CaselessWaveTests(unittest.TestCase):
         self.assertEqual(got["verdict"], "pass")
         self.assertEqual(got["measurements"], {"verts": 1200, "share": 0.97, "pieces": 1})
         got = verdicts.judge_report({"status": "blocked", "mia": False, "skin": False,
-                                     "bones": False, "reason": "not set in the host file"})
+                                     "bones": False, "reason": "not set in the host file",
+                                     "build": {"status": "no body"}})
         self.assertEqual(got["verdict"], "pass")
         self.assertEqual(got["measurements"]["status"], "blocked")
         # The rig report's build leg rides along: a run that built records the
@@ -11148,7 +11233,8 @@ class CaselessWaveTests(unittest.TestCase):
             "status": "blocked", "mia": False, "skin": False, "bones": False,
             "build": {"status": "pass", "weights": "proximity",
                       "coverage": {"verts": 90, "unweighted": 0},
-                      "motion": {"max": 0.3, "mean": 0.1, "moved_fraction": 1.0}}})
+                      "motion": {"max": 0.3, "mean": 0.1, "moved_fraction": 1.0},
+                      "blend": "smoke-rig.blend"}})
         self.assertEqual(got["verdict"], "pass")
         self.assertEqual(got["measurements"]["build"], "pass")
         self.assertEqual(got["measurements"]["weights"], "proximity")
@@ -11158,6 +11244,24 @@ class CaselessWaveTests(unittest.TestCase):
                                      "bones": True, "build": {"status": "no body"}})
         self.assertEqual(got["measurements"]["build"], "no body")
         self.assertNotIn("weights", got["measurements"])
+        # The report must answer, and answer consistently (issue
+        # #1073): the old judge passed every completed report — a bare
+        # stub with neither leg, a probe whose status contradicts its
+        # own facts, and a claimed build the bridge would have refused
+        # all fail now.
+        self.assertEqual(verdicts.judge_report({"ok": True, "summary": "not-run"})["verdict"],
+                         "fail")
+        got = verdicts.judge_report({"status": "ready", "mia": False, "skin": False,
+                                     "bones": False, "build": {"status": "no body"}})
+        self.assertEqual(got["verdict"], "fail", got)
+        self.assertTrue(any("its own facts" in p for p in got["problems"]), got["problems"])
+        got = verdicts.judge_report({
+            "status": "blocked", "mia": False, "skin": False, "bones": False,
+            "build": {"status": "pass", "weights": "proximity",
+                      "coverage": {"verts": 90, "unweighted": 12},
+                      "motion": {"max": 0.3}, "blend": "smoke-rig.blend"}})
+        self.assertEqual(got["verdict"], "fail", got)
+        self.assertTrue(any("unweighted" in p for p in got["problems"]), got["problems"])
         got = verdicts.judge_tune({"status": "pass", "turns": 0})
         self.assertEqual(got["verdict"], "pass")
         self.assertEqual(got["measurements"]["turns"], 0)
