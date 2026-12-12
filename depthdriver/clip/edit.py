@@ -201,6 +201,208 @@ def decode_check(path) -> dict:
             "streams": report, "problems": problems}
 
 
+# ---------------------------------------------------------------- audio coincidence
+# A muxed file's soundtrack can sit somewhere other than where its picture says it must — an export
+# that re-muxes, a join that pads a silent part, a soundtrack laid a few frames off — and nothing in
+# the file's metadata says so; the build's intention is not evidence about the delivered file. The
+# read below is the Video B production's audiocheck (issue #1089), the verifier that certified both
+# finals' strike coincidence on the delivered files: the delivered audio is measured against the
+# source it was laid from, four ways. A window of the source (the template) is found in the delivered
+# audio by locally normalised cross-correlation — the correlation the template earns at each
+# candidate start, divided by the energy of the delivered audio under it, so a loud stretch cannot
+# win by loudness alone — and the best start against the expected one is the offset, in milliseconds
+# and in frames. The attack peak — the loudest sample around the claimed coincidence frame — must
+# land inside that frame. The soundtrack's RMS is read in half-second windows across the whole file:
+# a silent window with sounding windows on both sides is a dropout, a hole in the track. And where a
+# closing fade is claimed, the last stretch must actually fall: its final tenth-second window
+# quieter than its first. Each measure is reported with its numbers; `ok` is False and `problems`
+# names every measure that failed. A file with no audio stream is refused by name — there is no
+# soundtrack whose coincidence could be checked (the world of issue #1083, where exports carried no
+# soundtrack at all). It is an audio measure, with an audio measure's limits: the template must be
+# distinctive enough to find (a match under the NCC floor is reported as not found, never as an
+# offset), and a dropout is a hole in sounding audio — a track that is sparse by design, hits in
+# silence, reads its gaps as dropouts and says so here rather than hiding it.
+
+AUDIOCHECK_RATE = 44100  # both sides are decoded mono at this rate for the correlation: the source method's rate
+AUDIOCHECK_NCC_FLOOR = 0.5  # a best match under this is not the template, so no offset is claimed from it
+AUDIOCHECK_SILENCE = 0.001  # an RMS window under this (about -60 dB) counts as silent
+AUDIOCHECK_RMS_WIN = 0.5  # the continuity windows' length, seconds (the source method's windows)
+AUDIOCHECK_FADE_WIN = 0.1  # the fade windows' length, seconds (the source method's windows)
+
+
+def _decode_audio(path) -> np.ndarray:
+    """The first audio stream of `path`, decoded mono at AUDIOCHECK_RATE as float samples."""
+    p = subprocess.run([ffmpeg_path(), "-v", "error", "-i", str(path), "-map", "0:a:0", "-ac", "1",
+                        "-ar", str(AUDIOCHECK_RATE), "-f", "f32le", "-"],
+                       capture_output=True)
+    if p.returncode != 0:
+        last = (p.stderr.decode("utf-8", "replace").strip().splitlines() or ["no message"])[-1]
+        raise ClipError(f"cannot decode the audio of {path}: {last}")
+    return np.frombuffer(p.stdout, dtype=np.float32)
+
+
+def audiocheck(path, source, template: tuple[float, float], *, expect: float | None = None,
+               search: float = 0.3, frame: int | None = None, at: float | None = None,
+               tol: float | None = None, fade: float = 0.0) -> dict:
+    """Prove a muxed file's soundtrack sits where its picture says it must, on the delivered file.
+
+    `template` is (start, end) seconds: the window of `source` to find in `path`'s audio. The
+    template's start is also where it belongs in the delivered file, unless `expect` says otherwise
+    (a delivered timeline that starts partway into the source); candidate starts are searched
+    `search` seconds either side of the expected one. The offset passes when it is within `tol`
+    seconds (default: one frame at the clip's rate) and the match reaches the NCC floor. `frame`
+    (or `at`, a time in seconds) claims the coincidence: the attack peak around it must land inside
+    that frame. `fade` claims a closing fade of that many seconds, whose slope must fall. RMS
+    continuity is always read. Returns a report dict; `ok` is False and `problems` names every
+    failed measure. A delivered file (or source) with no audio stream is refused by name."""
+    t0, t1 = float(template[0]), float(template[1])
+    if t0 < 0 or t1 <= t0:
+        raise ValueError("template is (start, end) seconds in the source, with end after start")
+    if search < 0:
+        raise ValueError("search must be 0 or more")
+    if frame is not None and at is not None:
+        raise ValueError("claim the coincidence by frame or by at (a time in seconds), not both")
+    if fade < 0:
+        raise ValueError("fade must be 0 (no fade claimed) or more")
+    path, source = Path(path), Path(source)
+    if not audio_info(path)["present"]:
+        raise ClipError(f"{path} has no audio stream — there is no soundtrack whose coincidence can be checked")
+    if not audio_info(source)["present"]:
+        raise ClipError(f"the source {source} has no audio stream — no template can be taken from it")
+    got = info(path)
+    fps = float(got["fps"])
+    if (frame is not None or at is not None) and fps <= 0:
+        raise ClipError(f"the frame rate of {path} cannot be read, so a frame claim cannot be checked")
+    frame_sec = 1.0 / fps if fps > 0 else 0.0
+    if tol is None:
+        tol = frame_sec
+    sr = AUDIOCHECK_RATE
+    fin = _decode_audio(path).astype(np.float64)
+    src = _decode_audio(source).astype(np.float64)
+    dur = len(fin) / sr
+    problems: list[str] = []
+
+    # The template, found by locally normalised cross-correlation (the source method's own math:
+    # an FFT correlation of the delivered audio against the reversed template, each candidate
+    # start's raw correlation divided by the energy of the delivered audio beneath the template).
+    tpl = src[int(t0 * sr):int(t1 * sr)]
+    expect = t0 if expect is None else float(expect)
+    offset: dict = {"expected_start": round(expect, 5), "tol_ms": round(tol * 1000, 2)}
+    if not len(tpl):
+        problems.append(f"the template window ({t0:g}–{t1:g} s) names no samples in the source, "
+                        f"which decodes to {len(src) / sr:.2f} s of audio")
+        offset.update({"measured_start": None, "ms": None, "frames": None, "ncc": None})
+    else:
+        n = len(fin) + len(tpl)
+        corr = np.fft.irfft(np.fft.rfft(fin, n) * np.fft.rfft(tpl[::-1], n))
+        cs = np.concatenate([[0.0], np.cumsum(fin ** 2)])
+        lo = max(0, int(np.ceil((expect - search) * sr)))
+        hi = min(int(np.floor((expect + search) * sr)), len(fin) - len(tpl))
+        if hi < lo:
+            problems.append(f"the template's expected start ({expect:g} s ± {search:g} s) falls outside "
+                            f"the delivered audio ({dur:.2f} s) — the coincidence cannot be measured")
+            offset.update({"measured_start": None, "ms": None, "frames": None, "ncc": None})
+        else:
+            energy = float(tpl @ tpl)
+            vals = []
+            for s in range(lo, hi + 1):
+                e = cs[s + len(tpl)] - cs[s]
+                vals.append(corr[s + len(tpl) - 1] / np.sqrt(e * energy) if e > 0 and energy > 0 else 0.0)
+            vals = np.array(vals)
+            best = lo + int(np.argmax(vals))
+            ncc = float(vals.max())
+            off_sec = best / sr - expect
+            offset.update({"measured_start": round(best / sr, 5), "ms": round(off_sec * 1000, 2),
+                           "frames": round(off_sec * fps, 2) if fps > 0 else None, "ncc": round(ncc, 5)})
+            if ncc < AUDIOCHECK_NCC_FLOOR:
+                problems.append(f"the template was not found in the delivered audio: the best match in the "
+                                f"search window scores NCC {ncc:.3f}, under the {AUDIOCHECK_NCC_FLOOR} a "
+                                f"match must reach — no offset is claimed")
+            elif abs(off_sec) > tol:
+                problems.append(f"the soundtrack sits {off_sec * 1000:+.2f} ms"
+                                f"{f' ({off_sec * fps:+.2f} frames)' if fps > 0 else ''} from where the "
+                                f"template says it belongs — outside the {tol * 1000:g} ms it may differ by")
+
+    # The attack peak around the claimed coincidence frame: the loudest sample within a frame
+    # either side of the claim must land inside the claimed frame itself.
+    if frame is None and at is None:
+        attack: dict = {"state": "unclaimed",
+                        "note": "no coincidence frame was claimed, so the attack peak is unmeasured"}
+    else:
+        claimed = int(frame) if frame is not None else int(float(at) * fps)
+        lo = max(0, int((claimed - 1) * frame_sec * sr))
+        hi = min(len(fin), int((claimed + 2) * frame_sec * sr))
+        if lo >= len(fin):
+            problems.append(f"the claimed frame {claimed} sits at {claimed * frame_sec:.3f} s, past the end "
+                            f"of the soundtrack ({dur:.2f} s) — its attack cannot be measured")
+            attack = {"claimed_frame": claimed, "peak_sec": None, "peak_frame": None}
+        else:
+            peak = lo + int(np.argmax(np.abs(fin[lo:hi])))
+            peak_sec = peak / sr
+            peak_frame = int(peak_sec * fps)
+            attack = {"claimed_frame": claimed, "peak_sec": round(peak_sec, 5), "peak_frame": peak_frame}
+            if not claimed * frame_sec <= peak_sec < (claimed + 1) * frame_sec:
+                problems.append(f"the attack peak lands at {peak_sec:.5f} s, in frame {peak_frame} — not the "
+                                f"claimed frame {claimed} ({claimed * frame_sec:.5f}–"
+                                f"{(claimed + 1) * frame_sec:.5f} s)")
+
+    # RMS continuity: half-second windows across the whole soundtrack; a run of silent windows
+    # with sounding windows on both sides is a dropout, a hole in the track.
+    win = AUDIOCHECK_RMS_WIN
+    nwin = int(len(fin) // (win * sr))
+    levels = [float(np.sqrt(np.mean(fin[int(k * win * sr):int((k + 1) * win * sr)] ** 2)))
+              for k in range(nwin)]
+    silent = [k for k, r in enumerate(levels) if r < AUDIOCHECK_SILENCE]
+    dropouts = []
+    for k in silent:
+        if 0 < k < nwin - 1 and levels[k - 1] >= AUDIOCHECK_SILENCE and levels[k + 1] >= AUDIOCHECK_SILENCE:
+            dropouts.append(round(k * win, 2))
+    for t in dropouts:
+        problems.append(f"the soundtrack falls silent at {t:g} s for {win:g} s between sounding "
+                        f"windows — a dropout in the track")
+    rms = {"win": win, "windows": nwin,
+           "min": round(min(levels), 4) if levels else 0.0, "max": round(max(levels), 4) if levels else 0.0,
+           "silent": [round(k * win, 2) for k in silent], "dropouts": dropouts}
+
+    # The closing fade, where one is claimed: tenth-second windows over its span; the last must be
+    # quieter than the first, and the slope says how fast it falls.
+    if fade <= 0:
+        fade_res: dict = {"state": "unclaimed",
+                          "note": "no closing fade was claimed, so the fade slope is unmeasured"}
+    elif fade > dur:
+        problems.append(f"the claimed closing fade ({fade:g} s) is longer than the soundtrack ({dur:.2f} s)")
+        fade_res = {"sec": fade, "first": None, "last": None, "slope_per_sec": None}
+    else:
+        fwin = AUDIOCHECK_FADE_WIN
+        nfw = max(1, int(fade // fwin))
+        base = len(fin) - int(fade * sr)
+        flevels = [float(np.sqrt(np.mean(fin[base + int(k * fwin * sr):base + int((k + 1) * fwin * sr)] ** 2)))
+                   for k in range(nfw)]
+        first, last = flevels[0], flevels[-1]
+        slope = (last - first) / fade
+        fade_res = {"sec": fade, "first": round(first, 4), "last": round(last, 4),
+                    "slope_per_sec": round(slope, 5)}
+        if not last < first:
+            problems.append(f"the closing {fade:g} s do not fade: the last {fwin:g} s window (RMS {last:.4f}) "
+                            f"is not quieter than the first (RMS {first:.4f})")
+
+    parts = []
+    if offset.get("ms") is not None:
+        frames_txt = f" ({offset['frames']:+.2f} frames)" if offset.get("frames") is not None else ""
+        parts.append(f"offset {offset['ms']:+.2f} ms{frames_txt} at NCC {offset['ncc']:.3f}")
+    if attack.get("peak_sec") is not None:
+        parts.append(f"the attack peak at {attack['peak_sec']:.5f} s, in frame {attack['peak_frame']} "
+                     f"(claimed {attack['claimed_frame']})")
+    parts.append(f"no dropout in {nwin} RMS windows" if not dropouts
+                 else f"{len(dropouts)} dropout(s) in {nwin} RMS windows")
+    if fade_res.get("slope_per_sec") is not None:
+        parts.append(f"the closing fade falls at {fade_res['slope_per_sec']:+.5f} RMS/s")
+    note = ("audio coincidence holds: " if not problems else "audio coincidence fails: ") + "; ".join(parts)
+    return {"ok": not problems, "clip": str(path), "source": str(source), "fps": got["fps"],
+            "sec": round(dur, 3), "offset": offset, "attack": attack, "rms": rms, "fade": fade_res,
+            "note": note, "problems": problems}
+
+
 def _out(out) -> Path:
     p = Path(out)
     p.parent.mkdir(parents=True, exist_ok=True)
