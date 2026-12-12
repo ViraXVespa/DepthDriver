@@ -127,16 +127,18 @@ class LoraParity(unittest.TestCase):
 
 class FieldAlignmentParity(unittest.TestCase):
     """#1414: draw_scale, version, and canvas_px/source_px are one
-    field each declared in several schemas. draw_scale is
-    {integer, minimum 1} in type, subject, and export (the exporter
-    emits the record's int — store.py builds it with int(...));
-    version carries the same pattern in scenario, style, and
-    glyphs; canvas_px/source_px carry the same floor in config's
-    export block and style's sizes (see the PR for the shipped-pack
-    inventory behind the floor of 8)."""
+    field each declared in several schemas. draw_scale is one
+    definition in type, subject, and export — an integer with
+    minimum 1, or "exempt" (#1247: the per-subject scale exemption,
+    form fixed and scale exempt by ruling); version carries the
+    same pattern in scenario, style, and glyphs; canvas_px/source_px
+    carry the same floor in config's export block and style's sizes
+    (see the PR for the shipped-pack inventory behind the floor
+    of 8)."""
 
     def test_draw_scale_is_identical_in_type_subject_and_export(self):
-        want = {"type": "integer", "minimum": 1}
+        want = {"description": "How big the subject is drawn: an integer of 1 or more fixing its scale, or \"exempt\" — the subject's form is fixed but its scale is exempt by ruling, staged at whatever size reads right per scene. A consumer must not treat an exempt subject as scale-fixed.",
+                "anyOf": [{"type": "integer", "minimum": 1}, {"const": "exempt"}]}
         for name in ("type", "subject", "export"):
             self.assertEqual(schema(name)["properties"]["draw_scale"], want, name)
 
