@@ -459,3 +459,66 @@ the filename alone, so that entry stands on one line carrying a
 `release-check: allow` note the prove's parser tolerates — a
 re-save regenerates the file without it, and the note must be
 re-added (the release check names the line when it is missing).
+
+## The prove ruleset and the doc budgets (2026-12-12, issue #914)
+
+Issue #914 completes the harness #913 began. Three things
+landed. The cutter constitution — the Cutter desk's candidate
+from the 2026-12-09 value audit — is adopted at
+`protocol/cutter.md`, substance intact; its one superseded
+proposal (a 100 KB first ship floor) is not carried, because
+Vira's 2026-12-11 correction and #913's landed declaration
+already replaced it, and the adopted text points at the
+declared caps instead of restating numbers. The tree declares
+its prove ruleset as data in `design/prove_rules.yaml` — the
+umbrella's default selection, with docs-size extended by
+tiers. And a prove job joins `.github/workflows/gameright.yml`
+in the changelog job's shape (PR-only, full checkout,
+latest-always install), running `gameright prove prove` over
+each PR's range under that ruleset.
+
+The tiers translate BOT.md's doc shape to this tree's doc
+set: a **door** budget of 4,000 bytes for the entry docs
+(`README.md`, `design/README.md`, `docs/INDEX.md`, the
+`docs/` index doors), a **spec** budget of 12,000 for the
+design record (`design/*.md` — the hard stop above both,
+because a design doc is ingested whole), and the standing
+8,000 **default** for every other doc. Declaring tiers makes
+docs-size a budget with the same ratchet as the file cap:
+`design/docs-baseline.json` records the standing over-budget
+debt at today's sizes, and the verdict ratchets against it.
+
+```
+$ gameright prove docs-size --root . --save-baseline design/docs-baseline.json
+baseline: wrote 26 standing over-budget doc(s) to design/docs-baseline.json
+RESULT PASS files=77 over=26 limit=8000 tiers="['door', 'spec']" over_by_tier="{'spec': 8, 'door': 3, 'default': 15}" baseline=design/docs-baseline.json baselined=26
+
+$ gameright prove prove --root . --range origin/main...HEAD
+prove: 9 changed path(s) in the range origin/main...HEAD, 2 check(s) selected
+check load-graph: PASS
+check docs-size: PASS
+RESULT PASS changed=9 checks=2 failed=0 ruleset=design/prove_rules.yaml failed_classes=[]
+```
+
+Enforcement, probed on the landing tree before the PR opened,
+on a baselined doc (`docs/SIZES.md`, recorded at 8,388 bytes):
+grown by one line, the umbrella fails docs-size —
+`GREW 8451 docs/SIZES.md — the baseline records 8388 bytes;
+growth on baselined debt is new debt`; shrunk below its
+recorded size, it fails as stale — `STALE docs/SIZES.md — the
+baseline records 8388 bytes, the file now stands at 8000
+bytes` — until the baseline is re-saved at the smaller size;
+restored, it passes. The baseline therefore only ever moves
+down, exactly as the file cap's does.
+
+The issue's third leg does not land, on the record: textsize
+and warnscan are Godot-runtime surfaces in the tooling, and
+this tree carries neither a text-size contract
+(`tools/data/text-size.json`) nor a `project.godot` for
+warnscan to gate — both commands answer INFO with nothing to
+check, and `--save-baseline` writes nothing. Wiring them
+would be a vacuous green. The measured evidence and the
+decision they wait on (a studio text-size contract, and/or a
+real Godot project for the .gd testbed) stand on issue #914;
+this section's own growth past GAMERIGHT.md's recorded size
+is recorded in the same change, in the re-saved baseline.
