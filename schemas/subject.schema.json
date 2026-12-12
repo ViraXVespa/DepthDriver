@@ -33,7 +33,8 @@
       ]
     },
     "draw_scale": {
-      "type": "integer"
+      "type": "integer",
+      "minimum": 1
     },
     "prompts": {
       "type": "object"

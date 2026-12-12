@@ -152,6 +152,26 @@ class NormalizeTests(unittest.TestCase):
             glyphs.normalize_set(pack)
 
 
+class GlyphsVersionSchema(unittest.TestCase):
+    """#1414: a glyph pack's version carries the same pattern as
+    scenario's and style's version (parity pinned in
+    test_schema_parity.py); the glyphs copy was a bare string, so
+    version: "v2" validated against it."""
+
+    def doc(self, version):
+        return {"schema": "dd.glyphs/1", "id": "pad", "version": version,
+                "glyphs": [{"id": "face-bottom", "name": "A",
+                            "draw": [{"op": "dot"}]}]}
+
+    def test_a_dotted_version_is_accepted(self):
+        from depthdriver.config.schema import validate
+        self.assertEqual(validate(self.doc("1.2"), "glyphs"), [])
+
+    def test_a_prefixed_version_is_refused(self):
+        from depthdriver.config.schema import validate
+        self.assertTrue(validate(self.doc("v2"), "glyphs"))
+
+
 class ShippedSetTests(unittest.TestCase):
     def test_both_sets_are_found_and_complete(self):
         found = glyphs.list_sets()

@@ -1620,6 +1620,25 @@ class RefRulesSubjectSchema(unittest.TestCase):
         self.assertTrue(any("needs at least 1" in p for p in problems), problems)
 
 
+class SubjectDrawScaleSchema(unittest.TestCase):
+    """#1414: draw_scale is {integer, minimum 1} in the type schema,
+    the subject schema, and the export schema (parity pinned in
+    test_schema_parity.py). The subject copy carried no floor, so
+    draw_scale: 0 validated against the record's own schema."""
+
+    def doc(self, draw_scale):
+        return {"schema": "dd.subject/1", "id": "hero", "type": "hero",
+                "name": "Hero", "links": [], "draw_scale": draw_scale,
+                "dirty": {"hard": [], "soft": []}, "sections": {}}
+
+    def test_a_valid_draw_scale_is_accepted(self):
+        self.assertEqual(validate_schema(self.doc(2), "subject"), [])
+
+    def test_a_zero_draw_scale_is_refused(self):
+        self.assertTrue(validate_schema(self.doc(0), "subject"))
+
+    def test_a_fractional_draw_scale_is_refused(self):
+        self.assertTrue(validate_schema(self.doc(1.5), "subject"))
 class SubjectLinkSchema(unittest.TestCase):
     """#1413: a stored link's rel and id are strings, the same types the
     export schema already requires. Qualifier keys stay allowed."""
