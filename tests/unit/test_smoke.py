@@ -9513,6 +9513,154 @@ Explanation:
                       entry["review"]["hollow"])
         self.assertIsNone(entry["review"]["answers"])
 
+    def test_the_recorded_hollow_pass_records_unparseable_for_audio(self):
+        """The media extension (issue #923): the recorded hollow reply
+        on an audio case is the same failure as on a still — the
+        review failed to judge, its answers unread, the hollow text
+        kept as the evidence, worded for what the model was shown
+        (a drawing of the sound), and it is not re-asked."""
+        case = self.cases["workflow:stable-audio-3"]
+        self._record(case.id, verdict="unjudged", artifacts="sound")
+        seen = []
+
+        def ask(picture, prompt):
+            seen.append(prompt)
+            return self.HOLLOW_PASS
+
+        outcome = self._reviews(case.id, ask=ask)
+        self.assertEqual(outcome["results"][0]["outcome"], "unparseable")
+        self.assertEqual(len(seen), 1)  # a parsed pass is never re-asked
+        entry = ledger_mod.load(self.ledger_file)["cases"][case.id]
+        review = entry["review"]
+        self.assertEqual(review["outcome"], "unparseable")
+        self.assertIsNone(review["answers"])
+        self.assertEqual(review["explanation"],
+                         "your three answers, in the order the questions were asked.")
+        self.assertIn("repeats the review prompt's own words", review["hollow"])
+        self.assertIn("describing what it was shown", review["hollow"])
+        self.assertEqual(notes_mod.for_case(notes_mod.load(self.notes_file), case.id), [])
+        # the failed judgement still answers the owed-ness: no loop
+        self.assertFalse(review_mod.review_owed(case, ledger_mod.load(self.ledger_file)))
+
+    def test_the_recorded_hollow_pass_records_unparseable_for_video(self):
+        """The media extension on the video path: the review is asked
+        over sampled frames of a real clip, and the recorded hollow
+        reply records as failed to judge there too."""
+        from depthdriver.clip import have_ffmpeg
+
+        if not have_ffmpeg():
+            self.skipTest("ffmpeg not installed")
+        import subprocess
+
+        from depthdriver.clip import ffmpeg_path
+
+        case = self.cases["workflow:wan2.2-ti2v-5b"]
+        self._record(case.id, verdict="unjudged", artifacts="video")
+        kept = (self.base / "smoke-artifacts" / artifacts_mod.case_key(case.id)
+                / "latest" / "out.mp4")
+        subprocess.run([ffmpeg_path(), "-hide_banner", "-loglevel", "error", "-y",
+                        "-f", "lavfi", "-i", "testsrc2=duration=2:size=128x128:rate=10",
+                        "-c:v", "libx264", "-pix_fmt", "yuv420p", str(kept)], check=True)
+        outcome = self._reviews(case.id, ask=lambda p, t: self.HOLLOW_PASS)
+        self.assertEqual(outcome["results"][0]["outcome"], "unparseable")
+        entry = ledger_mod.load(self.ledger_file)["cases"][case.id]
+        review = entry["review"]
+        self.assertEqual(review["outcome"], "unparseable")
+        self.assertIsNone(review["answers"])
+        self.assertIn("describing what it was shown", review["hollow"])
+        self.assertEqual(notes_mod.for_case(notes_mod.load(self.notes_file), case.id), [])
+
+    def test_a_pass_explanation_that_engages_nothing_is_hollow_for_audio(self):
+        """The second hollow shape on a media pass: an explanation in
+        the review's own meta-words names nothing the result was
+        asked to show — the media wording of the same line a still
+        records."""
+        case = self.cases["workflow:stable-audio-3"]
+        self._record(case.id, verdict="unjudged", artifacts="sound")
+        reply = "Final Answer: Yes, Yes, Yes\nEverything looks correct and clear."
+        outcome = self._reviews(case.id, ask=lambda p, t: reply)
+        self.assertEqual(outcome["results"][0]["outcome"], "unparseable")
+        entry = ledger_mod.load(self.ledger_file)["cases"][case.id]
+        self.assertIn("names nothing the result was asked to show",
+                      entry["review"]["hollow"])
+        self.assertIsNone(entry["review"]["answers"])
+
+    def test_a_content_bearing_pass_stands_clean_for_audio(self):
+        """A media pass whose explanation accounts for what was
+        shown — it names what the run was asked to produce and where
+        it sits in the drawing — stands as a pass, exactly as the
+        still's does."""
+        case = self.cases["workflow:stable-audio-3"]
+        self._record(case.id, verdict="unjudged", artifacts="sound",
+                     request={"prompt": "A short wooden door creak, then a heavy "
+                                        "thud and a settling rattle.",
+                              "negative": None, "seed": cases_mod.SEED,
+                              "size": [512, 512], "workflow": "fake",
+                              "settings": {}, "models": []})
+        reply = ("Final Answer: Yes, Yes, Yes\n"
+                 "The creak sweeps up across the top of the frame, the thud "
+                 "lands as one dense burst in the middle, and the rattle "
+                 "trails off toward the bottom edge.")
+        outcome = self._reviews(case.id, ask=lambda p, t: reply)
+        self.assertEqual(outcome["results"][0]["outcome"], "pass")
+        entry = ledger_mod.load(self.ledger_file)["cases"][case.id]
+        self.assertEqual(entry["review"]["outcome"], "pass")
+        self.assertEqual(entry["review"]["answers"],
+                         {"performed": True, "looks_correct": True, "clear": True})
+        self.assertNotIn("hollow", entry["review"])
+
+    def test_a_content_bearing_pass_stands_clean_for_video(self):
+        """The content-bearing shape on the video path: the
+        explanation names what the clip was asked to show and where
+        it sits in the sampled frames, and the pass stands."""
+        from depthdriver.clip import have_ffmpeg
+
+        if not have_ffmpeg():
+            self.skipTest("ffmpeg not installed")
+        import subprocess
+
+        from depthdriver.clip import ffmpeg_path
+
+        case = self.cases["workflow:wan2.2-ti2v-5b"]
+        self._record(case.id, verdict="unjudged", artifacts="video",
+                     request={"prompt": "A paper boat drifts across a still "
+                                        "pond, turning slowly toward the camera.",
+                              "negative": None, "seed": cases_mod.SEED,
+                              "size": [512, 512], "workflow": "fake",
+                              "settings": {}, "models": []})
+        kept = (self.base / "smoke-artifacts" / artifacts_mod.case_key(case.id)
+                / "latest" / "out.mp4")
+        subprocess.run([ffmpeg_path(), "-hide_banner", "-loglevel", "error", "-y",
+                        "-f", "lavfi", "-i", "testsrc2=duration=2:size=128x128:rate=10",
+                        "-c:v", "libx264", "-pix_fmt", "yuv420p", str(kept)], check=True)
+        reply = ("Final Answer: Yes, Yes, Yes\n"
+                 "The boat is on the pond in every sampled frame, turning "
+                 "slowly at the centre, its edges clean against the water "
+                 "from the first frame to the last.")
+        outcome = self._reviews(case.id, ask=lambda p, t: reply)
+        self.assertEqual(outcome["results"][0]["outcome"], "pass")
+        entry = ledger_mod.load(self.ledger_file)["cases"][case.id]
+        self.assertEqual(entry["review"]["outcome"], "pass")
+        self.assertNotIn("hollow", entry["review"])
+
+    def test_hollow_pass_reason_media_wording(self):
+        """The validator's media wording, directly: the same two
+        hollow shapes a still records, in the words a media record
+        carries — and an engaging explanation is clean in any kind."""
+        vocab = review_mod._content_words({"request": {"prompt": self.BIOME_PROMPT}}, [])
+        echo = review_mod.hollow_pass_reason(
+            "your three answers, in the order the questions were asked.", set(), "video")
+        self.assertIn("describing what it was shown", echo)
+        self.assertEqual(
+            review_mod.hollow_pass_reason(
+                "Everything looks correct and clear.", vocab, "sound"),
+            "the explanation names nothing the result was asked to show")
+        self.assertIsNone(review_mod.hollow_pass_reason(
+            "Panel 2 matches the card: the grass runs to every edge.", vocab, "video"))
+        # the still's words are the default and stand unchanged
+        self.assertIn("describing the picture", review_mod.hollow_pass_reason(
+            "your three answers, in the order the questions were asked.", set()))
+
     def test_the_mesh_path_is_not_validated(self):
         """The boundary: the same hollow reply on a mesh case records
         exactly as it did before this change — the mesh review path
@@ -15448,6 +15596,154 @@ Explanation:
         self.assertIn("names nothing the picture was asked to show",
                       entry["review"]["hollow"])
         self.assertIsNone(entry["review"]["answers"])
+
+    def test_the_recorded_hollow_pass_records_unparseable_for_audio(self):
+        """The media extension (issue #923): the recorded hollow reply
+        on an audio case is the same failure as on a still — the
+        review failed to judge, its answers unread, the hollow text
+        kept as the evidence, worded for what the model was shown
+        (a drawing of the sound), and it is not re-asked."""
+        case = self.cases["workflow:stable-audio-3"]
+        self._record(case.id, verdict="unjudged", artifacts="sound")
+        seen = []
+
+        def ask(picture, prompt):
+            seen.append(prompt)
+            return self.HOLLOW_PASS
+
+        outcome = self._reviews(case.id, ask=ask)
+        self.assertEqual(outcome["results"][0]["outcome"], "unparseable")
+        self.assertEqual(len(seen), 1)  # a parsed pass is never re-asked
+        entry = ledger_mod.load(self.ledger_file)["cases"][case.id]
+        review = entry["review"]
+        self.assertEqual(review["outcome"], "unparseable")
+        self.assertIsNone(review["answers"])
+        self.assertEqual(review["explanation"],
+                         "your three answers, in the order the questions were asked.")
+        self.assertIn("repeats the review prompt's own words", review["hollow"])
+        self.assertIn("describing what it was shown", review["hollow"])
+        self.assertEqual(notes_mod.for_case(notes_mod.load(self.notes_file), case.id), [])
+        # the failed judgement still answers the owed-ness: no loop
+        self.assertFalse(review_mod.review_owed(case, ledger_mod.load(self.ledger_file)))
+
+    def test_the_recorded_hollow_pass_records_unparseable_for_video(self):
+        """The media extension on the video path: the review is asked
+        over sampled frames of a real clip, and the recorded hollow
+        reply records as failed to judge there too."""
+        from depthdriver.clip import have_ffmpeg
+
+        if not have_ffmpeg():
+            self.skipTest("ffmpeg not installed")
+        import subprocess
+
+        from depthdriver.clip import ffmpeg_path
+
+        case = self.cases["workflow:wan2.2-ti2v-5b"]
+        self._record(case.id, verdict="unjudged", artifacts="video")
+        kept = (self.base / "smoke-artifacts" / artifacts_mod.case_key(case.id)
+                / "latest" / "out.mp4")
+        subprocess.run([ffmpeg_path(), "-hide_banner", "-loglevel", "error", "-y",
+                        "-f", "lavfi", "-i", "testsrc2=duration=2:size=128x128:rate=10",
+                        "-c:v", "libx264", "-pix_fmt", "yuv420p", str(kept)], check=True)
+        outcome = self._reviews(case.id, ask=lambda p, t: self.HOLLOW_PASS)
+        self.assertEqual(outcome["results"][0]["outcome"], "unparseable")
+        entry = ledger_mod.load(self.ledger_file)["cases"][case.id]
+        review = entry["review"]
+        self.assertEqual(review["outcome"], "unparseable")
+        self.assertIsNone(review["answers"])
+        self.assertIn("describing what it was shown", review["hollow"])
+        self.assertEqual(notes_mod.for_case(notes_mod.load(self.notes_file), case.id), [])
+
+    def test_a_pass_explanation_that_engages_nothing_is_hollow_for_audio(self):
+        """The second hollow shape on a media pass: an explanation in
+        the review's own meta-words names nothing the result was
+        asked to show — the media wording of the same line a still
+        records."""
+        case = self.cases["workflow:stable-audio-3"]
+        self._record(case.id, verdict="unjudged", artifacts="sound")
+        reply = "Final Answer: Yes, Yes, Yes\nEverything looks correct and clear."
+        outcome = self._reviews(case.id, ask=lambda p, t: reply)
+        self.assertEqual(outcome["results"][0]["outcome"], "unparseable")
+        entry = ledger_mod.load(self.ledger_file)["cases"][case.id]
+        self.assertIn("names nothing the result was asked to show",
+                      entry["review"]["hollow"])
+        self.assertIsNone(entry["review"]["answers"])
+
+    def test_a_content_bearing_pass_stands_clean_for_audio(self):
+        """A media pass whose explanation accounts for what was
+        shown — it names what the run was asked to produce and where
+        it sits in the drawing — stands as a pass, exactly as the
+        still's does."""
+        case = self.cases["workflow:stable-audio-3"]
+        self._record(case.id, verdict="unjudged", artifacts="sound",
+                     request={"prompt": "A short wooden door creak, then a heavy "
+                                        "thud and a settling rattle.",
+                              "negative": None, "seed": cases_mod.SEED,
+                              "size": [512, 512], "workflow": "fake",
+                              "settings": {}, "models": []})
+        reply = ("Final Answer: Yes, Yes, Yes\n"
+                 "The creak sweeps up across the top of the frame, the thud "
+                 "lands as one dense burst in the middle, and the rattle "
+                 "trails off toward the bottom edge.")
+        outcome = self._reviews(case.id, ask=lambda p, t: reply)
+        self.assertEqual(outcome["results"][0]["outcome"], "pass")
+        entry = ledger_mod.load(self.ledger_file)["cases"][case.id]
+        self.assertEqual(entry["review"]["outcome"], "pass")
+        self.assertEqual(entry["review"]["answers"],
+                         {"performed": True, "looks_correct": True, "clear": True})
+        self.assertNotIn("hollow", entry["review"])
+
+    def test_a_content_bearing_pass_stands_clean_for_video(self):
+        """The content-bearing shape on the video path: the
+        explanation names what the clip was asked to show and where
+        it sits in the sampled frames, and the pass stands."""
+        from depthdriver.clip import have_ffmpeg
+
+        if not have_ffmpeg():
+            self.skipTest("ffmpeg not installed")
+        import subprocess
+
+        from depthdriver.clip import ffmpeg_path
+
+        case = self.cases["workflow:wan2.2-ti2v-5b"]
+        self._record(case.id, verdict="unjudged", artifacts="video",
+                     request={"prompt": "A paper boat drifts across a still "
+                                        "pond, turning slowly toward the camera.",
+                              "negative": None, "seed": cases_mod.SEED,
+                              "size": [512, 512], "workflow": "fake",
+                              "settings": {}, "models": []})
+        kept = (self.base / "smoke-artifacts" / artifacts_mod.case_key(case.id)
+                / "latest" / "out.mp4")
+        subprocess.run([ffmpeg_path(), "-hide_banner", "-loglevel", "error", "-y",
+                        "-f", "lavfi", "-i", "testsrc2=duration=2:size=128x128:rate=10",
+                        "-c:v", "libx264", "-pix_fmt", "yuv420p", str(kept)], check=True)
+        reply = ("Final Answer: Yes, Yes, Yes\n"
+                 "The boat is on the pond in every sampled frame, turning "
+                 "slowly at the centre, its edges clean against the water "
+                 "from the first frame to the last.")
+        outcome = self._reviews(case.id, ask=lambda p, t: reply)
+        self.assertEqual(outcome["results"][0]["outcome"], "pass")
+        entry = ledger_mod.load(self.ledger_file)["cases"][case.id]
+        self.assertEqual(entry["review"]["outcome"], "pass")
+        self.assertNotIn("hollow", entry["review"])
+
+    def test_hollow_pass_reason_media_wording(self):
+        """The validator's media wording, directly: the same two
+        hollow shapes a still records, in the words a media record
+        carries — and an engaging explanation is clean in any kind."""
+        vocab = review_mod._content_words({"request": {"prompt": self.BIOME_PROMPT}}, [])
+        echo = review_mod.hollow_pass_reason(
+            "your three answers, in the order the questions were asked.", set(), "video")
+        self.assertIn("describing what it was shown", echo)
+        self.assertEqual(
+            review_mod.hollow_pass_reason(
+                "Everything looks correct and clear.", vocab, "sound"),
+            "the explanation names nothing the result was asked to show")
+        self.assertIsNone(review_mod.hollow_pass_reason(
+            "Panel 2 matches the card: the grass runs to every edge.", vocab, "video"))
+        # the still's words are the default and stand unchanged
+        self.assertIn("describing the picture", review_mod.hollow_pass_reason(
+            "your three answers, in the order the questions were asked.", set()))
 
     def test_the_mesh_path_is_not_validated(self):
         """The boundary: the same hollow reply on a mesh case records
