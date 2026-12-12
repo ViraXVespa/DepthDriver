@@ -904,6 +904,82 @@ def frames(src, out_dir, every: float = 0.0, at: list | None = None, scale_w: in
     return written
 
 
+# ---------------------------------------------------------------- frames by index, counted by decoding
+# Extraction by index (issue #1090, ported from the Video B production tool `seqextract`). A frame
+# filter's word cannot be taken for an index on an assembled file: on a joined file whose parameters
+# change mid-stream (the second part a different size or rate), trim's and select's own counters
+# restart at the change. Measured on a two-part join whose second part is taller (24 + 24 frames):
+# trim=end_frame=24 lets all 48 frames through, and select=eq(n,30) returns nothing at all, because
+# neither part's count reaches 30. Production met the same family on a joined final, where
+# trim=end_frame=111 passed 220 frames. So this extractor decodes the stream in order, in the open,
+# and counts the frames itself: frame N is the Nth frame the decoder produced, which is what an
+# index citation means. Two details keep the count the decoder's own. The decode runs with
+# passthrough frame sync (-vsync 0): the default sync drops and duplicates decoded frames to fit
+# the timestamp grid — on a join whose second part runs at another rate it served 62 of the file's
+# 80 frames, so every index past the join would have named the wrong frame. And the frames are read
+# at the first frame's size, the size the decoder holds its output to when a part changes size
+# mid-stream (the join above decodes to 48 aligned frames, the taller part presented at the first
+# part's size).
+
+def seqextract(src, out_dir, indexes) -> dict:
+    """Save the frames at `indexes` (0-based) of a clip as PNG in `out_dir`, counted by decoding the
+    stream in order — never by a frame-counting filter, whose counter restarts where a joined file's
+    parameters change mid-stream (see the note above). Files are named frame-NNNN.png after the
+    index they hold. Returns a report dict naming each extracted index and its file. An index past
+    the stream's end is a ClipError naming the index and the frame count the decode reached — never
+    a silent short return."""
+    want = sorted({int(i) for i in indexes})
+    if not want:
+        raise ValueError("give at least one frame index")
+    if want[0] < 0:
+        raise ValueError(f"a frame index cannot be negative ({want[0]})")
+    got = info(src)
+    w, h = got["w"], got["h"]
+    fsz = w * h * 3
+    out_dir = Path(out_dir)
+    out_dir.mkdir(parents=True, exist_ok=True)
+    remaining = set(want)
+    saved: list[dict] = []
+    n = 0
+    leftover = 0
+    with tempfile.TemporaryFile() as errlog:
+        p = subprocess.Popen([ffmpeg_path(), "-hide_banner", "-loglevel", "error", "-i", str(src),
+                              "-vsync", "0", "-f", "rawvideo", "-pix_fmt", "rgb24", "-"],
+                             stdout=subprocess.PIPE, stderr=errlog)
+        try:
+            while remaining:
+                buf = p.stdout.read(fsz)
+                if len(buf) < fsz:
+                    leftover = len(buf)
+                    break
+                if n in remaining:
+                    name = f"frame-{n:04d}.png"
+                    Image.fromarray(np.frombuffer(buf, dtype=np.uint8).reshape(h, w, 3)).save(out_dir / name)
+                    saved.append({"n": n, "file": name})
+                    remaining.discard(n)
+                n += 1
+        finally:
+            p.stdout.close()
+            p.wait()
+        if remaining and p.returncode != 0:
+            errlog.seek(0)
+            tail = errlog.read().decode("utf-8", "replace").strip().splitlines()
+            raise ClipError(f"cannot decode {src}: {(tail or ['ffmpeg failed'])[-1]}")
+    if leftover:
+        raise ClipError(f"cannot extract frame {min(remaining)} from {src}: the decode ended mid-frame "
+                        f"after {n} frames — the file is truncated, or its frames change size after "
+                        f"the first frame's {w}x{h}")
+    if remaining:
+        miss = sorted(remaining)
+        names = ", ".join(str(i) for i in miss)
+        verb = "is" if len(miss) == 1 else "are"
+        count = "no frames at all" if n == 0 else f"{n} frame{'s' if n != 1 else ''} (indexes 0 to {n - 1})"
+        raise ClipError(f"frame {names} {verb} past the end of {src}: the clip has {count}")
+    return {"clip": str(src), "w": w, "h": h, "frames": [s["n"] for s in saved],
+            "files": [s["file"] for s in saved],
+            "outputs": [str(out_dir / s["file"]) for s in saved]}
+
+
 def check_limits(got: dict, target: dict) -> list[str]:
     """What an output is over, in plain words (empty = fits)."""
     bad = []
