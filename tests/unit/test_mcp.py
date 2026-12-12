@@ -379,6 +379,27 @@ class McpCase(unittest.TestCase):
         self.assertIn("facets are addressed without the prefix: lore.description", got["text"])
         self.assertEqual(self.store.load("hero")["facets"].get("lore", {}), {})
 
+    def test_set_refuses_the_prompts_block_and_writes_nothing(self):
+        """Issue #1023: prompts.detail and prompts.steps are stored and shown,
+        not a facet a run reads. set says so and writes nothing."""
+        before = self.store.load("hero")
+        for path in ("prompts", "prompts.detail", "prompts.steps"):
+            got = self.call("set", {"type": "hero", "id": "hero", "path": path,
+                                    "value": "a tall keeper"}, write=True)
+            self.assertTrue(got.get("isError"), path)
+            self.assertIn("prompts is not a facet", got["text"])
+            self.assertIn("a run does not read", got["text"])
+        self.assertEqual(self.store.load("hero"), before)
+        from depthdriver.mcp.server import _data_tools
+        described = {tool.name: tool.description for tool in _data_tools()}
+        self.assertIn("set does not write that block", described["set"])
+        self.assertIn("set does not write that block", described["set_many"])
+        self.assertNotIn("|", described["set"])
+        out = self.call("set_many", {"path": "prompts.detail", "value": "a tall keeper"}, write=True)
+        self.assertEqual(out["applied"], [])
+        self.assertIn("prompts is not a facet", out["refused"]["reason"])
+        self.assertEqual(self.store.load("hero"), before)
+
     def test_set_section_field(self):
         doc = self.call("set", {"type": "hero", "id": "hero", "path": "sections.animation.clips",
                                 "value": ["idle", "jump"]}, write=True)
