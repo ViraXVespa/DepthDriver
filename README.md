@@ -270,23 +270,23 @@ kept in [docs/FUTURE-WORK.md](docs/FUTURE-WORK.md) until someone with that hardw
 ![roadmap](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/ViraXVespa/DepthDriver/main/roadmap-badge.json)
 
 <!-- roadmap:begin -->
-**65 of 114 pieces done (57%), and 4 in the holding pen (3 done).**
+**88 of 114 pieces done (77%), and 3 in the holding pen (5 done).**
 
-██████░░░░ 57%
+████████░░ 77%
 
-- M11 — The second clear: the enlarged smoke set run clean end to end on current code, and the readiness declaration: 31 of 34 done (In Progress)
-- M12 — Generation in production, re-scoped: the focused test set first, then the game's content program on the new serving layer: 0 of 10 done (Audited)
+- M11 — The second clear: the enlarged smoke set run clean end to end on current code, and the readiness declaration: 33 of 34 done (In Progress)
+- M12 — Generation in production, re-scoped: the focused test set first, then the game's content program on the new serving layer: 2 of 10 done (In Progress)
 - M13 — The studio rebuilt: the from-scratch interface finished and deployed (slices 3-8): 15 of 15 done (Done)
 - M14 — The front door kept current: the README's proved-capabilities account, updated as proof lands: 1 of 1 done (Done)
-- M15 — GameRight adopted: the roadmap, protocol, code map, design documentation and changelog on GameRight's machinery: 8 of 10 done (In Progress)
-- M16 — The serving layer moved: the studio on FastAPI + uvicorn, migrated slice by slice: 1 of 4 done (In Progress)
-- M17 — The studio front-end rebuilt: a full SPA, landed surface by surface: 0 of 9 done (Audited)
+- M15 — GameRight adopted: the roadmap, protocol, code map, design documentation and changelog on GameRight's machinery: 10 of 10 done (Done)
+- M16 — The serving layer moved: the studio on FastAPI + uvicorn, migrated slice by slice: 4 of 4 done (Done)
+- M17 — The studio front-end rebuilt: a full SPA, landed surface by surface: 3 of 9 done (In Progress)
 - M18 — The contest findings: the agent-surface and data-model gaps the Stankyverse stress test surfaced, closed: 7 of 11 done (In Progress)
-- M19 — The refs system: planned ref trees and pools, scenario rules, generated gap fills: 0 of 8 done (In Progress)
-- M20 — Stream exclusion: named datastreams a consumer can switch off at the store: 2 of 4 done (In Progress)
-- M21 — The relation model completed: vocabulary, prop grammar, and queryable links: 0 of 5 done (Audited)
-- M22 — The MT test set: the game's own characters in the game's art style, generated through DD and standing in the game: 0 of 3 done (In Progress)
-- Holding pen — 4 open (3 done), not yet assigned to a milestone
+- M19 — The refs system: planned ref trees and pools, scenario rules, generated gap fills: 7 of 8 done (In Progress)
+- M20 — Stream exclusion: named datastreams a consumer can switch off at the store: 3 of 4 done (In Progress)
+- M21 — The relation model completed: vocabulary, prop grammar, and queryable links: 2 of 5 done (In Progress)
+- M22 — The MT test set: the game's own characters in the game's art style, generated through DD and standing in the game: 1 of 3 done (In Progress)
+- Holding pen — 3 open (5 done), not yet assigned to a milestone
 
 Full roadmap: [ROADMAP.md](ROADMAP.md)
 <!-- roadmap:end -->

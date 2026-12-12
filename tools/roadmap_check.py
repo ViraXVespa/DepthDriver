@@ -52,6 +52,17 @@ explain the drift — keeps the check's failure, with the reason
 named. The attribution reads commit times through `git` and closure
 times through `gh`; where either cannot speak (no history, a dirty
 tree, no `gh`), it does not guess: the failure stands.
+
+One clean result is not a pass. When the check exits 0 but says the
+whole roadmap is UNMEASURED because a cited issue could not be read,
+the renders were compared to stored status and a closed issue never
+reaches the public block (issue #956). That is the shape issue #1310's
+closure excuse cannot see, because the check did not fail. The gate
+fails it and names the fix: keep the item's stored status by hand
+(the purge's unmeasured items, issue #1310) so the other items derive.
+An offline run — no `gh`, no network — says the derivation was not
+run for that reason and does not match, so a machine without the
+board still passes the way it always has.
 """
 from __future__ import annotations
 
@@ -285,6 +296,19 @@ def closure_attribution() -> tuple[bool, list[str]]:
     return True, lines
 
 
+def derivation_blanked(output: str) -> bool:
+    """Whether a clean check left the whole roadmap UNMEASURED
+    because a cited issue could not be read (issue #956).
+
+    The check then exits 0 and compares the renders to stored
+    status, so the public block can show work as not done while
+    the board says it is closed. Issue #1310's closure excuse
+    never runs on this shape: the check did not fail. An offline
+    run names a different reason and does not match.
+    """
+    return "state NOT derived" in output and "could not be read" in output
+
+
 def main() -> int:
     exe = find_gameright()
     if exe is None:
@@ -317,6 +341,15 @@ def main() -> int:
     sys.stdout.write(run.stdout or "")
     sys.stderr.write(run.stderr or "")
     if not run.returncode:
+        if derivation_blanked(run.stdout or ""):
+            print("roadmap_check: the check left the whole roadmap UNMEASURED "
+                  "because a cited issue could not be read (issue #956). The "
+                  "renders then agree with stored status, so a closed issue "
+                  "never reaches the public block, and issue #1310's closure "
+                  "excuse does not see it — the check did not fail. Keep that "
+                  "item's stored status by hand (the purge's unmeasured items, "
+                  "issue #1310) so the other items derive from the board.")
+            return 1
         return 0
     if stale_only_problems(run.stdout or "") is not None:
         try:
