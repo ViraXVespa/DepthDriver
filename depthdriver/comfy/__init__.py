@@ -2,4 +2,6 @@
 
 client.py   HTTP client (queue, wait, upload, fetch, interrupt, /free) and the resident-model guard
 workflows.py load a saved UI-format workflow, convert it to the API format, fill nodes titled DD:<input>
+variants.py  generated API-format cache under workflows/api/<id>.json (nothing reads it at runtime);
+             workflow_variant_problems is wired into dd check; regenerate with python -m depthdriver.comfy.variants
 """
