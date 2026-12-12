@@ -4529,7 +4529,11 @@ class TerritoryCaseTests(unittest.TestCase):
         entry among them could be the six-band ramp that came back as
         four and passed. The judges measure for themselves now, their
         code is part of these cases' fingerprints, and that code
-        moved."""
+        moved. action:wang's entry reads stale for the mirror reason:
+        its judge's identity folded in tile.seam_score, a measurement
+        the wang verdict never made, and the root is removed — the
+        identity the entry was recorded under names code the verdict
+        did not stand on."""
         old = self.PRE_1073_ACTION_FINGERPRINTS
         doc = {"schema": ledger_mod.SCHEMA, "cases": {
             case_id: self._entry(fp, "pass") for case_id, fp in old.items()}}
