@@ -64,7 +64,16 @@ class KeyFigureTests(unittest.TestCase):
         im = strike_figure()
         sprite, stats = figurekey.key_figure(im, PLUM, COAT_SPEC)
         self.assertTrue(stats["ok"], stats["message"])
-        self.assertEqual(stats["completeness"]["measurements"]["protected_coverage"], 1.0)
+        m = stats["completeness"]["measurements"]
+        self.assertEqual(m["protected_coverage"], 1.0)
+        # The coat sits inside the frame, so none of the protected
+        # colour touches the border. Skin is kept and is not the coat.
+        self.assertEqual(m["protected_border_share"], 0.0)
+        self.assertEqual(m["protected_enclosed_share"], 1.0)
+        self.assertGreater(m["protected_kept_share"], 0.5)
+        self.assertLess(m["protected_kept_share"], 1.0)
+        self.assertIn("border-connected", stats["message"])
+        self.assertIn("touches the frame border", " ".join(stats["checked"]))
         self.assertEqual(stats["dropped_components"], [])
         lm = stats["completeness"]["measurements"]["landmarks"]
         self.assertEqual(lm["crown"], 18)
@@ -120,6 +129,10 @@ class KeyFigureTests(unittest.TestCase):
         self.assertTrue(check["measurements"]["protect"]["unprotected"])
         self.assertEqual(check["measurements"]["protect"]["declared"], [])
         self.assertIsNone(check["measurements"]["protected_coverage"])
+        self.assertIsNone(check["measurements"]["protected_kept_share"])
+        self.assertIsNone(check["measurements"]["protected_border_share"])
+        self.assertNotIn("border-connected",
+                         figurekey.check_message(check, check["measurements"]["figure_px"]))
         _sprite, bare = figurekey.key_figure(im, PLUM)
         self.assertTrue(bare["protect"]["unprotected"])
         self.assertIn("no protect spec", " ".join(bare["checked"]))
@@ -143,6 +156,32 @@ class KeyFigureTests(unittest.TestCase):
         check = figurekey.check_extraction(im, sprite)
         self.assertFalse(check["ok"])
         self.assertIn("segment", " ".join(check["problems"]))
+
+    def test_border_connected_protected_colour_is_named(self):
+        """Issue #1226: a protected colour that also fills a backdrop
+        connected to the frame border is kept with the figure, and
+        coverage of that colour can still be whole. The verdict names
+        the border-connected share, and an enclosed pocket of the same
+        colour is counted apart from it. The numbers do not themselves
+        refuse the key."""
+        magenta = (232, 40, 150)
+        im = Image.new("RGB", (100, 120), (240, 240, 240))
+        d = ImageDraw.Draw(im)
+        d.rectangle([0, 50, 45, 119], fill=magenta)          # backdrop, on the border
+        d.ellipse([40, 12, 70, 42], fill=SKIN)               # head
+        d.rectangle([44, 40, 66, 95], fill=magenta)          # coat, touching the backdrop
+        d.rectangle([50, 22, 58, 30], fill=magenta)          # pocket inside the head
+        spec = {"rgb": list(magenta), "tol": 0}
+        _sprite, stats = figurekey.key_figure(im, (240, 240, 240), spec)
+        m = stats["completeness"]["measurements"]
+        self.assertEqual(m["protected_coverage"], 1.0)
+        self.assertFalse(stats["ground_protected"])
+        self.assertGreater(m["protected_border_share"], 0.5)
+        self.assertGreater(m["protected_enclosed_px"], 0)
+        self.assertLess(m["protected_enclosed_share"], 0.5)
+        self.assertIn("border-connected",
+                      figurekey.check_message(stats["completeness"], stats["figure_px"]))
+        self.assertIn("touches the frame border", " ".join(stats["checked"]))
 
 
 class PaintOutTests(unittest.TestCase):
