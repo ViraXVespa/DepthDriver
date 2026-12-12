@@ -1801,10 +1801,38 @@ class VerdictTests(unittest.TestCase):
         self.assertTrue(any("does not match the field" in p for p in got["problems"]),
                         got["problems"])
 
+    def _wang_blend(self, g, s, region, width):
+        """A composite of the two Wang materials across the mask's
+        edge: the stone's share ramps linearly from 0 to 1 over
+        `width` pixels on each side of the edge; width=None pastes it
+        in whole — the stencil."""
+        import numpy as np
+
+        from depthdriver.imaging._mask import erode
+        if width is None:
+            return np.where(region[..., None], s, g).astype(np.uint8)
+        dist = np.zeros(region.shape, dtype=float)
+        cur = region
+        for d in range(1, width + 1):
+            nxt = erode(cur, 1)
+            dist[cur & ~nxt] = d
+            cur = nxt
+        dist[cur] = width + 1
+        cur = ~region
+        for d in range(1, width + 1):
+            nxt = erode(cur, 1)
+            dist[cur & ~nxt] = -d
+            cur = nxt
+        dist[cur] = -(width + 1)
+        alpha = np.clip((dist + width) / (2 * width), 0, 1)
+        out = alpha[..., None] * s.astype(float) + (1 - alpha[..., None]) * g.astype(float)
+        return out.astype(np.uint8)
+
     def test_wangmask_verdicts(self):
         """The Wang placement judge: an honest blend passes (the stone
-        inside the disc, the grass outside); the materials swapped fail
-        on both sides, and an all-grass output fails inside the mask."""
+        inside the disc, the grass outside, the join ramped across the
+        blend band); the materials swapped fail on both sides, and an
+        all-grass output fails inside the mask."""
         import numpy as np
 
         made = fixtures.build(self.dir / "fx-wang")
@@ -1813,7 +1841,7 @@ class VerdictTests(unittest.TestCase):
         g = np.asarray(Image.open(grass).convert("RGB"))
         s = np.asarray(Image.open(stone).convert("RGB"))
         good = self.dir / "wang-good.png"
-        Image.fromarray(np.where(region[..., None], s, g).astype(np.uint8), "RGB").save(good)
+        Image.fromarray(self._wang_blend(g, s, region, 10), "RGB").save(good)
         got = verdicts.judge_wangmask(grass, stone, mask, good, expect_size=(256, 256))
         self.assertEqual(got["verdict"], "pass", got)
         self.assertGreater(got["measurements"]["inside_grey_share"], 0.9)
@@ -1832,6 +1860,68 @@ class VerdictTests(unittest.TestCase):
                         got["problems"])
         got = verdicts.judge_wangmask(grass, stone, mask, stone)
         self.assertEqual(got["verdict"], "fail")
+
+    def test_wangmask_blend_verdicts(self):
+        """Issue #1232: placement is not transition. A stencil paste —
+        the stone set into the grass whole, its character intact —
+        passes placement and fails the blend reads: the edge is a
+        traceable line and the band carries no intermix. A ramp too
+        narrow to intermingle across the band fails the intermix read
+        alone; a washed-out inset (flattened, lifted stone, honestly
+        ramped) fails the character reads alone; a ramp across most
+        of the band passes everything."""
+        import numpy as np
+
+        made = fixtures.build(self.dir / "fx-wang-blend")
+        grass, stone, mask = made["grass"], made["stone"], made["mask"]
+        region = np.asarray(Image.open(mask).convert("RGB"))[..., 0] >= 128
+        g = np.asarray(Image.open(grass).convert("RGB"))
+        s = np.asarray(Image.open(stone).convert("RGB"))
+
+        stencil = self.dir / "wang-stencil.png"
+        Image.fromarray(self._wang_blend(g, s, region, None), "RGB").save(stencil)
+        got = verdicts.judge_wangmask(grass, stone, mask, stencil)
+        self.assertEqual(got["verdict"], "fail")
+        self.assertTrue(any("still a line in the output" in p for p in got["problems"]),
+                        got["problems"])
+        self.assertTrue(any("do not intermingle" in p for p in got["problems"]),
+                        got["problems"])
+        self.assertFalse(any("character did not survive" in p for p in got["problems"]),
+                         got["problems"])
+        self.assertGreater(got["measurements"]["edge_step_share"], 0.9)
+        self.assertEqual(got["measurements"]["inside_band_green_share"], 0.0)
+
+        narrow = self.dir / "wang-narrow.png"
+        Image.fromarray(self._wang_blend(g, s, region, 3), "RGB").save(narrow)
+        got = verdicts.judge_wangmask(grass, stone, mask, narrow)
+        self.assertEqual(got["verdict"], "fail")
+        self.assertTrue(any("do not intermingle" in p for p in got["problems"]),
+                        got["problems"])
+        self.assertFalse(any("still a line in the output" in p for p in got["problems"]),
+                         got["problems"])
+
+        flat = 0.4 * (s.astype(float) - s.astype(float).mean(axis=(0, 1))) \
+            + s.astype(float).mean(axis=(0, 1)) + 42
+        washed = self.dir / "wang-washed.png"
+        Image.fromarray(self._wang_blend(g, flat.astype(np.uint8), region, 10),
+                        "RGB").save(washed)
+        got = verdicts.judge_wangmask(grass, stone, mask, washed)
+        self.assertEqual(got["verdict"], "fail")
+        self.assertTrue(any("character did not survive" in p for p in got["problems"]),
+                        got["problems"])
+        self.assertTrue(any("colour did not survive" in p for p in got["problems"]),
+                        got["problems"])
+        self.assertFalse(any("still a line in the output" in p for p in got["problems"]),
+                         got["problems"])
+        self.assertFalse(any("do not intermingle" in p for p in got["problems"]),
+                         got["problems"])
+        self.assertLess(got["measurements"]["inside_contrast_ratio"], 0.6)
+        self.assertGreater(got["measurements"]["inside_colour_shift"], 0.75)
+
+        mid = self.dir / "wang-mid.png"
+        Image.fromarray(self._wang_blend(g, s, region, 6), "RGB").save(mid)
+        got = verdicts.judge_wangmask(grass, stone, mask, mid)
+        self.assertEqual(got["verdict"], "pass", got)
 
     def test_sheet_verdicts(self):
         """The sheet judge: a packed sheet that matches the spec the
