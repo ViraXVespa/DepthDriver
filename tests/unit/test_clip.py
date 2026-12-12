@@ -124,6 +124,45 @@ class Clips(unittest.TestCase):
         self.assertFalse(res["ok"])
         self.assertTrue(any(p.startswith("part 2") for p in res["problems"]), res["problems"])
 
+    def test_verify_measures_the_cut_in_the_clip(self):
+        # Issue #1377: a manifest that lies about a boundary — self-consistent, the total kept — must
+        # fail against the clip itself, not verify green on its own arithmetic. The sources are removed
+        # first, so no source-length check can do the clip measurement's work for it.
+        out = edit.join([self.a, self.b], self.dir / "jc.mp4")
+        res = edit.verify_join(out)
+        self.assertTrue(res["ok"], res["problems"])
+        self.a.unlink()
+        self.b.unlink()
+        mpath = edit.join_manifest_path(out)
+        data = json.loads(mpath.read_text())
+        data["parts"][0].update(end=3.0, sec=3.0)   # the boundary a full second late, the total untouched
+        data["parts"][1].update(start=3.0, sec=1.0)
+        mpath.write_text(json.dumps(data))
+        lie = edit.verify_join(out)
+        self.assertFalse(lie["ok"])
+        self.assertTrue(any(p.startswith("part 1") and "cuts to the next part at 2.0 s" in p
+                            for p in lie["problems"]), lie["problems"])
+        self.assertAlmostEqual(res["parts"][0]["clip_end"], 2.0, delta=0.1)   # the splice, measured in the clip
+        self.assertAlmostEqual(res["parts"][1]["clip_start"], 2.0, delta=0.1)
+
+    def test_verify_measures_the_fade_in_the_clip(self):
+        # The same lie through a crossfade: the claimed transition is shifted, its length and the
+        # total kept, so the manifest's own arithmetic still agrees with itself.
+        out = edit.join([self.a, self.b], self.dir / "jcf.mp4", fade=0.5, transition="fade")
+        res = edit.verify_join(out)
+        self.assertTrue(res["ok"], res["problems"])
+        self.a.unlink()
+        self.b.unlink()
+        mpath = edit.join_manifest_path(out)
+        data = json.loads(mpath.read_text())
+        data["parts"][0].update(end=2.75, sec=2.75)   # the fade 0.75 s late, still 0.5 s long
+        data["parts"][1].update(start=2.25, sec=1.25)
+        mpath.write_text(json.dumps(data))
+        res = edit.verify_join(out)
+        self.assertFalse(res["ok"])
+        self.assertTrue(any(p.startswith("part 1") and "runs from 1.5 s to 2.0 s" in p
+                            for p in res["problems"]), res["problems"])
+
     def test_join_manifest_plain_cut_and_cli_verify(self):
         out = edit.join([self.a, self.b], self.dir / "jp.mp4")
         data = json.loads(edit.join_manifest_path(out).read_text())
