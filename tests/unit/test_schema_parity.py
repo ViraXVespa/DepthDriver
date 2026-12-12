@@ -62,5 +62,17 @@ class LoraParity(unittest.TestCase):
         self.assertEqual(types["loras"], {"$ref": "#/$defs/loras"})
 
 
+class SubjectLinksParity(unittest.TestCase):
+    """#1413: the subject link record ({rel, id}) is one definition in
+    subject.schema.json (links) and data-export.schema.json
+    (subjects[].links). The export copy carried the properties block;
+    the record's own schema now declares the same shape."""
+
+    def test_link_items_are_identical(self):
+        subject = schema("subject")["properties"]["links"]
+        export = schema("data-export")["properties"]["subjects"]["items"]["properties"]["links"]
+        self.assertEqual(subject["items"], export["items"])
+
+
 if __name__ == "__main__":
     unittest.main()

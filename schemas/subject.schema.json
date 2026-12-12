@@ -45,7 +45,15 @@
         "required": [
           "rel",
           "id"
-        ]
+        ],
+        "properties": {
+          "rel": {
+            "type": "string"
+          },
+          "id": {
+            "type": "string"
+          }
+        }
       }
     },
     "dirty": {

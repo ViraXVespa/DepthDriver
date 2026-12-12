@@ -1620,5 +1620,42 @@ class RefRulesSubjectSchema(unittest.TestCase):
         self.assertEqual(validate_schema(doc, "subject"), [])
 
 
+class SubjectLinksSchema(unittest.TestCase):
+    """#1413: a subject's link record is {rel: string, id: string} in
+    both the subject schema and the data-export schema (parity pinned
+    in test_schema_parity.py). The export copy always declared the
+    property types; the subject schema required the keys but left
+    their values unconstrained, so {rel: 3} validated against the
+    record's own schema until this alignment."""
+
+    LINK = {"rel": "authored_by", "id": "hero"}
+
+    def subject_doc(self, links):
+        return {"schema": "dd.subject/1", "id": "hero", "type": "hero",
+                "name": "Hero", "links": links,
+                "dirty": {"hard": [], "soft": []}, "sections": {}}
+
+    def export_doc(self, links):
+        return {"schema": "dd.data-export/1",
+                "generated": "2026-12-11T00:00:00Z",
+                "subjects": [{"id": "hero", "type": "hero", "name": "Hero",
+                              "facets": {}, "links": links,
+                              "pair_records": []}]}
+
+    def test_a_valid_link_is_accepted_under_both_schemas(self):
+        self.assertEqual(validate_schema(self.subject_doc([self.LINK]), "subject"), [])
+        self.assertEqual(validate_schema(self.export_doc([self.LINK]), "data-export"), [])
+
+    def test_a_non_string_rel_is_refused_under_both_schemas(self):
+        bad = {"rel": 3, "id": "hero"}
+        self.assertTrue(validate_schema(self.subject_doc([bad]), "subject"))
+        self.assertTrue(validate_schema(self.export_doc([bad]), "data-export"))
+
+    def test_a_non_string_id_is_refused_under_both_schemas(self):
+        bad = {"rel": "authored_by", "id": {}}
+        self.assertTrue(validate_schema(self.subject_doc([bad]), "subject"))
+        self.assertTrue(validate_schema(self.export_doc([bad]), "data-export"))
+
+
 if __name__ == "__main__":
     unittest.main()
