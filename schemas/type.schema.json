@@ -125,6 +125,10 @@
     "label": {
       "type": "string"
     },
+    "version": {
+      "pattern": "^[0-9]+(\\.[0-9]+)*$",
+      "type": "string"
+    },
     "note": {
       "type": "string"
     },
