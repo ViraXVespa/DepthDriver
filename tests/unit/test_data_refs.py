@@ -503,6 +503,10 @@ class Assembly(RefsBase):
                             pick=["grin.png"], room=2)
         self.assertEqual(self.fed_names(out), [("grin.png", "pick"), ("front.png", "default")])
         self.assertEqual([e["name"] for e in out["dropped"]], ["side.png", "look.png"])
+        self.assertEqual(out["warnings"], [
+            "side.png was left out of this run — the workflow takes 2 reference picture(s)",
+            "look.png was left out of this run — the workflow takes 2 reference picture(s)",
+        ])
 
     def test_the_refusal_when_pick_and_identity_alone_outnumber_the_room(self):
         self.seed_pool()
