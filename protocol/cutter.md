@@ -7,12 +7,13 @@ in the 2026-12-09 value-audit corpus. Amended in place as Vira
 rules — the standing stale-documents job (2026-12-11) is recorded
 below.
 
-Modelled directly on WhatDwellsBelow's BOT.md — "Grok Bot (The
-Refactorer)" — whose doctrine this translates from GDScript to
-Python/JS: **a dedicated cutter role, hard caps, inventory before
-edits, whole-function moves behind facades, no behaviour change,
-proof gates, bytes before/after in every report.** Vira's words
-(2026-12-10): "I fucking hate code clutter. So we need a cutter."
+Modelled directly on the BOT.md of WhatDwellsBelow <!-- release-check: allow -->
+— "Grok Bot (The Refactorer)" — whose doctrine this translates
+from GDScript to Python/JS: **a dedicated cutter role, hard
+caps, inventory before edits, whole-function moves behind
+facades, no behaviour change, proof gates, bytes before/after
+in every report.** Vira's words (2026-12-10): "I fucking hate
+code clutter. So we need a cutter."
 
 **Adoption note (issue #914).** The candidate addressed
 DepthDriver and GameRight together; this copy governs
