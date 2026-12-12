@@ -15,3 +15,14 @@ views:
   left: {prompt: "In profile, facing left.", replace: {"front view": "left side view"}}
   right: {prompt: "In profile, facing right.", replace: {"front view": "right side view"}}
   back: {prompt: "Facing away from the camera.", replace: {"front view": "back view"}}
+# The turnaround action's one-request sheet: the same four views asked for
+# as one square picture in four cells, then cut apart. The cell words name
+# where each view sits in the grid (top-left front, top-right back,
+# bottom-left left, bottom-right right — drivers/views.py's SHEET_GRID).
+sheet:
+  lead: One square image split into four equal cells. No border, no gutter, and no text.
+  cells:
+    front: Top-left cell, the front.
+    back: Top-right cell, the back.
+    left: Bottom-left cell, the left side.
+    right: Bottom-right cell, the right side.
