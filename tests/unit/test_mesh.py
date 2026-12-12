@@ -65,6 +65,28 @@ class Glb(unittest.TestCase):
         self.assertIsNone(rep["share"])
         self.assertIsNone(rep["pieces"])
 
+    def test_a_point_cloud_that_also_fails_height_stays_failed(self):
+        pts, _faces = strip(0, 0.2)
+        empty = np.zeros((0, 3), np.int64)
+        rep = glb.analyse(pts, empty, min_span=1.0)
+        self.assertFalse(rep["ok"], rep)
+        self.assertEqual(rep["reason"], "height span is short")     # the first failure keeps its name
+        self.assertEqual(rep["pieces"], 0)
+        self.assertIsNone(rep["share"])
+
+    def test_a_point_cloud_file_fails_the_check_and_the_command(self):
+        with tempfile.TemporaryDirectory() as d:
+            cloud = Path(d, "cloud.glb")
+            pts, _faces = strip(0, 2)
+            glb.write_glb(cloud, pts)                 # positions only: no index accessor, no triangles
+            rep = glb.check(cloud)
+            self.assertFalse(rep["ok"], rep)
+            self.assertEqual(rep["reason"], "no triangles")
+            doc = json.loads(cli("check", str(cloud), "--json", expect=1))
+            self.assertFalse(doc["ok"])
+            self.assertEqual(doc["reason"], "no triangles")
+            self.assertEqual(doc["triangles"], 0)
+
     def test_small_or_sparse_meshes_fail(self):
         pts, faces = strip(0, 0.2)
         short = glb.analyse(pts, faces, min_span=1.0)
@@ -77,10 +99,13 @@ class Glb(unittest.TestCase):
         self.assertIsNone(sparse["share"])
         self.assertIsNone(sparse["pieces"])
 
-    def test_a_mesh_with_no_triangles_keeps_the_empty_piece_report(self):
+    def test_a_mesh_with_no_triangles_fails_with_an_honest_piece_report(self):
         pts, _ = strip(0, 2)
         rep = glb.analyse(pts, np.zeros((0, 3), int))
-        self.assertEqual((rep["pieces"], rep["share"]), (0, 1.0))
+        self.assertFalse(rep["ok"])
+        self.assertEqual(rep["reason"], "no triangles")
+        self.assertEqual(rep["pieces"], 0)                          # honestly none
+        self.assertIsNone(rep["share"])                             # a share of nothing was never measured
 
     def test_the_up_axis_is_configurable(self):
         pts, faces = strip(0, 2)

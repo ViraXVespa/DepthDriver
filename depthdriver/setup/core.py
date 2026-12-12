@@ -25,9 +25,18 @@ HF_BASE = "https://huggingface.co"
 # ---- hardware poll ----------------------------------------------------------------
 
 def poll_gpu(runner=subprocess.run) -> dict | None:
-    """This machine's NVIDIA card: {name, vram_mib, vram_gb}. None when no card answers.
+    """The NVIDIA card setup profiles for: {name, vram_mib, vram_gb, others}.
+    None when no card answers.
 
-    The same nvidia-smi read `dd doctor` makes; setup just needs it as data.
+    nvidia-smi answers one line per card, and a machine can hold several —
+    a small display card beside a larger compute card is a common
+    arrangement. Setup profiles for the card with the most video memory
+    (the first such card when several tie), never silently for whichever
+    card happens to be listed first (issue #1362): `others` names every
+    other card that answered ({name, vram_mib, vram_gb} each, in
+    nvidia-smi's order) so the caller can say in the open that they were
+    seen and not profiled for. The same nvidia-smi read `dd doctor`
+    makes — the doctor prints every line; setup needs them as data.
     """
     smi = shutil.which("nvidia-smi")
     if not smi:
@@ -37,13 +46,20 @@ def poll_gpu(runner=subprocess.run) -> dict | None:
                      capture_output=True, text=True, timeout=5).stdout.strip()
     except (OSError, subprocess.SubprocessError):
         return None
-    first = out.splitlines()[0] if out else ""
-    name, _, mem = first.rpartition(",")
-    try:
-        mib = int(mem.strip().split()[0])
-    except (ValueError, IndexError):
+    cards = []
+    for line in out.splitlines():
+        name, _, mem = line.rpartition(",")
+        try:
+            mib = int(mem.strip().split()[0])
+        except (ValueError, IndexError):
+            continue
+        cards.append({"name": name.strip(), "vram_mib": mib, "vram_gb": mib / 1024})
+    if not cards:
         return None
-    return {"name": name.strip(), "vram_mib": mib, "vram_gb": mib / 1024}
+    top = max(range(len(cards)), key=lambda i: cards[i]["vram_mib"])
+    card = dict(cards[top])
+    card["others"] = [c for i, c in enumerate(cards) if i != top]
+    return card
 
 
 def comfy_up(url: str, opener=urlopen) -> bool:

@@ -3142,6 +3142,17 @@ class TerritoryCaseTests(unittest.TestCase):
     old values are kept below as PRE_1306_ACTION_FINGERPRINTS so
     that read is pinned too.
 
+    Another move is two cases', and it is the mesh check that moved
+    again (issue #1371). A mesh with no triangles at all — a point
+    cloud, a failed export — no longer passes the one-body check on
+    its vertices alone: the check fails it, and the share it used to
+    publish for the empty piece measure is left unmeasured. The mesh
+    judge reaches that function, so action:body and action:smooth
+    moved and no other baseline case did. Entries the laptop recorded
+    under the old ones read stale and are owed one re-run under the
+    check as it now stands. The old values are kept below as
+    PRE_1371_ACTION_FINGERPRINTS so that read is pinned too.
+
     Another move is two cases', and it is the mesh piece measure
     that moved (issue #1459). largest_share no longer answers an
     empty face array with a vacuous (1.0, 0): it refuses in plain
@@ -3273,7 +3284,9 @@ class TerritoryCaseTests(unittest.TestCase):
     # that function, so the review identity those cases carry
     # moved; and action:body and action:smooth were
     # re-recorded once more for the #1372 mesh check, which leaves
-    # an unmeasured piece count absent): an entry the
+    # an unmeasured piece count absent; and action:body and
+    # action:smooth were re-recorded once more for the #1371 mesh
+    # check, which refuses a mesh with no triangles at all): an entry the
     # laptop records under one of these reads fresh.
     BASELINE_ACTION_FINGERPRINTS = {
         'action:generate': '102570635ee08e0d',
@@ -3281,10 +3294,10 @@ class TerritoryCaseTests(unittest.TestCase):
         'action:variant': '6d9a1e1e906770f8',
         'action:tile': 'd0047ae3035fe20a',
         'action:wang': '5da59e07e65444bb',
-        'action:body': 'eb5212707fc57b1a',
+        'action:body': '9b96181c90a9a429',
         'action:sound': '102106fbe3a9135e',
         'action:preview': '98979b19f2aa43f7',
-        'action:smooth': '295be50b9aef79a0',
+        'action:smooth': 'ebf4bdd47babc1d2',
         'action:flatanim': '2c2fc07bcba02bc4',
         'action:cutout': '48cadd9e042fc294',
         'action:i2v': '4b522dc2b150d2be',
@@ -3750,6 +3763,16 @@ class TerritoryCaseTests(unittest.TestCase):
         'action:smooth': '23c62c32e549cf82',
     }
 
+    # The fingerprints action:body and action:smooth carried until
+    # the #1371 mesh check refused a triangle-less mesh: entries
+    # recorded under one of these read stale under the new derivation
+    # and are owed one re-run under the check as it now stands (see
+    # the class docstring).
+    PRE_1371_ACTION_FINGERPRINTS = {
+        'action:body': '7eb41aaa07f53731',
+        'action:smooth': '8a33696ca001e682',
+    }
+
     # The fingerprints action:body, action:smooth and
     # action:proportion carried until a blank plate under a forced
     # back view stopped failing as a front view (issue #1306). The
@@ -3768,8 +3791,8 @@ class TerritoryCaseTests(unittest.TestCase):
     # function. Entries the laptop recorded under these read stale
     # and are owed one re-run under the measure as it now stands.
     PRE_1459_ACTION_FINGERPRINTS = {
-        'action:body': '7eb41aaa07f53731',
-        'action:smooth': '8a33696ca001e682',
+        'action:body': '9b96181c90a9a429',
+        'action:smooth': 'ebf4bdd47babc1d2',
     }
 
     def setUp(self):
@@ -3859,6 +3882,19 @@ class TerritoryCaseTests(unittest.TestCase):
         unmeasured piece count was left absent (issue #1372) read
         stale: the mesh judge's code is part of the fingerprint."""
         old = self.PRE_1372_ACTION_FINGERPRINTS
+        doc = {"schema": ledger_mod.SCHEMA, "cases": {
+            case_id: self._entry(fp, "pass") for case_id, fp in old.items()}}
+        self.assertEqual(ledger_mod.validate_doc(doc), [])
+        cov = coverage_mod.coverage(doc)
+        for case_id in old:
+            self.assertEqual(cov["cases"][case_id], "stale", case_id)
+
+    def test_entries_recorded_before_the_1371_mesh_check_read_stale(self):
+        """action:body and action:smooth entries from before the
+        one-body check refused a triangle-less mesh (issue #1371)
+        read stale: the mesh judge's code is part of the
+        fingerprint."""
+        old = self.PRE_1371_ACTION_FINGERPRINTS
         doc = {"schema": ledger_mod.SCHEMA, "cases": {
             case_id: self._entry(fp, "pass") for case_id, fp in old.items()}}
         self.assertEqual(ledger_mod.validate_doc(doc), [])

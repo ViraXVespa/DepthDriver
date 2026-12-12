@@ -69,6 +69,24 @@ class Host(unittest.TestCase):
             self.assertFalse(path.read_bytes().startswith(b"\xef\xbb\xbf"))
             self.assertEqual(who(load_host({"DD_HOST_FILE": str(path)})), "Vira")
 
+    def test_a_syntax_error_is_a_problem_not_a_crash(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "host.toml"
+            path.write_text("[\n")
+            h = load_host({"DD_HOST_FILE": str(path)})
+            self.assertTrue(any("could not be read" in p for p in h["_problems"]))
+            self.assertEqual(h["studio"]["port"], DEFAULTS["studio"]["port"])
+            self.assertIsNone(who(h))
+
+    def test_a_root_value_that_is_not_a_table_is_named(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "host.toml"
+            path.write_text('gpu = 5\n[me]\nname = "Vira"\n')
+            h = load_host({"DD_HOST_FILE": str(path)})
+            self.assertTrue(any("gpu" in p and "not a table" in p for p in h["_problems"]))
+            self.assertEqual(h["gpu"]["vram_gb"], DEFAULTS["gpu"]["vram_gb"])
+            self.assertEqual(h["me"]["name"], "Vira")
+
 
 class Schema(unittest.TestCase):
     def test_reports_paths(self):

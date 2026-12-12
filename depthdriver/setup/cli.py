@@ -239,6 +239,9 @@ def cmd_setup(a) -> int:
         print("by hand with `dd setup --interactive` once a card answers.")
         return 1
     print(f"Your card: {gpu['name']} — {_gb(gpu['vram_gb'])} GB of video memory.")
+    for other in gpu.get("others") or []:
+        print(f"Note: {other['name']} ({_gb(other['vram_gb'])} GB) is also in this machine. Setup profiles "
+              "for the card with the most video memory, so that card is not used.")
     profile = _choose_profile(gpu, host_file, a.interactive)
     if profile is None:
         return 1
