@@ -171,11 +171,9 @@ def _models_dir(host: dict) -> Path | None:
     return None
 
 
-def cmd_doctor(args) -> int:
-    """Checks this machine and the game. Starts nothing and runs no model."""
-    _FIX[0] = 0
-    host = load_host()
-    print(f"{NAME} {__version__} on Python {sys.version.split()[0]}")
+def _doctor_machine(host) -> dict | None:
+    """The doctor's machine half: every check that needs no game folder.
+    Returns the active hardware profile (the game half reads it)."""
     print("This machine")
     _line(host["_exists"], f"host file: {host['_path']}" + ("" if host["_exists"] else "  (dd init writes one, or copy docs/CONFIG.md's example)"))
     if host["_exists"]:
@@ -223,6 +221,27 @@ def cmd_doctor(args) -> int:
         _line(True, f"marks and notes will be signed as {me}")
     else:
         _line(None, "your name is not set in the host file ([me] name). Marks and notes will have no name until you add one.")
+    return prof
+
+
+def doctor_machine() -> int:
+    """The doctor's machine half alone, for callers that cannot promise a
+    game folder (setup's finishing check owes these checks even on a fresh
+    machine, before any game exists). 1 when anything needs fixing."""
+    _FIX[0] = 0
+    host = load_host()
+    print(f"{NAME} {__version__} on Python {sys.version.split()[0]}")
+    _doctor_machine(host)
+    print("OK" if not _FIX[0] else f"{_FIX[0]} thing(s) to fix")
+    return 1 if _FIX[0] else 0
+
+
+def cmd_doctor(args) -> int:
+    """Checks this machine and the game. Starts nothing and runs no model."""
+    _FIX[0] = 0
+    host = load_host()
+    print(f"{NAME} {__version__} on Python {sys.version.split()[0]}")
+    prof = _doctor_machine(host)
     print("This game")
     try:
         root, how = find_game(args.game)

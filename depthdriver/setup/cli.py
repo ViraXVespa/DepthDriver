@@ -276,13 +276,19 @@ def cmd_setup(a) -> int:
             print(f"  missing: {row['file']} (for {label}) — {why}")
     code = 1 if still else 0
 
+    # The finishing check runs even outside a game folder — that is the
+    # canonical first run, and exit 0 promises "downloaded and checked".
+    # Outside a game only the doctor's machine half can run; the game
+    # half waits for a game folder, and the note below says exactly that.
+    from depthdriver.cli.main import cmd_doctor, doctor_machine
+    print("Doctor's check:")
     try:
         find_game(None)
     except GameNotFound:
-        print("Run `dd doctor` inside a game for the full machine + game check.")
+        if doctor_machine():
+            code = 1
+        print("That was the machine half of the check. Run `dd doctor` inside a game for the game half.")
     else:
-        from depthdriver.cli.main import cmd_doctor
-        print("Doctor's check:")
         if cmd_doctor(SimpleNamespace(game=None)):
             code = 1
     return code
