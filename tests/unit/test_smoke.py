@@ -1931,6 +1931,55 @@ class VerdictTests(TempDirCase):
         self.assertTrue(any("pieces" in p for p in got["problems"]), got["problems"])
         self.assertEqual(verdicts.judge_mesh(frag)["verdict"], "pass")
 
+    def test_mesh_one_body_line_refuses_a_comparable_second_piece(self):
+        """The one-body line's planted pair (issue #1077): the mesh
+        scenarios promise "no extra bodies", but the old 0.6 line passed
+        a second piece holding 38% of the vertices — a body, not the
+        "small detached speck" its comment claimed. A two-piece mesh
+        whose largest piece holds 62% now fails by name, and one whose
+        largest holds 96% — a speck beside the body — still passes.
+        The suite's honest mesh outputs read 1.0, so the 0.9 line
+        passes them with the full margin the fixtures can show."""
+        import numpy as np
+
+        from depthdriver.mesh import glb
+
+        def strip(rungs: int, x0: float):
+            pts = []
+            for i in range(rungs + 1):
+                pts.append((x0, (i + 0.5) / (rungs + 1), 0.0))
+                pts.append((x0 + 0.1, (i + 0.5) / (rungs + 1), 0.0))
+            faces = []
+            for i in range(rungs):
+                a, b, c, d = 2 * i, 2 * i + 1, 2 * i + 2, 2 * i + 3
+                faces.append((a, b, c))
+                faces.append((b, d, c))
+            return pts, faces
+
+        def two_piece(name: str, big_rungs: int, small_rungs: int):
+            pts_a, faces_a = strip(big_rungs, 0.0)
+            pts_b, faces_b = strip(small_rungs, 5.0)
+            off = len(pts_a)
+            return glb.write_glb(
+                self.dir / name, np.array(pts_a + pts_b),
+                np.array(faces_a + [(a + off, b + off, c + off) for a, b, c in faces_b]))
+
+        # 62 of 100 vertices in the largest piece: the second piece is
+        # 38% of the body — over the old line's tolerance, under no
+        # honest reading of "no extra bodies".
+        comparable = two_piece("comparable.glb", 30, 18)
+        got = verdicts.judge_mesh(comparable, one_body=True)
+        self.assertEqual(got["verdict"], "fail", got)
+        self.assertEqual(got["measurements"]["pieces"], 2)
+        self.assertEqual(got["measurements"]["one_body_share"], 0.62)
+        self.assertTrue(any("62%" in p and "90%" in p for p in got["problems"]),
+                        got["problems"])
+        # 96 of 100: a detached speck beside one body passes.
+        speck = two_piece("speck.glb", 47, 1)
+        got = verdicts.judge_mesh(speck, one_body=True)
+        self.assertEqual(got["verdict"], "pass", got)
+        self.assertEqual(got["measurements"]["one_body_share"], 0.96)
+
     # The fed figure's parts, as fixtures.figure_mesh builds them:
     # (centre, size) per box — head, torso, raised arm, lowered arm,
     # two legs.
