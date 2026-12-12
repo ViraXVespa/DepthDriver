@@ -1294,7 +1294,7 @@ items:
     want: >-
       Issue #778. DD's half of the engine implementation with the game rebuild
       hub: exports, integration support, DD faults fixed here first. Done when
-      the characters stand in the build for the Dec-19 livestream release.
+      the characters stand in the build for the January 1, 2027 release.
   - id: vl-mesh-model-evaluation
     title: "VL reviewer for meshes: a larger/different model, proven on the pinned case"
     milestone: M22
