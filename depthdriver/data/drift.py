@@ -14,7 +14,7 @@ entries. A subject with neither is measured against its own pool's
 consensus instead, and the report says so — an outlier from a
 consensus is a curation question, not a departure from a lock.
 
-**Three classes are measured**, all with the repo's own instruments:
+**Four classes are measured**, all with the repo's own instruments:
 *palette* — `imaging.palette` colour-word shares against the
 anchors' aggregate, the band calibrated from the anchors (twice
 their own spread, floored at `PALETTE_FLOOR`), the moved words named
@@ -23,9 +23,10 @@ the subject's locked profile when it carries one, else a profile
 derived from the anchors with its bands widened to the anchors' own
 worst readings; *identity* — `imaging.facereg.compare_read` against
 the master's read, on facereg's own bands, UNMEASURED for a picture
-no face can be read from. **Accessories are UNMEASURED as their own
-class**: nothing in the repo reads them as such, and the report
-names the class rather than dressing other evidence as its metric.
+no face can be read from; *accessories* — `data.driftacc`'s
+region-scoped read (colour on chromaticity, material-class shares,
+presence) where the subject declares its accessory regions, and
+UNMEASURED, named as such, where it declares none.
 
 One row per picture — every current pool member, then each
 candidate — and with `out_dir`, a drifting picture also gets a
@@ -40,6 +41,7 @@ from PIL import Image
 
 from depthdriver.imaging import facereg, palette, stylegate
 
+from .driftacc import accessory_context, accessory_regions, region_read
 from .driftrow import measure_row
 from .refs import _doc, _refs_of, identity_entries, run_pool
 
@@ -132,6 +134,11 @@ def ref_drift(store, type_id: str, subject_id: str, candidates=(),
            "master_read": master_read, "master_path": master_path,
            "anchor_ims": anchor_ims,
            "anchor_paths": [e["path"] for e in basis]}
+    regions = accessory_regions(_doc(store, type_id, subject_id))
+    ctx["regions"] = regions
+    ctx["accessories"] = (accessory_context(
+        [region_read(images[e["path"]], regions) for e in basis])
+        if regions else None)
     anchor_paths = {e["path"] for e in basis}
     for e in pool:
         report["rows"].append(measure_row(e["path"], images[e["path"]], ctx,
@@ -152,7 +159,9 @@ def ref_drift(store, type_id: str, subject_id: str, candidates=(),
         "palette: colour-word shares against the anchors' aggregate",
         "style register: stylegate measures against " + prof_source,
         "identity: face reads against the master's, where a face reads",
-        "accessories: not measured (named, not scored)"]
+        ("accessories: declared regions read per picture — colour on "
+         "chromaticity, class shares, presence" if regions else
+         "accessories: not measured (named, not scored)")]
     if drifted:
         report["message"] = (f"{len(drifted)} of {len(report['rows'])} "
                              f"pictures depart from {report['anchor_basis']}: "
