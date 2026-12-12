@@ -24,6 +24,54 @@ import { when } from "./ui";
 
 const STUCK_MS = 6 * 3600 * 1000;
 
+// How many of the next owed cases the line names before it says how
+// many follow. The order is the watcher's; the line stays readable
+// when a whole catalogue is still owed.
+const NEXT_SHOWN = 5;
+
+const OUTCOME_WORDS: Record<string, string> = {
+  pass: "passed",
+  fail: "failed",
+  unjudged: "ran with no verdict",
+  interrupted: "was interrupted",
+  blocked: "was blocked",
+  skipped: "was skipped",
+};
+
+function joinNames(names: string[]): string {
+  if (names.length <= 1) return names[0] ?? "";
+  return `${names.slice(0, -1).join(", ")}, and ${names[names.length - 1]}`;
+}
+
+// The next cases the watcher will run, in its order (issue #861).
+// The case it is on right now is already named on the line, so it
+// is not listed again as next.
+function nextOwedClause(data: SmokePayload, skipCase: string | null): string {
+  const items = (data.owed_next ?? []).filter((item) => item.case !== skipCase);
+  if (!items.length) return "";
+  const shown = items.slice(0, NEXT_SHOWN).map((item) => item.label || item.case);
+  const more = items.length - shown.length;
+  const names = more ? [...shown, `${more} more`] : shown;
+  return ` Next owed: ${joinNames(names)}.`;
+}
+
+// The last case that finished, named with its outcome. The rows
+// already carry the run and its verdict; the newest `at` is the
+// one the line used to report as a time only.
+function lastCompletedClause(rows: SmokeRow[]): string {
+  const last = rows.reduce<SmokeRow | null>(
+    (best, row) => (row.entry?.at && (best === null || row.entry.at > (best.entry?.at ?? ""))
+      ? row
+      : best),
+    null,
+  );
+  const verdict = last?.entry?.verdict;
+  if (!last?.entry || !verdict) return "";
+  const outcome = OUTCOME_WORDS[verdict] ?? verdict;
+  const name = last.label || last.case || "a case";
+  return ` Last completed: ${name}, ${outcome}, ${when(last.entry.at)}.`;
+}
+
 export interface WatcherLine {
   text: string;
   warn: boolean;
@@ -103,6 +151,14 @@ export function watcherLine(
     null,
   );
   const longAgo = !lastRunAt || Date.now() - Date.parse(lastRunAt) > STUCK_MS;
+  // Next owed, in the watcher's order, and the last completed case
+  // with its outcome (issue #861). Both ride every real-mode form
+  // of the line. The case running now is already named, so the
+  // next list starts after it.
+  const onACase = !!(activity && (activity.kind === "running" || activity.kind === "reviewing"));
+  const nextClause = nextOwedClause(data, onACase ? activity?.case ?? null : null);
+  const doneClause = lastCompletedClause(rows);
+  const settled = `${nextClause}${doneClause || " No case has run yet."}`;
   let heartbeat: { text: string; warn: boolean } | null = null;
   if (!data.simulated) {
     let text: string;
@@ -113,6 +169,7 @@ export function watcherLine(
       text = stuck
         ? `Watcher: ${verb} ${actName} — started ${when(activity.since)} · ${owedWords}.${purposeClause}`
         : `Watcher: ${verb} ${actName} now · ${owedWords}.${purposeClause}`;
+      text += `${nextClause}${doneClause}`;
       warn = stuck && counts.owed > 0;
     } else if (activity && activity.kind === "waiting") {
       // The wait names its cause when the record carries one
@@ -120,16 +177,12 @@ export function watcherLine(
       // blocker, so a wait of hours says what kept resetting the
       // gate instead of only naming the posture. A record without
       // a reason (an older watch, or the gate counting down)
-      // reads exactly as before.
+      // names no blocker.
       const cause = activity.reason ? ` · ${activity.reason}` : "";
-      text = lastRunAt
-        ? `Watcher: waiting for a quiet moment${cause} · last case ran ${when(lastRunAt)} · ${owedWords}.`
-        : `Watcher: waiting for a quiet moment${cause} · no case has run yet · ${owedWords}.`;
+      text = `Watcher: waiting for a quiet moment${cause} · ${owedWords}.${settled}`;
       warn = counts.owed > 0 && longAgo;
     } else {
-      text = lastRunAt
-        ? `Watcher: last case ran ${when(lastRunAt)} · ${owedWords}.`
-        : `Watcher: no case has run yet · ${owedWords}.`;
+      text = `Watcher: ${owedWords}.${settled}`;
       warn = counts.owed > 0 && longAgo;
     }
     // No checkout named on the line (C2: the code line is out of
@@ -139,8 +192,8 @@ export function watcherLine(
   }
   const text = status.key === "blocked"
     ? status.noWatcher
-      ? `${status.sentence} Start it with: dd smoke --watch`
-      : status.sentence
+      ? `${status.sentence} Start it with: dd smoke --watch${nextClause}${doneClause}`
+      : `${status.sentence}${nextClause}${doneClause}`
     : heartbeat?.text ?? status.sentence;
   const warn = status.key === "blocked" || !!heartbeat?.warn;
   return { text, warn, alive: !!heartbeat && !warn };
