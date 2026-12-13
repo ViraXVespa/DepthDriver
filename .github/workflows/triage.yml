@@ -1,0 +1,108 @@
+name: Triage dashboard
+
+# Publishes the board's triage dashboard: the single generated page
+# under triage/ that GitHub Pages serves alongside the studio demo.
+# The page is rendered by the GameRight roadmap machinery's own
+# derivation (`gameright doc roadmap list --triage` over the row,
+# state and desk axes — GameRight #465/#469), formatted by
+# tools/build_triage_page.py, which derives nothing itself. The tree
+# is committed only when the board's picture actually changed (a run
+# whose sole difference is the generated-at line commits nothing), and
+# the page is never edited by hand. This mirrors the demo's proven
+# pattern in .github/workflows/pages.yml.
+#
+# Machinery source — a named, temporary deviation: the triage surface
+# exists on GameRight's main line, but the latest published release
+# does not carry it, and this repo otherwise installs the latest
+# release (issue #1222). Until a release carries the surface, this
+# workflow installs gameright-core and gameright-doc from GameRight
+# main at the exact commit it resolves and prints below (and the page
+# names that source on its face). Exit condition: the first release
+# whose `doc roadmap list --triage` runs — then this workflow returns
+# to installing the latest release like the others. If the installed
+# machinery ever lacks the surface, the build fails loud rather than
+# rendering a substitute (see the builder's docstring).
+
+on:
+  schedule:
+    # Hourly, off the top of the hour; issue events below keep the
+    # page fresher than the cadence on a busy board.
+    - cron: "23 * * * *"
+  issues:
+    types: [opened, edited, closed, reopened, labeled, unlabeled, deleted]
+  workflow_dispatch:
+  pull_request:
+    # On the publisher's own changes the job builds and uploads the
+    # page as an artifact — the proof the change works — and never
+    # commits.
+    paths:
+      - "tools/build_triage_page.py"
+      - "tests/unit/test_triage_page.py"
+      - ".github/workflows/triage.yml"
+
+permissions:
+  contents: write # the rebuild commit, on non-PR runs only
+  issues: read # the derivation reads the board through gh
+  pull-requests: read # merged PRs are the row measurement's evidence
+
+concurrency:
+  group: triage-dashboard
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+
+      - name: Resolve the machinery source
+        id: gr
+        run: |
+          sha=$(git ls-remote https://github.com/ViraXVespa/GameRight.git refs/heads/main | cut -f1)
+          echo "sha=$sha" >> "$GITHUB_OUTPUT"
+          echo "GameRight main @$sha"
+
+      - name: Install the roadmap machinery
+        run: |
+          python -m pip install \
+            "gameright-core @ git+https://github.com/ViraXVespa/GameRight@${{ steps.gr.outputs.sha }}#subdirectory=packages/gameright-core" \
+            "gameright-doc @ git+https://github.com/ViraXVespa/GameRight@${{ steps.gr.outputs.sha }}#subdirectory=packages/gameright-doc"
+          python -m pip show gameright-core gameright-doc | grep -E "^(Name|Version)"
+          gameright --version
+
+      - name: Build the dashboard
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TRIAGE_GAMERIGHT_SOURCE: "installed from GameRight main @${{ steps.gr.outputs.sha }} (the triage surface is not in a published release yet — see this workflow's header)"
+        run: python tools/build_triage_page.py --out triage
+
+      - name: Upload the built page
+        if: github.event_name == 'pull_request'
+        uses: actions/upload-artifact@v4
+        with:
+          name: triage-dashboard
+          path: triage/
+
+      - name: Commit the dashboard if its content changed
+        if: github.event_name != 'pull_request'
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git add triage
+          if git diff --cached --quiet; then
+            echo "dashboard unchanged"
+            exit 0
+          fi
+          # A rebuild whose only difference is the generated-at line
+          # has not changed the board's picture: commit nothing.
+          changed=$(git diff --cached -U0 -- triage/index.html | grep -E "^[+-]" | grep -vE "^(\+\+\+|---)" | grep -v "generated-at" || true)
+          if [ -z "$changed" ]; then
+            echo "only the generated-at line moved; committing nothing"
+            exit 0
+          fi
+          git commit -m "Triage dashboard rebuild [skip ci]"
+          git push
