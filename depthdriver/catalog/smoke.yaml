@@ -58,6 +58,14 @@ workflows:
   # was 0.006), so the case declares the colour waiver the animation
   # family's clay cases declare (issue #463).
   guide-redraw: {color: false}
+  # The control and multi-reference stills are judged against the guide
+  # (issue #1767): their claim is the figure's outline, pose and
+  # placement held against the picture they were fed, so the colour
+  # floor is waived the way guide-redraw's is — colour is the review's
+  # axis for these cases, not the guide check's.
+  zimage-turbo: {color: false}
+  klein-base-4b: {color: false}
+  krea2-turbo: {color: false}
 actions:
   # The picture actions name the canonical smoke object (the potion bottle of
   # cases.STILL_PROMPT) in the subject's Look, so the composed prompt a run
