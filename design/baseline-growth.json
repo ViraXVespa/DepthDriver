@@ -246,5 +246,13 @@
     "to": 18252,
     "reason": "the #1727 wiring: the watch command passes the lock's note_set_asides into the Watcher (record rebased when #1798's CLI batch landed mid-flight: the wiring line rides on its 18182)",
     "issue": "#1727"
+  },
+  {
+    "baseline": "design/docs-baseline.json",
+    "path": "design/code-map.md",
+    "from": 12032,
+    "to": 12047,
+    "reason": "the Smoke row names the new smoke/driverid.py module (issue #1754)",
+    "issue": "#1754"
   }
 ]
