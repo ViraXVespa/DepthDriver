@@ -2,16 +2,18 @@
   "issues": [
     "#1766"
   ],
-  "note": "The fingerprints three baseline cases carried until issue #1766, re-recorded on the merged tree after the #1754 records moved the baseline under this branch. action:body's case declaration pins the body step's shape \u2014 a real description of the figure, where the walk's sample fill (\"Body shape sample\") was what the setup still's ask spoke. action:tile and action:wang name their materials in plain words now \u2014 short green grass and grey flagstone, where the cases' own names for them were \"smoke grass\" and \"smoke stone\", words no user would type, composed into the asks verbatim. The entries the laptop holds under the old values read stale and are owed one re-run.",
+  "note": "The fingerprints four baseline cases carried until issue #1766, recorded on the merged tree after the #1754 records moved the baseline under this branch. action:body and action:smooth pin the body step's shape in their declared data \u2014 a real description of the figure, where the walk's sample fill (\"Body shape sample\") was what the setup still's ask spoke; their data blocks are one mirrored set across the body family, so the pin lands in every block of the set (the untracked half of the move is the PRE_1766_TERRITORY_FINGERPRINTS record). action:tile and action:wang name their materials in plain words now \u2014 short green grass and grey flagstone, where the cases' own names for them were \"smoke grass\" and \"smoke stone\", words no user would type, composed into the asks verbatim. The entries the laptop holds under the old values read stale and are owed one re-run.",
   "pin": "PRE_1766_ACTION_FINGERPRINTS",
   "seq": 53,
   "supersedes": {
     "action:body": "be35da01a80bb235",
+    "action:smooth": "77a3f90538c9ce17",
     "action:tile": "1c05d005885840e7",
     "action:wang": "2059dd8604864380"
   },
   "values": {
     "action:body": "65ebadce800247ed",
+    "action:smooth": "ace70b9793a2cc73",
     "action:tile": "d352c18edbee0968",
     "action:wang": "49cbfed27fbaf998"
   }
