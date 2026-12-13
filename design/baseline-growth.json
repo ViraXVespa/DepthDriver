@@ -214,5 +214,13 @@
     "to": 18252,
     "reason": "the #1727 wiring: the watch command passes the lock's note_set_asides into the Watcher (record rebased when #1798's CLI batch landed mid-flight: the wiring line rides on its 18182)",
     "issue": "#1727"
+  },
+  {
+    "baseline": "design/file-cap-baseline.json",
+    "path": "depthdriver/imaging/posevar.py",
+    "from": 24601,
+    "to": 26741,
+    "reason": "the held-handle read lands in the module: the touch is read against the silhouette's main component at head reach, the held mask is exactly the held pieces, and the different-canvas branch carries the residual gate's unmeasured note into the result",
+    "issue": "#1715"
   }
 ]

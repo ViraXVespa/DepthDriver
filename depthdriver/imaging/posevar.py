@@ -181,7 +181,23 @@ def measure_prop(im: Image.Image, *, head, handle=None, tol: int = PROP_COLOUR_T
 
         hcount, hlabels, hareas, _t = components(handle_mask)
         hboxes = [b for b in _boxes(hlabels, hcount, hareas) if b["area"] >= min_area]
-        figure = _grow(_silhouette(im), 4)
+        # The figure a piece must touch is the silhouette's main
+        # component — the body, with whatever it holds joined to
+        # it — read at HEAD_REACH: a handle starts at the hand, and
+        # a drawn hand leaves a gap of that order between the
+        # handle's pixels and the body's, so contact is judged at
+        # the reach the head is judged at, not at a pixel's
+        # adjacency. The silhouette whole is every foreground
+        # object in the scene, so a test against it is satisfied by
+        # a piece's own pixels and would hold everything in the
+        # scene; against the body component, a piece elsewhere (the
+        # anvil top) touches nothing, as the rule above says.
+        scount, slabels, sareas, _st = components(_silhouette(im))
+        if scount:
+            body = max(range(1, scount + 1), key=lambda i: sareas[i])
+            figure = _grow(slabels == body, HEAD_REACH)
+        else:
+            figure = np.zeros(handle_mask.shape, dtype=bool)
         held = [b for b in hboxes if (hlabels[figure] == b["label"]).any()]
         # A handle can fragment where the hand crosses it: grow the
         # held set through handle pieces that nearly touch a held
@@ -199,7 +215,11 @@ def measure_prop(im: Image.Image, *, head, handle=None, tol: int = PROP_COLOUR_T
                         held.append(b)
                         grew = True
                         break
-        held_mask = np.isin(hlabels, [b["label"] for b in held]) if held else handle_mask
+        # The held handle's mask — empty when no piece touches the
+        # figure. Pieces that hold nothing contribute no pixels:
+        # the head group and the length are read from the held
+        # pieces alone, never from the whole handle-colour mask.
+        held_mask = np.isin(hlabels, [b["label"] for b in held])
         near = _grow(held_mask, HEAD_REACH)
         group = [b for b in cands if (labels[near] == b["label"]).any()]
         if not group:
@@ -282,8 +302,12 @@ def check_variant(master: Image.Image, variant: Image.Image, *, prop=None,
     problems, note}. Proportions come from the key registration
     gate; prop scale from `measure_prop` on both pictures, each
     ratio's deviation from the master's gated against `prop_band`
-    (a share of the master's ratio, 20% by default)."""
+    (a share of the master's ratio, 20% by default). The note names
+    what the check did not gate: a prop unnamed, or — where the
+    keys share no canvas and so cannot be registered — the
+    post-registration residual it could not measure."""
     problems: list[str] = []
+    notes: list[str] = []
     # -- proportions
     if master.size == variant.size:
         proportions = keyreg.check_proportions([master, variant])
@@ -308,13 +332,22 @@ def check_variant(master: Image.Image, variant: Image.Image, *, prop=None,
                                        max_spread=band)
             problems.extend(gate["problems"])
             prop_measurements = {"proportions": gate["measurements"]}
+            # check_tables was handed no registered set, so its
+            # decisive gate — the post-registration residual — never
+            # ran; its note to that effect is this result's note too,
+            # in this branch's own words (the keys share no canvas,
+            # so there is nothing to register the variant onto). A
+            # pass here must say what it did not measure.
+            notes.append("no residual could be measured — the keys do not "
+                         "share a canvas, so the variant cannot be registered "
+                         "onto the master; the proportions were gated on the "
+                         "spread across the keys alone")
     # -- prop scale
     spec = _prop_spec(prop)
     if spec is None:
         prop_measurements["prop"] = None
-        note = "no prop was named, so only the figure's proportions were gated"
+        notes.append("no prop was named, so only the figure's proportions were gated")
     else:
-        note = None
         m = measure_prop(master, head=spec["head"], handle=spec["handle"], tol=spec["tol"])
         v = measure_prop(variant, head=spec["head"], handle=spec["handle"], tol=spec["tol"])
         pband = PROP_MAX_DEV if prop_band is None else float(prop_band)
@@ -343,7 +376,8 @@ def check_variant(master: Image.Image, variant: Image.Image, *, prop=None,
         prop_measurements["prop"] = {"master": m, "variant": v, "deviations": devs,
                                      "band": pband, "name": spec["name"]}
     return {"ok": not problems, "measurements": prop_measurements,
-            "problems": problems, "note": note}
+            "problems": problems,
+            "note": "; ".join(notes) if notes else None}
 
 
 def variant_report(master: Image.Image, variant: Image.Image, *, prop=None,
