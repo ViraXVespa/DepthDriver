@@ -664,8 +664,8 @@ class McpCase(GameCase):
                    "flip", "rotate", "scale", "alpha", "snap", "ladder", "hue-band", "normal-map",
                    "material-maps", "snap-seq", "colour-lock", "colour-fix", "unfake",
                    "majority-vote", "clean-lone", "outline", "shade-steps", "heatmap",
-                   "overlay", "overlap", "onion", "group", "montage", "stack", "sheet",
-                   "split", "align", "smear", "grow", "key", "key-figure", "paint-out", "composite-back",
+                   "overlay", "overlap", "onion", "group", "grow", "montage", "stack", "sheet",
+                   "split", "align", "smear", "key", "key-figure", "paint-out", "composite-back",
                    "plate", "wang", "wfc", "wfc-sample", "rewrite", "marching",
                    "key-reg", "face-crop", "seamless"}
         registered = {name for _group, name, _help, _setup, _run in IMG_TOOLS}
@@ -1042,6 +1042,33 @@ class McpCase(GameCase):
         self.assertTrue(got.get("isError"))
         self.assertIn("damaged", got["text"])
         self.assertIn("benchmark store", got["text"])
+    def test_sheet_tools_compose_lock_and_verify(self):
+        """Issue #1015 over MCP: sheet_compose builds the sheet from the
+        subject's registered stills and registers it with provenance;
+        sheet_lock freezes it; sheet_verify audits it clean — and a
+        source changed afterwards is named as drift."""
+        from depthdriver.data import set_field
+
+        pictures = self.game.content / "pictures"
+        pictures.mkdir(parents=True, exist_ok=True)
+        _png(pictures / "hero-front.png", (200, 60, 60))
+        _png(pictures / "hero-side.png", (60, 200, 60))
+        set_field(self.store, "hero", "hero", "sections.pictures.pictures", [
+            {"file": "pictures/hero-front.png", "status": "approved", "pose": "front"},
+            {"file": "pictures/hero-side.png", "status": "approved", "pose": "side"},
+        ])
+        row = self.call("sheet_compose", {"type": "hero", "id": "hero"}, write=True)
+        self.assertEqual(row["file"], "pictures/hero-sheet-v1.png")
+        self.assertEqual({s["role"] for s in row["sheet"]["sources"]},
+                         {"view:front", "view:side"})
+        locked = self.call("sheet_lock", {"type": "hero", "id": "hero"}, write=True)
+        self.assertIsNotNone(locked["sheet"]["locked"])
+        out = self.call("sheet_verify", {"type": "hero", "id": "hero"})
+        self.assertEqual(out, {"ok": True, "problems": []})
+        _png(pictures / "hero-front.png", (10, 10, 10))
+        out = self.call("sheet_verify", {"type": "hero", "id": "hero"})
+        self.assertFalse(out["ok"])
+        self.assertTrue(any("source picture has changed" in p for p in out["problems"]))
 
     def test_smoke_note_resolve_marks_a_flag_done(self):
         """The agent close-out for a smoke flag: smoke_note_resolve needs
