@@ -617,6 +617,64 @@ class VideoConsumption(RefsBase):
                               pick=["idle.mp4", "grin.png", "loose.png"],
                               room=1, refuse_overflow=True)
 
+    def test_a_named_picture_survives_a_picked_videos_frames(self):
+        # Issue #1702: the trim walked the pick layer from the back, so
+        # a picture the caller named one by one, sitting after a picked
+        # video in the pick's order, was dropped before the video's
+        # derived frames — the caller's own words gave way to an
+        # expansion the system chose. The frames' tail now gives way
+        # first: the derived frames (the sampler offers five;
+        # derivation caps them at four) plus the named picture against
+        # three slots feeds the first two frames and the picture, and
+        # names the two dropped frames.
+        add_ref(self.store, "hero", "hero", self.pic("grin.png", b"grin"))
+        add_ref(self.store, "hero", "hero", self.vid("idle.mp4"))
+        patcher, _calls = self.fake_frames(count=5)
+        with patcher:
+            packet = assemble_refs(self.store, "hero", "hero", [],
+                                   pick=["idle.mp4", "grin.png"],
+                                   room=3, refuse_overflow=True)
+        self.assertEqual([e["name"] for e in packet["fed"]],
+                         ["frame-0001.png", "frame-0002.png", "grin.png"])
+        self.assertEqual([e["name"] for e in packet["dropped"]],
+                         ["frame-0003.png", "frame-0004.png"])
+        for name in ("frame-0003.png", "frame-0004.png"):
+            self.assertTrue(any(name in w for w in packet["warnings"]),
+                            packet["warnings"])
+
+    def test_a_named_picture_survives_regardless_of_pick_order(self):
+        # The same assembly with the picture named first: the survivors
+        # are the picture and the frames' head either way — the pick's
+        # order never decides whether a named picture stands.
+        add_ref(self.store, "hero", "hero", self.pic("grin.png", b"grin"))
+        add_ref(self.store, "hero", "hero", self.vid("idle.mp4"))
+        patcher, _calls = self.fake_frames(count=5)
+        with patcher:
+            packet = assemble_refs(self.store, "hero", "hero", [],
+                                   pick=["grin.png", "idle.mp4"],
+                                   room=3, refuse_overflow=True)
+        self.assertEqual([e["name"] for e in packet["fed"]],
+                         ["grin.png", "frame-0001.png", "frame-0002.png"])
+        self.assertEqual([e["name"] for e in packet["dropped"]],
+                         ["frame-0003.png", "frame-0004.png"])
+
+    def test_a_named_picture_survives_on_the_plain_trim_too(self):
+        # The non-refusing trim shares the order: the default still
+        # gives up before every pick entry, and inside the pick the
+        # frames' tail goes before the named picture.
+        add_ref(self.store, "hero", "hero", self.pic("front.png", b"front"),
+                "identity", "front")
+        add_ref(self.store, "hero", "hero", self.pic("grin.png", b"grin"))
+        add_ref(self.store, "hero", "hero", self.vid("idle.mp4"))
+        patcher, _calls = self.fake_frames(count=5)
+        with patcher:
+            packet = assemble_refs(self.store, "hero", "hero", [],
+                                   pick=["idle.mp4", "grin.png"], room=3)
+        self.assertEqual([e["name"] for e in packet["fed"]],
+                         ["frame-0001.png", "frame-0002.png", "grin.png"])
+        self.assertEqual(sorted(e["name"] for e in packet["dropped"]),
+                         ["frame-0003.png", "frame-0004.png", "front.png"])
+
     def test_a_superseded_video_derives_nothing(self):
         add_ref(self.store, "hero", "hero", self.vid("idle.mp4"), "identity", "front")
         doc = add_ref(self.store, "hero", "hero", self.pic("front.png"),
