@@ -20666,7 +20666,7 @@
           "pictures": [
             "guide"
           ],
-          "prompt": null
+          "prompt": "A standing figure facing the camera, full body, one arm raised and one arm lowered, plain light grey background."
         },
         "case": "workflow:guide-redraw-img2img",
         "entry": null,
