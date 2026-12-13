@@ -849,12 +849,20 @@ def hollow_pass_reason(explanation: str, content_words: set[str],
 # nearer the metal. The sheet case was read under the picture judge
 # until now, so its review already stood; flatanim's strip was the
 # gap — its scenario rode its case unread by any judge.
+# "frames" is the same shape again (issue #1767): its checker proves
+# the strip's per-frame guide-keeping geometrically — each frame's
+# silhouette against the guide the run was conditioned on — and its
+# declaration says what it does not prove, the drawing itself and
+# whether the strip animates well, which is the review's half. The
+# frames case was read under the anim judge until now, so its review
+# already stood; the new judge kind keeps it standing rather than
+# silently dropping the case out of the review's reach.
 # "mesh", "video" and "audio" are generation results in other media:
 # the step reviews them through the pictures the media module makes of them —
 # clay renders, sampled frames, the drawn sound.)
 REVIEWABLE_JUDGES = {"picture", "tile", "wang", "guide", "anim", "card", "mask", "preview",
                      "denoise", "inpaint", "wangmask", "mesh", "video", "audio", "figure",
-                     "sheet", "downsheet"}
+                     "sheet", "downsheet", "frames"}
 
 # The kept-artifact kind each judge's run must have kept for the step
 # to have something to show the model. The picture judges keep

@@ -1,16 +1,12 @@
 """Planted proofs for issue #1767: the smoke cases whose purpose is a
 geometric claim about a fixture the suite draws itself — the segment
 case's mask, the composition control's pose, the multi-reference
-stills' guide-keeping — are judged by deterministic geometric checks,
-not by output sanity alone. Each test plants the wrong answer the
-case's purpose names and the right one, and reads the verdicts: the
-wrong answers failed by the sanity judges they used to pass, and fail
-now by name; the right answers pass.
-
-The frames-2d sub-item of #1767 is not proven here: its per-frame
-overlap is held (its wiring needs the runner dispatch — the record
-stands on the issue), so the frames case's judge is pinned below as
-unchanged rather than silently re-pointed."""
+stills' guide-keeping, the frames strip's per-frame guide-keeping —
+are judged by deterministic geometric checks, not by output sanity
+alone. Each test plants the wrong answer the case's purpose names
+and the right one, and reads the verdicts: the wrong answers failed
+by the sanity judges they used to pass, and fail now by name; the
+right answers pass."""
 from __future__ import annotations
 
 import tempfile
@@ -122,13 +118,68 @@ class GuideWiringTests(unittest.TestCase):
         self.assertIn("guide", parts["fixtures"])
         self.assertIn("silhouette", parts["fixtures"])
 
-    def test_the_held_and_neighbouring_cases_keep_their_judges(self):
-        # frames-2d's per-frame overlap is the held line of #1767: its
-        # judge stays the anim judge until the desk routes the wiring.
-        self.assertEqual(self.cases["workflow:frames-2d"].judge, "anim")
+    def test_the_frames_case_carries_the_frames_judge(self):
+        # frames-2d's per-frame overlap was the held line of #1767,
+        # routed by the desk to a judge kind of its own: the frames
+        # judge reads each frame against the guide the run feeds, so
+        # the guide rides in the case's fingerprint as a fed fixture,
+        # and the case's judge part names the new kind.
+        case = self.cases["workflow:frames-2d"]
+        self.assertEqual(case.judge, "frames")
+        self.assertIn("guide", case.parts["fixtures"])
+        self.assertEqual(case.parts["judge"]["kind"], "frames")
+
+    def test_the_neighbouring_cases_keep_their_judges(self):
         self.assertEqual(self.cases["workflow:sam3-segment"].judge, "mask")
         self.assertEqual(self.cases["workflow:guide-redraw"].judge, "guide")
         self.assertEqual(self.cases["workflow:krea2-turbo-edit"].judge, "figure")
+        self.assertEqual(self.cases["workflow:guide-redraw-img2img"].judge, "guide")
+
+
+class FramesProofTests(_FixtureCase):
+    """The frames case promises the same figure at the same size and
+    in the same position in every frame. Its judge used to be the
+    anim judge, whose contract is the strip's shape and the
+    animation QA — nothing in it reads a frame against the guide
+    the run was conditioned on, so a strip whose third frame swaps
+    the figure for its mirror image passes it. The frames judge
+    makes that read, frame by frame, and fails by name at the
+    first frame that departs."""
+
+    def _strip(self, name: str, cells: list) -> Path:
+        im = Image.new("RGB", (256 * len(cells), 256), (210, 210, 205))
+        for i, cell in enumerate(cells):
+            im.paste(cell, (i * 256, 0))
+        path = self.dir / name
+        im.save(path)
+        return path
+
+    def test_a_strip_that_keeps_the_guide_in_every_frame_passes(self):
+        figure = Image.open(self.made["silhouette"]).convert("RGB")
+        good = self._strip("frames-good.png", [figure] * 4)
+        got = verdicts.judge_frames(self.made["guide"], good, frames=4,
+                                    expect_size=(1024, 256))
+        self.assertEqual(got["verdict"], "pass", got)
+        for i in range(1, 5):
+            self.assertGreaterEqual(got["measurements"][f"frame_{i}_iou"], 0.8)
+
+    def test_a_swapped_frame_fails_by_name_where_the_anim_judge_passed_it(self):
+        figure = Image.open(self.made["silhouette"]).convert("RGB")
+        mirrored = figure.transpose(Image.FLIP_LEFT_RIGHT)
+        swapped = self._strip("frames-swapped.png",
+                              [figure, figure, mirrored, figure])
+        got = verdicts.judge_frames(self.made["guide"], swapped, frames=4,
+                                    expect_size=(1024, 256))
+        self.assertEqual(got["verdict"], "fail")
+        self.assertTrue(any(p.startswith("frame 3 did not keep its guide")
+                            for p in got["problems"]), got["problems"])
+        # The read stops at the departing frame: frame 4 goes unmeasured.
+        self.assertNotIn("frame_4_iou", got["measurements"])
+        # The judge the case used to carry passes the same strip —
+        # its contract never read a frame against the guide.
+        got_anim = verdicts.judge_anim(swapped, frames=4,
+                                       expect_size=(1024, 256))
+        self.assertEqual(got_anim["verdict"], "pass", got_anim)
 
 
 class GuideProofTests(_FixtureCase):
