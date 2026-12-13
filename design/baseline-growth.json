@@ -398,5 +398,29 @@
     "to": 51972,
     "reason": "the ledger section names the fingerprint's driver part and the entry's server record, as landed by #1754",
     "issue": "#1885"
+  },
+  {
+    "baseline": "design/file-cap-baseline.json",
+    "path": "depthdriver/smoke/verdicts.py",
+    "from": 123781,
+    "to": 126666,
+    "reason": "the frames judge (judge_frames) and its FRAMES_NOT_PROVEN declaration land (issue #1767's held line)",
+    "issue": "#1767"
+  },
+  {
+    "baseline": "design/file-cap-baseline.json",
+    "path": "depthdriver/smoke/judgeid.py",
+    "from": 34002,
+    "to": 34503,
+    "reason": "the frames judge kind is registered with its certifies declaration (issue #1767's held line)",
+    "issue": "#1767"
+  },
+  {
+    "baseline": "design/file-cap-baseline.json",
+    "path": "depthdriver/smoke/review.py",
+    "from": 83456,
+    "to": 83998,
+    "reason": "the frames judge joins the reviewable judges, keeping the frames case in the review's reach (issue #1767's held line)",
+    "issue": "#1767"
   }
 ]

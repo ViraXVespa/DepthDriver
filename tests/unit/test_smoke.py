@@ -4856,6 +4856,7 @@ class TerritoryCaseTests(unittest.TestCase):
     PRE_1074_SHEET_ACTION_FINGERPRINTS = _PRE_PINS["PRE_1074_SHEET_ACTION_FINGERPRINTS"]
     PRE_1308_ACTION_FINGERPRINTS = _PRE_PINS["PRE_1308_ACTION_FINGERPRINTS"]
     PRE_1767_WORKFLOW_FINGERPRINTS = _PRE_PINS["PRE_1767_WORKFLOW_FINGERPRINTS"]
+    PRE_1767_FRAMES_WORKFLOW_FINGERPRINTS = _PRE_PINS["PRE_1767_FRAMES_WORKFLOW_FINGERPRINTS"]
     PRE_GATE2A_ACTION_FINGERPRINTS = _PRE_PINS["PRE_GATE2A_ACTION_FINGERPRINTS"]
     PRE_1754_ACTION_FINGERPRINTS = _PRE_PINS["PRE_1754_ACTION_FINGERPRINTS"]
     PRE_1754_WORKFLOW_FINGERPRINTS = _PRE_PINS["PRE_1754_WORKFLOW_FINGERPRINTS"]
@@ -5036,6 +5037,23 @@ class TerritoryCaseTests(unittest.TestCase):
         code that named the head's numbers once — the code those
         cases' fingerprints carry moved under each of them."""
         old = self.PRE_1767_WORKFLOW_FINGERPRINTS
+        doc = {"schema": ledger_mod.SCHEMA, "cases": {
+            case_id: self._entry(fp, "pass") for case_id, fp in old.items()}}
+        self.assertEqual(ledger_mod.validate_doc(doc), [])
+        cov = coverage_mod.coverage(doc)
+        for case_id in old:
+            self.assertEqual(cov["cases"][case_id], "stale", case_id)
+
+    def test_workflow_entries_recorded_before_the_frames_judge_read_stale(self):
+        """The frames-2d entry from before issue #1767's held line
+        landed reads stale: the strip case is judged by the frames
+        judge — the strip checks, then each frame read against the
+        guide the run was conditioned on — instead of the anim
+        judge, whose contract passes strips whose frames depart
+        from the guide. The case's judge part names the new kind,
+        so the entry the laptop recorded under the anim read is
+        owed one re-run under the judge as it now stands."""
+        old = self.PRE_1767_FRAMES_WORKFLOW_FINGERPRINTS
         doc = {"schema": ledger_mod.SCHEMA, "cases": {
             case_id: self._entry(fp, "pass") for case_id, fp in old.items()}}
         self.assertEqual(ledger_mod.validate_doc(doc), [])
