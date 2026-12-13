@@ -1,13 +1,12 @@
 #!/usr/bin/env python3
 """Keep design/mcp-server.md's tool inventory equal to the MCP registry.
 
-The inventory table is generated from the same tool lists the server itself
-composes in `depthdriver/mcp/server.py` (the hand-registered groups plus the
-`img_*` tools built from the `dd img` argument definitions) — the registry is
-the only complete list, and the doc once silently omitted seven registered
-tools (the scenario tools, smoke coverage, tag suggestions, the data export)
-because its tables were a second, hand-kept copy. Now the registry is the
-only copy of the name list:
+The inventory table is generated from the same composition the server itself
+serves in `depthdriver/mcp/server.py` (the root tools, one per family,
+since issue #563) — the registry is the only complete list, and the doc once
+silently omitted seven registered tools (the scenario tools, smoke
+coverage, tag suggestions, the data export) because its tables were a
+second, hand-kept copy. Now the registry is the only copy of the name list:
 
 - `python tools/mcp_doc.py` checks the inventory table in
   design/mcp-server.md against the registry and fails when they differ.
@@ -35,7 +34,7 @@ sys.path.insert(0, str(REPO))
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 from mcp_prose import HEADER, check_prose, prose_described, table_block  # noqa: E402
-from mcp_registry import hand_tools, img_classification, registry_tools, registry_writers  # noqa: E402
+from mcp_registry import hand_tools, img_classification, registry_ops, registry_tools, registry_writers  # noqa: E402
 
 DOC = REPO / "design" / "mcp-server.md"
 

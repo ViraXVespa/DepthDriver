@@ -1116,6 +1116,78 @@ def t_grow(a):
     return {**report, "outputs": [_save(frames[0], _out(a, a.structure, "grow"))]}
 
 
+def _tween_keys(text):
+    """The --keys spec: `FRAME: prop=value, prop=value; FRAME: ...` becomes
+    the key mappings tween_frame takes (its own validation speaks for the rest)."""
+    keys = []
+    for chunk in text.split(";"):
+        chunk = chunk.strip()
+        if not chunk:
+            continue
+        head, sep, rest = chunk.partition(":")
+        if not sep:
+            raise ValueError(f"not a keyframe: {chunk!r} (write FRAME: prop=value, prop=value)")
+        try:
+            frame = int(head.strip())
+        except ValueError:
+            raise ValueError(f"a keyframe's frame must be a whole number (got {head.strip()!r})") from None
+        key = {"frame": frame}
+        for pair in rest.split(","):
+            name, sep, raw = pair.partition("=")
+            name = name.strip()
+            if not sep or not name:
+                raise ValueError(f"not a property setting: {pair.strip()!r} (write prop=value)")
+            if name in key:
+                raise ValueError(f"{name} is set twice in the keyframe at frame {frame}")
+            try:
+                key[name] = float(raw)
+            except ValueError:
+                raise ValueError(f"a property's value must be a number (got {raw.strip()!r})") from None
+        keys.append(key)
+    if not keys:
+        raise ValueError("no keyframes in the spec — write FRAME: prop=value; FRAME: prop=value")
+    return keys
+
+
+def _tween_easing(text):
+    """The --easing spec: one curve name for every property, or
+    `prop=name, prop=name` for one curve per property."""
+    from . import tween
+    text = text.strip()
+    if "=" not in text:
+        if text not in tween.EASINGS:
+            raise ValueError(f"easing must be one of {', '.join(tween.EASINGS)} (got {text!r})")
+        return text
+    curves = {}
+    for pair in text.split(","):
+        name, sep, curve = pair.partition("=")
+        if not sep:
+            raise ValueError(f"not an easing setting: {pair.strip()!r} (write prop=name)")
+        curves[name.strip()] = curve.strip()
+    return curves  # tween_frame names a bad property or curve, in its own words
+
+
+def t_tween(a):
+    from . import tween
+    layer = imgio.load(a.layer)
+    base = imgio.load(a.base) if a.base else None
+    keys = _tween_keys(a.keys)
+    kw = {"anchor": parse_point(a.anchor) if a.anchor else None,
+          "easing": _tween_easing(a.easing), "move": a.move, "bob": a.bob,
+          "base": base, "size": parse_size(a.size) if a.size else None}
+    if a.frame is not None:
+        out, report = tween.tween_frame(layer, keys, a.frame, **kw)
+        return {**report, "outputs": [_save(out, _out(a, a.layer, "tween"))]}
+    first, last = keys[0]["frame"], keys[-1]["frame"]
+    frames, report = [], None
+    for f in range(first, last + 1):
+        out, report = tween.tween_frame(layer, keys, f, **kw)
+        frames.append((f, out))
+    d = Path(a.out_dir) if a.out_dir else Path(OUT_DIR) / f"{Path(a.layer).stem}-tween"
+    outs = [_save(im, d / f"{Path(a.layer).stem}-tween-{f:02d}.png") for f, im in frames]
+    return {"frames": len(frames), "from": first, "to": last, **report, "outputs": outs}
+
+
 # ------------------------------------------------------------------ key, tiles
 
 def t_key(a):
@@ -1726,6 +1798,19 @@ def _setup_grow(p):
     _a(p, "--out-dir", help="with --frames: the folder frames land in"); _out_flag(p)
 
 
+def _setup_tween(p):
+    _image(p, "layer")
+    _a(p, "--keys", required=True, metavar="SPEC", help="the keyframes: FRAME: prop=value, prop=value; FRAME: ... — properties x, y, scale, lean, each keyed at least twice (example: 0: x=0, y=0, scale=1; 24: x=200, y=0, lean=20, scale=2)")
+    _a(p, "--anchor", metavar="X,Y", help="the point of the layer the position keys place and scale and lean turn about, in layer pixels (default: the layer's centre)")
+    _a(p, "--easing", default="smooth", help="the curve every property travels: linear, smooth, in or out (default smooth, the production's curve); or one per property, as x=smooth, lean=in")
+    _a(p, "--move", choices=["lerp", "bob"], default="lerp", help="how the layer travels between keyed positions: lerp straight, or bob — arcing up between keyed positions and landing on each (default lerp)")
+    _a(p, "--bob", type=float, default=10.0, help="with --move bob: how high the arc rises, in pixels (default 10, the production's step-bob)")
+    _a(p, "--size", metavar="WxH", help="the frame's size (default: the base's size, when a base is given)")
+    _a(p, "--base", metavar="PNG", help="a frame to draw the tween over (its size becomes the frame's)")
+    _a(p, "--frame", type=int, help="write only this frame (default: every frame from the first key to the last)")
+    _a(p, "--out-dir", help="with a run of frames: the folder frames land in"); _out_flag(p)
+
+
 def _setup_key(p):
     _image(p); _a(p, "--colour", "--color", dest="colour", metavar="COLOR", help="the background colour to remove (default: found on the border)")
     _a(p, "--method", choices=["auto", "simple", "staged"], default="auto", help="staged needs OpenCV; auto uses it when installed")
@@ -1775,7 +1860,7 @@ tool("Cut and fit", "fit-like", "place a cut-out on a canvas exactly like a refe
 tool("Cut and fit", "despeckle", "keep only the main mass of a cut-out, or clear small specks", t_despeckle, _setup_despeckle)
 tool("Cut and fit", "flip", "mirror a picture", t_flip, _setup_flip)
 tool("Cut and fit", "rotate", "turn a picture by an angle in degrees, clockwise; right angles are exact", t_rotate, _setup_rotate)
-tool("Cut and fit", "scale", "resize with a named method (smooth, exact pixels, thin-line safe)", t_scale, _setup_scale)
+tool("Cut and fit", "scale", "resize a picture to a size or by a factor, with a named method (smooth, exact pixels, thin-line safe)", t_scale, _setup_scale)
 tool("Cut and fit", "alpha", "apply a soft, crisp or hard edge rule to transparency", t_alpha, _setup_alpha)
 tool("Colour", "palette", "dominant colours and how many colours are used. Not for repainting to a palette, use snap", t_palette, _setup_palette)
 tool("Colour", "snap", "repaint to a palette, or reduce to N colours. Not for listing colours, use palette; not for a frame sequence, use snap-seq", t_snap, _setup_snap)
@@ -1807,6 +1892,7 @@ tool("Stack and frames", "split", "cut a sheet into frames. Not for packing fram
 tool("Stack and frames", "align", "line frames up on a baseline or centre so a loop does not wobble. The anchor is read from each frame's alpha silhouette and the result carries the basis (anchor, silhouette pixels, residual per frame); a frame that cannot be measured — opaque, so its alpha holds no silhouette, or empty of silhouette — is named with its reason and left where it was, never reported as a measured zero, and when nothing can be measured the tool refuses instead of writing an aligned set", t_align, _setup_align)
 tool("Stack and frames", "smear", "a motion smear for a sprite travelling an elliptical path: a filled band trailing it, graduated in alpha and thickness toward the sprite, in the sprite's own dominant colour, plus ghost copies of the sprite at earlier phases. Not for blending two frames, use onion; not for measuring frame-to-frame change, use motion", t_smear, _setup_smear)
 tool("Stack and frames", "grow", "a growth moment for a sprite: a new structure swells in from its seam over a run of frames, or is revealed by a front sweeping out from the seam, under a glow in the structure's own dominant colour that peaks mid-growth and settles as the growth completes. Not for a trail behind a moving sprite, use smear; not for joining finished frames, use stack", t_grow, _setup_grow)
+tool("Stack and frames", "tween", "the in-between frames of one sprite layer travelling between keyframes: its position, size and lean each follow their own keys on their own named easing curve, turning about the layer's anchor, and a bob move arcs it up between keyed positions and lands it on each. Not for a growth moment, use grow; not for a trail behind a moving sprite, use smear; not for joining finished frames, use stack", t_tween, _setup_tween)
 tool("Key and tiles", "key", "remove a flat coloured background (chroma key, any colour)", t_key, _setup_key)
 tool("Key and tiles", "key-figure", "key a figure off a ground by the figure's own protected colours: colours the caller declares are figure even where they match the ground exactly (a black coat on a near-black ground; clothing within the ground's distance of a plum plate), the silhouette closed and the exterior flooded from the border, every dropped mass reported, and a completeness read (protected coverage, kept-mass composition, extent, landmarks) that fails a fragment in plain words. Not for a flat saturated plate the figure shares no colour with, use key", t_key_figure, _setup_key_figure)
 tool("Key and tiles", "paint-out", "paint set dressing out of a raw generated frame by colour class and grounding, under a keep list: masses the keep colours cover are never painted, and with the tabletop rule a prop resting on the removed piece is restored above its widest row instead of being swallowed with it. Every mass found is reported with what was done and why. Not for keying the figure itself, use key-figure", t_paint_out, _setup_paint_out)

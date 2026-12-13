@@ -46,7 +46,10 @@
 # design/docs-baseline.json: recorded debt stands, a
 # baselined doc that grows fails, and a baselined doc that
 # shrinks fails as stale until the baseline is re-saved at
-# its smaller size — the baseline only ever moves down.
+# its smaller size. Entries move down freely; an upward
+# re-save (or a new entry) stands only with its record in
+# design/baseline-growth.json, under the baseline pawl
+# (tools/baseline_pawl.py, issue #1730).
 checks:
   contracts:
     classes: [drift]

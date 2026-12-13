@@ -85,11 +85,11 @@
   },
   {
     "path": "depthdriver/data/cli.py",
-    "bytes": 99603
+    "bytes": 100213
   },
   {
     "path": "depthdriver/data/dataset.py",
-    "bytes": 18159
+    "bytes": 24915
   },
   {
     "path": "depthdriver/data/progression.py",
@@ -97,7 +97,7 @@
   },
   {
     "path": "depthdriver/data/refs.py",
-    "bytes": 138509
+    "bytes": 139316
   },
   {
     "path": "depthdriver/data/sheet.py",
@@ -169,7 +169,7 @@
   },
   {
     "path": "depthdriver/imaging/cli.py",
-    "bytes": 108606
+    "bytes": 113661
   },
   {
     "path": "depthdriver/imaging/color.py",
@@ -225,7 +225,7 @@
   },
   {
     "path": "depthdriver/imaging/markergate.py",
-    "bytes": 17917
+    "bytes": 19596
   },
   {
     "path": "depthdriver/imaging/material.py",
@@ -272,8 +272,12 @@
     "bytes": 18431
   },
   {
+    "path": "depthdriver/mcp/evals.py",
+    "bytes": 13675
+  },
+  {
     "path": "depthdriver/mcp/server.py",
-    "bytes": 165568
+    "bytes": 172438
   },
   {
     "path": "depthdriver/mesh/corroborate.py",
@@ -454,7 +458,7 @@
   },
   {
     "path": "tools/affected_tests.py",
-    "bytes": 25319
+    "bytes": 25726
   },
   {
     "path": "tools/build_pages_demo.py",
@@ -466,7 +470,7 @@
   },
   {
     "path": "tools/check_pr.py",
-    "bytes": 29422
+    "bytes": 29729
   },
   {
     "path": "tools/claims.py",

@@ -1542,19 +1542,22 @@ def cmd_export_dataset(args) -> int:
 
     from depthdriver.data.dataset import write_dataset
     try:
+        subject = _split(args.subject) if args.subject else None
         folder, doc = write_dataset(_store(args), _Path(args.out) if args.out else None,
                                     name=args.name, resolution=args.resolution,
-                                    trigger=args.trigger, no_trigger=args.no_trigger)
+                                    trigger=args.trigger, no_trigger=args.no_trigger,
+                                    source=args.source, subject=subject)
     except ValueError as exc:
         print(f"{NAME}: {exc}")
         return 1
     if args.json:
         print(json.dumps(doc, indent=1))
     else:
-        print(f"wrote {folder} ({len(doc['entries'])} approved picture(s), "
+        noun = "ref picture" if doc["source"] == "refs" else "approved picture"
+        print(f"wrote {folder} ({len(doc['entries'])} {noun}(s), "
               f"{len(doc['excluded'])} left out — see manifest.md for what and why)")
         if not doc["entries"]:
-            print("no subject has an approved picture yet, so the dataset holds no pictures")
+            print(f"no subject has a {noun} yet, so the dataset holds no pictures")
     return 0
 
 
@@ -1952,13 +1955,16 @@ def add_parser(sub) -> None:
     x.add_argument("--game", default=argparse.SUPPRESS)
     x.add_argument("--json", action="store_true", help="print the export document")
     x.set_defaults(fn=cmd_export)
-    ds = d.add_parser("export-dataset", help="build a LoRA training dataset from the game's approved pictures only (matte squares, captions, manifest)")
+    ds = d.add_parser("export-dataset", help="build a LoRA training dataset (matte squares, captions, manifest) from the game's approved pictures, or from its subjects' ref pools with --source refs")
     ds.add_argument("--out", help="the dataset folder (default: depthdriver/datasets/<name> in the game)")
     ds.add_argument("--name", help="the dataset's name (default: its trigger word)")
     ds.add_argument("--resolution", type=int, default=1024, choices=(512, 768, 1024),
                     help="the largest square size pictures are rendered at (default 1024)")
-    ds.add_argument("--trigger", help="the trigger word that begins every caption (default: <game>_style)")
+    ds.add_argument("--trigger", help="the trigger word that begins every caption (default: <game>_style, or the subject's name with --subject)")
     ds.add_argument("--no-trigger", action="store_true", help="no trigger word in the captions")
+    ds.add_argument("--source", choices=("pictures", "refs"), default="pictures",
+                    help="where the pictures come from: the game's approved generated pictures (default), or the subjects' ref pools")
+    ds.add_argument("--subject", help="scope the dataset to one subject, as type/id (for example npc/ikael)")
     ds.add_argument("--game", default=argparse.SUPPRESS)
     ds.add_argument("--json", action="store_true", help="print the dataset manifest")
     ds.set_defaults(fn=cmd_export_dataset)

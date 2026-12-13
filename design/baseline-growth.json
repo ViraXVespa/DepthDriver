@@ -1,0 +1,50 @@
+[
+  {
+    "baseline": "design/file-cap-baseline.json",
+    "path": "tools/affected_tests.py",
+    "from": 25319,
+    "to": 25726,
+    "reason": "the baseline pawl's GUARD_INPUTS scoping lands with the guard",
+    "issue": "#1730"
+  },
+  {
+    "baseline": "design/file-cap-baseline.json",
+    "path": "tools/check_pr.py",
+    "from": 29422,
+    "to": 29729,
+    "reason": "the baseline pawl's guard step and its docstring line land in the PR checks",
+    "issue": "#1730"
+  },
+  {
+    "baseline": "design/file-cap-baseline.json",
+    "path": "depthdriver/data/refs.py",
+    "from": 138509,
+    "to": 139316,
+    "reason": "the #1702 trim fix: the pick:derived pass in assemble_refs' trim loop, its comment, and the docstring's within-pick order",
+    "issue": "#1702"
+  },
+  {
+    "baseline": "design/file-cap-baseline.json",
+    "path": "depthdriver/imaging/markergate.py",
+    "from": 17917,
+    "to": 19596,
+    "reason": "region validation (_validate_region) and the per-dimension staged-size guard land in the marker gate",
+    "issue": "#1716"
+  },
+  {
+    "baseline": "design/file-cap-baseline.json",
+    "path": "depthdriver/studio/smoke.py",
+    "from": null,
+    "to": 29659,
+    "reason": "the smoke surface split out of studio/backend.py lands as its own module, baselined at its size on arrival; backend.py's entry falls away in the same change (36066 -> 8794, under the floor)",
+    "issue": "#680"
+  },
+  {
+    "baseline": "design/docs-baseline.json",
+    "path": "design/code-map.md",
+    "from": 12017,
+    "to": 12053,
+    "reason": "the code map's studio row names smoke.py among the studio surface mixins",
+    "issue": "#680"
+  }
+]

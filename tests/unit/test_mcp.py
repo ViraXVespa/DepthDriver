@@ -19,7 +19,7 @@ from depthdriver.core import roadmap as roadmap_mod
 from depthdriver.data import add_link
 from depthdriver.mcp.server import Server, serve
 from depthdriver.studio.backend import Backend
-from tests.helpers import GameCase
+from tests.helpers import GameCase, mcp_route
 
 
 def _png(path: Path, color=(200, 40, 40)) -> Path:
@@ -54,7 +54,12 @@ class McpCase(GameCase):
         return got
 
     def call(self, name, args=None, mid=1, write=False):
-        """One tools/call; returns the result dict (or the error dict)."""
+        """One tools/call; returns the result dict (or the error dict).
+
+        The name is a pre-consolidation tool name; mcp_route speaks the
+        consolidated shape (issue #563), so the tests below keep naming
+        the operation they exercise."""
+        name, args = mcp_route(name, args)
         req = {"jsonrpc": "2.0", "id": mid, "method": "tools/call",
                "params": {"name": name, "arguments": args or {}}}
         got = self.drive(req, write=write)
@@ -67,6 +72,7 @@ class McpCase(GameCase):
         return json.loads(content[0]["text"])
 
     def call_server(self, server, name, args=None, mid=1):
+        name, args = mcp_route(name, args)
         """One tools/call through one Server, so a job started in one call is
         watched in the next (a fresh Server per call would re-read the jobs
         file and call a running job lost)."""
@@ -134,24 +140,32 @@ class McpCase(GameCase):
             self.assertIsNotNone(line, params)
             return json.loads(line)
 
-        for name in ("get", "find", "set", "job", "img_info"):
+        for name in ("subjects", "jobs", "img"):
             for bad in (["x"], "words", 42, True):
                 row = raw({"name": name, "arguments": bad})
                 self.assertEqual(row["error"]["code"], -32602, (name, bad))
         # A falsy non-object collapses to "no arguments" (the `or {}`
         # leniency), so it only fails where the tool has required arguments.
-        for name in ("get", "set", "job", "img_info"):
+        for name in ("subjects", "jobs", "img"):
             row = raw({"name": name, "arguments": []})
             self.assertEqual(row["error"]["code"], -32602, name)
         for bad_params in ([], "get", 42):
             row = raw(bad_params)
             self.assertEqual(row["error"]["code"], -32602, bad_params)
-        row = raw({"name": "get_many", "arguments": {"subjects": [{"type": "hero"}]}})
+        # Inside a root, the operation's own validation answers in the
+        # same words the flat surface gave (issue #563): a missing
+        # argument of the operation is a -32602 naming it.
+        row = raw({"name": "subjects",
+                   "arguments": {"op": "get_many", "subjects": [{"type": "hero"}]}})
         self.assertEqual(row["error"]["code"], -32602)
         self.assertIn("missing argument 'id'", row["error"]["message"])
-        row = raw({"name": "get", "arguments": {"type": "hero", "id": None}})
+        row = raw({"name": "subjects",
+                   "arguments": {"op": "get", "type": "hero", "id": None}})
         self.assertEqual(row["error"]["code"], -32602)
         self.assertIn("missing argument 'id'", row["error"]["message"])
+        row = raw({"name": "subjects", "arguments": {"op": "nope"}})
+        self.assertEqual(row["error"]["code"], -32602)
+        self.assertIn("must be one of", row["error"]["message"])
 
     def test_a_dispatch_failure_is_an_error_answer_and_the_session_survives(self):
         """Issue #732: an unexpected failure inside dispatch (here the
@@ -164,7 +178,8 @@ class McpCase(GameCase):
                         side_effect=RuntimeError("boom in validation")):
             row = json.loads(server.handle(json.dumps(
                 {"jsonrpc": "2.0", "id": 7, "method": "tools/call",
-                 "params": {"name": "get", "arguments": {"type": "hero", "id": "hero"}}})))
+                 "params": {"name": "subjects",
+                            "arguments": {"op": "get", "type": "hero", "id": "hero"}}})))
         self.assertEqual(row["id"], 7)
         self.assertEqual(row["error"]["code"], -32603)
         self.assertIn("boom in validation", row["error"]["message"])
@@ -195,7 +210,7 @@ class McpCase(GameCase):
             "not json",
             json.dumps(self.req(2, "resources/list")),
             json.dumps({"jsonrpc": "2.0", "id": 3, "method": "tools/call",
-                        "params": {"name": "get", "arguments": {}}}),
+                        "params": {"name": "subjects", "arguments": {"op": "get"}}}),
             json.dumps(self.req(4, "ping")),
         ]) + "\n"
         out = io.StringIO()
@@ -211,23 +226,32 @@ class McpCase(GameCase):
         self.assertEqual(by_id[4]["result"], {})
 
     def test_tools_list_names_and_schemas(self):
+        # Issue #563: the served surface is the root tools, one per
+        # family; each declares only its op selector, whose enum is the
+        # family's operations. The operations' own schemas — the typed
+        # shapes the flat list used to carry — are served by orient.
         got = self.drive(self.req(1, "tools/list"))
-        names = [t["name"] for t in got[1]["result"]["tools"]]
-        for want in ("get", "get_many", "find", "create", "set", "set_many", "link", "update_link", "graph", "links", "upload_lore", "tag_pool", "suggest_tags",
-                     "catalog_actions", "catalog_workflows", "catalog_types", "brick", "bricks",
-                     "pack", "packs", "set_pack", "export_data",
-                     "build", "build_section", "roadmap", "roadmap_item", "check",
-                     "job_start", "job", "jobs", "job_cancel",
-                     "status", "mark", "mark_note_delete", "verify",
-                     "feedback", "feedback_report", "feedback_seen",
-                     "img_info", "img_crop", "img_diff", "img_filter"):
-            self.assertIn(want, names)
-        self.assertGreaterEqual(len(names), 60)
-        by_name = {t["name"]: t for t in got[1]["result"]["tools"]}
-        self.assertEqual(by_name["get"]["inputSchema"]["required"], ["type", "id"])
-        crop = by_name["img_crop"]["inputSchema"]
-        self.assertIn("box", crop["required"])
-        self.assertEqual(crop["properties"]["image"]["type"], "string")
+        tools = got[1]["result"]["tools"]
+        names = [t["name"] for t in tools]
+        self.assertEqual(names, ["subjects", "catalog", "build", "checks", "jobs",
+                                 "status", "feedback", "server", "img"])
+        by_name = {t["name"]: t for t in tools}
+        subjects_ops = by_name["subjects"]["inputSchema"]["properties"]["op"]["enum"]
+        for want in ("get", "get_many", "find", "create", "set", "set_many", "link",
+                     "update_link", "graph", "links", "upload_lore", "tag_pool",
+                     "suggest_tags", "export_data"):
+            self.assertIn(want, subjects_ops)
+        self.assertEqual(by_name["subjects"]["inputSchema"]["required"], ["op"])
+        img_ops = by_name["img"]["inputSchema"]["properties"]["op"]["enum"]
+        for want in ("info", "crop", "diff", "filter"):
+            self.assertIn(want, img_ops)
+        # One operation's own schema, through orient: the same shape the
+        # flat surface listed for the tool of the same name.
+        detail = self.call("orient", {"family": "subjects", "operation": "get"})
+        self.assertEqual(detail["inputSchema"]["required"], ["type", "id"])
+        crop = self.call("orient", {"family": "img", "operation": "crop"})
+        self.assertIn("box", crop["inputSchema"]["required"])
+        self.assertEqual(crop["inputSchema"]["properties"]["image"]["type"], "string")
 
     # ---- game data -----------------------------------------------------------
 
@@ -319,12 +343,12 @@ class McpCase(GameCase):
         """Issue #1217: a data tool keeps its JSON text block and also
         returns that object as structuredContent. A refusal stays a
         sentence, with no structured object beside it."""
-        row = self.drive(self.req(1, "tools/call", {"name": "get", "arguments": {
-            "type": "hero", "id": "hero"}}))[1]["result"]
+        row = self.drive(self.req(1, "tools/call", {"name": "subjects", "arguments": {
+            "op": "get", "type": "hero", "id": "hero"}}))[1]["result"]
         payload = json.loads(row["content"][0]["text"])
         self.assertEqual(payload["name"], "Hero")
         self.assertEqual(row["structuredContent"], payload)
-        refused = self.drive(self.req(2, "tools/call", {"name": "set", "arguments": {
+        refused = self.drive(self.req(2, "tools/call", {"name": "subjects", "arguments": {"op": "set",
             "type": "hero", "id": "hero", "path": "tags", "value": "x"}}))[2]["result"]
         self.assertTrue(refused.get("isError"))
         self.assertNotIn("structuredContent", refused)
@@ -665,7 +689,7 @@ class McpCase(GameCase):
                    "material-maps", "snap-seq", "colour-lock", "colour-fix", "unfake",
                    "majority-vote", "clean-lone", "outline", "shade-steps", "heatmap",
                    "overlay", "overlap", "onion", "group", "grow", "montage", "stack", "sheet",
-                   "split", "align", "smear", "key", "key-figure", "paint-out", "composite-back",
+                   "split", "align", "smear", "tween", "key", "key-figure", "paint-out", "composite-back",
                    "plate", "wang", "wfc", "wfc-sample", "rewrite", "marching",
                    "key-reg", "face-crop", "seamless"}
         registered = {name for _group, name, _help, _setup, _run in IMG_TOOLS}
@@ -1135,7 +1159,8 @@ class McpCase(GameCase):
             self.req(1, "initialize", {"protocolVersion": "2024-11-05", "capabilities": {},
                                        "clientInfo": {"name": "t", "version": "0"}}),
             self.req(2, "tools/call",
-                     {"name": "get", "arguments": {"type": "hero", "id": "hero"}})]) + "\n")
+                     {"name": "subjects",
+                      "arguments": {"op": "get", "type": "hero", "id": "hero"}})]) + "\n")
         with mock.patch.object(sys, "stdin", io.StringIO(text)):
             out = io.StringIO()
             with redirect_stdout(out):
@@ -1216,24 +1241,32 @@ class OrientationCase(McpCase):
     def test_orient_partitions_the_whole_surface(self):
         answer = self.call("orient")
         families = answer["families"]
-        members = [name for fam in families for name in fam["tools"]]
-        # Every served tool is on the map exactly once, and the counts
-        # the map claims are the counts it lists.
-        self.assertEqual(sorted(members), sorted(self._listed()))
+        members = [(fam["family"], name) for fam in families for name in fam["tools"]]
+        # The map partitions the operations: every (family, operation)
+        # pair is on the map exactly once — a bare operation name may
+        # stand under two roots (find is both the subjects search and
+        # the img template match), the pair may not repeat — and the
+        # counts the map claims are the counts it lists. The served
+        # tools/list is the families themselves (issue #563).
+        self.assertEqual(sorted(self._listed()),
+                         sorted(fam["family"] for fam in families))
         self.assertEqual(len(members), len(set(members)))
         self.assertEqual(answer["total"], len(members))
         for fam in families:
             self.assertEqual(fam["count"], len(fam["tools"]), fam["family"])
             self.assertTrue(fam["purpose"].strip(), fam["family"])
+            detail = self.call("orient", {"family": fam["family"]})
+            self.assertEqual([op["name"] for op in detail["operations"]],
+                             fam["tools"], fam["family"])
 
     def test_orient_names_the_imaging_family(self):
         # The family the smith test never found: the imaging suite is
-        # on the map under its own name, img_split and all.
+        # on the map under its own name, split and snap and all.
         answer = self.call("orient")
-        imaging = [f for f in answer["families"] if f["family"] == "imaging"]
+        imaging = [f for f in answer["families"] if f["family"] == "img"]
         self.assertEqual(len(imaging), 1)
-        self.assertIn("img_split", imaging[0]["tools"])
-        self.assertIn("img_snap", imaging[0]["tools"])
+        self.assertIn("split", imaging[0]["tools"])
+        self.assertIn("snap", imaging[0]["tools"])
 
     def test_orient_words_point_a_cold_caller_at_find(self):
         # The Critic desk's evidence on #1210: get demands the exact
@@ -1266,6 +1299,7 @@ class ServerSubstrate(GameCase):
         self.backend = Backend(load_game(self.root))
 
     def call(self, server, name, args=None):
+        name, args = mcp_route(name, args)
         req = {"jsonrpc": "2.0", "id": 1, "method": "tools/call",
                "params": {"name": name, "arguments": args or {}}}
         row = json.loads(server.handle(json.dumps(req)))
