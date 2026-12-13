@@ -630,5 +630,13 @@
       "to": 23790,
       "reason": "cancel_job routes a cancel for a job owned by another process through the registry's cross-process relay instead of only setting the flag on this process's copy",
       "issue": "#1966"
+  },
+  {
+      "baseline": "design/docs-baseline.json",
+      "path": "design/mcp-server.md",
+      "from": 96786,
+      "to": 98060,
+      "reason": "the jobs section records the live-record shape: cross-process watching, the heartbeat staleness bound and the within-picture granularity limit, so the design an agent reads names the surface it actually gets",
+      "issue": "#1966"
   }
 ]
