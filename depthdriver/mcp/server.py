@@ -1767,8 +1767,13 @@ def _h_bench_report(server: "Server", args: dict) -> dict:
 
     try:
         doc = bench_store.load()
-    except ValueError:
-        doc = {}
+    except ValueError as exc:
+        # As in smoke_coverage: an absent store already answered as the
+        # empty doc inside load(); a ValueError means a damaged store.
+        # Refuse — the no-batch answer over a swallowed error would
+        # present a damaged record as an empty one.
+        raise ValueError(f"the benchmark store is damaged, so the report "
+                         f"cannot be read from it: {exc}") from None
     batch = bench_store.latest(doc)
     return {"batch": None if batch is None else {k: batch.get(k) for k in ("id", "at", "machine", "profile", "seeds")},
             "rows": bench_report.rows(batch)}
