@@ -77,6 +77,8 @@ class GuardSteps(unittest.TestCase):
                          "what-it-does index matches its sources",
                          "showcase page is current",
                          "mesh set manifest holds its contract",
+                         "Python floor: no syntax or stdlib call newer "
+                         "than the floor",
                          "release check"):
             self.assertIn(expected, names)
 
@@ -96,6 +98,20 @@ class GuardSteps(unittest.TestCase):
                         "mesh set manifest holds its contract",
                         "dd check on the fake game"):
             self.assertNotIn(skipped, names, skipped)
+
+    def test_scoped_python_change_runs_the_floor_guard(self):
+        # Issue #1687: any .py change can carry a call newer than the
+        # floor, so the floor scan runs on every Python change — and
+        # a floor change itself (pyproject.toml) re-runs it.
+        for change in (["tools/index_doc.py"], ["pyproject.toml"]):
+            names = step_names(cp.guard_steps(change, Path("/tmp/x"),
+                                              scoped=True))
+            self.assertIn("Python floor: no syntax or stdlib call newer "
+                          "than the floor", names, change)
+        names = step_names(cp.guard_steps(["docs/SMOKE.md"], Path("/tmp/x"),
+                                          scoped=True))
+        self.assertNotIn("Python floor: no syntax or stdlib call newer "
+                         "than the floor", names)
 
     def test_scoped_surface_change_still_runs_its_guard(self):
         names = step_names(cp.guard_steps(["depthdriver/mcp/server.py"],
