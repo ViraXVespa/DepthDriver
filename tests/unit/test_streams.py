@@ -19,7 +19,7 @@ from depthdriver.core.store import Layout, ProjectedRecord, Store
 from depthdriver.data import add_link, get, load_streams, project_record, set_field
 from depthdriver.mcp.server import serve
 from depthdriver.studio.backend import Backend
-from tests.helpers import GameCase, LoadedGameCase, cleanup, fresh_game, template_game
+from tests.helpers import GameCase, LoadedGameCase, cleanup, fresh_game, mcp_route, template_game
 
 STREAMS = """schema: dd.streams/1
 streams:
@@ -266,8 +266,9 @@ class McpExclude(StreamsCase):
         self.backend = Backend(self.game)
 
     def call(self, name, args=None):
+        root, routed = mcp_route(name, args or {})
         req = {"jsonrpc": "2.0", "id": 1, "method": "tools/call",
-               "params": {"name": name, "arguments": args or {}}}
+               "params": {"name": root, "arguments": routed}}
         out = io.StringIO()
         serve(self.backend, inp=io.StringIO(json.dumps(req) + "\n"), out=out)
         row = json.loads(out.getvalue().splitlines()[0])
