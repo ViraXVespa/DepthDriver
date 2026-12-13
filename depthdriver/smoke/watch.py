@@ -438,7 +438,7 @@ def _git_out(root: Path, *args: str) -> str | None:
     return done.stdout.strip()
 
 
-def checkout_state(root: Path | None = None) -> dict | None:
+def checkout_state(root: Path | None = None, at: str | None = None) -> dict | None:
     """The state of the checkout the running code came from (issue
     #1116): its HEAD, the branch it stands on (or that it stands on no
     branch — a detached HEAD), whether it carries uncommitted changes
@@ -450,12 +450,35 @@ def checkout_state(root: Path | None = None) -> dict | None:
     with no origin/main recorded answers origin fields of None: the
     distance is unknown, never zero. None overall when HEAD itself
     cannot be read — the checkout_head rule: installed code, git
-    missing, the read failed; honest ignorance, never a clean bill."""
+    missing, the read failed; honest ignorance, never a clean bill.
+
+    `at` names the commit the distance is measured from instead of
+    the checkout's HEAD (issue #1719): a resident process passes the
+    stamp of the code it loaded, so a checkout fast-forwarded under
+    it — HEAD now standing at origin/main — does not make the code
+    it still serves read as current. A distance that cannot be read
+    from `at` (the commit is not in this checkout, the read failed)
+    answers counts of None: unknown, never zero.
+
+    Detached is a positive reading or an honest unknown, never a
+    guess: a branch read by either probe settles it false, git's own
+    sign of a detached HEAD (rev-parse --abbrev-ref answering the
+    literal "HEAD") settles it true, and when neither probe can tell,
+    detached answers None."""
     here = root or Path(__file__).resolve().parents[2]
     head = checkout_head(here)
     if head is None:
         return None
     branch = _git_out(here, "symbolic-ref", "--quiet", "--short", "HEAD")
+    detached: bool | None = None
+    if branch is not None:
+        detached = False
+    else:
+        abbrev = _git_out(here, "rev-parse", "--abbrev-ref", "HEAD")
+        if abbrev == "HEAD":
+            detached = True
+        elif abbrev:
+            branch, detached = abbrev, False
     status = _git_out(here, "status", "--porcelain")
     changed = len([line for line in status.splitlines() if line.strip()]) \
         if status is not None else None
@@ -463,11 +486,14 @@ def checkout_state(root: Path | None = None) -> dict | None:
                       "origin/main^{commit}")
     behind = ahead = None
     if origin is not None:
-        behind_raw = _git_out(here, "rev-list", "--count", "HEAD..origin/main")
-        ahead_raw = _git_out(here, "rev-list", "--count", "origin/main..HEAD")
+        base = at or "HEAD"
+        behind_raw = _git_out(here, "rev-list", "--count",
+                              f"{base}..origin/main")
+        ahead_raw = _git_out(here, "rev-list", "--count",
+                             f"origin/main..{base}")
         behind = int(behind_raw) if behind_raw is not None else None
         ahead = int(ahead_raw) if ahead_raw is not None else None
-    return {"head": head, "branch": branch, "detached": branch is None,
+    return {"head": head, "branch": branch, "detached": detached,
             "dirty": bool(changed) if changed is not None else None,
             "changed": changed, "origin_main": origin,
             "behind": behind, "ahead": ahead}

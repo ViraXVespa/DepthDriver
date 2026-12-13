@@ -10141,6 +10141,73 @@ class CheckoutStateTests(TempDirCase):
         self.assertIsNone(state["branch"])
         self.assertEqual(state["head"], head)
 
+    def test_distance_can_be_measured_from_a_named_commit(self):
+        # Issue #1719: a resident process prices the stamp of the
+        # code it loaded, not the checkout's HEAD. The clone is
+        # fast-forwarded to origin/main — a HEAD read says current —
+        # while a read from its first commit, the planted stale
+        # stamp, counts the two commits the move left behind it.
+        source, clone = self._source_and_clone()
+        first = self._git_in(clone, "rev-parse", "HEAD")
+        self._commit(source, "two\n")
+        self._commit(source, "three\n")
+        self._git_in(clone, "fetch", "-q", "origin")
+        self._git_in(clone, "reset", "-q", "--hard", "origin/main")
+        state = watch_mod.checkout_state(clone)
+        self.assertEqual(state["behind"], 0)
+        state = watch_mod.checkout_state(clone, at=first)
+        self.assertEqual(state["behind"], 2)
+        self.assertEqual(state["ahead"], 0)
+        self.assertEqual(state["head"],
+                         self._git_in(clone, "rev-parse", "HEAD"))
+        # A commit this checkout does not hold cannot be priced:
+        # the counts are unknown, never zero.
+        state = watch_mod.checkout_state(clone, at="0" * 40)
+        self.assertIsNone(state["behind"])
+        self.assertIsNone(state["ahead"])
+
+    def test_detached_is_unknown_when_neither_probe_can_tell(self):
+        # Issue #1719: a symbolic-ref failure alone is not a detached
+        # HEAD. With the confirming probe failing too, detached is
+        # an honest None — not a definite true built on a failed read.
+        _source, clone = self._source_and_clone()
+        real = watch_mod._git_out
+
+        def flaky(root, *args):
+            if args[0] == "symbolic-ref" or \
+                    args[:2] == ("rev-parse", "--abbrev-ref"):
+                return None
+            return real(root, *args)
+
+        with mock.patch.object(watch_mod, "_git_out", flaky):
+            state = watch_mod.checkout_state(clone)
+        self.assertIsNone(state["branch"])
+        self.assertIsNone(state["detached"])
+
+    def test_detached_reads_come_from_the_confirming_probe(self):
+        # With symbolic-ref failing, git's own signs settle the
+        # question: --abbrev-ref answering the literal "HEAD" is a
+        # detached checkout; answering a branch name is a branch the
+        # first read missed, recovered rather than misreported.
+        _source, clone = self._source_and_clone()
+        real = watch_mod._git_out
+
+        def no_symbolic(root, *args):
+            if args[0] == "symbolic-ref":
+                return None
+            return real(root, *args)
+
+        with mock.patch.object(watch_mod, "_git_out", no_symbolic):
+            state = watch_mod.checkout_state(clone)
+        self.assertEqual(state["branch"], "main")
+        self.assertFalse(state["detached"])
+        head = self._git_in(clone, "rev-parse", "HEAD")
+        self._git_in(clone, "checkout", "-q", head)
+        with mock.patch.object(watch_mod, "_git_out", no_symbolic):
+            state = watch_mod.checkout_state(clone)
+        self.assertTrue(state["detached"])
+        self.assertIsNone(state["branch"])
+
     def test_a_checkout_without_origin_cannot_compare(self):
         repo = self.base / "lonely"
         repo.mkdir()

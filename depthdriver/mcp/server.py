@@ -2104,18 +2104,21 @@ def _checkout_head() -> str | None:
     return checkout_head()
 
 
-def _checkout_state() -> dict | None:
+def _checkout_state(at: str | None = None) -> dict | None:
     """The full state of the checkout the running code came from —
     branch, dirt, distance from origin/main — read through the same
     smoke-watcher probe family as the stamp (imported here for the
-    same reason). None when the checkout cannot be read at all."""
+    same reason). The distance is measured from `at` — the caller's
+    loaded stamp — when one is given, so it prices the code the
+    caller serves, not the checkout's HEAD (issue #1719). None when
+    the checkout cannot be read at all."""
     from depthdriver.smoke.watch import checkout_state
-    return checkout_state()
+    return checkout_state(at=at)
 
 
 def _server_tools() -> list[_Tool]:
     return [
-        _Tool("server_info", "What this server itself is: the DepthDriver version, the checkout its code loaded from, the branch that checkout stands on, whether it has uncommitted changes, how far it stands behind or ahead of origin/main, the interpreter it runs under, and whether that checkout has moved since the server started. Not for the game's status, use status; not for the game's data, use find or get.",
+        _Tool("server_info", "What this server itself is: the DepthDriver version, the checkout its code loaded from, the branch that checkout stands on, whether it has uncommitted changes, how far the code it serves stands behind or ahead of origin/main, the interpreter it runs under, and whether that checkout has moved since the server started. Not for the game's status, use status; not for the game's data, use find or get.",
               _args(),
               _h_server_info),
         _Tool("orient", "The map of this server's tools: the families they fall into, how many operations each family holds, what each family is for, and every operation's name — composed from the live registry, so it cannot drift from the tools actually served. Call it first when the surface is new to you. With family, that family's operations with their full descriptions; with family and operation, that operation's full description and input schema. Not for the game's data, use find; not for what this server is, use server_info.",
@@ -2207,9 +2210,12 @@ class Server:
         self.loaded_stamp: str | None = self._stamp()
         # The checkout's currency (issue #1116): the same seam shape for
         # the state probe — branch, dirt, distance from origin/main. It
-        # is read per substrate() call, never captured: currency is a
-        # fact about the checkout as it stands when asked, the way the
-        # stamp's "now" half is.
+        # is read per substrate() call, never captured, but the probe
+        # is told this server's loaded stamp and measures the distance
+        # from it (issue #1719): currency is a fact about the code the
+        # process serves, so a checkout fast-forwarded under a resident
+        # server — HEAD standing at origin/main while the process runs
+        # the old code — must not read as the served code being current.
         self._state = state if state is not None else _checkout_state
         # The job lifecycle is the studio's own: the same registry file the studio
         # server keeps, and the same Api that starts, watches and cancels its jobs.
@@ -2264,7 +2270,14 @@ class Server:
         its count, instead of surfacing later as tools silently
         missing. The probe never fetches, so the comparison is as
         fresh as the last fetch; no recorded ref is an unknown
-        distance, never a zero."""
+        distance, never a zero. The distance is measured from the
+        loaded stamp, not the checkout's HEAD (issue #1719): after a
+        fast-forward the HEAD stands at origin/main, and a currency
+        read from it would call the old code this process still
+        serves current — the data fields must price the served code,
+        the way the words already price the move. A distance that
+        could not be read is unknown in the data and in the words,
+        never a match."""
         now = self._stamp()
         loaded = self.loaded_stamp
         moved = loaded is not None and now is not None and now != loaded
@@ -2285,7 +2298,7 @@ class Server:
         else:
             words = (f"This server runs code loaded from checkout {loaded[:12]}, "
                      "and the checkout still stands there.")
-        state = self._state()
+        state = self._state(loaded)
         branch = detached = dirty = changed = None
         origin_main = behind = ahead = current = None
         if state is not None:
@@ -2293,29 +2306,34 @@ class Server:
             dirty, changed = state["dirty"], state["changed"]
             origin_main, behind, ahead = (state["origin_main"],
                                           state["behind"], state["ahead"])
-            if behind is not None:
-                current = behind == 0
+            if behind is not None and ahead is not None:
+                current = behind == 0 and ahead == 0
             extra = []
             if origin_main is None:
                 extra.append("It cannot compare the checkout with origin: "
                              "no origin/main ref is recorded in this "
                              "checkout, and the server does not fetch, so "
                              "whether its code is current is unknown.")
+            elif behind is None or ahead is None:
+                extra.append("It cannot read the served code's distance "
+                             "from origin/main: the comparison could not "
+                             "be completed, so whether its code is "
+                             "current is unknown.")
             elif behind:
-                extra.append(f"The checkout stands {behind} "
+                extra.append(f"The code this server serves stands {behind} "
                              f"{'commit' if behind == 1 else 'commits'} "
                              "behind origin/main (as recorded at the last "
                              "fetch), so the newest tools and fixes may "
                              "be missing from it; update the checkout and "
                              "restart the server to serve current code.")
             elif ahead:
-                extra.append(f"The checkout stands {ahead} "
+                extra.append(f"The code this server serves stands {ahead} "
                              f"{'commit' if ahead == 1 else 'commits'} "
                              "ahead of origin/main (as recorded at the "
                              "last fetch) — work that is not on main yet.")
             else:
-                extra.append("The checkout matches origin/main as "
-                             "recorded at the last fetch.")
+                extra.append("The code this server serves matches "
+                             "origin/main as recorded at the last fetch.")
             if detached:
                 extra.append("The checkout stands on no branch "
                              "(a detached HEAD).")
@@ -2510,7 +2528,7 @@ def serve(backend: Backend, write: bool = False, by: str | None = None,
         # the line from startup (issue #1214). A probe that fails
         # outright loses only the currency note, never the line.
         try:
-            standing = server._state()
+            standing = server._state(server.loaded_stamp)
         except Exception:
             standing = None
         note = ""
