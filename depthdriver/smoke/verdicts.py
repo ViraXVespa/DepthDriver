@@ -2021,6 +2021,88 @@ def judge_grid(got, expect, *, planted=None, tileset=None) -> dict:
     return _out("pass", measurements, [], declared)
 
 
+OP_NOT_PROVEN = ["Whether the op's output is good art, or the picture a game "
+                 "would want — the check proves the op did exactly what the "
+                 "case planted, pixel for pixel and fact for fact, not that "
+                 "its output is worth keeping."]
+
+
+def judge_op(result, expect, *, scale: int = 1) -> dict:
+    """Exact outcome equality, for the picture op cases (issue #1078): the
+    ops are deterministic on the planted picture, so the honest bar is
+    the outcome itself — the returned pictures pixel for pixel against
+    the expected token rows (`rows` for the first picture, `rows_list`
+    for every picture in order), and the returned data fact for fact on
+    the keys the case declares (`facts`). A mismatch names the differing
+    pixels or facts in plain words, first few by coordinate or key, so
+    a failure reads as a finding about the op, not a score."""
+    from depthdriver.smoke import fixtures
+
+    measurements: dict = {}
+    problems: list[str] = []
+    if result is None:
+        return _out("fail", measurements, ["the op returned no result"],
+                    OP_NOT_PROVEN)
+    if not result.ok:
+        problems.append("the op did not come back ok")
+    items = list(result.items or [])
+
+    def picture_problems(got_im, rows, what):
+        want = fixtures.picture_from_rows(rows, scale)
+        if got_im is None or not hasattr(got_im, "size"):
+            return [f"the op returned no {what}"]
+        got = got_im.convert("RGBA")
+        if got.size != want.size:
+            return [f"the {what} came back {got.width}x{got.height}, "
+                    f"not the {want.width}x{want.height} the case planted"]
+        got_arr = np.asarray(got).astype(int)
+        want_arr = np.asarray(want).astype(int)
+        differing = np.argwhere((got_arr != want_arr).any(axis=2))
+        measurements["pixels"] = int(got_arr.shape[0] * got_arr.shape[1])
+        measurements["differing"] = int(len(differing))
+        if not len(differing):
+            return []
+        named = ", ".join(
+            f"({int(x)}, {int(y)}) is {tuple(int(v) for v in got_arr[y, x])}, "
+            f"expected {tuple(int(v) for v in want_arr[y, x])}"
+            for y, x in differing[:6])
+        more = f", and {len(differing) - 6} more" if len(differing) > 6 else ""
+        return [f"{len(differing)} pixel{'s' if len(differing) != 1 else ''} "
+                f"differ from the expected {what}: {named}{more}"]
+
+    if expect.get("rows") is not None:
+        problems += picture_problems(items[0] if items else None,
+                                     expect["rows"], "picture")
+    if expect.get("rows_list") is not None:
+        rows_list = expect["rows_list"]
+        if len(items) != len(rows_list):
+            problems.append(f"the op returned {len(items)} picture(s), "
+                            f"not the {len(rows_list)} the case planted")
+        for i, rows in enumerate(rows_list):
+            if i < len(items):
+                problems += picture_problems(
+                    items[i], rows,
+                    f"picture {i + 1}" if len(rows_list) > 1 else "picture")
+    facts = expect.get("facts") or {}
+    if facts:
+        data = result.data or {}
+        differing_facts = []
+        for key, want in facts.items():
+            got_v = data.get(key)
+            if got_v != want:
+                differing_facts.append(f"{key!r} is {got_v!r}, expected {want!r}")
+        measurements["facts"] = len(facts)
+        measurements["facts_differing"] = len(differing_facts)
+        if differing_facts:
+            problems.append("the returned facts differ: "
+                            + "; ".join(differing_facts[:6])
+                            + (f", and {len(differing_facts) - 6} more"
+                               if len(differing_facts) > 6 else ""))
+    if problems:
+        return _out("fail", measurements, problems, OP_NOT_PROVEN)
+    return _out("pass", measurements, [], OP_NOT_PROVEN)
+
+
 DATASET_NOT_PROVEN = [
     "Whether the pictures would train a LoRA well — the check proves the export's "
     "accounting: the approved picture went in, what was left out is named with a "
