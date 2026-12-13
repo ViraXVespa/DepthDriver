@@ -219,7 +219,7 @@ def explain(name: str, doc: dict | None = None, all_cases: list | None = None,
             return (f"{name}: no case by that name exists now, but the ledger holds a run "
                     f"from {(entry.get('at') or '?')[:10]} ({entry.get('verdict', '?')}) — "
                     f"the case was renamed or removed after it ran.", True)
-        known = ", ".join(c.id.split(":", 1)[1] for c in all_cases)
+        known = ", ".join(c.id for c in all_cases)
         return (f"No smoke case matches '{name}'. Cases are: {known}", False)
     head = f"{case.id} — {case.label}"
     entry = entries.get(case.id)

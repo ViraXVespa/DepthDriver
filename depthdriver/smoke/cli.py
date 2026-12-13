@@ -144,6 +144,13 @@ def _cmd_watch(a) -> int:
 
 def cmd_smoke(a) -> int:
     _encode_safe_streams()
+    if not a.generations and (a.route or a.subject or a.since or a.until):
+        # The four report flags are read only by the generation
+        # accounting branch; anywhere else they were silently ignored
+        # (issue #1758). Refuse them where they mean nothing.
+        print("--route, --subject, --since and --until only mean anything "
+              "with --generations; without it they would be ignored.")
+        return 2
     all_cases = cases_mod.derive_cases()
     doc = ledger_mod.load()
     if a.coverage:
@@ -159,8 +166,14 @@ def cmd_smoke(a) -> int:
     if a.generations:
         from . import genacct
 
-        rep = genacct.report(doc["generations"], route=a.route, subject=a.subject,
-                             since=a.since, until=a.until)
+        try:
+            rep = genacct.report(doc["generations"], route=a.route, subject=a.subject,
+                                 since=a.since, until=a.until)
+        except ValueError as exc:
+            # A bad or reversed date (issue #1758): the refusal in
+            # plain words, not a traceback.
+            print(f"smoke: {exc}")
+            return 2
         print(genacct.render(rep))
         return 0
     if a.why:
@@ -181,12 +194,27 @@ def cmd_smoke(a) -> int:
         return 2
     if a.review:
         return _cmd_review_only(a, all_cases, doc)
+    for name in a.cases:
+        matches = cases_mod.case_name_matches(all_cases, name)
+        if len(matches) > 1:
+            # A bare name two cases share (issue #1759): run none and
+            # name the full ids — a silent pick would run one case and
+            # report it as the answer to a name that meant two.
+            ids = ", ".join(c.id for c in matches)
+            print(f"'{name}' matches more than one case: {ids}. Name the full id of the one you mean.")
+            return 2
     picked = select(all_cases, doc, names=a.cases, all_=a.all,
                     missing=a.missing, stale=a.stale, force=a.force)
     if picked is None:
-        known = ", ".join(c.id.split(":", 1)[1] for c in all_cases)
+        known = ", ".join(c.id for c in all_cases)
         print(f"No smoke case matches. Cases are: {known}")
         return 2
+    if a.cpu:
+        picked = [c for c in picked if not cases_mod.needs_server(c)]
+        if not picked:
+            print("No CPU-only cases in that selection — every case it names "
+                  "exercises a workflow or loads a model.")
+            return 0
     runnable = [c for c in picked if not c.skip]
     if not runnable:
         for case in picked:
@@ -198,13 +226,23 @@ def cmd_smoke(a) -> int:
 
     host = load_host()
     client = Client.from_host(host, None)
-    depth = client.queue_depth()
-    if depth is None:
-        print("ComfyUI did not answer — is it running? (The URL comes from the host file, or DD_COMFY_URL.)")
-        return 2
-    if a.no_wait and depth > 0:
-        print(f"ComfyUI is busy ({depth} in the queue) and --no-wait was given; nothing was run.")
-        return 2
+    # The server is probed only when a picked case needs it (issue
+    # #1756): op and command cases run in-process, and an action case
+    # that exercises no workflow and loads no model runs on the CPU
+    # alone — gating those behind the GPU machine meant the cheapest
+    # third of the suite could not run at all without it, and CI never
+    # ran it. `server_ok` records whether the server answered, for the
+    # review follow-up below.
+    server_ok = False
+    if any(cases_mod.needs_server(c) for c in runnable):
+        depth = client.queue_depth()
+        if depth is None:
+            print("ComfyUI did not answer — is it running? (The URL comes from the host file, or DD_COMFY_URL.)")
+            return 2
+        server_ok = True
+        if a.no_wait and depth > 0:
+            print(f"ComfyUI is busy ({depth} in the queue) and --no-wait was given; nothing was run.")
+            return 2
     from . import runner
 
     try:
@@ -232,6 +270,13 @@ def cmd_smoke(a) -> int:
         just_ran = [c for c in picked
                     if any(r["case"] == c.id and r["verdict"] in verdicts_mod.JUDGED for r in rows)]
         owed = [c for c in just_ran if review_mod.review_owed(c, ledger_mod.load())]
+        if owed and not server_ok and client.queue_depth() is None:
+            # The run needed no server, and the review model lives on
+            # it: with ComfyUI silent the reviews stay owed for a later
+            # run or the watch — the run's own verdicts stand.
+            print(f"\nVL review follow-up: {len(owed)} result(s) are owed a review, "
+                  "but ComfyUI did not answer; the reviews stay owed.")
+            owed = []
         if owed:
             print(f"\nVL review follow-up: {len(owed)} result(s) to review.")
             review_code = _review_phase(owed, client)
@@ -270,9 +315,14 @@ def _cmd_review_only(a, all_cases: list, doc: dict) -> int:
     if a.cases:
         picked = []
         for name in a.cases:
+            matches = cases_mod.case_name_matches(all_cases, name)
+            if len(matches) > 1:
+                ids = ", ".join(c.id for c in matches)
+                print(f"'{name}' matches more than one case: {ids}. Name the full id of the one you mean.")
+                return 2
             case = cases_mod.case_by_id(all_cases, name)
             if case is None:
-                known = ", ".join(c.id.split(":", 1)[1] for c in all_cases)
+                known = ", ".join(c.id for c in all_cases)
                 print(f"No smoke case matches. Cases are: {known}")
                 return 2
             if case not in picked:
@@ -298,6 +348,7 @@ def add_parser(sub) -> None:
     s = sub.add_parser("smoke", help="live generation smoke: run the rigging checks against ComfyUI, or print coverage")
     s.add_argument("cases", nargs="*", help="case names (a workflow id or an action name); default: the missing, stale and failed cases")
     s.add_argument("--all", action="store_true", help="run every case, fresh passes included")
+    s.add_argument("--cpu", action="store_true", help="run only the cases that need no ComfyUI: the op and command cases, and the action cases that exercise no workflow and load no model (issue #1756)")
     s.add_argument("--missing", action="store_true", help="run only cases that have never run")
     s.add_argument("--stale", action="store_true", help="run only cases whose workflow or definition changed since their last run")
     s.add_argument("--force", action="store_true", help="re-run even fresh passes")
