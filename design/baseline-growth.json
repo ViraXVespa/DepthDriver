@@ -30,5 +30,13 @@
     "to": 19596,
     "reason": "region validation (_validate_region) and the per-dimension staged-size guard land in the marker gate",
     "issue": "#1716"
+  },
+  {
+    "baseline": "design/file-cap-baseline.json",
+    "path": "tools/release_check.py",
+    "from": 18351,
+    "to": 23516,
+    "reason": "the #1743 project-names leg: the hashed name list's loader, the public-copy scope, the confession allowlist (loader, per-line classification, stale-entry sweep) and its docstring",
+    "issue": "#1743"
   }
 ]
