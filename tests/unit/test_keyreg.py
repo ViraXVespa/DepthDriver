@@ -731,6 +731,23 @@ class ResidualBasis(unittest.TestCase):
         self.assertIn(("residual", "shoulder"), unmeasured)
         self.assertIn(("residual", "hip"), unmeasured)
 
+    def test_the_record_names_the_basis_cause_not_the_routes(self):
+        # Issue #1721: the prose problem names the bases, and the
+        # machine record must too — an entry recorded as why:
+        # "routes" with a routes map tells a consumer of the record
+        # that the routes disagreed, when every route in this set
+        # agrees and only the bases cross.
+        res = self._tables("alpha")
+        entries = [u for u in res["measurements"]["unmeasured"]
+                   if u["gate"] == "residual"]
+        self.assertEqual({u["line"] for u in entries}, {"shoulder", "hip"})
+        for entry in entries:
+            self.assertEqual(entry["why"], "basis")
+            self.assertNotIn("routes", entry)
+            self.assertEqual(entry["bases"]["the master"], "plate")
+            self.assertTrue(all(b == "alpha" for label, b in
+                                entry["bases"].items() if label != "the master"))
+
     def test_one_basis_gates_the_residual_numerically(self):
         res = self._tables("plate")
         text = " ".join(res["problems"])
