@@ -1,18 +1,25 @@
 """Trigger evals for the MCP tool descriptions (depthdriver/mcp/evals.py).
 
-Runs the offline eval set in unit-test time: every tool must carry at
-least one `should` prompt, and description-only selection (the
+Runs the offline eval set in unit-test time: every operation must carry
+at least one `should` prompt, and description-only selection (the
 term-matching proxy scorer, not an LLM judge) must stay above the floors
-below, per prompt type. A description edit that makes two tools collide
-fails here instead of confusing an agent later.
+below, per prompt type. Since the surface consolidated (issue #563),
+selection is two-stage — root from the root descriptions, then the
+operation inside it — and the eval scores it that way. A description
+edit that makes two operations collide fails here instead of confusing
+an agent later.
 """
 import unittest
 
-from depthdriver.mcp.evals import evaluate, load_evals, tool_descriptions
+from depthdriver.mcp.evals import (evaluate, load_evals, op_descriptions,
+                                   root_descriptions, tool_descriptions)
 
-# Stated floors, per prompt type. Current scores sit at 100% for every
-# type; the floors leave room for honest new prompts while still catching
-# a description regression that swaps a pair of tools.
+# Stated floors, per prompt type. On the flat surface the scores sat at
+# 100% for every type; on the consolidated two-stage surface (issue
+# #563, measured 2026-12-13) they sit at should 98%, near-miss 92%,
+# combo 78%, none 100% — the floors are unchanged, and still leave room
+# for honest new prompts while catching a description regression that
+# swaps a pair of operations.
 FLOORS = {"should": 0.95, "near-miss": 0.90, "combo": 0.75, "none": 0.80}
 
 
@@ -21,7 +28,7 @@ class TriggerEvalsCase(unittest.TestCase):
     def setUpClass(cls):
         cls.tools = tool_descriptions()
         cls.prompts = load_evals()
-        cls.result = evaluate(cls.tools, cls.prompts)
+        cls.result = evaluate(root_descriptions(), op_descriptions(), cls.prompts)
 
     def test_every_tool_has_a_should_prompt(self):
         self.assertEqual(self.result["uncovered"], [],
