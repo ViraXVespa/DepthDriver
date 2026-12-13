@@ -1860,7 +1860,7 @@ tool("Cut and fit", "fit-like", "place a cut-out on a canvas exactly like a refe
 tool("Cut and fit", "despeckle", "keep only the main mass of a cut-out, or clear small specks", t_despeckle, _setup_despeckle)
 tool("Cut and fit", "flip", "mirror a picture", t_flip, _setup_flip)
 tool("Cut and fit", "rotate", "turn a picture by an angle in degrees, clockwise; right angles are exact", t_rotate, _setup_rotate)
-tool("Cut and fit", "scale", "resize with a named method (smooth, exact pixels, thin-line safe)", t_scale, _setup_scale)
+tool("Cut and fit", "scale", "resize a picture to a size or by a factor, with a named method (smooth, exact pixels, thin-line safe)", t_scale, _setup_scale)
 tool("Cut and fit", "alpha", "apply a soft, crisp or hard edge rule to transparency", t_alpha, _setup_alpha)
 tool("Colour", "palette", "dominant colours and how many colours are used. Not for repainting to a palette, use snap", t_palette, _setup_palette)
 tool("Colour", "snap", "repaint to a palette, or reduce to N colours. Not for listing colours, use palette; not for a frame sequence, use snap-seq", t_snap, _setup_snap)
