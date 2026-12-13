@@ -470,7 +470,7 @@
   },
   {
     "path": "tools/build_showcase.py",
-    "bytes": 24272
+    "bytes": 24531
   },
   {
     "path": "tools/build_triage_page.py",
@@ -494,7 +494,7 @@
   },
   {
     "path": "tools/front_door_check.py",
-    "bytes": 15443
+    "bytes": 21841
   },
   {
     "path": "tools/meshset/construct.py",
