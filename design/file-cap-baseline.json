@@ -237,7 +237,7 @@
   },
   {
     "path": "depthdriver/imaging/posevar.py",
-    "bytes": 24601
+    "bytes": 26741
   },
   {
     "path": "depthdriver/imaging/propset.py",
@@ -351,11 +351,7 @@
     "path": "depthdriver/smoke/ledger.py",
     "bytes": 10645
   },
-  {
-    "path": "depthdriver/smoke/media.py",
-    "bytes": 17885,
-    "note": "release-check: allow"
-  },
+  {"path": "depthdriver/smoke/media.py", "bytes": 17885, "note": "release-check: allow"},
   {
     "path": "depthdriver/smoke/notes.py",
     "bytes": 17115
@@ -393,6 +389,9 @@
     "bytes": 23419
   },
   {
+    "bytes": 36984
+  },
+  {
     "path": "depthdriver/studio/fakes.py",
     "bytes": 16775
   },
@@ -425,10 +424,7 @@
     "bytes": 46302
   },
   {
-    "path": "depthdriver/studio/smoke.py",
-    "bytes": 31055
-  },
-  {
+  {"path": "depthdriver/studio/smoke.py", "bytes": 31055},
     "path": "depthdriver/studio/steps.py",
     "bytes": 21049
   },
