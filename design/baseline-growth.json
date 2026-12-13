@@ -720,4 +720,13 @@
       "reason": "the frames judge joins the reviewable judges, keeping the frames case in the review's reach (issue #1767's held line)",
       "issue": "#1767"
   }
+  ,
+  {
+      "baseline": "design/file-cap-baseline.json",
+      "path": "depthdriver/smoke/runner.py",
+      "from": 82336,
+      "to": 82593,
+      "reason": "the runner's workflow-case dispatch gains the frames branch beside the anim branch: a frames case is judged by judge_frames against its guide (issue #1767's held line, landed once its gate cleared)",
+      "issue": "#1767"
+  }
 ]
