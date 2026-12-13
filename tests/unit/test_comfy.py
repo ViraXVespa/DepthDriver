@@ -1,6 +1,7 @@
 """ComfyUI client (no server) and the saved-workflow fill: titles, picture slots, Qwen references, Hi3D passes."""
 import io
 import json
+import re
 import tempfile
 import unittest
 from pathlib import Path
@@ -294,6 +295,64 @@ class ClientStopOllama(unittest.TestCase):
             src.write_bytes(b"png")
             with self.assertRaisesRegex(C.ComfyError, "did not return JSON"):
                 c.upload(src)
+
+
+class UploadNames(TempDirCase):
+    """Uploads are named by content, not by file name (issue #1874): the
+    stub answers the way ComfyUI does — it records the multipart body and
+    names the file what it was sent as — so two files sharing a base name
+    must come back with two different server-side names."""
+
+    def _client(self, sent: list):
+        def opener(req, timeout=0):
+            body = req.data
+            filename = re.search(rb'filename="([^"]+)"', body).group(1).decode()
+            folder = re.search(rb'name="subfolder"\r\n\r\n([^\r]+)', body)
+            sent.append({"filename": filename,
+                         "subfolder": folder.group(1).decode() if folder else "",
+                         "overwrite": b'name="overwrite"\r\n\r\ntrue' in body,
+                         "body": body})
+            return FakeResp(json.dumps({"name": filename,
+                                        "subfolder": sent[-1]["subfolder"],
+                                        "type": "input"}).encode())
+        return C.Client("http://stub", opener=opener)
+
+    def _write(self, rel: str, raw: bytes) -> Path:
+        path = Path(self.td.name) / rel
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_bytes(raw)
+        return path
+
+    def test_two_files_with_one_name_get_two_upload_names(self):
+        sent: list = []
+        c = self._client(sent)
+        hero = self._write("hero/front.png", b"hero picture bytes")
+        slime = self._write("slime/front.png", b"slime picture bytes")
+        names = {hero: c.upload(hero), slime: c.upload(slime)}
+        # The issue's repro shape: before the fix both names were 'front.png'.
+        self.assertNotEqual(names[hero], names[slime])
+        for name in names.values():
+            self.assertRegex(name, r"^dd/[0-9a-f]{16}\.png$")
+        # Each send carried its own file's bytes under its own minted name:
+        # the second upload cannot silently replace the first's input.
+        self.assertEqual([s["filename"] for s in sent],
+                         [names[p].split("/", 1)[1] for p in (hero, slime)])
+        self.assertIn(b"hero picture bytes", sent[0]["body"])
+        self.assertIn(b"slime picture bytes", sent[1]["body"])
+        self.assertTrue(all(s["subfolder"] == "dd" and s["overwrite"] for s in sent))
+
+    def test_the_minted_name_is_the_contents_hash(self):
+        import hashlib
+        c = self._client([])
+        src = self._write("turns/turn-1.png", b"some turn")
+        want = "dd/" + hashlib.sha256(b"some turn").hexdigest()[:16] + ".png"
+        self.assertEqual(c.upload(src), want)
+
+    def test_identical_bytes_mint_the_same_name(self):
+        c = self._client([])
+        one = self._write("a/front.png", b"same bytes")
+        two = self._write("b/front.png", b"same bytes")
+        self.assertEqual(c.upload(one), c.upload(two))
 
 
 class WaitCancel(unittest.TestCase):
