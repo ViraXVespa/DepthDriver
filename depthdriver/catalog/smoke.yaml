@@ -210,6 +210,7 @@ actions:
     step: body
     args: {}
     data:
+      shape: A standing figure of ordinary build, evenly proportioned, arms resting at its sides.
       measures: [head, thigh, calf]
       bands:
         front_head_min: 0.5
@@ -484,6 +485,7 @@ actions:
       - {run: generate, args: {count: 1}, approve: front}
       - {run: body, args: {mesh: hunyuan}, approve: true}
     data:
+      shape: A standing figure of ordinary build, evenly proportioned, arms resting at its sides.
       measures: [head, thigh, calf]
       bands:
         front_head_min: 0.5
@@ -599,6 +601,7 @@ actions:
     step: model
     args: {mesh: hunyuan}
     data:
+      shape: A standing figure of ordinary build, evenly proportioned, arms resting at its sides.
       measures: [head, thigh, calf]
       bands:
         front_head_min: 0.5
@@ -616,6 +619,7 @@ actions:
     step: model
     args: {mesh: hunyuan}
     data:
+      shape: A standing figure of ordinary build, evenly proportioned, arms resting at its sides.
       measures: [head, thigh, calf]
       bands:
         front_head_min: 0.5
@@ -633,6 +637,7 @@ actions:
     step: model
     args: {mesh: hunyuan}
     data:
+      shape: A standing figure of ordinary build, evenly proportioned, arms resting at its sides.
       measures: [head, thigh, calf]
       bands:
         front_head_min: 0.5
@@ -654,6 +659,7 @@ actions:
     step: body
     args: {}
     data:
+      shape: A standing figure of ordinary build, evenly proportioned, arms resting at its sides.
       measures: [head, thigh, calf]
       bands:
         front_head_min: 0.5
@@ -669,6 +675,7 @@ actions:
     step: model
     args: {}
     data:
+      shape: A standing figure of ordinary build, evenly proportioned, arms resting at its sides.
       measures: [head, thigh, calf]
       bands:
         front_head_min: 0.5
@@ -684,6 +691,7 @@ actions:
     step: model
     args: {}
     data:
+      shape: A standing figure of ordinary build, evenly proportioned, arms resting at its sides.
       measures: [head, thigh, calf]
       bands:
         front_head_min: 0.5
@@ -699,6 +707,7 @@ actions:
     step: model
     args: {}
     data:
+      shape: A standing figure of ordinary build, evenly proportioned, arms resting at its sides.
       measures: [head, thigh, calf]
       bands:
         front_head_min: 0.5
@@ -808,6 +817,7 @@ actions:
     args: {mesh: hunyuan-mv}
     inputs: {front: view_front, left: view_left, back: view_back, right: view_right}
     data:
+      shape: A standing figure of ordinary build, evenly proportioned, arms resting at its sides.
       measures: [head, thigh, calf]
       bands:
         front_head_min: 0.5
@@ -835,6 +845,7 @@ actions:
       - {run: generate, args: {count: 1}, approve: front}
       - {run: body, args: {mesh: hunyuan}, approve: true}
     data:
+      shape: A standing figure of ordinary build, evenly proportioned, arms resting at its sides.
       measures: [head, thigh, calf]
       bands:
         front_head_min: 0.5

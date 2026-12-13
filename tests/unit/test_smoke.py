@@ -962,7 +962,9 @@ class DerivationTests(unittest.TestCase):
             self.assertIn(named, case.run["data"]["look"], case.id)
         biome = self.by_id["action:generate@biome/art"]
         self.assertEqual(biome.judge, "picture")
-        self.assertEqual(biome.run["data"]["tiles"], ["floor"])
+        self.assertEqual(biome.run["data"]["tiles"],
+                         [{"piece": "floor", "name": "cracked earth",
+                           "seamless": True}])
         body_data = self.by_id["action:body"].run["data"]
         multi = self.by_id["action:body@character/model"]
         self.assertEqual(multi.judge, "mesh")
