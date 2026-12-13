@@ -729,6 +729,8 @@ def cmd_run(args) -> int:
         settings["steps"] = args.steps
     if args.strength is not None:
         settings["strength"] = args.strength
+    if args.denoise is not None:
+        settings["denoise"] = args.denoise
     kw = dict(type_id=args.type, step=args.step, subject=args.subject, fields=fields,
               images=[Path(p) for p in args.image or []], mesh=Path(args.mesh) if args.mesh else None,
               mask=Path(args.mask) if args.mask else None, seed=args.seed,
@@ -936,6 +938,7 @@ def build_parser() -> argparse.ArgumentParser:
     s.add_argument("--size", help="WxH for workflows that take DD:width / DD:height")
     s.add_argument("--steps", type=int, help="sampler steps (workflows that take DD:steps)")
     s.add_argument("--strength", type=float, help="edit strength 0-1 (workflows that take DD:strength)")
+    s.add_argument("--denoise", type=float, help="how far a start-from-a-picture draw may drift 0-1 (workflows that take DD:denoise)")
     s.add_argument("--set", action="append", help="'Node title.setting=value' for one run (repeat)")
     s.add_argument("--exclude-streams", action="append",
                    help="stream names (the game's streams.yaml) to leave out of this run's subject "

@@ -126,6 +126,17 @@ SpriteKiln is GPL v3.0 — the patterns are ideas only, nothing is copied):
   Canny edges of the guide scored 81%, a MoGe depth render 70%, and no
   conditioning 17%. The studio action runs the loop for real: redraw,
   check, redraw on failure with the better drawing kept.
+- **A second conditioning structure (2026-12-12, issue #1308):** the
+  `guide-redraw-img2img` workflow — the shipped graph, except the sampler
+  starts from the guide itself (the guide VAE-encoded into its starting
+  latent) and `DD:denoise` sets how far the draw may drift from that
+  start, the Fun ControlNet patch reading the same guide as before. It
+  exists because the shipped structure's conditioning levers measured
+  flat on the keyset proof set (issue #1195): strength and guide form
+  moved nothing, and adherence moved only with the seed — the latent
+  channel had never carried the guide at all. Whether the structure
+  earns a place in the keyset loop is decided by #1308's measurement,
+  not by its existence here.
 - **Unchanged:** `multi-angle-gen` and `flatanim`/`i2v` stay open. This
   design is the route they will take; they close when the real workflow
   runs on a real card, not when the design lands.
