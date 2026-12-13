@@ -118,6 +118,55 @@ class ClientNoServer(unittest.TestCase):
             c.queue({})
 
 
+class ClientServerRecord(unittest.TestCase):
+    """Issue #1754: the client states the server build a run ran
+    against — the ComfyUI version from /system_stats and the node
+    packs from /object_info — and states nothing when the server
+    does not answer: a record carries what the server said, never
+    a version it was not told."""
+
+    def test_server_version_reads_the_system_block(self):
+        def opener(req, timeout=0):
+            url = req if isinstance(req, str) else req.full_url
+            if url.endswith("/system_stats"):
+                return FakeResp(json.dumps(
+                    {"system": {"comfyui_version": "0.48.0"},
+                     "devices": [{"vram_total": 16 << 30, "vram_free": 15 << 30}]}).encode())
+            raise AssertionError(url)
+        c = C.Client("http://stub", opener=opener)
+        self.assertEqual(c.server_version(), "0.48.0")
+
+    def test_server_version_unstated_is_none(self):
+        def opener(req, timeout=0):
+            return FakeResp(json.dumps({"devices": []}).encode())
+        c = C.Client("http://stub", opener=opener)
+        self.assertIsNone(c.server_version())
+
+    def test_node_packs_names_the_modules_behind_the_classes(self):
+        def opener(req, timeout=0):
+            url = req if isinstance(req, str) else req.full_url
+            if url.endswith("/object_info"):
+                return FakeResp(json.dumps({
+                    "KSampler": {"python_module": "nodes"},
+                    "IPAdapter": {"python_module": "custom_nodes.ComfyUI_IPAdapter_plus"},
+                    "IPAdapterLoad": {"python_module": "custom_nodes.ComfyUI_IPAdapter_plus"},
+                    "Trim": {"python_module": "comfy_extras.nodes_trim"}}).encode())
+            raise AssertionError(url)
+        c = C.Client("http://stub", opener=opener)
+        self.assertEqual(c.node_packs(), ["comfy_extras.nodes_trim",
+                                          "custom_nodes.ComfyUI_IPAdapter_plus",
+                                          "nodes"])
+
+    def test_a_silent_server_states_nothing(self):
+        import urllib.error
+
+        def opener(req, timeout=0):
+            raise urllib.error.URLError("refused")
+        c = C.Client("http://stub", opener=opener)
+        self.assertIsNone(c.server_version())
+        self.assertIsNone(c.node_packs())
+
+
 class ClientStopOllama(unittest.TestCase):
     """Issue #952: unloading an Ollama model is a named operation on the client,
     spoken to Ollama's own HTTP API — client code shells out to no process."""
