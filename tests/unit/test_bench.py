@@ -29,6 +29,20 @@ class SuiteTests(unittest.TestCase):
         self.assertEqual(setups["klein-base-4b-edit"].tasks, ("make", "tune"))
         self.assertEqual(setups["tile-seamless"].tasks, ("make",))
 
+    def test_picture_judges_stay_inside_judgeids_keyspace(self):
+        """Issue #1725: PICTURE_JUDGES claims to be the picture family of
+        judgeid's judge keyspace, but the tuple is kept by hand — the
+        drift shape #1464 abolished in verdicts. Pin it: every name in
+        the tuple must be a judge judgeid knows, so a rename in the
+        registry of record fails here instead of silently
+        un-benchmarking the workflows that judge produces."""
+        from depthdriver.smoke import judgeid
+
+        known = set(judgeid.known_judges())
+        for judge in suite.PICTURE_JUDGES:
+            self.assertIn(judge, known,
+                          f"{judge} is in PICTURE_JUDGES but not in judgeid's keyspace")
+
     def test_non_picture_outputs_are_excluded_with_a_reason(self):
         setups = _setups()
         for wid in ("qwen3-vl-int8", "hunyuan-2.1", "stable-audio-3", "wan2.2-ti2v-5b"):
