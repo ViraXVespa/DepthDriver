@@ -659,6 +659,14 @@ from layers in order, and the run record says what happened:
   after the rules and before the pick). The one refusal that stands: a run
   carrying no working pictures whose pick + identity alone outnumber the slots is refused in plain
   words naming the slot count — those refs must lead, and there is nowhere honest to put them.
+  A picked video bends that refusal (#1585): fitting the video's expansion into the room is what
+  the caller asked for, so the trim applies on the pick path too — the frames give up their tail
+  in pool order, the default before them, every drop named, the fed frames' `derived_from`
+  provenance standing as the record of what was used — and the refusal survives only for the
+  pictures the caller named one by one beside the video, which alone outnumbering the slots still
+  refuse. A `drop` may likewise name one derived frame of a picked video and wins for that frame
+  alone; the both-ways refusal fires only when the same thing was named in the same voice (the
+  video itself in both, or a frame the pick named itself).
   `drop` (the run form's "leave out of this run", `dd run --drop`) names refs to leave out of one run;
   the pool underneath is untouched. A pick naming no pool entry, a pick whose file is not there, a name
   in both the pick and the drop, and a drop naming nothing the run would be fed all refuse in plain
