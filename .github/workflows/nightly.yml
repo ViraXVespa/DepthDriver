@@ -17,6 +17,10 @@ name: Nightly
 #     shape, on both Pythons, every night;
 #   - the e2e jobs carry no affected-gate — the nightly always runs
 #     both suites, which is what a backstop is for;
+#   - ci.yml's PR-only floor leg (the tool tests on 3.11, issue
+#     #1687) has no nightly counterpart: the test matrix above already
+#     runs the whole suite on 3.11 every night, the wider net the
+#     leg is a PR-time sample of;
 #   - the report job below is nightly-only.
 
 on:
