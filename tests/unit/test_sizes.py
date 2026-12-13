@@ -163,6 +163,69 @@ class StoreTests(unittest.TestCase):
             with self.assertRaises(ValueError):
                 store_mod.record(batch, path)
 
+    def test_a_corrupt_store_is_named_and_left_in_place(self):
+        with tempfile.TemporaryDirectory() as td:
+            path = Path(td) / "sizes.json"
+            raw = "{not json"
+            path.write_text(raw, encoding="utf-8")
+            with self.assertRaises(ValueError) as caught:
+                store_mod.load(path)
+            self.assertIn("not a size store", str(caught.exception))
+            with self.assertRaises(ValueError):
+                store_mod.record(self._batch(), path)
+            self.assertEqual(path.read_text(encoding="utf-8"), raw)
+            self.assertFalse(path.with_suffix(".tmp").exists())
+            path.write_text("[]\n", encoding="utf-8")
+            with self.assertRaises(ValueError) as caught:
+                store_mod.load(path)
+            self.assertIn("not a size store", str(caught.exception))
+            self.assertEqual(path.read_text(encoding="utf-8"), "[]\n")
+
+    def test_report_of_a_corrupt_store_exits_2(self):
+        import io
+        import os
+        from contextlib import redirect_stdout
+        from types import SimpleNamespace
+        from unittest import mock
+
+        from depthdriver.sizes.cli import cmd_sizes
+
+        with tempfile.TemporaryDirectory() as td:
+            path = Path(td) / "sizes.json"
+            path.write_text("{", encoding="utf-8")
+            args = SimpleNamespace(list_=False, report=True, seeds=None, asks=None,
+                                   pairs=None, no_wait=True, wait=0)
+            buf = io.StringIO()
+            with mock.patch.dict(os.environ, {"DD_SIZES_FILE": str(path)}):
+                with redirect_stdout(buf):
+                    code = cmd_sizes(args)
+            self.assertEqual(code, 2)
+            self.assertIn("not a size store", buf.getvalue())
+            self.assertEqual(path.read_text(encoding="utf-8"), "{")
+
+    def test_the_run_path_prints_a_store_error_and_exits_2(self):
+        import io
+        from contextlib import redirect_stdout
+        from types import SimpleNamespace
+        from unittest import mock
+
+        from depthdriver.sizes.cli import cmd_sizes
+
+        class _Up:
+            def queue_depth(self):
+                return 0
+
+        args = SimpleNamespace(list_=False, report=False, seeds=None, asks=None,
+                               pairs=None, no_wait=True, wait=0)
+        buf = io.StringIO()
+        with mock.patch("depthdriver.comfy.client.Client.from_host", return_value=_Up()), \
+             mock.patch.object(runner, "run_batch", side_effect=ValueError(
+                 "sizes.json: not a size store (schema dd.sizes/1)")):
+            with redirect_stdout(buf):
+                code = cmd_sizes(args)
+        self.assertEqual(code, 2)
+        self.assertIn("not a size store", buf.getvalue())
+
 
 class ReportTests(unittest.TestCase):
     def _batch(self, fail_pair: str | None = None) -> dict:
