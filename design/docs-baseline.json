@@ -5,7 +5,7 @@
   },
   {
     "path": "README.md",
-    "bytes": 27151
+    "bytes": 27170
   },
   {
     "path": "ROADMAP.md",
@@ -29,7 +29,7 @@
   },
   {
     "path": "design/mcp-server.md",
-    "bytes": 111443
+    "bytes": 112147
   },
   {
     "path": "design/scenarios.md",
@@ -69,7 +69,7 @@
   },
   {
     "path": "docs/INDEX.md",
-    "bytes": 63243
+    "bytes": 63947
   },
   {
     "path": "docs/ROADMAP-0.2.0.md",
@@ -81,11 +81,11 @@
   },
   {
     "path": "docs/SMOKE.md",
-    "bytes": 46944
+    "bytes": 48199
   },
   {
     "path": "docs/TOOLS.md",
-    "bytes": 25439
+    "bytes": 25883
   },
   {
     "path": "docs/VRAM.md",
