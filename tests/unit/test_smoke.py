@@ -4862,6 +4862,7 @@ class TerritoryCaseTests(unittest.TestCase):
     PRE_1754_TERRITORY_ACTION_FINGERPRINTS = _PRE_PINS["PRE_1754_TERRITORY_ACTION_FINGERPRINTS"]
     PRE_1764_WORKFLOW_FINGERPRINTS = _PRE_PINS["PRE_1764_WORKFLOW_FINGERPRINTS"]
     PRE_1765_WORKFLOW_FINGERPRINTS = _PRE_PINS["PRE_1765_WORKFLOW_FINGERPRINTS"]
+    PRE_1886_ACTION_FINGERPRINTS = _PRE_PINS["PRE_1886_ACTION_FINGERPRINTS"]
 
     # The fingerprint action:variant carried until the card judge
     # learned to read each region's colour as a number beside the
@@ -5108,6 +5109,21 @@ class TerritoryCaseTests(unittest.TestCase):
         for case_id in old:
             expected = "skipped" if self.by_id[case_id].skip else "stale"
             self.assertEqual(cov["cases"][case_id], expected, case_id)
+
+    def test_entries_recorded_before_the_1886_template_prose_read_stale(self):
+        """Entries for the twelve reviewed action cases from before
+        the review template's prose was edited (issue #1886) read
+        stale: the review identity those cases carry reaches the
+        template — its questions and its explanation ask — and the
+        template moved under the Author's ruling, so the old values
+        are owed a re-run under the ask as it now stands."""
+        old = self.PRE_1886_ACTION_FINGERPRINTS
+        doc = {"schema": ledger_mod.SCHEMA, "cases": {
+            case_id: self._entry(fp, "pass") for case_id, fp in old.items()}}
+        self.assertEqual(ledger_mod.validate_doc(doc), [])
+        cov = coverage_mod.coverage(doc)
+        for case_id in old:
+            self.assertEqual(cov["cases"][case_id], "stale", case_id)
 
     def test_entries_recorded_before_the_1306_back_view_read_stale(self):
         """action:body, action:smooth and action:proportion entries
@@ -10437,10 +10453,18 @@ class ReviewTests(TempDirCase):
         self.assertIn(case.scenario, text)
         self.assertIn(cases_mod.STILL_PROMPT, text)
         self.assertNotIn("additional attached media", text)
-        # Vira's template words stand; the reply contract (#559) closes
-        # the prompt: the labelled final answer first, a short
-        # defect-first explanation per No, no restating, /no_think.
-        self.assertIn("include an explaination of why you answered No.", text)
+        # The pin is on the template's function, not its phrasing
+        # (issue #1886: the Author's words are a baseline, not a
+        # lock): the assembled prompt asks exactly the module's
+        # questions, in their order; an explanation instruction for a
+        # No follows them, spelled as English; and the prompt closes
+        # with the reply contract (#559) the parser depends on — the
+        # labelled final answer first, a short defect-first
+        # explanation per No, no restating, /no_think.
+        positions = [text.index(q) for q in review_mod.QUESTIONS]
+        self.assertEqual(positions, sorted(positions))
+        self.assertIn("explanation", text[positions[-1]:])
+        self.assertNotIn("explaination", text)
         self.assertIn("Final Answer: <Yes or No>, <Yes or No>, <Yes or No>", text)
         self.assertIn("Do not restate the scenario, the prompt, or the questions", text)
         self.assertTrue(text.endswith("/no_think"))
@@ -11868,7 +11892,7 @@ Explanation:
         self.assertLess(text.index("Why: Panel 2, frame 3"), text.index("Answers:"))
         self.assertIn("Answers: Performed Yes · Looks correct No · Clear of errors Yes", text)
         self.assertNotIn("Did the test successfully perform", text)
-        self.assertNotIn("Does the result look correct?", text)
+        self.assertNotIn("Does the result look correct — does it show", text)
 
     # -- the flag text's shape (issue #877)
     def test_flag_text_leads_with_the_evidence(self):
