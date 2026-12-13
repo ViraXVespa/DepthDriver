@@ -41,6 +41,7 @@ const STATE_NOTES = {
   uncovered: "No case of its own, and the workflows behind it are not all passing.",
   "not-wired": "Not set up yet, so there is nothing to run.",
   interrupted: "The last run was interrupted (the card was needed for other work). It counts as still owed, not as a failure.",
+  timeout: "The last run's job hit its time limit and was cancelled at the deadline. It counts as still owed, not as a failure.",
   "no-prompt": "This run is on record, but what was asked — the prompt — was not recorded for it. The case is queued for a redo, behind everything that has not been tested yet; the redo records the prompt and clears this.",
 };
 
@@ -261,8 +262,8 @@ function sharedAskOf(rows) {
 // queue labelled unverified.
 
 const REVIEW_QUESTIONS = ["Did the test successfully perform the requested work?",
-  "Does the result look correct?",
-  "Is the image clear of any generation errors and evidence of model failures?"];
+  "Does the result look correct — does it show what the scenario and the prompt asked for?",
+  "Is the image clear of generation artifacts — distorted or melted shapes, extra or missing parts, garbled text, or visible seams?"];
 const REVIEW_KEYS = ["performed", "looks_correct", "clear"];
 
 // ---- mesh corroboration: the review's suspicions, settled (issues #791, #800) ----------

@@ -40,6 +40,37 @@ def catalog_problems() -> list[str]:
     return out
 
 
+def workflow_node_problems() -> list[str]:
+    """Every non-core node class in a saved workflow must be declared in
+    that workflow's catalog `nodes:` (issue #1747). Core is the trimmed
+    snapshot's word (catalog.core_object_info): a class in neither the
+    snapshot nor the workflow's declared packs is a class a fresh machine
+    discovers only when ComfyUI refuses the prompt. A workflow file that
+    cannot be read is the other guards' problem, not this one's."""
+    from depthdriver import shared
+    from depthdriver.comfy import workflows as W
+
+    core = catalog.core_object_info()
+    out: list[str] = []
+    for w in catalog.workflows():
+        if not w.get("file"):
+            continue
+        path = shared("workflows") / w["file"]
+        if not path.is_file():
+            continue
+        try:
+            ui = W.load(path)
+        except (W.WorkflowError, ValueError, OSError):
+            continue
+        declared = catalog.declared_node_classes(w)
+        for cls in sorted({str(n.get("type")) for n in ui.get("nodes") or [] if n.get("type")}):
+            if cls not in core and cls not in declared:
+                out.append(f"workflow {w['id']}: node class {cls} is not a ComfyUI core class, "
+                           f"and no pack in the workflow's catalog nodes: declares it — "
+                           f"declare the pack that provides it")
+    return out
+
+
 def check_ops(game) -> tuple[list[str], list[str]]:
     """Problems and notes in recipe `ops`, `prepare` lists and filter presets."""
     from depthdriver import ops as dd_ops
@@ -123,6 +154,8 @@ def run_check(game, how: str = "") -> dict:
     for p in workflow_variant_problems():
         problem(p)
     for p in workflow_pair_problems():
+        problem(p)
+    for p in workflow_node_problems():
         problem(p)
     ops_problems, ops_notes = check_ops(game)
     for n in ops_notes:

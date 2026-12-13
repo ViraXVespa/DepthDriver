@@ -536,6 +536,22 @@
     "issue": "#1218"
   },
   {
+    "baseline": "design/file-cap-baseline.json",
+    "path": "depthdriver/smoke/runner.py",
+    "from": 77611,
+    "to": 78463,
+    "reason": "the sample fill's prose words and their reasoning (issue #1766: the fill is spoken into generation asks, so it carries real words, never a placeholder)",
+    "issue": "#1766"
+  },
+  {
+    "baseline": "design/file-cap-baseline.json",
+    "path": "depthdriver/studio/tiles.py",
+    "from": 47888,
+    "to": 48056,
+    "reason": "the material-words helper's docstring now records why only a tiles row's name speaks (issue #1766: a piece id is not a material)",
+    "issue": "#1766"
+  },
+  {
     "baseline": "design/docs-baseline.json",
     "path": "design/issue-organization.md",
     "from": null,
@@ -545,26 +561,163 @@
   },
   {
     "baseline": "design/file-cap-baseline.json",
-    "path": "depthdriver/smoke/verdicts.py",
-    "from": 123781,
-    "to": 126666,
-    "reason": "the frames judge (judge_frames) and its FRAMES_NOT_PROVEN declaration land (issue #1767's held line)",
-    "issue": "#1767"
-  },
-  {
-    "baseline": "design/file-cap-baseline.json",
-    "path": "depthdriver/smoke/judgeid.py",
-    "from": 34002,
-    "to": 34503,
-    "reason": "the frames judge kind is registered with its certifies declaration (issue #1767's held line)",
-    "issue": "#1767"
-  },
-  {
-    "baseline": "design/file-cap-baseline.json",
     "path": "depthdriver/smoke/review.py",
     "from": 83456,
-    "to": 83998,
-    "reason": "the frames judge joins the reviewable judges, keeping the frames case in the review's reach (issue #1767's held line)",
-    "issue": "#1767"
+    "to": 84834,
+    "reason": "the review template prose edit (un-overlapped questions, each defect named once) and the contract version 4 note lengthen the module",
+    "issue": "#1886"
+  },
+ {
+  "baseline": "design/docs-baseline.json",
+  "path": "design/README.md",
+  "from": 7774,
+  "to": 8201,
+  "reason": "the contributor protocol registration row joins the design index",
+  "issue": "#1773"
+ },
+ {
+  "baseline": "design/docs-baseline.json",
+  "path": "design/contributor-protocol.md",
+  "from": null,
+  "to": 28639,
+  "reason": "the contributor protocol enters the design docs as a new baselined document",
+  "issue": "#1773"
+ },
+{
+    "baseline": "design/file-cap-baseline.json",
+    "path": "depthdriver/comfy/client.py",
+    "from": 21897,
+    "to": 28107,
+    "reason": "the comfyui-client batch lands in the client, on top of the server-build read: the cancel path stops one prompt alone (a queued prompt is deleted, a running one interrupted by its own id, never the server-wide interrupt), and prompt rejections are formatted in plain words — every node error listed, a missing model file naming its file and folder, a missing node class naming the class",
+    "issue": "#1746"
+  },
+{
+    "baseline": "design/file-cap-baseline.json",
+    "path": "depthdriver/cli/main.py",
+    "from": 49250,
+    "to": 51536,
+    "reason": "the doctor's node-pack check lands: when ComfyUI answers, the picked workflows' node classes are read against /object_info and a missing class names the declared pack that provides it",
+    "issue": "#1747"
+  },
+{
+    "baseline": "design/file-cap-baseline.json",
+    "path": "depthdriver/comfy/workflows.py",
+    "from": 34510,
+    "to": 38374,
+    "reason": "the static graph check lands: a filled graph is read against the core-node snapshot for unknown classes, missing required inputs and mistyped links, so the smoke fake can refuse what ComfyUI would refuse",
+    "issue": "#1757"
+  },
+{
+    "baseline": "design/file-cap-baseline.json",
+    "path": "depthdriver/core/check.py",
+    "from": null,
+    "to": 11150,
+    "reason": "the node-pack guard lands in the check composition: every non-core class in a saved workflow must be declared in its catalog nodes:, and the module crosses the file cap with the guard in it",
+    "issue": "#1747"
+  },
+  {
+      "baseline": "design/file-cap-baseline.json",
+      "path": "depthdriver/core/jobs.py",
+      "from": null,
+      "to": 16895,
+      "reason": "the jobs registry becomes a live record: the owning process republishes progress and a heartbeat while a job runs, readers refresh other processes' jobs from the file, and a cancel asked elsewhere relays through the request file the owner absorbs",
+      "issue": "#1966"
+  },
+  {
+      "baseline": "design/file-cap-baseline.json",
+      "path": "depthdriver/studio/api.py",
+      "from": 23419,
+      "to": 23790,
+      "reason": "cancel_job routes a cancel for a job owned by another process through the registry's cross-process relay instead of only setting the flag on this process's copy",
+      "issue": "#1966"
+  },
+  {
+      "baseline": "design/docs-baseline.json",
+      "path": "design/mcp-server.md",
+      "from": 96786,
+      "to": 98060,
+      "reason": "the jobs section records the live-record shape: cross-process watching, the heartbeat staleness bound and the within-picture granularity limit, so the design an agent reads names the surface it actually gets",
+      "issue": "#1966"
+  },
+  {
+      "baseline": "design/file-cap-baseline.json",
+      "path": "depthdriver/drivers/review.py",
+      "from": 29858,
+      "to": 30775,
+      "reason": "the decorated-id repair matches word sequences instead of single words, so two-word check ids straighten like one-word ones; the growth is the word-token helpers and the fused-row guard",
+      "issue": "#1870"
+  },
+  {
+      "baseline": "design/file-cap-baseline.json",
+      "path": "depthdriver/smoke/runner.py",
+      "from": 78463,
+      "to": 82336,
+      "reason": "the timeout path grows the job poll: at the deadline the runner cancels the job it started and waits for the cancel to land before raising, the JobTimedOut error names a cancel that did not land on its face, and run_cases records the new timeout verdict beside the interrupted one",
+      "issue": "#1872"
+  },
+  {
+      "baseline": "design/file-cap-baseline.json",
+      "path": "depthdriver/smoke/coverage.py",
+      "from": 39343,
+      "to": 39688,
+      "reason": "the timeout verdict becomes a coverage state: it joins the states list, the awaiting-a-run group and its part words, the model-slot precedence and the no-prompt exemption, so a timed-out case reads owed again on every surface",
+      "issue": "#1872"
+  },
+  {
+      "baseline": "design/file-cap-baseline.json",
+      "path": "depthdriver/smoke/cli.py",
+      "from": 18252,
+      "to": 18278,
+      "reason": "the default owed selection grows by the timeout state, and the comment above it names why a case that proved nothing is owed again",
+      "issue": "#1872"
+  },
+  {
+      "baseline": "design/file-cap-baseline.json",
+      "path": "depthdriver/smoke/verdicts.py",
+      "from": 123781,
+      "to": 123864,
+      "reason": "the verdict vocabulary grows by one word \u2014 timeout, the runner's word for a job cancelled at its deadline \u2014 and the comment enumerating the runner's words grows with it",
+      "issue": "#1872"
+  },
+  {
+      "baseline": "design/docs-baseline.json",
+      "path": "docs/SMOKE.md",
+      "from": 51972,
+      "to": 52324,
+      "reason": "the smoke doc gains the timeout verdict in its verdict list and names the timed-out part in the awaiting-a-run accounting, the watch's owed list, the scheduler's ranks and the model badge list",
+      "issue": "#1872"
+  },
+  {
+      "baseline": "design/file-cap-baseline.json",
+      "path": "depthdriver/comfy/client.py",
+      "from": 28107,
+      "to": 28750,
+      "reason": "content-addressed uploads land in the client: an upload's server-side name is minted from the file's own sha256 under the dd subfolder, so the name a prompt executes on is the content's name, and a same-named file from another folder can no longer overwrite it while a prompt waits (issue #1874)",
+      "issue": "#1874"
+  }
+  ,
+  {
+      "baseline": "design/file-cap-baseline.json",
+      "path": "depthdriver/smoke/verdicts.py",
+      "from": 123864,
+      "to": 126749,
+      "reason": "the frames judge (judge_frames) and its FRAMES_NOT_PROVEN declaration land (issue #1767's held line)",
+      "issue": "#1767"
+  },
+  {
+      "baseline": "design/file-cap-baseline.json",
+      "path": "depthdriver/smoke/judgeid.py",
+      "from": 34002,
+      "to": 34503,
+      "reason": "the frames judge kind is registered with its certifies declaration (issue #1767's held line)",
+      "issue": "#1767"
+  },
+  {
+      "baseline": "design/file-cap-baseline.json",
+      "path": "depthdriver/smoke/review.py",
+      "from": 84834,
+      "to": 85376,
+      "reason": "the frames judge joins the reviewable judges, keeping the frames case in the review's reach (issue #1767's held line)",
+      "issue": "#1767"
   }
 ]

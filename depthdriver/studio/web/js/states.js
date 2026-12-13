@@ -67,8 +67,9 @@ export const STATES = {
 };
 
 // Data keys the backend and the saved records use, resolved to the one
-// canonical state above. Bookkeeping keys (interrupted, no-prompt,
-// workflow-only, uncovered, not-wired) are NOT states (design §4): they
+// canonical state above. Bookkeeping keys (interrupted, timeout,
+// no-prompt, workflow-only, uncovered, not-wired) are NOT states
+// (design §4): they
 // resolve to the reader state they leave the case in, and their detail
 // belongs in a note inside the record, never in the badge word.
 const ALIASES = {
@@ -79,7 +80,7 @@ const ALIASES = {
   stale: "out_of_date",
   never: "not_run",
   missing: "cant_run", "not-wired": "cant_run",
-  interrupted: "not_run", "no-prompt": "not_run",
+  interrupted: "not_run", timeout: "not_run", "no-prompt": "not_run",
   uncovered: "not_run", "workflow-only": "passed",
   flagged: "needs_look",
   skeleton: "unknown",

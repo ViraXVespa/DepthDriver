@@ -25,11 +25,12 @@ from depthdriver.smoke.result_verdicts import (  # noqa: F401
 
 # Every word a smoke run can end with. The judges in this module produce
 # JUDGED; the runner adds the rest (a run stopped on purpose, a run that
-# never started because ComfyUI stayed busy, a case declared skipped in
+# never started because ComfyUI stayed busy, a run whose job passed its
+# timeout and was cancelled at the deadline, a case declared skipped in
 # smoke.yaml). The ledger schema takes its verdict list from VERDICTS, so a
 # word added here is the only edit a new verdict needs.
 JUDGED = ("pass", "fail", "unjudged")
-VERDICTS = JUDGED + ("interrupted", "blocked", "skipped")
+VERDICTS = JUDGED + ("interrupted", "blocked", "skipped", "timeout")
 
 # A colour-expected picture whose mean saturation sits under this floor is, for
 # smoke purposes, grayscale: fully desaturated output measures 0.000, and real

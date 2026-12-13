@@ -17,10 +17,10 @@ resumes without re-scrambling what is left: the cases still owed come out
 in the same relative order they would have run in originally.
 
 When the caller supplies coverage states, owed-ness comes before model
-grouping: never-run and interrupted cases first (nothing about them is
-proven yet), then failed and stale cases, and only then prompt-redo
-cases — a case whose last run proved the rigging but did not record what
-was asked. A redo never jumps ahead of untested work.
+grouping: never-run, interrupted and timed-out cases first (nothing
+about them is proven yet), then failed and stale cases, and only then
+prompt-redo cases — a case whose last run proved the rigging but did
+not record what was asked. A redo never jumps ahead of untested work.
 """
 from __future__ import annotations
 
@@ -34,7 +34,7 @@ def footprint(case) -> tuple[str | None, frozenset]:
 
 # Owed-ness ranks, when coverage states are supplied: untested work first,
 # work whose last run proved the rigging but recorded no prompt last.
-_STATE_RANK = {"never": 0, "interrupted": 0, "fail": 1, "stale": 2,
+_STATE_RANK = {"never": 0, "interrupted": 0, "timeout": 0, "fail": 1, "stale": 2,
                "no-prompt": 3, "unjudged": 4, "pass": 5, "skipped": 6,
                "missing": 6, "not-wired": 6, "workflow-only": 6, "uncovered": 6}
 

@@ -70,7 +70,7 @@ actions:
   # The picture actions name the canonical smoke object (the potion bottle of
   # cases.STILL_PROMPT) in the subject's Look, so the composed prompt a run
   # records names a concrete thing a person can check the picture against —
-  # not the field filler ("Look sample") the step fill would otherwise write.
+  # not the step fill's plain stand-in words it would otherwise write.
   - action: generate
     type: item
     step: art
@@ -137,23 +137,25 @@ actions:
     args: {kind: floor}
     data:
       tiles:
-        - {piece: floor, name: smoke grass, seamless: true}
-        - {piece: path, name: smoke stone, seamless: true}
+        - {piece: floor, name: short green grass, seamless: true}
+        - {piece: path, name: grey flagstone, seamless: true}
   - action: wang
     type: area
     step: art
-    args: {kind: wang-corner-16, from: smoke grass, to: smoke stone, size: "64", layout: both}
+    args: {kind: wang-corner-16, from: short green grass, to: grey flagstone, size: "64", layout: both}
     data:
       tiles:
-        - {piece: floor, name: smoke grass, seamless: true}
-        - {piece: path, name: smoke stone, seamless: true}
+        - {piece: floor, name: short green grass, seamless: true}
+        - {piece: path, name: grey flagstone, seamless: true}
     setup:
       - {run: tile, args: {kind: floor}, approve: true}
       - {run: tile, args: {kind: path}, approve: true}
   # The body build is judged by the subject's proportion gates, so the
   # case declares them: its `data` replaces the step's sample-filled
   # measures and bands (the proportion case below declares its own the
-  # same way). The picks are the ratio measures in the form's shape —
+  # same way). The data also pins the step's shape — the words the
+  # setup still's ask speaks for the figure — so the case sends a real
+  # description, not the walk fill's plain stand-in (issue #1766). The picks are the ratio measures in the form's shape —
   # picked names plus the bands group — so the build also proves the
   # form's data reads as gates end to end. The ranges start from the
   # proportion spec's own sane bands (the drivers/proportion.py example,
@@ -172,6 +174,7 @@ actions:
     step: body
     args: {mesh: hunyuan}
     data:
+      shape: A standing figure of ordinary build, evenly proportioned, arms resting at its sides.
       measures: [head, thigh, calf]
       bands:
         front_head_min: 0.5
@@ -215,6 +218,7 @@ actions:
     step: body
     args: {}
     data:
+      shape: A standing figure of ordinary build, evenly proportioned, arms resting at its sides.
       measures: [head, thigh, calf]
       bands:
         front_head_min: 0.5
@@ -230,10 +234,14 @@ actions:
   # composed from the body recipe's sheet block, split into the four
   # views it registers. No setup: the views read falls back to the
   # recipe's seed base when the step has no approved pictures yet.
+  # The case pins the body step's shape, the words its sheet ask
+  # speaks for the figure (issue #1766), as the body cases do.
   - action: turnaround
     type: character
     step: body
     args: {}
+    data:
+      shape: A standing figure of ordinary build, evenly proportioned, arms resting at its sides.
   # The flatanim handler's own case: its strip ask (the Batch 6 prompt
   # shape) is exercised here, on the step that carries both the key
   # picture's generate and the action. The subject's Look names the effect
@@ -485,6 +493,7 @@ actions:
       - {run: generate, args: {count: 1}, approve: front}
       - {run: body, args: {mesh: hunyuan}, approve: true}
     data:
+      shape: A standing figure of ordinary build, evenly proportioned, arms resting at its sides.
       measures: [head, thigh, calf]
       bands:
         front_head_min: 0.5
@@ -582,6 +591,7 @@ actions:
     step: body
     args: {mesh: hunyuan}
     data:
+      shape: A standing figure of ordinary build, evenly proportioned, arms resting at its sides.
       measures: [head, thigh, calf]
       bands:
         front_head_min: 0.5
@@ -599,6 +609,7 @@ actions:
     step: model
     args: {mesh: hunyuan}
     data:
+      shape: A standing figure of ordinary build, evenly proportioned, arms resting at its sides.
       measures: [head, thigh, calf]
       bands:
         front_head_min: 0.5
@@ -616,6 +627,7 @@ actions:
     step: model
     args: {mesh: hunyuan}
     data:
+      shape: A standing figure of ordinary build, evenly proportioned, arms resting at its sides.
       measures: [head, thigh, calf]
       bands:
         front_head_min: 0.5
@@ -633,6 +645,7 @@ actions:
     step: model
     args: {mesh: hunyuan}
     data:
+      shape: A standing figure of ordinary build, evenly proportioned, arms resting at its sides.
       measures: [head, thigh, calf]
       bands:
         front_head_min: 0.5
@@ -654,6 +667,7 @@ actions:
     step: body
     args: {}
     data:
+      shape: A standing figure of ordinary build, evenly proportioned, arms resting at its sides.
       measures: [head, thigh, calf]
       bands:
         front_head_min: 0.5
@@ -669,6 +683,7 @@ actions:
     step: model
     args: {}
     data:
+      shape: A standing figure of ordinary build, evenly proportioned, arms resting at its sides.
       measures: [head, thigh, calf]
       bands:
         front_head_min: 0.5
@@ -684,6 +699,7 @@ actions:
     step: model
     args: {}
     data:
+      shape: A standing figure of ordinary build, evenly proportioned, arms resting at its sides.
       measures: [head, thigh, calf]
       bands:
         front_head_min: 0.5
@@ -699,6 +715,7 @@ actions:
     step: model
     args: {}
     data:
+      shape: A standing figure of ordinary build, evenly proportioned, arms resting at its sides.
       measures: [head, thigh, calf]
       bands:
         front_head_min: 0.5
@@ -776,14 +793,17 @@ actions:
       look: A rectangular wooden panel with carved corners and a small brass name plate.
   # The biome's art step carries no Look — its recipe asks for one
   # seamless texture — so the case pins the step's required tiles
-  # field to the floor tile, the material the run makes, instead of
-  # leaving the field to the walk's sample fill.
+  # table to one named row, the material the run makes, instead of
+  # leaving the field to the walk's sample fill. The row's name is
+  # what the run's ask speaks ("The material is cracked earth."); a
+  # piece id is a station in the set, never a material name.
   - action: generate
     type: biome
     step: art
     args: {count: 1}
     data:
-      tiles: [floor]
+      tiles:
+        - {piece: floor, name: cracked earth, seamless: true}
   # The body action's multi-view axis (gap audit 2, issue #455): every
   # body case so far builds from the single front picture (mesh:
   # hunyuan); the multi-view choices take four pictures and wire them
@@ -805,6 +825,7 @@ actions:
     args: {mesh: hunyuan-mv}
     inputs: {front: view_front, left: view_left, back: view_back, right: view_right}
     data:
+      shape: A standing figure of ordinary build, evenly proportioned, arms resting at its sides.
       measures: [head, thigh, calf]
       bands:
         front_head_min: 0.5
@@ -832,6 +853,7 @@ actions:
       - {run: generate, args: {count: 1}, approve: front}
       - {run: body, args: {mesh: hunyuan}, approve: true}
     data:
+      shape: A standing figure of ordinary build, evenly proportioned, arms resting at its sides.
       measures: [head, thigh, calf]
       bands:
         front_head_min: 0.5
