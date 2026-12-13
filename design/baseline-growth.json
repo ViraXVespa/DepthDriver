@@ -638,5 +638,13 @@
       "to": 98060,
       "reason": "the jobs section records the live-record shape: cross-process watching, the heartbeat staleness bound and the within-picture granularity limit, so the design an agent reads names the surface it actually gets",
       "issue": "#1966"
+  },
+  {
+      "baseline": "design/file-cap-baseline.json",
+      "path": "depthdriver/comfy/client.py",
+      "from": 28107,
+      "to": 28750,
+      "reason": "content-addressed uploads land in the client: an upload's server-side name is minted from the file's own sha256 under the dd subfolder, so the name a prompt executes on is the content's name, and a same-named file from another folder can no longer overwrite it while a prompt waits (issue #1874)",
+      "issue": "#1874"
   }
 ]
