@@ -454,5 +454,13 @@
     "to": 38374,
     "reason": "the static graph check lands: a filled graph is read against the core-node snapshot for unknown classes, missing required inputs and mistyped links, so the smoke fake can refuse what ComfyUI would refuse",
     "issue": "#1757"
+  },
+  {
+    "baseline": "design/file-cap-baseline.json",
+    "path": "depthdriver/core/check.py",
+    "from": null,
+    "to": 11150,
+    "reason": "the node-pack guard lands in the check composition: every non-core class in a saved workflow must be declared in its catalog nodes:, and the module crosses the file cap with the guard in it",
+    "issue": "#1747"
   }
 ]

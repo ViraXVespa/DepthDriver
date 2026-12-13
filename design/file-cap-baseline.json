@@ -64,6 +64,10 @@
     "bytes": 26280
   },
   {
+    "path": "depthdriver/core/check.py",
+    "bytes": 11150
+  },
+  {
     "path": "depthdriver/core/flow.py",
     "bytes": 12785
   },
