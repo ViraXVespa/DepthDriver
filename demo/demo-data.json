@@ -16656,6 +16656,15 @@
       "action:variant": "never",
       "action:wang": "never",
       "command:export-dataset": "never",
+      "op:anim-qa": "never",
+      "op:colour-lock": "never",
+      "op:crop": "never",
+      "op:diff": "never",
+      "op:flip": "never",
+      "op:group": "never",
+      "op:guide-check": "never",
+      "op:info": "never",
+      "op:key": "never",
       "op:layout-rules@layout-cleanup": "never",
       "op:layout-rules@layout-connect": "never",
       "op:layout-rules@layout-grow": "never",
@@ -16663,6 +16672,16 @@
       "op:layout-rules@layout-smooth": "never",
       "op:layout-rules@layout-sprinkle": "never",
       "op:marching-squares": "never",
+      "op:montage": "never",
+      "op:ocr": "never",
+      "op:pad": "never",
+      "op:palette": "never",
+      "op:plate": "never",
+      "op:rim": "never",
+      "op:sharpness": "never",
+      "op:snap-seq": "never",
+      "op:split": "never",
+      "op:wfc-sample": "never",
       "workflow:ace-step-1.5-turbo": "never",
       "workflow:direct3d-v3-1536": "never",
       "workflow:flux3-klein": "never",
@@ -17317,6 +17336,557 @@
         "skip": null,
         "state": "never",
         "vl_flagged": 0
+      },
+      {
+        "ask": null,
+        "brick": null,
+        "case": "op:colour-lock",
+        "entry": null,
+        "entry_current": false,
+        "expects_inputs": false,
+        "flagged": 0,
+        "id": "op:colour-lock",
+        "known": null,
+        "label": "Lock the colours of frames (op)",
+        "notes": [],
+        "op": "colour-lock",
+        "person_fail": null,
+        "proof": {
+          "machine": [
+            "the op's outcome answers the case's planted material \u2014 the returned pictures pixel for pixel, the returned facts fact for fact"
+          ],
+          "review": [],
+          "unproven": []
+        },
+        "proof_failed": false,
+        "purpose": "This case proves the colour-lock op runs through the registry and holds conforming frames exactly: locked against their own reference, the frames come back pixel for pixel, with zero measured shift and every block pixel matched.",
+        "review": null,
+        "review_state": null,
+        "skip": null,
+        "state": "never",
+        "vl_flagged": 0
+      },
+      {
+        "ask": null,
+        "brick": null,
+        "case": "op:crop",
+        "entry": null,
+        "entry_current": false,
+        "expects_inputs": false,
+        "flagged": 0,
+        "id": "op:crop",
+        "known": null,
+        "label": "Crop (op)",
+        "notes": [],
+        "op": "crop",
+        "person_fail": null,
+        "proof": {
+          "machine": [
+            "the op's outcome answers the case's planted material \u2014 the returned pictures pixel for pixel, the returned facts fact for fact"
+          ],
+          "review": [],
+          "unproven": []
+        },
+        "proof_failed": false,
+        "purpose": "This case proves the crop op returns exactly the declared box's cells through the registry \u2014 the window's position and size, not a plausible sub-picture.",
+        "review": null,
+        "review_state": null,
+        "skip": null,
+        "state": "never",
+        "vl_flagged": 0
+      },
+      {
+        "ask": null,
+        "brick": null,
+        "case": "op:diff",
+        "entry": null,
+        "entry_current": false,
+        "expects_inputs": false,
+        "flagged": 0,
+        "id": "op:diff",
+        "known": null,
+        "label": "Diff against a picture (op)",
+        "notes": [],
+        "op": "diff",
+        "person_fail": null,
+        "proof": {
+          "machine": [
+            "the op's outcome answers the case's planted material \u2014 the returned pictures pixel for pixel, the returned facts fact for fact"
+          ],
+          "review": [],
+          "unproven": []
+        },
+        "proof_failed": false,
+        "purpose": "This case proves the diff op's report through the registry: the one planted difference is the one reported change, with its box and figures exact.",
+        "review": null,
+        "review_state": null,
+        "skip": null,
+        "state": "never",
+        "vl_flagged": 0
+      },
+      {
+        "ask": null,
+        "brick": null,
+        "case": "op:flip",
+        "entry": null,
+        "entry_current": false,
+        "expects_inputs": false,
+        "flagged": 0,
+        "id": "op:flip",
+        "known": null,
+        "label": "Flip (op)",
+        "notes": [],
+        "op": "flip",
+        "person_fail": null,
+        "proof": {
+          "machine": [
+            "the op's outcome answers the case's planted material \u2014 the returned pictures pixel for pixel, the returned facts fact for fact"
+          ],
+          "review": [],
+          "unproven": []
+        },
+        "proof_failed": false,
+        "purpose": "This case proves the flip op mirrors the planted picture horizontally, cell for cell, through the registry.",
+        "review": null,
+        "review_state": null,
+        "skip": null,
+        "state": "never",
+        "vl_flagged": 0
+      },
+      {
+        "ask": null,
+        "brick": null,
+        "case": "op:group",
+        "entry": null,
+        "entry_current": false,
+        "expects_inputs": false,
+        "flagged": 0,
+        "id": "op:group",
+        "known": null,
+        "label": "Review sheet (op)",
+        "notes": [],
+        "op": "group",
+        "person_fail": null,
+        "proof": {
+          "machine": [
+            "the op's outcome answers the case's planted material \u2014 the returned pictures pixel for pixel, the returned facts fact for fact"
+          ],
+          "review": [],
+          "unproven": []
+        },
+        "proof_failed": false,
+        "purpose": "This case proves the group op composes its review sheet through the registry: both planted pictures fitted whole into their cells, in order, on the sheet ground.",
+        "review": null,
+        "review_state": null,
+        "skip": null,
+        "state": "never",
+        "vl_flagged": 0
+      },
+      {
+        "ask": null,
+        "brick": null,
+        "case": "op:info",
+        "entry": null,
+        "entry_current": false,
+        "expects_inputs": false,
+        "flagged": 0,
+        "id": "op:info",
+        "known": null,
+        "label": "Describe (op)",
+        "notes": [],
+        "op": "info",
+        "person_fail": null,
+        "proof": {
+          "machine": [
+            "the op's outcome answers the case's planted material \u2014 the returned pictures pixel for pixel, the returned facts fact for fact"
+          ],
+          "review": [],
+          "unproven": []
+        },
+        "proof_failed": false,
+        "purpose": "This case proves the info op describes the planted picture exactly through the registry \u2014 size, alpha share, content box and colour shares as planted.",
+        "review": null,
+        "review_state": null,
+        "skip": null,
+        "state": "never",
+        "vl_flagged": 0
+      },
+      {
+        "ask": null,
+        "brick": null,
+        "case": "op:key",
+        "entry": null,
+        "entry_current": false,
+        "expects_inputs": false,
+        "flagged": 0,
+        "id": "op:key",
+        "known": null,
+        "label": "Chroma key (op)",
+        "notes": [],
+        "op": "key",
+        "person_fail": null,
+        "proof": {
+          "machine": [
+            "the op's outcome answers the case's planted material \u2014 the returned pictures pixel for pixel, the returned facts fact for fact"
+          ],
+          "review": [],
+          "unproven": []
+        },
+        "proof_failed": false,
+        "purpose": "This case proves the key op's simple keyer through the registry: the declared plate colour goes fully clear at zero tolerance, the subject stays, and the counts are the planted ones.",
+        "review": null,
+        "review_state": null,
+        "skip": null,
+        "state": "never",
+        "vl_flagged": 0
+      },
+      {
+        "ask": null,
+        "brick": null,
+        "case": "op:montage",
+        "entry": null,
+        "entry_current": false,
+        "expects_inputs": false,
+        "flagged": 0,
+        "id": "op:montage",
+        "known": null,
+        "label": "Montage (op)",
+        "notes": [],
+        "op": "montage",
+        "person_fail": null,
+        "proof": {
+          "machine": [
+            "the op's outcome answers the case's planted material \u2014 the returned pictures pixel for pixel, the returned facts fact for fact"
+          ],
+          "review": [],
+          "unproven": []
+        },
+        "proof_failed": false,
+        "purpose": "This case proves the montage op lays the planted pictures side by side through the registry, at the declared gap, whole and in order.",
+        "review": null,
+        "review_state": null,
+        "skip": null,
+        "state": "never",
+        "vl_flagged": 0
+      },
+      {
+        "ask": null,
+        "brick": null,
+        "case": "op:ocr",
+        "entry": null,
+        "entry_current": false,
+        "expects_inputs": false,
+        "flagged": 0,
+        "id": "op:ocr",
+        "known": null,
+        "label": "Read text (op)",
+        "notes": [],
+        "op": "ocr",
+        "person_fail": null,
+        "proof": {
+          "machine": [
+            "the op's outcome answers the case's planted material \u2014 the returned pictures pixel for pixel, the returned facts fact for fact"
+          ],
+          "review": [],
+          "unproven": []
+        },
+        "proof_failed": false,
+        "purpose": "This case proves the ocr op runs through the registry and reads the planted word: the text, the word count and the match are the planted ones, and the read rates ok. (The case runs where tesseract is installed.)",
+        "review": null,
+        "review_state": null,
+        "skip": null,
+        "state": "never",
+        "vl_flagged": 0
+      },
+      {
+        "ask": null,
+        "brick": null,
+        "case": "op:pad",
+        "entry": null,
+        "entry_current": false,
+        "expects_inputs": false,
+        "flagged": 0,
+        "id": "op:pad",
+        "known": null,
+        "label": "Pad (op)",
+        "notes": [],
+        "op": "pad",
+        "person_fail": null,
+        "proof": {
+          "machine": [
+            "the op's outcome answers the case's planted material \u2014 the returned pictures pixel for pixel, the returned facts fact for fact"
+          ],
+          "review": [],
+          "unproven": []
+        },
+        "proof_failed": false,
+        "purpose": "This case proves the pad op grows the canvas by the declared amounts in the declared colour through the registry, the planted picture unmoved inside it.",
+        "review": null,
+        "review_state": null,
+        "skip": null,
+        "state": "never",
+        "vl_flagged": 0
+      },
+      {
+        "ask": null,
+        "brick": null,
+        "case": "op:palette",
+        "entry": null,
+        "entry_current": false,
+        "expects_inputs": false,
+        "flagged": 0,
+        "id": "op:palette",
+        "known": null,
+        "label": "Palette facts (op)",
+        "notes": [],
+        "op": "palette",
+        "person_fail": null,
+        "proof": {
+          "machine": [
+            "the op's outcome answers the case's planted material \u2014 the returned pictures pixel for pixel, the returned facts fact for fact"
+          ],
+          "review": [],
+          "unproven": []
+        },
+        "proof_failed": false,
+        "purpose": "This case proves the palette op reports the planted picture's dominant colours through the registry, with the exact shares the planting deals.",
+        "review": null,
+        "review_state": null,
+        "skip": null,
+        "state": "never",
+        "vl_flagged": 0
+      },
+      {
+        "ask": null,
+        "brick": null,
+        "case": "op:plate",
+        "entry": null,
+        "entry_current": false,
+        "expects_inputs": false,
+        "flagged": 0,
+        "id": "op:plate",
+        "known": null,
+        "label": "Repaint the background (op)",
+        "notes": [],
+        "op": "plate",
+        "person_fail": null,
+        "proof": {
+          "machine": [
+            "the op's outcome answers the case's planted material \u2014 the returned pictures pixel for pixel, the returned facts fact for fact"
+          ],
+          "review": [],
+          "unproven": []
+        },
+        "proof_failed": false,
+        "purpose": "This case proves the plate op repaints exactly the border-connected plate through the registry, to the declared colour, and leaves the middle alone.",
+        "review": null,
+        "review_state": null,
+        "skip": null,
+        "state": "never",
+        "vl_flagged": 0
+      },
+      {
+        "ask": null,
+        "brick": null,
+        "case": "op:rim",
+        "entry": null,
+        "entry_current": false,
+        "expects_inputs": false,
+        "flagged": 0,
+        "id": "op:rim",
+        "known": null,
+        "label": "Check for a colour fringe (op)",
+        "notes": [],
+        "op": "rim",
+        "person_fail": null,
+        "proof": {
+          "machine": [
+            "the op's outcome answers the case's planted material \u2014 the returned pictures pixel for pixel, the returned facts fact for fact"
+          ],
+          "review": [],
+          "unproven": []
+        },
+        "proof_failed": false,
+        "purpose": "This case proves the rim op measures a tinted cut-out through the registry: the rim and interior tint shares read as planted, no leftover is reported, and the verdict is clean.",
+        "review": null,
+        "review_state": null,
+        "skip": null,
+        "state": "never",
+        "vl_flagged": 0
+      },
+      {
+        "ask": null,
+        "brick": null,
+        "case": "op:sharpness",
+        "entry": null,
+        "entry_current": false,
+        "expects_inputs": false,
+        "flagged": 0,
+        "id": "op:sharpness",
+        "known": null,
+        "label": "Sharpness (op)",
+        "notes": [],
+        "op": "sharpness",
+        "person_fail": null,
+        "proof": {
+          "machine": [
+            "the op's outcome answers the case's planted material \u2014 the returned pictures pixel for pixel, the returned facts fact for fact"
+          ],
+          "review": [],
+          "unproven": []
+        },
+        "proof_failed": false,
+        "purpose": "This case proves the sharpness op runs through the registry and measures the planted edge: the reported variance is the edge's exact figure. (The case runs where OpenCV is installed.)",
+        "review": null,
+        "review_state": null,
+        "skip": null,
+        "state": "never",
+        "vl_flagged": 0
+      },
+      {
+        "ask": null,
+        "brick": null,
+        "case": "op:snap-seq",
+        "entry": null,
+        "entry_current": false,
+        "expects_inputs": false,
+        "flagged": 0,
+        "id": "op:snap-seq",
+        "known": null,
+        "label": "Snap frames to a palette, steady over time (op)",
+        "notes": [],
+        "op": "snap-seq",
+        "person_fail": null,
+        "proof": {
+          "machine": [
+            "the op's outcome answers the case's planted material \u2014 the returned pictures pixel for pixel, the returned facts fact for fact"
+          ],
+          "review": [],
+          "unproven": []
+        },
+        "proof_failed": false,
+        "purpose": "This case proves the snap-seq op holds a conforming sequence exactly through the registry: frames already on the declared palette come back pixel for pixel, with no flips for the hysteresis to answer for.",
+        "review": null,
+        "review_state": null,
+        "skip": null,
+        "state": "never",
+        "vl_flagged": 0
+      },
+      {
+        "ask": null,
+        "brick": null,
+        "case": "op:split",
+        "entry": null,
+        "entry_current": false,
+        "expects_inputs": false,
+        "flagged": 0,
+        "id": "op:split",
+        "known": null,
+        "label": "Split a sheet (op)",
+        "notes": [],
+        "op": "split",
+        "person_fail": null,
+        "proof": {
+          "machine": [
+            "the op's outcome answers the case's planted material \u2014 the returned pictures pixel for pixel, the returned facts fact for fact"
+          ],
+          "review": [],
+          "unproven": []
+        },
+        "proof_failed": false,
+        "purpose": "This case proves the split op cuts the planted sheet into its declared cells through the registry, in order, colours exact.",
+        "review": null,
+        "review_state": null,
+        "skip": null,
+        "state": "never",
+        "vl_flagged": 0
+      },
+      {
+        "ask": null,
+        "brick": null,
+        "case": "op:wfc-sample",
+        "entry": null,
+        "entry_current": false,
+        "expects_inputs": false,
+        "flagged": 0,
+        "id": "op:wfc-sample",
+        "known": null,
+        "label": "Grow a field from a sample (op)",
+        "notes": [],
+        "op": "wfc-sample",
+        "person_fail": null,
+        "proof": {
+          "machine": [
+            "the op's outcome answers the case's planted material \u2014 the returned pictures pixel for pixel, the returned facts fact for fact"
+          ],
+          "review": [],
+          "unproven": []
+        },
+        "proof_failed": false,
+        "purpose": "This case proves the wfc-sample op generates from the planted sample through the registry: from the recorded seed, the checkerboard continues exactly, and the run's facts are the declared ones.",
+        "review": null,
+        "review_state": null,
+        "skip": null,
+        "state": "never",
+        "vl_flagged": 0
+      },
+      {
+        "ask": null,
+        "brick": null,
+        "case": "op:anim-qa",
+        "entry": null,
+        "entry_current": false,
+        "expects_inputs": false,
+        "flagged": 0,
+        "id": "op:anim-qa",
+        "known": null,
+        "label": "Check animation frames (op)",
+        "notes": [],
+        "op": "anim-qa",
+        "person_fail": null,
+        "proof": {
+          "machine": [
+            "the op's outcome answers the case's planted material \u2014 the returned pictures pixel for pixel, the returned facts fact for fact"
+          ],
+          "review": [],
+          "unproven": []
+        },
+        "proof_failed": false,
+        "purpose": "This case proves the anim-qa op's registry path: the wrapper slices the planted strip and the animation check reports the four identical frames ok \u2014 the path the anim judge, which calls the imaging module directly, never proves.",
+        "review": null,
+        "review_state": null,
+        "skip": null,
+        "state": "never",
+        "vl_flagged": 0
+      },
+      {
+        "ask": null,
+        "brick": null,
+        "case": "op:guide-check",
+        "entry": null,
+        "entry_current": false,
+        "expects_inputs": false,
+        "flagged": 0,
+        "id": "op:guide-check",
+        "known": null,
+        "label": "Check a drawing against its guide (op)",
+        "notes": [],
+        "op": "guide-check",
+        "person_fail": null,
+        "proof": {
+          "machine": [
+            "the op's outcome answers the case's planted material \u2014 the returned pictures pixel for pixel, the returned facts fact for fact"
+          ],
+          "review": [],
+          "unproven": []
+        },
+        "proof_failed": false,
+        "purpose": "This case proves the guide-check op's registry path: the wrapper loads the declared guide file and the check reports exact agreement \u2014 the path the guide judge, which calls the imaging module directly, never proves.",
+        "review": null,
+        "review_state": null,
+        "skip": null,
+        "state": "never",
+        "vl_flagged": 0
       }
     ],
     "owed_next": [
@@ -17413,6 +17983,42 @@
         "label": "export-dataset (data command)"
       },
       {
+        "case": "op:anim-qa",
+        "label": "Check animation frames (op)"
+      },
+      {
+        "case": "op:colour-lock",
+        "label": "Lock the colours of frames (op)"
+      },
+      {
+        "case": "op:crop",
+        "label": "Crop (op)"
+      },
+      {
+        "case": "op:diff",
+        "label": "Diff against a picture (op)"
+      },
+      {
+        "case": "op:flip",
+        "label": "Flip (op)"
+      },
+      {
+        "case": "op:group",
+        "label": "Review sheet (op)"
+      },
+      {
+        "case": "op:guide-check",
+        "label": "Check a drawing against its guide (op)"
+      },
+      {
+        "case": "op:info",
+        "label": "Describe (op)"
+      },
+      {
+        "case": "op:key",
+        "label": "Chroma key (op)"
+      },
+      {
         "case": "op:layout-rules@layout-cleanup",
         "label": "Clean up a tile layout (layout brick, via the layout-rules op)"
       },
@@ -17439,6 +18045,46 @@
       {
         "case": "op:marching-squares",
         "label": "Dress a region map into tiles (op)"
+      },
+      {
+        "case": "op:montage",
+        "label": "Montage (op)"
+      },
+      {
+        "case": "op:ocr",
+        "label": "Read text (op)"
+      },
+      {
+        "case": "op:pad",
+        "label": "Pad (op)"
+      },
+      {
+        "case": "op:palette",
+        "label": "Palette facts (op)"
+      },
+      {
+        "case": "op:plate",
+        "label": "Repaint the background (op)"
+      },
+      {
+        "case": "op:rim",
+        "label": "Check for a colour fringe (op)"
+      },
+      {
+        "case": "op:sharpness",
+        "label": "Sharpness (op)"
+      },
+      {
+        "case": "op:snap-seq",
+        "label": "Snap frames to a palette, steady over time (op)"
+      },
+      {
+        "case": "op:split",
+        "label": "Split a sheet (op)"
+      },
+      {
+        "case": "op:wfc-sample",
+        "label": "Grow a field from a sample (op)"
       },
       {
         "case": "workflow:direct3d-v3-1536",

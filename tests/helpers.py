@@ -24,6 +24,23 @@ GENERATED_DIRS = frozenset({
 })
 
 
+def mcp_route(name: str, args: dict | None = None) -> tuple[str, dict]:
+    """The consolidated MCP call shape (issue #563) for a pre-consolidation
+    tool name: (root tool, arguments with the name as its op). A name that
+    is no operation of any family passes through unchanged, so a test of
+    an unknown tool still tests an unknown tool. The map is composed from
+    the server's own family lists, so it cannot drift from the surface."""
+    from depthdriver.mcp.server import _family_ops
+
+    args = dict(args or {})
+    for family, _purpose, ops in _family_ops():
+        if name in ops:
+            return family, {"op": name, **args}
+        if family == "img" and name.startswith("img_") and name[4:] in ops:
+            return family, {"op": name[4:], **args}
+    return name, args
+
+
 def repo_files(root: Path = REPO) -> list[Path]:
     """Every file under the repo root except generated dirs, sorted."""
     out = []

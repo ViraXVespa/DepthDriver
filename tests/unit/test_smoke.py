@@ -258,6 +258,43 @@ class DerivationTests(unittest.TestCase):
         cls.cases = cases_mod.derive_cases()
         cls.by_id = {c.id: c for c in cls.cases}
 
+    def test_the_cpu_only_split_matches_the_measured_census(self):
+        """Issue #1756: the cases that need no ComfyUI, pinned. The
+        split is derived (catalog specs, declarations, the type
+        templates' step walks), and this pin is the measurement it was
+        derived against — a dead-client run of the whole suite found
+        exactly these 41 runnable on the CPU alone: the 26 op cases,
+        the command case, and 14 action cases. If a case's server need
+        changes, this fails and the new split is re-measured, not
+        assumed."""
+        cpu = [c for c in self.cases if not cases_mod.needs_server(c)]
+        self.assertEqual(len([c for c in cpu if c.kind == "op"]), 26)
+        self.assertEqual([c.id for c in cpu if c.kind == "command"],
+                         ["command:export-dataset"])
+        self.assertEqual(
+            sorted(c.id for c in cpu if c.kind == "action"),
+            ["action:frame", "action:ingest", "action:lone-cleanup",
+             "action:majority-vote", "action:material-maps", "action:mesh",
+             "action:normal-map", "action:outline", "action:palette-snap",
+             "action:pixel", "action:proportion", "action:rig",
+             "action:shade-steps", "action:unfake"])
+        runnable_server = [c for c in self.cases
+                           if cases_mod.needs_server(c) and not c.skip]
+        self.assertEqual(len(runnable_server), 80)
+
+    def test_a_shared_bare_name_resolves_to_neither_case(self):
+        """Issue #1759: guide-redraw is the one bare name two cases
+        share. The lookup must not silently pick the first — it
+        resolves to None, and the matches name both full ids."""
+        self.assertIsNone(cases_mod.case_by_id(self.cases, "guide-redraw"))
+        self.assertEqual(
+            [c.id for c in cases_mod.case_name_matches(self.cases, "guide-redraw")],
+            ["workflow:guide-redraw", "action:guide-redraw"])
+        self.assertEqual(cases_mod.case_by_id(self.cases, "action:guide-redraw").id,
+                         "action:guide-redraw")
+        self.assertEqual(cases_mod.case_by_id(self.cases, "workflow:guide-redraw").id,
+                         "workflow:guide-redraw")
+
     def test_every_saved_workflow_has_a_case(self):
         from depthdriver import shared
         from depthdriver.core import catalog
@@ -1654,7 +1691,8 @@ class OpCaseTests(unittest.TestCase):
         doc = ledger_mod.load(ledger_file)
         cov = coverage_mod.coverage(doc)
         states = {r["id"]: r["state"] for r in cov["ops"]}
-        self.assertEqual(states, {i: "pass" for i in self.OP_IDS})
+        for case_id in self.OP_IDS:
+            self.assertEqual(states[case_id], "pass", case_id)
         entry = doc["cases"]["op:marching-squares"]
         self.assertEqual(entry["measurements"]["tileset_tiles"], 16)
         kept = [a["name"] for a in entry["artifacts"]]
@@ -1662,14 +1700,150 @@ class OpCaseTests(unittest.TestCase):
 
     def test_op_cases_are_owed_on_a_fresh_ledger_and_counted_in_coverage(self):
         cov = coverage_mod.coverage({"schema": ledger_mod.SCHEMA, "cases": {}})
-        self.assertEqual({r["id"] for r in cov["ops"]}, set(self.OP_IDS))
+        self.assertEqual({r["id"] for r in cov["ops"]},
+                         set(self.OP_IDS) | set(PictureOpCaseTests.PICTURE_OP_IDS))
         self.assertTrue(all(r["state"] == "never" for r in cov["ops"]))
         text = coverage_mod.render_text(cov, {})
-        self.assertIn("Op cases (a programmatic op on a planted grid):", text)
-        self.assertIn("Op cases covered: 0 of 7", text)
+        self.assertIn("Op cases (a programmatic op on planted material):", text)
+        self.assertIn("Op cases covered: 0 of 26", text)
         # The headline counts keep their meaning: workflows and actions only.
         self.assertEqual(sum(cov["counts"].values()),
                          len(cov["workflows"]) + len(cov["actions"]))
+
+
+class PictureOpCaseTests(unittest.TestCase):
+    """The picture op cases (issue #1078): Cutter's smoke-case audit found
+    seventeen built-in ops no workflow, action or case reached — every
+    reach a manual tool surface no case invokes — and two more
+    (anim-qa, guide-check) the judges reach only by calling the imaging
+    modules directly, never the ops registry. Each case plants a picture
+    (fixtures.PICTURES), runs its op through the registry, and is judged
+    by exact outcome equality (verdicts.judge_op)."""
+
+    PICTURE_OP_IDS = ["op:colour-lock", "op:crop", "op:diff", "op:flip",
+                      "op:group", "op:info", "op:key", "op:montage", "op:ocr",
+                      "op:pad", "op:palette", "op:plate", "op:rim",
+                      "op:sharpness", "op:snap-seq", "op:split",
+                      "op:wfc-sample", "op:anim-qa", "op:guide-check"]
+
+    # The audit's indictment, by op id: the seventeen, plus the two
+    # registry-path cases. If an op case for one of these is ever
+    # dropped, this list is the derivation failing mechanically.
+    PICTURE_OPS = ["colour-lock", "crop", "diff", "flip", "group", "info",
+                   "key", "montage", "ocr", "pad", "palette", "plate", "rim",
+                   "sharpness", "snap-seq", "split", "wfc-sample",
+                   "anim-qa", "guide-check"]
+
+    @classmethod
+    def setUpClass(cls):
+        cls.cases = {c.id: c for c in cases_mod.derive_cases()}
+
+    def test_picture_op_cases_derive_with_their_ids(self):
+        for case_id in self.PICTURE_OP_IDS:
+            case = self.cases[case_id]
+            self.assertEqual(case.kind, "op")
+            self.assertEqual(case.judge, "op")
+            self.assertEqual(case.workflows, ())
+            self.assertEqual(case.models, ())
+            self.assertIsNone(case.skip)
+            self.assertTrue(case.scenario, case_id)
+            self.assertTrue(case.purpose, case_id)
+
+    def test_every_indicted_op_carries_a_case(self):
+        """The coverage derivation, held mechanically: the ops the audit
+        indicted are exactly the ops the picture op cases cover, and the
+        grid op cases still cover theirs."""
+        picture_ops = {self.cases[i].run["op"] for i in self.PICTURE_OP_IDS}
+        self.assertEqual(picture_ops, set(self.PICTURE_OPS))
+        grid_ops = {c.run["op"] for c in self.cases.values()
+                    if c.kind == "op" and c.judge == "grid"}
+        self.assertEqual(grid_ops, {"layout-rules", "marching-squares"})
+
+    def test_derivation_is_deterministic(self):
+        again = {c.id: c.fingerprint for c in cases_mod.derive_cases()}
+        for case_id in self.PICTURE_OP_IDS:
+            self.assertEqual(again[case_id], self.cases[case_id].fingerprint)
+
+    def test_a_changed_fixture_changes_the_fingerprint(self):
+        """The planted picture and its expected outcome ride in the run
+        record: redraw either and the case re-proves."""
+        from depthdriver.smoke import opcase as opcase_mod
+
+        decl = {"op": "flip", "fixture": "flip-basic"}
+        before = opcase_mod._op_case(decl).fingerprint
+        redrawn = copy.deepcopy(fixtures.PICTURES["flip-basic"])
+        redrawn["expect"] = {"rows": ("...", "...")}
+        with mock.patch.dict(fixtures.PICTURES, {"flip-basic": redrawn}):
+            after = opcase_mod._op_case(decl).fingerprint
+        self.assertNotEqual(before, after)
+
+    def test_a_marker_naming_no_planted_picture_is_refused(self):
+        from depthdriver.smoke import opcase as opcase_mod
+
+        with self.assertRaises(ValueError):
+            opcase_mod._op_case({"op": "diff", "fixture": "diff-pair",
+                                 "settings": {"against": "@nope"}})
+
+    def test_the_op_judge_refuses_a_wrong_outcome(self):
+        """Both halves of judge_op bite: a wrong picture and a wrong fact
+        each fail the verdict, naming the difference."""
+        from depthdriver.ops.core import OpResult
+
+        expect = {"rows": ("kw", "yc"),
+                  "facts": {"changed_px": 1}}
+        good = OpResult(items=[fixtures.picture_from_rows(("kw", "yc"))],
+                        data={"changed_px": 1})
+        self.assertEqual(verdicts.judge_op(good, expect)["verdict"], "pass")
+        wrong_picture = OpResult(
+            items=[fixtures.picture_from_rows(("wk", "yc"))],
+            data={"changed_px": 1})
+        verdict = verdicts.judge_op(wrong_picture, expect)
+        self.assertEqual(verdict["verdict"], "fail")
+        self.assertTrue(any("pixel" in p for p in verdict["problems"]),
+                        verdict["problems"])
+        wrong_fact = OpResult(items=[fixtures.picture_from_rows(("kw", "yc"))],
+                              data={"changed_px": 2})
+        verdict = verdicts.judge_op(wrong_fact, expect)
+        self.assertEqual(verdict["verdict"], "fail")
+        self.assertTrue(any("changed_px" in p for p in verdict["problems"]),
+                        verdict["problems"])
+        not_ok = OpResult(items=[fixtures.picture_from_rows(("kw", "yc"))],
+                          data={"changed_px": 1}, ok=False)
+        self.assertEqual(verdicts.judge_op(not_ok, expect)["verdict"], "fail")
+
+    def test_picture_op_cases_run_through_the_runner_and_ledger(self):
+        """Whole picture op cases through the runner: every one that can
+        run on this machine passes, and coverage reads the runs as
+        passes. Two cases are program-gated — ocr needs tesseract,
+        sharpness needs OpenCV — and sit this run out where the program
+        is absent (their derivations above do not)."""
+        import importlib.util
+        import shutil
+
+        ids = list(self.PICTURE_OP_IDS)
+        if shutil.which("tesseract") is None:
+            ids.remove("op:ocr")
+        if importlib.util.find_spec("cv2") is None:
+            ids.remove("op:sharpness")
+        td = tempfile.TemporaryDirectory()
+        self.addCleanup(td.cleanup)
+        base = Path(td.name)
+        made = fixtures.build(base / "fx")
+        fake = FakeComfy(made["mesh"])
+        ledger_file = base / "smoke.json"
+        outcome = runner_mod.run_cases([self.cases[i] for i in ids],
+                                       client=fake, ledger_file=ledger_file,
+                                       wait_s=0, progress=lambda s: None,
+                                       scratch_base=base / "run")
+        rows = {r["case"]: r for r in outcome["results"]}
+        for case_id in ids:
+            self.assertEqual(rows[case_id]["verdict"], "pass", rows[case_id])
+            self.assertIsNone(rows[case_id]["vram_mib"])
+        doc = ledger_mod.load(ledger_file)
+        cov = coverage_mod.coverage(doc)
+        states = {r["id"]: r["state"] for r in cov["ops"]}
+        for case_id in ids:
+            self.assertEqual(states[case_id], "pass", case_id)
 
 
 class CommandCaseTests(unittest.TestCase):
@@ -1770,6 +1944,27 @@ class CommandCaseTests(unittest.TestCase):
         states = {r["id"]: r["state"] for r in cov["commands"]}
         self.assertEqual(states[self.CASE_ID], "pass")
 
+    def test_the_command_case_passes_after_a_picture_case_in_one_sweep(self):
+        """Issue #1755: the case judged the shared scratch store's
+        whole contents, so any picture-planting case earlier in the
+        same run_cases call failed it ("2 picture(s) were left out,
+        not the 1 the case planted"). The case now exports from its
+        own scratch game: run after an action case in one call, it
+        still passes."""
+        td = tempfile.TemporaryDirectory()
+        self.addCleanup(td.cleanup)
+        base = Path(td.name)
+        made = fixtures.build(base / "fx")
+        fake = FakeComfy(made["mesh"])
+        ledger_file = base / "smoke.json"
+        outcome = runner_mod.run_cases(
+            [self.cases["action:pixel"], self.cases[self.CASE_ID]],
+            client=fake, ledger_file=ledger_file,
+            wait_s=0, progress=lambda s: None, scratch_base=base / "run")
+        by_id = {row["case"]: row for row in outcome["results"]}
+        self.assertEqual(by_id["action:pixel"]["verdict"], "pass", by_id["action:pixel"])
+        self.assertEqual(by_id[self.CASE_ID]["verdict"], "pass", by_id[self.CASE_ID])
+
     def test_the_command_case_is_owed_on_a_fresh_ledger(self):
         cov = coverage_mod.coverage({"schema": ledger_mod.SCHEMA, "cases": {}})
         self.assertEqual([r["id"] for r in cov["commands"]], [self.CASE_ID])
@@ -1777,7 +1972,7 @@ class CommandCaseTests(unittest.TestCase):
         text = coverage_mod.render_text(cov, {})
         self.assertIn("Command cases (a data command on the scratch game):", text)
         self.assertIn("Command cases covered: 0 of 1", text)
-        self.assertIn("Op cases covered: 0 of 7", text)
+        self.assertIn("Op cases covered: 0 of 26", text)
         self.assertEqual(sum(cov["counts"].values()),
                          len(cov["workflows"]) + len(cov["actions"]))
 
@@ -7178,6 +7373,84 @@ class ScheduleTests(unittest.TestCase):
                          [cid for cid in full if cid in ("workflow:b", "workflow:c", "workflow:e")])
 
 
+class CliGateTests(unittest.TestCase):
+    """The dd smoke CLI's gates (issues #1756, #1758, #1759): what it
+    refuses, in plain words, before anything runs — and what it no
+    longer refuses. Each test drives cmd_smoke with a namespace the
+    parser would have built, a throwaway ledger, and ComfyUI pointed
+    at a dead address."""
+
+    def _args(self, **over):
+        import types
+
+        values = {"coverage": False, "generations": False, "route": None,
+                  "subject": None, "since": None, "until": None, "why": None,
+                  "vram": False, "watch": False, "review": False,
+                  "no_review": True, "cases": [], "all": False,
+                  "missing": False, "stale": False, "force": False,
+                  "cpu": False, "no_wait": False, "wait": 0.0}
+        values.update(over)
+        return types.SimpleNamespace(**values)
+
+    def _run(self, args, td: Path) -> tuple[int, str]:
+        import io
+        from contextlib import redirect_stdout
+
+        env = {"DD_SMOKE_FILE": str(td / "smoke.json"),
+               "DD_COMFY_URL": "http://127.0.0.1:9", "HOME": str(td)}
+        buf = io.StringIO()
+        with mock.patch.dict(os.environ, env):
+            with redirect_stdout(buf):
+                code = cli_mod.cmd_smoke(args)
+        return code, buf.getvalue()
+
+    def test_an_op_case_runs_with_comfyui_down(self):
+        """Issue #1756: the probe gated every case behind the server;
+        an op case runs in-process and now runs."""
+        td = tempfile.TemporaryDirectory()
+        self.addCleanup(td.cleanup)
+        code, out = self._run(self._args(cases=["op:crop"]), Path(td.name))
+        self.assertEqual(code, 0, out)
+
+    def test_a_workflow_case_still_refuses_with_comfyui_down(self):
+        """The probe survives where it belongs: a case that needs the
+        server refuses cleanly when it does not answer."""
+        td = tempfile.TemporaryDirectory()
+        self.addCleanup(td.cleanup)
+        code, out = self._run(self._args(cases=["workflow:sdxl"]), Path(td.name))
+        self.assertEqual(code, 2)
+        self.assertIn("ComfyUI did not answer", out)
+
+    def test_an_ambiguous_bare_name_runs_none_and_names_both(self):
+        """Issue #1759: the CLI refuses the shared bare name and names
+        the matching full ids."""
+        td = tempfile.TemporaryDirectory()
+        self.addCleanup(td.cleanup)
+        code, out = self._run(self._args(cases=["guide-redraw"]), Path(td.name))
+        self.assertEqual(code, 2)
+        self.assertIn("workflow:guide-redraw", out)
+        self.assertIn("action:guide-redraw", out)
+
+    def test_a_bad_generations_date_is_words_not_a_traceback(self):
+        """Issue #1758: the generations branch prints the refusal and
+        exits 2."""
+        td = tempfile.TemporaryDirectory()
+        self.addCleanup(td.cleanup)
+        code, out = self._run(
+            self._args(generations=True, since="2026-13-01"), Path(td.name))
+        self.assertEqual(code, 2)
+        self.assertIn("not a date I can read", out)
+
+    def test_report_flags_without_generations_are_refused(self):
+        """Issue #1758: --since without --generations was silently
+        ignored; it is refused instead."""
+        td = tempfile.TemporaryDirectory()
+        self.addCleanup(td.cleanup)
+        code, out = self._run(self._args(since="2026-12-01"), Path(td.name))
+        self.assertEqual(code, 2)
+        self.assertIn("--generations", out)
+
+
 class SelectTests(unittest.TestCase):
     def setUp(self):
         self.cases = cases_mod.derive_cases()
@@ -8853,6 +9126,30 @@ class WatchTests(TempDirCase):
             "fail_artifacts": [], "fail_at": None, "fail_request": None,
         }, self.ledger_file)
 
+    def test_the_watch_notes_its_set_asides_through_the_seam(self):
+        """Issue #1727: the watch tells its set-aside record (the lock,
+        in production) the generation set-asides as they stand, so a
+        reader of the lock can apply the same exclusion owed_cases
+        applies. The note is a snapshot of the whole set, sorted —
+        and a seam that raises is logged, never fatal to the watch."""
+        notes: list = []
+        watcher = self._make_watcher(set_asides_note=notes.append)
+        watcher.session_failed.add("workflow:qwen-int8")
+        watcher.session_failed.add("action:tile")
+        watcher._note_set_asides()
+        self.assertEqual(notes, [["action:tile", "workflow:qwen-int8"]])
+        watcher.session_failed.discard("action:tile")
+        watcher._note_set_asides()
+        self.assertEqual(notes[-1], ["workflow:qwen-int8"])
+
+        def broken(_ids):
+            raise OSError("the lock is not writable")
+
+        watcher = self._make_watcher(set_asides_note=broken)
+        watcher._note_set_asides()
+        self.assertTrue(any("could not record my set-asides" in line
+                            for line in self.lines), self.lines)
+
     def test_a_code_change_returns_a_blocked_review_but_not_a_failed_verdict(self):
         """Issue #812: a review that could not run is set aside under the
         code that blocked it. While the code stands, the return check
@@ -9490,6 +9787,29 @@ class LockTests(TempDirCase):
     def test_code_from_a_non_holder_writes_nothing(self):
         lock = watch_mod.WatchLock(self.path)
         lock.note_code("e" * 40)
+        self.assertFalse(self.path.exists())
+
+    def test_set_asides_are_recorded_in_the_lock(self):
+        """The holder's generation set-asides ride in its lock (issue
+        #1727), sorted, and status() hands them to the lock's readers —
+        the studio's owed_next applies the same exclusion the watch
+        applies, so the page's list is the watch's list. A non-holder
+        writes nothing, like every other note."""
+        ledger = Path(self.td.name) / "smoke.json"
+        lock = watch_mod.WatchLock(self.path)
+        self.assertIsNone(lock.acquire())
+        lock.note_set_asides(["workflow:qwen-int8", "workflow:klein-base-4b"])
+        doc = json.loads(self.path.read_text(encoding="utf-8"))
+        self.assertEqual(doc["set_asides"],
+                         ["workflow:klein-base-4b", "workflow:qwen-int8"])
+        self.assertEqual(doc["pid"], os.getpid())
+        self.assertEqual(watch_mod.status(ledger)["set_asides"],
+                         ["workflow:klein-base-4b", "workflow:qwen-int8"])
+        lock.note_set_asides([])
+        self.assertEqual(watch_mod.status(ledger)["set_asides"], [])
+        lock.release()
+        other = watch_mod.WatchLock(self.path)
+        other.note_set_asides(["workflow:qwen-int8"])
         self.assertFalse(self.path.exists())
 
     def test_activity_from_a_non_holder_writes_nothing(self):

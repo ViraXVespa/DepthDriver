@@ -56,7 +56,7 @@ earlier one, the earlier entry says so in place — see "Superseded docs say so"
     server serves this directory as it stands (server.py's APP_DIST_DIR); there is no build
     step at install or run time, so the built form is what ships. `tools/build_app.py`
     regenerates it.
-- 2026-12-08: Default sizes without a pack (Q34) are settled: keep 128/256. Decided by Muse under
+- 2026-12-08: Default sizes without a pack (Q34) are settled: keep 128/256. Decided by Muse under <!-- release-check: allow (decision-record attribution: the log must say who decided) -->
   Vira's delegation, on the sizes suite's first live batch (`sizes-20261208-011830`): no failures at
   either pair, 128/256 kept more contrast and detail at draw size on every ask, the tile seam was
   effectively tied, and 512/1024 cost about 4× the time. The reading is model-dependent, and the

@@ -5,19 +5,23 @@
   },
   {
     "path": "README.md",
-    "bytes": 27151
+    "bytes": 27432
   },
   {
     "path": "ROADMAP.md",
-    "bytes": 38453
+    "bytes": 38445
   },
   {
     "path": "design/README.md",
-    "bytes": 7500
+    "bytes": 7774
   },
   {
     "path": "design/bricks.md",
     "bytes": 16732
+  },
+  {
+    "path": "design/code-map.md",
+    "bytes": 12032
   },
   {
     "path": "design/dialogue-choices.md",
@@ -29,7 +33,7 @@
   },
   {
     "path": "design/mcp-server.md",
-    "bytes": 114133
+    "bytes": 96770
   },
   {
     "path": "design/scenarios.md",
@@ -65,11 +69,11 @@
   },
   {
     "path": "docs/GAMERIGHT.md",
-    "bytes": 28965
+    "bytes": 28953
   },
   {
     "path": "docs/INDEX.md",
-    "bytes": 64610
+    "bytes": 44719
   },
   {
     "path": "docs/ROADMAP-0.2.0.md",
@@ -77,15 +81,15 @@
   },
   {
     "path": "docs/SIZES.md",
-    "bytes": 8388
+    "bytes": 8478
   },
   {
     "path": "docs/SMOKE.md",
-    "bytes": 46944
+    "bytes": 50864
   },
   {
     "path": "docs/TOOLS.md",
-    "bytes": 25439
+    "bytes": 25883
   },
   {
     "path": "docs/VRAM.md",
@@ -93,11 +97,11 @@
   },
   {
     "path": "docs/decisions.md",
-    "bytes": 13616
+    "bytes": 13706
   },
   {
     "path": "docs/design/design-questions.md",
-    "bytes": 18558
+    "bytes": 18648
   },
   {
     "path": "docs/field-notes/practice/generated-files.md",

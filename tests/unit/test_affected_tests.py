@@ -140,7 +140,7 @@ class Selector(unittest.TestCase):
         self.assertEqual(set(at.GUARD_INPUTS), {
             "roadmap", "vram", "mcp_doc", "cli_doc", "index_doc", "showcase", "docs",
             "profiles", "game_list", "dd_check", "meshset", "fresh_init",
-            "verb_registration", "floor", "app_bundle",
+            "verb_registration", "floor", "front_door", "baseline_pawl", "app_bundle",
             "wheel", "code_map", "load_graph", "file_cap", "contracts"})
         self.assertEqual(at.ALL_GUARDS, set(at.GUARD_INPUTS) | {"release"})
 
@@ -155,9 +155,9 @@ class Selector(unittest.TestCase):
         self.assertIn("release", needed)    # always
         for guard in ("roadmap", "vram", "mcp_doc", "cli_doc", "index_doc", "showcase",
                       "profiles", "game_list", "dd_check", "meshset",
-                      "fresh_init", "verb_registration", "floor",
-                      "app_bundle", "wheel", "code_map", "load_graph",
-                      "file_cap", "contracts"):
+                      "fresh_init", "verb_registration", "floor", "front_door",
+                      "baseline_pawl", "app_bundle", "wheel", "code_map",
+                      "load_graph", "file_cap", "contracts"):
             self.assertNotIn(guard, needed, guard)
 
     def test_each_surface_runs_on_its_own_inputs(self):
@@ -183,7 +183,13 @@ class Selector(unittest.TestCase):
             (["depthdriver/core/store.py"], "file_cap"),
             ([".github/workflows/gameright.yml"], "contracts"),
             (["tools/index_doc.py"], "floor"),
+            (["design/front-door-claims.yaml"], "front_door"),
+            (["depthdriver/smoke/cases.py"], "front_door"),
             (["pyproject.toml"], "floor"),
+            (["design/file-cap-baseline.json"], "baseline_pawl"),
+            (["design/docs-baseline.json"], "baseline_pawl"),
+            (["design/baseline-growth.json"], "baseline_pawl"),
+            (["tools/baseline_pawl.py"], "baseline_pawl"),
         ]
         for files, guard in cases:
             self.assertTrue(at.guard_needed(guard, files), (files, guard))

@@ -330,11 +330,28 @@ class WatchLock:
         doc.update({"pid": os.getpid(), "code": stamp})
         self._store(doc)
 
+    def note_set_asides(self, case_ids) -> None:
+        """Record the holder's generation set-asides — the cases that
+        recorded a fresh fail this session and stand set aside until
+        their state changes or the watch restarts (see Watcher) — in
+        the lock itself, under the same holder-only, atomic-write
+        rules as note_activity. The watch's own owed_cases excludes a
+        set-aside case while its state is still "fail"; the lock's
+        readers (the studio's Smoke page, via status()) apply the
+        same exclusion to their owed_next, so the page's list is the
+        watch's list (issue #1727) instead of a list the watch itself
+        would not run."""
+        if not self.acquired:
+            return
+        doc = self._holder()
+        doc.update({"pid": os.getpid(), "set_asides": sorted(case_ids)})
+        self._store(doc)
+
 
 def status(ledger_file: Path | None = None) -> dict | None:
     """The live watch's own record, for surfaces that report on it (the
     studio's Smoke page): the lock document of a watch whose pid is
-    alive — {pid, started, activity?, code?} — or None when no watch is
+    alive — {pid, started, activity?, code?, set_asides?} — or None when no watch is
     running: no lock, an unreadable lock, or a stale lock whose holder
     is gone. A watch from before activity recording holds a lock with
     no "activity"; that absence is itself the truth (a watch is alive,
@@ -342,7 +359,10 @@ def status(ledger_file: Path | None = None) -> dict | None:
     "code" is the checkout stamp of the code the holder is running
     (see WatchLock.note_code); a watch from before code recording
     holds a lock without one, and that absence is the truth the same
-    way."""
+    way. "set_asides" is the holder's generation set-asides (see
+    WatchLock.note_set_asides); a watch from before set-aside
+    recording holds a lock without one, and that absence is the truth
+    the same way."""
     path = lock_path(ledger_file)
     try:
         doc = json.loads(path.read_text(encoding="utf-8"))
@@ -478,7 +498,7 @@ class Watcher:
                  clock=time.monotonic, sleep=time.sleep, progress=print,
                  ledger_file: Path | None = None, scratch_base: Path | None = None,
                  review_ask=None, stamp=None, activity=None,
-                 remote_stamp, code_note=None) -> None:
+                 remote_stamp, code_note=None, set_asides_note=None) -> None:
         self.tracked = TrackedClient(client)
         self.idle_seconds = float(idle_seconds)
         self.poll_seconds = float(poll_seconds)
@@ -544,6 +564,12 @@ class Watcher:
         # at startup (the lock's note_code in production, so the
         # lock's readers can name this watch's code); None silences it.
         self._code_note = code_note
+        # The set-aside record seam: a callable told the generation
+        # set-asides once at startup and whenever they change (the
+        # lock's note_set_asides in production, so the studio's
+        # owed_next can apply the same exclusion this watch applies);
+        # None silences it.
+        self._set_asides_note = set_asides_note
 
     def stop(self) -> None:
         self.stop_event.set()
@@ -583,6 +609,20 @@ class Watcher:
             self.progress(f"smoke watch: I could not record what I am doing "
                           f"({type(exc).__name__}: {exc}); the studio cannot "
                           "show my present work until the record writes again")
+
+    def _note_set_asides(self) -> None:
+        """Tell the set-aside record (the lock, in production) the
+        generation set-asides as they now stand, through the seam. A
+        failed write is said in the log and never stops the watch: the
+        record is a courtesy to the studio, the cases are the work."""
+        if self._set_asides_note is None:
+            return
+        try:
+            self._set_asides_note(sorted(self.session_failed))
+        except Exception as exc:
+            self.progress(f"smoke watch: I could not record my set-asides "
+                          f"({type(exc).__name__}: {exc}); the studio's owed "
+                          "list cannot see them until the record writes again")
 
     # -- is the code this process is running still the checkout's code?
     def _moved_head(self) -> str | None:
@@ -916,6 +956,10 @@ class Watcher:
                               f"checkout in my lock ({type(exc).__name__}: "
                               f"{exc}); surfaces that report on me cannot "
                               "name my code until the record writes again")
+        # The set-asides are on record from the start — empty at
+        # startup — so a reader can tell "nothing set aside" apart
+        # from a watch too old to record them at all (issue #1727).
+        self._note_set_asides()
         stale = self._stale_start()
         if stale is not None:
             return stale
@@ -1034,6 +1078,9 @@ class Watcher:
                 # any more (it may have been set aside in an earlier cycle
                 # and come back stale, then passed).
                 self.session_failed.discard(case.id)
+            # The set-asides changed (or lifted): the record the studio
+            # reads follows them (issue #1727).
+            self._note_set_asides()
             if verdict == "interrupted":
                 self._free_card()
                 if self.stop_event.is_set():
