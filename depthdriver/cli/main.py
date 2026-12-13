@@ -388,7 +388,8 @@ def doctor_machine() -> int:
     _FIX[0] = 0
     host = load_host()
     print(f"{NAME} {__version__} on Python {sys.version.split()[0]}")
-    _doctor_machine(host)
+    prof = _doctor_machine(host)
+    _doctor_nodes(host, None, prof)
     print("OK" if not _FIX[0] else f"{_FIX[0]} thing(s) to fix")
     return 1 if _FIX[0] else 0
 
@@ -415,6 +416,7 @@ def cmd_doctor(args) -> int:
     if ops_plugins.game_folder_key(game):
         _line(None, ops_plugins.GAME_FOLDER_NOTE)
     _doctor_picks(game, prof)
+    _doctor_nodes(host, game, prof)
     missing = [w["label"] for w in catalog.workflows() if catalog.workflow_file_state(w) == "missing"]
     _line(None, f"{len(missing)} of {len(catalog.workflows())} saved workflows are not in {NAME} yet (they arrive with later milestones)")
     print("OK" if not _FIX[0] else f"{_FIX[0]} thing(s) to fix")
@@ -489,6 +491,48 @@ def _doctor_picks(game, prof: dict | None) -> None:
         ok = True if f["state"] in ("fits", "tight") else None
         peak = f", {f['peak_mib']:,} MiB {f['source']}" if f["peak_mib"] else ""
         _line(ok, f"{kind}: {w['id']} ({by} pick): {profiles.FIT_WORDS[f['state']]}{peak}")
+
+
+def _doctor_nodes(host: dict, game, prof: dict | None) -> None:
+    """The picked workflows' node classes against the running server
+    (issue #1747): when ComfyUI answers, its /object_info names every
+    class it can run, and a picked workflow whose class is absent fails
+    at queue time unless the pack that provides it is installed. Each
+    missing class is a fix line naming the pack and its pinned source;
+    a server that is not answering is a note, never a fix — the class
+    check simply was not made."""
+    if prof is None:
+        return
+    from depthdriver.comfy.client import Client, ComfyError
+
+    try:
+        info = Client.from_host(host).object_info()
+    except ComfyError:
+        _line(None, "node packs: ComfyUI is not answering, so the picked workflows' node classes were not checked")
+        return
+    kinds = sorted({w["kind"] for w in catalog.workflows()}, key=profiles.KINDS.index)
+    seen: set[str] = set()
+    missing = 0
+    for kind in kinds:
+        wid, _by = profiles.pick(kind, game.models if game is not None else {}, prof)
+        w = catalog.workflow(wid) if wid else None
+        if w is None or wid in seen:
+            continue
+        seen.add(wid)
+        for cls, pack in catalog.missing_node_classes(w, info):
+            missing += 1
+            if pack is not None and pack.get("path"):
+                _line(False, f"{kind}: {wid} needs node {cls}, which is not installed — it ships "
+                             f"with {NAME} in {pack['path']}; copy that pack into ComfyUI's custom_nodes/")
+            elif pack is not None and pack.get("pack"):
+                platform = f" ({pack['platform']} only)" if pack.get("platform") else ""
+                _line(False, f"{kind}: {wid} needs node {cls}, which is not installed — install "
+                             f"{pack['pack']} from {pack.get('repo')} (pinned at {pack.get('rev')}){platform}")
+            else:
+                _line(False, f"{kind}: {wid} needs node {cls}, which is not installed, and its "
+                             f"catalog entry declares no pack for it")
+    if not missing:
+        _line(True, "node packs: every picked workflow's node classes are installed")
 
 
 def cmd_profiles(args) -> int:

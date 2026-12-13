@@ -582,5 +582,37 @@
   "to": 28639,
   "reason": "the contributor protocol enters the design docs as a new baselined document",
   "issue": "#1773"
- }
+ },
+{
+    "baseline": "design/file-cap-baseline.json",
+    "path": "depthdriver/comfy/client.py",
+    "from": 21897,
+    "to": 28107,
+    "reason": "the comfyui-client batch lands in the client, on top of the server-build read: the cancel path stops one prompt alone (a queued prompt is deleted, a running one interrupted by its own id, never the server-wide interrupt), and prompt rejections are formatted in plain words — every node error listed, a missing model file naming its file and folder, a missing node class naming the class",
+    "issue": "#1746"
+  },
+{
+    "baseline": "design/file-cap-baseline.json",
+    "path": "depthdriver/cli/main.py",
+    "from": 49250,
+    "to": 51536,
+    "reason": "the doctor's node-pack check lands: when ComfyUI answers, the picked workflows' node classes are read against /object_info and a missing class names the declared pack that provides it",
+    "issue": "#1747"
+  },
+{
+    "baseline": "design/file-cap-baseline.json",
+    "path": "depthdriver/comfy/workflows.py",
+    "from": 34510,
+    "to": 38374,
+    "reason": "the static graph check lands: a filled graph is read against the core-node snapshot for unknown classes, missing required inputs and mistyped links, so the smoke fake can refuse what ComfyUI would refuse",
+    "issue": "#1757"
+  },
+{
+    "baseline": "design/file-cap-baseline.json",
+    "path": "depthdriver/core/check.py",
+    "from": null,
+    "to": 11150,
+    "reason": "the node-pack guard lands in the check composition: every non-core class in a saved workflow must be declared in its catalog nodes:, and the module crosses the file cap with the guard in it",
+    "issue": "#1747"
+  }
 ]

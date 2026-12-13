@@ -222,6 +222,16 @@ class FakeComfy:
         return Path(path).name
 
     def queue(self, graph):
+        # The fake stands in for ComfyUI, so it refuses what ComfyUI
+        # would refuse (issue #1757): a graph whose classes are unknown,
+        # whose required inputs are missing or whose links are typed
+        # wrong fails here, in CI, instead of saving a checkerboard for
+        # a run the real server would never have accepted.
+        from depthdriver.comfy import workflows as W
+
+        problems = W.graph_problems(graph)
+        if problems:
+            raise AssertionError("a graph ComfyUI would refuse was queued: " + "; ".join(problems))
         self.queued.append(graph)
         for node in graph.values():
             ins = node.get("inputs") or {}
@@ -4862,6 +4872,9 @@ class TerritoryCaseTests(unittest.TestCase):
     PRE_1754_ACTION_FINGERPRINTS = _PRE_PINS["PRE_1754_ACTION_FINGERPRINTS"]
     PRE_1754_WORKFLOW_FINGERPRINTS = _PRE_PINS["PRE_1754_WORKFLOW_FINGERPRINTS"]
     PRE_1754_TERRITORY_ACTION_FINGERPRINTS = _PRE_PINS["PRE_1754_TERRITORY_ACTION_FINGERPRINTS"]
+    PRE_CLIENT_ACTION_FINGERPRINTS = _PRE_PINS["PRE_CLIENT_ACTION_FINGERPRINTS"]
+    PRE_CLIENT_WORKFLOW_FINGERPRINTS = _PRE_PINS["PRE_CLIENT_WORKFLOW_FINGERPRINTS"]
+    PRE_CLIENT_TERRITORY_ACTION_FINGERPRINTS = _PRE_PINS["PRE_CLIENT_TERRITORY_ACTION_FINGERPRINTS"]
     PRE_1764_WORKFLOW_FINGERPRINTS = _PRE_PINS["PRE_1764_WORKFLOW_FINGERPRINTS"]
     PRE_1765_WORKFLOW_FINGERPRINTS = _PRE_PINS["PRE_1765_WORKFLOW_FINGERPRINTS"]
     PRE_1766_ACTION_FINGERPRINTS = _PRE_PINS["PRE_1766_ACTION_FINGERPRINTS"]
@@ -5114,6 +5127,23 @@ class TerritoryCaseTests(unittest.TestCase):
             expected = "skipped" if self.by_id[case_id].skip else "stale"
             self.assertEqual(cov["cases"][case_id], expected, case_id)
 
+    def test_entries_recorded_before_the_client_batch_read_stale(self):
+        """Entries for the twenty-four baseline action cases from
+        before the comfyui-client batch (issues #1746, #1748, #1757)
+        read stale: the batch rewrote the run path every case's
+        fingerprint carries — the client's cancel now stops one
+        prompt alone, its rejections are plain words, and the graph
+        check landed in workflows.py — so the code those cases ran
+        under is not the code that runs now, and the old values are
+        owed a re-run under it."""
+        old = self.PRE_CLIENT_ACTION_FINGERPRINTS
+        doc = {"schema": ledger_mod.SCHEMA, "cases": {
+            case_id: self._entry(fp, "pass") for case_id, fp in old.items()}}
+        self.assertEqual(ledger_mod.validate_doc(doc), [])
+        cov = coverage_mod.coverage(doc)
+        for case_id in old:
+            self.assertEqual(cov["cases"][case_id], "stale", case_id)
+
     def test_entries_recorded_before_the_1886_template_prose_read_stale(self):
         """Entries for the twelve reviewed action cases from before
         the review template's prose was edited (issue #1886) read
@@ -5128,6 +5158,36 @@ class TerritoryCaseTests(unittest.TestCase):
         cov = coverage_mod.coverage(doc)
         for case_id in old:
             self.assertEqual(cov["cases"][case_id], "stale", case_id)
+
+    def test_workflow_entries_recorded_before_the_client_batch_read_stale(self):
+        """The thirty-seven workflow entries from before the
+        comfyui-client batch read stale: a workflow case's run
+        travels the same rewritten client and workflows code, and
+        eight of the cases also feed workflows whose catalog entries
+        gained their node-pack declarations under #1747."""
+        old = self.PRE_CLIENT_WORKFLOW_FINGERPRINTS
+        doc = {"schema": ledger_mod.SCHEMA, "cases": {
+            case_id: self._entry(fp, "pass") for case_id, fp in old.items()}}
+        self.assertEqual(ledger_mod.validate_doc(doc), [])
+        cov = coverage_mod.coverage(doc)
+        for case_id in old:
+            self.assertEqual(cov["cases"][case_id], "stale", case_id)
+
+    def test_territory_entries_recorded_before_the_client_batch_read_stale(self):
+        """The thirty-four untracked action entries from before the
+        comfyui-client batch read stale, the same read as the 1754
+        territory set: the studio walk travels the rewritten run
+        path too, and the old values stand outside the tracked
+        baseline, kept only by record 054. The skipped case reads
+        skipped, ahead of any entry's freshness."""
+        old = self.PRE_CLIENT_TERRITORY_ACTION_FINGERPRINTS
+        doc = {"schema": ledger_mod.SCHEMA, "cases": {
+            case_id: self._entry(fp, "pass") for case_id, fp in old.items()}}
+        self.assertEqual(ledger_mod.validate_doc(doc), [])
+        cov = coverage_mod.coverage(doc)
+        for case_id in old:
+            expected = "skipped" if self.by_id[case_id].skip else "stale"
+            self.assertEqual(cov["cases"][case_id], expected, case_id)
 
     def test_entries_recorded_before_the_1306_back_view_read_stale(self):
         """action:body, action:smooth and action:proportion entries
