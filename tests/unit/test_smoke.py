@@ -9196,6 +9196,30 @@ class WatchTests(TempDirCase):
             "fail_artifacts": [], "fail_at": None, "fail_request": None,
         }, self.ledger_file)
 
+    def test_the_watch_notes_its_set_asides_through_the_seam(self):
+        """Issue #1727: the watch tells its set-aside record (the lock,
+        in production) the generation set-asides as they stand, so a
+        reader of the lock can apply the same exclusion owed_cases
+        applies. The note is a snapshot of the whole set, sorted —
+        and a seam that raises is logged, never fatal to the watch."""
+        notes: list = []
+        watcher = self._make_watcher(set_asides_note=notes.append)
+        watcher.session_failed.add("workflow:qwen-int8")
+        watcher.session_failed.add("action:tile")
+        watcher._note_set_asides()
+        self.assertEqual(notes, [["action:tile", "workflow:qwen-int8"]])
+        watcher.session_failed.discard("action:tile")
+        watcher._note_set_asides()
+        self.assertEqual(notes[-1], ["workflow:qwen-int8"])
+
+        def broken(_ids):
+            raise OSError("the lock is not writable")
+
+        watcher = self._make_watcher(set_asides_note=broken)
+        watcher._note_set_asides()
+        self.assertTrue(any("could not record my set-asides" in line
+                            for line in self.lines), self.lines)
+
     def test_a_code_change_returns_a_blocked_review_but_not_a_failed_verdict(self):
         """Issue #812: a review that could not run is set aside under the
         code that blocked it. While the code stands, the return check
@@ -9833,6 +9857,29 @@ class LockTests(TempDirCase):
     def test_code_from_a_non_holder_writes_nothing(self):
         lock = watch_mod.WatchLock(self.path)
         lock.note_code("e" * 40)
+        self.assertFalse(self.path.exists())
+
+    def test_set_asides_are_recorded_in_the_lock(self):
+        """The holder's generation set-asides ride in its lock (issue
+        #1727), sorted, and status() hands them to the lock's readers —
+        the studio's owed_next applies the same exclusion the watch
+        applies, so the page's list is the watch's list. A non-holder
+        writes nothing, like every other note."""
+        ledger = Path(self.td.name) / "smoke.json"
+        lock = watch_mod.WatchLock(self.path)
+        self.assertIsNone(lock.acquire())
+        lock.note_set_asides(["workflow:qwen-int8", "workflow:klein-base-4b"])
+        doc = json.loads(self.path.read_text(encoding="utf-8"))
+        self.assertEqual(doc["set_asides"],
+                         ["workflow:klein-base-4b", "workflow:qwen-int8"])
+        self.assertEqual(doc["pid"], os.getpid())
+        self.assertEqual(watch_mod.status(ledger)["set_asides"],
+                         ["workflow:klein-base-4b", "workflow:qwen-int8"])
+        lock.note_set_asides([])
+        self.assertEqual(watch_mod.status(ledger)["set_asides"], [])
+        lock.release()
+        other = watch_mod.WatchLock(self.path)
+        other.note_set_asides(["workflow:qwen-int8"])
         self.assertFalse(self.path.exists())
 
     def test_activity_from_a_non_holder_writes_nothing(self):
