@@ -80,7 +80,11 @@ def features() -> list[dict]:
         cells = [c.strip() for c in line.strip("|").split("|")]
         if len(cells) != 3 or cells[1] in ("Feature",) or set(cells[0]) <= set("-: "):
             continue
-        rows.append({"emoji": cells[0], "text": cells[1], "state": cells[2]})
+        # A row's claim marker (<!-- claim: <id> -->, the front-door
+        # registry's mark, #1887) is registry metadata, not copy:
+        # strip it so the card shows the feature wording only.
+        text = re.sub(r"<!--\s*claim:[^>]*-->\s*", "", cells[1])
+        rows.append({"emoji": cells[0], "text": text, "state": cells[2]})
     if not rows:
         raise RuntimeError("no feature rows parsed from docs/FEATURES.md")
     return rows
