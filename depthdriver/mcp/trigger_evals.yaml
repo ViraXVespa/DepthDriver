@@ -192,6 +192,8 @@ prompts:
 - {prompt: "Reveal this chain link by link as it extends, a front sweeping out from where it joins, with a glow riding the front", type: should, expect: [img_grow]}
 - {prompt: "Fill in the in-between frames for this sprite layer travelling between my keyframes, its position and lean easing from key to key", type: should, expect: [img_tween]}
 - {prompt: "Tween this layer from one station to the next over twenty frames with a step-bob, landing on each keyed position", type: should, expect: [img_tween]}
+- {prompt: "Assemble these drawn layers — the background plate, the character's pose, the held prop and the spark burst — into an animation clip, each layer placed frame by frame", type: should, expect: [img_assemble]}
+- {prompt: "Composite my layer stack into a finished clip, the chain piece attached to the handle's tip anchor so it follows the handle every frame", type: should, expect: [img_assemble]}
 - {prompt: "Remove a flat coloured background from a picture, chroma key style", type: should, expect: [img_key]}
 - {prompt: "Repaint a flat background as one exact colour", type: should, expect: [img_plate]}
 - {prompt: "Build the tiles, masks and sheet of a Wang tile set for two materials", type: should, expect: [img_wang]}
