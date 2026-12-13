@@ -193,6 +193,38 @@
   },
   {
     "baseline": "design/file-cap-baseline.json",
+    "path": "depthdriver/smoke/verdicts.py",
+    "from": 120749,
+    "to": 123781,
+    "reason": "the mask judge learned to read a mask's placement against the part the case named: the head-region read, its majority bars and the docstring that derives them (#1767)",
+    "issue": "#1767"
+  },
+  {
+    "baseline": "design/file-cap-baseline.json",
+    "path": "depthdriver/smoke/judgeid.py",
+    "from": 33800,
+    "to": 34002,
+    "reason": "the mask judge's certified axes in judgeid.certifies gained the placement axis the new read proves, landed on a main already carrying the driver part's growth (#1754) (#1767)",
+    "issue": "#1767"
+  },
+  {
+    "baseline": "design/file-cap-baseline.json",
+    "path": "depthdriver/smoke/fixtures.py",
+    "from": 43163,
+    "to": 43536,
+    "reason": "the figure's head ellipse is named once as FIGURE_HEAD so the mask judge reads the same numbers the drawing is made from; the drawing itself is byte-identical (#1767)",
+    "issue": "#1767"
+  },
+  {
+    "baseline": "design/file-cap-baseline.json",
+    "path": "depthdriver/drivers/keyset.py",
+    "from": 64340,
+    "to": 69133,
+    "reason": "two gate-2a fixes in one batch PR: the #1703 off-canvas read-back (the named failed attempt, the undrawn refusal composing the attempts' causes, the docstring's statement of the rule) and the #1722 basis consultation in _deviations (the basis block, the _unmeasured_words basis branch, _master_row's basis passthrough)",
+    "issue": "#1703"
+  },
+  {
+    "baseline": "design/file-cap-baseline.json",
     "path": "depthdriver/imaging/facereg.py",
     "from": 26498,
     "to": 29463,
@@ -268,7 +300,7 @@
     "path": "depthdriver/smoke/judgeid.py",
     "from": 33315,
     "to": 33800,
-    "reason": "_stable learns to render a set from its elements' stable texts, sorted — a set's repr is hash-ordered per process, and the driver closure (issue #1754) was the first to record one",
+    "reason": "_stable learns to render a set from its elements' stable texts, sorted \u2014 a set's repr is hash-ordered per process, and the driver closure (issue #1754) was the first to record one",
     "issue": "#1754"
   },
   {
@@ -302,14 +334,6 @@
     "to": 26741,
     "reason": "the held-handle read lands in the module: the touch is read against the silhouette's main component at head reach, the held mask is exactly the held pieces, and the different-canvas branch carries the residual gate's unmeasured note into the result",
     "issue": "#1715"
-  },
-  {
-    "baseline": "design/file-cap-baseline.json",
-    "path": "depthdriver/drivers/keyset.py",
-    "from": 64340,
-    "to": 69133,
-    "reason": "two gate-2a fixes in one batch PR: the #1703 off-canvas read-back (the named failed attempt, the undrawn refusal composing the attempts' causes, the docstring's statement of the rule) and the #1722 basis consultation in _deviations (the basis block, the _unmeasured_words basis branch, _master_row's basis passthrough)",
-    "issue": "#1703"
   },
   {
     "baseline": "design/docs-baseline.json",
