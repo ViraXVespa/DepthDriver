@@ -158,6 +158,7 @@ STYLEGATE_NOT_PROVEN = [
     "Whether a picture measured after a lossy step (a video codec, a re-encode, a resize through a smoothing filter) drifted at generation — the measures read the picture they are handed, so codec damage and smoothing read as drift; the gate belongs on the generation as the route delivered it.",
     "Whether the detail the grid discards was detail that mattered — the detail-loss share counts pixels the locked grid cannot hold, not what those pixels meant.",
     "Whether a picture that sits on the locked palette is drawn in the locked style's hand — palette distance is to the nearest locked colour; line, shading and form beyond the colour and grid measures are not read.",
+    "Whether the measures a result names as unmeasured would have passed — a profile carrying no palette takes no palette measure, and a picture already at the locked grid's resolution gives the detail-loss measure nothing to read; the result names those measures rather than passing them in silence.",
 ]
 
 # Sprite anchors (imaging/anchors.py): the named points a generated
