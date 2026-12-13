@@ -241,6 +241,46 @@
   },
   {
     "baseline": "design/file-cap-baseline.json",
+    "path": "depthdriver/comfy/client.py",
+    "from": 20376,
+    "to": 21897,
+    "reason": "the client states the server build a run ran against: server_version reads the ComfyUI version from /system_stats and node_packs names the packs behind the node classes from /object_info (issue #1754)",
+    "issue": "#1754"
+  },
+  {
+    "baseline": "design/file-cap-baseline.json",
+    "path": "depthdriver/smoke/judgeid.py",
+    "from": 33315,
+    "to": 33800,
+    "reason": "_stable learns to render a set from its elements' stable texts, sorted — a set's repr is hash-ordered per process, and the driver closure (issue #1754) was the first to record one",
+    "issue": "#1754"
+  },
+  {
+    "baseline": "design/file-cap-baseline.json",
+    "path": "depthdriver/smoke/runner.py",
+    "from": 67782,
+    "to": 68310,
+    "reason": "run_cases reads the server build once and records it on every entry beside the machine (issue #1754)",
+    "issue": "#1754"
+  },
+  {
+    "baseline": "design/file-cap-baseline.json",
+    "path": "depthdriver/smoke/why.py",
+    "from": 13027,
+    "to": 14460,
+    "reason": "--why names the driver part and reads the recorded server build beside the run (issue #1754)",
+    "issue": "#1754"
+  },
+  {
+    "baseline": "design/docs-baseline.json",
+    "path": "design/code-map.md",
+    "from": 12068,
+    "to": 12083,
+    "reason": "the Smoke row names the new smoke/driverid.py module (issue #1754)",
+    "issue": "#1754"
+  },
+  {
+    "baseline": "design/file-cap-baseline.json",
     "path": "depthdriver/imaging/posevar.py",
     "from": 24601,
     "to": 26741,
@@ -266,8 +306,8 @@
   {
     "baseline": "design/docs-baseline.json",
     "path": "design/code-map.md",
-    "from": 12068,
-    "to": 12092,
+    "from": 12083,
+    "to": 12107,
     "reason": "the repo-tooling row names the triage dashboard builder",
     "issue": "#1876"
   },

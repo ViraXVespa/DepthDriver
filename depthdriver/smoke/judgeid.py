@@ -66,7 +66,15 @@ def _hash(payload: object) -> str:
 def _stable(value: object) -> str:
     """A constant's stable text: JSON where it can, repr where it must,
     and a hash of the text when the value is too large to carry whole
-    (a gate table is evidence; a fixture-sized table is ballast)."""
+    (a gate table is evidence; a fixture-sized table is ballast). A
+    set is rendered from its elements' stable texts, sorted: a set's
+    own repr is ordered by hash, which is randomised per process, so
+    a set constant recorded by repr would give the same checkout a
+    different identity in every process that derived it — the driver
+    closure was the first to reach one (comfy.workflows' node-type
+    sets, issue #1754)."""
+    if isinstance(value, (set, frozenset)):
+        return "{" + ", ".join(sorted(_stable(v) for v in value)) + "}"
     try:
         text = json.dumps(value, sort_keys=True, default=str)
     except (TypeError, ValueError):
