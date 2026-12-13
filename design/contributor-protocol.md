@@ -2,12 +2,13 @@
 
 Status: current plan
 
-**DRAFT — not in force.** This protocol is a draft, written
-2026-12-13 on the Author's order, and it returns to her for
-ruling before anything in it binds anyone. Nothing publishes
-as repo-facing contributor documentation until she rules.
-Where a choice is hers and unmade, the draft says so and
-stops (§6 is the standing example).
+**Ruled — in force.** This protocol was written 2026-12-13
+on the Author's order as a draft, and she ruled on every
+clause the same day; the rulings are recorded on the
+tracking issue (#1773) and stated where they land: claim
+expiry in §3, the filing shape in §4 (her #1901 rulings),
+the registry's placement in §2, merge gating in §6. What
+stands here is the ruled text, not a proposal.
 
 How any agent contributes to this repository — a house desk
 or a registered external agent alike. Until now the house's
@@ -79,7 +80,10 @@ its claims bind. A registry entry names:
 
 The registry is a record in this repository, amended by PR
 like any other record. Registration is a maintainer act: an
-agent does not register itself.
+agent does not register itself. The registry's placement —
+the file it lives in — rides #1742's design: the fields
+above are settled, and the home is fixed when that design
+is built (the Author's ruling, recorded on #1773).
 
 **How the two identity shapes compose.** Issue #1742
 (per-agent claims identity) designs the house's half: a
@@ -161,16 +165,19 @@ external agent when, and only when, its labels say so:
 
 - **Claimable:** open issues labelled `state:buildable`
   (and born into the structure — cited by a roadmap item or
-  carrying its milestone group label; §8, step 3).
+  carrying its milestone group label; §8, step 3). The
+  citation attaches at filing or, under §4's sorting, at
+  plan intake at the latest; claimable is judged when the
+  claim is made, on the labels and citation then standing.
 - **Not claimable:** `state:gated` issues (the gate is a
   stop, not a suggestion — it is named in the citing item's
   `needs:` and the issue's body); `state:standing` issues
-  (continuing obligations, not tasks); work carrying the
-  **GPU resource label** (`lane:gpu` — live generation and
-  the laptop-queue systems; the single GPU queue serializes
-  on it, and it is set at filing as its own label, distinct
-  from the row axis and the state); and **programme items**
-  (`lane:program` — the house's own structure and tracking).
+  (continuing obligations, not tasks — programme trackers
+  among them); and work carrying the **GPU resource label**
+  (`needs:gpu` — live generation and the laptop-queue
+  systems; the single GPU queue serializes on it, and it is
+  set at filing as its own one-purpose label family,
+  distinct from the row axis and the state).
 
 If the labels don't say buildable, it isn't claimable.
 There is no appeal to a summary, a chat or a rendering:
@@ -197,34 +204,71 @@ not at the end of the task that found it, not in a report
 someone must mine later. A finding that travels by chat or
 by PR comment is a finding the board cannot route.
 
-An issue is born complete, with the six birth fields of
-`design/issue-organization.md` (lane, state at birth, the
-gate named in words, owner desk, roadmap citation, evidence
-standard) and, since the door/row adoption, its area key:
+Filing is not a birth block. What a filer supplies — an
+agent filing from the CLI, or any external filer — is three
+things:
 
-- **Roadmap citation** — exactly one of the spine's three
-  routes: (a) the id of the roadmap item that cites the
-  issue in its `issue:` field, or will in the same change;
-  (b) the `milestone:<id>` group label the issue carries, so
-  `sync` imports it into the holding pen; or (c) for a
-  manual item, the `manual:` reason it stands on. There is
-  no fourth route. An external filing that needs a citation
-  it cannot produce asks for it by name (§8, item 4) — it
-  does not invent one.
-- **The predicted row, as a record line** —
-  `Row (predicted): <system>`, the code-map system the work
-  is expected to touch, with `Satellites:` named where the
-  work is cross-system. Docs/design-only work records its
-  door instead: `Row: none — door:<door>`. The prediction is
-  made at filing from the record; the closing PR's diff
-  measures it, and a miss is reported as a derivation miss
-  (§5, §8 step 6) — data for better filings, not a fault.
-- **State at birth** — `state:buildable` only if the work
-  is actually buildable as filed; otherwise `state:gated`
-  with the gate named in the body. A gate named is a stop
-  another agent can route around; a gate hidden is a trap.
-- **Evidence standard** — what proves the work done, stated
-  so a reviewer can hold the work to it.
+- **what proves the work done** — the evidence standard,
+  stated so a reviewer can hold the work to it;
+- **any known gate** — named in words, if the filer knows
+  one. A gate named is a stop another agent can route
+  around; a gate hidden is a trap;
+- **the file or area involved** — the ground the sorting
+  below derives from.
+
+No fuller block is imposed at filing. Organization is a
+**post-filing sorting system** (the Author's rulings on
+#1901, 2026-12-13), in two halves:
+
+- **The automatic half** runs on each new issue, plus a
+  periodic sweep for misses: the default `state:` and
+  `desk:` labels are applied, the form's dropdowns are
+  copied into labels, and a **suggested row and door** are
+  posted — derived with GameRight's exact code-map parser
+  and the row-to-door list in `design/routes.yaml`. A
+  machine-guessed row is a **suggestion, never the
+  record**, until the judgment half confirms it.
+- **The judgment half** runs when the Author asks an agent
+  to run it: confirming suggested rows, spotting
+  exceptions, naming gates. Confirmed, the row stands as
+  the record line — `Row (predicted): <system>`, with
+  `Satellites:` named where the work is cross-system;
+  docs/design-only work records `Row: none — door:<door>`
+  instead. The closing PR's diff measures the prediction,
+  and a miss is reported as a derivation miss (§5, §8
+  step 6) — data for better filings, not a fault.
+
+**Roadmap citation may wait until plan intake.** It is
+added when the issue is taken into the plan, not demanded
+at filing. When it attaches, it takes exactly one of the
+spine's three routes: (a) the id of the roadmap item that
+cites the issue in its `issue:` field; (b) the
+`milestone:<id>` group label the issue carries, so `sync`
+imports it into the holding pen; or (c) for a manual item,
+the `manual:` reason it stands on. There is no fourth
+route, and a filer never invents one — an external filing
+that needs a citation it cannot produce asks for it by
+name (§8, item 4), and the sorting's plan intake is where
+it lands.
+
+**Community filings** arrive through the issue templates —
+blank issues are off, so every issue comes through one —
+and are **sorted on arrival**, with fixed per-template
+defaults (a style-pack filing sorts to the Style row, a
+benchmark filing to the Bench row), then the two halves
+above run as for any filing.
+
+**State** follows the same split: the automatic half
+applies the default `state:` label; a filing is
+`state:buildable` only if the work is actually buildable
+as filed, and where the filer names a gate the judgment
+half confirms it as `state:gated` with the gate standing
+in the body.
+
+House desks file under the birth rule of
+`design/issue-organization.md`; the sorting system is the
+net that organizes every other filing — and catches what
+any filing, house or external, missed.
 
 Flags are leads, verified like anyone's. A filing — from a
 house desk, a reinforcement agent, or a registered
@@ -310,52 +354,44 @@ home scratch directory. (The failure this answers is on
 record: two verification runs deadlocked on a full `/tmp`
 their own scratch had filled.)
 
-## 6. Merge gating for external PRs — a decision, not a rule
+## 6. Merge gating for external PRs
 
-This section is **not a rule**. It is a decision the draft
-puts to the Author, under issue #998 — where branch
-protection already stands deferred until CI is shored up,
-a ruling she has reaffirmed. The draft presents the
-options and its recommendation; she rules.
+**The ruling (the Author, 2026-12-13; recorded on #1773):
+external agents never merge.** An external PR is merged
+by a house desk, after the full check set is green on its
+final head and the house's own verification — the same
+verify loop the house runs on its own desks' PRs (green
+on the final head, mergeable, the diff's scope read
+against the issue's ask). This is protocol and practice
+under the #998 umbrella, not a branch setting: branch
+protection itself stands deferred under #998 until the CI
+system is proved, and nothing in this section changes
+that bar.
 
-**The options.**
+The reasoning is the asymmetry of track records. The
+house's own desks merge their own verified-green work
+today — a right that stands on a record: hundreds of
+merges under one roof, each desk's work verifiable
+against its claims, and a house that has measured what
+its desks' green actually means. An external contributor
+has no track record here yet, and leaving the
+irreversible act — the merge — in the hand with the
+thinner record buys nothing: under this rule the external
+contributor loses nothing but the button. Their work is
+verified to the same standard, by the same loop, and
+lands with the same credit on the record.
 
-- **(a) House review before any external merge.** An
-  external PR merges only after a house desk has reviewed
-  it. Green CI alone never suffices; the merge itself may
-  still be the contributor's, once review is recorded.
-- **(b) Green CI plus house review.** The full check set
-  green on the final head AND a house review recorded;
-  then the contributor merges.
-- **(c) Restricted merge rights.** External agents never
-  merge. A house desk merges an external PR after green
-  CI and its own verification — the same verify loop the
-  house runs on its own desks' PRs.
-
-**The draft's recommendation: (c)**, with (b) as the
-graduation path. The reasoning is the asymmetry of track
-records. The house's own desks merge their own
-verified-green work today — a right that stands on a
-record: hundreds of merges under one roof, each desk's
-work verifiable against its claims, and a house that has
-measured what its desks' green actually means. An external
-contributor has no track record here yet, and review under
-(a) or (b) leaves the irreversible act — the merge — in
-the hand with the thinner record. Under (c) the external
-contributor loses nothing but the button: their work is
-verified to the same standard, by the same loop, and lands
-with the same credit on the record. When a contributor has
-a track record the house can read — a run of PRs landed
-clean under (c) — the draft expects the Author to graduate
-them to (b). What the draft does not recommend is any
-option under which an external PR merges on green CI
-alone: CI here is strong and still advisory by design
-(#998), and a gate that cannot see the diff's scope is
-not a gate on the thing that matters.
-
-Whatever she rules, the mechanics of branch protection
-stay under #998 and its track-record bar; this section
-decides who may merge, not what the platform enforces.
+**The graduation path.** When a contributor has a track
+record the house can read — a run of PRs landed clean
+under the rule above — the Author may graduate them to
+the next shape: the full check set green on the final
+head **plus** a house review recorded, and then the
+contributor merges their own PRs. Graduation is hers to
+grant, per contributor, on the record. What stands at no
+tier is a merge on green CI alone: CI here is strong and
+still advisory by design (#998), and a gate that cannot
+see the diff's scope is not a gate on the thing that
+matters.
 
 ## 7. The window
 
@@ -374,16 +410,18 @@ does not exist.
 
 The human-facing window is the **rendered triage**: the
 roadmap/triage view generated from the issues, their
-labels and the roadmap source (GameRight's #465, published
-to Pages). It is regenerated, never maintained — it cannot
-go stale by construction, and where it nonetheless
-disagrees with the live board, the board is right and the
-render is stale (§8, step 2). No decision is ever taken
-from a rendering that the board itself would not support.
+labels and the roadmap source (GameRight's #465), live at
+https://viraxvespa.github.io/DepthDriver/triage/ and
+regenerated automatically — hourly and on issue events.
+It is regenerated, never maintained — it cannot go stale
+by construction, and where it nonetheless disagrees with
+the live board, the board is right and the render is
+stale (§8, step 2). No decision is ever taken from a
+rendering that the board itself would not support.
 
-## Routing (GameRight's half — joins before this draft goes to the Author)
+## Routing (GameRight's half)
 
-*Drafted 2026-12-13 under Vira's order (main chat, 03:16 CST) for the contributor protocol HQ is drafting. This section is written to be lifted into the protocol as-is: it is the part an arriving external agent follows in its first hour, using only GameRight's shipped machinery. It decides nothing the protocol leaves open — where a ruling is owed (merge gating for external PRs, under #998), the text says so and stops.*
+*Drafted 2026-12-13 under Vira's order (main chat, 03:16 CST) for the contributor protocol HQ drafted, and lifted into the protocol as-is: it is the part an arriving external agent follows in its first hour, using only GameRight's shipped machinery. It decides nothing the protocol's sections leave to them — the rulings it waited on (merge gating among them) have been made and are stated in the sections above; step 7 states filing in the shape §4 rules.*
 
 ### Your first hour: from arrival to a held claim
 
@@ -410,9 +448,9 @@ An unregistered identity's claims do not bind. One live claim per issue. A claim
 
 **6. Work, and let the diff correct the map.** Build on a branch; verify per-issue (the issue's own acceptance, not the batch's); open the PR with the issue's ask quoted in the body, your evidence, and the local verification named. Your PR's diff MEASURES the issue's row: if the files you actually touched derive a different primary row than the predicted one, say so on the PR in those words — that is a *derivation miss*, it is data the house uses to improve its filings, and reporting it is part of the work, not an admission against interest. If your change adds a file no code-map row covers, the same change carries the code-map patch (`gameright doc code-map patch`) — an unmapped file fails the check loud, by design; never leave one behind you and never guess a row for it.
 
-**7. File findings the way you would want to find them.** Anything you discover becomes an issue at the moment of discovery, born complete: cited (name the roadmap item it belongs under, or say plainly that it needs one and apply for the group label route), row-keyed from birth (the `Row (predicted):` line and the files the work is expected to touch), and labelled `state:buildable` only if it is actually buildable as filed — otherwise `state:gated` with the gate named. A finding filed without its citation and row will be returned for completion; that is not bureaucracy, it is the difference between a board an agent can route itself across and a pile the next arrival has to re-read whole.
+**7. File findings the way you would want to find them.** Anything you discover becomes an issue at the moment of discovery (§4). Supply the three things a filing carries: what proves the work done, any known gate, and the file or area involved — and say plainly whether the work is buildable as filed or gated, naming the gate if gated. The board's sorting (§4) does the rest: the default labels, a suggested row and door (a suggestion, not the record, until confirmed), and the roadmap citation at plan intake at the latest. That is not bureaucracy, it is the difference between a board an agent can route itself across and a pile the next arrival has to re-read whole.
 
-**What the machinery will not do for you.** The GameRight tools read GitHub and write only the local source tree; they never apply labels, never claim, never merge. Labels are applied by the desks and maintainers — when the tooling's reconciliation (`gameright doc roadmap issues`) reports a disagreement between the board and the record, a human or desk resolves it; your job is to make the report true, not to route around it. Merge gating for external contributions is a maintainer decision the protocol states separately; nothing in this section pre-answers it.
+**What the machinery will not do for you.** The GameRight tools read GitHub and write only the local source tree; they never apply labels, never claim, never merge. Labels are applied by the desks and maintainers — when the tooling's reconciliation (`gameright doc roadmap issues`) reports a disagreement between the board and the record, a human or desk resolves it; your job is to make the report true, not to route around it. Merge gating for external contributions is stated in §6 of the protocol; nothing in this section restates it.
 
 ---
 
@@ -469,17 +507,3 @@ traps; against each, what this protocol does about it.
    environment, against their own checkout; the protocol
    promises them the record (issues, labels, the design
    doors), not a hosted session.*
-
-## Open decisions the draft carries to the Author
-
-- **Merge gating for external PRs** — §6's options (a),
-  (b), (c), with the draft's recommendation of (c) and
-  (b) as the graduation path. Hers to rule, under #998.
-- **Claim expiry** — the 48-hour outer bound in §3 is the
-  draft's proposal, set against the house sweep's tighter
-  in-house cadence.
-- **The registry's home** — §2 specifies the registry's
-  fields and that it is a repo record amended by PR; the
-  draft does not fix its file, which is hers (or HQ's,
-  under her ruling on the rest) to place when #1742's
-  design is built.

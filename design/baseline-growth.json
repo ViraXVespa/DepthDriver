@@ -547,7 +547,7 @@
   "baseline": "design/docs-baseline.json",
   "path": "design/README.md",
   "from": 7774,
-  "to": 8213,
+  "to": 8201,
   "reason": "the contributor protocol registration row joins the design index",
   "issue": "#1773"
  },
@@ -555,7 +555,7 @@
   "baseline": "design/docs-baseline.json",
   "path": "design/contributor-protocol.md",
   "from": null,
-  "to": 27731,
+  "to": 28639,
   "reason": "the contributor protocol enters the design docs as a new baselined document",
   "issue": "#1773"
  }
