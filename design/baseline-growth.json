@@ -102,5 +102,45 @@
     "to": 21162,
     "reason": "the style gate's not-proven list gains the entry naming the measures a result could not take",
     "issue": "#1718"
+  },
+  {
+    "baseline": "design/file-cap-baseline.json",
+    "path": "tools/release_check.py",
+    "from": 18351,
+    "to": 23516,
+    "reason": "the #1743 project-names leg: the hashed name list's loader, the public-copy scope, the confession allowlist (loader, per-line classification, stale-entry sweep) and its docstring",
+    "issue": "#1743"
+  },
+  {
+    "baseline": "design/docs-baseline.json",
+    "path": "docs/SIZES.md",
+    "from": 8388,
+    "to": 8478,
+    "reason": "the name scrub adds its inline allowance marker beside a decision-record attribution kept by the release check",
+    "issue": "#1743"
+  },
+  {
+    "baseline": "design/docs-baseline.json",
+    "path": "docs/decisions.md",
+    "from": 13616,
+    "to": 13706,
+    "reason": "the name scrub adds its inline allowance marker beside a decision-record attribution kept by the release check",
+    "issue": "#1743"
+  },
+  {
+    "baseline": "design/docs-baseline.json",
+    "path": "docs/design/design-questions.md",
+    "from": 18558,
+    "to": 18648,
+    "reason": "the name scrub adds its inline allowance marker beside a decision-record attribution kept by the release check",
+    "issue": "#1743"
+  },
+  {
+    "baseline": "design/file-cap-baseline.json",
+    "path": "depthdriver/imaging/colourgate.py",
+    "from": 18696,
+    "to": 19671,
+    "reason": "the presence floor's derivation and its absolute pixel leg land in the colour gate (issue #1717)",
+    "issue": "#1717"
   }
 ]
