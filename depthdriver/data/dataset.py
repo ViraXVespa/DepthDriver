@@ -8,6 +8,16 @@ in review never enters it, and neither does one still waiting for a verdict.
 Training itself is external (an outside trainer reads the folder); this
 module only prepares the dataset.
 
+The builder has a second source (issue #1013): a subject's **ref pool** —
+the curated, identity-locked picture set the pool verbs keep. With
+`source="refs"` the dataset holds the pool's current pictures, placed or
+loose, each picture's pool provenance (its family and slot, where it
+came from) carried into the manifest; superseded pictures and videos
+are left out with their reasons named, the way rejected and pending
+pictures are left out of the approved-pictures source. Either source
+can be scoped to one subject, and a scoped build's captions open with a
+trigger word made from the subject's own name.
+
 Each picture is rendered as a matte square at a native resolution bucket
 (never upscaled), with a caption file beside it derived from the subject's
 own record (trigger word, name, type, view, tags, description words) and an
@@ -29,6 +39,7 @@ from PIL import Image
 
 from depthdriver.config.schema import validate as validate_schema
 from depthdriver.core.store import Store, _write, slug
+from depthdriver.data.refs import is_current, is_video
 
 DATASET_SCHEMA = "dd.dataset/1"
 
@@ -152,12 +163,35 @@ def default_trigger(store: Store) -> str:
     return clean_trigger(f"{slug(store.game.name)}_style") or "game_style"
 
 
+def default_subject_trigger(doc: dict) -> str:
+    """A scoped build's own trigger: the subject's name as a token — the
+    word the trained LoRA answers to is the subject itself."""
+    return clean_trigger(doc["id"]) or "subject"
+
+
 # ---- collection: what goes in, what is left out --------------------------------
 
-def collect(store: Store, trigger: str | None) -> dict:
+def _dataset_name(doc: dict, path: str, used_names: set[str]) -> str:
+    """One entry's output name: the subject's id and the picture's own
+    stem, numbered when a name is already taken — the one naming rule
+    both sources build by, so a file's name says whose it was."""
+    stem = re.sub(r"[^a-z0-9]+", "-", Path(path).stem.lower()).strip("-") or "picture"
+    name = f"{doc['id']}-{stem}"
+    n = 2
+    while name in used_names:
+        name = f"{doc['id']}-{stem}-{n}"
+        n += 1
+    used_names.add(name)
+    return name
+
+
+def collect(store: Store, trigger: str | None,
+            subject: tuple[str, str] | None = None) -> dict:
     """Walk every subject and divide its pictures into the dataset and the
     left-out, each left-out picture with its plain-words reason. Approved
-    pictures only: that discipline is the point of the export."""
+    pictures only: that discipline is the point of the export. Scoped to
+    one subject when `subject` (a type/id pair) names one: the other
+    subjects are not walked at all."""
     root = store.game.root
     entries: list[dict] = []
     excluded: list[dict] = []
@@ -165,6 +199,8 @@ def collect(store: Store, trigger: str | None) -> dict:
     seen_files: dict[Path, str] = {}
     used_names: set[str] = set()
     for entry in sorted(store.list_subjects(), key=lambda r: r["id"]):
+        if subject is not None and entry["id"] != subject[1]:
+            continue
         doc = store.load(entry["id"])
         rows = picture_rows(doc)
         if not rows:
@@ -202,17 +238,88 @@ def collect(store: Store, trigger: str | None) -> dict:
             if key in seen_files:
                 excluded.append({**base, "reason": f"the same picture as {seen_files[key]}, already in the dataset"})
                 continue
-            stem = re.sub(r"[^a-z0-9]+", "-", Path(row["path"]).stem.lower()).strip("-") or "picture"
-            name = f"{doc['id']}-{stem}"
-            n = 2
-            while name in used_names:
-                name = f"{doc['id']}-{stem}-{n}"
-                n += 1
-            used_names.add(name)
+            name = _dataset_name(doc, row["path"], used_names)
             seen_files[key] = row["path"]
             entries.append({**base, "file": f"{name}.png", "caption_file": f"{name}.txt",
                             "mask": f"masks/{name}.png", "source": src,
                             "caption": caption_for(store, doc, row["view"], trigger)})
+    return {"entries": entries, "excluded": excluded, "quiet": quiet}
+
+
+# ---- collection: the ref-pool source (issue #1013) ------------------------------
+
+def _pool_file(store: Store, entry_path: str) -> Path:
+    """A pool entry's file: pool paths are named from the content folder
+    (the subjects folder's parent), the base the refs module resolves
+    entry paths against."""
+    return store.lay.subjects.parent / entry_path
+
+
+def _ref_view(entry: dict) -> str | None:
+    """The view a pool entry depicts, from its identity placement: the
+    identity family's slots are views (front / side / back /
+    three-quarter). Any other placement, and the loose pool, name none."""
+    if entry.get("family") == "identity" and entry.get("slot"):
+        return str(entry["slot"])
+    return None
+
+
+def collect_refs(store: Store, trigger: str | None,
+                 subject: tuple[str, str] | None = None) -> dict:
+    """Walk subjects' ref pools and divide their pictures into the dataset
+    and the left-out, each left-out picture with its plain-words reason.
+
+    The pool is the curated set — a subject's identity-locked references,
+    filed there on purpose — so every current picture goes in, placed or
+    loose. What is left out is what the pool itself has moved past
+    (superseded pictures: kept as history, never fed), what is not a
+    single picture (videos — a run is fed their derived frames, not the
+    dataset), and what is not there (a named file that is missing).
+    Scoped to one subject when `subject` (a type/id pair) names one.
+    """
+    entries: list[dict] = []
+    excluded: list[dict] = []
+    quiet: list[str] = []          # subjects with no pool at all
+    seen_files: dict[Path, str] = {}
+    used_names: set[str] = set()
+    for entry in sorted(store.list_subjects(), key=lambda r: r["id"]):
+        if subject is not None and entry["id"] != subject[1]:
+            continue
+        doc = store.load(entry["id"])
+        pool = (doc.get("refs") or {}).get("pool") or []
+        if not pool:
+            quiet.append(doc["id"])
+            continue
+        for ref in pool:
+            base = {"subject": doc["id"], "type": doc["type"], "name": doc["name"],
+                    "path": str(ref.get("path") or "")}
+            if not is_current(ref):
+                excluded.append({**base, "reason": "superseded — the design has moved past it"})
+                continue
+            if is_video(ref):
+                excluded.append({**base, "reason": "a video, not a single picture"})
+                continue
+            if Path(base["path"]).suffix.lower() not in PICTURE_EXTS:
+                excluded.append({**base, "reason": "not a picture file"})
+                continue
+            src = _pool_file(store, base["path"])
+            if not src.is_file():
+                excluded.append({**base, "reason": "in the pool, but the picture file is missing"})
+                continue
+            key = src.resolve()
+            if key in seen_files:
+                excluded.append({**base, "reason": f"the same picture as {seen_files[key]}, already in the dataset"})
+                continue
+            name = _dataset_name(doc, base["path"], used_names)
+            seen_files[key] = base["path"]
+            kept = {**base, "file": f"{name}.png", "caption_file": f"{name}.txt",
+                    "mask": f"masks/{name}.png", "source": src,
+                    "caption": caption_for(store, doc, _ref_view(ref), trigger)}
+            for key_out, key_in in (("family", "family"), ("slot", "slot"),
+                                    ("ref_source", "source"), ("from", "from")):
+                if ref.get(key_in):
+                    kept[key_out] = ref[key_in]
+            entries.append(kept)
     return {"entries": entries, "excluded": excluded, "quiet": quiet}
 
 
@@ -248,8 +355,10 @@ def render_square(src: Path, resolution: int) -> tuple[Image.Image, Image.Image,
 # ---- the manifest -----------------------------------------------------------------
 
 def _manifest_md(doc: dict) -> str:
+    origin = (f"from {doc['game']}'s subjects' ref pools" if doc.get("source") == "refs"
+              else f"from {doc['game']}'s approved pictures")
     lines = [f"# LoRA training dataset: {doc['dataset']}", "",
-             f"Generated by `dd data export-dataset` from {doc['game']}'s approved pictures. "
+             f"Generated by `dd data export-dataset` {origin}. "
              "Do not edit it by hand; regenerate it.", ""]
     if doc["trigger"]:
         lines.append(f"Trigger word: `{doc['trigger']}` — it begins every caption, so the "
@@ -265,12 +374,18 @@ def _manifest_md(doc: dict) -> str:
     lines.append(f"## What went in ({len(doc['entries'])} picture(s))")
     lines.append("")
     if not doc["entries"]:
-        lines += ["Nothing — no subject has an approved picture yet.", ""]
+        nothing = ("Nothing — no subject has a ref picture yet."
+                   if doc.get("source") == "refs"
+                   else "Nothing — no subject has an approved picture yet.")
+        lines += [nothing, ""]
     for subject, rows in by_subject.items():
         first = rows[0]
         lines.append(f"### {first['name']} ({first['type']}/{subject})")
         for e in rows:
-            lines.append(f"- `{e['file']}` — from {e['path']} — caption: {e['caption']}")
+            line = f"- `{e['file']}` — from {e['path']}"
+            if e.get("family"):
+                line += f" ({e['family']}/{e['slot']})"
+            lines.append(line + f" — caption: {e['caption']}")
         lines.append("")
     lines.append(f"## What was left out ({len(doc['excluded'])} picture(s) and file(s))")
     lines.append("")
@@ -318,9 +433,13 @@ def _stale_file(folder: Path, key: str, raw: object) -> Path:
     return folder / name
 
 
+SOURCES = ("pictures", "refs")
+
+
 def write_dataset(store: Store, out: Path | None = None, *, name: str | None = None,
                   resolution: int = 1024, trigger: str | None = None,
-                  no_trigger: bool = False) -> tuple[Path, dict]:
+                  no_trigger: bool = False, source: str = "pictures",
+                  subject: tuple[str, str] | None = None) -> tuple[Path, dict]:
     """Build the dataset and write it; returns the folder and the manifest.
 
     The folder is DepthDriver's own (under the game's content folder, or the
@@ -328,17 +447,38 @@ def write_dataset(store: Store, out: Path | None = None, *, name: str | None = N
     game contract and holds nothing else. Re-running replaces the previous
     dataset's files (the ones its manifest lists) and leaves anything else
     in the folder alone.
+
+    `source` says where the pictures come from: the game's approved
+    generated pictures (the default), or the subjects' ref pools
+    (`"refs"`, issue #1013). `subject` (a type/id pair) scopes the build
+    to one subject; a scoped build's captions open with a trigger made
+    from the subject's own name unless one is given or refused.
     """
     if resolution not in RESOLUTIONS:
         raise ValueError(f"resolution is one of {', '.join(str(r) for r in RESOLUTIONS)}")
-    trig = None if no_trigger else (clean_trigger(trigger) if trigger is not None else default_trigger(store))
+    if source not in SOURCES:
+        raise ValueError(f"the dataset's source is one of {', '.join(SOURCES)}")
+    subject_doc = None
+    if subject is not None:
+        subject_doc = store.load(subject[1])
+        if subject_doc["type"] != subject[0]:
+            raise ValueError(f"{subject[1]} is a {subject_doc['type']}, not a {subject[0]}")
+    if no_trigger:
+        trig = None
+    elif trigger is not None:
+        trig = clean_trigger(trigger)
+    elif subject_doc is not None:
+        trig = default_subject_trigger(subject_doc)
+    else:
+        trig = default_trigger(store)
     ds_name = slug(name) if name else (trig or "dataset")
     folder = (out or dataset_dir(store, ds_name)).resolve()
     export_dir = store.game.export_dir.resolve()
     if folder == export_dir or export_dir in folder.parents:
         raise ValueError("the dataset cannot go in the export folder — that tree is the game's "
                          "contract and holds nothing else. Pick another folder.")
-    plan = collect(store, trig)
+    plan = (collect_refs(store, trig, subject) if source == "refs"
+            else collect(store, trig, subject))
     entries: list[dict] = []
     excluded = list(plan["excluded"])
     for e in plan["entries"]:
@@ -354,10 +494,13 @@ def write_dataset(store: Store, out: Path | None = None, *, name: str | None = N
     excluded.sort(key=lambda r: (r["subject"], r["path"]))
     doc = {"schema": DATASET_SCHEMA,
            "generated": "Generated by dd data export-dataset — do not edit.",
-           "dataset": ds_name, "game": store.game.name, "trigger": trig,
+           "dataset": ds_name, "game": store.game.name, "source": source,
+           "trigger": trig,
            "resolution": resolution, "matte": "#%02x%02x%02x" % MATTE,
            "entries": [{k: e[k] for k in ("file", "caption_file", "mask", "subject", "type",
-                                          "name", "path", "caption", "bucket", "width", "height")}
+                                          "name", "path", "caption", "bucket", "width",
+                                          "height", "family", "slot", "ref_source", "from")
+                        if k in e}
                        for e in entries],
            "excluded": [{k: e[k] for k in ("subject", "type", "name", "path", "reason")} for e in excluded],
            "quiet": plan["quiet"]}

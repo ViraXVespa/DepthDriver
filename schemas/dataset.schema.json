@@ -17,7 +17,13 @@
           "caption_file": {
             "type": "string"
           },
+          "family": {
+            "type": "string"
+          },
           "file": {
+            "type": "string"
+          },
+          "from": {
             "type": "string"
           },
           "height": {
@@ -30,6 +36,12 @@
             "type": "string"
           },
           "path": {
+            "type": "string"
+          },
+          "ref_source": {
+            "type": "string"
+          },
+          "slot": {
             "type": "string"
           },
           "subject": {
@@ -109,6 +121,9 @@
     },
     "schema": {
       "const": "dd.dataset/1"
+    },
+    "source": {
+      "type": "string"
     },
     "trigger": {
       "type": [
