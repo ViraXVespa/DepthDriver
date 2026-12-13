@@ -65,7 +65,7 @@
   },
   {
     "path": "depthdriver/core/flow.py",
-    "bytes": 12785
+    "bytes": 13763
   },
   {
     "path": "depthdriver/core/notproven.py",
@@ -81,11 +81,11 @@
   },
   {
     "path": "depthdriver/data/__init__.py",
-    "bytes": 161274
+    "bytes": 161403
   },
   {
     "path": "depthdriver/data/cli.py",
-    "bytes": 94593
+    "bytes": 98228
   },
   {
     "path": "depthdriver/data/dataset.py",
@@ -125,7 +125,7 @@
   },
   {
     "path": "depthdriver/drivers/proportion.py",
-    "bytes": 50831
+    "bytes": 52498
   },
   {
     "path": "depthdriver/drivers/ref_fill.py",
@@ -269,7 +269,7 @@
   },
   {
     "path": "depthdriver/mcp/server.py",
-    "bytes": 161237
+    "bytes": 165027
   },
   {
     "path": "depthdriver/mesh/corroborate.py",
@@ -410,7 +410,7 @@
   },
   {
     "path": "depthdriver/studio/steps.py",
-    "bytes": 21049
+    "bytes": 21244
   },
   {
     "path": "depthdriver/studio/stills.py",
