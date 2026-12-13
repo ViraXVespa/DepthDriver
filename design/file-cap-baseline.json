@@ -277,7 +277,7 @@
   },
   {
     "path": "depthdriver/mcp/server.py",
-    "bytes": 172438
+    "bytes": 173807
   },
   {
     "path": "depthdriver/mesh/corroborate.py",
@@ -374,7 +374,7 @@
   },
   {
     "path": "depthdriver/smoke/watch.py",
-    "bytes": 53281
+    "bytes": 54437
   },
   {
     "path": "depthdriver/smoke/why.py",
