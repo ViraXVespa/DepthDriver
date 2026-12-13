@@ -177,7 +177,10 @@ required form fields — and with the two matching labels on:
    named in the body: the ruling it waits on, the landing it
    waits on, the hardware it waits on. A name, not a category.
    The `state:gated` label without the gate named in the body
-   is not a gated issue; it is an unexamined one.
+   is not a gated issue; it is an unexamined one. The gate's
+   record is three names, not one: the gate, the expiry
+   condition that ends the wait, and the watcher who reads
+   for it (the deferral record, below).
 4. **Owner desk** — one of the nine above; `pool` when the work
    is buildable and deliberately unowned.
 5. **Roadmap citation** — exactly one of the spine's three
@@ -192,6 +195,38 @@ required form fields — and with the two matching labels on:
 6. **Evidence standard** — what proves the work done: the check,
    the measurement, the read, stated so a reviewer can hold the
    work to it.
+
+## The deferral record
+
+A gate is a deferral, and a deferral is only recorded with
+three names in its own record: the gate, its expiry
+condition, and its watcher. The gate is what the work waits
+on (birth field 3). The expiry condition is what ends the
+wait — a date, an event, or the word of the person who
+parked it. The watcher is who reads for that condition: a
+desk, an owner, a standing check. A deferral missing any of
+the three is not recorded at all: it is filed as a finding
+against itself, and the finding stands as its record until
+the three names stand.
+
+The rule is dated 2026-12-13 and ordered by Vira, out of the
+deferral sweep HQ ran that day. The sweep's findings were
+mechanism gaps — deferrals whose expiry nobody could have
+seen expire. The type specimen is #305: its ground was the
+video work, the entry window closed on 2026-12-11, and the
+deferral stood two more days because its record carried the
+ruling but no expiry date and no owner; it surfaced only
+because Vira asked. The second specimen had no record to
+read at all: the parked history scrub lived only in chat
+memory until the sweep gave it a home as #1940, which stands
+as the rule's first conforming record — gate, expiry
+condition (the Author naming the moment) and watcher (HQ)
+all named on it.
+
+The rule binds deferrals recorded from its date. The
+templates carry the expiry and watcher fields beside the
+gate, so a gated issue is born with the three names or is
+not born gated.
 
 ## The claim convention
 
