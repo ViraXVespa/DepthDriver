@@ -72,6 +72,9 @@ doors:
   code-map:
     file: design/code-map.md
     read_when: "which system owns which files: the checked inventory of the depthdriver package and the repo tools"
+  contributor-protocol:
+    file: design/contributor-protocol.md
+    read_when: "contributing to this repo as an agent: identity and the registry, claims and the claimable scope, filing, verification, and how external work is gated"
   cutout-rig:
     file: design/cutout-rig.md
     read_when: "turning one finished character picture into a 2D cutout rig"
