@@ -193,6 +193,30 @@
   },
   {
     "baseline": "design/file-cap-baseline.json",
+    "path": "depthdriver/imaging/facereg.py",
+    "from": 26498,
+    "to": 29463,
+    "reason": "the #1704 copy-gate search: _copy_search and the COPY_SEARCH constant, copy_box on the comparison record, and the module docstring's account of the search",
+    "issue": "#1704"
+  },
+  {
+    "baseline": "design/file-cap-baseline.json",
+    "path": "depthdriver/imaging/keyreg.py",
+    "from": 65862,
+    "to": 66489,
+    "reason": "two gate-2a fixes in one batch PR: the #1721 record fix (the readings-kind parameter on _unmeasured_entry, the basis branch recording its bases entry under its own name) and the #1707 pinch window (both band edges taken from the shoulder rows, with its comment)",
+    "issue": "#1721"
+  },
+  {
+    "baseline": "design/file-cap-baseline.json",
+    "path": "depthdriver/imaging/figurekey.py",
+    "from": 54298,
+    "to": 54789,
+    "reason": "the #1708 tabletop restore: the strictly-above-the-surface bound, its comment, and the docstring and reason text corrected to the shape the code now keeps",
+    "issue": "#1708"
+  },
+  {
+    "baseline": "design/file-cap-baseline.json",
     "path": "depthdriver/smoke/watch.py",
     "from": 53281,
     "to": 55855,
@@ -216,11 +240,139 @@
     "issue": "#1727"
   },
   {
+    "baseline": "design/docs-baseline.json",
+    "path": "README.md",
+    "from": 27432,
+    "to": 27433,
+    "reason": "the Session 6 plan filing renders its twelve roadmap items into the README progress block",
+    "issue": "#714"
+  },
+  {
+    "baseline": "design/docs-baseline.json",
+    "path": "ROADMAP.md",
+    "from": 38445,
+    "to": 44599,
+    "reason": "the Session 6 plan filing adds twelve roadmap items (session-6-*, M17) to the rendered roadmap",
+    "issue": "#714"
+  },
+  {
+    "baseline": "design/file-cap-baseline.json",
+    "path": "depthdriver/comfy/client.py",
+    "from": 20376,
+    "to": 21897,
+    "reason": "the client states the server build a run ran against: server_version reads the ComfyUI version from /system_stats and node_packs names the packs behind the node classes from /object_info (issue #1754)",
+    "issue": "#1754"
+  },
+  {
+    "baseline": "design/file-cap-baseline.json",
+    "path": "depthdriver/smoke/judgeid.py",
+    "from": 33315,
+    "to": 33800,
+    "reason": "_stable learns to render a set from its elements' stable texts, sorted — a set's repr is hash-ordered per process, and the driver closure (issue #1754) was the first to record one",
+    "issue": "#1754"
+  },
+  {
+    "baseline": "design/file-cap-baseline.json",
+    "path": "depthdriver/smoke/runner.py",
+    "from": 67782,
+    "to": 68310,
+    "reason": "run_cases reads the server build once and records it on every entry beside the machine (issue #1754)",
+    "issue": "#1754"
+  },
+  {
+    "baseline": "design/file-cap-baseline.json",
+    "path": "depthdriver/smoke/why.py",
+    "from": 13027,
+    "to": 14460,
+    "reason": "--why names the driver part and reads the recorded server build beside the run (issue #1754)",
+    "issue": "#1754"
+  },
+  {
+    "baseline": "design/docs-baseline.json",
+    "path": "design/code-map.md",
+    "from": 12068,
+    "to": 12083,
+    "reason": "the Smoke row names the new smoke/driverid.py module (issue #1754)",
+    "issue": "#1754"
+  },
+  {
     "baseline": "design/file-cap-baseline.json",
     "path": "depthdriver/imaging/posevar.py",
     "from": 24601,
     "to": 26741,
     "reason": "the held-handle read lands in the module: the touch is read against the silhouette's main component at head reach, the held mask is exactly the held pieces, and the different-canvas branch carries the residual gate's unmeasured note into the result",
     "issue": "#1715"
+  },
+  {
+    "baseline": "design/file-cap-baseline.json",
+    "path": "depthdriver/drivers/keyset.py",
+    "from": 64340,
+    "to": 69133,
+    "reason": "two gate-2a fixes in one batch PR: the #1703 off-canvas read-back (the named failed attempt, the undrawn refusal composing the attempts' causes, the docstring's statement of the rule) and the #1722 basis consultation in _deviations (the basis block, the _unmeasured_words basis branch, _master_row's basis passthrough)",
+    "issue": "#1703"
+  },
+  {
+    "baseline": "design/docs-baseline.json",
+    "path": "design/code-map.md",
+    "from": 12032,
+    "to": 12068,
+    "reason": "the code-map studio row names the smoke module split from backend.py",
+    "issue": "#680"
+  },
+  {
+    "baseline": "design/file-cap-baseline.json",
+    "path": "depthdriver/studio/smoke.py",
+    "from": null,
+    "to": 31055,
+    "reason": "the smoke family split from backend.py into its own studio module",
+    "issue": "#680"
+  },
+  {
+    "baseline": "design/file-cap-baseline.json",
+    "path": "depthdriver/smoke/runner.py",
+    "from": 68310,
+    "to": 77611,
+    "reason": "the setup-failure reading lands in the runner: the object_info preflight over each workflow case's saved graph, the plain-words reasons for an unseen model and a missing node class, and the exception classification that records setup failures blocked (a lost server stopping the sweep) instead of failed",
+    "issue": "#1753"
+  },
+  {
+    "baseline": "design/docs-baseline.json",
+    "path": "design/code-map.md",
+    "from": 12083,
+    "to": 12107,
+    "reason": "the repo-tooling row names the triage dashboard builder",
+    "issue": "#1876"
+  },
+  {
+    "baseline": "design/docs-baseline.json",
+    "path": "ROADMAP.md",
+    "from": 44599,
+    "to": 45119,
+    "reason": "the roadmap render adds the triage-dashboard item (M15) and refreshes derived states from the live board",
+    "issue": "#1876"
+  },
+  {
+    "baseline": "design/docs-baseline.json",
+    "path": "README.md",
+    "from": 27433,
+    "to": 27440,
+    "reason": "the README progress block re-renders with the triage-dashboard item counted",
+    "issue": "#1876"
+  },
+  {
+    "baseline": "design/file-cap-baseline.json",
+    "path": "tools/build_triage_page.py",
+    "from": null,
+    "to": 15578,
+    "reason": "the triage dashboard builder lands over the general file cap and is baselined at its landing size",
+    "issue": "#1876"
+  },
+  {
+    "baseline": "design/docs-baseline.json",
+    "path": "docs/SMOKE.md",
+    "from": 50864,
+    "to": 51972,
+    "reason": "the ledger section names the fingerprint's driver part and the entry's server record, as landed by #1754",
+    "issue": "#1885"
   }
 ]

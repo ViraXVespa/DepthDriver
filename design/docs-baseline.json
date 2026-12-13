@@ -5,11 +5,11 @@
   },
   {
     "path": "README.md",
-    "bytes": 27432
+    "bytes": 27440
   },
   {
     "path": "ROADMAP.md",
-    "bytes": 38445
+    "bytes": 45119
   },
   {
     "path": "design/README.md",
@@ -21,7 +21,7 @@
   },
   {
     "path": "design/code-map.md",
-    "bytes": 12032
+    "bytes": 12107
   },
   {
     "path": "design/dialogue-choices.md",
@@ -85,7 +85,7 @@
   },
   {
     "path": "docs/SMOKE.md",
-    "bytes": 50864
+    "bytes": 51972
   },
   {
     "path": "docs/TOOLS.md",

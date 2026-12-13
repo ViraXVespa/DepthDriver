@@ -1000,6 +1000,166 @@ items:
     want: >-
       Issue #765. With every surface landed and walked, the old hand-rolled
       web/ tree is deleted; the shell serves the SPA alone.
+  - id: session-6-walk
+    title: "Session 6 plan Item 1: the walk — whole-Studio conformance, the time split, the glance questions"
+    milestone: M17
+    issue: 1823
+    status: in-progress
+    group: session-6-plan
+    want: >-
+      Issue #1823, Item 1 of the Session 6 plan (the DD UI Covening's
+      unified plan for the SPA work). The whole Studio walked end to
+      end in the Author's loop, live-shaped, ahead of every conformance
+      claim: surface-by-surface conformance by the initial-set test,
+      her loop's time split (making against judging — the measurement
+      that can re-key Item 7's stated prior), and the session's open
+      glance questions — also cites #890, #1050 and #1623.
+  - id: session-6-smoke-case-faces
+    title: "Session 6 plan Item 2: Smoke's case faces re-scoped"
+    milestone: M17
+    issue: 1824
+    status: in-progress
+    group: session-6-plan
+    want: >-
+      Issue #1824, Item 2 of the Session 6 plan (the judging surfaces,
+      I). The card face carries the picture, the verdict, and one line
+      of claim; the full proves-essay moves into the case's detail, on
+      demand — also cites #890 and #1066.
+  - id: session-6-verify-rescoped
+    title: "Session 6 plan Item 3: Verify re-scoped — the queue is the door"
+    milestone: M17
+    issue: 1825
+    status: in-progress
+    group: session-6-plan
+    want: >-
+      Issue #1825, Item 3 of the Session 6 plan (the judging surfaces,
+      II). The queue is the door; the ledger and the archive nest under
+      it as depths; the judging machinery demotes to the flyout class.
+      No doctrine fix ships to one front alone — also cites #762 and
+      #1332.
+  - id: session-6-subject-lobby
+    title: "Session 6 plan Item 4: the Subject record and its lobby re-scoped"
+    milestone: M17
+    issue: 1826
+    group: session-6-plan
+    want: >-
+      Issue #1826, Item 4 of the Session 6 plan (the making loop's
+      door). The lobby's framing demotes so the first step row is the
+      surface's initial set; the record's depth charges per visit are
+      cut by the same law, the bench untouched — also cites #761.
+  - id: session-6-count-beneath-glance
+    title: "Session 6 plan Item 5: the count beneath the glance (verdict integrity)"
+    milestone: M17
+    issue: 1332
+    status: in-progress
+    group: session-6-plan
+    want: >-
+      Issue #1332, Item 5 of the Session 6 plan. (a) The "mesh" gate
+      hard-coded ok: True is made honest or removed from the verdict
+      path — satisfied on #1332's own record (PR #1440 computed the
+      gate; the issue closed COMPLETED). (b) The Smoke grade
+      distribution (37 SOUND / 44 WEAK / 9 MISMATCH / 6 HOLLOW /
+      4 UNSTATED, on #890's grading) is worked as a plan item: the
+      counts the header reports are made worthy of the glance —
+      also cites #890.
+  - id: session-6-coupling-family
+    title: "Session 6 plan Item 6: the coupling family closes"
+    milestone: M17
+    issue: 940
+    status: in-progress
+    group: session-6-plan
+    want: >-
+      Issue #940, Item 6 of the Session 6 plan (the two-front
+      settlement's mechanism). The coupling family closes BEFORE the
+      migration's landings are counted complete, because the
+      retirement act (Item 12) is gated on it and every cross-front
+      fix in Items 2–4 routes through it. No third front is opened;
+      no placeholder is an acceptable landing state — also cites
+      #937, #942 and #1517.
+  - id: session-6-migration-sequence
+    title: "Session 6 plan Item 7: the migration sequence re-derived under the stated prior"
+    milestone: M17
+    issue: 714
+    status: in-progress
+    group: session-6-plan
+    want: >-
+      Issue #714, Item 7 of the Session 6 plan. The steps are
+      re-derived from her loop under the stated prior: Subject →
+      Picture/Verify → steps (#761 → #762 → the steps family), each
+      landing verified against its legacy twin, each verification
+      filed as that door's receipt. The prior carries its re-read
+      condition: the walk's time-split measurement (Item 1) can
+      re-key this order, in the open; judging-first stands as the
+      second stated prior — also cites #759, #760, #761, #762, #763,
+      #764 and #765.
+  - id: session-6-edition-stamp
+    title: "Session 6 plan Item 8: the edition stamp surfaced (interim; never repair)"
+    milestone: M17
+    issue: 1827
+    status: in-progress
+    group: session-6-plan
+    want: >-
+      Issue #1827, Item 8 of the Session 6 plan. The running build's
+      identity surfaces in the provenance furniture every surface
+      already carries: edition AND divergence, in words she can say
+      back beside the hash, legible at a glance's distance. Interim —
+      its expiry is Item 12's retirement act; never counted as repair,
+      never as closing the coupling family (Item 6) — also cites #1672.
+  - id: session-6-placeholder-routes
+    title: "Session 6 plan Item 9: placeholder routes killed"
+    milestone: M17
+    issue: 1828
+    status: in-progress
+    group: session-6-plan
+    want: >-
+      Issue #1828, Item 9 of the Session 6 plan. NotBuilt and every
+      route whose only function is to say it has no function are
+      landed or removed; no route in the finished SPA apologizes for
+      its own absence — also cites #759, #760, #761, #762, #763, #764
+      and #765.
+  - id: session-6-defaults-audit
+    title: "Session 6 plan Item 10: the defaults audit (the defaults law as a standing gate)"
+    milestone: M17
+    issue: 1830
+    group: session-6-plan
+    want: >-
+      Issue #1830, Item 10 of the Session 6 plan. The SPA's remaining
+      surfaces are audited at their defaults — before any review
+      circuit pays attention to them — by the initial-set test: each
+      surface's initial set read against the doctrine at the settings
+      she will actually meet it at. The plan's citation for this item
+      is the Receptionists' finding via the Structuralists' supplement
+      (the Session 6 packet, SUPPLEMENT S1); the issue keys it.
+  - id: session-6-header-residue
+    title: "Session 6 plan Item 11: the header residue — Filters and Settings, priced, in interrogative form"
+    milestone: M17
+    issue: 1831
+    status: in-progress
+    group: session-6-plan
+    want: >-
+      Issue #1831, Item 11 of the Session 6 plan. Filters and
+      Settings, still word-buttons at 59/71px, are put to the Author
+      on the walk (Item 1) with both treatments priced: icon
+      conversion in #1623's idiom, or the words kept as the controls'
+      honest names. Her word executes or closes the item; nothing
+      converts in advance of it. Five seats' dissent for the executed
+      form is printed on the plan's face and in the issue — also
+      cites #1623 and #1066.
+  - id: session-6-retirement-act
+    title: "Session 6 plan Item 12: the retirement act (gated on Items 6 and 7)"
+    milestone: M17
+    issue: 1832
+    group: session-6-plan
+    want: >-
+      Issue #1832, Item 12 of the Session 6 plan (the settlement's
+      last step, gated). When every door has landed (Item 7), the
+      coupling family is closed (Item 6), every door's verification
+      receipt is on file, and the whole-tree walk on the landed SPA
+      stands as a receipt beside the per-door ones, the legacy tree
+      is retired in one act: its diff names each door and the
+      verification it landed under and contains exactly the receipted
+      doors; 404s verified after the act. With the act, Item 8's
+      interim expires — also cites #765, #937, #940 and #942.
   - id: agent-subject-creation
     title: Agent-facing subject creation (MCP + dd data)
     milestone: M18
@@ -1358,3 +1518,16 @@ items:
     title: "e2e-starter fails on main: steps editor 'More' click never stabilises"
     issue: 788
     status: done
+  - id: triage-dashboard
+    title: Publish the rendered triage dashboard
+    milestone: M15
+    issue: 1876
+    status: planned
+    group: gameright-adoption
+    want: >-
+      The board's derived state — rows, states, gates, markers, claims —
+      published as one generated page on the project's Pages site, rendered by
+      the roadmap machinery's own triage derivation and regenerated on the
+      board's cadence, so a person or an arriving contributor opens one page
+      and sees the board's true state; issues and labels stay the source of
+      truth and the page names its provenance, including any degraded read.
