@@ -171,6 +171,24 @@ class ReportArithmetic(unittest.TestCase):
         self.assertEqual(only["attempts"], 1)
         self.assertEqual(genacct.report(recs, route="route-y")["passed"], 1)
 
+    def test_a_bad_date_is_refused_in_plain_words(self):
+        """Issue #1758: a mistyped --since showed a traceback from
+        _when; the report now refuses it as a ValueError the CLI and
+        the MCP handler can both surface as words."""
+        with self.assertRaisesRegex(ValueError, "not a date I can read"):
+            genacct.report([], since="2026-13-01")
+        with self.assertRaisesRegex(ValueError, "not a date I can read"):
+            genacct.report([], until="yesterday")
+
+    def test_a_reversed_window_is_refused_not_reported_empty(self):
+        """Issue #1758: since after until printed an empty report, as
+        if the window simply held nothing. It is a mistake, refused;
+        a same-day window is not reversed and still reads."""
+        with self.assertRaisesRegex(ValueError, "runs backwards"):
+            genacct.report([], since="2026-12-01", until="2026-11-01")
+        rep = genacct.report([], since="2026-12-01", until="2026-12-01")
+        self.assertEqual(rep["attempts"], 0)
+
     def test_the_window_filters_by_time(self):
         recs = [genacct.attempt_record("r", "a", 1, [_passed("markers")],
                                        at="2026-12-01T10:00:00-06:00"),
