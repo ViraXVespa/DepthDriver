@@ -981,18 +981,24 @@ def _run_op_case(case, game, out_root: Path) -> tuple[dict, list[Path]]:
     return verdict, kept
 
 
-def _run_command_case(case, game, out_root: Path) -> tuple[dict, list[Path]]:
-    """One command case: export-dataset, in-process, on the scratch game.
-    The case plants one approved picture and one rejected picture, writes
-    the dataset, and the manifest is judged for its accounting. No model
-    and no ComfyUI job — the same footing as an op case. The store is
-    closed before returning: it is SQLite, and the next scratch game
-    cannot delete the file on Windows while this process holds it."""
+def _run_command_case(case, base: Path, out_root: Path) -> tuple[dict, list[Path]]:
+    """One command case: export-dataset, in-process, on its OWN scratch
+    game (under base/command). The case plants one approved picture and
+    one rejected picture, writes the dataset, and the manifest is judged
+    for its accounting — an accounting that counts every subject in the
+    store it exports, so the shared sweep store would charge it for
+    whatever earlier cases planted there (issue #1755: run after any
+    picture-planting case, the case failed on subjects it never made).
+    Its own store starts empty whatever ran before it. No model and no
+    ComfyUI job — the same footing as an op case. The store is closed
+    before returning: it is SQLite, and the next scratch game cannot
+    delete the file on Windows while this process holds it."""
     from PIL import Image
 
     from depthdriver.core.store import Layout, Store
     from depthdriver.data.dataset import write_dataset
 
+    game = scratch_game(base / "command")
     spec = case.run
     store = Store(game, Layout.real(game))
     try:
@@ -1258,7 +1264,7 @@ def run_cases(selected: list, *, client=None, ledger_file: Path | None = None,
             elif case.kind == "op":
                 verdict, outputs = _run_op_case(case, game, game.wip / "gen")
             elif case.kind == "command":
-                verdict, outputs = _run_command_case(case, game, game.wip / "gen")
+                verdict, outputs = _run_command_case(case, base, game.wip / "gen")
             else:
                 # A workflow case's inputs are known before it runs — the
                 # fixture files its definition feeds, and the very files

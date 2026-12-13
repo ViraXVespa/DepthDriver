@@ -169,7 +169,7 @@
   },
   {
     "path": "depthdriver/imaging/cli.py",
-    "bytes": 114121
+    "bytes": 118368
   },
   {
     "path": "depthdriver/imaging/color.py",
@@ -324,8 +324,12 @@
     "bytes": 12669
   },
   {
+    "path": "depthdriver/smoke/cases.py",
+    "bytes": 12783
+  },
+  {
     "path": "depthdriver/smoke/cli.py",
-    "bytes": 15264
+    "bytes": 18182
   },
   {
     "path": "depthdriver/smoke/coverage.py",
@@ -337,7 +341,7 @@
   },
   {
     "path": "depthdriver/smoke/genacct.py",
-    "bytes": 14527
+    "bytes": 14287
   },
   {
     "path": "depthdriver/smoke/judgeid.py",
@@ -366,7 +370,7 @@
   },
   {
     "path": "depthdriver/smoke/runner.py",
-    "bytes": 67392
+    "bytes": 67782
   },
   {
     "path": "depthdriver/smoke/verdicts.py",
@@ -378,7 +382,7 @@
   },
   {
     "path": "depthdriver/smoke/why.py",
-    "bytes": 13044
+    "bytes": 13027
   },
   {
     "path": "depthdriver/studio/api.py",
@@ -502,7 +506,7 @@
   },
   {
     "path": "tools/release_check.py",
-    "bytes": 18351
+    "bytes": 23516
   },
   {
     "path": "tools/resolve_generated.py",
