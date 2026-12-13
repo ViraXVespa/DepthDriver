@@ -277,7 +277,7 @@
   },
   {
     "path": "depthdriver/mcp/server.py",
-    "bytes": 176228
+    "bytes": 177597
   },
   {
     "path": "depthdriver/mesh/corroborate.py",
@@ -337,7 +337,7 @@
   },
   {
     "path": "depthdriver/smoke/fixtures.py",
-    "bytes": 43163
+    "bytes": 43536
   },
   {
     "path": "depthdriver/smoke/genacct.py",
@@ -345,7 +345,7 @@
   },
   {
     "path": "depthdriver/smoke/judgeid.py",
-    "bytes": 33800
+    "bytes": 34002
   },
   {
     "path": "depthdriver/smoke/ledger.py",
@@ -374,11 +374,11 @@
   },
   {
     "path": "depthdriver/smoke/verdicts.py",
-    "bytes": 120749
+    "bytes": 123781
   },
   {
     "path": "depthdriver/smoke/watch.py",
-    "bytes": 55855
+    "bytes": 57011
   },
   {
     "path": "depthdriver/smoke/why.py",

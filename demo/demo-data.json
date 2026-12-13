@@ -19350,11 +19350,10 @@
         "person_fail": null,
         "proof": {
           "machine": [
-            "the picture exists and decodes",
-            "its size is the size the case asked for",
+            "the redraw exists and decodes",
             "it is not blank",
             "it is not one flat colour",
-            "it carries colour, not grayscale"
+            "the figure's overlap with the guide and its centre sit inside the gates"
           ],
           "review": [
             "the object the prompt names",
@@ -19364,7 +19363,8 @@
             "fidelity to the reference it was fed"
           ],
           "unproven": [
-            "whether the model made it well \u2014 quality, not sanity"
+            "whether the model made it well \u2014 quality, not sanity",
+            "whether the drawing's details are right beyond where its silhouette sits"
           ]
         },
         "proof_failed": false,
@@ -19546,11 +19546,10 @@
         "person_fail": null,
         "proof": {
           "machine": [
-            "the picture exists and decodes",
-            "its size is the size the case asked for",
+            "the redraw exists and decodes",
             "it is not blank",
             "it is not one flat colour",
-            "it carries colour, not grayscale"
+            "the figure's overlap with the guide and its centre sit inside the gates"
           ],
           "review": [
             "the object the prompt names",
@@ -19560,7 +19559,8 @@
             "fidelity to the reference it was fed"
           ],
           "unproven": [
-            "whether the model made it well \u2014 quality, not sanity"
+            "whether the model made it well \u2014 quality, not sanity",
+            "whether the drawing's details are right beyond where its silhouette sits"
           ]
         },
         "proof_failed": false,
@@ -19646,11 +19646,10 @@
         "person_fail": null,
         "proof": {
           "machine": [
-            "the picture exists and decodes",
-            "its size is the size the case asked for",
+            "the redraw exists and decodes",
             "it is not blank",
             "it is not one flat colour",
-            "it carries colour, not grayscale"
+            "the figure's overlap with the guide and its centre sit inside the gates"
           ],
           "review": [
             "the object the prompt names",
@@ -19660,7 +19659,8 @@
             "fidelity to the reference it was fed"
           ],
           "unproven": [
-            "whether the model made it well \u2014 quality, not sanity"
+            "whether the model made it well \u2014 quality, not sanity",
+            "whether the drawing's details are right beyond where its silhouette sits"
           ]
         },
         "proof_failed": false,
@@ -20872,7 +20872,8 @@
         "proof": {
           "machine": [
             "the mask exists and decodes",
-            "the share of the picture it claims sits inside the declared band"
+            "the share of the picture it claims sits inside the declared band",
+            "the mask sits on the part the case named \u2014 the share of it inside that part's known region, and the share of the region it covers, sit inside the gates"
           ],
           "review": [
             "the object the prompt names",
