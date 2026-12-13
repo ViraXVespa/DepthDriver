@@ -1,0 +1,1058 @@
+{
+ "_about": "Trimmed core-node object_info snapshot: the node classes stock ComfyUI provides, as DepthDriver's saved workflows use them \u2014 required inputs, optional inputs and output types per class, with no model-file lists. Derived from the saved UI workflows by the derivation recorded in the comfyui-client batch (issues #1747/#1757): an input is required when it is a widget input or a link input linked in every saved instance of its class; a link input in a repeated picture-slot family (image1, image2, ... on one class) is optional, because a run fills the slots it has pictures for and the fill drops the rest. Custom pack classes are not here; the catalog's nodes: declarations name them. Regenerate by re-running that derivation over the saved workflows when a workflow gains a core class this snapshot does not know.",
+ "classes": {
+  "BasicScheduler": {
+   "optional": {},
+   "outputs": [
+    "*"
+   ],
+   "required": {
+    "denoise": "FLOAT",
+    "model": "*",
+    "scheduler": "STRING",
+    "steps": "INT"
+   }
+  },
+  "BatchImagesNode": {
+   "optional": {
+    "images.image0": "IMAGE",
+    "images.image1": "IMAGE",
+    "images.image2": "IMAGE",
+    "images.image3": "IMAGE"
+   },
+   "outputs": [
+    "IMAGE"
+   ],
+   "required": {}
+  },
+  "CFGGuider": {
+   "optional": {},
+   "outputs": [
+    "GUIDER"
+   ],
+   "required": {
+    "cfg": "FLOAT",
+    "model": "MODEL",
+    "negative": "CONDITIONING",
+    "positive": "CONDITIONING"
+   }
+  },
+  "CFGOverride": {
+   "optional": {},
+   "outputs": [
+    "MODEL"
+   ],
+   "required": {
+    "cfg": "FLOAT",
+    "end_percent": "FLOAT",
+    "model": "MODEL",
+    "start_percent": "FLOAT"
+   }
+  },
+  "CLIPLoader": {
+   "optional": {},
+   "outputs": [
+    "CLIP"
+   ],
+   "required": {
+    "clip_name": "STRING",
+    "device": "STRING",
+    "type": "STRING"
+   }
+  },
+  "CLIPTextEncode": {
+   "optional": {},
+   "outputs": [
+    "CONDITIONING"
+   ],
+   "required": {
+    "clip": "CLIP",
+    "text": "STRING"
+   }
+  },
+  "CLIPVisionEncode": {
+   "optional": {},
+   "outputs": [
+    "CLIP_VISION_OUTPUT"
+   ],
+   "required": {
+    "clip_vision": "CLIP_VISION",
+    "crop": "STRING",
+    "image": "IMAGE"
+   }
+  },
+  "CLIPVisionLoader": {
+   "optional": {},
+   "outputs": [
+    "CLIP_VISION"
+   ],
+   "required": {
+    "clip_name": "STRING"
+   }
+  },
+  "Canny": {
+   "optional": {},
+   "outputs": [
+    "IMAGE"
+   ],
+   "required": {
+    "high_threshold": "FLOAT",
+    "image": "IMAGE",
+    "low_threshold": "FLOAT"
+   }
+  },
+  "CheckpointLoaderSimple": {
+   "optional": {},
+   "outputs": [
+    "MODEL",
+    "CLIP",
+    "VAE"
+   ],
+   "required": {
+    "ckpt_name": "STRING"
+   }
+  },
+  "ComfyMathExpression": {
+   "optional": {},
+   "outputs": [
+    "FLOAT"
+   ],
+   "required": {
+    "expression": "STRING",
+    "values.a": "FLOAT"
+   }
+  },
+  "ComfySwitchNode": {
+   "optional": {},
+   "outputs": [
+    "*"
+   ],
+   "required": {
+    "on_false": "IMAGE",
+    "on_true": "IMAGE",
+    "switch": "BOOLEAN"
+   }
+  },
+  "ConditioningStableAudio": {
+   "optional": {},
+   "outputs": [
+    "CONDITIONING",
+    "CONDITIONING"
+   ],
+   "required": {
+    "negative": "CONDITIONING",
+    "positive": "CONDITIONING",
+    "seconds_start": "FLOAT",
+    "seconds_total": "FLOAT"
+   }
+  },
+  "ConditioningZeroOut": {
+   "optional": {},
+   "outputs": [
+    "CONDITIONING"
+   ],
+   "required": {
+    "conditioning": "CONDITIONING"
+   }
+  },
+  "CreateVideo": {
+   "optional": {},
+   "outputs": [
+    "VIDEO"
+   ],
+   "required": {
+    "fps": "FLOAT",
+    "images": "IMAGE"
+   }
+  },
+  "EmptyAceStep1.5LatentAudio": {
+   "optional": {},
+   "outputs": [
+    "LATENT"
+   ],
+   "required": {
+    "batch_size": "INT",
+    "seconds": "FLOAT"
+   }
+  },
+  "EmptyFlux2LatentImage": {
+   "optional": {},
+   "outputs": [
+    "LATENT"
+   ],
+   "required": {
+    "batch_size": "INT",
+    "height": "INT",
+    "width": "INT"
+   }
+  },
+  "EmptyImage": {
+   "optional": {},
+   "outputs": [
+    "IMAGE"
+   ],
+   "required": {
+    "batch_size": "INT",
+    "color": "INT",
+    "height": "INT",
+    "width": "INT"
+   }
+  },
+  "EmptyLatentAudio": {
+   "optional": {},
+   "outputs": [
+    "LATENT"
+   ],
+   "required": {
+    "batch_size": "INT",
+    "seconds": "FLOAT"
+   }
+  },
+  "EmptyLatentHunyuan3Dv2": {
+   "optional": {},
+   "outputs": [
+    "LATENT"
+   ],
+   "required": {
+    "batch_size": "INT",
+    "resolution": "INT"
+   }
+  },
+  "EmptyLatentImage": {
+   "optional": {},
+   "outputs": [
+    "LATENT"
+   ],
+   "required": {
+    "batch_size": "INT",
+    "height": "INT",
+    "width": "INT"
+   }
+  },
+  "EmptySD3LatentImage": {
+   "optional": {},
+   "outputs": [
+    "LATENT"
+   ],
+   "required": {
+    "batch_size": "INT",
+    "height": "INT",
+    "width": "INT"
+   }
+  },
+  "EmptyTrellis2LatentStructure": {
+   "optional": {},
+   "outputs": [
+    "LATENT"
+   ],
+   "required": {
+    "batch_size": "INT"
+   }
+  },
+  "Flux2Scheduler": {
+   "optional": {},
+   "outputs": [
+    "SIGMAS"
+   ],
+   "required": {
+    "height": "INT",
+    "steps": "INT",
+    "width": "INT"
+   }
+  },
+  "FluxGuidance": {
+   "optional": {},
+   "outputs": [
+    "CONDITIONING"
+   ],
+   "required": {
+    "conditioning": "CONDITIONING",
+    "guidance": "FLOAT"
+   }
+  },
+  "FluxKontextMultiReferenceLatentMethod": {
+   "optional": {},
+   "outputs": [
+    "CONDITIONING"
+   ],
+   "required": {
+    "conditioning": "CONDITIONING",
+    "reference_latents_method": "STRING"
+   }
+  },
+  "Get3DComponents": {
+   "optional": {},
+   "outputs": [
+    "MESH"
+   ],
+   "required": {
+    "model_3d": "FILE_3D_GLB,FILE_3D_GLTF,FILE_3D_OBJ,FILE_3D_STL,FILE_3D"
+   }
+  },
+  "GetImageSize": {
+   "optional": {},
+   "outputs": [
+    "INT",
+    "INT"
+   ],
+   "required": {
+    "image": "IMAGE"
+   }
+  },
+  "Hunyuan3Dv2Conditioning": {
+   "optional": {},
+   "outputs": [
+    "CONDITIONING",
+    "CONDITIONING"
+   ],
+   "required": {
+    "clip_vision_output": "CLIP_VISION_OUTPUT"
+   }
+  },
+  "Hunyuan3Dv2ConditioningMultiView": {
+   "optional": {},
+   "outputs": [
+    "CONDITIONING",
+    "CONDITIONING"
+   ],
+   "required": {
+    "back": "CLIP_VISION_OUTPUT",
+    "front": "CLIP_VISION_OUTPUT",
+    "left": "CLIP_VISION_OUTPUT",
+    "right": "CLIP_VISION_OUTPUT"
+   }
+  },
+  "ImageCompositeMasked": {
+   "optional": {},
+   "outputs": [
+    "IMAGE"
+   ],
+   "required": {
+    "destination": "IMAGE",
+    "mask": "MASK",
+    "resize_source": "BOOLEAN",
+    "source": "IMAGE",
+    "x": "INT",
+    "y": "INT"
+   }
+  },
+  "ImageCrop": {
+   "optional": {},
+   "outputs": [
+    "IMAGE"
+   ],
+   "required": {
+    "height": "INT",
+    "image": "IMAGE",
+    "width": "INT",
+    "x": "INT",
+    "y": "INT"
+   }
+  },
+  "ImageCropToMask": {
+   "optional": {},
+   "outputs": [
+    "IMAGE"
+   ],
+   "required": {
+    "background": "STRING",
+    "grow_mask": "INT",
+    "height": "INT",
+    "images": "IMAGE",
+    "masks": "MASK",
+    "pad_factor": "FLOAT",
+    "width": "INT"
+   }
+  },
+  "ImageOnlyCheckpointLoader": {
+   "optional": {},
+   "outputs": [
+    "MODEL",
+    "CLIP_VISION",
+    "VAE"
+   ],
+   "required": {
+    "ckpt_name": "STRING"
+   }
+  },
+  "ImageScale": {
+   "optional": {},
+   "outputs": [
+    "IMAGE"
+   ],
+   "required": {
+    "crop": "STRING",
+    "height": "INT",
+    "image": "IMAGE",
+    "upscale_method": "STRING",
+    "width": "INT"
+   }
+  },
+  "ImageUpscaleWithModel": {
+   "optional": {},
+   "outputs": [
+    "IMAGE"
+   ],
+   "required": {
+    "image": "IMAGE",
+    "upscale_model": "UPSCALE_MODEL"
+   }
+  },
+  "KSampler": {
+   "optional": {},
+   "outputs": [
+    "LATENT"
+   ],
+   "required": {
+    "cfg": "FLOAT",
+    "denoise": "FLOAT",
+    "latent_image": "LATENT",
+    "model": "MODEL",
+    "negative": "CONDITIONING",
+    "positive": "CONDITIONING",
+    "sampler_name": "STRING",
+    "scheduler": "STRING",
+    "seed": "INT",
+    "steps": "INT"
+   }
+  },
+  "KSamplerSelect": {
+   "optional": {},
+   "outputs": [
+    "SAMPLER"
+   ],
+   "required": {
+    "sampler_name": "STRING"
+   }
+  },
+  "Load3D": {
+   "optional": {},
+   "outputs": [
+    "IMAGE",
+    "MASK",
+    "STRING",
+    "IMAGE",
+    "LOAD3D_CAMERA",
+    "VIDEO",
+    "FILE_3D",
+    "LOAD3D_MODEL_INFO"
+   ],
+   "required": {
+    "height": "INT",
+    "image": "LOAD_3D",
+    "model_file": "STRING",
+    "width": "INT"
+   }
+  },
+  "LoadBackgroundRemovalModel": {
+   "optional": {},
+   "outputs": [
+    "BACKGROUND_REMOVAL"
+   ],
+   "required": {
+    "bg_removal_name": "STRING"
+   }
+  },
+  "LoadImage": {
+   "optional": {},
+   "outputs": [
+    "IMAGE",
+    "MASK"
+   ],
+   "required": {
+    "image": "STRING"
+   }
+  },
+  "LoadImageMask": {
+   "optional": {},
+   "outputs": [
+    "MASK"
+   ],
+   "required": {
+    "channel": "STRING",
+    "image": "STRING"
+   }
+  },
+  "LoraLoaderModelOnly": {
+   "optional": {},
+   "outputs": [
+    "*"
+   ],
+   "required": {
+    "lora_name": "STRING",
+    "model": "MODEL",
+    "strength_model": "FLOAT"
+   }
+  },
+  "MarkdownNote": {
+   "optional": {},
+   "outputs": [],
+   "required": {}
+  },
+  "MaskToImage": {
+   "optional": {},
+   "outputs": [
+    "IMAGE"
+   ],
+   "required": {
+    "mask": "MASK"
+   }
+  },
+  "ModelPatchLoader": {
+   "optional": {},
+   "outputs": [
+    "MODEL_PATCH"
+   ],
+   "required": {
+    "name": "STRING"
+   }
+  },
+  "ModelSamplingAuraFlow": {
+   "optional": {},
+   "outputs": [
+    "MODEL"
+   ],
+   "required": {
+    "model": "MODEL",
+    "shift": "FLOAT"
+   }
+  },
+  "ModelSamplingFlux": {
+   "optional": {},
+   "outputs": [
+    "MODEL"
+   ],
+   "required": {
+    "base_shift": "FLOAT",
+    "height": "INT",
+    "max_shift": "FLOAT",
+    "model": "MODEL",
+    "width": "INT"
+   }
+  },
+  "ModelSamplingSD3": {
+   "optional": {},
+   "outputs": [
+    "MODEL"
+   ],
+   "required": {
+    "model": "MODEL",
+    "shift": "FLOAT"
+   }
+  },
+  "NAGuidance": {
+   "optional": {},
+   "outputs": [
+    "MODEL"
+   ],
+   "required": {
+    "model": "MODEL",
+    "nag_alpha": "FLOAT",
+    "nag_scale": "FLOAT",
+    "nag_tau": "FLOAT"
+   }
+  },
+  "Pixal3DMultiViewConditioning": {
+   "optional": {},
+   "outputs": [
+    "CONDITIONING",
+    "CONDITIONING"
+   ],
+   "required": {
+    "back": "IMAGE",
+    "clip_vision_model": "CLIP_VISION",
+    "fov": "FLOAT",
+    "front": "IMAGE",
+    "left": "IMAGE",
+    "right": "IMAGE"
+   }
+  },
+  "PrimitiveFloat": {
+   "optional": {},
+   "outputs": [
+    "FLOAT"
+   ],
+   "required": {
+    "value": "FLOAT"
+   }
+  },
+  "PrimitiveStringMultiline": {
+   "optional": {},
+   "outputs": [
+    "STRING"
+   ],
+   "required": {
+    "value": "STRING"
+   }
+  },
+  "QwenImageDiffsynthControlnet": {
+   "optional": {},
+   "outputs": [
+    "MODEL"
+   ],
+   "required": {
+    "image": "IMAGE",
+    "model": "MODEL",
+    "model_patch": "MODEL_PATCH",
+    "strength": "FLOAT",
+    "vae": "VAE"
+   }
+  },
+  "RandomNoise": {
+   "optional": {},
+   "outputs": [
+    "NOISE"
+   ],
+   "required": {
+    "noise_seed": "INT"
+   }
+  },
+  "ReferenceLatent": {
+   "optional": {},
+   "outputs": [
+    "CONDITIONING"
+   ],
+   "required": {
+    "conditioning": "CONDITIONING",
+    "latent": "LATENT"
+   }
+  },
+  "ReferenceMultiLatent": {
+   "optional": {
+    "images.image0": "IMAGE",
+    "images.image1": "IMAGE",
+    "images.image2": "IMAGE",
+    "images.image3": "IMAGE"
+   },
+   "outputs": [
+    "CONDITIONING",
+    "CONDITIONING"
+   ],
+   "required": {
+    "negative": "CONDITIONING",
+    "positive": "CONDITIONING",
+    "resolution": "STRING",
+    "resolution.megapixels": "FLOAT",
+    "vae": "VAE"
+   }
+  },
+  "RemeshMesh": {
+   "optional": {},
+   "outputs": [
+    "MESH"
+   ],
+   "required": {
+    "band": "INT",
+    "drop_small_components": "FLOAT",
+    "fix_poles": "BOOLEAN",
+    "mesh": "MESH",
+    "precluster_max_verts": "INT",
+    "project_back": "INT",
+    "resolution": "INT",
+    "sign_mode": "STRING",
+    "sign_mode.fill": "INT",
+    "sign_mode.qef": "BOOLEAN",
+    "smooth_iters": "INT"
+   }
+  },
+  "RemoveBackground": {
+   "optional": {},
+   "outputs": [
+    "MASK"
+   ],
+   "required": {
+    "bg_removal_model": "BACKGROUND_REMOVAL",
+    "image": "IMAGE"
+   }
+  },
+  "RepeatLatentBatch": {
+   "optional": {},
+   "outputs": [
+    "LATENT"
+   ],
+   "required": {
+    "amount": "INT",
+    "samples": "LATENT"
+   }
+  },
+  "RescaleCFG": {
+   "optional": {},
+   "outputs": [
+    "MODEL"
+   ],
+   "required": {
+    "model": "MODEL",
+    "multiplier": "FLOAT"
+   }
+  },
+  "SAM3_Detect": {
+   "optional": {},
+   "outputs": [
+    "MASK"
+   ],
+   "required": {
+    "conditioning": "CONDITIONING",
+    "image": "IMAGE",
+    "individual_masks": "BOOLEAN",
+    "model": "MODEL",
+    "refine_iterations": "INT",
+    "threshold": "FLOAT"
+   }
+  },
+  "SamplerCustomAdvanced": {
+   "optional": {},
+   "outputs": [
+    "LATENT"
+   ],
+   "required": {
+    "guider": "GUIDER",
+    "latent_image": "LATENT",
+    "noise": "NOISE",
+    "sampler": "SAMPLER",
+    "sigmas": "SIGMAS"
+   }
+  },
+  "SaveAudio": {
+   "optional": {},
+   "outputs": [],
+   "required": {
+    "audio": "AUDIO",
+    "filename_prefix": "STRING"
+   }
+  },
+  "SaveGLB": {
+   "optional": {},
+   "outputs": [],
+   "required": {
+    "filename_prefix": "STRING",
+    "mesh": "MESH"
+   }
+  },
+  "SaveImage": {
+   "optional": {},
+   "outputs": [],
+   "required": {
+    "filename_prefix": "STRING",
+    "images": "IMAGE"
+   }
+  },
+  "SaveText": {
+   "optional": {},
+   "outputs": [],
+   "required": {
+    "filename_prefix": "STRING",
+    "format": "STRING",
+    "text": "STRING"
+   }
+  },
+  "SaveVideo": {
+   "optional": {},
+   "outputs": [],
+   "required": {
+    "codec": "COMBO",
+    "filename_prefix": "STRING",
+    "format": "COMBO",
+    "video": "VIDEO"
+   }
+  },
+  "SetLatentNoiseMask": {
+   "optional": {},
+   "outputs": [
+    "LATENT"
+   ],
+   "required": {
+    "mask": "MASK",
+    "samples": "LATENT"
+   }
+  },
+  "StringFormat": {
+   "optional": {},
+   "outputs": [
+    "STRING"
+   ],
+   "required": {
+    "f_string": "STRING",
+    "values.a": "STRING"
+   }
+  },
+  "TextEncodeAceStepAudio1.5": {
+   "optional": {},
+   "outputs": [
+    "CONDITIONING"
+   ],
+   "required": {
+    "bpm": "INT",
+    "cfg_scale": "FLOAT",
+    "clip": "CLIP",
+    "duration": "FLOAT",
+    "generate_audio_codes": "BOOLEAN",
+    "keyscale": "STRING",
+    "language": "STRING",
+    "lyrics": "STRING",
+    "min_p": "FLOAT",
+    "seed": "INT",
+    "tags": "STRING",
+    "temperature": "FLOAT",
+    "timesignature": "STRING",
+    "top_k": "INT",
+    "top_p": "FLOAT"
+   }
+  },
+  "TextEncodeQwenImage21": {
+   "optional": {
+    "images.image_1": "IMAGE",
+    "images.image_2": "IMAGE",
+    "images.image_3": "IMAGE",
+    "images.image_4": "IMAGE",
+    "vae": "VAE"
+   },
+   "outputs": [
+    "CONDITIONING",
+    "CONDITIONING",
+    "LATENT"
+   ],
+   "required": {
+    "clip": "CLIP",
+    "negative_prompt": "STRING",
+    "prompt": "STRING",
+    "resolution": "INT"
+   }
+  },
+  "TextEncodeQwenImageEditPlus": {
+   "optional": {
+    "image1": "IMAGE",
+    "image2": "IMAGE",
+    "image3": "IMAGE"
+   },
+   "outputs": [
+    "*"
+   ],
+   "required": {
+    "clip": "CLIP",
+    "prompt": "STRING",
+    "vae": "VAE"
+   }
+  },
+  "TextEncodeZImageOmni": {
+   "optional": {},
+   "outputs": [
+    "CONDITIONING"
+   ],
+   "required": {
+    "auto_resize_images": "BOOLEAN",
+    "clip": "CLIP",
+    "prompt": "STRING"
+   }
+  },
+  "TextGenerate": {
+   "optional": {
+    "image": "IMAGE"
+   },
+   "outputs": [
+    "STRING"
+   ],
+   "required": {
+    "clip": "CLIP",
+    "max_length": "INT",
+    "mtp": "STRING",
+    "prompt": "STRING",
+    "sampling_mode": "STRING",
+    "sampling_mode.min_p": "INT",
+    "sampling_mode.presence_penalty": "FLOAT",
+    "sampling_mode.repetition_penalty": "INT",
+    "sampling_mode.seed": "INT",
+    "sampling_mode.temperature": "INT",
+    "sampling_mode.top_k": "INT",
+    "sampling_mode.top_p": "FLOAT",
+    "system_prompt": "STRING",
+    "thinking": "BOOLEAN",
+    "use_default_template": "BOOLEAN"
+   }
+  },
+  "TextGenerateV2": {
+   "optional": {},
+   "outputs": [
+    "STRING",
+    "STRING"
+   ],
+   "required": {
+    "clip": "CLIP",
+    "images.image1": "*",
+    "max_length": "INT",
+    "mtp": "STRING",
+    "prompt": "STRING",
+    "sampling_mode": "STRING",
+    "thinking": "BOOLEAN",
+    "use_default_template": "BOOLEAN"
+   }
+  },
+  "Trellis2ShapeStage": {
+   "optional": {},
+   "outputs": [
+    "CONDITIONING",
+    "CONDITIONING",
+    "LATENT"
+   ],
+   "required": {
+    "negative": "CONDITIONING",
+    "positive": "CONDITIONING",
+    "voxel": "VOXEL"
+   }
+  },
+  "Trellis2UpsampleStage": {
+   "optional": {},
+   "outputs": [
+    "CONDITIONING",
+    "CONDITIONING",
+    "LATENT"
+   ],
+   "required": {
+    "negative": "CONDITIONING",
+    "positive": "CONDITIONING",
+    "shape_latent": "LATENT",
+    "target_resolution": "INT",
+    "vae": "VAE"
+   }
+  },
+  "TripleCLIPLoader": {
+   "optional": {
+    "clip_name1": "STRING",
+    "clip_name2": "STRING",
+    "clip_name3": "STRING"
+   },
+   "outputs": [
+    "CLIP"
+   ],
+   "required": {}
+  },
+  "UNETLoader": {
+   "optional": {},
+   "outputs": [
+    "MODEL"
+   ],
+   "required": {
+    "unet_name": "STRING",
+    "weight_dtype": "STRING"
+   }
+  },
+  "UpscaleModelLoader": {
+   "optional": {},
+   "outputs": [
+    "UPSCALE_MODEL"
+   ],
+   "required": {
+    "model_name": "COMBO"
+   }
+  },
+  "VAEDecode": {
+   "optional": {},
+   "outputs": [
+    "IMAGE"
+   ],
+   "required": {
+    "samples": "LATENT",
+    "vae": "VAE"
+   }
+  },
+  "VAEDecodeAudio": {
+   "optional": {},
+   "outputs": [
+    "AUDIO"
+   ],
+   "required": {
+    "samples": "LATENT",
+    "vae": "VAE"
+   }
+  },
+  "VAEDecodeHunyuan3D": {
+   "optional": {},
+   "outputs": [
+    "VOXEL"
+   ],
+   "required": {
+    "num_chunks": "INT",
+    "octree_resolution": "INT",
+    "samples": "LATENT",
+    "vae": "VAE"
+   }
+  },
+  "VAEEncode": {
+   "optional": {},
+   "outputs": [
+    "LATENT"
+   ],
+   "required": {
+    "pixels": "IMAGE",
+    "vae": "VAE"
+   }
+  },
+  "VAELoader": {
+   "optional": {},
+   "outputs": [
+    "VAE"
+   ],
+   "required": {
+    "vae_name": "STRING"
+   }
+  },
+  "VaeDecodeShapeTrellis": {
+   "optional": {},
+   "outputs": [
+    "MESH"
+   ],
+   "required": {
+    "samples": "LATENT",
+    "vae": "VAE"
+   }
+  },
+  "VaeDecodeStructureTrellis2": {
+   "optional": {},
+   "outputs": [
+    "VOXEL"
+   ],
+   "required": {
+    "resolution": "STRING",
+    "samples": "LATENT",
+    "vae": "VAE"
+   }
+  },
+  "VoxelToMesh": {
+   "optional": {},
+   "outputs": [
+    "MESH"
+   ],
+   "required": {
+    "algorithm": "STRING",
+    "threshold": "FLOAT",
+    "voxel": "VOXEL"
+   }
+  },
+  "Wan22ImageToVideoLatent": {
+   "optional": {},
+   "outputs": [
+    "LATENT"
+   ],
+   "required": {
+    "batch_size": "INT",
+    "height": "INT",
+    "length": "INT",
+    "start_image": "IMAGE",
+    "vae": "VAE",
+    "width": "INT"
+   }
+  },
+  "ZImageFunControlnet": {
+   "optional": {},
+   "outputs": [
+    "MODEL"
+   ],
+   "required": {
+    "image": "IMAGE",
+    "model": "MODEL",
+    "model_patch": "MODEL_PATCH",
+    "strength": "FLOAT",
+    "vae": "VAE"
+   }
+  }
+ }
+}

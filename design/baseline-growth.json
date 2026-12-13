@@ -278,5 +278,13 @@
     "to": 26586,
     "reason": "prompt rejections are formatted in plain words in the client: every node error is listed, a missing model file names its file and folder, and a missing node class names the class",
     "issue": "#1748"
+  },
+  {
+    "baseline": "design/file-cap-baseline.json",
+    "path": "depthdriver/cli/main.py",
+    "from": 49250,
+    "to": 51536,
+    "reason": "the doctor's node-pack check lands: when ComfyUI answers, the picked workflows' node classes are read against /object_info and a missing class names the declared pack that provides it",
+    "issue": "#1747"
   }
 ]
