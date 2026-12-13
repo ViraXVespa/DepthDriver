@@ -268,12 +268,19 @@ def _route_listing(parts) -> str:
     return "; ".join(out)
 
 
-def _unmeasured_entry(gate: str, line: str, why: str, parts, measures) -> dict:
+def _unmeasured_entry(gate: str, line: str, why: str, parts, measures,
+                      kind: str = "routes") -> dict:
     """One unmeasured line's record in a gate's measurements: the
     line, why it could not be compared, the readings it saw, and the
-    measures that hang on it and so were not computed."""
+    measures that hang on it and so were not computed. The readings
+    are recorded under the cause's own name (`kind`): the routes the
+    line was read by, for a route or fallback cause — or the
+    silhouette bases it was read on, for a basis cause, whose record
+    must not wear the routes' name (issue #1721: a basis entry
+    recorded as `routes` told the record's consumers the routes
+    disagreed when every route agreed)."""
     return {"gate": gate, "line": line, "why": why,
-            "routes": {label: src for label, src in parts},
+            kind: {label: src for label, src in parts},
             "measures": list(measures)}
 
 
@@ -673,7 +680,13 @@ def _pinch_hip(mask: np.ndarray, crown: int, shoulder: int, sole: int,
     xs = np.flatnonzero(at_shoulder.any(axis=0))
     if not len(xs):
         return None
-    x0 = int(np.flatnonzero(mask.any(axis=0)).min())
+    # Both edges of the band come from the shoulder rows (issue
+    # #1707): the left edge used to be the silhouette's global
+    # leftmost pixel, so a left-extended arm set the band's edge
+    # and its pixels were summed into the pinch widths — the
+    # protection the docstring claims held only for right-side
+    # arms, because the right edge already came from the shoulder.
+    x0 = int(xs.min())
     x1 = int(xs.max())
     widths = mask[:, x0:x1 + 1].sum(axis=1).astype(np.float64)
     sm = _smooth(widths, max(1, round(0.01 * height)))
@@ -1032,16 +1045,14 @@ def check_tables(before: list[dict], after: list[dict] | None, master_row: dict,
                              | {_basis_family(r.get("basis")) for r in live_after}) - {None}
                     if len(bases) > 1:
                         residual_state[line] = "unmeasured"
-                        parts = ([("the master", master_row.get(f"{line}_src"))]
-                                 + [(f"key {r['index'] + 1}", r.get(f"{line}_src"))
-                                    for r in live_after])
                         bparts = ([("the master", master_row.get("basis"))]
                                   + [(f"key {r['index'] + 1}", r.get("basis"))
                                      for r in live_after])
                         names = [s[0] for s in _RESIDUALS
                                  if line in _RESIDUAL_LINES[s[0]]]
                         unmeasured.append(_unmeasured_entry("residual", line,
-                                                            "routes", parts, names))
+                                                            "basis", bparts, names,
+                                                            kind="bases"))
                         problems.append(_basis_problem(
                             line, bparts,
                             [s[1] for s in _RESIDUALS if line in _RESIDUAL_LINES[s[0]]]))
