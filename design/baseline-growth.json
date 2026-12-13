@@ -267,17 +267,9 @@
     "baseline": "design/file-cap-baseline.json",
     "path": "depthdriver/comfy/client.py",
     "from": 20376,
-    "to": 21797,
-    "reason": "the cancel path learns to stop one prompt alone: a queued prompt is deleted from the queue and a running one is interrupted by its own id, never by the server-wide interrupt",
-    "issue": "#1746"
-  },
-  {
-    "baseline": "design/file-cap-baseline.json",
-    "path": "depthdriver/comfy/client.py",
-    "from": 21797,
     "to": 26586,
-    "reason": "prompt rejections are formatted in plain words in the client: every node error is listed, a missing model file names its file and folder, and a missing node class names the class",
-    "issue": "#1748"
+    "reason": "the comfyui-client batch lands in the client: the cancel path stops one prompt alone (a queued prompt is deleted, a running one interrupted by its own id, never the server-wide interrupt), and prompt rejections are formatted in plain words — every node error listed, a missing model file naming its file and folder, a missing node class naming the class",
+    "issue": "#1746"
   },
   {
     "baseline": "design/file-cap-baseline.json",
@@ -286,5 +278,13 @@
     "to": 51536,
     "reason": "the doctor's node-pack check lands: when ComfyUI answers, the picked workflows' node classes are read against /object_info and a missing class names the declared pack that provides it",
     "issue": "#1747"
+  },
+  {
+    "baseline": "design/file-cap-baseline.json",
+    "path": "depthdriver/comfy/workflows.py",
+    "from": 34510,
+    "to": 38374,
+    "reason": "the static graph check lands: a filled graph is read against the core-node snapshot for unknown classes, missing required inputs and mistyped links, so the smoke fake can refuse what ComfyUI would refuse",
+    "issue": "#1757"
   }
 ]
