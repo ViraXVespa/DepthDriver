@@ -14,5 +14,13 @@
     "to": 29729,
     "reason": "the baseline pawl's guard step and its docstring line land in the PR checks",
     "issue": "#1730"
+  },
+  {
+    "baseline": "design/file-cap-baseline.json",
+    "path": "depthdriver/imaging/markergate.py",
+    "from": 17917,
+    "to": 19596,
+    "reason": "region validation (_validate_region) and the per-dimension staged-size guard land in the marker gate",
+    "issue": "#1716"
   }
 ]
