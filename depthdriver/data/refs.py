@@ -1586,7 +1586,11 @@ def assemble_refs(store: Store, type_id: str, subject_id: str, style_refs,
     references). When the assembly outnumbers the room, it is trimmed
     from the bottom — style refs first, then the default, then the
     type's Situations, then the subject's, then the associations, then the pick, each dropped
-    ref named in `dropped` and in a warning. With `refuse_overflow` (a
+    ref named in `dropped` and in a warning. Within the pick, a picked
+    video's derived frames give up their tail before the pictures the
+    caller named one by one (#1702): the caller named the pictures;
+    the frames are an expansion the system chose, so the expansion is
+    what gives way, wherever in the pick the caller named the picture. With `refuse_overflow` (a
     run carrying no working pictures, the case §4 states), a pick +
     identity that alone outnumber the room refuse the run in plain words
     instead of being trimmed — with one exception (#1585): when the
@@ -1789,12 +1793,21 @@ def assemble_refs(store: Store, type_id: str, subject_id: str, style_refs,
         # then the type's Situations, then the subject's, then the
         # associations, then the pick — the user's own words for this run
         # are the last thing a run gives up, and every drop is named,
-        # never silent.
-        for layer in ("style", "default", "rule:type", "rule:subject", "association", "pick"):
+        # never silent. Inside the pick, the derived frames of a picked
+        # video go before the pictures the caller named one by one
+        # (#1702): the "pick:derived" pass below takes the frames' tail
+        # wherever the named pictures sit in the pick's order.
+        for layer in ("style", "default", "rule:type", "rule:subject",
+                      "association", "pick:derived", "pick"):
             for i in range(len(fed) - 1, -1, -1):
                 if len(fed) <= room:
                     break
-                if fed_layers[i] == layer:
+                if layer == "pick:derived":
+                    match = (fed_layers[i] == "pick"
+                             and fed[i].get("derived_from"))
+                else:
+                    match = fed_layers[i] == layer
+                if match:
                     dropped.append(fed.pop(i))
                     fed_layers.pop(i)
             if len(fed) <= room:
