@@ -419,7 +419,7 @@
     "baseline": "design/file-cap-baseline.json",
     "path": "tools/front_door_check.py",
     "from": 15443,
-    "to": 17761,
+    "to": 21841,
     "reason": "the claims guard re-based: the marker registration binding in both directions replaces the verbatim wording match",
     "issue": "#1887"
   }

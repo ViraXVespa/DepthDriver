@@ -23,7 +23,8 @@
 # feature-tour row carrying no marker, a tour state word that claims
 # more than the marked claim's registered status allows, an arriving
 # claim sitting in the README's proved section without its arriving
-# label, and a registered figure (the smoke suite's size) that
+# label, a passage that drops its claim's registered hedge or scope,
+# and a registered figure (the smoke suite's size) that
 # disagrees with the tree's own derivation. Rewording claim copy is
 # free and needs no registry edit; registering a new claim, retiring
 # one, moving one between surfaces, or a claim's proof status
@@ -63,9 +64,13 @@
 #
 # Entry fields: id (unique), surface (repo-relative file), status,
 # canon (the canon situation or discipline the claim answers),
-# proof (where the proof lives). figure is optional: a pattern with
-# capture groups over the surface text, and the derivation the
-# captured numbers must equal.
+# proof (where the proof lives). hedge (arriving claims) and scope
+# (scoped claims) record the qualification phrase the claim's
+# passage must carry where it stands — the qualification is part of
+# the proof status, not of the wording, so the guard checks for it
+# while the rest of the sentence stays free. figure is optional: a
+# pattern with capture groups over the surface text, and the
+# derivation the captured numbers must equal.
 
 claims:
   # ---- README.md: the pitch block ----
@@ -87,6 +92,7 @@ claims:
   - id: readme-godot-pipeline
     surface: README.md
     status: scoped
+    scope: "Godot"
     canon: "DD situation 6 — proved for Godot; other engines import the standard files (R5)"
     proof: "the Godot export route and trial (docs/EXPORT.md, docs/TRIAL.md)"
   - id: readme-video-today
@@ -97,6 +103,7 @@ claims:
   - id: readme-generation-arriving
     surface: README.md
     status: arriving
+    hedge: "arriving"
     canon: "DD situation 5 — the full local generation phase is the arriving proof"
     proof: "the #825 narrowing itself: generation results are not claimed as demonstrated until the phase lands"
   - id: readme-tells-you
@@ -142,6 +149,7 @@ claims:
   - id: readme-generation-not-demonstrated
     surface: README.md
     status: arriving
+    hedge: "not claimed as demonstrated"
     canon: "DD situation 5 — copy must not present generation results as demonstrated until the phase lands"
     proof: "the #825 narrowing itself; the generation milestone on the roadmap"
 
@@ -154,16 +162,19 @@ claims:
   - id: readme-community-profiles
     surface: README.md
     status: scoped
+    scope: "untested"
     canon: "DD situation 5 — the 8, 12 and 24 GB profiles are community recommendations"
     proof: "profiles/8gb.toml, profiles/12gb.toml, profiles/24gb.toml; issues #3, #4, #5 track the measurements"
   - id: readme-real-mode-arriving
     surface: README.md
     status: arriving
+    hedge: "arriving"
     canon: "DD situation 5 — real mode is built; its production proof is the arriving phase"
     proof: "the #825 narrowing itself; the generation milestone on the roadmap"
   - id: readme-consistency-arriving
     surface: README.md
     status: arriving
+    hedge: "not a finished claim"
     canon: "DD situations 1 and 5 — the consistency route is built into the subject system; production scale arrives with the phase"
     proof: "the style lock and subject system (docs/CONFIG.md); the generation milestone on the roadmap"
   - id: readme-mcp
@@ -217,6 +228,7 @@ claims:
   - id: proved-still-arriving
     surface: README.md
     status: arriving
+    hedge: "arriving"
     canon: "DD situation 5 — the full production generation phase"
     proof: "the generation milestone on the roadmap; the #825 narrowing itself"
 
@@ -299,6 +311,7 @@ claims:
   - id: features-hardware-profiles
     surface: docs/FEATURES.md
     status: scoped
+    scope: "16 GB"
     canon: "DD situation 5 — 16 GB measured; the other profiles are recommendations"
     proof: "profiles/ (the tour row's own state: works, 16 GB measured, others untested); docs/VRAM.md"
   - id: features-style-lock

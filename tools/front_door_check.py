@@ -33,6 +33,11 @@ detector for the surfaces this repo owns:
   section fails unless its bullet carries the arriving label — and
   every bullet in that section must carry at least one claim
   marker, so a new proved item cannot slip in unregistered.
+- An arriving claim's passage must carry its registered hedge, and
+  a scoped claim's passage its registered scope: the registry
+  records the qualification (a phrase, not the claim's wording),
+  and a passage that drops it fails — the hedge is part of the
+  claim's proof status, not of its copy.
 - A registered figure (the smoke suite's size and composition) must
   equal the tree's own derivation (depthdriver.smoke.cases), so a
   count in the copy cannot stale as cases are added.
@@ -128,6 +133,18 @@ def check_registry(entries: list[dict]) -> list[str]:
             problems.append(
                 f"{label}: status {entry.get('status')!r} is not one of "
                 f"{', '.join(STATUSES)}")
+        if entry.get("status") == "arriving" and (
+                not isinstance(entry.get("hedge"), str)
+                or not entry["hedge"].strip()):
+            problems.append(
+                f"{label}: an arriving claim registers its 'hedge' — the "
+                f"qualification its passage must carry where it stands")
+        if entry.get("status") == "scoped" and (
+                not isinstance(entry.get("scope"), str)
+                or not entry["scope"].strip()):
+            problems.append(
+                f"{label}: a scoped claim registers its 'scope' — the "
+                f"qualification its passage must carry where it stands")
         figure = entry.get("figure")
         if figure is not None:
             if not isinstance(figure, dict) or figure.get("derive") not in DERIVATIONS:
@@ -191,6 +208,50 @@ def proved_bullets(readme: str) -> list[tuple[str, list[str]]] | None:
         raw = " ".join(current)
         bullets.append((normalise(strip_markers(raw)), claim_markers(raw)))
     return bullets
+
+
+def passages(path: str, text: str) -> list[tuple[str, list[str]]]:
+    """The passages of a surface, each as (normalised text, claim ids
+    it marks). A passage is the block a claim stands in: a feature
+    tour row, a proved-section bullet, or a blank-line-separated
+    block of the README. Hedges and scopes are judged per passage —
+    a qualification standing in some other claim's passage does not
+    qualify this one."""
+    if path == FEATURES:
+        return [(normalise(f"{feature} {state}"), marks)
+                for feature, state, marks in feature_rows(text)]
+    if path != README:
+        return []
+    found: list[tuple[str, list[str]]] = []
+    lines = text.splitlines()
+    try:
+        start = next(i for i, line in enumerate(lines)
+                     if line.strip() == PROVED_HEADING)
+        end = next((i for i in range(start + 1, len(lines))
+                    if lines[i].startswith("## ")), len(lines))
+    except StopIteration:
+        start = end = -1
+    if start >= 0:
+        found.extend(proved_bullets(text) or [])
+    block: list[str] = []
+
+    def flush() -> None:
+        if not block:
+            return
+        raw = "\n".join(line for _i, line in block)
+        first = block[0][0]
+        if not (start >= 0 and start <= first < end):
+            found.append((normalise(strip_markers(raw)),
+                          claim_markers(raw)))
+        block.clear()
+
+    for i, line in enumerate(lines):
+        if line.strip():
+            block.append((i, line))
+        else:
+            flush()
+    flush()
+    return found
 
 
 def state_allows(state: str, status: str) -> str | None:
@@ -268,6 +329,36 @@ def check_claims(entries: list[dict],
                     f"— the claim was dropped from the copy, or its "
                     f"marker was: mark it with <!-- claim: {cid} --> "
                     f"where it stands, or remove the registry entry")
+
+    # Hedges and scopes: an arriving claim's passage carries its
+    # registered hedge; a scoped claim's passage carries its
+    # registered scope. The phrase is the qualification, not the
+    # claim's wording — rewording around it is free; dropping it
+    # presents the claim as more than its registered status.
+    for entry in entries:
+        if not isinstance(entry, dict):
+            continue
+        phrase = entry.get("hedge") or entry.get("scope")
+        if not isinstance(phrase, str) or not phrase.strip():
+            continue  # check_registry names the missing qualification
+        surface = entry.get("surface")
+        cid = entry.get("id")
+        if surface not in surfaces or not isinstance(cid, str):
+            continue
+        standing = [text for text, marks in passages(surface,
+                                                     surfaces[surface])
+                    if cid in marks]
+        if not standing:
+            continue  # the registration rules name the missing marker
+        needle = normalise(phrase).lower()
+        if not any(needle in text.lower() for text in standing):
+            kind = "hedge" if entry.get("hedge") else "scope"
+            problems.append(
+                f"{cid}: the claim's passage on {surface} does not "
+                f"carry its registered {kind} {phrase!r} — a claim "
+                f"short of proved stands with its qualification where "
+                f"it stands, or is re-registered at the status its "
+                f"passage actually claims")
 
     # Figures: a registered number equals the tree's own derivation.
     for entry in entries:

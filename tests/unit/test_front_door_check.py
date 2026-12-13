@@ -66,13 +66,21 @@ class RegistryHygiene(unittest.TestCase):
         self.assertTrue(any("no longer stores" in p for p in problems),
                         problems)
 
+    def test_arriving_without_a_hedge_fails(self):
+        problems = fd.check_registry([entry(status="arriving")])
+        self.assertTrue(any("'hedge'" in p for p in problems), problems)
+
+    def test_scoped_without_a_scope_fails(self):
+        problems = fd.check_registry([entry(status="scoped")])
+        self.assertTrue(any("'scope'" in p for p in problems), problems)
+
 
 def readme_entries():
     """Entries covering both bullets of the fixture's proved section,
     so a test of one rule is not polluted by another rule's verdict."""
     return [
         entry(id="machinery"),
-        entry(id="arriving", status="arriving"),
+        entry(id="arriving", status="arriving", hedge="arriving"),
     ]
 
 
@@ -158,7 +166,7 @@ class FeatureTour(unittest.TestCase):
         return [
             entry(id="the-thing", surface="docs/FEATURES.md"),
             entry(id="the-scoped", surface="docs/FEATURES.md",
-                  status="scoped"),
+                  status="scoped", scope="16 GB"),
         ]
 
     def test_rows_marked_and_states_agree_passes(self):
@@ -223,6 +231,80 @@ class ProvedSection(unittest.TestCase):
         problems = fd.check_claims([entry(id="machinery")],
                                    {"README.md": text}, {})
         self.assertTrue(any("section is missing" in p for p in problems),
+                        problems)
+
+
+class HedgesAndScopes(unittest.TestCase):
+    """The qualification is part of the proof status: an arriving
+    claim's passage carries its hedge, a scoped claim's passage its
+    scope — rewording around the qualification is free, dropping it
+    presents the claim as more than its registered status."""
+
+    SECTION = ("\n## Proved, not promised\n\n"
+               "- <!-- claim: machinery --> **Machinery:** the thing "
+               "works.\n")
+
+    def readme(self, paragraph):
+        return "# Front door\n\n" + paragraph + self.SECTION
+
+    def test_arriving_hedge_carried_passes(self):
+        text = self.readme(
+            "<!-- claim: gen --> Generation is built in; it is the "
+            "arriving proof, not the premise.\n")
+        entries = [entry(id="gen", status="arriving", hedge="arriving"),
+                   entry(id="machinery")]
+        problems = fd.check_claims(entries, {"README.md": text}, {})
+        self.assertEqual(problems, [])
+
+    def test_arriving_hedge_reworded_but_carried_passes(self):
+        text = self.readme(
+            "<!-- claim: gen --> The generation phase is still "
+            "arriving, however the sentence is phrased.\n")
+        entries = [entry(id="gen", status="arriving", hedge="arriving"),
+                   entry(id="machinery")]
+        problems = fd.check_claims(entries, {"README.md": text}, {})
+        self.assertEqual(problems, [])
+
+    def test_arriving_hedge_dropped_fails(self):
+        text = self.readme(
+            "<!-- claim: gen --> Generation is built in; it is the "
+            "finished proof, demonstrated today.\n")
+        entries = [entry(id="gen", status="arriving", hedge="arriving"),
+                   entry(id="machinery")]
+        problems = fd.check_claims(entries, {"README.md": text}, {})
+        self.assertTrue(any("registered hedge" in p for p in problems),
+                        problems)
+
+    def test_scoped_scope_carried_passes(self):
+        text = self.readme(
+            "<!-- claim: pipe --> A full pipeline, proved end to end "
+            "for Godot.\n")
+        entries = [entry(id="pipe", status="scoped", scope="Godot"),
+                   entry(id="machinery")]
+        problems = fd.check_claims(entries, {"README.md": text}, {})
+        self.assertEqual(problems, [])
+
+    def test_scoped_scope_dropped_fails(self):
+        text = self.readme(
+            "<!-- claim: pipe --> A full pipeline, proved end to end "
+            "for every engine.\n")
+        entries = [entry(id="pipe", status="scoped", scope="Godot"),
+                   entry(id="machinery")]
+        problems = fd.check_claims(entries, {"README.md": text}, {})
+        self.assertTrue(any("registered scope" in p for p in problems),
+                        problems)
+
+    def test_another_passages_hedge_does_not_cover(self):
+        """The hedge must stand in the claim's own passage: a
+        neighbouring block carrying the word does not qualify it."""
+        text = self.readme(
+            "An arriving note in an unrelated block.\n\n"
+            "<!-- claim: gen --> Generation is the finished proof, "
+            "demonstrated today.\n")
+        entries = [entry(id="gen", status="arriving", hedge="arriving"),
+                   entry(id="machinery")]
+        problems = fd.check_claims(entries, {"README.md": text}, {})
+        self.assertTrue(any("registered hedge" in p for p in problems),
                         problems)
 
 
