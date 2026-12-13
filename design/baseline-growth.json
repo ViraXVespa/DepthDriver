@@ -641,6 +641,14 @@
   },
   {
       "baseline": "design/file-cap-baseline.json",
+      "path": "depthdriver/drivers/review.py",
+      "from": 29858,
+      "to": 30775,
+      "reason": "the decorated-id repair matches word sequences instead of single words, so two-word check ids straighten like one-word ones; the growth is the word-token helpers and the fused-row guard",
+      "issue": "#1870"
+  },
+  {
+      "baseline": "design/file-cap-baseline.json",
       "path": "depthdriver/smoke/runner.py",
       "from": 78463,
       "to": 82336,
@@ -668,7 +676,7 @@
       "path": "depthdriver/smoke/verdicts.py",
       "from": 123781,
       "to": 123864,
-      "reason": "the verdict vocabulary grows by one word — timeout, the runner's word for a job cancelled at its deadline — and the comment enumerating the runner's words grows with it",
+      "reason": "the verdict vocabulary grows by one word \u2014 timeout, the runner's word for a job cancelled at its deadline \u2014 and the comment enumerating the runner's words grows with it",
       "issue": "#1872"
   },
   {
