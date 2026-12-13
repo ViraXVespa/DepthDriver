@@ -7681,6 +7681,247 @@ class SelectTests(unittest.TestCase):
         self.assertIsNone(select(self.cases, self.doc, names=("nope",)))
 
 
+def _object_info_for(case_id: str) -> dict:
+    """A server definition set faithful to a case's saved graph: every
+    node class the file carries is present, and every string widget
+    the file carries is offered back as that widget's only choice —
+    the server the workflow was saved against, in object_info's
+    shape."""
+    from depthdriver import shared
+    from depthdriver.comfy import workflows as W
+    from depthdriver.core import catalog
+
+    row = catalog.workflow(case_id.split(":", 1)[1])
+    ui = W.load(shared("workflows") / row["file"])
+    info: dict = {}
+    for node in ui["nodes"]:
+        kind = node.get("type")
+        if kind in W.SKIP_TYPES:
+            continue
+        required = info.setdefault(kind, {"input": {"required": {}, "optional": {}}})
+        required = required["input"]["required"]
+        for name, value in zip(W.widget_names(node), node.get("widgets_values") or []):
+            if name.startswith("_"):
+                continue
+            if isinstance(value, str):
+                required[name] = [[value], {}]
+            elif isinstance(value, bool):
+                required[name] = ["BOOLEAN", {}]
+            elif isinstance(value, int):
+                required[name] = ["INT", {}]
+            elif isinstance(value, float):
+                required[name] = ["FLOAT", {}]
+            else:
+                required[name] = ["STRING", {}]
+    return info
+
+
+class SetupFakeComfy(FakeComfy):
+    """FakeComfy with a stated server: object_info returns the
+    definitions it is given (or raises the error it is given), and
+    queue can be made to refuse the way ComfyUI refuses a graph."""
+
+    def __init__(self, mesh_path, info=None, info_error=None, queue_error=None):
+        super().__init__(mesh_path)
+        self._info = info
+        self._info_error = info_error
+        self._queue_error = queue_error
+
+    def object_info(self):
+        if self._info_error is not None:
+            raise self._info_error
+        return self._info or {}
+
+    def queue(self, graph):
+        if self._queue_error is not None:
+            raise self._queue_error
+        return super().queue(graph)
+
+
+class SetupBlockedTests(TempDirCase):
+    """Issue #1753: a setup failure — a model the server cannot see,
+    a node pack that is not installed, the server gone, an optional
+    extra missing — records `blocked` with a plain reason and no
+    ledger entry, never `fail`; `fail` keeps its one meaning, a
+    graph that ran and was judged wrong."""
+
+    def setUp(self):
+        super().setUp()
+        self.base = Path(self.td.name)
+        self.made = fixtures.build(self.base / "fx")
+        self.ledger_file = self.base / "smoke.json"
+        self.cases = {c.id: c for c in cases_mod.derive_cases()}
+
+    def _run(self, fake, *ids):
+        return runner_mod.run_cases([self.cases[i] for i in ids], client=fake,
+                                    ledger_file=self.ledger_file, wait_s=0,
+                                    progress=lambda s: None, scratch_base=self.base / "run")
+
+    def _ledger_cases(self):
+        return ledger_mod.load(self.ledger_file).get("cases") or {}
+
+    def test_a_faithful_server_still_runs_the_case(self):
+        """The preflight is a reading, not a toll: against the server
+        the workflow was saved against, the case runs and ledgers
+        exactly as before."""
+        fake = SetupFakeComfy(self.made["mesh"], info=_object_info_for("workflow:qwen-int8"))
+        outcome = self._run(fake, "workflow:qwen-int8")
+        row = outcome["results"][0]
+        self.assertEqual(row["verdict"], "pass", row)
+        self.assertIn("workflow:qwen-int8", self._ledger_cases())
+
+    def test_a_model_the_server_cannot_see_blocks_before_the_run(self):
+        """The issue's own evidence shape: the VAE file is not among
+        the server's choices for vae_name. Before the fix this ran
+        and recorded fail with the raw refusal JSON; now it blocks
+        with the plain reason, nothing is queued, nothing is
+        ledgered — and coverage, reading the ledger, states the case
+        never ran instead of naming the absent model FAILED."""
+        info = _object_info_for("workflow:qwen-int8")
+        info["VAELoader"]["input"]["required"]["vae_name"] = [["pixel_space"], {}]
+        fake = SetupFakeComfy(self.made["mesh"], info=info)
+        outcome = self._run(fake, "workflow:qwen-int8")
+        row = outcome["results"][0]
+        self.assertEqual(row["verdict"], "blocked", row)
+        self.assertIn("qwen_image_2.1_vae_bf16.safetensors", row["problems"][0])
+        self.assertIn("vae folder", row["problems"][0])
+        self.assertEqual(fake.queued, [])
+        self.assertNotIn("workflow:qwen-int8", self._ledger_cases())
+        state = coverage_mod.case_state(self.cases["workflow:qwen-int8"],
+                                        ledger_mod.load(self.ledger_file))
+        self.assertEqual(state, "never")
+
+    def test_a_missing_node_class_blocks_naming_the_class(self):
+        info = _object_info_for("workflow:qwen-int8")
+        del info["VAELoader"]
+        fake = SetupFakeComfy(self.made["mesh"], info=info)
+        outcome = self._run(fake, "workflow:qwen-int8")
+        row = outcome["results"][0]
+        self.assertEqual(row["verdict"], "blocked", row)
+        self.assertIn("VAELoader", row["problems"][0])
+        self.assertIn("not installed", row["problems"][0])
+        self.assertEqual(fake.queued, [])
+        self.assertNotIn("workflow:qwen-int8", self._ledger_cases())
+
+    def test_a_dead_server_blocks_the_first_case_and_stops_the_sweep(self):
+        """The body's dead-server evidence: before the fix, every
+        generation-needing case recorded fail, one by one. Now the
+        first blocks as the connection case and the sweep stops —
+        the later case is reported blocked, not run, not failed."""
+        from depthdriver.comfy.client import ComfyError
+
+        dead = ComfyError("ComfyUI is not answering at http://127.0.0.1:8299 "
+                          "([Errno 111] Connection refused)")
+        fake = SetupFakeComfy(self.made["mesh"], info_error=dead)
+        outcome = self._run(fake, "workflow:qwen-int8", "workflow:sd3")
+        rows = outcome["results"]
+        self.assertEqual([r["verdict"] for r in rows], ["blocked", "blocked"], rows)
+        problems = sorted(r["problems"][0] for r in rows)
+        self.assertTrue(any("not answering" in p for p in problems), problems)
+        self.assertTrue(any("sweep had stopped" in p for p in problems), problems)
+        self.assertEqual(fake.queued, [])
+        self.assertEqual(self._ledger_cases(), {})
+
+    def test_a_queue_refusal_blocks_with_the_plain_reason(self):
+        """What the preflight cannot see ahead — here the refusal
+        itself, in the body's exact text: the queue's validation
+        JSON becomes the plain blocked reason, not a fail carrying
+        the raw text."""
+        from depthdriver.comfy.client import ComfyError
+
+        refusal = ComfyError(
+            'ComfyUI /prompt failed: {"error": {"type": "prompt_outputs_failed_validation", '
+            '"message": "Prompt outputs failed validation", "details": ""}, '
+            '"node_errors": {"7": {"errors": [{"type": "value_not_in_list", '
+            '"message": "Value not in list", "details": "vae_name: '
+            "'qwen_image_2.1_vae_bf16.safetensors' not in ['pixel_space']\"}], "
+            '"class_type": "VAELoader"}}}')
+        fake = SetupFakeComfy(self.made["mesh"],
+                              info=_object_info_for("workflow:qwen-int8"),
+                              queue_error=refusal)
+        outcome = self._run(fake, "workflow:qwen-int8")
+        row = outcome["results"][0]
+        self.assertEqual(row["verdict"], "blocked", row)
+        self.assertIn("qwen_image_2.1_vae_bf16.safetensors", row["problems"][0])
+        self.assertNotIn("workflow:qwen-int8", self._ledger_cases())
+
+    def test_a_missing_optional_extra_blocks_with_its_install_hint(self):
+        """The follow-up comment's leg: op:ocr without tesseract
+        recorded fail (NeedsTesseract) although its purpose says it
+        runs where tesseract is installed. The exception is planted
+        at the op runner — the classifier is what run_cases owns —
+        and the blocked reason carries the hint the exception
+        itself states."""
+        from depthdriver.imaging import NeedsTesseract
+
+        real = runner_mod._run_op_case
+
+        def missing(case, game, out_root):
+            raise NeedsTesseract("reading text needs Tesseract, which is an optional "
+                                 "external program. To use it, install Tesseract.")
+
+        runner_mod._run_op_case = missing
+        try:
+            outcome = self._run(SetupFakeComfy(self.made["mesh"]), "op:ocr")
+        finally:
+            runner_mod._run_op_case = real
+        row = outcome["results"][0]
+        self.assertEqual(row["verdict"], "blocked", row)
+        self.assertIn("Tesseract", row["problems"][0])
+        self.assertNotIn("op:ocr", self._ledger_cases())
+
+    def test_an_action_job_that_lost_the_server_blocks_and_stops(self):
+        """The body's eight action cases: a generate job ending in
+        'ComfyUI is not answering' recorded fail per case. Planted
+        at the action runner in the job error's own words: blocked,
+        and the sweep stops behind it."""
+        real = runner_mod._run_action_case
+
+        def lost(case, studio, fixture_paths):
+            raise runner_mod.JobFailed(
+                "the generate job ended error: ComfyUI is not answering at "
+                "http://127.0.0.1:8299 ([Errno 111] Connection refused)", {})
+
+        runner_mod._run_action_case = lost
+        try:
+            outcome = self._run(SetupFakeComfy(self.made["mesh"]),
+                                "action:generate", "action:icon")
+        finally:
+            runner_mod._run_action_case = real
+        rows = outcome["results"]
+        self.assertEqual([r["verdict"] for r in rows], ["blocked", "blocked"], rows)
+        problems = sorted(r["problems"][0] for r in rows)
+        self.assertTrue(any("not answering" in p for p in problems), problems)
+        self.assertTrue(any("sweep had stopped" in p for p in problems), problems)
+        self.assertEqual(self._ledger_cases(), {})
+
+    def test_a_broken_case_still_fails_and_ledgers(self):
+        """The control: an exception that is no setup shape — a
+        broken case, a run that produced nothing — keeps the old
+        road exactly: fail, recorded, the sweep unharmed."""
+        from depthdriver.comfy.client import ComfyError
+
+        real = runner_mod._run_workflow_case
+
+        def broken(case, game, client, fixture_paths, out_root, cancelled=None):
+            if case.id == "workflow:sd3":
+                raise ComfyError("ComfyUI finished but saved nothing")
+            raise RuntimeError("the graph builder tripped")
+
+        runner_mod._run_workflow_case = broken
+        try:
+            outcome = self._run(SetupFakeComfy(self.made["mesh"]),
+                                "workflow:qwen-int8", "workflow:sd3")
+        finally:
+            runner_mod._run_workflow_case = real
+        rows = {r["case"]: r for r in outcome["results"]}
+        self.assertEqual(rows["workflow:qwen-int8"]["verdict"], "fail", rows)
+        self.assertEqual(rows["workflow:sd3"]["verdict"], "fail", rows)
+        cases = self._ledger_cases()
+        self.assertEqual(cases["workflow:qwen-int8"]["verdict"], "fail")
+        self.assertEqual(cases["workflow:sd3"]["verdict"], "fail")
+
+
 class RunnerFakeTests(TempDirCase):
     """Whole cases through the runner against the fake: the ledger gains real
     entries, VRAM is recorded from the poll, and the founding path — the tile
