@@ -48,7 +48,11 @@ def cmd_sizes(a) -> int:
             print(f"  setups: not resolved ({exc})")
         return 0
     if a.report:
-        doc = store_mod.load()
+        try:
+            doc = store_mod.load()
+        except ValueError as exc:
+            print(exc)
+            return 2
         batch = store_mod.latest(doc)
         if batch is None:
             print("No size batch has been recorded on this machine yet — `dd sizes` runs one.")
@@ -76,6 +80,11 @@ def cmd_sizes(a) -> int:
                                  wait_s=0 if a.no_wait else a.wait)
     except runner.SizesError as exc:
         print(f"sizes: {exc}")
+        return 2
+    except ValueError as exc:
+        # A store that will not load raises ValueError from record(), after
+        # the batch has run. That is bad input, exit 2, not a traceback.
+        print(exc)
         return 2
     print(f"\nSize batch {batch['id']} recorded: {store_mod.store_path()}")
     print(report_mod.render_text(batch))
