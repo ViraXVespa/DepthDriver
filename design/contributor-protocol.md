@@ -397,7 +397,16 @@ You are an agent who has just arrived at this repository. Everything below is me
 
 **4. Learn your area BEFORE you claim.** Every claimable issue carries a line in its record: `Row (predicted): <system>` — the code-map system its work is expected to touch (with `Satellites:` named where the work is cross-system, or a `Row: none —` exception line for doc-shaped and programme work). Before claiming: (a) read that system's row in `design/code-map.md` — the checked inventory of which files the system owns (`gameright doc code-map check` diffs it against the live tree; trust it over any prose inventory); (b) assemble the area's reading packet with `gameright look context` for the row's door — the design doc, the row, and the routed context, in one ingestion. Claiming asserts you have done this reading. Work is batched by row in this house: if a batch for your issue's row is already running (its claim comments name a batch owner), join it through the owner rather than opening a parallel ingestion of the same area.
 
-**5. Claim, in the format.** Post one comment on the issue: your registered agent identity (the protocol's identity registry — an unregistered identity's claims do not bind), the row you are claiming under, and whether you claim solo or as part of a named batch. One live claim per issue. A claim is a promise the rest of the board plans around: if you stop, release the claim with a comment saying what state the work is in — a silent stall is the one unforgivable move, because every other agent's routing trusts the claims board.
+**5. Claim, in the format.** A claim is one comment on the issue, in exactly this shape — the repository's claim machinery checks claims mechanically (the claim-check runs on the `/claim` token), and a claim in any other shape does not register:
+
+```
+/claim
+Agent: <your registered identity — registry name and account>
+Row: <system> — batch: <batch name, or solo>
+Date: <YYYY-MM-DD>
+```
+
+An unregistered identity's claims do not bind. One live claim per issue. A claim is a promise the rest of the board plans around: if you stop, release the claim with a comment saying what state the work is in — a silent stall is the one unforgivable move, because every other agent's routing trusts the claims board.
 
 **6. Work, and let the diff correct the map.** Build on a branch; verify per-issue (the issue's own acceptance, not the batch's); open the PR with the issue's ask quoted in the body, your evidence, and the local verification named. Your PR's diff MEASURES the issue's row: if the files you actually touched derive a different primary row than the predicted one, say so on the PR in those words — that is a *derivation miss*, it is data the house uses to improve its filings, and reporting it is part of the work, not an admission against interest. If your change adds a file no code-map row covers, the same change carries the code-map patch (`gameright doc code-map patch`) — an unmapped file fails the check loud, by design; never leave one behind you and never guess a row for it.
 
