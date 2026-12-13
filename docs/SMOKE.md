@@ -225,6 +225,25 @@ Cases come from the catalogs, so coverage is automatic:
   TileSet file the dressed grid feeds. Coverage reports op cases as
   their own rows in their own section, with their own covered count,
   under the headline counts' rule for territory cases.
+- **Ops reached only by a manual tool surface get op cases on planted
+  pictures.** The remaining built-in ops are reached by `dd img` /
+  `dd ops` / the MCP `img_*` tools and by nothing else, and no case
+  invoked those surfaces (issue #1078), so a break in an op's registry
+  row, parameters or wrappers passed the whole smoke system green.
+  Their cases stand on the grid footing with planted pictures: a case
+  names a fixture from `smoke/fixtures.py`'s PICTURES — token rows
+  decoded to a small picture, a short frame list, or an auxiliary
+  picture a path setting points at (`@other`, `@planted`) — the runner
+  runs the op through the registry in-process, and the op judge holds
+  the outcome exact: the returned pictures pixel for pixel, the
+  returned data fact for fact on the keys the fixture declares. The
+  expected outcome is part of the case's definition and fingerprint, as
+  a grid case's is. `anim-qa` and `guide-check` are cased the same way:
+  the judges reach their imaging modules directly, never the registry,
+  so their op cases are the only proof of their registry rows and
+  wrappers. Two of the cases are program-gated — `ocr` runs where
+  tesseract is installed, `sharpness` where OpenCV is — and derive
+  everywhere.
 - **A data command no workflow, action or op reaches gets a command case.**
   `dd data export-dataset` is that command (issue #1080): it writes a
   dataset from a game's approved pictures, and nothing in the smoke

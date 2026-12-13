@@ -23,8 +23,8 @@ An action may also carry territory cases (the same action on another type
 or step, `action:<name>@<type>/<step>`): those are reported as their own
 rows, with their own states and entries, and never move the headline
 counts, which count workflows and actions as they always have.
-Op cases (a programmatic op on a planted grid, `op:<op-id>` /
-`op:<op-id>@<brick>`) are reported the same way — their own rows in their
+Op cases (a programmatic op on planted material — a grid or a picture,
+`op:<op-id>` / `op:<op-id>@<brick>`) are reported the same way — their own rows in their
 own section, with their own states and entries, and their own covered
 count in the text report; the headline counts stay workflows and actions.
 Command cases (a data command on the scratch game, `command:<command>`)
@@ -649,7 +649,7 @@ def render_text(cov: dict, skip_reasons: dict[str, str] | None = None) -> str:
         lines += ["", "Territory cases (an action on another type or step):"]
         lines += [_line(r, skip_reasons) for r in cov["territory"]]
     if cov.get("ops"):
-        lines += ["", "Op cases (a programmatic op on a planted grid):"]
+        lines += ["", "Op cases (a programmatic op on planted material):"]
         lines += [_line(r, skip_reasons) for r in cov["ops"]]
     if cov.get("commands"):
         lines += ["", "Command cases (a data command on the scratch game):"]
