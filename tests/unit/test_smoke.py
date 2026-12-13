@@ -251,6 +251,12 @@ class FakeComfy:
     def device_vram(self):
         return (16 * 1024 ** 3, 8 * 1024 ** 3)
 
+    def server_version(self):
+        return "0.48.0"
+
+    def node_packs(self):
+        return ["nodes"]
+
 
 class DerivationTests(unittest.TestCase):
     @classmethod
@@ -4817,6 +4823,9 @@ class TerritoryCaseTests(unittest.TestCase):
     PRE_1074_ACTION_FINGERPRINTS = _PRE_PINS["PRE_1074_ACTION_FINGERPRINTS"]
     PRE_1074_SHEET_ACTION_FINGERPRINTS = _PRE_PINS["PRE_1074_SHEET_ACTION_FINGERPRINTS"]
     PRE_1308_ACTION_FINGERPRINTS = _PRE_PINS["PRE_1308_ACTION_FINGERPRINTS"]
+    PRE_1754_ACTION_FINGERPRINTS = _PRE_PINS["PRE_1754_ACTION_FINGERPRINTS"]
+    PRE_1754_WORKFLOW_FINGERPRINTS = _PRE_PINS["PRE_1754_WORKFLOW_FINGERPRINTS"]
+    PRE_1754_TERRITORY_ACTION_FINGERPRINTS = _PRE_PINS["PRE_1754_TERRITORY_ACTION_FINGERPRINTS"]
     PRE_1764_WORKFLOW_FINGERPRINTS = _PRE_PINS["PRE_1764_WORKFLOW_FINGERPRINTS"]
     PRE_1765_WORKFLOW_FINGERPRINTS = _PRE_PINS["PRE_1765_WORKFLOW_FINGERPRINTS"]
 
@@ -4982,6 +4991,58 @@ class TerritoryCaseTests(unittest.TestCase):
         cov = coverage_mod.coverage(doc)
         for case_id in old:
             self.assertEqual(cov["cases"][case_id], "stale", case_id)
+
+    def test_entries_recorded_before_the_1754_driver_part_read_stale(self):
+        """Entries for the twenty-four baseline action cases from
+        before the fingerprint carried a driver part (issue #1754)
+        read stale: the code that builds and sends the graph —
+        drivers.run, comfy.workflows, comfy.client — stood in no
+        fingerprint, so a run-path change left every pass standing;
+        the cases' fingerprints carry that code's identity now, and
+        the old values are owed a re-run under it."""
+        old = self.PRE_1754_ACTION_FINGERPRINTS
+        doc = {"schema": ledger_mod.SCHEMA, "cases": {
+            case_id: self._entry(fp, "pass") for case_id, fp in old.items()}}
+        self.assertEqual(ledger_mod.validate_doc(doc), [])
+        cov = coverage_mod.coverage(doc)
+        for case_id in old:
+            self.assertEqual(cov["cases"][case_id], "stale", case_id)
+
+    def test_workflow_entries_recorded_before_the_1754_driver_part_read_stale(self):
+        """The thirty-seven workflow entries from before the driver
+        part (issue #1754) read stale: a workflow case's run travels
+        drivers.run and the comfy client, that code is part of its
+        fingerprint now, and the audit proved it was not before —
+        an unused function appended to any of the three run-path
+        files moved none of the 122 fingerprints."""
+        old = self.PRE_1754_WORKFLOW_FINGERPRINTS
+        doc = {"schema": ledger_mod.SCHEMA, "cases": {
+            case_id: self._entry(fp, "pass") for case_id, fp in old.items()}}
+        self.assertEqual(ledger_mod.validate_doc(doc), [])
+        cov = coverage_mod.coverage(doc)
+        for case_id in old:
+            self.assertEqual(cov["cases"][case_id], "stale", case_id)
+
+    def test_territory_entries_recorded_before_the_1754_driver_part_read_stale(self):
+        """The thirty-four untracked action entries — the territory
+        cases and the actions declared since the baseline — from
+        before the driver part (issue #1754) read stale: the studio
+        walk and the declarations' setups run generation through
+        the same run path, so their fingerprints carry its identity
+        too, and the old values stand outside the tracked baseline,
+        kept only by record 053. The one case the declaration
+        currently skips (action:preview-run) reads skipped instead:
+        a skip is the case's standing state, ahead of any entry's
+        freshness — its old value is recorded all the same, so an
+        un-skip owes the re-run like the rest."""
+        old = self.PRE_1754_TERRITORY_ACTION_FINGERPRINTS
+        doc = {"schema": ledger_mod.SCHEMA, "cases": {
+            case_id: self._entry(fp, "pass") for case_id, fp in old.items()}}
+        self.assertEqual(ledger_mod.validate_doc(doc), [])
+        cov = coverage_mod.coverage(doc)
+        for case_id in old:
+            expected = "skipped" if self.by_id[case_id].skip else "stale"
+            self.assertEqual(cov["cases"][case_id], expected, case_id)
 
     def test_entries_recorded_before_the_1306_back_view_read_stale(self):
         """action:body, action:smooth and action:proportion entries
@@ -7590,6 +7651,15 @@ class RunnerFakeTests(TempDirCase):
         entry = ledger_mod.load(self.ledger_file)["cases"]["workflow:qwen-int8"]
         self.assertEqual(entry["parts"],
                          cases_mod.fingerprint_parts(self.cases["workflow:qwen-int8"]))
+
+    def test_a_run_records_the_server_build(self):
+        """The entry records the server build the run ran against
+        (issue #1754) — the ComfyUI version and the node packs the
+        client states — beside the machine, so a pass stands as a
+        fact about a named server, not the tool alone."""
+        self._run("workflow:qwen-int8")
+        entry = ledger_mod.load(self.ledger_file)["cases"]["workflow:qwen-int8"]
+        self.assertEqual(entry["server"], {"comfyui": "0.48.0", "packs": ["nodes"]})
 
     def test_tile_action_case_passes(self):
         outcome = self._run("action:tile")
