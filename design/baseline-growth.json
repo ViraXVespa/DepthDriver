@@ -25,6 +25,30 @@
   },
   {
     "baseline": "design/file-cap-baseline.json",
+    "path": "depthdriver/imaging/cli.py",
+    "from": 113661,
+    "to": 114121,
+    "reason": "the #1709 subject recording: the --subject argument on pose-variant and the subject pass-through in _record_pose_variant, with its docstring",
+    "issue": "#1709"
+  },
+  {
+    "baseline": "design/file-cap-baseline.json",
+    "path": "depthdriver/imaging/markergate.py",
+    "from": 17917,
+    "to": 19596,
+    "reason": "region validation (_validate_region) and the per-dimension staged-size guard land in the marker gate",
+    "issue": "#1716"
+  },
+  {
+    "baseline": "design/file-cap-baseline.json",
+    "path": "depthdriver/imaging/propset.py",
+    "from": 17876,
+    "to": 17889,
+    "reason": "the station span follows the assembly's own axis in _stations; the conditional expression is longer than the width-first expression it replaces",
+    "issue": "#1706"
+  },
+  {
+    "baseline": "design/file-cap-baseline.json",
     "path": "depthdriver/imaging/colourgate.py",
     "from": 18696,
     "to": 19671,

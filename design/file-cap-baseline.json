@@ -169,7 +169,7 @@
   },
   {
     "path": "depthdriver/imaging/cli.py",
-    "bytes": 113661
+    "bytes": 114121
   },
   {
     "path": "depthdriver/imaging/color.py",
@@ -225,7 +225,7 @@
   },
   {
     "path": "depthdriver/imaging/markergate.py",
-    "bytes": 17917
+    "bytes": 19596
   },
   {
     "path": "depthdriver/imaging/material.py",
@@ -241,7 +241,7 @@
   },
   {
     "path": "depthdriver/imaging/propset.py",
-    "bytes": 17876
+    "bytes": 17889
   },
   {
     "path": "depthdriver/imaging/rewrite.py",
