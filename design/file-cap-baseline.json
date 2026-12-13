@@ -177,7 +177,7 @@
   },
   {
     "path": "depthdriver/imaging/colourgate.py",
-    "bytes": 18696
+    "bytes": 19671
   },
   {
     "path": "depthdriver/imaging/compare.py",
@@ -502,7 +502,7 @@
   },
   {
     "path": "tools/release_check.py",
-    "bytes": 18351
+    "bytes": 23516
   },
   {
     "path": "tools/resolve_generated.py",
