@@ -35,7 +35,8 @@ class ComfyError(ValueError):
 
 
 class ComfyCancelled(ComfyError):
-    """A run's `cancelled` callback said stop: `wait` already sent /interrupt before raising this."""
+    """A run's `cancelled` callback said stop: `wait` already removed the
+    queued prompt, or interrupted that prompt alone, before raising this."""
 
 
 # ---- weights ---------------------------------------------------------------------------------------
@@ -339,7 +340,7 @@ class Client:
         deadline = time.time() + timeout
         while time.time() < deadline:
             if cancelled and cancelled():
-                self.interrupt()
+                self.cancel(prompt_id)
                 raise ComfyCancelled("Cancelled")
             item = self._request(f"/history/{prompt_id}", timeout=60).get(prompt_id)
             if isinstance(item, dict):
@@ -350,7 +351,7 @@ class Client:
                     # A cancel that landed while this poll was in flight still wins:
                     # the run is interrupted and its output is never handed back.
                     if cancelled and cancelled():
-                        self.interrupt()
+                        self.cancel(prompt_id)
                         raise ComfyCancelled("Cancelled")
                     return item
             time.sleep(poll)
@@ -424,10 +425,37 @@ class Client:
                 raise
         self.notes.write("", self.notes.read()[1])
 
-    def interrupt(self) -> None:
-        """Interrupt the running prompt, then unload. A stopped server is a no-op; no process is killed."""
+    def cancel(self, prompt_id: str) -> None:
+        """Stop one prompt, and only that prompt.
+
+        A prompt still waiting in the queue is deleted from the queue: it
+        never runs, and whatever is running — this client's later work or
+        someone else's — is left alone. A prompt that is running is
+        interrupted by id, and the card is freed because its weights are
+        the ones being unloaded. A prompt the queue no longer names has
+        already finished or gone, so there is nothing to stop. When the
+        queue cannot be read, both stop requests still name this prompt
+        alone; neither is ever the server-wide interrupt."""
+        state = self.queue_ids()
+        if state is None:
+            for path, payload in (("/queue", {"delete": [prompt_id]}),
+                                  ("/interrupt", {"prompt_id": prompt_id})):
+                try:
+                    self._request(path, payload, timeout=30)
+                except ComfyError as exc:
+                    if "not answering" not in str(exc):
+                        raise
+            return
+        running, pending = state
+        if prompt_id in pending:
+            self._request("/queue", {"delete": [prompt_id]}, timeout=30)
+        elif prompt_id in running:
+            self.interrupt(prompt_id)
+
+    def interrupt(self, prompt_id: str) -> None:
+        """Interrupt one running prompt by id, then unload. A stopped server is a no-op; no process is killed."""
         try:
-            self._request("/interrupt", {}, timeout=30)
+            self._request("/interrupt", {"prompt_id": prompt_id}, timeout=30)
         except ComfyError as exc:
             if "not answering" in str(exc):
                 return
