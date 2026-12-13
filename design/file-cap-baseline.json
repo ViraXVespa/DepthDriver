@@ -165,7 +165,7 @@
   },
   {
     "path": "depthdriver/imaging/cli.py",
-    "bytes": 108606
+    "bytes": 108642
   },
   {
     "path": "depthdriver/imaging/color.py",
@@ -268,8 +268,12 @@
     "bytes": 18431
   },
   {
+    "path": "depthdriver/mcp/evals.py",
+    "bytes": 13675
+  },
+  {
     "path": "depthdriver/mcp/server.py",
-    "bytes": 161636
+    "bytes": 168422
   },
   {
     "path": "depthdriver/mesh/corroborate.py",
