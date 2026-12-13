@@ -185,6 +185,8 @@ prompts:
 - {prompt: "Give this swinging weapon head a speed smear and ghost afterimages along its arc", type: should, expect: [img_smear]}
 - {prompt: "Grow this new structure out of the old one over a dozen frames: it swells in from the seam under a glow that peaks halfway and settles as it completes", type: should, expect: [img_grow]}
 - {prompt: "Reveal this chain link by link as it extends, a front sweeping out from where it joins, with a glow riding the front", type: should, expect: [img_grow]}
+- {prompt: "Fill in the in-between frames for this sprite layer travelling between my keyframes, its position and lean easing from key to key", type: should, expect: [img_tween]}
+- {prompt: "Tween this layer from one station to the next over twenty frames with a step-bob, landing on each keyed position", type: should, expect: [img_tween]}
 - {prompt: "Remove a flat coloured background from a picture, chroma key style", type: should, expect: [img_key]}
 - {prompt: "Repaint a flat background as one exact colour", type: should, expect: [img_plate]}
 - {prompt: "Build the tiles, masks and sheet of a Wang tile set for two materials", type: should, expect: [img_wang]}
