@@ -430,5 +430,13 @@
   "to": 43936,
   "reason": "the generated what-it-does index follows the server_info description's new subject (the code the server serves)",
   "issue": "#1719"
+ },
+ {
+  "baseline": "design/docs-baseline.json",
+  "path": "design/issue-organization.md",
+  "from": null,
+  "to": 13526,
+  "reason": "the deferral-record rule takes the organization doc over the spec tier; it enters the docs baseline at its grown size",
+  "issue": "#1940"
  }
 ]
