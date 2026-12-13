@@ -29,6 +29,20 @@ class SuiteTests(unittest.TestCase):
         self.assertEqual(setups["klein-base-4b-edit"].tasks, ("make", "tune"))
         self.assertEqual(setups["tile-seamless"].tasks, ("make",))
 
+    def test_picture_judges_stay_inside_judgeids_keyspace(self):
+        """Issue #1725: PICTURE_JUDGES claims to be the picture family of
+        judgeid's judge keyspace, but the tuple is kept by hand — the
+        drift shape #1464 abolished in verdicts. Pin it: every name in
+        the tuple must be a judge judgeid knows, so a rename in the
+        registry of record fails here instead of silently
+        un-benchmarking the workflows that judge produces."""
+        from depthdriver.smoke import judgeid
+
+        known = set(judgeid.known_judges())
+        for judge in suite.PICTURE_JUDGES:
+            self.assertIn(judge, known,
+                          f"{judge} is in PICTURE_JUDGES but not in judgeid's keyspace")
+
     def test_non_picture_outputs_are_excluded_with_a_reason(self):
         setups = _setups()
         for wid in ("qwen3-vl-int8", "hunyuan-2.1", "stable-audio-3", "wan2.2-ti2v-5b"):
@@ -49,6 +63,20 @@ class SuiteTests(unittest.TestCase):
         with mock.patch.object(suite, "tune_reviewer", return_value="other-review"):
             self.assertNotEqual(suite.fingerprint(setups, suite.TASKS, suite.SEEDS), base)
         with mock.patch.object(suite, "tune_checks", return_value={"roles": {}}):
+            self.assertNotEqual(suite.fingerprint(setups, suite.TASKS, suite.SEEDS), base)
+        self.assertEqual(base, suite.fingerprint(setups, suite.TASKS, suite.SEEDS))
+
+    def test_fingerprint_moves_with_the_reviewer_content_not_just_its_id(self):
+        """Issue #1726: the fingerprint folded the tune reviewer by
+        catalog id only, so an in-place edit of the review workflow
+        file — the same id, different reviewer text — left the
+        fingerprint unmoved and batches judged under different
+        reviewer text compared as one suite. The reviewer's content
+        hash is folded beside the id now."""
+        setups = [s for s in suite.derive_setups() if not s.excluded][:1]
+        base = suite.fingerprint(setups, suite.TASKS, suite.SEEDS)
+        self.assertIsNotNone(suite.tune_reviewer_content())
+        with mock.patch.object(suite, "tune_reviewer_content", return_value="0" * 64):
             self.assertNotEqual(suite.fingerprint(setups, suite.TASKS, suite.SEEDS), base)
         self.assertEqual(base, suite.fingerprint(setups, suite.TASKS, suite.SEEDS))
 

@@ -43,6 +43,8 @@ from depthdriver.data.voice import (add_voice_ref_rule, build_subject_profile,
                                     seat_voice_ref, subject_voice_rules,
                                     voice_rule_feed, voice_rule_words, voice_view)
 from depthdriver.data.progression import load_progression
+from depthdriver.data.sheet import (compose_sheet, lock_sheet, unlock_sheet,
+                                    verify_sheet)
 from depthdriver.imaging import NeedsOpenCV, NeedsTesseract
 from depthdriver.imaging.cli import TOOLS as IMG_TOOLS
 from depthdriver.studio.api import Api
@@ -505,6 +507,29 @@ def _data_tools() -> list[_Tool]:
         _Tool("tag_pool", "The tags a prompt can reference for one subject: its own tags, then the tags of everything it links to. Not for proposing new tags, use suggest_tags.",
               _args("type", "id", type=_str("the subject type"), id=_str("the subject id")),
               lambda s, a: tag_pool(s.backend.store, a["type"], a["id"])),
+        _Tool("sheet_compose", "Compose a subject's portable character reference sheet (issue #1015): one image built from the subject's own pictures — its front/side/back/other views (named here, or the picture registry's stills by view), a details strip, a palette derived from the views, and typeset identity lines — registered on the subject's picture registry with its full provenance (source files with their hashes, the sheet's own hash, when, by whom). Needs --write. Not for the reference pool, use refs_add; not for one picture, use get.",
+              _args("type", "id", type=_str("the subject type"), id=_str("the subject id"),
+                    front=_opt(_str("the front view picture (default: the registry's front still)")),
+                    side=_opt(_str("the side view picture")),
+                    back=_opt(_str("the back view picture")),
+                    other=_opt(_str("a fourth view picture")),
+                    details=_opt(_strs("detail pictures for the sheet's details strip (up to four)")),
+                    lines=_opt(_strs("identity lines typeset on the sheet (default: the subject's name and kind)")),
+                    height=_opt(_str("the subject's height, typeset as the sheet's scale line")),
+                    by=_opt(_str("who composed it"))),
+              _h_sheet_compose),
+        _Tool("sheet_lock", "Lock a subject's reference sheet: frozen against silent change until deliberately unlocked with sheet_unlock. A locked sheet is never overwritten — a later sheet_compose writes a fresh version beside it. Needs --write. Not for composing, use sheet_compose.",
+              _args("type", "id", type=_str("the subject type"), id=_str("the subject id"),
+                    version=_opt(_int("which sheet version (default: the latest)")),
+                    by=_opt(_str("who locked it"))),
+              _h_sheet_lock),
+        _Tool("sheet_unlock", "Unlock a subject's locked reference sheet so a recompose can replace it. The unlock is the deliberate act; earlier versions stay on the record. Needs --write.",
+              _args("type", "id", type=_str("the subject type"), id=_str("the subject id"),
+                    version=_opt(_int("which sheet version (default: the latest)"))),
+              _h_sheet_unlock),
+        _Tool("sheet_verify", "Audit a subject's reference sheets against their provenance: the sheet file's own hash and every source picture's. Read-only. Returns ok and the problems found — a locked sheet with any drift is the silent change the lock exists to catch.",
+              _args("type", "id", type=_str("the subject type"), id=_str("the subject id")),
+              _h_sheet_verify),
         _Tool("prompt", "The prompt packet DepthDriver itself composes for one subject's step and a kind of run: the composed prompt, the negative, the reference pictures the run would be fed (the uploads, and which pool slots they came from), and the workflow it picks — the same packet `dd run --dry-run` prints, from the same composition, so an agent can generate the art with an external generator and file it back. Read-only: it plans the run and contacts nothing. Not for the tags a prompt can reference, use tag_pool; not for generating the art here, use refs_fill; not for everything the subject still needs, use art_needs.",
               _args("type", "id", "step", "kind", type=_str("the subject type"), id=_str("the subject id"),
                     step=_str("the step whose recipe gives the prompt"),
@@ -905,6 +930,33 @@ def _h_upload_lore(server: "Server", args: dict) -> dict:
     server._need_write()
     return upload_lore(server.backend.store, args["filename"], args["text"],
                        name=args.get("name"), by=args.get("by") or server.by)
+
+
+def _h_sheet_compose(server: "Server", args: dict) -> dict:
+    server._need_write()
+    views = {view: args[view] for view in ("front", "side", "back", "other")
+             if args.get(view)}
+    spec = {"views": views, "details": args.get("details") or [],
+            "lines": args.get("lines") or [], "height": args.get("height")}
+    return compose_sheet(server.backend.store, args["type"], args["id"], spec,
+                         by=args.get("by") or server.by)
+
+
+def _h_sheet_lock(server: "Server", args: dict) -> dict:
+    server._need_write()
+    return lock_sheet(server.backend.store, args["type"], args["id"],
+                      by=args.get("by") or server.by, version=args.get("version"))
+
+
+def _h_sheet_unlock(server: "Server", args: dict) -> dict:
+    server._need_write()
+    return unlock_sheet(server.backend.store, args["type"], args["id"],
+                        version=args.get("version"))
+
+
+def _h_sheet_verify(server: "Server", args: dict) -> dict:
+    problems = verify_sheet(server.backend.store, args["type"], args["id"])
+    return {"ok": not problems, "problems": problems}
 
 
 def _h_refs_add(server: "Server", args: dict) -> dict:
