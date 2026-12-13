@@ -597,6 +597,53 @@ class DerivationTests(unittest.TestCase):
         self.assertEqual(strip.run["frames"], cases_mod.FRAMES_COUNT)
         self.assertEqual(strip.run["size"], (256 * cases_mod.FRAMES_COUNT, 256))
 
+    def test_inpaint_case_asks_for_what_its_judge_measures(self):
+        """The proportion-fix case's ask, purpose and scenario agree with
+        its judge (issue #1764): the mask's disc overlaps the square,
+        the circle and the triangle (38.3% of its pixels sit on shapes,
+        measured on the generated fixtures), and judge_inpaint requires
+        the covered content be replaced by the ground colour — so the
+        ask orders everything inside the masked circle removed and
+        filled, and protects only what is outside it. The earlier ask
+        ordered all four shapes kept exactly as they are: a model that
+        obeyed it failed the judge, and the case's purpose and scenario
+        repeated the contradiction ("the four shapes untouched")."""
+        case = self.by_id["workflow:proportion-fix"]
+        self.assertEqual(case.run["prompt"], cases_mod.INPAINT_PROMPT)
+        ask = case.run["prompt"]
+        self.assertIn("Remove everything inside the masked circle", ask)
+        self.assertIn("Leave everything outside the masked circle exactly as it is", ask)
+        self.assertNotIn("Keep the red square", ask)
+        for text in (case.purpose, case.scenario):
+            self.assertNotIn("four shapes untouched", text)
+            self.assertIn("outside", text)
+        self.assertIn("has to go", case.purpose)
+
+    def test_inpaint_judge_passes_the_output_the_ask_describes(self):
+        """The two outputs the two asks describe, read by the case's own
+        judge (issue #1764): filling the masked disc with the ground
+        colour — erasing the covered parts of three shapes, as the
+        current ask orders — passes; returning the card untouched, as
+        the earlier ask ordered for the shapes, fails on the covered
+        content still being there."""
+        import numpy as np
+
+        with tempfile.TemporaryDirectory() as td:
+            base = Path(td)
+            made = fixtures.build(base / "fx")
+            card = np.asarray(Image.open(made["card"]).convert("RGB")).copy()
+            mask = np.asarray(Image.open(made["mask"]).convert("RGB"))[..., 0] > 127
+            filled = card.copy()
+            filled[mask] = fixtures.CARD_REGION_RGB["background"]
+            filled_path = base / "filled.png"
+            Image.fromarray(filled).save(filled_path)
+            got = verdicts.judge_inpaint(made["card"], made["mask"], filled_path)
+            self.assertEqual(got["verdict"], "pass", got)
+            got = verdicts.judge_inpaint(made["card"], made["mask"], made["card"])
+            self.assertEqual(got["verdict"], "fail", got)
+            self.assertTrue(any("still holds what it covered" in p
+                                for p in got["problems"]), got)
+
     def test_ace_step_case_asks_for_music(self):
         """ACE-Step makes music, not sound effects: its case asks for an
         ambient piece in the tags words that model reads, runs a musical
@@ -930,8 +977,9 @@ class DerivationTests(unittest.TestCase):
         purple rectangle and the green background exactly as they are"
         instructs the model to make the one object the instruction
         exists to preserve four of. The inpaint case's ask is the same
-        class of instruction — fill the masked centre, keep the four
-        shapes exactly as they are — so it travels alone too (issue
+        class of instruction — remove what the mask covers, fill it
+        with the background, leave everything outside the mask exactly
+        as it is — so it travels alone too (issue
         #624, the same pattern on the inpaint kind). The still cases
         keep the lock in front of their ask: one clear subject is their
         point."""
@@ -4742,6 +4790,7 @@ class TerritoryCaseTests(unittest.TestCase):
     PRE_1074_ACTION_FINGERPRINTS = _PRE_PINS["PRE_1074_ACTION_FINGERPRINTS"]
     PRE_1074_SHEET_ACTION_FINGERPRINTS = _PRE_PINS["PRE_1074_SHEET_ACTION_FINGERPRINTS"]
     PRE_1308_ACTION_FINGERPRINTS = _PRE_PINS["PRE_1308_ACTION_FINGERPRINTS"]
+    PRE_1764_WORKFLOW_FINGERPRINTS = _PRE_PINS["PRE_1764_WORKFLOW_FINGERPRINTS"]
 
     # The fingerprint action:variant carried until the card judge
     # learned to read each region's colour as a number beside the
