@@ -1092,6 +1092,30 @@ def t_smear(a):
     return {**report, "outputs": [_save(frames[0], _out(a, a.sprite, "smear"))]}
 
 
+def t_grow(a):
+    from . import grow
+    base = imgio.load(a.base)
+    structure = imgio.load(a.structure)
+    if a.frames < 1:
+        raise ValueError("give --frames of at least 1")
+    frames, report = [], None
+    for k in range(a.frames):
+        t = k / (a.frames - 1) if a.frames > 1 else a.t
+        out, report = grow.grow_frame(
+            base, structure, at=parse_point(a.at) if a.at else (0.0, 0.0),
+            seam=parse_point(a.seam) if a.seam else None, t=t, mode=a.mode,
+            from_scale=a.from_scale, direction=a.direction, easing=a.easing,
+            glow_peak=a.glow, glow_floor=a.glow_floor, glow_size=a.glow_size,
+            glow_colour=parse_color(a.glow_colour) if a.glow_colour else None,
+            glow_at=parse_point(a.glow_at) if a.glow_at else None)
+        frames.append(out)
+    if a.frames > 1:
+        d = Path(a.out_dir) if a.out_dir else Path(OUT_DIR) / f"{Path(a.structure).stem}-grow"
+        outs = [_save(f, d / f"{Path(a.structure).stem}-grow-{k:02d}.png") for k, f in enumerate(frames)]
+        return {"frames": len(frames), **report, "outputs": outs}
+    return {**report, "outputs": [_save(frames[0], _out(a, a.structure, "grow"))]}
+
+
 # ------------------------------------------------------------------ key, tiles
 
 def t_key(a):
@@ -1683,6 +1707,25 @@ def _setup_smear(p):
     _a(p, "--out-dir", help="with --frames: the folder frames land in"); _out_flag(p)
 
 
+def _setup_grow(p):
+    _image(p, "base")
+    _a(p, "--structure", required=True, metavar="PNG", help="the grown structure, drawn over the base as it grows")
+    _a(p, "--at", metavar="X,Y", help="where the structure's top left lands on the base (default 0,0)")
+    _a(p, "--seam", metavar="X,Y", help="the point of the structure that stays registered as it grows, in structure pixels (default: the base centre in scale mode, the join edge in reveal mode)")
+    _a(p, "--mode", choices=["scale", "reveal"], default="scale", help="scale: the structure swells in from the seam; reveal: a front sweeps out from the seam and uncovers it (default scale)")
+    _a(p, "--from", dest="from_scale", type=float, default=0.18, help="scale mode: the scale the growth starts from (default 0.18, the production's swell start; its cap pop used 0.25)")
+    _a(p, "--direction", choices=["left", "right", "up", "down"], default="left", help="reveal mode: which way the front sweeps from the seam (default left, the production's haft reveal)")
+    _a(p, "--easing", choices=["linear", "smooth", "in", "out"], default="smooth", help="how progress maps to growth (default smooth, the production's curve)")
+    _a(p, "--frames", type=int, default=1, help="frames to write, running the growth from its start to its completion (default 1, drawn at --t)")
+    _a(p, "--t", type=float, default=0.5, help="with one frame: where in the growth to draw it, 0 to 1 (default 0.5)")
+    _a(p, "--glow", type=float, default=0.8, help="the glow's strength at mid-growth (default 0.8, the production's peak)")
+    _a(p, "--glow-floor", type=float, default=0.35, help="the glow's strength at the growth's ends (default 0.35; --glow 0 with --glow-floor 0 for no glow)")
+    _a(p, "--glow-size", type=int, help="the glow disc's size in pixels (default: three quarters of the structure's larger side)")
+    _a(p, "--glow-colour", "--glow-color", dest="glow_colour", metavar="COLOR", help="the glow's colour (default: the structure's own dominant colour)")
+    _a(p, "--glow-at", metavar="X,Y", help="scale mode: the structure point the glow rides, in structure pixels (default: the opaque point farthest from the seam — the growth's tip)")
+    _a(p, "--out-dir", help="with --frames: the folder frames land in"); _out_flag(p)
+
+
 def _setup_key(p):
     _image(p); _a(p, "--colour", "--color", dest="colour", metavar="COLOR", help="the background colour to remove (default: found on the border)")
     _a(p, "--method", choices=["auto", "simple", "staged"], default="auto", help="staged needs OpenCV; auto uses it when installed")
@@ -1763,6 +1806,7 @@ tool("Stack and frames", "sheet", "pack frames into a sheet. Not for cutting a s
 tool("Stack and frames", "split", "cut a sheet into frames. Not for packing frames into a sheet, use sheet", t_split, _setup_split)
 tool("Stack and frames", "align", "line frames up on a baseline or centre so a loop does not wobble. The anchor is read from each frame's alpha silhouette and the result carries the basis (anchor, silhouette pixels, residual per frame); a frame that cannot be measured — opaque, so its alpha holds no silhouette, or empty of silhouette — is named with its reason and left where it was, never reported as a measured zero, and when nothing can be measured the tool refuses instead of writing an aligned set", t_align, _setup_align)
 tool("Stack and frames", "smear", "a motion smear for a sprite travelling an elliptical path: a filled band trailing it, graduated in alpha and thickness toward the sprite, in the sprite's own dominant colour, plus ghost copies of the sprite at earlier phases. Not for blending two frames, use onion; not for measuring frame-to-frame change, use motion", t_smear, _setup_smear)
+tool("Stack and frames", "grow", "a growth moment for a sprite: a new structure swells in from its seam over a run of frames, or is revealed by a front sweeping out from the seam, under a glow in the structure's own dominant colour that peaks mid-growth and settles as the growth completes. Not for a trail behind a moving sprite, use smear; not for joining finished frames, use stack", t_grow, _setup_grow)
 tool("Key and tiles", "key", "remove a flat coloured background (chroma key, any colour)", t_key, _setup_key)
 tool("Key and tiles", "key-figure", "key a figure off a ground by the figure's own protected colours: colours the caller declares are figure even where they match the ground exactly (a black coat on a near-black ground; clothing within the ground's distance of a plum plate), the silhouette closed and the exterior flooded from the border, every dropped mass reported, and a completeness read (protected coverage, kept-mass composition, extent, landmarks) that fails a fragment in plain words. Not for a flat saturated plate the figure shares no colour with, use key", t_key_figure, _setup_key_figure)
 tool("Key and tiles", "paint-out", "paint set dressing out of a raw generated frame by colour class and grounding, under a keep list: masses the keep colours cover are never painted, and with the tabletop rule a prop resting on the removed piece is restored above its widest row instead of being swallowed with it. Every mass found is reported with what was done and why. Not for keying the figure itself, use key-figure", t_paint_out, _setup_paint_out)
