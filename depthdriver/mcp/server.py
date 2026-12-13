@@ -443,7 +443,7 @@ def _data_tools() -> list[_Tool]:
                     height=_opt(_str("the subject's height, typeset as the sheet's scale line")),
                     by=_opt(_str("who composed it"))),
               _h_sheet_compose),
-        _Tool("sheet_lock", "Lock a subject's reference sheet: frozen against silent change until deliberately unlocked with sheet_unlock. A locked sheet is never overwritten — a later sheet_compose writes the next version beside it. Needs --write. Not for composing, use sheet_compose.",
+        _Tool("sheet_lock", "Lock a subject's reference sheet: frozen against silent change until deliberately unlocked with sheet_unlock. A locked sheet is never overwritten — a later sheet_compose writes a fresh version beside it. Needs --write. Not for composing, use sheet_compose.",
               _args("type", "id", type=_str("the subject type"), id=_str("the subject id"),
                     version=_opt(_int("which sheet version (default: the latest)")),
                     by=_opt(_str("who locked it"))),
