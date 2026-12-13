@@ -202,9 +202,9 @@
   {
     "baseline": "design/file-cap-baseline.json",
     "path": "depthdriver/smoke/judgeid.py",
-    "from": 33315,
-    "to": 33517,
-    "reason": "the mask judge's certified axes in judgeid.certifies gained the placement axis the new read proves (#1767)",
+    "from": 33800,
+    "to": 34002,
+    "reason": "the mask judge's certified axes in judgeid.certifies gained the placement axis the new read proves, landed on a main already carrying the driver part's growth (#1754) (#1767)",
     "issue": "#1767"
   },
   {
@@ -214,6 +214,14 @@
     "to": 43536,
     "reason": "the figure's head ellipse is named once as FIGURE_HEAD so the mask judge reads the same numbers the drawing is made from; the drawing itself is byte-identical (#1767)",
     "issue": "#1767"
+  },
+  {
+    "baseline": "design/file-cap-baseline.json",
+    "path": "depthdriver/drivers/keyset.py",
+    "from": 64340,
+    "to": 69133,
+    "reason": "two gate-2a fixes in one batch PR: the #1703 off-canvas read-back (the named failed attempt, the undrawn refusal composing the attempts' causes, the docstring's statement of the rule) and the #1722 basis consultation in _deviations (the basis block, the _unmeasured_words basis branch, _master_row's basis passthrough)",
+    "issue": "#1703"
   },
   {
     "baseline": "design/file-cap-baseline.json",
@@ -257,10 +265,66 @@
   },
   {
     "baseline": "design/file-cap-baseline.json",
+    "path": "depthdriver/comfy/client.py",
+    "from": 20376,
+    "to": 21897,
+    "reason": "the client states the server build a run ran against: server_version reads the ComfyUI version from /system_stats and node_packs names the packs behind the node classes from /object_info (issue #1754)",
+    "issue": "#1754"
+  },
+  {
+    "baseline": "design/file-cap-baseline.json",
+    "path": "depthdriver/smoke/judgeid.py",
+    "from": 33315,
+    "to": 33800,
+    "reason": "_stable learns to render a set from its elements' stable texts, sorted — a set's repr is hash-ordered per process, and the driver closure (issue #1754) was the first to record one",
+    "issue": "#1754"
+  },
+  {
+    "baseline": "design/file-cap-baseline.json",
+    "path": "depthdriver/smoke/runner.py",
+    "from": 67782,
+    "to": 68310,
+    "reason": "run_cases reads the server build once and records it on every entry beside the machine (issue #1754)",
+    "issue": "#1754"
+  },
+  {
+    "baseline": "design/file-cap-baseline.json",
+    "path": "depthdriver/smoke/why.py",
+    "from": 13027,
+    "to": 14460,
+    "reason": "--why names the driver part and reads the recorded server build beside the run (issue #1754)",
+    "issue": "#1754"
+  },
+  {
+    "baseline": "design/docs-baseline.json",
+    "path": "design/code-map.md",
+    "from": 12068,
+    "to": 12083,
+    "reason": "the Smoke row names the new smoke/driverid.py module (issue #1754)",
+    "issue": "#1754"
+  },
+  {
+    "baseline": "design/file-cap-baseline.json",
     "path": "depthdriver/imaging/posevar.py",
     "from": 24601,
     "to": 26741,
     "reason": "the held-handle read lands in the module: the touch is read against the silhouette's main component at head reach, the held mask is exactly the held pieces, and the different-canvas branch carries the residual gate's unmeasured note into the result",
     "issue": "#1715"
+  },
+  {
+    "baseline": "design/docs-baseline.json",
+    "path": "design/code-map.md",
+    "from": 12032,
+    "to": 12068,
+    "reason": "the code-map studio row names the smoke module split from backend.py",
+    "issue": "#680"
+  },
+  {
+    "baseline": "design/file-cap-baseline.json",
+    "path": "depthdriver/studio/smoke.py",
+    "from": null,
+    "to": 31055,
+    "reason": "the smoke family split from backend.py into its own studio module",
+    "issue": "#680"
   }
 ]
