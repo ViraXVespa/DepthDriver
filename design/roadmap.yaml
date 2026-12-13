@@ -14,7 +14,7 @@
 #     progress by now against actual, and an estimated completion
 #     date from the current burn rate. The period opened 2026-12-08
 #     as a 48-hour window to a Dec-10 ship; Vira retargeted it on
-#     2026-12-09: the immediate goal is the isekai contest
+#     2026-12-09: the immediate goal is the contest
 #     (submissions due 2026-12-11 17:59 CST, paced by the focused
 #     test set, M22), and the game release was timed to the Dec-19
 #     livestream review. Vira moved the release on 2026-12-11:
@@ -101,7 +101,7 @@ milestones:
   M15: "GameRight adopted: the roadmap, protocol, code map, design documentation and changelog on GameRight's machinery"
   M16: "The serving layer moved: the studio on FastAPI + uvicorn, migrated slice by slice"
   M17: "The studio front-end rebuilt: a full SPA, landed surface by surface"
-  M18: "The contest findings: the agent-surface and data-model gaps the Stankyverse stress test surfaced, closed"
+  M18: "The contest findings: the agent-surface and data-model gaps the contest stress test surfaced, closed"
   M19: "The refs system: planned ref trees and pools, scenario rules, generated gap fills"
   M20: "Stream exclusion: named datastreams a consumer can switch off at the store"
   M21: "The relation model completed: vocabulary, prop grammar, and queryable links"
@@ -1004,19 +1004,19 @@ items:
     title: Agent-facing subject creation (MCP + dd data)
     milestone: M18
     manual: >-
-      Tracker issue #720 was deleted in the 2026-12-11 Stankyverse purge, so
+      Tracker issue #720 was deleted in the 2026-12-11 purge of project-specific issues, so
       this item keeps its stored status by hand (issues #956 and #1310).
     status: done
     group: contest-findings
     want: >-
       Issue #720, landed. Agents can create subjects through the surfaces they
-      actually use; the Stankyverse setup no longer needs the Python data
+      actually use; a project setup no longer needs the Python data
       layer to begin.
   - id: starter-types-facets
     title: Starter types ship with their facet blocks
     milestone: M18
     manual: >-
-      Tracker issue #721 was deleted in the 2026-12-11 Stankyverse purge, so
+      Tracker issue #721 was deleted in the 2026-12-11 purge of project-specific issues, so
       this item keeps its stored status by hand (issues #956 and #1310).
     status: done
     group: contest-findings
@@ -1027,7 +1027,7 @@ items:
     title: Step section data has an agent write path
     milestone: M18
     manual: >-
-      Tracker issue #722 was deleted in the 2026-12-11 Stankyverse purge, so
+      Tracker issue #722 was deleted in the 2026-12-11 purge of project-specific issues, so
       this item keeps its stored status by hand (issues #956 and #1310).
     status: done
     group: contest-findings
@@ -1039,7 +1039,7 @@ items:
     title: Symmetric relations stored once, read both ways
     milestone: M18
     manual: >-
-      Tracker issue #723 was deleted in the 2026-12-11 Stankyverse purge, so
+      Tracker issue #723 was deleted in the 2026-12-11 purge of project-specific issues, so
       this item keeps its stored status by hand (issues #956 and #1310).
     status: done
     group: contest-findings
@@ -1050,7 +1050,7 @@ items:
     title: Starter assumptions are person/RPG-shaped
     milestone: M18
     manual: >-
-      Tracker issue #724 was deleted in the 2026-12-11 Stankyverse purge, so
+      Tracker issue #724 was deleted in the 2026-12-11 purge of project-specific issues, so
       this item keeps its stored status by hand (issues #956 and #1310).
     status: planned
     group: contest-findings
@@ -1062,7 +1062,7 @@ items:
     title: Boss/enemy/equipment types force numeric stats on narrative subjects
     milestone: M18
     manual: >-
-      Tracker issue #725 was deleted in the 2026-12-11 Stankyverse purge, so
+      Tracker issue #725 was deleted in the 2026-12-11 purge of project-specific issues, so
       this item keeps its stored status by hand (issues #956 and #1310).
     status: planned
     group: contest-findings
@@ -1073,7 +1073,7 @@ items:
     title: MCP get hangs on malformed arguments instead of failing fast
     milestone: M18
     manual: >-
-      Tracker issue #732 was deleted in the 2026-12-11 Stankyverse purge, so
+      Tracker issue #732 was deleted in the 2026-12-11 purge of project-specific issues, so
       this item keeps its stored status by hand (issues #956 and #1310).
     status: done
     group: contest-findings
@@ -1084,7 +1084,7 @@ items:
     title: "Observation: flag_linked soft-flags propagate across concurrent editors"
     milestone: M18
     manual: >-
-      Tracker issue #733 was deleted in the 2026-12-11 Stankyverse purge, so
+      Tracker issue #733 was deleted in the 2026-12-11 purge of project-specific issues, so
       this item keeps its stored status by hand (issues #956 and #1310).
     status: planned
     group: contest-findings
@@ -1097,7 +1097,7 @@ items:
     title: "Starter facet asymmetry: npc's dialog STEP had no dialog FACET"
     milestone: M18
     manual: >-
-      Tracker issue #735 was deleted in the 2026-12-11 Stankyverse purge, so
+      Tracker issue #735 was deleted in the 2026-12-11 purge of project-specific issues, so
       this item keeps its stored status by hand (issues #956 and #1310).
     status: done
     group: contest-findings
@@ -1108,7 +1108,7 @@ items:
     title: "CLI/MCP read-surface divergence: dd data get prints facets only"
     milestone: M18
     manual: >-
-      Tracker issue #736 was deleted in the 2026-12-11 Stankyverse purge, so
+      Tracker issue #736 was deleted in the 2026-12-11 purge of project-specific issues, so
       this item keeps its stored status by hand (issues #956 and #1310).
     status: done
     group: contest-findings
@@ -1119,7 +1119,7 @@ items:
     title: Reference-pool drift is invisible to the store
     milestone: M18
     manual: >-
-      Tracker issue #737 was deleted in the 2026-12-11 Stankyverse purge, so
+      Tracker issue #737 was deleted in the 2026-12-11 purge of project-specific issues, so
       this item keeps its stored status by hand (issues #956 and #1310).
     status: planned
     group: contest-findings
@@ -1130,7 +1130,7 @@ items:
     title: "The refs system: Vira's vision and the v2 design (pools, planned trees, rules)"
     milestone: M19
     manual: >-
-      Tracker issue #726 was deleted in the 2026-12-11 Stankyverse purge, so
+      Tracker issue #726 was deleted in the 2026-12-11 purge of project-specific issues, so
       this item keeps its stored status by hand (issues #956 and #1310).
     status: in-progress
     group: refs-system
@@ -1197,7 +1197,7 @@ items:
     group: refs-system
     want: >-
       Issue #770. Project-specific families declared by the user, the image
-      field kind, and the Stankyverse facet lift helper.
+      field kind, and the facet lift helper from the contest audit.
   - id: refs-assets-removal
     title: "Refs companion: remove the orphaned assets dict"
     milestone: M19
@@ -1211,12 +1211,12 @@ items:
     title: "Stream exclusion: the design (streams.yaml, read-time projection)"
     milestone: M20
     manual: >-
-      Tracker issue #738 was deleted in the 2026-12-11 Stankyverse purge, so
+      Tracker issue #738 was deleted in the 2026-12-11 purge of project-specific issues, so
       this item keeps its stored status by hand (issues #956 and #1310).
     status: in-progress
     group: stream-exclusion
     want: >-
-      Issue #738. The Stankyverse ablation program's mechanism: named streams
+      Issue #738. The ablation program's mechanism: named streams
       declared per type in depthdriver/streams.yaml, exclusion as a per-call
       read projection — the stored record never alters. Design landed; slices
       are the build.
@@ -1254,14 +1254,14 @@ items:
     milestone: M21
     manual: >-
       Slice issue #772 is closed. Further issue #728 was deleted in the
-      2026-12-11 Stankyverse purge, and this item's want says that carried
+      2026-12-11 purge of project-specific issues, and this item's want says that carried
       scope is not discharged by the slice close, so the item keeps its stored
       status by hand (issues #956 and #1310).
     status: planned
     group: relation-model
     want: >-
       Issue #772 is closed. Further issue 728 was deleted in the 2026-12-11
-      Stankyverse purge. Template-only: carries #731 (employs), the #727
+      purge of project-specific issues. Template-only: carries #731 (employs), the #727
       repair and the widened related — the widening discharges #728's named
       cast↔cast gap under #728's own design thread (Vira's "One generic"
       ruling); #728's remaining scope rides the relation extension slices
@@ -1273,14 +1273,14 @@ items:
     milestone: M21
     manual: >-
       Slice issue #773 is closed. Further issues #729 and #730 were deleted in
-      the 2026-12-11 Stankyverse purge, and this item's want says that carried
+      the 2026-12-11 purge of project-specific issues, and this item's want says that carried
       scope is not discharged by the slice close, so the item keeps its stored
       status by hand (issues #956 and #1310).
     status: planned
     group: relation-model
     want: >-
       Issue #773 is closed. Further issues 729 and 730 were deleted in the
-      2026-12-11 Stankyverse purge. Carries #729 (dual valence) and the
+      2026-12-11 purge of project-specific issues. Carries #729 (dual valence) and the
       grammar half of #730: choice/many/required prop declarations, validated
       at write. #729 and #730 stand open, so the carried work is not
       discharged by #773's close.
@@ -1298,14 +1298,14 @@ items:
     milestone: M21
     manual: >-
       Slice issue #775 is closed. Further issue #730 was deleted in the
-      2026-12-11 Stankyverse purge, and this item's want says that carried
+      2026-12-11 purge of project-specific issues, and this item's want says that carried
       scope is not discharged by the slice close, so the item keeps its stored
       status by hand (issues #956 and #1310).
     status: planned
     group: relation-model
     want: >-
       Issue #775 is closed. Further issue 730 was deleted in the 2026-12-11
-      Stankyverse purge. Carries the queryable half of #730: find_links in the
+      purge of project-specific issues. Carries the queryable half of #730: find_links in the
       data layer, the MCP read tool, dd data links. #730 stands open, so the
       carried work is not discharged by #775's close.
   - id: relation-slice-5-studio-chips
