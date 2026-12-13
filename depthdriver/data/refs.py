@@ -1571,7 +1571,12 @@ def assemble_refs(store: Store, type_id: str, subject_id: str, style_refs,
     the pick and the drop, a pick naming no pool entry, a pick whose file
     is not there, and a drop naming nothing the run would be fed are all
     refused in plain words — a run must never silently feed, or silently
-    not feed, a picture somebody named. An entry a rule, an association
+    not feed, a picture somebody named. One refinement (#1585): a drop
+    may name a single derived frame of a picked video, and for that
+    frame the drop wins — the frame entered the pick only through the
+    video's expansion, which the caller never named frame by frame, so
+    naming it to leave out is not naming it both ways. Naming the video
+    itself in both, or a frame the pick named itself, still refuses. An entry a rule, an association
     or the default names whose file is not there is skipped with a warning (the pool
     check flags the entry; the run can still be made from the rest), and
     so is a rule or association naming a family or slot the plan no longer knows.
@@ -1584,7 +1589,14 @@ def assemble_refs(store: Store, type_id: str, subject_id: str, style_refs,
     ref named in `dropped` and in a warning. With `refuse_overflow` (a
     run carrying no working pictures, the case §4 states), a pick +
     identity that alone outnumber the room refuse the run in plain words
-    instead of being trimmed.
+    instead of being trimmed — with one exception (#1585): when the
+    pick carries a video's derived frames, the caller has asked the
+    system to fit an expansion into the room, so the assembly trims by
+    the order above instead (the frames give up their tail in pool
+    order, the default before them, every drop named, the fed frames
+    carrying their provenance as the record of what was used). The
+    refusal then stands only for the pictures the caller named one by
+    one: those alone outnumbering the room have nowhere honest to go.
 
     Returns {"fed": [...], "dropped": [...], "warnings": [...]}: fed and
     dropped entries are {"path", "name", "chose", "family", "slot",
@@ -1676,10 +1688,32 @@ def assemble_refs(store: Store, type_id: str, subject_id: str, style_refs,
         assoc_fed += [(entry, str(assoc.get("via") or "")) for entry in entries]
 
     default = identity_entries(store, type_id, subject_id)
+
+    def expansion_only(entry: dict) -> bool:
+        """A picked entry the caller never named itself: a derived frame
+        that entered the pick only through its video's expansion
+        (#1585). A drop naming such a frame speaks for the frame alone,
+        so the drop wins for it instead of reading as both-ways."""
+        return bool(entry.get("derived_from")) and entry["path"] not in pick_names \
+            and entry["name"] not in pick_names
+
     for name in drop_names:
-        if any(entry_matches(e, name) for e in picked):
-            raise ValueError(f"ref {name!r} is named both to use and to leave out of this run — "
-                             f"name it once")
+        hits = [e for e in picked if entry_matches(e, name)]
+        if hits:
+            # The name reads as both-ways when it names, in the same
+            # voice, something the pick named: the name is itself a pick
+            # name, it names a picked entry's source video (by the
+            # video's path or file name), or a hit was itself named by
+            # the pick. A name that only reaches frames the expansion
+            # brought in is the drop's own surgical word (#1585, A).
+            names_the_video = any(
+                e.get("derived_from") and (e["derived_from"] == name
+                                           or Path(e["derived_from"]).name == name)
+                for e in hits)
+            if name in pick_names or names_the_video \
+                    or not all(expansion_only(e) for e in hits):
+                raise ValueError(f"ref {name!r} is named both to use and to leave out of "
+                                 f"this run — name it once")
         # Match this name only. dropped_by_name asks whether an entry is in
         # the whole drop list, which is right for the filter below and wrong
         # here: one real name would satisfy it for every other name too.
@@ -1728,11 +1762,29 @@ def assemble_refs(store: Store, type_id: str, subject_id: str, style_refs,
         if refuse_overflow:
             core = [e for e in fed if e["chose"] in ("pick", "default")]
             if len(core) > room:
-                names = ", ".join(e["name"] for e in core)
-                raise ValueError(f"the refs this run must lead with — {names} — are "
-                                 f"{len(core)} pictures, but the workflow takes {room} "
-                                 f"reference picture(s); leave some out for this run, "
-                                 f"or use a workflow with more picture slots")
+                picked_frames = [e for e in fed if e["chose"] == "pick"
+                                 and e.get("derived_from")]
+                if not picked_frames:
+                    names = ", ".join(e["name"] for e in core)
+                    raise ValueError(f"the refs this run must lead with — {names} — are "
+                                     f"{len(core)} pictures, but the workflow takes {room} "
+                                     f"reference picture(s); leave some out for this run, "
+                                     f"or use a workflow with more picture slots")
+                # A picked video changes the bargain (#1585, B): fitting
+                # its expansion into the room is what the caller asked
+                # for, so the trim below runs instead of the refusal —
+                # unless the pictures the caller named one by one, the
+                # pick beside the video, alone outnumber the room. Those
+                # must lead as named, and no fitting can put them there.
+                named_picks = [e for e in fed if e["chose"] == "pick"
+                               and not e.get("derived_from")]
+                if len(named_picks) > room:
+                    names = ", ".join(e["name"] for e in named_picks)
+                    raise ValueError(f"the refs this run must lead with — {names} — are "
+                                     f"{len(named_picks)} pictures named one by one for "
+                                     f"this run, but the workflow takes {room} reference "
+                                     f"picture(s); leave some out for this run, or use a "
+                                     f"workflow with more picture slots")
         # Trim from the bottom: the floor goes first, then the default,
         # then the type's Situations, then the subject's, then the
         # associations, then the pick — the user's own words for this run
