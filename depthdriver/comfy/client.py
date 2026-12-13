@@ -11,6 +11,7 @@ from the server replaces them.
 """
 from __future__ import annotations
 
+import hashlib
 import json
 import re
 import time
@@ -518,13 +519,24 @@ class Client:
         return out
 
     # -- inputs
-    def upload(self, path: Path, *, subfolder: str = "", image: bool | None = None) -> str:
-        """Put a file in ComfyUI's input folder. Returns the name LoadImage / Load3D use."""
+    def upload(self, path: Path, *, subfolder: str = "dd", image: bool | None = None) -> str:
+        """Put a file in ComfyUI's input folder, under a name minted from its bytes.
+
+        The name is the content's hash, not the file's name (issue #1874):
+        two different files that share a base name — tune turns in
+        different folders, another process uploading while this one's
+        prompt waits in the queue — land under different names, so the
+        picture a queued prompt reads when it finally executes is the
+        picture this upload sent. Identical bytes mint the same name, so
+        the overwrite can only ever replace a file with itself.
+        Returns the name LoadImage / Load3D use."""
         image = path.suffix.lower() in (".png", ".jpg", ".jpeg", ".webp") if image is None else image
+        raw = path.read_bytes()
+        minted = f"{hashlib.sha256(raw).hexdigest()[:16]}{path.suffix}"
         fields = {"overwrite": "true", "type": "input"}
         if subfolder:
             fields["subfolder"] = subfolder
-        body, ctype = _multipart(fields, "image", path.name, path.read_bytes(),
+        body, ctype = _multipart(fields, "image", minted, raw,
                                  "image/png" if image else "application/octet-stream")
         req = urllib.request.Request(self.url + "/upload/image", data=body, headers={"Content-Type": ctype})
         try:
