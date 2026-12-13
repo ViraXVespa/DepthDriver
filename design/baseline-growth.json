@@ -22,5 +22,13 @@
     "to": 139316,
     "reason": "the #1702 trim fix: the pick:derived pass in assemble_refs' trim loop, its comment, and the docstring's within-pick order",
     "issue": "#1702"
+  },
+  {
+    "baseline": "design/file-cap-baseline.json",
+    "path": "depthdriver/imaging/cli.py",
+    "from": 113661,
+    "to": 114121,
+    "reason": "the #1709 subject recording: the --subject argument on pose-variant and the subject pass-through in _record_pose_variant, with its docstring",
+    "issue": "#1709"
   }
 ]
