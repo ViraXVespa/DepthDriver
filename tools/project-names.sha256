@@ -1,0 +1,9 @@
+# sha256 of lowercase project names (tokens joined by one space), enforced by
+# tools/release_check.py over the public-copy scope only (README.md, ROADMAP.md,
+# docs/, design/). Hashed for the same reason as tools/denylist.sha256: the names
+# are not republished to guard against themselves. Issue #1743 holds the inventory.
+cca4f95aa7acdde2100feea1a092473fd6469bb32d4309e9042f69815391c10f
+a87acd53b43eb58a9e171096d7f07327a7a03a216e3f39013f763a8d907bbedc
+c485fa74c50561592b8c692378233048d844ce8e52ca675957ad8ccfb005d892
+4016c3db3bc3c731a4148022f43ebd6d4422b77976763135b9d9afcb9b71b2c1
+1e6fdc3d1d768ff140a0b745a822c97f7a2e9b077ede2efb8970a3f9c272104e

@@ -41,6 +41,46 @@
   },
   {
     "baseline": "design/file-cap-baseline.json",
+    "path": "depthdriver/imaging/cli.py",
+    "from": 114121,
+    "to": 118368,
+    "reason": "the img assemble handler, its spec loader, its setup and registration land in the imaging CLI, and the imaging exit-3 map gains the clip tools' ffmpeg entry",
+    "issue": "#864"
+  },
+  {
+    "baseline": "design/docs-baseline.json",
+    "path": "design/code-map.md",
+    "from": 12017,
+    "to": 12032,
+    "reason": "the Imaging row names the new imaging/assemble.py module",
+    "issue": "#864"
+  },
+  {
+    "baseline": "design/docs-baseline.json",
+    "path": "design/mcp-server.md",
+    "from": 94204,
+    "to": 94622,
+    "reason": "the regenerated MCP inventory carries the img root's assemble operation and its description",
+    "issue": "#864"
+  },
+  {
+    "baseline": "design/docs-baseline.json",
+    "path": "docs/INDEX.md",
+    "from": 43502,
+    "to": 43920,
+    "reason": "the regenerated what-it-does index carries the assemble tool",
+    "issue": "#864"
+  },
+  {
+    "baseline": "design/file-cap-baseline.json",
+    "path": "depthdriver/clip/edit.py",
+    "from": 95716,
+    "to": 95995,
+    "reason": "the #1723 audio word: join_plan records 'present-reencoded', its docstring tells the truth about the re-encode, and verify_join reads both words with the drift error naming the recorded one",
+    "issue": "#1723"
+  },
+  {
+    "baseline": "design/file-cap-baseline.json",
     "path": "depthdriver/imaging/propset.py",
     "from": 17876,
     "to": 17889,
@@ -49,18 +89,106 @@
   },
   {
     "baseline": "design/file-cap-baseline.json",
-    "path": "depthdriver/studio/smoke.py",
+    "path": "depthdriver/imaging/stylegate.py",
+    "from": 20155,
+    "to": 25280,
+    "reason": "the honest-measures fix lands in the module: the speck-share measure and band, the unmeasured naming, and detail loss measured on the picture's own shape",
+    "issue": "#1718"
+  },
+  {
+    "baseline": "design/file-cap-baseline.json",
+    "path": "depthdriver/core/notproven.py",
+    "from": 20857,
+    "to": 21162,
+    "reason": "the style gate's not-proven list gains the entry naming the measures a result could not take",
+    "issue": "#1718"
+  },
+  {
+    "baseline": "design/file-cap-baseline.json",
+    "path": "tools/release_check.py",
+    "from": 18351,
+    "to": 23516,
+    "reason": "the #1743 project-names leg: the hashed name list's loader, the public-copy scope, the confession allowlist (loader, per-line classification, stale-entry sweep) and its docstring",
+    "issue": "#1743"
+  },
+  {
+    "baseline": "design/docs-baseline.json",
+    "path": "docs/SIZES.md",
+    "from": 8388,
+    "to": 8478,
+    "reason": "the name scrub adds its inline allowance marker beside a decision-record attribution kept by the release check",
+    "issue": "#1743"
+  },
+  {
+    "baseline": "design/docs-baseline.json",
+    "path": "docs/decisions.md",
+    "from": 13616,
+    "to": 13706,
+    "reason": "the name scrub adds its inline allowance marker beside a decision-record attribution kept by the release check",
+    "issue": "#1743"
+  },
+  {
+    "baseline": "design/docs-baseline.json",
+    "path": "docs/design/design-questions.md",
+    "from": 18558,
+    "to": 18648,
+    "reason": "the name scrub adds its inline allowance marker beside a decision-record attribution kept by the release check",
+    "issue": "#1743"
+  },
+  {
+    "baseline": "design/file-cap-baseline.json",
+    "path": "depthdriver/imaging/colourgate.py",
+    "from": 18696,
+    "to": 19671,
+    "reason": "the presence floor's derivation and its absolute pixel leg land in the colour gate (issue #1717)",
+    "issue": "#1717"
+  },
+  {
+    "baseline": "design/file-cap-baseline.json",
+    "path": "depthdriver/smoke/cases.py",
     "from": null,
-    "to": 30137,
-    "reason": "the smoke surface split out of studio/backend.py lands as its own module, baselined at its size on arrival; backend.py's entry falls away in the same change (36066 -> 8794, under the floor)",
-    "issue": "#680"
+    "to": 12783,
+    "reason": "the #1756 server-need derivation lands here: needs_server reads the catalog specs, the declarations' setup steps and the type templates' step walks so the CLI can tell which cases need ComfyUI",
+    "issue": "#1756"
+  },
+  {
+    "baseline": "design/file-cap-baseline.json",
+    "path": "depthdriver/smoke/cli.py",
+    "from": 15264,
+    "to": 18182,
+    "reason": "the smoke runner/CLI batch's CLI work: the probe gated on the picked cases' server need (#1756, with the --cpu selection), the generations refusal paths (#1758), and the ambiguous-name refusal (#1759)",
+    "issue": "#1756"
+  },
+  {
+    "baseline": "design/file-cap-baseline.json",
+    "path": "depthdriver/smoke/runner.py",
+    "from": 67392,
+    "to": 67782,
+    "reason": "the command case builds its own scratch game under base/command (#1755), so its dataset accounting is no longer charged for the shared sweep store",
+    "issue": "#1755"
+  },
+  {
+    "baseline": "design/docs-baseline.json",
+    "path": "README.md",
+    "from": 27166,
+    "to": 27432,
+    "reason": "the smoke suite counts reworded as measured (#1760): 80 against ComfyUI, 41 CPU-only, 1 declared skipped, in both places the README states them",
+    "issue": "#1760"
+  },
+  {
+    "baseline": "design/docs-baseline.json",
+    "path": "docs/SMOKE.md",
+    "from": 48199,
+    "to": 50864,
+    "reason": "Running it now documents the full dd smoke flag set and the exit codes (#1760)",
+    "issue": "#1760"
   },
   {
     "baseline": "design/docs-baseline.json",
     "path": "design/code-map.md",
-    "from": 12017,
-    "to": 12053,
-    "reason": "the code map's studio row names smoke.py among the studio surface mixins",
+    "from": 12032,
+    "to": 12068,
+    "reason": "the code-map studio row names the smoke module split from backend.py",
     "issue": "#680"
   }
 ]
