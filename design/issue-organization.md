@@ -216,12 +216,15 @@ seen expire. The type specimen is #305: its ground was the
 video work, the entry window closed on 2026-12-11, and the
 deferral stood two more days because its record carried the
 ruling but no expiry date and no owner; it surfaced only
-because Vira asked. The second specimen had no record to
-read at all: the parked history scrub lived only in chat
-memory until the sweep gave it a home as #1940, which stands
-as the rule's first conforming record — gate, expiry
-condition (the Author naming the moment) and watcher (HQ)
-all named on it.
+because Vira asked.
+
+One carve-out, ruled the same day: a pending privacy or
+security cleanup never gets a public tracking item. A public
+item announcing it advertises the very thing the cleanup
+exists to quietly remove. Its home is the local record only,
+and the rule applies to it there instead — the expiry
+condition and the watcher named in the local record, and
+the watcher reads for it there.
 
 The rule binds deferrals recorded from its date. The
 templates carry the expiry and watcher fields beside the
