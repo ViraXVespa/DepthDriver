@@ -28,7 +28,7 @@ from depthdriver.config.load import load_game
 from depthdriver.voice_embed import (BAND_SAME, CommandEmbedder, EmbeddingError,
                                      FixtureEmbedder, build_profile, check_embedding,
                                      embed_audio, embed_span, voicecheck)
-from tests.helpers import cleanup, fresh_game
+from tests.helpers import cleanup, fresh_game, mcp_route
 
 needs_ffmpeg = unittest.skipUnless(clip.have_ffmpeg(), "ffmpeg not installed")
 
@@ -253,8 +253,9 @@ class VoiceEmbedMcp(unittest.TestCase):
     def call(self, name, args=None, write=False):
         from depthdriver.mcp.server import serve
         from depthdriver.studio.backend import Backend
+        root, routed = mcp_route(name, args or {})
         req = {"jsonrpc": "2.0", "id": 1, "method": "tools/call",
-               "params": {"name": name, "arguments": args or {}}}
+               "params": {"name": root, "arguments": routed}}
         out = io.StringIO()
         serve(Backend(self.game), write=write, inp=io.StringIO(json.dumps(req) + "\n"), out=out)
         row = json.loads(out.getvalue().splitlines()[0])

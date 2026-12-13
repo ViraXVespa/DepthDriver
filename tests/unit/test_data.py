@@ -674,6 +674,9 @@ streams:
         self.backend = Backend(self.game)
 
     def mcp(self, name, args=None):
+        from tests.helpers import mcp_route
+
+        name, args = mcp_route(name, args)
         req = {"jsonrpc": "2.0", "id": 1, "method": "tools/call",
                "params": {"name": name, "arguments": args or {}}}
         out = io.StringIO()
@@ -1361,6 +1364,9 @@ class PairRecords(RootCase):
         self.store.save(doc, propagate=False)
 
     def mcp(self, name, args=None, write=False):
+        from tests.helpers import mcp_route
+
+        name, args = mcp_route(name, args)
         req = {"jsonrpc": "2.0", "id": 1, "method": "tools/call",
                "params": {"name": name, "arguments": args or {}}}
         out = io.StringIO()
@@ -1853,6 +1859,9 @@ class AboutAcceptance(RootCase):
                          "the link pointing at her is a different query's answer")
 
     def mcp(self, name, args=None, write=False):
+        from tests.helpers import mcp_route
+
+        name, args = mcp_route(name, args)
         req = {"jsonrpc": "2.0", "id": 1, "method": "tools/call",
                "params": {"name": name, "arguments": args or {}}}
         out = io.StringIO()
@@ -2167,6 +2176,9 @@ class PhaseAcceptance(RootCase):
         self.backend = Backend(self.game)
 
     def mcp(self, name, args=None, write=False):
+        from tests.helpers import mcp_route
+
+        name, args = mcp_route(name, args)
         req = {"jsonrpc": "2.0", "id": 1, "method": "tools/call",
                "params": {"name": name, "arguments": args or {}}}
         out = io.StringIO()
@@ -2509,6 +2521,9 @@ class KindAcceptance(RootCase):
         self.backend = Backend(self.game)
 
     def mcp(self, name, args=None, write=False):
+        from tests.helpers import mcp_route
+
+        name, args = mcp_route(name, args)
         req = {"jsonrpc": "2.0", "id": 1, "method": "tools/call",
                "params": {"name": name, "arguments": args or {}}}
         out = io.StringIO()
