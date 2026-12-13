@@ -2,16 +2,16 @@
   {
     "baseline": "design/file-cap-baseline.json",
     "path": "tools/affected_tests.py",
-    "from": 24582,
-    "to": 24989,
+    "from": 25319,
+    "to": 25726,
     "reason": "the baseline pawl's GUARD_INPUTS scoping lands with the guard",
     "issue": "#1730"
   },
   {
     "baseline": "design/file-cap-baseline.json",
     "path": "tools/check_pr.py",
-    "from": 28825,
-    "to": 29132,
+    "from": 29422,
+    "to": 29729,
     "reason": "the baseline pawl's guard step and its docstring line land in the PR checks",
     "issue": "#1730"
   }

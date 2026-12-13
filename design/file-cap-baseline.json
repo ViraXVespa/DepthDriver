@@ -5,7 +5,7 @@
   },
   {
     "path": "depthdriver/audio_diarize.py",
-    "bytes": 37479
+    "bytes": 38706
   },
   {
     "path": "depthdriver/audio_ingest.py",
@@ -165,7 +165,7 @@
   },
   {
     "path": "depthdriver/imaging/cli.py",
-    "bytes": 104715
+    "bytes": 108606
   },
   {
     "path": "depthdriver/imaging/color.py",
@@ -450,7 +450,7 @@
   },
   {
     "path": "tools/affected_tests.py",
-    "bytes": 24989
+    "bytes": 25726
   },
   {
     "path": "tools/build_pages_demo.py",
@@ -462,7 +462,7 @@
   },
   {
     "path": "tools/check_pr.py",
-    "bytes": 29132
+    "bytes": 29729
   },
   {
     "path": "tools/claims.py",
@@ -475,6 +475,10 @@
   {
     "path": "tools/env_check.py",
     "bytes": 16667
+  },
+  {
+    "path": "tools/front_door_check.py",
+    "bytes": 15443
   },
   {
     "path": "tools/meshset/construct.py",
