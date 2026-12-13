@@ -41,11 +41,35 @@
   },
   {
     "baseline": "design/file-cap-baseline.json",
+    "path": "depthdriver/clip/edit.py",
+    "from": 95716,
+    "to": 95995,
+    "reason": "the #1723 audio word: join_plan records 'present-reencoded', its docstring tells the truth about the re-encode, and verify_join reads both words with the drift error naming the recorded one",
+    "issue": "#1723"
+  },
+  {
+    "baseline": "design/file-cap-baseline.json",
     "path": "depthdriver/imaging/propset.py",
     "from": 17876,
     "to": 17889,
     "reason": "the station span follows the assembly's own axis in _stations; the conditional expression is longer than the width-first expression it replaces",
     "issue": "#1706"
+  },
+  {
+    "baseline": "design/file-cap-baseline.json",
+    "path": "depthdriver/imaging/stylegate.py",
+    "from": 20155,
+    "to": 25280,
+    "reason": "the honest-measures fix lands in the module: the speck-share measure and band, the unmeasured naming, and detail loss measured on the picture's own shape",
+    "issue": "#1718"
+  },
+  {
+    "baseline": "design/file-cap-baseline.json",
+    "path": "depthdriver/core/notproven.py",
+    "from": 20857,
+    "to": 21162,
+    "reason": "the style gate's not-proven list gains the entry naming the measures a result could not take",
+    "issue": "#1718"
   },
   {
     "baseline": "design/file-cap-baseline.json",
