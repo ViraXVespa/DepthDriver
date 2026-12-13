@@ -74,6 +74,20 @@ gated or standing, and reaches in-flight only by being claimed.
 - `desk:hub` — The hub desk (the game project's hub).
 - `desk:pool` — Buildable and unowned: any desk may claim it.
 
+## Reserved terms
+
+Some words are reserved: each names exactly one thing in the
+taxonomy, the data model and surface copy, and is never used
+loosely for anything else. A name collision on a reserved term
+is a defect, filed like any other (Vira's ruling, 2026-12-13).
+
+- **scene** — a story contains multiple scenes; a scene is
+  that unit of a story, and nothing else. The word is not a
+  synonym for a surface, a step, a shot, a grouping of work or
+  a unit of organization, and no other concept in the taxonomy
+  or the data model takes the name. The standing item that
+  carries this reservation is issue #1744.
+
 ## The birth rule
 
 An issue is born with six fields filled — the bug, feature and
