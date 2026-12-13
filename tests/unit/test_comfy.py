@@ -113,7 +113,7 @@ class ClientNoServer(unittest.TestCase):
             raise urllib.error.URLError("refused")
         c = C.Client("http://stub", opener=opener)
         self.assertEqual(c.loaded(), "")
-        c.interrupt()  # a stopped server is a no-op
+        c.interrupt("p1")  # a stopped server is a no-op
         with self.assertRaisesRegex(C.ComfyError, "not answering"):
             c.queue({})
 
@@ -184,10 +184,25 @@ class ClientStopOllama(unittest.TestCase):
 
 
 class WaitCancel(unittest.TestCase):
-    def _client(self, calls: list, completed: bool = False):
+    """The cancel path against a fake that answers the way ComfyUI does:
+    the queue names the running and pending prompts, and a stop is a
+    POST whose body says which prompt it means (issue #1746)."""
+
+    @staticmethod
+    def _row(prompt_id: str) -> list:
+        return [0, prompt_id, {}, {}, []]
+
+    def _client(self, calls: list, *, running=(), pending=(), completed: bool = False):
         def opener(req, timeout=0):
             url = req if isinstance(req, str) else req.full_url
-            calls.append(url)
+            payload = json.loads(req.data) if getattr(req, "data", None) else None
+            calls.append((url, payload))
+            if url.endswith("/queue"):
+                if payload is None:  # the read: who is running, who is waiting
+                    body = {"queue_running": [self._row(p) for p in running],
+                            "queue_pending": [self._row(p) for p in pending]}
+                    return FakeResp(json.dumps(body).encode())
+                return FakeResp(b"{}")  # the delete
             if "/history/p1" in url:
                 body = {"p1": {"status": {"completed": True}, "outputs": {}}} if completed else {}
                 return FakeResp(json.dumps(body).encode())
@@ -196,16 +211,31 @@ class WaitCancel(unittest.TestCase):
             raise AssertionError(url)
         return C.Client("http://stub", opener=opener)
 
-    def test_cancel_interrupts_and_raises_cancelled(self):
+    @staticmethod
+    def _posts(calls: list, suffix: str) -> list:
+        return [payload for url, payload in calls if url.endswith(suffix) and payload is not None]
+
+    def test_cancel_deletes_a_pending_prompt_and_leaves_the_running_one_alone(self):
         calls: list = []
-        c = self._client(calls)
+        c = self._client(calls, running=["foreign"], pending=["p1"])
         with self.assertRaises(C.ComfyCancelled):
             c.wait("p1", timeout=5, poll=0.01, cancelled=lambda: True)
-        self.assertTrue(any(u.endswith("/interrupt") for u in calls), calls)
+        self.assertEqual(self._posts(calls, "/queue"), [{"delete": ["p1"]}])
+        self.assertEqual(self._posts(calls, "/interrupt"), [])
+        self.assertEqual(self._posts(calls, "/free"), [])
+
+    def test_cancel_interrupts_a_running_prompt_by_id_and_frees_the_card(self):
+        calls: list = []
+        c = self._client(calls, running=["p1"])
+        with self.assertRaises(C.ComfyCancelled):
+            c.wait("p1", timeout=5, poll=0.01, cancelled=lambda: True)
+        self.assertEqual(self._posts(calls, "/interrupt"), [{"prompt_id": "p1"}])
+        self.assertEqual(len(self._posts(calls, "/free")), 1)
+        self.assertEqual(self._posts(calls, "/queue"), [])
 
     def test_cancel_landing_as_the_run_completes_still_wins(self):
         calls: list = []
-        c = self._client(calls, completed=True)
+        c = self._client(calls, running=["p1"], completed=True)
         seen = {"n": 0}
 
         def cancelled():
@@ -214,14 +244,15 @@ class WaitCancel(unittest.TestCase):
 
         with self.assertRaises(C.ComfyCancelled):
             c.wait("p1", timeout=5, poll=0.01, cancelled=cancelled)
-        self.assertTrue(any(u.endswith("/interrupt") for u in calls), calls)
+        self.assertEqual(self._posts(calls, "/interrupt"), [{"prompt_id": "p1"}])
 
     def test_no_cancel_returns_the_finished_run(self):
         calls: list = []
-        c = self._client(calls, completed=True)
+        c = self._client(calls, running=["p1"], completed=True)
         item = c.wait("p1", timeout=5, poll=0.01, cancelled=lambda: False)
         self.assertTrue(item["status"]["completed"])
-        self.assertFalse(any(u.endswith("/interrupt") for u in calls), calls)
+        self.assertEqual(self._posts(calls, "/interrupt"), [])
+        self.assertEqual(self._posts(calls, "/queue"), [])
 
 
 class Splice(unittest.TestCase):

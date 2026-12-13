@@ -262,5 +262,13 @@
     "to": 31055,
     "reason": "the smoke family split from backend.py into its own studio module",
     "issue": "#680"
+  },
+  {
+    "baseline": "design/file-cap-baseline.json",
+    "path": "depthdriver/comfy/client.py",
+    "from": 20376,
+    "to": 21797,
+    "reason": "the cancel path learns to stop one prompt alone: a queued prompt is deleted from the queue and a running one is interrupted by its own id, never by the server-wide interrupt",
+    "issue": "#1746"
   }
 ]
