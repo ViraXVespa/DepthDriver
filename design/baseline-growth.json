@@ -14,5 +14,13 @@
     "to": 29729,
     "reason": "the baseline pawl's guard step and its docstring line land in the PR checks",
     "issue": "#1730"
+  },
+  {
+    "baseline": "design/file-cap-baseline.json",
+    "path": "depthdriver/imaging/colourgate.py",
+    "from": 18696,
+    "to": 19671,
+    "reason": "the presence floor's derivation and its absolute pixel leg land in the colour gate (issue #1717)",
+    "issue": "#1717"
   }
 ]
