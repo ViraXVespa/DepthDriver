@@ -800,7 +800,13 @@ def generate_keyset(poses, *, master, generate, attempts: int = DEFAULT_ATTEMPTS
     retries are spent is scored with the interruption named; a pose
     no attempt could draw ends the run with a refusal naming it,
     after every other pose has had its chance — a set record
-    cannot be published for a pose with no drawing in it.
+    cannot be published for a pose with no drawing in it. A drawing
+    that comes back off the guide's canvas stands in the same
+    place (issue #1703): it is scored as a failed attempt with the
+    sizes named, never resized onto the canvas — a resize to a
+    canvas of a different aspect is a warp, and this loop never
+    warps a drawing — so no gate ever measures a distorted picture
+    and no distorted picture is ever kept.
 
     `checkpoint` (issue #1227): a folder the run persists its kept
     poses into as they land, and resumes from on a later call —
@@ -865,7 +871,7 @@ def generate_keyset(poses, *, master, generate, attempts: int = DEFAULT_ATTEMPTS
     keys: list[Image.Image] = []
     conditioned: list[Image.Image] = []
     problems: list[str] = []
-    undrawn: list[str] = []
+    undrawn: list = []
     for index, (pose, guide) in enumerate(zip(poses, guides)):
         name = names[index]
         warped, _report = keyreg.register_keys([guide], master=mrow,
@@ -889,6 +895,7 @@ def generate_keyset(poses, *, master, generate, attempts: int = DEFAULT_ATTEMPTS
         guide_share = (guide_row["height_share"] if guide_row
                        else mrow["height_share"])
         tries: list[dict] = []
+        no_drawing: list[str] = []
         best: tuple[tuple, Image.Image, dict] | None = None
         conditioning = {"guide_form": "sprite", "strength": None}
         climbs = 0
@@ -931,16 +938,42 @@ def generate_keyset(poses, *, master, generate, attempts: int = DEFAULT_ATTEMPTS
                               "conditioning": dict(conditioning),
                               "feedback": feedback_note,
                               "interruptions": interruptions})
+                no_drawing.append(words)
                 continue
             if not isinstance(drawing, Image.Image):
                 raise ValueError(f"the generator returned no picture for pose {name!r}")
             drawing = drawing.convert("RGBA")
             if drawing.size != guide_c.size:
-                # Read back on the guide's canvas, the guide-redraw
-                # sizing rule: the guide decides the frame, never the
-                # drawing's own say-so. A resize to the canvas — the
-                # drawing's shape is not changed to fit anything.
-                drawing = drawing.resize(guide_c.size, Image.LANCZOS)
+                # Off the guide's canvas, the drawing is not read
+                # back at all (issue #1703): the loop used to resize
+                # it to the canvas here, under a comment claiming
+                # the drawing's shape was not changed to fit
+                # anything — a resize to a canvas of a different
+                # aspect IS a shape change, and the loop's founding
+                # rule is that a drawing is never warped, squeezed
+                # or stretched to fit anything. The gates were then
+                # measured on the distorted picture that was never
+                # generated, and the distorted picture was what the
+                # loop kept. An off-canvas drawing is named and not
+                # measured, the same standing a kept key that reads
+                # back off the shared canvas has at a checkpoint:
+                # not trusted, and never resized into trust.
+                words = (f"the drawing came back at {drawing.size[0]}"
+                         f"×{drawing.size[1]}, off the guide's "
+                         f"{guide_c.size[0]}×{guide_c.size[1]} canvas; it was "
+                         f"not resized to fit — a resize would warp the "
+                         f"drawing — so this attempt is not measured and "
+                         f"cannot be kept")
+                tries.append({"seed": attempt_seed, "guide_ok": False,
+                              "iou": None, "guide_message": words,
+                              "landmarks": None, "deviation": 1.0,
+                              "problems": [words], "unmeasured": [],
+                              "second_figure": None,
+                              "conditioning": dict(conditioning),
+                              "feedback": feedback_note,
+                              "interruptions": interruptions})
+                no_drawing.append(words)
+                continue
             check = guidecheck.check_guide(guide_c, drawing)
             row = keyreg.landmarks(drawing, features)
             worst, dev_problems, unmeasured = _deviations(row, mrow, band)
@@ -993,12 +1026,14 @@ def generate_keyset(poses, *, master, generate, attempts: int = DEFAULT_ATTEMPTS
                         f"{nxt['strength']:g}), so only the seed changes")
                 conditioning = nxt
         if best is None:
-            # Every attempt of this pose died at the generation
-            # boundary (issue #1227): there is no drawing to keep,
-            # so there is nothing to record or gate for this pose.
-            # The run refuses at the end, after the other poses
-            # have had their chance and the kept ones are safe.
-            undrawn.append(name)
+            # Every attempt of this pose produced no drawing that
+            # could be kept — the service interrupted them all
+            # (issue #1227), or every drawing came back off the
+            # canvas (issue #1703): there is nothing to record or
+            # gate for this pose. The run refuses at the end, after
+            # the other poses have had their chance and the kept
+            # ones are safe.
+            undrawn.append((name, no_drawing))
             continue
         kept = best[2]
         pose_ok = not kept["problems"] and not kept["unmeasured"] and kept["guide_ok"]
@@ -1036,13 +1071,14 @@ def generate_keyset(poses, *, master, generate, attempts: int = DEFAULT_ATTEMPTS
             _store_checkpoint(checkpoint_dir, identity, entries)
 
     if undrawn:
-        named = ", ".join(repr(n) for n in undrawn)
+        named = ", ".join(repr(n) for n, _causes in undrawn)
+        detail = "; ".join(
+            f"pose {n!r}: " + "; ".join(dict.fromkeys(causes))
+            for n, causes in undrawn)
         raise ValueError(
-            f"the generation service interrupted every attempt of "
-            f"{'pose' if len(undrawn) == 1 else 'poses'} {named} "
-            f"(execution_interrupted, past the retry bound of {gen_retries} "
-            f"per attempt), so no drawing exists to keep and no set can be "
-            f"reported"
+            f"no attempt produced a drawing that could be kept for "
+            f"{'pose' if len(undrawn) == 1 else 'poses'} {named}: {detail} "
+            f"— so no drawing exists to keep and no set can be reported"
             + (f"; the poses already kept are checkpointed in "
                f"{checkpoint_dir}, and a resubmission of the same run "
                f"resumes from them" if checkpoint_dir is not None else

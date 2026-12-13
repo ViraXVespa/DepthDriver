@@ -136,6 +136,53 @@ class InLoopGate(unittest.TestCase):
                       " ".join(res["problems"]))
 
 
+class OffCanvasDrawings(unittest.TestCase):
+    """Issue #1703: a drawing that comes back off the guide's
+    canvas is named and not measured — never resized onto the
+    canvas. The loop's founding rule is that a drawing is never
+    warped, squeezed or stretched to fit anything; the old
+    read-back resized on any size mismatch under a comment
+    claiming the shape was unchanged, measured the gates on the
+    distorted picture, and kept the distorted picture."""
+
+    def test_off_canvas_drawings_end_the_run_named_with_their_sizes(self):
+        sizes = {"pose 1": (320, 320), "pose 2": (320, 256)}
+
+        def off_canvas(guide, pose, seed):
+            return Image.new("RGB", sizes[pose["name"]], BG)
+
+        with self.assertRaises(ValueError) as caught:
+            keyset.generate_keyset(_poses(_figure(), _figure()),
+                                   master=_figure(), generate=off_canvas,
+                                   seed=3)
+        text = str(caught.exception)
+        self.assertIn("'pose 1'", text)
+        self.assertIn("'pose 2'", text)
+        self.assertIn("320×320", text)
+        self.assertIn("320×256", text)
+        self.assertIn("256×256", text)
+        self.assertIn("not resized to fit", text)
+        self.assertIn("no drawing exists to keep", text)
+
+    def test_an_off_canvas_attempt_is_redrawn_and_the_on_canvas_one_kept(self):
+        calls = []
+
+        def flaky(guide, pose, seed):
+            calls.append(seed)
+            return _figure(size=320) if len(calls) == 1 else guide.copy()
+
+        res = keyset.generate_keyset(_poses(_figure()), master=_figure(),
+                                     generate=flaky, seed=3)
+        self.assertTrue(res["ok"], res["message"])
+        pose = res["poses"][0]
+        self.assertEqual(len(pose["attempts"]), 2)
+        first = pose["attempts"][0]
+        self.assertIn("off the guide's", " ".join(first["problems"]))
+        self.assertIsNone(first["landmarks"])
+        self.assertEqual(pose["kept_seed"], calls[1])
+        self.assertEqual(res["keys"][0].size, (SIZE, SIZE))
+
+
 class MasterForms(unittest.TestCase):
     def test_a_landmark_table_master_is_consumed_as_given(self):
         # The #1105 interface: landmarks measured elsewhere, handed
