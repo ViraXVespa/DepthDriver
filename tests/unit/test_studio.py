@@ -5948,6 +5948,48 @@ class SmokePage(unittest.TestCase):
         self.assertNotIn(self.CASE, [item["case"] for item in data["owed_next"]])
         self.assertTrue(data["owed_next"])
 
+    def _write_live_lock(self, doc):
+        import json as json_mod
+
+        (Path(self.td) / "smoke-watch.lock").write_text(
+            json_mod.dumps({"pid": os.getpid(),
+                            "started": "2026-12-13T04:00:00-06:00", **doc}),
+            encoding="utf-8")
+
+    def test_owed_next_excludes_a_live_watchs_set_aside_failures(self):
+        """Issue #1727: PR #1204's claim — owed_next computed with the
+        same selection the watch uses — was false for one class of
+        case: a case that failed during the live watch's session is
+        set aside in the watch's memory alone, so the page listed it
+        as next while the watch would not run it. The watch now
+        records its set-asides in its lock, and the page applies the
+        watch's own exclusion: the set-aside failure leaves the list,
+        while without the lock's record the same case is listed."""
+        self._record("fail", self.case.fingerprint)
+        status, data = self.api.handle("GET", "/api/studio/smoke", {})
+        self.assertEqual(status, 200)
+        self.assertIn(self.CASE, [item["case"] for item in data["owed_next"]])
+        self._write_live_lock({"set_asides": [self.CASE]})
+        status, data = self.api.handle("GET", "/api/studio/smoke", {})
+        self.assertEqual(status, 200)
+        self.assertNotIn(self.CASE, [item["case"] for item in data["owed_next"]])
+        self.assertTrue(data["owed_next"])
+
+    def test_owed_next_keeps_a_set_aside_whose_state_is_not_fail(self):
+        """The watch's exclusion is narrower than the set-aside list:
+        it lifts the moment the case's state stops being "fail" (the
+        fingerprint moved), so a set-aside naming a case whose state
+        is anything else — here a case never run — leaves it owed,
+        exactly as the watch's owed_cases leaves it."""
+        status, data = self.api.handle("GET", "/api/studio/smoke", {})
+        self.assertEqual(status, 200)
+        owed = [item["case"] for item in data["owed_next"]]
+        self.assertTrue(owed)
+        self._write_live_lock({"set_asides": [owed[0]]})
+        status, data = self.api.handle("GET", "/api/studio/smoke", {})
+        self.assertEqual(status, 200)
+        self.assertIn(owed[0], [item["case"] for item in data["owed_next"]])
+
     def test_payload_carries_picture_brightness(self):
         """Issue #1055: every kept picture the payload serves carries its
         measured mean brightness (picture_stats' brightness_mean) — the
