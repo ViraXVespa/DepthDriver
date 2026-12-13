@@ -25,22 +25,6 @@
   },
   {
     "baseline": "design/file-cap-baseline.json",
-    "path": "depthdriver/imaging/markergate.py",
-    "from": 17917,
-    "to": 19596,
-    "reason": "region validation (_validate_region) and the per-dimension staged-size guard land in the marker gate",
-    "issue": "#1716"
-  },
-  {
-    "baseline": "design/file-cap-baseline.json",
-    "path": "tools/release_check.py",
-    "from": 18351,
-    "to": 23516,
-    "reason": "the #1743 project-names leg: the hashed name list's loader, the public-copy scope, the confession allowlist (loader, per-line classification, stale-entry sweep) and its docstring",
-    "issue": "#1743"
-  },
-  {
-    "baseline": "design/file-cap-baseline.json",
     "path": "depthdriver/imaging/cli.py",
     "from": 113661,
     "to": 114121,
@@ -49,11 +33,83 @@
   },
   {
     "baseline": "design/file-cap-baseline.json",
+    "path": "depthdriver/imaging/markergate.py",
+    "from": 17917,
+    "to": 19596,
+    "reason": "region validation (_validate_region) and the per-dimension staged-size guard land in the marker gate",
+    "issue": "#1716"
+  },
+  {
+    "baseline": "design/file-cap-baseline.json",
+    "path": "depthdriver/imaging/cli.py",
+    "from": 114121,
+    "to": 118368,
+    "reason": "the img assemble handler, its spec loader, its setup and registration land in the imaging CLI, and the imaging exit-3 map gains the clip tools' ffmpeg entry",
+    "issue": "#864"
+  },
+  {
+    "baseline": "design/docs-baseline.json",
+    "path": "design/code-map.md",
+    "from": 12017,
+    "to": 12032,
+    "reason": "the Imaging row names the new imaging/assemble.py module",
+    "issue": "#864"
+  },
+  {
+    "baseline": "design/docs-baseline.json",
+    "path": "design/mcp-server.md",
+    "from": 94204,
+    "to": 94622,
+    "reason": "the regenerated MCP inventory carries the img root's assemble operation and its description",
+    "issue": "#864"
+  },
+  {
+    "baseline": "design/docs-baseline.json",
+    "path": "docs/INDEX.md",
+    "from": 43502,
+    "to": 43920,
+    "reason": "the regenerated what-it-does index carries the assemble tool",
+    "issue": "#864"
+  },
+  {
+    "baseline": "design/file-cap-baseline.json",
+    "path": "depthdriver/clip/edit.py",
+    "from": 95716,
+    "to": 95995,
+    "reason": "the #1723 audio word: join_plan records 'present-reencoded', its docstring tells the truth about the re-encode, and verify_join reads both words with the drift error naming the recorded one",
+    "issue": "#1723"
+  },
+  {
+    "baseline": "design/file-cap-baseline.json",
     "path": "depthdriver/imaging/propset.py",
     "from": 17876,
     "to": 17889,
     "reason": "the station span follows the assembly's own axis in _stations; the conditional expression is longer than the width-first expression it replaces",
     "issue": "#1706"
+  },
+  {
+    "baseline": "design/file-cap-baseline.json",
+    "path": "depthdriver/imaging/stylegate.py",
+    "from": 20155,
+    "to": 25280,
+    "reason": "the honest-measures fix lands in the module: the speck-share measure and band, the unmeasured naming, and detail loss measured on the picture's own shape",
+    "issue": "#1718"
+  },
+  {
+    "baseline": "design/file-cap-baseline.json",
+    "path": "depthdriver/core/notproven.py",
+    "from": 20857,
+    "to": 21162,
+    "reason": "the style gate's not-proven list gains the entry naming the measures a result could not take",
+    "issue": "#1718"
+  },
+  {
+    "baseline": "design/file-cap-baseline.json",
+    "path": "tools/release_check.py",
+    "from": 18351,
+    "to": 23516,
+    "reason": "the #1743 project-names leg: the hashed name list's loader, the public-copy scope, the confession allowlist (loader, per-line classification, stale-entry sweep) and its docstring",
+    "issue": "#1743"
   },
   {
     "baseline": "design/docs-baseline.json",
@@ -78,30 +134,6 @@
     "to": 18648,
     "reason": "the name scrub adds its inline allowance marker beside a decision-record attribution kept by the release check",
     "issue": "#1743"
-  },
-  {
-    "baseline": "design/file-cap-baseline.json",
-    "path": "depthdriver/clip/edit.py",
-    "from": 95716,
-    "to": 95995,
-    "reason": "the #1723 audio word: join_plan records 'present-reencoded', its docstring tells the truth about the re-encode, and verify_join reads both words with the drift error naming the recorded one",
-    "issue": "#1723"
-  },
-  {
-    "baseline": "design/file-cap-baseline.json",
-    "path": "depthdriver/imaging/stylegate.py",
-    "from": 20155,
-    "to": 25280,
-    "reason": "the honest-measures fix lands in the module: the speck-share measure and band, the unmeasured naming, and detail loss measured on the picture's own shape",
-    "issue": "#1718"
-  },
-  {
-    "baseline": "design/file-cap-baseline.json",
-    "path": "depthdriver/core/notproven.py",
-    "from": 20857,
-    "to": 21162,
-    "reason": "the style gate's not-proven list gains the entry naming the measures a result could not take",
-    "issue": "#1718"
   },
   {
     "baseline": "design/file-cap-baseline.json",
