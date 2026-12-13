@@ -38,5 +38,13 @@
     "to": 19596,
     "reason": "region validation (_validate_region) and the per-dimension staged-size guard land in the marker gate",
     "issue": "#1716"
+  },
+  {
+    "baseline": "design/file-cap-baseline.json",
+    "path": "depthdriver/clip/edit.py",
+    "from": 95716,
+    "to": 95995,
+    "reason": "the #1723 audio word: join_plan records 'present-reencoded', its docstring tells the truth about the re-encode, and verify_join reads both words with the drift error naming the recorded one",
+    "issue": "#1723"
   }
 ]
