@@ -37,7 +37,7 @@
   },
   {
     "path": "depthdriver/comfy/client.py",
-    "bytes": 20376
+    "bytes": 21897
   },
   {
     "path": "depthdriver/comfy/workflows.py",
@@ -121,7 +121,7 @@
   },
   {
     "path": "depthdriver/drivers/keyset.py",
-    "bytes": 64340
+    "bytes": 69133
   },
   {
     "path": "depthdriver/drivers/mesh.py",
@@ -345,7 +345,7 @@
   },
   {
     "path": "depthdriver/smoke/judgeid.py",
-    "bytes": 33517
+    "bytes": 34002
   },
   {
     "path": "depthdriver/smoke/ledger.py",
@@ -370,7 +370,7 @@
   },
   {
     "path": "depthdriver/smoke/runner.py",
-    "bytes": 67782
+    "bytes": 68310
   },
   {
     "path": "depthdriver/smoke/verdicts.py",
@@ -382,15 +382,11 @@
   },
   {
     "path": "depthdriver/smoke/why.py",
-    "bytes": 13027
+    "bytes": 14460
   },
   {
     "path": "depthdriver/studio/api.py",
     "bytes": 23419
-  },
-  {
-    "path": "depthdriver/studio/backend.py",
-    "bytes": 36984
   },
   {
     "path": "depthdriver/studio/fakes.py",
@@ -423,6 +419,10 @@
   {
     "path": "depthdriver/studio/sim.py",
     "bytes": 46302
+  },
+  {
+    "path": "depthdriver/studio/smoke.py",
+    "bytes": 31055
   },
   {
     "path": "depthdriver/studio/steps.py",

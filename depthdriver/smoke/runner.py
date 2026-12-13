@@ -1223,6 +1223,14 @@ def run_cases(selected: list, *, client=None, ledger_file: Path | None = None,
     if client is None:
         client = Client.from_host(host, game.wip)
     machine = ledger_mod.machine_label(host)
+    # The server build the sweep runs against, read once (issue
+    # #1754): every entry records it beside the machine, so a pass
+    # stands as a fact about a named ComfyUI and its node packs —
+    # the IPAdapter, Hi3D and Direct3D cases are proved against
+    # packs, not against the tool alone. A server that does not
+    # answer states nothing: the fields record None, never a build
+    # the sweep was not told about.
+    server = {"comfyui": client.server_version(), "packs": client.node_packs()}
     studio: _Studio | None = None
     results: list[dict] = []
     runnable = []
@@ -1286,7 +1294,7 @@ def run_cases(selected: list, *, client=None, ledger_file: Path | None = None,
             verdict = _fail(f"{type(exc).__name__}: {exc}")
         poll.stop()
         at = ledger_mod.now_iso()
-        entry = {"at": at, **machine, "verdict": verdict["verdict"],
+        entry = {"at": at, **machine, "server": server, "verdict": verdict["verdict"],
                  "seconds": round(time.time() - started, 1), "vram_mib": poll.peak_mib(),
                  "fingerprint": case.fingerprint, "parts": cases_mod.fingerprint_parts(case),
                  "measurements": verdict.get("measurements") or {},
