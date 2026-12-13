@@ -161,7 +161,7 @@
   },
   {
     "path": "depthdriver/imaging/anchors.py",
-    "bytes": 13315
+    "bytes": 13607
   },
   {
     "path": "depthdriver/imaging/animqa.py",
@@ -329,7 +329,7 @@
   },
   {
     "path": "depthdriver/smoke/cli.py",
-    "bytes": 18182
+    "bytes": 18252
   },
   {
     "path": "depthdriver/smoke/coverage.py",
@@ -378,7 +378,7 @@
   },
   {
     "path": "depthdriver/smoke/watch.py",
-    "bytes": 53281
+    "bytes": 55855
   },
   {
     "path": "depthdriver/smoke/why.py",
@@ -390,7 +390,7 @@
   },
   {
     "path": "depthdriver/studio/backend.py",
-    "bytes": 36066
+    "bytes": 36984
   },
   {
     "path": "depthdriver/studio/fakes.py",
