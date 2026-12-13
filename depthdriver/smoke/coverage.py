@@ -9,6 +9,9 @@ States, per component:
   never    a case exists and has never run
   interrupted  the freshest run was stopped on purpose (the watch yielded
            to other work); nothing was proven, and the case is owed again
+  timeout  the freshest run's job passed its time limit and the runner
+           cancelled it at the deadline; nothing was proven, and the
+           case is owed again
   no-prompt a fresh run exists, but it recorded no request — the prompt
            that was sent is not on record (every run from before prompt
            recording landed reads this way). The rigging may have passed;
@@ -37,7 +40,7 @@ so two true numbers never again answer different questions under one
 word (the 2026-12-09 read where coverage said "0 stale" while the watch
 said "11 cases still owed"). A case's run state is one of the STATES
 below. The cases that still need a run are **awaiting a run** (never
-run, out of date, interrupted, or owed a prompt-recording redo); the
+run, out of date, interrupted, timed out, or owed a prompt-recording redo); the
 parts are always named beside the group, so the count stays checkable.
 A case whose current run failed its checks carries a **failed verdict**:
 the verdict stands and the case awaits nothing — the watcher re-running
@@ -79,22 +82,23 @@ from . import verdicts as verdicts_mod
 FRESH = verdicts_mod.JUDGED
 
 # Every state a coverage row can carry: the recorded verdicts that pass
-# through (pass / fail / unjudged / interrupted), the derived ones (stale,
+# through (pass / fail / unjudged / interrupted / timeout), the derived ones (stale,
 # never, no-prompt, missing, workflow-only, uncovered, not-wired) and the
 # declared skip. The studio Smoke page's word maps are pinned to this list
 # by a guard test, so a state added here is the only edit a new one needs.
-STATES = ("pass", "fail", "unjudged", "interrupted", "stale", "never", "no-prompt",
+STATES = ("pass", "fail", "unjudged", "interrupted", "timeout", "stale", "never", "no-prompt",
           "skipped", "missing", "workflow-only", "uncovered", "not-wired")
 
 # The run states that still need a run — the group every surface names
 # "awaiting a run" (issue #811). A failed verdict is deliberately NOT in
 # this group: the verdict stands, and the watcher's once-a-session
 # re-run of a failure is the watcher's work list, not the case's state.
-AWAITING_RUN = ("never", "stale", "interrupted", "no-prompt")
+AWAITING_RUN = ("never", "stale", "interrupted", "timeout", "no-prompt")
 
 # The name of each awaiting-a-run part, as the accounting lines spend it.
 _AWAITING_WORDS = {"never": "never run", "stale": "out of date",
-                   "interrupted": "interrupted", "no-prompt": "prompt not recorded"}
+                   "interrupted": "interrupted", "timeout": "timed out",
+                   "no-prompt": "prompt not recorded"}
 
 # The review standings a current judged run can carry (see review_state).
 REVIEW_STATES = ("judged", "awaiting", "failed-to-judge", "could-not-run")
@@ -210,7 +214,7 @@ def case_state(case, doc: dict) -> str:
     # re-run for its own reason, and that re-run records the request too).
     # "Recorded" means a request record exists; some runs (a mesh build, a
     # seamless Wang) send no text prompt and record that honestly instead.
-    if verdict not in ("fail", "interrupted") and not isinstance(entry.get("request"), dict):
+    if verdict not in ("fail", "interrupted", "timeout") and not isinstance(entry.get("request"), dict):
         return "no-prompt"
     return verdict
 
@@ -400,7 +404,7 @@ def coverage(doc: dict | None = None, notes_doc: dict | None = None,
         # A model file is exercised when any workflow that loads it runs: one
         # fresh pass covers the file; a fresh failure anywhere it loads fails it.
         states = [r["state"] for r in workflows if r["id"] in slot["workflows"]]
-        for want in ("fail", "no-prompt", "pass", "unjudged", "stale", "interrupted", "never", "skipped"):
+        for want in ("fail", "no-prompt", "pass", "unjudged", "stale", "interrupted", "timeout", "never", "skipped"):
             if any(s == want for s in states):
                 slot["state"] = want
                 break
@@ -535,6 +539,7 @@ def reviewer_reliability(doc: dict) -> list[dict]:
 
 _STATE_WORDS = {"pass": "covered", "fail": "FAILED", "unjudged": "ran, unjudged", "stale": "stale",
                 "never": "never run", "interrupted": "interrupted — owed again",
+                "timeout": "timed out — owed again",
                 "no-prompt": "prompt not recorded — redo queued",
                 "skipped": "skipped (declared)", "missing": "no workflow saved",
                 "workflow-only": "workflows covered, action wiring untested", "uncovered": "uncovered",
@@ -567,7 +572,7 @@ def _accounting_parts(counts: dict) -> list[str]:
     """The accounting line's parts, in vocabulary order (issue #811):
     every state present in the counts, named — so the parts visibly sum
     to the total they are counted from. The awaiting-a-run group always
-    names its parts (never run / out of date / interrupted / prompt not
+    names its parts (never run / out of date / interrupted / timed out / prompt not
     recorded): the group is the shared word, the parts are the proof it
     is one number, not several questions under one word."""
     parts = []
