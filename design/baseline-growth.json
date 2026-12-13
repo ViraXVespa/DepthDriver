@@ -694,6 +694,14 @@
       "to": 28750,
       "reason": "content-addressed uploads land in the client: an upload's server-side name is minted from the file's own sha256 under the dd subfolder, so the name a prompt executes on is the content's name, and a same-named file from another folder can no longer overwrite it while a prompt waits (issue #1874)",
       "issue": "#1874"
+  },
+  {
+      "baseline": "design/docs-baseline.json",
+      "path": "ROADMAP.md",
+      "from": 45119,
+      "to": 45945,
+      "reason": "the roadmap cure refresh renders the five milestone assignments for the issues filed since the cure (four to M15, one to M12) and the triage dashboard item's pulled-forward state",
+      "issue": "#1310"
   }
   ,
   {
