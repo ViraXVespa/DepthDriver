@@ -454,7 +454,7 @@ class ClipsAudio(TempDirCase):
         for fade in (0.0, 0.5):
             out = edit.join([self.tone, self.tone2], self.dir / f"j{fade}.mp4", fade=fade)
             data = json.loads(edit.join_manifest_path(out).read_text())
-            self.assertEqual([p["audio"] for p in data["parts"]], ["present-copied", "present-copied"])
+            self.assertEqual([p["audio"] for p in data["parts"]], ["present-reencoded", "present-reencoded"])
             self.assertEqual(data["audio"]["state"], "all-present")
             chk = edit.decode_check(out)
             self.assertTrue(chk["ok"], chk["problems"])
@@ -466,7 +466,7 @@ class ClipsAudio(TempDirCase):
     def test_join_mixed_names_the_mix(self):
         out = edit.join([self.tone, self.silent], self.dir / "jm.mp4")
         data = json.loads(edit.join_manifest_path(out).read_text())
-        self.assertEqual([p["audio"] for p in data["parts"]], ["present-copied", "absent"])
+        self.assertEqual([p["audio"] for p in data["parts"]], ["present-reencoded", "absent"])
         self.assertEqual(data["audio"]["state"], "mixed")
         self.assertIn("part 2", data["audio"]["note"])   # the silent part is named, not normalised away
         chk = edit.decode_check(out)
@@ -480,6 +480,34 @@ class ClipsAudio(TempDirCase):
         self.assertEqual(data["audio"]["state"], "none")
         self.assertFalse(edit.info(out)["audio"])
         self.assertTrue(edit.verify_join(out)["ok"])
+
+    def test_verify_reads_both_audio_words_and_names_the_recorded_one(self):
+        # Issue #1723: the join resamples, mixes and re-encodes its
+        # audio, so the manifest's word is 'present-reencoded' now —
+        # but manifests already on disk say 'present-copied', and
+        # verify_join must keep reading them as the same disposition,
+        # not skip the check as an unknown word. Both words verify
+        # clean against sounding sources, and when a source has lost
+        # its audio the drift problem names the word the manifest
+        # actually recorded.
+        out = edit.join([self.tone, self.tone2], self.dir / "jw.mp4")
+        data = json.loads(edit.join_manifest_path(out).read_text())
+        legacy = json.loads(json.dumps(data))
+        for part in legacy["parts"]:
+            part["audio"] = "present-copied"
+        legacy_path = self.dir / "legacy-join.json"
+        legacy_path.write_text(json.dumps(legacy))
+        self.assertTrue(edit.verify_join(out, manifest=legacy_path)["ok"])
+        for word in ("present-reencoded", "present-copied"):
+            drift = json.loads(json.dumps(data))
+            drift["parts"][0]["audio"] = word
+            drift["parts"][0]["source"] = str(self.silent)
+            drift_path = self.dir / f"drift-{word}.json"
+            drift_path.write_text(json.dumps(drift))
+            res = edit.verify_join(out, manifest=drift_path)
+            self.assertFalse(res["ok"])
+            self.assertTrue(any(word in p and "no audio stream now" in p
+                                for p in res["problems"]), res["problems"])
 
     def test_verify_catches_a_stripped_soundtrack(self):
         out = edit.join([self.tone, self.tone2], self.dir / "j.mp4")
