@@ -519,16 +519,32 @@ class SmokeMixin:
 
     def _owed_next(self, doc: dict, cases: list) -> list[dict]:
         """The cases a smoke watch will run, in the order it will run
-        them. The same selection and schedule as the watch's own
-        owed_cases, minus the set-asides a live watch keeps only in
-        memory: the page cannot see those, and it does not pretend to."""
+        them: the same selection and schedule as the watch's own
+        owed_cases — the claim PR #1204 made for this list — including
+        the watch's generation set-asides. A live watch records those
+        in its lock (issue #1727); this reads them from the same
+        status() the watcher line reads and applies the watch's own
+        exclusion: a set-aside case whose state is still "fail" is
+        not owed. A watch from before set-aside recording holds a
+        lock with no such record; then the list is the selection
+        without the exclusion, and that absence is the truth — an old
+        watch's set-asides stay invisible rather than guessed."""
         from depthdriver.smoke import cli as smoke_cli
         from depthdriver.smoke import coverage as smoke_coverage
         from depthdriver.smoke import schedule as smoke_schedule
+        from depthdriver.smoke import watch as smoke_watch
 
         picked = [c for c in (smoke_cli.select(cases, doc) or []) if not c.skip]
         states = {c.id: smoke_coverage.case_state(c, doc) for c in picked}
-        ordered = smoke_schedule.schedule(picked, states=states)
+        set_asides: set[str] = set()
+        if not self.simulated:
+            live = smoke_watch.status()
+            recorded = live.get("set_asides") if live else None
+            if isinstance(recorded, list):
+                set_asides = {str(c) for c in recorded}
+        runnable = [c for c in picked
+                    if not (c.id in set_asides and states[c.id] == "fail")]
+        ordered = smoke_schedule.schedule(runnable, states=states)
         return [{"case": c.id, "label": c.label} for c in ordered]
 
     def _smoke_entry(self, entry: dict | None) -> dict | None:
