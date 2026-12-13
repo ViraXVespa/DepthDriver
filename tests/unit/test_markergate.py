@@ -149,6 +149,86 @@ class StagedSize(unittest.TestCase):
         # and the staged render itself is what was measured
         self.assertEqual(at_staged["staged_size"], [100, 200])
 
+    def test_zero_width_or_height_staged_size_is_named_by_the_gate(self):
+        """Issue #1716: the staged-size guard compared (w, h) <= (0, 0)
+        as a tuple, so a zero width or a zero height slipped past it
+        and the refusal came from PIL's own error instead of the
+        gate's plain words."""
+        for staged in ((0, 200), (100, 0)):
+            with self.assertRaises(ValueError) as cm:
+                markergate.markers_report(_sprite(), SPEC, staged=staged)
+            self.assertIn("a staged size names a positive width and height",
+                          str(cm.exception))
+
+
+class RegionValidation(unittest.TestCase):
+    """Issue #1716: a region is validated as data before any box is
+    cut from it. Before the fix, _region_box silently truncated a
+    region running past the figure (x to 1.5 certified, its box
+    ending past the frame), wrapped a negative one, and read a
+    reversed one as an empty measurement — the gate certified boxes
+    the spec never declared, with no problem named."""
+
+    def _spec(self, region, at="marker"):
+        probe = {"kind": "share", "colour": "purple", "min": 0.4}
+        marker = {"name": "robe", "probes": [probe]}
+        if at == "marker":
+            marker["region"] = region
+        else:
+            probe["region"] = region
+        return [marker]
+
+    def test_region_past_the_figure_is_named(self):
+        with self.assertRaises(ValueError) as cm:
+            markergate.validate_markers(
+                self._spec({"x": [0.1, 1.5], "y": [0.45, 1.0]}))
+        self.assertIn("region x is [0.1, 1.5]", str(cm.exception))
+
+    def test_negative_region_is_named(self):
+        with self.assertRaises(ValueError) as cm:
+            markergate.validate_markers(
+                self._spec({"x": [-0.5, 0.4], "y": [0.45, 1.0]}))
+        self.assertIn("region x is [-0.5, 0.4]", str(cm.exception))
+
+    def test_reversed_region_is_named(self):
+        with self.assertRaises(ValueError) as cm:
+            markergate.validate_markers(
+                self._spec({"x": [0.9, 0.1], "y": [0.45, 1.0]}))
+        self.assertIn("low before high", str(cm.exception))
+
+    def test_probe_region_is_validated_too(self):
+        with self.assertRaises(ValueError) as cm:
+            markergate.validate_markers(
+                self._spec({"y": [0.45, 2.0]}, at="probe"))
+        self.assertIn("a probe", str(cm.exception))
+        self.assertIn("region y is [0.45, 2.0]", str(cm.exception))
+
+    def test_region_that_is_not_an_object_is_named(self):
+        with self.assertRaises(ValueError):
+            markergate.validate_markers(self._spec([0.1, 0.9]))
+
+    def test_region_with_an_unknown_axis_is_named(self):
+        with self.assertRaises(ValueError) as cm:
+            markergate.validate_markers(self._spec({"z": [0.0, 1.0]}))
+        self.assertIn("only x and y", str(cm.exception))
+
+    def test_region_axis_must_be_a_pair_of_shares(self):
+        for bad in ([0.1], "wide", [0.1, "x"], [True, 1.0]):
+            with self.assertRaises(ValueError):
+                markergate.validate_markers(self._spec({"x": bad}))
+
+    def test_the_gate_refuses_a_bad_region_end_to_end(self):
+        with self.assertRaises(ValueError):
+            markergate.markers_report(
+                _sprite(), self._spec({"x": [0.1, 1.5], "y": [0.45, 1.0]}))
+
+    def test_valid_regions_still_validate(self):
+        for region in ({"x": [0.0, 1.0], "y": [0.0, 1.0]},
+                       {"x": [0.25, 0.75]},
+                       {"y": [0.45, 1.0]}, None):
+            out = markergate.validate_markers(self._spec(region))
+            self.assertEqual(out[0]["region"], region)
+
 
 class SpecLoading(unittest.TestCase):
     def test_subject_record_homes(self):

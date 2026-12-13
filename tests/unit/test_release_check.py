@@ -131,6 +131,126 @@ class ReleaseCheck(unittest.TestCase):
         self.assertEqual(len(problems), 1)
         self.assertIn("disagree", problems[0])
 
+    def test_project_names_scope(self):
+        for rel in ("README.md", "ROADMAP.md", "docs/GUIDE.md", "design/roadmap.yaml"):
+            self.assertTrue(rc.in_name_scope(rel), rel)
+        for rel in ("CHANGELOG.md", "changelog/unreleased/x.md", "depthdriver/core/x.py",
+                    "tests/unit/test_x.py", "protocol/laptop-queue.md", "docs.md", "design.md"):
+            self.assertFalse(rc.in_name_scope(rel), rel)
+
+    def test_project_names_planted_cases(self):
+        # The guarded names are assembled from parts so this file does not
+        # itself publish them in plain text.
+        names = {rc._h(g) for g in ("stanky" + "verse", "ise" + "kai",
+                                    "video b", "mu" + "se", "ika" + "el")}
+        self.assertEqual(rc.load_project_names(), names)
+        # "Video A" is deliberately NOT on the list: it has zero true
+        # occurrences in the tree, and as a two-word gram it matches
+        # ordinary prose about the tool's own subject ("a video, a motion
+        # reference") — design/mcp-server.md and docs/INDEX.md both carry
+        # that sentence. Guarding it would tax every future page about
+        # video. Issue #1743's inventory addendum records the call.
+        self.assertEqual(rc.project_name_hits(
+            "docs/GUIDE.md", "a picture — or a video, a motion reference", names), [])
+        planted = "the " + "Stanky" + "verse audit found it"
+        self.assertTrue(rc.project_name_hits("docs/GUIDE.md", planted, names))
+        self.assertTrue(rc.project_name_hits("design/roadmap.yaml", "the Ise" + "kai contest", names))
+        # CamelCase splits count, like the game-word list.
+        self.assertTrue(rc.project_name_hits("README.md", "the VideoB outtakes", names))
+        # Out of scope: history and provenance keep their names until a
+        # ruling says otherwise (issue #1743 holds the inventory).
+        self.assertEqual(rc.project_name_hits("changelog/unreleased/x.md", planted, names), [])
+        self.assertEqual(rc.project_name_hits("depthdriver/core/x.py", planted, names), [])
+
+    def test_allow_reason_is_the_text_after_the_marker(self):
+        self.assertEqual(rc.allow_reason("x <!-- release-check: allow (the keeper's reason) -->"),
+                         "(the keeper's reason)")
+        self.assertEqual(rc.allow_reason("| row | names <!-- release-check: allow (the reason) --> — more prose |"),
+                         "(the reason)")
+        self.assertEqual(rc.allow_reason("x  # release-check: allow (test sample)"), "(test sample)")
+        self.assertEqual(rc.allow_reason("x <!-- release-check: allow -->"), "")
+        self.assertEqual(rc.allow_reason("no marker here"), "")
+        # Syntax after the marker (a JSON note field) is not a reason.
+        self.assertEqual(rc.allow_reason('{"note": "release-check: allow"},'), "")
+
+    def test_name_allowlist_parsing(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "allow.txt"
+            path.write_text(
+                "# a comment\n"
+                "\n"
+                "docs/a.md | #a87acd53 | the reason it stands\n"
+                "docs/b.md | #4016c3db | another reason\n", encoding="utf-8")
+            entries, problems = rc.load_name_allowlist(path)
+            self.assertEqual(problems, [])
+            self.assertEqual(entries, {("docs/a.md", "a87acd53"): "the reason it stands",
+                                       ("docs/b.md", "4016c3db"): "another reason"})
+            # No reason written, no allowance: the line is a problem.
+            path.write_text("docs/a.md | #a87acd53 |\n", encoding="utf-8")
+            entries, problems = rc.load_name_allowlist(path)
+            self.assertEqual(entries, {})
+            self.assertEqual(len(problems), 1)
+            # A missing file is an empty list, not a problem.
+            self.assertEqual(rc.load_name_allowlist(Path(tmp) / "absent.txt"), ({}, []))
+
+    def test_project_names_end_to_end(self):
+        # A seeded occurrence in a doc fails the run; an allowlist entry for
+        # that file + name passes it and the run prints the entry's reason;
+        # an entry whose name no longer stands is stale and fails.
+        import io
+        import subprocess
+        from contextlib import redirect_stdout
+        from unittest import mock
+
+        planted = "the " + "Stanky" + "verse audit"
+        hash8 = rc._h("stanky" + "verse")[:8]
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            (root / "docs").mkdir()
+            (root / "tools").mkdir()
+            names_file = root / "tools" / "project-names.sha256"
+            names_file.write_text(rc._h("stanky" + "verse") + "\n", encoding="utf-8")
+            page = root / "docs" / "page.md"
+            page.write_text(planted + "\n", encoding="utf-8")
+            subprocess.run(["git", "init", "-q"], cwd=root, check=True)
+            patches = [mock.patch.object(rc, "REPO", root),
+                       mock.patch.object(rc, "HASHES", root / "tools" / "denylist.sha256"),
+                       mock.patch.object(rc, "NAMES", names_file),
+                       mock.patch.object(rc, "NAMES_ALLOW", root / "tools" / "project-names-allowlist.txt"),
+                       mock.patch.object(rc, "PLAIN", root / ".depthdriver-denylist"),
+                       mock.patch.object(rc, "stale_generated", lambda: []),
+                       mock.patch.object(rc, "stale_demo", lambda: []),
+                       mock.patch.object(rc, "stale_packages", lambda: []),
+                       mock.patch.object(rc, "dependency_lists", lambda: [])]
+            for p in patches:
+                p.start()
+            try:
+                out = io.StringIO()
+                with redirect_stdout(out):
+                    self.assertEqual(rc.main(), 1)
+                self.assertIn("project name", out.getvalue())
+                # The inline marker does not rescue a project name.
+                page.write_text(planted + " <!-- release-check: allow (a planted case) -->\n",
+                                encoding="utf-8")
+                out = io.StringIO()
+                with redirect_stdout(out):
+                    self.assertEqual(rc.main(), 1)
+                page.write_text(planted + "\n", encoding="utf-8")
+                allow = {("docs/page.md", hash8): "a planted case, kept to prove the list"}
+                out = io.StringIO()
+                with redirect_stdout(out):
+                    self.assertEqual(rc.main(name_allow=allow), 0)
+                self.assertIn("a planted case, kept to prove the list", out.getvalue())
+                # The name removed, the entry stands: stale, and it fails.
+                page.write_text("a clean page\n", encoding="utf-8")
+                out = io.StringIO()
+                with redirect_stdout(out):
+                    self.assertEqual(rc.main(name_allow=allow), 1)
+                self.assertIn("stale entry", out.getvalue())
+            finally:
+                for p in patches:
+                    p.stop()
+
     def test_repo_is_clean(self):
         self.assertEqual(rc.main(), 0)
 

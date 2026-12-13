@@ -165,8 +165,82 @@ def fingerprint_parts(case: Case) -> dict:
 
 
 def case_by_id(cases: list[Case], name: str) -> Case | None:
-    """A case by its full id, or by the bare workflow id / action name."""
+    """A case by its full id, or by the bare workflow id / action name.
+
+    A full id always resolves. A bare name resolves only when exactly
+    one case carries it: when two cases share a bare name (issue #1759:
+    guide-redraw is both a workflow and an action), the bare name
+    resolves to None rather than silently picking the first — the
+    caller reports the ambiguity from `case_name_matches`."""
     for case in cases:
-        if case.id == name or case.id.split(":", 1)[1] == name:
+        if case.id == name:
             return case
-    return None
+    bare = [case for case in cases if case.id.split(":", 1)[1] == name]
+    return bare[0] if len(bare) == 1 else None
+
+
+def case_name_matches(cases: list[Case], name: str) -> list[Case]:
+    """Every case a name could mean: the full-id match, or every case
+    carrying it as a bare name. More than one is an ambiguity the caller
+    must name, never a pick (issue #1759)."""
+    exact = [case for case in cases if case.id == name]
+    if exact:
+        return exact
+    return [case for case in cases if case.id.split(":", 1)[1] == name]
+
+
+def _action_needs_server(action: str, actions: dict) -> bool:
+    """Whether one studio action needs the server, from its catalog
+    spec: it is marked gpu, it declares a gpu need, or its kind picks
+    from the catalog's workflows (which run on the server)."""
+    spec = actions.get(action) or {}
+    return bool(spec.get("gpu") or spec.get("needs") == "gpu"
+                or spec.get("workflow_kind"))
+
+
+def needs_server(case: Case) -> bool:
+    """Whether running this case needs ComfyUI to answer (issue
+    #1756). A workflow case runs on the server by definition; an op or
+    command case runs in-process. An action case needs it when the
+    case exercises workflows or loads models, when its action's
+    catalog spec says so, or when any setup step it declares runs an
+    action that does (a case whose setup generates needs the server
+    however CPU-bound its own step is). The CLI probes the server only
+    for cases this says need it, and `--cpu` selects the rest; the
+    split is measured in the tests against the case census."""
+    if case.workflows or case.models:
+        return True
+    if case.kind != "action":
+        return False
+    from depthdriver.core import catalog
+
+    actions = catalog.actions()
+    if _action_needs_server(str(case.run.get("action") or ""), actions):
+        return True
+    if any(_action_needs_server(str(step.get("run") or ""), actions)
+           for step in case.run.get("setup") or []):
+        return True
+    # The walk: the runner opens the subject through every step before
+    # the case's own, filling each the way a person would — a step that
+    # will not finish without a picture gets one from its first picture
+    # action. So a case whose type walks through a server step needs
+    # the server however CPU-bound its own step is (export's walk
+    # passes the art step, whose actions begin with generate).
+    from depthdriver import yamlio
+
+    type_file = (PKG_DIR / "templates" / "game" / "depthdriver"
+                 / "types" / f"{case.run.get('type')}.yaml")
+    if not type_file.is_file():
+        return False
+    steps = (yamlio.load(type_file) or {}).get("steps") or []
+    ids = [str(s.get("id")) for s in steps]
+    # A step the type does not name (the export step the studio adds
+    # after the type's own) is walked to from the type's first step:
+    # the whole type stands before it.
+    walked = (steps[:ids.index(str(case.run.get("step")))]
+              if case.run.get("step") in ids else steps)
+    for step in walked:
+        if any(_action_needs_server(str(a), actions)
+               for a in step.get("actions") or []):
+            return True
+    return False

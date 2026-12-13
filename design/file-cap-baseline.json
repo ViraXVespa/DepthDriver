@@ -33,11 +33,11 @@
   },
   {
     "path": "depthdriver/clip/edit.py",
-    "bytes": 95716
+    "bytes": 95995
   },
   {
     "path": "depthdriver/comfy/client.py",
-    "bytes": 20376
+    "bytes": 21897
   },
   {
     "path": "depthdriver/comfy/workflows.py",
@@ -69,7 +69,7 @@
   },
   {
     "path": "depthdriver/core/notproven.py",
-    "bytes": 20857
+    "bytes": 21162
   },
   {
     "path": "depthdriver/core/profiles.py",
@@ -97,7 +97,7 @@
   },
   {
     "path": "depthdriver/data/refs.py",
-    "bytes": 138509
+    "bytes": 139316
   },
   {
     "path": "depthdriver/data/sheet.py",
@@ -121,7 +121,7 @@
   },
   {
     "path": "depthdriver/drivers/keyset.py",
-    "bytes": 64340
+    "bytes": 69133
   },
   {
     "path": "depthdriver/drivers/mesh.py",
@@ -161,7 +161,7 @@
   },
   {
     "path": "depthdriver/imaging/anchors.py",
-    "bytes": 13315
+    "bytes": 13607
   },
   {
     "path": "depthdriver/imaging/animqa.py",
@@ -169,7 +169,7 @@
   },
   {
     "path": "depthdriver/imaging/cli.py",
-    "bytes": 113661
+    "bytes": 118368
   },
   {
     "path": "depthdriver/imaging/color.py",
@@ -177,7 +177,7 @@
   },
   {
     "path": "depthdriver/imaging/colourgate.py",
-    "bytes": 18696
+    "bytes": 19671
   },
   {
     "path": "depthdriver/imaging/compare.py",
@@ -225,7 +225,7 @@
   },
   {
     "path": "depthdriver/imaging/markergate.py",
-    "bytes": 17917
+    "bytes": 19596
   },
   {
     "path": "depthdriver/imaging/material.py",
@@ -237,11 +237,11 @@
   },
   {
     "path": "depthdriver/imaging/posevar.py",
-    "bytes": 24601
+    "bytes": 26741
   },
   {
     "path": "depthdriver/imaging/propset.py",
-    "bytes": 17876
+    "bytes": 17889
   },
   {
     "path": "depthdriver/imaging/rewrite.py",
@@ -261,7 +261,7 @@
   },
   {
     "path": "depthdriver/imaging/stylegate.py",
-    "bytes": 20155
+    "bytes": 25280
   },
   {
     "path": "depthdriver/imaging/wang.py",
@@ -324,8 +324,12 @@
     "bytes": 12669
   },
   {
+    "path": "depthdriver/smoke/cases.py",
+    "bytes": 12783
+  },
+  {
     "path": "depthdriver/smoke/cli.py",
-    "bytes": 15264
+    "bytes": 18252
   },
   {
     "path": "depthdriver/smoke/coverage.py",
@@ -337,11 +341,11 @@
   },
   {
     "path": "depthdriver/smoke/genacct.py",
-    "bytes": 14527
+    "bytes": 14287
   },
   {
     "path": "depthdriver/smoke/judgeid.py",
-    "bytes": 33315
+    "bytes": 33800
   },
   {
     "path": "depthdriver/smoke/ledger.py",
@@ -366,7 +370,7 @@
   },
   {
     "path": "depthdriver/smoke/runner.py",
-    "bytes": 67392
+    "bytes": 68310
   },
   {
     "path": "depthdriver/smoke/verdicts.py",
@@ -374,19 +378,15 @@
   },
   {
     "path": "depthdriver/smoke/watch.py",
-    "bytes": 54437
+    "bytes": 57011
   },
   {
     "path": "depthdriver/smoke/why.py",
-    "bytes": 13044
+    "bytes": 14460
   },
   {
     "path": "depthdriver/studio/api.py",
     "bytes": 23419
-  },
-  {
-    "path": "depthdriver/studio/backend.py",
-    "bytes": 36066
   },
   {
     "path": "depthdriver/studio/fakes.py",
@@ -419,6 +419,10 @@
   {
     "path": "depthdriver/studio/sim.py",
     "bytes": 46302
+  },
+  {
+    "path": "depthdriver/studio/smoke.py",
+    "bytes": 31055
   },
   {
     "path": "depthdriver/studio/steps.py",
@@ -458,7 +462,7 @@
   },
   {
     "path": "tools/affected_tests.py",
-    "bytes": 25319
+    "bytes": 25726
   },
   {
     "path": "tools/build_pages_demo.py",
@@ -470,7 +474,7 @@
   },
   {
     "path": "tools/check_pr.py",
-    "bytes": 29422
+    "bytes": 29729
   },
   {
     "path": "tools/claims.py",
@@ -502,7 +506,7 @@
   },
   {
     "path": "tools/release_check.py",
-    "bytes": 18351
+    "bytes": 23516
   },
   {
     "path": "tools/resolve_generated.py",

@@ -60,8 +60,9 @@ draws placeholder figures; no model made these pictures. Retake them with `pytho
 > [roadmap](#roadmap) is generated from its source so it cannot drift from the plan. The
 > studio, practice mode, the subject store with approval gates, hardware profiles, Working / Broken marks
 > with the Build list, and the signal-chain data model all work today — that operations layer is the
-> proved part, and none of it is a claim on faith: a **122-case live smoke suite** exercises every
-> workflow, every action and every layout brick end to end on the reference machine, and keeps re-running
+> proved part, and none of it is a claim on faith: a **122-case smoke suite** — 80 of its cases run
+> against a real ComfyUI, 41 run on the CPU alone, and 1 is declared skipped — exercises the workflows,
+> the studio actions and every layout brick end to end on the reference machine, and keeps re-running
 > whatever goes stale (see [Proved, not promised](#proved-not-promised)). The generation pipeline is
 > built on top of that layer: pictures, edits, 3D models, tiles, animation and sound are wired to run on
 > your own GPU through saved ComfyUI workflows, and finished work exports to the game. Putting the
@@ -207,8 +208,10 @@ The flow from a run to the Build list is diagrammed in [docs/ARCHITECTURE.md](do
 What is proved today is the operations layer and the machinery around generation — exercised end to end,
 on the reference 16 GB machine, by machinery that runs whether or not anyone is watching:
 
-- **122 live smoke cases** — 37 workflows, 58 actions, 26 op cases covering all six layout bricks plus
-  marching squares, and 1 command case — run real workflows and real studio actions against a real ComfyUI and judge what comes
+- **122 smoke cases** — 37 workflows, 58 actions, 26 op cases covering all six layout bricks plus
+  marching squares, and 1 command case. Of the 122, 80 run real workflows and real studio actions against a
+  real ComfyUI, 41 run on the CPU alone (the op and command cases and 14 of the actions; the nightly CI runs
+  exactly those), and 1 action case is declared skipped. They judge what comes
   back (grids judged cell-for-cell, masks by adherence, sheets against their own packing spec). A background
   watcher re-runs whatever goes stale: [docs/SMOKE.md](docs/SMOKE.md). This proves the machinery works;
   it is not, by itself, a claim about finished generated content.
@@ -270,9 +273,9 @@ kept in [docs/FUTURE-WORK.md](docs/FUTURE-WORK.md) until someone with that hardw
 ![roadmap](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/ViraXVespa/DepthDriver/main/roadmap-badge.json)
 
 <!-- roadmap:begin -->
-**88 of 114 pieces done (77%), and 2 in the holding pen (6 done).**
+**88 of 126 pieces done (70%), and 2 in the holding pen (6 done).**
 
-████████░░ 77%
+███████░░░ 70%
 
 - M11 — The second clear: the enlarged smoke set run clean end to end on current code, and the readiness declaration: 33 of 34 done (In Progress)
 - M12 — Generation in production, re-scoped: the focused test set first, then the game's content program on the new serving layer: 2 of 10 done (In Progress)
@@ -280,8 +283,8 @@ kept in [docs/FUTURE-WORK.md](docs/FUTURE-WORK.md) until someone with that hardw
 - M14 — The front door kept current: the README's proved-capabilities account, updated as proof lands: 1 of 1 done (Done)
 - M15 — GameRight adopted: the roadmap, protocol, code map, design documentation and changelog on GameRight's machinery: 10 of 10 done (Done)
 - M16 — The serving layer moved: the studio on FastAPI + uvicorn, migrated slice by slice: 4 of 4 done (Done)
-- M17 — The studio front-end rebuilt: a full SPA, landed surface by surface: 3 of 9 done (In Progress)
-- M18 — The contest findings: the agent-surface and data-model gaps the Stankyverse stress test surfaced, closed: 7 of 11 done (In Progress)
+- M17 — The studio front-end rebuilt: a full SPA, landed surface by surface: 3 of 21 done (In Progress)
+- M18 — The contest findings: the agent-surface and data-model gaps the contest stress test surfaced, closed: 7 of 11 done (In Progress)
 - M19 — The refs system: planned ref trees and pools, scenario rules, generated gap fills: 7 of 8 done (In Progress)
 - M20 — Stream exclusion: named datastreams a consumer can switch off at the store: 3 of 4 done (In Progress)
 - M21 — The relation model completed: vocabulary, prop grammar, and queryable links: 2 of 5 done (In Progress)

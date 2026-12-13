@@ -2,7 +2,7 @@
 from __future__ import annotations
 
 from depthdriver.core import catalog
-from depthdriver.smoke import expects, judgeid
+from depthdriver.smoke import driverid, expects, judgeid
 from depthdriver.smoke.actioncase_parts import (_check_declaration,
                                                 _declared_inputs)
 from depthdriver.smoke.caseasks import _ACTION_JUDGE
@@ -88,12 +88,21 @@ def _action_case(decl: dict, case_id: str | None = None,
     # the workflow cases' rule (issue #339) applies to action
     # declarations the same way, so it stays out of the payload the
     # fingerprint is made of.
+    # The driver the run travels (issue #1754), keyed on the
+    # action's workflow kind: the studio walk that brings the
+    # subject to the action's step, and the setups the declaration
+    # carries, run generation through drivers.run and the comfy
+    # client, so a run-path change stales the action's cases the
+    # way it stales the workflow cases'. An action declaring no
+    # workflow kind keys the part on None — the walk and the setups
+    # travel the path even when the action itself makes no run.
     payload = {"decl": {k: v for k, v in decl.items() if k != "skip"},
                "workflows": sorted(workflows), "models": models,
                "inputs": run["inputs"], "expect": run["expect"],
                "fixtures": _fixture_hashes(material, fed_fixtures),
                "input_files": fed_files, "action": row_part, "judge": judgeid.part(judge),
-               "recipe_file": recipe_hash, "type_file": type_hash}
+               "recipe_file": recipe_hash, "type_file": type_hash,
+               "driver": driverid.part(kind)}
     # A territory case carries its territory's own scenario (issue
     # #1076); the action's own case reads the action tables.
     scenario = (_TERRITORY_SCENARIO.get(case_id, "")
