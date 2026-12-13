@@ -96,6 +96,27 @@ class OtherEmbedder:
         return {"embedding": [1.0] + [0.0] * 191, "embedder": self.identity, "dim": 192}
 
 
+class FlakyEmbedder:
+    """The fixture embedder with one bad turn in it: the second span it
+    is handed raises EmbeddingError, the way a real provider fails on
+    one span of audio. Every other span embeds as the fixture does."""
+
+    name = "fixture"
+    identity = "fixture-spectral@depthdriver-1"
+
+    def __init__(self):
+        self.calls = 0
+        self._inner = FixtureEmbedder()
+
+    def __call__(self, audio):
+        self.calls += 1
+        if self.calls == 2:
+            from depthdriver.voice_embed import EmbeddingError
+
+            raise EmbeddingError("the fixture embedder choked on this span")
+        return self._inner(audio)
+
+
 class CheckTurns(unittest.TestCase):
     def test_a_valid_answer_is_sorted_and_shaped(self):
         got = check_turns({"diarizer": "x@y-1", "turns": [
@@ -291,6 +312,25 @@ class Attribution(DiarizeBase):
         for claim in ambiguous:
             self.assertEqual({c["subject"] for c in claim["candidates"]},
                              {"hero/voice-a-sub", "hero/voice-a-twin"})
+
+    def test_one_turns_embed_failure_fails_by_name_and_the_rest_still_land(self):
+        """Issue #1724: attribute_turns embedded every turn in one
+        unguarded loop, so one turn's EmbeddingError voided the whole
+        record's attribution. The failed turn now lands as a failed
+        claim with the error named; the record and its other claims
+        stand."""
+        rec = attribute_turns(self.game, "dialogue",
+                              ["hero/voice-a-sub", "hero/voice-b-sub"],
+                              embedder=FlakyEmbedder())
+        claims = rec["attribution"]["claims"]
+        self.assertEqual(len(claims), 3, "every turn still lands a claim")
+        failed = [c for c in claims if c["status"] == "failed"]
+        self.assertEqual(len(failed), 1)
+        self.assertIn("choked on this span", failed[0]["basis"])
+        self.assertIsNone(failed[0]["subject"])
+        landed = [c for c in claims if c["status"] != "failed"]
+        self.assertTrue(any(c["status"] == "attributed" for c in landed),
+                        "the surviving turns still attribute")
 
     def test_a_profile_from_another_embedder_is_never_scored(self):
         rec = attribute_turns(self.game, "dialogue", ["hero/voice-a-sub"],
