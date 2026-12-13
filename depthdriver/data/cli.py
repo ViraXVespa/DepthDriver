@@ -38,6 +38,7 @@ from depthdriver.data import (LORE_EXTS, SOURCES, add_link, add_pair_record, add
                               tag_pool, type_ref_rules,
                               update_link, upload_lore, use_words,
                               workflow_ref_declaration, write_data_export)
+from depthdriver.data.bodyroute import build_sprite_read, sprite_read_view
 from depthdriver.data.voice import (add_voice_ref_rule, build_subject_profile,
                                     citation_of, confirm_subject_profile,
                                     recast_subject_voice, remove_voice_ref_rule,
@@ -1214,6 +1215,61 @@ def cmd_voice_confirm(args) -> int:
     return 0
 
 
+def _show_body_read(view: dict) -> None:
+    step = view["step"]
+    if not view["route_option"]:
+        print(f"{view['type']}/{view['id']}: the {step} step declares no body route — "
+              f"its subjects finish it on the mesh route, as always.")
+        return
+    print(f"{view['type']}/{view['id']}: {step} route: {view['route']}")
+    read = view["read"]
+    if read is None:
+        print("  no sprite measures read stored")
+        return
+    state = "current" if view["read_current"] else "stale — the record has moved since it was taken"
+    print(f"  sprite measures read ({state}), taken {read['taken_at']} by {read['taken_by'] or 'unknown'}:")
+    for entry in read["measures"]:
+        if "unmeasured" in entry:
+            print(f"    {entry['id']}: UNMEASURED — {entry['unmeasured']}")
+        else:
+            src = entry["from"]
+            print(f"    {entry['id']} ({entry['view']}): {entry['value']} — from "
+                  f"{src['picture']}, {src['view_from']}")
+
+
+def cmd_body_route(args) -> int:
+    try:
+        type_id, subject_id = _split(args.subject)
+        view = sprite_read_view(_store(args), type_id, subject_id, args.step)
+    except ValueError as exc:
+        print(f"{NAME}: {exc}")
+        return 1
+    if args.json:
+        print(json.dumps(view, indent=1))
+        return 0
+    _show_body_read(view)
+    return 0
+
+
+def cmd_body_read(args) -> int:
+    try:
+        type_id, subject_id = _split(args.subject)
+        doc = build_sprite_read(_store(args), type_id, subject_id, args.step, by=args.by)
+    except ValueError as exc:
+        print(f"{NAME}: {exc}")
+        return 1
+    if args.json:
+        print(json.dumps((doc["sections"][args.step]).get("read"), indent=1))
+        return 0
+    read = doc["sections"][args.step]["read"]
+    valued = sum(1 for e in read["measures"] if "value" in e)
+    print(f"took {type_id}/{subject_id}'s sprite measures read on {args.step}: "
+          f"{valued} of {len(read['measures'])} measures valued, "
+          f"{len(read['measures']) - valued} unmeasured (named, with reasons) — "
+          f"the step stands on it while its pictures and measure list stand")
+    return 0
+
+
 def cmd_voice_recast(args) -> int:
     try:
         type_id, subject_id = _split(args.subject)
@@ -1943,6 +1999,19 @@ def add_parser(sub) -> None:
     vrr.add_argument("--by", help="who wrote it (default: [me] name in the host file)")
     vrr.add_argument("--json", action="store_true", help="print the record's voice block")
     vrr.set_defaults(fn=cmd_voice_rule_remove)
+    br = d.add_parser("body-route", help="show a subject's body route: whether the step offers the route option, the route its record names (mesh or sprite), and its sprite measures read with each measure's value and provenance or its unmeasured reason")
+    br.add_argument("subject", help="the subject, as type/id")
+    br.add_argument("--step", default="body", help="the step whose route to show (default body)")
+    br.add_argument("--game", default=argparse.SUPPRESS)
+    br.add_argument("--json", action="store_true", help="print the body route view as JSON")
+    br.set_defaults(fn=cmd_body_route)
+    bt = d.add_parser("body-read", help="take a sprite-route subject's measures read: measure its approved body pictures where they stand and store the read on the record — each listed measure valued from a named picture and view, or unmeasured with the reason; the body step then finishes on the read while its pictures and measure list stand")
+    bt.add_argument("subject", help="the subject, as type/id")
+    bt.add_argument("--step", default="body", help="the step to take the read on (default body)")
+    bt.add_argument("--game", default=argparse.SUPPRESS)
+    bt.add_argument("--by", help="who wrote it (default: [me] name in the host file)")
+    bt.add_argument("--json", action="store_true", help="print the stored read")
+    bt.set_defaults(fn=cmd_body_read)
     fl = d.add_parser("flags", help="show the game's progression flags (definitions in depthdriver/progression.yaml; which are set is the game's save state)")
     fl.add_argument("--game", default=argparse.SUPPRESS)
     fl.add_argument("--json", action="store_true")

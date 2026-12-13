@@ -432,6 +432,118 @@
   "issue": "#1719"
  },
   {
+    "baseline": "design/docs-baseline.json",
+    "path": "README.md",
+    "from": 27440,
+    "to": 28446,
+    "reason": "the front-door claims re-base marks each registered claim where it stands with an HTML comment naming its registry id; the markers are the growth",
+    "issue": "#1887"
+  },
+  {
+    "baseline": "design/file-cap-baseline.json",
+    "path": "tools/build_showcase.py",
+    "from": 24272,
+    "to": 24531,
+    "reason": "the showcase parser strips front-door claim markers from feature rows so the render is unchanged",
+    "issue": "#1887"
+  },
+  {
+    "baseline": "design/file-cap-baseline.json",
+    "path": "tools/front_door_check.py",
+    "from": 15443,
+    "to": 21841,
+    "reason": "the claims guard re-based: the marker registration binding in both directions replaces the verbatim wording match",
+    "issue": "#1887"
+  },
+ {
+  "baseline": "design/file-cap-baseline.json",
+  "path": "depthdriver/core/flow.py",
+  "from": 12785,
+  "to": 13763,
+  "reason": "the npc body step's sprite route finishes on a stored sprite measures read in the step flow",
+  "issue": "#1218"
+ },
+ {
+  "baseline": "design/file-cap-baseline.json",
+  "path": "depthdriver/data/__init__.py",
+  "from": 161274,
+  "to": 161403,
+  "reason": "the data layer carries the body step's route and sprite measures read records",
+  "issue": "#1218"
+ },
+ {
+  "baseline": "design/file-cap-baseline.json",
+  "path": "depthdriver/data/cli.py",
+  "from": 100213,
+  "to": 103848,
+  "reason": "dd data body-route and body-read land as the sprite route's CLI verbs",
+  "issue": "#1218"
+ },
+ {
+  "baseline": "design/file-cap-baseline.json",
+  "path": "depthdriver/drivers/proportion.py",
+  "from": 50831,
+  "to": 52498,
+  "reason": "the sprite measures read derives its measures through the silhouette reader the proportion driver holds",
+  "issue": "#1218"
+ },
+ {
+  "baseline": "design/file-cap-baseline.json",
+  "path": "depthdriver/mcp/server.py",
+  "from": 173807,
+  "to": 177597,
+  "reason": "the body_route and body_read operations join the subjects root tool",
+  "issue": "#1218"
+ },
+ {
+  "baseline": "design/file-cap-baseline.json",
+  "path": "depthdriver/studio/steps.py",
+  "from": 21049,
+  "to": 21244,
+  "reason": "the studio names the body step's finish words for both routes' blockers",
+  "issue": "#1218"
+ },
+ {
+  "baseline": "design/file-cap-baseline.json",
+  "path": "tools/verb_registration.py",
+  "from": 29623,
+  "to": 30432,
+  "reason": "the body_route and body_read studio exemptions are recorded with their reason",
+  "issue": "#1218"
+ },
+ {
+  "baseline": "design/docs-baseline.json",
+  "path": "design/mcp-server.md",
+  "from": 94638,
+  "to": 96786,
+  "reason": "the generated MCP inventory describes the body_route and body_read operations",
+  "issue": "#1218"
+ },
+ {
+  "baseline": "design/docs-baseline.json",
+  "path": "docs/INDEX.md",
+  "from": 43936,
+  "to": 44735,
+  "reason": "the generated what-it-does index follows the MCP inventory's new operations",
+  "issue": "#1218"
+ },
+ {
+  "baseline": "design/docs-baseline.json",
+  "path": "design/code-map.md",
+  "from": 12107,
+  "to": 12139,
+  "reason": "the NPC body step's two route modules (core/bodyroute.py, data/bodyroute.py) join the code-map's Core store & flow and Game data rows",
+  "issue": "#1218"
+ },
+ {
+  "baseline": "design/docs-baseline.json",
+  "path": "design/issue-organization.md",
+  "from": null,
+  "to": 13622,
+  "reason": "the deferral-record rule \u2014 out of the #305 deferral's expiry going unwatched \u2014 takes the organization doc over the spec tier; it enters the docs baseline at its grown size",
+  "issue": "#305"
+ },
+  {
     "baseline": "design/file-cap-baseline.json",
     "path": "depthdriver/comfy/client.py",
     "from": 21897,

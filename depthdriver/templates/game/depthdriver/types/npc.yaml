@@ -47,6 +47,14 @@ steps:
   fields:
   - use: measures
   - use: shape
+  - key: route
+    label: Body route
+    kind: choice
+    options:
+    - mesh
+    - sprite
+    default: mesh
+    help: How this subject's body is made. Mesh finishes the step on an approved 3D model. Sprite finishes it on the subject's approved body pictures instead, with a measures read taken from those pictures — each measure the pictures can give, and the ones they cannot named unmeasured. A subject with no mesh in its medium belongs on the sprite route.
   actions:
   - generate
   - tune
