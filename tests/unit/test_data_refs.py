@@ -949,6 +949,9 @@ class Mcp(RefsBase):
 
         from depthdriver.mcp.server import serve
         from depthdriver.studio.backend import Backend
+        from tests.helpers import mcp_route
+
+        name, args = mcp_route(name, args)
         req = {"jsonrpc": "2.0", "id": 1, "method": "tools/call",
                "params": {"name": name, "arguments": args or {}}}
         out = io.StringIO()
