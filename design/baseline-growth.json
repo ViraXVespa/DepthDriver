@@ -358,5 +358,13 @@
     "to": 15578,
     "reason": "the triage dashboard builder lands over the general file cap and is baselined at its landing size",
     "issue": "#1876"
+  },
+  {
+    "baseline": "design/file-cap-baseline.json",
+    "path": "depthdriver/smoke/review.py",
+    "from": 83456,
+    "to": 84834,
+    "reason": "the review template prose edit (un-overlapped questions, each defect named once) and the contract version 4 note lengthen the module",
+    "issue": "#1886"
   }
 ]
