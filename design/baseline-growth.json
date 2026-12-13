@@ -502,5 +502,13 @@
   "to": 44735,
   "reason": "the generated what-it-does index follows the MCP inventory's new operations",
   "issue": "#1218"
+ },
+ {
+  "baseline": "design/docs-baseline.json",
+  "path": "design/code-map.md",
+  "from": 12107,
+  "to": 12139,
+  "reason": "the NPC body step's two route modules (core/bodyroute.py, data/bodyroute.py) join the code-map's Core store & flow and Game data rows",
+  "issue": "#1218"
  }
 ]
