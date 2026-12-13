@@ -502,7 +502,7 @@
   },
   {
     "path": "tools/release_check.py",
-    "bytes": 18351
+    "bytes": 23516
   },
   {
     "path": "tools/resolve_generated.py",
