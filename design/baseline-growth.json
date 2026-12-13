@@ -190,5 +190,13 @@
     "to": 12068,
     "reason": "the code-map studio row names the smoke module split from backend.py",
     "issue": "#680"
+  },
+  {
+    "baseline": "design/file-cap-baseline.json",
+    "path": "depthdriver/studio/smoke.py",
+    "from": null,
+    "to": 30137,
+    "reason": "the smoke family split from backend.py into its own studio module",
+    "issue": "#680"
   }
 ]
