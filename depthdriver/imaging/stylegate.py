@@ -33,13 +33,27 @@ Verify shape with the numbers published.
     speck-floor share of the figure, against the cap. A detailed
     illustration carries hundreds; a locked style carries its
     palette.
+  - *speck share* — the share of the figure carried by colours
+    below the speck floor: the mass the effective-colour count
+    cannot see. A locked style's figure is its palette colours at
+    real shares; a figure carried by specks is fine detail wearing
+    the count's blind spot, so the share is judged against its
+    own band.
   - *detail loss* — the picture forced onto the locked grid by the
     finish's own majority vote (flatfinish.majority_downscale),
     rendered back at the picture's size: the share of figure pixels
     that do not survive. Detail the grid cannot hold is detail the
-    style never had.
+    style never had. The vote follows the picture's own shape, as
+    the finish's does; a picture whose shape is not the grid's is
+    named for its shape, never folded into this number. And a
+    picture already at the grid's own resolution gives the vote
+    nothing to destroy — its detail loss is not 0 but unmeasured,
+    and the verdict says so.
   - *off-palette share* — the share of figure pixels whose nearest
     locked colour (in OKLab) sits beyond the palette tolerance.
+    A profile carrying no palette (a file-path palette locks the
+    grid and cap alone) takes no such measure, and the verdict
+    names the measure as not taken rather than passing in silence.
 * **Conditioning is the profile's other half** — `conditioning`
   turns the profile into the words and reference terms a generation
   ask can carry (the grid, the cap, the palette named), so the lock
@@ -77,12 +91,19 @@ SPECK_SHARE = 0.0002
 # 0.002 off-palette at this tolerance, the drifted frame 0.657.
 DEFAULT_MAX_DETAIL_LOSS = 0.20
 DEFAULT_MAX_OFF_PALETTE = 0.10
+# The speck band: the share of the figure that may sit in colours
+# below the speck floor before the effective-colour count stops
+# describing the figure. Past half, the count certifies a minority
+# of the picture — the majority is specks, which is fine detail by
+# another name.
+DEFAULT_MAX_SPECK_SHARE = 0.5
 DEFAULT_PALETTE_TOL = 0.08  # OKLab distance to the nearest locked colour
 # A colour must cover this share of its own reference frame to
 # enter a derived palette.
 DEFAULT_REF_SHARE = 0.005
 
-_BANDS = ("max_detail_loss", "max_off_palette", "palette_tol")
+_BANDS = ("max_detail_loss", "max_off_palette", "max_speck_share",
+          "palette_tol")
 
 
 def _hex_colour(value) -> tuple[int, int, int]:
@@ -118,10 +139,11 @@ def parse_palette(value) -> list[tuple[int, int, int]]:
 
 def validate_profile(data) -> dict:
     """A style profile checked as data: {grid: [w, h], palette_cap,
-    palette, max_detail_loss, max_off_palette, palette_tol}. The
-    grid and the cap are the lock's hard terms and are required;
-    the palette may be empty (the palette measure then does not
-    run); the bands default to the module's stated defaults."""
+    palette, max_detail_loss, max_off_palette, max_speck_share,
+    palette_tol}. The grid and the cap are the lock's hard terms
+    and are required; the palette may be empty (the palette measure
+    then does not run, and the verdict names it as not taken); the
+    bands default to the module's stated defaults."""
     if not isinstance(data, dict):
         raise ValueError("a style profile is an object: {grid: [w, h], "
                          "palette_cap: n, palette: [...], ...}")
@@ -141,6 +163,7 @@ def validate_profile(data) -> dict:
         if value is None:
             value = {"max_detail_loss": DEFAULT_MAX_DETAIL_LOSS,
                      "max_off_palette": DEFAULT_MAX_OFF_PALETTE,
+                     "max_speck_share": DEFAULT_MAX_SPECK_SHARE,
                      "palette_tol": DEFAULT_PALETTE_TOL}[band]
         value = float(value)
         if value < 0 or (band != "palette_tol" and value > 1):
@@ -294,49 +317,86 @@ def conditioning(profile: dict) -> dict:
                         "colours, detail finer than the grid"}
 
 
-def _grid_render(im: Image.Image, grid) -> Image.Image:
-    """The picture forced onto the locked grid and rendered back at
-    its own size: the finish's majority vote down to the grid's
-    width (the height follows the picture's shape), the cell render
-    fitted to the grid's exact rows at cell level when the
-    picture's aspect is not the grid's, then nearest-neighbour back
-    — every rendered colour a colour the source already used."""
-    gw, gh = grid
-    cells = flatfinish.majority_downscale(im, to=gw)
-    if cells.size != (gw, gh):
-        cells = cells.resize((gw, gh), Image.NEAREST)
-    return cells.resize(im.size, Image.NEAREST)
+def _grid_cells(im: Image.Image, grid) -> Image.Image:
+    """The finish's majority vote over the picture: the grid's
+    width in cells, the height following the picture's own shape —
+    the vote flatfinish itself takes. The cells are never stretched
+    to the grid's rows: a picture whose shape is not the grid's
+    votes onto its own rows, and the mismatch is named as a shape
+    problem by the check, not folded into the detail-loss number
+    as phantom loss."""
+    return flatfinish.majority_downscale(im, to=grid[0])
 
 
 def check_style(im: Image.Image, profile) -> dict:
     """The style gate over one picture, measured as generated:
-    {ok, measurements, problems, note} in the Verify piece shape,
-    every measure with its number and its band."""
+    {ok, measurements, problems, unmeasured, note} in the Verify
+    piece shape, every measure with its number and its band. A
+    measure the configuration gives the gate no purchase on — the
+    palette distance under a palette-less profile, detail loss on
+    a picture already at the grid's resolution — is named in
+    `unmeasured`, never passed in silence."""
     prof = validate_profile(profile)
+    gw, gh = prof["grid"]
     arr, figure = _figure(im)
     n = int(figure.sum())
     base = {"grid": prof["grid"], "palette_cap": prof["palette_cap"]}
     if n == 0:
         return {"ok": False, "measurements": {**base, "figure_px": 0},
                 "problems": ["the picture holds no figure to measure"],
-                "note": "no figure"}
+                "unmeasured": [], "note": "no figure"}
     px = arr[figure][:, :3]
     colours, counts, effective = _effective_colours(px)
     floor = max(1, int(SPECK_SHARE * n))
-    rendered = np.array(_grid_render(im.convert("RGBA"), prof["grid"]))
-    changed = (rendered[:, :, :3] != arr[:, :, :3]).any(-1) & figure
-    detail_loss = float(changed.sum()) / n
+    speck_share = float(counts[counts < floor].sum()) / n
+    unmeasured = []
+    if im.size == (gw, gh):
+        # Already at the grid's own resolution: the vote is the
+        # identity by construction (its cells are the picture's own
+        # pixels), so a 0 here would be a claim the measure never
+        # earned — and the vote itself need not be taken.
+        detail_loss = None
+        cells_size = (gw, gh)
+        unmeasured.append(
+            f"detail loss: the picture is already at the locked "
+            f"grid's {gw}x{gh} resolution, so the finish's majority "
+            f"vote would change nothing — the measure has nothing "
+            f"to read")
+    else:
+        cells = _grid_cells(im.convert("RGBA"), prof["grid"])
+        cells_size = cells.size
+        rendered = np.array(cells.resize(im.size, Image.NEAREST))
+        changed = (rendered[:, :, :3] != arr[:, :, :3]).any(-1) & figure
+        detail_loss = float(changed.sum()) / n
     measures = {"figure_px": n, "distinct_colours": int(len(colours)),
                 "effective_colours": effective,
                 "speck_floor_px": floor,
-                "detail_loss": round(detail_loss, 4)}
+                "speck_share": round(speck_share, 4),
+                "grid_cells": [cells_size[0], cells_size[1]],
+                "detail_loss": (None if detail_loss is None
+                                else round(detail_loss, 4))}
     problems = []
     if effective > prof["palette_cap"]:
         problems.append(
             f"{effective} effective colours (colours covering at least "
             f"{floor} of the figure's {n} pixels), the locked style "
             f"allows {prof['palette_cap']}")
-    if detail_loss > prof["max_detail_loss"]:
+    if speck_share > prof["max_speck_share"]:
+        problems.append(
+            f"{speck_share * 100:.1f}% of the figure sits in colours "
+            f"below the speck floor of {floor} pixels — colour the "
+            f"effective-colour count cannot see; a figure carried by "
+            f"specks is fine detail the locked style's flat colours "
+            f"never had, the band allows "
+            f"{prof['max_speck_share'] * 100:.1f}%")
+    if cells_size != (gw, gh):
+        problems.append(
+            f"the picture's shape votes onto {cells_size[0]}x"
+            f"{cells_size[1]} cells, not the locked grid's {gw}x{gh} "
+            f"— the picture is not shaped for the grid its style "
+            f"locks, and the loss the grid's rows would name is not "
+            f"folded into the detail-loss measure")
+    if detail_loss is not None and detail_loss > prof["max_detail_loss"]:
         problems.append(
             f"{detail_loss * 100:.1f}% of the figure does not survive "
             f"the locked {prof['grid'][0]}x{prof['grid'][1]} grid under "
@@ -357,17 +417,33 @@ def check_style(im: Image.Image, profile) -> dict:
                 f"palette (nearest locked colour farther than "
                 f"{prof['palette_tol']} in OKLab), the band allows "
                 f"{prof['max_off_palette'] * 100:.1f}%")
+    else:
+        unmeasured.append(
+            "off-palette share: the profile carries no palette (a "
+            "file-path palette locks the grid and cap alone), so "
+            "the figure's distance from the locked colours is not "
+            "measured")
     ok = not problems
-    note = ("the picture holds the locked style on every measure"
-            if ok else f"{len(problems)} measure(s) outside the locked "
-                       f"style's bands")
+    if not ok:
+        note = (f"{len(problems)} measure(s) outside the locked "
+                f"style's bands")
+    elif unmeasured:
+        note = ("the picture holds the locked style on every measure "
+                "the profile could take; the measure(s) named in "
+                "unmeasured could not be taken")
+    else:
+        note = "the picture holds the locked style on every measure"
     return {"ok": ok, "measurements": {**base, **measures},
-            "problems": problems, "note": note}
+            "problems": problems, "unmeasured": unmeasured,
+            "note": note}
 
 
 def style_report(im: Image.Image, profile) -> dict:
     """The style gate as a standalone Verify result: {ok, fail,
-    checked, message, profile, measurements, notProven}."""
+    checked, message, profile, measurements, unmeasured,
+    notProven}. The checked list names what was actually read —
+    a measure that could not be taken is listed as not measured,
+    never as read."""
     prof = validate_profile(profile)
     check = check_style(im, prof)
     m = check["measurements"]
@@ -375,27 +451,51 @@ def style_report(im: Image.Image, profile) -> dict:
              "palette": [hex_of(c) for c in prof["palette"]],
              "max_detail_loss": prof["max_detail_loss"],
              "max_off_palette": prof["max_off_palette"],
+             "max_speck_share": prof["max_speck_share"],
              "palette_tol": prof["palette_tol"]}
+    checked = ["the picture as generated, before any finish: "
+               "effective colours against the cap, and the share of "
+               "the figure sitting below the speck floor"]
+    if m["detail_loss"] is not None:
+        checked.append("the picture forced onto the locked grid by "
+                       "the finish's own majority vote: the share of "
+                       "the figure that does not survive")
+    else:
+        checked.append("detail loss on the locked grid: not "
+                       "measured — the picture is already at the "
+                       "grid's resolution, so the vote would change "
+                       "nothing")
+    if "off_palette" in m:
+        checked.append("the figure's distance from the locked palette")
+    else:
+        checked.append("the figure's distance from the locked "
+                       "palette: not measured — the profile carries "
+                       "no palette")
     if check["ok"]:
-        message = (f"The picture holds the locked style: "
-                   f"{m['effective_colours']} effective colours against "
-                   f"a cap of {prof['palette_cap']}, "
-                   f"{m['detail_loss'] * 100:.1f}% detail loss on the "
-                   f"{prof['grid'][0]}x{prof['grid'][1]} grid"
-                   + (f", {m['off_palette'] * 100:.1f}% off the locked "
-                      f"palette." if "off_palette" in m else "."))
+        clauses = [f"{m['effective_colours']} effective colours "
+                   f"against a cap of {prof['palette_cap']}"]
+        if m["speck_share"]:
+            clauses.append(f"{m['speck_share'] * 100:.1f}% of the "
+                           f"figure in colours below the speck floor")
+        if m["detail_loss"] is not None:
+            clauses.append(f"{m['detail_loss'] * 100:.1f}% detail "
+                           f"loss on the {prof['grid'][0]}x"
+                           f"{prof['grid'][1]} grid")
+        else:
+            clauses.append("detail loss not measured at the grid's "
+                           "own resolution")
+        if "off_palette" in m:
+            clauses.append(f"{m['off_palette'] * 100:.1f}% off the "
+                           f"locked palette")
+        message = ("The picture holds the locked style: "
+                   + ", ".join(clauses) + ".")
     else:
         message = ("The picture has drifted from the locked style: "
                    + "; ".join(check["problems"]) + ".")
     return {"ok": check["ok"], "fail": not check["ok"],
-            "checked": ["the picture as generated, before any finish: "
-                        "effective colours against the cap",
-                        "the picture forced onto the locked grid by "
-                        "the finish's own majority vote: the share of "
-                        "the figure that does not survive",
-                        "the figure's distance from the locked palette, "
-                        "where the profile carries one"],
+            "checked": checked,
             "message": message, "profile": shown, "measurements": m,
+            "unmeasured": check["unmeasured"],
             "notProven": not_proven(STYLEGATE_NOT_PROVEN)}
 
 
@@ -410,6 +510,7 @@ def profile_report(images, *, grid, palette_cap=None,
              "palette": [hex_of(c) for c in prof["palette"]],
              "max_detail_loss": prof["max_detail_loss"],
              "max_off_palette": prof["max_off_palette"],
+             "max_speck_share": prof["max_speck_share"],
              "palette_tol": prof["palette_tol"]}
     return {"profile": shown, "conditioning": conditioning(prof),
             "derived_from": len(images),

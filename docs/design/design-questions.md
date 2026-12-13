@@ -178,7 +178,7 @@ Vira answered by annotating the list. Any question she did not annotate takes th
     - *Status:* **Decided: rec (a)** (no objection). Takes effect with the style-pack work.
 34. **Default sizes without a pack.** (a) Keep 128/256. (b) Neutral larger defaults (for example 512/1024); the
     pixel-art pack sets 128/256. **Rec: (b)** together with 32; the reference game sets its sizes explicitly.
-    - *Status:* **Decided: (a) — keep 128/256** (2026-12-08, by Muse under Vira's delegation, on sizes-suite
+    - *Status:* **Decided: (a) — keep 128/256** (2026-12-08, by Muse under Vira's delegation, on sizes-suite <!-- release-check: allow (decision-record attribution: the log must say who decided) -->
       evidence rather than the recommendation). Batch `sizes-20261208-011830` (reference PC, both pairs ×
       figure/item/tile × seeds 101/202/303, 18 runs, no failures at either pair): the tile seam was
       effectively tied (worst 1.38 at 128/256 vs 1.33 at 512/1024); at draw size 128/256 kept more contrast
