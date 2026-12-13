@@ -13,7 +13,7 @@
   },
   {
     "path": "design/README.md",
-    "bytes": 7774
+    "bytes": 8201
   },
   {
     "path": "design/bricks.md",
@@ -22,6 +22,10 @@
   {
     "path": "design/code-map.md",
     "bytes": 12139
+  },
+  {
+    "path": "design/contributor-protocol.md",
+    "bytes": 28639
   },
   {
     "path": "design/dialogue-choices.md",

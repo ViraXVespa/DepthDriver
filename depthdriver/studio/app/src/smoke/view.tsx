@@ -216,8 +216,15 @@ export function SmokeView({
           const compareGroups = groupBy === "method"
             ? [...groups.values()].filter((g) => g.length > 1)
             : [];
-          const grouped = new Set(compareGroups.flatMap((g) => g.map((r) => r.id)));
-          const rest = members.filter((r) => !grouped.has(r.id));
+          // The partition is keyed on the rows themselves, never on
+          // their ids: an id names a setup or an action, and the two
+          // namespaces collide — a workflow case and an action case
+          // can share one id (the two "guide-redraw" cases do, issue
+          // #1937), and keying on the id silently dropped the
+          // ungrouped namesake from the page, leaving the partition
+          // one case short of the case set.
+          const grouped = new Set(compareGroups.flatMap((g) => g));
+          const rest = members.filter((r) => !grouped.has(r));
           const foldKey = `${groupBy}:${groupKey}`;
           const open = foldOverrides[foldKey] ?? openDefault(index);
           const runningMember = !!ui.runningCaseId
