@@ -38,7 +38,9 @@ change touches the app (tools/build_app.py --check), dd check on the
 fake game and a fresh dd
 init, the mesh set's manifest contract (tools/meshset_check.py), the
 Python-floor scan (tools/floor_check.py: no syntax or stdlib call newer
-than pyproject.toml's declared floor, issue #1687), and the
+than pyproject.toml's declared floor, issue #1687), the baseline pawl
+(tools/baseline_pawl.py: no size-baseline entry re-saves upward
+without its record in the growth ledger, issue #1730), and the
 wheel build + install smoke. Every step runs even when
 an earlier step fails: the run tallies every failure and reports them
 together at the end, exiting non-zero if any step failed (issue #997),
@@ -368,6 +370,9 @@ def guard_steps(files: list[str], tmp_path: Path, scoped: bool = False
     tagged.append(("verb_registration",
                    "verb registrations agree across CLI, MCP and studio",
                    [VENV, "tools/verb_registration.py"], None))
+    tagged.append(("baseline_pawl",
+                   "baseline pawl: no upward re-save without its record",
+                   [VENV, "tools/baseline_pawl.py"], None))
     tagged.append(("floor",
                    "Python floor: no syntax or stdlib call newer than the floor",
                    [VENV, "tools/floor_check.py"], None))
