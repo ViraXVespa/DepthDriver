@@ -41,6 +41,7 @@ const STATE_NOTES = {
   uncovered: "No case of its own, and the workflows behind it are not all passing.",
   "not-wired": "Not set up yet, so there is nothing to run.",
   interrupted: "The last run was interrupted (the card was needed for other work). It counts as still owed, not as a failure.",
+  timeout: "The last run's job hit its time limit and was cancelled at the deadline. It counts as still owed, not as a failure.",
   "no-prompt": "This run is on record, but what was asked — the prompt — was not recorded for it. The case is queued for a redo, behind everything that has not been tested yet; the redo records the prompt and clears this.",
 };
 
