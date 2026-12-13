@@ -258,6 +258,43 @@ class DerivationTests(unittest.TestCase):
         cls.cases = cases_mod.derive_cases()
         cls.by_id = {c.id: c for c in cls.cases}
 
+    def test_the_cpu_only_split_matches_the_measured_census(self):
+        """Issue #1756: the cases that need no ComfyUI, pinned. The
+        split is derived (catalog specs, declarations, the type
+        templates' step walks), and this pin is the measurement it was
+        derived against — a dead-client run of the whole suite found
+        exactly these 41 runnable on the CPU alone: the 26 op cases,
+        the command case, and 14 action cases. If a case's server need
+        changes, this fails and the new split is re-measured, not
+        assumed."""
+        cpu = [c for c in self.cases if not cases_mod.needs_server(c)]
+        self.assertEqual(len([c for c in cpu if c.kind == "op"]), 26)
+        self.assertEqual([c.id for c in cpu if c.kind == "command"],
+                         ["command:export-dataset"])
+        self.assertEqual(
+            sorted(c.id for c in cpu if c.kind == "action"),
+            ["action:frame", "action:ingest", "action:lone-cleanup",
+             "action:majority-vote", "action:material-maps", "action:mesh",
+             "action:normal-map", "action:outline", "action:palette-snap",
+             "action:pixel", "action:proportion", "action:rig",
+             "action:shade-steps", "action:unfake"])
+        runnable_server = [c for c in self.cases
+                           if cases_mod.needs_server(c) and not c.skip]
+        self.assertEqual(len(runnable_server), 80)
+
+    def test_a_shared_bare_name_resolves_to_neither_case(self):
+        """Issue #1759: guide-redraw is the one bare name two cases
+        share. The lookup must not silently pick the first — it
+        resolves to None, and the matches name both full ids."""
+        self.assertIsNone(cases_mod.case_by_id(self.cases, "guide-redraw"))
+        self.assertEqual(
+            [c.id for c in cases_mod.case_name_matches(self.cases, "guide-redraw")],
+            ["workflow:guide-redraw", "action:guide-redraw"])
+        self.assertEqual(cases_mod.case_by_id(self.cases, "action:guide-redraw").id,
+                         "action:guide-redraw")
+        self.assertEqual(cases_mod.case_by_id(self.cases, "workflow:guide-redraw").id,
+                         "workflow:guide-redraw")
+
     def test_every_saved_workflow_has_a_case(self):
         from depthdriver import shared
         from depthdriver.core import catalog
@@ -1906,6 +1943,27 @@ class CommandCaseTests(unittest.TestCase):
         cov = coverage_mod.coverage(doc)
         states = {r["id"]: r["state"] for r in cov["commands"]}
         self.assertEqual(states[self.CASE_ID], "pass")
+
+    def test_the_command_case_passes_after_a_picture_case_in_one_sweep(self):
+        """Issue #1755: the case judged the shared scratch store's
+        whole contents, so any picture-planting case earlier in the
+        same run_cases call failed it ("2 picture(s) were left out,
+        not the 1 the case planted"). The case now exports from its
+        own scratch game: run after an action case in one call, it
+        still passes."""
+        td = tempfile.TemporaryDirectory()
+        self.addCleanup(td.cleanup)
+        base = Path(td.name)
+        made = fixtures.build(base / "fx")
+        fake = FakeComfy(made["mesh"])
+        ledger_file = base / "smoke.json"
+        outcome = runner_mod.run_cases(
+            [self.cases["action:pixel"], self.cases[self.CASE_ID]],
+            client=fake, ledger_file=ledger_file,
+            wait_s=0, progress=lambda s: None, scratch_base=base / "run")
+        by_id = {row["case"]: row for row in outcome["results"]}
+        self.assertEqual(by_id["action:pixel"]["verdict"], "pass", by_id["action:pixel"])
+        self.assertEqual(by_id[self.CASE_ID]["verdict"], "pass", by_id[self.CASE_ID])
 
     def test_the_command_case_is_owed_on_a_fresh_ledger(self):
         cov = coverage_mod.coverage({"schema": ledger_mod.SCHEMA, "cases": {}})
@@ -7313,6 +7371,84 @@ class ScheduleTests(unittest.TestCase):
         subset = [c for c in cases if c.id in ("workflow:b", "workflow:c", "workflow:e")]
         self.assertEqual([c.id for c in schedule_mod.schedule(subset)],
                          [cid for cid in full if cid in ("workflow:b", "workflow:c", "workflow:e")])
+
+
+class CliGateTests(unittest.TestCase):
+    """The dd smoke CLI's gates (issues #1756, #1758, #1759): what it
+    refuses, in plain words, before anything runs — and what it no
+    longer refuses. Each test drives cmd_smoke with a namespace the
+    parser would have built, a throwaway ledger, and ComfyUI pointed
+    at a dead address."""
+
+    def _args(self, **over):
+        import types
+
+        values = {"coverage": False, "generations": False, "route": None,
+                  "subject": None, "since": None, "until": None, "why": None,
+                  "vram": False, "watch": False, "review": False,
+                  "no_review": True, "cases": [], "all": False,
+                  "missing": False, "stale": False, "force": False,
+                  "cpu": False, "no_wait": False, "wait": 0.0}
+        values.update(over)
+        return types.SimpleNamespace(**values)
+
+    def _run(self, args, td: Path) -> tuple[int, str]:
+        import io
+        from contextlib import redirect_stdout
+
+        env = {"DD_SMOKE_FILE": str(td / "smoke.json"),
+               "DD_COMFY_URL": "http://127.0.0.1:9", "HOME": str(td)}
+        buf = io.StringIO()
+        with mock.patch.dict(os.environ, env):
+            with redirect_stdout(buf):
+                code = cli_mod.cmd_smoke(args)
+        return code, buf.getvalue()
+
+    def test_an_op_case_runs_with_comfyui_down(self):
+        """Issue #1756: the probe gated every case behind the server;
+        an op case runs in-process and now runs."""
+        td = tempfile.TemporaryDirectory()
+        self.addCleanup(td.cleanup)
+        code, out = self._run(self._args(cases=["op:crop"]), Path(td.name))
+        self.assertEqual(code, 0, out)
+
+    def test_a_workflow_case_still_refuses_with_comfyui_down(self):
+        """The probe survives where it belongs: a case that needs the
+        server refuses cleanly when it does not answer."""
+        td = tempfile.TemporaryDirectory()
+        self.addCleanup(td.cleanup)
+        code, out = self._run(self._args(cases=["workflow:sdxl"]), Path(td.name))
+        self.assertEqual(code, 2)
+        self.assertIn("ComfyUI did not answer", out)
+
+    def test_an_ambiguous_bare_name_runs_none_and_names_both(self):
+        """Issue #1759: the CLI refuses the shared bare name and names
+        the matching full ids."""
+        td = tempfile.TemporaryDirectory()
+        self.addCleanup(td.cleanup)
+        code, out = self._run(self._args(cases=["guide-redraw"]), Path(td.name))
+        self.assertEqual(code, 2)
+        self.assertIn("workflow:guide-redraw", out)
+        self.assertIn("action:guide-redraw", out)
+
+    def test_a_bad_generations_date_is_words_not_a_traceback(self):
+        """Issue #1758: the generations branch prints the refusal and
+        exits 2."""
+        td = tempfile.TemporaryDirectory()
+        self.addCleanup(td.cleanup)
+        code, out = self._run(
+            self._args(generations=True, since="2026-13-01"), Path(td.name))
+        self.assertEqual(code, 2)
+        self.assertIn("not a date I can read", out)
+
+    def test_report_flags_without_generations_are_refused(self):
+        """Issue #1758: --since without --generations was silently
+        ignored; it is refused instead."""
+        td = tempfile.TemporaryDirectory()
+        self.addCleanup(td.cleanup)
+        code, out = self._run(self._args(since="2026-12-01"), Path(td.name))
+        self.assertEqual(code, 2)
+        self.assertIn("--generations", out)
 
 
 class SelectTests(unittest.TestCase):
