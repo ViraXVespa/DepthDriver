@@ -193,11 +193,27 @@
   },
   {
     "baseline": "design/file-cap-baseline.json",
-    "path": "depthdriver/drivers/keyset.py",
-    "from": 64340,
-    "to": 69133,
-    "reason": "two gate-2a fixes in one batch PR: the #1703 off-canvas read-back (the named failed attempt, the undrawn refusal composing the attempts' causes, the docstring's statement of the rule) and the #1722 basis consultation in _deviations (the basis block, the _unmeasured_words basis branch, _master_row's basis passthrough)",
-    "issue": "#1703"
+    "path": "depthdriver/imaging/facereg.py",
+    "from": 26498,
+    "to": 29463,
+    "reason": "the #1704 copy-gate search: _copy_search and the COPY_SEARCH constant, copy_box on the comparison record, and the module docstring's account of the search",
+    "issue": "#1704"
+  },
+  {
+    "baseline": "design/file-cap-baseline.json",
+    "path": "depthdriver/imaging/keyreg.py",
+    "from": 65862,
+    "to": 66489,
+    "reason": "two gate-2a fixes in one batch PR: the #1721 record fix (the readings-kind parameter on _unmeasured_entry, the basis branch recording its bases entry under its own name) and the #1707 pinch window (both band edges taken from the shoulder rows, with its comment)",
+    "issue": "#1721"
+  },
+  {
+    "baseline": "design/file-cap-baseline.json",
+    "path": "depthdriver/imaging/figurekey.py",
+    "from": 54298,
+    "to": 54789,
+    "reason": "the #1708 tabletop restore: the strictly-above-the-surface bound, its comment, and the docstring and reason text corrected to the shape the code now keeps",
+    "issue": "#1708"
   },
   {
     "baseline": "design/file-cap-baseline.json",
@@ -286,6 +302,14 @@
     "to": 26741,
     "reason": "the held-handle read lands in the module: the touch is read against the silhouette's main component at head reach, the held mask is exactly the held pieces, and the different-canvas branch carries the residual gate's unmeasured note into the result",
     "issue": "#1715"
+  },
+  {
+    "baseline": "design/file-cap-baseline.json",
+    "path": "depthdriver/drivers/keyset.py",
+    "from": 64340,
+    "to": 69133,
+    "reason": "two gate-2a fixes in one batch PR: the #1703 off-canvas read-back (the named failed attempt, the undrawn refusal composing the attempts' causes, the docstring's statement of the rule) and the #1722 basis consultation in _deviations (the basis block, the _unmeasured_words basis branch, _master_row's basis passthrough)",
+    "issue": "#1703"
   },
   {
     "baseline": "design/docs-baseline.json",
