@@ -178,7 +178,8 @@ class McpCase(GameCase):
                         side_effect=RuntimeError("boom in validation")):
             row = json.loads(server.handle(json.dumps(
                 {"jsonrpc": "2.0", "id": 7, "method": "tools/call",
-                 "params": {"name": "get", "arguments": {"type": "hero", "id": "hero"}}})))
+                 "params": {"name": "subjects",
+                            "arguments": {"op": "get", "type": "hero", "id": "hero"}}})))
         self.assertEqual(row["id"], 7)
         self.assertEqual(row["error"]["code"], -32603)
         self.assertIn("boom in validation", row["error"]["message"])
@@ -246,9 +247,9 @@ class McpCase(GameCase):
             self.assertIn(want, img_ops)
         # One operation's own schema, through orient: the same shape the
         # flat surface listed for the tool of the same name.
-        detail = self.call("orient", {"family": "subjects", "op": "get"})
+        detail = self.call("orient", {"family": "subjects", "operation": "get"})
         self.assertEqual(detail["inputSchema"]["required"], ["type", "id"])
-        crop = self.call("orient", {"family": "img", "op": "crop"})
+        crop = self.call("orient", {"family": "img", "operation": "crop"})
         self.assertIn("box", crop["inputSchema"]["required"])
         self.assertEqual(crop["inputSchema"]["properties"]["image"]["type"], "string")
 
@@ -687,7 +688,7 @@ class McpCase(GameCase):
                    "flip", "rotate", "scale", "alpha", "snap", "ladder", "hue-band", "normal-map",
                    "material-maps", "snap-seq", "colour-lock", "colour-fix", "unfake",
                    "majority-vote", "clean-lone", "outline", "shade-steps", "heatmap",
-                   "overlay", "overlap", "onion", "group", "montage", "stack", "sheet",
+                   "overlay", "overlap", "onion", "group", "grow", "montage", "stack", "sheet",
                    "split", "align", "smear", "key", "key-figure", "paint-out", "composite-back",
                    "plate", "wang", "wfc", "wfc-sample", "rewrite", "marching",
                    "key-reg", "face-crop", "seamless"}
@@ -1131,7 +1132,8 @@ class McpCase(GameCase):
             self.req(1, "initialize", {"protocolVersion": "2024-11-05", "capabilities": {},
                                        "clientInfo": {"name": "t", "version": "0"}}),
             self.req(2, "tools/call",
-                     {"name": "get", "arguments": {"type": "hero", "id": "hero"}})]) + "\n")
+                     {"name": "subjects",
+                      "arguments": {"op": "get", "type": "hero", "id": "hero"}})]) + "\n")
         with mock.patch.object(sys, "stdin", io.StringIO(text)):
             out = io.StringIO()
             with redirect_stdout(out):

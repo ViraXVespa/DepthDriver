@@ -2066,15 +2066,15 @@ def _server_tools() -> list[_Tool]:
         _Tool("server_info", "What this server itself is: the DepthDriver version, the checkout its code loaded from, the branch that checkout stands on, whether it has uncommitted changes, how far it stands behind or ahead of origin/main, the interpreter it runs under, and whether that checkout has moved since the server started. Not for the game's status, use status; not for the game's data, use find or get.",
               _args(),
               _h_server_info),
-        _Tool("orient", "The map of this server's tools: the families they fall into, how many operations each family holds, what each family is for, and every operation's name — composed from the live registry, so it cannot drift from the tools actually served. Call it first when the surface is new to you. With family, that family's operations with their full descriptions; with family and op, that operation's full description and input schema. Not for the game's data, use find; not for what this server is, use server_info.",
+        _Tool("orient", "The map of this server's tools: the families they fall into, how many operations each family holds, what each family is for, and every operation's name — composed from the live registry, so it cannot drift from the tools actually served. Call it first when the surface is new to you. With family, that family's operations with their full descriptions; with family and operation, that operation's full description and input schema. Not for the game's data, use find; not for what this server is, use server_info.",
               _args(family=_opt(_str("only this family (its root tool's name), for example subjects or img")),
-                    op=_opt(_str("only this operation of the family, for example get"))),
+                    operation=_opt(_str("only this operation of the family, for example get"))),
               _h_orient),
     ]
 
 
 def _h_orient(server: "Server", args: dict) -> dict:
-    return server.orientation(args.get("family"), args.get("op"))
+    return server.orientation(args.get("family"), args.get("operation"))
 
 
 def _h_server_info(server: "Server", args: dict) -> dict:
@@ -2283,7 +2283,7 @@ class Server:
                 "interpreter": sys.executable, "write": self.write,
                 "words": words}
 
-    def orientation(self, family: str | None = None, op: str | None = None) -> dict:
+    def orientation(self, family: str | None = None, operation: str | None = None) -> dict:
         """The map of this server's tools (issue #1210), and — since the
         surface consolidated into root tools (issue #563) — the
         per-operation documentation the flat tools/list used to carry:
@@ -2303,26 +2303,26 @@ class Server:
                 raise ValueError(f"no family {family!r} — the families are: "
                                  + ", ".join(fam["family"] for fam in self._families))
             ops = self._ops[family]
-            if op is None:
+            if operation is None:
                 return {"family": family, "purpose": entry["purpose"],
                         "operations": [{"name": name, "description": tool.description}
                                        for name, tool in ops.items()],
                         "words": (f"The {family} root tool holds {len(ops)} operations. "
                                   f"Call it as tools/call with name {family!r}, op set to "
                                   "the operation's name and the operation's own arguments "
-                                  "beside it; call orient with family and op for one "
-                                  "operation's full description and input schema.")}
-            tool = ops.get(op)
+                                  "beside it; call orient with family and operation for "
+                                  "one operation's full description and input schema.")}
+            tool = ops.get(operation)
             if tool is None:
-                raise ValueError(f"the {family} root has no operation {op!r} — "
+                raise ValueError(f"the {family} root has no operation {operation!r} — "
                                  f"its operations are: {', '.join(ops)}")
-            return {"family": family, "op": op, "description": tool.description,
+            return {"family": family, "op": operation, "description": tool.description,
                     "inputSchema": tool.schema,
                     "words": (f"Call it as tools/call with name {family!r}, op set to "
-                              f"{op!r} and the arguments its schema names beside it.")}
-        if op is not None:
+                              f"{operation!r} and the arguments its schema names beside it.")}
+        if operation is not None:
             raise ValueError("an operation is named with its family: "
-                             "call orient with family and op")
+                             "call orient with family and operation")
         families = [{"family": fam["family"], "purpose": fam["purpose"],
                      "count": len(fam["tools"]), "tools": list(fam["tools"])}
                     for fam in self._families]
