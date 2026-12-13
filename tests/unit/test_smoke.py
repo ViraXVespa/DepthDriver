@@ -597,6 +597,33 @@ class DerivationTests(unittest.TestCase):
         self.assertEqual(strip.run["frames"], cases_mod.FRAMES_COUNT)
         self.assertEqual(strip.run["size"], (256 * cases_mod.FRAMES_COUNT, 256))
 
+    def test_img2img_redraw_case_carries_the_guide_ask(self):
+        """Issue #1765: guide-redraw-img2img proves the same redraw as
+        guide-redraw, starting from the guide itself, so it carries the
+        same ask. It derived with no ask at all — the frames kind has
+        none and the per-workflow map had no entry for it — so the run
+        plan filled its prompt from the scratch game's default item
+        recipe: a centered object on a magenta background, words for a
+        different picture than the guide its judge scores against."""
+        case = self.by_id["workflow:guide-redraw-img2img"]
+        self.assertEqual(case.run["prompt"], cases_mod.GUIDE_REDRAW_PROMPT)
+        self.assertEqual(case.judge, "guide")
+
+    def test_every_workflow_case_that_takes_a_prompt_carries_an_ask(self):
+        """A workflow case whose saved workflow takes a prompt input
+        must carry an explicit ask: a case that derives prompt=None
+        sends whatever the run plan fills in — a recipe placeholder,
+        not words chosen for what the case proves (issue #1765, where
+        exactly one case in the set was caught doing it)."""
+        from depthdriver.core import catalog
+        takes_prompt = {w["id"] for w in catalog.workflows()
+                        if "prompt" in {i[3:] for i in w.get("inputs") or []}}
+        for case in self.cases:
+            if not case.id.startswith("workflow:"):
+                continue
+            if case.id.split(":", 1)[1] in takes_prompt:
+                self.assertIsNotNone(case.run["prompt"], case.id)
+
     def test_inpaint_case_asks_for_what_its_judge_measures(self):
         """The proportion-fix case's ask, purpose and scenario agree with
         its judge (issue #1764): the mask's disc overlaps the square,
@@ -4791,6 +4818,7 @@ class TerritoryCaseTests(unittest.TestCase):
     PRE_1074_SHEET_ACTION_FINGERPRINTS = _PRE_PINS["PRE_1074_SHEET_ACTION_FINGERPRINTS"]
     PRE_1308_ACTION_FINGERPRINTS = _PRE_PINS["PRE_1308_ACTION_FINGERPRINTS"]
     PRE_1764_WORKFLOW_FINGERPRINTS = _PRE_PINS["PRE_1764_WORKFLOW_FINGERPRINTS"]
+    PRE_1765_WORKFLOW_FINGERPRINTS = _PRE_PINS["PRE_1765_WORKFLOW_FINGERPRINTS"]
 
     # The fingerprint action:variant carried until the card judge
     # learned to read each region's colour as a number beside the
