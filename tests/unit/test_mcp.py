@@ -664,8 +664,8 @@ class McpCase(GameCase):
                    "flip", "rotate", "scale", "alpha", "snap", "ladder", "hue-band", "normal-map",
                    "material-maps", "snap-seq", "colour-lock", "colour-fix", "unfake",
                    "majority-vote", "clean-lone", "outline", "shade-steps", "heatmap",
-                   "overlay", "overlap", "onion", "group", "montage", "stack", "sheet",
-                   "split", "align", "smear", "grow", "tween", "key", "key-figure", "paint-out", "composite-back",
+                   "overlay", "overlap", "onion", "group", "grow", "montage", "stack", "sheet",
+                   "split", "align", "smear", "tween", "key", "key-figure", "paint-out", "composite-back",
                    "plate", "wang", "wfc", "wfc-sample", "rewrite", "marching",
                    "key-reg", "face-crop", "seamless"}
         registered = {name for _group, name, _help, _setup, _run in IMG_TOOLS}
