@@ -84,8 +84,10 @@ def check() -> int:
     if not PAGE.is_file():
         print("index_doc: docs/INDEX.md is missing; run python tools/index_doc.py --write")
         return 1
-    # newline="\n" keeps a Windows checkout from hiding CRLF. The page is LF.
-    current = PAGE.read_text(encoding="utf-8", newline="\n")
+    # Read as bytes: no newline translation on any interpreter, so a
+    # Windows checkout cannot hide CRLF. The page is LF. (read_text's
+    # newline= kwarg exists only on 3.13+; the floor is 3.11 — #1684.)
+    current = PAGE.read_bytes().decode("utf-8")
     wanted = render()
     if current == wanted:
         print("index_doc: docs/INDEX.md matches the parser, the feature tour, and the MCP registry")
