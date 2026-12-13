@@ -62,8 +62,19 @@ from .markergate import _colour_mask, _colour_name, _region_box
 # of value) fail by a wide margin.
 DEFAULT_BAND = {"hue": 12.0, "sat": 0.10, "val": 0.08}
 # A locked colour wearing fewer pixels than this share of the figure
-# is not present to measure.
-DEFAULT_MIN_SHARE = 0.0002
+# is not present to measure. The number is the face register's
+# feature floor (facereg.FEATURE_MIN_SHARE): a locked colour is a
+# feature of the figure the way an eye is a feature of a face, and
+# under this share a cluster is texture, not a feature — its median
+# is the median of strays, and a gate that passed it would certify a
+# colour that effectively never arrived (issue #1717: the old floor
+# of 0.0002 let ~2 px on a staged sprite read as present).
+DEFAULT_MIN_SHARE = 0.0015
+# And however small the figure, a colour under this many pixels is
+# not present to measure at all — the pose gate's component floor
+# (posevar counts nothing under 8 px as a component). A median taken
+# over fewer pixels is not a measurement.
+MIN_PRESENT_PX = 8
 
 _LEGS = ("hue", "sat", "val")
 
@@ -210,14 +221,19 @@ def _measure(assign: dict, h, s, v, mask, bbox, size) -> dict:
     sel = _colour_mask(assign["select"], h, s, v) & figure
     n = int(sel.sum())
     share = n / total
+    # The presence floor: the assignment's share of the figure, and
+    # the absolute pixel leg — under MIN_PRESENT_PX px there is no
+    # colour to take a median of, whatever the share says.
+    floor = max(assign["min_share"], MIN_PRESENT_PX / total)
     measured = {"pixels": n, "share": round(share, 4),
-                "figure_px": total, "region": [rx0, ry0, rx1, ry1]}
-    if n == 0 or share < assign["min_share"]:
+                "figure_px": total, "region": [rx0, ry0, rx1, ry1],
+                "floor_share": round(floor, 4)}
+    if n == 0 or share < floor:
         return {**base, "ok": False, "measured": measured, "deltas": {},
                 "problem": f"the locked colour is not present to measure: "
                            f"{n} px wear the selection ({share * 100:.3f}% of "
                            f"the region's figure), the floor is "
-                           f"{assign['min_share'] * 100:.3f}%"}
+                           f"{floor * 100:.3f}%"}
     hues, sats, vals = h[sel], s[sel], v[sel]
     ref = canon.get("hue")
     if ref is None:
