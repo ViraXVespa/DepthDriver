@@ -348,7 +348,7 @@ class McpCase(GameCase):
         payload = json.loads(row["content"][0]["text"])
         self.assertEqual(payload["name"], "Hero")
         self.assertEqual(row["structuredContent"], payload)
-        refused = self.drive(self.req(2, "tools/call", {"name": "set", "arguments": {
+        refused = self.drive(self.req(2, "tools/call", {"name": "subjects", "arguments": {"op": "set",
             "type": "hero", "id": "hero", "path": "tags", "value": "x"}}))[2]["result"]
         self.assertTrue(refused.get("isError"))
         self.assertNotIn("structuredContent", refused)
