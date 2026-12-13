@@ -25,6 +25,14 @@
   },
   {
     "baseline": "design/file-cap-baseline.json",
+    "path": "depthdriver/imaging/cli.py",
+    "from": 113661,
+    "to": 114121,
+    "reason": "the #1709 subject recording: the --subject argument on pose-variant and the subject pass-through in _record_pose_variant, with its docstring",
+    "issue": "#1709"
+  },
+  {
+    "baseline": "design/file-cap-baseline.json",
     "path": "depthdriver/imaging/markergate.py",
     "from": 17917,
     "to": 19596,
