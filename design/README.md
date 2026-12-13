@@ -103,6 +103,7 @@ Rules that apply to every doc here:
 | `game-data.md` | The game data store: a game's things, descriptions, lore, dialogue, tags, typed relationships and assets in one place. | settled |
 | `guide-redraw.md` | Guide-render → redraw → verify-against-guide: making views and frames that agree with each other. | settled |
 | `interaction-history.md` | Interaction history and progression conditions: what interactions subjects can have had, the game's global flags, and compound conditions over both. | settled |
+| `issue-organization.md` | Issue organization: the two layers (the roadmap.yaml spine that derives, the lane/state/desk labels that filter), the six birth fields and citation rule, the claim convention, and the triage rule that the board itself is the triage. | in build |
 | `mcp-server.md` | The MCP server (`dd mcp`): the agent tooling surface for the whole system; its tool inventory table is generated from the registry by `tools/mcp_doc.py`. | settled |
 | `nodes-and-ops.md` | Nodes and pipeline ops: the two different things called "node", and how each is declared and checked. | settled |
 | `scenarios.md` | Scenario routing: from a plain-words ask to the combination of subject types, bricks, workflows, nodes and style packs that reaches it. | settled |
