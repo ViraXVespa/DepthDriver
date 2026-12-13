@@ -69,7 +69,7 @@
   },
   {
     "path": "depthdriver/core/notproven.py",
-    "bytes": 20857
+    "bytes": 21162
   },
   {
     "path": "depthdriver/core/profiles.py",
@@ -261,7 +261,7 @@
   },
   {
     "path": "depthdriver/imaging/stylegate.py",
-    "bytes": 20155
+    "bytes": 25280
   },
   {
     "path": "depthdriver/imaging/wang.py",
