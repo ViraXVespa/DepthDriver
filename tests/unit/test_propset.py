@@ -93,6 +93,31 @@ def assembled(pieces, order=(0, 1, 2)):
     return out
 
 
+# The declared stations for the column the `assembled_vertical`
+# helper builds: ball, chain, handle top to bottom, their
+# colour-claimed centroids at 0.08 / 0.31 / 0.68 of the whole's
+# height. The area shares are the split set's own, unchanged.
+VSPEC = {"pieces": [
+    {"name": "ball", "colour": GOLD, "area_share": 0.40, "station": 0.08},
+    {"name": "chain", "colour": STEEL, "area_share": 0.23, "station": 0.31},
+    {"name": "handle", "colour": WOOD, "accent": MAG, "accent_min": 0.05,
+     "area_share": 0.37, "station": 0.68},
+]}
+
+
+def assembled_vertical(pieces, order=(0, 1, 2)):
+    """The whole, stood up: the pieces in a column, in the given order."""
+    gap = 20
+    w = max(pieces[i].width for i in order)
+    h = sum(pieces[i].height for i in order) + gap * (len(order) - 1)
+    out = Image.new("RGBA", (w, h), (0, 0, 0, 0))
+    y = 0
+    for i in order:
+        out.alpha_composite(pieces[i], (0, y))
+        y += pieces[i].height + gap
+    return out
+
+
 class CleanSet(unittest.TestCase):
     def test_the_clean_set_passes_split_and_whole(self):
         pieces = clean_set()
@@ -163,6 +188,30 @@ class StationDefects(unittest.TestCase):
         res = propset.prop_set_report(pieces, SPEC, assembled=whole)
         self.assertFalse(res["ok"])
         self.assertIn("missing", res["message"])
+
+
+class VerticalWhole(unittest.TestCase):
+    """The whole stood up: stations run along the silhouette's
+    height, so the span they are divided by is the height too
+    (issue #1706 — the span stayed the width, and a correct
+    vertical whole's stations inflated past the band)."""
+
+    def test_a_correct_vertical_whole_passes(self):
+        pieces = clean_set()
+        res = propset.prop_set_report(pieces, VSPEC,
+                                      assembled=assembled_vertical(pieces))
+        self.assertTrue(res["ok"], res["message"])
+        self.assertEqual(list(res["stations"]), ["ball", "chain", "handle"])
+        for station in res["stations"].values():
+            self.assertLessEqual(station, 1.0)
+
+    def test_the_vertical_whole_in_the_wrong_order_fails(self):
+        pieces = clean_set()
+        res = propset.prop_set_report(
+            pieces, VSPEC,
+            assembled=assembled_vertical(pieces, order=(2, 1, 0)))
+        self.assertFalse(res["ok"])
+        self.assertIn("the declared order", res["message"])
 
 
 class ChainOp(unittest.TestCase):
