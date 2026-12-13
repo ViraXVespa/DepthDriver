@@ -91,6 +91,17 @@ def _workflow_case(w: dict, decl: dict, material: _FixtureMaterial | None = None
     if run["mesh"]:
         fed.append(run["mesh"])
     judge = _WORKFLOW_JUDGE.get(w["id"], _KIND_JUDGE.get(kind, "picture"))
+    # A guide-judged case is read against the guide fixture whether or
+    # not the run feeds it (zimage's control is the silhouette, but its
+    # judge compares the output with the guide — the same figure, drawn
+    # as a guide): the fixture the verdict consumes is part of what the
+    # case tests, so it rides in the fingerprint like a fed one, and a
+    # guide redraw stales the case (the #346 rule, extended to the
+    # judge's own material by issue #1767). Cases that feed the guide
+    # already carry it; the hashes are keyed by name, so naming it
+    # twice changes nothing for them.
+    if judge == "guide" and "guide" not in fed:
+        fed.append("guide")
     # The judge is part of what the case tests — a case judged by a
     # different judge is a different test of the same run — so it rides
     # in the fingerprint like the run and the fixtures do. Adding it

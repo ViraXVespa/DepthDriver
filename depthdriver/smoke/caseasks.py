@@ -79,11 +79,21 @@ _WORKFLOW_SECONDS = {"ace-step-1.5-turbo": 30.0}
 # cases were judged as plain pictures, so the card returned untouched
 # passed and the claimed axis was judged by no layer). Krea's edit is a
 # reference generation, so the figure judge checks its output's figure
-# against the reference it was given.
+# against the reference it was given. The control and multi-reference
+# stills below make the same kind of claim about a picture they were
+# fed — zimage's composition control holds the generation to its
+# control picture, and the Klein/Krea stills promise a figure keeping
+# the guide's outline and pose — so the guide judge checks their
+# outputs against the guide, the same figure both controls draw;
+# judged as plain pictures, a generation that ignored its control
+# passed (issue #1767).
 _WORKFLOW_JUDGE = {"frames-2d": "anim",
                    **{wid: "card" for wid in REPAINT_EDITS},
                    **{wid: "card" for wid in CARD_SIZED_EDITS},
-                   "krea2-turbo-edit": "figure"}
+                   "krea2-turbo-edit": "figure",
+                   "zimage-turbo": "guide",
+                   "klein-base-4b": "guide",
+                   "krea2-turbo": "guide"}
 
 
 def _card_fixture(w: dict) -> str:

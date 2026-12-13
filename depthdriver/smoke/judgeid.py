@@ -396,7 +396,10 @@ _CERTIFIES = {
                "the gates read against the reference figure",
                "a substantial share of the figure reads in the declared colour"],
     "mask": ["the mask exists and decodes",
-             "the share of the picture it claims sits inside the declared band"],
+             "the share of the picture it claims sits inside the declared band",
+             "the mask sits on the part the case named — the share of it "
+             "inside that part's known region, and the share of the region "
+             "it covers, sit inside the gates"],
     "inpaint": ["the repaint exists and decodes",
                 "its size is the size the case asked for",
                 "it is not blank", "it is not one flat colour", COLOUR_AXIS,
