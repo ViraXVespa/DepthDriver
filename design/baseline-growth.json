@@ -401,6 +401,38 @@
   },
   {
     "baseline": "design/file-cap-baseline.json",
+    "path": "depthdriver/mcp/server.py",
+    "from": 172438,
+    "to": 173807,
+    "reason": "server_info currency is measured from the loaded stamp: the state probe is told the stamp, and an unread distance no longer rounds up to a match",
+    "issue": "#1719"
+  },
+  {
+    "baseline": "design/file-cap-baseline.json",
+    "path": "depthdriver/smoke/watch.py",
+    "from": 55855,
+    "to": 57011,
+    "reason": "the checkout-state probe prices a named commit (a resident process's loaded stamp) and reports detached only on a positive reading",
+    "issue": "#1719"
+  },
+  {
+    "baseline": "design/docs-baseline.json",
+    "path": "design/mcp-server.md",
+    "from": 94622,
+    "to": 94638,
+    "reason": "the generated MCP inventory follows the server_info description's new subject (the code the server serves)",
+    "issue": "#1719"
+  },
+  {
+    "baseline": "design/docs-baseline.json",
+    "path": "docs/INDEX.md",
+    "from": 43920,
+    "to": 43936,
+    "reason": "the generated what-it-does index follows the server_info description's new subject (the code the server serves)",
+    "issue": "#1719"
+  },
+  {
+    "baseline": "design/file-cap-baseline.json",
     "path": "depthdriver/smoke/verdicts.py",
     "from": 123781,
     "to": 126666,
