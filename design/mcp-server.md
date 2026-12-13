@@ -148,6 +148,8 @@ carry the argument and return detail; this table is the complete name list.
 | `voice_rules` | A subject's voice Situations (selection rules): each read in words with the voice references it would feed from the subject's block right now. Not for the block itself, use voice; not for changing the rules, use voice_rule_add or voice_rule_remove. |
 | `voice_rule_add` | Add one voice Situation to a subject: when names the run it is for (step, kind and/or workflow — at least one), use names the voice families or slots to feed, in order (enrolment, or enrolment/anchor). Every name is checked, and a refusal says in words what does not exist. Needs --write. |
 | `voice_rule_remove` | Take one voice Situation off a subject, by its number as voice_rules shows it (the first is 1). Needs --write. |
+| `body_route` | A subject's body route on a step that offers the option (the npc body step): the route its record names — mesh, finishing on an approved 3D model, or sprite, finishing on its approved body pictures with a measures read taken from them — and the read itself when one is stored: each listed measure's value with the picture and view it was taken from, or its UNMEASURED reason, and whether the read still stands current on what the record holds now. Read-only. Not for the step's state as a whole, use art_needs; not for taking the read, use body_read. |
+| `body_read` | Take a sprite-route subject's measures read and store it on the record: the subject's approved body pictures are measured where they stand, and each measure the step lists is recorded with the value the silhouette reader took from a named picture and view — or as UNMEASURED with the reason no value could be taken. The body step then finishes on the read while the pictures and the measure list stand; approving a different picture or changing the list makes the step ask for a fresh read. Refused, in plain words, when the step offers no route, the subject is on the mesh route, no measures are listed, or the step holds no approved picture. Needs --write. Not for the mesh route, which finishes on an approved model as always; not for showing the route, use body_route. |
 | `export_data` | Regenerate the game's data export (subjects, facets, links and pair records) in the export folder. Needs --write. |
 | `export_dataset` | Build a LoRA training dataset from the game's approved pictures only: matte squares at native buckets, a caption per picture from its subject's record, and a manifest of what went in and what was left out and why. Needs --write. |
 | `export_subject` | Export ONE subject as a portable bundle folder, for import into another project with import_subject: its record and every file it holds travel together, and the provenance (source project, game, subject, export stamp) rides in the bundle's envelope. The report names any pool file named but not on disk. Needs --write. Not for the whole game's data export, use export_data. |
@@ -339,6 +341,18 @@ semantics, and the subject's voice profile. The same `depthdriver.data.voice` ve
 | `voice_rule_add` | `type`, `id`, `when`, `use`, `by?` | `{voice}` — adds one voice Situation: `when` names the run (step, kind and/or workflow), `use` the voice families or family/slot names to feed, in order. Needs `--write`. |
 | `voice_rule_remove` | `type`, `id`, `number`, `by?` | `{voice}` — takes one voice Situation off, by its number as `voice_rules` shows it. Needs `--write`. |
 
+**Body route tools.** A step that declares the route option (the npc body step) finishes one of two
+ways (issue #1218): on the mesh route, an approved 3D model, as always; on the sprite route, the
+subject's approved body pictures with a measures read taken from them. The route is a field on the
+step's own form; the read is a stored record on the step, each measure it lists valued from a named
+picture and view or standing unmeasured with its reason. The same `depthdriver.data.bodyroute`
+verbs as `dd data body-route` / `dd data body-read`, on the same store.
+
+| tool | arguments | returns |
+|---|---|---|
+| `body_route` | `type`, `id`, `step?` | the route view: whether the step offers the option, the route the record names, and the stored read with its currency — each measure's value with the picture and view it was taken from, or its unmeasured reason. Read-only. |
+| `body_read` | `type`, `id`, `step?`, `by?` | the route view, after taking the read: the subject's approved body pictures are measured where they stand and the read is stored on the record; the step finishes on it while the pictures and the measure list stand. Refused in plain words when the step offers no route, the subject is on the mesh route, no measures are listed, or the step holds no approved picture. Needs `--write`. |
+
 **Video and audio source tools.** The citable source material a game has ingested (`dd video` /
 `dd audio`): the records live with the game, and a moment is cited as `video-id@MM:SS` or
 `audio-id@MM:SS` (an audio stretch as `audio-id@MM:SS-MM:SS`).
@@ -511,7 +525,7 @@ kept hand-rolling. It only looks.
 
 **Read-only (default) vs `--write`.** Without `--write`, the server refuses before anything runs, in plain
 words — for example "read-only: start `dd mcp --write` to change anything" — and nothing is written. The
-writes are: `apply_scenario`, `audio_assemble`, `audio_attribute`, `audio_backfill`, `audio_batch`, `audio_diarize`, `audio_embed`, `audio_ingest`, `audio_transcribe`, `create`, `export_data`, `export_dataset`,
+writes are: `apply_scenario`, `audio_assemble`, `audio_attribute`, `audio_backfill`, `audio_batch`, `audio_diarize`, `audio_embed`, `audio_ingest`, `audio_transcribe`, `body_read`, `create`, `export_data`, `export_dataset`,
 `export_subject`, `feedback_report`, `feedback_seen`, `import_subject`, `job_cancel`, `job_start`, `link`, `mark`, `mark_note_delete`,
 `pair`, `pair_remove`, `refs_add`, `refs_family_remove`, `refs_family_set`, `refs_fill`,
 `refs_fill_approve`, `refs_fill_reject`, `refs_ingest`, `refs_lift_facet`, `refs_place`,
