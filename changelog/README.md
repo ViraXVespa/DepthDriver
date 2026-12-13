@@ -44,6 +44,17 @@ PR as the change:
   CI, release machinery, tooling adoption). It never affects the
   version; it only decides what a release *does* (see below).
 
+## Corrections
+
+An entry is the record of its change as reviewed: a merged
+entry is never edited or deleted to fix what it says. When an
+entry asserts something that did not land, the correction is a
+new entry — the correcting change's one entry — that names the
+false entry by filename, states what it claimed, and points at
+what actually landed (the issue, the PR, and the name the work
+carries in the tree). The false entry stands; the correction
+supersedes its claim. (First use: issue #1710.)
+
 ## The version is derived, not stamped
 
 No tooling writes the current version into the tree between releases.
