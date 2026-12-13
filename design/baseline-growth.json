@@ -41,6 +41,14 @@
   },
   {
     "baseline": "design/file-cap-baseline.json",
+    "path": "depthdriver/clip/edit.py",
+    "from": 95716,
+    "to": 95995,
+    "reason": "the #1723 audio word: join_plan records 'present-reencoded', its docstring tells the truth about the re-encode, and verify_join reads both words with the drift error naming the recorded one",
+    "issue": "#1723"
+  },
+  {
+    "baseline": "design/file-cap-baseline.json",
     "path": "depthdriver/imaging/propset.py",
     "from": 17876,
     "to": 17889,
@@ -54,5 +62,29 @@
     "to": 13607,
     "reason": "the module docstring's statement that sprite_anchors' grip/contact colour reads stand on the silhouette; the code change itself (the two colour masks intersected with the silhouette, the opaque read removed) is shorter than what it replaces",
     "issue": "#1705"
+  },
+  {
+    "baseline": "design/file-cap-baseline.json",
+    "path": "depthdriver/imaging/stylegate.py",
+    "from": 20155,
+    "to": 25280,
+    "reason": "the honest-measures fix lands in the module: the speck-share measure and band, the unmeasured naming, and detail loss measured on the picture's own shape",
+    "issue": "#1718"
+  },
+  {
+    "baseline": "design/file-cap-baseline.json",
+    "path": "depthdriver/core/notproven.py",
+    "from": 20857,
+    "to": 21162,
+    "reason": "the style gate's not-proven list gains the entry naming the measures a result could not take",
+    "issue": "#1718"
+  },
+  {
+    "baseline": "design/file-cap-baseline.json",
+    "path": "depthdriver/imaging/colourgate.py",
+    "from": 18696,
+    "to": 19671,
+    "reason": "the presence floor's derivation and its absolute pixel leg land in the colour gate (issue #1717)",
+    "issue": "#1717"
   }
 ]
