@@ -14,5 +14,21 @@
     "to": 29729,
     "reason": "the baseline pawl's guard step and its docstring line land in the PR checks",
     "issue": "#1730"
+  },
+  {
+    "baseline": "design/file-cap-baseline.json",
+    "path": "depthdriver/imaging/stylegate.py",
+    "from": 20155,
+    "to": 25280,
+    "reason": "the honest-measures fix lands in the module: the speck-share measure and band, the unmeasured naming, and detail loss measured on the picture's own shape",
+    "issue": "#1718"
+  },
+  {
+    "baseline": "design/file-cap-baseline.json",
+    "path": "depthdriver/core/notproven.py",
+    "from": 20857,
+    "to": 21162,
+    "reason": "the style gate's not-proven list gains the entry naming the measures a result could not take",
+    "issue": "#1718"
   }
 ]
