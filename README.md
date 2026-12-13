@@ -60,8 +60,9 @@ draws placeholder figures; no model made these pictures. Retake them with `pytho
 > [roadmap](#roadmap) is generated from its source so it cannot drift from the plan. The
 > studio, practice mode, the subject store with approval gates, hardware profiles, Working / Broken marks
 > with the Build list, and the signal-chain data model all work today — that operations layer is the
-> proved part, and none of it is a claim on faith: a **122-case live smoke suite** exercises every
-> workflow, every action and every layout brick end to end on the reference machine, and keeps re-running
+> proved part, and none of it is a claim on faith: a **122-case smoke suite** — 80 of its cases run
+> against a real ComfyUI, 41 run on the CPU alone, and 1 is declared skipped — exercises the workflows,
+> the studio actions and every layout brick end to end on the reference machine, and keeps re-running
 > whatever goes stale (see [Proved, not promised](#proved-not-promised)). The generation pipeline is
 > built on top of that layer: pictures, edits, 3D models, tiles, animation and sound are wired to run on
 > your own GPU through saved ComfyUI workflows, and finished work exports to the game. Putting the
@@ -207,8 +208,10 @@ The flow from a run to the Build list is diagrammed in [docs/ARCHITECTURE.md](do
 What is proved today is the operations layer and the machinery around generation — exercised end to end,
 on the reference 16 GB machine, by machinery that runs whether or not anyone is watching:
 
-- **122 live smoke cases** — 37 workflows, 58 actions, 26 op cases covering all six layout bricks plus
-  marching squares, and 1 command case — run real workflows and real studio actions against a real ComfyUI and judge what comes
+- **122 smoke cases** — 37 workflows, 58 actions, 26 op cases covering all six layout bricks plus
+  marching squares, and 1 command case. Of the 122, 80 run real workflows and real studio actions against a
+  real ComfyUI, 41 run on the CPU alone (the op and command cases and 14 of the actions; the nightly CI runs
+  exactly those), and 1 action case is declared skipped. They judge what comes
   back (grids judged cell-for-cell, masks by adherence, sheets against their own packing spec). A background
   watcher re-runs whatever goes stale: [docs/SMOKE.md](docs/SMOKE.md). This proves the machinery works;
   it is not, by itself, a claim about finished generated content.
