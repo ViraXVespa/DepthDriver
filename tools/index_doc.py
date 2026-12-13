@@ -20,7 +20,6 @@ from __future__ import annotations
 
 import argparse
 import importlib.util
-import itertools
 import sys
 from pathlib import Path
 
@@ -78,15 +77,17 @@ def render() -> str:
         *mcp_doc.render_table(),
         "",
     ]
-    chunked = ["\n".join(chunk) for chunk in itertools.batched(lines, 8)]
-    return "\n".join(chunked)
+    return "\n".join(lines)
 
 
 def check() -> int:
     if not PAGE.is_file():
         print("index_doc: docs/INDEX.md is missing; run python tools/index_doc.py --write")
         return 1
-    current = PAGE.read_text(encoding="utf-8", newline="")
+    # Read as bytes: no newline translation on any interpreter, so a
+    # Windows checkout cannot hide CRLF. The page is LF. (read_text's
+    # newline= kwarg exists only on 3.13+; the floor is 3.11 — #1684.)
+    current = PAGE.read_bytes().decode("utf-8")
     wanted = render()
     if current == wanted:
         print("index_doc: docs/INDEX.md matches the parser, the feature tour, and the MCP registry")
