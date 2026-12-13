@@ -10,12 +10,14 @@ case whose kept results include pictures, the review model — the
 catalog's review workflow, through the same asker the review driver
 uses; no new model integration — is sent the result picture(s) plus
 whatever reference media the run was given, with a fixed prompt (the
-template below, in Vira's words): the scenario the case tests, the
-verbatim prompt that was sent to the model, the reference attachments
-named where there are any, and three Yes/No questions. Did the test
-perform the requested work? Does the result look correct? Is the image
-clear of generation errors and evidence of model failure? A No needs
-an explanation.
+template below; its wording began as Vira's and stands as a working
+baseline since her ruling on issue #1886): the scenario the case
+tests, the verbatim prompt that was sent to the model, the reference
+attachments named where there are any, and three Yes/No questions.
+Did the test perform the requested work? Does the result look
+correct? Is the image clear of generation artifacts? A No needs an
+explanation, and each distinct defect is named once, however many
+questions it answers No to.
 
 The review is a layer over the machine verdict, never a replacement:
 the ledger entry keeps the checkers' verdict and gains a `review`
@@ -178,8 +180,8 @@ AUTHOR = "VL review"
 CORROBORATION_AUTHOR = "Mesh corroboration"
 
 QUESTIONS = ("Did the test successfully perform the requested work?",
-             "Does the result look correct?",
-             "Is the image clear of any generation errors and evidence of model failures?")
+             "Does the result look correct — does it show what the scenario and the prompt asked for?",
+             "Is the image clear of generation artifacts — distorted or melted shapes, extra or missing parts, garbled text, or visible seams?")
 ANSWER_KEYS = ("performed", "looks_correct", "clear")
 OUTCOMES = ("pass", "fail", "unparseable")
 
@@ -205,12 +207,25 @@ OUTCOMES = ("pass", "fail", "unparseable")
 # review that failed to judge under version 2 is owed a fresh ask
 # under the validated path. Mesh reviews are untouched: their path
 # is still #791's, and their records move only when that lands.
-CONTRACT_VERSION = 3
+# Version 4 (issue #1886): the template's prose was edited under the
+# Author's ruling that her words are a baseline, not a lock — the
+# third question asks about generation artifacts instead of any
+# error or model failure (it overlapped the correctness question,
+# so one defect drew an explanation per No it caused), the second
+# question names its standard, and the explanation asks for each
+# distinct defect once. The reply contract's shape is unchanged —
+# a review that failed to judge under version 3 is owed a fresh ask.
+CONTRACT_VERSION = 4
 
-# The review prompt, in the words it is always asked in. The scenario
-# and the verbatim prompt are filled per case; the reference section
-# appears only when the run was given reference media. The closing
-# lines are the reply contract (issue #559): without one the model
+# The review prompt. The scenario and the verbatim prompt are filled
+# per case; the reference section appears only when the run was given
+# reference media. The questions began as the Author's own words;
+# her ruling on issue #1886 made them a working baseline rather than
+# a lock, and they were edited there so the three answers do not
+# overlap — the third question asks about generation artifacts, not
+# any error whatever, so one defect no longer draws an explanation
+# for every question it fails. The closing lines are the reply
+# contract (issue #559): without one the model
 # deliberated at length — reciting the scenario, the prompt and each
 # question on the way to its verdict — and the parser stored that
 # recitation as the flag's explanation, burying the actual defect.
@@ -226,14 +241,14 @@ TEMPLATE = "\n".join([
     "{references}",
     "Your job is to review the test results and answer the following Yes/No questions:",
     "Did the test successfully perform the requested work?",
-    "Does the result look correct?",
-    "Is the image clear of any generation errors and evidence of model failures? ",
+    "Does the result look correct — does it show what the scenario and the prompt asked for?",
+    "Is the image clear of generation artifacts — distorted or melted shapes, extra or missing parts, garbled text, or visible seams?",
     "",
-    "If you answered No to any of those questions, include an explaination of why you answered No.",
+    "If you answered No to any of those questions, include an explanation of why you answered No — name each distinct defect once, even when it is the reason for more than one No.",
     "",
     "Reply in exactly this form:",
     "Final Answer: <Yes or No>, <Yes or No>, <Yes or No> — your three answers, in the order the questions were asked.",
-    "Then, for each question you answered No, one or two sentences naming the specific defect, where it appears (the panel number, or the region of the sheet), and what was expected instead.",
+    "Then, for each question you answered No, one or two sentences naming the specific defect, where it appears (the panel number, or the region of the sheet), and what was expected instead. Name each distinct defect once, even when it answers No to more than one question.",
     "Do not restate the scenario, the prompt, or the questions, and do not explain a Yes.",
     "/no_think",
 ])
@@ -528,7 +543,7 @@ def _promptless_words(case, entry: dict, panel_words: list[str]) -> str | None:
 
 def assemble_prompt(case, entry: dict, references: list[tuple[Path, str]],
                     *, result_count: int, panel_words: list[str] | None = None) -> str:
-    """Vira's template, filled for one run: the case's scenario, the
+    """The review template, filled for one run: the case's scenario, the
     run's recorded prompt verbatim, and — only when the run was given
     reference media — the section naming each reference attachment."""
     scenario = case.scenario or cases_mod.GENERIC_SCENARIO
