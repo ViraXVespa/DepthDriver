@@ -32,6 +32,11 @@ prompts:
 - {prompt: "Turn a markdown file into a lore subject, taking its name from the file's first heading", type: should, expect: [upload_lore]}
 - {prompt: "Have the local model propose tags for one subject that a person can accept, saving nothing yet", type: should, expect: [suggest_tags]}
 - {prompt: "Which tags can a prompt reference for this subject, including the tags of everything it links to?", type: should, expect: [tag_pool]}
+- {prompt: "Compose this character's portable reference sheet — one image from her own pictures with the front, side and back views, a details strip, her palette and her identity lines — and register it on her record with its provenance", type: should, expect: [sheet_compose]}
+- {prompt: "Build the single reference sheet image that transmits this subject's design, from the pictures already in his registry, and file it as a picture entry carrying which source pictures composed it", type: should, expect: [sheet_compose]}
+- {prompt: "Lock this subject's reference sheet so it can never be silently changed or overwritten — freeze it until someone deliberately unlocks it", type: should, expect: [sheet_lock]}
+- {prompt: "Unlock this subject's locked reference sheet so a fresh compose can replace it", type: should, expect: [sheet_unlock]}
+- {prompt: "Audit this subject's reference sheets against their provenance — check the sheet file's hash and every source picture's hash and tell me if anything drifted", type: should, expect: [sheet_verify]}
 - {prompt: "What prompt would DepthDriver itself compose for this subject's portrait step? Give me the composed prompt, the negative, the reference pictures the run would be fed, and the workflow it picks — the dry-run packet, without running anything", type: should, expect: [prompt]}
 - {prompt: "I am generating the art with an external generator — hand me the prompt packet for one subject, step and kind of run, so I can make exactly what the system would ask for and file it back", type: should, expect: [prompt]}
 - {prompt: "Show one subject's reference pool against its planned tree: the families, each slot filled, gap or proposed, the loose pool and the sample source", type: should, expect: [refs]}

@@ -85,7 +85,7 @@
   },
   {
     "path": "depthdriver/data/cli.py",
-    "bytes": 94593
+    "bytes": 99603
   },
   {
     "path": "depthdriver/data/dataset.py",
@@ -98,6 +98,10 @@
   {
     "path": "depthdriver/data/refs.py",
     "bytes": 138509
+  },
+  {
+    "path": "depthdriver/data/sheet.py",
+    "bytes": 14180
   },
   {
     "path": "depthdriver/data/voice.py",
@@ -269,7 +273,7 @@
   },
   {
     "path": "depthdriver/mcp/server.py",
-    "bytes": 161636
+    "bytes": 165568
   },
   {
     "path": "depthdriver/mesh/corroborate.py",
@@ -506,6 +510,6 @@
   },
   {
     "path": "tools/verb_registration.py",
-    "bytes": 28328
+    "bytes": 29623
   }
 ]
