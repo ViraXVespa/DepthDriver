@@ -685,7 +685,10 @@ def t_pose_variant(a):
 def _record_pose_variant(a, plan, res):
     """Generation accounting (issue #1111): every attempt of the loop
     lands in the ledger against the gates that judged it, so the route's
-    true success rate exists. Returns (recorded, problem): a recording
+    true success rate exists — and against the subject the run names
+    (--subject, issue #1709), so the per-subject rate exists too; a run
+    that names no subject records none, and the report's subject window
+    honestly excludes it. Returns (recorded, problem): a recording
     failure never eats a finished generation — the count is 0 and the
     problem is named in the result instead."""
     from depthdriver.smoke import genacct
@@ -696,7 +699,8 @@ def _record_pose_variant(a, plan, res):
              "picked": att["attempt"] == res["chosen"]}
             for att in res["attempts"]]
     try:
-        genacct.record_spread(route, a.ask, rows)
+        genacct.record_spread(route, a.ask, rows,
+                              subject=getattr(a, "subject", None))
     except Exception as exc:  # the ledger refused; the generation stands
         return 0, f"the run's attempts could not be recorded: {exc}"
     return len(rows), None
@@ -707,6 +711,8 @@ def _setup_pose_variant(p):
                    help="the master key, then the variant to check (or only the master, with --ask)")
     _a(p, "--ask", help="generate the variant: the pose ask for the edit route (needs --game)")
     _a(p, "--game", help="the game store the edit route runs against (with --ask)")
+    _a(p, "--subject", help="the subject the variant belongs to (type/id), recorded in the "
+                            "generation accounting so its success rate can be measured")
     _a(p, "--workflow", help="catalog id of the edit workflow (default: the game's pick)")
     _a(p, "--seed", type=int, help="first attempt's seed; later attempts count up from it")
     _a(p, "--tries", type=int, default=3, help="attempts before the loop returns its closest (default 3)")

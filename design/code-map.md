@@ -2,30 +2,30 @@
 
 Status: record
 
-One row per system, naming its live files. This is the checked inventory
+One row per system, naming its files. The checked inventory
 of DepthDriver's own code: `gameright doc code-map check` diffs this table
 against the live code files (`.py` and `.gd`) under the code roots
 declared in design/routes.yaml (`depthdriver` and `tools`) — a file no
 row covers is UNMAPPED, a listed file that does not exist is MISSING, a
 file in two rows is a DUPLICATE.
 
-Upkeep is one command per change, never a hand edit of this table's rows:
+Upkeep is one command per change, never a hand edit of the rows:
 `gameright doc code-map patch --system <System> --add <path>` (or
-`--remove`, `--rename old=new`). A new system gets a new row by hand;
+`--remove`, `--rename old=new`). A new system gets a row by hand;
 everything else goes through patch.
 
 Two recorded calls (issue #590):
 
 - **Tests are not in this map.** The prescribed diff covers the declared
-  code roots only, and DD declares `depthdriver` and `tools`. The test
+  code roots only: `depthdriver` and `tools`. The test
   modules under tests/ are the package's proof, not one of its systems;
   if tests ever need mapping, the declaration changes first and the map
   follows.
 - **Overlap with the hand-kept inventories.** docs/ARCHITECTURE.md and
   the system accounts in docs/FEATURES.md and docs/CLI.md keep their
   prose — how the systems fit, why they are shaped as they are. Where
-  they enumerate systems and files, this map is now the checked source:
-  if a file list there and a row here disagree, the row is right and the
+  they enumerate systems and files, this map is the checked source:
+  if a file list there and a row here disagree, the row is right; the
   prose gets fixed.
 
 | System | Live files |
@@ -53,4 +53,4 @@ Two recorded calls (issue #590):
 | Blender scripts | `depthdriver/blender/__init__.py` + `capture.py`, `pose.py`, `stand_in.py`, `rig_math.py`, `rig_mesh.py` — scripts that run inside Blender (capture, pose, stand-in, rig); never imported, except rig_math.py, the rig script's pure maths, which the unit tests import |
 | Godot delivery | `depthdriver/godot/__init__.py` + `cli.py`, `deliver.py`, `sample_art.py`, `trial.py`, `trial_art.py`; `depthdriver/godot/testbed/dd_export_loader.gd` + `dd_paperdoll.gd`, `dd_preview_stage.gd`, `dd_self_check.gd`, `dd_subject_stage.gd`, `dd_testbed.gd`; `depthdriver/godot/trial/dd_trial.gd` + `dd_trial_check.gd` — delivering art into a Godot project, and the GDScript testbed and trial scenes that prove it |
 | Export | `depthdriver/export/__init__.py`; `depthdriver/export/godot/__init__.py` + `tileset.py` — engine export: the Godot tileset writer |
-| Repo tooling | `tools/affected_tests.py` + `build_pages_demo.py`, `check_pr.py`, `claims.py`, `cli_doc.py`, `docs_check.py`, `env_check.py`, `field_notes.py`, `find_flagged.py`, `floor_check.py`, `mcp_doc.py`, `mcp_prose.py`, `mcp_registry.py`, `merge_driver_generated.py`, `readme_shots.py`, `release_check.py`, `resolve_generated.py`, `setup_merge_drivers.py`, `trigger_evals.py`, `vram_check.py`, `roadmap_check.py`, `build_showcase.py`, `build_app.py`, `meshset_check.py`, `index_doc.py`, `verb_registration.py`, `front_door_check.py` — PR checks, claims, doc generators, releases (unshipped); `tools/meshset/__init__.py` + `setlib.py`, `construct.py`, `harvest.py`, `run.py` |
+| Repo tooling | `tools/affected_tests.py` + `baseline_pawl.py`, `build_pages_demo.py`, `check_pr.py`, `claims.py`, `cli_doc.py`, `docs_check.py`, `env_check.py`, `field_notes.py`, `find_flagged.py`, `floor_check.py`, `mcp_doc.py`, `mcp_prose.py`, `mcp_registry.py`, `merge_driver_generated.py`, `readme_shots.py`, `release_check.py`, `resolve_generated.py`, `setup_merge_drivers.py`, `trigger_evals.py`, `vram_check.py`, `roadmap_check.py`, `build_showcase.py`, `build_app.py`, `meshset_check.py`, `index_doc.py`, `verb_registration.py`, `front_door_check.py` — PR checks, claims, doc generators, releases (unshipped); `tools/meshset/__init__.py` + `setlib.py`, `construct.py`, `harvest.py`, `run.py` |
