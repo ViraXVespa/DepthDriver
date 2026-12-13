@@ -25,6 +25,41 @@ the GPU and cause constant model swapping. Submit and wait instead.
   `submit --by NAME --title T (--dd "smoke --coverage" | --command "..."
   | --script file.ps1 | --deploy-studio) [--checkout as-is|main|branch:NAME]
   [--priority N] --wait`; `wait <id>` and `status [id]` to inspect.
+  A run-list of steps goes as one batch job instead:
+  `submit-batch --by NAME --run-list FILE.json [--checkout ...] --wait`
+  (see "Batch jobs" below).
+
+## Batch jobs (#1965)
+
+A series of small jobs submitted one by one pays the submit→start
+overhead — staging plus runner pickup, a ~9–13 s median on the
+queue's own records — once per job, and interleaves with everything
+else in the FIFO. A `batch` job stages a whole run-list as one job:
+one queue slot, one checkout prep, one laptop session, the steps
+executed in order, the results returned together.
+
+- The run-list is a JSON file: a `title`, an optional
+  `stop_on_failure`, and `steps` — each step titled and carrying
+  exactly one of `command` / `dd` / `script` (a local script path is
+  uploaded by the client, like `submit --script`), plus optional
+  `args` and `timeout_min`.
+- Each step runs as its own child process under the same wrapper a
+  single job of that kind gets, so a step's exit code is exactly the
+  code a single job of that step would have reported. The job's
+  result file gains a `steps` array (per step: title, kind, status,
+  exit code, start/finish), and the job log carries a header/footer
+  line per step. A failed step is named in both, never hidden.
+- The job's exit code is the first failed step's code, or 0 when
+  every step succeeded. Steps keep running after a failure unless
+  `stop_on_failure` is set, which records the remaining steps as
+  `skipped`. `timeout_minutes` on the job applies per step; a step
+  may override it.
+- Measured on the queue's own records (issue #1965): the same
+  four-step environment-read series cost 53.19 s of submit→start
+  submitted singly and 5.39 s submitted as one batch, with 2–4 ms
+  between steps inside the session.
+- A batch is one job to the queue: the one-at-a-time discipline is
+  untouched, and the batch's single checkout prep covers all steps.
 
 ## Checkout discipline
 

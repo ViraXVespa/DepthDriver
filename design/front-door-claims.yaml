@@ -1,39 +1,54 @@
-# The front door's claims, registered (issue #1207).
+# The front door's claims, registered (issue #1207; re-based by #1887).
 #
 # Every load-bearing claim on this repo's own public surfaces — README.md
 # and docs/FEATURES.md (the showcase page renders FEATURES.md, so it
-# inherits this registry) — stands here in its registered wording, with
-# the proof status the canonical problem-set canon allows it and a
-# pointer at the proof it rests on. The canon is Marketing's
-# problem-sets.md (approved by Vira 2026-12-08; the DepthDriver set
-# respec'd under her #825 ruling, 2026-12-09): the operations layer is
-# proved, generation on the local pipeline is built and its results are
-# the arriving proof, and public copy must not present generation
-# results as demonstrated until the generation phase lands.
+# inherits this registry) — is registered here: its identity, its
+# surface, the proof status the canonical problem-set canon allows it,
+# the canon situation it answers, and a pointer at the proof it rests
+# on. The registry does NOT store the claims' wording: the copy is the
+# Author's baseline, not a locked text (her ruling, 2026-12-13: words
+# are a baseline, never a lock), so this file records what the guard
+# actually checks — proof status — and the claim itself is marked
+# where it stands on its surface with an HTML comment naming its id:
+# <!-- claim: <id> -->. The canon is Marketing's problem-sets.md
+# (approved by Vira 2026-12-08; the DepthDriver set respec'd under her
+# #825 ruling, 2026-12-09): the operations layer is proved, generation
+# on the local pipeline is built and its results are the arriving
+# proof, and public copy must not present generation results as
+# demonstrated until the generation phase lands.
 #
-# tools/front_door_check.py guards this file: a registered claim whose
-# wording no longer matches its surface fails the PR check, as does a
-# feature-tour row the registry does not carry, a tour state word that
-# claims more than the registered status allows, an arriving claim
-# sitting in the README's proved section without its arriving label,
-# and a registered figure (the smoke suite's size) that disagrees with
-# the tree's own derivation. Editing claim copy, or a claim's proof
-# status changing, both go through this file in the same PR — that is
-# the readme-currency protocol (protocol/readme-currency.md) with a
-# mechanism under it. The guard cannot judge whether a proof is true;
-# no guard can. What it makes impossible is the silent drift: a claim
-# strengthened, a hedge dropped, a status outgrown, without the change
-# passing through the registry where the distinction is written down.
+# tools/front_door_check.py guards this file: a registered claim with
+# no marker on its surface fails the PR check, as does a marker naming
+# no registered claim (or one registered to another surface), a
+# feature-tour row carrying no marker, a tour state word that claims
+# more than the marked claim's registered status allows, an arriving
+# claim sitting in the README's proved section without its arriving
+# label, a passage that drops its claim's registered hedge or scope,
+# and a registered figure (the smoke suite's size) that
+# disagrees with the tree's own derivation. Rewording claim copy is
+# free and needs no registry edit; registering a new claim, retiring
+# one, moving one between surfaces, or a claim's proof status
+# changing, all go through this file — that is the readme-currency
+# protocol (protocol/readme-currency.md) with a mechanism under it.
+# The guard cannot judge whether a proof is true; no guard can. What
+# it makes impossible is the silent drift of status: a claim
+# presented as proved that the registry holds as arriving, a proved
+# item slipping in unregistered, without the change passing through
+# the registry where the distinction is written down.
 #
-# Statuses (the canon's vocabulary, kept small):
+# Statuses (the canon's vocabulary, kept small — the status IS the
+# claim's hedge/scope class, and its canon entry states the scope in
+# words):
 #   proved   — the proof exists today: a landed feature, a measured
 #              result, a run on record. May be stated plainly.
 #   arriving — built, but the proof is still arriving (the generation
-#              phase). The registered wording carries its hedge, and
-#              the hedge is part of the claim: dropping it fails.
+#              phase). The copy must carry the arriving hedge where
+#              the claim stands (the proved section's label rule is
+#              the mechanical half of this).
 #   scoped   — proved inside a stated scope (for Godot; on the 16 GB
-#              baseline) and not beyond it. The registered wording
-#              carries the scope.
+#              baseline) and not beyond it. The copy must carry the
+#              scope where the claim stands (the tour's qualified
+#              state word is the mechanical half of this).
 #
 # The feature tour's convention (its own charter): a row says whether
 # a feature itself is in, and its status here speaks for the feature
@@ -47,79 +62,72 @@
 # (the #854/#855 audits are the shape), and a sweep finding against
 # them files the same way it did before this registry existed.
 #
-# Entry fields: id (unique), surface (repo-relative file), quote (the
-# claim's registered wording — matched against the surface with
-# whitespace collapsed and markdown emphasis stripped), status,
+# Entry fields: id (unique), surface (repo-relative file), status,
 # canon (the canon situation or discipline the claim answers),
-# proof (where the proof lives). figure is optional: a pattern with
-# capture groups over the surface text, and the derivation the
-# captured numbers must equal.
+# proof (where the proof lives). hedge (arriving claims) and scope
+# (scoped claims) record the qualification phrase the claim's
+# passage must carry where it stands — the qualification is part of
+# the proof status, not of the wording, so the guard checks for it
+# while the rest of the sentence stays free. figure is optional: a
+# pattern with capture groups over the surface text, and the
+# derivation the captured numbers must equal.
 
 claims:
   # ---- README.md: the pitch block ----
   - id: readme-lead
     surface: README.md
-    quote: "Your agent does the work. You approve it. DepthDriver keeps it consistent."
     status: proved
     canon: "DD situations 1-4 — the operations layer leads (#825)"
     proof: "the #825 respec canon; the README relead (PR #845), swept by Marketing 2026-12-09"
   - id: readme-subjects
     surface: README.md
-    quote: "one record per subject carrying its features, style lock and references"
     status: proved
     canon: "DD situation 1 — subjects with depth"
     proof: "the subject store in daily use; docs/design/game-data.md"
   - id: readme-two-media
     surface: README.md
-    quote: "Proved in production, in two media."
     status: proved
     canon: "DD situations 1 and 7 — the operations layer, and video as the second proved vertical"
     proof: "game and video production records under the #825 canon, read 2026-12-09"
   - id: readme-godot-pipeline
     surface: README.md
-    quote: "a full subject-to-export pipeline, proved end to end for Godot"
     status: scoped
+    scope: "Godot"
     canon: "DD situation 6 — proved for Godot; other engines import the standard files (R5)"
     proof: "the Godot export route and trial (docs/EXPORT.md, docs/TRIAL.md)"
   - id: readme-video-today
     surface: README.md
-    quote: "the same subject records and imaging operations are carrying real video production today"
     status: proved
     canon: "DD situation 7 — video, the second proved vertical"
     proof: "the contest production records under the #825 canon, read 2026-12-09"
   - id: readme-generation-arriving
     surface: README.md
-    quote: "it is the arriving proof, not the premise"
     status: arriving
+    hedge: "arriving"
     canon: "DD situation 5 — the full local generation phase is the arriving proof"
     proof: "the #825 narrowing itself: generation results are not claimed as demonstrated until the phase lands"
   - id: readme-tells-you
     surface: README.md
-    quote: "And it tells you what's broken."
     status: proved
     canon: "DD situation 3 — validation that tells you what's broken (R6, the lead identity line)"
     proof: "Working / Broken / Untested marks and the Build list, in daily use"
   - id: readme-phone-first
     surface: README.md
-    quote: "The studio is phone-first and speaks plain words"
     status: proved
     canon: "DD situation 4 — a studio in plain words, the human in charge"
     proof: "the studio in daily use; the e2e suites walk it at phone size"
   - id: readme-demo
     surface: README.md
-    quote: "practice mode in your browser, made-up data, nothing to install"
     status: proved
     canon: "front-door discipline — the demo is the studio itself in practice mode"
     proof: "the Pages demo (tools/build_pages_demo.py); the e2e suites run it"
   - id: readme-showroom
     surface: README.md
-    quote: "every feature with its proof status in plain words"
     status: proved
     canon: "front-door discipline — the showcase renders the feature tour and its states"
     proof: "tools/build_showcase.py over docs/FEATURES.md; the showcase guard keeps it current"
   - id: readme-index
     surface: README.md
-    quote: "generated from the tool, so the list cannot drift from what it actually does"
     status: proved
     canon: "front-door discipline — the index is a generated surface"
     proof: "tools/index_doc.py and its guard in the PR check"
@@ -127,54 +135,50 @@ claims:
   # ---- README.md: Where it stands ----
   - id: readme-roadmap-done
     surface: README.md
-    quote: "129 of 129 pieces of work done"
     status: proved
     canon: "front-door discipline — the frozen roadmap record"
     proof: "docs/ROADMAP-0.2.0.md (the frozen record, 2026-12-08)"
   - id: readme-smoke-suite
     surface: README.md
-    quote: "live smoke suite exercises every workflow, every action and every layout brick"
     status: proved
     canon: "DD situation 3 — the smoke-review programme is the marks discipline running"
     proof: "depthdriver.smoke.cases.derive_cases(); docs/SMOKE.md"
     figure:
-      pattern: "(\\d+)-case live smoke suite"
+      pattern: "(\\d+)-case smoke suite"
       derive: smoke-cases
   - id: readme-generation-not-demonstrated
     surface: README.md
-    quote: "until it lands, generation results are not claimed as demonstrated"
     status: arriving
+    hedge: "not claimed as demonstrated"
     canon: "DD situation 5 — copy must not present generation results as demonstrated until the phase lands"
     proof: "the #825 narrowing itself; the generation milestone on the roadmap"
 
   # ---- README.md: the questions it answers ----
   - id: readme-baseline
     surface: README.md
-    quote: "16 GB is the official baseline"
     status: proved
     canon: "DD situation 5 — the pipeline measured on the 16 GB baseline"
     proof: "profiles/16gb.toml; docs/VRAM.md (kept honest by the vram guard)"
   - id: readme-community-profiles
     surface: README.md
-    quote: "untested, waiting for someone with that card"
     status: scoped
+    scope: "untested"
     canon: "DD situation 5 — the 8, 12 and 24 GB profiles are community recommendations"
     proof: "profiles/8gb.toml, profiles/12gb.toml, profiles/24gb.toml; issues #3, #4, #5 track the measurements"
   - id: readme-real-mode-arriving
     surface: README.md
-    quote: "real-mode generation output is arriving, not yet demonstrated"
     status: arriving
+    hedge: "arriving"
     canon: "DD situation 5 — real mode is built; its production proof is the arriving phase"
     proof: "the #825 narrowing itself; the generation milestone on the roadmap"
   - id: readme-consistency-arriving
     surface: README.md
-    quote: "Cast-wide consistency at production scale is part of the generation phase now in progress, not a finished claim"
     status: arriving
+    hedge: "not a finished claim"
     canon: "DD situations 1 and 5 — the consistency route is built into the subject system; production scale arrives with the phase"
     proof: "the style lock and subject system (docs/CONFIG.md); the generation milestone on the roadmap"
   - id: readme-mcp
     surface: README.md
-    quote: "runs a local MCP server (over 100 tools"
     status: proved
     canon: "DD situation 2 — the toolkit the agent calls directly"
     proof: "dd mcp tools/list; design/mcp-server.md (kept current by the mcp_doc guard)"
@@ -182,16 +186,14 @@ claims:
   # ---- README.md: Proved, not promised ----
   - id: proved-smoke
     surface: README.md
-    quote: "live smoke cases"
     status: proved
     canon: "DD situation 3 — the smoke suite exercises the machinery end to end"
     proof: "depthdriver.smoke.cases.derive_cases(); docs/SMOKE.md"
     figure:
-      pattern: "(\\d+) live smoke cases"
+      pattern: "(\\d+) smoke cases"
       derive: smoke-cases
   - id: proved-smoke-breakdown
     surface: README.md
-    quote: "op cases covering all six layout bricks plus marching squares"
     status: proved
     canon: "DD situation 3 — the suite's composition"
     proof: "depthdriver.smoke.cases.derive_cases() by kind; docs/SMOKE.md"
@@ -200,199 +202,170 @@ claims:
       derive: smoke-breakdown
   - id: proved-animation
     surface: README.md
-    quote: "the finished front walk strip's frame-to-frame change rose from 0.17% to 2.70%"
     status: proved
     canon: "DD situation 5 — a measured prototype result on the lit-clay route"
     proof: "the lit-clay measurement on record (the M12 audit line, issue #551); the bullet's own framing — production animation is arriving (readme-real-mode-arriving)"
   - id: proved-variants
     surface: README.md
-    quote: "a single live piece run generated four variants in one pass"
     status: proved
     canon: "DD situation 5 — one early live run, recorded as such"
     proof: "the early live run the bullet records (the M12 audit line, issue #552); the bullet's own framing — an early result, not a quality claim"
   - id: proved-tilesets
     surface: README.md
-    quote: "the marching-squares op case proves all sixteen tile masks, each exactly once"
     status: proved
     canon: "DD situation 5 — the seam gate and the tileset machinery"
     proof: "the marching-squares op case in depthdriver.smoke (derive_cases, op kind)"
   - id: proved-dialogue
     surface: README.md
-    quote: "exports to the game under derived keys, validated by dd check"
     status: proved
     canon: "DD situation 6 — steps carry a subject to export"
     proof: "docs/design/dialogue-choices.md; dd check validates the export"
   - id: proved-golden
     surface: README.md
-    quote: "dd golden captures the fixed flows live on the reference PC into a checked-in archive"
     status: proved
     canon: "DD situation 3 — recorded runs check practice mode's shapes"
     proof: "docs/GOLDEN.md; the golden archive in the tree"
   - id: proved-still-arriving
     surface: README.md
-    quote: "a whole game's content generated end to end on this pipeline, judged piece by piece"
     status: arriving
+    hedge: "arriving"
     canon: "DD situation 5 — the full production generation phase"
     proof: "the generation milestone on the roadmap; the #825 narrowing itself"
 
   # ---- README.md: Core goals ----
   - id: goals-source-of-truth
     surface: README.md
-    quote: "subjects, fields, typed links, approved pictures, marks, lore upload and the data export are in"
     status: proved
     canon: "DD situation 1 — one record per subject, linked"
     proof: "dd data; docs/design/game-data.md"
   - id: goals-bench
     surface: README.md
-    quote: "dd bench runs the fixed suite with fixed seeds, scores every setup on the same measures"
     status: proved
     canon: "DD situation 3 — know which setups work, from numbers"
     proof: "docs/BENCHMARKS.md; the bench suite shares the smoke suite's asks"
 
   # ---- docs/FEATURES.md: the feature tour ----
-  # A row's quote is its feature wording; the tour's state word must
-  # agree with the status (see the header's convention).
+  # Each row marks its claim in its feature cell; the tour's state
+  # word must agree with the marked claim's status (see the header's
+  # convention).
   - id: features-live-demo
     surface: docs/FEATURES.md
-    quote: "Live demo on GitHub Pages: the studio in practice mode, in your browser"
     status: proved
     canon: "DD situation 4 — the studio, reachable"
     proof: "the Pages demo; the e2e suites run it"
   - id: features-phone-studio
     surface: docs/FEATURES.md
-    quote: "Phone-first studio on your network, optional PIN"
     status: proved
     canon: "DD situation 4 — the human reviews from a phone"
     proof: "the studio in daily use"
   - id: features-practice-mode
     surface: docs/FEATURES.md
-    quote: "Practice mode: the whole studio with placeholder results, separate store"
     status: proved
     canon: "DD situation 4 — learn and review without touching real work"
     proof: "practice mode in daily use; the e2e suites walk it"
   - id: features-subject-types
     surface: docs/FEATURES.md
-    quote: "Your own subject types: steps, fields, lists, gates, per-step recipes"
     status: proved
     canon: "DD situation 1 — subjects with depth"
     proof: "dd init starter types; the fixture games in tests/"
   - id: features-approvals
     surface: docs/FEATURES.md
-    quote: "Approvals with gates: a step opens only when the one before is approved"
     status: proved
     canon: "DD situation 4 — the human stays in charge of what ships"
     proof: "the studio's step gates, in daily use"
   - id: features-subject-store
     surface: docs/FEATURES.md
-    quote: "Subject store in your repo; approved pictures travel with it"
     status: proved
     canon: "DD situation 1 — one record per subject, in the repo"
     proof: "the subject store; docs/STORAGE.md"
   - id: features-protect-list
     surface: docs/FEATURES.md
-    quote: "Protect list: actions the studio refuses on a subject you never want regenerated"
     status: proved
     canon: "DD situation 4 — the human's word over the pipeline"
     proof: "the studio's protect list"
   - id: features-marks
     surface: docs/FEATURES.md
-    quote: "Working / Broken marks, notes"
     status: proved
     canon: "DD situation 3 — Working / Broken / Untested marks"
     proof: "the marks in daily use; the Build list"
   - id: features-build-list
     surface: docs/FEATURES.md
-    quote: "Build list in the game repo, with a CI staleness check"
     status: proved
     canon: "DD situation 3 — the Build list keeps the answer"
     proof: "dd build-list --check"
   - id: features-img-tools
     surface: docs/FEATURES.md
-    quote: "Built-in image tools (dd img)"
     status: proved
     canon: "DD situation 2 — the imaging toolkit"
     proof: "docs/TOOLS.md; the img_* MCP tools (design/mcp-server.md)"
   - id: features-clip-tools
     surface: docs/FEATURES.md
-    quote: "Clip tools (dd clip, optional ffmpeg)"
     status: proved
     canon: "DD situation 2 — the toolkit, clips and meshes included"
     proof: "docs/TOOLS.md; dd clip and dd mesh"
   - id: features-ops
     surface: docs/FEATURES.md
-    quote: "Ops: the tools as named pipeline steps"
     status: proved
     canon: "DD situation 2 — the tools as pipeline steps"
     proof: "the ops chain in recipes; docs/TOOLS.md"
   - id: features-hardware-profiles
     surface: docs/FEATURES.md
-    quote: "Hardware profiles: 16 GB official baseline, 8 / 12 / 24 GB community recommendations"
     status: scoped
+    scope: "16 GB"
     canon: "DD situation 5 — 16 GB measured; the other profiles are recommendations"
     proof: "profiles/ (the tour row's own state: works, 16 GB measured, others untested); docs/VRAM.md"
   - id: features-style-lock
     surface: docs/FEATURES.md
-    quote: "Style lock composed into every run, model picker"
     status: proved
     canon: "DD situation 1 — style lock is part of the subject system"
     proof: "docs/CONFIG.md (the style lock)"
   - id: features-picture-checks
     surface: docs/FEATURES.md
-    quote: "Picture checks and auto-tune (Qwen3-VL)"
     status: proved
     canon: "DD situation 3 — validation that checks the work"
     proof: "the picture checks in the pipeline; the smoke-review programme"
   - id: features-3d
     surface: docs/FEATURES.md
-    quote: "3D from pictures, refine, proportion checks, viewer"
     status: proved
     canon: "DD situations 2 and 6 — the mesh steps and their checks"
     proof: "the mesh workflows in the catalog, exercised by the smoke suite"
   - id: features-tiles
     surface: docs/FEATURES.md
-    quote: "Seamless tiles and Wang tilesets"
     status: proved
     canon: "DD situation 6 — tiles as game-ready content"
     proof: "the seam gate; the marching-squares op case"
   - id: features-animation
     surface: docs/FEATURES.md
-    quote: "Rigging, animation, 2D frames, image-to-video"
     status: proved
     canon: "DD situation 6 — the animation steps are in (production results: readme-real-mode-arriving)"
     proof: "the animation workflows in the catalog, exercised by the smoke suite"
   - id: features-ingest
     surface: docs/FEATURES.md
-    quote: "Bring in art you already have: slice a sprite sheet into frames"
     status: proved
     canon: "DD situation 6 — existing art enters the same pipeline"
     proof: "dd ingest; the studio's bring-in flow"
   - id: features-sound-export
     surface: docs/FEATURES.md
-    quote: "Sound, Godot export, Preview"
     status: proved
     canon: "DD situation 6 — sound and export carry a subject out"
     proof: "docs/EXPORT.md; the preview run in the studio"
   - id: features-source-of-truth
     surface: docs/FEATURES.md
-    quote: "One source of truth: lore, dialog, typed links between things, export into the game"
     status: proved
     canon: "DD situation 1 — linked subject data"
     proof: "dd data; docs/design/game-data.md"
   - id: features-benchmarks
     surface: docs/FEATURES.md
-    quote: "Benchmarks: scored model setups, side-by-side gallery, batch runs from the studio"
     status: proved
     canon: "DD situation 3 — know which setups work, from numbers"
     proof: "docs/BENCHMARKS.md; dd bench"
   - id: features-style-packs
     surface: docs/FEATURES.md
-    quote: "Art style packs: two packs ship (pixel art and flat finish)"
     status: proved
     canon: "DD situation 1 — style as data"
     proof: "styles/ in the tree"
   - id: features-scenario-routing
     surface: docs/FEATURES.md
-    quote: "Scenario routing: combine contributed types, bricks and workflows for what you ask for"
     status: proved
     canon: "DD situation 6 — contributed pieces combine into a route"
     proof: "the scenario routing in dd init and the studio"

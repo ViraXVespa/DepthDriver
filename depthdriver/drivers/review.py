@@ -256,6 +256,19 @@ def assemble(role_parsed: dict, clauses: list[dict], parts: list[dict]) -> dict:
     merged["clauses"] = {row["id"]: {"kind": row["kind"], "text": row["text"]} for row in clauses}
     return merged
 
+def _id_tokens(raw: str) -> list[str]:
+    """An id's words, split the way the decorated-id repair compares them."""
+    return [part for part in re.split(r"[^a-z0-9]+", raw.lower()) if part]
+
+
+def _run_within(needle: list[str], haystack: list[str]) -> bool:
+    """True when the needle's words appear as one unbroken run in the haystack."""
+    if not needle or len(needle) > len(haystack):
+        return False
+    return any(haystack[start:start + len(needle)] == needle
+               for start in range(len(haystack) - len(needle) + 1))
+
+
 def kept_checks(text: str, expected: list[str]) -> dict[str, dict]:
     """Valid asked checks from one reply. /no_think is ignored. Any other extra id fails."""
     raw = text.strip()
@@ -290,15 +303,20 @@ def kept_checks(text: str, expected: list[str]) -> dict[str, dict]:
             raise ValueError(f"check {row['id']} reason must be a string")
         by_id[row["id"]] = {"id": row["id"], "pass": row["pass"], "reason": reason.strip()}
     # A model sometimes decorates the id it was given (background_magenta for the
-    # magenta check). Map a stray id onto the one still-missing check whose name is
-    # a whole part of it, when the mapping is unambiguous — the verdict and reason
-    # stay the model's own; only the label is straightened.
+    # magenta check, no_text_visible for no_text). Map a stray id onto the one
+    # still-missing check whose words appear as one unbroken run in the stray's
+    # words, when the mapping is unambiguous — the verdict and reason stay the
+    # model's own; only the label is straightened. A stray that also names
+    # another missing check in full, its words present even if scattered, is a
+    # fused row rather than a decoration, and is left to refuse below.
     extra = [cid for cid in by_id if cid not in allowed]
     claimed: set[str] = set()
     for cid in list(extra):
-        parts = re.split(r"[^a-z0-9]+", cid.lower())
-        hits = [e for e in expected if e not in by_id and e not in claimed and e.lower() in parts]
-        if len(hits) == 1:
+        parts = _id_tokens(cid)
+        missing = [e for e in expected if e not in by_id and e not in claimed]
+        hits = [e for e in missing if _run_within(_id_tokens(e), parts)]
+        fused = [e for e in missing if e not in hits and set(_id_tokens(e)) <= set(parts)]
+        if len(hits) == 1 and not fused:
             row = by_id.pop(cid)
             row["id"] = hits[0]
             by_id[hits[0]] = row

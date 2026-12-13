@@ -21,6 +21,10 @@ name: Nightly
 #     #1687) has no nightly counterpart: the test matrix above already
 #     runs the whole suite on 3.11 every night, the wider net the
 #     leg is a PR-time sample of;
+#   - the smoke-cpu job below is nightly-only (issue #1756): the
+#     smoke suite's CPU-only selection, which no PR job can run
+#     because PR CI has no ComfyUI either and the selection only
+#     became runnable without one with that issue's fix;
 #   - the report job below is nightly-only.
 
 on:
@@ -173,6 +177,43 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: python tools/check_pr.py --full --only guards
 
+  # Nightly-only (issue #1756): the smoke suite's CPU-only selection —
+  # the op and command cases and the action cases that need no
+  # ComfyUI — run for real, against a throwaway ledger. Until the
+  # CLI stopped gating every case behind the server, this cheapest,
+  # most deterministic third of the suite ran only when someone ran
+  # the sweep on the GPU machine; a PR that broke one stayed green.
+  # The setup mirrors the test job's: tesseract for the ocr op case,
+  # OpenCV for the sharpness op case. A failure fails the job, and
+  # the report job below turns it into the morning's tracking issue.
+  smoke-cpu:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Refresh the package lists (the cache step reads them)
+        run: sudo apt-get update
+      - name: ffmpeg and Tesseract (cached system packages)
+        uses: awalsh128/cache-apt-pkgs-action@553a35bb8ebd9fcabcb1c9451aa4c98e1b4ca8a9 # v1.6.3
+        with:
+          packages: ffmpeg tesseract-ocr
+          version: 1.0
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+          cache: pip
+          cache-dependency-path: |
+            requirements.txt
+            pyproject.toml
+      - run: pip install -r requirements.txt
+      - name: OpenCV extra (the image tools that need it; a test also covers it missing)
+        run: pip install "opencv-python-headless>=4.8"
+      - name: Smoke, CPU-only selection, throwaway ledger
+        env:
+          DD_SMOKE_FILE: ${{ runner.temp }}/smoke.json
+        run: python dd.py smoke --cpu --all --no-review
+
   # The two e2e suites run as separate jobs, side by side (as in
   # ci.yml). Unlike ci.yml they carry no affected-gate: the nightly
   # always runs both suites.
@@ -260,8 +301,8 @@ jobs:
 
   # Nightly-only: a red night becomes a tracking issue, not a silent one.
   report:
-    needs: [test, guards, e2e-minigame, e2e-starter]
-    if: always() && (needs.test.result != 'success' || needs.guards.result != 'success' || needs.e2e-minigame.result != 'success' || needs.e2e-starter.result != 'success')
+    needs: [test, guards, smoke-cpu, e2e-minigame, e2e-starter]
+    if: always() && (needs.test.result != 'success' || needs.guards.result != 'success' || needs.smoke-cpu.result != 'success' || needs.e2e-minigame.result != 'success' || needs.e2e-starter.result != 'success')
     runs-on: ubuntu-latest
     permissions:
       issues: write
@@ -277,4 +318,4 @@ jobs:
           fi
           gh issue create --repo "$GITHUB_REPOSITORY" --label ci-nightly \
             --title "Nightly CI failed on $(date -u +%F)" \
-            --body "The nightly run failed: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}. Job results — test: ${{ needs.test.result }}, guards: ${{ needs.guards.result }}, e2e-minigame: ${{ needs.e2e-minigame.result }}, e2e-starter: ${{ needs.e2e-starter.result }}. Every phase ran: the unit suite runs as four shards per Python and the guards as their own job, and check_pr tallies all its steps within each instead of stopping at the first failure (issue #997), so each job's log ends with a summary naming every failed step — a guard failure can no longer hide whether the unit suite passed. Fix the named steps, or the next PRs start from a broken main."
+            --body "The nightly run failed: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}. Job results — test: ${{ needs.test.result }}, guards: ${{ needs.guards.result }}, smoke-cpu: ${{ needs.smoke-cpu.result }}, e2e-minigame: ${{ needs.e2e-minigame.result }}, e2e-starter: ${{ needs.e2e-starter.result }}. Every phase ran: the unit suite runs as four shards per Python and the guards as their own job, and check_pr tallies all its steps within each instead of stopping at the first failure (issue #997), so each job's log ends with a summary naming every failed step — a guard failure can no longer hide whether the unit suite passed. Fix the named steps, or the next PRs start from a broken main."

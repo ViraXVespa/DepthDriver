@@ -114,6 +114,25 @@ EXEMPTIONS: dict[tuple[str, str], str] = {
                             "over the pool's files; the studio's /data "
                             "routes serve record reads and writes, not "
                             "batch analyses",
+    # Studio-absent: reference sheets (#1015) are composed and audited
+    # over the subject's picture files — the same batch-file shape as
+    # the drift check; the sheet's registry row is read and written
+    # through the /data get and set routes like any picture entry.
+    ("sheet_compose", "studio"): "a sheet compose is a batch image "
+                            "operation over the subject's picture "
+                            "files; the studio's /data routes serve "
+                            "record reads and writes, not batch image "
+                            "operations",
+    ("sheet_lock", "studio"): "the sheet's lock state rides its picture "
+                            "registry row, which the /data set route "
+                            "writes; no studio page locks a sheet",
+    ("sheet_unlock", "studio"): "the sheet's lock state rides its picture "
+                            "registry row, which the /data set route "
+                            "writes; no studio page unlocks a sheet",
+    ("sheet_verify", "studio"): "a sheet verify is a hash audit over "
+                            "the subject's picture files; the studio's "
+                            "/data routes serve record reads and "
+                            "writes, not file audits",
     # CLI-only: host operations on the local store and the user's git.
     ("migrate_store", "mcp"): "a host operation on the local store files; "
                               "the MCP surface serves data verbs to agents, "
@@ -295,6 +314,18 @@ EXEMPTIONS: dict[tuple[str, str], str] = {
                                "operator/agent act with no studio page",
     ("export_dataset", "studio"): "dataset building is a training-pipeline "
                                   "act; no studio page calls it",
+    # The body-route pair (issue #1218): the studio's body step carries
+    # the route as one of its own form fields and names a missing or
+    # stale read on its finish line; it takes no read itself.
+    ("body_route", "studio"): "the studio shows the route on the body "
+                            "step's own form, and the read rides the "
+                            "subject record the step page loads; "
+                            + _STUDIO_NONE,
+    ("body_read", "studio"): "taking the read is a measurement over the "
+                           "subject's approved picture files — a batch "
+                           "image analysis, not a record write; the "
+                           "studio names the missing or stale read on "
+                           "the step's finish line instead",
     **{(verb, "studio"): _STUDIO_REFS for verb in (
         "refs", "refs_add", "refs_place", "refs_remove", "refs_seed",
         "refs_signature_add", "refs_signature_remove", "refs_families",

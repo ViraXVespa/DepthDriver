@@ -115,6 +115,30 @@ def _edit_ask(graph) -> bool:
     return "Change the blue circle to a yellow circle" in json.dumps(graph)
 
 
+def _guide_ask(graph) -> bool:
+    """Whether a queued graph carries one of the asks issue #1767 put
+    under the guide judge — the composition control and the
+    multi-reference stills: their asks name the keeping (the control's
+    cartoon man, the third reference's outline and pose). The redraw's
+    ask is deliberately not here: it sat under that judge already,
+    and its checkerboard failure is load-bearing — the runner tests
+    use it as the case the fake fails."""
+    text = json.dumps(graph)
+    return ("A cartoon man with skin tones and brown hair" in text
+            or "keeping the outline and pose of the third reference picture" in text)
+
+
+def _kept_figure(path: Path, *, size: tuple[int, int]) -> None:
+    """The guide's figure, kept — the honest answer to a guide-kept
+    ask: the silhouette fixture at the asked size, the control a
+    correct run holds its output to."""
+    src = path.with_name(path.stem + "-kept-src.png")
+    fixtures.silhouette(src)
+    with Image.open(src) as im:
+        im.convert("RGB").resize(size, Image.NEAREST).save(path)
+    src.unlink()
+
+
 def _edited_card(path: Path, *, size: tuple[int, int]) -> None:
     """The card with the edit made — the honest answer to the edit
     ask: the fixture card at the asked size with its circle painted
@@ -198,6 +222,16 @@ class FakeComfy:
         return Path(path).name
 
     def queue(self, graph):
+        # The fake stands in for ComfyUI, so it refuses what ComfyUI
+        # would refuse (issue #1757): a graph whose classes are unknown,
+        # whose required inputs are missing or whose links are typed
+        # wrong fails here, in CI, instead of saving a checkerboard for
+        # a run the real server would never have accepted.
+        from depthdriver.comfy import workflows as W
+
+        problems = W.graph_problems(graph)
+        if problems:
+            raise AssertionError("a graph ComfyUI would refuse was queued: " + "; ".join(problems))
         self.queued.append(graph)
         for node in graph.values():
             ins = node.get("inputs") or {}
@@ -241,6 +275,12 @@ class FakeComfy:
             # texture in every frame, which the strip judges rightly
             # fail — the fake must draw figures to be judged honestly.
             _figure_strip(path, size=self._size, frames=strip)
+        elif self.queued and _guide_ask(self.queued[-1]):
+            # A guide-kept ask gets the figure, kept: the guide judge
+            # reads the output against the guide it was given, and a
+            # checkerboard keeps nothing — the fake must draw the
+            # figure to be judged honestly (issue #1767).
+            _kept_figure(path, size=self._size)
         else:
             _periodic(path, size=self._size)
         return [path]
@@ -251,12 +291,55 @@ class FakeComfy:
     def device_vram(self):
         return (16 * 1024 ** 3, 8 * 1024 ** 3)
 
+    def server_version(self):
+        return "0.48.0"
+
+    def node_packs(self):
+        return ["nodes"]
+
 
 class DerivationTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         cls.cases = cases_mod.derive_cases()
         cls.by_id = {c.id: c for c in cls.cases}
+
+    def test_the_cpu_only_split_matches_the_measured_census(self):
+        """Issue #1756: the cases that need no ComfyUI, pinned. The
+        split is derived (catalog specs, declarations, the type
+        templates' step walks), and this pin is the measurement it was
+        derived against — a dead-client run of the whole suite found
+        exactly these 41 runnable on the CPU alone: the 26 op cases,
+        the command case, and 14 action cases. If a case's server need
+        changes, this fails and the new split is re-measured, not
+        assumed."""
+        cpu = [c for c in self.cases if not cases_mod.needs_server(c)]
+        self.assertEqual(len([c for c in cpu if c.kind == "op"]), 26)
+        self.assertEqual([c.id for c in cpu if c.kind == "command"],
+                         ["command:export-dataset"])
+        self.assertEqual(
+            sorted(c.id for c in cpu if c.kind == "action"),
+            ["action:frame", "action:ingest", "action:lone-cleanup",
+             "action:majority-vote", "action:material-maps", "action:mesh",
+             "action:normal-map", "action:outline", "action:palette-snap",
+             "action:pixel", "action:proportion", "action:rig",
+             "action:shade-steps", "action:unfake"])
+        runnable_server = [c for c in self.cases
+                           if cases_mod.needs_server(c) and not c.skip]
+        self.assertEqual(len(runnable_server), 80)
+
+    def test_a_shared_bare_name_resolves_to_neither_case(self):
+        """Issue #1759: guide-redraw is the one bare name two cases
+        share. The lookup must not silently pick the first — it
+        resolves to None, and the matches name both full ids."""
+        self.assertIsNone(cases_mod.case_by_id(self.cases, "guide-redraw"))
+        self.assertEqual(
+            [c.id for c in cases_mod.case_name_matches(self.cases, "guide-redraw")],
+            ["workflow:guide-redraw", "action:guide-redraw"])
+        self.assertEqual(cases_mod.case_by_id(self.cases, "action:guide-redraw").id,
+                         "action:guide-redraw")
+        self.assertEqual(cases_mod.case_by_id(self.cases, "workflow:guide-redraw").id,
+                         "workflow:guide-redraw")
 
     def test_every_saved_workflow_has_a_case(self):
         from depthdriver import shared
@@ -535,11 +618,13 @@ class DerivationTests(unittest.TestCase):
         Fun ControlNet holds the generation to the silhouette's pose
         and placement, so its case feeds the silhouette and its ask
         describes that figure — the still-life ask would fight the
-        control image on every axis at once."""
+        control image on every axis at once. Since issue #1767 the
+        output is judged against that silhouette (the guide judge,
+        colour waived), not sanity-only."""
         case = self.by_id["workflow:zimage-turbo"]
         self.assertEqual(case.run["prompt"], cases_mod.ZIMAGE_CONTROL_PROMPT)
         self.assertEqual(case.run["pictures"], ["silhouette"])
-        self.assertEqual(case.judge, "picture")
+        self.assertEqual(case.judge, "guide")
 
     def test_frames_cases_ask_for_what_they_make(self):
         """Guide-redraw's ask describes the guide figure (the Batch 5
@@ -559,6 +644,80 @@ class DerivationTests(unittest.TestCase):
         self.assertEqual(strip.judge, "anim")
         self.assertEqual(strip.run["frames"], cases_mod.FRAMES_COUNT)
         self.assertEqual(strip.run["size"], (256 * cases_mod.FRAMES_COUNT, 256))
+
+    def test_img2img_redraw_case_carries_the_guide_ask(self):
+        """Issue #1765: guide-redraw-img2img proves the same redraw as
+        guide-redraw, starting from the guide itself, so it carries the
+        same ask. It derived with no ask at all — the frames kind has
+        none and the per-workflow map had no entry for it — so the run
+        plan filled its prompt from the scratch game's default item
+        recipe: a centered object on a magenta background, words for a
+        different picture than the guide its judge scores against."""
+        case = self.by_id["workflow:guide-redraw-img2img"]
+        self.assertEqual(case.run["prompt"], cases_mod.GUIDE_REDRAW_PROMPT)
+        self.assertEqual(case.judge, "guide")
+
+    def test_every_workflow_case_that_takes_a_prompt_carries_an_ask(self):
+        """A workflow case whose saved workflow takes a prompt input
+        must carry an explicit ask: a case that derives prompt=None
+        sends whatever the run plan fills in — a recipe placeholder,
+        not words chosen for what the case proves (issue #1765, where
+        exactly one case in the set was caught doing it)."""
+        from depthdriver.core import catalog
+        takes_prompt = {w["id"] for w in catalog.workflows()
+                        if "prompt" in {i[3:] for i in w.get("inputs") or []}}
+        for case in self.cases:
+            if not case.id.startswith("workflow:"):
+                continue
+            if case.id.split(":", 1)[1] in takes_prompt:
+                self.assertIsNotNone(case.run["prompt"], case.id)
+
+    def test_inpaint_case_asks_for_what_its_judge_measures(self):
+        """The proportion-fix case's ask, purpose and scenario agree with
+        its judge (issue #1764): the mask's disc overlaps the square,
+        the circle and the triangle (38.3% of its pixels sit on shapes,
+        measured on the generated fixtures), and judge_inpaint requires
+        the covered content be replaced by the ground colour — so the
+        ask orders everything inside the masked circle removed and
+        filled, and protects only what is outside it. The earlier ask
+        ordered all four shapes kept exactly as they are: a model that
+        obeyed it failed the judge, and the case's purpose and scenario
+        repeated the contradiction ("the four shapes untouched")."""
+        case = self.by_id["workflow:proportion-fix"]
+        self.assertEqual(case.run["prompt"], cases_mod.INPAINT_PROMPT)
+        ask = case.run["prompt"]
+        self.assertIn("Remove everything inside the masked circle", ask)
+        self.assertIn("Leave everything outside the masked circle exactly as it is", ask)
+        self.assertNotIn("Keep the red square", ask)
+        for text in (case.purpose, case.scenario):
+            self.assertNotIn("four shapes untouched", text)
+            self.assertIn("outside", text)
+        self.assertIn("has to go", case.purpose)
+
+    def test_inpaint_judge_passes_the_output_the_ask_describes(self):
+        """The two outputs the two asks describe, read by the case's own
+        judge (issue #1764): filling the masked disc with the ground
+        colour — erasing the covered parts of three shapes, as the
+        current ask orders — passes; returning the card untouched, as
+        the earlier ask ordered for the shapes, fails on the covered
+        content still being there."""
+        import numpy as np
+
+        with tempfile.TemporaryDirectory() as td:
+            base = Path(td)
+            made = fixtures.build(base / "fx")
+            card = np.asarray(Image.open(made["card"]).convert("RGB")).copy()
+            mask = np.asarray(Image.open(made["mask"]).convert("RGB"))[..., 0] > 127
+            filled = card.copy()
+            filled[mask] = fixtures.CARD_REGION_RGB["background"]
+            filled_path = base / "filled.png"
+            Image.fromarray(filled).save(filled_path)
+            got = verdicts.judge_inpaint(made["card"], made["mask"], filled_path)
+            self.assertEqual(got["verdict"], "pass", got)
+            got = verdicts.judge_inpaint(made["card"], made["mask"], made["card"])
+            self.assertEqual(got["verdict"], "fail", got)
+            self.assertTrue(any("still holds what it covered" in p
+                                for p in got["problems"]), got)
 
     def test_ace_step_case_asks_for_music(self):
         """ACE-Step makes music, not sound effects: its case asks for an
@@ -845,7 +1004,9 @@ class DerivationTests(unittest.TestCase):
             self.assertIn(named, case.run["data"]["look"], case.id)
         biome = self.by_id["action:generate@biome/art"]
         self.assertEqual(biome.judge, "picture")
-        self.assertEqual(biome.run["data"]["tiles"], ["floor"])
+        self.assertEqual(biome.run["data"]["tiles"],
+                         [{"piece": "floor", "name": "cracked earth",
+                           "seamless": True}])
         body_data = self.by_id["action:body"].run["data"]
         multi = self.by_id["action:body@character/model"]
         self.assertEqual(multi.judge, "mesh")
@@ -893,8 +1054,9 @@ class DerivationTests(unittest.TestCase):
         purple rectangle and the green background exactly as they are"
         instructs the model to make the one object the instruction
         exists to preserve four of. The inpaint case's ask is the same
-        class of instruction — fill the masked centre, keep the four
-        shapes exactly as they are — so it travels alone too (issue
+        class of instruction — remove what the mask covers, fill it
+        with the background, leave everything outside the mask exactly
+        as it is — so it travels alone too (issue
         #624, the same pattern on the inpaint kind). The still cases
         keep the lock in front of their ask: one clear subject is their
         point."""
@@ -1147,8 +1309,8 @@ class DerivationTests(unittest.TestCase):
             # recipe ask plus the material's name as the adjust words.
             tile = run_driver.plan(game, "tile", type_id="area", step="art",
                                    seed=cases_mod.SEED,
-                                   adjust="The material is smoke grass.")
-            ask = area["prompt"] + " The material is smoke grass."
+                                   adjust="The material is short green grass.")
+            ask = area["prompt"] + " The material is short green grass."
             self.assertEqual(tile.composed["prompt"], ask)
             self.assertEqual(tile.sent.get("prompt"), ask)
             self.assertEqual(tile.composed["negative"], area["negative"])
@@ -1161,10 +1323,10 @@ class DerivationTests(unittest.TestCase):
                                    images=[made["card"], made["card"]],
                                    mask=made["mask"],
                                    adjust="Where the mask is white the material is "
-                                          "smoke stone; everywhere else it is "
-                                          "smoke grass.")
+                                          "grey flagstone; everywhere else it is "
+                                          "short green grass.")
             ask = (area["prompt"] + " Where the mask is white the material is "
-                   "smoke stone; everywhere else it is smoke grass.")
+                   "grey flagstone; everywhere else it is short green grass.")
             self.assertEqual(wang.composed["prompt"], ask)
             self.assertEqual(wang.sent.get("prompt"), ask)
             self.assertEqual(wang.composed["negative"], area["negative"])
@@ -1221,15 +1383,15 @@ class DerivationTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as td:
             game = runner_mod.scratch_game(Path(td))
             asks = {}
-            for material in ("smoke grass", "smoke stone"):
+            for material in ("short green grass", "grey flagstone"):
                 plan = run_driver.plan(game, "tile", type_id="area", step="art",
                                        seed=cases_mod.SEED,
                                        adjust=f"The material is {material}.")
                 asks[material] = plan.composed["prompt"]
-            grass, stone = asks["smoke grass"], asks["smoke stone"]
+            grass, stone = asks["short green grass"], asks["grey flagstone"]
             # The pair differs only in the material named.
-            self.assertEqual(grass.replace("smoke grass", "<material>"),
-                             stone.replace("smoke stone", "<material>"))
+            self.assertEqual(grass.replace("short green grass", "<material>"),
+                             stone.replace("grey flagstone", "<material>"))
             for ask in (grass, stone):
                 # The detail demand that makes a texture at all (#683).
                 self.assertIn("fine surface detail", ask)
@@ -1906,6 +2068,27 @@ class CommandCaseTests(unittest.TestCase):
         cov = coverage_mod.coverage(doc)
         states = {r["id"]: r["state"] for r in cov["commands"]}
         self.assertEqual(states[self.CASE_ID], "pass")
+
+    def test_the_command_case_passes_after_a_picture_case_in_one_sweep(self):
+        """Issue #1755: the case judged the shared scratch store's
+        whole contents, so any picture-planting case earlier in the
+        same run_cases call failed it ("2 picture(s) were left out,
+        not the 1 the case planted"). The case now exports from its
+        own scratch game: run after an action case in one call, it
+        still passes."""
+        td = tempfile.TemporaryDirectory()
+        self.addCleanup(td.cleanup)
+        base = Path(td.name)
+        made = fixtures.build(base / "fx")
+        fake = FakeComfy(made["mesh"])
+        ledger_file = base / "smoke.json"
+        outcome = runner_mod.run_cases(
+            [self.cases["action:pixel"], self.cases[self.CASE_ID]],
+            client=fake, ledger_file=ledger_file,
+            wait_s=0, progress=lambda s: None, scratch_base=base / "run")
+        by_id = {row["case"]: row for row in outcome["results"]}
+        self.assertEqual(by_id["action:pixel"]["verdict"], "pass", by_id["action:pixel"])
+        self.assertEqual(by_id[self.CASE_ID]["verdict"], "pass", by_id[self.CASE_ID])
 
     def test_the_command_case_is_owed_on_a_fresh_ledger(self):
         cov = coverage_mod.coverage({"schema": ledger_mod.SCHEMA, "cases": {}})
@@ -4684,6 +4867,22 @@ class TerritoryCaseTests(unittest.TestCase):
     PRE_1074_ACTION_FINGERPRINTS = _PRE_PINS["PRE_1074_ACTION_FINGERPRINTS"]
     PRE_1074_SHEET_ACTION_FINGERPRINTS = _PRE_PINS["PRE_1074_SHEET_ACTION_FINGERPRINTS"]
     PRE_1308_ACTION_FINGERPRINTS = _PRE_PINS["PRE_1308_ACTION_FINGERPRINTS"]
+    PRE_1767_WORKFLOW_FINGERPRINTS = _PRE_PINS["PRE_1767_WORKFLOW_FINGERPRINTS"]
+    PRE_GATE2A_ACTION_FINGERPRINTS = _PRE_PINS["PRE_GATE2A_ACTION_FINGERPRINTS"]
+    PRE_1754_ACTION_FINGERPRINTS = _PRE_PINS["PRE_1754_ACTION_FINGERPRINTS"]
+    PRE_1754_WORKFLOW_FINGERPRINTS = _PRE_PINS["PRE_1754_WORKFLOW_FINGERPRINTS"]
+    PRE_1754_TERRITORY_ACTION_FINGERPRINTS = _PRE_PINS["PRE_1754_TERRITORY_ACTION_FINGERPRINTS"]
+    PRE_CLIENT_ACTION_FINGERPRINTS = _PRE_PINS["PRE_CLIENT_ACTION_FINGERPRINTS"]
+    PRE_CLIENT_WORKFLOW_FINGERPRINTS = _PRE_PINS["PRE_CLIENT_WORKFLOW_FINGERPRINTS"]
+    PRE_CLIENT_TERRITORY_ACTION_FINGERPRINTS = _PRE_PINS["PRE_CLIENT_TERRITORY_ACTION_FINGERPRINTS"]
+    PRE_1764_WORKFLOW_FINGERPRINTS = _PRE_PINS["PRE_1764_WORKFLOW_FINGERPRINTS"]
+    PRE_1765_WORKFLOW_FINGERPRINTS = _PRE_PINS["PRE_1765_WORKFLOW_FINGERPRINTS"]
+    PRE_1766_ACTION_FINGERPRINTS = _PRE_PINS["PRE_1766_ACTION_FINGERPRINTS"]
+    PRE_1766_TERRITORY_FINGERPRINTS = _PRE_PINS["PRE_1766_TERRITORY_FINGERPRINTS"]
+    PRE_1886_ACTION_FINGERPRINTS = _PRE_PINS["PRE_1886_ACTION_FINGERPRINTS"]
+    PRE_1874_ACTION_FINGERPRINTS = _PRE_PINS["PRE_1874_ACTION_FINGERPRINTS"]
+    PRE_1874_WORKFLOW_FINGERPRINTS = _PRE_PINS["PRE_1874_WORKFLOW_FINGERPRINTS"]
+    PRE_1874_TERRITORY_ACTION_FINGERPRINTS = _PRE_PINS["PRE_1874_TERRITORY_ACTION_FINGERPRINTS"]
 
     # The fingerprint action:variant carried until the card judge
     # learned to read each region's colour as a number beside the
@@ -4847,6 +5046,198 @@ class TerritoryCaseTests(unittest.TestCase):
         cov = coverage_mod.coverage(doc)
         for case_id in old:
             self.assertEqual(cov["cases"][case_id], "stale", case_id)
+
+    def test_workflow_entries_recorded_before_the_1767_geometric_judges_read_stale(self):
+        """The five workflow entries from before issue #1767 read
+        stale: sam3-segment's mask judge learned to read the mask's
+        placement against the fixture's head region, the zimage
+        control case and the klein/krea2 multi-reference stills are
+        judged against their guide instead of as plain pictures, and
+        krea2-turbo-edit's figure judge reaches the fixture drawing
+        code that named the head's numbers once — the code those
+        cases' fingerprints carry moved under each of them."""
+        old = self.PRE_1767_WORKFLOW_FINGERPRINTS
+        doc = {"schema": ledger_mod.SCHEMA, "cases": {
+            case_id: self._entry(fp, "pass") for case_id, fp in old.items()}}
+        self.assertEqual(ledger_mod.validate_doc(doc), [])
+        cov = coverage_mod.coverage(doc)
+        for case_id in old:
+            self.assertEqual(cov["cases"][case_id], "stale", case_id)
+
+    def test_entries_recorded_before_the_gate2a_keyreg_fixes_read_stale(self):
+        """action:flatanim entries from before the gate-2a keyreg
+        fixes (issues #1707, #1721) read stale: the strip judge's
+        identity is the source closure of the code that produces
+        its verdicts, and that closure reaches the keyreg module
+        those fixes moved."""
+        old = self.PRE_GATE2A_ACTION_FINGERPRINTS
+        doc = {"schema": ledger_mod.SCHEMA, "cases": {
+            case_id: self._entry(fp, "pass") for case_id, fp in old.items()}}
+        self.assertEqual(ledger_mod.validate_doc(doc), [])
+        cov = coverage_mod.coverage(doc)
+        for case_id in old:
+            self.assertEqual(cov["cases"][case_id], "stale", case_id)
+
+
+    def test_entries_recorded_before_the_1754_driver_part_read_stale(self):
+        """Entries for the twenty-four baseline action cases from
+        before the fingerprint carried a driver part (issue #1754)
+        read stale: the code that builds and sends the graph —
+        drivers.run, comfy.workflows, comfy.client — stood in no
+        fingerprint, so a run-path change left every pass standing;
+        the cases' fingerprints carry that code's identity now, and
+        the old values are owed a re-run under it."""
+        old = self.PRE_1754_ACTION_FINGERPRINTS
+        doc = {"schema": ledger_mod.SCHEMA, "cases": {
+            case_id: self._entry(fp, "pass") for case_id, fp in old.items()}}
+        self.assertEqual(ledger_mod.validate_doc(doc), [])
+        cov = coverage_mod.coverage(doc)
+        for case_id in old:
+            self.assertEqual(cov["cases"][case_id], "stale", case_id)
+    def test_workflow_entries_recorded_before_the_1754_driver_part_read_stale(self):
+        """The thirty-seven workflow entries from before the driver
+        part (issue #1754) read stale: a workflow case's run travels
+        drivers.run and the comfy client, that code is part of its
+        fingerprint now, and the audit proved it was not before —
+        an unused function appended to any of the three run-path
+        files moved none of the 122 fingerprints."""
+        old = self.PRE_1754_WORKFLOW_FINGERPRINTS
+        doc = {"schema": ledger_mod.SCHEMA, "cases": {
+            case_id: self._entry(fp, "pass") for case_id, fp in old.items()}}
+        self.assertEqual(ledger_mod.validate_doc(doc), [])
+        cov = coverage_mod.coverage(doc)
+        for case_id in old:
+            self.assertEqual(cov["cases"][case_id], "stale", case_id)
+
+    def test_territory_entries_recorded_before_the_1754_driver_part_read_stale(self):
+        """The thirty-four untracked action entries — the territory
+        cases and the actions declared since the baseline — from
+        before the driver part (issue #1754) read stale: the studio
+        walk and the declarations' setups run generation through
+        the same run path, so their fingerprints carry its identity
+        too, and the old values stand outside the tracked baseline,
+        kept only by record 053. The one case the declaration
+        currently skips (action:preview-run) reads skipped instead:
+        a skip is the case's standing state, ahead of any entry's
+        freshness — its old value is recorded all the same, so an
+        un-skip owes the re-run like the rest."""
+        old = self.PRE_1754_TERRITORY_ACTION_FINGERPRINTS
+        doc = {"schema": ledger_mod.SCHEMA, "cases": {
+            case_id: self._entry(fp, "pass") for case_id, fp in old.items()}}
+        self.assertEqual(ledger_mod.validate_doc(doc), [])
+        cov = coverage_mod.coverage(doc)
+        for case_id in old:
+            expected = "skipped" if self.by_id[case_id].skip else "stale"
+            self.assertEqual(cov["cases"][case_id], expected, case_id)
+
+    def test_entries_recorded_before_the_client_batch_read_stale(self):
+        """Entries for the twenty-four baseline action cases from
+        before the comfyui-client batch (issues #1746, #1748, #1757)
+        read stale: the batch rewrote the run path every case's
+        fingerprint carries — the client's cancel now stops one
+        prompt alone, its rejections are plain words, and the graph
+        check landed in workflows.py — so the code those cases ran
+        under is not the code that runs now, and the old values are
+        owed a re-run under it."""
+        old = self.PRE_CLIENT_ACTION_FINGERPRINTS
+        doc = {"schema": ledger_mod.SCHEMA, "cases": {
+            case_id: self._entry(fp, "pass") for case_id, fp in old.items()}}
+        self.assertEqual(ledger_mod.validate_doc(doc), [])
+        cov = coverage_mod.coverage(doc)
+        for case_id in old:
+            self.assertEqual(cov["cases"][case_id], "stale", case_id)
+
+    def test_entries_recorded_before_the_1886_template_prose_read_stale(self):
+        """Entries for the twelve reviewed action cases from before
+        the review template's prose was edited (issue #1886) read
+        stale: the review identity those cases carry reaches the
+        template — its questions and its explanation ask — and the
+        template moved under the Author's ruling, so the old values
+        are owed a re-run under the ask as it now stands."""
+        old = self.PRE_1886_ACTION_FINGERPRINTS
+        doc = {"schema": ledger_mod.SCHEMA, "cases": {
+            case_id: self._entry(fp, "pass") for case_id, fp in old.items()}}
+        self.assertEqual(ledger_mod.validate_doc(doc), [])
+        cov = coverage_mod.coverage(doc)
+        for case_id in old:
+            self.assertEqual(cov["cases"][case_id], "stale", case_id)
+
+    def test_workflow_entries_recorded_before_the_client_batch_read_stale(self):
+        """The thirty-seven workflow entries from before the
+        comfyui-client batch read stale: a workflow case's run
+        travels the same rewritten client and workflows code, and
+        eight of the cases also feed workflows whose catalog entries
+        gained their node-pack declarations under #1747."""
+        old = self.PRE_CLIENT_WORKFLOW_FINGERPRINTS
+        doc = {"schema": ledger_mod.SCHEMA, "cases": {
+            case_id: self._entry(fp, "pass") for case_id, fp in old.items()}}
+        self.assertEqual(ledger_mod.validate_doc(doc), [])
+        cov = coverage_mod.coverage(doc)
+        for case_id in old:
+            self.assertEqual(cov["cases"][case_id], "stale", case_id)
+
+    def test_territory_entries_recorded_before_the_client_batch_read_stale(self):
+        """The thirty-four untracked action entries from before the
+        comfyui-client batch read stale, the same read as the 1754
+        territory set: the studio walk travels the rewritten run
+        path too, and the old values stand outside the tracked
+        baseline, kept only by record 054. The skipped case reads
+        skipped, ahead of any entry's freshness."""
+        old = self.PRE_CLIENT_TERRITORY_ACTION_FINGERPRINTS
+        doc = {"schema": ledger_mod.SCHEMA, "cases": {
+            case_id: self._entry(fp, "pass") for case_id, fp in old.items()}}
+        self.assertEqual(ledger_mod.validate_doc(doc), [])
+        cov = coverage_mod.coverage(doc)
+        for case_id in old:
+            expected = "skipped" if self.by_id[case_id].skip else "stale"
+            self.assertEqual(cov["cases"][case_id], expected, case_id)
+
+    def test_entries_recorded_before_the_1874_uploads_read_stale(self):
+        """Entries for the twenty-four baseline action cases from
+        before the content-addressed uploads change (issue #1874)
+        read stale: the change rewrote the client's upload — run
+        inputs now go up under names minted from their own bytes —
+        and every case's fingerprint carries that code, so the code
+        those cases ran under is not the code that runs now, and
+        the old values are owed a re-run under it. The change merged
+        with no record of its move (issue #1974); this record is
+        that move, written after the fact."""
+        old = self.PRE_1874_ACTION_FINGERPRINTS
+        doc = {"schema": ledger_mod.SCHEMA, "cases": {
+            case_id: self._entry(fp, "pass") for case_id, fp in old.items()}}
+        self.assertEqual(ledger_mod.validate_doc(doc), [])
+        cov = coverage_mod.coverage(doc)
+        for case_id in old:
+            self.assertEqual(cov["cases"][case_id], "stale", case_id)
+
+    def test_workflow_entries_recorded_before_the_1874_uploads_read_stale(self):
+        """The thirty-seven workflow entries from before the
+        content-addressed uploads change read stale: a workflow
+        case's run travels the same rewritten client, so the old
+        values are owed a re-run under it."""
+        old = self.PRE_1874_WORKFLOW_FINGERPRINTS
+        doc = {"schema": ledger_mod.SCHEMA, "cases": {
+            case_id: self._entry(fp, "pass") for case_id, fp in old.items()}}
+        self.assertEqual(ledger_mod.validate_doc(doc), [])
+        cov = coverage_mod.coverage(doc)
+        for case_id in old:
+            self.assertEqual(cov["cases"][case_id], "stale", case_id)
+
+    def test_territory_entries_recorded_before_the_1874_uploads_read_stale(self):
+        """The thirty-four untracked action entries from before the
+        content-addressed uploads change read stale, the same read
+        as the client batch's territory set: the studio walk travels
+        the rewritten client too, and the old values stand outside
+        the tracked baseline, kept only by record 055. The skipped
+        case reads skipped, ahead of any entry's freshness."""
+        old = self.PRE_1874_TERRITORY_ACTION_FINGERPRINTS
+        doc = {"schema": ledger_mod.SCHEMA, "cases": {
+            case_id: self._entry(fp, "pass") for case_id, fp in old.items()}}
+        self.assertEqual(ledger_mod.validate_doc(doc), [])
+        cov = coverage_mod.coverage(doc)
+        for case_id in old:
+            expected = "skipped" if self.by_id[case_id].skip else "stale"
+            self.assertEqual(cov["cases"][case_id], expected, case_id)
 
     def test_entries_recorded_before_the_1306_back_view_read_stale(self):
         """action:body, action:smooth and action:proportion entries
@@ -7315,6 +7706,84 @@ class ScheduleTests(unittest.TestCase):
                          [cid for cid in full if cid in ("workflow:b", "workflow:c", "workflow:e")])
 
 
+class CliGateTests(unittest.TestCase):
+    """The dd smoke CLI's gates (issues #1756, #1758, #1759): what it
+    refuses, in plain words, before anything runs — and what it no
+    longer refuses. Each test drives cmd_smoke with a namespace the
+    parser would have built, a throwaway ledger, and ComfyUI pointed
+    at a dead address."""
+
+    def _args(self, **over):
+        import types
+
+        values = {"coverage": False, "generations": False, "route": None,
+                  "subject": None, "since": None, "until": None, "why": None,
+                  "vram": False, "watch": False, "review": False,
+                  "no_review": True, "cases": [], "all": False,
+                  "missing": False, "stale": False, "force": False,
+                  "cpu": False, "no_wait": False, "wait": 0.0}
+        values.update(over)
+        return types.SimpleNamespace(**values)
+
+    def _run(self, args, td: Path) -> tuple[int, str]:
+        import io
+        from contextlib import redirect_stdout
+
+        env = {"DD_SMOKE_FILE": str(td / "smoke.json"),
+               "DD_COMFY_URL": "http://127.0.0.1:9", "HOME": str(td)}
+        buf = io.StringIO()
+        with mock.patch.dict(os.environ, env):
+            with redirect_stdout(buf):
+                code = cli_mod.cmd_smoke(args)
+        return code, buf.getvalue()
+
+    def test_an_op_case_runs_with_comfyui_down(self):
+        """Issue #1756: the probe gated every case behind the server;
+        an op case runs in-process and now runs."""
+        td = tempfile.TemporaryDirectory()
+        self.addCleanup(td.cleanup)
+        code, out = self._run(self._args(cases=["op:crop"]), Path(td.name))
+        self.assertEqual(code, 0, out)
+
+    def test_a_workflow_case_still_refuses_with_comfyui_down(self):
+        """The probe survives where it belongs: a case that needs the
+        server refuses cleanly when it does not answer."""
+        td = tempfile.TemporaryDirectory()
+        self.addCleanup(td.cleanup)
+        code, out = self._run(self._args(cases=["workflow:sdxl"]), Path(td.name))
+        self.assertEqual(code, 2)
+        self.assertIn("ComfyUI did not answer", out)
+
+    def test_an_ambiguous_bare_name_runs_none_and_names_both(self):
+        """Issue #1759: the CLI refuses the shared bare name and names
+        the matching full ids."""
+        td = tempfile.TemporaryDirectory()
+        self.addCleanup(td.cleanup)
+        code, out = self._run(self._args(cases=["guide-redraw"]), Path(td.name))
+        self.assertEqual(code, 2)
+        self.assertIn("workflow:guide-redraw", out)
+        self.assertIn("action:guide-redraw", out)
+
+    def test_a_bad_generations_date_is_words_not_a_traceback(self):
+        """Issue #1758: the generations branch prints the refusal and
+        exits 2."""
+        td = tempfile.TemporaryDirectory()
+        self.addCleanup(td.cleanup)
+        code, out = self._run(
+            self._args(generations=True, since="2026-13-01"), Path(td.name))
+        self.assertEqual(code, 2)
+        self.assertIn("not a date I can read", out)
+
+    def test_report_flags_without_generations_are_refused(self):
+        """Issue #1758: --since without --generations was silently
+        ignored; it is refused instead."""
+        td = tempfile.TemporaryDirectory()
+        self.addCleanup(td.cleanup)
+        code, out = self._run(self._args(since="2026-12-01"), Path(td.name))
+        self.assertEqual(code, 2)
+        self.assertIn("--generations", out)
+
+
 class SelectTests(unittest.TestCase):
     def setUp(self):
         self.cases = cases_mod.derive_cases()
@@ -7340,6 +7809,389 @@ class SelectTests(unittest.TestCase):
     def test_named_and_unknown(self):
         self.assertEqual(select(self.cases, self.doc, names=("klein-base-4b",)), [self.case])
         self.assertIsNone(select(self.cases, self.doc, names=("nope",)))
+
+
+def _object_info_for(case_id: str) -> dict:
+    """A server definition set faithful to a case's saved graph: every
+    node class the file carries is present, and every string widget
+    the file carries is offered back as that widget's only choice —
+    the server the workflow was saved against, in object_info's
+    shape."""
+    from depthdriver import shared
+    from depthdriver.comfy import workflows as W
+    from depthdriver.core import catalog
+
+    row = catalog.workflow(case_id.split(":", 1)[1])
+    ui = W.load(shared("workflows") / row["file"])
+    info: dict = {}
+    for node in ui["nodes"]:
+        kind = node.get("type")
+        if kind in W.SKIP_TYPES:
+            continue
+        required = info.setdefault(kind, {"input": {"required": {}, "optional": {}}})
+        required = required["input"]["required"]
+        for name, value in zip(W.widget_names(node), node.get("widgets_values") or []):
+            if name.startswith("_"):
+                continue
+            if isinstance(value, str):
+                required[name] = [[value], {}]
+            elif isinstance(value, bool):
+                required[name] = ["BOOLEAN", {}]
+            elif isinstance(value, int):
+                required[name] = ["INT", {}]
+            elif isinstance(value, float):
+                required[name] = ["FLOAT", {}]
+            else:
+                required[name] = ["STRING", {}]
+    return info
+
+
+class SetupFakeComfy(FakeComfy):
+    """FakeComfy with a stated server: object_info returns the
+    definitions it is given (or raises the error it is given), and
+    queue can be made to refuse the way ComfyUI refuses a graph."""
+
+    def __init__(self, mesh_path, info=None, info_error=None, queue_error=None):
+        super().__init__(mesh_path)
+        self._info = info
+        self._info_error = info_error
+        self._queue_error = queue_error
+
+    def object_info(self):
+        if self._info_error is not None:
+            raise self._info_error
+        return self._info or {}
+
+    def queue(self, graph):
+        if self._queue_error is not None:
+            raise self._queue_error
+        return super().queue(graph)
+
+
+class SetupBlockedTests(TempDirCase):
+    """Issue #1753: a setup failure — a model the server cannot see,
+    a node pack that is not installed, the server gone, an optional
+    extra missing — records `blocked` with a plain reason and no
+    ledger entry, never `fail`; `fail` keeps its one meaning, a
+    graph that ran and was judged wrong."""
+
+    def setUp(self):
+        super().setUp()
+        self.base = Path(self.td.name)
+        self.made = fixtures.build(self.base / "fx")
+        self.ledger_file = self.base / "smoke.json"
+        self.cases = {c.id: c for c in cases_mod.derive_cases()}
+
+    def _run(self, fake, *ids):
+        return runner_mod.run_cases([self.cases[i] for i in ids], client=fake,
+                                    ledger_file=self.ledger_file, wait_s=0,
+                                    progress=lambda s: None, scratch_base=self.base / "run")
+
+    def _ledger_cases(self):
+        return ledger_mod.load(self.ledger_file).get("cases") or {}
+
+    def test_a_faithful_server_still_runs_the_case(self):
+        """The preflight is a reading, not a toll: against the server
+        the workflow was saved against, the case runs and ledgers
+        exactly as before."""
+        fake = SetupFakeComfy(self.made["mesh"], info=_object_info_for("workflow:qwen-int8"))
+        outcome = self._run(fake, "workflow:qwen-int8")
+        row = outcome["results"][0]
+        self.assertEqual(row["verdict"], "pass", row)
+        self.assertIn("workflow:qwen-int8", self._ledger_cases())
+
+    def test_a_model_the_server_cannot_see_blocks_before_the_run(self):
+        """The issue's own evidence shape: the VAE file is not among
+        the server's choices for vae_name. Before the fix this ran
+        and recorded fail with the raw refusal JSON; now it blocks
+        with the plain reason, nothing is queued, nothing is
+        ledgered — and coverage, reading the ledger, states the case
+        never ran instead of naming the absent model FAILED."""
+        info = _object_info_for("workflow:qwen-int8")
+        info["VAELoader"]["input"]["required"]["vae_name"] = [["pixel_space"], {}]
+        fake = SetupFakeComfy(self.made["mesh"], info=info)
+        outcome = self._run(fake, "workflow:qwen-int8")
+        row = outcome["results"][0]
+        self.assertEqual(row["verdict"], "blocked", row)
+        self.assertIn("qwen_image_2.1_vae_bf16.safetensors", row["problems"][0])
+        self.assertIn("vae folder", row["problems"][0])
+        self.assertEqual(fake.queued, [])
+        self.assertNotIn("workflow:qwen-int8", self._ledger_cases())
+        state = coverage_mod.case_state(self.cases["workflow:qwen-int8"],
+                                        ledger_mod.load(self.ledger_file))
+        self.assertEqual(state, "never")
+
+    def test_a_missing_node_class_blocks_naming_the_class(self):
+        info = _object_info_for("workflow:qwen-int8")
+        del info["VAELoader"]
+        fake = SetupFakeComfy(self.made["mesh"], info=info)
+        outcome = self._run(fake, "workflow:qwen-int8")
+        row = outcome["results"][0]
+        self.assertEqual(row["verdict"], "blocked", row)
+        self.assertIn("VAELoader", row["problems"][0])
+        self.assertIn("not installed", row["problems"][0])
+        self.assertEqual(fake.queued, [])
+        self.assertNotIn("workflow:qwen-int8", self._ledger_cases())
+
+    def test_a_dead_server_blocks_the_first_case_and_stops_the_sweep(self):
+        """The body's dead-server evidence: before the fix, every
+        generation-needing case recorded fail, one by one. Now the
+        first blocks as the connection case and the sweep stops —
+        the later case is reported blocked, not run, not failed."""
+        from depthdriver.comfy.client import ComfyError
+
+        dead = ComfyError("ComfyUI is not answering at http://127.0.0.1:8299 "
+                          "([Errno 111] Connection refused)")
+        fake = SetupFakeComfy(self.made["mesh"], info_error=dead)
+        outcome = self._run(fake, "workflow:qwen-int8", "workflow:sd3")
+        rows = outcome["results"]
+        self.assertEqual([r["verdict"] for r in rows], ["blocked", "blocked"], rows)
+        problems = sorted(r["problems"][0] for r in rows)
+        self.assertTrue(any("not answering" in p for p in problems), problems)
+        self.assertTrue(any("sweep had stopped" in p for p in problems), problems)
+        self.assertEqual(fake.queued, [])
+        self.assertEqual(self._ledger_cases(), {})
+
+    def test_a_queue_refusal_blocks_with_the_plain_reason(self):
+        """What the preflight cannot see ahead — here the refusal
+        itself, in the body's exact text: the queue's validation
+        JSON becomes the plain blocked reason, not a fail carrying
+        the raw text."""
+        from depthdriver.comfy.client import ComfyError
+
+        refusal = ComfyError(
+            'ComfyUI /prompt failed: {"error": {"type": "prompt_outputs_failed_validation", '
+            '"message": "Prompt outputs failed validation", "details": ""}, '
+            '"node_errors": {"7": {"errors": [{"type": "value_not_in_list", '
+            '"message": "Value not in list", "details": "vae_name: '
+            "'qwen_image_2.1_vae_bf16.safetensors' not in ['pixel_space']\"}], "
+            '"class_type": "VAELoader"}}}')
+        fake = SetupFakeComfy(self.made["mesh"],
+                              info=_object_info_for("workflow:qwen-int8"),
+                              queue_error=refusal)
+        outcome = self._run(fake, "workflow:qwen-int8")
+        row = outcome["results"][0]
+        self.assertEqual(row["verdict"], "blocked", row)
+        self.assertIn("qwen_image_2.1_vae_bf16.safetensors", row["problems"][0])
+        self.assertNotIn("workflow:qwen-int8", self._ledger_cases())
+
+    def test_a_missing_optional_extra_blocks_with_its_install_hint(self):
+        """The follow-up comment's leg: op:ocr without tesseract
+        recorded fail (NeedsTesseract) although its purpose says it
+        runs where tesseract is installed. The exception is planted
+        at the op runner — the classifier is what run_cases owns —
+        and the blocked reason carries the hint the exception
+        itself states."""
+        from depthdriver.imaging import NeedsTesseract
+
+        real = runner_mod._run_op_case
+
+        def missing(case, game, out_root):
+            raise NeedsTesseract("reading text needs Tesseract, which is an optional "
+                                 "external program. To use it, install Tesseract.")
+
+        runner_mod._run_op_case = missing
+        try:
+            outcome = self._run(SetupFakeComfy(self.made["mesh"]), "op:ocr")
+        finally:
+            runner_mod._run_op_case = real
+        row = outcome["results"][0]
+        self.assertEqual(row["verdict"], "blocked", row)
+        self.assertIn("Tesseract", row["problems"][0])
+        self.assertNotIn("op:ocr", self._ledger_cases())
+
+    def test_an_action_job_that_lost_the_server_blocks_and_stops(self):
+        """The body's eight action cases: a generate job ending in
+        'ComfyUI is not answering' recorded fail per case. Planted
+        at the action runner in the job error's own words: blocked,
+        and the sweep stops behind it."""
+        real = runner_mod._run_action_case
+
+        def lost(case, studio, fixture_paths):
+            raise runner_mod.JobFailed(
+                "the generate job ended error: ComfyUI is not answering at "
+                "http://127.0.0.1:8299 ([Errno 111] Connection refused)", {})
+
+        runner_mod._run_action_case = lost
+        try:
+            outcome = self._run(SetupFakeComfy(self.made["mesh"]),
+                                "action:generate", "action:icon")
+        finally:
+            runner_mod._run_action_case = real
+        rows = outcome["results"]
+        self.assertEqual([r["verdict"] for r in rows], ["blocked", "blocked"], rows)
+        problems = sorted(r["problems"][0] for r in rows)
+        self.assertTrue(any("not answering" in p for p in problems), problems)
+        self.assertTrue(any("sweep had stopped" in p for p in problems), problems)
+        self.assertEqual(self._ledger_cases(), {})
+
+    def test_a_broken_case_still_fails_and_ledgers(self):
+        """The control: an exception that is no setup shape — a
+        broken case, a run that produced nothing — keeps the old
+        road exactly: fail, recorded, the sweep unharmed."""
+        from depthdriver.comfy.client import ComfyError
+
+        real = runner_mod._run_workflow_case
+
+        def broken(case, game, client, fixture_paths, out_root, cancelled=None):
+            if case.id == "workflow:sd3":
+                raise ComfyError("ComfyUI finished but saved nothing")
+            raise RuntimeError("the graph builder tripped")
+
+        runner_mod._run_workflow_case = broken
+        try:
+            outcome = self._run(SetupFakeComfy(self.made["mesh"]),
+                                "workflow:qwen-int8", "workflow:sd3")
+        finally:
+            runner_mod._run_workflow_case = real
+        rows = {r["case"]: r for r in outcome["results"]}
+        self.assertEqual(rows["workflow:qwen-int8"]["verdict"], "fail", rows)
+        self.assertEqual(rows["workflow:sd3"]["verdict"], "fail", rows)
+        cases = self._ledger_cases()
+        self.assertEqual(cases["workflow:qwen-int8"]["verdict"], "fail")
+        self.assertEqual(cases["workflow:sd3"]["verdict"], "fail")
+
+
+class _FakeStudioApi:
+    """The studio's job routes in miniature, under the server's own
+    rules: one model job at a time (a second start is refused while
+    one is active, in start_job's words), and a cancel that lands —
+    the job leaves queued/running for `cancelled`. Each job is born
+    with a plan: "never" runs until cancelled, "done" finishes on the
+    first read, "stubborn" runs on even after its cancel."""
+
+    def __init__(self, plans):
+        self.plans = list(plans)
+        self.jobs: dict = {}
+        self.calls: list = []
+        self._seq = 0
+
+    def handle(self, method, path, body=None):
+        self.calls.append((method, path))
+        parts = path.strip("/").split("/")
+        if method == "POST" and parts == ["api", "studio", "jobs"]:
+            active = [j for j in self.jobs.values() if j["status"] in ("queued", "running")]
+            if active:
+                return 409, {"error": f"{active[0]['id']} is running. "
+                                      "One model job runs at a time"}
+            self._seq += 1
+            jid = f"job-{self._seq}"
+            plan = self.plans.pop(0) if self.plans else "done"
+            self.jobs[jid] = {"id": jid, "status": "running", "plan": plan}
+            return 200, {"id": jid, "status": "running"}
+        job = self.jobs[parts[3]]
+        if method == "POST" and len(parts) == 5 and parts[4] == "cancel":
+            if job["status"] in ("queued", "running") and job["plan"] != "stubborn":
+                job["status"] = "cancelled"
+            return 200, dict(job)
+        if method == "GET":
+            if job["status"] == "running" and job["plan"] == "done":
+                job["status"] = "done"
+            return 200, dict(job)
+        raise AssertionError(f"unhandled {method} {path}")
+
+    def cancels(self):
+        return [p for m, p in self.calls if m == "POST" and p.endswith("/cancel")]
+
+
+def _studio_over(api):
+    """A _Studio riding a fake API — run_job's own surface, without a
+    game or a server behind it."""
+    studio = runner_mod._Studio.__new__(runner_mod._Studio)
+    studio.api = api
+    studio.cancelled = None
+    return studio
+
+
+class TimeoutCancelTests(TempDirCase):
+    """Issue #1872: a job that hit its timeout was abandoned, never
+    cancelled — it kept its model family and the one-job slot, refused
+    the next case's job with a 409 that recorded as that case's fail,
+    and could write late output into a rebuilt scratch game. The
+    runner now cancels at the deadline and records the case `timeout`,
+    never a failure."""
+
+    def setUp(self):
+        super().setUp()
+        self.base = Path(self.td.name)
+        self.made = fixtures.build(self.base / "fx")
+        self.ledger_file = self.base / "smoke.json"
+        self.cases = {c.id: c for c in cases_mod.derive_cases()}
+
+    def test_a_job_that_never_finishes_is_cancelled_at_its_timeout(self):
+        """The issue's repro shape: the fake job never leaves running.
+        At the timeout the runner sends exactly one cancel, waits for
+        it to land, and raises the timeout — and the next job is not
+        refused, because the cancelled job freed the one-job slot."""
+        api = _FakeStudioApi(["never", "done"])
+        studio = _studio_over(api)
+        with self.assertRaises(runner_mod.JobTimedOut) as caught:
+            studio.run_job("subject", "generate", "step", {}, timeout=0.2)
+        self.assertIn("did not finish", str(caught.exception))
+        self.assertEqual(len(api.cancels()), 1, api.calls)
+        self.assertEqual(api.jobs["job-1"]["status"], "cancelled")
+        job = studio.run_job("subject", "generate", "step", {}, timeout=5)
+        self.assertEqual(job["status"], "done")
+
+    def test_a_cancel_that_never_lands_is_named_on_the_timeout(self):
+        """A cancel the server cannot land does not mask the timeout
+        and is not hidden behind it: the raise still comes, carrying
+        the words that the job was still running when the wait ended."""
+        api = _FakeStudioApi(["stubborn"])
+        studio = _studio_over(api)
+        real = runner_mod.CANCEL_TIMEOUT
+        runner_mod.CANCEL_TIMEOUT = 0.3
+        try:
+            with self.assertRaises(runner_mod.JobTimedOut) as caught:
+                studio.run_job("subject", "generate", "step", {}, timeout=0.2)
+        finally:
+            runner_mod.CANCEL_TIMEOUT = real
+        self.assertIn("did not finish", str(caught.exception))
+        self.assertIn("still running", str(caught.exception))
+        self.assertEqual(len(api.cancels()), 1, api.calls)
+
+    def test_the_watchs_yield_still_interrupts_instead(self):
+        """The asymmetry's other direction, unchanged: the watch's
+        cancelled() hook firing mid-job sends the same one cancel and
+        the run ends interrupted, not timed out."""
+        api = _FakeStudioApi(["never"])
+        studio = _studio_over(api)
+        studio.cancelled = lambda: True
+        with self.assertRaises(runner_mod.CaseInterrupted):
+            studio.run_job("subject", "generate", "step", {}, timeout=60)
+        self.assertEqual(len(api.cancels()), 1, api.calls)
+        self.assertEqual(api.jobs["job-1"]["status"], "cancelled")
+
+    def test_a_timed_out_case_records_timeout_not_fail(self):
+        """Through run_cases, with the timeout planted at the action
+        runner in the exception's own shape (the classifier is what
+        run_cases owns): the ledger entry and the result carry the
+        `timeout` verdict, the problem names the deadline, and
+        coverage reads the case as timed out — owed again, in the
+        awaiting-a-run group, never failed."""
+        real = runner_mod._run_action_case
+
+        def timed_out(case, studio, fixture_paths):
+            raise runner_mod.JobTimedOut("the generate job did not finish in 1800 s")
+
+        runner_mod._run_action_case = timed_out
+        try:
+            outcome = runner_mod.run_cases(
+                [self.cases["action:generate"]],
+                client=SetupFakeComfy(self.made["mesh"]),
+                ledger_file=self.ledger_file, wait_s=0,
+                progress=lambda s: None, scratch_base=self.base / "run")
+        finally:
+            runner_mod._run_action_case = real
+        row = outcome["results"][0]
+        self.assertEqual(row["verdict"], "timeout", row)
+        entry = ledger_mod.load(self.ledger_file)["cases"]["action:generate"]
+        self.assertEqual(entry["verdict"], "timeout")
+        self.assertIn("did not finish in 1800 s", entry["problems"][0])
+        state = coverage_mod.case_state(self.cases["action:generate"],
+                                        ledger_mod.load(self.ledger_file))
+        self.assertEqual(state, "timeout")
+        self.assertIn("timeout", coverage_mod.AWAITING_RUN)
 
 
 class RunnerFakeTests(TempDirCase):
@@ -7377,6 +8229,15 @@ class RunnerFakeTests(TempDirCase):
         entry = ledger_mod.load(self.ledger_file)["cases"]["workflow:qwen-int8"]
         self.assertEqual(entry["parts"],
                          cases_mod.fingerprint_parts(self.cases["workflow:qwen-int8"]))
+
+    def test_a_run_records_the_server_build(self):
+        """The entry records the server build the run ran against
+        (issue #1754) — the ComfyUI version and the node packs the
+        client states — beside the machine, so a pass stands as a
+        fact about a named server, not the tool alone."""
+        self._run("workflow:qwen-int8")
+        entry = ledger_mod.load(self.ledger_file)["cases"]["workflow:qwen-int8"]
+        self.assertEqual(entry["server"], {"comfyui": "0.48.0", "packs": ["nodes"]})
 
     def test_tile_action_case_passes(self):
         outcome = self._run("action:tile")
@@ -7957,7 +8818,7 @@ class RunnerFakeTests(TempDirCase):
         self.assertTrue(req["prompt"])
         self.assertIn(req["prompt"], json.dumps(self.fake.queued))
         self.assertEqual(req["workflow"], "tile-seamless")
-        self.assertIn("smoke grass", req["prompt"])
+        self.assertIn("short green grass", req["prompt"])
 
     def test_generate_action_records_the_composed_prompt(self):
         """The generate handler composes the prompt from the recipe, the
@@ -7970,9 +8831,37 @@ class RunnerFakeTests(TempDirCase):
         self.assertEqual(req["action"], "generate")
         self.assertIn(req["prompt"], json.dumps(self.fake.queued))
         # The case declaration names the canonical object in the subject's
-        # Look, and that — not the step fill's "Look sample" — is composed in.
+        # Look, and that — not the step fill's stand-in — is composed in.
         self.assertIn("red glass potion bottle", req["prompt"])
-        self.assertNotIn("Look sample", req["prompt"])
+        self.assertNotIn("nothing unusual about it", req["prompt"])
+
+    def test_no_action_case_sends_placeholder_or_case_words(self):
+        """Issue #1766's scan, kept as a test: run every action case
+        against the fake and read the prompts off the queued graphs —
+        the words a live run would actually send. None may carry the
+        step fill's placeholder ("Body shape sample" rode in the body
+        cases' still asks; "Light sample" / "Music sample" in the
+        biome overview's; a tiles row's filled name spoke as "The
+        material is Name sample."), and none may carry case-id words
+        ("smoke grass" was a material's name in two cases' asks). The
+        body cases' pinned shape is the positive control: it must be
+        there, spoken in the still asks the builds stand on."""
+        ids = [cid for cid in self.cases if cid.startswith("action:")]
+        self._run(*ids)
+        prompts = []
+        for graph in self.fake.queued:
+            for node in graph.values():
+                if not isinstance(node, dict):
+                    continue
+                for key, value in (node.get("inputs") or {}).items():
+                    if key in ("prompt", "text") and isinstance(value, str):
+                        prompts.append(value)
+        self.assertTrue(prompts)
+        for prompt in prompts:
+            self.assertNotIn(" sample", prompt)
+            self.assertNotIn("smoke", prompt.lower())
+        self.assertTrue(any("A standing figure of ordinary build" in p
+                            for p in prompts), prompts[:2])
 
     def test_wang_action_records_its_setup_requests(self):
         """A case with setup jobs records those requests too: the body's
@@ -7987,8 +8876,8 @@ class RunnerFakeTests(TempDirCase):
         self.assertTrue(all(s["prompt"] for s in req["setups"]))
         # The two setup tiles are made from different asks: each names its
         # own material, so grass and stone cannot come out the same tile.
-        self.assertIn("smoke grass", req["setups"][0]["prompt"])
-        self.assertIn("smoke stone", req["setups"][1]["prompt"])
+        self.assertIn("short green grass", req["setups"][0]["prompt"])
+        self.assertIn("grey flagstone", req["setups"][1]["prompt"])
 
     def test_sound_action_case_runs_unjudged(self):
         """The sound action's own case: the handler runs the audio workflow
@@ -8990,6 +9879,30 @@ class WatchTests(TempDirCase):
             "fail_artifacts": [], "fail_at": None, "fail_request": None,
         }, self.ledger_file)
 
+    def test_the_watch_notes_its_set_asides_through_the_seam(self):
+        """Issue #1727: the watch tells its set-aside record (the lock,
+        in production) the generation set-asides as they stand, so a
+        reader of the lock can apply the same exclusion owed_cases
+        applies. The note is a snapshot of the whole set, sorted —
+        and a seam that raises is logged, never fatal to the watch."""
+        notes: list = []
+        watcher = self._make_watcher(set_asides_note=notes.append)
+        watcher.session_failed.add("workflow:qwen-int8")
+        watcher.session_failed.add("action:tile")
+        watcher._note_set_asides()
+        self.assertEqual(notes, [["action:tile", "workflow:qwen-int8"]])
+        watcher.session_failed.discard("action:tile")
+        watcher._note_set_asides()
+        self.assertEqual(notes[-1], ["workflow:qwen-int8"])
+
+        def broken(_ids):
+            raise OSError("the lock is not writable")
+
+        watcher = self._make_watcher(set_asides_note=broken)
+        watcher._note_set_asides()
+        self.assertTrue(any("could not record my set-asides" in line
+                            for line in self.lines), self.lines)
+
     def test_a_code_change_returns_a_blocked_review_but_not_a_failed_verdict(self):
         """Issue #812: a review that could not run is set aside under the
         code that blocked it. While the code stands, the return check
@@ -9496,6 +10409,73 @@ class CheckoutStateTests(TempDirCase):
         self.assertIsNone(state["branch"])
         self.assertEqual(state["head"], head)
 
+    def test_distance_can_be_measured_from_a_named_commit(self):
+        # Issue #1719: a resident process prices the stamp of the
+        # code it loaded, not the checkout's HEAD. The clone is
+        # fast-forwarded to origin/main — a HEAD read says current —
+        # while a read from its first commit, the planted stale
+        # stamp, counts the two commits the move left behind it.
+        source, clone = self._source_and_clone()
+        first = self._git_in(clone, "rev-parse", "HEAD")
+        self._commit(source, "two\n")
+        self._commit(source, "three\n")
+        self._git_in(clone, "fetch", "-q", "origin")
+        self._git_in(clone, "reset", "-q", "--hard", "origin/main")
+        state = watch_mod.checkout_state(clone)
+        self.assertEqual(state["behind"], 0)
+        state = watch_mod.checkout_state(clone, at=first)
+        self.assertEqual(state["behind"], 2)
+        self.assertEqual(state["ahead"], 0)
+        self.assertEqual(state["head"],
+                         self._git_in(clone, "rev-parse", "HEAD"))
+        # A commit this checkout does not hold cannot be priced:
+        # the counts are unknown, never zero.
+        state = watch_mod.checkout_state(clone, at="0" * 40)
+        self.assertIsNone(state["behind"])
+        self.assertIsNone(state["ahead"])
+
+    def test_detached_is_unknown_when_neither_probe_can_tell(self):
+        # Issue #1719: a symbolic-ref failure alone is not a detached
+        # HEAD. With the confirming probe failing too, detached is
+        # an honest None — not a definite true built on a failed read.
+        _source, clone = self._source_and_clone()
+        real = watch_mod._git_out
+
+        def flaky(root, *args):
+            if args[0] == "symbolic-ref" or \
+                    args[:2] == ("rev-parse", "--abbrev-ref"):
+                return None
+            return real(root, *args)
+
+        with mock.patch.object(watch_mod, "_git_out", flaky):
+            state = watch_mod.checkout_state(clone)
+        self.assertIsNone(state["branch"])
+        self.assertIsNone(state["detached"])
+
+    def test_detached_reads_come_from_the_confirming_probe(self):
+        # With symbolic-ref failing, git's own signs settle the
+        # question: --abbrev-ref answering the literal "HEAD" is a
+        # detached checkout; answering a branch name is a branch the
+        # first read missed, recovered rather than misreported.
+        _source, clone = self._source_and_clone()
+        real = watch_mod._git_out
+
+        def no_symbolic(root, *args):
+            if args[0] == "symbolic-ref":
+                return None
+            return real(root, *args)
+
+        with mock.patch.object(watch_mod, "_git_out", no_symbolic):
+            state = watch_mod.checkout_state(clone)
+        self.assertEqual(state["branch"], "main")
+        self.assertFalse(state["detached"])
+        head = self._git_in(clone, "rev-parse", "HEAD")
+        self._git_in(clone, "checkout", "-q", head)
+        with mock.patch.object(watch_mod, "_git_out", no_symbolic):
+            state = watch_mod.checkout_state(clone)
+        self.assertTrue(state["detached"])
+        self.assertIsNone(state["branch"])
+
     def test_a_checkout_without_origin_cannot_compare(self):
         repo = self.base / "lonely"
         repo.mkdir()
@@ -9629,6 +10609,29 @@ class LockTests(TempDirCase):
         lock.note_code("e" * 40)
         self.assertFalse(self.path.exists())
 
+    def test_set_asides_are_recorded_in_the_lock(self):
+        """The holder's generation set-asides ride in its lock (issue
+        #1727), sorted, and status() hands them to the lock's readers —
+        the studio's owed_next applies the same exclusion the watch
+        applies, so the page's list is the watch's list. A non-holder
+        writes nothing, like every other note."""
+        ledger = Path(self.td.name) / "smoke.json"
+        lock = watch_mod.WatchLock(self.path)
+        self.assertIsNone(lock.acquire())
+        lock.note_set_asides(["workflow:qwen-int8", "workflow:klein-base-4b"])
+        doc = json.loads(self.path.read_text(encoding="utf-8"))
+        self.assertEqual(doc["set_asides"],
+                         ["workflow:klein-base-4b", "workflow:qwen-int8"])
+        self.assertEqual(doc["pid"], os.getpid())
+        self.assertEqual(watch_mod.status(ledger)["set_asides"],
+                         ["workflow:klein-base-4b", "workflow:qwen-int8"])
+        lock.note_set_asides([])
+        self.assertEqual(watch_mod.status(ledger)["set_asides"], [])
+        lock.release()
+        other = watch_mod.WatchLock(self.path)
+        other.note_set_asides(["workflow:qwen-int8"])
+        self.assertFalse(self.path.exists())
+
     def test_activity_from_a_non_holder_writes_nothing(self):
         """Only the holder records: a lock this process never acquired is
         not written, and no file appears."""
@@ -9734,10 +10737,18 @@ class ReviewTests(TempDirCase):
         self.assertIn(case.scenario, text)
         self.assertIn(cases_mod.STILL_PROMPT, text)
         self.assertNotIn("additional attached media", text)
-        # Vira's template words stand; the reply contract (#559) closes
-        # the prompt: the labelled final answer first, a short
-        # defect-first explanation per No, no restating, /no_think.
-        self.assertIn("include an explaination of why you answered No.", text)
+        # The pin is on the template's function, not its phrasing
+        # (issue #1886: the Author's words are a baseline, not a
+        # lock): the assembled prompt asks exactly the module's
+        # questions, in their order; an explanation instruction for a
+        # No follows them, spelled as English; and the prompt closes
+        # with the reply contract (#559) the parser depends on — the
+        # labelled final answer first, a short defect-first
+        # explanation per No, no restating, /no_think.
+        positions = [text.index(q) for q in review_mod.QUESTIONS]
+        self.assertEqual(positions, sorted(positions))
+        self.assertIn("explanation", text[positions[-1]:])
+        self.assertNotIn("explaination", text)
         self.assertIn("Final Answer: <Yes or No>, <Yes or No>, <Yes or No>", text)
         self.assertIn("Do not restate the scenario, the prompt, or the questions", text)
         self.assertTrue(text.endswith("/no_think"))
@@ -11165,7 +12176,7 @@ Explanation:
         self.assertLess(text.index("Why: Panel 2, frame 3"), text.index("Answers:"))
         self.assertIn("Answers: Performed Yes · Looks correct No · Clear of errors Yes", text)
         self.assertNotIn("Did the test successfully perform", text)
-        self.assertNotIn("Does the result look correct?", text)
+        self.assertNotIn("Does the result look correct — does it show", text)
 
     # -- the flag text's shape (issue #877)
     def test_flag_text_leads_with_the_evidence(self):

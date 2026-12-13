@@ -9946,6 +9946,7 @@
           "params": {},
           "pending": 0,
           "pictures": 0,
+          "route": null,
           "source": "type",
           "stage": "idea",
           "stage_label": "Idea",
@@ -10074,6 +10075,7 @@
           "params": {},
           "pending": 1,
           "pictures": 1,
+          "route": null,
           "source": "type",
           "stage": "shape",
           "stage_label": "Shape",
@@ -10151,6 +10153,7 @@
           "params": {},
           "pending": 0,
           "pictures": 0,
+          "route": null,
           "source": "type",
           "stage": "shape",
           "stage_label": "Shape",
@@ -10192,6 +10195,7 @@
           "params": {},
           "pending": 0,
           "pictures": 0,
+          "route": null,
           "source": "type",
           "stage": "finish",
           "stage_label": "Finish",
@@ -11753,6 +11757,7 @@
           "params": {},
           "pending": 0,
           "pictures": 0,
+          "route": null,
           "source": "type",
           "stage": "idea",
           "stage_label": "Idea",
@@ -11800,6 +11805,7 @@
           "params": {},
           "pending": 0,
           "pictures": 0,
+          "route": null,
           "source": "type",
           "stage": "idea",
           "stage_label": "Idea",
@@ -11857,6 +11863,7 @@
           "params": {},
           "pending": 2,
           "pictures": 2,
+          "route": null,
           "source": "type",
           "stage": "shape",
           "stage_label": "Shape",
@@ -11925,6 +11932,7 @@
           "params": {},
           "pending": 0,
           "pictures": 0,
+          "route": null,
           "source": "type",
           "stage": "make",
           "stage_label": "Make",
@@ -11966,6 +11974,7 @@
           "params": {},
           "pending": 0,
           "pictures": 0,
+          "route": null,
           "source": "type",
           "stage": "finish",
           "stage_label": "Finish",
@@ -13384,6 +13393,7 @@
           "params": {},
           "pending": 0,
           "pictures": 0,
+          "route": null,
           "source": "type",
           "stage": "idea",
           "stage_label": "Idea",
@@ -13428,6 +13438,7 @@
           "params": {},
           "pending": 0,
           "pictures": 0,
+          "route": null,
           "source": "type",
           "stage": "idea",
           "stage_label": "Idea",
@@ -13469,6 +13480,7 @@
           "params": {},
           "pending": 0,
           "pictures": 0,
+          "route": null,
           "source": "type",
           "stage": "finish",
           "stage_label": "Finish",
@@ -14876,6 +14888,7 @@
           "params": {},
           "pending": 0,
           "pictures": 0,
+          "route": null,
           "source": "type",
           "stage": "idea",
           "stage_label": "Idea",
@@ -14933,6 +14946,7 @@
           "params": {},
           "pending": 0,
           "pictures": 0,
+          "route": null,
           "source": "type",
           "stage": "idea",
           "stage_label": "Idea",
@@ -14986,6 +15000,7 @@
           "params": {},
           "pending": 0,
           "pictures": 0,
+          "route": null,
           "source": "type",
           "stage": "shape",
           "stage_label": "Shape",
@@ -15038,6 +15053,7 @@
           "params": {},
           "pending": 0,
           "pictures": 0,
+          "route": null,
           "source": "type",
           "stage": "make",
           "stage_label": "Make",
@@ -15090,6 +15106,7 @@
           "params": {},
           "pending": 0,
           "pictures": 0,
+          "route": null,
           "source": "type",
           "stage": "make",
           "stage_label": "Make",
@@ -15131,6 +15148,7 @@
           "params": {},
           "pending": 0,
           "pictures": 0,
+          "route": null,
           "source": "type",
           "stage": "finish",
           "stage_label": "Finish",
@@ -16394,7 +16412,7 @@
           ]
         },
         "proof_failed": false,
-        "purpose": "This case proves the tile action generates a step's materials and makes them seamless: the smoke grass floor and the smoke stone path, each declared seamless. It is wrong when a seam shows in either material, or a material is not what its tile names.",
+        "purpose": "This case proves the tile action generates a step's materials and makes them seamless: the short green grass floor and the grey flagstone path, each declared seamless. It is wrong when a seam shows in either material, or a material is not what its tile names.",
         "review": null,
         "review_state": null,
         "skip": null,
@@ -16570,7 +16588,7 @@
           ]
         },
         "proof_failed": false,
-        "purpose": "This case proves the wang action builds a corner tileset joining two materials \u2014 the smoke grass and the smoke stone the setup's tile runs made and approved first. It is wrong when the transitions where the materials meet blur, mix the patches up, or break a tile.",
+        "purpose": "This case proves the wang action builds a corner tileset joining two materials \u2014 the short green grass and the grey flagstone the setup's tile runs made and approved first. It is wrong when the transitions where the materials meet blur, mix the patches up, or break a tile.",
         "review": null,
         "review_state": null,
         "skip": null,
@@ -19026,7 +19044,7 @@
           ]
         },
         "proof_failed": false,
-        "purpose": "This case proves the generate action runs the biome type's art recipe, which asks for one seamless texture and carries no Look: the case pins the step's required tiles field to the floor tile, the material the run makes. It is wrong when the run returns an object picture instead of the seamless texture.",
+        "purpose": "This case proves the generate action runs the biome type's art recipe, which asks for one seamless texture and carries no Look: the case pins the step's required tiles table to one named material, cracked earth, the material the run makes and the material its ask names. It is wrong when the run returns an object picture instead of the seamless texture.",
         "review": null,
         "review_state": null,
         "skip": null,
@@ -19332,11 +19350,10 @@
         "person_fail": null,
         "proof": {
           "machine": [
-            "the picture exists and decodes",
-            "its size is the size the case asked for",
+            "the redraw exists and decodes",
             "it is not blank",
             "it is not one flat colour",
-            "it carries colour, not grayscale"
+            "the figure's overlap with the guide and its centre sit inside the gates"
           ],
           "review": [
             "the object the prompt names",
@@ -19346,7 +19363,8 @@
             "fidelity to the reference it was fed"
           ],
           "unproven": [
-            "whether the model made it well \u2014 quality, not sanity"
+            "whether the model made it well \u2014 quality, not sanity",
+            "whether the drawing's details are right beyond where its silhouette sits"
           ]
         },
         "proof_failed": false,
@@ -19528,11 +19546,10 @@
         "person_fail": null,
         "proof": {
           "machine": [
-            "the picture exists and decodes",
-            "its size is the size the case asked for",
+            "the redraw exists and decodes",
             "it is not blank",
             "it is not one flat colour",
-            "it carries colour, not grayscale"
+            "the figure's overlap with the guide and its centre sit inside the gates"
           ],
           "review": [
             "the object the prompt names",
@@ -19542,7 +19559,8 @@
             "fidelity to the reference it was fed"
           ],
           "unproven": [
-            "whether the model made it well \u2014 quality, not sanity"
+            "whether the model made it well \u2014 quality, not sanity",
+            "whether the drawing's details are right beyond where its silhouette sits"
           ]
         },
         "proof_failed": false,
@@ -19628,11 +19646,10 @@
         "person_fail": null,
         "proof": {
           "machine": [
-            "the picture exists and decodes",
-            "its size is the size the case asked for",
+            "the redraw exists and decodes",
             "it is not blank",
             "it is not one flat colour",
-            "it carries colour, not grayscale"
+            "the figure's overlap with the guide and its centre sit inside the gates"
           ],
           "review": [
             "the object the prompt names",
@@ -19642,7 +19659,8 @@
             "fidelity to the reference it was fed"
           ],
           "unproven": [
-            "whether the model made it well \u2014 quality, not sanity"
+            "whether the model made it well \u2014 quality, not sanity",
+            "whether the drawing's details are right beyond where its silhouette sits"
           ]
         },
         "proof_failed": false,
@@ -20052,7 +20070,7 @@
           "pictures": [
             "card"
           ],
-          "prompt": "Fill the masked centre with the plain green background, matching the rest of the picture. Keep the red square, the blue circle, the yellow triangle and the purple rectangle exactly as they are, and add nothing new."
+          "prompt": "Remove everything inside the masked circle and fill it with the plain green background, matching the rest of the picture. Leave everything outside the masked circle exactly as it is, and add nothing new."
         },
         "case": "workflow:proportion-fix",
         "entry": null,
@@ -20088,7 +20106,7 @@
           ]
         },
         "proof_failed": false,
-        "purpose": "This case proves the proportion-fix workflow fills a masked centre with the plain background around it and nothing else. It takes in the test card with its centre masked out; the result is right when the card is whole again \u2014 the centre plain green, the four shapes untouched \u2014 and wrong when the fill invents content or disturbs a shape.",
+        "purpose": "This case proves the proportion-fix workflow fills a masked region with the plain background around it and nothing else. It takes in the test card with a disc masked over its centre \u2014 the disc overlaps the shapes around the centre, so what it covers has to go. The result is right when everything inside the mask is replaced by the plain green background and everything outside it is untouched, and wrong when covered content survives the fill, the fill invents content, or anything outside the mask changes.",
         "review": null,
         "review_state": null,
         "skip": null,
@@ -20666,7 +20684,7 @@
           "pictures": [
             "guide"
           ],
-          "prompt": null
+          "prompt": "A standing figure facing the camera, full body, one arm raised and one arm lowered, plain light grey background."
         },
         "case": "workflow:guide-redraw-img2img",
         "entry": null,
@@ -20854,7 +20872,8 @@
         "proof": {
           "machine": [
             "the mask exists and decodes",
-            "the share of the picture it claims sits inside the declared band"
+            "the share of the picture it claims sits inside the declared band",
+            "the mask sits on the part the case named \u2014 the share of it inside that part's known region, and the share of the region it covers, sit inside the gates"
           ],
           "review": [
             "the object the prompt names",

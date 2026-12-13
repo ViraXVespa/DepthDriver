@@ -23,10 +23,12 @@ _KIND_SCENARIO = {
              "background — and the instruction below. A successful result is the same "
              "card with exactly the one named change made and everything else unchanged: "
              "same shapes, same colours, same places."),
-    "inpaint": ("A masked-fill test: the setup was given the attached test card with its "
-                "centre masked out, and the instruction below. A successful result is "
-                "the card whole again — the centre filled with the plain green background, "
-                "the four shapes untouched, and nothing new added."),
+    "inpaint": ("A masked-fill test: the setup was given the attached test card with a "
+                "disc masked over its centre — the disc overlaps the shapes around the "
+                "centre — and the instruction below. A successful result is the masked "
+                "area filled with the plain green background, everything the mask "
+                "covered gone, everything outside the mask unchanged, and nothing new "
+                "added."),
     "denoise": ("A denoising test: the setup was given the attached test card and had to "
                 "clean it; the workflow takes no text prompt. A successful result is the "
                 "same card — the same shapes in the same places with the same colours — "

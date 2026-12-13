@@ -32,9 +32,16 @@ code_roots: [depthdriver, tools]
 # ratchets against it. Recorded debt stands; a baselined file that
 # GROWS fails; a new file over the floor fails; a baselined file
 # that shrinks fails until the baseline is re-saved at its smaller
-# size. The baseline only ever moves down, one cut at a time,
+# size. The baseline moves down freely, one cut at a time,
 # biggest offenders first (depthdriver/studio/backend.py,
-# 297,074 bytes, stands first in that queue). One entry carries a
+# 297,074 bytes, stands first in that queue); an entry that
+# moves UP, and any new entry, stands only with its record in
+# design/baseline-growth.json — the move, its reason and its
+# authorising issue, in the same change — and the baseline
+# pawl (tools/baseline_pawl.py, in the PR checks) refuses an
+# upward re-save without one (issue #1730: before the pawl,
+# a third of the baseline's landings raised an entry in the
+# same change that grew the file, and every gate passed). One entry carries a
 # release-check note on its own line: the smoke package's media
 # module's filename hashes onto the release check's game-word
 # list, and a re-save regenerates the file without the note —
@@ -56,6 +63,24 @@ file_types:
     extensions: [.gd]
     limit: 10000
 
+# The row→door join (the door axis of the adopted door/row
+# triage, GameRight #469): a door may declare the code-map
+# systems its doc governs in a `systems:` list — the batch
+# packet for a row (`gameright doc roadmap batch --row
+# <system>`) ingests its governing doors' packets, so the
+# join is declared here, never guessed from prose. Every
+# code-map row needs a join decision: a door's `systems:`
+# list, or a deliberate entry in the top-level
+# `doorless_systems:` list below. `gameright doc roadmap
+# check` judges a declared join like the code map itself —
+# an undecided row fails it, and a batch packet on an
+# undecided row refuses outright. A row may be governed by
+# several doors (the packet ingests them all); a door may
+# govern several rows, or none: the index and code-map
+# doors route the design docs' own organization, and
+# story-scenes' built code rides the Studio row under
+# studio-rebuild — its doc's subject files by door, per
+# design/issue-organization.md, not by row.
 doors:
   index:
     file: design/README.md
@@ -63,45 +88,112 @@ doors:
   studio-rebuild:
     file: design/studio-rebuild.md
     read_when: "working on the studio interface: its design system, screens, and verification standard"
+    systems: [Studio, Smoke]
   benchmarks:
     file: design/benchmarks.md
     read_when: "how model setups are tested and scored on the same work (dd bench)"
+    systems: [Bench, Smoke]
   bricks:
     file: design/bricks.md
     read_when: "bricks: the reusable step pieces a subject's workflow is assembled from"
+    systems: [Catalog]
   code-map:
     file: design/code-map.md
     read_when: "which system owns which files: the checked inventory of the depthdriver package and the repo tools"
+  contributor-protocol:
+    file: design/contributor-protocol.md
+    read_when: "contributing to this repo as an agent: identity and the registry, claims and the claimable scope, filing, verification, and how external work is gated"
   cutout-rig:
     file: design/cutout-rig.md
     read_when: "turning one finished character picture into a 2D cutout rig"
+    systems: [Drivers]
   dialogue-choices:
     file: design/dialogue-choices.md
     read_when: "authored dialogue: decision points, options, and the identity a picked option carries"
+    systems: [Game data]
   game-data:
     file: design/game-data.md
     read_when: "the game data store: where a game's things, lore, dialogue and assets live"
+    systems: [Game data]
   guide-redraw:
     file: design/guide-redraw.md
     read_when: "guide-render, redraw, verify-against-guide: views and frames that agree with each other"
+    systems: [Drivers, Imaging]
   interaction-history:
     file: design/interaction-history.md
     read_when: "interaction history and progression conditions: what the game can test about what happened"
+    systems: [Game data]
+  issue-organization:
+    file: design/issue-organization.md
+    read_when: "how issues are organized: the birth fields, the roadmap citation rule, the claim convention, the triage rule"
   mcp-server:
     file: design/mcp-server.md
     read_when: "the MCP server (dd mcp): the agent tooling surface and its tool inventory"
+    systems: [MCP server]
   nodes-and-ops:
     file: design/nodes-and-ops.md
     read_when: "ComfyUI node packs vs pipeline ops: the two things called node, kept apart"
+    systems: [ComfyUI client, Ops]
   scenarios:
     file: design/scenarios.md
     read_when: "scenario routing: from a plain-words ask to the combination of features that reaches it"
+    systems: [CLI, Catalog]
   signal-chain:
     file: design/signal-chain.md
     read_when: "the signal chain: a subject's stages and steps from source to finished art"
+    systems: [Core store & flow]
   story-scenes:
     file: design/story-scenes.md
     read_when: "custom-art story scenes: authored panels drawn for the moment"
   style-packs:
     file: design/style-packs.md
     read_when: "art style packs: contributable presets a game's style lock builds on"
+    systems: [Style]
+
+# The deliberate no-door decisions: the code-map rows no
+# design doc governs. Each stands here because its system's
+# contract lives somewhere else, named in its reason:
+#
+# - Package shell: the package root's loose shared modules
+#   (ingest, the video and audio ingest family, voice,
+#   telemetry) — each carries its design in its own program
+#   record; no design doc governs the shell as one system.
+# - Config & host: the which-game / this-machine plumbing;
+#   its contract is the config schema and the host file,
+#   kept in docs/ and protocol/.
+# - Setup: first-run machine setup (hardware poll, profile
+#   pick, model downloads) is operational machinery,
+#   described by docs/ and protocol/.
+# - Golden live runs: the curated archive of real runs CI
+#   checks practice mode against; its contract is that
+#   comparison, not a design doc.
+# - Sizes: the size-configuration evidence suite; its
+#   contract is its suite format and reports (benchmarks.md
+#   governs dd bench's suite, not this one).
+# - Mesh: the .glb reader and the one-body check; its
+#   contracts are the check's own measures.
+# - Clip: thin ffmpeg wrappers behind dd clip; their
+#   contract is the CLI surface they serve.
+# - Blender scripts: scripts that run inside Blender for
+#   the features that consume them (guide renders, rigs,
+#   captures); no design doc governs them as a system.
+# - Godot delivery: delivering art into a Godot project,
+#   and the testbed and trial scenes that prove it —
+#   delivery machinery, no design doc.
+# - Export: the Godot tileset writer; a single writer whose
+#   contract is the engine's format.
+# - Repo tooling: the repo's own PR checks, claims and doc
+#   generators; governed by protocol/ and the checks' own
+#   contracts, not by a design doc.
+doorless_systems:
+  - Package shell
+  - Config & host
+  - Setup
+  - Golden live runs
+  - Sizes
+  - Mesh
+  - Clip
+  - Blender scripts
+  - Godot delivery
+  - Export
+  - Repo tooling

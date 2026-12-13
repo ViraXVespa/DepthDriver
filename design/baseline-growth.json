@@ -1,0 +1,698 @@
+[
+  {
+    "baseline": "design/file-cap-baseline.json",
+    "path": "tools/affected_tests.py",
+    "from": 25319,
+    "to": 25726,
+    "reason": "the baseline pawl's GUARD_INPUTS scoping lands with the guard",
+    "issue": "#1730"
+  },
+  {
+    "baseline": "design/file-cap-baseline.json",
+    "path": "tools/check_pr.py",
+    "from": 29422,
+    "to": 29729,
+    "reason": "the baseline pawl's guard step and its docstring line land in the PR checks",
+    "issue": "#1730"
+  },
+  {
+    "baseline": "design/file-cap-baseline.json",
+    "path": "depthdriver/data/refs.py",
+    "from": 138509,
+    "to": 139316,
+    "reason": "the #1702 trim fix: the pick:derived pass in assemble_refs' trim loop, its comment, and the docstring's within-pick order",
+    "issue": "#1702"
+  },
+  {
+    "baseline": "design/file-cap-baseline.json",
+    "path": "depthdriver/imaging/cli.py",
+    "from": 113661,
+    "to": 114121,
+    "reason": "the #1709 subject recording: the --subject argument on pose-variant and the subject pass-through in _record_pose_variant, with its docstring",
+    "issue": "#1709"
+  },
+  {
+    "baseline": "design/file-cap-baseline.json",
+    "path": "depthdriver/imaging/markergate.py",
+    "from": 17917,
+    "to": 19596,
+    "reason": "region validation (_validate_region) and the per-dimension staged-size guard land in the marker gate",
+    "issue": "#1716"
+  },
+  {
+    "baseline": "design/file-cap-baseline.json",
+    "path": "depthdriver/imaging/cli.py",
+    "from": 114121,
+    "to": 118368,
+    "reason": "the img assemble handler, its spec loader, its setup and registration land in the imaging CLI, and the imaging exit-3 map gains the clip tools' ffmpeg entry",
+    "issue": "#864"
+  },
+  {
+    "baseline": "design/docs-baseline.json",
+    "path": "design/code-map.md",
+    "from": 12017,
+    "to": 12032,
+    "reason": "the Imaging row names the new imaging/assemble.py module",
+    "issue": "#864"
+  },
+  {
+    "baseline": "design/docs-baseline.json",
+    "path": "design/mcp-server.md",
+    "from": 94204,
+    "to": 94622,
+    "reason": "the regenerated MCP inventory carries the img root's assemble operation and its description",
+    "issue": "#864"
+  },
+  {
+    "baseline": "design/docs-baseline.json",
+    "path": "docs/INDEX.md",
+    "from": 43502,
+    "to": 43920,
+    "reason": "the regenerated what-it-does index carries the assemble tool",
+    "issue": "#864"
+  },
+  {
+    "baseline": "design/file-cap-baseline.json",
+    "path": "depthdriver/clip/edit.py",
+    "from": 95716,
+    "to": 95995,
+    "reason": "the #1723 audio word: join_plan records 'present-reencoded', its docstring tells the truth about the re-encode, and verify_join reads both words with the drift error naming the recorded one",
+    "issue": "#1723"
+  },
+  {
+    "baseline": "design/file-cap-baseline.json",
+    "path": "depthdriver/imaging/propset.py",
+    "from": 17876,
+    "to": 17889,
+    "reason": "the station span follows the assembly's own axis in _stations; the conditional expression is longer than the width-first expression it replaces",
+    "issue": "#1706"
+  },
+  {
+    "baseline": "design/file-cap-baseline.json",
+    "path": "depthdriver/imaging/anchors.py",
+    "from": 13315,
+    "to": 13607,
+    "reason": "the module docstring's statement that sprite_anchors' grip/contact colour reads stand on the silhouette; the code change itself (the two colour masks intersected with the silhouette, the opaque read removed) is shorter than what it replaces",
+    "issue": "#1705"
+  },
+  {
+    "baseline": "design/file-cap-baseline.json",
+    "path": "depthdriver/imaging/stylegate.py",
+    "from": 20155,
+    "to": 25280,
+    "reason": "the honest-measures fix lands in the module: the speck-share measure and band, the unmeasured naming, and detail loss measured on the picture's own shape",
+    "issue": "#1718"
+  },
+  {
+    "baseline": "design/file-cap-baseline.json",
+    "path": "depthdriver/core/notproven.py",
+    "from": 20857,
+    "to": 21162,
+    "reason": "the style gate's not-proven list gains the entry naming the measures a result could not take",
+    "issue": "#1718"
+  },
+  {
+    "baseline": "design/file-cap-baseline.json",
+    "path": "tools/release_check.py",
+    "from": 18351,
+    "to": 23516,
+    "reason": "the #1743 project-names leg: the hashed name list's loader, the public-copy scope, the confession allowlist (loader, per-line classification, stale-entry sweep) and its docstring",
+    "issue": "#1743"
+  },
+  {
+    "baseline": "design/docs-baseline.json",
+    "path": "docs/SIZES.md",
+    "from": 8388,
+    "to": 8478,
+    "reason": "the name scrub adds its inline allowance marker beside a decision-record attribution kept by the release check",
+    "issue": "#1743"
+  },
+  {
+    "baseline": "design/docs-baseline.json",
+    "path": "docs/decisions.md",
+    "from": 13616,
+    "to": 13706,
+    "reason": "the name scrub adds its inline allowance marker beside a decision-record attribution kept by the release check",
+    "issue": "#1743"
+  },
+  {
+    "baseline": "design/docs-baseline.json",
+    "path": "docs/design/design-questions.md",
+    "from": 18558,
+    "to": 18648,
+    "reason": "the name scrub adds its inline allowance marker beside a decision-record attribution kept by the release check",
+    "issue": "#1743"
+  },
+  {
+    "baseline": "design/file-cap-baseline.json",
+    "path": "depthdriver/imaging/colourgate.py",
+    "from": 18696,
+    "to": 19671,
+    "reason": "the presence floor's derivation and its absolute pixel leg land in the colour gate (issue #1717)",
+    "issue": "#1717"
+  },
+  {
+    "baseline": "design/file-cap-baseline.json",
+    "path": "depthdriver/smoke/cases.py",
+    "from": null,
+    "to": 12783,
+    "reason": "the #1756 server-need derivation lands here: needs_server reads the catalog specs, the declarations' setup steps and the type templates' step walks so the CLI can tell which cases need ComfyUI",
+    "issue": "#1756"
+  },
+  {
+    "baseline": "design/file-cap-baseline.json",
+    "path": "depthdriver/smoke/cli.py",
+    "from": 15264,
+    "to": 18182,
+    "reason": "the smoke runner/CLI batch's CLI work: the probe gated on the picked cases' server need (#1756, with the --cpu selection), the generations refusal paths (#1758), and the ambiguous-name refusal (#1759)",
+    "issue": "#1756"
+  },
+  {
+    "baseline": "design/file-cap-baseline.json",
+    "path": "depthdriver/smoke/runner.py",
+    "from": 67392,
+    "to": 67782,
+    "reason": "the command case builds its own scratch game under base/command (#1755), so its dataset accounting is no longer charged for the shared sweep store",
+    "issue": "#1755"
+  },
+  {
+    "baseline": "design/docs-baseline.json",
+    "path": "README.md",
+    "from": 27166,
+    "to": 27432,
+    "reason": "the smoke suite counts reworded as measured (#1760): 80 against ComfyUI, 41 CPU-only, 1 declared skipped, in both places the README states them",
+    "issue": "#1760"
+  },
+  {
+    "baseline": "design/docs-baseline.json",
+    "path": "docs/SMOKE.md",
+    "from": 48199,
+    "to": 50864,
+    "reason": "Running it now documents the full dd smoke flag set and the exit codes (#1760)",
+    "issue": "#1760"
+  },
+  {
+    "baseline": "design/file-cap-baseline.json",
+    "path": "depthdriver/smoke/verdicts.py",
+    "from": 120749,
+    "to": 123781,
+    "reason": "the mask judge learned to read a mask's placement against the part the case named: the head-region read, its majority bars and the docstring that derives them (#1767)",
+    "issue": "#1767"
+  },
+  {
+    "baseline": "design/file-cap-baseline.json",
+    "path": "depthdriver/smoke/judgeid.py",
+    "from": 33800,
+    "to": 34002,
+    "reason": "the mask judge's certified axes in judgeid.certifies gained the placement axis the new read proves, landed on a main already carrying the driver part's growth (#1754) (#1767)",
+    "issue": "#1767"
+  },
+  {
+    "baseline": "design/file-cap-baseline.json",
+    "path": "depthdriver/smoke/fixtures.py",
+    "from": 43163,
+    "to": 43536,
+    "reason": "the figure's head ellipse is named once as FIGURE_HEAD so the mask judge reads the same numbers the drawing is made from; the drawing itself is byte-identical (#1767)",
+    "issue": "#1767"
+  },
+  {
+    "baseline": "design/file-cap-baseline.json",
+    "path": "depthdriver/drivers/keyset.py",
+    "from": 64340,
+    "to": 69133,
+    "reason": "two gate-2a fixes in one batch PR: the #1703 off-canvas read-back (the named failed attempt, the undrawn refusal composing the attempts' causes, the docstring's statement of the rule) and the #1722 basis consultation in _deviations (the basis block, the _unmeasured_words basis branch, _master_row's basis passthrough)",
+    "issue": "#1703"
+  },
+  {
+    "baseline": "design/file-cap-baseline.json",
+    "path": "depthdriver/imaging/facereg.py",
+    "from": 26498,
+    "to": 29463,
+    "reason": "the #1704 copy-gate search: _copy_search and the COPY_SEARCH constant, copy_box on the comparison record, and the module docstring's account of the search",
+    "issue": "#1704"
+  },
+  {
+    "baseline": "design/file-cap-baseline.json",
+    "path": "depthdriver/imaging/keyreg.py",
+    "from": 65862,
+    "to": 66489,
+    "reason": "two gate-2a fixes in one batch PR: the #1721 record fix (the readings-kind parameter on _unmeasured_entry, the basis branch recording its bases entry under its own name) and the #1707 pinch window (both band edges taken from the shoulder rows, with its comment)",
+    "issue": "#1721"
+  },
+  {
+    "baseline": "design/file-cap-baseline.json",
+    "path": "depthdriver/imaging/figurekey.py",
+    "from": 54298,
+    "to": 54789,
+    "reason": "the #1708 tabletop restore: the strictly-above-the-surface bound, its comment, and the docstring and reason text corrected to the shape the code now keeps",
+    "issue": "#1708"
+  },
+  {
+    "baseline": "design/file-cap-baseline.json",
+    "path": "depthdriver/smoke/watch.py",
+    "from": 53281,
+    "to": 55855,
+    "reason": "the #1727 set-aside record: WatchLock.note_set_asides, the Watcher's set_asides_note seam and _note_set_asides, the startup and per-verdict notes, and the status() docstring's new field",
+    "issue": "#1727"
+  },
+  {
+    "baseline": "design/file-cap-baseline.json",
+    "path": "depthdriver/studio/backend.py",
+    "from": 36066,
+    "to": 36984,
+    "reason": "the #1727 owed_next fix: _owed_next reads the live watch's recorded set-asides and applies the watch's own exclusion, with the docstring telling the new truth",
+    "issue": "#1727"
+  },
+  {
+    "baseline": "design/file-cap-baseline.json",
+    "path": "depthdriver/smoke/cli.py",
+    "from": 18182,
+    "to": 18252,
+    "reason": "the #1727 wiring: the watch command passes the lock's note_set_asides into the Watcher (record rebased when #1798's CLI batch landed mid-flight: the wiring line rides on its 18182)",
+    "issue": "#1727"
+  },
+  {
+    "baseline": "design/docs-baseline.json",
+    "path": "README.md",
+    "from": 27432,
+    "to": 27433,
+    "reason": "the Session 6 plan filing renders its twelve roadmap items into the README progress block",
+    "issue": "#714"
+  },
+  {
+    "baseline": "design/docs-baseline.json",
+    "path": "ROADMAP.md",
+    "from": 38445,
+    "to": 44599,
+    "reason": "the Session 6 plan filing adds twelve roadmap items (session-6-*, M17) to the rendered roadmap",
+    "issue": "#714"
+  },
+  {
+    "baseline": "design/file-cap-baseline.json",
+    "path": "depthdriver/comfy/client.py",
+    "from": 20376,
+    "to": 21897,
+    "reason": "the client states the server build a run ran against: server_version reads the ComfyUI version from /system_stats and node_packs names the packs behind the node classes from /object_info (issue #1754)",
+    "issue": "#1754"
+  },
+  {
+    "baseline": "design/file-cap-baseline.json",
+    "path": "depthdriver/smoke/judgeid.py",
+    "from": 33315,
+    "to": 33800,
+    "reason": "_stable learns to render a set from its elements' stable texts, sorted \u2014 a set's repr is hash-ordered per process, and the driver closure (issue #1754) was the first to record one",
+    "issue": "#1754"
+  },
+  {
+    "baseline": "design/file-cap-baseline.json",
+    "path": "depthdriver/smoke/runner.py",
+    "from": 67782,
+    "to": 68310,
+    "reason": "run_cases reads the server build once and records it on every entry beside the machine (issue #1754)",
+    "issue": "#1754"
+  },
+  {
+    "baseline": "design/file-cap-baseline.json",
+    "path": "depthdriver/smoke/why.py",
+    "from": 13027,
+    "to": 14460,
+    "reason": "--why names the driver part and reads the recorded server build beside the run (issue #1754)",
+    "issue": "#1754"
+  },
+  {
+    "baseline": "design/docs-baseline.json",
+    "path": "design/code-map.md",
+    "from": 12068,
+    "to": 12083,
+    "reason": "the Smoke row names the new smoke/driverid.py module (issue #1754)",
+    "issue": "#1754"
+  },
+  {
+    "baseline": "design/file-cap-baseline.json",
+    "path": "depthdriver/imaging/posevar.py",
+    "from": 24601,
+    "to": 26741,
+    "reason": "the held-handle read lands in the module: the touch is read against the silhouette's main component at head reach, the held mask is exactly the held pieces, and the different-canvas branch carries the residual gate's unmeasured note into the result",
+    "issue": "#1715"
+  },
+  {
+    "baseline": "design/docs-baseline.json",
+    "path": "design/code-map.md",
+    "from": 12032,
+    "to": 12068,
+    "reason": "the code-map studio row names the smoke module split from backend.py",
+    "issue": "#680"
+  },
+  {
+    "baseline": "design/file-cap-baseline.json",
+    "path": "depthdriver/studio/smoke.py",
+    "from": null,
+    "to": 31055,
+    "reason": "the smoke family split from backend.py into its own studio module",
+    "issue": "#680"
+  },
+  {
+    "baseline": "design/file-cap-baseline.json",
+    "path": "depthdriver/smoke/runner.py",
+    "from": 68310,
+    "to": 77611,
+    "reason": "the setup-failure reading lands in the runner: the object_info preflight over each workflow case's saved graph, the plain-words reasons for an unseen model and a missing node class, and the exception classification that records setup failures blocked (a lost server stopping the sweep) instead of failed",
+    "issue": "#1753"
+  },
+  {
+    "baseline": "design/docs-baseline.json",
+    "path": "design/code-map.md",
+    "from": 12083,
+    "to": 12107,
+    "reason": "the repo-tooling row names the triage dashboard builder",
+    "issue": "#1876"
+  },
+  {
+    "baseline": "design/docs-baseline.json",
+    "path": "ROADMAP.md",
+    "from": 44599,
+    "to": 45119,
+    "reason": "the roadmap render adds the triage-dashboard item (M15) and refreshes derived states from the live board",
+    "issue": "#1876"
+  },
+  {
+    "baseline": "design/docs-baseline.json",
+    "path": "README.md",
+    "from": 27433,
+    "to": 27440,
+    "reason": "the README progress block re-renders with the triage-dashboard item counted",
+    "issue": "#1876"
+  },
+  {
+    "baseline": "design/file-cap-baseline.json",
+    "path": "tools/build_triage_page.py",
+    "from": null,
+    "to": 15578,
+    "reason": "the triage dashboard builder lands over the general file cap and is baselined at its landing size",
+    "issue": "#1876"
+  },
+  {
+    "baseline": "design/docs-baseline.json",
+    "path": "docs/SMOKE.md",
+    "from": 50864,
+    "to": 51972,
+    "reason": "the ledger section names the fingerprint's driver part and the entry's server record, as landed by #1754",
+    "issue": "#1885"
+  },
+  {
+    "baseline": "design/file-cap-baseline.json",
+    "path": "depthdriver/mcp/server.py",
+    "from": 172438,
+    "to": 173807,
+    "reason": "server_info currency is measured from the loaded stamp: the state probe is told the stamp, and an unread distance no longer rounds up to a match",
+    "issue": "#1719"
+  },
+  {
+    "baseline": "design/file-cap-baseline.json",
+    "path": "depthdriver/smoke/watch.py",
+    "from": 55855,
+    "to": 57011,
+    "reason": "the checkout-state probe prices a named commit (a resident process's loaded stamp) and reports detached only on a positive reading",
+    "issue": "#1719"
+  },
+  {
+    "baseline": "design/docs-baseline.json",
+    "path": "design/mcp-server.md",
+    "from": 94622,
+    "to": 94638,
+    "reason": "the generated MCP inventory follows the server_info description's new subject (the code the server serves)",
+    "issue": "#1719"
+  },
+  {
+    "baseline": "design/docs-baseline.json",
+    "path": "docs/INDEX.md",
+    "from": 43920,
+    "to": 43936,
+    "reason": "the generated what-it-does index follows the server_info description's new subject (the code the server serves)",
+    "issue": "#1719"
+  },
+  {
+    "baseline": "design/docs-baseline.json",
+    "path": "README.md",
+    "from": 27440,
+    "to": 28446,
+    "reason": "the front-door claims re-base marks each registered claim where it stands with an HTML comment naming its registry id; the markers are the growth",
+    "issue": "#1887"
+  },
+  {
+    "baseline": "design/file-cap-baseline.json",
+    "path": "tools/build_showcase.py",
+    "from": 24272,
+    "to": 24531,
+    "reason": "the showcase parser strips front-door claim markers from feature rows so the render is unchanged",
+    "issue": "#1887"
+  },
+  {
+    "baseline": "design/file-cap-baseline.json",
+    "path": "tools/front_door_check.py",
+    "from": 15443,
+    "to": 21841,
+    "reason": "the claims guard re-based: the marker registration binding in both directions replaces the verbatim wording match",
+    "issue": "#1887"
+  },
+  {
+    "baseline": "design/file-cap-baseline.json",
+    "path": "depthdriver/core/flow.py",
+    "from": 12785,
+    "to": 13763,
+    "reason": "the npc body step's sprite route finishes on a stored sprite measures read in the step flow",
+    "issue": "#1218"
+  },
+  {
+    "baseline": "design/file-cap-baseline.json",
+    "path": "depthdriver/data/__init__.py",
+    "from": 161274,
+    "to": 161403,
+    "reason": "the data layer carries the body step's route and sprite measures read records",
+    "issue": "#1218"
+  },
+  {
+    "baseline": "design/file-cap-baseline.json",
+    "path": "depthdriver/data/cli.py",
+    "from": 100213,
+    "to": 103848,
+    "reason": "dd data body-route and body-read land as the sprite route's CLI verbs",
+    "issue": "#1218"
+  },
+  {
+    "baseline": "design/file-cap-baseline.json",
+    "path": "depthdriver/drivers/proportion.py",
+    "from": 50831,
+    "to": 52498,
+    "reason": "the sprite measures read derives its measures through the silhouette reader the proportion driver holds",
+    "issue": "#1218"
+  },
+  {
+    "baseline": "design/file-cap-baseline.json",
+    "path": "depthdriver/mcp/server.py",
+    "from": 173807,
+    "to": 177597,
+    "reason": "the body_route and body_read operations join the subjects root tool",
+    "issue": "#1218"
+  },
+  {
+    "baseline": "design/file-cap-baseline.json",
+    "path": "depthdriver/studio/steps.py",
+    "from": 21049,
+    "to": 21244,
+    "reason": "the studio names the body step's finish words for both routes' blockers",
+    "issue": "#1218"
+  },
+  {
+    "baseline": "design/file-cap-baseline.json",
+    "path": "tools/verb_registration.py",
+    "from": 29623,
+    "to": 30432,
+    "reason": "the body_route and body_read studio exemptions are recorded with their reason",
+    "issue": "#1218"
+  },
+  {
+    "baseline": "design/docs-baseline.json",
+    "path": "design/mcp-server.md",
+    "from": 94638,
+    "to": 96786,
+    "reason": "the generated MCP inventory describes the body_route and body_read operations",
+    "issue": "#1218"
+  },
+  {
+    "baseline": "design/docs-baseline.json",
+    "path": "docs/INDEX.md",
+    "from": 43936,
+    "to": 44735,
+    "reason": "the generated what-it-does index follows the MCP inventory's new operations",
+    "issue": "#1218"
+  },
+  {
+    "baseline": "design/docs-baseline.json",
+    "path": "design/code-map.md",
+    "from": 12107,
+    "to": 12139,
+    "reason": "the NPC body step's two route modules (core/bodyroute.py, data/bodyroute.py) join the code-map's Core store & flow and Game data rows",
+    "issue": "#1218"
+  },
+  {
+    "baseline": "design/file-cap-baseline.json",
+    "path": "depthdriver/smoke/runner.py",
+    "from": 77611,
+    "to": 78463,
+    "reason": "the sample fill's prose words and their reasoning (issue #1766: the fill is spoken into generation asks, so it carries real words, never a placeholder)",
+    "issue": "#1766"
+  },
+  {
+    "baseline": "design/file-cap-baseline.json",
+    "path": "depthdriver/studio/tiles.py",
+    "from": 47888,
+    "to": 48056,
+    "reason": "the material-words helper's docstring now records why only a tiles row's name speaks (issue #1766: a piece id is not a material)",
+    "issue": "#1766"
+  },
+  {
+    "baseline": "design/docs-baseline.json",
+    "path": "design/issue-organization.md",
+    "from": null,
+    "to": 13622,
+    "reason": "the deferral-record rule \u2014 out of the #305 deferral's expiry going unwatched \u2014 takes the organization doc over the spec tier; it enters the docs baseline at its grown size",
+    "issue": "#305"
+  },
+  {
+    "baseline": "design/file-cap-baseline.json",
+    "path": "depthdriver/smoke/review.py",
+    "from": 83456,
+    "to": 84834,
+    "reason": "the review template prose edit (un-overlapped questions, each defect named once) and the contract version 4 note lengthen the module",
+    "issue": "#1886"
+  },
+ {
+  "baseline": "design/docs-baseline.json",
+  "path": "design/README.md",
+  "from": 7774,
+  "to": 8201,
+  "reason": "the contributor protocol registration row joins the design index",
+  "issue": "#1773"
+ },
+ {
+  "baseline": "design/docs-baseline.json",
+  "path": "design/contributor-protocol.md",
+  "from": null,
+  "to": 28639,
+  "reason": "the contributor protocol enters the design docs as a new baselined document",
+  "issue": "#1773"
+ },
+{
+    "baseline": "design/file-cap-baseline.json",
+    "path": "depthdriver/comfy/client.py",
+    "from": 21897,
+    "to": 28107,
+    "reason": "the comfyui-client batch lands in the client, on top of the server-build read: the cancel path stops one prompt alone (a queued prompt is deleted, a running one interrupted by its own id, never the server-wide interrupt), and prompt rejections are formatted in plain words — every node error listed, a missing model file naming its file and folder, a missing node class naming the class",
+    "issue": "#1746"
+  },
+{
+    "baseline": "design/file-cap-baseline.json",
+    "path": "depthdriver/cli/main.py",
+    "from": 49250,
+    "to": 51536,
+    "reason": "the doctor's node-pack check lands: when ComfyUI answers, the picked workflows' node classes are read against /object_info and a missing class names the declared pack that provides it",
+    "issue": "#1747"
+  },
+{
+    "baseline": "design/file-cap-baseline.json",
+    "path": "depthdriver/comfy/workflows.py",
+    "from": 34510,
+    "to": 38374,
+    "reason": "the static graph check lands: a filled graph is read against the core-node snapshot for unknown classes, missing required inputs and mistyped links, so the smoke fake can refuse what ComfyUI would refuse",
+    "issue": "#1757"
+  },
+{
+    "baseline": "design/file-cap-baseline.json",
+    "path": "depthdriver/core/check.py",
+    "from": null,
+    "to": 11150,
+    "reason": "the node-pack guard lands in the check composition: every non-core class in a saved workflow must be declared in its catalog nodes:, and the module crosses the file cap with the guard in it",
+    "issue": "#1747"
+  },
+  {
+      "baseline": "design/file-cap-baseline.json",
+      "path": "depthdriver/core/jobs.py",
+      "from": null,
+      "to": 16895,
+      "reason": "the jobs registry becomes a live record: the owning process republishes progress and a heartbeat while a job runs, readers refresh other processes' jobs from the file, and a cancel asked elsewhere relays through the request file the owner absorbs",
+      "issue": "#1966"
+  },
+  {
+      "baseline": "design/file-cap-baseline.json",
+      "path": "depthdriver/studio/api.py",
+      "from": 23419,
+      "to": 23790,
+      "reason": "cancel_job routes a cancel for a job owned by another process through the registry's cross-process relay instead of only setting the flag on this process's copy",
+      "issue": "#1966"
+  },
+  {
+      "baseline": "design/docs-baseline.json",
+      "path": "design/mcp-server.md",
+      "from": 96786,
+      "to": 98060,
+      "reason": "the jobs section records the live-record shape: cross-process watching, the heartbeat staleness bound and the within-picture granularity limit, so the design an agent reads names the surface it actually gets",
+      "issue": "#1966"
+  },
+  {
+      "baseline": "design/file-cap-baseline.json",
+      "path": "depthdriver/drivers/review.py",
+      "from": 29858,
+      "to": 30775,
+      "reason": "the decorated-id repair matches word sequences instead of single words, so two-word check ids straighten like one-word ones; the growth is the word-token helpers and the fused-row guard",
+      "issue": "#1870"
+  },
+  {
+      "baseline": "design/file-cap-baseline.json",
+      "path": "depthdriver/smoke/runner.py",
+      "from": 78463,
+      "to": 82336,
+      "reason": "the timeout path grows the job poll: at the deadline the runner cancels the job it started and waits for the cancel to land before raising, the JobTimedOut error names a cancel that did not land on its face, and run_cases records the new timeout verdict beside the interrupted one",
+      "issue": "#1872"
+  },
+  {
+      "baseline": "design/file-cap-baseline.json",
+      "path": "depthdriver/smoke/coverage.py",
+      "from": 39343,
+      "to": 39688,
+      "reason": "the timeout verdict becomes a coverage state: it joins the states list, the awaiting-a-run group and its part words, the model-slot precedence and the no-prompt exemption, so a timed-out case reads owed again on every surface",
+      "issue": "#1872"
+  },
+  {
+      "baseline": "design/file-cap-baseline.json",
+      "path": "depthdriver/smoke/cli.py",
+      "from": 18252,
+      "to": 18278,
+      "reason": "the default owed selection grows by the timeout state, and the comment above it names why a case that proved nothing is owed again",
+      "issue": "#1872"
+  },
+  {
+      "baseline": "design/file-cap-baseline.json",
+      "path": "depthdriver/smoke/verdicts.py",
+      "from": 123781,
+      "to": 123864,
+      "reason": "the verdict vocabulary grows by one word \u2014 timeout, the runner's word for a job cancelled at its deadline \u2014 and the comment enumerating the runner's words grows with it",
+      "issue": "#1872"
+  },
+  {
+      "baseline": "design/docs-baseline.json",
+      "path": "docs/SMOKE.md",
+      "from": 51972,
+      "to": 52324,
+      "reason": "the smoke doc gains the timeout verdict in its verdict list and names the timed-out part in the awaiting-a-run accounting, the watch's owed list, the scheduler's ranks and the model badge list",
+      "issue": "#1872"
+  },
+  {
+      "baseline": "design/file-cap-baseline.json",
+      "path": "depthdriver/comfy/client.py",
+      "from": 28107,
+      "to": 28750,
+      "reason": "content-addressed uploads land in the client: an upload's server-side name is minted from the file's own sha256 under the dd subfolder, so the name a prompt executes on is the content's name, and a same-named file from another folder can no longer overwrite it while a prompt waits (issue #1874)",
+      "issue": "#1874"
+  }
+]

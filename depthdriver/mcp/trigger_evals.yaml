@@ -32,12 +32,21 @@ prompts:
 - {prompt: "Turn a markdown file into a lore subject, taking its name from the file's first heading", type: should, expect: [upload_lore]}
 - {prompt: "Have the local model propose tags for one subject that a person can accept, saving nothing yet", type: should, expect: [suggest_tags]}
 - {prompt: "Which tags can a prompt reference for this subject, including the tags of everything it links to?", type: should, expect: [tag_pool]}
+- {prompt: "Compose this character's portable reference sheet — one image from her own pictures with the front, side and back views, a details strip, her palette and her identity lines — and register it on her record with its provenance", type: should, expect: [sheet_compose]}
+- {prompt: "Build the single reference sheet image that transmits this subject's design, from the pictures already in his registry, and file it as a picture entry carrying which source pictures composed it", type: should, expect: [sheet_compose]}
+- {prompt: "Lock this subject's reference sheet so it can never be silently changed or overwritten — freeze it until someone deliberately unlocks it", type: should, expect: [sheet_lock]}
+- {prompt: "Unlock this subject's locked reference sheet so a fresh compose can replace it", type: should, expect: [sheet_unlock]}
+- {prompt: "Audit this subject's reference sheets against their provenance — check the sheet file's hash and every source picture's hash and tell me if anything drifted", type: should, expect: [sheet_verify]}
 - {prompt: "What prompt would DepthDriver itself compose for this subject's portrait step? Give me the composed prompt, the negative, the reference pictures the run would be fed, and the workflow it picks — the dry-run packet, without running anything", type: should, expect: [prompt]}
 - {prompt: "I am generating the art with an external generator — hand me the prompt packet for one subject, step and kind of run, so I can make exactly what the system would ask for and file it back", type: should, expect: [prompt]}
 - {prompt: "Show one subject's reference pool against its planned tree: the families, each slot filled, gap or proposed, the loose pool and the sample source", type: should, expect: [refs]}
 - {prompt: "Has this subject's reference pool drifted from her locked references? Measure the pool members and this new candidate generation against the sample source on palette, style register and face identity, and name where each picture departs", type: should, expect: [refs_drift]}
 - {prompt: "Everything this subject still needs, art-wise, in one call: which steps are missing what kind of artifact, the prompt packet for each gap a generated picture can close, and the needs no picture generation can satisfy named plainly as blockers", type: should, expect: [art_needs]}
 - {prompt: "Give me this subject's art-needs map: the step states, the reference slots still empty, and what stands in the way that generating pictures cannot fix", type: should, expect: [art_needs]}
+- {prompt: "Which route does this subject's body step finish on — the mesh route on an approved 3D model, or the sprite route on its approved body pictures — and what does the measures read stored on the step say?", type: should, expect: [body_route]}
+- {prompt: "Show me the sprite measures read this body step holds: each listed measure's value with the picture and view it was taken from, or its UNMEASURED reason, and whether the read still stands current", type: should, expect: [body_route]}
+- {prompt: "Take this sprite-route subject's measures read and store it on the record: measure the approved body pictures where they stand, so the body step finishes on the read while the pictures and the measure list stand", type: should, expect: [body_read]}
+- {prompt: "Measure this subject's approved body pictures with the silhouette reader and record each measure the step lists, marking the ones no value could be taken for as UNMEASURED with the reason", type: should, expect: [body_read]}
 - {prompt: "Add a picture from a file on this machine to a subject's reference pool, copied into the pool folder and placed in a family slot", type: should, expect: [refs_add]}
 - {prompt: "File this harvested cell catalog — a CSV with a row per cell naming its subject, its picture file and its provenance — into the subjects' reference pools in bulk, and report which cells landed and which were refused", type: should, expect: [refs_ingest]}
 - {prompt: "Move one of the pool's pictures into a different slot — I will name it by its file name", type: should, expect: [refs_place]}
@@ -185,6 +194,10 @@ prompts:
 - {prompt: "Give this swinging weapon head a speed smear and ghost afterimages along its arc", type: should, expect: [img_smear]}
 - {prompt: "Grow this new structure out of the old one over a dozen frames: it swells in from the seam under a glow that peaks halfway and settles as it completes", type: should, expect: [img_grow]}
 - {prompt: "Reveal this chain link by link as it extends, a front sweeping out from where it joins, with a glow riding the front", type: should, expect: [img_grow]}
+- {prompt: "Fill in the in-between frames for this sprite layer travelling between my keyframes, its position and lean easing from key to key", type: should, expect: [img_tween]}
+- {prompt: "Tween this layer from one station to the next over twenty frames with a step-bob, landing on each keyed position", type: should, expect: [img_tween]}
+- {prompt: "Assemble these drawn layers — the background plate, the character's pose, the held prop and the spark burst — into an animation clip, each layer placed frame by frame", type: should, expect: [img_assemble]}
+- {prompt: "Composite my layer stack into a finished clip, the chain piece attached to the handle's tip anchor so it follows the handle every frame", type: should, expect: [img_assemble]}
 - {prompt: "Remove a flat coloured background from a picture, chroma key style", type: should, expect: [img_key]}
 - {prompt: "Repaint a flat background as one exact colour", type: should, expect: [img_plate]}
 - {prompt: "Build the tiles, masks and sheet of a Wang tile set for two materials", type: should, expect: [img_wang]}

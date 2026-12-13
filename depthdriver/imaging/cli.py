@@ -7,9 +7,11 @@ contrast, a visible seam), 2 a bad argument or unreadable picture, 3 the tool ne
 from __future__ import annotations
 
 import argparse
+import json
 from pathlib import Path
 
 from depthdriver.cli.runner import run_tool
+from depthdriver.clip import NeedsFFmpeg
 
 from . import NeedsOpenCV, NeedsTesseract
 from . import imgio
@@ -683,7 +685,10 @@ def t_pose_variant(a):
 def _record_pose_variant(a, plan, res):
     """Generation accounting (issue #1111): every attempt of the loop
     lands in the ledger against the gates that judged it, so the route's
-    true success rate exists. Returns (recorded, problem): a recording
+    true success rate exists — and against the subject the run names
+    (--subject, issue #1709), so the per-subject rate exists too; a run
+    that names no subject records none, and the report's subject window
+    honestly excludes it. Returns (recorded, problem): a recording
     failure never eats a finished generation — the count is 0 and the
     problem is named in the result instead."""
     from depthdriver.smoke import genacct
@@ -694,7 +699,8 @@ def _record_pose_variant(a, plan, res):
              "picked": att["attempt"] == res["chosen"]}
             for att in res["attempts"]]
     try:
-        genacct.record_spread(route, a.ask, rows)
+        genacct.record_spread(route, a.ask, rows,
+                              subject=getattr(a, "subject", None))
     except Exception as exc:  # the ledger refused; the generation stands
         return 0, f"the run's attempts could not be recorded: {exc}"
     return len(rows), None
@@ -705,6 +711,8 @@ def _setup_pose_variant(p):
                    help="the master key, then the variant to check (or only the master, with --ask)")
     _a(p, "--ask", help="generate the variant: the pose ask for the edit route (needs --game)")
     _a(p, "--game", help="the game store the edit route runs against (with --ask)")
+    _a(p, "--subject", help="the subject the variant belongs to (type/id), recorded in the "
+                            "generation accounting so its success rate can be measured")
     _a(p, "--workflow", help="catalog id of the edit workflow (default: the game's pick)")
     _a(p, "--seed", type=int, help="first attempt's seed; later attempts count up from it")
     _a(p, "--tries", type=int, default=3, help="attempts before the loop returns its closest (default 3)")
@@ -1114,6 +1122,124 @@ def t_grow(a):
         outs = [_save(f, d / f"{Path(a.structure).stem}-grow-{k:02d}.png") for k, f in enumerate(frames)]
         return {"frames": len(frames), **report, "outputs": outs}
     return {**report, "outputs": [_save(frames[0], _out(a, a.structure, "grow"))]}
+
+
+def _tween_keys(text):
+    """The --keys spec: `FRAME: prop=value, prop=value; FRAME: ...` becomes
+    the key mappings tween_frame takes (its own validation speaks for the rest)."""
+    keys = []
+    for chunk in text.split(";"):
+        chunk = chunk.strip()
+        if not chunk:
+            continue
+        head, sep, rest = chunk.partition(":")
+        if not sep:
+            raise ValueError(f"not a keyframe: {chunk!r} (write FRAME: prop=value, prop=value)")
+        try:
+            frame = int(head.strip())
+        except ValueError:
+            raise ValueError(f"a keyframe's frame must be a whole number (got {head.strip()!r})") from None
+        key = {"frame": frame}
+        for pair in rest.split(","):
+            name, sep, raw = pair.partition("=")
+            name = name.strip()
+            if not sep or not name:
+                raise ValueError(f"not a property setting: {pair.strip()!r} (write prop=value)")
+            if name in key:
+                raise ValueError(f"{name} is set twice in the keyframe at frame {frame}")
+            try:
+                key[name] = float(raw)
+            except ValueError:
+                raise ValueError(f"a property's value must be a number (got {raw.strip()!r})") from None
+        keys.append(key)
+    if not keys:
+        raise ValueError("no keyframes in the spec — write FRAME: prop=value; FRAME: prop=value")
+    return keys
+
+
+def _tween_easing(text):
+    """The --easing spec: one curve name for every property, or
+    `prop=name, prop=name` for one curve per property."""
+    from . import tween
+    text = text.strip()
+    if "=" not in text:
+        if text not in tween.EASINGS:
+            raise ValueError(f"easing must be one of {', '.join(tween.EASINGS)} (got {text!r})")
+        return text
+    curves = {}
+    for pair in text.split(","):
+        name, sep, curve = pair.partition("=")
+        if not sep:
+            raise ValueError(f"not an easing setting: {pair.strip()!r} (write prop=name)")
+        curves[name.strip()] = curve.strip()
+    return curves  # tween_frame names a bad property or curve, in its own words
+
+
+def t_tween(a):
+    from . import tween
+    layer = imgio.load(a.layer)
+    base = imgio.load(a.base) if a.base else None
+    keys = _tween_keys(a.keys)
+    kw = {"anchor": parse_point(a.anchor) if a.anchor else None,
+          "easing": _tween_easing(a.easing), "move": a.move, "bob": a.bob,
+          "base": base, "size": parse_size(a.size) if a.size else None}
+    if a.frame is not None:
+        out, report = tween.tween_frame(layer, keys, a.frame, **kw)
+        return {**report, "outputs": [_save(out, _out(a, a.layer, "tween"))]}
+    first, last = keys[0]["frame"], keys[-1]["frame"]
+    frames, report = [], None
+    for f in range(first, last + 1):
+        out, report = tween.tween_frame(layer, keys, f, **kw)
+        frames.append((f, out))
+    d = Path(a.out_dir) if a.out_dir else Path(OUT_DIR) / f"{Path(a.layer).stem}-tween"
+    outs = [_save(im, d / f"{Path(a.layer).stem}-tween-{f:02d}.png") for f, im in frames]
+    return {"frames": len(frames), "from": first, "to": last, **report, "outputs": outs}
+
+
+def _assemble_layers(spec_path, entries):
+    """The spec's layer entries with their pictures loaded: the paths
+    a spec names are read from the spec file's own folder."""
+    base = Path(spec_path).parent
+    layers = []
+    for entry in entries:
+        if not isinstance(entry, dict):
+            raise ValueError("every layer in the spec must be an object")
+        layer = dict(entry)
+        if "images" in layer:
+            layer["image"] = [imgio.load(base / p) for p in layer.pop("images")]
+        elif "image" in layer:
+            layer["image"] = imgio.load(base / layer["image"])
+        layers.append(layer)
+    return layers
+
+
+def t_assemble(a):
+    from . import assemble
+    try:
+        spec = json.loads(Path(a.spec).read_text(encoding="utf-8"))
+    except OSError as e:
+        raise ValueError(f"cannot read the assembly spec {a.spec}: {e}") from None
+    except json.JSONDecodeError as e:
+        raise ValueError(f"the assembly spec {a.spec} is not JSON: {e}") from None
+    if not isinstance(spec, dict) or not isinstance(spec.get("layers"), list):
+        raise ValueError("the assembly spec must be a JSON object with a layers list")
+    layers = _assemble_layers(a.spec, spec["layers"])
+    frames_n = a.frames if a.frames is not None else spec.get("frames")
+    if frames_n is None:
+        raise ValueError("give --frames, or a frames count in the spec")
+    size = parse_size(a.size) if a.size else (tuple(spec["size"]) if spec.get("size") else None)
+    fps = a.fps if a.fps is not None else int(spec.get("fps", 12))
+    frames, report = assemble.assemble_frames(layers, int(frames_n), size=size,
+                                              fit=a.fit, tolerance=a.tolerance)
+    stem = Path(a.spec).stem
+    d = Path(a.out_dir) if a.out_dir else Path(OUT_DIR) / f"{stem}-assemble"
+    outs = [_save(f, d / f"{stem}-assemble-{k:02d}.png") for k, f in enumerate(frames)]
+    result = {**report, "outputs": outs, "fail": not report["ok"]}
+    if not a.frames_only:
+        clip_path = Path(a.out) if a.out else Path(OUT_DIR) / f"{stem}-assemble.mp4"
+        result["clip"] = assemble.encode_clip(frames, clip_path, fps=fps)
+        result["outputs"] = outs + [str(clip_path)]
+    return result
 
 
 # ------------------------------------------------------------------ key, tiles
@@ -1726,6 +1852,31 @@ def _setup_grow(p):
     _a(p, "--out-dir", help="with --frames: the folder frames land in"); _out_flag(p)
 
 
+def _setup_tween(p):
+    _image(p, "layer")
+    _a(p, "--keys", required=True, metavar="SPEC", help="the keyframes: FRAME: prop=value, prop=value; FRAME: ... — properties x, y, scale, lean, each keyed at least twice (example: 0: x=0, y=0, scale=1; 24: x=200, y=0, lean=20, scale=2)")
+    _a(p, "--anchor", metavar="X,Y", help="the point of the layer the position keys place and scale and lean turn about, in layer pixels (default: the layer's centre)")
+    _a(p, "--easing", default="smooth", help="the curve every property travels: linear, smooth, in or out (default smooth, the production's curve); or one per property, as x=smooth, lean=in")
+    _a(p, "--move", choices=["lerp", "bob"], default="lerp", help="how the layer travels between keyed positions: lerp straight, or bob — arcing up between keyed positions and landing on each (default lerp)")
+    _a(p, "--bob", type=float, default=10.0, help="with --move bob: how high the arc rises, in pixels (default 10, the production's step-bob)")
+    _a(p, "--size", metavar="WxH", help="the frame's size (default: the base's size, when a base is given)")
+    _a(p, "--base", metavar="PNG", help="a frame to draw the tween over (its size becomes the frame's)")
+    _a(p, "--frame", type=int, help="write only this frame (default: every frame from the first key to the last)")
+    _a(p, "--out-dir", help="with a run of frames: the folder frames land in"); _out_flag(p)
+
+
+def _setup_assemble(p):
+    p.add_argument("spec", help="the assembly spec (JSON): size, frames, fps and the layer stack — each layer names its picture or pictures (paths read from the spec's own folder), its place (one point, or a table keyed by frame), the anchors it declares, and the attachment it makes")
+    _a(p, "--frames", type=int, help="how many frames to assemble (default: the spec's frames)")
+    _a(p, "--fps", type=int, help="the clip's frame rate (default: the spec's fps, or 12)")
+    _a(p, "--size", metavar="WxH", help="the canvas size (default: the spec's size, or the bottom layer's size)")
+    _a(p, "--fit", choices=["clip", "strict"], default="clip", help="clip: a layer may reach past the canvas and is cut at its edge; strict: a layer that does not fit the canvas refuses the assembly (default clip)")
+    _a(p, "--tolerance", type=float, default=1.0, help="how far apart an attachment's two anchors may sit, in pixels, before the report names it (default 1)")
+    _a(p, "--frames-only", action="store_true", help="write the frames only, no clip (the clip encode needs ffmpeg)")
+    _a(p, "--out-dir", help="the folder the frames land in")
+    _a(p, "--out", help=f"where to write the clip (default {OUT_DIR}/SPEC-assemble.mp4)")
+
+
 def _setup_key(p):
     _image(p); _a(p, "--colour", "--color", dest="colour", metavar="COLOR", help="the background colour to remove (default: found on the border)")
     _a(p, "--method", choices=["auto", "simple", "staged"], default="auto", help="staged needs OpenCV; auto uses it when installed")
@@ -1775,7 +1926,7 @@ tool("Cut and fit", "fit-like", "place a cut-out on a canvas exactly like a refe
 tool("Cut and fit", "despeckle", "keep only the main mass of a cut-out, or clear small specks", t_despeckle, _setup_despeckle)
 tool("Cut and fit", "flip", "mirror a picture", t_flip, _setup_flip)
 tool("Cut and fit", "rotate", "turn a picture by an angle in degrees, clockwise; right angles are exact", t_rotate, _setup_rotate)
-tool("Cut and fit", "scale", "resize with a named method (smooth, exact pixels, thin-line safe)", t_scale, _setup_scale)
+tool("Cut and fit", "scale", "resize a picture to a size or by a factor, with a named method (smooth, exact pixels, thin-line safe)", t_scale, _setup_scale)
 tool("Cut and fit", "alpha", "apply a soft, crisp or hard edge rule to transparency", t_alpha, _setup_alpha)
 tool("Colour", "palette", "dominant colours and how many colours are used. Not for repainting to a palette, use snap", t_palette, _setup_palette)
 tool("Colour", "snap", "repaint to a palette, or reduce to N colours. Not for listing colours, use palette; not for a frame sequence, use snap-seq", t_snap, _setup_snap)
@@ -1807,6 +1958,8 @@ tool("Stack and frames", "split", "cut a sheet into frames. Not for packing fram
 tool("Stack and frames", "align", "line frames up on a baseline or centre so a loop does not wobble. The anchor is read from each frame's alpha silhouette and the result carries the basis (anchor, silhouette pixels, residual per frame); a frame that cannot be measured — opaque, so its alpha holds no silhouette, or empty of silhouette — is named with its reason and left where it was, never reported as a measured zero, and when nothing can be measured the tool refuses instead of writing an aligned set", t_align, _setup_align)
 tool("Stack and frames", "smear", "a motion smear for a sprite travelling an elliptical path: a filled band trailing it, graduated in alpha and thickness toward the sprite, in the sprite's own dominant colour, plus ghost copies of the sprite at earlier phases. Not for blending two frames, use onion; not for measuring frame-to-frame change, use motion", t_smear, _setup_smear)
 tool("Stack and frames", "grow", "a growth moment for a sprite: a new structure swells in from its seam over a run of frames, or is revealed by a front sweeping out from the seam, under a glow in the structure's own dominant colour that peaks mid-growth and settles as the growth completes. Not for a trail behind a moving sprite, use smear; not for joining finished frames, use stack", t_grow, _setup_grow)
+tool("Stack and frames", "tween", "the in-between frames of one sprite layer travelling between keyframes: its position, size and lean each follow their own keys on their own named easing curve, turning about the layer's anchor, and a bob move arcs it up between keyed positions and lands it on each. Not for a growth moment, use grow; not for a trail behind a moving sprite, use smear; not for joining finished frames, use stack", t_tween, _setup_tween)
+tool("Stack and frames", "assemble", "assemble drawn layers into an animation and encode it to a clip: a stack of layers (background plate, character pose, held pieces, effects) composited frame by frame, each layer placed once or by a table of places keyed by frame, and a piece may attach to another layer's named anchor point — placed by the attachment, or measured against it when it states its own place, with every disagreement named. The stack is data, read from a spec file. Not for one layer's in-between frames, use tween; not for stacking layers into one still picture, use stack; not for joining finished clips, use dd clip join", t_assemble, _setup_assemble)
 tool("Key and tiles", "key", "remove a flat coloured background (chroma key, any colour)", t_key, _setup_key)
 tool("Key and tiles", "key-figure", "key a figure off a ground by the figure's own protected colours: colours the caller declares are figure even where they match the ground exactly (a black coat on a near-black ground; clothing within the ground's distance of a plum plate), the silhouette closed and the exterior flooded from the border, every dropped mass reported, and a completeness read (protected coverage, kept-mass composition, extent, landmarks) that fails a fragment in plain words. Not for a flat saturated plate the figure shares no colour with, use key", t_key_figure, _setup_key_figure)
 tool("Key and tiles", "paint-out", "paint set dressing out of a raw generated frame by colour class and grounding, under a keep list: masses the keep colours cover are never painted, and with the tabletop rule a prop resting on the removed piece is restored above its widest row instead of being swallowed with it. Every mass found is reported with what was done and why. Not for keying the figure itself, use key-figure", t_paint_out, _setup_paint_out)
@@ -1872,4 +2025,4 @@ def _main(args) -> int:
     if run is None:
         print(_epilog())
         return 0
-    return run_tool(args, run, missing={NeedsOpenCV: "needs_opencv", NeedsTesseract: "needs_tesseract"}, bad_kinds=("PIL",), render=_render)
+    return run_tool(args, run, missing={NeedsOpenCV: "needs_opencv", NeedsTesseract: "needs_tesseract", NeedsFFmpeg: "needs_ffmpeg"}, bad_kinds=("PIL",), render=_render)

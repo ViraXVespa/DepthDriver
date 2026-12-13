@@ -24,16 +24,22 @@ model, no GPU, the points published as data with their basis.
   table, not against a second derivation.
 * **Grip and contact are colour reads, and the caller names the
   colours** — in the marker gate's colour idiom (a class name, a
-  list of class names, or an HSV window). The torso's span is the
-  silhouette's width at the hip line. The **grip** is the centroid
-  of the hand colour's largest connected mass lying outside that
+  list of class names, or an HSV window). The colour masses are
+  read on the silhouette itself — the same figure the line anchors
+  and the span stand on, as the marker and colour gates read
+  theirs — so a background mass wearing the hand or prop colour
+  (a tan or silver plate behind the figure) is never measured as
+  a figure point. The torso's span is the silhouette's width at
+  the hip line. The **grip** is the centroid of the hand colour's
+  largest connected mass on the silhouette lying outside that
   span — a hand holding something out from the body, not the face
   (the face's skin sits inside the span) and not a wash: a mass
   under the floor is a speck, not a hand. The **contact** is the
-  centroid of the prop colour's largest mass outside the span on
-  the grip's side of the body — the far end of what the hand holds,
-  not the handle segments beside the hand and not the prop-coloured
-  shading inside the body's outline. With no grip to take a side
+  centroid of the prop colour's largest mass on the silhouette
+  outside the span on the grip's side of the body — the far end
+  of what the hand holds, not the handle segments beside the
+  hand and not the prop-coloured shading inside the body's
+  outline. With no grip to take a side
   from, the largest outside-span mass on either side is the read.
 * **Absent is a stated answer, never an invention** — an anchor the
   picture cannot support is reported as `{"absent": reason}` in
@@ -147,7 +153,6 @@ def sprite_anchors(im: Image.Image, *, skin=None, prop=None) -> dict:
     hip_xs = np.flatnonzero(mask[row["hip"]])
     span = (int(hip_xs.min()), int(hip_xs.max())) if len(hip_xs) else None
     h, s, v = _hsv(rgba)
-    opaque = np.asarray(rgba)[:, :, 3] > 0
 
     grip = None
     if skin is None:
@@ -157,7 +162,7 @@ def sprite_anchors(im: Image.Image, *, skin=None, prop=None) -> dict:
         anchors["grip"] = _absent("the silhouette has no width at its hip line "
                                   "to measure a hand against")
     else:
-        colour = _colour_mask(skin, h, s, v) & opaque
+        colour = _colour_mask(skin, h, s, v) & mask
         outside = np.zeros(colour.shape, dtype=bool)
         outside[:, :span[0]] = colour[:, :span[0]]
         outside[:, span[1] + 1:] = colour[:, span[1] + 1:]
@@ -182,7 +187,7 @@ def sprite_anchors(im: Image.Image, *, skin=None, prop=None) -> dict:
         anchors["contact"] = _absent("the silhouette has no width at its hip line "
                                      "to measure a prop against")
     else:
-        colour = _colour_mask(prop, h, s, v) & opaque
+        colour = _colour_mask(prop, h, s, v) & mask
         outside = np.zeros(colour.shape, dtype=bool)
         if grip is not None and grip["x"] > span[1]:
             outside[:, span[1] + 1:] = colour[:, span[1] + 1:]

@@ -1,11 +1,23 @@
 """Job registry for the studio. Jobs run in threads; the page polls events by sequence number.
 
-The registry is kept in memory and mirrored to one JSON file so a reload (or a server restart)
-still lists finished jobs. A job that was running when the server stopped comes back as `lost`.
+The registry is kept in memory and mirrored to one JSON file. The file is a live record,
+not a snapshot: while a job runs, its owning process republishes the file on a short tick
+— the job's stage, progress and events, plus a heartbeat stamp per job — so any other
+process that opens the same file (the studio server, an MCP server, a second studio) can
+follow the run as it happens, not only after it finishes. A job whose owner is alive
+(heartbeat fresh) reads as running in every process; a job left active by a process that
+stopped reads `lost` once its heartbeat goes stale. A reload (or a server restart) still
+lists finished jobs.
+
+Cancel is a request. In the owning process it is the job's own flag, which job bodies
+poll at stage boundaries. From another process it is a small file beside the registry
+(the same `cancel/<job id>.json` the store's request_cancel writes): the owner absorbs
+it on its tick and the body's next poll stops the run.
 """
 from __future__ import annotations
 
 import json
+import os
 import threading
 import time
 import uuid
@@ -19,6 +31,17 @@ ACTIVE = ("queued", "running")
 # treated as `lost`.
 STATUSES = ("queued", "running", "done", "failed", "error", "cancelled", "lost")
 KEEP = 60  # finished jobs kept in the file
+FLUSH_TICK = 0.5   # seconds between live republishes while a job runs
+HEARTBEAT_STALE = 15.0  # an active job whose heartbeat is older than this reads lost
+
+
+def _live(row: dict, now: float) -> bool:
+    """An active row is a live run only while its owner's heartbeat is fresh."""
+    try:
+        heartbeat = float(row.get("heartbeat") or 0)
+    except (TypeError, ValueError):
+        return False
+    return heartbeat > 0 and now - heartbeat <= HEARTBEAT_STALE
 
 
 class Cancelled(Exception):
@@ -41,6 +64,7 @@ class Job:
         self.error: str | None = None
         self.created = time.time()
         self.finished: float | None = None
+        self.heartbeat = 0.0  # the owning process's last live stamp for this job
         self.cancel_requested = False
         self.cancel_hook: Callable[[], None] | None = None
         self.step: str | None = None
@@ -86,6 +110,7 @@ class Job:
                 "simulated": self.simulated, "gpu": self.gpu, "step": self.step,
                 "ask_about": dict(self.ask_about), "answer": dict(self.answer) if self.answer else None,
                 "created": self.created, "finished": self.finished,
+                "heartbeat": self.heartbeat, "cancel_requested": self.cancel_requested,
                 "result": self.result, "error": self.error,
                 "events": [e for e in self.events if e["seq"] > since],
                 "last_seq": self.events[-1]["seq"] if self.events else 0,
@@ -96,44 +121,125 @@ class Job:
         v.pop("events")
         return v
 
+    def _absorb(self, row: dict, now: float) -> None:
+        """Take another process's published state for this job (a watcher
+        refreshing a run it does not own). The status follows the live rule:
+        active with a stale heartbeat reads lost here, and revives if the
+        owner's heartbeat does."""
+        with self._lock:
+            status = row.get("status", "lost")
+            if status not in STATUSES:
+                status = "lost"
+            if status in ACTIVE and not _live(row, now):
+                status = "lost"
+                self.error = self.error or "The studio server stopped while this job ran."
+            self.status = status
+            self.stage = row.get("stage", "")
+            self.step = row.get("step")
+            self.ask_about = dict(row.get("ask_about") or {})
+            self.answer = row.get("answer") or None
+            try:
+                self.pct = float(row.get("pct") or 0)
+            except (TypeError, ValueError):
+                self.pct = 0.0
+            self.result = row.get("result")
+            if status != "lost":
+                self.error = row.get("error")
+            self.finished = row.get("finished")
+            try:
+                self.heartbeat = float(row.get("heartbeat") or 0)
+            except (TypeError, ValueError):
+                self.heartbeat = 0.0
+            self.cancel_requested = self.cancel_requested or bool(row.get("cancel_requested"))
+            self.events = list(row.get("events") or [])
+
 
 class Registry:
     def __init__(self, path: Path) -> None:
         self.path = path
         self.jobs: dict[str, Job] = {}
+        self._owned: set[str] = set()  # job ids this process started and runs
         self._lock = threading.Lock()
+        self._stamp: tuple[int, int] | None = None  # the file as last read or written here
+        self._flusher: threading.Thread | None = None
         self._load()
 
-    def _load(self) -> None:
-        if not self.path.is_file():
-            return
+    # ---- the shared file ------------------------------------------------
+
+    def _file_stamp(self) -> tuple[int, int] | None:
+        try:
+            st = self.path.stat()
+        except OSError:
+            return None
+        return (st.st_mtime_ns, st.st_size)
+
+    def _read_rows(self) -> list[dict] | None:
         try:
             rows = json.loads(self.path.read_text(encoding="utf-8")).get("jobs") or []
         except (OSError, ValueError):
-            return
+            return None
+        return [r for r in rows if isinstance(r, dict)]
+
+    def _job_from_row(self, row: dict, now: float) -> Job:
+        job = Job(row.get("cmd", "?"), row.get("subject"), row.get("args") or {},
+                  gpu=bool(row.get("gpu")), simulated=bool(row.get("simulated")))
+        job.id = row.get("id", job.id)
+        job.created = float(row.get("created") or 0)
+        job._absorb(row, now)
+        return job
+
+    def _merge(self, rows: list[dict]) -> None:
+        """Fold the file's rows into memory. Caller holds the lock. Jobs this
+        process owns keep their live objects — only a cancel request is taken
+        from the file for them; every other row refreshes the watcher's copy."""
+        now = time.time()
         for row in rows:
-            job = Job(row.get("cmd", "?"), row.get("subject"), row.get("args") or {},
-                      gpu=bool(row.get("gpu")), simulated=bool(row.get("simulated")))
-            job.id = row.get("id", job.id)
-            job.status = row.get("status", "lost")
-            if job.status not in STATUSES:
-                job.status = "lost"
-            if job.status in ACTIVE:
-                job.status = "lost"
-                job.error = "The studio server stopped while this job ran."
-            job.stage = row.get("stage", "")
-            job.step = row.get("step")
-            job.ask_about = dict(row.get("ask_about") or {})
-            job.answer = row.get("answer") or None
-            job.pct = float(row.get("pct") or 0)
-            job.result = row.get("result")
-            job.error = job.error or row.get("error")
-            job.created = float(row.get("created") or 0)
-            job.finished = row.get("finished")
-            job.events = list(row.get("events") or [])
-            self.jobs[job.id] = job
+            jid = row.get("id")
+            if not jid:
+                continue
+            if jid in self._owned:
+                job = self.jobs.get(jid)
+                if job is not None and row.get("cancel_requested"):
+                    job.cancel_requested = True
+                continue
+            job = self.jobs.get(jid)
+            if job is None:
+                self.jobs[jid] = self._job_from_row(row, now)
+            else:
+                job._absorb(row, now)
+
+    def _load(self) -> None:
+        rows = self._read_rows()
+        if rows is None:
+            return
+        with self._lock:
+            self._merge(rows)
+            self._stamp = self._file_stamp()
+
+    def refresh(self) -> None:
+        """Re-read the file if another process republished it, so reads here
+        follow runs this process did not start."""
+        stamp = self._file_stamp()
+        if stamp is None or stamp == self._stamp:
+            return
+        rows = self._read_rows()
+        if rows is None:
+            return
+        with self._lock:
+            if stamp == self._stamp:
+                return  # our own save landed between the stat and the lock
+            self._merge(rows)
+            self._stamp = stamp
 
     def save(self) -> None:
+        # Absorb before writing, so a save never clobbers the shared record
+        # with a stale copy — above all a cancel request for a job we own.
+        stamp = self._file_stamp()
+        if stamp is not None and stamp != self._stamp:
+            rows = self._read_rows()
+            if rows is not None:
+                with self._lock:
+                    self._merge(rows)
         # The whole write runs under the lock: two jobs finishing at once used to
         # write the same jobs.tmp, and the second replace found the file already
         # moved (FileNotFoundError in CI). The file stays small, so this is cheap.
@@ -147,11 +253,55 @@ class Registry:
                 v["events"] = v["events"][-200:]
                 rows.append(v)
             self.path.parent.mkdir(parents=True, exist_ok=True)
-            tmp = self.path.with_suffix(".tmp")
+            # The temp name carries the pid: two processes saving at once must
+            # not write through the same temp file either.
+            tmp = self.path.with_name(f"{self.path.name}.{os.getpid()}.tmp")
             tmp.write_text(json.dumps({"schema": "dd.studio.jobs/1", "jobs": rows}, indent=1) + "\n", encoding="utf-8")
             tmp.replace(self.path)
+            self._stamp = self._file_stamp()
+
+    # ---- cancel relay -----------------------------------------------------
+
+    def _cancel_path(self, job_id: str) -> Path:
+        return self.path.parent / "cancel" / f"{job_id}.json"
+
+    def _absorb_cancel_file(self, job: Job) -> None:
+        """A cancel asked from another process lands as a file beside the
+        registry (the store's request_cancel writes the same file); the owner
+        takes it up here and the job body's next cancel poll stops the run."""
+        path = self._cancel_path(job.id)
+        if path.is_file():
+            job.cancel_requested = True
+            try:
+                path.unlink()
+            except OSError:
+                pass
+
+    def owns(self, job_id: str) -> bool:
+        return job_id in self._owned
+
+    def request_cancel(self, job_id: str) -> Job | None:
+        """Ask for a job to stop, from whichever process is asked. A job this
+        process owns takes the flag directly; a job owned elsewhere gets the
+        request file its owner absorbs on its tick."""
+        self.refresh()
+        job = self.jobs.get(job_id)
+        if job is None or job.status not in ACTIVE:
+            return job
+        job.cancel_requested = True
+        if job_id not in self._owned:
+            path = self._cancel_path(job_id)
+            try:
+                path.parent.mkdir(parents=True, exist_ok=True)
+                path.write_text(json.dumps({"job": job_id, "at": time.time()}) + "\n", encoding="utf-8")
+            except OSError:
+                pass
+        return job
+
+    # ---- reads --------------------------------------------------------------
 
     def busy_gpu(self) -> Job | None:
+        self.refresh()
         with self._lock:
             for j in self.jobs.values():
                 if j.gpu and j.status in ACTIVE:
@@ -159,15 +309,47 @@ class Registry:
         return None
 
     def get(self, job_id: str) -> Job | None:
+        self.refresh()
         return self.jobs.get(job_id)
 
     def rows(self) -> list[dict]:
+        self.refresh()
         return [j.row() for j in sorted(self.jobs.values(), key=lambda j: -j.created)]
+
+    # ---- running --------------------------------------------------------------
+
+    def _ensure_flusher(self) -> None:
+        with self._lock:
+            if self._flusher is not None:
+                return
+            thread = threading.Thread(target=self._flush_loop, name="studio-jobs-flush", daemon=True)
+            self._flusher = thread
+        thread.start()
+
+    def _flush_loop(self) -> None:
+        """Republish while any job of ours runs: progress and heartbeats out,
+        cancel files in. Stops on its own once nothing of ours is active."""
+        while True:
+            time.sleep(FLUSH_TICK)
+            with self._lock:
+                active = [j for j in self.jobs.values()
+                          if j.id in self._owned and j.status in ACTIVE]
+                if not active:
+                    self._flusher = None
+                    return
+                now = time.time()
+                for j in active:
+                    j.heartbeat = now
+                    self._absorb_cancel_file(j)
+            self.save()
 
     def start(self, job: Job, body: Callable[[Job], dict]) -> Job:
         with self._lock:
             self.jobs[job.id] = job
+            self._owned.add(job.id)
+        job.heartbeat = time.time()
         self.save()
+        self._ensure_flusher()
 
         def run() -> None:
             job.status = "running"
@@ -200,6 +382,10 @@ class Registry:
                 job.emit("log", f"error: {job.error}")
             finally:
                 job.finished = time.time()
+                try:
+                    self._cancel_path(job.id).unlink(missing_ok=True)
+                except OSError:
+                    pass
                 self.save()
 
         threading.Thread(target=run, name=f"studio-job-{job.id}", daemon=True).start()
