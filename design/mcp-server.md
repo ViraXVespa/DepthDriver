@@ -415,7 +415,7 @@ files are never returned whole.
 |---|---|---|
 | `build` | — | `{counts: {working, broken, unmarked, missing, unwired}, sections: [{id, title, about, rows}]}` — the Build list as counts and per-section sizes. The rows themselves come from `build_section`. |
 | `build_section` | `section`, `limit?`, `offset?` | `{section, title, rows: [...], total, limit, offset}`. One section of the Build list (`broken`, `unmarked`, `missing`, `unwired`, `seams`, `decide`, `spec`, `notes`), each row as the generator builds it. |
-| `roadmap` | `milestone?`, `area?`, `status?`, `limit?`, `offset?` | `{items: [{id, title, status, milestone, area, priority, needs}], total, limit, offset, counts: {by_milestone, by_status}}`. Deliberately leaves out each item's `want` text: that is what `roadmap_item` is for. |
+| `roadmap` | `milestone?`, `group?`, `status?`, `limit?`, `offset?` | `{items: [{id, title, status, milestone, group, needs}], total, limit, offset, counts: {by_milestone, by_status}}`. Deliberately leaves out each item's `want` text: that is what `roadmap_item` is for. |
 | `roadmap_item` | `id` | the whole roadmap item, all fields, as written in `design/roadmap.yaml`. |
 
 **Check tool.** `check` (no arguments) returns the same result `dd check` prints, as structured
