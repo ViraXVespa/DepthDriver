@@ -51,6 +51,8 @@ def finish_message(row: dict) -> str:
         "empty": "Fill something in first.",
         "no_approved": "Approve at least one picture first.",
         "no_mesh": "Approve the 3D model first.",
+        "no_measures_read": "Take the sprite measures read first (dd data body-read).",
+        "stale_measures_read": "The sprite measures read is stale — take it again (dd data body-read).",
         "no_clips": f"Approve an animation for: {lack}.",
         "no_panels": f"Approve a picture for: {lack}.",
         "no_slot_place": f"Fill in the slot placement (slot x and slot y) for: {lack}.",

@@ -314,6 +314,18 @@ EXEMPTIONS: dict[tuple[str, str], str] = {
                                "operator/agent act with no studio page",
     ("export_dataset", "studio"): "dataset building is a training-pipeline "
                                   "act; no studio page calls it",
+    # The body-route pair (issue #1218): the studio's body step carries
+    # the route as one of its own form fields and names a missing or
+    # stale read on its finish line; it takes no read itself.
+    ("body_route", "studio"): "the studio shows the route on the body "
+                            "step's own form, and the read rides the "
+                            "subject record the step page loads; "
+                            + _STUDIO_NONE,
+    ("body_read", "studio"): "taking the read is a measurement over the "
+                           "subject's approved picture files — a batch "
+                           "image analysis, not a record write; the "
+                           "studio names the missing or stale read on "
+                           "the step's finish line instead",
     **{(verb, "studio"): _STUDIO_REFS for verb in (
         "refs", "refs_add", "refs_place", "refs_remove", "refs_seed",
         "refs_signature_add", "refs_signature_remove", "refs_families",
