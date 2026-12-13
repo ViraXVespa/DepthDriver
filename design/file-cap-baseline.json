@@ -370,7 +370,7 @@
   },
   {
     "path": "depthdriver/smoke/runner.py",
-    "bytes": 67782
+    "bytes": 68310
   },
   {
     "path": "depthdriver/smoke/verdicts.py",
@@ -382,7 +382,7 @@
   },
   {
     "path": "depthdriver/smoke/why.py",
-    "bytes": 13027
+    "bytes": 14460
   },
   {
     "path": "depthdriver/studio/api.py",
