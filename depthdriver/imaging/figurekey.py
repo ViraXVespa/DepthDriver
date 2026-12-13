@@ -992,9 +992,10 @@ def paint_out(im: Image.Image, remove, keep=(), ground=None, *, min_w: int = 0,
       (#46). With the rule on, the component's widest rows are
       found (a run at least `surface_min` px, default half the
       component's width); the highest is the tabletop, and the
-      component's pixels above surface+2 are restored from the
-      original — the prop survives, the 2 contact rows stay
-      painted (the production remedy's exact shape).
+      component's pixels above the tabletop row are restored from
+      the original — the prop survives, and the tabletop row and
+      the row below it, the 2 contact rows, stay painted (the
+      production remedy's exact shape).
 
     Returns the painted picture and the per-component report:
     every mass found, its box and size, and what was done with it
@@ -1042,13 +1043,20 @@ def paint_out(im: Image.Image, remove, keep=(), ground=None, *, min_w: int = 0,
                     wide = np.nonzero(widths >= need)[0]
                     if len(wide):
                         surface = int(wide.min())
-                        restore = comp & (np.arange(h_frame)[:, None] < surface + 2)
+                        # Strictly above the surface row: the
+                        # surface row and the one below it are the
+                        # 2 contact rows and stay painted (issue
+                        # #1708 — `< surface + 2` restored exactly
+                        # those rows, and a 2-row strip of removed
+                        # dressing survived every tabletop
+                        # paint-out under the prop).
+                        restore = comp & (np.arange(h_frame)[:, None] < surface)
                         out[restore] = rgb[restore]
                         row["restored_px"] = int(restore.sum())
                         restored_px += int(restore.sum())
                         row["surface_row"] = surface
                         row["reason"] += (f"; the tabletop rule restored {int(restore.sum())} px "
-                                          f"above row {surface + 2} (a prop resting on it)")
+                                          f"above row {surface} (a prop resting on it)")
         rows.append(row)
     stats = {"method": "paint-out", "ground": hex_of(ground),
              "painted_px": painted_px, "restored_px": restored_px,

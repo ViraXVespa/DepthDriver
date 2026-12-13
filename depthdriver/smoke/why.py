@@ -29,7 +29,7 @@ from . import ledger as ledger_mod
 # it loads, then what is derived from those.
 PART_ORDER = ("decl", "scenario", "file", "row", "run", "workflows", "models", "inputs",
               "input_files", "fixtures", "action", "recipe_file", "type_file", "expect",
-              "dataset", "judge")
+              "dataset", "driver", "judge")
 
 _JUDGE_PATHS = ["depthdriver/smoke/verdicts.py", "depthdriver/smoke/judgeid.py",
                 "depthdriver/smoke/review.py", "depthdriver/smoke/media.py",  # release-check: allow
@@ -37,6 +37,10 @@ _JUDGE_PATHS = ["depthdriver/smoke/verdicts.py", "depthdriver/smoke/judgeid.py",
                 "depthdriver/drivers/review.py", "depthdriver/mesh/glb.py",
                 "depthdriver/imaging/animqa.py", "depthdriver/imaging/guidecheck.py",
                 "depthdriver/imaging/tile.py", "depthdriver/imaging/color.py"]
+
+_DRIVER_PATHS = ["depthdriver/smoke/driverid.py", "depthdriver/drivers/run.py",
+                 "depthdriver/comfy/workflows.py", "depthdriver/comfy/client.py",
+                 "depthdriver/drivers/review.py"]
 
 _DECL_PATHS = ["depthdriver/catalog/smoke.yaml"]
 _CATALOG_PATHS = ["workflows/catalog.yaml"]
@@ -103,6 +107,14 @@ def _part_info(case, key: str) -> tuple[str, list[str]]:
         return ("the dataset exporter the case runs (depthdriver/data/dataset.py), "
                 "so an edit there re-proves the export",
                 ["depthdriver/data/dataset.py"])
+    if key == "driver":
+        return ("the driver the run travels — the code that turns the saved "
+                "workflow into the graph ComfyUI receives: drivers.run's plan "
+                "and run for the case's driver kind, and the run-path files "
+                "(drivers/run.py, comfy/workflows.py, comfy/client.py) hashed "
+                "whole; a run-path change re-proves the case, because the "
+                "standing pass was proved under the code as it stood then "
+                "(issue #1754)", list(_DRIVER_PATHS))
     if key == "judge":
         return ("the judge that read the result — the verdict and measure code "
                 "behind the case's verdict, and, for cases the VL review reads, "
@@ -227,6 +239,18 @@ def explain(name: str, doc: dict | None = None, all_cases: list | None = None,
         return (f"{head}\nNever run — there is no recorded run to compare against, "
                 f"so nothing can be said about what changed.", True)
     ran = f"last run {(entry.get('at') or '?')[:10]}, {entry.get('verdict', '?')}"
+    # The server build the run ran against, when the entry records
+    # one (issue #1754): a pass is a fact about a named ComfyUI and
+    # its node packs, so the read names them beside the run. Entries
+    # recorded before the field existed — and runs whose server
+    # stated nothing — carry no build to name, and the line stands
+    # as it always has.
+    server = entry.get("server")
+    if isinstance(server, dict) and server.get("comfyui"):
+        ran += f", on ComfyUI {server['comfyui']}"
+        packs = server.get("packs")
+        if isinstance(packs, list) and packs:
+            ran += f" with node packs {', '.join(str(p) for p in packs)}"
     if entry.get("fingerprint") == case.fingerprint:
         return (f"{head}\nUp to date — {ran}, and it tested exactly what the case "
                 f"tests now; nothing the case is made of has changed since.", True)

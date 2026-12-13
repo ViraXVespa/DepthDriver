@@ -347,6 +347,38 @@ class Client:
         name = devices[0].get("name")
         return name if isinstance(name, str) and name else None
 
+    def server_version(self) -> str | None:
+        """The ComfyUI version the server runs, from /system_stats'
+        system block (e.g. '0.48.0'), or None when the server does
+        not answer with one. A run record names the server build it
+        ran against (the smoke ledger, issue #1754); a version the
+        server never stated is recorded as unknown, never guessed."""
+        try:
+            stats = self._request("/system_stats", timeout=8)
+        except ComfyError:
+            return None
+        system = stats.get("system")
+        if not isinstance(system, dict):
+            return None
+        version = system.get("comfyui_version")
+        return version if isinstance(version, str) and version else None
+
+    def node_packs(self) -> list[str] | None:
+        """The node packs the server has loaded, named by the module
+        each node class came from (/object_info's python_module:
+        'nodes' and 'comfy_extras.*' are ComfyUI itself,
+        'custom_nodes.<pack>' the installed packs), sorted — or None
+        when the server does not answer. The server states no pack
+        revisions, so a record names the packs a run travelled with,
+        never a revision it was not told (issue #1754)."""
+        try:
+            info = self.object_info()
+        except ComfyError:
+            return None
+        packs = {str(row.get("python_module")) for row in info.values()
+                 if isinstance(row, dict) and row.get("python_module")}
+        return sorted(packs) or None
+
     def queue_depth(self) -> int | None:
         """How many prompts are running or waiting, or None when the server
         does not answer. A caller that must not disturb a busy server (the
