@@ -79,7 +79,7 @@ prompt = "One gatherable node standing in the world, centered, plain background.
 
 [style.types.building]
 mode = "extend"
-prompt = "One building, front view, plain background."
+prompt = "One building, plain background."
 
 [style.types.area]
 mode = "extend"

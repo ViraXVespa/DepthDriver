@@ -994,7 +994,9 @@ class DerivationTests(unittest.TestCase):
             self.assertIn(named, case.run["data"]["look"], case.id)
         biome = self.by_id["action:generate@biome/art"]
         self.assertEqual(biome.judge, "picture")
-        self.assertEqual(biome.run["data"]["tiles"], ["floor"])
+        self.assertEqual(biome.run["data"]["tiles"],
+                         [{"piece": "floor", "name": "cracked earth",
+                           "seamless": True}])
         body_data = self.by_id["action:body"].run["data"]
         multi = self.by_id["action:body@character/model"]
         self.assertEqual(multi.judge, "mesh")
@@ -1297,8 +1299,8 @@ class DerivationTests(unittest.TestCase):
             # recipe ask plus the material's name as the adjust words.
             tile = run_driver.plan(game, "tile", type_id="area", step="art",
                                    seed=cases_mod.SEED,
-                                   adjust="The material is smoke grass.")
-            ask = area["prompt"] + " The material is smoke grass."
+                                   adjust="The material is short green grass.")
+            ask = area["prompt"] + " The material is short green grass."
             self.assertEqual(tile.composed["prompt"], ask)
             self.assertEqual(tile.sent.get("prompt"), ask)
             self.assertEqual(tile.composed["negative"], area["negative"])
@@ -1311,10 +1313,10 @@ class DerivationTests(unittest.TestCase):
                                    images=[made["card"], made["card"]],
                                    mask=made["mask"],
                                    adjust="Where the mask is white the material is "
-                                          "smoke stone; everywhere else it is "
-                                          "smoke grass.")
+                                          "grey flagstone; everywhere else it is "
+                                          "short green grass.")
             ask = (area["prompt"] + " Where the mask is white the material is "
-                   "smoke stone; everywhere else it is smoke grass.")
+                   "grey flagstone; everywhere else it is short green grass.")
             self.assertEqual(wang.composed["prompt"], ask)
             self.assertEqual(wang.sent.get("prompt"), ask)
             self.assertEqual(wang.composed["negative"], area["negative"])
@@ -1371,15 +1373,15 @@ class DerivationTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as td:
             game = runner_mod.scratch_game(Path(td))
             asks = {}
-            for material in ("smoke grass", "smoke stone"):
+            for material in ("short green grass", "grey flagstone"):
                 plan = run_driver.plan(game, "tile", type_id="area", step="art",
                                        seed=cases_mod.SEED,
                                        adjust=f"The material is {material}.")
                 asks[material] = plan.composed["prompt"]
-            grass, stone = asks["smoke grass"], asks["smoke stone"]
+            grass, stone = asks["short green grass"], asks["grey flagstone"]
             # The pair differs only in the material named.
-            self.assertEqual(grass.replace("smoke grass", "<material>"),
-                             stone.replace("smoke stone", "<material>"))
+            self.assertEqual(grass.replace("short green grass", "<material>"),
+                             stone.replace("grey flagstone", "<material>"))
             for ask in (grass, stone):
                 # The detail demand that makes a texture at all (#683).
                 self.assertIn("fine surface detail", ask)
@@ -4862,6 +4864,8 @@ class TerritoryCaseTests(unittest.TestCase):
     PRE_1754_TERRITORY_ACTION_FINGERPRINTS = _PRE_PINS["PRE_1754_TERRITORY_ACTION_FINGERPRINTS"]
     PRE_1764_WORKFLOW_FINGERPRINTS = _PRE_PINS["PRE_1764_WORKFLOW_FINGERPRINTS"]
     PRE_1765_WORKFLOW_FINGERPRINTS = _PRE_PINS["PRE_1765_WORKFLOW_FINGERPRINTS"]
+    PRE_1766_ACTION_FINGERPRINTS = _PRE_PINS["PRE_1766_ACTION_FINGERPRINTS"]
+    PRE_1766_TERRITORY_FINGERPRINTS = _PRE_PINS["PRE_1766_TERRITORY_FINGERPRINTS"]
     PRE_1886_ACTION_FINGERPRINTS = _PRE_PINS["PRE_1886_ACTION_FINGERPRINTS"]
 
     # The fingerprint action:variant carried until the card judge
@@ -8562,7 +8566,7 @@ class RunnerFakeTests(TempDirCase):
         self.assertTrue(req["prompt"])
         self.assertIn(req["prompt"], json.dumps(self.fake.queued))
         self.assertEqual(req["workflow"], "tile-seamless")
-        self.assertIn("smoke grass", req["prompt"])
+        self.assertIn("short green grass", req["prompt"])
 
     def test_generate_action_records_the_composed_prompt(self):
         """The generate handler composes the prompt from the recipe, the
@@ -8575,9 +8579,37 @@ class RunnerFakeTests(TempDirCase):
         self.assertEqual(req["action"], "generate")
         self.assertIn(req["prompt"], json.dumps(self.fake.queued))
         # The case declaration names the canonical object in the subject's
-        # Look, and that — not the step fill's "Look sample" — is composed in.
+        # Look, and that — not the step fill's stand-in — is composed in.
         self.assertIn("red glass potion bottle", req["prompt"])
-        self.assertNotIn("Look sample", req["prompt"])
+        self.assertNotIn("nothing unusual about it", req["prompt"])
+
+    def test_no_action_case_sends_placeholder_or_case_words(self):
+        """Issue #1766's scan, kept as a test: run every action case
+        against the fake and read the prompts off the queued graphs —
+        the words a live run would actually send. None may carry the
+        step fill's placeholder ("Body shape sample" rode in the body
+        cases' still asks; "Light sample" / "Music sample" in the
+        biome overview's; a tiles row's filled name spoke as "The
+        material is Name sample."), and none may carry case-id words
+        ("smoke grass" was a material's name in two cases' asks). The
+        body cases' pinned shape is the positive control: it must be
+        there, spoken in the still asks the builds stand on."""
+        ids = [cid for cid in self.cases if cid.startswith("action:")]
+        self._run(*ids)
+        prompts = []
+        for graph in self.fake.queued:
+            for node in graph.values():
+                if not isinstance(node, dict):
+                    continue
+                for key, value in (node.get("inputs") or {}).items():
+                    if key in ("prompt", "text") and isinstance(value, str):
+                        prompts.append(value)
+        self.assertTrue(prompts)
+        for prompt in prompts:
+            self.assertNotIn(" sample", prompt)
+            self.assertNotIn("smoke", prompt.lower())
+        self.assertTrue(any("A standing figure of ordinary build" in p
+                            for p in prompts), prompts[:2])
 
     def test_wang_action_records_its_setup_requests(self):
         """A case with setup jobs records those requests too: the body's
@@ -8592,8 +8624,8 @@ class RunnerFakeTests(TempDirCase):
         self.assertTrue(all(s["prompt"] for s in req["setups"]))
         # The two setup tiles are made from different asks: each names its
         # own material, so grass and stone cannot come out the same tile.
-        self.assertIn("smoke grass", req["setups"][0]["prompt"])
-        self.assertIn("smoke stone", req["setups"][1]["prompt"])
+        self.assertIn("short green grass", req["setups"][0]["prompt"])
+        self.assertIn("grey flagstone", req["setups"][1]["prompt"])
 
     def test_sound_action_case_runs_unjudged(self):
         """The sound action's own case: the handler runs the audio workflow
