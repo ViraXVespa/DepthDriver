@@ -19,13 +19,15 @@ SKIN = (200, 160, 120)      # the "tan" colour class
 COAT = (90, 40, 110)
 DARK = (50, 50, 60)
 STEEL = (150, 160, 170)     # the "silver" colour class
+TAN_PLATE = (176, 138, 96)      # a plate inside the "tan" window
+SILVER_PLATE = (168, 168, 168)  # a plate inside the "silver" window
 
 
-def _figure(*, hand=True, prop=True, size=400):
+def _figure(*, hand=True, prop=True, size=400, bg=BG):
     """A standing figure: skin head, coat torso, dark legs, and —
     unless told otherwise — a skin hand out to the right of the body
     holding a steel prop whose head block sits beyond it."""
-    im = Image.new("RGB", (size, size), BG)
+    im = Image.new("RGB", (size, size), bg)
     d = ImageDraw.Draw(im)
     d.rectangle([175, 60, 225, 120], fill=SKIN)          # head
     d.rectangle([150, 120, 250, 300], fill=COAT)         # torso
@@ -87,6 +89,43 @@ class GripAndContact(unittest.TestCase):
         read = anchors.sprite_anchors(_figure())
         self.assertIn("no hand colour was named", read["anchors"]["grip"]["absent"])
         self.assertIn("no prop colour was named", read["anchors"]["contact"]["absent"])
+
+
+class PlateBackgrounds(unittest.TestCase):
+    """A plate wearing the hand or prop colour (issue #1705): the
+    plate is the silhouette's background, so its mass is background
+    however much of it there is — the colour reads stand on the
+    silhouette, and a background mass never publishes as a figure
+    point. These are the fixtures the original set could not catch
+    the failure with: its background matched neither colour."""
+
+    def test_grip_is_the_figure_hand_not_the_tan_plate(self):
+        read = anchors.sprite_anchors(_figure(bg=TAN_PLATE), skin="tan",
+                                      prop="silver")
+        grip = read["anchors"]["grip"]
+        self.assertNotIn("absent", grip)
+        self.assertTrue(260 <= grip["x"] <= 290, grip)
+        self.assertTrue(180 <= grip["y"] <= 215, grip)
+
+    def test_a_tan_plate_alone_is_not_a_grip(self):
+        # No hand planted: before the fix the plate itself published
+        # as the grip (a 60,000 px "hand" at the plate's centroid).
+        read = anchors.sprite_anchors(_figure(bg=TAN_PLATE, hand=False),
+                                      skin="tan", prop="silver")
+        self.assertIn("absent", read["anchors"]["grip"])
+
+    def test_contact_is_the_figure_prop_not_the_silver_plate(self):
+        read = anchors.sprite_anchors(_figure(bg=SILVER_PLATE), skin="tan",
+                                      prop="silver")
+        contact = read["anchors"]["contact"]
+        self.assertNotIn("absent", contact)
+        self.assertTrue(320 <= contact["x"] <= 360, contact)
+        self.assertTrue(175 <= contact["y"] <= 225, contact)
+
+    def test_a_silver_plate_alone_is_not_a_contact(self):
+        read = anchors.sprite_anchors(_figure(bg=SILVER_PLATE, prop=False),
+                                      skin="tan", prop="silver")
+        self.assertIn("absent", read["anchors"]["contact"])
 
 
 class Report(unittest.TestCase):
