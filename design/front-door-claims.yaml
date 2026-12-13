@@ -133,12 +133,12 @@ claims:
     proof: "docs/ROADMAP-0.2.0.md (the frozen record, 2026-12-08)"
   - id: readme-smoke-suite
     surface: README.md
-    quote: "live smoke suite exercises every workflow, every action and every layout brick"
+    quote: "80 of its cases run against a real ComfyUI, 41 run on the CPU alone, and 1 is declared skipped — exercises the workflows, the studio actions and every layout brick"
     status: proved
     canon: "DD situation 3 — the smoke-review programme is the marks discipline running"
     proof: "depthdriver.smoke.cases.derive_cases(); docs/SMOKE.md"
     figure:
-      pattern: "(\\d+)-case live smoke suite"
+      pattern: "(\\d+)-case smoke suite"
       derive: smoke-cases
   - id: readme-generation-not-demonstrated
     surface: README.md
@@ -182,12 +182,12 @@ claims:
   # ---- README.md: Proved, not promised ----
   - id: proved-smoke
     surface: README.md
-    quote: "live smoke cases"
+    quote: "Of the 122, 80 run real workflows and real studio actions against a real ComfyUI, 41 run on the CPU alone"
     status: proved
     canon: "DD situation 3 — the smoke suite exercises the machinery end to end"
     proof: "depthdriver.smoke.cases.derive_cases(); docs/SMOKE.md"
     figure:
-      pattern: "(\\d+) live smoke cases"
+      pattern: "(\\d+) smoke cases"
       derive: smoke-cases
   - id: proved-smoke-breakdown
     surface: README.md
