@@ -2,14 +2,14 @@
 
 Status: record
 
-One row per system, naming its live files. This is the checked inventory
+One row per system, naming its live files. The checked inventory
 of DepthDriver's own code: `gameright doc code-map check` diffs this table
 against the live code files (`.py` and `.gd`) under the code roots
 declared in design/routes.yaml (`depthdriver` and `tools`) — a file no
 row covers is UNMAPPED, a listed file that does not exist is MISSING, a
 file in two rows is a DUPLICATE.
 
-Upkeep is one command per change, never a hand edit of this table's rows:
+Upkeep is one command per change, never a hand edit of the rows:
 `gameright doc code-map patch --system <System> --add <path>` (or
 `--remove`, `--rename old=new`). A new system gets a new row by hand;
 everything else goes through patch.
@@ -24,7 +24,7 @@ Two recorded calls (issue #590):
 - **Overlap with the hand-kept inventories.** docs/ARCHITECTURE.md and
   the system accounts in docs/FEATURES.md and docs/CLI.md keep their
   prose — how the systems fit, why they are shaped as they are. Where
-  they enumerate systems and files, this map is now the checked source:
+  they enumerate systems and files, this map is the checked source:
   if a file list there and a row here disagree, the row is right and the
   prose gets fixed.
 
