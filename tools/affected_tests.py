@@ -211,6 +211,11 @@ GUARD_INPUTS: dict[str, tuple[str, ...]] = {
                           "depthdriver/studio/backend.py",
                           "tools/verb_registration.py",
                           "tests/fixtures/minigame/"),
+    # The Python-floor scan (tools/floor_check.py, issue #1687): its
+    # subject is every .py file in the tree (each is parsed against
+    # the floor's grammar and the gated-call table), and the floor it
+    # judges against is declared in pyproject.toml.
+    "floor": ("*.py", "pyproject.toml", "tools/floor_check.py"),
     # A fresh dd init, checked and build-listed: the templates and the
     # code that stamps, checks and lists a new game.
     "fresh_init": ("depthdriver/", "schemas/", "workflows/catalog.yaml", "dd.py"),
