@@ -173,15 +173,37 @@ class ReleaseCheck(unittest.TestCase):
         # Syntax after the marker (a JSON note field) is not a reason.
         self.assertEqual(rc.allow_reason('{"note": "release-check: allow"},'), "")
 
+    def test_name_allowlist_parsing(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "allow.txt"
+            path.write_text(
+                "# a comment\n"
+                "\n"
+                "docs/a.md | #a87acd53 | the reason it stands\n"
+                "docs/b.md | #4016c3db | another reason\n", encoding="utf-8")
+            entries, problems = rc.load_name_allowlist(path)
+            self.assertEqual(problems, [])
+            self.assertEqual(entries, {("docs/a.md", "a87acd53"): "the reason it stands",
+                                       ("docs/b.md", "4016c3db"): "another reason"})
+            # No reason written, no allowance: the line is a problem.
+            path.write_text("docs/a.md | #a87acd53 |\n", encoding="utf-8")
+            entries, problems = rc.load_name_allowlist(path)
+            self.assertEqual(entries, {})
+            self.assertEqual(len(problems), 1)
+            # A missing file is an empty list, not a problem.
+            self.assertEqual(rc.load_name_allowlist(Path(tmp) / "absent.txt"), ({}, []))
+
     def test_project_names_end_to_end(self):
-        # A seeded occurrence in a doc fails the run; the same line carrying
-        # the allow marker passes, and the run prints the stated reason.
+        # A seeded occurrence in a doc fails the run; an allowlist entry for
+        # that file + name passes it and the run prints the entry's reason;
+        # an entry whose name no longer stands is stale and fails.
         import io
         import subprocess
         from contextlib import redirect_stdout
         from unittest import mock
 
         planted = "the " + "Stanky" + "verse audit"
+        hash8 = rc._h("stanky" + "verse")[:8]
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
             (root / "docs").mkdir()
@@ -194,6 +216,7 @@ class ReleaseCheck(unittest.TestCase):
             patches = [mock.patch.object(rc, "REPO", root),
                        mock.patch.object(rc, "HASHES", root / "tools" / "denylist.sha256"),
                        mock.patch.object(rc, "NAMES", names_file),
+                       mock.patch.object(rc, "NAMES_ALLOW", root / "tools" / "project-names-allowlist.txt"),
                        mock.patch.object(rc, "PLAIN", root / ".depthdriver-denylist"),
                        mock.patch.object(rc, "stale_generated", lambda: []),
                        mock.patch.object(rc, "stale_demo", lambda: []),
@@ -206,12 +229,24 @@ class ReleaseCheck(unittest.TestCase):
                 with redirect_stdout(out):
                     self.assertEqual(rc.main(), 1)
                 self.assertIn("project name", out.getvalue())
-                page.write_text(planted + " <!-- release-check: allow (a planted case, kept to prove the marker) -->\n",
+                # The inline marker does not rescue a project name.
+                page.write_text(planted + " <!-- release-check: allow (a planted case) -->\n",
                                 encoding="utf-8")
                 out = io.StringIO()
                 with redirect_stdout(out):
-                    self.assertEqual(rc.main(), 0)
-                self.assertIn("a planted case, kept to prove the marker", out.getvalue())
+                    self.assertEqual(rc.main(), 1)
+                page.write_text(planted + "\n", encoding="utf-8")
+                allow = {("docs/page.md", hash8): "a planted case, kept to prove the list"}
+                out = io.StringIO()
+                with redirect_stdout(out):
+                    self.assertEqual(rc.main(name_allow=allow), 0)
+                self.assertIn("a planted case, kept to prove the list", out.getvalue())
+                # The name removed, the entry stands: stale, and it fails.
+                page.write_text("a clean page\n", encoding="utf-8")
+                out = io.StringIO()
+                with redirect_stdout(out):
+                    self.assertEqual(rc.main(name_allow=allow), 1)
+                self.assertIn("stale entry", out.getvalue())
             finally:
                 for p in patches:
                     p.stop()
