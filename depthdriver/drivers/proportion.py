@@ -786,6 +786,47 @@ def measure_image(path: Path, gates: dict, *, view: str | None = None) -> dict:
     return measure_mask(mask, w, h, gates, view=view)
 
 
+def measure_names() -> list[str]:
+    """Every measure a subject can list, in the reader's own order."""
+    return sorted([*_RATIO, *_FLAG])
+
+
+def measure_views(name: str) -> tuple[str, ...] | None:
+    """The views one measure can be taken from, in the order a reader
+    tries them; None when the name is not a measure. An aspect reading
+    rides any view a silhouette can read as, so its list runs to the
+    back as well."""
+    if name in _FLAG:
+        return _FLAG[name]["views"]
+    spec = _RATIO.get(name)
+    if spec is None:
+        return None
+    views = tuple(v for v in spec["views"] if v != "any")
+    return views + ("back",) if "any" in spec["views"] else views
+
+
+def measure_field(name: str) -> str | None:
+    """The readings field a ratio measure's value lives in; None for a
+    flag measure (its value is the flag itself) or an unknown name."""
+    spec = _RATIO.get(name)
+    return spec["field"] if spec else None
+
+
+def silhouette_readings(path: Path, *, view: str | None = None) -> dict | None:
+    """One still's raw silhouette readings, unjudged: the head, thigh and
+    calf ratios, the aspect ratio, the pixel widths behind them, the
+    ear-lobe flag and the view the silhouette reads as (or the view it was
+    forced to). None when the still holds no silhouette to read. The gates
+    a subject lists stay gates_for's business — this is the evidence a
+    gate judges, and the evidence a record can stand on when no gate was
+    ever the question."""
+    if not path.is_file():
+        raise ValueError(f"no image {path}")
+    with Image.open(path) as im:
+        mask, w, h = _mask(im)
+    return _silhouette(mask, w, h, view)
+
+
 def with_reference(
     wip: Path, subject_id: str, measure: dict, deltas: dict, *, gates: dict | None = None,
 ) -> dict:
