@@ -664,7 +664,7 @@ class McpCase(GameCase):
                    "flip", "rotate", "scale", "alpha", "snap", "ladder", "hue-band", "normal-map",
                    "material-maps", "snap-seq", "colour-lock", "colour-fix", "unfake",
                    "majority-vote", "clean-lone", "outline", "shade-steps", "heatmap",
-                   "overlay", "overlap", "onion", "group", "montage", "stack", "sheet",
+                   "overlay", "overlap", "onion", "group", "grow", "montage", "stack", "sheet",
                    "split", "align", "smear", "key", "key-figure", "paint-out", "composite-back",
                    "plate", "wang", "wfc", "wfc-sample", "rewrite", "marching",
                    "key-reg", "face-crop", "seamless"}
