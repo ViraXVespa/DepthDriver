@@ -25,27 +25,26 @@ body:
     attributes:
       value: |
         **Birth structure** ([design/issue-organization.md](https://github.com/ViraXVespa/DepthDriver/blob/main/design/issue-organization.md)):
-        every issue is born organized. The six fields below are required, and the matching `lane:`, `state:` and
-        `desk:` labels go on the issue with them. A gated issue names its gate here in the body — a label alone
+        every issue is born organized. The six fields below are required, and the matching `state:` and
+        `desk:` labels go on the issue with them. The GPU field is the one optional field: tick it, and the
+        `needs:gpu` label goes on with them too. A gated issue names its gate here in the body — a label alone
         is not a gate.
-  - type: dropdown
-    id: lane
+  - type: input
+    id: row
     attributes:
-      label: Lane
-      description: "The kind of work — the `lane:` label of the same name goes on with it."
-      options:
-        - gpu
-        - cpu
-        - smoke
-        - studio
-        - mesh
-        - voice
-        - store
-        - ci
-        - front-door
-        - program
+      label: Predicted row
+      description: "The code-map system (design/code-map.md) whose files this work is expected to touch — or one of the exception words: door:<name> for docs- or design-only work (the door it amends), programme for work the roadmap citation below organizes. The row is predicted here, at filing, from the record, and measured at the pull request from its diff; a miss between the two is reported like any other miss. New files fail loud — the code-map patch rides the same change. Never guess a row."
+      placeholder: |
+        Imaging
     validations:
       required: true
+  - type: checkboxes
+    id: gpu
+    attributes:
+      label: GPU
+      description: "A resource need, set at filing — the `needs:` label family (not the roadmap item's needs: field)."
+      options:
+        - label: This work needs the GPU / laptop queue — apply the `needs:gpu` label.
   - type: dropdown
     id: state
     attributes:
