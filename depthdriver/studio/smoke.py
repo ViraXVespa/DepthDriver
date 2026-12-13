@@ -29,6 +29,33 @@ from depthdriver import shared
 from depthdriver.config.host import who
 
 
+_BRIGHTNESS_MEAN_CACHE: dict[tuple[str, int, int], float] = {}
+
+
+def _kept_picture_brightness_mean(path: Path) -> float | None:
+    """A kept smoke picture's measured mean brightness (issue #1055), or
+    None when the file does not decode — a corrupt kept file is a note
+    on the page, never a failed payload. Cached on the file's own stamp
+    (path, mtime, size): a kept slot is replaced wholesale when a new
+    run lands, so a changed picture is a changed key and a stale number
+    is never served for its successor."""
+    try:
+        stamp = path.stat()
+    except OSError:
+        return None
+    key = (str(path), stamp.st_mtime_ns, stamp.st_size)
+    if key in _BRIGHTNESS_MEAN_CACHE:
+        return _BRIGHTNESS_MEAN_CACHE[key]
+    from depthdriver.smoke.verdicts import picture_stats
+
+    try:
+        mean = float(picture_stats(path)["brightness_mean"])
+    except (OSError, ValueError, KeyError):
+        return None
+    _BRIGHTNESS_MEAN_CACHE[key] = mean
+    return mean
+
+
 class SmokeMixin:
     """The smoke surface of the studio backend, held as
     a mixin so backend.py stays the one façade (Backend,
@@ -375,3 +402,208 @@ class SmokeMixin:
         out["resurfaced"] = bool(record.get("parked")) and any(
             issue["state"] == "closed" for issue in out["issues"])
         return out
+
+    def smoke(self) -> dict:
+        """The Smoke page: this machine's live smoke ledger read as coverage —
+        the same record `dd smoke` writes and the MCP smoke_coverage tool
+        reads — with each entry's kept outputs attached, so what a verdict
+        was based on can be looked at from the page. Machine-level, not
+        game-level: the rigging being checked is this PC's, whichever game
+        the studio happens to have open."""
+        from depthdriver.studio.backend import ApiError
+        try:
+            doc = self._smoke_doc()
+        except ValueError as exc:
+            raise ApiError(500, f"The smoke ledger is damaged: {exc}") from None
+        return self._smoke_payload(doc)
+
+    def smoke_states(self) -> dict:
+        """Each workflow's smoke state, read from the ledger for surfaces
+        that annotate setups (the Build page's model picker):
+        {workflow id: {"state", "at", "verdict"}}. The ledger stays the only
+        record of what was tested — this reads it live and stores nothing.
+        A damaged ledger degrades to "never run" here rather than breaking
+        every page; the Smoke page itself reports the damage."""
+        from depthdriver.smoke import coverage as smoke_coverage
+
+        try:
+            doc = self._smoke_doc()
+        except ValueError:
+            doc = {"schema": "dd.smoke/1", "cases": {}}
+        cov = smoke_coverage.coverage(doc, cases=self._smoke_cases())
+        return {r["id"]: {"state": r["state"],
+                          "at": (r.get("entry") or {}).get("at"),
+                          "verdict": (r.get("entry") or {}).get("verdict")}
+                for r in cov["workflows"]}
+
+    def _watcher_state(self) -> dict | None:
+        """The smoke watch's own record of what it is doing, read from
+        its lock beside the ledger (depthdriver/smoke/watch.py's
+        status()): {"started", "activity"} for a live watch — the
+        activity naming the case being run or reviewed right now, or
+        that the watch is waiting — and None when no watch is running.
+        A live watch from before activity recording holds a lock with
+        no activity; the page words that absence as it stands rather
+        than guessing. Practice mode has no watch to report: the banner
+        owns that fact, and the page hides the line."""
+        if self.simulated:
+            return None
+        from depthdriver.smoke import watch as smoke_watch
+
+        doc = smoke_watch.status()
+        if doc is None:
+            return None
+        return {"started": doc.get("started"), "activity": doc.get("activity"),
+                "code": doc.get("code")}
+
+    def _smoke_payload(self, doc: dict) -> dict:
+        from depthdriver.smoke import coverage as smoke_coverage
+        from depthdriver.smoke import ledger as smoke_ledger
+
+        cases = self._smoke_cases()
+        # Practice claims no checkout stamp (#833): snapshots rebuild identically.
+        cov = smoke_coverage.coverage(doc, self._smoke_notes_doc(), cases=cases,
+                                      stamp=(lambda: None) if self.simulated else None)
+        # Which cases are fed media at all — a workflow case's fixture
+        # pictures/mask/mesh, an action case's setup jobs — so the page can
+        # tell a run that was fed nothing (recorded, empty) from a run
+        # whose inputs were never recorded (an entry from before input
+        # recording landed) and say the second in plain words.
+        expects = {c.id: bool((c.run.get("pictures") or []) or c.run.get("mask")
+                              or c.run.get("mesh") or c.run.get("setup"))
+                   for c in cases}
+
+        def rows(rs: list[dict]) -> list[dict]:
+            out = []
+            for r in rs:
+                row = {**r, "expects_inputs": expects.get(r.get("case") or "", False),
+                       "entry": self._smoke_entry(r.get("entry"))}
+                # A known-issue record rides with its issues' live
+                # states read in (and the resurfaced flag they decide):
+                # the stored record itself never carries a state, so a
+                # closed issue is seen the next time the page is built.
+                if row.get("known"):
+                    row["known"] = self._known_with_states(row["known"])
+                out.append(row)
+            return out
+
+        counts = cov["counts"]
+        return {"simulated": self.simulated, "watcher": self._watcher_state(),
+                # Ledger sections this build's schema does not know —
+                # a newer build (the watcher) wrote them and this
+                # studio predates them (issue #1517). The page names
+                # them rather than refusing the whole ledger.
+                "unknown_sections": smoke_ledger.unknown_sections(doc),
+                "code": cov["code"], "counts": counts, "reviews": cov["reviews"],
+                "flagged": cov["flagged"],
+                "vl_flagged": cov["vl_flagged"],
+                "reviewers": smoke_coverage.reviewer_reliability(doc),
+                "covered": counts.get("pass", 0),
+                "total": len(cov["workflows"]) + len(cov["actions"]),
+                "workflows": rows(cov["workflows"]), "actions": rows(cov["actions"]),
+                "territory": rows(cov["territory"]), "ops": rows(cov["ops"]),
+                "models": cov["models"], "cases": cov["cases"],
+                "skip_reasons": {c.id: c.skip for c in cases if c.skip},
+                # The watcher's run order (issue #861). A row does not
+                # carry the case's model footprint, so the page cannot
+                # sort owed cases the way the watcher runs them.
+                "owed_next": self._owed_next(doc, cases)}
+
+    def _owed_next(self, doc: dict, cases: list) -> list[dict]:
+        """The cases a smoke watch will run, in the order it will run
+        them. The same selection and schedule as the watch's own
+        owed_cases, minus the set-asides a live watch keeps only in
+        memory: the page cannot see those, and it does not pretend to."""
+        from depthdriver.smoke import cli as smoke_cli
+        from depthdriver.smoke import coverage as smoke_coverage
+        from depthdriver.smoke import schedule as smoke_schedule
+
+        picked = [c for c in (smoke_cli.select(cases, doc) or []) if not c.skip]
+        states = {c.id: smoke_coverage.case_state(c, doc) for c in picked}
+        ordered = smoke_schedule.schedule(picked, states=states)
+        return [{"case": c.id, "label": c.label} for c in ordered]
+
+    def _smoke_entry(self, entry: dict | None) -> dict | None:
+        if not entry:
+            return None
+        out = dict(entry)
+        for key in ("artifacts", "fail_artifacts"):
+            out[key] = [self._smoke_artifact(r) for r in entry.get(key) or []]
+        # The input records stay absent when the ledger entry has none:
+        # absence is the signal that the run predates input recording,
+        # and the page words it as such — an empty list would claim the
+        # run was fed nothing, which is a different (recorded) fact.
+        for key in ("inputs", "fail_inputs"):
+            if key in entry:
+                out[key] = [self._smoke_artifact(r) for r in entry.get(key) or []]
+        return out
+
+    def _smoke_artifact(self, ref: dict) -> dict:
+        """One kept-output reference, enriched for the page: where it is
+        served from, and whether the file is still there. A file a person
+        removed by hand is a note on the page, never a broken picture."""
+        from depthdriver.smoke import artifacts as smoke_artifacts
+
+        path = smoke_artifacts.locate(ref)
+        out = {**ref, "exists": path is not None,
+               "url": smoke_artifacts.file_url(ref)}
+        # A picture also carries its measured mean brightness (issue
+        # #1055). A judged output's number already rides its entry's
+        # measurements, but a run's GIVEN pictures are judged by nobody,
+        # and the payload builder is the one place that holds every kept
+        # picture's file — so it takes the same measurement here, on the
+        # same instrument (smoke verdicts' picture_stats), and the page's
+        # near-black label reads one field on any picture block, given
+        # or made. A file that does not decode carries no number: the
+        # page words the file itself, never a guessed brightness.
+        if path is not None and ref.get("kind") == "image":
+            mean = _kept_picture_brightness_mean(path)
+            if mean is not None:
+                out["brightness_mean"] = mean
+        # A mesh also names its preview-grade copy: the viewer judges
+        # shape from the light derivative, and the true file stays one
+        # tap away at `url` (issue #708).
+        preview_url = smoke_artifacts.preview_file_url(ref)
+        if preview_url and out["exists"]:
+            out["preview_url"] = preview_url
+        return out
+
+    def resolve_smoke_file(self, key: str, slot: str, name: str) -> Path:
+        """A kept smoke output the page may read, named by its case, slot and
+        file name; anything outside the kept store is refused."""
+        from depthdriver.smoke import artifacts as smoke_artifacts
+        from depthdriver.studio.backend import ApiError
+
+        try:
+            return smoke_artifacts.resolve(key, slot, name)
+        except ValueError as exc:
+            raise ApiError(404, str(exc)) from None
+
+    def resolve_smoke_preview(self, key: str, slot: str, name: str) -> Path:
+        """A kept mesh's preview-grade copy, generated and cached on first
+        ask (see depthdriver.mesh.preview). The kept file is only read.
+        A mesh no preview can be made from serves as itself — the review
+        must never break because a derivative failed."""
+        import hashlib
+
+        from depthdriver.mesh import preview as mesh_preview
+        from depthdriver.smoke import artifacts as smoke_artifacts
+        from depthdriver.studio.backend import ApiError
+
+        try:
+            src = smoke_artifacts.resolve(key, slot, name)
+        except ValueError as exc:
+            raise ApiError(404, str(exc)) from None
+        stat = src.stat()
+        fingerprint = hashlib.sha256(
+            f"{stat.st_size}:{stat.st_mtime_ns}".encode()).hexdigest()[:12]
+        dest = smoke_artifacts.preview_cache_path(key, slot, name, fingerprint)
+        if not dest.is_file():
+            try:
+                mesh_preview.build_preview(src, dest)
+            except Exception:
+                return src
+            for stale in dest.parent.glob(f"{src.stem}.*.glb"):
+                if stale != dest:
+                    stale.unlink(missing_ok=True)
+        return dest
