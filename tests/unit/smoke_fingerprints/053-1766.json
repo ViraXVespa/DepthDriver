@@ -2,17 +2,17 @@
   "issues": [
     "#1766"
   ],
-  "note": "The fingerprints three baseline cases carried until issue #1766. action:body's case declaration pins the body step's shape \u2014 a real description of the figure, where the walk's sample fill (\"Body shape sample\") was what the setup still's ask spoke. action:tile and action:wang name their materials in plain words now \u2014 short green grass and grey flagstone, where the cases' own names for them were \"smoke grass\" and \"smoke stone\", words no user would type, composed into the asks verbatim. The entries the laptop holds under the old values read stale and are owed one re-run.",
+  "note": "The fingerprints three baseline cases carried until issue #1766, re-recorded on the merged tree after the #1754 records moved the baseline under this branch. action:body's case declaration pins the body step's shape \u2014 a real description of the figure, where the walk's sample fill (\"Body shape sample\") was what the setup still's ask spoke. action:tile and action:wang name their materials in plain words now \u2014 short green grass and grey flagstone, where the cases' own names for them were \"smoke grass\" and \"smoke stone\", words no user would type, composed into the asks verbatim. The entries the laptop holds under the old values read stale and are owed one re-run.",
   "pin": "PRE_1766_ACTION_FINGERPRINTS",
   "seq": 53,
   "supersedes": {
-    "action:body": "23763eda1480a757",
-    "action:tile": "707a26769bff5a5d",
-    "action:wang": "62ffd4f5c99c8d08"
+    "action:body": "be35da01a80bb235",
+    "action:tile": "1c05d005885840e7",
+    "action:wang": "2059dd8604864380"
   },
   "values": {
-    "action:body": "d5a942cdeb05ff59",
-    "action:tile": "5583d2e20b778400",
-    "action:wang": "af02351de56afc95"
+    "action:body": "65ebadce800247ed",
+    "action:tile": "d352c18edbee0968",
+    "action:wang": "49cbfed27fbaf998"
   }
 }
