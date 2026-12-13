@@ -71,7 +71,7 @@ gated or standing, and reaches in-flight only by being claimed.
 - `desk:isekai` — The Isekai desk.
 - `desk:cutter` — The Cutter desk.
 - `desk:marketing` — The Marketing desk.
-- `desk:hub` — The WhatDwellsBelow hub.
+- `desk:hub` — The WDB hub.
 - `desk:pool` — Buildable and unowned: any desk may claim it.
 
 ## The birth rule
