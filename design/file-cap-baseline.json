@@ -5,7 +5,7 @@
   },
   {
     "path": "depthdriver/audio_diarize.py",
-    "bytes": 38706
+    "bytes": 37479
   },
   {
     "path": "depthdriver/audio_ingest.py",
@@ -85,7 +85,7 @@
   },
   {
     "path": "depthdriver/data/cli.py",
-    "bytes": 99766
+    "bytes": 99603
   },
   {
     "path": "depthdriver/data/dataset.py",
@@ -169,7 +169,7 @@
   },
   {
     "path": "depthdriver/imaging/cli.py",
-    "bytes": 108606
+    "bytes": 100475
   },
   {
     "path": "depthdriver/imaging/color.py",
@@ -273,7 +273,7 @@
   },
   {
     "path": "depthdriver/mcp/server.py",
-    "bytes": 161636
+    "bytes": 165170
   },
   {
     "path": "depthdriver/mesh/corroborate.py",
@@ -325,11 +325,11 @@
   },
   {
     "path": "depthdriver/smoke/coverage.py",
-    "bytes": 39343
+    "bytes": 39315
   },
   {
     "path": "depthdriver/smoke/fixtures.py",
-    "bytes": 43163
+    "bytes": 31025
   },
   {
     "path": "depthdriver/smoke/genacct.py",
@@ -337,7 +337,7 @@
   },
   {
     "path": "depthdriver/smoke/judgeid.py",
-    "bytes": 33315
+    "bytes": 33106
   },
   {
     "path": "depthdriver/smoke/ledger.py",
@@ -349,10 +349,6 @@
     "bytes": 17115
   },
   {
-    "path": "depthdriver/smoke/opcase.py",
-    "bytes": 19242
-  },
-  {
     "path": "depthdriver/smoke/result_verdicts.py",
     "bytes": 15660
   },
@@ -362,11 +358,11 @@
   },
   {
     "path": "depthdriver/smoke/runner.py",
-    "bytes": 67392
+    "bytes": 65109
   },
   {
     "path": "depthdriver/smoke/verdicts.py",
-    "bytes": 120749
+    "bytes": 116766
   },
   {
     "path": "depthdriver/smoke/watch.py",
@@ -454,7 +450,7 @@
   },
   {
     "path": "tools/affected_tests.py",
-    "bytes": 25319
+    "bytes": 24582
   },
   {
     "path": "tools/build_pages_demo.py",
@@ -466,7 +462,7 @@
   },
   {
     "path": "tools/check_pr.py",
-    "bytes": 29422
+    "bytes": 28825
   },
   {
     "path": "tools/claims.py",
@@ -479,10 +475,6 @@
   {
     "path": "tools/env_check.py",
     "bytes": 16667
-  },
-  {
-    "path": "tools/front_door_check.py",
-    "bytes": 15443
   },
   {
     "path": "tools/meshset/construct.py",
@@ -510,6 +502,6 @@
   },
   {
     "path": "tools/verb_registration.py",
-    "bytes": 28328
+    "bytes": 29623
   }
 ]
