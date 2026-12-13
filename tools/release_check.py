@@ -9,10 +9,15 @@ Checks every file git would publish (tracked plus untracked-but-not-ignored):
                   and .depthdriver-denylist (untracked, plain words, one per line; optional)
   project names   the names of the other projects this tool is used on (tools/project-names.sha256,
                   hashed the same way), enforced over the public-copy scope only — README.md,
-                  ROADMAP.md, docs/ and design/ — the surface issue #1743 scrubbed. Outside that
-                  scope the names live in history and provenance (changelog entries, code and test
-                  comments, protocol prose), inventoried on #1743 and awaiting a ruling; the
-                  game-word lists above stay global either way
+                  ROADMAP.md, docs/ and design/ — the surface issue #1743 scrubbed. A name that
+                  must stand in that scope (a decision record's attribution, a live desk or
+                  scheduled-task name) is confessed in tools/project-names-allowlist.txt, one
+                  entry per file + name with its reason; the inline marker below does NOT
+                  rescue a project name, and an entry whose name no longer stands in its file
+                  is stale and fails. Outside that scope the names live in history and
+                  provenance (changelog entries, code and test comments, protocol prose),
+                  inventoried on #1743 and awaiting a ruling; the game-word lists above stay
+                  global either way
   workflows       saved ComfyUI workflows are UI format and carry no absolute paths
   big files       model weights and anything over 1 MB
   pictures        only README screenshots in docs/media/ and the published demo's fixture pictures in demo/files/,
@@ -44,6 +49,7 @@ from pathlib import Path
 REPO = Path(__file__).resolve().parents[1]
 HASHES = REPO / "tools" / "denylist.sha256"
 NAMES = REPO / "tools" / "project-names.sha256"
+NAMES_ALLOW = REPO / "tools" / "project-names-allowlist.txt"
 PLAIN = REPO / ".depthdriver-denylist"
 ALLOW = "release-check: allow"
 NAME_SCOPE_FILES = {"README.md", "ROADMAP.md"}
@@ -92,6 +98,32 @@ def load_project_names() -> set[str]:
     if not NAMES.is_file():
         return set()
     return {l.split()[0] for l in NAMES.read_text().splitlines() if l.strip() and not l.startswith("#")}
+
+
+def load_name_allowlist(path: Path | None = None) -> tuple[dict[tuple[str, str], str], list[str]]:
+    """The project-name allowances: {(file, name hash8): reason}, plus any problems.
+
+    One entry per line of tools/project-names-allowlist.txt —
+    `<path> | #<hash8> | <reason>` — the confession ledger for names that must
+    stand in the public-copy scope (issue #1743). A line that does not parse,
+    or an entry with no reason, is a problem the run reports: an allowance
+    nobody can read the reason for is not an allowance.
+    """
+    path = NAMES_ALLOW if path is None else path
+    entries: dict[tuple[str, str], str] = {}
+    problems: list[str] = []
+    if not path.is_file():
+        return entries, problems
+    for n, raw in enumerate(path.read_text(encoding="utf-8").splitlines(), 1):
+        line = raw.strip()
+        if not line or line.startswith("#"):
+            continue
+        fields = [f.strip() for f in line.split("|")]
+        if len(fields) != 3 or not re.fullmatch(r"#[0-9a-f]{8}", fields[1] or " ") or not fields[0] or not fields[2]:
+            problems.append(f"{path.name}: line {n} does not parse as '<path> | #<hash8> | <reason>': {line[:80]}")
+            continue
+        entries[(fields[0], fields[1][1:])] = fields[2]
+    return entries, problems
 
 
 def in_name_scope(rel: str) -> bool:
@@ -316,16 +348,22 @@ def media_problem(rel: str, size: int) -> list[str]:
     return []
 
 
-def main() -> int:
+def main(name_allow: dict[tuple[str, str], str] | None = None) -> int:
     hashed, plain, nwords = load_words()
     project_names = load_project_names()
+    if name_allow is None:
+        name_allow, allow_problems = load_name_allowlist()
+    else:
+        allow_problems = []
     bad: list[str] = []
+    bad.extend(allow_problems)
+    used_allow: set[tuple[str, str]] = set()
     allowed: list[str] = []
     paths = files()
     media_total = 0
     for path in paths:
         rel = path.relative_to(REPO).as_posix()
-        if rel in ("tools/denylist.sha256", "tools/project-names.sha256"):
+        if rel in ("tools/denylist.sha256", "tools/project-names.sha256", "tools/project-names-allowlist.txt"):
             continue
         size = path.stat().st_size
         if path.name == ".env" or path.name.startswith(".env."):
@@ -359,7 +397,13 @@ def main() -> int:
                 found.append("game word: " + ", ".join(words))
             names = project_name_hits(rel, line, project_names)
             if names:
-                found.append("project name: " + ", ".join(names))
+                hashes = [h.split("#", 1)[1].rstrip(">") for h in names]
+                if all((rel, h) in name_allow for h in hashes):
+                    used_allow.update((rel, h) for h in hashes)
+                    reasons = "; ".join(sorted({name_allow[(rel, h)] for h in hashes}))
+                    allowed.append(f"{rel}:{n}: project name: {', '.join(names)} — allowed, reason: {reasons}")
+                else:
+                    bad.append(f"{rel}:{n}: project name: {', '.join(names)}")
             if not found:
                 continue
             where = f"{rel}:{n}: " + "; ".join(found)
@@ -370,6 +414,9 @@ def main() -> int:
                 bad.append(where)
     if media_total > MEDIA_TOTAL:
         bad.append(f"{MEDIA_DIR}: {media_total // 1024} KB of pictures is over the {MEDIA_TOTAL // 1024 // 1024} MB total")
+    for (rel, h) in sorted(name_allow):
+        if (rel, h) not in used_allow:
+            bad.append(f"{NAMES_ALLOW.name}: stale entry {rel} #{h} — the name no longer stands in that file; retire the entry or restore the text")
     bad.extend(stale_generated())
     bad.extend(stale_demo())
     bad.extend(stale_packages())

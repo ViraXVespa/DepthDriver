@@ -1004,7 +1004,7 @@ items:
     title: Agent-facing subject creation (MCP + dd data)
     milestone: M18
     manual: >-
-      Tracker issue #720 was deleted in the 2026-12-11 purge of project-specific issues, so
+      Tracker issue #720 was deleted in the 2026-12-11 purge, so
       this item keeps its stored status by hand (issues #956 and #1310).
     status: done
     group: contest-findings
@@ -1016,7 +1016,7 @@ items:
     title: Starter types ship with their facet blocks
     milestone: M18
     manual: >-
-      Tracker issue #721 was deleted in the 2026-12-11 purge of project-specific issues, so
+      Tracker issue #721 was deleted in the 2026-12-11 purge, so
       this item keeps its stored status by hand (issues #956 and #1310).
     status: done
     group: contest-findings
@@ -1027,7 +1027,7 @@ items:
     title: Step section data has an agent write path
     milestone: M18
     manual: >-
-      Tracker issue #722 was deleted in the 2026-12-11 purge of project-specific issues, so
+      Tracker issue #722 was deleted in the 2026-12-11 purge, so
       this item keeps its stored status by hand (issues #956 and #1310).
     status: done
     group: contest-findings
@@ -1039,7 +1039,7 @@ items:
     title: Symmetric relations stored once, read both ways
     milestone: M18
     manual: >-
-      Tracker issue #723 was deleted in the 2026-12-11 purge of project-specific issues, so
+      Tracker issue #723 was deleted in the 2026-12-11 purge, so
       this item keeps its stored status by hand (issues #956 and #1310).
     status: done
     group: contest-findings
@@ -1050,7 +1050,7 @@ items:
     title: Starter assumptions are person/RPG-shaped
     milestone: M18
     manual: >-
-      Tracker issue #724 was deleted in the 2026-12-11 purge of project-specific issues, so
+      Tracker issue #724 was deleted in the 2026-12-11 purge, so
       this item keeps its stored status by hand (issues #956 and #1310).
     status: planned
     group: contest-findings
@@ -1062,7 +1062,7 @@ items:
     title: Boss/enemy/equipment types force numeric stats on narrative subjects
     milestone: M18
     manual: >-
-      Tracker issue #725 was deleted in the 2026-12-11 purge of project-specific issues, so
+      Tracker issue #725 was deleted in the 2026-12-11 purge, so
       this item keeps its stored status by hand (issues #956 and #1310).
     status: planned
     group: contest-findings
@@ -1073,7 +1073,7 @@ items:
     title: MCP get hangs on malformed arguments instead of failing fast
     milestone: M18
     manual: >-
-      Tracker issue #732 was deleted in the 2026-12-11 purge of project-specific issues, so
+      Tracker issue #732 was deleted in the 2026-12-11 purge, so
       this item keeps its stored status by hand (issues #956 and #1310).
     status: done
     group: contest-findings
@@ -1084,7 +1084,7 @@ items:
     title: "Observation: flag_linked soft-flags propagate across concurrent editors"
     milestone: M18
     manual: >-
-      Tracker issue #733 was deleted in the 2026-12-11 purge of project-specific issues, so
+      Tracker issue #733 was deleted in the 2026-12-11 purge, so
       this item keeps its stored status by hand (issues #956 and #1310).
     status: planned
     group: contest-findings
@@ -1097,7 +1097,7 @@ items:
     title: "Starter facet asymmetry: npc's dialog STEP had no dialog FACET"
     milestone: M18
     manual: >-
-      Tracker issue #735 was deleted in the 2026-12-11 purge of project-specific issues, so
+      Tracker issue #735 was deleted in the 2026-12-11 purge, so
       this item keeps its stored status by hand (issues #956 and #1310).
     status: done
     group: contest-findings
@@ -1108,7 +1108,7 @@ items:
     title: "CLI/MCP read-surface divergence: dd data get prints facets only"
     milestone: M18
     manual: >-
-      Tracker issue #736 was deleted in the 2026-12-11 purge of project-specific issues, so
+      Tracker issue #736 was deleted in the 2026-12-11 purge, so
       this item keeps its stored status by hand (issues #956 and #1310).
     status: done
     group: contest-findings
@@ -1119,7 +1119,7 @@ items:
     title: Reference-pool drift is invisible to the store
     milestone: M18
     manual: >-
-      Tracker issue #737 was deleted in the 2026-12-11 purge of project-specific issues, so
+      Tracker issue #737 was deleted in the 2026-12-11 purge, so
       this item keeps its stored status by hand (issues #956 and #1310).
     status: planned
     group: contest-findings
@@ -1130,7 +1130,7 @@ items:
     title: "The refs system: Vira's vision and the v2 design (pools, planned trees, rules)"
     milestone: M19
     manual: >-
-      Tracker issue #726 was deleted in the 2026-12-11 purge of project-specific issues, so
+      Tracker issue #726 was deleted in the 2026-12-11 purge, so
       this item keeps its stored status by hand (issues #956 and #1310).
     status: in-progress
     group: refs-system
@@ -1197,7 +1197,7 @@ items:
     group: refs-system
     want: >-
       Issue #770. Project-specific families declared by the user, the image
-      field kind, and the facet lift helper from the contest audit.
+      field kind, and the contest facet lift helper.
   - id: refs-assets-removal
     title: "Refs companion: remove the orphaned assets dict"
     milestone: M19
@@ -1211,7 +1211,7 @@ items:
     title: "Stream exclusion: the design (streams.yaml, read-time projection)"
     milestone: M20
     manual: >-
-      Tracker issue #738 was deleted in the 2026-12-11 purge of project-specific issues, so
+      Tracker issue #738 was deleted in the 2026-12-11 purge, so
       this item keeps its stored status by hand (issues #956 and #1310).
     status: in-progress
     group: stream-exclusion
@@ -1254,7 +1254,7 @@ items:
     milestone: M21
     manual: >-
       Slice issue #772 is closed. Further issue #728 was deleted in the
-      2026-12-11 purge of project-specific issues, and this item's want says that carried
+      2026-12-11 purge, and this item's want says that carried
       scope is not discharged by the slice close, so the item keeps its stored
       status by hand (issues #956 and #1310).
     status: planned
@@ -1273,14 +1273,14 @@ items:
     milestone: M21
     manual: >-
       Slice issue #773 is closed. Further issues #729 and #730 were deleted in
-      the 2026-12-11 purge of project-specific issues, and this item's want says that carried
+      the 2026-12-11 purge, and this item's want says that carried
       scope is not discharged by the slice close, so the item keeps its stored
       status by hand (issues #956 and #1310).
     status: planned
     group: relation-model
     want: >-
       Issue #773 is closed. Further issues 729 and 730 were deleted in the
-      2026-12-11 purge of project-specific issues. Carries #729 (dual valence) and the
+      2026-12-11 purge. Carries #729 (dual valence) and the
       grammar half of #730: choice/many/required prop declarations, validated
       at write. #729 and #730 stand open, so the carried work is not
       discharged by #773's close.
@@ -1298,7 +1298,7 @@ items:
     milestone: M21
     manual: >-
       Slice issue #775 is closed. Further issue #730 was deleted in the
-      2026-12-11 purge of project-specific issues, and this item's want says that carried
+      2026-12-11 purge, and this item's want says that carried
       scope is not discharged by the slice close, so the item keeps its stored
       status by hand (issues #956 and #1310).
     status: planned

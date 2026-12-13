@@ -84,7 +84,7 @@ A fussy estimation: it counts pieces, not difficulty.
 ### M21 (3)
 
 22. **Relation slice 1: the starter vocabulary (employs, describes repair, cast/world family)** (`relation-slice-1-vocabulary`): Issue #772 is closed. Further issue 728 was deleted in the 2026-12-11 purge of project-specific issues. Template-only: carries #731 (employs), the #727 repair and the widened related — the widening discharges #728's named cast↔cast gap under #728's own design thread (Vira's "One generic" ruling); #728's remaining scope rides the relation extension slices (#838-#841, post-re-cut work with no roadmap items), so #728 stands open past this item. Acceptance is the design's audit table accepted with no declaration edits.
-23. **Relation slice 2: the prop grammar — stance becomes validated data** (`relation-slice-2-prop-grammar`): Issue #773 is closed. Further issues 729 and 730 were deleted in the 2026-12-11 purge of project-specific issues. Carries #729 (dual valence) and the grammar half of #730: choice/many/required prop declarations, validated at write. #729 and #730 stand open, so the carried work is not discharged by #773's close.
+23. **Relation slice 2: the prop grammar — stance becomes validated data** (`relation-slice-2-prop-grammar`): Issue #773 is closed. Further issues 729 and 730 were deleted in the 2026-12-11 purge. Carries #729 (dual valence) and the grammar half of #730: choice/many/required prop declarations, validated at write. #729 and #730 stand open, so the carried work is not discharged by #773's close.
 24. **Relation slice 4: querying links and props (find_links)** (`relation-slice-4-link-query`): Issue #775 is closed. Further issue 730 was deleted in the 2026-12-11 purge of project-specific issues. Carries the queryable half of #730: find_links in the data layer, the MCP read tool, dd data links. #730 stands open, so the carried work is not discharged by #775's close.
 
 ### M22 (2)
@@ -213,7 +213,7 @@ Work that has come up but is not assigned to a milestone yet. It counts in no mi
 - **Refs slice 3: selection rules as data, with the studio rule editor** (`refs-slice-3-rules`): Issue #767. Subject and type scenario rules as data; the editor previews them in plain words; the common cases run hands-off.
 - **Refs slice 4: gap generation — DD fills the ref tree from a sample source** (`refs-slice-4-gap-generation`): Issue #768. Fill runs land as proposed fills through the ref-fill checks and review-queue approval into the pool; manual assignment always remains available.
 - **Refs slice 5: workflow/brick ref associations (autoconfigure)** (`refs-slice-5-workflow-brick`): Issue #769. The refs: declaration on workflow and brick entries; autoconfigure display in the run form; named shared ref sets.
-- **Refs slice 6: extensibility completed (custom families, image field kind, facet lift)** (`refs-slice-6-extensibility`): Issue #770. Project-specific families declared by the user, the image field kind, and the facet lift helper from the contest audit.
+- **Refs slice 6: extensibility completed (custom families, image field kind, facet lift)** (`refs-slice-6-extensibility`): Issue #770. Project-specific families declared by the user, the image field kind, and the contest facet lift helper.
 - **Refs companion: remove the orphaned assets dict** (`refs-assets-removal`): Issue #771. blank() writes assets, nothing reads it, the schema never published it; out it goes, as its own tiny PR.
 
 ### M20 (3)
