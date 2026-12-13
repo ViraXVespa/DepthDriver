@@ -214,5 +214,80 @@ class SpecLoading(unittest.TestCase):
             colourgate.check_colours(_sprite(), spec)
 
 
+def _speck_sprite(n_px):
+    """The robe alone, with n_px of the orb's deep red sprinkled on
+    it — the locked colour at speck scale, on canon, so only the
+    presence floor can refuse it."""
+    im = _sprite(orb=None)
+    d = ImageDraw.Draw(im)
+    left = n_px // 2
+    d.rectangle([30, 100, 30 + left - 1, 100], fill=DEEP_RED + (255,))
+    d.rectangle([30, 101, 30 + (n_px - left) - 1, 101],
+                fill=DEEP_RED + (255,))
+    return im
+
+
+class PresenceFloor(unittest.TestCase):
+    """Issue #1717: the old floor (0.0002 of the figure) let ~2 px
+    of a locked colour read as present and pass on their median.
+    The floor is now the face register's feature share (0.0015)
+    plus the pose gate's absolute leg (under 8 px there is no
+    colour to take a median of)."""
+
+    def test_two_pixels_of_the_locked_colour_read_absent(self):
+        rep = colourgate.colours_report(_speck_sprite(2), [ORB])
+        orb = rep["assignments"][0]
+        self.assertFalse(rep["ok"])
+        self.assertFalse(orb["ok"])
+        self.assertEqual(orb["measured"]["pixels"], 2)
+        self.assertIn("not present to measure", orb["problem"])
+
+    def test_the_share_leg_binds_above_the_pixel_leg(self):
+        # 10 px is past the 8 px leg but under 0.15% of the figure.
+        rep = colourgate.colours_report(_speck_sprite(10), [ORB])
+        orb = rep["assignments"][0]
+        self.assertFalse(orb["ok"])
+        self.assertEqual(orb["measured"]["pixels"], 10)
+        self.assertEqual(orb["measured"]["floor_share"], 0.0015)
+        self.assertIn("not present to measure", orb["problem"])
+
+    def test_the_pixel_leg_binds_on_a_small_figure(self):
+        # A 400 px figure: 5 px is 1.25% of it — past the share
+        # floor — but under 8 px there is no median to take.
+        im = Image.new("RGBA", (24, 24), (0, 0, 0, 0))
+        d = ImageDraw.Draw(im)
+        d.rectangle([2, 2, 21, 21], fill=PLUM + (255,))
+        d.rectangle([4, 4, 8, 4], fill=DEEP_RED + (255,))
+        rep = colourgate.colours_report(im, [ORB])
+        orb = rep["assignments"][0]
+        self.assertFalse(orb["ok"])
+        self.assertEqual(orb["measured"]["pixels"], 5)
+        self.assertEqual(orb["measured"]["floor_share"], 0.02)
+        # and exactly 8 px on the same figure is present, and lands
+        d.rectangle([4, 5, 6, 5], fill=DEEP_RED + (255,))
+        rep = colourgate.colours_report(im, [ORB])
+        self.assertTrue(rep["ok"], rep["message"])
+
+    def test_a_declared_floor_still_binds(self):
+        spec = [dict(ORB, min_share=0.05)]
+        rep = colourgate.colours_report(_sprite(), spec)
+        orb = rep["assignments"][0]
+        self.assertFalse(orb["ok"])
+        self.assertIn("not present to measure", orb["problem"])
+
+    def test_the_production_feature_sits_well_over_the_floor(self):
+        rep = colourgate.colours_report(_sprite(), [ORB])
+        orb = rep["assignments"][0]
+        self.assertTrue(orb["ok"], rep["message"])
+        self.assertGreater(orb["measured"]["share"], 0.015)
+
+    def test_a_speck_is_reported_uncorrected_never_invented(self):
+        out, rep = colourgate.correct_colours(_speck_sprite(2), [ORB])
+        self.assertFalse(rep["ok"])
+        corr = rep["corrections"][0]
+        self.assertFalse(corr["applied"])
+        self.assertIn("not present to measure", corr["reason"])
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -33,7 +33,7 @@
   },
   {
     "path": "depthdriver/clip/edit.py",
-    "bytes": 95716
+    "bytes": 95995
   },
   {
     "path": "depthdriver/comfy/client.py",
@@ -177,7 +177,7 @@
   },
   {
     "path": "depthdriver/imaging/colourgate.py",
-    "bytes": 18696
+    "bytes": 19671
   },
   {
     "path": "depthdriver/imaging/compare.py",
