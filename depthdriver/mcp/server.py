@@ -541,6 +541,20 @@ def _data_tools() -> list[_Tool]:
                     manifest=_opt(_str("the dialog manifest to measure the render against (default: the manifest beside the track)")),
                     target_lufs=_opt(_num("the loudness target in LUFS to measure against, overriding the manifest's stated target"))),
               _h_audio_dialogcheck),
+        _Tool("audio_batch", "Run the voice pipeline's legs over a set of ingested audio sources as one batch: transcribe, embed, diarize, attribute (only where a closed cast is named), and offer (an embedded source's speech spans offered to its named subject's voice block as loose, unconfirmed references — enrolment stays a person's act). The report gives one disposition per leg per source: done, standing (already on the record, not run again), unmeasured (the leg's own statement, e.g. no provider configured — never an invented result), skipped (with its reason), or failed (named in the words the leg refused with). Resume reads the records themselves, never a side ledger. Needs --write. Not for one source's single leg, use audio_transcribe, audio_embed, audio_diarize or audio_attribute; not for video records, use audio_backfill.",
+              _args(ids=_opt(_strs("the audio sources to run over (default: every ingested audio source)")),
+                    legs=_opt(_strs("the legs to run, in pipeline order: transcribe, embed, diarize, attribute, offer (default: all five)")),
+                    cast=_opt(_strs("for the attribute leg, the closed cast: each member as type/subject; without a cast the leg reports skipped")),
+                    light=_opt(_bool("diarize with the light diarizer (speech spans + embedding + clustering) instead of the configured diarization provider")),
+                    language=_opt(_str("the spoken language, passed to the transcription provider when it takes one"))),
+              _h_audio_batch),
+        _Tool("audio_backfill", "The canon backfill (issue #1063): run the voice pipeline over the game's ingested video records — each video's soundtrack is promoted to an audio source of its own, linked to the video by the promotion's provenance; the video record's own transcript leg runs; and the voice legs (transcribe, embed, diarize, attribute where a cast is named, offer) run over the promoted source. The report is the disposition table: one disposition per leg per record — done, standing, unmeasured (the leg's own statement, never invented), skipped (with its reason), or failed (named) — so every record ends carrying content or a plain-words statement per leg, with no silent skips, and a re-run resumes from what the records say has landed. Needs --write. Not for audio sources directly, use audio_batch; not for one video's transcript alone, use video_transcribe.",
+              _args(ids=_opt(_strs("the video records to backfill (default: every ingested video record)")),
+                    legs=_opt(_strs("the voice legs to run over each promoted source, in pipeline order: transcribe, embed, diarize, attribute, offer (default: all five)")),
+                    cast=_opt(_strs("for the attribute leg, the closed cast: each member as type/subject; without a cast the leg reports skipped")),
+                    light=_opt(_bool("diarize with the light diarizer (speech spans + embedding + clustering) instead of the configured diarization provider")),
+                    language=_opt(_str("the spoken language, passed to the transcription providers when they take one"))),
+              _h_audio_backfill),
         _Tool("video_transcribe", "Run the transcript step for one ingested video: its speech as timestamped segments, written on the video's record. The step uses the transcription provider the host file configures (its [whisper] command); with none configured, the record says so and no words are invented. Needs --write. Not for reading a transcript back, use video_source; not for the words a video shows on screen, use video_screen_text.",
               _args("id", id=_str("the ingested video's id"),
                     language=_opt(_str("the spoken language, when the provider takes one")),
@@ -1401,6 +1415,24 @@ def _h_audio_dialogcheck(server: "Server", args: dict) -> dict:
     return dialogcheck(server.backend.store.game, args["track"],
                        args.get("manifest"),
                        target_lufs=args.get("target_lufs"))
+
+
+def _h_audio_batch(server: "Server", args: dict) -> dict:
+    server._need_write()
+    from depthdriver.audio_batch import run_audio_batch
+    return run_audio_batch(server.backend.store.game, args.get("ids"),
+                           legs=args.get("legs") or None,
+                           cast=args.get("cast"), light=bool(args.get("light")),
+                           language=args.get("language") or "", by=server.by)
+
+
+def _h_audio_backfill(server: "Server", args: dict) -> dict:
+    server._need_write()
+    from depthdriver.audio_batch import run_backfill
+    return run_backfill(server.backend.store.game, args.get("ids"),
+                        legs=args.get("legs") or None,
+                        cast=args.get("cast"), light=bool(args.get("light")),
+                        language=args.get("language") or "", by=server.by)
 
 
 def _h_video_ingest(server: "Server", args: dict) -> dict:
