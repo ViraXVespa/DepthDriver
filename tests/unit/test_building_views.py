@@ -241,6 +241,26 @@ class ViewGeneration(RootCase):
         self.assertIn("no view called attic", job["error"])
         self.assertIn("outside, hall, error-room", job["error"])
 
+    def test_interior_view_is_not_introduced_as_a_front_view(self):
+        """Issue #1766: the building type extension claimed "front view"
+        for every picture of a building, so an interior view was
+        introduced to the model as a front view — the outside's framing
+        pasted over the hall's own words. The type layer now names only
+        the subject; a view's framing is its recipe's and its own
+        shows text."""
+        job = self.run_job({"count": 1, "view": "outside"})
+        self.assertEqual(job["status"], "done", job)
+        outside_prompt = self.queued_prompt(self.fake.queued[-1])
+        self.assertIn("One building, plain background.", outside_prompt)
+        outside = [s for s in self.w.pics("guild-hall", "views")
+                   if s.get("view_for") == "outside"]
+        self.w.judge("guild-hall", outside[0]["path"], "approved")
+        job = self.run_job({"count": 1, "view": "hall"})
+        self.assertEqual(job["status"], "done", job)
+        hall_prompt = self.queued_prompt(self.fake.queued[-1])
+        self.assertNotIn("front view", hall_prompt)
+        self.assertIn("notice board", hall_prompt)
+
     def test_based_on_view_waits_for_its_reference(self):
         job = self.run_job({"count": 1, "view": "hall"})
         self.assertEqual(job["status"], "error", job)
