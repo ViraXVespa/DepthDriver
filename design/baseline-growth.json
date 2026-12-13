@@ -138,8 +138,8 @@
   {
     "baseline": "design/docs-baseline.json",
     "path": "README.md",
-    "from": 27170,
-    "to": 27436,
+    "from": 27166,
+    "to": 27432,
     "reason": "the smoke suite counts reworded as measured (#1760): 80 against ComfyUI, 41 CPU-only, 1 declared skipped, in both places the README states them",
     "issue": "#1760"
   },
