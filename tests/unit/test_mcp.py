@@ -665,7 +665,7 @@ class McpCase(GameCase):
                    "material-maps", "snap-seq", "colour-lock", "colour-fix", "unfake",
                    "majority-vote", "clean-lone", "outline", "shade-steps", "heatmap",
                    "overlay", "overlap", "onion", "group", "montage", "stack", "sheet",
-                   "split", "align", "key", "key-figure", "paint-out", "composite-back",
+                   "split", "align", "smear", "key", "key-figure", "paint-out", "composite-back",
                    "plate", "wang", "wfc", "wfc-sample", "rewrite", "marching",
                    "key-reg", "face-crop", "seamless"}
         registered = {name for _group, name, _help, _setup, _run in IMG_TOOLS}
@@ -1047,6 +1047,28 @@ class McpCase(GameCase):
         out = self.call("sheet_verify", {"type": "hero", "id": "hero"})
         self.assertFalse(out["ok"])
         self.assertTrue(any("source picture has changed" in p for p in out["problems"]))
+    def test_bench_report_refuses_a_damaged_store(self):
+        """Issue #1712: a damaged benchmark store was swallowed and
+        bench_report answered as if no batch had been recorded — a
+        damaged record presented as an empty one. It refuses in plain
+        words now; an absent store still answers as empty, since
+        load() itself returns the empty doc for a file that is not
+        there."""
+        import os
+        import tempfile
+
+        with tempfile.TemporaryDirectory() as td:
+            bench_file = Path(td) / "benchmarks.json"
+            env = {"DD_BENCH_FILE": str(bench_file)}
+            with mock.patch.dict(os.environ, env):
+                out = self.call("bench_report", {})
+                self.assertIsNone(out["batch"], "no store at all still answers")
+                self.assertEqual(out["rows"], [])
+                bench_file.write_text("{torn", encoding="utf-8")
+                got = self.call("bench_report", {})
+        self.assertTrue(got.get("isError"))
+        self.assertIn("damaged", got["text"])
+        self.assertIn("benchmark store", got["text"])
 
     def test_smoke_note_resolve_marks_a_flag_done(self):
         """The agent close-out for a smoke flag: smoke_note_resolve needs

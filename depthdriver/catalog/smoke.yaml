@@ -30,6 +30,14 @@
 #     is `op:<op-id>`, or `op:<op-id>@<brick>` for a brick case — the cases under
 #     one op never share an id. An op declaration may also carry
 #     {skip: "reason"}, with the same meaning as the other kinds'.
+#     The picture ops (issue #1078) declare the same way with a picture
+#     fixture instead of a grid: {op: <op-id>, fixture: <name in
+#     fixtures.PICTURES>, settings: {...}} — the fixture carries the planted
+#     picture and the expected outcome, and the judge is exact outcome
+#     equality. A settings value of the form "@<name>" names planted
+#     material (the fixture's own picture, or an auxiliary picture it
+#     plants) for a path setting; the runner writes it into the scratch
+#     game and the op reads it from there.
 #   commands: the data-command cases. A command no workflow, action or op
 #     reaches — export-dataset, which writes a dataset from a game's
 #     approved pictures — gets a declared case here. The declaration names
@@ -856,6 +864,65 @@ ops:
   # sixteen neighbourhoods are the sixteen masks, each once.
   - op: marching-squares
     grid: marching
+  # The picture ops (issue #1078): every remaining built-in op is reached
+  # only by a manual tool surface (dd img / dd ops / MCP img_*) that no
+  # smoke case invokes, so these cases plant a small picture (fixtures
+  # .PICTURES) and run the op through the registry on it, judged by the
+  # exact outcome. anim-qa and guide-check ride along: the judges reach
+  # their imaging modules directly, so these two cases are the only
+  # proof of their registry rows and wrappers.
+  - op: colour-lock
+    fixture: lock-pair
+  - op: crop
+    fixture: crop-window
+    settings: {box: [1, 0, 2, 2]}
+  - op: diff
+    fixture: diff-pair
+    settings: {against: "@other", tol: 0}
+  - op: flip
+    fixture: flip-basic
+  - op: group
+    fixture: group-pair
+    settings: {cols: 2, cell: smallest}
+  - op: info
+    fixture: info-mix
+  - op: key
+    fixture: key-plate
+    settings: {colour: "#00ff00", method: simple, tol: 0, soft: 0}
+  - op: montage
+    fixture: montage-pair
+    settings: {cols: 2, gap: 1}
+  - op: ocr
+    fixture: ocr-word
+    settings: {expect: HI, psm: 8, min_conf: 0}
+  - op: pad
+    fixture: pad-corner
+    settings: {left: 1, top: 1, color: "#0000ff"}
+  - op: palette
+    fixture: palette-shares
+  - op: plate
+    fixture: plate-ring
+    settings: {colour: "#00ff00", to: "#ff00ff", tol: 24}
+  - op: rim
+    fixture: rim-block
+    settings: {hue: 0}
+  - op: sharpness
+    fixture: sharpness-edge
+  - op: snap-seq
+    fixture: snap-pair
+    settings: {palette: ["#dc2828", "#2828dc"], mode: loop, margin: 0.02}
+  - op: split
+    fixture: split-sheet
+    settings: {cols: 2}
+  - op: wfc-sample
+    fixture: wfc-checker
+    settings: {width: 6, height: 6, pattern: 2, seed: 1}
+  - op: anim-qa
+    fixture: anim-strip
+    settings: {frames: 4}
+  - op: guide-check
+    fixture: guide-frame
+    settings: {guide: "@planted"}
 commands:
   # export-dataset writes a LoRA dataset from a game's approved pictures
   # and a manifest that names everything left out. No workflow, action,

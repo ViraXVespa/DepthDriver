@@ -339,6 +339,7 @@ def _verdict_fns() -> dict:
             "lone": verdicts.judge_lone, "outline": verdicts.judge_outline,
             "shades": verdicts.judge_shades, "normal": verdicts.judge_normal,
             "material": verdicts.judge_material, "grid": verdicts.judge_grid,
+            "op": verdicts.judge_op,
             "dataset": verdicts.judge_dataset}
 
 
@@ -475,6 +476,9 @@ _CERTIFIES = {
                 "the run named, and both panel centres hold picture"],
     "grid": ["the layout answers the transformation the case declared, "
              "cell for cell"],
+    "op": ["the op's outcome answers the case's planted material — the "
+           "returned pictures pixel for pixel, the returned facts fact "
+           "for fact"],
     "dataset": ["the export's accounting — the approved picture went in, "
                 "what was left out is named with a reason, and the "
                 "manifest is the dataset schema"],

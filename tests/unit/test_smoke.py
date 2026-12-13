@@ -1654,7 +1654,8 @@ class OpCaseTests(unittest.TestCase):
         doc = ledger_mod.load(ledger_file)
         cov = coverage_mod.coverage(doc)
         states = {r["id"]: r["state"] for r in cov["ops"]}
-        self.assertEqual(states, {i: "pass" for i in self.OP_IDS})
+        for case_id in self.OP_IDS:
+            self.assertEqual(states[case_id], "pass", case_id)
         entry = doc["cases"]["op:marching-squares"]
         self.assertEqual(entry["measurements"]["tileset_tiles"], 16)
         kept = [a["name"] for a in entry["artifacts"]]
@@ -1662,14 +1663,150 @@ class OpCaseTests(unittest.TestCase):
 
     def test_op_cases_are_owed_on_a_fresh_ledger_and_counted_in_coverage(self):
         cov = coverage_mod.coverage({"schema": ledger_mod.SCHEMA, "cases": {}})
-        self.assertEqual({r["id"] for r in cov["ops"]}, set(self.OP_IDS))
+        self.assertEqual({r["id"] for r in cov["ops"]},
+                         set(self.OP_IDS) | set(PictureOpCaseTests.PICTURE_OP_IDS))
         self.assertTrue(all(r["state"] == "never" for r in cov["ops"]))
         text = coverage_mod.render_text(cov, {})
-        self.assertIn("Op cases (a programmatic op on a planted grid):", text)
-        self.assertIn("Op cases covered: 0 of 7", text)
+        self.assertIn("Op cases (a programmatic op on planted material):", text)
+        self.assertIn("Op cases covered: 0 of 26", text)
         # The headline counts keep their meaning: workflows and actions only.
         self.assertEqual(sum(cov["counts"].values()),
                          len(cov["workflows"]) + len(cov["actions"]))
+
+
+class PictureOpCaseTests(unittest.TestCase):
+    """The picture op cases (issue #1078): Cutter's smoke-case audit found
+    seventeen built-in ops no workflow, action or case reached — every
+    reach a manual tool surface no case invokes — and two more
+    (anim-qa, guide-check) the judges reach only by calling the imaging
+    modules directly, never the ops registry. Each case plants a picture
+    (fixtures.PICTURES), runs its op through the registry, and is judged
+    by exact outcome equality (verdicts.judge_op)."""
+
+    PICTURE_OP_IDS = ["op:colour-lock", "op:crop", "op:diff", "op:flip",
+                      "op:group", "op:info", "op:key", "op:montage", "op:ocr",
+                      "op:pad", "op:palette", "op:plate", "op:rim",
+                      "op:sharpness", "op:snap-seq", "op:split",
+                      "op:wfc-sample", "op:anim-qa", "op:guide-check"]
+
+    # The audit's indictment, by op id: the seventeen, plus the two
+    # registry-path cases. If an op case for one of these is ever
+    # dropped, this list is the derivation failing mechanically.
+    PICTURE_OPS = ["colour-lock", "crop", "diff", "flip", "group", "info",
+                   "key", "montage", "ocr", "pad", "palette", "plate", "rim",
+                   "sharpness", "snap-seq", "split", "wfc-sample",
+                   "anim-qa", "guide-check"]
+
+    @classmethod
+    def setUpClass(cls):
+        cls.cases = {c.id: c for c in cases_mod.derive_cases()}
+
+    def test_picture_op_cases_derive_with_their_ids(self):
+        for case_id in self.PICTURE_OP_IDS:
+            case = self.cases[case_id]
+            self.assertEqual(case.kind, "op")
+            self.assertEqual(case.judge, "op")
+            self.assertEqual(case.workflows, ())
+            self.assertEqual(case.models, ())
+            self.assertIsNone(case.skip)
+            self.assertTrue(case.scenario, case_id)
+            self.assertTrue(case.purpose, case_id)
+
+    def test_every_indicted_op_carries_a_case(self):
+        """The coverage derivation, held mechanically: the ops the audit
+        indicted are exactly the ops the picture op cases cover, and the
+        grid op cases still cover theirs."""
+        picture_ops = {self.cases[i].run["op"] for i in self.PICTURE_OP_IDS}
+        self.assertEqual(picture_ops, set(self.PICTURE_OPS))
+        grid_ops = {c.run["op"] for c in self.cases.values()
+                    if c.kind == "op" and c.judge == "grid"}
+        self.assertEqual(grid_ops, {"layout-rules", "marching-squares"})
+
+    def test_derivation_is_deterministic(self):
+        again = {c.id: c.fingerprint for c in cases_mod.derive_cases()}
+        for case_id in self.PICTURE_OP_IDS:
+            self.assertEqual(again[case_id], self.cases[case_id].fingerprint)
+
+    def test_a_changed_fixture_changes_the_fingerprint(self):
+        """The planted picture and its expected outcome ride in the run
+        record: redraw either and the case re-proves."""
+        from depthdriver.smoke import opcase as opcase_mod
+
+        decl = {"op": "flip", "fixture": "flip-basic"}
+        before = opcase_mod._op_case(decl).fingerprint
+        redrawn = copy.deepcopy(fixtures.PICTURES["flip-basic"])
+        redrawn["expect"] = {"rows": ("...", "...")}
+        with mock.patch.dict(fixtures.PICTURES, {"flip-basic": redrawn}):
+            after = opcase_mod._op_case(decl).fingerprint
+        self.assertNotEqual(before, after)
+
+    def test_a_marker_naming_no_planted_picture_is_refused(self):
+        from depthdriver.smoke import opcase as opcase_mod
+
+        with self.assertRaises(ValueError):
+            opcase_mod._op_case({"op": "diff", "fixture": "diff-pair",
+                                 "settings": {"against": "@nope"}})
+
+    def test_the_op_judge_refuses_a_wrong_outcome(self):
+        """Both halves of judge_op bite: a wrong picture and a wrong fact
+        each fail the verdict, naming the difference."""
+        from depthdriver.ops.core import OpResult
+
+        expect = {"rows": ("kw", "yc"),
+                  "facts": {"changed_px": 1}}
+        good = OpResult(items=[fixtures.picture_from_rows(("kw", "yc"))],
+                        data={"changed_px": 1})
+        self.assertEqual(verdicts.judge_op(good, expect)["verdict"], "pass")
+        wrong_picture = OpResult(
+            items=[fixtures.picture_from_rows(("wk", "yc"))],
+            data={"changed_px": 1})
+        verdict = verdicts.judge_op(wrong_picture, expect)
+        self.assertEqual(verdict["verdict"], "fail")
+        self.assertTrue(any("pixel" in p for p in verdict["problems"]),
+                        verdict["problems"])
+        wrong_fact = OpResult(items=[fixtures.picture_from_rows(("kw", "yc"))],
+                              data={"changed_px": 2})
+        verdict = verdicts.judge_op(wrong_fact, expect)
+        self.assertEqual(verdict["verdict"], "fail")
+        self.assertTrue(any("changed_px" in p for p in verdict["problems"]),
+                        verdict["problems"])
+        not_ok = OpResult(items=[fixtures.picture_from_rows(("kw", "yc"))],
+                          data={"changed_px": 1}, ok=False)
+        self.assertEqual(verdicts.judge_op(not_ok, expect)["verdict"], "fail")
+
+    def test_picture_op_cases_run_through_the_runner_and_ledger(self):
+        """Whole picture op cases through the runner: every one that can
+        run on this machine passes, and coverage reads the runs as
+        passes. Two cases are program-gated — ocr needs tesseract,
+        sharpness needs OpenCV — and sit this run out where the program
+        is absent (their derivations above do not)."""
+        import importlib.util
+        import shutil
+
+        ids = list(self.PICTURE_OP_IDS)
+        if shutil.which("tesseract") is None:
+            ids.remove("op:ocr")
+        if importlib.util.find_spec("cv2") is None:
+            ids.remove("op:sharpness")
+        td = tempfile.TemporaryDirectory()
+        self.addCleanup(td.cleanup)
+        base = Path(td.name)
+        made = fixtures.build(base / "fx")
+        fake = FakeComfy(made["mesh"])
+        ledger_file = base / "smoke.json"
+        outcome = runner_mod.run_cases([self.cases[i] for i in ids],
+                                       client=fake, ledger_file=ledger_file,
+                                       wait_s=0, progress=lambda s: None,
+                                       scratch_base=base / "run")
+        rows = {r["case"]: r for r in outcome["results"]}
+        for case_id in ids:
+            self.assertEqual(rows[case_id]["verdict"], "pass", rows[case_id])
+            self.assertIsNone(rows[case_id]["vram_mib"])
+        doc = ledger_mod.load(ledger_file)
+        cov = coverage_mod.coverage(doc)
+        states = {r["id"]: r["state"] for r in cov["ops"]}
+        for case_id in ids:
+            self.assertEqual(states[case_id], "pass", case_id)
 
 
 class CommandCaseTests(unittest.TestCase):
@@ -1777,7 +1914,7 @@ class CommandCaseTests(unittest.TestCase):
         text = coverage_mod.render_text(cov, {})
         self.assertIn("Command cases (a data command on the scratch game):", text)
         self.assertIn("Command cases covered: 0 of 1", text)
-        self.assertIn("Op cases covered: 0 of 7", text)
+        self.assertIn("Op cases covered: 0 of 26", text)
         self.assertEqual(sum(cov["counts"].values()),
                          len(cov["workflows"]) + len(cov["actions"]))
 
