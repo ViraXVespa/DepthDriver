@@ -164,7 +164,7 @@ RESULT INFO action=check milestones=12 items=114 done=65 pen=4 pen_done=3 proble
 ```
 
 (The check reads INFO, not PASS: several roadmap items cite issues
-the 2026-12-11 contest purge deleted, so those items' states
+the 2026-12-11 purge of project-specific issues deleted, so those items' states
 read from the source's stored status, named in the check's own
 output as UNMEASURED against the board. That is the board's state,
 not the install's: the gate ran, named its tooling, and reported no
