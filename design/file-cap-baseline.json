@@ -25,7 +25,7 @@
   },
   {
     "path": "depthdriver/cli/main.py",
-    "bytes": 49250
+    "bytes": 51536
   },
   {
     "path": "depthdriver/clip/cli.py",
@@ -37,11 +37,11 @@
   },
   {
     "path": "depthdriver/comfy/client.py",
-    "bytes": 21897
+    "bytes": 28750
   },
   {
     "path": "depthdriver/comfy/workflows.py",
-    "bytes": 34510
+    "bytes": 38374
   },
   {
     "path": "depthdriver/config/host.py",
@@ -64,8 +64,16 @@
     "bytes": 26280
   },
   {
+    "path": "depthdriver/core/check.py",
+    "bytes": 11150
+  },
+  {
     "path": "depthdriver/core/flow.py",
     "bytes": 13763
+  },
+  {
+    "path": "depthdriver/core/jobs.py",
+    "bytes": 16895
   },
   {
     "path": "depthdriver/core/notproven.py",
@@ -137,7 +145,7 @@
   },
   {
     "path": "depthdriver/drivers/review.py",
-    "bytes": 29858
+    "bytes": 30775
   },
   {
     "path": "depthdriver/drivers/run.py",
@@ -329,11 +337,11 @@
   },
   {
     "path": "depthdriver/smoke/cli.py",
-    "bytes": 18252
+    "bytes": 18278
   },
   {
     "path": "depthdriver/smoke/coverage.py",
-    "bytes": 39343
+    "bytes": 39688
   },
   {
     "path": "depthdriver/smoke/fixtures.py",
@@ -366,15 +374,15 @@
   },
   {
     "path": "depthdriver/smoke/review.py",
-    "bytes": 83998
+    "bytes": 85376
   },
   {
     "path": "depthdriver/smoke/runner.py",
-    "bytes": 77611
+    "bytes": 82336
   },
   {
     "path": "depthdriver/smoke/verdicts.py",
-    "bytes": 126666
+    "bytes": 126749
   },
   {
     "path": "depthdriver/smoke/watch.py",
@@ -386,7 +394,7 @@
   },
   {
     "path": "depthdriver/studio/api.py",
-    "bytes": 23419
+    "bytes": 23790
   },
   {
     "path": "depthdriver/studio/fakes.py",
@@ -438,7 +446,7 @@
   },
   {
     "path": "depthdriver/studio/tiles.py",
-    "bytes": 47888
+    "bytes": 48056
   },
   {
     "path": "depthdriver/style/packs.py",

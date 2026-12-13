@@ -64,8 +64,8 @@ _TERRITORY_SCENARIO_A = {
     "action:generate@biome/art": (
         "A studio generation test on the biome type's art step: the "
         "generate action was asked, through the biome type's own recipe, "
-        "for one seamless texture — the floor tile the case pins the "
-        "step's tiles field to; the step carries no Look naming an object. "
+        "for one seamless texture — the cracked earth the case pins the "
+        "step's tiles table to; the step carries no Look naming an object. "
         "A successful result is that material filling the whole picture, "
         "edge to edge, even and clean — no object, no border, and no "
         "visible seam, streak or defect. A picture of a named object on a "

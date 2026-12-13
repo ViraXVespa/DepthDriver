@@ -13,7 +13,7 @@
   },
   {
     "path": "design/README.md",
-    "bytes": 7774
+    "bytes": 8201
   },
   {
     "path": "design/bricks.md",
@@ -22,6 +22,10 @@
   {
     "path": "design/code-map.md",
     "bytes": 12139
+  },
+  {
+    "path": "design/contributor-protocol.md",
+    "bytes": 28639
   },
   {
     "path": "design/dialogue-choices.md",
@@ -37,7 +41,7 @@
   },
   {
     "path": "design/mcp-server.md",
-    "bytes": 96786
+    "bytes": 98060
   },
   {
     "path": "design/scenarios.md",
@@ -89,7 +93,7 @@
   },
   {
     "path": "docs/SMOKE.md",
-    "bytes": 51972
+    "bytes": 52324
   },
   {
     "path": "docs/TOOLS.md",

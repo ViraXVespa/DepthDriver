@@ -16410,7 +16410,7 @@
           ]
         },
         "proof_failed": false,
-        "purpose": "This case proves the tile action generates a step's materials and makes them seamless: the smoke grass floor and the smoke stone path, each declared seamless. It is wrong when a seam shows in either material, or a material is not what its tile names.",
+        "purpose": "This case proves the tile action generates a step's materials and makes them seamless: the short green grass floor and the grey flagstone path, each declared seamless. It is wrong when a seam shows in either material, or a material is not what its tile names.",
         "review": null,
         "review_state": null,
         "skip": null,
@@ -16586,7 +16586,7 @@
           ]
         },
         "proof_failed": false,
-        "purpose": "This case proves the wang action builds a corner tileset joining two materials \u2014 the smoke grass and the smoke stone the setup's tile runs made and approved first. It is wrong when the transitions where the materials meet blur, mix the patches up, or break a tile.",
+        "purpose": "This case proves the wang action builds a corner tileset joining two materials \u2014 the short green grass and the grey flagstone the setup's tile runs made and approved first. It is wrong when the transitions where the materials meet blur, mix the patches up, or break a tile.",
         "review": null,
         "review_state": null,
         "skip": null,
@@ -19042,7 +19042,7 @@
           ]
         },
         "proof_failed": false,
-        "purpose": "This case proves the generate action runs the biome type's art recipe, which asks for one seamless texture and carries no Look: the case pins the step's required tiles field to the floor tile, the material the run makes. It is wrong when the run returns an object picture instead of the seamless texture.",
+        "purpose": "This case proves the generate action runs the biome type's art recipe, which asks for one seamless texture and carries no Look: the case pins the step's required tiles table to one named material, cracked earth, the material the run makes and the material its ask names. It is wrong when the run returns an object picture instead of the seamless texture.",
         "review": null,
         "review_state": null,
         "skip": null,

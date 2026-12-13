@@ -222,6 +222,16 @@ class FakeComfy:
         return Path(path).name
 
     def queue(self, graph):
+        # The fake stands in for ComfyUI, so it refuses what ComfyUI
+        # would refuse (issue #1757): a graph whose classes are unknown,
+        # whose required inputs are missing or whose links are typed
+        # wrong fails here, in CI, instead of saving a checkerboard for
+        # a run the real server would never have accepted.
+        from depthdriver.comfy import workflows as W
+
+        problems = W.graph_problems(graph)
+        if problems:
+            raise AssertionError("a graph ComfyUI would refuse was queued: " + "; ".join(problems))
         self.queued.append(graph)
         for node in graph.values():
             ins = node.get("inputs") or {}
@@ -996,7 +1006,9 @@ class DerivationTests(unittest.TestCase):
             self.assertIn(named, case.run["data"]["look"], case.id)
         biome = self.by_id["action:generate@biome/art"]
         self.assertEqual(biome.judge, "picture")
-        self.assertEqual(biome.run["data"]["tiles"], ["floor"])
+        self.assertEqual(biome.run["data"]["tiles"],
+                         [{"piece": "floor", "name": "cracked earth",
+                           "seamless": True}])
         body_data = self.by_id["action:body"].run["data"]
         multi = self.by_id["action:body@character/model"]
         self.assertEqual(multi.judge, "mesh")
@@ -1299,8 +1311,8 @@ class DerivationTests(unittest.TestCase):
             # recipe ask plus the material's name as the adjust words.
             tile = run_driver.plan(game, "tile", type_id="area", step="art",
                                    seed=cases_mod.SEED,
-                                   adjust="The material is smoke grass.")
-            ask = area["prompt"] + " The material is smoke grass."
+                                   adjust="The material is short green grass.")
+            ask = area["prompt"] + " The material is short green grass."
             self.assertEqual(tile.composed["prompt"], ask)
             self.assertEqual(tile.sent.get("prompt"), ask)
             self.assertEqual(tile.composed["negative"], area["negative"])
@@ -1313,10 +1325,10 @@ class DerivationTests(unittest.TestCase):
                                    images=[made["card"], made["card"]],
                                    mask=made["mask"],
                                    adjust="Where the mask is white the material is "
-                                          "smoke stone; everywhere else it is "
-                                          "smoke grass.")
+                                          "grey flagstone; everywhere else it is "
+                                          "short green grass.")
             ask = (area["prompt"] + " Where the mask is white the material is "
-                   "smoke stone; everywhere else it is smoke grass.")
+                   "grey flagstone; everywhere else it is short green grass.")
             self.assertEqual(wang.composed["prompt"], ask)
             self.assertEqual(wang.sent.get("prompt"), ask)
             self.assertEqual(wang.composed["negative"], area["negative"])
@@ -1373,15 +1385,15 @@ class DerivationTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as td:
             game = runner_mod.scratch_game(Path(td))
             asks = {}
-            for material in ("smoke grass", "smoke stone"):
+            for material in ("short green grass", "grey flagstone"):
                 plan = run_driver.plan(game, "tile", type_id="area", step="art",
                                        seed=cases_mod.SEED,
                                        adjust=f"The material is {material}.")
                 asks[material] = plan.composed["prompt"]
-            grass, stone = asks["smoke grass"], asks["smoke stone"]
+            grass, stone = asks["short green grass"], asks["grey flagstone"]
             # The pair differs only in the material named.
-            self.assertEqual(grass.replace("smoke grass", "<material>"),
-                             stone.replace("smoke stone", "<material>"))
+            self.assertEqual(grass.replace("short green grass", "<material>"),
+                             stone.replace("grey flagstone", "<material>"))
             for ask in (grass, stone):
                 # The detail demand that makes a texture at all (#683).
                 self.assertIn("fine surface detail", ask)
@@ -4863,8 +4875,17 @@ class TerritoryCaseTests(unittest.TestCase):
     PRE_1754_ACTION_FINGERPRINTS = _PRE_PINS["PRE_1754_ACTION_FINGERPRINTS"]
     PRE_1754_WORKFLOW_FINGERPRINTS = _PRE_PINS["PRE_1754_WORKFLOW_FINGERPRINTS"]
     PRE_1754_TERRITORY_ACTION_FINGERPRINTS = _PRE_PINS["PRE_1754_TERRITORY_ACTION_FINGERPRINTS"]
+    PRE_CLIENT_ACTION_FINGERPRINTS = _PRE_PINS["PRE_CLIENT_ACTION_FINGERPRINTS"]
+    PRE_CLIENT_WORKFLOW_FINGERPRINTS = _PRE_PINS["PRE_CLIENT_WORKFLOW_FINGERPRINTS"]
+    PRE_CLIENT_TERRITORY_ACTION_FINGERPRINTS = _PRE_PINS["PRE_CLIENT_TERRITORY_ACTION_FINGERPRINTS"]
     PRE_1764_WORKFLOW_FINGERPRINTS = _PRE_PINS["PRE_1764_WORKFLOW_FINGERPRINTS"]
     PRE_1765_WORKFLOW_FINGERPRINTS = _PRE_PINS["PRE_1765_WORKFLOW_FINGERPRINTS"]
+    PRE_1766_ACTION_FINGERPRINTS = _PRE_PINS["PRE_1766_ACTION_FINGERPRINTS"]
+    PRE_1766_TERRITORY_FINGERPRINTS = _PRE_PINS["PRE_1766_TERRITORY_FINGERPRINTS"]
+    PRE_1886_ACTION_FINGERPRINTS = _PRE_PINS["PRE_1886_ACTION_FINGERPRINTS"]
+    PRE_1874_ACTION_FINGERPRINTS = _PRE_PINS["PRE_1874_ACTION_FINGERPRINTS"]
+    PRE_1874_WORKFLOW_FINGERPRINTS = _PRE_PINS["PRE_1874_WORKFLOW_FINGERPRINTS"]
+    PRE_1874_TERRITORY_ACTION_FINGERPRINTS = _PRE_PINS["PRE_1874_TERRITORY_ACTION_FINGERPRINTS"]
 
     # The fingerprint action:variant carried until the card judge
     # learned to read each region's colour as a number beside the
@@ -5121,6 +5142,115 @@ class TerritoryCaseTests(unittest.TestCase):
         freshness — its old value is recorded all the same, so an
         un-skip owes the re-run like the rest."""
         old = self.PRE_1754_TERRITORY_ACTION_FINGERPRINTS
+        doc = {"schema": ledger_mod.SCHEMA, "cases": {
+            case_id: self._entry(fp, "pass") for case_id, fp in old.items()}}
+        self.assertEqual(ledger_mod.validate_doc(doc), [])
+        cov = coverage_mod.coverage(doc)
+        for case_id in old:
+            expected = "skipped" if self.by_id[case_id].skip else "stale"
+            self.assertEqual(cov["cases"][case_id], expected, case_id)
+
+    def test_entries_recorded_before_the_client_batch_read_stale(self):
+        """Entries for the twenty-four baseline action cases from
+        before the comfyui-client batch (issues #1746, #1748, #1757)
+        read stale: the batch rewrote the run path every case's
+        fingerprint carries — the client's cancel now stops one
+        prompt alone, its rejections are plain words, and the graph
+        check landed in workflows.py — so the code those cases ran
+        under is not the code that runs now, and the old values are
+        owed a re-run under it."""
+        old = self.PRE_CLIENT_ACTION_FINGERPRINTS
+        doc = {"schema": ledger_mod.SCHEMA, "cases": {
+            case_id: self._entry(fp, "pass") for case_id, fp in old.items()}}
+        self.assertEqual(ledger_mod.validate_doc(doc), [])
+        cov = coverage_mod.coverage(doc)
+        for case_id in old:
+            self.assertEqual(cov["cases"][case_id], "stale", case_id)
+
+    def test_entries_recorded_before_the_1886_template_prose_read_stale(self):
+        """Entries for the twelve reviewed action cases from before
+        the review template's prose was edited (issue #1886) read
+        stale: the review identity those cases carry reaches the
+        template — its questions and its explanation ask — and the
+        template moved under the Author's ruling, so the old values
+        are owed a re-run under the ask as it now stands."""
+        old = self.PRE_1886_ACTION_FINGERPRINTS
+        doc = {"schema": ledger_mod.SCHEMA, "cases": {
+            case_id: self._entry(fp, "pass") for case_id, fp in old.items()}}
+        self.assertEqual(ledger_mod.validate_doc(doc), [])
+        cov = coverage_mod.coverage(doc)
+        for case_id in old:
+            self.assertEqual(cov["cases"][case_id], "stale", case_id)
+
+    def test_workflow_entries_recorded_before_the_client_batch_read_stale(self):
+        """The thirty-seven workflow entries from before the
+        comfyui-client batch read stale: a workflow case's run
+        travels the same rewritten client and workflows code, and
+        eight of the cases also feed workflows whose catalog entries
+        gained their node-pack declarations under #1747."""
+        old = self.PRE_CLIENT_WORKFLOW_FINGERPRINTS
+        doc = {"schema": ledger_mod.SCHEMA, "cases": {
+            case_id: self._entry(fp, "pass") for case_id, fp in old.items()}}
+        self.assertEqual(ledger_mod.validate_doc(doc), [])
+        cov = coverage_mod.coverage(doc)
+        for case_id in old:
+            self.assertEqual(cov["cases"][case_id], "stale", case_id)
+
+    def test_territory_entries_recorded_before_the_client_batch_read_stale(self):
+        """The thirty-four untracked action entries from before the
+        comfyui-client batch read stale, the same read as the 1754
+        territory set: the studio walk travels the rewritten run
+        path too, and the old values stand outside the tracked
+        baseline, kept only by record 054. The skipped case reads
+        skipped, ahead of any entry's freshness."""
+        old = self.PRE_CLIENT_TERRITORY_ACTION_FINGERPRINTS
+        doc = {"schema": ledger_mod.SCHEMA, "cases": {
+            case_id: self._entry(fp, "pass") for case_id, fp in old.items()}}
+        self.assertEqual(ledger_mod.validate_doc(doc), [])
+        cov = coverage_mod.coverage(doc)
+        for case_id in old:
+            expected = "skipped" if self.by_id[case_id].skip else "stale"
+            self.assertEqual(cov["cases"][case_id], expected, case_id)
+
+    def test_entries_recorded_before_the_1874_uploads_read_stale(self):
+        """Entries for the twenty-four baseline action cases from
+        before the content-addressed uploads change (issue #1874)
+        read stale: the change rewrote the client's upload — run
+        inputs now go up under names minted from their own bytes —
+        and every case's fingerprint carries that code, so the code
+        those cases ran under is not the code that runs now, and
+        the old values are owed a re-run under it. The change merged
+        with no record of its move (issue #1974); this record is
+        that move, written after the fact."""
+        old = self.PRE_1874_ACTION_FINGERPRINTS
+        doc = {"schema": ledger_mod.SCHEMA, "cases": {
+            case_id: self._entry(fp, "pass") for case_id, fp in old.items()}}
+        self.assertEqual(ledger_mod.validate_doc(doc), [])
+        cov = coverage_mod.coverage(doc)
+        for case_id in old:
+            self.assertEqual(cov["cases"][case_id], "stale", case_id)
+
+    def test_workflow_entries_recorded_before_the_1874_uploads_read_stale(self):
+        """The thirty-seven workflow entries from before the
+        content-addressed uploads change read stale: a workflow
+        case's run travels the same rewritten client, so the old
+        values are owed a re-run under it."""
+        old = self.PRE_1874_WORKFLOW_FINGERPRINTS
+        doc = {"schema": ledger_mod.SCHEMA, "cases": {
+            case_id: self._entry(fp, "pass") for case_id, fp in old.items()}}
+        self.assertEqual(ledger_mod.validate_doc(doc), [])
+        cov = coverage_mod.coverage(doc)
+        for case_id in old:
+            self.assertEqual(cov["cases"][case_id], "stale", case_id)
+
+    def test_territory_entries_recorded_before_the_1874_uploads_read_stale(self):
+        """The thirty-four untracked action entries from before the
+        content-addressed uploads change read stale, the same read
+        as the client batch's territory set: the studio walk travels
+        the rewritten client too, and the old values stand outside
+        the tracked baseline, kept only by record 055. The skipped
+        case reads skipped, ahead of any entry's freshness."""
+        old = self.PRE_1874_TERRITORY_ACTION_FINGERPRINTS
         doc = {"schema": ledger_mod.SCHEMA, "cases": {
             case_id: self._entry(fp, "pass") for case_id, fp in old.items()}}
         self.assertEqual(ledger_mod.validate_doc(doc), [])
@@ -7942,6 +8072,148 @@ class SetupBlockedTests(TempDirCase):
         self.assertEqual(cases["workflow:sd3"]["verdict"], "fail")
 
 
+class _FakeStudioApi:
+    """The studio's job routes in miniature, under the server's own
+    rules: one model job at a time (a second start is refused while
+    one is active, in start_job's words), and a cancel that lands —
+    the job leaves queued/running for `cancelled`. Each job is born
+    with a plan: "never" runs until cancelled, "done" finishes on the
+    first read, "stubborn" runs on even after its cancel."""
+
+    def __init__(self, plans):
+        self.plans = list(plans)
+        self.jobs: dict = {}
+        self.calls: list = []
+        self._seq = 0
+
+    def handle(self, method, path, body=None):
+        self.calls.append((method, path))
+        parts = path.strip("/").split("/")
+        if method == "POST" and parts == ["api", "studio", "jobs"]:
+            active = [j for j in self.jobs.values() if j["status"] in ("queued", "running")]
+            if active:
+                return 409, {"error": f"{active[0]['id']} is running. "
+                                      "One model job runs at a time"}
+            self._seq += 1
+            jid = f"job-{self._seq}"
+            plan = self.plans.pop(0) if self.plans else "done"
+            self.jobs[jid] = {"id": jid, "status": "running", "plan": plan}
+            return 200, {"id": jid, "status": "running"}
+        job = self.jobs[parts[3]]
+        if method == "POST" and len(parts) == 5 and parts[4] == "cancel":
+            if job["status"] in ("queued", "running") and job["plan"] != "stubborn":
+                job["status"] = "cancelled"
+            return 200, dict(job)
+        if method == "GET":
+            if job["status"] == "running" and job["plan"] == "done":
+                job["status"] = "done"
+            return 200, dict(job)
+        raise AssertionError(f"unhandled {method} {path}")
+
+    def cancels(self):
+        return [p for m, p in self.calls if m == "POST" and p.endswith("/cancel")]
+
+
+def _studio_over(api):
+    """A _Studio riding a fake API — run_job's own surface, without a
+    game or a server behind it."""
+    studio = runner_mod._Studio.__new__(runner_mod._Studio)
+    studio.api = api
+    studio.cancelled = None
+    return studio
+
+
+class TimeoutCancelTests(TempDirCase):
+    """Issue #1872: a job that hit its timeout was abandoned, never
+    cancelled — it kept its model family and the one-job slot, refused
+    the next case's job with a 409 that recorded as that case's fail,
+    and could write late output into a rebuilt scratch game. The
+    runner now cancels at the deadline and records the case `timeout`,
+    never a failure."""
+
+    def setUp(self):
+        super().setUp()
+        self.base = Path(self.td.name)
+        self.made = fixtures.build(self.base / "fx")
+        self.ledger_file = self.base / "smoke.json"
+        self.cases = {c.id: c for c in cases_mod.derive_cases()}
+
+    def test_a_job_that_never_finishes_is_cancelled_at_its_timeout(self):
+        """The issue's repro shape: the fake job never leaves running.
+        At the timeout the runner sends exactly one cancel, waits for
+        it to land, and raises the timeout — and the next job is not
+        refused, because the cancelled job freed the one-job slot."""
+        api = _FakeStudioApi(["never", "done"])
+        studio = _studio_over(api)
+        with self.assertRaises(runner_mod.JobTimedOut) as caught:
+            studio.run_job("subject", "generate", "step", {}, timeout=0.2)
+        self.assertIn("did not finish", str(caught.exception))
+        self.assertEqual(len(api.cancels()), 1, api.calls)
+        self.assertEqual(api.jobs["job-1"]["status"], "cancelled")
+        job = studio.run_job("subject", "generate", "step", {}, timeout=5)
+        self.assertEqual(job["status"], "done")
+
+    def test_a_cancel_that_never_lands_is_named_on_the_timeout(self):
+        """A cancel the server cannot land does not mask the timeout
+        and is not hidden behind it: the raise still comes, carrying
+        the words that the job was still running when the wait ended."""
+        api = _FakeStudioApi(["stubborn"])
+        studio = _studio_over(api)
+        real = runner_mod.CANCEL_TIMEOUT
+        runner_mod.CANCEL_TIMEOUT = 0.3
+        try:
+            with self.assertRaises(runner_mod.JobTimedOut) as caught:
+                studio.run_job("subject", "generate", "step", {}, timeout=0.2)
+        finally:
+            runner_mod.CANCEL_TIMEOUT = real
+        self.assertIn("did not finish", str(caught.exception))
+        self.assertIn("still running", str(caught.exception))
+        self.assertEqual(len(api.cancels()), 1, api.calls)
+
+    def test_the_watchs_yield_still_interrupts_instead(self):
+        """The asymmetry's other direction, unchanged: the watch's
+        cancelled() hook firing mid-job sends the same one cancel and
+        the run ends interrupted, not timed out."""
+        api = _FakeStudioApi(["never"])
+        studio = _studio_over(api)
+        studio.cancelled = lambda: True
+        with self.assertRaises(runner_mod.CaseInterrupted):
+            studio.run_job("subject", "generate", "step", {}, timeout=60)
+        self.assertEqual(len(api.cancels()), 1, api.calls)
+        self.assertEqual(api.jobs["job-1"]["status"], "cancelled")
+
+    def test_a_timed_out_case_records_timeout_not_fail(self):
+        """Through run_cases, with the timeout planted at the action
+        runner in the exception's own shape (the classifier is what
+        run_cases owns): the ledger entry and the result carry the
+        `timeout` verdict, the problem names the deadline, and
+        coverage reads the case as timed out — owed again, in the
+        awaiting-a-run group, never failed."""
+        real = runner_mod._run_action_case
+
+        def timed_out(case, studio, fixture_paths):
+            raise runner_mod.JobTimedOut("the generate job did not finish in 1800 s")
+
+        runner_mod._run_action_case = timed_out
+        try:
+            outcome = runner_mod.run_cases(
+                [self.cases["action:generate"]],
+                client=SetupFakeComfy(self.made["mesh"]),
+                ledger_file=self.ledger_file, wait_s=0,
+                progress=lambda s: None, scratch_base=self.base / "run")
+        finally:
+            runner_mod._run_action_case = real
+        row = outcome["results"][0]
+        self.assertEqual(row["verdict"], "timeout", row)
+        entry = ledger_mod.load(self.ledger_file)["cases"]["action:generate"]
+        self.assertEqual(entry["verdict"], "timeout")
+        self.assertIn("did not finish in 1800 s", entry["problems"][0])
+        state = coverage_mod.case_state(self.cases["action:generate"],
+                                        ledger_mod.load(self.ledger_file))
+        self.assertEqual(state, "timeout")
+        self.assertIn("timeout", coverage_mod.AWAITING_RUN)
+
+
 class RunnerFakeTests(TempDirCase):
     """Whole cases through the runner against the fake: the ledger gains real
     entries, VRAM is recorded from the poll, and the founding path — the tile
@@ -8566,7 +8838,7 @@ class RunnerFakeTests(TempDirCase):
         self.assertTrue(req["prompt"])
         self.assertIn(req["prompt"], json.dumps(self.fake.queued))
         self.assertEqual(req["workflow"], "tile-seamless")
-        self.assertIn("smoke grass", req["prompt"])
+        self.assertIn("short green grass", req["prompt"])
 
     def test_generate_action_records_the_composed_prompt(self):
         """The generate handler composes the prompt from the recipe, the
@@ -8579,9 +8851,37 @@ class RunnerFakeTests(TempDirCase):
         self.assertEqual(req["action"], "generate")
         self.assertIn(req["prompt"], json.dumps(self.fake.queued))
         # The case declaration names the canonical object in the subject's
-        # Look, and that — not the step fill's "Look sample" — is composed in.
+        # Look, and that — not the step fill's stand-in — is composed in.
         self.assertIn("red glass potion bottle", req["prompt"])
-        self.assertNotIn("Look sample", req["prompt"])
+        self.assertNotIn("nothing unusual about it", req["prompt"])
+
+    def test_no_action_case_sends_placeholder_or_case_words(self):
+        """Issue #1766's scan, kept as a test: run every action case
+        against the fake and read the prompts off the queued graphs —
+        the words a live run would actually send. None may carry the
+        step fill's placeholder ("Body shape sample" rode in the body
+        cases' still asks; "Light sample" / "Music sample" in the
+        biome overview's; a tiles row's filled name spoke as "The
+        material is Name sample."), and none may carry case-id words
+        ("smoke grass" was a material's name in two cases' asks). The
+        body cases' pinned shape is the positive control: it must be
+        there, spoken in the still asks the builds stand on."""
+        ids = [cid for cid in self.cases if cid.startswith("action:")]
+        self._run(*ids)
+        prompts = []
+        for graph in self.fake.queued:
+            for node in graph.values():
+                if not isinstance(node, dict):
+                    continue
+                for key, value in (node.get("inputs") or {}).items():
+                    if key in ("prompt", "text") and isinstance(value, str):
+                        prompts.append(value)
+        self.assertTrue(prompts)
+        for prompt in prompts:
+            self.assertNotIn(" sample", prompt)
+            self.assertNotIn("smoke", prompt.lower())
+        self.assertTrue(any("A standing figure of ordinary build" in p
+                            for p in prompts), prompts[:2])
 
     def test_wang_action_records_its_setup_requests(self):
         """A case with setup jobs records those requests too: the body's
@@ -8596,8 +8896,8 @@ class RunnerFakeTests(TempDirCase):
         self.assertTrue(all(s["prompt"] for s in req["setups"]))
         # The two setup tiles are made from different asks: each names its
         # own material, so grass and stone cannot come out the same tile.
-        self.assertIn("smoke grass", req["setups"][0]["prompt"])
-        self.assertIn("smoke stone", req["setups"][1]["prompt"])
+        self.assertIn("short green grass", req["setups"][0]["prompt"])
+        self.assertIn("grey flagstone", req["setups"][1]["prompt"])
 
     def test_sound_action_case_runs_unjudged(self):
         """The sound action's own case: the handler runs the audio workflow
@@ -10457,10 +10757,18 @@ class ReviewTests(TempDirCase):
         self.assertIn(case.scenario, text)
         self.assertIn(cases_mod.STILL_PROMPT, text)
         self.assertNotIn("additional attached media", text)
-        # Vira's template words stand; the reply contract (#559) closes
-        # the prompt: the labelled final answer first, a short
-        # defect-first explanation per No, no restating, /no_think.
-        self.assertIn("include an explaination of why you answered No.", text)
+        # The pin is on the template's function, not its phrasing
+        # (issue #1886: the Author's words are a baseline, not a
+        # lock): the assembled prompt asks exactly the module's
+        # questions, in their order; an explanation instruction for a
+        # No follows them, spelled as English; and the prompt closes
+        # with the reply contract (#559) the parser depends on — the
+        # labelled final answer first, a short defect-first
+        # explanation per No, no restating, /no_think.
+        positions = [text.index(q) for q in review_mod.QUESTIONS]
+        self.assertEqual(positions, sorted(positions))
+        self.assertIn("explanation", text[positions[-1]:])
+        self.assertNotIn("explaination", text)
         self.assertIn("Final Answer: <Yes or No>, <Yes or No>, <Yes or No>", text)
         self.assertIn("Do not restate the scenario, the prompt, or the questions", text)
         self.assertTrue(text.endswith("/no_think"))
@@ -11888,7 +12196,7 @@ Explanation:
         self.assertLess(text.index("Why: Panel 2, frame 3"), text.index("Answers:"))
         self.assertIn("Answers: Performed Yes · Looks correct No · Clear of errors Yes", text)
         self.assertNotIn("Did the test successfully perform", text)
-        self.assertNotIn("Does the result look correct?", text)
+        self.assertNotIn("Does the result look correct — does it show", text)
 
     # -- the flag text's shape (issue #877)
     def test_flag_text_leads_with_the_evidence(self):

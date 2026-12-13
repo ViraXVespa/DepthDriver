@@ -301,7 +301,14 @@ class Api:
         if job.status not in ACTIVE:
             return self._asks(job.row())
         self.b.cancel(job)
-        job.emit("log", "cancel requested")
+        if self.jobs.owns(jid):
+            job.emit("log", "cancel requested")
+        else:
+            # The run lives in another process (the studio server's, or
+            # another MCP session's): the flag on this process's copy stops
+            # nothing there. The registry relays the ask as the request file
+            # the owning process absorbs on its tick.
+            self.jobs.request_cancel(jid)
         return self._asks(job.row())
 
     def show(self, sid: str) -> dict:

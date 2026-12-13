@@ -56,15 +56,7 @@ steps:
     kind: list
 - id: art
   fields:
-  - key: tiles
-    label: Tiles
-    kind: multi
-    options:
-    - floor
-    - wall
-    - path
-    - roof
-    required: true
+  - use: tiles
   - key: palette
     label: Palette
     kind: list

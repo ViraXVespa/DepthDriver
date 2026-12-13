@@ -164,6 +164,50 @@ class Parse(unittest.TestCase):
             R.kept_checks(json.dumps({"checks": [{"id": "magenta", "pass": True},
                                                   {"id": "background_magenta", "pass": True}]}), ["magenta"])
 
+    def test_decorated_two_word_check_ids_are_straightened(self):
+        # Issue #1870: the same decoration on a two-word id (no_text_visible,
+        # check_one_thing) used to fail the whole review closed, because the
+        # repair only matched one-word ids against a stray's single parts.
+        expected = ["one_thing", "magenta", "no_text"]
+        text = json.dumps({"checks": [{"id": "one_thing", "pass": True, "reason": ""},
+                                      {"id": "magenta", "pass": True, "reason": ""},
+                                      {"id": "no_text_visible", "pass": False, "reason": "a watermark"}]})
+        got = R.kept_checks(text, expected)
+        self.assertEqual(got["no_text"], {"id": "no_text", "pass": False, "reason": "a watermark"})
+        text = json.dumps({"checks": [{"id": "check_one_thing", "pass": False, "reason": "two subjects"},
+                                      {"id": "magenta", "pass": True, "reason": ""},
+                                      {"id": "no_text", "pass": True, "reason": ""}]})
+        got = R.kept_checks(text, expected)
+        self.assertEqual(got["one_thing"], {"id": "one_thing", "pass": False, "reason": "two subjects"})
+        # A stray whose words hold two missing checks as whole runs is still
+        # ambiguous and refuses (the exactly-one-candidate rule is unchanged).
+        with self.assertRaises(ValueError):
+            R.kept_checks(json.dumps({"checks": [{"id": "background_no_magenta", "pass": True}]}),
+                          ["magenta", "no_magenta"])
+
+    def test_every_starter_check_id_is_reachable_by_the_repair(self):
+        # The starter checklist's ids, by name. Seven of the fourteen carry an
+        # underscore and were unreachable before #1870; every one must now
+        # straighten from a decorated answer, prefix or suffix alike, with the
+        # model's own verdict and reason kept.
+        from depthdriver import yamlio
+        from depthdriver.config.load import DEFAULT_CHECKS
+
+        starter = ["attachment", "connected", "facing", "fills", "magenta", "no_border",
+                   "no_crowd", "no_magenta", "no_object", "no_text", "one_thing", "place",
+                   "scale", "top_down"]
+        doc = yamlio.load(DEFAULT_CHECKS) or {}
+        self.assertEqual(sorted((doc.get("fix_library") or {}).keys()), starter)
+        for target in starter:
+            for stray in (f"check_{target}", f"{target}_visible"):
+                rows = [{"id": cid, "pass": True, "reason": ""} for cid in starter if cid != target]
+                rows.append({"id": stray, "pass": False, "reason": f"model said {target}"})
+                with self.subTest(target=target, stray=stray):
+                    got = R.kept_checks(json.dumps({"checks": rows}), starter)
+                    self.assertEqual(set(got), set(starter))
+                    self.assertEqual(got[target], {"id": target, "pass": False,
+                                                   "reason": f"model said {target}"})
+
     def test_json_in_thinking_trace(self):
         self.assertEqual(json.loads(R.reply_text("", 'thinking... {"checks": []} done'))["checks"], [])
 
