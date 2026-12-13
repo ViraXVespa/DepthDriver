@@ -70,5 +70,13 @@
     "to": 21162,
     "reason": "the style gate's not-proven list gains the entry naming the measures a result could not take",
     "issue": "#1718"
+  },
+  {
+    "baseline": "design/file-cap-baseline.json",
+    "path": "depthdriver/imaging/colourgate.py",
+    "from": 18696,
+    "to": 19671,
+    "reason": "the presence floor's derivation and its absolute pixel leg land in the colour gate (issue #1717)",
+    "issue": "#1717"
   }
 ]
