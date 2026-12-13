@@ -37,6 +37,7 @@ from depthdriver.data import (add_link, add_pair_record, add_ref, add_ref_rule,
                               set_many, subject_fills, subject_ref_rules, tag_pool,
                               type_ref_rules, update_link, upload_lore,
                               workflow_ref_declaration, write_data_export)
+from depthdriver.data.bodyroute import build_sprite_read, sprite_read_view
 from depthdriver.data.voice import (add_voice_ref_rule, build_subject_profile,
                                     confirm_subject_profile, profile_view,
                                     recast_subject_voice, remove_voice_ref_rule,
@@ -801,6 +802,16 @@ def _data_tools() -> list[_Tool]:
                     number=_int("the rule's number, as voice_rules shows it (the first is 1)"),
                     by=_opt(_str("who wrote it"))),
               _h_voice_rule_remove),
+        _Tool("body_route", "A subject's body route on a step that offers the option (the npc body step): the route its record names — mesh, finishing on an approved 3D model, or sprite, finishing on its approved body pictures with a measures read taken from them — and the read itself when one is stored: each listed measure's value with the picture and view it was taken from, or its UNMEASURED reason, and whether the read still stands current on what the record holds now. Read-only. Not for the step's state as a whole, use art_needs; not for taking the read, use body_read.",
+              _args("type", "id", type=_str("the subject type"), id=_str("the subject id"),
+                    step=_opt(_str("the step whose route to show (default body)"))),
+              lambda s, a: sprite_read_view(s.backend.store, a["type"], a["id"],
+                                            a.get("step") or "body")),
+        _Tool("body_read", "Take a sprite-route subject's measures read and store it on the record: the subject's approved body pictures are measured where they stand, and each measure the step lists is recorded with the value the silhouette reader took from a named picture and view — or as UNMEASURED with the reason no value could be taken. The body step then finishes on the read while the pictures and the measure list stand; approving a different picture or changing the list makes the step ask for a fresh read. Refused, in plain words, when the step offers no route, the subject is on the mesh route, no measures are listed, or the step holds no approved picture. Needs --write. Not for the mesh route, which finishes on an approved model as always; not for showing the route, use body_route.",
+              _args("type", "id", type=_str("the subject type"), id=_str("the subject id"),
+                    step=_opt(_str("the step to take the read on (default body)")),
+                    by=_opt(_str("who wrote it"))),
+              _h_body_read),
         _Tool("export_data", "Regenerate the game's data export (subjects, facets, links and pair records) in the export folder. Needs --write.",
               _args(), _h_export_data),
         _Tool("export_dataset", "Build a LoRA training dataset from the game's approved pictures only: matte squares at native buckets, a caption per picture from its subject's record, and a manifest of what went in and what was left out and why. Needs --write.",
@@ -1152,6 +1163,14 @@ def _h_voice_profile(server: "Server", args: dict) -> dict:
     return _voice_out(doc)
 
 
+def _h_body_read(server: "Server", args: dict) -> dict:
+    server._need_write()
+    step = args.get("step") or "body"
+    build_sprite_read(server.backend.store, args["type"], args["id"], step,
+                      by=args.get("by") or server.by)
+    return sprite_read_view(server.backend.store, args["type"], args["id"], step)
+
+
 def _h_voice_confirm(server: "Server", args: dict) -> dict:
     server._need_write()
     doc = confirm_subject_profile(server.backend.store, args["type"], args["id"],
@@ -1321,6 +1340,18 @@ def _art_blocker_words(code: str, missing: list[str]) -> str:
                    "saved mesh workflow on the local AI system, or an external 3D "
                    "tool. The prompt tool can plan that run (kind \"mesh\") for a "
                    "route that can take it.",
+        "no_measures_read": "This step is on the sprite route and no measures read "
+                   "has been taken from its approved body pictures yet. The step "
+                   "finishes on that read, not on a mesh: take it with the body_read "
+                   "tool (or dd data body-read) once the pictures stand approved. "
+                   "Each measure the pictures cannot give will stand unmeasured "
+                   "with its reason — the read being taken is what is missing, "
+                   "not another picture.",
+        "stale_measures_read": "This step is on the sprite route and its measures "
+                   "read is stale: the approved pictures or the measure list moved "
+                   "after the read was taken, so the step will not stand on it. "
+                   "Take the read again with the body_read tool (or dd data "
+                   "body-read) so it stands on what the record holds now.",
         "no_clips": f"This step needs animation clips — missing: {lack}. A still "
                     f"picture does not count toward a clip; clips come from the "
                     f"animation route.",
@@ -1338,6 +1369,11 @@ def _art_step(server: "Server", type_id: str, subject_id: str, row: dict) -> dic
     code = row.get("finish_blocker")
     missing = list(row.get("finish_missing") or [])
     needs_kind = next((_NEED_KINDS[n] for n in row.get("needs") or [] if n in _NEED_KINDS), None)
+    if row.get("route") == "sprite" and needs_kind == "mesh":
+        # A sprite-route step's mesh need is met by its pictures and
+        # their read (issue #1218): the map names what the subject
+        # actually still needs, not the route it is not on.
+        needs_kind = "picture"
     state, blocker, packet, packet_problem = "filled", None, None, None
     if row["status"] in ("done", "bypassed") or code is None:
         state = "filled"
@@ -1348,7 +1384,8 @@ def _art_step(server: "Server", type_id: str, subject_id: str, row: dict) -> dic
     else:
         state = "blocked"
         blocker = _art_blocker_words(code, missing)
-        if code in ("pending", "fields", "empty", "no_slot_place"):
+        if code in ("pending", "fields", "empty", "no_slot_place",
+                    "no_measures_read", "stale_measures_read"):
             needs_kind = None
     if state == "gap" or (state == "blocked" and code in ("fields", "empty")
                           and row["kind"] == "pictures"):
@@ -1357,7 +1394,9 @@ def _art_step(server: "Server", type_id: str, subject_id: str, row: dict) -> dic
         except (ValueError, KeyError, OSError) as exc:
             packet_problem = _plain(exc)
     return {"id": row["id"], "label": row["label"], "kind": row["kind"],
-            "status": row["status"], "state": state, "needs": list(row.get("needs") or []),
+            "status": row["status"], "state": state,
+            "needs": ["pictures"] if row.get("route") == "sprite" else list(row.get("needs") or []),
+            "route": row.get("route"),
             "needs_kind": needs_kind, "finish_blocker": code, "missing": missing,
             "blocker": blocker, "packet": packet, "packet_problem": packet_problem,
             "pictures": row["pictures"], "pending": row["pending"],

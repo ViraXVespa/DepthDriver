@@ -21,7 +21,7 @@
   },
   {
     "path": "design/code-map.md",
-    "bytes": 12107
+    "bytes": 12139
   },
   {
     "path": "design/dialogue-choices.md",
@@ -32,8 +32,12 @@
     "bytes": 73748
   },
   {
+    "path": "design/issue-organization.md",
+    "bytes": 13622
+  },
+  {
     "path": "design/mcp-server.md",
-    "bytes": 94638
+    "bytes": 96786
   },
   {
     "path": "design/scenarios.md",
@@ -73,7 +77,7 @@
   },
   {
     "path": "docs/INDEX.md",
-    "bytes": 43936
+    "bytes": 44735
   },
   {
     "path": "docs/ROADMAP-0.2.0.md",
