@@ -78,12 +78,15 @@ _WORKFLOW_PURPOSE_B = {
             "background, and nothing else. It is wrong when the object is a "
             "different one, is missing, or the picture carries extras."),
     "proportion-fix": ("This case proves the proportion-fix workflow fills a "
-                       "masked centre with the plain background around it and "
-                       "nothing else. It takes in the test card with its centre "
-                       "masked out; the result is right when the card is whole "
-                       "again — the centre plain green, the four shapes "
-                       "untouched — and wrong when the fill invents content or "
-                       "disturbs a shape."),
+                       "masked region with the plain background around it and "
+                       "nothing else. It takes in the test card with a disc "
+                       "masked over its centre — the disc overlaps the shapes "
+                       "around the centre, so what it covers has to go. The "
+                       "result is right when everything inside the mask is "
+                       "replaced by the plain green background and everything "
+                       "outside it is untouched, and wrong when covered "
+                       "content survives the fill, the fill invents content, "
+                       "or anything outside the mask changes."),
     "qwen3-vl-int8": ("This case proves the Qwen3 VL workflow can read a picture "
                       "it is shown. It takes in the test card and the question "
                       "below — which shapes and colours does it show — and the "
