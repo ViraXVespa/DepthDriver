@@ -37,6 +37,7 @@ from depthdriver.data import (add_link, add_pair_record, add_ref, add_ref_rule,
                               set_many, subject_fills, subject_ref_rules, tag_pool,
                               type_ref_rules, update_link, upload_lore,
                               workflow_ref_declaration, write_data_export)
+from depthdriver.data.bodyroute import build_sprite_read, sprite_read_view
 from depthdriver.data.voice import (add_voice_ref_rule, build_subject_profile,
                                     confirm_subject_profile, profile_view,
                                     recast_subject_voice, remove_voice_ref_rule,
@@ -801,6 +802,16 @@ def _data_tools() -> list[_Tool]:
                     number=_int("the rule's number, as voice_rules shows it (the first is 1)"),
                     by=_opt(_str("who wrote it"))),
               _h_voice_rule_remove),
+        _Tool("body_route", "A subject's body route on a step that offers the option (the npc body step): the route its record names — mesh, finishing on an approved 3D model, or sprite, finishing on its approved body pictures with a measures read taken from them — and the read itself when one is stored: each listed measure's value with the picture and view it was taken from, or its UNMEASURED reason, and whether the read still stands current on what the record holds now. Read-only. Not for the step's state as a whole, use art_needs; not for taking the read, use body_read.",
+              _args("type", "id", type=_str("the subject type"), id=_str("the subject id"),
+                    step=_opt(_str("the step whose route to show (default body)"))),
+              lambda s, a: sprite_read_view(s.backend.store, a["type"], a["id"],
+                                            a.get("step") or "body")),
+        _Tool("body_read", "Take a sprite-route subject's measures read and store it on the record: the subject's approved body pictures are measured where they stand, and each measure the step lists is recorded with the value the silhouette reader took from a named picture and view — or as UNMEASURED with the reason no value could be taken. The body step then finishes on the read while the pictures and the measure list stand; approving a different picture or changing the list makes the step ask for a fresh read. Refused, in plain words, when the step offers no route, the subject is on the mesh route, no measures are listed, or the step holds no approved picture. Needs --write. Not for the mesh route, which finishes on an approved model as always; not for showing the route, use body_route.",
+              _args("type", "id", type=_str("the subject type"), id=_str("the subject id"),
+                    step=_opt(_str("the step to take the read on (default body)")),
+                    by=_opt(_str("who wrote it"))),
+              _h_body_read),
         _Tool("export_data", "Regenerate the game's data export (subjects, facets, links and pair records) in the export folder. Needs --write.",
               _args(), _h_export_data),
         _Tool("export_dataset", "Build a LoRA training dataset from the game's approved pictures only: matte squares at native buckets, a caption per picture from its subject's record, and a manifest of what went in and what was left out and why. Needs --write.",
@@ -1152,6 +1163,14 @@ def _h_voice_profile(server: "Server", args: dict) -> dict:
     return _voice_out(doc)
 
 
+def _h_body_read(server: "Server", args: dict) -> dict:
+    server._need_write()
+    step = args.get("step") or "body"
+    build_sprite_read(server.backend.store, args["type"], args["id"], step,
+                      by=args.get("by") or server.by)
+    return sprite_read_view(server.backend.store, args["type"], args["id"], step)
+
+
 def _h_voice_confirm(server: "Server", args: dict) -> dict:
     server._need_write()
     doc = confirm_subject_profile(server.backend.store, args["type"], args["id"],
@@ -1321,6 +1340,18 @@ def _art_blocker_words(code: str, missing: list[str]) -> str:
                    "saved mesh workflow on the local AI system, or an external 3D "
                    "tool. The prompt tool can plan that run (kind \"mesh\") for a "
                    "route that can take it.",
+        "no_measures_read": "This step is on the sprite route and no measures read "
+                   "has been taken from its approved body pictures yet. The step "
+                   "finishes on that read, not on a mesh: take it with the body_read "
+                   "tool (or dd data body-read) once the pictures stand approved. "
+                   "Each measure the pictures cannot give will stand unmeasured "
+                   "with its reason — the read being taken is what is missing, "
+                   "not another picture.",
+        "stale_measures_read": "This step is on the sprite route and its measures "
+                   "read is stale: the approved pictures or the measure list moved "
+                   "after the read was taken, so the step will not stand on it. "
+                   "Take the read again with the body_read tool (or dd data "
+                   "body-read) so it stands on what the record holds now.",
         "no_clips": f"This step needs animation clips — missing: {lack}. A still "
                     f"picture does not count toward a clip; clips come from the "
                     f"animation route.",
@@ -1338,6 +1369,11 @@ def _art_step(server: "Server", type_id: str, subject_id: str, row: dict) -> dic
     code = row.get("finish_blocker")
     missing = list(row.get("finish_missing") or [])
     needs_kind = next((_NEED_KINDS[n] for n in row.get("needs") or [] if n in _NEED_KINDS), None)
+    if row.get("route") == "sprite" and needs_kind == "mesh":
+        # A sprite-route step's mesh need is met by its pictures and
+        # their read (issue #1218): the map names what the subject
+        # actually still needs, not the route it is not on.
+        needs_kind = "picture"
     state, blocker, packet, packet_problem = "filled", None, None, None
     if row["status"] in ("done", "bypassed") or code is None:
         state = "filled"
@@ -1348,7 +1384,8 @@ def _art_step(server: "Server", type_id: str, subject_id: str, row: dict) -> dic
     else:
         state = "blocked"
         blocker = _art_blocker_words(code, missing)
-        if code in ("pending", "fields", "empty", "no_slot_place"):
+        if code in ("pending", "fields", "empty", "no_slot_place",
+                    "no_measures_read", "stale_measures_read"):
             needs_kind = None
     if state == "gap" or (state == "blocked" and code in ("fields", "empty")
                           and row["kind"] == "pictures"):
@@ -1357,7 +1394,9 @@ def _art_step(server: "Server", type_id: str, subject_id: str, row: dict) -> dic
         except (ValueError, KeyError, OSError) as exc:
             packet_problem = _plain(exc)
     return {"id": row["id"], "label": row["label"], "kind": row["kind"],
-            "status": row["status"], "state": state, "needs": list(row.get("needs") or []),
+            "status": row["status"], "state": state,
+            "needs": ["pictures"] if row.get("route") == "sprite" else list(row.get("needs") or []),
+            "route": row.get("route"),
             "needs_kind": needs_kind, "finish_blocker": code, "missing": missing,
             "blocker": blocker, "packet": packet, "packet_problem": packet_problem,
             "pictures": row["pictures"], "pending": row["pending"],
@@ -2104,18 +2143,21 @@ def _checkout_head() -> str | None:
     return checkout_head()
 
 
-def _checkout_state() -> dict | None:
+def _checkout_state(at: str | None = None) -> dict | None:
     """The full state of the checkout the running code came from —
     branch, dirt, distance from origin/main — read through the same
     smoke-watcher probe family as the stamp (imported here for the
-    same reason). None when the checkout cannot be read at all."""
+    same reason). The distance is measured from `at` — the caller's
+    loaded stamp — when one is given, so it prices the code the
+    caller serves, not the checkout's HEAD (issue #1719). None when
+    the checkout cannot be read at all."""
     from depthdriver.smoke.watch import checkout_state
-    return checkout_state()
+    return checkout_state(at=at)
 
 
 def _server_tools() -> list[_Tool]:
     return [
-        _Tool("server_info", "What this server itself is: the DepthDriver version, the checkout its code loaded from, the branch that checkout stands on, whether it has uncommitted changes, how far it stands behind or ahead of origin/main, the interpreter it runs under, and whether that checkout has moved since the server started. Not for the game's status, use status; not for the game's data, use find or get.",
+        _Tool("server_info", "What this server itself is: the DepthDriver version, the checkout its code loaded from, the branch that checkout stands on, whether it has uncommitted changes, how far the code it serves stands behind or ahead of origin/main, the interpreter it runs under, and whether that checkout has moved since the server started. Not for the game's status, use status; not for the game's data, use find or get.",
               _args(),
               _h_server_info),
         _Tool("orient", "The map of this server's tools: the families they fall into, how many operations each family holds, what each family is for, and every operation's name — composed from the live registry, so it cannot drift from the tools actually served. Call it first when the surface is new to you. With family, that family's operations with their full descriptions; with family and operation, that operation's full description and input schema. Not for the game's data, use find; not for what this server is, use server_info.",
@@ -2207,9 +2249,12 @@ class Server:
         self.loaded_stamp: str | None = self._stamp()
         # The checkout's currency (issue #1116): the same seam shape for
         # the state probe — branch, dirt, distance from origin/main. It
-        # is read per substrate() call, never captured: currency is a
-        # fact about the checkout as it stands when asked, the way the
-        # stamp's "now" half is.
+        # is read per substrate() call, never captured, but the probe
+        # is told this server's loaded stamp and measures the distance
+        # from it (issue #1719): currency is a fact about the code the
+        # process serves, so a checkout fast-forwarded under a resident
+        # server — HEAD standing at origin/main while the process runs
+        # the old code — must not read as the served code being current.
         self._state = state if state is not None else _checkout_state
         # The job lifecycle is the studio's own: the same registry file the studio
         # server keeps, and the same Api that starts, watches and cancels its jobs.
@@ -2264,7 +2309,14 @@ class Server:
         its count, instead of surfacing later as tools silently
         missing. The probe never fetches, so the comparison is as
         fresh as the last fetch; no recorded ref is an unknown
-        distance, never a zero."""
+        distance, never a zero. The distance is measured from the
+        loaded stamp, not the checkout's HEAD (issue #1719): after a
+        fast-forward the HEAD stands at origin/main, and a currency
+        read from it would call the old code this process still
+        serves current — the data fields must price the served code,
+        the way the words already price the move. A distance that
+        could not be read is unknown in the data and in the words,
+        never a match."""
         now = self._stamp()
         loaded = self.loaded_stamp
         moved = loaded is not None and now is not None and now != loaded
@@ -2285,7 +2337,7 @@ class Server:
         else:
             words = (f"This server runs code loaded from checkout {loaded[:12]}, "
                      "and the checkout still stands there.")
-        state = self._state()
+        state = self._state(loaded)
         branch = detached = dirty = changed = None
         origin_main = behind = ahead = current = None
         if state is not None:
@@ -2293,29 +2345,34 @@ class Server:
             dirty, changed = state["dirty"], state["changed"]
             origin_main, behind, ahead = (state["origin_main"],
                                           state["behind"], state["ahead"])
-            if behind is not None:
-                current = behind == 0
+            if behind is not None and ahead is not None:
+                current = behind == 0 and ahead == 0
             extra = []
             if origin_main is None:
                 extra.append("It cannot compare the checkout with origin: "
                              "no origin/main ref is recorded in this "
                              "checkout, and the server does not fetch, so "
                              "whether its code is current is unknown.")
+            elif behind is None or ahead is None:
+                extra.append("It cannot read the served code's distance "
+                             "from origin/main: the comparison could not "
+                             "be completed, so whether its code is "
+                             "current is unknown.")
             elif behind:
-                extra.append(f"The checkout stands {behind} "
+                extra.append(f"The code this server serves stands {behind} "
                              f"{'commit' if behind == 1 else 'commits'} "
                              "behind origin/main (as recorded at the last "
                              "fetch), so the newest tools and fixes may "
                              "be missing from it; update the checkout and "
                              "restart the server to serve current code.")
             elif ahead:
-                extra.append(f"The checkout stands {ahead} "
+                extra.append(f"The code this server serves stands {ahead} "
                              f"{'commit' if ahead == 1 else 'commits'} "
                              "ahead of origin/main (as recorded at the "
                              "last fetch) — work that is not on main yet.")
             else:
-                extra.append("The checkout matches origin/main as "
-                             "recorded at the last fetch.")
+                extra.append("The code this server serves matches "
+                             "origin/main as recorded at the last fetch.")
             if detached:
                 extra.append("The checkout stands on no branch "
                              "(a detached HEAD).")
@@ -2510,7 +2567,7 @@ def serve(backend: Backend, write: bool = False, by: str | None = None,
         # the line from startup (issue #1214). A probe that fails
         # outright loses only the currency note, never the line.
         try:
-            standing = server._state()
+            standing = server._state(server.loaded_stamp)
         except Exception:
             standing = None
         note = ""

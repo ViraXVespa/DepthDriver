@@ -1,0 +1,13 @@
+{
+  "issues": [
+    "#1764"
+  ],
+  "note": "The fingerprint workflow:proportion-fix carried until issue #1764. The case's ask ordered all four shapes on the test card kept exactly as they are, but its mask \u2014 a disc over the card's centre \u2014 covers parts of three of them (38.3% of the mask's pixels sit on shapes, measured on the generated fixtures) and its judge requires the covered content be replaced by the plain green background, so the ask, the case's purpose and the inpaint kind's scenario were reworded to order what the mask covers removed and filled with that background, protecting only what is outside the mask. The case stands outside the tracked baseline \u2014 its fingerprint is derived live, never pinned \u2014 so this record is the only home its old value has. Entries the laptop recorded under the old value read stale and are owed one re-run.",
+  "pin": "PRE_1764_WORKFLOW_FINGERPRINTS",
+  "seq": 51,
+  "supersedes": {
+    "workflow:proportion-fix": "341f8b7bd2fe4235"
+  },
+  "values": {},
+  "values_unrecorded": true
+}

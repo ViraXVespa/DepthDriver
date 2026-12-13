@@ -200,5 +200,116 @@ class StyleGateTests(unittest.TestCase):
                 stylegate.validate_profile(bad)
 
 
+# The gate-2a plants (issue #1718): the shipped empty-palette
+# configuration — a style lock whose palette is a file path, so
+# profile_from_lock locks grid and cap alone — passing the drift
+# it was built to catch. These fixtures run at the lock's real
+# size (256x144): the speck floor only exists where a colour can
+# cover a handful of pixels out of tens of thousands.
+NES_GRID = [256, 144]
+
+
+def _lock_profile():
+    """The shipped configuration: a file-path palette, grid and
+    cap alone."""
+    return stylegate.profile_from_lock(
+        {"palette": "palettes/game.gpl"}, grid=NES_GRID,
+        palette_cap=24)
+
+
+def _speck_figure():
+    """A detailed illustration at grid size: 6,144 distinct
+    colours, each covering exactly 6 of the figure's 36,864
+    pixels — every colour below the speck floor of 7."""
+    arr = np.zeros((NES_GRID[1], NES_GRID[0], 4), dtype=np.uint8)
+    flat = arr.reshape(-1, 4)
+    for i in range(6144):
+        flat[i * 6:(i + 1) * 6] = (i % 256, (i // 256) % 256,
+                                   (i * 37) % 256, 255)
+    return Image.fromarray(arr, "RGBA")
+
+
+def _flat_cells(width, height, cell_px):
+    """Flat art built of whole cells: one colour per cell of the
+    (width // cell_px) x (height // cell_px) cell grid, from a
+    small locked-style set."""
+    colours = [RED, BROWN, TAN, DARK, BONE, GOLD]
+    yy, xx = np.mgrid[0:height, 0:width]
+    cx, cy = xx // cell_px, yy // cell_px
+    pick = (cx // 32 + cy // 36) % len(colours)
+    rgb = np.array(colours, dtype=np.uint8)[pick]
+    alpha = np.full(cx.shape + (1,), 255, dtype=np.uint8)
+    return Image.fromarray(
+        np.concatenate([rgb, alpha], axis=-1), "RGBA")
+
+
+def _wrong_aspect():
+    """A 512x256 picture (aspect 2:1) of flat 2x2 blocks — one
+    colour per cell of its own 256x128 vote — against the 256x144
+    grid: the vote at its own shape destroys nothing."""
+    yy, xx = np.mgrid[0:256, 0:512]
+    cx, cy = xx // 2, yy // 2
+    arr = np.stack([(cx * 3 + cy * 7) % 256, (cx + cy * 13) % 256,
+                    (cx * 5 + cy) % 256,
+                    np.full(cx.shape, 255)], axis=-1).astype(np.uint8)
+    return Image.fromarray(arr, "RGBA")
+
+
+class StyleGateHonestMeasuresTests(unittest.TestCase):
+    def test_speck_carried_figure_fails_by_name(self):
+        check = stylegate.check_style(_speck_figure(), _lock_profile())
+        self.assertFalse(check["ok"])
+        self.assertEqual(len(check["problems"]), 1)
+        self.assertIn("speck floor", check["problems"][0])
+        m = check["measurements"]
+        self.assertEqual(m["effective_colours"], 0)
+        self.assertEqual(m["distinct_colours"], 6144)
+        self.assertEqual(m["speck_share"], 1.0)
+
+    def test_empty_palette_verdict_names_what_it_did_not_measure(self):
+        check = stylegate.check_style(_speck_figure(), _lock_profile())
+        self.assertIsNone(check["measurements"]["detail_loss"])
+        named = " ".join(check["unmeasured"])
+        self.assertIn("detail loss", named)
+        self.assertIn("off-palette share", named)
+        report = stylegate.style_report(_speck_figure(),
+                                        _lock_profile())
+        self.assertIn("not measured", " ".join(report["checked"]))
+
+    def test_faithful_picture_passes_in_the_empty_palette_configuration(self):
+        big = _flat_cells(512, 288, 2)  # twice grid size, whole cells
+        check = stylegate.check_style(big, _lock_profile())
+        self.assertTrue(check["ok"], check["problems"])
+        m = check["measurements"]
+        self.assertEqual(m["detail_loss"], 0.0)
+        self.assertEqual(m["speck_share"], 0.0)
+        # The palette measure did not run, and the pass says so.
+        self.assertIn("off-palette share",
+                      " ".join(check["unmeasured"]))
+        self.assertIn("could not be taken", check["note"])
+
+    def test_grid_sized_faithful_picture_passes_with_detail_loss_unmeasured(self):
+        at_grid = _flat_cells(256, 144, 1)
+        check = stylegate.check_style(at_grid, _lock_profile())
+        self.assertTrue(check["ok"], check["problems"])
+        self.assertIsNone(check["measurements"]["detail_loss"])
+        self.assertIn("detail loss", " ".join(check["unmeasured"]))
+
+    def test_speck_band_is_profile_data(self):
+        prof = _lock_profile()
+        prof["max_speck_share"] = 1.0
+        check = stylegate.check_style(_speck_figure(), prof)
+        self.assertTrue(check["ok"], check["problems"])
+
+    def test_aspect_mismatch_is_named_not_folded_into_detail_loss(self):
+        check = stylegate.check_style(
+            _wrong_aspect(), {"grid": NES_GRID, "palette_cap": 100000})
+        self.assertFalse(check["ok"])
+        self.assertEqual(check["measurements"]["detail_loss"], 0.0)
+        self.assertEqual(len(check["problems"]), 1)
+        self.assertIn("votes onto 256x128 cells",
+                      check["problems"][0])
+
+
 if __name__ == "__main__":
     unittest.main()
