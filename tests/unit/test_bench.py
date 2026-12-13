@@ -52,6 +52,20 @@ class SuiteTests(unittest.TestCase):
             self.assertNotEqual(suite.fingerprint(setups, suite.TASKS, suite.SEEDS), base)
         self.assertEqual(base, suite.fingerprint(setups, suite.TASKS, suite.SEEDS))
 
+    def test_fingerprint_moves_with_the_reviewer_content_not_just_its_id(self):
+        """Issue #1726: the fingerprint folded the tune reviewer by
+        catalog id only, so an in-place edit of the review workflow
+        file — the same id, different reviewer text — left the
+        fingerprint unmoved and batches judged under different
+        reviewer text compared as one suite. The reviewer's content
+        hash is folded beside the id now."""
+        setups = [s for s in suite.derive_setups() if not s.excluded][:1]
+        base = suite.fingerprint(setups, suite.TASKS, suite.SEEDS)
+        self.assertIsNotNone(suite.tune_reviewer_content())
+        with mock.patch.object(suite, "tune_reviewer_content", return_value="0" * 64):
+            self.assertNotEqual(suite.fingerprint(setups, suite.TASKS, suite.SEEDS), base)
+        self.assertEqual(base, suite.fingerprint(setups, suite.TASKS, suite.SEEDS))
+
     def test_tune_fixtures(self):
         doc = suite.tune_checks()
         role = doc["roles"][suite.TUNE_ROLE]
