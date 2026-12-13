@@ -38,7 +38,10 @@ change touches the app (tools/build_app.py --check), dd check on the
 fake game and a fresh dd
 init, the mesh set's manifest contract (tools/meshset_check.py), the
 Python-floor scan (tools/floor_check.py: no syntax or stdlib call newer
-than pyproject.toml's declared floor, issue #1687), and the
+than pyproject.toml's declared floor, issue #1687), the front-door
+claims guard (tools/front_door_check.py: the public claims on the
+README and the feature tour against their registered proof statuses,
+issue #1207), and the
 wheel build + install smoke. Every step runs even when
 an earlier step fails: the run tallies every failure and reports them
 together at the end, exiting non-zero if any step failed (issue #997),
@@ -338,7 +341,10 @@ def guard_steps(files: list[str], tmp_path: Path, scoped: bool = False
     The floor scan (tools/floor_check.py, issue #1687) measured ~9s on
     the shared worker VM — parsing every .py file with the floor's
     grammar dominates — so it sits with the slow end, before the
-    release check."""
+    release check. The front-door claims guard (tools/front_door_check.py,
+    issue #1207) sits beside it: its text scan is instant, but the
+    smoke-case derivation its figures check against renders the cases'
+    fixture material once and costs about the same (~10s locally)."""
     tagged: list[tuple[str, str, list[str], dict[str, str] | None]] = [
         ("roadmap", "roadmap is current (GameRight check on design/roadmap.yaml)",
          [VENV, "tools/roadmap_check.py"], None),
@@ -371,6 +377,9 @@ def guard_steps(files: list[str], tmp_path: Path, scoped: bool = False
     tagged.append(("floor",
                    "Python floor: no syntax or stdlib call newer than the floor",
                    [VENV, "tools/floor_check.py"], None))
+    tagged.append(("front_door",
+                   "front-door claims match their registered proof status",
+                   [VENV, "tools/front_door_check.py"], None))
     tagged.append(("release", "release check", [VENV, "tools/release_check.py"], None))
     if affected_tests.guard_needed("app_bundle", files):
         # The SPA freshness guard (SPA design §3.2): the committed bundle

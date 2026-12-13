@@ -450,7 +450,7 @@
   },
   {
     "path": "tools/affected_tests.py",
-    "bytes": 24582
+    "bytes": 25319
   },
   {
     "path": "tools/build_pages_demo.py",
@@ -462,7 +462,7 @@
   },
   {
     "path": "tools/check_pr.py",
-    "bytes": 28825
+    "bytes": 29422
   },
   {
     "path": "tools/claims.py",
@@ -475,6 +475,10 @@
   {
     "path": "tools/env_check.py",
     "bytes": 16667
+  },
+  {
+    "path": "tools/front_door_check.py",
+    "bytes": 15443
   },
   {
     "path": "tools/meshset/construct.py",
