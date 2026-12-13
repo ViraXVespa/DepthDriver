@@ -10079,10 +10079,18 @@ class ReviewTests(TempDirCase):
         self.assertIn(case.scenario, text)
         self.assertIn(cases_mod.STILL_PROMPT, text)
         self.assertNotIn("additional attached media", text)
-        # Vira's template words stand; the reply contract (#559) closes
-        # the prompt: the labelled final answer first, a short
-        # defect-first explanation per No, no restating, /no_think.
-        self.assertIn("include an explaination of why you answered No.", text)
+        # The pin is on the template's function, not its phrasing
+        # (issue #1886: the Author's words are a baseline, not a
+        # lock): the assembled prompt asks exactly the module's
+        # questions, in their order; an explanation instruction for a
+        # No follows them, spelled as English; and the prompt closes
+        # with the reply contract (#559) the parser depends on — the
+        # labelled final answer first, a short defect-first
+        # explanation per No, no restating, /no_think.
+        positions = [text.index(q) for q in review_mod.QUESTIONS]
+        self.assertEqual(positions, sorted(positions))
+        self.assertIn("explanation", text[positions[-1]:])
+        self.assertNotIn("explaination", text)
         self.assertIn("Final Answer: <Yes or No>, <Yes or No>, <Yes or No>", text)
         self.assertIn("Do not restate the scenario, the prompt, or the questions", text)
         self.assertTrue(text.endswith("/no_think"))
@@ -11510,7 +11518,7 @@ Explanation:
         self.assertLess(text.index("Why: Panel 2, frame 3"), text.index("Answers:"))
         self.assertIn("Answers: Performed Yes · Looks correct No · Clear of errors Yes", text)
         self.assertNotIn("Did the test successfully perform", text)
-        self.assertNotIn("Does the result look correct?", text)
+        self.assertNotIn("Does the result look correct — does it show", text)
 
     # -- the flag text's shape (issue #877)
     def test_flag_text_leads_with_the_evidence(self):
