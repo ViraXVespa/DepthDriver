@@ -1065,6 +1065,33 @@ def t_align(a):
             "problems": report["problems"], "message": report["message"], "outputs": outs}
 
 
+def t_smear(a):
+    from . import smear
+    sprite = imgio.load(a.sprite)
+    base = imgio.load(a.base) if a.base else None
+    direction = 1 if a.dir == "cw" else -1
+    if a.frames < 1:
+        raise ValueError("give --frames of at least 1")
+    thick_lo, thick_hi = (float(v) for v in parse_point(a.thickness))
+    frames, report = [], None
+    for k in range(a.frames):
+        out, report = smear.smear_frame(
+            sprite, parse_point(a.center) if a.center else None, parse_point(a.radii),
+            a.angle + direction * a.advance * k, direction=direction, trail=a.trail,
+            slices=a.slices, alpha_lo=a.alpha_lo, alpha_hi=a.alpha_hi, exponent=a.exponent,
+            thick_lo=thick_lo, thick_hi=thick_hi,
+            colour=parse_color(a.colour) if a.colour else None,
+            ghosts=a.ghosts, ghost_step=a.ghost_step, ghost_alpha=a.ghost_alpha,
+            ghost_falloff=a.ghost_falloff, base=base,
+            size=parse_size(a.size) if a.size else None)
+        frames.append(out)
+    if a.frames > 1:
+        d = Path(a.out_dir) if a.out_dir else Path(OUT_DIR) / f"{Path(a.sprite).stem}-smear"
+        outs = [_save(f, d / f"{Path(a.sprite).stem}-smear-{k:02d}.png") for k, f in enumerate(frames)]
+        return {"frames": len(frames), **report, "outputs": outs}
+    return {**report, "outputs": [_save(frames[0], _out(a, a.sprite, "smear"))]}
+
+
 # ------------------------------------------------------------------ key, tiles
 
 def t_key(a):
@@ -1633,6 +1660,29 @@ def _setup_align(p):
     _a(p, "--ref", help="line everything up with this picture"); _a(p, "--alpha-min", type=int, default=8); _a(p, "--out-dir")
 
 
+def _setup_smear(p):
+    _image(p, "sprite")
+    _a(p, "--radii", required=True, metavar="RX,RY", help="the ellipse the sprite travels, in pixels")
+    _a(p, "--center", metavar="X,Y", help="the ellipse centre on the frame (default: the frame's centre)")
+    _a(p, "--angle", type=float, default=0.0, help="where the sprite sits on the path now, in degrees (0 at 3 o'clock, growing clockwise; default 0)")
+    _a(p, "--dir", choices=["cw", "ccw"], default="ccw", help="which way the sprite travels (default ccw, the spin the tool was proven on); the smear trails the other way")
+    _a(p, "--trail", type=float, default=144.0, help="how much of the path the wake covers, in degrees (default 144, the trailing 40 percent)")
+    _a(p, "--slices", type=int, default=36, help="graduated slices the band is drawn in (default 36)")
+    _a(p, "--alpha-lo", type=int, default=30, help="the band's alpha at its tail (default 30)"); _a(p, "--alpha-hi", type=int, default=255, help="the band's alpha at the sprite (default 255)")
+    _a(p, "--exponent", type=float, default=1.6, help="how the alpha grows toward the sprite (default 1.6)")
+    _a(p, "--thickness", default="9,32", metavar="LO,HI", help="the band's thickness at tail and at the sprite, in pixels (default 9,32)")
+    _a(p, "--colour", "--color", dest="colour", metavar="COLOR", help="the band's colour (default: the sprite's own dominant colour)")
+    _a(p, "--ghosts", type=int, default=3, help="ghost copies of the sprite at earlier phases (default 3, 0 for none)")
+    _a(p, "--ghost-step", type=float, default=20.0, help="degrees of path between ghosts (default 20)")
+    _a(p, "--ghost-alpha", type=float, default=0.32, help="the nearest ghost's strength, as a share of the sprite's alpha (default 0.32)")
+    _a(p, "--ghost-falloff", type=float, default=0.5, help="each farther ghost keeps this share of the previous one's strength (default 0.5)")
+    _a(p, "--base", metavar="PNG", help="a frame to draw the smear over (its size becomes the frame's)")
+    _a(p, "--size", metavar="WxH", help="the frame's size (default: fitted to the ellipse, the band and the sprite)")
+    _a(p, "--frames", type=int, default=1, help="frames to write, the head advancing --advance degrees a frame in the travel direction (default 1)")
+    _a(p, "--advance", type=float, default=6.0, help="degrees the head moves per frame with --frames (default 6)")
+    _a(p, "--out-dir", help="with --frames: the folder frames land in"); _out_flag(p)
+
+
 def _setup_key(p):
     _image(p); _a(p, "--colour", "--color", dest="colour", metavar="COLOR", help="the background colour to remove (default: found on the border)")
     _a(p, "--method", choices=["auto", "simple", "staged"], default="auto", help="staged needs OpenCV; auto uses it when installed")
@@ -1712,6 +1762,7 @@ tool("Stack and frames", "stack", "stack layers into one picture", t_stack, _set
 tool("Stack and frames", "sheet", "pack frames into a sheet. Not for cutting a sheet into frames, use split", t_sheet, _setup_sheet)
 tool("Stack and frames", "split", "cut a sheet into frames. Not for packing frames into a sheet, use sheet", t_split, _setup_split)
 tool("Stack and frames", "align", "line frames up on a baseline or centre so a loop does not wobble. The anchor is read from each frame's alpha silhouette and the result carries the basis (anchor, silhouette pixels, residual per frame); a frame that cannot be measured — opaque, so its alpha holds no silhouette, or empty of silhouette — is named with its reason and left where it was, never reported as a measured zero, and when nothing can be measured the tool refuses instead of writing an aligned set", t_align, _setup_align)
+tool("Stack and frames", "smear", "a motion smear for a sprite travelling an elliptical path: a filled band trailing it, graduated in alpha and thickness toward the sprite, in the sprite's own dominant colour, plus ghost copies of the sprite at earlier phases. Not for blending two frames, use onion; not for measuring frame-to-frame change, use motion", t_smear, _setup_smear)
 tool("Key and tiles", "key", "remove a flat coloured background (chroma key, any colour)", t_key, _setup_key)
 tool("Key and tiles", "key-figure", "key a figure off a ground by the figure's own protected colours: colours the caller declares are figure even where they match the ground exactly (a black coat on a near-black ground; clothing within the ground's distance of a plum plate), the silhouette closed and the exterior flooded from the border, every dropped mass reported, and a completeness read (protected coverage, kept-mass composition, extent, landmarks) that fails a fragment in plain words. Not for a flat saturated plate the figure shares no colour with, use key", t_key_figure, _setup_key_figure)
 tool("Key and tiles", "paint-out", "paint set dressing out of a raw generated frame by colour class and grounding, under a keep list: masses the keep colours cover are never painted, and with the tabletop rule a prop resting on the removed piece is restored above its widest row instead of being swallowed with it. Every mass found is reported with what was done and why. Not for keying the figure itself, use key-figure", t_paint_out, _setup_paint_out)
