@@ -14,7 +14,6 @@ def entry(**overrides):
     base = {
         "id": "a-claim",
         "surface": "README.md",
-        "quote": "the thing works",
         "status": "proved",
         "canon": "DD situation 1",
         "proof": "the record",
@@ -27,8 +26,8 @@ README = """# Front door
 
 ## Proved, not promised
 
-- **Machinery:** the thing works, measured on the bench.
-- **Still arriving:** the big generation run, judged piece by piece.
+- <!-- claim: machinery --> **Machinery:** the thing works, measured on the bench.
+- <!-- claim: arriving --> **Still arriving:** the big generation run, judged piece by piece.
 
 ## Later
 
@@ -39,8 +38,8 @@ FEATURES = """# Feature tour
 
 | | Feature | State |
 |---|---|---|
-| 🧪 | The thing itself | works |
-| 🖥️ | The scoped thing | works (16 GB measured; others untested) |
+| 🧪 | <!-- claim: the-thing --> The thing itself | works |
+| 🖥️ | <!-- claim: the-scoped --> The scoped thing | works (16 GB measured; others untested) |
 """
 
 
@@ -60,50 +59,94 @@ class RegistryHygiene(unittest.TestCase):
         problems = fd.check_registry([entry(), entry()])
         self.assertTrue(any("duplicate" in p for p in problems), problems)
 
+    def test_stored_wording_fails(self):
+        """The registry is not a second copy of the copy: an entry
+        carrying a quote rebuilds the lock #1887 removed."""
+        problems = fd.check_registry([entry(quote="the thing works")])
+        self.assertTrue(any("no longer stores" in p for p in problems),
+                        problems)
+
 
 def readme_entries():
     """Entries covering both bullets of the fixture's proved section,
     so a test of one rule is not polluted by another rule's verdict."""
     return [
-        entry(id="machinery", quote="the thing works"),
-        entry(id="arriving", quote="the big generation run",
-              status="arriving"),
+        entry(id="machinery"),
+        entry(id="arriving", status="arriving"),
     ]
 
 
-class Presence(unittest.TestCase):
-    def test_registered_wording_present_passes(self):
+class Registration(unittest.TestCase):
+    def test_marked_claims_pass(self):
         problems = fd.check_claims(readme_entries(), {"README.md": README}, {})
         self.assertEqual(problems, [])
 
-    def test_strengthened_copy_fails(self):
-        drifted = README.replace("the thing works", "the thing is demonstrated")
-        problems = fd.check_claims(readme_entries(), {"README.md": drifted}, {})
-        self.assertTrue(any("not on README.md" in p for p in problems), problems)
-
-    def test_matching_survives_wraps_and_emphasis(self):
-        wrapped = README.replace(
-            "the thing works, measured", "the thing\nworks, **measured**")
-        problems = fd.check_claims(readme_entries(), {"README.md": wrapped}, {})
+    def test_reworded_claim_still_passes(self):
+        """The copy is a baseline, not a lock: with the markers in
+        place and the statuses honest, the wording may change freely
+        (#1887 — the Author's ruling)."""
+        reworded = (README
+                    .replace("the thing works, measured on the bench",
+                             "the machinery is demonstrated, in full, today")
+                    .replace("the big generation run, judged piece by piece",
+                             "the large generation phase, assessed run by run"))
+        problems = fd.check_claims(
+            readme_entries(), {"README.md": reworded}, {})
         self.assertEqual(problems, [])
+
+    def test_registered_claim_without_a_marker_fails(self):
+        unmarked = README.replace("<!-- claim: machinery --> ", "")
+        problems = fd.check_claims(
+            readme_entries(), {"README.md": unmarked}, {})
+        self.assertTrue(any("not marked" in p for p in problems), problems)
+
+    def test_marker_for_an_unregistered_claim_fails(self):
+        ghosted = README.replace(
+            "## Later", "<!-- claim: ghost -->\n\n## Later")
+        problems = fd.check_claims(
+            readme_entries(), {"README.md": ghosted}, {})
+        self.assertTrue(any("not in the registry" in p for p in problems),
+                        problems)
+
+    def test_marker_on_the_wrong_surface_fails(self):
+        entries = readme_entries() + [
+            entry(id="the-thing", surface="docs/FEATURES.md"),
+            entry(id="the-scoped", surface="docs/FEATURES.md",
+                  status="scoped"),
+        ]
+        strayed = FEATURES + "\n<!-- claim: machinery -->\n"
+        problems = fd.check_claims(
+            entries, {"README.md": README, "docs/FEATURES.md": strayed}, {})
+        self.assertTrue(
+            any("marked on docs/FEATURES.md" in p for p in problems),
+            problems)
+
+    def test_duplicate_marker_fails(self):
+        doubled = README.replace(
+            "<!-- claim: machinery -->",
+            "<!-- claim: machinery --> <!-- claim: machinery -->")
+        problems = fd.check_claims(
+            readme_entries(), {"README.md": doubled}, {})
+        self.assertTrue(any("marked 2 times" in p for p in problems),
+                        problems)
 
 
 class Figures(unittest.TestCase):
     def fig_entry(self):
         return entry(
-            id="suite-size", quote="live smoke cases",
+            id="suite-size",
             figure={"pattern": r"(\d+) live smoke cases",
                     "derive": "smoke-cases"})
 
     def test_figure_agreeing_with_the_derivation_passes(self):
-        text = README + "\n103 live smoke cases in the suite.\n"
+        text = README + "\n<!-- claim: suite-size --> 103 live smoke cases in the suite.\n"
         problems = fd.check_claims(
             readme_entries() + [self.fig_entry()],
             {"README.md": text}, {"smoke-cases": (103,)})
         self.assertEqual(problems, [])
 
     def test_stale_figure_fails(self):
-        text = README + "\n99 live smoke cases in the suite.\n"
+        text = README + "\n<!-- claim: suite-size --> 99 live smoke cases in the suite.\n"
         problems = fd.check_claims(
             readme_entries() + [self.fig_entry()],
             {"README.md": text}, {"smoke-cases": (103,)})
@@ -113,76 +156,72 @@ class Figures(unittest.TestCase):
 class FeatureTour(unittest.TestCase):
     def entries(self):
         return [
-            entry(id="the-thing", surface="docs/FEATURES.md",
-                  quote="The thing itself"),
+            entry(id="the-thing", surface="docs/FEATURES.md"),
             entry(id="the-scoped", surface="docs/FEATURES.md",
-                  quote="The scoped thing", status="scoped"),
+                  status="scoped"),
         ]
 
-    def test_rows_registered_and_states_agree_passes(self):
+    def test_rows_marked_and_states_agree_passes(self):
         problems = fd.check_claims(
             self.entries(), {"docs/FEATURES.md": FEATURES}, {})
         self.assertEqual(problems, [])
 
-    def test_unregistered_row_fails(self):
+    def test_unmarked_row_fails(self):
         bigger = FEATURES + "| 🎨 | A brand new claim | works |\n"
         problems = fd.check_claims(
             self.entries(), {"docs/FEATURES.md": bigger}, {})
-        self.assertTrue(any("not in the registry" in p for p in problems),
+        self.assertTrue(any("no claim marker" in p for p in problems),
                         problems)
 
-    def test_plain_works_on_a_scoped_claim_fails(self):
+    def test_plain_works_on_an_arriving_claim_fails(self):
+        """A surface overstating a claim's proof: the tour states
+        plain 'works' for a claim the registry holds as arriving."""
         entries = self.entries()
         entries[0] = entry(id="the-thing", surface="docs/FEATURES.md",
-                           quote="The thing itself", status="arriving")
+                           status="arriving")
         problems = fd.check_claims(
             entries, {"docs/FEATURES.md": FEATURES}, {})
-        self.assertTrue(any("plain 'works'" in p for p in problems), problems)
+        self.assertTrue(any("plain 'works'" in p for p in problems),
+                        problems)
 
     def test_qualified_state_on_a_proved_claim_fails(self):
         entries = self.entries()
         entries[1] = entry(id="the-scoped", surface="docs/FEATURES.md",
-                           quote="The scoped thing", status="proved")
+                           status="proved")
         problems = fd.check_claims(
             entries, {"docs/FEATURES.md": FEATURES}, {})
         self.assertTrue(any("not 'scoped'" in p for p in problems), problems)
 
 
 class ProvedSection(unittest.TestCase):
-    def test_every_bullet_registered_passes(self):
-        entries = [
-            entry(id="machinery", quote="the thing works, measured on the bench"),
-            entry(id="arriving", quote="the big generation run",
-                  status="arriving"),
-        ]
-        problems = fd.check_claims(entries, {"README.md": README}, {})
+    def test_every_bullet_marked_passes(self):
+        problems = fd.check_claims(
+            readme_entries(), {"README.md": README}, {})
         self.assertEqual(problems, [])
 
-    def test_unregistered_bullet_fails(self):
+    def test_unmarked_bullet_fails(self):
         text = README.replace(
-            "- **Still arriving:**",
-            "- **A fresh claim:** something never registered.\n- **Still arriving:**")
-        entries = [entry(id="machinery",
-                         quote="the thing works, measured on the bench"),
-                   entry(id="arriving", quote="the big generation run",
-                         status="arriving")]
-        problems = fd.check_claims(entries, {"README.md": text}, {})
-        self.assertTrue(any("no registered claim" in p for p in problems),
+            "- <!-- claim: arriving -->",
+            "- **A fresh claim:** something never registered.\n"
+            "- <!-- claim: arriving -->")
+        problems = fd.check_claims(
+            readme_entries(), {"README.md": text}, {})
+        self.assertTrue(any("no claim marker" in p for p in problems),
                         problems)
 
     def test_arriving_without_the_label_fails(self):
+        """A surface overstating a claim's proof: an arriving claim
+        in the proved section whose bullet drops the arriving label."""
         text = README.replace("**Still arriving:**", "**Generation:**")
-        entries = [
-            entry(id="machinery", quote="the thing works, measured on the bench"),
-            entry(id="arriving", quote="the big generation run",
-                  status="arriving"),
-        ]
-        problems = fd.check_claims(entries, {"README.md": text}, {})
-        self.assertTrue(any("arriving label" in p for p in problems), problems)
+        problems = fd.check_claims(
+            readme_entries(), {"README.md": text}, {})
+        self.assertTrue(any("arriving label" in p for p in problems),
+                        problems)
 
     def test_missing_section_fails(self):
         text = README.replace("## Proved, not promised", "## Claims")
-        problems = fd.check_claims([entry()], {"README.md": text}, {})
+        problems = fd.check_claims([entry(id="machinery")],
+                                   {"README.md": text}, {})
         self.assertTrue(any("section is missing" in p for p in problems),
                         problems)
 
