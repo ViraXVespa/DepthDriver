@@ -89,6 +89,14 @@
   },
   {
     "baseline": "design/file-cap-baseline.json",
+    "path": "depthdriver/imaging/anchors.py",
+    "from": 13315,
+    "to": 13607,
+    "reason": "the module docstring's statement that sprite_anchors' grip/contact colour reads stand on the silhouette; the code change itself (the two colour masks intersected with the silhouette, the opaque read removed) is shorter than what it replaces",
+    "issue": "#1705"
+  },
+  {
+    "baseline": "design/file-cap-baseline.json",
     "path": "depthdriver/imaging/stylegate.py",
     "from": 20155,
     "to": 25280,
