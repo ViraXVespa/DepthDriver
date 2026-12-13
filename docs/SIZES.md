@@ -143,7 +143,7 @@ It closes with what the recorded runs support so far, in plain words,
 from the numbers in the batch and nothing else. **The report never
 changes a default, and neither does anything else in this suite.**
 
-**The decision has landed** (2026-12-08, Q34, by Muse under Vira's
+**The decision has landed** (2026-12-08, Q34, by Muse under Vira's <!-- release-check: allow (decision-record attribution: the log must say who decided) -->
 delegation): the defaults stay **128/256**. The first live batch
 (`sizes-20261208-011830`, reference PC, both pairs × figure/item/tile ×
 seeds 101/202/303) ran 18 runs with no failures at either pair; the
