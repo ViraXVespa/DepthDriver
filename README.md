@@ -270,7 +270,7 @@ kept in [docs/FUTURE-WORK.md](docs/FUTURE-WORK.md) until someone with that hardw
 ![roadmap](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/ViraXVespa/DepthDriver/main/roadmap-badge.json)
 
 <!-- roadmap:begin -->
-**88 of 114 pieces done (77%), and 2 in the holding pen (6 done).**
+**89 of 115 pieces done (77%), and 2 in the holding pen (5 done).**
 
 ████████░░ 77%
 
@@ -281,12 +281,12 @@ kept in [docs/FUTURE-WORK.md](docs/FUTURE-WORK.md) until someone with that hardw
 - M15 — GameRight adopted: the roadmap, protocol, code map, design documentation and changelog on GameRight's machinery: 10 of 10 done (Done)
 - M16 — The serving layer moved: the studio on FastAPI + uvicorn, migrated slice by slice: 4 of 4 done (Done)
 - M17 — The studio front-end rebuilt: a full SPA, landed surface by surface: 3 of 9 done (In Progress)
-- M18 — The contest findings: the agent-surface and data-model gaps the Stankyverse stress test surfaced, closed: 7 of 11 done (In Progress)
+- M18 — The contest findings: the agent-surface and data-model gaps the Stankyverse stress test surfaced, closed: 8 of 12 done (In Progress)
 - M19 — The refs system: planned ref trees and pools, scenario rules, generated gap fills: 7 of 8 done (In Progress)
 - M20 — Stream exclusion: named datastreams a consumer can switch off at the store: 3 of 4 done (In Progress)
 - M21 — The relation model completed: vocabulary, prop grammar, and queryable links: 2 of 5 done (In Progress)
 - M22 — The MT test set: the game's own characters in the game's art style, generated through DD and standing in the game: 1 of 3 done (In Progress)
-- Holding pen — 2 open (6 done), not yet assigned to a milestone
+- Holding pen — 2 open (5 done), not yet assigned to a milestone
 
 Full roadmap: [ROADMAP.md](ROADMAP.md)
 <!-- roadmap:end -->

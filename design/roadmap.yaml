@@ -813,6 +813,7 @@ items:
   - id: usage-doc-structure-decision
     title: "Usage docs: no USAGE.md exists, and QUICKSTART.md is the contributor guide — new users have no single usage doc"
     issue: 534
+    status: done
     want: >-
       Issue #534, found by the usage-docs walk (#533). The quick start
       exists and is accurate, but a new user looking for the usage doc by
@@ -1356,5 +1357,6 @@ items:
       review carry mesh cases.
   - id: e2e-starter-fails-on-main-steps-editor-more-click-never-stab
     title: "e2e-starter fails on main: steps editor 'More' click never stabilises"
+    milestone: M18
     issue: 788
     status: done
