@@ -334,5 +334,37 @@
     "to": 77611,
     "reason": "the setup-failure reading lands in the runner: the object_info preflight over each workflow case's saved graph, the plain-words reasons for an unseen model and a missing node class, and the exception classification that records setup failures blocked (a lost server stopping the sweep) instead of failed",
     "issue": "#1753"
+  },
+  {
+    "baseline": "design/docs-baseline.json",
+    "path": "design/code-map.md",
+    "from": 12083,
+    "to": 12107,
+    "reason": "the repo-tooling row names the triage dashboard builder",
+    "issue": "#1876"
+  },
+  {
+    "baseline": "design/docs-baseline.json",
+    "path": "ROADMAP.md",
+    "from": 44599,
+    "to": 45119,
+    "reason": "the roadmap render adds the triage-dashboard item (M15) and refreshes derived states from the live board",
+    "issue": "#1876"
+  },
+  {
+    "baseline": "design/docs-baseline.json",
+    "path": "README.md",
+    "from": 27433,
+    "to": 27440,
+    "reason": "the README progress block re-renders with the triage-dashboard item counted",
+    "issue": "#1876"
+  },
+  {
+    "baseline": "design/file-cap-baseline.json",
+    "path": "tools/build_triage_page.py",
+    "from": null,
+    "to": 15578,
+    "reason": "the triage dashboard builder lands over the general file cap and is baselined at its landing size",
+    "issue": "#1876"
   }
 ]

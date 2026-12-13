@@ -473,6 +473,10 @@
     "bytes": 24272
   },
   {
+    "path": "tools/build_triage_page.py",
+    "bytes": 15578
+  },
+  {
     "path": "tools/check_pr.py",
     "bytes": 29729
   },
