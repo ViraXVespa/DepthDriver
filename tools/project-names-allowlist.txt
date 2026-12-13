@@ -11,3 +11,5 @@ docs/design/design-questions.md | #4016c3db | decision-record attribution: the l
 docs/field-notes/practice/checks.md | #4016c3db | laptop scheduled-task names: operational facts the note must name to be followable
 design/issue-organization.md | #a87acd53 | desk label names: the issue-organization system's live desk identities; renaming them is an org decision, not a text scrub
 design/issue-organization.md | #c485fa74 | desk label names: the issue-organization system's live desk identities; renaming them is an org decision, not a text scrub
+design/contributor-protocol.md | #a87acd53 | desk names: the protocol names the house desks — the same live desk identities the desk: labels carry; renaming them is an org decision, not a text scrub
+design/contributor-protocol.md | #c485fa74 | desk names: the protocol names the house desks — the same live desk identities the desk: labels carry; renaming them is an org decision, not a text scrub

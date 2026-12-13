@@ -551,7 +551,23 @@
     "reason": "the review template prose edit (un-overlapped questions, each defect named once) and the contract version 4 note lengthen the module",
     "issue": "#1886"
   },
-  {
+ {
+  "baseline": "design/docs-baseline.json",
+  "path": "design/README.md",
+  "from": 7774,
+  "to": 8201,
+  "reason": "the contributor protocol registration row joins the design index",
+  "issue": "#1773"
+ },
+ {
+  "baseline": "design/docs-baseline.json",
+  "path": "design/contributor-protocol.md",
+  "from": null,
+  "to": 28639,
+  "reason": "the contributor protocol enters the design docs as a new baselined document",
+  "issue": "#1773"
+ },
+{
     "baseline": "design/file-cap-baseline.json",
     "path": "depthdriver/comfy/client.py",
     "from": 21897,
@@ -559,7 +575,7 @@
     "reason": "the comfyui-client batch lands in the client, on top of the server-build read: the cancel path stops one prompt alone (a queued prompt is deleted, a running one interrupted by its own id, never the server-wide interrupt), and prompt rejections are formatted in plain words — every node error listed, a missing model file naming its file and folder, a missing node class naming the class",
     "issue": "#1746"
   },
-  {
+{
     "baseline": "design/file-cap-baseline.json",
     "path": "depthdriver/cli/main.py",
     "from": 49250,
@@ -567,7 +583,7 @@
     "reason": "the doctor's node-pack check lands: when ComfyUI answers, the picked workflows' node classes are read against /object_info and a missing class names the declared pack that provides it",
     "issue": "#1747"
   },
-  {
+{
     "baseline": "design/file-cap-baseline.json",
     "path": "depthdriver/comfy/workflows.py",
     "from": 34510,
@@ -575,7 +591,7 @@
     "reason": "the static graph check lands: a filled graph is read against the core-node snapshot for unknown classes, missing required inputs and mistyped links, so the smoke fake can refuse what ComfyUI would refuse",
     "issue": "#1757"
   },
-  {
+{
     "baseline": "design/file-cap-baseline.json",
     "path": "depthdriver/core/check.py",
     "from": null,
