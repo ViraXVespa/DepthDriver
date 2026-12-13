@@ -14,5 +14,13 @@
     "to": 29729,
     "reason": "the baseline pawl's guard step and its docstring line land in the PR checks",
     "issue": "#1730"
+  },
+  {
+    "baseline": "design/file-cap-baseline.json",
+    "path": "depthdriver/data/refs.py",
+    "from": 138509,
+    "to": 139316,
+    "reason": "the #1702 trim fix: the pick:derived pass in assemble_refs' trim loop, its comment, and the docstring's within-pick order",
+    "issue": "#1702"
   }
 ]
