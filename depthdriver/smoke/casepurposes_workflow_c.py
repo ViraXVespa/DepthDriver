@@ -76,6 +76,14 @@ _WORKFLOW_PURPOSE_C = {
                      "result is right when the drawing is that figure in that "
                      "pose, keeping the guide's outline and proportions. It is "
                      "wrong when the pose or proportions leave the guide."),
+    "guide-redraw-img2img": ("This case proves the guide-redraw-img2img workflow "
+                             "turns a guide into a finished drawing that keeps "
+                             "the guide, starting from the guide itself. It takes "
+                             "in the flat silhouette guide and the description "
+                             "below; the result is right when the drawing is that "
+                             "figure in that pose, keeping the guide's outline "
+                             "and proportions. It is wrong when the pose or "
+                             "proportions leave the guide."),
     "wan2.2-ti2v-5b": ("This case proves the Wan 2.2 video workflow animates the "
                        "first frame's subject without breaking it. It takes in "
                        "the silhouette as the first frame and the walk-in-place "

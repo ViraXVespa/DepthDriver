@@ -367,6 +367,31 @@ class Plan(Base):
         sampler = W.by_class(p.api, "KSampler")[0][1]
         self.assertEqual((sampler["inputs"]["steps"], sampler["inputs"]["denoise"]), (5, 0.6))
 
+    def test_settings_denoise_reaches_the_img2img_guide_redraw(self):
+        # Issue #1308: denoise is a declared setting in its own right,
+        # and the img2img guide-redraw's sampler takes it as
+        # DD:denoise — the sampler starts from the guide's own
+        # encode, not an empty latent.
+        p = R.plan(self.game, "frames", type_id="coin", step="art", images=[Path("a.png")], seed=1,
+                   workflow="guide-redraw-img2img", prompt="A figure.",
+                   settings={"denoise": 0.65})
+        sampler = W.by_class(p.api, "KSampler")[0][1]
+        self.assertEqual(sampler["inputs"]["denoise"], 0.65)
+        self.assertEqual(p.used["denoise"], 0.65)
+        self.assertEqual(len(W.by_class(p.api, "VAEEncode")), 1)
+        self.assertFalse(W.by_class(p.api, "EmptySD3LatentImage"))
+
+    def test_settings_denoise_is_dropped_by_the_shipped_guide_redraw(self):
+        # The shipped guide-redraw takes no DD:denoise: the setting
+        # is dropped, never faked — the sampler keeps its saved 1.0
+        # and denoise is not recorded as used.
+        p = R.plan(self.game, "frames", type_id="coin", step="art", images=[Path("a.png")], seed=1,
+                   workflow="guide-redraw", prompt="A figure.",
+                   settings={"denoise": 0.65})
+        sampler = W.by_class(p.api, "KSampler")[0][1]
+        self.assertEqual(sampler["inputs"]["denoise"], 1.0)
+        self.assertNotIn("denoise", p.used)
+
     def test_settings_width_height_override_size_per_side(self):
         p = R.plan(self.game, "tile", type_id="coin", step="art", workflow="tile-seamless",
                    size=(64, 64), settings={"width": 96})

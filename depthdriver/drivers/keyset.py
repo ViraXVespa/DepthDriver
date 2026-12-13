@@ -1114,6 +1114,7 @@ def guide_redraw_generator(game, *, folder, type_id: str, step: str,
                            store=None, client=None, prompt: str | None = None,
                            negative: str | None = None, adjust: str = "",
                            settings: dict | None = None,
+                           workflow: str = "guide-redraw",
                            exclude_streams=None, cancelled=None):
     """The production generator for `generate_keyset`: a callable that
     redraws one conditioned guide through the saved guide-redraw
@@ -1135,7 +1136,11 @@ def guide_redraw_generator(game, *, folder, type_id: str, step: str,
     and form — must never be what the workflow draws over while
     the loop measures this run's guide (issue #1303). Each run's
     drawing is read back as a picture; the run's plan is not the
-    loop's business."""
+    loop's business. `workflow` names the guide-redraw workflow the
+    draws run on — the shipped `guide-redraw` by default; the
+    img2img sibling (issue #1308) is named by a caller measuring a
+    different conditioning structure, with its denoise arriving
+    through the factory or attempt `settings` like any other."""
     from depthdriver.drivers import run as runner
 
     folder = Path(folder)
@@ -1151,7 +1156,7 @@ def guide_redraw_generator(game, *, folder, type_id: str, step: str,
         run_settings = dict(settings or {})
         run_settings.update(pose.get("attempt_settings") or {})
         run_settings["seed"] = seed
-        plan = runner.run(game, "frames", workflow="guide-redraw", client=client,
+        plan = runner.run(game, "frames", workflow=workflow, client=client,
                           dest=folder, type_id=type_id, step=step, subject=subject,
                           fields=fields or {}, images=[guide_path],
                           prompt=pose.get("prompt", prompt), negative=negative,

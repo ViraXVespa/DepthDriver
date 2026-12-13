@@ -4546,6 +4546,7 @@ class TerritoryCaseTests(unittest.TestCase):
     PRE_1077_WORKFLOW_FINGERPRINTS = _PRE_PINS["PRE_1077_WORKFLOW_FINGERPRINTS"]
     PRE_1074_ACTION_FINGERPRINTS = _PRE_PINS["PRE_1074_ACTION_FINGERPRINTS"]
     PRE_1074_SHEET_ACTION_FINGERPRINTS = _PRE_PINS["PRE_1074_SHEET_ACTION_FINGERPRINTS"]
+    PRE_1308_ACTION_FINGERPRINTS = _PRE_PINS["PRE_1308_ACTION_FINGERPRINTS"]
 
     # The fingerprint action:variant carried until the card judge
     # learned to read each region's colour as a number beside the
@@ -4690,6 +4691,19 @@ class TerritoryCaseTests(unittest.TestCase):
         read stale: the mesh judge's code is part of the
         fingerprint."""
         old = self.PRE_1371_ACTION_FINGERPRINTS
+        doc = {"schema": ledger_mod.SCHEMA, "cases": {
+            case_id: self._entry(fp, "pass") for case_id, fp in old.items()}}
+        self.assertEqual(ledger_mod.validate_doc(doc), [])
+        cov = coverage_mod.coverage(doc)
+        for case_id in old:
+            self.assertEqual(cov["cases"][case_id], "stale", case_id)
+
+    def test_entries_recorded_before_the_1308_img2img_workflow_read_stale(self):
+        """action:flatanim entries from before the img2img
+        guide-redraw was saved (issue #1308) read stale: an action
+        case covers every saved workflow of its kind, and the new
+        frames workflow joined the set its fingerprint covers."""
+        old = self.PRE_1308_ACTION_FINGERPRINTS
         doc = {"schema": ledger_mod.SCHEMA, "cases": {
             case_id: self._entry(fp, "pass") for case_id, fp in old.items()}}
         self.assertEqual(ledger_mod.validate_doc(doc), [])

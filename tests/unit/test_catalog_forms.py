@@ -37,7 +37,7 @@ class DdInputDeclarations(unittest.TestCase):
     def test_adjust_fields_are_the_declared_adjustable_inputs(self):
         fields = catalog.adjust_fields()
         self.assertEqual([f["name"] for f in fields],
-                         ["prompt", "negative", "seed", "strength", "steps", "width", "height"])
+                         ["prompt", "negative", "seed", "strength", "denoise", "steps", "width", "height"])
         for f in fields:
             self.assertTrue(f["label"], f["name"])
             if f["kind"] == "number":
@@ -48,13 +48,16 @@ class DdInputDeclarations(unittest.TestCase):
         strength = next(f for f in fields if f["name"] == "strength")
         self.assertTrue(strength["float"])
         self.assertEqual((strength["min"], strength["max"]), (0, 1))
+        denoise = next(f for f in fields if f["name"] == "denoise")
+        self.assertTrue(denoise["float"])
+        self.assertEqual((denoise["min"], denoise["max"]), (0, 1))
 
     def test_setting_keys_come_from_the_declarations(self):
-        want = ("seed", "strength", "steps", "width", "height")
+        want = ("seed", "strength", "denoise", "steps", "width", "height")
         self.assertEqual(catalog.setting_keys(), want)
         self.assertEqual(runner.SETTING_KEYS, want)
         self.assertEqual(backend_mod.SETTING_KEYS, want)
-        self.assertEqual(backend_mod.FLOAT_SETTING_KEYS, frozenset({"strength"}))
+        self.assertEqual(backend_mod.FLOAT_SETTING_KEYS, frozenset({"strength", "denoise"}))
 
     def test_info_serves_the_adjust_fields(self):
         from depthdriver.config.load import load_game

@@ -25,7 +25,7 @@
   },
   {
     "path": "depthdriver/cli/main.py",
-    "bytes": 49039
+    "bytes": 49250
   },
   {
     "path": "depthdriver/clip/cli.py",
@@ -117,7 +117,7 @@
   },
   {
     "path": "depthdriver/drivers/keyset.py",
-    "bytes": 63983
+    "bytes": 64340
   },
   {
     "path": "depthdriver/drivers/mesh.py",
@@ -137,7 +137,7 @@
   },
   {
     "path": "depthdriver/drivers/run.py",
-    "bytes": 34276
+    "bytes": 34375
   },
   {
     "path": "depthdriver/drivers/tune.py",
