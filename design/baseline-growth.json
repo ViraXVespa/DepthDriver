@@ -190,5 +190,29 @@
     "to": 50864,
     "reason": "Running it now documents the full dd smoke flag set and the exit codes (#1760)",
     "issue": "#1760"
+  },
+  {
+    "baseline": "design/file-cap-baseline.json",
+    "path": "depthdriver/smoke/verdicts.py",
+    "from": 120749,
+    "to": 123781,
+    "reason": "the mask judge learned to read a mask's placement against the part the case named: the head-region read, its majority bars and the docstring that derives them (#1767)",
+    "issue": "#1767"
+  },
+  {
+    "baseline": "design/file-cap-baseline.json",
+    "path": "depthdriver/smoke/judgeid.py",
+    "from": 33315,
+    "to": 33517,
+    "reason": "the mask judge's certified axes in judgeid.certifies gained the placement axis the new read proves (#1767)",
+    "issue": "#1767"
+  },
+  {
+    "baseline": "design/file-cap-baseline.json",
+    "path": "depthdriver/smoke/fixtures.py",
+    "from": 43163,
+    "to": 43536,
+    "reason": "the figure's head ellipse is named once as FIGURE_HEAD so the mask judge reads the same numbers the drawing is made from; the drawing itself is byte-identical (#1767)",
+    "issue": "#1767"
   }
 ]
