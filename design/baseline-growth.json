@@ -368,6 +368,14 @@
   "issue": "#1876"
  },
  {
+  "baseline": "design/docs-baseline.json",
+  "path": "docs/SMOKE.md",
+  "from": 50864,
+  "to": 51972,
+  "reason": "the ledger section names the fingerprint's driver part and the entry's server record, as landed by #1754",
+  "issue": "#1885"
+ },
+ {
   "baseline": "design/file-cap-baseline.json",
   "path": "depthdriver/mcp/server.py",
   "from": 172438,

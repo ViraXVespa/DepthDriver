@@ -443,27 +443,41 @@ rigging works, never that a picture looks right.
 ## The ledger and coverage
 
 Results live in `smoke.json` beside this machine's host file (never in a
-repo): per case, the time, the machine, the verdict, the key measurements,
-the wall time, the peak VRAM when the poll completed, and a fingerprint of
-what was tested — the workflow file, its catalog row, the fixture material
-the case feeds, the judge that will read the result, and the case
-definition. (The judge joined the fingerprint with the mask and sheet
-judges: a case judged by a different judge is a different test of the same
-run, so a judge change re-proves its case — every case re-proved once
-when the component was added, the currency cost of one that was missing.) An action case's fingerprint
-covers more of what its run runs through: its action's catalog row (the
-run-relevant parts), the recipe and type template the scratch subject is
-built from, and the bytes of any workflow file it feeds.
+repo): per case, the time, the machine, the server build the run ran
+against — the ComfyUI version and the node packs it had loaded, read
+once per sweep, each left unknown when the server states nothing —
+the verdict, the key measurements, the wall time, the peak
+VRAM when the poll completed, and a fingerprint of what was tested —
+the workflow file, its catalog row, the fixture material the case
+feeds, the judge that will read the result, the driver the run
+travels, and the case definition. (The judge joined the fingerprint
+with the mask and sheet judges: a case judged by a different judge is
+a different test of the same run, so a judge change re-proves its
+case — every case re-proved once when the component was added, the
+currency cost of one that was missing. The driver joined it later
+(issue #1754): a pass was proved under the code that turned the saved
+workflow into the graph ComfyUI received, so the fingerprint carries
+that code's identity for the case's driver kind — the source closure
+of `drivers.run`'s plan and run (the review kind's also walks the
+review driver's asker), with `drivers/run.py`, `comfy/workflows.py`
+and `comfy/client.py` hashed whole, so an edit no closure reaches
+stales the case too. The op and command cases travel no ComfyUI path
+and carry no driver part.) An action case's fingerprint covers more
+of what its run runs through: its action's catalog row (the
+run-relevant parts), the recipe and type template the scratch subject
+is built from, and the bytes of any workflow file it feeds.
 The shape is declared in `schemas/smoke.schema.json` and checked on write
 and on read; entries are additive, so a ledger written before the schema
 existed — entries with no prompt record, no kept outputs — still loads.
 
 A case is **stale** when its fingerprint no longer matches what is on disk:
 the workflow changed, the catalog row changed, a fixture it feeds was
-redrawn, its recipe or type template changed, or the case definition
-changed since its last pass. The fingerprint covers what the case tests —
+redrawn, its recipe or type template changed, the driver code the run
+travels changed, or the case definition changed since its last pass.
+The fingerprint covers what the case tests —
 the workflow's bytes, the row's run-relevant parts, the run the case
-derives, the drawn content of the fixtures in that run — so administrative edits do not stale a case: rewording a label,
+derives, the drawn content of the fixtures in that run, the run path's
+code — so administrative edits do not stale a case: rewording a label,
 a display name or a skip reason, recording a VRAM figure, or reordering
 the catalog or the declarations file all leave a pass exactly as fresh
 as it was (the principle is pinned per component in
@@ -502,15 +516,21 @@ is no part of the fingerprint, so rewording it never stales a run.
 
 When a case reads stale, `dd smoke --why <case>` says which part moved.
 Each entry also records the parts the case's fingerprint was made of —
-its declaration, the workflow file, the catalog row, the derived run (an
-action case: its declaration, the workflows it can pick, their models,
-its declared inputs, the contents of any workflow files it feeds, the
-fixture material it consumes, the action's own catalog row, the recipe
-and type files it runs through, what its judge expects) — and the read compares the
-recorded parts against the case as it stands now, naming each part that
-differs, what it was and what it is, and the commits that touched the
-files behind the part since the run, where git can tell. A fresh case
-says so; a run recorded before parts were kept says that too, rather
+its declaration, the workflow file, the catalog row, the derived run,
+the driver the run travels (an action case: its declaration, the
+workflows it can pick, their models, its declared inputs, the contents
+of any workflow files it feeds, the fixture material it consumes, the
+action's own catalog row, the recipe and type files it runs through,
+the driver its run travels, what its judge expects) — and the read
+compares the recorded parts against the case as it stands now, naming
+each part that differs, what it was and what it is, and the commits
+that touched the files behind the part since the run, where git can
+tell. The read also names the server build the recorded run ran
+against — its ComfyUI version and its node packs — beside the run,
+when the entry records one; an entry from before the field existed,
+or a run whose server stated nothing, carries no build to name. A
+fresh case says so; a run recorded before parts were kept says that
+too, rather
 than guessing — re-running it records the parts, and from then on the
 read can name them. The read is read-only and needs no GPU, so it works
 against the laptop's ledger exactly like the coverage read.
