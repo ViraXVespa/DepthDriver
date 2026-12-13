@@ -24,6 +24,7 @@ inputs:
   negative: {kind: long, label: "What to avoid", rows: 2, placeholder: "Nothing", adjust: true}
   seed: {kind: number, label: "Variation number", help: "The same number gives the same picture again.", adjust: true}
   strength: {kind: number, label: "How much it may change", help: "0 keeps it, 1 redraws it.", min: 0, max: 1, step: 0.05, float: true, adjust: true}
+  denoise: {kind: number, label: "How far it may drift", help: "1 starts over from noise, lower keeps more of the starting picture.", min: 0, max: 1, step: 0.05, float: true, adjust: true}
   steps: {kind: number, label: "Detail passes", help: "More is slower and more detailed.", min: 1, adjust: true}
   width: {kind: number, label: "Width", help: "Pixels.", min: 1, adjust: true}
   height: {kind: number, label: "Height", help: "Pixels.", min: 1, adjust: true}
@@ -421,6 +422,17 @@ workflows:
   vram_mib: 15751
   inputs: [DD:image, DD:negative, DD:prompt, DD:save, DD:seed, DD:steps, DD:strength]
   note: "Built 2026-12-07 (docs/design/guide-redraw.md; decision on the build issue). The redraw half of the guide-render loop for multi-angle-gen and flatanim: DD:image is the deterministic guide render (pose, proportions, camera, shadow) and feeds the Fun ControlNet Union patch directly — no preprocessor in the graph — while DD:strength is the conditioning strength (saved default 1.0) and the latent takes the guide's own size. Conditioning decision, made at a real ComfyUI and scored with dd img guide-check on a clay test guide in a raised-sword pose (pass: 80% silhouette overlap): the guide-as-control graph at strength 1.0 scored 90% overlap (a keep), Canny edges of the guide 81%, a MoGe depth render of the guide 70% at strength 0.9, and no conditioning 17% — so the guide itself is the control signal, and derived depth/lineart graphs were rejected as weaker and heavier. Classic ControlNet was not a candidate: the running ComfyUI lists no ControlNet models. Confirmed through DepthDriver itself (dd run, seed 4242): the drawing kept its guide at 89% overlap in 33 s; peak VRAM 15,751 MiB by a solo-queue poll on the 16 GB card (about 1.3 GB was already resident from a prior job, so read it as an upper bound — it fits the card, with little headroom). Every result is checked against its guide (dd img guide-check) and redrawn — never warped — on failure."
+- id: guide-redraw-img2img
+  kind: frames
+  needs: gpu
+  label: Redraw a frame starting from its guide render
+  file: frames/guide-redraw-img2img.json
+  port: M7
+  models: {plain: Z-Image Turbo int8 + Fun ControlNet Union, files: [z_image_turbo_int8_convrot.safetensors, qwen_3_4b_fp8_mixed.safetensors, ae.safetensors, Z-Image-Turbo-Fun-Controlnet-Union.safetensors]}
+  family: zimage
+  vram_mib: 15751
+  inputs: [DD:denoise, DD:image, DD:negative, DD:prompt, DD:save, DD:seed, DD:steps, DD:strength]
+  note: "Built 2026-12-12 for issue #1308's conditioning investigation. The img2img sibling of guide-redraw: the same graph, except the sampler starts from the guide itself — DD:image is VAE-encoded into the sampler's starting latent — instead of from empty noise, and DD:denoise (saved default 1.0) sets how far the draw may drift from that start, while the Fun ControlNet patch keeps reading the same guide at DD:strength as before. It exists because the shipped structure's conditioning levers measured IoU-flat on the smith proof set (issue #1195): strength and guide form moved nothing, adherence moved only with the seed — the latent channel had never carried the guide at all. VRAM carries guide-redraw's polled figure (the model set is identical; the encode adds no model) — UNMEASURED for this graph until its first live run, which is the #1308 measurement itself."
 - id: wan2.2-ti2v-5b
   kind: video
   needs: gpu

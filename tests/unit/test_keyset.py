@@ -743,6 +743,43 @@ class GuideRedrawFeed(unittest.TestCase):
             self.assertEqual(fed, [_png_bytes(first), _png_bytes(second)])
 
 
+class GuideRedrawWorkflowChoice(unittest.TestCase):
+    """Issue #1308: the generator can name the guide-redraw workflow
+    a draw runs on — the shipped `guide-redraw` by default, the
+    img2img sibling when a caller measures that conditioning
+    structure — and the factory settings (its denoise) ride into
+    the run under the attempt's seed, which still wins."""
+
+    def _call(self, folder, **factory_kw):
+        seen = []
+
+        def fake_run(game, kind, **kw):
+            seen.append(kw)
+            made = Path(kw["dest"]) / "drawing.png"
+            Image.new("RGBA", (8, 8), (10, 20, 30, 255)).save(made)
+            return SimpleNamespace(dest=made)
+
+        generate = keyset.guide_redraw_generator(
+            None, folder=folder, type_id="figure", step="keys", **factory_kw)
+        guide = Image.new("RGBA", (16, 16), (200, 30, 30, 255))
+        with mock.patch("depthdriver.drivers.run.run", side_effect=fake_run):
+            generate(guide, {"name": "strike"}, seed=7)
+        return seen[-1]
+
+    def test_the_default_workflow_is_the_shipped_guide_redraw(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            kw = self._call(Path(tmp))
+            self.assertEqual(kw["workflow"], "guide-redraw")
+
+    def test_a_named_workflow_and_its_settings_reach_the_run(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            kw = self._call(Path(tmp), workflow="guide-redraw-img2img",
+                            settings={"denoise": 0.65})
+            self.assertEqual(kw["workflow"], "guide-redraw-img2img")
+            self.assertEqual(kw["settings"]["denoise"], 0.65)
+            self.assertEqual(kw["settings"]["seed"], 7)
+
+
 class KeysetCliFeatures(unittest.TestCase):
     """Issue #1304: the loop's features remedy (#1149) was unreachable
     from `dd keyset` — the only production entry point: its parser

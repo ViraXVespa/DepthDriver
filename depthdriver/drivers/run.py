@@ -7,7 +7,7 @@ cannot run (it is on the Build list as Missing). Protected subjects (``[[protect
 ``dry=True`` returns the filled API prompt without contacting ComfyUI, so the fill can be checked anywhere.
 
 ``settings`` maps the adjust panel's numeric settings to workflow widgets: seed, steps, strength,
-width and height become the DD:<key> values (``DD:seed`` etc.), so a setting only reaches a
+denoise, width and height become the DD:<key> values (``DD:seed`` etc.), so a setting only reaches a
 workflow that takes that DD input — the rest is dropped, never faked. A settings seed replaces
 the random seed (an explicit ``seed`` wins over a settings seed); settings width/height replace
 the matching side of ``size`` (an icon's 128x128, say), keeping the other side from ``size``.
@@ -19,7 +19,7 @@ For a Qwen workflow a square run size sets the encode resolution instead of the 
 ``source_px``. Unknown setting keys are refused in plain words.
 
 The plan records what it actually used in ``used``: the numeric settings that reached the
-workflow (seed, steps, strength, width, height — only the ones the workflow takes), plus a
+workflow (seed, steps, strength, denoise, width, height — only the ones the workflow takes), plus a
 run's length in seconds when the workflow takes DD:seconds, plus the
 style lock's LoRA (name and strength) when the workflow takes DD:lora, so a run can be
 repeated from the record, and the seed is never lost when it was rolled.
@@ -275,7 +275,7 @@ def plan(game, kind: str, *, type_id: str, step: str, subject: str | None = None
     among them, are never spoken); a caller whose `prompt` already carries those words passes []
     so they are not appended a second time.
 
-    `settings` is the adjust panel's numeric settings (seed, steps, strength, width, height). Each one
+    `settings` is the adjust panel's numeric settings (seed, steps, strength, denoise, width, height). Each one
     becomes the matching DD:<key> value, so it only reaches a workflow that takes that input; a
     workflow that does not take it is left alone. An explicit `seed` wins over a settings seed, and
     settings width/height replace the matching side of `size`, keeping the other side.
@@ -493,6 +493,8 @@ def plan(game, kind: str, *, type_id: str, step: str, subject: str | None = None
         values["steps"] = clean["steps"]
     if "strength" in clean:
         values["strength"] = clean["strength"]
+    if "denoise" in clean:
+        values["denoise"] = clean["denoise"]
     loras = composed.get("loras") or []
     if loras:
         # The style lock's first LoRA reaches a workflow that takes DD:lora; the rest are dropped,

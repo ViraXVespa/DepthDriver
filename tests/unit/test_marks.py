@@ -179,7 +179,7 @@ class Marks(GameCase):
                          "the pixelate kind needs no hardware; the workflow does")
         text = buildlist.game_markdown(self.game, self.status.load())
         untested = text[text.index("## Not marked yet"):text.index("## Missing workflows")]
-        self.assertIn("### Needs a GPU / ComfyUI (35)", untested)
+        self.assertIn("### Needs a GPU / ComfyUI (36)", untested)
         self.assertNotIn("### No hardware needed", untested)
         # The "Open spec items" section that closed this list retired
         # with spec.yaml (issue #588): it only ever carried
