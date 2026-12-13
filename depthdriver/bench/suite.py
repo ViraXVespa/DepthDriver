@@ -135,10 +135,32 @@ def tune_reviewer() -> str | None:
     return None if row is None else str(row["id"])
 
 
+def tune_reviewer_content() -> str | None:
+    """The tune reviewer's content, as a hash of its workflow file. The
+    fingerprint folds this beside the reviewer's catalog id: an in-place
+    edit of the review workflow changes who judges the tune task, so a
+    fingerprint that named only the id would certify a sameness it did
+    not measure (#1726). None when no review workflow is saved, or its
+    file cannot be read."""
+    from depthdriver import shared
+    from depthdriver.core import catalog
+
+    row = next((w for w in catalog.workflows()
+                if w["kind"] == "review" and w.get("file")), None)
+    if row is None:
+        return None
+    try:
+        data = (shared("workflows") / row["file"]).read_bytes()
+    except OSError:
+        return None
+    return hashlib.sha256(data).hexdigest()
+
+
 def fingerprint(setups: list[Setup], tasks: tuple[str, ...], seeds: tuple[int, ...]) -> str:
     """What a batch tested: the setups' case fingerprints, the task list,
     the seed set, and the bench-only fixtures (lock words and palette, the
-    tune role, the review workflow, and the checklist it is given). Two
+    tune role, the review workflow by id and by content, and the checklist
+    it is given). Two
     batches with different fingerprints are never compared as if they
     were one suite."""
     payload = {
@@ -147,7 +169,9 @@ def fingerprint(setups: list[Setup], tasks: tuple[str, ...], seeds: tuple[int, .
         "style": {"prompt": STYLE_PROMPT, "negative": STYLE_NEGATIVE,
                   "palette": list(STYLE_PALETTE)},
         "tune": {"role": TUNE_ROLE, "seed": TUNE_SEED, "turns": TUNE_TURNS,
-                 "reviewer": tune_reviewer(), "checks": tune_checks()},
+                 "reviewer": tune_reviewer(),
+                 "reviewer_content": tune_reviewer_content(),
+                 "checks": tune_checks()},
     }
     return hashlib.sha256(json.dumps(payload, sort_keys=True).encode("utf-8")).hexdigest()[:16]
 
