@@ -13,11 +13,15 @@
   },
   {
     "path": "design/README.md",
-    "bytes": 7500
+    "bytes": 7774
   },
   {
     "path": "design/bricks.md",
     "bytes": 16732
+  },
+  {
+    "path": "design/code-map.md",
+    "bytes": 12005
   },
   {
     "path": "design/dialogue-choices.md",
@@ -29,7 +33,7 @@
   },
   {
     "path": "design/mcp-server.md",
-    "bytes": 112147
+    "bytes": 114705
   },
   {
     "path": "design/scenarios.md",
@@ -69,7 +73,7 @@
   },
   {
     "path": "docs/INDEX.md",
-    "bytes": 63947
+    "bytes": 65209
   },
   {
     "path": "docs/ROADMAP-0.2.0.md",

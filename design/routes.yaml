@@ -94,6 +94,9 @@ doors:
   interaction-history:
     file: design/interaction-history.md
     read_when: "interaction history and progression conditions: what the game can test about what happened"
+  issue-organization:
+    file: design/issue-organization.md
+    read_when: "how issues are organized: the birth fields, the roadmap citation rule, the claim convention, the triage rule"
   mcp-server:
     file: design/mcp-server.md
     read_when: "the MCP server (dd mcp): the agent tooling surface and its tool inventory"
