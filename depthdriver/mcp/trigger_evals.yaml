@@ -188,6 +188,8 @@ prompts:
 - {prompt: "Line these frames up on a baseline so a looping animation does not wobble", type: should, expect: [img_align]}
 - {prompt: "Draw a motion smear trailing this spinning sprite: a filled band behind it on its elliptical path, growing stronger and thicker toward the sprite, with ghost copies of the sprite at earlier phases", type: should, expect: [img_smear]}
 - {prompt: "Give this swinging weapon head a speed smear and ghost afterimages along its arc", type: should, expect: [img_smear]}
+- {prompt: "Grow this new structure out of the old one over a dozen frames: it swells in from the seam under a glow that peaks halfway and settles as it completes", type: should, expect: [img_grow]}
+- {prompt: "Reveal this chain link by link as it extends, a front sweeping out from where it joins, with a glow riding the front", type: should, expect: [img_grow]}
 - {prompt: "Remove a flat coloured background from a picture, chroma key style", type: should, expect: [img_key]}
 - {prompt: "Repaint a flat background as one exact colour", type: should, expect: [img_plate]}
 - {prompt: "Build the tiles, masks and sheet of a Wang tile set for two materials", type: should, expect: [img_wang]}
