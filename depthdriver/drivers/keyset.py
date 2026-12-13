@@ -36,7 +36,13 @@ The loop, per pose:
    drawing, named as its blocker with the remedy, and no deviation
    is computed from it (issue #1134: a pinch-measured master
    against fallback hips minted a phantom deviation that exhausted
-   every pose of the loop's first live run). The remedy the loop's
+   every pose of the loop's first live run). The same rule covers
+   the silhouette basis: a line the two keys read on different
+   basis families (the picture's transparency against colour
+   standing off a plate) is unmeasured too — the basis doctrine
+   #1152 enforced in the residual gate, kept in the loop as well
+   (issue #1722), so the #1147 phantom mechanism is closed in
+   both places a subtraction happens. The remedy the loop's
    own text prescribes — the figure's feature colours — is a
    first-class input to the loop (`features`, issue #1149): the
    same feature definitions the proportion gate takes, passed
@@ -244,6 +250,8 @@ def _master_row(master, frame_height: int, features=None) -> dict:
         for line in ("shoulder", "hip"):
             if master.get(f"{line}_src") is not None:
                 row[f"{line}_src"] = master[f"{line}_src"]
+        if master.get("basis") is not None:
+            row["basis"] = master["basis"]
         return row
     if isinstance(master, Image.Image):
         row = keyreg.landmarks(master, features)
@@ -256,8 +264,21 @@ def _master_row(master, frame_height: int, features=None) -> dict:
 
 def _unmeasured_words(line: str, drawing_src, master_src, why: str) -> str:
     """One line a drawing cannot be compared on, in plain words: the
-    line named as the pose's blocker, the two routes named, no
-    deviation computed, the remedy stated."""
+    line named as the pose's blocker, the two readings named (the
+    routes they were read by, or — for a basis cause — the
+    silhouette bases they were read on), no deviation computed, the
+    remedy stated."""
+    if why == "basis":
+        return (f"the {line} line is unmeasured for this drawing: the master read "
+                f"it on {'an' if master_src[0] in 'aeiou' else 'a'} {master_src} "
+                f"silhouette and the drawing on "
+                f"{'an' if drawing_src[0] in 'aeiou' else 'a'} {drawing_src} "
+                f"silhouette, and readings of one line taken on different "
+                f"silhouette bases are different measurements of the figure, so "
+                f"no deviation is computed for the measures that hang on it. "
+                f"Read the whole comparison on one basis — the master and the "
+                f"drawings all on their plates, or all keyed to transparency — "
+                f"and the line will be compared")
     if why == "fallback":
         if drawing_src == "fallback":
             return (f"the {line} line is unmeasured for this drawing: the drawing's "
@@ -294,8 +315,11 @@ def _deviations(row: dict | None, mrow: dict,
     estimate on either side, or two different measured routes, makes
     the line unmeasured for this drawing: named as the blocker,
     never as a deviation, so a pose cannot exhaust its attempts
-    chasing a difference between routes (issue #1134). A drawing
-    with no figure deviates fully."""
+    chasing a difference between routes (issue #1134). Two readings
+    on different silhouette basis families make the line unmeasured
+    the same way: the difference is a property of the bases, not of
+    the drawings (issues #1147, #1722). A drawing with no figure
+    deviates fully."""
     if row is None:
         return 1.0, ["the drawing shows no figure to measure"], []
     blocked: set[str] = set()
@@ -307,6 +331,24 @@ def _deviations(row: dict | None, mrow: dict,
             blocked.add(line)
             unmeasured.append(_unmeasured_words(line, row.get(f"{line}_src"),
                                                 mrow.get(f"{line}_src"), why))
+    # The basis rule the residual gate keeps (issue #1147), kept
+    # here too (issue #1722): this comparison subtracts the
+    # drawing's shares from the master's, and a line read on two
+    # silhouette basis families is two different measurements of
+    # the figure even at the same route — `check_tables` refuses
+    # that subtraction for the finished set, and the loop must
+    # refuse it per drawing, or the phantom-deviation mechanism
+    # #1152 closed in the gate stays structurally open in the
+    # loop. A row that states no basis makes no claim and never
+    # by itself blocks a line.
+    mfam = keyreg._basis_family(mrow.get("basis"))
+    dfam = keyreg._basis_family(row.get("basis"))
+    if mfam is not None and dfam is not None and mfam != dfam:
+        for line in ("shoulder", "hip"):
+            if line not in blocked:
+                blocked.add(line)
+                unmeasured.append(_unmeasured_words(line, row.get("basis"),
+                                                    mrow.get("basis"), "basis"))
     worst = 0.0
     problems: list[str] = []
     for key, words in _MEASURES:
@@ -1131,8 +1173,8 @@ def generate_keyset(poses, *, master, generate, attempts: int = DEFAULT_ATTEMPTS
                         "against the master's, measured inside the loop — a line "
                         "compared only where both keys read it the same measured "
                         "way; a line either key read as a fallback estimate, or "
-                        "by a different route, is reported unmeasured, never as "
-                        "a deviation",
+                        "by a different route, or on a different silhouette "
+                        "basis, is reported unmeasured, never as a deviation",
                         "the finished set through the proportion gate: the spread "
                         "as generated and the post-registration residuals"]
                        + extra_checked,
