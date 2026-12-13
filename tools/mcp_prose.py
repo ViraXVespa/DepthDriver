@@ -20,8 +20,13 @@ tools/mcp_registry.py):
   list exactly `IMG_LOOK_ONLY`, and its conditional list exactly the
   names `_img_writes` branches on.
 
-The `img_*` tools need no prose of their own: the Picture tools section
+The `img` operations need no prose of their own: the Picture tools section
 covers the family, and their arguments are the `dd img` tools' own.
+
+Since the surface consolidated into root tools (issue #563), the group
+sections describe the operations under the roots; a name counts as known
+when it is a root or an operation, and the hand-registered operations are
+what must each be described.
 
 Split out of tools/mcp_doc.py for the file cap (issue #1624).
 """
@@ -35,7 +40,7 @@ REPO = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(REPO))
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
-from mcp_registry import hand_tools, img_classification, registry_tools, registry_writers  # noqa: E402
+from mcp_registry import hand_tools, img_classification, registry_ops, registry_tools, registry_writers  # noqa: E402
 
 HEADER = "| Tool | What it does |"
 
@@ -90,18 +95,19 @@ def check_prose(text: str) -> list[str]:
     """The group sections and the read-only lists, held against the registry."""
     problems: list[str] = []
     registered = {name for name, _ in registry_tools()}
+    registered |= {op for _root, op, _description in registry_ops()}
     hand = {t.name for t in hand_tools()}
     described = prose_described(text)
     for name in sorted(hand - described):
         problems.append(
-            f"design/mcp-server.md: {name} is a registered MCP tool but the group sections "
-            "never describe it; add its row or paragraph (issue #930)")
+            f"design/mcp-server.md: {name} is a registered MCP operation but the group "
+            "sections never describe it; add its row or paragraph (issue #930)")
     for name in sorted(described - registered):
         problems.append(
             f"design/mcp-server.md: the group sections describe {name}, which is not a "
-            "registered MCP tool; remove the row or register the tool")
+            "registered MCP tool or operation; remove the row or register it")
     writers = registry_writers()
-    listed_writes = _listed(text, "The writes are:", ", and every picture tool that writes a file.")
+    listed_writes = _listed(text, "The writes are:", ", and every picture operation that writes a file.")
     if listed_writes is None:
         problems.append("design/mcp-server.md: the read-only section's write list "
                         "('The writes are: ... and every picture tool that writes a file.') is missing")
@@ -123,7 +129,7 @@ def check_prose(text: str) -> list[str]:
     else:
         for name in sorted(look_only - listed_looks):
             problems.append(
-                f"design/mcp-server.md: img_{name} only looks (the server's IMG_LOOK_ONLY) "
+                f"design/mcp-server.md: the img operation {name} only looks (the server's IMG_LOOK_ONLY) "
                 "but the read-only section's look-only list never names it")
         for name in sorted(listed_looks - look_only):
             problems.append(
@@ -131,7 +137,7 @@ def check_prose(text: str) -> list[str]:
                 "picture tool, but the server's IMG_LOOK_ONLY does not hold it")
     listed_cond = _listed(text, "plus the conditional ones, which write only when "
                           "their arguments ask for an output:",
-                          "Everything else under `img_`")
+                          "Everything else under the `img` root")
     if listed_cond is None:
         problems.append("design/mcp-server.md: the read-only section's conditional picture "
                         "list is missing")
@@ -141,7 +147,7 @@ def check_prose(text: str) -> list[str]:
         listed_cond &= img_names
         for name in sorted(conditional - listed_cond):
             problems.append(
-                f"design/mcp-server.md: img_{name} writes only when its arguments ask for "
+                f"design/mcp-server.md: the img operation {name} writes only when its arguments ask for "
                 "an output (the server's _img_writes branches on it) but the read-only "
                 "section's conditional list never names it")
         for name in sorted(listed_cond - conditional):
