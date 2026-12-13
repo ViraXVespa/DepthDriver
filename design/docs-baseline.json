@@ -20,6 +20,10 @@
     "bytes": 16732
   },
   {
+    "path": "design/code-map.md",
+    "bytes": 12034
+  },
+  {
     "path": "design/contributor-protocol.md",
     "bytes": 27554
   },
@@ -33,7 +37,7 @@
   },
   {
     "path": "design/mcp-server.md",
-    "bytes": 112139
+    "bytes": 114705
   },
   {
     "path": "design/scenarios.md",
@@ -73,7 +77,7 @@
   },
   {
     "path": "docs/INDEX.md",
-    "bytes": 63947
+    "bytes": 65209
   },
   {
     "path": "docs/ROADMAP-0.2.0.md",
