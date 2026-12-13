@@ -580,7 +580,7 @@ class DerivationTests(unittest.TestCase):
         result must show."""
         reviewable = {"picture", "tile", "wang", "guide", "anim", "card",
                       "mask", "preview", "denoise", "inpaint", "wangmask",
-                      "mesh", "video", "audio", "figure"}
+                      "mesh", "video", "audio", "figure", "frames"}
         report_family = {"report", "describe", "export", "tune",
                          "mesh-check", "reviewed", "review"}
         for case in self.cases:
@@ -619,7 +619,9 @@ class DerivationTests(unittest.TestCase):
     def test_frames_cases_ask_for_what_they_make(self):
         """Guide-redraw's ask describes the guide figure (the Batch 5
         pattern); frames-2d asks for a strip, runs at strip size, and is
-        judged as an animation strip — not as one picture against the guide."""
+        judged frame by frame against the guide (issue #1767) — not as
+        one picture against the guide, and not by the strip-motion judge
+        it carried before, which never read the guide at all."""
         redraw = self.by_id["workflow:guide-redraw"]
         self.assertEqual(redraw.run["prompt"], cases_mod.GUIDE_REDRAW_PROMPT)
         self.assertEqual(redraw.judge, "guide")
@@ -631,7 +633,7 @@ class DerivationTests(unittest.TestCase):
         # other source of colour for its saturation floor.
         self.assertIn("bright red tunic and blue trousers", strip.run["prompt"])
         self.assertIn("warm vivid colours", strip.run["prompt"])
-        self.assertEqual(strip.judge, "anim")
+        self.assertEqual(strip.judge, "frames")
         self.assertEqual(strip.run["frames"], cases_mod.FRAMES_COUNT)
         self.assertEqual(strip.run["size"], (256 * cases_mod.FRAMES_COUNT, 256))
 
