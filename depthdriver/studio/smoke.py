@@ -12,11 +12,14 @@ did (the practice backend's overrides of the ledger and notes
 documents land on the same names). ApiError is imported inside the
 methods that raise it, the way studio/hardware.py does it: backend
 imports this module at its top level, so a module-level import back
-would be a cycle. The family's other names come from their true
-homes — the host's `who`, the package's shared paths — and the
-smoke packages it reads are imported inside the methods, as they
-were. The kept-picture brightness helper travels with the move:
-its only caller is this family's artifact builder.
+would be a cycle. The host's `who` travels the same deferred route
+in the methods that attribute a note or a record: the façade's
+namespace is where callers and tests patch it, so attribution reads
+it there, not from a private import of its home. The family's other
+names come from their true homes — the package's shared paths — and
+the smoke packages it reads are imported inside the methods, as
+they were. The kept-picture brightness helper travels with the
+move: its only caller is this family's artifact builder.
 """
 
 from __future__ import annotations
@@ -26,7 +29,6 @@ import time
 from pathlib import Path
 
 from depthdriver import shared
-from depthdriver.config.host import who
 
 
 _BRIGHTNESS_MEAN_CACHE: dict[tuple[str, int, int], float] = {}
@@ -150,6 +152,7 @@ class SmokeMixin:
         so it stays about that run when the case runs again."""
         from depthdriver.smoke import notes as smoke_notes
         from depthdriver.studio.backend import ApiError
+        from depthdriver.studio.backend import who
 
         self._smoke_case(case_id)
         doc = self._smoke_notes_doc()
@@ -188,6 +191,7 @@ class SmokeMixin:
         as history from then on; the note itself is never removed."""
         from depthdriver.smoke import notes as smoke_notes
         from depthdriver.studio.backend import ApiError
+        from depthdriver.studio.backend import who
 
         self._smoke_case(case_id)
         doc = self._smoke_notes_doc()
@@ -219,6 +223,7 @@ class SmokeMixin:
         store, beside the flags it sits alongside: human judgment in
         its own store, never in the ledger."""
         from depthdriver.smoke import notes as smoke_notes
+        from depthdriver.studio.backend import who
 
         self._smoke_case(case_id)
         doc = self._smoke_notes_doc()
@@ -235,6 +240,7 @@ class SmokeMixin:
         until it is reviewed or runs again."""
         from depthdriver.smoke import notes as smoke_notes
         from depthdriver.studio.backend import ApiError
+        from depthdriver.studio.backend import who
 
         self._smoke_case(case_id)
         doc = self._smoke_notes_doc()
@@ -264,6 +270,7 @@ class SmokeMixin:
         recorded with it, so the record names what was attached."""
         from depthdriver.smoke import notes as smoke_notes
         from depthdriver.studio.backend import ApiError
+        from depthdriver.studio.backend import who
 
         self._smoke_case(case_id)
         doc = self._smoke_notes_doc()
@@ -307,6 +314,7 @@ class SmokeMixin:
         while its attached issue(s) track the fix."""
         from depthdriver.smoke import notes as smoke_notes
         from depthdriver.studio.backend import ApiError
+        from depthdriver.studio.backend import who
 
         self._smoke_case(case_id)
         doc = self._smoke_notes_doc()
