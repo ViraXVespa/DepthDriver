@@ -161,7 +161,7 @@
   },
   {
     "path": "depthdriver/imaging/anchors.py",
-    "bytes": 13315
+    "bytes": 13607
   },
   {
     "path": "depthdriver/imaging/animqa.py",
@@ -169,7 +169,7 @@
   },
   {
     "path": "depthdriver/imaging/cli.py",
-    "bytes": 114121
+    "bytes": 118368
   },
   {
     "path": "depthdriver/imaging/color.py",
