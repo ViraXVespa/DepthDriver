@@ -545,6 +545,14 @@
  },
   {
     "baseline": "design/file-cap-baseline.json",
+    "path": "depthdriver/smoke/review.py",
+    "from": 83456,
+    "to": 84834,
+    "reason": "the review template prose edit (un-overlapped questions, each defect named once) and the contract version 4 note lengthen the module",
+    "issue": "#1886"
+  },
+  {
+    "baseline": "design/file-cap-baseline.json",
     "path": "depthdriver/comfy/client.py",
     "from": 21897,
     "to": 28107,
