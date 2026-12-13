@@ -641,6 +641,14 @@
   },
   {
       "baseline": "design/file-cap-baseline.json",
+      "path": "depthdriver/drivers/review.py",
+      "from": 29858,
+      "to": 30775,
+      "reason": "the decorated-id repair matches word sequences instead of single words, so two-word check ids straighten like one-word ones; the growth is the word-token helpers and the fused-row guard",
+      "issue": "#1870"
+  },
+  {
+      "baseline": "design/file-cap-baseline.json",
       "path": "depthdriver/comfy/client.py",
       "from": 28107,
       "to": 28750,
