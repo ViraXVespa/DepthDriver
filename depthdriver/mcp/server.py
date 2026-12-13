@@ -44,6 +44,8 @@ from depthdriver.data.voice import (add_voice_ref_rule, build_subject_profile,
                                     seat_voice_ref, subject_voice_rules,
                                     voice_rule_feed, voice_rule_words, voice_view)
 from depthdriver.data.progression import load_progression
+from depthdriver.data.sheet import (compose_sheet, lock_sheet, unlock_sheet,
+                                    verify_sheet)
 from depthdriver.imaging import NeedsOpenCV, NeedsTesseract
 from depthdriver.imaging.cli import TOOLS as IMG_TOOLS
 from depthdriver.studio.api import Api
@@ -317,6 +319,81 @@ class _Tool:
         self.handler = handler
 
 
+def _op_gloss(description: str) -> str:
+    """One operation's line in a root tool's index: its description's first
+    sentence, without the "Not for ..." clause — the index is for choosing,
+    the full text lives behind the orient operation. A description that
+    leads with its return shape (`{...}`) glosses from the prose after the
+    shape instead: the shape names no purpose."""
+    text = description.strip()
+    if text.startswith("`{") or text.startswith("{"):
+        text = text.split(" — ", 1)[1] if " — " in text else text
+    text = text.split(" Not for ")[0].strip()
+    cut = text.find(". ")
+    if cut > 0:
+        text = text[:cut]
+    return text.rstrip(".")
+
+
+def _make_root_handler(root: str, ops: dict[str, _Tool]):
+    """One root tool's dispatch (issue #563): the op argument names the
+    operation; the rest of the arguments are the operation's own, validated
+    against the operation's own unchanged schema before its handler runs —
+    so a consolidated surface keeps per-operation typed validation, and a
+    bad argument fails with the same -32602 words the flat surface gave."""
+
+    def handler(server: "Server", args: dict) -> dict:
+        op = args.get("op")
+        tool = ops.get(op) if isinstance(op, str) else None
+        if tool is None:  # the root schema's enum refuses this first; a
+            # direct call still gets a plain answer, never a crash
+            raise _ParamsError(f"the {root} tool has no operation {op!r}; "
+                               f"its operations are: {', '.join(ops)}")
+        rest = {key: value for key, value in args.items() if key != "op"}
+        _validate(tool.schema, rest)
+        return tool.handler(server, rest)
+
+    return handler
+
+
+def _make_root_tool(name: str, purpose: str, ops: dict[str, _Tool]) -> _Tool:
+    """One root tool over a family's operations (issue #563): its schema
+    declares only the op selector — the operation's own arguments are
+    validated by the dispatch against the operation's schema — and its
+    description is the family's purpose plus the operation index."""
+    index = "; ".join(f"{op} — {_op_gloss(tool.description)}" for op, tool in ops.items())
+    description = (f"{purpose} One root tool with {len(ops)} operations: call it with "
+                   f"op naming the operation and the operation's own arguments beside "
+                   f"it. Operations: {index}")
+    schema = {"type": "object",
+              "properties": {"op": {"type": "string", "enum": list(ops),
+                                    "description": "the operation to run"}},
+              "required": ["op"]}
+    return _Tool(name, description, schema, _make_root_handler(name, ops))
+
+
+def _family_ops() -> list[tuple[str, str, dict[str, _Tool]]]:
+    """The whole surface as (root, purpose, {op name: tool}): the families'
+    own builders in their order, then the imaging family composed from the
+    `dd img` definitions, its operations under their CLI names. The builders
+    stay the registry's only source — the Server serves these operations
+    under root tools (issue #563), and the doc guard and the trigger evals
+    compose the same lists."""
+    out = [(family, purpose, {tool.name: tool for tool in builder()})
+           for family, builder, purpose in _FAMILIES]
+    imaging: dict[str, _Tool] = {}
+    for _group, name, help_, setup, run in IMG_TOOLS:
+        schema, handler = _make_img_handler(name, setup, run)
+        imaging[name] = _Tool(name, help_, schema, handler)
+    out.append(("img", _IMAGING_PURPOSE, imaging))
+    return out
+
+
+def _root_tools() -> list[_Tool]:
+    """The served surface: one root tool per family (issue #563)."""
+    return [_make_root_tool(family, purpose, ops) for family, purpose, ops in _family_ops()]
+
+
 def _data_tools() -> list[_Tool]:
     return [
         _Tool("get", "One subject record, whole, with every facet; exclude leaves named streams out of the read. Not for searching or listing subjects, use find; not for several records at once, use get_many.",
@@ -431,6 +508,29 @@ def _data_tools() -> list[_Tool]:
         _Tool("tag_pool", "The tags a prompt can reference for one subject: its own tags, then the tags of everything it links to. Not for proposing new tags, use suggest_tags.",
               _args("type", "id", type=_str("the subject type"), id=_str("the subject id")),
               lambda s, a: tag_pool(s.backend.store, a["type"], a["id"])),
+        _Tool("sheet_compose", "Compose a subject's portable character reference sheet (issue #1015): one image built from the subject's own pictures — its front/side/back/other views (named here, or the picture registry's stills by view), a details strip, a palette derived from the views, and typeset identity lines — registered on the subject's picture registry with its full provenance (source files with their hashes, the sheet's own hash, when, by whom). Needs --write. Not for the reference pool, use refs_add; not for one picture, use get.",
+              _args("type", "id", type=_str("the subject type"), id=_str("the subject id"),
+                    front=_opt(_str("the front view picture (default: the registry's front still)")),
+                    side=_opt(_str("the side view picture")),
+                    back=_opt(_str("the back view picture")),
+                    other=_opt(_str("a fourth view picture")),
+                    details=_opt(_strs("detail pictures for the sheet's details strip (up to four)")),
+                    lines=_opt(_strs("identity lines typeset on the sheet (default: the subject's name and kind)")),
+                    height=_opt(_str("the subject's height, typeset as the sheet's scale line")),
+                    by=_opt(_str("who composed it"))),
+              _h_sheet_compose),
+        _Tool("sheet_lock", "Lock a subject's reference sheet: frozen against silent change until deliberately unlocked with sheet_unlock. A locked sheet is never overwritten — a later sheet_compose writes a fresh version beside it. Needs --write. Not for composing, use sheet_compose.",
+              _args("type", "id", type=_str("the subject type"), id=_str("the subject id"),
+                    version=_opt(_int("which sheet version (default: the latest)")),
+                    by=_opt(_str("who locked it"))),
+              _h_sheet_lock),
+        _Tool("sheet_unlock", "Unlock a subject's locked reference sheet so a recompose can replace it. The unlock is the deliberate act; earlier versions stay on the record. Needs --write.",
+              _args("type", "id", type=_str("the subject type"), id=_str("the subject id"),
+                    version=_opt(_int("which sheet version (default: the latest)"))),
+              _h_sheet_unlock),
+        _Tool("sheet_verify", "Audit a subject's reference sheets against their provenance: the sheet file's own hash and every source picture's. Read-only. Returns ok and the problems found — a locked sheet with any drift is the silent change the lock exists to catch.",
+              _args("type", "id", type=_str("the subject type"), id=_str("the subject id")),
+              _h_sheet_verify),
         _Tool("prompt", "The prompt packet DepthDriver itself composes for one subject's step and a kind of run: the composed prompt, the negative, the reference pictures the run would be fed (the uploads, and which pool slots they came from), and the workflow it picks — the same packet `dd run --dry-run` prints, from the same composition, so an agent can generate the art with an external generator and file it back. Read-only: it plans the run and contacts nothing. Not for the tags a prompt can reference, use tag_pool; not for generating the art here, use refs_fill; not for everything the subject still needs, use art_needs.",
               _args("type", "id", "step", "kind", type=_str("the subject type"), id=_str("the subject id"),
                     step=_str("the step whose recipe gives the prompt"),
@@ -841,6 +941,33 @@ def _h_upload_lore(server: "Server", args: dict) -> dict:
     server._need_write()
     return upload_lore(server.backend.store, args["filename"], args["text"],
                        name=args.get("name"), by=args.get("by") or server.by)
+
+
+def _h_sheet_compose(server: "Server", args: dict) -> dict:
+    server._need_write()
+    views = {view: args[view] for view in ("front", "side", "back", "other")
+             if args.get(view)}
+    spec = {"views": views, "details": args.get("details") or [],
+            "lines": args.get("lines") or [], "height": args.get("height")}
+    return compose_sheet(server.backend.store, args["type"], args["id"], spec,
+                         by=args.get("by") or server.by)
+
+
+def _h_sheet_lock(server: "Server", args: dict) -> dict:
+    server._need_write()
+    return lock_sheet(server.backend.store, args["type"], args["id"],
+                      by=args.get("by") or server.by, version=args.get("version"))
+
+
+def _h_sheet_unlock(server: "Server", args: dict) -> dict:
+    server._need_write()
+    return unlock_sheet(server.backend.store, args["type"], args["id"],
+                        version=args.get("version"))
+
+
+def _h_sheet_verify(server: "Server", args: dict) -> dict:
+    problems = verify_sheet(server.backend.store, args["type"], args["id"])
+    return {"ok": not problems, "problems": problems}
 
 
 def _h_refs_add(server: "Server", args: dict) -> dict:
@@ -1665,7 +1792,7 @@ def _build_tools() -> list[_Tool]:
         # roadmap vocabulary (core.roadmap.OPEN_STATUSES): every status
         # except "done". The source is design/roadmap.yaml, read through
         # core.roadmap — GameRight renders and edits it, dd only reads.
-        _Tool("roadmap", "DepthDriver's open roadmap items: id, title, status, milestone, group, needs. Not for one roadmap item in full, use roadmap_item.",
+        _Tool("roadmap", "List DepthDriver's open roadmap items: id, title, status, milestone, group, needs. Not for one roadmap item in full, use roadmap_item.",
               _args(milestone=_opt(_str("only items in this milestone, for example M12")),
                      group=_opt(_str("only items in this group (the piece of work the item belongs to)")),
                      status=_opt({"type": "string", "enum": list(roadmap.OPEN_STATUSES),
@@ -1806,8 +1933,13 @@ def _h_bench_report(server: "Server", args: dict) -> dict:
 
     try:
         doc = bench_store.load()
-    except ValueError:
-        doc = {}
+    except ValueError as exc:
+        # As in smoke_coverage: an absent store already answered as the
+        # empty doc inside load(); a ValueError means a damaged store.
+        # Refuse — the no-batch answer over a swallowed error would
+        # present a damaged record as an empty one.
+        raise ValueError(f"the benchmark store is damaged, so the report "
+                         f"cannot be read from it: {exc}") from None
     batch = bench_store.latest(doc)
     return {"batch": None if batch is None else {k: batch.get(k) for k in ("id", "at", "machine", "profile", "seeds")},
             "rows": bench_report.rows(batch)}
@@ -2025,25 +2157,31 @@ def _server_tools() -> list[_Tool]:
         _Tool("server_info", "What this server itself is: the DepthDriver version, the checkout its code loaded from, the branch that checkout stands on, whether it has uncommitted changes, how far it stands behind or ahead of origin/main, the interpreter it runs under, and whether that checkout has moved since the server started. Not for the game's status, use status; not for the game's data, use find or get.",
               _args(),
               _h_server_info),
-        _Tool("orient", "The map of this server's tools: the families they fall into, how many tools each family holds, what each family is for, and every member's name — composed from the live registry, so it cannot drift from the tools actually served. Call it first when the surface is new to you. Not for the game's data, use find; not for what this server is, use server_info.",
-              _args(),
-              lambda s, a: s.orientation()),
+        _Tool("orient", "The map of this server's tools: the families they fall into, how many operations each family holds, what each family is for, and every operation's name — composed from the live registry, so it cannot drift from the tools actually served. Call it first when the surface is new to you. With family, that family's operations with their full descriptions; with family and operation, that operation's full description and input schema. Not for the game's data, use find; not for what this server is, use server_info.",
+              _args(family=_opt(_str("only this family (its root tool's name), for example subjects or img")),
+                    operation=_opt(_str("only this operation of the family, for example get"))),
+              _h_orient),
     ]
+
+
+def _h_orient(server: "Server", args: dict) -> dict:
+    return server.orientation(args.get("family"), args.get("operation"))
 
 
 def _h_server_info(server: "Server", args: dict) -> dict:
     return server.substrate()
 
 
-# The tool families (issue #1210): the surface is large and flat, and a
-# cold caller had no cheap way to learn what families of tools exist
-# before enumerating everything — so callers hand-rolled operations
-# the server already provides (the imaging suite went unfound for a
-# full production round). The families are the builders' own grouping,
+# The tool families (issue #1210): the surface is large, and a cold
+# caller had no cheap way to learn what families of tools exist before
+# enumerating everything — so callers hand-rolled operations the
+# server already provides (the imaging suite went unfound for a full
+# production round). The families are the builders' own grouping,
 # recorded as the tools register, and both orientation surfaces — the
 # orient tool and the initialize instructions — compose from this
 # table and the live registry, so the map cannot drift from the
-# territory.
+# territory. Since issue #563 each family is also one root tool: the
+# families are the served surface's shape, not just its map.
 _FAMILIES = (
     ("subjects", _data_tools,
      "Subject records and their references: find, read, create and edit "
@@ -2116,24 +2254,19 @@ class Server:
         # server keeps, and the same Api that starts, watches and cancels its jobs.
         self.jobs = Registry(backend.layout.wip / "_studio" / "jobs.json")
         self._api: Api | None = None
+        # The served surface is the root tools (issue #563): one per
+        # family, each dispatching to its family's operations. The
+        # operations stay registered per family (issue #1210), recorded
+        # as they compose so orientation() can serve the map — and any
+        # operation's full documentation — from the live registry.
         self._tools: dict[str, _Tool] = {}
-        # The family each tool registered under (issue #1210), recorded
-        # as the tools register so orientation() can compose the map
-        # from the live registry.
+        self._ops: dict[str, dict[str, _Tool]] = {}
         self._families: list[dict] = []
-        for family, builder, purpose in _FAMILIES:
-            tools = builder()
+        for family, purpose, ops in _family_ops():
             self._families.append({"family": family, "purpose": purpose,
-                                   "tools": [t.name for t in tools]})
-            for tool in tools:
-                self._tools[tool.name] = tool
-        imaging: list[str] = []
-        for _group, name, help_, setup, run in IMG_TOOLS:
-            schema, handler = _make_img_handler(name, setup, run)
-            self._tools[f"img_{name}"] = _Tool(f"img_{name}", help_, schema, handler)
-            imaging.append(f"img_{name}")
-        self._families.append({"family": "imaging", "purpose": _IMAGING_PURPOSE,
-                               "tools": imaging})
+                                   "tools": list(ops)})
+            self._ops[family] = ops
+            self._tools[family] = _make_root_tool(family, purpose, ops)
 
     @property
     def api(self) -> Api:
@@ -2241,30 +2374,61 @@ class Server:
                 "interpreter": sys.executable, "write": self.write,
                 "words": words}
 
-    def orientation(self) -> dict:
-        """The map of this server's tools (issue #1210): the families
-        they fall into, what each family is for, how many tools it
-        holds and every member's name — composed from the live
-        registry at the moment of the call, so the map is the
+    def orientation(self, family: str | None = None, operation: str | None = None) -> dict:
+        """The map of this server's tools (issue #1210), and — since the
+        surface consolidated into root tools (issue #563) — the
+        per-operation documentation the flat tools/list used to carry:
+        with a family, that family's operations with their full
+        descriptions; with a family and an operation, that operation's
+        full description and input schema. Everything is composed from
+        the live registry at the moment of the call, so the map is the
         territory as served, never a written list gone stale. The
         words carry the two things a cold caller cannot guess: that
         reading a subject starts with find (get needs the exact type,
         and the type taxonomy is the store's, not the caller's), and
         that the imaging family already does the sheet work callers
         kept hand-rolling."""
+        if family is not None:
+            entry = next((fam for fam in self._families if fam["family"] == family), None)
+            if entry is None:
+                raise ValueError(f"no family {family!r} — the families are: "
+                                 + ", ".join(fam["family"] for fam in self._families))
+            ops = self._ops[family]
+            if operation is None:
+                return {"family": family, "purpose": entry["purpose"],
+                        "operations": [{"name": name, "description": tool.description}
+                                       for name, tool in ops.items()],
+                        "words": (f"The {family} root tool holds {len(ops)} operations. "
+                                  f"Call it as tools/call with name {family!r}, op set to "
+                                  "the operation's name and the operation's own arguments "
+                                  "beside it; call orient with family and operation for "
+                                  "one operation's full description and input schema.")}
+            tool = ops.get(operation)
+            if tool is None:
+                raise ValueError(f"the {family} root has no operation {operation!r} — "
+                                 f"its operations are: {', '.join(ops)}")
+            return {"family": family, "op": operation, "description": tool.description,
+                    "inputSchema": tool.schema,
+                    "words": (f"Call it as tools/call with name {family!r}, op set to "
+                              f"{operation!r} and the arguments its schema names beside it.")}
+        if operation is not None:
+            raise ValueError("an operation is named with its family: "
+                             "call orient with family and operation")
         families = [{"family": fam["family"], "purpose": fam["purpose"],
                      "count": len(fam["tools"]), "tools": list(fam["tools"])}
                     for fam in self._families]
         total = sum(fam["count"] for fam in families)
         listing = "; ".join(f"{fam['family']} ({fam['count']})" for fam in families)
-        words = (f"This server holds {total} tools in {len(families)} families: "
-                 f"{listing}. To read a subject, call find first: find returns "
-                 "the subject's type and id, and get needs that exact type — "
-                 "a get under the wrong type is refused and names the right "
-                 "one, but the round trip is the expensive unit, so find "
-                 "first. Before hand-rolling an image operation, check the "
-                 "imaging family: splitting, snapping, keying, stacking and "
-                 "trimming sheets are already tools there.")
+        words = (f"This server holds {total} operations under {len(families)} root "
+                 f"tools, one per family: {listing}. Call a root tool with op set "
+                 "to the operation's name and the operation's own arguments beside "
+                 "it. To read a subject, call the subjects root's find operation "
+                 "first: find returns the subject's type and id, and get needs "
+                 "that exact type — a get under the wrong type is refused and "
+                 "names the right one, but the round trip is the expensive unit, "
+                 "so find first. Before hand-rolling an image operation, check "
+                 "the img root: splitting, snapping, keying, stacking and "
+                 "trimming sheets are already operations there.")
         return {"families": families, "total": total, "words": words}
 
     def _instructions(self) -> str:
@@ -2276,12 +2440,14 @@ class Server:
         listing = "; ".join(f"{fam['family']} ({len(fam['tools'])})"
                             for fam in self._families)
         total = sum(len(fam["tools"]) for fam in self._families)
-        return (f"DepthDriver's tools: {total} in {len(self._families)} "
-                f"families — {listing}. Call the orient tool for what each "
-                "family is for and every tool's name. To read a subject, "
-                "use find first to learn its type and id; get needs the "
-                "exact type. Before hand-rolling an image operation, "
-                "check the imaging family (img_*).")
+        return (f"DepthDriver's tools: {len(self._families)} root tools holding "
+                f"{total} operations — {listing}. Call a root tool with op set "
+                "to the operation's name and its own arguments beside it. Call "
+                "the server root's orient operation for what each family is "
+                "for, every operation's name, or one operation's schema. To "
+                "read a subject, use the subjects root's find operation first "
+                "to learn its type and id; get needs the exact type. Before "
+                "hand-rolling an image operation, check the img root.")
 
     def _error(self, mid: object, code: int, message: str) -> str:
         return json.dumps({"jsonrpc": "2.0", "id": mid, "error": {"code": code, "message": message}})
@@ -2309,7 +2475,10 @@ class Server:
             raise _ParamsError("tools/call needs a tool name")
         tool = self._tools.get(name)
         if tool is None:
-            raise _ParamsError(f"no tool {name!r}")
+            raise _ParamsError(f"no tool {name!r} — the tools are the root tools "
+                               f"({', '.join(self._tools)}); call one with op set to "
+                               "the operation's name (the server root's orient "
+                               "operation maps them)")
         arguments = params.get("arguments") or {}
         _validate(tool.schema, arguments)
         try:

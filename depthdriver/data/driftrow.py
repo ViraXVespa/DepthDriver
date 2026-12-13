@@ -45,7 +45,7 @@ def measure_row(name: str, im: Image.Image, ctx: dict, *, anchor: bool,
     measures["style"] = style["measurements"]
     if not style["ok"]:
         departures.extend(f"style register: {p}" for p in style["problems"])
-    unmeasured = []
+    unmeasured = [f"style register: {u}" for u in style["unmeasured"]]
     if ctx.get("accessories") is None:
         unmeasured.append(ACCESSORIES_UNMEASURED)
     else:

@@ -16,14 +16,58 @@ measures them.
 ```
 dd smoke                # run every case that is missing or stale
 dd smoke --all          # run every case, fresh passes included
-dd smoke klein-base-4b tile   # named cases only (a workflow id, or an action name)
+dd smoke klein-base-4b tile   # named cases only (a full case id, or a bare workflow id / action name)
+dd smoke --cpu          # run only the cases that need no ComfyUI (see below)
 dd smoke --coverage     # print the coverage report; run nothing
 dd smoke --why klein-base-4b   # for one case: which part of what it tests changed since its recorded run; run nothing
 dd smoke --vram         # print the catalog's peaks next to this machine's measured peaks; run nothing
+dd smoke --generations  # print the generation accounting report (issue #1111); run nothing
+dd smoke --review       # run only the VL review follow-up over results that are owed one; run no cases
+dd smoke --watch        # stay resident: work through the owed cases whenever ComfyUI is idle
 ```
 
-`dd smoke` is a local tool, not a CI job: run it when the studio and the card
-are otherwise idle. It goes one case at a time, waits politely while the
+The full flag set:
+
+- **Selection** — the positional case names (a full id like
+  `workflow:klein-base-4b`, or a bare name when exactly one case carries
+  it; a bare name two cases share — `guide-redraw` is both a workflow
+  and an action — is refused and the matching full ids are printed),
+  `--all`, `--missing` (never run), `--stale` (changed since their last
+  run), `--force` (re-run even fresh passes), `--cpu` (only the cases
+  that need no ComfyUI: the op and command cases, and the action cases
+  that exercise no workflow, load no model, and neither are nor walk
+  through a GPU step — 41 of the 122 today; the nightly CI runs exactly
+  this selection).
+- **The reads** — `--coverage`, `--why CASE`, `--vram`, and
+  `--generations`, which prints the generation accounting report and
+  takes `--route ID`, `--subject ID`, `--since WHEN` and `--until WHEN`
+  (ISO dates or datetimes). The four are refused without
+  `--generations`, a date that is not an ISO date is refused in plain
+  words, and a window whose `--since` is after its `--until` is refused
+  rather than reported as empty.
+- **The queue** — `--wait SECONDS` (how long to wait for a busy ComfyUI
+  queue before skipping a case; default 900) and `--no-wait` (refuse to
+  run while the queue is busy, exit 2). ComfyUI is only probed when a
+  selected case needs it: a `--cpu` run, or a run naming only CPU
+  cases, works with ComfyUI down.
+- **The review follow-up** — a run normally sends what it just made to
+  the VL review model; `--no-review` skips that (the reviews stay
+  owed), and `--review` runs only the follow-up, over every result
+  owed one or the named cases.
+- **The watch** — `--watch` stays resident and works through the owed
+  cases whenever ComfyUI is idle; `--idle-seconds SECONDS` sets how
+  much continuous quiet it needs before a case starts or resumes
+  (default 150).
+
+Exit codes: 0 = everything selected passed (or ran unjudged), 1 = a
+case failed, was blocked by a busy queue, or was flagged by its VL
+review, 2 = usage trouble (an unknown or ambiguous case name, a bad
+flag value) or ComfyUI unreachable when a selected case needs it.
+
+`dd smoke` is a local tool: run it when the studio and the card
+are otherwise idle. (The one CI exception is the nightly's `--cpu`
+selection above — the cases that need no ComfyUI run there, against a
+throwaway ledger.) It goes one case at a time, waits politely while the
 ComfyUI queue is busy (it never interrupts a studio session), and writes each
 result to the ledger as it finishes — stop it halfway and the finished cases
 still count. A case that passed is not re-run while it is fresh; `--force`
@@ -225,6 +269,25 @@ Cases come from the catalogs, so coverage is automatic:
   TileSet file the dressed grid feeds. Coverage reports op cases as
   their own rows in their own section, with their own covered count,
   under the headline counts' rule for territory cases.
+- **Ops reached only by a manual tool surface get op cases on planted
+  pictures.** The remaining built-in ops are reached by `dd img` /
+  `dd ops` / the MCP `img_*` tools and by nothing else, and no case
+  invoked those surfaces (issue #1078), so a break in an op's registry
+  row, parameters or wrappers passed the whole smoke system green.
+  Their cases stand on the grid footing with planted pictures: a case
+  names a fixture from `smoke/fixtures.py`'s PICTURES — token rows
+  decoded to a small picture, a short frame list, or an auxiliary
+  picture a path setting points at (`@other`, `@planted`) — the runner
+  runs the op through the registry in-process, and the op judge holds
+  the outcome exact: the returned pictures pixel for pixel, the
+  returned data fact for fact on the keys the fixture declares. The
+  expected outcome is part of the case's definition and fingerprint, as
+  a grid case's is. `anim-qa` and `guide-check` are cased the same way:
+  the judges reach their imaging modules directly, never the registry,
+  so their op cases are the only proof of their registry rows and
+  wrappers. Two of the cases are program-gated — `ocr` runs where
+  tesseract is installed, `sharpness` where OpenCV is — and derive
+  everywhere.
 - **A data command no workflow, action or op reaches gets a command case.**
   `dd data export-dataset` is that command (issue #1080): it writes a
   dataset from a game's approved pictures, and nothing in the smoke

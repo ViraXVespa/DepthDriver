@@ -114,6 +114,25 @@ EXEMPTIONS: dict[tuple[str, str], str] = {
                             "over the pool's files; the studio's /data "
                             "routes serve record reads and writes, not "
                             "batch analyses",
+    # Studio-absent: reference sheets (#1015) are composed and audited
+    # over the subject's picture files — the same batch-file shape as
+    # the drift check; the sheet's registry row is read and written
+    # through the /data get and set routes like any picture entry.
+    ("sheet_compose", "studio"): "a sheet compose is a batch image "
+                            "operation over the subject's picture "
+                            "files; the studio's /data routes serve "
+                            "record reads and writes, not batch image "
+                            "operations",
+    ("sheet_lock", "studio"): "the sheet's lock state rides its picture "
+                            "registry row, which the /data set route "
+                            "writes; no studio page locks a sheet",
+    ("sheet_unlock", "studio"): "the sheet's lock state rides its picture "
+                            "registry row, which the /data set route "
+                            "writes; no studio page unlocks a sheet",
+    ("sheet_verify", "studio"): "a sheet verify is a hash audit over "
+                            "the subject's picture files; the studio's "
+                            "/data routes serve record reads and "
+                            "writes, not file audits",
     # CLI-only: host operations on the local store and the user's git.
     ("migrate_store", "mcp"): "a host operation on the local store files; "
                               "the MCP surface serves data verbs to agents, "
