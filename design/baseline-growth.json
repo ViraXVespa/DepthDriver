@@ -193,6 +193,14 @@
   },
   {
     "baseline": "design/file-cap-baseline.json",
+    "path": "depthdriver/drivers/keyset.py",
+    "from": 64340,
+    "to": 69133,
+    "reason": "two gate-2a fixes in one batch PR: the #1703 off-canvas read-back (the named failed attempt, the undrawn refusal composing the attempts' causes, the docstring's statement of the rule) and the #1722 basis consultation in _deviations (the basis block, the _unmeasured_words basis branch, _master_row's basis passthrough)",
+    "issue": "#1703"
+  },
+  {
+    "baseline": "design/file-cap-baseline.json",
     "path": "depthdriver/smoke/watch.py",
     "from": 53281,
     "to": 55855,
