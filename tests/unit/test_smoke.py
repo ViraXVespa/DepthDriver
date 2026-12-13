@@ -115,6 +115,29 @@ def _edit_ask(graph) -> bool:
     return "Change the blue circle to a yellow circle" in json.dumps(graph)
 
 
+def _guide_ask(graph) -> bool:
+    """Whether a queued graph carries a guide-kept ask — the redraw,
+    the composition control and the multi-reference stills, whose
+    outputs are read against the guide they were given (issue #1767
+    put the control and the multi-reference stills under the guide
+    judge): the asks name the keeping — the figure's pose on its
+    ground, the third reference's outline and pose."""
+    text = json.dumps(graph)
+    return ("one arm raised and one arm lowered, plain light grey background" in text
+            or "keeping the outline and pose of the third reference picture" in text)
+
+
+def _kept_figure(path: Path, *, size: tuple[int, int]) -> None:
+    """The guide's figure, kept — the honest answer to a guide-kept
+    ask: the silhouette fixture at the asked size, the control a
+    correct run holds its output to."""
+    src = path.with_name(path.stem + "-kept-src.png")
+    fixtures.silhouette(src)
+    with Image.open(src) as im:
+        im.convert("RGB").resize(size, Image.NEAREST).save(path)
+    src.unlink()
+
+
 def _edited_card(path: Path, *, size: tuple[int, int]) -> None:
     """The card with the edit made — the honest answer to the edit
     ask: the fixture card at the asked size with its circle painted
@@ -241,6 +264,12 @@ class FakeComfy:
             # texture in every frame, which the strip judges rightly
             # fail — the fake must draw figures to be judged honestly.
             _figure_strip(path, size=self._size, frames=strip)
+        elif self.queued and _guide_ask(self.queued[-1]):
+            # A guide-kept ask gets the figure, kept: the guide judge
+            # reads the output against the guide it was given, and a
+            # checkerboard keeps nothing — the fake must draw the
+            # figure to be judged honestly (issue #1767).
+            _kept_figure(path, size=self._size)
         else:
             _periodic(path, size=self._size)
         return [path]
@@ -572,11 +601,13 @@ class DerivationTests(unittest.TestCase):
         Fun ControlNet holds the generation to the silhouette's pose
         and placement, so its case feeds the silhouette and its ask
         describes that figure — the still-life ask would fight the
-        control image on every axis at once."""
+        control image on every axis at once. Since issue #1767 the
+        output is judged against that silhouette (the guide judge,
+        colour waived), not sanity-only."""
         case = self.by_id["workflow:zimage-turbo"]
         self.assertEqual(case.run["prompt"], cases_mod.ZIMAGE_CONTROL_PROMPT)
         self.assertEqual(case.run["pictures"], ["silhouette"])
-        self.assertEqual(case.judge, "picture")
+        self.assertEqual(case.judge, "guide")
 
     def test_frames_cases_ask_for_what_they_make(self):
         """Guide-redraw's ask describes the guide figure (the Batch 5
