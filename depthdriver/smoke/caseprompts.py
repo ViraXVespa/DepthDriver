@@ -101,10 +101,19 @@ KREA_REF_PROMPT = ("The standing figure from the reference picture, unchanged in
                    "wearing a long red cloak, full body, facing the camera, plain "
                    "magenta background, flat colours, clean silhouette, no text.")
 # The inpaint case gets the same card, with the mask over its centre.
-INPAINT_PROMPT = ("Fill the masked centre with the plain green background, matching "
-                  "the rest of the picture. Keep the red square, the blue circle, "
-                  "the yellow triangle and the purple rectangle exactly as they are, "
-                  "and add nothing new.")
+# The mask's disc does not sit on plain ground: it overlaps the square,
+# the circle and the triangle (38.3% of its pixels sit on shapes,
+# measured on the generated fixtures), and the inpaint judge requires
+# the covered content be replaced by the ground colour — so the ask
+# must order what the mask covers removed, not kept. The earlier ask
+# ("keep the four shapes exactly as they are") ordered the opposite:
+# a model that obeyed it failed the judge, and a model that passed
+# had erased parts of three shapes it was told to keep (issue #1764).
+# What the ask protects is everything OUTSIDE the circle.
+INPAINT_PROMPT = ("Remove everything inside the masked circle and fill it with the "
+                  "plain green background, matching the rest of the picture. Leave "
+                  "everything outside the masked circle exactly as it is, and add "
+                  "nothing new.")
 # The Wang workflow case blends its two input pictures across the mask —
 # two different material fixtures (grass and stone), the way production
 # blends two different material pictures.
