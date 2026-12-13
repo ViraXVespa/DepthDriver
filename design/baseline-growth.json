@@ -216,6 +216,22 @@
     "issue": "#1727"
   },
   {
+    "baseline": "design/docs-baseline.json",
+    "path": "README.md",
+    "from": 27432,
+    "to": 27433,
+    "reason": "the Session 6 plan filing renders its twelve roadmap items into the README progress block",
+    "issue": "#714"
+  },
+  {
+    "baseline": "design/docs-baseline.json",
+    "path": "ROADMAP.md",
+    "from": 38445,
+    "to": 44599,
+    "reason": "the Session 6 plan filing adds twelve roadmap items (session-6-*, M17) to the rendered roadmap",
+    "issue": "#714"
+  },
+  {
     "baseline": "design/file-cap-baseline.json",
     "path": "depthdriver/comfy/client.py",
     "from": 20376,
@@ -250,8 +266,8 @@
   {
     "baseline": "design/docs-baseline.json",
     "path": "design/code-map.md",
-    "from": 12032,
-    "to": 12047,
+    "from": 12068,
+    "to": 12083,
     "reason": "the Smoke row names the new smoke/driverid.py module (issue #1754)",
     "issue": "#1754"
   },
@@ -262,5 +278,21 @@
     "to": 26741,
     "reason": "the held-handle read lands in the module: the touch is read against the silhouette's main component at head reach, the held mask is exactly the held pieces, and the different-canvas branch carries the residual gate's unmeasured note into the result",
     "issue": "#1715"
+  },
+  {
+    "baseline": "design/docs-baseline.json",
+    "path": "design/code-map.md",
+    "from": 12032,
+    "to": 12068,
+    "reason": "the code-map studio row names the smoke module split from backend.py",
+    "issue": "#680"
+  },
+  {
+    "baseline": "design/file-cap-baseline.json",
+    "path": "depthdriver/studio/smoke.py",
+    "from": null,
+    "to": 31055,
+    "reason": "the smoke family split from backend.py into its own studio module",
+    "issue": "#680"
   }
 ]
