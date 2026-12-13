@@ -319,6 +319,128 @@ class WaitCancel(unittest.TestCase):
         self.assertEqual(self._posts(calls, "/queue"), [])
 
 
+class NodePacks(unittest.TestCase):
+    """Issue #1747: the packs a workflow needs are declared in the
+    catalog with pinned sources, the check guard holds every saved
+    workflow to its declarations, and the doctor reads /object_info."""
+
+    def test_the_packs_are_declared_with_pinned_sources(self):
+        sdxl = catalog.workflow("sdxl")
+        pack = catalog.node_pack_for(sdxl, "IPAdapterAdvanced")
+        self.assertEqual(pack["pack"], "ComfyUI_IPAdapter_plus")
+        self.assertEqual(pack["rev"], "a0f451a5113cf9becb0847b92884cb10cbdec0ef")
+        self.assertEqual(catalog.declared_node_classes(sdxl),
+                         {"IPAdapterAdvanced", "IPAdapterModelLoader"})
+        for wid in ("sdxl-edit", "sdxl-turbo", "sd15", "sd15-edit"):
+            self.assertEqual(catalog.declared_node_classes(catalog.workflow(wid)),
+                             {"IPAdapterAdvanced", "IPAdapterModelLoader"}, wid)
+        hi3d = catalog.workflow("hi3d-int8")
+        self.assertEqual(catalog.declared_node_classes(hi3d),
+                         {"Hi3DCheckpointLoader", "Hi3DConditioning", "Hi3DRefineStage",
+                          "Hi3DSampler", "VAEDecodeHi3D"})
+        d3d = catalog.node_pack_for(catalog.workflow("direct3d-v3-1536"), "Direct3DV3Refine")
+        self.assertEqual(d3d["platform"], "windows")
+        tile = catalog.node_pack_for(catalog.workflow("tile-seamless"), "DDSeamlessTileModel")
+        self.assertEqual(tile["path"], "comfy_nodes/dd_seamless_tile")
+
+    def test_the_catalog_still_validates(self):
+        from depthdriver.core.check import catalog_problems
+
+        self.assertEqual(catalog_problems(), [])
+
+    def test_the_check_guard_passes_the_shipped_catalog(self):
+        from depthdriver.core.check import workflow_node_problems
+
+        self.assertEqual(workflow_node_problems(), [])
+
+    def test_the_check_guard_names_an_undeclared_class(self):
+        from unittest import mock
+
+        from depthdriver.core.check import workflow_node_problems
+
+        row = {"id": "sd15", "file": "still/sd15.json", "nodes": []}
+        with mock.patch.object(catalog, "workflows", lambda: [row]):
+            problems = workflow_node_problems()
+        self.assertTrue(any("IPAdapterAdvanced" in p for p in problems), problems)
+        self.assertTrue(any("IPAdapterModelLoader" in p for p in problems), problems)
+
+    def test_the_doctor_names_the_pack_for_a_missing_class(self):
+        import contextlib
+        from unittest import mock
+
+        from depthdriver.cli import main as cli_main
+
+        info = {cls: {} for cls in catalog.core_object_info()}  # core only: the pack classes are absent
+        fake = unittest.mock.Mock()
+        fake.object_info.return_value = info
+        out = io.StringIO()
+        cli_main._FIX[0] = 0
+        try:
+            with mock.patch.object(C.Client, "from_host", classmethod(lambda cls, host, wip=None: fake)), \
+                    mock.patch.object(cli_main.profiles, "pick", lambda kind, models, prof: ("sdxl", "test")), \
+                    contextlib.redirect_stdout(out):
+                cli_main._doctor_nodes({}, None, {"id": "test"})
+        finally:
+            cli_main._FIX[0] = 0
+        text = out.getvalue()
+        self.assertIn("IPAdapterAdvanced", text)
+        self.assertIn("ComfyUI_IPAdapter_plus", text)
+        self.assertIn("a0f451a5113cf9becb0847b92884cb10cbdec0ef", text)
+
+
+class GraphGuard(TempDirCase):
+    """Issue #1757: every workflow case's planned graph — the exact
+    graph drivers.run.plan() builds and the runner would queue — is
+    checked against the trimmed core-node snapshot, so a fill or splice
+    regression that ComfyUI would refuse fails here instead of on the
+    GPU machine. Custom pack classes come from the catalog's nodes:
+    declarations (issue #1747)."""
+
+    def test_every_workflow_cases_planned_graph_passes(self):
+        from depthdriver.drivers import run as run_driver
+        from depthdriver.smoke import cases as cases_mod
+        from depthdriver.smoke import fixtures as smoke_fixtures
+        from depthdriver.smoke import runner as runner_mod
+
+        base = Path(self.td.name)
+        game = runner_mod.scratch_game(base / "scratch")
+        fixture_paths = smoke_fixtures.build(base / "fx")
+        checked = 0
+        for case in cases_mod.derive_cases():
+            if case.kind != "workflow":
+                continue
+            spec = case.run
+            plan = run_driver.plan(
+                game, spec["driver_kind"], workflow=spec["workflow"],
+                type_id="item", step="art", seed=cases_mod.SEED,
+                images=[fixture_paths[n] for n in spec["pictures"]] or None,
+                mask=fixture_paths[spec["mask"]] if spec["mask"] else None,
+                mesh=fixture_paths[spec["mesh"]] if spec["mesh"] else None,
+                seconds=spec["seconds"], size=spec["size"], prompt=spec["prompt"],
+                negative=spec.get("negative"), solo=bool(spec.get("solo")))
+            problems = W.graph_problems(W.strip_meta(plan.api))
+            self.assertEqual(problems, [], f"{case.id}: " + "; ".join(problems))
+            checked += 1
+        self.assertGreater(checked, 30)
+
+    def test_the_guard_names_a_broken_graph(self):
+        # Planted cases: the guard must be seen failing on the defects it
+        # exists for — an unknown class, a missing required input, and a
+        # link of the wrong type.
+        unknown = {"1": {"class_type": "NoSuchNode", "inputs": {}}}
+        self.assertTrue(any("NoSuchNode" in p for p in W.graph_problems(unknown)))
+        missing = {"1": {"class_type": "KSampler", "inputs": {"model": ["2", 0]}},
+                   "2": {"class_type": "CheckpointLoaderSimple",
+                         "inputs": {"ckpt_name": "x.safetensors"}}}
+        problems = W.graph_problems(missing)
+        self.assertTrue(any("required input positive" in p for p in problems), problems)
+        wrong_type = {"1": {"class_type": "VAEDecode", "inputs": {"samples": ["2", 0]}},
+                      "2": {"class_type": "CheckpointLoaderSimple",
+                            "inputs": {"ckpt_name": "x.safetensors"}}}
+        problems = W.graph_problems(wrong_type)
+        self.assertTrue(any("takes LATENT" in p for p in problems), problems)
+
+
 class Splice(unittest.TestCase):
     """S2's compile: saved workflows spliced into one, each step's picture feeding the next."""
 

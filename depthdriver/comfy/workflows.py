@@ -668,6 +668,83 @@ def api_to_ui(ident: str, api: dict, *, titles: dict[str, str] | None = None, dd
             "config": {}, "extra": {"dd_workflow": ident}, "version": 0.4}
 
 
+def _types_fit(given: str, taken: str) -> bool:
+    """Whether an output type fits an input type: equal, either side the
+    wildcard, or sharing a member — an input's type may name a union
+    ("FILE_3D_GLB,FILE_3D_GLTF,..."), and any one member fits."""
+    if given == "*" or taken == "*":
+        return True
+    return bool({t.strip() for t in given.split(",")} & {t.strip() for t in taken.split(",")})
+
+
+def graph_problems(api: dict, core_info: dict | None = None,
+                   custom_classes: set | None = None) -> list[str]:
+    """What ComfyUI would refuse in a filled API graph, read statically.
+
+    Every node class must be known: a core class in the trimmed snapshot
+    (workflows/object_info_core.json, see core.catalog.core_object_info)
+    or a custom class a catalog workflow declares in its node packs.
+    Every core node's required inputs must be present, it may hold no
+    input the class does not take, and every link must land on a node in
+    the graph whose output at that slot has the type the input takes.
+    A custom node's own inputs are the pack's business — DepthDriver
+    cannot know its definition — so only its links' targets are checked.
+    This is the check the smoke fake runs at queue time, so a graph the
+    real server would refuse fails in CI instead of on the GPU machine."""
+    if core_info is None or custom_classes is None:
+        from depthdriver.core import catalog
+
+        if core_info is None:
+            core_info = catalog.core_object_info()
+        if custom_classes is None:
+            custom_classes = catalog.all_declared_node_classes()
+    out: list[str] = []
+    for nid, node in api.items():
+        kind = node.get("class_type")
+        inputs = node.get("inputs") or {}
+        if kind in custom_classes:
+            for key, value in inputs.items():
+                src = _link(value)
+                if src is not None and src not in api:
+                    out.append(f"node {nid} ({kind}): input {key} links to node {src}, "
+                               f"which is not in the graph")
+            continue
+        spec = core_info.get(kind)
+        if spec is None:
+            out.append(f"node {nid}: {kind} is not a core node class in the snapshot, and no "
+                       f"catalog workflow declares it in a node pack")
+            continue
+        required = spec.get("required") or {}
+        known = {**required, **(spec.get("optional") or {})}
+        for name in required:
+            if name not in inputs:
+                out.append(f"node {nid} ({kind}) is missing its required input {name}")
+        for key, value in inputs.items():
+            if key not in known:
+                out.append(f"node {nid} ({kind}) has an input {key} the class does not take")
+                continue
+            src = _link(value)
+            if src is None:
+                continue
+            if src not in api:
+                out.append(f"node {nid} ({kind}): input {key} links to node {src}, "
+                           f"which is not in the graph")
+                continue
+            src_kind = api[src].get("class_type")
+            src_spec = core_info.get(src_kind)
+            if src_spec is None:
+                continue  # a custom node's outputs are the pack's business
+            outs = src_spec.get("outputs") or []
+            slot = value[1]
+            if not isinstance(slot, int) or isinstance(slot, bool) or slot >= len(outs):
+                out.append(f"node {nid} ({kind}): input {key} links to output {slot} of node "
+                           f"{src} ({src_kind}), which has {len(outs)} output(s)")
+            elif not _types_fit(outs[slot], known[key]):
+                out.append(f"node {nid} ({kind}): input {key} takes {known[key]}, but node "
+                           f"{src} ({src_kind}) gives {outs[slot]}")
+    return out
+
+
 def problems(ui: dict, *, expect: list[str] | None = None) -> list[str]:
     """What stops this file from filling: duplicate DD titles, unresolvable widgets, expected inputs missing."""
     bad = []

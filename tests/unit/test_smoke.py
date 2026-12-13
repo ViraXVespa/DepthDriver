@@ -198,6 +198,16 @@ class FakeComfy:
         return Path(path).name
 
     def queue(self, graph):
+        # The fake stands in for ComfyUI, so it refuses what ComfyUI
+        # would refuse (issue #1757): a graph whose classes are unknown,
+        # whose required inputs are missing or whose links are typed
+        # wrong fails here, in CI, instead of saving a checkerboard for
+        # a run the real server would never have accepted.
+        from depthdriver.comfy import workflows as W
+
+        problems = W.graph_problems(graph)
+        if problems:
+            raise AssertionError("a graph ComfyUI would refuse was queued: " + "; ".join(problems))
         self.queued.append(graph)
         for node in graph.values():
             ins = node.get("inputs") or {}
