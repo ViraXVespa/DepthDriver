@@ -115,6 +115,30 @@ def _edit_ask(graph) -> bool:
     return "Change the blue circle to a yellow circle" in json.dumps(graph)
 
 
+def _guide_ask(graph) -> bool:
+    """Whether a queued graph carries one of the asks issue #1767 put
+    under the guide judge — the composition control and the
+    multi-reference stills: their asks name the keeping (the control's
+    cartoon man, the third reference's outline and pose). The redraw's
+    ask is deliberately not here: it sat under that judge already,
+    and its checkerboard failure is load-bearing — the runner tests
+    use it as the case the fake fails."""
+    text = json.dumps(graph)
+    return ("A cartoon man with skin tones and brown hair" in text
+            or "keeping the outline and pose of the third reference picture" in text)
+
+
+def _kept_figure(path: Path, *, size: tuple[int, int]) -> None:
+    """The guide's figure, kept — the honest answer to a guide-kept
+    ask: the silhouette fixture at the asked size, the control a
+    correct run holds its output to."""
+    src = path.with_name(path.stem + "-kept-src.png")
+    fixtures.silhouette(src)
+    with Image.open(src) as im:
+        im.convert("RGB").resize(size, Image.NEAREST).save(path)
+    src.unlink()
+
+
 def _edited_card(path: Path, *, size: tuple[int, int]) -> None:
     """The card with the edit made — the honest answer to the edit
     ask: the fixture card at the asked size with its circle painted
@@ -241,6 +265,12 @@ class FakeComfy:
             # texture in every frame, which the strip judges rightly
             # fail — the fake must draw figures to be judged honestly.
             _figure_strip(path, size=self._size, frames=strip)
+        elif self.queued and _guide_ask(self.queued[-1]):
+            # A guide-kept ask gets the figure, kept: the guide judge
+            # reads the output against the guide it was given, and a
+            # checkerboard keeps nothing — the fake must draw the
+            # figure to be judged honestly (issue #1767).
+            _kept_figure(path, size=self._size)
         else:
             _periodic(path, size=self._size)
         return [path]
@@ -578,11 +608,13 @@ class DerivationTests(unittest.TestCase):
         Fun ControlNet holds the generation to the silhouette's pose
         and placement, so its case feeds the silhouette and its ask
         describes that figure — the still-life ask would fight the
-        control image on every axis at once."""
+        control image on every axis at once. Since issue #1767 the
+        output is judged against that silhouette (the guide judge,
+        colour waived), not sanity-only."""
         case = self.by_id["workflow:zimage-turbo"]
         self.assertEqual(case.run["prompt"], cases_mod.ZIMAGE_CONTROL_PROMPT)
         self.assertEqual(case.run["pictures"], ["silhouette"])
-        self.assertEqual(case.judge, "picture")
+        self.assertEqual(case.judge, "guide")
 
     def test_frames_cases_ask_for_what_they_make(self):
         """Guide-redraw's ask describes the guide figure (the Batch 5
@@ -4823,6 +4855,7 @@ class TerritoryCaseTests(unittest.TestCase):
     PRE_1074_ACTION_FINGERPRINTS = _PRE_PINS["PRE_1074_ACTION_FINGERPRINTS"]
     PRE_1074_SHEET_ACTION_FINGERPRINTS = _PRE_PINS["PRE_1074_SHEET_ACTION_FINGERPRINTS"]
     PRE_1308_ACTION_FINGERPRINTS = _PRE_PINS["PRE_1308_ACTION_FINGERPRINTS"]
+    PRE_1767_WORKFLOW_FINGERPRINTS = _PRE_PINS["PRE_1767_WORKFLOW_FINGERPRINTS"]
     PRE_GATE2A_ACTION_FINGERPRINTS = _PRE_PINS["PRE_GATE2A_ACTION_FINGERPRINTS"]
     PRE_1754_ACTION_FINGERPRINTS = _PRE_PINS["PRE_1754_ACTION_FINGERPRINTS"]
     PRE_1754_WORKFLOW_FINGERPRINTS = _PRE_PINS["PRE_1754_WORKFLOW_FINGERPRINTS"]
@@ -4987,6 +5020,23 @@ class TerritoryCaseTests(unittest.TestCase):
         case covers every saved workflow of its kind, and the new
         frames workflow joined the set its fingerprint covers."""
         old = self.PRE_1308_ACTION_FINGERPRINTS
+        doc = {"schema": ledger_mod.SCHEMA, "cases": {
+            case_id: self._entry(fp, "pass") for case_id, fp in old.items()}}
+        self.assertEqual(ledger_mod.validate_doc(doc), [])
+        cov = coverage_mod.coverage(doc)
+        for case_id in old:
+            self.assertEqual(cov["cases"][case_id], "stale", case_id)
+
+    def test_workflow_entries_recorded_before_the_1767_geometric_judges_read_stale(self):
+        """The five workflow entries from before issue #1767 read
+        stale: sam3-segment's mask judge learned to read the mask's
+        placement against the fixture's head region, the zimage
+        control case and the klein/krea2 multi-reference stills are
+        judged against their guide instead of as plain pictures, and
+        krea2-turbo-edit's figure judge reaches the fixture drawing
+        code that named the head's numbers once — the code those
+        cases' fingerprints carry moved under each of them."""
+        old = self.PRE_1767_WORKFLOW_FINGERPRINTS
         doc = {"schema": ledger_mod.SCHEMA, "cases": {
             case_id: self._entry(fp, "pass") for case_id, fp in old.items()}}
         self.assertEqual(ledger_mod.validate_doc(doc), [])
@@ -10074,6 +10124,73 @@ class CheckoutStateTests(TempDirCase):
         self.assertTrue(state["detached"])
         self.assertIsNone(state["branch"])
         self.assertEqual(state["head"], head)
+
+    def test_distance_can_be_measured_from_a_named_commit(self):
+        # Issue #1719: a resident process prices the stamp of the
+        # code it loaded, not the checkout's HEAD. The clone is
+        # fast-forwarded to origin/main — a HEAD read says current —
+        # while a read from its first commit, the planted stale
+        # stamp, counts the two commits the move left behind it.
+        source, clone = self._source_and_clone()
+        first = self._git_in(clone, "rev-parse", "HEAD")
+        self._commit(source, "two\n")
+        self._commit(source, "three\n")
+        self._git_in(clone, "fetch", "-q", "origin")
+        self._git_in(clone, "reset", "-q", "--hard", "origin/main")
+        state = watch_mod.checkout_state(clone)
+        self.assertEqual(state["behind"], 0)
+        state = watch_mod.checkout_state(clone, at=first)
+        self.assertEqual(state["behind"], 2)
+        self.assertEqual(state["ahead"], 0)
+        self.assertEqual(state["head"],
+                         self._git_in(clone, "rev-parse", "HEAD"))
+        # A commit this checkout does not hold cannot be priced:
+        # the counts are unknown, never zero.
+        state = watch_mod.checkout_state(clone, at="0" * 40)
+        self.assertIsNone(state["behind"])
+        self.assertIsNone(state["ahead"])
+
+    def test_detached_is_unknown_when_neither_probe_can_tell(self):
+        # Issue #1719: a symbolic-ref failure alone is not a detached
+        # HEAD. With the confirming probe failing too, detached is
+        # an honest None — not a definite true built on a failed read.
+        _source, clone = self._source_and_clone()
+        real = watch_mod._git_out
+
+        def flaky(root, *args):
+            if args[0] == "symbolic-ref" or \
+                    args[:2] == ("rev-parse", "--abbrev-ref"):
+                return None
+            return real(root, *args)
+
+        with mock.patch.object(watch_mod, "_git_out", flaky):
+            state = watch_mod.checkout_state(clone)
+        self.assertIsNone(state["branch"])
+        self.assertIsNone(state["detached"])
+
+    def test_detached_reads_come_from_the_confirming_probe(self):
+        # With symbolic-ref failing, git's own signs settle the
+        # question: --abbrev-ref answering the literal "HEAD" is a
+        # detached checkout; answering a branch name is a branch the
+        # first read missed, recovered rather than misreported.
+        _source, clone = self._source_and_clone()
+        real = watch_mod._git_out
+
+        def no_symbolic(root, *args):
+            if args[0] == "symbolic-ref":
+                return None
+            return real(root, *args)
+
+        with mock.patch.object(watch_mod, "_git_out", no_symbolic):
+            state = watch_mod.checkout_state(clone)
+        self.assertEqual(state["branch"], "main")
+        self.assertFalse(state["detached"])
+        head = self._git_in(clone, "rev-parse", "HEAD")
+        self._git_in(clone, "checkout", "-q", head)
+        with mock.patch.object(watch_mod, "_git_out", no_symbolic):
+            state = watch_mod.checkout_state(clone)
+        self.assertTrue(state["detached"])
+        self.assertIsNone(state["branch"])
 
     def test_a_checkout_without_origin_cannot_compare(self):
         repo = self.base / "lonely"

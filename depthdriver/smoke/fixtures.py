@@ -259,10 +259,18 @@ def review(path: Path) -> Path:
     return path
 
 
+# The figure's head, as drawn by _figure: the ellipse's bounding box
+# in fixture coordinates (PIL bounds, inclusive). Named once here so a
+# judge that must know where the head is — the segment case's mask
+# judge — reads the same numbers the drawing is made from, never a
+# second hand-copied set that could drift from the drawing.
+FIGURE_HEAD = (108, 28, 148, 68)
+
+
 def _figure(d: ImageDraw.ImageDraw, fill) -> None:
     """One standing figure, centred: head, torso, legs. Deliberately asymmetric
     (one arm raised) so a flipped or doubled output is easy to spot."""
-    d.ellipse([108, 28, 148, 68], fill=fill)                    # head
+    d.ellipse(list(FIGURE_HEAD), fill=fill)                     # head
     d.rectangle([104, 68, 152, 160], fill=fill)                 # torso
     d.rectangle([146, 74, 196, 88], fill=fill)                  # raised arm
     d.rectangle([90, 74, 106, 130], fill=fill)                  # lowered arm
