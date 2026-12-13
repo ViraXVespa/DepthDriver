@@ -12,89 +12,64 @@ comment, a structure's job done by hand, once.
 
 ## Revision — 2026-12-13: the geography axis moves from lane to row
 
-Later the same night this structure stood up, Vira ruled
-(main chat, 2026-12-13 03:09 CST): "Actually, fuck the
-pilot. Let's just adopt it. It should have probably been set
-up this way from the start." — adopting board-wide the
-door/row triage proposed jointly by HQ and the GameRight
-desk. The pilot she had approved five minutes earlier is
-superseded by the adoption; what follows is the adopted
-system.
-
+Vira ruled the same night (main chat, 2026-12-13 03:09
+CST): "Actually, fuck the pilot. Let's just adopt it. It
+should have probably been set up this way from the start."
+— adopting board-wide the HQ + GameRight door/row proposal;
+the pilot approved five minutes earlier is superseded.
 What changed:
 
-- **`lane:` is retired as an axis.** The hand-assigned label
-  for the kind of work is replaced by the derived row (see
-  Rows in the taxonomy). What the lane fused into one label —
-  where the work lives and what it consumes — is separated:
-  the row carries the where; what the work consumes is
-  carried separately, by the `needs:` label family. One
-  amendment, ruled the same night (2026-12-13 03:16 CST):
-  GPU-requiring work carries the `needs:gpu` label — the
-  first member of the `needs:` label family: one-purpose
-  resource labels, issue-level, set at filing, distinct
-  from the row axis (which is derived) and from `state:`
-  (which is assigned). The batch-level resource qualifier
-  the design first described derives FROM the issue-level
-  markers a batch's issues carry, not instead of them —
-  because the single-GPU-queue serialization rule routes
-  on the marker per issue, not only per batch. (The
-  `needs:` label family is not the item's `needs:` field:
-  that field, in design/roadmap.yaml, names what a roadmap
-  item waits on. The two share a word and nothing else;
-  both names are settled, and neither is renamed.)
-- **The row derivation has two moments.** At filing, a
-  PREDICTION from the issue's record, recorded as the birth
-  field Predicted row. At the pull request, a MEASUREMENT
-  from the diff. A miss between prediction and measurement
-  is reported like any other miss — data about the filing,
-  not an embarrassment to hide.
-- **Six exceptions, named in advance.** Cross-row work takes
-  one primary row (the majority of files touched) with
-  satellites recorded, never co-primary — and splits when
-  the satellite half is independently buildable. Docs- and
-  design-only work routes by door: the birth field carries
-  `door:<name>`, the doc it amends; pure user-docs are an
-  exception class with no row. Programme work is organized
-  by its roadmap citation — the birth field carries
-  `programme` — and carries no area key. Test-only work
-  takes the row of the system its tests prove. A new file
-  is UNMAPPED and fails loud: the code-map patch rides the
-  same change, and a row is never guessed. Resource need is
-  carried as above, by the `needs:` label family —
-  `needs:gpu` its first member.
-- **`desk:` is re-roled, not retired.** It named the
-  per-issue assignee; it now names the batch owner of a
-  row's queue. It stays a board label, and the label is its
-  source: ownership is an act of assignment by the claiming
-  desk — there is nothing to derive it from — so derivation
-  renders it, never replaces it.
-- **Claims key on the row.** A claim is normally a batch
-  claim: one desk holds one row's buildable queue and
-  claims each issue in it as part of that batch, so two
-  batches cannot hold the same row and overlap is prevented
-  structurally. The claim mechanics (the claim convention
-  below) are unchanged.
-- **`row:` labels are a cache, never the source.** Where a
-  `row:` label appears on the board, it caches the
-  derivation so the board can be filtered by area; the
-  derivation — the code-map and the diff — is the record,
-  and a stale cache label is fixed on sight, the rule the
-  label layer already carries.
+- **`lane:` is retired as an axis**, replaced by the derived
+  row (see Rows in the taxonomy). What the lane fused — where
+  the work lives, what it consumes — is separated: the row
+  carries the where, the `needs:` label family the rest.
+- **The row derivation has two moments**: a PREDICTION at
+  filing, from the issue's record, recorded as the birth
+  field Predicted row; and a MEASUREMENT at the pull request,
+  from the diff. A miss between them is reported like any
+  other miss.
+- **Six exceptions, named in advance.** Cross-row: one
+  primary row (majority of files), satellites recorded,
+  never co-primary; split when the satellite half is
+  independently buildable. Docs/design-only: routes by
+  door — `door:<name>`, the doc it amends; pure user-docs
+  have no row. Programme: organized by its roadmap citation
+  (`programme`), no area key. Test-only: the row of the
+  system its tests prove. New files: UNMAPPED fails loud —
+  the code-map patch rides the same change; a row is never
+  guessed. Resource: the `needs:` label family.
+- **The `needs:` label family** (amendment, ruled the same
+  night, 2026-12-13 03:16 CST): one-purpose resource labels,
+  issue-level, set at filing — distinct from the row axis
+  (derived) and from `state:` (assigned). Its first member
+  is `needs:gpu`, for GPU / laptop-queue work; a batch's
+  resource qualifier derives FROM its issues' markers, not
+  instead of them — the single-GPU-queue rule routes on the
+  marker per issue too. Not the item's `needs:`
+  field (see the spine section): the two share a word and
+  nothing else; neither name is renamed.
+- **`desk:` is re-roled, not retired**: from per-issue
+  assignee to batch owner of a row's queue. The label stays,
+  and the label is its source — ownership is an act of
+  assignment, so derivation renders it, never replaces it.
+- **Claims key on the row**: the normal claim is a batch
+  claim (one desk holds one row's queue), so two batches
+  cannot hold the same row. The claim mechanics below are
+  unchanged.
+- **`row:` labels are a cache, never the source**: where one
+  appears, it caches the derivation for filtering; the
+  code-map and the diff are the record, and a stale cache
+  label is fixed on sight.
 
-Amendments this revision makes to the standing text: the
-two-layers section (the label families on every issue are
-two, not three, with the `needs:` family riding where a
-resource need applies, and the derived row stands with the
-spine); the taxonomy
-(the Lanes list is replaced by Rows, and Desks gains the
-batch-owner role); the birth rule (field 1 is the predicted
-row, and the matching labels at birth are two); the claim
-convention (batch claims keyed on the row); and the
-plan-filing section (an item's area is its predicted row,
-not a lane). The birth rule's other five fields, the gate
-rule, the triage rule, the claim mechanics and the reserved
-terms stand unamended.
+Amendments to the standing text: two-layers (families on
+every issue: two, plus `needs:` where it applies; the row
+stands with the spine); taxonomy (Lanes replaced by Rows;
+Desks: batch-owner role); birth rule (field 1 is the
+predicted row; labels at birth are two); claim convention
+(batch claims); plan filing (an item's area is its
+predicted row). The other five birth fields, the gate rule,
+the triage rule, the claim mechanics and the reserved terms
+stand unamended.
 
 ## The two layers
 
@@ -113,27 +88,20 @@ by hand. An issue no item cites yet joins the plan by carrying a
 the roadmap's holding pen, where they wait to be taken up into
 items. The shipped item keys are exactly: `id`, `title`,
 `milestone`, `pillar`, `issue`, `manual`, `status`, `needs`,
-`group`, `stretch`, `want`. (The item's `needs:` field in
-that list names what an item waits on; it is a roadmap.yaml
-field, not the `needs:` label family of the revision
-section — the two share a word and nothing else.)
+`group`, `stretch`, `want`. (The item's `needs:` field there
+names what an item waits on — a roadmap.yaml field, not the
+`needs:` label family of the revision section.)
 
 **The labels filter, and derive nothing.** Two label families
 ride on every issue — `state:` and `desk:` — and exist so a
 person or an agent can cut the board by readiness or by owner
-with one filter. A third family, the `needs:` label family,
-rides only where it applies: one-purpose resource labels, set
-at filing (see the revision section). They are GitHub-side
-filtering only: no
+with one filter. They are GitHub-side filtering only: no
 tooling reads them to compute the roadmap, and where a label
 and the derivation disagree, the derivation is the record and
-the label is stale — fix the label on sight. The third axis,
-the area of work, is not a hand label at all: it is the
-issue's row, derived from the code-map (see Rows in the
-taxonomy), and it stands with the spine. A `row:` label,
-where one appears on the board, only caches that derivation
-so the board can be filtered by area — the derivation is
-the record, never the cache.
+the label is stale — fix the label on sight. The area axis
+is not a hand label: it is the issue's row, derived from the
+code-map (see Rows) and standing with the spine; a `row:`
+label only caches it for filtering.
 
 ## The taxonomy
 
@@ -141,21 +109,16 @@ the record, never the cache.
 
 An issue's row is the system in design/code-map.md whose
 files its work touches. It is derived, never assigned: the
-birth field Predicted row records the prediction from the
-issue's record, and the pull request's diff is the
-measurement. The code-map is CI-checked — UNMAPPED, MISSING
-and DUPLICATE all fail — so a derived row cannot drift the
-way a hand label does. The rows are the code-map's own rows,
-and the code-map is their definition; this doc keeps no
-second copy of the list to drift against it. The six
-exceptions — cross-row primary and satellites, docs- and
-design-only work by door, programme work by citation,
-test-only work by the system its tests prove, new files
-failing loud, resource need by the `needs:` label family —
-are recorded in the revision section above. (Before the
-2026-12-13 revision this axis was the `lane:` label family;
-those labels are retired, and existing issues keep them
-only until the derivation pass records their rows.)
+birth field Predicted row records the prediction, and the
+pull request's diff is the measurement. The code-map is
+CI-checked — UNMAPPED, MISSING and DUPLICATE all fail — so
+a derived row cannot drift the way a hand label does. The
+code-map is the rows' definition; this doc keeps no second
+copy of the list to drift against it. The six
+exceptions are recorded in the revision section above.
+(Before this revision the axis was the `lane:` family;
+existing issues keep those labels until the derivation pass
+records their rows.)
 
 ### States — where the work stands
 
@@ -179,11 +142,9 @@ gated or standing, and reaches in-flight only by being claimed.
 - `desk:hub` — The hub desk (the game project's hub).
 - `desk:pool` — Buildable and unowned: any desk may claim it.
 
-A `desk:` label names the batch owner of a row's queue: the
-desk that holds that queue for a batch pass. The label is
-the source of the ownership — an act of assignment by the
-claiming desk, not a derivation — so derivation renders it
-and never replaces it.
+A `desk:` label names the batch owner of a row's queue; the
+label is the source of that ownership (see the revision
+section).
 
 ## Reserved terms
 
@@ -206,11 +167,11 @@ work templates in `.github/ISSUE_TEMPLATE/` carry them as
 required form fields — and with the two matching labels on:
 
 1. **Predicted row** — the code-map system whose files the
-   work is expected to touch, or one of the exception words:
-   `door:<name>` for docs- or design-only work, `programme`
-   for work the roadmap citation organizes. The prediction
-   is made from the record at filing and measured against
-   the pull request's diff; a miss is reported, not hidden.
+   work is expected to touch, or an exception word:
+   `door:<name>` (docs/design-only), `programme`
+   (citation-organized). Predicted from the record at filing,
+   measured against the pull request's diff; a miss is
+   reported, not hidden.
 2. **State at birth** — buildable, gated or standing.
 3. **Gate** — `none` when buildable. Otherwise the gate itself,
    named in the body: the ruling it waits on, the landing it
@@ -243,16 +204,12 @@ usually `desk:pool`. Closing an issue retires its state label
 with it. A claim that moves only the comment leaves the board
 lying about who holds what; the three are one act.
 
-Claims key on the row. The normal claim is a batch claim:
-the claiming desk holds one row's buildable queue and posts
-the claim on each issue in it as part of that batch —
-"Claimed by <desk> as part of the <row> batch" — so two
-batches cannot hold the same row, and overlap is prevented
-structurally rather than by vigilance. A collision on a
-single issue yields that issue out of the batch without
-unwinding the rest. A lone issue in an otherwise empty queue
-is still claimed singly: batching is an efficiency, never a
-gate.
+Claims key on the row: the normal claim is a batch claim —
+"Claimed by <desk> as part of the <row> batch" — one desk
+holding the row's buildable queue, so two batches cannot
+hold the same row. A collision yields the one issue out of
+the batch; a lone issue is claimed singly. Batching is an
+efficiency, never a gate.
 
 ## The triage rule
 
