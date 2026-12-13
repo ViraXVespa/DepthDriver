@@ -31,7 +31,14 @@ shape with the numbers published.
   key whose face zone is the master's pixel for pixel (the identity
   threshold is strict — at least 99.9% of pixels within a hair of
   equal and a near-zero mean difference) was not drawn, so it
-  certifies nothing about the generation holding anything. A real
+  certifies nothing about the generation holding anything. The
+  gate searches the key for the master's face — at the master's
+  coordinates, at the key's own re-read face box, and around that
+  box — because a paste sits where the pose needed a face, not
+  where the master's had been, and a gate that only looks at the
+  master's coordinates reads the wrong place and calls the paste
+  drawn (issue #1704); the comparison records where the best
+  match was found (`copy_box`). A real
   hold sits between the two failures: alike enough to be the same
   face, different enough to be a fresh drawing of it.
 * **The crop** — `face_crop` cuts one picture's face zone out, the
@@ -99,6 +106,10 @@ FACE_BOX_MAX_SHIFT = 0.25    # the face box's height share, relative to the mast
 # this gate will certify as one.
 COPY_MIN_IDENTICAL = 0.999
 COPY_MAX_MEAN = 0.01
+# The copy gate's search radius, in px around the key's own face
+# box: the box is read from the head mass, not from a paste's edges,
+# so it can sit a few px off the place a pasted face truly sits.
+COPY_SEARCH = 4
 
 
 def _head_rows(mask: np.ndarray, row: dict) -> tuple[int, int]:
@@ -300,13 +311,60 @@ def _thumb_stats(a: list[float], b: list[float]) -> tuple[float, float]:
     return round(float(d.mean()), 4), round(float((d <= 2 / 255).mean()), 4)
 
 
-def _compare(read: dict, master: dict, copy_stats: tuple[float, float]) -> dict:
+def _copy_search(im: Image.Image, mthumb: np.ndarray, mbox, kbox):
+    """Search one key for the master's face, and return the best
+    placement's ((mean difference, identical share), box). The
+    placements are the master's box size cropped at the master's
+    own coordinates, at the key's re-read face box, and at every
+    step of `COPY_SEARCH` px around that box. A paste certifies
+    nothing wherever it sits in the key (issue #1704): the
+    production compensation put the master's face where the pose's
+    face was, not where the master's had been, and a gate that only
+    crops at the master's coordinates reads the wrong place and
+    calls the paste drawn. The key's own box can also sit a few px
+    off the paste's true place — it is read from the head mass, not
+    from the paste — so the placements around it are searched too.
+    The best placement is the one whose thumbnail is most identical
+    to the master's, ties broken by the smaller mean difference."""
+    w, h = mbox[2] - mbox[0], mbox[3] - mbox[1]
+    frame_w, frame_h = im.size
+    origins = {(mbox[0], mbox[1]), (kbox[0], kbox[1])}
+    for dy in range(-COPY_SEARCH, COPY_SEARCH + 1):
+        for dx in range(-COPY_SEARCH, COPY_SEARCH + 1):
+            origins.add((kbox[0] + dx, kbox[1] + dy))
+    rgba = im.convert("RGBA")
+    best = None
+    for x, y in sorted(origins):
+        if x < 0 or y < 0 or x + w > frame_w or y + h > frame_h:
+            continue
+        thumb = _thumb_array(rgba.crop((x, y, x + w, y + h)))
+        d = np.abs(thumb - mthumb)
+        stats = (round(float(d.mean()), 4),
+                 round(float((d <= 2 / 255).mean()), 4))
+        rank = (stats[1], -stats[0])
+        if best is None or rank > best[0]:
+            best = (rank, stats, (x, y, x + w, y + h))
+    if best is None:
+        # No placement fits inside the frame (a face box larger
+        # than the picture itself): the master's own coordinates,
+        # cropped with padding, as the gate read them before the
+        # search.
+        thumb = _thumb_array(rgba.crop(mbox))
+        d = np.abs(thumb - mthumb)
+        return (round(float(d.mean()), 4),
+                round(float((d <= 2 / 255).mean()), 4)), tuple(mbox)
+    return best[1], best[2]
+
+
+def _compare(read: dict, master: dict, copy_stats: tuple[float, float],
+             copy_box=None) -> dict:
     """One key's face against the master's: the numbers the gate
     reads, published whether or not they pass. `copy_stats` is the
-    (mean difference, identical share) of the master's own face box
-    cropped at the same place in this key — a paste lives at the
-    same coordinates, while the key's own re-read box can sit a row
-    off and blur the identity the copy gate exists to catch."""
+    (mean difference, identical share) of the best placement the
+    copy search found for the master's face in this key, and
+    `copy_box` is where that placement sits — a paste lives
+    wherever it was put, while the key's own re-read box can sit a
+    row off and blur the identity the copy gate exists to catch."""
     feats, mfeats = read["features"], master["features"]
     ordered = sorted(feats, key=lambda f: (round(f["cy"], 1), f["cx"]))
     mordered = sorted(mfeats, key=lambda f: (round(f["cy"], 1), f["cx"]))
@@ -321,6 +379,7 @@ def _compare(read: dict, master: dict, copy_stats: tuple[float, float]) -> dict:
             "palette_dist": _palette_dist(read["palette"], master["palette"]),
             "thumb_mean_diff": mean, "thumb_identical_share": identical,
             "copy_mean_diff": cmean, "copy_identical_share": cidentical,
+            "copy_box": list(copy_box) if copy_box is not None else None,
             "copied": bool(cidentical >= COPY_MIN_IDENTICAL and cmean <= COPY_MAX_MEAN),
             "box_h_shift": round(abs(read["box_h_share"] - master["box_h_share"])
                                  / master["box_h_share"], 4) if master["box_h_share"] else 0.0}
@@ -432,11 +491,9 @@ def check_faces(frames, *, master=None, max_move: float | None = None,
         if i == midx:
             comparisons.append({"index": i, "master": True})
             continue
-        kthumb = _thumb_array(ims[i].convert("RGBA").crop(mbox))
-        d = np.abs(kthumb - mthumb)
-        copy_stats = (round(float(d.mean()), 4),
-                      round(float((d <= 2 / 255).mean()), 4))
-        cmp = _compare(read, mread, copy_stats)
+        copy_stats, copy_box = _copy_search(ims[i], mthumb, mbox,
+                                            tuple(read["box"]))
+        cmp = _compare(read, mread, copy_stats, copy_box)
         cross_basis = read["basis"]["kind"] != master_basis["kind"]
         comparisons.append({"index": i, "basis": read["basis"]["kind"],
                             "cross_basis": cross_basis, **cmp})
