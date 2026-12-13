@@ -370,7 +370,7 @@
   },
   {
     "path": "depthdriver/smoke/runner.py",
-    "bytes": 68310
+    "bytes": 77611
   },
   {
     "path": "depthdriver/smoke/verdicts.py",
