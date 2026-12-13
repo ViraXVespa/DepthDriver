@@ -424,7 +424,10 @@
     "bytes": 46302
   },
   {
-  {"path": "depthdriver/studio/smoke.py", "bytes": 31055},
+    "path": "depthdriver/studio/smoke.py",
+    "bytes": 31055
+  },
+  {
     "path": "depthdriver/studio/steps.py",
     "bytes": 21049
   },
