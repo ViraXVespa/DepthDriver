@@ -318,5 +318,21 @@
     "to": 57011,
     "reason": "the checkout-state probe prices a named commit (a resident process's loaded stamp) and reports detached only on a positive reading",
     "issue": "#1719"
+  },
+  {
+    "baseline": "design/docs-baseline.json",
+    "path": "design/mcp-server.md",
+    "from": 94622,
+    "to": 94638,
+    "reason": "the generated MCP inventory follows the server_info description's new subject (the code the server serves)",
+    "issue": "#1719"
+  },
+  {
+    "baseline": "design/docs-baseline.json",
+    "path": "docs/INDEX.md",
+    "from": 43920,
+    "to": 43936,
+    "reason": "the generated what-it-does index follows the server_info description's new subject (the code the server serves)",
+    "issue": "#1719"
   }
 ]
