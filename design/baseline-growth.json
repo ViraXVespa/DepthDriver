@@ -214,5 +214,29 @@
     "to": 43536,
     "reason": "the figure's head ellipse is named once as FIGURE_HEAD so the mask judge reads the same numbers the drawing is made from; the drawing itself is byte-identical (#1767)",
     "issue": "#1767"
+  },
+  {
+    "baseline": "design/file-cap-baseline.json",
+    "path": "depthdriver/smoke/watch.py",
+    "from": 53281,
+    "to": 55855,
+    "reason": "the #1727 set-aside record: WatchLock.note_set_asides, the Watcher's set_asides_note seam and _note_set_asides, the startup and per-verdict notes, and the status() docstring's new field",
+    "issue": "#1727"
+  },
+  {
+    "baseline": "design/file-cap-baseline.json",
+    "path": "depthdriver/studio/backend.py",
+    "from": 36066,
+    "to": 36984,
+    "reason": "the #1727 owed_next fix: _owed_next reads the live watch's recorded set-asides and applies the watch's own exclusion, with the docstring telling the new truth",
+    "issue": "#1727"
+  },
+  {
+    "baseline": "design/file-cap-baseline.json",
+    "path": "depthdriver/smoke/cli.py",
+    "from": 18182,
+    "to": 18252,
+    "reason": "the #1727 wiring: the watch command passes the lock's note_set_asides into the Watcher (record rebased when #1798's CLI batch landed mid-flight: the wiring line rides on its 18182)",
+    "issue": "#1727"
   }
 ]
