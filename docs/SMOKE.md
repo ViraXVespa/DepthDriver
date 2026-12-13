@@ -16,14 +16,58 @@ measures them.
 ```
 dd smoke                # run every case that is missing or stale
 dd smoke --all          # run every case, fresh passes included
-dd smoke klein-base-4b tile   # named cases only (a workflow id, or an action name)
+dd smoke klein-base-4b tile   # named cases only (a full case id, or a bare workflow id / action name)
+dd smoke --cpu          # run only the cases that need no ComfyUI (see below)
 dd smoke --coverage     # print the coverage report; run nothing
 dd smoke --why klein-base-4b   # for one case: which part of what it tests changed since its recorded run; run nothing
 dd smoke --vram         # print the catalog's peaks next to this machine's measured peaks; run nothing
+dd smoke --generations  # print the generation accounting report (issue #1111); run nothing
+dd smoke --review       # run only the VL review follow-up over results that are owed one; run no cases
+dd smoke --watch        # stay resident: work through the owed cases whenever ComfyUI is idle
 ```
 
-`dd smoke` is a local tool, not a CI job: run it when the studio and the card
-are otherwise idle. It goes one case at a time, waits politely while the
+The full flag set:
+
+- **Selection** — the positional case names (a full id like
+  `workflow:klein-base-4b`, or a bare name when exactly one case carries
+  it; a bare name two cases share — `guide-redraw` is both a workflow
+  and an action — is refused and the matching full ids are printed),
+  `--all`, `--missing` (never run), `--stale` (changed since their last
+  run), `--force` (re-run even fresh passes), `--cpu` (only the cases
+  that need no ComfyUI: the op and command cases, and the action cases
+  that exercise no workflow, load no model, and neither are nor walk
+  through a GPU step — 41 of the 122 today; the nightly CI runs exactly
+  this selection).
+- **The reads** — `--coverage`, `--why CASE`, `--vram`, and
+  `--generations`, which prints the generation accounting report and
+  takes `--route ID`, `--subject ID`, `--since WHEN` and `--until WHEN`
+  (ISO dates or datetimes). The four are refused without
+  `--generations`, a date that is not an ISO date is refused in plain
+  words, and a window whose `--since` is after its `--until` is refused
+  rather than reported as empty.
+- **The queue** — `--wait SECONDS` (how long to wait for a busy ComfyUI
+  queue before skipping a case; default 900) and `--no-wait` (refuse to
+  run while the queue is busy, exit 2). ComfyUI is only probed when a
+  selected case needs it: a `--cpu` run, or a run naming only CPU
+  cases, works with ComfyUI down.
+- **The review follow-up** — a run normally sends what it just made to
+  the VL review model; `--no-review` skips that (the reviews stay
+  owed), and `--review` runs only the follow-up, over every result
+  owed one or the named cases.
+- **The watch** — `--watch` stays resident and works through the owed
+  cases whenever ComfyUI is idle; `--idle-seconds SECONDS` sets how
+  much continuous quiet it needs before a case starts or resumes
+  (default 150).
+
+Exit codes: 0 = everything selected passed (or ran unjudged), 1 = a
+case failed, was blocked by a busy queue, or was flagged by its VL
+review, 2 = usage trouble (an unknown or ambiguous case name, a bad
+flag value) or ComfyUI unreachable when a selected case needs it.
+
+`dd smoke` is a local tool: run it when the studio and the card
+are otherwise idle. (The one CI exception is the nightly's `--cpu`
+selection above — the cases that need no ComfyUI run there, against a
+throwaway ledger.) It goes one case at a time, waits politely while the
 ComfyUI queue is busy (it never interrupts a studio session), and writes each
 result to the ledger as it finishes — stop it halfway and the finished cases
 still count. A case that passed is not re-run while it is fresh; `--force`
@@ -399,27 +443,41 @@ rigging works, never that a picture looks right.
 ## The ledger and coverage
 
 Results live in `smoke.json` beside this machine's host file (never in a
-repo): per case, the time, the machine, the verdict, the key measurements,
-the wall time, the peak VRAM when the poll completed, and a fingerprint of
-what was tested — the workflow file, its catalog row, the fixture material
-the case feeds, the judge that will read the result, and the case
-definition. (The judge joined the fingerprint with the mask and sheet
-judges: a case judged by a different judge is a different test of the same
-run, so a judge change re-proves its case — every case re-proved once
-when the component was added, the currency cost of one that was missing.) An action case's fingerprint
-covers more of what its run runs through: its action's catalog row (the
-run-relevant parts), the recipe and type template the scratch subject is
-built from, and the bytes of any workflow file it feeds.
+repo): per case, the time, the machine, the server build the run ran
+against — the ComfyUI version and the node packs it had loaded, read
+once per sweep, each left unknown when the server states nothing —
+the verdict, the key measurements, the wall time, the peak
+VRAM when the poll completed, and a fingerprint of what was tested —
+the workflow file, its catalog row, the fixture material the case
+feeds, the judge that will read the result, the driver the run
+travels, and the case definition. (The judge joined the fingerprint
+with the mask and sheet judges: a case judged by a different judge is
+a different test of the same run, so a judge change re-proves its
+case — every case re-proved once when the component was added, the
+currency cost of one that was missing. The driver joined it later
+(issue #1754): a pass was proved under the code that turned the saved
+workflow into the graph ComfyUI received, so the fingerprint carries
+that code's identity for the case's driver kind — the source closure
+of `drivers.run`'s plan and run (the review kind's also walks the
+review driver's asker), with `drivers/run.py`, `comfy/workflows.py`
+and `comfy/client.py` hashed whole, so an edit no closure reaches
+stales the case too. The op and command cases travel no ComfyUI path
+and carry no driver part.) An action case's fingerprint covers more
+of what its run runs through: its action's catalog row (the
+run-relevant parts), the recipe and type template the scratch subject
+is built from, and the bytes of any workflow file it feeds.
 The shape is declared in `schemas/smoke.schema.json` and checked on write
 and on read; entries are additive, so a ledger written before the schema
 existed — entries with no prompt record, no kept outputs — still loads.
 
 A case is **stale** when its fingerprint no longer matches what is on disk:
 the workflow changed, the catalog row changed, a fixture it feeds was
-redrawn, its recipe or type template changed, or the case definition
-changed since its last pass. The fingerprint covers what the case tests —
+redrawn, its recipe or type template changed, the driver code the run
+travels changed, or the case definition changed since its last pass.
+The fingerprint covers what the case tests —
 the workflow's bytes, the row's run-relevant parts, the run the case
-derives, the drawn content of the fixtures in that run — so administrative edits do not stale a case: rewording a label,
+derives, the drawn content of the fixtures in that run, the run path's
+code — so administrative edits do not stale a case: rewording a label,
 a display name or a skip reason, recording a VRAM figure, or reordering
 the catalog or the declarations file all leave a pass exactly as fresh
 as it was (the principle is pinned per component in
@@ -458,15 +516,21 @@ is no part of the fingerprint, so rewording it never stales a run.
 
 When a case reads stale, `dd smoke --why <case>` says which part moved.
 Each entry also records the parts the case's fingerprint was made of —
-its declaration, the workflow file, the catalog row, the derived run (an
-action case: its declaration, the workflows it can pick, their models,
-its declared inputs, the contents of any workflow files it feeds, the
-fixture material it consumes, the action's own catalog row, the recipe
-and type files it runs through, what its judge expects) — and the read compares the
-recorded parts against the case as it stands now, naming each part that
-differs, what it was and what it is, and the commits that touched the
-files behind the part since the run, where git can tell. A fresh case
-says so; a run recorded before parts were kept says that too, rather
+its declaration, the workflow file, the catalog row, the derived run,
+the driver the run travels (an action case: its declaration, the
+workflows it can pick, their models, its declared inputs, the contents
+of any workflow files it feeds, the fixture material it consumes, the
+action's own catalog row, the recipe and type files it runs through,
+the driver its run travels, what its judge expects) — and the read
+compares the recorded parts against the case as it stands now, naming
+each part that differs, what it was and what it is, and the commits
+that touched the files behind the part since the run, where git can
+tell. The read also names the server build the recorded run ran
+against — its ComfyUI version and its node packs — beside the run,
+when the entry records one; an entry from before the field existed,
+or a run whose server stated nothing, carries no build to name. A
+fresh case says so; a run recorded before parts were kept says that
+too, rather
 than guessing — re-running it records the parts, and from then on the
 read can name them. The read is read-only and needs no GPU, so it works
 against the laptop's ledger exactly like the coverage read.

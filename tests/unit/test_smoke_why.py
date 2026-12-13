@@ -170,6 +170,35 @@ class WhyTests(unittest.TestCase):
         self.assertEqual(len(self._changed_lines(text)), 1, text)
         self.assertIn("the judge that read the result", text)
 
+    def test_a_driver_change_is_named(self):
+        """A stale read whose driver moved names the driver (issue
+        #1754): the code that turns the saved workflow into the graph
+        ComfyUI receives — not a bare 'something changed'."""
+        text = self._planted(
+            self.wcase, "driver",
+            lambda d: {**d, "files": {**d["files"],
+                                      "depthdriver.comfy.client": "0" * 16}})
+        self.assertEqual(len(self._changed_lines(text)), 1, text)
+        self.assertIn("the driver the run travels", text)
+        self.assertIn("depthdriver.comfy.client", text)  # the leaf that moved
+
+    def test_the_recorded_server_build_is_named(self):
+        """An entry that records the server build (issue #1754) reads
+        it beside the run: the ComfyUI version and the node packs the
+        pass was proved against. An entry whose server stated
+        nothing names no build."""
+        entry = _entry(self.wcase, server={
+            "comfyui": "0.48.0",
+            "packs": ["custom_nodes.ComfyUI_IPAdapter_plus", "nodes"]})
+        text, ok = self.explain(self.wcase.id, {"cases": {self.wcase.id: entry}})
+        self.assertTrue(ok)
+        self.assertIn("on ComfyUI 0.48.0", text)
+        self.assertIn("custom_nodes.ComfyUI_IPAdapter_plus", text)
+        silent = _entry(self.wcase, server={"comfyui": None, "packs": None})
+        text, ok = self.explain(self.wcase.id, {"cases": {self.wcase.id: silent}})
+        self.assertTrue(ok)
+        self.assertNotIn("on ComfyUI", text)
+
     def test_an_action_expectation_change_is_named(self):
         text = self._planted(self.acase, "expect",
                              lambda e: {**e, "planted": 1})

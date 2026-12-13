@@ -195,7 +195,7 @@ def _stations(assembled: Image.Image, spec: list[dict]) -> tuple[dict, list[str]
     ys, xs = np.nonzero(mask)
     along_x = (xs.max() - xs.min()) >= (ys.max() - ys.min())
     lo = float(xs.min() if along_x else ys.min())
-    span = float((xs.max() - xs.min()) or (ys.max() - ys.min())) or 1.0
+    span = float((xs.max() - xs.min()) if along_x else (ys.max() - ys.min())) or 1.0
     stations: dict[str, float] = {}
     for i, e in enumerate(spec):
         mine = [k for k, (pi, _a) in enumerate(anchors) if pi == i]

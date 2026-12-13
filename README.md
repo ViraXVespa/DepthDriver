@@ -3,31 +3,31 @@
 <p align="center">Add <b>Depth</b> to AI media production with an operations layer that <b>Drives</b> it: subjects with memory, tools your agent calls directly, and a human who stays in charge.</p>
 <p align="center"><sub>Depth means rich, connected subject data; Driver means the layer that carries it from first concept to finished work.</sub></p>
 
-<p align="center"><b>Your agent does the work. You approve it. DepthDriver keeps it consistent.</b><br>
-An agent-native operations layer for media production: one record per subject carrying its features,
+<p align="center"><b><!-- claim: readme-lead --> Your agent does the work. You approve it. DepthDriver keeps it consistent.</b><br>
+An agent-native operations layer for media production: <!-- claim: readme-subjects --> one record per subject carrying its features,
 style lock and references, an imaging toolkit your agent calls directly instead of improvising scripts,
 validation that checks the work, and a plain-words studio where a human reviews and approves what ships.</p>
 
-<p align="center"><b>Proved in production, in two media.</b> Games are the flagship vertical — a full
-subject-to-export pipeline, proved end to end for Godot — and video is the second: the same subject
-records and imaging operations are carrying real video production today. Generation on your own GPU,
-through saved local workflows, is built in; it is the arriving proof, not the premise.</p>
+<p align="center"><b><!-- claim: readme-two-media --> Proved in production, in two media.</b> Games are the flagship vertical — a full
+<!-- claim: readme-godot-pipeline --> subject-to-export pipeline, proved end to end for Godot — and video is the second: the same subject
+records and imaging operations <!-- claim: readme-video-today --> are carrying real video production today. Generation on your own GPU,
+through saved local workflows, is built in; <!-- claim: readme-generation-arriving --> it is the arriving proof, not the premise.</p>
 
-<p align="center"><b>And it tells you what's broken.</b> Every model and workflow is marked Working, Broken or
+<p align="center"><b><!-- claim: readme-tells-you --> And it tells you what's broken.</b> Every model and workflow is marked Working, Broken or
 Untested, and after each run the studio asks "Did that work?" — when something fails, DepthDriver says so,
 in plain words, instead of failing quietly.</p>
 
-<p align="center"><b>📱 Built for non-technical people first.</b> The studio is phone-first and speaks plain words:
+<p align="center"><b>📱 Built for non-technical people first.</b> <!-- claim: readme-phone-first --> The studio is phone-first and speaks plain words:
 no nodes, no terminals, no file names on screen. If you can review photos on your phone, you can run it.</p>
 
 <p align="center"><b>Try it now: <a href="https://viraxvespa.github.io/DepthDriver/demo/">live studio demo</a></b> —
-practice mode in your browser, made-up data, nothing to install.</p>
+<!-- claim: readme-demo --> practice mode in your browser, made-up data, nothing to install.</p>
 
 <p align="center"><b>Browse the showroom: <a href="https://viraxvespa.github.io/DepthDriver/showcase/">the feature showcase</a></b> —
-what DepthDriver does, organised by the problem it solves, every feature with its proof status in plain words.</p>
+what DepthDriver does, organised by the problem it solves, <!-- claim: readme-showroom --> every feature with its proof status in plain words.</p>
 
 <p align="center"><b>The index: <a href="docs/INDEX.md">every command, feature, and MCP tool</a></b> —
-generated from the tool, so the list cannot drift from what it actually does.</p>
+<!-- claim: readme-index --> generated from the tool, so the list cannot drift from what it actually does.</p>
 
 <p align="center">
   <a href="https://github.com/ViraXVespa/DepthDriver/actions/workflows/ci.yml"><img alt="CI" src="https://github.com/ViraXVespa/DepthDriver/actions/workflows/ci.yml/badge.svg?branch=main"></a>
@@ -55,18 +55,19 @@ generated from the tool, so the list cannot drift from what it actually does.</p
 <sub>Screenshots: the studio in practice mode on a made-up game, "Lantern Hollow", at phone size. Practice mode
 draws placeholder figures; no model made these pictures. Retake them with `python tools/readme_shots.py`.</sub>
 
-> **Where it stands:** the initial roadmap is **complete — 129 of 129 pieces of work done** (2026-12-08;
+> **Where it stands:** the initial roadmap is **complete — <!-- claim: readme-roadmap-done --> 129 of 129 pieces of work done** (2026-12-08;
 > its frozen record is [docs/ROADMAP-0.2.0.md](docs/ROADMAP-0.2.0.md)), and the current line's
 > [roadmap](#roadmap) is generated from its source so it cannot drift from the plan. The
 > studio, practice mode, the subject store with approval gates, hardware profiles, Working / Broken marks
 > with the Build list, and the signal-chain data model all work today — that operations layer is the
-> proved part, and none of it is a claim on faith: a **122-case live smoke suite** exercises every
-> workflow, every action and every layout brick end to end on the reference machine, and keeps re-running
+> proved part, and none of it is a claim on faith: a **122-case smoke suite** — 80 of its cases run
+> <!-- claim: readme-smoke-suite --> against a real ComfyUI, 41 run on the CPU alone, and 1 is declared skipped — exercises the workflows,
+> the studio actions and every layout brick end to end on the reference machine, and keeps re-running
 > whatever goes stale (see [Proved, not promised](#proved-not-promised)). The generation pipeline is
 > built on top of that layer: pictures, edits, 3D models, tiles, animation and sound are wired to run on
 > your own GPU through saved ComfyUI workflows, and finished work exports to the game. Putting the
 > pipeline through a full production generation phase is the current work (the generation milestone in
-> the [roadmap](#roadmap) below) — until it lands, generation results are not claimed as demonstrated.
+> the [roadmap](#roadmap) below) — <!-- claim: readme-generation-not-demonstrated --> until it lands, generation results are not claimed as demonstrated.
 > The next version's roadmap — the current line, chunk by chunk — is [below](#roadmap).
 
 ## What it is
@@ -148,7 +149,7 @@ step: [docs/MODELS.md](docs/MODELS.md#what-runs-where); how they fit together:
 - **Today:** `dd init` gives you the starter types with their steps, fields and gates. Practice mode walks any
   of them end to end with placeholder results. Real mode is built to run the same steps on your GPU, with
   **Send to the game** delivering the approved results — the production generation phase that proves real
-  mode at scale is the work in progress on the [roadmap](#roadmap), so real-mode generation output is
+  mode at scale is the work in progress on the [roadmap](#roadmap), so <!-- claim: readme-real-mode-arriving --> real-mode generation output is
   arriving, not yet demonstrated.
 
 ### "How do I keep my game's art style locked across hundreds of assets?"
@@ -159,17 +160,17 @@ travel with the repo. Coverage shows which of the slots your game already uses h
 Automatic picture checks (a vision-language model, Qwen3-VL) run against the game's rules on the results.
 The consistency route is built into the subject system: a character's approved portrait feeds the group
 picture, and a working configuration — with its limits — was recorded from early live runs. Cast-wide
-consistency at production scale is part of the generation phase now in progress, not a finished claim.
+<!-- claim: readme-consistency-arriving --> consistency at production scale is part of the generation phase now in progress, not a finished claim.
 
 ### "Can I run this on my 16 GB GPU?"
 
-Yes: **16 GB is the official baseline**, and the numbers are measured, not guessed. DepthDriver keeps one model family
+Yes: **<!-- claim: readme-baseline --> 16 GB is the official baseline**, and the numbers are measured, not guessed. DepthDriver keeps one model family
 on the GPU at a time, text encoders on the CPU, and never runs two GPU jobs at once.
 
 Pick a **hardware profile** (`profiles/8gb.toml`, `12gb`, `16gb`, `24gb`) in your host file. `dd profiles` lists
 what each one runs, `dd doctor` says how every model your game uses fits this PC, and the studio marks every
 setup *Fits*, *Tight*, *Heavy*, or *Too big*. The 8, 12 and 24 GB profiles are **community setup recommendations**:
-plausible picks from the 16 GB measurements, untested, waiting for someone with that card. Details and estimates:
+plausible picks from the 16 GB measurements, <!-- claim: readme-community-profiles --> untested, waiting for someone with that card. Details and estimates:
 [docs/VRAM.md](docs/VRAM.md).
 
 ### "How do non-artists or teammates review and approve assets from a phone?"
@@ -195,7 +196,7 @@ studio's gallery. Choose from numbers instead of vibes: [docs/BENCHMARKS.md](doc
 
 ### "Can my agent drive it, not just me?"
 
-Yes. `dd mcp` runs a local MCP server (over 100 tools, read-only unless you pass `--write`): game data,
+Yes. `dd mcp` <!-- claim: readme-mcp --> runs a local MCP server (over 100 tools, read-only unless you pass `--write`): game data,
 catalogs, the roadmap, Working / Broken status, smoke coverage, Verify, feedback, and the full `dd img`
 toolkit — the same surface the studio uses, so an agent works through the pipeline instead of around it.
 The design: [docs/design/mcp-server.md](docs/design/mcp-server.md).
@@ -207,29 +208,31 @@ The flow from a run to the Build list is diagrammed in [docs/ARCHITECTURE.md](do
 What is proved today is the operations layer and the machinery around generation — exercised end to end,
 on the reference 16 GB machine, by machinery that runs whether or not anyone is watching:
 
-- **122 live smoke cases** — 37 workflows, 58 actions, 26 op cases covering all six layout bricks plus
-  marching squares, and 1 command case — run real workflows and real studio actions against a real ComfyUI and judge what comes
+- <!-- claim: proved-smoke --> <!-- claim: proved-smoke-breakdown --> **122 smoke cases** — 37 workflows, 58 actions, 26 op cases covering all six layout bricks plus
+  marching squares, and 1 command case. Of the 122, 80 run real workflows and real studio actions against a
+  real ComfyUI, 41 run on the CPU alone (the op and command cases and 14 of the actions; the nightly CI runs
+  exactly those), and 1 action case is declared skipped. They judge what comes
   back (grids judged cell-for-cell, masks by adherence, sheets against their own packing spec). A background
   watcher re-runs whatever goes stale: [docs/SMOKE.md](docs/SMOKE.md). This proves the machinery works;
   it is not, by itself, a claim about finished generated content.
-- **Animation that reads — a measured prototype result:** the lit-clay render route was measured live
+- <!-- claim: proved-animation --> **Animation that reads — a measured prototype result:** the lit-clay render route was measured live
   against its flat predecessor on a prototype run — the finished front walk strip's frame-to-frame change
   rose from 0.17% to 2.70%, and the shading survives the palette snap (15 colours in the finished frames,
   up from 7). The route is built on those numbers; production animation arrives with the generation phase.
-- **Variant spreads — one early live run:** a single live piece run generated four variants in one pass;
+- <!-- claim: proved-variants --> **Variant spreads — one early live run:** a single live piece run generated four variants in one pass;
   two drew real pieces, two came back near-empty — and the pick landed on a drawn one, approved on the
   subject like a person's pick. That run shows the spread-and-pick machinery working end to end; it is an
   early result, not a quality claim.
-- **Tilesets with a seam gate:** the seam gate measures tiles for seams and the export path carries them
+- <!-- claim: proved-tilesets --> **Tilesets with a seam gate:** the seam gate measures tiles for seams and the export path carries them
   into the game; the marching-squares op case proves all sixteen tile masks, each exactly once. Generating
   tilesets at production scale is part of the arriving generation phase.
-- **Dialogue that exports whole:** branching dialogue is authored as decisions and options — each option
+- <!-- claim: proved-dialogue --> **Dialogue that exports whole:** branching dialogue is authored as decisions and options — each option
   carrying its own wording — and exports to the game under derived keys, validated by `dd check`
   ([the design](docs/design/dialogue-choices.md)).
-- **Golden runs:** `dd golden` captures the fixed flows live on the reference PC into a checked-in archive,
+- <!-- claim: proved-golden --> **Golden runs:** `dd golden` captures the fixed flows live on the reference PC into a checked-in archive,
   so practice mode's shapes are checked against recorded runs of the real pipeline's machinery
   ([docs/GOLDEN.md](docs/GOLDEN.md)).
-- **Still arriving:** a full production generation phase — a whole game's content generated end to end on
+- <!-- claim: proved-still-arriving --> **Still arriving:** a full production generation phase — a whole game's content generated end to end on
   this pipeline, judged piece by piece. That phase is the current work (the generation milestone in the
   [roadmap](#roadmap)), and it is the proof the generation claims above are waiting on.
 
@@ -246,10 +249,10 @@ How the pieces fit together is diagrammed in [docs/ARCHITECTURE.md](docs/ARCHITE
 | | Goal | Where it stands |
 |---|---|---|
 | 📱 | **Non-technical users first.** The phone studio is the main way in: plain words, big buttons, approvals and notes. Technical users get the `dd` command and the files on top, never instead. | **Works today** for the studio; every screen is checked at phone size for plain words and tap size. |
-| 🗃️ | **One source of truth for the whole game.** Descriptions, lore, dialog, how things relate (this enemy drops that item, this NPC lives in that area) and the assets themselves, in one place in your repo, so people and agents go smoothly from idea to implementation. | **Works today:** subjects, fields, typed links, approved pictures, marks, lore upload and the data export are in (`dd data`; [the game-data design](docs/design/game-data.md)). |
+| 🗃️ | **One source of truth for the whole game.** Descriptions, lore, dialog, how things relate (this enemy drops that item, this NPC lives in that area) and the assets themselves, in one place in your repo, so people and agents go smoothly from idea to implementation. | **Works today:** <!-- claim: goals-source-of-truth --> subjects, fields, typed links, approved pictures, marks, lore upload and the data export are in (`dd data`; [the game-data design](docs/design/game-data.md)). |
 | 🖥️ | **16 GB of VRAM is the official baseline.** Everything is built, measured and tested on a 16 GB card. Other sizes are community setup recommendations. | **Works today:** the 16 GB profile is measured; 8, 12 and 24 GB profiles ship as community recommendations, untested, contributions wanted. |
 | 🧭 | **Grows by contribution.** People add subject types, bricks (reusable step building blocks), workflows, nodes and art style packs; DepthDriver combines them into a route for what you ask for ("an 8-direction character with swappable outfits"). | **Works today:** types, workflows, bricks, style packs and scenario routing are all in and contributable. |
-| 📊 | **Benchmarks you can trust.** Test and score model setups for accuracy, speed, VRAM, iterations to approval and style adherence; keep every result picture for side-by-side comparison; set up and run batch tests from the studio. | **Works today:** `dd bench` runs the fixed suite with fixed seeds, scores every setup on the same measures, and keeps every result picture for the studio's side-by-side gallery ([docs/BENCHMARKS.md](docs/BENCHMARKS.md)). |
+| 📊 | **Benchmarks you can trust.** Test and score model setups for accuracy, speed, VRAM, iterations to approval and style adherence; keep every result picture for side-by-side comparison; set up and run batch tests from the studio. | **Works today:** `dd bench` <!-- claim: goals-bench --> runs the fixed suite with fixed seeds, scores every setup on the same measures, and keeps every result picture for the studio's side-by-side gallery ([docs/BENCHMARKS.md](docs/BENCHMARKS.md)). |
 
 ## Feature tour
 
@@ -270,18 +273,18 @@ kept in [docs/FUTURE-WORK.md](docs/FUTURE-WORK.md) until someone with that hardw
 ![roadmap](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/ViraXVespa/DepthDriver/main/roadmap-badge.json)
 
 <!-- roadmap:begin -->
-**88 of 114 pieces done (77%), and 2 in the holding pen (6 done).**
+**88 of 127 pieces done (69%), and 2 in the holding pen (6 done).**
 
-████████░░ 77%
+███████░░░ 69%
 
 - M11 — The second clear: the enlarged smoke set run clean end to end on current code, and the readiness declaration: 33 of 34 done (In Progress)
 - M12 — Generation in production, re-scoped: the focused test set first, then the game's content program on the new serving layer: 2 of 10 done (In Progress)
 - M13 — The studio rebuilt: the from-scratch interface finished and deployed (slices 3-8): 15 of 15 done (Done)
 - M14 — The front door kept current: the README's proved-capabilities account, updated as proof lands: 1 of 1 done (Done)
-- M15 — GameRight adopted: the roadmap, protocol, code map, design documentation and changelog on GameRight's machinery: 10 of 10 done (Done)
+- M15 — GameRight adopted: the roadmap, protocol, code map, design documentation and changelog on GameRight's machinery: 10 of 11 done (In Progress)
 - M16 — The serving layer moved: the studio on FastAPI + uvicorn, migrated slice by slice: 4 of 4 done (Done)
-- M17 — The studio front-end rebuilt: a full SPA, landed surface by surface: 3 of 9 done (In Progress)
-- M18 — The contest findings: the agent-surface and data-model gaps the Stankyverse stress test surfaced, closed: 7 of 11 done (In Progress)
+- M17 — The studio front-end rebuilt: a full SPA, landed surface by surface: 3 of 21 done (In Progress)
+- M18 — The contest findings: the agent-surface and data-model gaps the contest stress test surfaced, closed: 7 of 11 done (In Progress)
 - M19 — The refs system: planned ref trees and pools, scenario rules, generated gap fills: 7 of 8 done (In Progress)
 - M20 — Stream exclusion: named datastreams a consumer can switch off at the store: 3 of 4 done (In Progress)
 - M21 — The relation model completed: vocabulary, prop grammar, and queryable links: 2 of 5 done (In Progress)

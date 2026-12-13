@@ -26,18 +26,19 @@ FEATURE = (30, 22, 26)
 
 
 def _figure(face_dy=0, skin=SKIN, eye_gap=26, mouth_w=16, arm="down",
-            size=720, jitter=0):
+            size=720, jitter=0, dx=0):
     """A standing figure with a drawn face: hair chord over a skin
     head, two eyes and a mouth at controlled places. `arm` and
     `jitter` vary the pose and the drawing hand without touching the
-    face's design; the face knobs plant the defects."""
+    face's design; `dx` stands the whole figure somewhere else in
+    the frame; the face knobs plant the defects."""
     im = Image.new("RGB", (size, size), BG)
     d = ImageDraw.Draw(im)
     sole = size - 60
     height = 380
     crown = sole - height
     head_h = int(height * 0.22)
-    cx = size // 2
+    cx = size // 2 + dx
     hw = int(height * 0.16)
     d.rectangle([cx - hw, crown + head_h, cx + hw, sole - int(height * 0.40)], fill=COAT)
     lw = int(hw * 0.55)
@@ -75,6 +76,17 @@ def _pasted():
     im = _figure(arm="up")
     box = facereg.face_box(_master())
     im.paste(_master().crop(box), (box[0], box[1]))
+    return im
+
+
+def _pasted_displaced():
+    """The production compensation with the pose standing somewhere
+    else (issue #1704): the master's face zone pasted where THIS
+    key's face is, sixty px from where the master's had been — the
+    place the old copy gate never looked."""
+    im = _figure(arm="up", dx=60)
+    box = facereg.face_box(_master())
+    im.paste(_master().crop(box), (box[0] + 60, box[1]))
     return im
 
 
@@ -151,6 +163,40 @@ class HoldGate(unittest.TestCase):
         cmp = res["measurements"]["comparisons"][1]
         self.assertTrue(cmp["copied"])
         self.assertEqual(cmp["copy_identical_share"], 1.0)
+
+    def test_a_face_pasted_where_the_pose_needs_it_still_fails_as_a_copy(self):
+        # Issue #1704: the paste sits at this key's face, not at the
+        # master's coordinates — the drift gates read it as the
+        # master's own face drawn perfectly, so only the copy gate
+        # can name it, and only if it looks where the paste is.
+        res = facereg.check_faces([_master(), _pasted_displaced()])
+        self.assertFalse(res["ok"])
+        text = " ".join(res["problems"])
+        self.assertIn("copied pixel for pixel", text)
+        cmp = res["measurements"]["comparisons"][1]
+        self.assertTrue(cmp["copied"])
+        self.assertEqual(cmp["copy_identical_share"], 1.0)
+        # The record says where the paste was found: at the place
+        # it was planted — the master's box carried sixty px over,
+        # which is not the master's coordinates (the old gate's only
+        # crop) and not quite this key's re-read box either (the
+        # read sits two rows off the paste, the jitter the search
+        # exists to absorb).
+        mbox = facereg.face_box(_master())
+        self.assertEqual(cmp["copy_box"],
+                         [mbox[0] + 60, mbox[1], mbox[2] + 60, mbox[3]])
+        self.assertNotEqual(cmp["copy_box"],
+                            res["measurements"]["keys"][1]["box"])
+
+    def test_a_fresh_face_in_a_displaced_pose_is_not_a_copy(self):
+        # The search must not mint copies out of mere displacement:
+        # the same pose standing somewhere else, its face drawn
+        # fresh, passes the whole gate.
+        res = facereg.check_faces([_master(), _figure(arm="up", dx=60,
+                                                      jitter=1)])
+        self.assertTrue(res["ok"], res["problems"])
+        cmp = res["measurements"]["comparisons"][1]
+        self.assertFalse(cmp["copied"])
 
     def test_a_faceless_key_is_named(self):
         blank = Image.new("RGB", (720, 720), BG)

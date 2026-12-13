@@ -13,6 +13,7 @@ and a case it interrupts is recorded as `interrupted`, never as a failure.
 """
 from __future__ import annotations
 
+import re
 import shutil
 import threading
 import time
@@ -981,18 +982,24 @@ def _run_op_case(case, game, out_root: Path) -> tuple[dict, list[Path]]:
     return verdict, kept
 
 
-def _run_command_case(case, game, out_root: Path) -> tuple[dict, list[Path]]:
-    """One command case: export-dataset, in-process, on the scratch game.
-    The case plants one approved picture and one rejected picture, writes
-    the dataset, and the manifest is judged for its accounting. No model
-    and no ComfyUI job — the same footing as an op case. The store is
-    closed before returning: it is SQLite, and the next scratch game
-    cannot delete the file on Windows while this process holds it."""
+def _run_command_case(case, base: Path, out_root: Path) -> tuple[dict, list[Path]]:
+    """One command case: export-dataset, in-process, on its OWN scratch
+    game (under base/command). The case plants one approved picture and
+    one rejected picture, writes the dataset, and the manifest is judged
+    for its accounting — an accounting that counts every subject in the
+    store it exports, so the shared sweep store would charge it for
+    whatever earlier cases planted there (issue #1755: run after any
+    picture-planting case, the case failed on subjects it never made).
+    Its own store starts empty whatever ran before it. No model and no
+    ComfyUI job — the same footing as an op case. The store is closed
+    before returning: it is SQLite, and the next scratch game cannot
+    delete the file on Windows while this process holds it."""
     from PIL import Image
 
     from depthdriver.core.store import Layout, Store
     from depthdriver.data.dataset import write_dataset
 
+    game = scratch_game(base / "command")
     spec = case.run
     store = Store(game, Layout.real(game))
     try:
@@ -1190,6 +1197,186 @@ def _run_action_case(case, studio: _Studio, fixture_paths: dict) -> tuple[dict, 
             undo()
 
 
+# ---- setup failures: the environment's, not the case's --------------------------------
+#
+# A case that never ran because the machine is not set up for it — a
+# model ComfyUI cannot see, a node pack that is not installed, the
+# server gone, an optional extra missing — is not a failed case: no
+# graph was judged. Those record `blocked` with a plain reason and
+# no ledger entry, the busy queue's own treatment, so the ledger and
+# the coverage page keep `fail` for the one thing it means: a graph
+# that ran and was judged wrong (issue #1753).
+
+_MODEL_FOLDERS = {
+    "ckpt_name": "checkpoints",
+    "unet_name": "diffusion_models",
+    "vae_name": "vae",
+    "clip_name": "text_encoders",
+    "lora_name": "loras",
+    "control_net_name": "controlnet",
+    "upscale_model_name": "upscale_models",
+    "clip_vision_name": "clip_vision",
+    "style_model_name": "style_models",
+}
+
+_WENT_AWAY = "setup: ComfyUI went away — it is not answering, so the case was not run"
+
+
+def _is_connection_loss(exc: BaseException) -> bool:
+    """The server stopped answering: the client's own words for it,
+    which the studio jobs carry up inside their failure text too."""
+    return "not answering" in str(exc)
+
+
+def _value_reason(name: str, value) -> str:
+    """Plain words for a value this ComfyUI does not have: a loader's
+    model file is named with the folder it belongs in; any other
+    choice the server does not offer is named as itself."""
+    folder = _MODEL_FOLDERS.get(re.sub(r"\d+$", "", name))
+    if folder:
+        return (f"setup: model {value} is not visible to ComfyUI in the {folder} folder; "
+                f"the case was not run")
+    return (f"setup: {name} names {value!r}, which this ComfyUI does not offer; "
+            f"the case was not run")
+
+
+def _class_reason(classes) -> str:
+    """Plain words for node classes this ComfyUI does not have."""
+    names = ", ".join(sorted(set(classes)))
+    return (f"setup: ComfyUI does not have the {names} node(s) — a custom node pack "
+            f"is not installed; the case was not run")
+
+
+def _node_value_reason(node: dict, info: dict) -> str | None:
+    """A saved widget value this server does not offer, in plain
+    words — or None. Only values the saved file decides are read: a
+    widget a DD:<name> fill targets takes the run's value, not the
+    file's, so it is left to the run (and to _setup_block)."""
+    from depthdriver.comfy import workflows as W
+
+    kind = str(node.get("type"))
+    try:
+        names = W.widget_names(node, info)
+    except Exception:  # the names cannot be read: the run's own outcome speaks
+        return None
+    widgets = node.get("widgets_values")
+    if not isinstance(widgets, list):
+        return None
+    values = {n: v for n, v in zip(names, widgets) if not n.startswith("_")}
+    managed: set[str] = set()
+    for dd_name, targets in W._targets(node).items():
+        if targets:
+            managed.update(targets)
+            continue
+        try:
+            managed.update(W._resolve(node, dd_name, targets, names))
+        except Exception:  # an unresolvable target is the fill's problem, not setup's
+            continue
+    sections = (info.get(kind) or {}).get("input") or {}
+    specs: dict = {}
+    for section in ("required", "optional"):
+        specs.update(sections.get(section) or {})
+    for name, value in values.items():
+        if name in managed:
+            continue
+        spec = specs.get(name)
+        if not (isinstance(spec, list) and spec and isinstance(spec[0], list)):
+            continue
+        if value not in spec[0]:
+            return _value_reason(name, value)
+    return None
+
+
+def _preflight(case, client, cache: dict) -> tuple[str | None, bool]:
+    """(reason, server_lost): can this workflow case run on this server?
+
+    The case's saved graph is read against the server's own node
+    definitions (Client.object_info): every node class must exist,
+    and every widget value the saved file decides — a loader's model
+    file above all — must be among the choices the server offers
+    for it, the very check ComfyUI's own validation would make when
+    the graph is queued. The definitions are fetched once per sweep
+    and held in `cache`. A server that does not answer is the
+    connection case: (reason, True), and the sweep stops. Anything
+    that keeps the preflight itself from reading — no object_info on
+    the client, a workflow file that will not load — stands down
+    with (None, False): the run proceeds and its own outcome
+    speaks."""
+    fn = getattr(client, "object_info", None)
+    if fn is None:
+        return None, False
+    if "info" not in cache:
+        try:
+            cache["info"] = fn() or {}
+        except Exception as exc:  # the preflight must never sink a case
+            cache["info"] = {}
+            if _is_connection_loss(exc):
+                cache["dead"] = True
+    if cache.get("dead"):
+        return _WENT_AWAY, True
+    info = cache.get("info") or {}
+    if not info:
+        return None, False
+    from depthdriver.comfy import workflows as W
+    from depthdriver.core import catalog
+
+    row = catalog.workflow(case.run["workflow"]) or {}
+    if not row.get("file"):
+        return None, False
+    try:
+        ui = W.load(shared("workflows") / row["file"])
+    except Exception:  # a file that will not load is the run's own finding
+        return None, False
+    nodes = [n for n in ui.get("nodes") or []
+             if n.get("type") not in W.SKIP_TYPES and n.get("mode") not in (2, 4)]
+    missing = [str(n.get("type")) for n in nodes if n.get("type") not in info]
+    if missing:
+        return _class_reason(missing), False
+    for node in nodes:
+        reason = _node_value_reason(node, info)
+        if reason:
+            return reason, False
+    return None, False
+
+
+_VALUE_NOT_IN = re.compile(r"(\w+): '([^']+)' not in \[")
+
+
+def _setup_block(exc: Exception) -> tuple[str, bool] | None:
+    """(reason, server_lost) when a case's exception is a setup
+    failure — the environment's, not the case's — else None.
+
+    The shapes: the server stopped answering (the sweep stops); an
+    optional local extra is missing (its own exception names the
+    install); and the queue's validation refusal naming a value the
+    server does not offer or a node class it does not have — the
+    cases the preflight cannot read ahead (a value the run's fill
+    chose, an action's graph built inside its job). The refusal's
+    text is ComfyUI's JSON, cut where the client cuts it (the cut
+    itself is #1748's concern, not this one's); the plain reason is
+    read from what stands."""
+    from depthdriver.imaging import NeedsOpenCV, NeedsTesseract
+
+    if isinstance(exc, (NeedsOpenCV, NeedsTesseract)):
+        return f"setup: {exc}", False
+    if _is_connection_loss(exc):
+        return _WENT_AWAY, True
+    text = str(exc)
+    if "value_not_in_list" in text:
+        m = _VALUE_NOT_IN.search(text)
+        if m:
+            return _value_reason(m.group(1), m.group(2)), False
+        return ("setup: ComfyUI refused the workflow — a value it names is not "
+                "among the server's choices; the case was not run"), False
+    if "missing_node_type" in text:
+        m = re.search(r"class_type['\"]?\s*[:=]\s*['\"]([\w.]+)['\"]", text)
+        if m:
+            return _class_reason([m.group(1)]), False
+        return ("setup: ComfyUI refused the workflow — a node class it names is "
+                "not installed; the case was not run"), False
+    return None
+
+
 # ---- the sweep -------------------------------------------------------------------------
 
 def run_cases(selected: list, *, client=None, ledger_file: Path | None = None,
@@ -1206,7 +1393,13 @@ def run_cases(selected: list, *, client=None, ledger_file: Path | None = None,
     case waits poll, in the drivers' own `cancelled` shape. When it fires,
     the case in flight is interrupted at the server and recorded as
     `interrupted` — not a failure; the case goes back to owed. A plain sweep
-    passes nothing and no case can be interrupted."""
+    passes nothing and no case can be interrupted.
+
+    A case the environment cannot run — its setup missing, the server
+    gone — is reported `blocked` with the plain reason and never
+    recorded (issue #1753): the ledger's `fail` is a judged graph's
+    word. A server that stops answering stops the sweep: every later
+    case is reported blocked, not run and not failed."""
     from depthdriver.comfy.client import Client, ComfyCancelled
     from depthdriver.config.host import load_host
 
@@ -1217,6 +1410,14 @@ def run_cases(selected: list, *, client=None, ledger_file: Path | None = None,
     if client is None:
         client = Client.from_host(host, game.wip)
     machine = ledger_mod.machine_label(host)
+    # The server build the sweep runs against, read once (issue
+    # #1754): every entry records it beside the machine, so a pass
+    # stands as a fact about a named ComfyUI and its node packs —
+    # the IPAdapter, Hi3D and Direct3D cases are proved against
+    # packs, not against the tool alone. A server that does not
+    # answer states nothing: the fields record None, never a build
+    # the sweep was not told about.
+    server = {"comfyui": client.server_version(), "packs": client.node_packs()}
     studio: _Studio | None = None
     results: list[dict] = []
     runnable = []
@@ -1232,12 +1433,28 @@ def run_cases(selected: list, *, client=None, ledger_file: Path | None = None,
     states = {c.id: coverage_mod.case_state(c, ledger_mod.load(ledger_file)) for c in runnable}
     ordered = schedule_mod.schedule(runnable, states=states)
     changes = schedule_mod.count_changes(ordered)
+    preflight_cache: dict = {}
+    server_lost = False
     for case in ordered:
+        if server_lost:
+            results.append({"case": case.id, "verdict": "blocked",
+                            "problems": ["ComfyUI went away; the sweep had stopped, "
+                                         "so the case was not run"]})
+            progress(f"blocked {case.id} — ComfyUI went away; the sweep stopped")
+            continue
         if not wait_for_idle(client, wait_s, progress):
             results.append({"case": case.id, "verdict": "blocked",
                             "problems": ["ComfyUI stayed busy; the case was not run"]})
             progress(f"wait {case.id} — ComfyUI stayed busy; not run")
             continue
+        if case.kind == "workflow":
+            reason, lost = _preflight(case, client, preflight_cache)
+            if reason is not None:
+                results.append({"case": case.id, "verdict": "blocked",
+                                "problems": [reason]})
+                progress(f"blocked {case.id} — {reason}")
+                server_lost = server_lost or lost
+                continue
         progress(f"run  {case.id} — {case.label}")
         poll = _VramPoll(client)
         if case.kind not in ("op", "command"):
@@ -1258,7 +1475,7 @@ def run_cases(selected: list, *, client=None, ledger_file: Path | None = None,
             elif case.kind == "op":
                 verdict, outputs = _run_op_case(case, game, game.wip / "gen")
             elif case.kind == "command":
-                verdict, outputs = _run_command_case(case, game, game.wip / "gen")
+                verdict, outputs = _run_command_case(case, base, game.wip / "gen")
             else:
                 # A workflow case's inputs are known before it runs — the
                 # fixture files its definition feeds, and the very files
@@ -1277,10 +1494,23 @@ def run_cases(selected: list, *, client=None, ledger_file: Path | None = None,
                        "problems": ["the run was interrupted before it finished; "
                                     "nothing was judged and the case stays owed"]}
         except Exception as exc:  # a broken case is a finding; it must not sink the sweep
-            verdict = _fail(f"{type(exc).__name__}: {exc}")
+            setup = _setup_block(exc)
+            if setup is None:
+                verdict = _fail(f"{type(exc).__name__}: {exc}")
+            else:
+                # A setup failure is the environment's, not the case's:
+                # blocked with the plain reason, no ledger entry — and
+                # a lost server stops the sweep (issue #1753).
+                reason, lost = setup
+                poll.stop()
+                results.append({"case": case.id, "verdict": "blocked",
+                                "problems": [reason]})
+                progress(f"blocked {case.id} — {reason}")
+                server_lost = server_lost or lost
+                continue
         poll.stop()
         at = ledger_mod.now_iso()
-        entry = {"at": at, **machine, "verdict": verdict["verdict"],
+        entry = {"at": at, **machine, "server": server, "verdict": verdict["verdict"],
                  "seconds": round(time.time() - started, 1), "vram_mib": poll.peak_mib(),
                  "fingerprint": case.fingerprint, "parts": cases_mod.fingerprint_parts(case),
                  "measurements": verdict.get("measurements") or {},

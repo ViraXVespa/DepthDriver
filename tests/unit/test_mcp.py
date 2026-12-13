@@ -689,7 +689,7 @@ class McpCase(GameCase):
                    "material-maps", "snap-seq", "colour-lock", "colour-fix", "unfake",
                    "majority-vote", "clean-lone", "outline", "shade-steps", "heatmap",
                    "overlay", "overlap", "onion", "group", "grow", "montage", "stack", "sheet",
-                   "split", "align", "smear", "tween", "key", "key-figure", "paint-out", "composite-back",
+                   "split", "align", "smear", "tween", "assemble", "key", "key-figure", "paint-out", "composite-back",
                    "plate", "wang", "wfc", "wfc-sample", "rewrite", "marching",
                    "key-reg", "face-crop", "seamless"}
         registered = {name for _group, name, _help, _setup, _run in IMG_TOOLS}
@@ -1354,7 +1354,7 @@ class ServerSubstrate(GameCase):
 
     def test_server_info_reports_a_current_checkout(self):
         server = Server(self.backend, stamp=lambda: "a" * 40,
-                        state=lambda: self._state())
+                        state=lambda at=None: self._state())
         got = self.call(server, "server_info")
         self.assertEqual(got["branch"], "main")
         self.assertFalse(got["detached"])
@@ -1366,7 +1366,7 @@ class ServerSubstrate(GameCase):
 
     def test_server_info_names_a_lagging_checkout_with_its_count(self):
         server = Server(self.backend, stamp=lambda: "a" * 40,
-                        state=lambda: self._state(behind=3,
+                        state=lambda at=None: self._state(behind=3,
                                                   origin_main="b" * 40))
         got = self.call(server, "server_info")
         self.assertEqual(got["behind"], 3)
@@ -1376,7 +1376,7 @@ class ServerSubstrate(GameCase):
 
     def test_server_info_names_detached_and_dirty(self):
         server = Server(self.backend, stamp=lambda: "a" * 40,
-                        state=lambda: self._state(branch=None, detached=True,
+                        state=lambda at=None: self._state(branch=None, detached=True,
                                                   dirty=True, changed=2))
         got = self.call(server, "server_info")
         self.assertTrue(got["detached"])
@@ -1388,13 +1388,63 @@ class ServerSubstrate(GameCase):
 
     def test_server_info_is_honest_when_origin_cannot_be_compared(self):
         server = Server(self.backend, stamp=lambda: "a" * 40,
-                        state=lambda: self._state(origin_main=None,
+                        state=lambda at=None: self._state(origin_main=None,
                                                   behind=None, ahead=None))
         got = self.call(server, "server_info")
         self.assertIsNone(got["origin_main"])
         self.assertIsNone(got["behind"])
         self.assertIsNone(got["current"])
         self.assertIn("cannot compare the checkout with origin", got["words"])
+
+    def test_server_info_currency_is_measured_from_the_loaded_stamp(self):
+        # Issue #1719: the planted stale-stamp case. The checkout is
+        # fast-forwarded after startup — the stamp probe now answers
+        # the new HEAD, standing at origin/main — but the server
+        # still serves the code it loaded. The state probe is told
+        # the loaded stamp and prices that code: behind by the move
+        # and not current, whatever the checkout's HEAD now matches.
+        head = {"now": "a" * 40}
+        seen = []
+
+        def state(at=None):
+            seen.append(at)
+            return self._state(behind=2, origin_main="b" * 40)
+
+        server = Server(self.backend, stamp=lambda: head["now"],
+                        state=state)
+        head["now"] = "b" * 40
+        got = self.call(server, "server_info")
+        self.assertEqual(seen, ["a" * 40])
+        self.assertTrue(got["moved"])
+        self.assertEqual(got["behind"], 2)
+        self.assertFalse(got["current"])
+        self.assertIn("2 commits behind origin/main", got["words"])
+
+    def test_server_info_does_not_claim_a_match_when_the_distance_is_unread(self):
+        # Issue #1719: an origin ref stands, but the counts could not
+        # be read — unknown in the data, and the words do not round
+        # the unknown up to a match.
+        server = Server(self.backend, stamp=lambda: "a" * 40,
+                        state=lambda at=None: self._state(behind=None,
+                                                          ahead=None))
+        got = self.call(server, "server_info")
+        self.assertIsNone(got["behind"])
+        self.assertIsNone(got["ahead"])
+        self.assertIsNone(got["current"])
+        self.assertNotIn("matches origin/main", got["words"])
+        self.assertIn("whether its code is current is unknown",
+                      got["words"])
+
+    def test_server_info_ahead_of_origin_is_not_current(self):
+        # Code standing ahead of origin/main is not origin/main's
+        # code: current is the exact-match claim, in data and words.
+        server = Server(self.backend, stamp=lambda: "a" * 40,
+                        state=lambda at=None: self._state(
+                            ahead=2, origin_main="b" * 40))
+        got = self.call(server, "server_info")
+        self.assertEqual(got["ahead"], 2)
+        self.assertFalse(got["current"])
+        self.assertIn("2 commits ahead of origin/main", got["words"])
 
     def test_the_first_reply_does_not_wait_for_the_state_probe(self):
         # Issue #1214: the announcement's checkout-state probe runs on
@@ -1409,7 +1459,7 @@ class ServerSubstrate(GameCase):
         req = {"jsonrpc": "2.0", "id": 1, "method": "ping"}
         done = []
 
-        def state():
+        def state(at=None):
             gate.wait(30)
             return self._state(behind=5)
 
@@ -1438,7 +1488,7 @@ class ServerSubstrate(GameCase):
         # Api; the first job call builds it, stamped with the stamp
         # the server itself loaded under — one probe, not two.
         server = Server(self.backend, stamp=lambda: "d" * 40,
-                        state=lambda: self._state())
+                        state=lambda at=None: self._state())
         self.assertIsNone(server._api)
         api = server.api
         self.assertIs(api, server.api)
@@ -1450,7 +1500,7 @@ class ServerSubstrate(GameCase):
         req = {"jsonrpc": "2.0", "id": 1, "method": "ping"}
         code = serve(self.backend, inp=io.StringIO(json.dumps(req) + "\n"),
                      out=out, err=err, stamp=lambda: "c" * 40,
-                     state=lambda: self._state(behind=5))
+                     state=lambda at=None: self._state(behind=5))
         self.assertEqual(code, 0)
         self.assertIn("5 behind origin/main", err.getvalue())
 
