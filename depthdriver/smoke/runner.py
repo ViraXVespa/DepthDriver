@@ -876,6 +876,51 @@ def _action_verdict(case, studio: _Studio, result: dict,
     return verdicts.judge_picture(first, color=case.color), kept
 
 
+def _run_picture_op_case(case, game, out_root: Path) -> tuple[dict, list[Path]]:
+    """One picture op case (issue #1078): the op run in-process over the
+    case's planted picture (fixtures.PICTURES), through the registry —
+    the grid op cases' footing with planted pictures in place of the
+    grid. A path setting that names planted material (@planted, or an
+    auxiliary picture like @other) is written into the scratch game
+    first and the setting rewritten to the written file's game-relative
+    path, so the op reads the very picture the case plants. The kept
+    output is the op's first returned picture."""
+    from depthdriver.ops import chains as ops_chains
+    from depthdriver.ops.core import Context, builtin_ops
+
+    spec = case.run
+    op = builtin_ops()[spec["op"]]
+    material = spec["planted"]
+    scale = int(material.get("scale") or 1)
+    if "frames" in material:
+        images = [fixtures.picture_from_rows(rows, scale)
+                  for rows in material["frames"]]
+    else:
+        images = [fixtures.picture_from_rows(material["planted"], scale)]
+    settings = dict(spec["settings"])
+    for key, value in list(settings.items()):
+        if isinstance(value, str) and value.startswith("@"):
+            name = value[1:]
+            rows = material["planted"] if name == "planted" else material[name]
+            rel = f"smoke-op/{spec['fixture']}-{name}.png"
+            dest = Path(game.root) / rel
+            dest.parent.mkdir(parents=True, exist_ok=True)
+            fixtures.picture_from_rows(rows, scale).save(dest)
+            settings[key] = rel
+    result = ops_chains.run_op(op, images, Context.for_game(game), settings)
+    folder = out_root / artifacts_mod.case_key(case.id)
+    folder.mkdir(parents=True, exist_ok=True)
+    kept: list[Path] = []
+    if result.items and hasattr(result.items[0], "save"):
+        out_path = folder / "result.png"
+        result.items[0].save(out_path)
+        kept.append(out_path)
+    verdict = verdicts.judge_op(result, spec["expect"], scale=scale)
+    verdict["request"] = {"op": spec["op"], "fixture": spec["fixture"],
+                          "settings": dict(spec["settings"])}
+    return verdict, kept
+
+
 def _run_op_case(case, game, out_root: Path) -> tuple[dict, list[Path]]:
     """One op case: the op run in-process over the case's planted grid.
     An op is programmatic — no ComfyUI job, no model — so its run is the
@@ -889,6 +934,8 @@ def _run_op_case(case, game, out_root: Path) -> tuple[dict, list[Path]]:
     from depthdriver.ops.core import Context, builtin_ops
 
     spec = case.run
+    if "fixture" in spec:
+        return _run_picture_op_case(case, game, out_root)
     op = builtin_ops()[spec["op"]]
     planted = spec["planted"]
     picture = rewrite.grid_to_picture(planted, first=(24, 24, 28),

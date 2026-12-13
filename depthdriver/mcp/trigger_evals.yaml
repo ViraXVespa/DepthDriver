@@ -32,6 +32,11 @@ prompts:
 - {prompt: "Turn a markdown file into a lore subject, taking its name from the file's first heading", type: should, expect: [upload_lore]}
 - {prompt: "Have the local model propose tags for one subject that a person can accept, saving nothing yet", type: should, expect: [suggest_tags]}
 - {prompt: "Which tags can a prompt reference for this subject, including the tags of everything it links to?", type: should, expect: [tag_pool]}
+- {prompt: "Compose this character's portable reference sheet — one image from her own pictures with the front, side and back views, a details strip, her palette and her identity lines — and register it on her record with its provenance", type: should, expect: [sheet_compose]}
+- {prompt: "Build the single reference sheet image that transmits this subject's design, from the pictures already in his registry, and file it as a picture entry carrying which source pictures composed it", type: should, expect: [sheet_compose]}
+- {prompt: "Lock this subject's reference sheet so it can never be silently changed or overwritten — freeze it until someone deliberately unlocks it", type: should, expect: [sheet_lock]}
+- {prompt: "Unlock this subject's locked reference sheet so a fresh compose can replace it", type: should, expect: [sheet_unlock]}
+- {prompt: "Audit this subject's reference sheets against their provenance — check the sheet file's hash and every source picture's hash and tell me if anything drifted", type: should, expect: [sheet_verify]}
 - {prompt: "What prompt would DepthDriver itself compose for this subject's portrait step? Give me the composed prompt, the negative, the reference pictures the run would be fed, and the workflow it picks — the dry-run packet, without running anything", type: should, expect: [prompt]}
 - {prompt: "I am generating the art with an external generator — hand me the prompt packet for one subject, step and kind of run, so I can make exactly what the system would ask for and file it back", type: should, expect: [prompt]}
 - {prompt: "Show one subject's reference pool against its planned tree: the families, each slot filled, gap or proposed, the loose pool and the sample source", type: should, expect: [refs]}
@@ -181,6 +186,10 @@ prompts:
 - {prompt: "Pack these separate frames into one sheet", type: should, expect: [img_sheet]}
 - {prompt: "Cut this sheet back into its separate frames", type: should, expect: [img_split]}
 - {prompt: "Line these frames up on a baseline so a looping animation does not wobble", type: should, expect: [img_align]}
+- {prompt: "Draw a motion smear trailing this spinning sprite: a filled band behind it on its elliptical path, growing stronger and thicker toward the sprite, with ghost copies of the sprite at earlier phases", type: should, expect: [img_smear]}
+- {prompt: "Give this swinging weapon head a speed smear and ghost afterimages along its arc", type: should, expect: [img_smear]}
+- {prompt: "Grow this new structure out of the old one over a dozen frames: it swells in from the seam under a glow that peaks halfway and settles as it completes", type: should, expect: [img_grow]}
+- {prompt: "Reveal this chain link by link as it extends, a front sweeping out from where it joins, with a glow riding the front", type: should, expect: [img_grow]}
 - {prompt: "Remove a flat coloured background from a picture, chroma key style", type: should, expect: [img_key]}
 - {prompt: "Repaint a flat background as one exact colour", type: should, expect: [img_plate]}
 - {prompt: "Build the tiles, masks and sheet of a Wang tile set for two materials", type: should, expect: [img_wang]}

@@ -425,7 +425,8 @@
                   "attributed",
                   "unattributed",
                   "ambiguous",
-                  "unmeasured"
+                  "unmeasured",
+                  "failed"
                 ],
                 "type": "string"
               },

@@ -53,3 +53,83 @@ body:
     id: more
     attributes:
       label: Screenshots or logs
+  - type: markdown
+    attributes:
+      value: |
+        **Birth structure** ([design/issue-organization.md](https://github.com/ViraXVespa/DepthDriver/blob/main/design/issue-organization.md)):
+        every issue is born organized. The six fields below are required, and the matching `lane:`, `state:` and
+        `desk:` labels go on the issue with them. A gated issue names its gate here in the body — a label alone
+        is not a gate.
+  - type: dropdown
+    id: lane
+    attributes:
+      label: Lane
+      description: "The kind of work — the `lane:` label of the same name goes on with it."
+      options:
+        - gpu
+        - cpu
+        - smoke
+        - studio
+        - mesh
+        - voice
+        - store
+        - ci
+        - front-door
+        - program
+    validations:
+      required: true
+  - type: dropdown
+    id: state
+    attributes:
+      label: State at birth
+      description: "Buildable now, gated on the gate named below, or a standing tracker that stays open by design — the `state:` label of the same name goes on with it."
+      options:
+        - buildable
+        - gated
+        - standing
+      default: 0
+    validations:
+      required: true
+  - type: textarea
+    id: gate
+    attributes:
+      label: Gate
+      description: "Write \"none\" if this is buildable. Otherwise name what it waits on: the ruling, the landing, the hardware — a name, not a category."
+      placeholder: |
+        none
+    validations:
+      required: true
+  - type: dropdown
+    id: desk
+    attributes:
+      label: Owner desk
+      description: "The desk that owns this work — the `desk:` label of the same name goes on with it. Pool means buildable and unowned: any desk may claim it."
+      options:
+        - hq
+        - timelapse
+        - video-a
+        - video-b
+        - isekai
+        - cutter
+        - marketing
+        - hub
+        - pool
+      default: 8
+    validations:
+      required: true
+  - type: input
+    id: roadmap
+    attributes:
+      label: Roadmap citation
+      description: "How this issue ties to design/roadmap.yaml — exactly one of: (a) the id of the item that cites this issue in its issue: field (or will cite it, in the same change); (b) the milestone:<id> group label this issue carries, so sync imports it into the roadmap's holding pen; or (c) for a manual item, the manual: reason it stands on."
+      placeholder: |
+        closing-step-3-second-clear
+    validations:
+      required: true
+  - type: textarea
+    id: evidence
+    attributes:
+      label: Evidence standard
+      description: What proves this is done — the check, the measurement, the read — stated so a reviewer can hold the work to it.
+    validations:
+      required: true
