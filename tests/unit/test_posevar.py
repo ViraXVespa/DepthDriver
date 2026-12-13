@@ -91,6 +91,55 @@ class PropMeasure(unittest.TestCase):
         m = posevar.measure_prop(_variant(prop=False), head=[STEEL], handle=[CREAM], tol=40)
         self.assertFalse(m["found"])
 
+    def test_a_handle_that_touches_nothing_holds_nothing(self):
+        # Issue #1715: the module's own rule is that handle-coloured
+        # pieces that touch nothing of the figure hold nothing. A
+        # hammer lying on the ground — handle and head together,
+        # both far from the figure — must not steer the head
+        # selection: with nothing held, the head is the largest
+        # head-colour component (here a plain steel anvil) and no
+        # handle piece joins the length. Before the fix the ground
+        # handle counted as held and the ground hammer's head was
+        # the measured "held" head.
+        im, _cx, _hw, _hip = _figure()
+        d = ImageDraw.Draw(im)
+        d.rectangle([520, 640, 623, 645], fill=CREAM)   # the ground hammer's handle
+        d.rectangle([624, 622, 657, 665], fill=STEEL)   # its head, 34x44
+        d.rectangle([40, 40, 139, 109], fill=STEEL)     # an anvil, 100x70
+        m = posevar.measure_prop(im, head=[STEEL], handle=[CREAM], tol=40)
+        self.assertTrue(m["found"])
+        self.assertEqual(m["head_box"], (40, 40, 140, 110))
+        self.assertEqual((m["head_w"], m["head_h"]), (100, 70))
+        # The length spans the anvil alone: the ground handle is
+        # not a held piece, so it adds nothing to the prop's box.
+        self.assertAlmostEqual(
+            m["length_ratio"],
+            round((100 ** 2 + 70 ** 2) ** 0.5 / m["height_px"], 4), delta=0.001)
+
+    def test_an_unheld_piece_elsewhere_does_not_steer_the_held_prop(self):
+        # The module comment's own scene (issue #1715): the figure
+        # holds its hammer while a pale anvil top elsewhere wears
+        # the handle's colour. That piece holds nothing, so the
+        # held prop measures exactly as it does with no anvil in
+        # the scene. Before the fix the anvil top counted as held,
+        # and the gate read the anvil's body and the hammer's head
+        # as one 512px-wide head.
+        im = _master()
+        d = ImageDraw.Draw(im)
+        d.rectangle([40, 40, 139, 47], fill=CREAM)      # the anvil's pale top
+        d.rectangle([40, 48, 139, 109], fill=STEEL)     # the anvil's body
+        m = posevar.measure_prop(im, head=[STEEL], handle=[CREAM], tol=40)
+        plain = posevar.measure_prop(_master(), head=[STEEL], handle=[CREAM], tol=40)
+        self.assertEqual(m["head_box"], plain["head_box"])
+        self.assertEqual((m["head_w"], m["head_h"]),
+                         (plain["head_w"], plain["head_h"]))
+        # The length in pixels is the master's own (the ratios
+        # differ: the scene's silhouette spans anvil to sole, so
+        # the two reads stand on different figure heights).
+        self.assertAlmostEqual(m["length_ratio"] * m["height_px"],
+                               plain["length_ratio"] * plain["height_px"],
+                               delta=0.5)
+
 
 class VariantGate(unittest.TestCase):
     def test_a_faithful_variant_passes(self):
@@ -126,6 +175,35 @@ class VariantGate(unittest.TestCase):
         big = _variant().resize((1080, 1080), Image.NEAREST)
         report = posevar.variant_report(_master(), big, prop=PROP)
         self.assertTrue(report["ok"], report["message"])
+
+    def test_a_different_canvas_pass_names_the_unmeasured_residual(self):
+        # Issue #1715: on different canvases the variant cannot be
+        # registered onto the master, so the registration gate's
+        # decisive half — the post-registration residual — never
+        # runs. The branch used to take the spread verdict and drop
+        # the gate's "no residual measured" note, so this pass
+        # stood silent about the gate it never ran; the result's
+        # note now carries it.
+        big = _variant().resize((1080, 1080), Image.NEAREST)
+        report = posevar.variant_report(_master(), big, prop=PROP)
+        self.assertTrue(report["ok"], report["message"])
+        self.assertIn("no residual could be measured", report["note"] or "")
+        self.assertIn("do not share a canvas", report["note"] or "")
+
+    def test_a_shared_canvas_pass_carries_no_residual_note(self):
+        # The residual ran here (the keys share a canvas), so the
+        # note stays empty — the naming above must not leak into
+        # the branch that measured what it claims.
+        report = posevar.variant_report(_master(), _variant(), prop=PROP)
+        self.assertTrue(report["ok"], report["message"])
+        self.assertIsNone(report["note"])
+
+    def test_a_different_canvas_without_a_prop_names_both_gaps(self):
+        big = _variant().resize((1080, 1080), Image.NEAREST)
+        report = posevar.variant_report(_master(), big)
+        self.assertTrue(report["ok"], report["message"])
+        self.assertIn("no prop was named", report["note"] or "")
+        self.assertIn("no residual could be measured", report["note"] or "")
 
 
 class Loop(unittest.TestCase):
