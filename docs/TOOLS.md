@@ -101,6 +101,7 @@ are found. The filters for reviews (below) use only Pillow and numpy, so they gi
 | `sheet` | pack frames into a sheet (`--cols`, `--cell`, `--gap`); the result lists how to unpack it |
 | `split` | cut a sheet into frames |
 | `align` | shift frames so they share a baseline, top, centre or torso position (nothing is scaled), so a loop does not wobble; the result carries each frame's measurement basis, and a frame whose alpha holds no silhouette to measure (opaque, or empty) is named and left where it was — never a silent zero |
+| `smear` | a motion smear for a sprite travelling an elliptical path (`--radii RX,RY`, `--angle`, `--dir cw|ccw`): a filled band trailing it over `--trail` degrees, in graduated slices whose alpha and thickness grow toward the sprite, in the sprite's own dominant colour (or `--colour`), plus ghost copies of the sprite at earlier phases (`--ghosts`, `--ghost-step`, `--ghost-alpha`); `--frames N --advance DEG` writes an advancing sequence |
 
 ### Key and tiles
 | Tool | What it does |
