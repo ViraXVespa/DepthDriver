@@ -32,9 +32,16 @@ code_roots: [depthdriver, tools]
 # ratchets against it. Recorded debt stands; a baselined file that
 # GROWS fails; a new file over the floor fails; a baselined file
 # that shrinks fails until the baseline is re-saved at its smaller
-# size. The baseline only ever moves down, one cut at a time,
+# size. The baseline moves down freely, one cut at a time,
 # biggest offenders first (depthdriver/studio/backend.py,
-# 297,074 bytes, stands first in that queue). One entry carries a
+# 297,074 bytes, stands first in that queue); an entry that
+# moves UP, and any new entry, stands only with its record in
+# design/baseline-growth.json — the move, its reason and its
+# authorising issue, in the same change — and the baseline
+# pawl (tools/baseline_pawl.py, in the PR checks) refuses an
+# upward re-save without one (issue #1730: before the pawl,
+# a third of the baseline's landings raised an entry in the
+# same change that grew the file, and every gate passed). One entry carries a
 # release-check note on its own line: the smoke package's media
 # module's filename hashes onto the release check's game-word
 # list, and a re-save regenerates the file without the note —
