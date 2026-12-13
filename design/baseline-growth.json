@@ -262,5 +262,37 @@
     "to": 31055,
     "reason": "the smoke family split from backend.py into its own studio module",
     "issue": "#680"
+  },
+  {
+    "baseline": "design/docs-baseline.json",
+    "path": "design/code-map.md",
+    "from": 12068,
+    "to": 12092,
+    "reason": "the repo-tooling row names the triage dashboard builder",
+    "issue": "#1876"
+  },
+  {
+    "baseline": "design/docs-baseline.json",
+    "path": "ROADMAP.md",
+    "from": 44599,
+    "to": 45119,
+    "reason": "the roadmap render adds the triage-dashboard item (M15) and refreshes derived states from the live board",
+    "issue": "#1876"
+  },
+  {
+    "baseline": "design/docs-baseline.json",
+    "path": "README.md",
+    "from": 27433,
+    "to": 27440,
+    "reason": "the README progress block re-renders with the triage-dashboard item counted",
+    "issue": "#1876"
+  },
+  {
+    "baseline": "design/file-cap-baseline.json",
+    "path": "tools/build_triage_page.py",
+    "from": null,
+    "to": 15578,
+    "reason": "the triage dashboard builder lands over the general file cap and is baselined at its landing size",
+    "issue": "#1876"
   }
 ]
