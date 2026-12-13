@@ -261,8 +261,8 @@ function sharedAskOf(rows) {
 // queue labelled unverified.
 
 const REVIEW_QUESTIONS = ["Did the test successfully perform the requested work?",
-  "Does the result look correct?",
-  "Is the image clear of any generation errors and evidence of model failures?"];
+  "Does the result look correct — does it show what the scenario and the prompt asked for?",
+  "Is the image clear of generation artifacts — distorted or melted shapes, extra or missing parts, garbled text, or visible seams?"];
 const REVIEW_KEYS = ["performed", "looks_correct", "clear"];
 
 // ---- mesh corroboration: the review's suspicions, settled (issues #791, #800) ----------

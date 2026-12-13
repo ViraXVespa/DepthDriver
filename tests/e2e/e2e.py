@@ -2518,7 +2518,7 @@ def real_mode_scenario(p, browser, game: Path, shots: Path, tag: str, runs: list
             spa_tap(record.locator(":scope > summary"))
         spa_tap(item.locator("summary", has_text="VL review — flagged for a recheck"))
         text = item.inner_text()
-        assert "Does the result look correct?" in text, "the review's questions are not on the row"
+        assert "Does the result look correct — does it show what the scenario and the prompt asked for?" in text, "the review's questions are not on the row"
         assert "The bottle is completely black, not red glass." in text, \
             "the review's explanation is not readable on the row"
         pg.screenshot(path=str(shots / "56-smoke-vl-review.png"), full_page=True)
