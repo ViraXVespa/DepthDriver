@@ -236,6 +236,36 @@ def _probe(probe: dict, ctx: dict) -> dict:
             f"the marker needs {need}"}
 
 
+def _validate_region(region, owner: str) -> None:
+    """A region checked as data: an {x: [lo, hi], y: [lo, hi]} object
+    whose axes are pairs of shares of the figure, each share between
+    0 and 1, low before high. Raises ValueError in plain words on
+    anything else — a region outside the figure, reversed, or
+    malformed is a spec error named here, never a box _region_box
+    silently truncates or wraps into the box the caller did not ask
+    for (issue #1716)."""
+    if region is None:
+        return
+    if not isinstance(region, dict):
+        raise ValueError(f"{owner}: a region is an "
+                         "{x: [lo, hi], y: [lo, hi]} object of shares "
+                         "of the figure")
+    for axis, pair in region.items():
+        if axis not in ("x", "y"):
+            raise ValueError(f"{owner}: a region names only x and y "
+                             f"axes, not {axis!r}")
+        if (not isinstance(pair, (list, tuple)) or len(pair) != 2
+                or any(isinstance(v, bool)
+                       or not isinstance(v, (int, float)) for v in pair)):
+            raise ValueError(f"{owner}: region {axis} is {pair!r} — a "
+                             "[lo, hi] pair of shares of the figure")
+        lo, hi = pair
+        if not 0.0 <= lo <= hi <= 1.0:
+            raise ValueError(f"{owner}: region {axis} is "
+                             f"[{lo}, {hi}] — shares of the figure run "
+                             "from 0 to 1, low before high")
+
+
 def validate_markers(markers) -> list[dict]:
     """A marker list checked as data, in the declared priority order:
     each marker a name, an optional region, a non-empty probes list,
@@ -253,12 +283,15 @@ def validate_markers(markers) -> list[dict]:
         need = m.get("need", "all")
         if need not in ("all", "any"):
             raise ValueError(f"marker {m['name']!r}: need is {need!r} — all or any")
+        _validate_region(m.get("region"), f"marker {m['name']!r}")
         for p in probes:
             if not isinstance(p, dict) or p.get("kind") not in _PROBE_KINDS:
                 raise ValueError(f"marker {m['name']!r}: a probe's kind is one of "
                                  f"{', '.join(_PROBE_KINDS)}")
             if p.get("colour") is None:
                 raise ValueError(f"marker {m['name']!r}: a probe names a colour")
+            _validate_region(p.get("region"),
+                             f"marker {m['name']!r} (a probe)")
         out.append({"name": str(m["name"]), "region": m.get("region"),
                     "probes": list(probes), "need": need})
     return out
@@ -318,7 +351,7 @@ def _staged(im: Image.Image, staged) -> Image.Image:
     if staged is None:
         return im
     w, h = int(staged[0]), int(staged[1])
-    if (w, h) <= (0, 0):
+    if w <= 0 or h <= 0:
         raise ValueError("a staged size names a positive width and height")
     if im.size == (w, h):
         return im
