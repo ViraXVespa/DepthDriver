@@ -218,6 +218,23 @@ class PaintOutTests(unittest.TestCase):
         self.assertGreater(comp["restored_px"], 0)
         self.assertEqual(comp["surface_row"], 170)
 
+    def test_tabletop_contact_rows_stay_painted(self):
+        # Issue #1708: the restore reached two rows too low — the
+        # tabletop row (170 in this scene) and the row below it,
+        # the 2 contact rows the rule's own docstring says stay
+        # painted, were restored as dressing. The old assertions
+        # read the hammer (row 150) and the block's interior (row
+        # 210) and never the contact rows themselves.
+        im = self.scene()
+        out, stats = figurekey.paint_out(im, STEEL_SPEC, min_w=100, min_h=40,
+                                         grounded=0.9, keep_above_surface=True)
+        arr = np.asarray(out)
+        self.assertEqual(tuple(arr[150, 135]), STEEL, "the hammer head survives")
+        self.assertEqual(tuple(arr[170, 190]), GROUND2,
+                         "the tabletop row stays painted")
+        self.assertEqual(tuple(arr[171, 190]), GROUND2,
+                         "the contact row below it stays painted")
+
     def test_without_the_rule_the_prop_is_swallowed(self):
         im = self.scene()
         out, stats = figurekey.paint_out(im, STEEL_SPEC, min_w=100, min_h=40, grounded=0.9)
