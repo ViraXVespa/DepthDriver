@@ -230,5 +230,13 @@
     "to": 44599,
     "reason": "the Session 6 plan filing adds twelve roadmap items (session-6-*, M17) to the rendered roadmap",
     "issue": "#714"
+  },
+  {
+    "baseline": "design/file-cap-baseline.json",
+    "path": "depthdriver/imaging/posevar.py",
+    "from": 24601,
+    "to": 26741,
+    "reason": "the held-handle read lands in the module: the touch is read against the silhouette's main component at head reach, the held mask is exactly the held pieces, and the different-canvas branch carries the residual gate's unmeasured note into the result",
+    "issue": "#1715"
   }
 ]
