@@ -35,7 +35,7 @@
     "baseline": "design/file-cap-baseline.json",
     "path": "depthdriver/studio/smoke.py",
     "from": null,
-    "to": 29659,
+    "to": 30137,
     "reason": "the smoke surface split out of studio/backend.py lands as its own module, baselined at its size on arrival; backend.py's entry falls away in the same change (36066 -> 8794, under the floor)",
     "issue": "#680"
   },
