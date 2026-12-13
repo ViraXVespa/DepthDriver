@@ -530,6 +530,93 @@ class VideoConsumption(RefsBase):
                 assemble_refs(self.store, "hero", "hero", [],
                               pick=["idle.mp4"], drop=["idle.mp4"])
 
+    def test_a_picked_video_trims_to_a_one_slot_room(self):
+        # Issue #1585, the headline case: the animation step's workflow
+        # takes exactly one reference picture, and the pick of the idle
+        # video — its derived frames plus the identity core — refused
+        # outright on the no-working-pictures path, so the one step the
+        # clip exists for could not consume it at all. The pick now
+        # trims the way default selection does: the default gives up
+        # first, then the frames' tail, every drop named, and the run
+        # leads with the surviving frame, provenance and all.
+        add_ref(self.store, "hero", "hero", self.pic("front.png", b"front"),
+                "identity", "front")
+        add_ref(self.store, "hero", "hero", self.pic("side.png", b"side"),
+                "identity", "side")
+        doc = add_ref(self.store, "hero", "hero", self.vid("idle.mp4"))
+        video_path = doc["refs"]["pool"][-1]["path"]
+        patcher, _calls = self.fake_frames(count=2)
+        with patcher:
+            packet = assemble_refs(self.store, "hero", "hero", [],
+                                   pick=["idle.mp4"], room=1, refuse_overflow=True)
+        fed = packet["fed"]
+        self.assertEqual([e["name"] for e in fed], ["frame-0001.png"])
+        self.assertEqual(fed[0]["chose"], "pick")
+        self.assertEqual(fed[0]["derived_from"], video_path)
+        self.assertEqual(sorted(e["name"] for e in packet["dropped"]),
+                         ["frame-0002.png", "front.png", "side.png"])
+        self.assertTrue(any("frame-0002.png" in w for w in packet["warnings"]),
+                        packet["warnings"])
+
+    def test_a_picked_video_trims_in_pool_order_at_three_slots(self):
+        # The issue's multi-slot shape: two frames plus a three-picture
+        # identity core is five against three slots. The trim gives up
+        # the default from the bottom before it touches the pick, so
+        # both frames stand in pool order and the identity's front
+        # still leads what is left of the core.
+        add_ref(self.store, "hero", "hero", self.pic("front.png", b"front"),
+                "identity", "front")
+        add_ref(self.store, "hero", "hero", self.pic("side.png", b"side"),
+                "identity", "side")
+        add_ref(self.store, "hero", "hero", self.pic("back.png", b"back"),
+                "identity", "back")
+        add_ref(self.store, "hero", "hero", self.vid("idle.mp4"))
+        patcher, _calls = self.fake_frames(count=2)
+        with patcher:
+            packet = assemble_refs(self.store, "hero", "hero", [],
+                                   pick=["idle.mp4"], room=3, refuse_overflow=True)
+        self.assertEqual([e["name"] for e in packet["fed"]],
+                         ["frame-0001.png", "frame-0002.png", "front.png"])
+        self.assertEqual(sorted(e["name"] for e in packet["dropped"]),
+                         ["back.png", "side.png"])
+
+    def test_a_drop_names_one_frame_of_a_picked_video(self):
+        # Issue #1585, shape A: the escape hatch learns frames. A drop
+        # naming one derived frame of a picked video wins for exactly
+        # that frame — before the fix it refused as both-ways, because
+        # the frame matched the pick it arrived through. Dropping both
+        # frames leaves the pick contributing nothing, with no refusal.
+        add_ref(self.store, "hero", "hero", self.pic("front.png", b"front"),
+                "identity", "front")
+        add_ref(self.store, "hero", "hero", self.vid("idle.mp4"))
+        patcher, _calls = self.fake_frames(count=2)
+        with patcher:
+            packet = assemble_refs(self.store, "hero", "hero", [],
+                                   pick=["idle.mp4"], drop=["frame-0002.png"],
+                                   room=3, refuse_overflow=True)
+            both = assemble_refs(self.store, "hero", "hero", [],
+                                 pick=["idle.mp4"],
+                                 drop=["frame-0001.png", "frame-0002.png"],
+                                 room=3, refuse_overflow=True)
+        self.assertEqual([e["name"] for e in packet["fed"]],
+                         ["frame-0001.png", "front.png"])
+        self.assertEqual([e["name"] for e in both["fed"]], ["front.png"])
+
+    def test_pictures_named_one_by_one_still_refuse_beside_a_video_pick(self):
+        # The refusal B leaves standing: pictures the caller named one
+        # by one, beside the video, that alone outnumber the room must
+        # lead as named — no fitting of the expansion can put them
+        # there, so the run refuses and names them.
+        add_ref(self.store, "hero", "hero", self.pic("grin.png", b"grin"))
+        add_ref(self.store, "hero", "hero", self.pic("loose.png", b"loose"))
+        add_ref(self.store, "hero", "hero", self.vid("idle.mp4"))
+        patcher, _calls = self.fake_frames(count=2)
+        with patcher:
+            with self.assertRaisesRegex(ValueError, "named one by one"):
+                assemble_refs(self.store, "hero", "hero", [],
+                              pick=["idle.mp4", "grin.png", "loose.png"],
+                              room=1, refuse_overflow=True)
+
     def test_a_superseded_video_derives_nothing(self):
         add_ref(self.store, "hero", "hero", self.vid("idle.mp4"), "identity", "front")
         doc = add_ref(self.store, "hero", "hero", self.pic("front.png"),
