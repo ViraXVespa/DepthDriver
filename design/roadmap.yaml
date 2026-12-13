@@ -1524,7 +1524,7 @@ items:
     title: Publish the rendered triage dashboard
     milestone: M15
     issue: 1876
-    status: planned
+    status: done
     group: gameright-adoption
     want: >-
       The board's derived state — rows, states, gates, markers, claims —
@@ -1533,3 +1533,32 @@ items:
       board's cadence, so a person or an arriving contributor opens one page
       and sees the board's true state; issues and labels stay the source of
       truth and the page names its provenance, including any degraded read.
+  - id: code-map-check-red-on-main-tools-front-door-check-py-landed
+    title: "Code-map check red on main: tools/front_door_check.py (landed by PR #1700) has no code-map row"
+    milestone: M15
+    issue: 1762
+    status: done
+    group: gameright-adoption
+  - id: migration-door-row-triage-adoption-derivation-pass-over-the
+    title: "Migration: door/row triage adoption — derivation pass over the open board"
+    milestone: M15
+    issue: 1769
+    status: planned
+    group: gameright-adoption
+  - id: contributor-protocol-the-house-s-working-rules-in-the-repo-f
+    title: "Contributor protocol: the house's working rules in the repo, for house and external agents"
+    milestone: M15
+    issue: 1773
+    status: done
+    group: gameright-adoption
+  - id: declare-the-door-row-join-in-design-routes-yaml-systems-per
+    title: "Declare the door↔row join in design/routes.yaml (systems: per door, doorless_systems:)"
+    milestone: M15
+    issue: 1800
+    status: done
+    group: gameright-adoption
+  - id: sprite-stacking-design-and-build-the-stacked-sprite-look-spr
+    title: "Sprite stacking: design and build the stacked sprite look (`sprite_look = \"stacked\"`)"
+    milestone: M12
+    issue: 1944
+    status: planned

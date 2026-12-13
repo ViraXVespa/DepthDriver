@@ -273,15 +273,15 @@ kept in [docs/FUTURE-WORK.md](docs/FUTURE-WORK.md) until someone with that hardw
 ![roadmap](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/ViraXVespa/DepthDriver/main/roadmap-badge.json)
 
 <!-- roadmap:begin -->
-**90 of 128 pieces done (70%), and 2 in the holding pen (5 done).**
+**93 of 133 pieces done (70%), and 2 in the holding pen (5 done).**
 
 ███████░░░ 70%
 
 - M11 — The second clear: the enlarged smoke set run clean end to end on current code, and the readiness declaration: 33 of 34 done (In Progress)
-- M12 — Generation in production, re-scoped: the focused test set first, then the game's content program on the new serving layer: 2 of 10 done (In Progress)
+- M12 — Generation in production, re-scoped: the focused test set first, then the game's content program on the new serving layer: 2 of 11 done (In Progress)
 - M13 — The studio rebuilt: the from-scratch interface finished and deployed (slices 3-8): 15 of 15 done (Done)
 - M14 — The front door kept current: the README's proved-capabilities account, updated as proof lands: 1 of 1 done (Done)
-- M15 — GameRight adopted: the roadmap, protocol, code map, design documentation and changelog on GameRight's machinery: 11 of 11 done (Done)
+- M15 — GameRight adopted: the roadmap, protocol, code map, design documentation and changelog on GameRight's machinery: 14 of 15 done (In Progress)
 - M16 — The serving layer moved: the studio on FastAPI + uvicorn, migrated slice by slice: 4 of 4 done (Done)
 - M17 — The studio front-end rebuilt: a full SPA, landed surface by surface: 3 of 21 done (In Progress)
 - M18 — The contest findings: the agent-surface and data-model gaps the contest stress test surfaced, closed: 8 of 12 done (In Progress)
