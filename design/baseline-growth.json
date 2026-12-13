@@ -366,5 +366,21 @@
     "to": 15578,
     "reason": "the triage dashboard builder lands over the general file cap and is baselined at its landing size",
     "issue": "#1876"
+  },
+  {
+    "baseline": "design/file-cap-baseline.json",
+    "path": "depthdriver/smoke/runner.py",
+    "from": 77611,
+    "to": 78463,
+    "reason": "the sample fill's prose words and their reasoning (issue #1766: the fill is spoken into generation asks, so it carries real words, never a placeholder)",
+    "issue": "#1766"
+  },
+  {
+    "baseline": "design/file-cap-baseline.json",
+    "path": "depthdriver/studio/tiles.py",
+    "from": 47888,
+    "to": 48056,
+    "reason": "the material-words helper's docstring now records why only a tiles row's name speaks (issue #1766: a piece id is not a material)",
+    "issue": "#1766"
   }
 ]
