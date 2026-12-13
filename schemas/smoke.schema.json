@@ -144,7 +144,8 @@
             "unjudged",
             "interrupted",
             "blocked",
-            "skipped"
+            "skipped",
+            "timeout"
           ]
         },
         "vram_mib": {

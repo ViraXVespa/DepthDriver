@@ -649,6 +649,46 @@
   },
   {
       "baseline": "design/file-cap-baseline.json",
+      "path": "depthdriver/smoke/runner.py",
+      "from": 78463,
+      "to": 82336,
+      "reason": "the timeout path grows the job poll: at the deadline the runner cancels the job it started and waits for the cancel to land before raising, the JobTimedOut error names a cancel that did not land on its face, and run_cases records the new timeout verdict beside the interrupted one",
+      "issue": "#1872"
+  },
+  {
+      "baseline": "design/file-cap-baseline.json",
+      "path": "depthdriver/smoke/coverage.py",
+      "from": 39343,
+      "to": 39688,
+      "reason": "the timeout verdict becomes a coverage state: it joins the states list, the awaiting-a-run group and its part words, the model-slot precedence and the no-prompt exemption, so a timed-out case reads owed again on every surface",
+      "issue": "#1872"
+  },
+  {
+      "baseline": "design/file-cap-baseline.json",
+      "path": "depthdriver/smoke/cli.py",
+      "from": 18252,
+      "to": 18278,
+      "reason": "the default owed selection grows by the timeout state, and the comment above it names why a case that proved nothing is owed again",
+      "issue": "#1872"
+  },
+  {
+      "baseline": "design/file-cap-baseline.json",
+      "path": "depthdriver/smoke/verdicts.py",
+      "from": 123781,
+      "to": 123864,
+      "reason": "the verdict vocabulary grows by one word \u2014 timeout, the runner's word for a job cancelled at its deadline \u2014 and the comment enumerating the runner's words grows with it",
+      "issue": "#1872"
+  },
+  {
+      "baseline": "design/docs-baseline.json",
+      "path": "docs/SMOKE.md",
+      "from": 51972,
+      "to": 52324,
+      "reason": "the smoke doc gains the timeout verdict in its verdict list and names the timed-out part in the awaiting-a-run accounting, the watch's owed list, the scheduler's ranks and the model badge list",
+      "issue": "#1872"
+  },
+  {
+      "baseline": "design/file-cap-baseline.json",
       "path": "depthdriver/comfy/client.py",
       "from": 28107,
       "to": 28750,
