@@ -37,7 +37,7 @@
   },
   {
     "path": "depthdriver/comfy/client.py",
-    "bytes": 26586
+    "bytes": 28107
   },
   {
     "path": "depthdriver/comfy/workflows.py",
@@ -185,11 +185,11 @@
   },
   {
     "path": "depthdriver/imaging/facereg.py",
-    "bytes": 26498
+    "bytes": 29463
   },
   {
     "path": "depthdriver/imaging/figurekey.py",
-    "bytes": 54298
+    "bytes": 54789
   },
   {
     "path": "depthdriver/imaging/filters.py",
@@ -217,7 +217,7 @@
   },
   {
     "path": "depthdriver/imaging/keyreg.py",
-    "bytes": 65862
+    "bytes": 66489
   },
   {
     "path": "depthdriver/imaging/look.py",
@@ -345,7 +345,7 @@
   },
   {
     "path": "depthdriver/smoke/judgeid.py",
-    "bytes": 33315
+    "bytes": 33800
   },
   {
     "path": "depthdriver/smoke/ledger.py",
@@ -370,7 +370,7 @@
   },
   {
     "path": "depthdriver/smoke/runner.py",
-    "bytes": 67782
+    "bytes": 77611
   },
   {
     "path": "depthdriver/smoke/verdicts.py",
@@ -382,7 +382,7 @@
   },
   {
     "path": "depthdriver/smoke/why.py",
-    "bytes": 13027
+    "bytes": 14460
   },
   {
     "path": "depthdriver/studio/api.py",
@@ -471,6 +471,10 @@
   {
     "path": "tools/build_showcase.py",
     "bytes": 24272
+  },
+  {
+    "path": "tools/build_triage_page.py",
+    "bytes": 15578
   },
   {
     "path": "tools/check_pr.py",

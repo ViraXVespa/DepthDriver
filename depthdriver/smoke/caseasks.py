@@ -49,7 +49,13 @@ _KIND_ASK = {"still": (STILL_PROMPT, STILL_NEGATIVE),
 # both frames workflows condition on the guide, but one redraws it as a
 # single drawing and the other draws a strip of frames from it. The
 # repaint edits describe their target instead of instructing (above).
+# guide-redraw-img2img carries guide-redraw's ask outright: the two
+# cases prove the same redraw (the img2img one starts from the guide
+# itself), and a frames workflow with no entry here derives prompt=None
+# — the run plan then fills the scratch game's default item recipe, a
+# placeholder that describes a different picture entirely (issue #1765).
 _WORKFLOW_ASK = {"guide-redraw": GUIDE_REDRAW_PROMPT,
+                 "guide-redraw-img2img": GUIDE_REDRAW_PROMPT,
                  "ace-step-1.5-turbo": MUSIC_PROMPT,
                  "frames-2d": FRAMES_STRIP_PROMPT,
                  "krea2-turbo-edit": KREA_REF_PROMPT,
