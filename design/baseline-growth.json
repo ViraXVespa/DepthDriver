@@ -536,6 +536,14 @@
     "issue": "#1218"
   },
   {
+    "baseline": "design/docs-baseline.json",
+    "path": "design/issue-organization.md",
+    "from": null,
+    "to": 13622,
+    "reason": "the deferral-record rule \u2014 out of the #305 deferral's expiry going unwatched \u2014 takes the organization doc over the spec tier; it enters the docs baseline at its grown size",
+    "issue": "#305"
+  },
+  {
     "baseline": "design/file-cap-baseline.json",
     "path": "depthdriver/smoke/verdicts.py",
     "from": 123781,
