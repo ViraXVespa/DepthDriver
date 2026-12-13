@@ -300,7 +300,7 @@
     "path": "depthdriver/smoke/judgeid.py",
     "from": 33315,
     "to": 33800,
-    "reason": "_stable learns to render a set from its elements' stable texts, sorted — a set's repr is hash-ordered per process, and the driver closure (issue #1754) was the first to record one",
+    "reason": "_stable learns to render a set from its elements' stable texts, sorted \u2014 a set's repr is hash-ordered per process, and the driver closure (issue #1754) was the first to record one",
     "issue": "#1754"
   },
   {
@@ -550,5 +550,21 @@
     "to": 48056,
     "reason": "the material-words helper's docstring now records why only a tiles row's name speaks (issue #1766: a piece id is not a material)",
     "issue": "#1766"
+  },
+  {
+    "baseline": "design/docs-baseline.json",
+    "path": "design/issue-organization.md",
+    "from": null,
+    "to": 13622,
+    "reason": "the deferral-record rule \u2014 out of the #305 deferral's expiry going unwatched \u2014 takes the organization doc over the spec tier; it enters the docs baseline at its grown size",
+    "issue": "#305"
+  },
+  {
+    "baseline": "design/file-cap-baseline.json",
+    "path": "depthdriver/smoke/review.py",
+    "from": 83456,
+    "to": 84834,
+    "reason": "the review template prose edit (un-overlapped questions, each defect named once) and the contract version 4 note lengthen the module",
+    "issue": "#1886"
   }
 ]
