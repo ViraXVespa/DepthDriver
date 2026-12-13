@@ -199,6 +199,18 @@ GUARD_INPUTS: dict[str, tuple[str, ...]] = {
     # no PR can stale it; verify_entry stays a laptop-side check.)
     "meshset": ("tools/meshset/manifest.yaml", "tools/meshset/setlib.py",
                 "tools/meshset_check.py", "depthdriver/mesh/corroborate.py"),
+    # The front-door claims guard (tools/front_door_check.py, issue
+    # #1207): the claims registry and the surfaces it judges (README.md,
+    # the feature tour; the showcase renders the tour). The smoke
+    # figures in the copy derive from the case derivation, so the
+    # derivation's own inputs are inputs too — the smoke package (the
+    # declarations) and the workflow files and catalog a case is
+    # derived from: a change that moves the case count can stale the
+    # numbers the front door states.
+    "front_door": ("README.md", "docs/FEATURES.md", "showcase/",
+                   "design/front-door-claims.yaml",
+                   "tools/front_door_check.py",
+                   "depthdriver/smoke/", "workflows/"),
     # The verb-registration guard (tools/verb_registration.py, issue
     # #922): the three registrations it diffs (the data CLI tree, the
     # MCP _data_tools list, the studio /data routes), the parser that

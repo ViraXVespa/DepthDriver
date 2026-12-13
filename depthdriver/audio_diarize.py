@@ -49,7 +49,9 @@ does not clear the consistent band stays **unattributed**, in
 those words; a turn two cast members read too closely to separate
 is **ambiguous**, with its candidates named; a turn with too
 little speech to measure is **unmeasured**, with the remedy
-named. Nothing is ever attributed outside the named cast — there
+named; a turn the embedder fails on is **failed**, with the
+error named — one turn's failure never voids the record's
+other turns. Nothing is ever attributed outside the named cast — there
 is no open-set identification here, by construction.
 """
 from __future__ import annotations
@@ -567,7 +569,9 @@ def attribute_turns(game, audio_id: str, cast: list[str], *, embedder=None,
     profile, is named in the result as excluded and grounds none.
     Every turn lands a claim row — attributed (subject, basis,
     confidence), ambiguous (candidates named), unattributed (in
-    those words), or unmeasured (too little speech, remedy named).
+    those words), unmeasured (too little speech, remedy named),
+    or failed (the embedder failed on that turn; the error is
+    named and the failure is that turn's alone).
     With no embedding provider, the block states its problem and no
     claim is written."""
     from depthdriver.core.store import Layout, Store
@@ -626,7 +630,16 @@ def attribute_turns(game, audio_id: str, cast: list[str], *, embedder=None,
         if speech < voice_embed.MIN_SPEECH_SEC:
             embedded[i] = {"citation": cite, "speech_sec": speech, "row": None}
             continue
-        row = voice_embed.embed_span(game, cite, embedder=provider)
+        try:
+            row = voice_embed.embed_span(game, cite, embedder=provider)
+        except voice_embed.EmbeddingError as exc:
+            # One turn's embed failure is that turn's alone: it lands as
+            # a failed claim below, named, and the record's other turns
+            # still attribute — the batch layer above treats the same
+            # error as a per-item failure, never a voided run.
+            embedded[i] = {"citation": cite, "speech_sec": speech, "row": None,
+                           "error": str(exc)}
+            continue
         identity = row["embedder"]
         embedded[i] = {"citation": cite, "speech_sec": speech, "row": row}
     scorable = []
@@ -647,6 +660,14 @@ def attribute_turns(game, audio_id: str, cast: list[str], *, embedder=None,
                 "speaker": turn["speaker"], "citation": info["citation"],
                 "subject": None, "candidates": [], "confidence": None,
                 "band": "unmeasured"}
+        if info.get("error") is not None:
+            claims.append({**base, "status": "failed",
+                           "basis": f"the embedder failed on this turn: "
+                                    f"{info['error']} — the turn carries no "
+                                    f"attribution, and the failure is this "
+                                    f"turn's alone; remedy: embed the turn "
+                                    f"again once the embedder answers"})
+            continue
         if info["row"] is None:
             claims.append({**base, "status": "unmeasured",
                            "basis": f"the turn holds {info['speech_sec']:g}s of speech — "
