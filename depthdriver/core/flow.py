@@ -8,7 +8,7 @@ that changed again is kept Done and flagged "might need a look".
 from __future__ import annotations
 
 from depthdriver.config.load import Game
-from depthdriver.core import catalog, chain
+from depthdriver.core import bodyroute, catalog, chain
 
 EMPTY = (None, "", [], {})
 STEP_WORDS = {"start": "Start", "export": "Send to the game"}
@@ -158,7 +158,8 @@ def _has_facet_text(facets: dict | None) -> bool:
     return False
 
 
-def _blocker(row: dict, mine: list[dict], data: dict, facets: dict | None = None) -> tuple[str | None, list[str]]:
+def _blocker(row: dict, mine: list[dict], data: dict, facets: dict | None = None,
+             doc: dict | None = None) -> tuple[str | None, list[str]]:
     if row["kind"] in ("start", "export"):
         return None, []
     live = [s for s in mine if s.get("state") != "hidden"]
@@ -174,8 +175,21 @@ def _blocker(row: dict, mine: list[dict], data: dict, facets: dict | None = None
     approved = [s for s in live if s.get("state") == "approved"]
     if "pictures" in row["needs"] and not any(s.get("kind") == "still" for s in approved):
         return "no_approved", []
-    if "mesh" in row["needs"] and not any(s.get("kind") == "mesh" for s in approved):
-        return "no_mesh", []
+    if "mesh" in row["needs"]:
+        # A step that declares the route option can be on the sprite route
+        # instead (issue #1218): then the mesh need is met by the subject's
+        # 2D material — approved pictures plus a current sprite measures
+        # read — and no mesh is asked for. A step with no route field, and
+        # a subject that names no route, is on the mesh route as always.
+        if bodyroute.route_field(row) and bodyroute.route_of(data) == "sprite":
+            if not any(s.get("kind") == "still" for s in approved):
+                return "no_approved", []
+            if bodyroute.current_read(doc or {}, row["id"], data) is None:
+                if bodyroute.stored_read(doc or {}, row["id"]) is not None:
+                    return "stale_measures_read", []
+                return "no_measures_read", []
+        elif not any(s.get("kind") == "mesh" for s in approved):
+            return "no_mesh", []
     if "clips" in row["needs"]:
         have = {s.get("clip") for s in approved if s.get("kind") == "clip"}
         lack = [c for c in wanted_clips(row, data) if c not in have]
@@ -238,8 +252,9 @@ def states(game: Game, doc: dict, stills: list[dict], busy: dict[str, str] | Non
             status = "not_started"
         grp = row["group"]
         gate = group_gate.setdefault(grp, blocked_by) if grp else blocked_by
-        blocker, lack = (None, []) if (done_at or row.get("bypassed")) else _blocker(row, mine, data or {}, doc.get("facets"))
+        blocker, lack = (None, []) if (done_at or row.get("bypassed")) else _blocker(row, mine, data or {}, doc.get("facets"), doc)
         out.append({**row, "status": status, "done_at": done_at or None, "available": gate is None and not row.get("bypassed"),
+                    "route": bodyroute.route_of(data) if bodyroute.route_field(row) else None,
                     "blocked_by": gate, "blocked_by_label": labels.get(gate) if gate else None,
                     "pictures": len(live), "pending": len(pending), "approved": len(approved),
                     "media_word": "sounds" if live and all(s.get("kind") == "sound" for s in live) else "pictures",

@@ -4,11 +4,13 @@ the mcp_doc guard (tools/mcp_doc.py).
 
 The guard holds design/mcp-server.md against the registry; this module is
 where the registry side of that comparison is composed, exactly as
-`depthdriver.mcp.server.Server` composes it: the hand-registered tool
-groups in order, then one `img_*` tool per `dd img` tool. It also reads
-the server's own write classification — the `_need_write` gate, the
-`IMG_LOOK_ONLY` set, the names `_img_writes` branches on — that the prose
-check (tools/mcp_prose.py) holds the doc's read-only section against.
+`depthdriver.mcp.server.Server` composes it: since the surface
+consolidated (issue #563), the served tools are the root tools, one per
+family, composed by the server's own `_root_tools`; the operations under
+them compose from the same family lists. It also reads the server's own
+write classification — the `_need_write` gate, the `IMG_LOOK_ONLY` set,
+the names `_img_writes` branches on — that the prose check
+(tools/mcp_prose.py) holds the doc's read-only section against.
 
 Split out of tools/mcp_doc.py for the file cap (issue #1624); the guard's
 public surface still lives on tools/mcp_doc.py, which re-exports these
@@ -38,16 +40,29 @@ def hand_tools() -> list:
 def registry_tools() -> list[tuple[str, str]]:
     """(name, description) for every tool `dd mcp` serves, in tools/list order.
 
-    Composed exactly as depthdriver.mcp.server.Server composes its registry:
-    the hand-registered groups in order, then one `img_*` tool per `dd img`
-    tool. tests/unit/test_mcp_doc.py holds this list against a live server's
+    Composed exactly as depthdriver.mcp.server.Server composes its served
+    surface: the root tools, one per family (issue #563).
+    tests/unit/test_mcp_doc.py holds this list against a live server's
     tools/list, so the composition itself cannot drift from the server.
     """
-    from depthdriver.imaging.cli import TOOLS as IMG_TOOLS
+    from depthdriver.mcp import server as mcp_server
 
-    rows = [(t.name, t.description) for t in hand_tools()]
-    rows += [(f"img_{name}", help_text) for _group, name, help_text, _setup, _run in IMG_TOOLS]
-    return rows
+    return [(t.name, t.description) for t in mcp_server._root_tools()]
+
+
+def registry_ops() -> list[tuple[str, str, str]]:
+    """(root, op name, description) for every operation under the roots.
+
+    The operations are the doc's group sections' subject matter since the
+    consolidation (issue #563): the prose check holds every hand-registered
+    operation described, under its own name, exactly as it held the tools
+    when the tools were the operations.
+    """
+    from depthdriver.mcp import server as mcp_server
+
+    return [(family, tool.name, tool.description)
+            for family, _purpose, ops in mcp_server._family_ops()
+            for tool in ops.values()]
 
 
 def registry_writers() -> set[str]:

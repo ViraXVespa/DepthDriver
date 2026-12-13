@@ -1,7 +1,7 @@
 """Split out of smoke/cases.py (issue #961): the workflow-case builder — one case derived per saved workflow, its run shaped by workflowcase_run and workflowcase_solo."""
 from __future__ import annotations
 
-from depthdriver.smoke import fixtures, judgeid
+from depthdriver.smoke import driverid, fixtures, judgeid
 from depthdriver.smoke.caseasks import (_KIND_ASK, _KIND_JUDGE,
                                         _WORKFLOW_ASK, _WORKFLOW_JUDGE,
                                         _WORKFLOW_SECONDS)
@@ -91,6 +91,17 @@ def _workflow_case(w: dict, decl: dict, material: _FixtureMaterial | None = None
     if run["mesh"]:
         fed.append(run["mesh"])
     judge = _WORKFLOW_JUDGE.get(w["id"], _KIND_JUDGE.get(kind, "picture"))
+    # A guide-judged case is read against the guide fixture whether or
+    # not the run feeds it (zimage's control is the silhouette, but its
+    # judge compares the output with the guide — the same figure, drawn
+    # as a guide): the fixture the verdict consumes is part of what the
+    # case tests, so it rides in the fingerprint like a fed one, and a
+    # guide redraw stales the case (the #346 rule, extended to the
+    # judge's own material by issue #1767). Cases that feed the guide
+    # already carry it; the hashes are keyed by name, so naming it
+    # twice changes nothing for them.
+    if judge == "guide" and "guide" not in fed:
+        fed.append("guide")
     # The judge is part of what the case tests — a case judged by a
     # different judge is a different test of the same run — so it rides
     # in the fingerprint like the run and the fixtures do. Adding it
@@ -100,10 +111,17 @@ def _workflow_case(w: dict, decl: dict, material: _FixtureMaterial | None = None
     # #717): the code behind the verdict and, for reviewed cases, the
     # review's model and contract, so a judge fix stales the cases the
     # judge reads instead of leaving its old verdicts standing.
+    # And the driver the run travels (issue #1754): the code that
+    # turns the saved workflow into the graph ComfyUI receives —
+    # drivers.run, comfy.workflows, comfy.client — is part of what
+    # the case tests, so a run-path change stales the case the way a
+    # judge change does, instead of leaving its old passes standing
+    # as proved under code that no longer runs.
     payload = {"file": _file_hash(cases_mod.shared("workflows") / w["file"]) if w.get("file") else "missing",
                "row": row_part,
                "run": run, "decl": {k: v for k, v in decl.items() if k != "skip"},
-               "fixtures": _fixture_hashes(material, fed), "judge": judgeid.part(judge)}
+               "fixtures": _fixture_hashes(material, fed), "judge": judgeid.part(judge),
+               "driver": driverid.part(kind)}
     # The scenario the review judges against rides the same way
     # (issue #935): for a case the review reads, the words are part
     # of what the case tests, so rewording one stales the runs whose

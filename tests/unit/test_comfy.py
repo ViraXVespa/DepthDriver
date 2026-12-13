@@ -1,6 +1,7 @@
 """ComfyUI client (no server) and the saved-workflow fill: titles, picture slots, Qwen references, Hi3D passes."""
 import io
 import json
+import re
 import tempfile
 import unittest
 from pathlib import Path
@@ -75,6 +76,38 @@ class FakeResp(io.BytesIO):
         return False
 
 
+def _http_400(url: str, body: dict):
+    import urllib.error
+
+    return urllib.error.HTTPError(url, 400, "Bad Request", hdrs=None,
+                                  fp=io.BytesIO(json.dumps(body).encode()))
+
+
+def _value_not_in_list(input_name: str, value: str) -> dict:
+    return {"type": "value_not_in_list", "message": "Value not in list",
+            "details": f"{input_name}: '{value}' not in []",
+            "extra_info": {"input_name": input_name,
+                           "input_config": [[], {"tooltip": "The name of the file to load"}]}}
+
+
+# The rejection ComfyUI v0.48.0 answers for the sd3 workflow with no
+# models installed (issue #1748): HTTP 400, four missing files over two
+# nodes. Recorded in that shape, not the 200-with-node_errors shape the
+# old mock invented.
+SD3_REJECTION = {
+    "error": {"type": "prompt_outputs_failed_validation",
+              "message": "Prompt outputs failed validation", "details": "", "extra_info": {}},
+    "node_errors": {
+        "1": {"errors": [_value_not_in_list("ckpt_name", "sd3.5_medium.safetensors")],
+              "class_type": "CheckpointLoaderSimple", "dependent_outputs": ["7"]},
+        "2": {"errors": [_value_not_in_list("clip_name1", "clip_l.safetensors"),
+                         _value_not_in_list("clip_name2", "clip_g.safetensors"),
+                         _value_not_in_list("clip_name3", "t5xxl_fp8_e4m3fn.safetensors")],
+              "class_type": "TripleCLIPLoader", "dependent_outputs": ["7"]},
+    },
+}
+
+
 class ClientNoServer(unittest.TestCase):
     def test_queue_rejected_and_ok(self):
         calls = []
@@ -88,8 +121,8 @@ class ClientNoServer(unittest.TestCase):
                 return FakeResp(b'{"models": []}')
             if url.endswith("/prompt"):
                 body = json.loads(req.data)
-                if "bad" in json.dumps(body):
-                    return FakeResp(b'{"error": "x", "node_errors": {"1": "bad"}}')
+                if "sd3.5_medium" in json.dumps(body):
+                    raise _http_400(url, SD3_REJECTION)
                 return FakeResp(b'{"prompt_id": "p1"}')
             if "/history/p1" in url:
                 return FakeResp(json.dumps({"p1": {"status": {"completed": True},
@@ -103,8 +136,40 @@ class ClientNoServer(unittest.TestCase):
             dest = c.run(graph, Path(tmp) / "out.png", timeout=5)
             self.assertEqual(dest.read_bytes(), b"PNG")
             self.assertEqual(c.notes.read()[0], QWEN)
-            with self.assertRaises(C.ComfyError):
-                c.queue({"1": {"class_type": "UNETLoader", "inputs": {"unet_name": "bad.safetensors"}}})
+            sd3 = {"1": {"class_type": "CheckpointLoaderSimple",
+                         "inputs": {"ckpt_name": "sd3.5_medium.safetensors"}}}
+            with self.assertRaises(C.ComfyError) as caught:
+                c.queue(sd3)
+            message = str(caught.exception)
+            # Every missing file is named, with its folder — not the first
+            # file only, in raw JSON cut at 400 characters.
+            for name, folder in (("sd3.5_medium.safetensors", "checkpoints"),
+                                 ("clip_l.safetensors", "text_encoders"),
+                                 ("clip_g.safetensors", "text_encoders"),
+                                 ("t5xxl_fp8_e4m3fn.safetensors", "text_encoders")):
+                self.assertIn(f"Missing model file: {name} (ComfyUI folder: {folder})", message)
+            self.assertNotIn('"node_errors"', message)
+            self.assertEqual(len(message.splitlines()), 5)  # the header and all four files
+
+    def test_a_missing_node_class_is_named_as_a_pack_problem(self):
+        body = {"error": {"type": "prompt_outputs_failed_validation",
+                          "message": "Prompt outputs failed validation", "details": "", "extra_info": {}},
+                "node_errors": {"5": {"errors": [{
+                    "type": "missing_node_type",
+                    "message": "Node 'IPAdapterAdvanced' not found. The custom node may not be installed.",
+                    "details": "IPAdapterAdvanced", "extra_info": {}}],
+                    "class_type": "IPAdapterAdvanced", "dependent_outputs": ["7"]}}}
+
+        def opener(req, timeout=0):
+            url = req if isinstance(req, str) else req.full_url
+            if url.endswith("/prompt"):
+                raise _http_400(url, body)
+            raise AssertionError(url)
+        c = C.Client("http://stub", opener=opener)
+        with self.assertRaises(C.ComfyError) as caught:
+            c.queue({"5": {"class_type": "IPAdapterAdvanced", "inputs": {}}})
+        self.assertIn("Node IPAdapterAdvanced is not installed (custom node pack)",
+                      str(caught.exception))
 
     def test_not_answering_is_plain_words(self):
         import urllib.error
@@ -113,9 +178,58 @@ class ClientNoServer(unittest.TestCase):
             raise urllib.error.URLError("refused")
         c = C.Client("http://stub", opener=opener)
         self.assertEqual(c.loaded(), "")
-        c.interrupt()  # a stopped server is a no-op
+        c.interrupt("p1")  # a stopped server is a no-op
         with self.assertRaisesRegex(C.ComfyError, "not answering"):
             c.queue({})
+
+
+class ClientServerRecord(unittest.TestCase):
+    """Issue #1754: the client states the server build a run ran
+    against — the ComfyUI version from /system_stats and the node
+    packs from /object_info — and states nothing when the server
+    does not answer: a record carries what the server said, never
+    a version it was not told."""
+
+    def test_server_version_reads_the_system_block(self):
+        def opener(req, timeout=0):
+            url = req if isinstance(req, str) else req.full_url
+            if url.endswith("/system_stats"):
+                return FakeResp(json.dumps(
+                    {"system": {"comfyui_version": "0.48.0"},
+                     "devices": [{"vram_total": 16 << 30, "vram_free": 15 << 30}]}).encode())
+            raise AssertionError(url)
+        c = C.Client("http://stub", opener=opener)
+        self.assertEqual(c.server_version(), "0.48.0")
+
+    def test_server_version_unstated_is_none(self):
+        def opener(req, timeout=0):
+            return FakeResp(json.dumps({"devices": []}).encode())
+        c = C.Client("http://stub", opener=opener)
+        self.assertIsNone(c.server_version())
+
+    def test_node_packs_names_the_modules_behind_the_classes(self):
+        def opener(req, timeout=0):
+            url = req if isinstance(req, str) else req.full_url
+            if url.endswith("/object_info"):
+                return FakeResp(json.dumps({
+                    "KSampler": {"python_module": "nodes"},
+                    "IPAdapter": {"python_module": "custom_nodes.ComfyUI_IPAdapter_plus"},
+                    "IPAdapterLoad": {"python_module": "custom_nodes.ComfyUI_IPAdapter_plus"},
+                    "Trim": {"python_module": "comfy_extras.nodes_trim"}}).encode())
+            raise AssertionError(url)
+        c = C.Client("http://stub", opener=opener)
+        self.assertEqual(c.node_packs(), ["comfy_extras.nodes_trim",
+                                          "custom_nodes.ComfyUI_IPAdapter_plus",
+                                          "nodes"])
+
+    def test_a_silent_server_states_nothing(self):
+        import urllib.error
+
+        def opener(req, timeout=0):
+            raise urllib.error.URLError("refused")
+        c = C.Client("http://stub", opener=opener)
+        self.assertIsNone(c.server_version())
+        self.assertIsNone(c.node_packs())
 
 
 class ClientStopOllama(unittest.TestCase):
@@ -183,11 +297,84 @@ class ClientStopOllama(unittest.TestCase):
                 c.upload(src)
 
 
+class UploadNames(TempDirCase):
+    """Uploads are named by content, not by file name (issue #1874): the
+    stub answers the way ComfyUI does — it records the multipart body and
+    names the file what it was sent as — so two files sharing a base name
+    must come back with two different server-side names."""
+
+    def _client(self, sent: list):
+        def opener(req, timeout=0):
+            body = req.data
+            filename = re.search(rb'filename="([^"]+)"', body).group(1).decode()
+            folder = re.search(rb'name="subfolder"\r\n\r\n([^\r]+)', body)
+            sent.append({"filename": filename,
+                         "subfolder": folder.group(1).decode() if folder else "",
+                         "overwrite": b'name="overwrite"\r\n\r\ntrue' in body,
+                         "body": body})
+            return FakeResp(json.dumps({"name": filename,
+                                        "subfolder": sent[-1]["subfolder"],
+                                        "type": "input"}).encode())
+        return C.Client("http://stub", opener=opener)
+
+    def _write(self, rel: str, raw: bytes) -> Path:
+        path = Path(self.td.name) / rel
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_bytes(raw)
+        return path
+
+    def test_two_files_with_one_name_get_two_upload_names(self):
+        sent: list = []
+        c = self._client(sent)
+        hero = self._write("hero/front.png", b"hero picture bytes")
+        slime = self._write("slime/front.png", b"slime picture bytes")
+        names = {hero: c.upload(hero), slime: c.upload(slime)}
+        # The issue's repro shape: before the fix both names were 'front.png'.
+        self.assertNotEqual(names[hero], names[slime])
+        for name in names.values():
+            self.assertRegex(name, r"^dd/[0-9a-f]{16}\.png$")
+        # Each send carried its own file's bytes under its own minted name:
+        # the second upload cannot silently replace the first's input.
+        self.assertEqual([s["filename"] for s in sent],
+                         [names[p].split("/", 1)[1] for p in (hero, slime)])
+        self.assertIn(b"hero picture bytes", sent[0]["body"])
+        self.assertIn(b"slime picture bytes", sent[1]["body"])
+        self.assertTrue(all(s["subfolder"] == "dd" and s["overwrite"] for s in sent))
+
+    def test_the_minted_name_is_the_contents_hash(self):
+        import hashlib
+        c = self._client([])
+        src = self._write("turns/turn-1.png", b"some turn")
+        want = "dd/" + hashlib.sha256(b"some turn").hexdigest()[:16] + ".png"
+        self.assertEqual(c.upload(src), want)
+
+    def test_identical_bytes_mint_the_same_name(self):
+        c = self._client([])
+        one = self._write("a/front.png", b"same bytes")
+        two = self._write("b/front.png", b"same bytes")
+        self.assertEqual(c.upload(one), c.upload(two))
+
+
 class WaitCancel(unittest.TestCase):
-    def _client(self, calls: list, completed: bool = False):
+    """The cancel path against a fake that answers the way ComfyUI does:
+    the queue names the running and pending prompts, and a stop is a
+    POST whose body says which prompt it means (issue #1746)."""
+
+    @staticmethod
+    def _row(prompt_id: str) -> list:
+        return [0, prompt_id, {}, {}, []]
+
+    def _client(self, calls: list, *, running=(), pending=(), completed: bool = False):
         def opener(req, timeout=0):
             url = req if isinstance(req, str) else req.full_url
-            calls.append(url)
+            payload = json.loads(req.data) if getattr(req, "data", None) else None
+            calls.append((url, payload))
+            if url.endswith("/queue"):
+                if payload is None:  # the read: who is running, who is waiting
+                    body = {"queue_running": [self._row(p) for p in running],
+                            "queue_pending": [self._row(p) for p in pending]}
+                    return FakeResp(json.dumps(body).encode())
+                return FakeResp(b"{}")  # the delete
             if "/history/p1" in url:
                 body = {"p1": {"status": {"completed": True}, "outputs": {}}} if completed else {}
                 return FakeResp(json.dumps(body).encode())
@@ -196,16 +383,31 @@ class WaitCancel(unittest.TestCase):
             raise AssertionError(url)
         return C.Client("http://stub", opener=opener)
 
-    def test_cancel_interrupts_and_raises_cancelled(self):
+    @staticmethod
+    def _posts(calls: list, suffix: str) -> list:
+        return [payload for url, payload in calls if url.endswith(suffix) and payload is not None]
+
+    def test_cancel_deletes_a_pending_prompt_and_leaves_the_running_one_alone(self):
         calls: list = []
-        c = self._client(calls)
+        c = self._client(calls, running=["foreign"], pending=["p1"])
         with self.assertRaises(C.ComfyCancelled):
             c.wait("p1", timeout=5, poll=0.01, cancelled=lambda: True)
-        self.assertTrue(any(u.endswith("/interrupt") for u in calls), calls)
+        self.assertEqual(self._posts(calls, "/queue"), [{"delete": ["p1"]}])
+        self.assertEqual(self._posts(calls, "/interrupt"), [])
+        self.assertEqual(self._posts(calls, "/free"), [])
+
+    def test_cancel_interrupts_a_running_prompt_by_id_and_frees_the_card(self):
+        calls: list = []
+        c = self._client(calls, running=["p1"])
+        with self.assertRaises(C.ComfyCancelled):
+            c.wait("p1", timeout=5, poll=0.01, cancelled=lambda: True)
+        self.assertEqual(self._posts(calls, "/interrupt"), [{"prompt_id": "p1"}])
+        self.assertEqual(len(self._posts(calls, "/free")), 1)
+        self.assertEqual(self._posts(calls, "/queue"), [])
 
     def test_cancel_landing_as_the_run_completes_still_wins(self):
         calls: list = []
-        c = self._client(calls, completed=True)
+        c = self._client(calls, running=["p1"], completed=True)
         seen = {"n": 0}
 
         def cancelled():
@@ -214,14 +416,137 @@ class WaitCancel(unittest.TestCase):
 
         with self.assertRaises(C.ComfyCancelled):
             c.wait("p1", timeout=5, poll=0.01, cancelled=cancelled)
-        self.assertTrue(any(u.endswith("/interrupt") for u in calls), calls)
+        self.assertEqual(self._posts(calls, "/interrupt"), [{"prompt_id": "p1"}])
 
     def test_no_cancel_returns_the_finished_run(self):
         calls: list = []
-        c = self._client(calls, completed=True)
+        c = self._client(calls, running=["p1"], completed=True)
         item = c.wait("p1", timeout=5, poll=0.01, cancelled=lambda: False)
         self.assertTrue(item["status"]["completed"])
-        self.assertFalse(any(u.endswith("/interrupt") for u in calls), calls)
+        self.assertEqual(self._posts(calls, "/interrupt"), [])
+        self.assertEqual(self._posts(calls, "/queue"), [])
+
+
+class NodePacks(unittest.TestCase):
+    """Issue #1747: the packs a workflow needs are declared in the
+    catalog with pinned sources, the check guard holds every saved
+    workflow to its declarations, and the doctor reads /object_info."""
+
+    def test_the_packs_are_declared_with_pinned_sources(self):
+        sdxl = catalog.workflow("sdxl")
+        pack = catalog.node_pack_for(sdxl, "IPAdapterAdvanced")
+        self.assertEqual(pack["pack"], "ComfyUI_IPAdapter_plus")
+        self.assertEqual(pack["rev"], "a0f451a5113cf9becb0847b92884cb10cbdec0ef")
+        self.assertEqual(catalog.declared_node_classes(sdxl),
+                         {"IPAdapterAdvanced", "IPAdapterModelLoader"})
+        for wid in ("sdxl-edit", "sdxl-turbo", "sd15", "sd15-edit"):
+            self.assertEqual(catalog.declared_node_classes(catalog.workflow(wid)),
+                             {"IPAdapterAdvanced", "IPAdapterModelLoader"}, wid)
+        hi3d = catalog.workflow("hi3d-int8")
+        self.assertEqual(catalog.declared_node_classes(hi3d),
+                         {"Hi3DCheckpointLoader", "Hi3DConditioning", "Hi3DRefineStage",
+                          "Hi3DSampler", "VAEDecodeHi3D"})
+        d3d = catalog.node_pack_for(catalog.workflow("direct3d-v3-1536"), "Direct3DV3Refine")
+        self.assertEqual(d3d["platform"], "windows")
+        tile = catalog.node_pack_for(catalog.workflow("tile-seamless"), "DDSeamlessTileModel")
+        self.assertEqual(tile["path"], "comfy_nodes/dd_seamless_tile")
+
+    def test_the_catalog_still_validates(self):
+        from depthdriver.core.check import catalog_problems
+
+        self.assertEqual(catalog_problems(), [])
+
+    def test_the_check_guard_passes_the_shipped_catalog(self):
+        from depthdriver.core.check import workflow_node_problems
+
+        self.assertEqual(workflow_node_problems(), [])
+
+    def test_the_check_guard_names_an_undeclared_class(self):
+        from unittest import mock
+
+        from depthdriver.core.check import workflow_node_problems
+
+        row = {"id": "sd15", "file": "still/sd15.json", "nodes": []}
+        with mock.patch.object(catalog, "workflows", lambda: [row]):
+            problems = workflow_node_problems()
+        self.assertTrue(any("IPAdapterAdvanced" in p for p in problems), problems)
+        self.assertTrue(any("IPAdapterModelLoader" in p for p in problems), problems)
+
+    def test_the_doctor_names_the_pack_for_a_missing_class(self):
+        import contextlib
+        from unittest import mock
+
+        from depthdriver.cli import main as cli_main
+
+        info = {cls: {} for cls in catalog.core_object_info()}  # core only: the pack classes are absent
+        fake = unittest.mock.Mock()
+        fake.object_info.return_value = info
+        out = io.StringIO()
+        cli_main._FIX[0] = 0
+        try:
+            with mock.patch.object(C.Client, "from_host", classmethod(lambda cls, host, wip=None: fake)), \
+                    mock.patch.object(cli_main.profiles, "pick", lambda kind, models, prof: ("sdxl", "test")), \
+                    contextlib.redirect_stdout(out):
+                cli_main._doctor_nodes({}, None, {"id": "test"})
+        finally:
+            cli_main._FIX[0] = 0
+        text = out.getvalue()
+        self.assertIn("IPAdapterAdvanced", text)
+        self.assertIn("ComfyUI_IPAdapter_plus", text)
+        self.assertIn("a0f451a5113cf9becb0847b92884cb10cbdec0ef", text)
+
+
+class GraphGuard(TempDirCase):
+    """Issue #1757: every workflow case's planned graph — the exact
+    graph drivers.run.plan() builds and the runner would queue — is
+    checked against the trimmed core-node snapshot, so a fill or splice
+    regression that ComfyUI would refuse fails here instead of on the
+    GPU machine. Custom pack classes come from the catalog's nodes:
+    declarations (issue #1747)."""
+
+    def test_every_workflow_cases_planned_graph_passes(self):
+        from depthdriver.drivers import run as run_driver
+        from depthdriver.smoke import cases as cases_mod
+        from depthdriver.smoke import fixtures as smoke_fixtures
+        from depthdriver.smoke import runner as runner_mod
+
+        base = Path(self.td.name)
+        game = runner_mod.scratch_game(base / "scratch")
+        fixture_paths = smoke_fixtures.build(base / "fx")
+        checked = 0
+        for case in cases_mod.derive_cases():
+            if case.kind != "workflow":
+                continue
+            spec = case.run
+            plan = run_driver.plan(
+                game, spec["driver_kind"], workflow=spec["workflow"],
+                type_id="item", step="art", seed=cases_mod.SEED,
+                images=[fixture_paths[n] for n in spec["pictures"]] or None,
+                mask=fixture_paths[spec["mask"]] if spec["mask"] else None,
+                mesh=fixture_paths[spec["mesh"]] if spec["mesh"] else None,
+                seconds=spec["seconds"], size=spec["size"], prompt=spec["prompt"],
+                negative=spec.get("negative"), solo=bool(spec.get("solo")))
+            problems = W.graph_problems(W.strip_meta(plan.api))
+            self.assertEqual(problems, [], f"{case.id}: " + "; ".join(problems))
+            checked += 1
+        self.assertGreater(checked, 30)
+
+    def test_the_guard_names_a_broken_graph(self):
+        # Planted cases: the guard must be seen failing on the defects it
+        # exists for — an unknown class, a missing required input, and a
+        # link of the wrong type.
+        unknown = {"1": {"class_type": "NoSuchNode", "inputs": {}}}
+        self.assertTrue(any("NoSuchNode" in p for p in W.graph_problems(unknown)))
+        missing = {"1": {"class_type": "KSampler", "inputs": {"model": ["2", 0]}},
+                   "2": {"class_type": "CheckpointLoaderSimple",
+                         "inputs": {"ckpt_name": "x.safetensors"}}}
+        problems = W.graph_problems(missing)
+        self.assertTrue(any("required input positive" in p for p in problems), problems)
+        wrong_type = {"1": {"class_type": "VAEDecode", "inputs": {"samples": ["2", 0]}},
+                      "2": {"class_type": "CheckpointLoaderSimple",
+                            "inputs": {"ckpt_name": "x.safetensors"}}}
+        problems = W.graph_problems(wrong_type)
+        self.assertTrue(any("takes LATENT" in p for p in problems), problems)
 
 
 class Splice(unittest.TestCase):

@@ -51,8 +51,9 @@ _TERRITORY_PURPOSE = {
     "action:generate@biome/art": (
         "This case proves the generate action runs the biome type's "
         "art recipe, which asks for one seamless texture and carries "
-        "no Look: the case pins the step's required tiles field to "
-        "the floor tile, the material the run makes. It is wrong when "
+        "no Look: the case pins the step's required tiles table to "
+        "one named material, cracked earth, the material the run "
+        "makes and the material its ask names. It is wrong when "
         "the run returns an object picture instead of the seamless "
         "texture."),
     "action:body@npc/body": (

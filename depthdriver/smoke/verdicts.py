@@ -25,11 +25,12 @@ from depthdriver.smoke.result_verdicts import (  # noqa: F401
 
 # Every word a smoke run can end with. The judges in this module produce
 # JUDGED; the runner adds the rest (a run stopped on purpose, a run that
-# never started because ComfyUI stayed busy, a case declared skipped in
+# never started because ComfyUI stayed busy, a run whose job passed its
+# timeout and was cancelled at the deadline, a case declared skipped in
 # smoke.yaml). The ledger schema takes its verdict list from VERDICTS, so a
 # word added here is the only edit a new verdict needs.
 JUDGED = ("pass", "fail", "unjudged")
-VERDICTS = JUDGED + ("interrupted", "blocked", "skipped")
+VERDICTS = JUDGED + ("interrupted", "blocked", "skipped", "timeout")
 
 # A colour-expected picture whose mean saturation sits under this floor is, for
 # smoke purposes, grayscale: fully desaturated output measures 0.000, and real
@@ -483,16 +484,53 @@ def judge_figure(path: Path, *, expect_size: tuple[int, int] | None = None) -> d
 
 
 MASK_NOT_PROVEN = [
-    "Whether the mask covers the part it was asked for — the check measures how much of the picture the mask claims, not where; the placement is judged by the cutout built on the mask, or by eye.",
-    "Whether the mask's edges are tight enough to cut a layer from — the smoke proves the rigging returns a sane mask, not a production-grade one.",
+    "Whether the mask's edges are tight enough to cut a layer from — the check proves the mask sits on the part it was asked for, on the suite's drawn figure, whose head region is known; it does not prove a production-grade edge.",
+    "Whether the finder segments a real picture's named part this exactly — the placement is proven against the fixture's drawn head, not against a part a person would have to mark by eye.",
 ]
+
+# The mask's placement bar (issue #1767): the segment case asks for one
+# named part — the head — whose region the fixture's own drawing fixes,
+# so the mask and the region must mostly coincide: most of the mask on
+# the part, and most of the part under the mask. The line is the
+# majority line, not a tuned fit: the whole-figure mask puts about an
+# eighth of itself inside the head region and the ground puts none of
+# itself there, so a half is the weakest line that still separates the
+# right mask from the wrong ones the case's purpose names, and the
+# weakest line that still means "mostly".
+MASK_HEAD_MIN_SHARE = 0.5
+
+
+def _head_region(shape: tuple[int, int]) -> np.ndarray:
+    """The silhouette fixture's head as a boolean mask at `shape`
+    (height, width): the ellipse the fixture's figure is drawn with
+    (fixtures.FIGURE_HEAD), drawn the fixture's own way and scaled to
+    the mask's canvas — a segment run returns its mask at the size it
+    was fed, and the head's place is a share of the canvas, not a pixel
+    address, so the region scales with it."""
+    from PIL import ImageDraw
+
+    from depthdriver.smoke import fixtures
+
+    height, width = shape
+    im = Image.new("L", (fixtures.SIZE, fixtures.SIZE), 0)
+    ImageDraw.Draw(im).ellipse(list(fixtures.FIGURE_HEAD), fill=255)
+    if (width, height) != (fixtures.SIZE, fixtures.SIZE):
+        im = im.resize((width, height), Image.NEAREST)
+    return np.asarray(im, dtype=np.uint8) > 127
 
 
 def judge_mask(path: Path, *, expect_size: tuple[int, int] | None = None) -> dict:
-    """The mask checks: exists, decodes, the size asked for, and claims a sane
-    share of the picture. An empty mask means the finder missed its part; a mask
-    claiming (nearly) the whole picture means it found nothing in particular —
-    the same failure wearing the opposite sign."""
+    """The mask checks: exists, decodes, the size asked for, claims a sane
+    share of the picture — and sits on the part the case named. An empty
+    mask means the finder missed its part; a mask claiming (nearly) the
+    whole picture means it found nothing in particular — the same failure
+    wearing the opposite sign. The sanity checks alone cannot tell the
+    right mask from a wrong one of a sane size: the segment case asks for
+    the figure's head, and the fixture that case feeds draws the figure
+    itself, so the head's region is known exactly — the mask must lie
+    mostly on it and cover most of it. Before this read existed, the
+    whole-figure mask and the ground itself passed a case whose purpose
+    names both as the wrong answers (issue #1767)."""
     if not Path(path).is_file():
         return _out("fail", {}, [f"no picture was saved at {Path(path).name}"], MASK_NOT_PROVEN)
     try:
@@ -511,6 +549,25 @@ def judge_mask(path: Path, *, expect_size: tuple[int, int] | None = None) -> dic
         problems.append("the mask is empty — the finder found none of the part it was asked for")
     elif coverage >= 0.98:
         problems.append(f"the mask claims {coverage:.0%} of the picture — it found nothing in particular")
+    if not problems:
+        claimed = grey > 127
+        head = _head_region(grey.shape)
+        inside = int((claimed & head).sum())
+        containment = inside / int(claimed.sum())
+        head_coverage = inside / int(head.sum())
+        measurements.update({
+            "head_iou": round(inside / int((claimed | head).sum()), 4),
+            "head_containment": round(containment, 4),
+            "head_coverage": round(head_coverage, 4)})
+        if head_coverage < MASK_HEAD_MIN_SHARE:
+            problems.append(
+                f"the mask covers {head_coverage:.0%} of the figure's head — the part "
+                "it was asked for sits mostly outside the mask, so the mask names "
+                "the ground or another part, not the head")
+        if containment < MASK_HEAD_MIN_SHARE:
+            problems.append(
+                f"only {containment:.0%} of the mask lies on the figure's head — "
+                "the mask claims much more than the part it was asked for")
     return _out("fail" if problems else "pass", measurements, problems, MASK_NOT_PROVEN)
 
 

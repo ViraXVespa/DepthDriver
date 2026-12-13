@@ -49,7 +49,13 @@ _KIND_ASK = {"still": (STILL_PROMPT, STILL_NEGATIVE),
 # both frames workflows condition on the guide, but one redraws it as a
 # single drawing and the other draws a strip of frames from it. The
 # repaint edits describe their target instead of instructing (above).
+# guide-redraw-img2img carries guide-redraw's ask outright: the two
+# cases prove the same redraw (the img2img one starts from the guide
+# itself), and a frames workflow with no entry here derives prompt=None
+# — the run plan then fills the scratch game's default item recipe, a
+# placeholder that describes a different picture entirely (issue #1765).
 _WORKFLOW_ASK = {"guide-redraw": GUIDE_REDRAW_PROMPT,
+                 "guide-redraw-img2img": GUIDE_REDRAW_PROMPT,
                  "ace-step-1.5-turbo": MUSIC_PROMPT,
                  "frames-2d": FRAMES_STRIP_PROMPT,
                  "krea2-turbo-edit": KREA_REF_PROMPT,
@@ -79,11 +85,21 @@ _WORKFLOW_SECONDS = {"ace-step-1.5-turbo": 30.0}
 # cases were judged as plain pictures, so the card returned untouched
 # passed and the claimed axis was judged by no layer). Krea's edit is a
 # reference generation, so the figure judge checks its output's figure
-# against the reference it was given.
+# against the reference it was given. The control and multi-reference
+# stills below make the same kind of claim about a picture they were
+# fed — zimage's composition control holds the generation to its
+# control picture, and the Klein/Krea stills promise a figure keeping
+# the guide's outline and pose — so the guide judge checks their
+# outputs against the guide, the same figure both controls draw;
+# judged as plain pictures, a generation that ignored its control
+# passed (issue #1767).
 _WORKFLOW_JUDGE = {"frames-2d": "anim",
                    **{wid: "card" for wid in REPAINT_EDITS},
                    **{wid: "card" for wid in CARD_SIZED_EDITS},
-                   "krea2-turbo-edit": "figure"}
+                   "krea2-turbo-edit": "figure",
+                   "zimage-turbo": "guide",
+                   "klein-base-4b": "guide",
+                   "krea2-turbo": "guide"}
 
 
 def _card_fixture(w: dict) -> str:

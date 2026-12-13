@@ -136,6 +136,53 @@ class InLoopGate(unittest.TestCase):
                       " ".join(res["problems"]))
 
 
+class OffCanvasDrawings(unittest.TestCase):
+    """Issue #1703: a drawing that comes back off the guide's
+    canvas is named and not measured — never resized onto the
+    canvas. The loop's founding rule is that a drawing is never
+    warped, squeezed or stretched to fit anything; the old
+    read-back resized on any size mismatch under a comment
+    claiming the shape was unchanged, measured the gates on the
+    distorted picture, and kept the distorted picture."""
+
+    def test_off_canvas_drawings_end_the_run_named_with_their_sizes(self):
+        sizes = {"pose 1": (320, 320), "pose 2": (320, 256)}
+
+        def off_canvas(guide, pose, seed):
+            return Image.new("RGB", sizes[pose["name"]], BG)
+
+        with self.assertRaises(ValueError) as caught:
+            keyset.generate_keyset(_poses(_figure(), _figure()),
+                                   master=_figure(), generate=off_canvas,
+                                   seed=3)
+        text = str(caught.exception)
+        self.assertIn("'pose 1'", text)
+        self.assertIn("'pose 2'", text)
+        self.assertIn("320×320", text)
+        self.assertIn("320×256", text)
+        self.assertIn("256×256", text)
+        self.assertIn("not resized to fit", text)
+        self.assertIn("no drawing exists to keep", text)
+
+    def test_an_off_canvas_attempt_is_redrawn_and_the_on_canvas_one_kept(self):
+        calls = []
+
+        def flaky(guide, pose, seed):
+            calls.append(seed)
+            return _figure(size=320) if len(calls) == 1 else guide.copy()
+
+        res = keyset.generate_keyset(_poses(_figure()), master=_figure(),
+                                     generate=flaky, seed=3)
+        self.assertTrue(res["ok"], res["message"])
+        pose = res["poses"][0]
+        self.assertEqual(len(pose["attempts"]), 2)
+        first = pose["attempts"][0]
+        self.assertIn("off the guide's", " ".join(first["problems"]))
+        self.assertIsNone(first["landmarks"])
+        self.assertEqual(pose["kept_seed"], calls[1])
+        self.assertEqual(res["keys"][0].size, (SIZE, SIZE))
+
+
 class MasterForms(unittest.TestCase):
     def test_a_landmark_table_master_is_consumed_as_given(self):
         # The #1105 interface: landmarks measured elsewhere, handed
@@ -214,6 +261,50 @@ class UnmeasuredLines(unittest.TestCase):
         self.assertEqual(len(pose["attempts"]), 2)
         self.assertEqual(pose["kept_seed"], calls[1])
         self.assertEqual(pose["unmeasured"], [])
+
+    def test_a_basis_crossing_is_named_unmeasured_not_deviating(self):
+        # Issue #1722: the basis doctrine (#1152) lived only in
+        # check_tables' residual gate; the loop's _deviations
+        # subtracted a plate drawing's shares from an alpha
+        # master's without ever looking at either row's basis —
+        # the #1147 phantom mechanism, structurally open in the
+        # loop. The master here is a landmark table read on the
+        # alpha basis; the drawings are opaque pictures, read on
+        # the plate basis, with routes that agree throughout.
+        mrow = keyreg.landmarks(_figure())
+        master = {k: mrow[k] for k in ("crown", "shoulder", "hip", "sole",
+                                       "shoulder_src", "hip_src")}
+        master["basis"] = "alpha"
+        res = keyset.generate_keyset(_poses(_figure()), master=master,
+                                     generate=_echo, seed=3)
+        self.assertFalse(res["ok"])
+        pose = res["poses"][0]
+        self.assertFalse(pose["ok"])
+        self.assertTrue(pose["unmeasured"], pose)
+        text = " ".join(pose["unmeasured"])
+        self.assertIn("the shoulder line is unmeasured", text)
+        self.assertIn("the hip line is unmeasured", text)
+        self.assertIn("an alpha silhouette", text)
+        self.assertIn("a plate silhouette", text)
+        self.assertIn("no deviation is computed", text)
+        # No deviation was minted across the crossing: the drawing
+        # is the conditioned guide itself, true to the master, so
+        # any 'does not sit' problem would be the phantom itself.
+        self.assertNotIn("does not sit on the master's",
+                         " ".join(pose["attempts"][0]["problems"]))
+
+    def test_one_basis_family_compares_as_before(self):
+        # The control: the same landmark-table master stating the
+        # basis the drawings actually stand on (plate) compares
+        # normally — a stated basis is not by itself a blocker.
+        mrow = keyreg.landmarks(_figure())
+        master = {k: mrow[k] for k in ("crown", "shoulder", "hip", "sole",
+                                       "shoulder_src", "hip_src")}
+        master["basis"] = "plate"
+        res = keyset.generate_keyset(_poses(_figure()), master=master,
+                                     generate=_echo, seed=3)
+        self.assertTrue(res["ok"], res["message"])
+        self.assertEqual(res["poses"][0]["unmeasured"], [])
 
 
 def _belted_column(height=MASTER_H, size=SIZE):

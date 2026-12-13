@@ -70,36 +70,6 @@ def gate_outcome(gate: str, class_: str, check: dict) -> dict:
                                         for p in check.get("problems") or []]}
 
 
-def proportions_outcome(check: dict) -> dict:
-    """The key registration gate's verdict (imaging/keyreg)."""
-    return gate_outcome("proportions", "proportions", check)
-
-
-def markers_outcome(check: dict) -> dict:
-    """The marker gate's verdict (imaging/markergate)."""
-    return gate_outcome("markers", "markers", check)
-
-
-def extraction_outcome(check: dict) -> dict:
-    """The figure-keying completeness read's verdict (imaging/figurekey)."""
-    return gate_outcome("extraction", "extraction", check)
-
-
-def propset_outcome(check: dict) -> dict:
-    """The prop-set gate's verdict (imaging/propset)."""
-    return gate_outcome("prop-set", "prop-set", check)
-
-
-def faces_outcome(check: dict) -> dict:
-    """The face-consistency gate's verdict, when that gate records."""
-    return gate_outcome("faces", "faces", check)
-
-
-def colour_outcome(check: dict) -> dict:
-    """The colour-accuracy gate's verdict, when that gate records."""
-    return gate_outcome("colour", "colour", check)
-
-
 def posevar_outcomes(check: dict) -> list[dict]:
     """The pose-variant gate's verdict (imaging/posevar), split into its
     two gates: the figure's proportions and the held prop's scale. The
@@ -183,10 +153,17 @@ def record_spread(route: str, ask: str, attempts: list[dict], *,
 def _when(text) -> datetime | None:
     """An ISO date or datetime as an aware datetime: a naive value is
     read as local time, so a date-only bound and the ledger's offset-
-    carrying stamps compare instead of raising."""
+    carrying stamps compare instead of raising. A value that is not an
+    ISO date is refused in plain words (issue #1758) — the CLI prints
+    the refusal and the MCP report surfaces it; neither shows a
+    traceback for a mistyped flag."""
     if not text:
         return None
-    when = datetime.fromisoformat(str(text))
+    try:
+        when = datetime.fromisoformat(str(text))
+    except ValueError:
+        raise ValueError(f"not a date I can read: {text!r} — give an ISO "
+                         "date or datetime, like 2026-12-01") from None
     if when.tzinfo is None:
         when = when.astimezone()
     return when
@@ -247,6 +224,12 @@ def report(attempts: list[dict], *, route: str | None = None,
     judged attempts and judged asks only — unjudged attempts are
     counted and named, never folded into a denominator."""
     lo, hi = _when(since), _when(until)
+    if lo is not None and hi is not None and lo > hi:
+        # A reversed window is a mistake, not an empty result (issue
+        # #1758): refuse it in plain words instead of reporting an
+        # absence of record the caller did not ask about.
+        raise ValueError(f"the window runs backwards: --since {since} is "
+                         f"after --until {until}")
     # A date-only `until` names the whole day, not its first instant.
     hi_exclusive = False
     if hi is not None and until and "T" not in str(until):

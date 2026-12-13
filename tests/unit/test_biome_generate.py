@@ -46,7 +46,10 @@ def queued_prompt(graph) -> str:
 
 
 class MaterialWords(RootCase):
-    """The helper's reading of the two tiles shapes, and of no tiles."""
+    """The helper's reading of the tiles table, and of no tiles: only a
+    row's name speaks — a piece id is a station in the set, never a
+    material (issue #1766: the biome art step's piece pick once spoke
+    itself, and a run announced "The material is floor.")."""
 
     def setUp(self):
         self.root = template_game("Biome generate")
@@ -55,12 +58,9 @@ class MaterialWords(RootCase):
     def words(self, fields):
         return self.backend._material_words(fields)
 
-    def test_a_pick_of_one_piece_names_it(self):
-        self.assertEqual(self.words({"tiles": ["floor"]}), "The material is floor.")
-
-    def test_a_pick_of_several_names_them_all_once(self):
-        self.assertEqual(self.words({"tiles": ["floor", "wall", "floor"]}),
-                         "The materials are floor, wall.")
+    def test_a_bare_piece_pick_names_nothing(self):
+        self.assertEqual(self.words({"tiles": ["floor"]}), "")
+        self.assertEqual(self.words({"tiles": ["floor", "wall", "floor"]}), "")
 
     def test_table_rows_speak_their_names(self):
         rows = [{"piece": "floor", "name": "cracked basalt", "seamless": True},
@@ -68,9 +68,8 @@ class MaterialWords(RootCase):
         self.assertEqual(self.words({"tiles": rows}),
                          "The materials are cracked basalt, pale gravel.")
 
-    def test_a_nameless_table_row_falls_back_to_its_piece(self):
-        self.assertEqual(self.words({"tiles": [{"piece": "roof", "name": ""}]}),
-                         "The material is roof.")
+    def test_a_nameless_table_row_names_nothing(self):
+        self.assertEqual(self.words({"tiles": [{"piece": "roof", "name": ""}]}), "")
 
     def test_no_tiles_data_and_empty_tiles_say_nothing(self):
         self.assertEqual(self.words({}), "")
@@ -111,18 +110,20 @@ class BiomeArtGenerate(RootCase):
         doc["sections"]["art"]["data"].update(data)
         self.api.b.store.save(doc, propagate=False)
 
-    def test_generate_on_biome_art_names_the_picked_material(self):
+    def test_generate_on_biome_art_names_the_declared_material(self):
         self.w.call("POST", "/subjects", {"type": "biome", "name": "Test Biome"})
         sid = "test-biome"
         self.open_art(sid)
-        # The smoke case's declaration: the step's tiles pick is the
-        # floor tile — the material the run makes.
-        self.set_art_data(sid, {"tiles": ["floor"]})
+        # The smoke case's declaration: the step's tiles table holds
+        # one named row — the material the run makes, spoken by name.
+        self.set_art_data(sid, {"tiles": [{"piece": "floor",
+                                           "name": "cracked earth",
+                                           "seamless": True}]})
         job = self.w.run(sid, "generate", "art", {"count": 1})
         self.assertEqual(job["status"], "done", job)
         prompt = queued_prompt(self.fake.queued[-1])
         self.assertIn("One seamless texture that fills the whole frame", prompt)
-        self.assertIn("The material is floor.", prompt)
+        self.assertIn("The material is cracked earth.", prompt)
 
     def test_generate_on_an_item_step_names_no_material(self):
         # A step with no tiles data keeps its ask as it was: the item's

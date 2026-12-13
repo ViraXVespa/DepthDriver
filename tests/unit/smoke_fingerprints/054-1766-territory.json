@@ -1,0 +1,25 @@
+{
+  "issues": [
+    "#1766"
+  ],
+  "note": "The fingerprints thirteen untracked cases carried until issue #1766, recorded on the merged tree after the #1754 records landed. Twelve are the body family's mirrored data set: the territory body and smooth cases, the multi-view body case, the two edit cases on body steps, and turnaround \u2014 each pins the body step's shape now, as action:body's case does (see the PRE_1766_ACTION_FINGERPRINTS record). The thirteenth, action:generate@biome/art, pins a named tiles-table row \u2014 cracked earth \u2014 where it pinned the bare piece pick [floor] and its ask announced \"The material is floor.\"; the biome art step takes the shared tiles table now, and only a row's name speaks as a material. These cases stand outside the tracked baseline \u2014 their fingerprints are derived live, never pinned \u2014 so this record is the only home their old values have. Entries the laptop recorded under the old values read stale and are owed one re-run.",
+  "pin": "PRE_1766_TERRITORY_FINGERPRINTS",
+  "seq": 54,
+  "supersedes": {
+    "action:body@boss/model": "5f366818385bd377",
+    "action:body@character/model": "34ba9274c6e73c3e",
+    "action:body@enemy/model": "fc1590a7ce9863ee",
+    "action:body@npc/body": "69b3ef0e87df99a2",
+    "action:body@sub-boss/model": "2786925603b95d2c",
+    "action:edit": "04c1d0a8492a3e38",
+    "action:edit@character/model": "5c984589748816c7",
+    "action:generate@biome/art": "c56356ea6ed83f45",
+    "action:smooth@boss/model": "5bb83f3958d4514a",
+    "action:smooth@enemy/model": "840d99434e825406",
+    "action:smooth@npc/body": "93dfb80c403db5d6",
+    "action:smooth@sub-boss/model": "c3bff114c5653446",
+    "action:turnaround": "aeb08885748694ea"
+  },
+  "values": {},
+  "values_unrecorded": true
+}

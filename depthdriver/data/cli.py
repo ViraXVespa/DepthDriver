@@ -17,7 +17,8 @@ from depthdriver.config.find import GameNotFound, find_game
 from depthdriver.config.load import load_game
 from depthdriver.core.backends import FilesBackend, SqliteBackend, _marks_rows, copy_store, db_path_for
 from depthdriver.core.store import Layout, Store
-from depthdriver.config.host import load_host
+from depthdriver.config.host import load_host, who
+from depthdriver.data.sheet import compose_sheet, lock_sheet, unlock_sheet, verify_sheet
 from depthdriver.catalog.bricks import resolve_brick
 from depthdriver.core import catalog
 from depthdriver.data import (LORE_EXTS, SOURCES, add_link, add_pair_record, add_ref,
@@ -37,6 +38,7 @@ from depthdriver.data import (LORE_EXTS, SOURCES, add_link, add_pair_record, add
                               tag_pool, type_ref_rules,
                               update_link, upload_lore, use_words,
                               workflow_ref_declaration, write_data_export)
+from depthdriver.data.bodyroute import build_sprite_read, sprite_read_view
 from depthdriver.data.voice import (add_voice_ref_rule, build_subject_profile,
                                     citation_of, confirm_subject_profile,
                                     recast_subject_voice, remove_voice_ref_rule,
@@ -1213,6 +1215,61 @@ def cmd_voice_confirm(args) -> int:
     return 0
 
 
+def _show_body_read(view: dict) -> None:
+    step = view["step"]
+    if not view["route_option"]:
+        print(f"{view['type']}/{view['id']}: the {step} step declares no body route — "
+              f"its subjects finish it on the mesh route, as always.")
+        return
+    print(f"{view['type']}/{view['id']}: {step} route: {view['route']}")
+    read = view["read"]
+    if read is None:
+        print("  no sprite measures read stored")
+        return
+    state = "current" if view["read_current"] else "stale — the record has moved since it was taken"
+    print(f"  sprite measures read ({state}), taken {read['taken_at']} by {read['taken_by'] or 'unknown'}:")
+    for entry in read["measures"]:
+        if "unmeasured" in entry:
+            print(f"    {entry['id']}: UNMEASURED — {entry['unmeasured']}")
+        else:
+            src = entry["from"]
+            print(f"    {entry['id']} ({entry['view']}): {entry['value']} — from "
+                  f"{src['picture']}, {src['view_from']}")
+
+
+def cmd_body_route(args) -> int:
+    try:
+        type_id, subject_id = _split(args.subject)
+        view = sprite_read_view(_store(args), type_id, subject_id, args.step)
+    except ValueError as exc:
+        print(f"{NAME}: {exc}")
+        return 1
+    if args.json:
+        print(json.dumps(view, indent=1))
+        return 0
+    _show_body_read(view)
+    return 0
+
+
+def cmd_body_read(args) -> int:
+    try:
+        type_id, subject_id = _split(args.subject)
+        doc = build_sprite_read(_store(args), type_id, subject_id, args.step, by=args.by)
+    except ValueError as exc:
+        print(f"{NAME}: {exc}")
+        return 1
+    if args.json:
+        print(json.dumps((doc["sections"][args.step]).get("read"), indent=1))
+        return 0
+    read = doc["sections"][args.step]["read"]
+    valued = sum(1 for e in read["measures"] if "value" in e)
+    print(f"took {type_id}/{subject_id}'s sprite measures read on {args.step}: "
+          f"{valued} of {len(read['measures'])} measures valued, "
+          f"{len(read['measures']) - valued} unmeasured (named, with reasons) — "
+          f"the step stands on it while its pictures and measure list stand")
+    return 0
+
+
 def cmd_voice_recast(args) -> int:
     try:
         type_id, subject_id = _split(args.subject)
@@ -1322,6 +1379,72 @@ def cmd_tags(args) -> int:
     if not result["tags"]:
         print("  (no tags)")
     return 0
+
+
+def cmd_sheet_compose(args) -> int:
+    try:
+        type_id, subject_id = _split(args.subject)
+        views = {view: getattr(args, view) for view in ("front", "side", "back", "other")
+                 if getattr(args, view)}
+        spec = {"views": views, "details": args.detail or [],
+                "lines": args.line or [], "height": args.height}
+        row = compose_sheet(_store(args), type_id, subject_id, spec,
+                            by=args.by or who(load_host()))
+    except ValueError as exc:
+        print(f"{NAME}: {exc}")
+        return 1
+    if args.json:
+        print(json.dumps(row, indent=1))
+    else:
+        print(f"sheet v{row['sheet']['version']} composed: {row['file']} "
+              f"({len(row['sheet']['sources'])} source pictures)")
+    return 0
+
+
+def cmd_sheet_lock(args) -> int:
+    try:
+        type_id, subject_id = _split(args.subject)
+        row = lock_sheet(_store(args), type_id, subject_id,
+                         by=args.by or who(load_host()), version=args.version)
+    except ValueError as exc:
+        print(f"{NAME}: {exc}")
+        return 1
+    if args.json:
+        print(json.dumps(row, indent=1))
+    else:
+        print(f"sheet v{row['sheet']['version']} locked by {row['sheet']['locked']['by']}")
+    return 0
+
+
+def cmd_sheet_unlock(args) -> int:
+    try:
+        type_id, subject_id = _split(args.subject)
+        row = unlock_sheet(_store(args), type_id, subject_id, version=args.version)
+    except ValueError as exc:
+        print(f"{NAME}: {exc}")
+        return 1
+    if args.json:
+        print(json.dumps(row, indent=1))
+    else:
+        print(f"sheet v{row['sheet']['version']} unlocked")
+    return 0
+
+
+def cmd_sheet_verify(args) -> int:
+    try:
+        type_id, subject_id = _split(args.subject)
+        problems = verify_sheet(_store(args), type_id, subject_id)
+    except ValueError as exc:
+        print(f"{NAME}: {exc}")
+        return 1
+    if args.json:
+        print(json.dumps({"ok": not problems, "problems": problems}, indent=1))
+    elif problems:
+        for problem in problems:
+            print(f"  {problem}")
+    else:
+        print("sheets verify: every sheet matches its provenance")
+    return 1 if problems else 0
 
 
 def cmd_suggest_tags(args) -> int:
@@ -1475,19 +1598,22 @@ def cmd_export_dataset(args) -> int:
 
     from depthdriver.data.dataset import write_dataset
     try:
+        subject = _split(args.subject) if args.subject else None
         folder, doc = write_dataset(_store(args), _Path(args.out) if args.out else None,
                                     name=args.name, resolution=args.resolution,
-                                    trigger=args.trigger, no_trigger=args.no_trigger)
+                                    trigger=args.trigger, no_trigger=args.no_trigger,
+                                    source=args.source, subject=subject)
     except ValueError as exc:
         print(f"{NAME}: {exc}")
         return 1
     if args.json:
         print(json.dumps(doc, indent=1))
     else:
-        print(f"wrote {folder} ({len(doc['entries'])} approved picture(s), "
+        noun = "ref picture" if doc["source"] == "refs" else "approved picture"
+        print(f"wrote {folder} ({len(doc['entries'])} {noun}(s), "
               f"{len(doc['excluded'])} left out — see manifest.md for what and why)")
         if not doc["entries"]:
-            print("no subject has an approved picture yet, so the dataset holds no pictures")
+            print(f"no subject has a {noun} yet, so the dataset holds no pictures")
     return 0
 
 
@@ -1873,6 +1999,19 @@ def add_parser(sub) -> None:
     vrr.add_argument("--by", help="who wrote it (default: [me] name in the host file)")
     vrr.add_argument("--json", action="store_true", help="print the record's voice block")
     vrr.set_defaults(fn=cmd_voice_rule_remove)
+    br = d.add_parser("body-route", help="show a subject's body route: whether the step offers the route option, the route its record names (mesh or sprite), and its sprite measures read with each measure's value and provenance or its unmeasured reason")
+    br.add_argument("subject", help="the subject, as type/id")
+    br.add_argument("--step", default="body", help="the step whose route to show (default body)")
+    br.add_argument("--game", default=argparse.SUPPRESS)
+    br.add_argument("--json", action="store_true", help="print the body route view as JSON")
+    br.set_defaults(fn=cmd_body_route)
+    bt = d.add_parser("body-read", help="take a sprite-route subject's measures read: measure its approved body pictures where they stand and store the read on the record — each listed measure valued from a named picture and view, or unmeasured with the reason; the body step then finishes on the read while its pictures and measure list stand")
+    bt.add_argument("subject", help="the subject, as type/id")
+    bt.add_argument("--step", default="body", help="the step to take the read on (default body)")
+    bt.add_argument("--game", default=argparse.SUPPRESS)
+    bt.add_argument("--by", help="who wrote it (default: [me] name in the host file)")
+    bt.add_argument("--json", action="store_true", help="print the stored read")
+    bt.set_defaults(fn=cmd_body_read)
     fl = d.add_parser("flags", help="show the game's progression flags (definitions in depthdriver/progression.yaml; which are set is the game's save state)")
     fl.add_argument("--game", default=argparse.SUPPRESS)
     fl.add_argument("--json", action="store_true")
@@ -1885,13 +2024,16 @@ def add_parser(sub) -> None:
     x.add_argument("--game", default=argparse.SUPPRESS)
     x.add_argument("--json", action="store_true", help="print the export document")
     x.set_defaults(fn=cmd_export)
-    ds = d.add_parser("export-dataset", help="build a LoRA training dataset from the game's approved pictures only (matte squares, captions, manifest)")
+    ds = d.add_parser("export-dataset", help="build a LoRA training dataset (matte squares, captions, manifest) from the game's approved pictures, or from its subjects' ref pools with --source refs")
     ds.add_argument("--out", help="the dataset folder (default: depthdriver/datasets/<name> in the game)")
     ds.add_argument("--name", help="the dataset's name (default: its trigger word)")
     ds.add_argument("--resolution", type=int, default=1024, choices=(512, 768, 1024),
                     help="the largest square size pictures are rendered at (default 1024)")
-    ds.add_argument("--trigger", help="the trigger word that begins every caption (default: <game>_style)")
+    ds.add_argument("--trigger", help="the trigger word that begins every caption (default: <game>_style, or the subject's name with --subject)")
     ds.add_argument("--no-trigger", action="store_true", help="no trigger word in the captions")
+    ds.add_argument("--source", choices=("pictures", "refs"), default="pictures",
+                    help="where the pictures come from: the game's approved generated pictures (default), or the subjects' ref pools")
+    ds.add_argument("--subject", help="scope the dataset to one subject, as type/id (for example npc/ikael)")
     ds.add_argument("--game", default=argparse.SUPPRESS)
     ds.add_argument("--json", action="store_true", help="print the dataset manifest")
     ds.set_defaults(fn=cmd_export_dataset)
@@ -1918,3 +2060,34 @@ def add_parser(sub) -> None:
     h = d.add_parser("install-changelog-hook", help="install the opt-in git pre-commit hook that regenerates the changelog when the SQLite store is committed")
     h.add_argument("--game", default=argparse.SUPPRESS)
     h.set_defaults(fn=cmd_install_changelog_hook)
+    shc = d.add_parser("sheet-compose", help="compose (or recompose) a subject's portable character reference sheet from its pictures and register it on the subject's record")
+    shc.add_argument("subject", help="the subject, as type/id")
+    shc.add_argument("--front", help="the front view picture (default: the registry's front still)")
+    shc.add_argument("--side", help="the side view picture")
+    shc.add_argument("--back", help="the back view picture")
+    shc.add_argument("--other", help="a fourth view picture")
+    shc.add_argument("--detail", action="append", metavar="FILE", help="a detail picture for the sheet's details strip (repeatable, up to four)")
+    shc.add_argument("--line", action="append", metavar="TEXT", help="an identity line typeset on the sheet (repeatable; default: the subject's name and kind)")
+    shc.add_argument("--height", help="the subject's height, typeset as the sheet's scale line, for example '2 ft (61 cm)'")
+    shc.add_argument("--game", default=argparse.SUPPRESS)
+    shc.add_argument("--by", help="who composed it (default: [me] name in the host file)")
+    shc.add_argument("--json", action="store_true", help="print the sheet's registry row")
+    shc.set_defaults(fn=cmd_sheet_compose)
+    shl = d.add_parser("sheet-lock", help="lock a subject's reference sheet: frozen against silent change until deliberately unlocked")
+    shl.add_argument("subject", help="the subject, as type/id")
+    shl.add_argument("--version", type=int, help="which sheet version (default: the latest)")
+    shl.add_argument("--game", default=argparse.SUPPRESS)
+    shl.add_argument("--by", help="who locked it (default: [me] name in the host file)")
+    shl.add_argument("--json", action="store_true", help="print the sheet's registry row")
+    shl.set_defaults(fn=cmd_sheet_lock)
+    shu = d.add_parser("sheet-unlock", help="unlock a subject's locked reference sheet so a recompose can replace it")
+    shu.add_argument("subject", help="the subject, as type/id")
+    shu.add_argument("--version", type=int, help="which sheet version (default: the latest)")
+    shu.add_argument("--game", default=argparse.SUPPRESS)
+    shu.add_argument("--json", action="store_true", help="print the sheet's registry row")
+    shu.set_defaults(fn=cmd_sheet_unlock)
+    shv = d.add_parser("sheet-verify", help="audit a subject's reference sheets against their provenance (the sheet file's hash and every source's); exits 1 on any drift")
+    shv.add_argument("subject", help="the subject, as type/id")
+    shv.add_argument("--game", default=argparse.SUPPRESS)
+    shv.add_argument("--json", action="store_true", help="print the problems as JSON")
+    shv.set_defaults(fn=cmd_sheet_verify)

@@ -105,15 +105,15 @@ class CommandSplit(unittest.TestCase):
     def test_windows_split_keeps_backslashes_and_unquotes(self):
         import os
         from depthdriver.video_transcribe import _split_command
-        cmd = (r'"C:\Users\Vira\Muse\whisper-venv\Scripts\python.exe" '  # release-check: allow (test sample: real Windows path shapes are the subject)
-               r"C:\Users\Vira\Muse\dd-whisper.py "  # release-check: allow (test sample)
-               r"C:\Users\Vira\AppData\Local\Temp\dd-transcribe-x\audio.wav "  # release-check: allow (test sample)
-               r"C:\Users\Vira\AppData\Local\Temp\dd-transcribe-x\segments.json")  # release-check: allow (test sample)
+        cmd = (r'"C:\Users\someone\tools\whisper-venv\Scripts\python.exe" '  # release-check: allow (test sample: real Windows path shapes are the subject)
+               r"C:\Users\someone\tools\dd-whisper.py "  # release-check: allow (test sample)
+               r"C:\Users\someone\AppData\Local\Temp\dd-transcribe-x\audio.wav "  # release-check: allow (test sample)
+               r"C:\Users\someone\AppData\Local\Temp\dd-transcribe-x\segments.json")  # release-check: allow (test sample)
         with mock.patch.object(os, "name", "nt"):
             parts = _split_command(cmd)
-        self.assertEqual(parts[0], r"C:\Users\Vira\Muse\whisper-venv\Scripts\python.exe")  # release-check: allow (test sample)
+        self.assertEqual(parts[0], r"C:\Users\someone\tools\whisper-venv\Scripts\python.exe")  # release-check: allow (test sample)
         self.assertEqual(parts[2],
-                         r"C:\Users\Vira\AppData\Local\Temp\dd-transcribe-x\audio.wav")  # release-check: allow (test sample)
+                         r"C:\Users\someone\AppData\Local\Temp\dd-transcribe-x\audio.wav")  # release-check: allow (test sample)
         self.assertEqual(len(parts), 4)
 
     def test_posix_split_unchanged(self):
@@ -136,6 +136,9 @@ class AudioTranscribeMcp(unittest.TestCase):
     def call(self, name, args=None, write=False):
         from depthdriver.mcp.server import serve
         from depthdriver.studio.backend import Backend
+        from tests.helpers import mcp_route
+
+        name, args = mcp_route(name, args)
         req = {"jsonrpc": "2.0", "id": 1, "method": "tools/call",
                "params": {"name": name, "arguments": args or {}}}
         out = io.StringIO()
