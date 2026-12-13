@@ -1,0 +1,13 @@
+{
+  "issues": [
+    "#1765"
+  ],
+  "note": "The fingerprint workflow:guide-redraw-img2img carried until issue #1765. The case derived with no ask of its own \u2014 the per-workflow ask map carried guide-redraw but not its img2img sibling, and the frames kind has no ask \u2014 so its run carried prompt=None and the run plan filled the scratch game's default item recipe text, a centered object on a magenta background, into a guide-redraw workflow its guide judge scores against the guide. The case now carries the guide-redraw ask, the standing figure the guide itself shows. The case stands outside the tracked baseline \u2014 its fingerprint is derived live, never pinned \u2014 so this record is the only home its old value has. Entries the laptop recorded under the old value read stale and are owed one re-run.",
+  "pin": "PRE_1765_WORKFLOW_FINGERPRINTS",
+  "seq": 52,
+  "supersedes": {
+    "workflow:guide-redraw-img2img": "2a000978e8afa4d0"
+  },
+  "values": {},
+  "values_unrecorded": true
+}
