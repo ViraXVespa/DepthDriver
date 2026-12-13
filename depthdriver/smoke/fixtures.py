@@ -480,8 +480,8 @@ def build(folder: Path) -> dict[str, Path]:
     return {name: write_fixture(name, folder) for name in _FILES}
 
 
-# ---- the planted grids (the op cases' material) ------------------------------
-# The op cases (smoke/cases.py) feed grids, not pictures: a planted grid and
+# ---- the planted grids (the grid op cases' material) -------------------------
+# The grid op cases (smoke/cases.py) feed grids, not pictures: a planted grid and
 # the grid it must become, written in brick notation — `#` a filled cell, `.`
 # an empty one. The ops under test are deterministic from their recorded
 # seed, so the expected grid is exact, cell for cell; each pair below was
@@ -691,3 +691,305 @@ def grid_fixture(name: str) -> tuple[list[list[int]], list[list[int]]]:
         raise ValueError(f"no grid fixture named {name}")
     return (_parse_grid(entry["planted"]),
             _parse_grid(entry["expect"], hex_digits=bool(entry.get("expect_hex"))))
+
+
+# ---- planted pictures (issue #1078) ---------------------------------------
+#
+# The picture op cases' planted material, in the GRIDS idiom: token rows,
+# one character per pixel, decoded through PICTURE_TOKENS. An entry is a
+# case definition — the planted rows, any auxiliary picture a path setting
+# points at, and the expected outcome ride in the op case's run record, so
+# redrawing any of them re-proves the case. `expect` names the outcome the
+# op judge (verdicts.judge_op) holds the run to: `rows` for the first
+# returned picture, `rows_list` for every returned picture in order, and
+# `facts` for the returned data, matched fact for fact on the named keys.
+# `scale` blows each token up to a scale-by-scale block (the OCR word and
+# the anim strip plant at reading size, not at token size).
+
+PICTURE_TOKENS = {
+    ".": (0, 0, 0, 0),          # clear
+    "k": (0, 0, 0, 255),        # black
+    "w": (255, 255, 255, 255),  # white
+    "r": (255, 0, 0, 255),
+    "g": (0, 255, 0, 255),
+    "b": (0, 0, 255, 255),
+    "y": (255, 255, 0, 255),
+    "m": (255, 0, 255, 255),
+    "c": (0, 255, 255, 255),
+    "R": (200, 32, 32, 255),    # palette-bucket reds/greens/blues: distinct
+    "G": (32, 200, 32, 255),    # 4-bit buckets, so the palette facts are
+    "B": (32, 32, 200, 255),    # exact shares, never bucket averages
+    "S": (220, 40, 40, 255),    # the snap pair's two palette colours,
+    "U": (40, 40, 220, 255),    # named in the case's settings as hex
+    "X": (200, 60, 60, 255),    # the colour-lock block
+    "q": (220, 120, 120, 255),  # a red tint at saturation 0.45: over the
+                                # rim check's tint floor, under its
+                                # leftover floor
+    "d": (32, 32, 32, 255),     # the ground the stack ops lay sheets on
+}
+
+PICTURES = {
+    "flip-basic": {
+        "planted": ("rk.",
+                    "bkw"),
+        "expect": {"rows": (".kr",
+                            "wkb")},
+    },
+    "crop-window": {
+        "planted": ("rkwb",
+                    "gycm",
+                    "RRGB"),
+        "expect": {"rows": ("kw",
+                            "yc")},
+    },
+    "pad-corner": {
+        "planted": ("rk",
+                    "wk"),
+        "expect": {"rows": ("bbb",
+                            "brk",
+                            "bwk")},
+    },
+    "diff-pair": {
+        "planted": ("rkw",
+                    "bgr"),
+        "other": ("rkw",
+                  "bgy"),
+        "expect": {"facts": {"status": "changed", "changed_px": 1,
+                             "ratio": 0.166667, "max_delta": 255,
+                             "mean_delta": 42.5, "score": 0.833333,
+                             "bbox": [2, 1, 3, 2], "regions": [[2, 1, 3, 2]]}},
+    },
+    "info-mix": {
+        "planted": ("rrbb",
+                    "rr.k"),
+        "expect": {"facts": {"size": [4, 2], "mode": "RGBA",
+                             "alpha_pct": 87.5, "partial_alpha_pct": 0.0,
+                             "box": [0, 0, 4, 2],
+                             "margins": {"left": 0, "top": 0, "right": 0,
+                                         "bottom": 0},
+                             "palette": [{"color": "#FF0000", "percent": 57.1},
+                                         {"color": "#0000FF", "percent": 28.6},
+                                         {"color": "#000000", "percent": 14.3}]}},
+    },
+    "palette-shares": {
+        "planted": ("RRRR",
+                    "RRRR",
+                    "GGBB",
+                    "GGBB"),
+        "expect": {"facts": {"colors_used": 3,
+                             "dominant": [{"color": "#C82020", "percent": 50.0},
+                                          {"color": "#2020C8", "percent": 25.0},
+                                          {"color": "#20C820", "percent": 25.0}]}},
+    },
+    "group-pair": {
+        "frames": (("rk",
+                    "wk"),
+                   ("bw",
+                    "kb")),
+        "expect": {"rows": ("dddddddddddddddddddddddddddd",
+                            "dddddddddddddddddddddddddddd",
+                            "dddddddddddddddddddddddddddd",
+                            "dddddddddddddddddddddddddddd",
+                            "dddddddddddddddddddddddddddd",
+                            "dddddddddddddddddddddddddddd",
+                            "dddddddddddddddddddddddddddd",
+                            "dddddddddddddddddddddddddddd",
+                            "ddddddddrkddddddddbwdddddddd",
+                            "ddddddddwkddddddddkbdddddddd",
+                            "dddddddddddddddddddddddddddd",
+                            "dddddddddddddddddddddddddddd",
+                            "dddddddddddddddddddddddddddd",
+                            "dddddddddddddddddddddddddddd",
+                            "dddddddddddddddddddddddddddd",
+                            "dddddddddddddddddddddddddddd",
+                            "dddddddddddddddddddddddddddd",
+                            "dddddddddddddddddddddddddddd")},
+    },
+    "montage-pair": {
+        "frames": (("rk",
+                    "wk"),
+                   ("bw",
+                    "kb")),
+        "expect": {"rows": ("ddddddd",
+                            "drkdbwd",
+                            "dwkdkbd",
+                            "ddddddd")},
+    },
+    "split-sheet": {
+        "planted": ("rkwb",
+                    "gycm"),
+        "expect": {"rows_list": (("rk",
+                                  "gy"),
+                                 ("wb",
+                                  "cm"))},
+    },
+    "key-plate": {
+        "planted": ("gggg",
+                    "grrg",
+                    "gggg"),
+        "expect": {"rows": ("....",
+                            ".rr.",
+                            "...."),
+                   "facts": {"method": "simple", "colour": "#00FF00",
+                             "clear_px": 10, "opaque_px": 2}},
+    },
+    "plate-ring": {
+        "planted": ("gggg",
+                    "gbbg",
+                    "gbbg",
+                    "gggg"),
+        "expect": {"rows": ("mmmm",
+                            "mbbm",
+                            "mbbm",
+                            "mmmm")},
+    },
+    "snap-pair": {
+        "frames": (("SU",
+                    "US"),
+                   ("SU",
+                    "US")),
+        "expect": {"rows_list": (("SU",
+                                  "US"),
+                                 ("SU",
+                                  "US")),
+                   "facts": {"frames": 2, "palette_size": 2, "mode": "loop",
+                             "flips": 0}},
+    },
+    "lock-pair": {
+        "frames": (("......",
+                    ".XXXX.",
+                    ".XXXX.",
+                    ".XXXX.",
+                    ".XXXX.",
+                    "......"),
+                   ("......",
+                    ".XXXX.",
+                    ".XXXX.",
+                    ".XXXX.",
+                    ".XXXX.",
+                    "......")),
+        "expect": {"rows_list": (("......",
+                                  ".XXXX.",
+                                  ".XXXX.",
+                                  ".XXXX.",
+                                  ".XXXX.",
+                                  "......"),
+                                 ("......",
+                                  ".XXXX.",
+                                  ".XXXX.",
+                                  ".XXXX.",
+                                  ".XXXX.",
+                                  "......")),
+                   "facts": {"frames": 2, "strength": 1.0, "mean_shift": 0.0,
+                             "max_shift": 0.0, "matched_px": 32}},
+    },
+    "wfc-checker": {
+        "planted": ("SUSU",
+                    "USUS",
+                    "SUSU",
+                    "USUS"),
+        "expect": {"rows": ("SUSUSU",
+                            "USUSUS",
+                            "SUSUSU",
+                            "USUSUS",
+                            "SUSUSU",
+                            "USUSUS"),
+                   "facts": {"patterns": 2, "seed": 1, "attempts": 1,
+                             "width": 6, "height": 6, "pattern_size": 2,
+                             "periodic": True}},
+    },
+    "rim-block": {
+        "planted": (".........",
+                    ".qqqqqqq.",
+                    ".qqqqqqq.",
+                    ".qqqqqqq.",
+                    ".qqqqqqq.",
+                    ".qqqqqqq.",
+                    ".qqqqqqq.",
+                    ".qqqqqqq.",
+                    "........."),
+        "expect": {"facts": {"rim_px": 24, "halo_px": 24, "halo_pct": 100.0,
+                             "interior_tint_pct": 100.0, "leftover_px": 0,
+                             "leftover_blobs": 0, "verdict": "clean"}},
+    },
+    "sharpness-edge": {
+        "planted": ("kkww",
+                    "kkww",
+                    "kkww",
+                    "kkww"),
+        "expect": {"facts": {"laplacian_variance": 32512.5}},
+    },
+    "ocr-word": {
+        "planted": ("wwwwwwwwwwwwwwwwwwwwwww",
+                    "wwwwwwwwwwwwwwwwwwwwwww",
+                    "wwwwwwwwwwwwwwwwwwwwwww",
+                    "wwwkwwwwwkwwwkkkkkkkwww",
+                    "wwwkwwwwwkwwwwwwkwwwwww",
+                    "wwwkwwwwwkwwwwwwkwwwwww",
+                    "wwwkwwwwwkwwwwwwkwwwwww",
+                    "wwwkkkkkkkwwwwwwkwwwwww",
+                    "wwwkwwwwwkwwwwwwkwwwwww",
+                    "wwwkwwwwwkwwwwwwkwwwwww",
+                    "wwwkwwwwwkwwwwwwkwwwwww",
+                    "wwwkwwwwwkwwwkkkkkkkwww",
+                    "wwwwwwwwwwwwwwwwwwwwwww",
+                    "wwwwwwwwwwwwwwwwwwwwwww",
+                    "wwwwwwwwwwwwwwwwwwwwwww"),
+        "scale": 8,
+        "expect": {"facts": {"text": "HI", "words": 1, "match": 1.0,
+                             "read": "ok"}},
+    },
+    "anim-strip": {
+        "planted": ("................................",
+                    "................................",
+                    "..rrrr....rrrr....rrrr....rrrr..",
+                    "..rrrr....rrrr....rrrr....rrrr..",
+                    "..rrrr....rrrr....rrrr....rrrr..",
+                    "..rrrr....rrrr....rrrr....rrrr..",
+                    "................................",
+                    "................................"),
+        "scale": 4,
+        "expect": {"facts": {"ok": True, "frames": 4}},
+    },
+    "guide-frame": {
+        "planted": ("......",
+                    ".kkkk.",
+                    ".kkkk.",
+                    ".kkkk.",
+                    ".kkkk.",
+                    "......"),
+        "expect": {"facts": {"ok": True, "iou": 1.0, "box_iou": 1.0,
+                             "centroid_shift": 0.0}},
+    },
+}
+
+
+def picture_fixture(name: str) -> dict:
+    """One planted-picture fixture (see PICTURES): the whole entry rides
+    in the op case's run record, so redrawing it re-proves the case."""
+    entry = PICTURES.get(name)
+    if entry is None:
+        raise ValueError(f"no picture fixture named {name}")
+    return entry
+
+
+def picture_from_rows(rows, scale: int = 1) -> Image.Image:
+    """Decode token rows (PICTURE_TOKENS) into an RGBA picture, each
+    token a scale-by-scale block. Ragged rows and unknown tokens are
+    refused in plain words — a fixture typo fails at derivation or run
+    time, never as a silently wrong picture."""
+    rows = [str(row) for row in rows]
+    if not rows or not rows[0]:
+        raise ValueError("a picture fixture needs at least one token row")
+    width = len(rows[0])
+    if any(len(row) != width for row in rows):
+        raise ValueError("a picture fixture's rows are all one width")
+    unknown = sorted({ch for row in rows for ch in row} - set(PICTURE_TOKENS))
+    if unknown:
+        raise ValueError(f"picture fixture tokens not in PICTURE_TOKENS: {unknown}")
+    im = Image.new("RGBA", (width, len(rows)))
+    im.putdata([PICTURE_TOKENS[ch] for row in rows for ch in row])
+    if scale > 1:
+        im = im.resize((width * scale, len(rows) * scale),
+                       Image.Resampling.NEAREST)
+    return im
