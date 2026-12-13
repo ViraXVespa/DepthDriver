@@ -116,14 +116,15 @@ def _edit_ask(graph) -> bool:
 
 
 def _guide_ask(graph) -> bool:
-    """Whether a queued graph carries a guide-kept ask — the redraw,
-    the composition control and the multi-reference stills, whose
-    outputs are read against the guide they were given (issue #1767
-    put the control and the multi-reference stills under the guide
-    judge): the asks name the keeping — the figure's pose on its
-    ground, the third reference's outline and pose."""
+    """Whether a queued graph carries one of the asks issue #1767 put
+    under the guide judge — the composition control and the
+    multi-reference stills: their asks name the keeping (the control's
+    cartoon man, the third reference's outline and pose). The redraw's
+    ask is deliberately not here: it sat under that judge already,
+    and its checkerboard failure is load-bearing — the runner tests
+    use it as the case the fake fails."""
     text = json.dumps(graph)
-    return ("one arm raised and one arm lowered, plain light grey background" in text
+    return ("A cartoon man with skin tones and brown hair" in text
             or "keeping the outline and pose of the third reference picture" in text)
 
 
