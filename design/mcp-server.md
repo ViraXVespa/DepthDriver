@@ -332,7 +332,7 @@ its remedy (issue #1116). It only looks, so it runs read-only.
 surface: the families — the root tools — how many operations each family holds, what each family is
 for, and every operation's name — composed from the live registry at the moment of the call, so the
 map is the territory as served, never a written list gone stale (issue #1210). With `family`, it
-returns that family's operations with their full descriptions; with `family` and `op`, that one
+returns that family's operations with their full descriptions; with `family` and `operation`, that one
 operation's description and input schema, so the detail an agent needs is one call away without the
 root schemas carrying it all. The words carry the two things a cold caller cannot guess: that
 reading a subject starts with `find` (`get` needs the exact type, and the type taxonomy is the
