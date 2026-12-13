@@ -262,6 +262,50 @@ class UnmeasuredLines(unittest.TestCase):
         self.assertEqual(pose["kept_seed"], calls[1])
         self.assertEqual(pose["unmeasured"], [])
 
+    def test_a_basis_crossing_is_named_unmeasured_not_deviating(self):
+        # Issue #1722: the basis doctrine (#1152) lived only in
+        # check_tables' residual gate; the loop's _deviations
+        # subtracted a plate drawing's shares from an alpha
+        # master's without ever looking at either row's basis —
+        # the #1147 phantom mechanism, structurally open in the
+        # loop. The master here is a landmark table read on the
+        # alpha basis; the drawings are opaque pictures, read on
+        # the plate basis, with routes that agree throughout.
+        mrow = keyreg.landmarks(_figure())
+        master = {k: mrow[k] for k in ("crown", "shoulder", "hip", "sole",
+                                       "shoulder_src", "hip_src")}
+        master["basis"] = "alpha"
+        res = keyset.generate_keyset(_poses(_figure()), master=master,
+                                     generate=_echo, seed=3)
+        self.assertFalse(res["ok"])
+        pose = res["poses"][0]
+        self.assertFalse(pose["ok"])
+        self.assertTrue(pose["unmeasured"], pose)
+        text = " ".join(pose["unmeasured"])
+        self.assertIn("the shoulder line is unmeasured", text)
+        self.assertIn("the hip line is unmeasured", text)
+        self.assertIn("an alpha silhouette", text)
+        self.assertIn("a plate silhouette", text)
+        self.assertIn("no deviation is computed", text)
+        # No deviation was minted across the crossing: the drawing
+        # is the conditioned guide itself, true to the master, so
+        # any 'does not sit' problem would be the phantom itself.
+        self.assertNotIn("does not sit on the master's",
+                         " ".join(pose["attempts"][0]["problems"]))
+
+    def test_one_basis_family_compares_as_before(self):
+        # The control: the same landmark-table master stating the
+        # basis the drawings actually stand on (plate) compares
+        # normally — a stated basis is not by itself a blocker.
+        mrow = keyreg.landmarks(_figure())
+        master = {k: mrow[k] for k in ("crown", "shoulder", "hip", "sole",
+                                       "shoulder_src", "hip_src")}
+        master["basis"] = "plate"
+        res = keyset.generate_keyset(_poses(_figure()), master=master,
+                                     generate=_echo, seed=3)
+        self.assertTrue(res["ok"], res["message"])
+        self.assertEqual(res["poses"][0]["unmeasured"], [])
+
 
 def _belted_column(height=MASTER_H, size=SIZE):
     """A uniform-width column on the master's sole line whose lines
