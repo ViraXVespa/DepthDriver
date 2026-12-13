@@ -185,11 +185,11 @@
   },
   {
     "path": "depthdriver/imaging/facereg.py",
-    "bytes": 26498
+    "bytes": 29463
   },
   {
     "path": "depthdriver/imaging/figurekey.py",
-    "bytes": 54298
+    "bytes": 54789
   },
   {
     "path": "depthdriver/imaging/filters.py",
@@ -217,7 +217,7 @@
   },
   {
     "path": "depthdriver/imaging/keyreg.py",
-    "bytes": 65862
+    "bytes": 66489
   },
   {
     "path": "depthdriver/imaging/look.py",
