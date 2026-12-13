@@ -216,6 +216,22 @@
     "issue": "#1727"
   },
   {
+    "baseline": "design/docs-baseline.json",
+    "path": "README.md",
+    "from": 27432,
+    "to": 27433,
+    "reason": "the Session 6 plan filing renders its twelve roadmap items into the README progress block",
+    "issue": "#714"
+  },
+  {
+    "baseline": "design/docs-baseline.json",
+    "path": "ROADMAP.md",
+    "from": 38445,
+    "to": 44599,
+    "reason": "the Session 6 plan filing adds twelve roadmap items (session-6-*, M17) to the rendered roadmap",
+    "issue": "#714"
+  },
+  {
     "baseline": "design/file-cap-baseline.json",
     "path": "depthdriver/imaging/posevar.py",
     "from": 24601,
