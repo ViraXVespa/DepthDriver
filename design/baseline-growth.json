@@ -110,5 +110,21 @@
     "to": 19671,
     "reason": "the presence floor's derivation and its absolute pixel leg land in the colour gate (issue #1717)",
     "issue": "#1717"
+  },
+  {
+    "baseline": "design/file-cap-baseline.json",
+    "path": "depthdriver/comfy/client.py",
+    "from": 20376,
+    "to": 21897,
+    "reason": "the client states the server build a run ran against: server_version reads the ComfyUI version from /system_stats and node_packs names the packs behind the node classes from /object_info (issue #1754)",
+    "issue": "#1754"
+  },
+  {
+    "baseline": "design/file-cap-baseline.json",
+    "path": "depthdriver/smoke/judgeid.py",
+    "from": 33315,
+    "to": 33800,
+    "reason": "_stable learns to render a set from its elements' stable texts, sorted — a set's repr is hash-ordered per process, and the driver closure (issue #1754) was the first to record one",
+    "issue": "#1754"
   }
 ]
