@@ -21,7 +21,7 @@ from depthdriver.config.load import load_game
 from depthdriver.video_ingest import (citation, format_time, frame_at,
                                       ingest_video, list_videos, load_video,
                                       parse_citation, parse_time, remove_video)
-from tests.helpers import GameCase, LoadedGameCase, MINIGAME, cleanup
+from tests.helpers import GameCase, LoadedGameCase, MINIGAME, cleanup, mcp_route
 
 needs_ffmpeg = unittest.skipUnless(clip.have_ffmpeg(), "ffmpeg not installed")
 
@@ -389,8 +389,9 @@ class VideoMcp(GameCase):
     def call(self, name, args=None, write=False):
         from depthdriver.mcp.server import serve
         from depthdriver.studio.backend import Backend
+        root, routed = mcp_route(name, args or {})
         req = {"jsonrpc": "2.0", "id": 1, "method": "tools/call",
-               "params": {"name": name, "arguments": args or {}}}
+               "params": {"name": root, "arguments": routed}}
         out = io.StringIO()
         serve(Backend(self.game), write=write, inp=io.StringIO(json.dumps(req) + "\n"), out=out)
         row = json.loads(out.getvalue().splitlines()[0])

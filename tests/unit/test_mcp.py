@@ -343,8 +343,8 @@ class McpCase(GameCase):
         """Issue #1217: a data tool keeps its JSON text block and also
         returns that object as structuredContent. A refusal stays a
         sentence, with no structured object beside it."""
-        row = self.drive(self.req(1, "tools/call", {"name": "get", "arguments": {
-            "type": "hero", "id": "hero"}}))[1]["result"]
+        row = self.drive(self.req(1, "tools/call", {"name": "subjects", "arguments": {
+            "op": "get", "type": "hero", "id": "hero"}}))[1]["result"]
         payload = json.loads(row["content"][0]["text"])
         self.assertEqual(payload["name"], "Hero")
         self.assertEqual(row["structuredContent"], payload)
@@ -1214,11 +1214,13 @@ class OrientationCase(McpCase):
     def test_orient_partitions_the_whole_surface(self):
         answer = self.call("orient")
         families = answer["families"]
-        members = [name for fam in families for name in fam["tools"]]
-        # The map partitions the operations: every operation is on the
-        # map exactly once, under the family whose root tool serves it,
-        # and the counts the map claims are the counts it lists. The
-        # served tools/list is the families themselves (issue #563).
+        members = [(fam["family"], name) for fam in families for name in fam["tools"]]
+        # The map partitions the operations: every (family, operation)
+        # pair is on the map exactly once — a bare operation name may
+        # stand under two roots (find is both the subjects search and
+        # the img template match), the pair may not repeat — and the
+        # counts the map claims are the counts it lists. The served
+        # tools/list is the families themselves (issue #563).
         self.assertEqual(sorted(self._listed()),
                          sorted(fam["family"] for fam in families))
         self.assertEqual(len(members), len(set(members)))
