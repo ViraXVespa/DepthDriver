@@ -306,6 +306,22 @@ studio server keeps (`wip/_studio/jobs.json`), and starting a run goes through t
 path the studio page uses, so the MCP never holds a second copy of it. `dd mcp --simulate`
 runs practice mode, with fake jobs on the practice store, the same as `dd studio --simulate`.
 
+The registry file is a live record, not a snapshot (issue #1966): while a job runs, the
+process that owns it republishes the file on a short tick — the job's stage, progress and
+events, plus a heartbeat — and every reader refreshes from the file before answering, so a
+session can watch a run started by the studio page or by another session, not only its own.
+An active job reads as running while its owner's heartbeat is fresh and as `lost` once the
+heartbeat goes stale; the one bound is that window — a run whose owner died reads as still
+running for up to the staleness window (15 seconds) before it reads lost. Cancelling a run
+owned by another process relays as a request: the cancelling side writes
+`wip/_studio/cancel/<job id>.json` (the same file the store's `request_cancel` writes) and
+the owner absorbs it on its tick, so the ask lands within a tick, not instantly. Within one
+picture's ComfyUI execution the view is static until the picture lands — the runner takes a
+cancel callback but no progress callback, and ComfyUI's sampling progress is not relayed;
+that is the named granularity limit of the watch. Watching a run to the end takes a session
+that stays open: a one-shot MCP spawn kills its server on return, and a job it started dies
+with it.
+
 | tool | arguments | returns |
 |---|---|---|
 | `job_start` | `cmd`, `subject?`, `step?`, `args?`, `ack_soft?` | `{job}` — the run as started (`id`, `cmd`, `subject`, `step`, `status`, `stage`, `pct`, `simulated`, `gpu`, `ask_about`). Refused in plain words on an unknown command, a step the command is not on, a step that is not open yet, or a busy GPU. Needs `--write`. |
