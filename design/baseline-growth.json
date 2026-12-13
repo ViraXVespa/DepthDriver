@@ -14,5 +14,21 @@
     "to": 29729,
     "reason": "the baseline pawl's guard step and its docstring line land in the PR checks",
     "issue": "#1730"
+  },
+  {
+    "baseline": "design/docs-baseline.json",
+    "path": "design/README.md",
+    "from": 7774,
+    "to": 8213,
+    "reason": "the contributor protocol draft registration row joins the design index",
+    "issue": "#1773"
+  },
+  {
+    "baseline": "design/docs-baseline.json",
+    "path": "design/contributor-protocol.md",
+    "from": null,
+    "to": 27731,
+    "reason": "the contributor protocol draft enters the design docs as a new baselined document",
+    "issue": "#1773"
   }
 ]
